@@ -3641,18 +3641,46 @@ void applyLimbWindow (std::vector<RawHit>& hits, std::vector<bool>& removed, dou
     }
 }
 
-void applyPieceMask (const std::vector<RawHit>& hits, std::vector<bool>& removed,
+void applyPieceMask (std::vector<RawHit>& hits, std::vector<bool>& removed,
                      const DrummerRequest& request)
 {
+    auto allowed = [&request] (DrumPiece p) noexcept {
+        const auto bit = static_cast<unsigned int> (p);
+        return bit >= 32u || ((request.pieceMask >> bit) & 1u) != 0u;
+    };
+
+    const bool rideAllowed = allowed (DrumPiece::ride);
+    const bool hatClosedAllowed = allowed (DrumPiece::hatClosed);
+    const bool hatOpenAllowed = allowed (DrumPiece::hatOpen);
+    const bool hatAllowed = hatClosedAllowed || hatOpenAllowed;
+
     for (std::size_t i = 0; i < hits.size(); ++i)
     {
         if (removed[i])
             continue;
 
-        // 2H-A09: the hit knows its piece, so a pitch the map does not name cannot mask it.
-        const auto bit = static_cast<unsigned int> (hits[i].piece);
+        if ((hits[i].piece == DrumPiece::ride || hits[i].piece == DrumPiece::rideBell)
+            && ! rideAllowed && hatAllowed)
+        {
+            const bool wantOpen = (hits[i].piece == DrumPiece::rideBell && hatOpenAllowed && request.hatOpenness >= 0.45)
+                                  || ! hatClosedAllowed;
+            hits[i].piece = wantOpen ? DrumPiece::hatOpen : DrumPiece::hatClosed;
+            hits[i].pitch = wantOpen ? request.openHatNote : request.closedHatNote;
+            hits[i].articulation = wantOpen ? "hihat.open" : "hihat.closed";
+            continue;
+        }
 
-        if (((request.pieceMask >> bit) & 1u) == 0u)
+        if ((hits[i].piece == DrumPiece::hatClosed || hits[i].piece == DrumPiece::hatOpen)
+            && ! hatAllowed && rideAllowed)
+        {
+            hits[i].piece = DrumPiece::ride;
+            hits[i].pitch = request.rideNote;
+            hits[i].articulation = "ride.bow";
+            continue;
+        }
+
+        // 2H-A09: the hit knows its piece, so a pitch the map does not name cannot mask it.
+        if (! allowed (hits[i].piece))
             removed[i] = true;
     }
 }

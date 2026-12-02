@@ -1223,32 +1223,29 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // N3 (phrase plan, on purpose): the rock, funk, boombap and drumandbass drummer hashes moved
             // because the shared phrase plan sets fill bars, anchor figures and crash bars, and the
             // random keys change with it.
-            { "drummer", "rock", 101, "634886651749549b" },
-            { "drummer", "funk", 102, "f16a1c2eed908d10" },
+            // N2 (marker-less loops): standalone marker-less regions no longer trigger song endings or
+            // last-half-beat truncation, so all 12 2-bar standalone T12 golden hashes moved cleanly.
+            { "drummer", "rock", 101, "15fb3c5deef6e8d8" },
+            { "drummer", "funk", 102, "503956132320099a" },
             // A3-11: the six electronic rules profiles are pinned once A3-07 adds them.
             // N7A3 (on purpose): electronic styles play no ending pickup, and N7A1 bounds the section level,
             // so the six electronic drummer hashes below moved. Rock and funk did not move.
-            { "drummer", "house", 201, "af46adbe46a00559" },
-            { "drummer", "techno", 202, "fd29cbcc48374454" },
-            { "drummer", "trap", 203, "a40d467f304a0d45" },
+            { "drummer", "house", 201, "abb462d8f1efda36" },
+            { "drummer", "techno", 202, "ed3b0541e5155477" },
+            { "drummer", "trap", 203, "b7fda129c21be589" },
             // M4: hatWithSnare multiplies snare timing residual by style.humanizeScale.
             // N3 (phrase plan, on purpose): see the rock and funk rows above.
-            { "drummer", "boombap", 204, "8025c776bd186bff" },
+            { "drummer", "boombap", 204, "6f10e869acc05fb3" },
             // W0-1 re-baseline: SP-1 (e68d0d3) claim 10, the region-end overhang clamp. DrummerGenerator drops hits
             // at the region end and caps note lengths at the region end (writeEvents also applies the 8 ms flam
             // separation, which the diff does not separate from the clamp).
-            // N2 (spec 38 section 5.2): every case is a 2-bar region that is the only region in its edit,
-            // so it holds the song end and its final bar takes the ending rules. The hashes moved for
-            // that reason only; the expected values below are the new endings.
-            { "drummer", "ukgarage", 205, "089c487a0656ca06" },
+            { "drummer", "ukgarage", 205, "2a078f1280ec3504" },
             // N3 (phrase plan, on purpose): see the rock and funk rows above.
-            { "drummer", "drumandbass", 206, "ee23e3be1a7f256d" },
-            { "bass", "rockFinger", 103, "72cab77650e2cb83" },
-            { "bass", "motownSoul", 104, "0fc2ad22ed967c81" },
-            // N6d: this 2-bar region holds the song end, and its final-bar cut no longer leaves a pitched
-            // pickup stub under 30 ms (it played as a 10 ms click). The hash moved for that reason only.
-            { "keys", "blockChords", 105, "7f78c61587fda637" },
-            { "keys", "rhodesGroove", 106, "358f19a64fabf824" },
+            { "drummer", "drumandbass", 206, "54bd3f112db3c400" },
+            { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
+            { "bass", "motownSoul", 104, "28099aeeff95a002" },
+            { "keys", "blockChords", 105, "1b10be508d27be2a" },
+            { "keys", "rhodesGroove", 106, "687441186116c285" },
         };
 
         for (const auto& golden : cases) {

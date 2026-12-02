@@ -4,7 +4,9 @@
 #include "engine/BandContext.h"
 #include "engine/BassGenerator.h"
 #include "engine/CommandService.h"
+#include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
+#include "engine/GrooveLibrary.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/GuitarGenerator.h"
 #include "engine/HornsGenerator.h"
@@ -1382,7 +1384,7 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
         CommandService service(session);
         const auto dTrk = vget(service.execute("track.create", objectOf({ { "name", "R5 Drums" }, { "kind", "midi" } })).readback, "trackId").toString();
         const auto bTrk = vget(service.execute("track.create", objectOf({ { "name", "R5 Bass" }, { "kind", "midi" } })).readback, "trackId").toString();
-        service.execute("player.insertDrummer", objectOf({ { "trackId", dTrk }, { "bar", 1 }, { "bars", 4 }, { "instrument", "keep" } }));
+        service.execute("player.insertDrummer", objectOf({ { "trackId", dTrk }, { "bar", 1 }, { "bars", 4 } }));
         const auto bIns = service.execute("player.insertBass", objectOf({ { "trackId", bTrk }, { "bar", 1 }, { "bars", 4 }, { "instrument", "keep" },
                                                                           { "params", objectOf({ { "seed", 1234 }, { "complexity", 0.62 } }) } }));
         const auto clipId = vget(bIns.readback, "clipId").toString();
@@ -1421,6 +1423,89 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
         tempDir.deleteRecursively();
         check("Sfz_R4_RtDeadAndReleaseKeyOpcodeSupport validates release_key and rt_dead=on SFZ banks",
               hasRegions);
+    }
+
+    // 39. Regression: Marker-less loop keeps full final bar instead of truncating to a beat-1 song ending.
+    {
+        auto countLastBarTailNotes = [] (AudioSession& s, const juce::String& clipId, double tailStart, double tailEnd) {
+            int count = 0;
+            for (auto* t : tracktion::getAudioTracks(s.getEdit())) {
+                for (auto* c : t->getClips()) {
+                    if (c->itemID.toString() != clipId)
+                        continue;
+                    if (auto* mc = dynamic_cast<tracktion::MidiClip*>(c)) {
+                        for (auto* n : mc->getSequence().getNotes()) {
+                            const double b = n->getStartBeat().inBeats();
+                            if (n->getNoteNumber() != 4 && b >= tailStart && b < tailEnd)
+                                ++count;
+                        }
+                    }
+                }
+            }
+            return count;
+        };
+
+        AudioSession clean4;
+        CommandService svc4(clean4);
+        const auto dTrk4 = vget(svc4.execute("track.create", objectOf({ { "name", "Loop Drums 4" }, { "kind", "midi" } })).readback, "trackId").toString();
+        const auto res4 = svc4.execute("player.insertDrummer", objectOf({
+            { "trackId", dTrk4 }, { "bar", 1 }, { "bars", 4 },
+            { "params", objectOf({ { "style", "rock" }, { "fills", 0.0 } }) }
+        }));
+        const auto clipId4 = vget(res4.readback, "clipId").toString();
+        const int bar4TailNotes = countLastBarTailNotes(clean4, clipId4, 14.0, 16.0);
+
+        AudioSession clean6;
+        CommandService svc6(clean6);
+        const auto dTrk6 = vget(svc6.execute("track.create", objectOf({ { "name", "Loop Drums 6" }, { "kind", "midi" } })).readback, "trackId").toString();
+        const auto res6 = svc6.execute("player.insertDrummer", objectOf({
+            { "trackId", dTrk6 }, { "bar", 1 }, { "bars", 6 },
+            { "params", objectOf({ { "style", "rock" } }) }
+        }));
+        const auto clipId6 = vget(res6.readback, "clipId").toString();
+        const int bar6TailNotes = countLastBarTailNotes(clean6, clipId6, 22.0, 24.0);
+
+        check("Komites_LoopWithoutMarkersPlaysFullLastBar plays notes in final bar second half without markers (bar4="
+                  + juce::String(bar4TailNotes) + ", bar6=" + juce::String(bar6TailNotes) + ")",
+              res4.status == "applied_verified" && bar4TailNotes >= 2
+                  && res6.status == "applied_verified" && bar6TailNotes >= 2);
+    }
+
+    // 40. Regression: Turning Ride off while Hi-Hat is active reroutes timekeeper hits to Hi-Hat.
+    {
+        auto ctx = exemplaContext(4, 1.0, 4, 120.0);
+        DrummerRequest req;
+        req.style = "deathMetal"; // heavy ride timekeeper in Exempla/rules
+        req.bars = 4;
+        req.fills = 0.0;
+        req.pieceMask = 0xffffffffu & ~((1u << static_cast<unsigned int>(DrumPiece::ride))
+                                        | (1u << static_cast<unsigned int>(DrumPiece::rideBell)));
+        const auto notes = DrummerGenerator::generate(req, ctx);
+        int rides = 0, hats = 0;
+        for (const auto& n : notes) {
+            if (isRide(n)) ++rides;
+            if (n.pitch == 42 || n.pitch == 46) ++hats;
+        }
+        bool engineOk = true;
+        if (GrooveLibrary::shared().isLoaded()) {
+            DrummerRequest gReq;
+            gReq.style = "rock";
+            gReq.bars = 4;
+            gReq.fills = 0.0;
+            gReq.pieceMask = req.pieceMask;
+            DrumGrooveOptions opts;
+            opts.drummer = 9;
+            const auto engNotes = DrumGrooveEngine::generate(gReq, ctx, GrooveLibrary::shared(), opts);
+            int engRides = 0, engHats = 0;
+            for (const auto& n : engNotes) {
+                if (isRide(n)) ++engRides;
+                if (n.pitch == 42 || n.pitch == 46) ++engHats;
+            }
+            engineOk = (engRides == 0 && engHats > 0);
+        }
+        check("Komites_DrummerRideOffReroutesToHiHat reroutes ride timekeeper to hi-hat when Ride is off (rides="
+                  + juce::String(rides) + ", hats=" + juce::String(hats) + ")",
+              rides == 0 && hats > 0 && engineOk);
     }
 }
 

@@ -488,8 +488,9 @@ std::vector<PlayerEvent> apply (const juce::String& type, const juce::String& st
     if (context.holdsSongEnd && bar > 0.0 && length >= bar - kEps)
         endSong (type, style, context, events);
 
-    // A region with no region after it on its track never starts a note in its last half beat.
-    if (! context.regionHasFollower)
+    // An arranged song region with no region after it on its track never starts a note in its last half beat.
+    // Marker-less standalone loops keep playing all the way through the bar line.
+    if (! context.regionHasFollower && (context.holdsSongEnd || ! context.sections.empty()))
         removeWhere (events, [length] (const PlayerEvent& e) {
             return e.isNote() && e.startBeats >= length - kHalfBeat - kEps && e.startBeats < length - kEps;
         });

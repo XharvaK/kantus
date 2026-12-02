@@ -435,13 +435,9 @@ void testFourFourGoldens (const CheckFn& check)
         // that start together in a different order than the Linux build, with identical notes, so
         // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
         // behaviour change: only the text being hashed changed.
-        // N2 (spec 38 section 5.2): this region is the only region in its edit, so it holds the song end and
-        // its final bar takes the ending (a beat 1 kick and crash, a fill into it). The golden moved from
-        // bbf473dd69f1f79f for that reason only.
-        // N3b: anchor bars now replay their section's bar template and varied bars change 1 to 3 steps (spec 48
-        // 0.2 and 0.3), so this note list moved from b67c76d457d96dac to 948b038115a88cd3 on purpose. The
-        // byte identical pin above no longer holds for the 4/4 corpus drums.
-        const bool drummerMatches = hash == "948b038115a88cd3";
+        // Marker-less standalone loops no longer trigger song endings or last-half-beat truncation,
+        // so bar 4 keeps playing its full groove. The golden moved from 948b038115a88cd3 on purpose.
+        const bool drummerMatches = hash == "3c7bb1e30ac3fecd";
         check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")"
                    + (drummerMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                drummerMatches);
@@ -489,9 +485,8 @@ void testFourFourGoldens (const CheckFn& check)
         // that start together in a different order than the Linux build, with identical notes, so
         // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
         // behaviour change: only the text being hashed changed.
-        // N2: the same song-end ending as the W1-X8 drummer golden above, so the same new value.
-        // N3b: the same bar template move as the W1-X8 golden above, so the same new value.
-        const bool calibratedMatches = hash == "948b038115a88cd3";
+        // Marker-less standalone loop no longer triggers song endings or last-half-beat truncation.
+        const bool calibratedMatches = hash == "3c7bb1e30ac3fecd";
         check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")"
                    + (calibratedMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                calibratedMatches);
@@ -516,13 +511,9 @@ void testFourFourGoldens (const CheckFn& check)
         // W1-FIX2: the hash now rounds start and length to whole ticks (960 per beat), so it is
         // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
         // are the same, only the text being hashed changed. The old value was c6793a4dbe56c40b.
-        // N2 (spec 38 section 5.2): the only region in its edit, so its final bar takes the bass ending
-        // (the beat 1 note held to the bar end and an approach into it). The golden moved from
-        // 165114c71a6e3a8e for that reason only.
-        // N4 (figure memory, on purpose): the bar that returns to the chord it had in this 4-bar region replays
-        // the notes of its earlier same-chord bar, so the golden moved from ef665bd24c16462e for that reason only.
+        // Marker-less standalone loop no longer triggers song endings or last-half-beat truncation.
         check ("W1-X8 4/4 Bass note list keeps its golden (actual " + hash + ")",
-               hash == "465c8e7689fe33fc");
+               hash == "2dd1ad8ad54403bb");
     }
 }
 

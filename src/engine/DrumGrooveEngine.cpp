@@ -2754,41 +2754,68 @@ public:
     /** Final notes: articulation, lengths, CC4 hi-hat openness, sorted like the drummer generator. */
     std::vector<DrumNote> finish() const
     {
-        std::vector<const Hit*> live;
+        const bool rideAllowed = pieceAllowed (GroovePiece::ride);
+        const bool hatClosedAllowed = pieceAllowed (GroovePiece::hatClosed);
+        const bool hatOpenAllowed = pieceAllowed (GroovePiece::hatOpen);
+        const bool hatAllowed = hatClosedAllowed || hatOpenAllowed;
+
+        std::vector<Hit> resolved;
+        resolved.reserve (hits.size());
 
         for (const auto& hit : hits)
-            if (! hit.dead && pieceAllowed (hit.piece))
-                live.push_back (&hit);
+        {
+            if (hit.dead)
+                continue;
+
+            Hit copy = hit;
+            if ((copy.piece == GroovePiece::ride || copy.piece == GroovePiece::rideBell)
+                && ! rideAllowed && hatAllowed)
+            {
+                const bool wantOpen = (hit.piece == GroovePiece::rideBell && hatOpenAllowed && request.hatOpenness >= 0.45)
+                                      || ! hatClosedAllowed;
+                copy.piece = wantOpen ? GroovePiece::hatOpen : GroovePiece::hatClosed;
+                copy.openness = wantOpen ? 96 : 0;
+            }
+            else if ((copy.piece == GroovePiece::hatClosed || copy.piece == GroovePiece::hatOpen)
+                     && ! hatAllowed && rideAllowed)
+            {
+                copy.piece = GroovePiece::ride;
+                copy.openness = 0;
+            }
+
+            if (pieceAllowed (copy.piece))
+                resolved.push_back (copy);
+        }
 
         std::vector<double> hatBeats;
 
-        for (const auto* hit : live)
-            if (isHatPiece (hit->piece))
-                hatBeats.push_back (hit->beat);
+        for (const auto& hit : resolved)
+            if (isHatPiece (hit.piece))
+                hatBeats.push_back (hit.beat);
 
         std::sort (hatBeats.begin(), hatBeats.end());
 
         std::vector<DrumNote> notes;
         std::vector<std::pair<double, int>> hatOpenness;
 
-        for (const auto* hit : live)
+        for (const auto& hit : resolved)
         {
-            if (hit->beat >= context.regionLengthBeats - 0.01)
+            if (hit.beat >= context.regionLengthBeats - 0.01)
                 continue;
 
             DrumNote note;
-            note.pitch = pitchForPiece (hit->piece);
-            note.startBeats = hit->beat;
-            note.velocity = juce::jlimit (1, 127, hit->velocity);
+            note.pitch = pitchForPiece (hit.piece);
+            note.startBeats = hit.beat;
+            note.velocity = juce::jlimit (1, 127, hit.velocity);
             note.channel = kDrumChannel;
             note.muted = false;
-            note.articulation = articulationOf (*hit);
-            const double maxAvail = juce::jmax (0.01, context.regionLengthBeats - hit->beat);
-            note.lengthBeats = juce::jmin (maxAvail, lengthOf (*hit, note.articulation, hatBeats));
+            note.articulation = articulationOf (hit);
+            const double maxAvail = juce::jmax (0.01, context.regionLengthBeats - hit.beat);
+            note.lengthBeats = juce::jmin (maxAvail, lengthOf (hit, note.articulation, hatBeats));
             notes.push_back (note);
 
-            if (hit->piece == GroovePiece::hatClosed || hit->piece == GroovePiece::hatOpen)
-                hatOpenness.emplace_back (hit->beat, hit->openness);
+            if (hit.piece == GroovePiece::hatClosed || hit.piece == GroovePiece::hatOpen)
+                hatOpenness.emplace_back (hit.beat, hit.openness);
         }
 
         std::sort (hatOpenness.begin(), hatOpenness.end());

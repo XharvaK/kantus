@@ -870,8 +870,8 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
     // Band membership, the previous region on this track, and the follow source.
     const te::Track* selfTrack = options.self != nullptr ? options.self->getTrack() : nullptr;
 
-    // N2: the song end, and whether a clip on this track starts where the region ends. The song end is the
-    // end of the last marker when the edit has one, else the end of the latest Session Player region.
+    // N2: the song end, and whether a clip on this track starts where the region ends. Only explicit
+    // arrangement markers define the song end; marker-less edits are standalone loops and never trigger song endings.
     {
         double songEnd = -1.0;
         const auto markers = MarkerController::getMarkers (edit);
@@ -888,13 +888,6 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                 songEnd = playerbeats::engineToQuarter (edit.tempoSequence, m.startBeat)
                           + playerbeats::engineSpanToQuarters (edit.tempoSequence, m.startBeat, m.lengthBeats);
         }
-
-        if (songEnd < 0.0)
-            for (auto* track : te::getAudioTracks (edit))
-                for (auto* clip : track->getClips())
-                    if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
-                        if (playerNodeOf (*midi).isValid())
-                            songEnd = juce::jmax (songEnd, clipEndBeat (*midi));
 
         context.holdsSongEnd = songEnd > 0.0 && std::abs (end - songEnd) < 0.02;
 
