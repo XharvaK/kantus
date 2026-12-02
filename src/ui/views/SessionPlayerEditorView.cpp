@@ -1997,8 +1997,8 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
         if (slot.knob != nullptr)
             requestParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
                                                        : juce::var(slot.knob->getValue()), true));
-        flushPendingChanges();
         dragGestureActive = false;
+        flushPendingChanges();
         dragTransactionOpened = false;
     };
     addAndMakeVisible(*slot.knob);
@@ -2718,6 +2718,8 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
 void SessionPlayerEditorView::setActiveTab(int tabIndex)
 {
     activeTab = (tabIndex == 1) ? 1 : 0;
+    if (activeTab != 0)
+        patternsOpen = false;
     for (std::size_t i = 0; i < tabButtons.size(); ++i)
         stylePillButton(tabButtons[i], laf, static_cast<int>(i) == activeTab);
     updateComponentVisibility();
@@ -2808,6 +2810,7 @@ void SessionPlayerEditorView::updateComponentVisibility()
     if (preview != nullptr)
         preview->setVisible(false);
     galaxyToggle.setVisible(isMain);
+    patternsButton.setVisible(isMain && playerType == "drummer");
     drummerLabel.setVisible(isMain && playerType == "drummer");
     drummerBox.setVisible(isMain && playerType == "drummer");
     description.setVisible(false);
@@ -2883,21 +2886,23 @@ void SessionPlayerEditorView::refreshFromClip()
     whyFullText = propertyOf(PlayerController::explain(*clip), "text").toString();
     updateWhyText();
 
-    followStatusFullText = "Not following";
-    if (const auto follow = PlayerController::resolvedFollowTrack(*clip); follow.isValid()) {
-        juce::String name = follow.toString();
-        if (auto* track = te::findTrackForID(clip->edit, follow))
-            name = track->getName();
+    if (! dragGestureActive) {
+        followStatusFullText = "Not following";
+        if (const auto follow = PlayerController::resolvedFollowTrack(*clip); follow.isValid()) {
+            juce::String name = follow.toString();
+            if (auto* track = te::findTrackForID(clip->edit, follow))
+                name = track->getName();
 
-        const double strength = static_cast<double>(propertyOf(recipe, "followStrength"));
-        const double alignment = static_cast<double>(
-            propertyOf(PlayerController::inspect(*clip), "followAlignment"));
+            const double strength = static_cast<double>(propertyOf(recipe, "followStrength"));
+            const double alignment = static_cast<double>(
+                propertyOf(PlayerController::inspect(*clip), "followAlignment"));
 
-        followStatusFullText = "Following " + name + ", lock "
-                               + juce::String(juce::roundToInt(strength * 100.0)) + "%, alignment "
-                               + juce::String(juce::roundToInt(alignment * 100.0)) + "%";
+            followStatusFullText = "Following " + name + ", lock "
+                                   + juce::String(juce::roundToInt(strength * 100.0)) + "%, alignment "
+                                   + juce::String(juce::roundToInt(alignment * 100.0)) + "%";
+        }
+        updateFollowStatus();
     }
-    updateFollowStatus();
 
     const auto styleId = propertyOf(recipe, "style").toString();
     int styleIndex = -1;

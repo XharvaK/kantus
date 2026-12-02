@@ -1623,6 +1623,38 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_ExemplaStyleBrowserListsAndSelects", browserOk);
     }
 
+    // 41. Regression: Patterns button is visible only on Drummer Main tab, never on Details or other players.
+    {
+        bool patternsOk = true;
+        auto* dTrack = projects.addMidiTrack("Editor Patterns Visibility Drums");
+        auto* dClip = dTrack != nullptr ? insertPlayer(*dTrack, "drummer", 25) : nullptr;
+        if (dClip != nullptr) {
+            SessionPlayerEditorView dView(session, *dClip, laf);
+            dView.setSize(960, 420);
+            dView.setViewTabForTest(0);
+            patternsOk = patternsOk && dView.isPatternsButtonVisibleForTest();
+            dView.setViewTabForTest(1);
+            patternsOk = patternsOk && ! dView.isPatternsButtonVisibleForTest();
+        } else {
+            patternsOk = false;
+        }
+
+        auto* bTrack = projects.addMidiTrack("Editor Patterns Visibility Bass");
+        auto* bClip = bTrack != nullptr ? insertPlayer(*bTrack, "bass", 30) : nullptr;
+        if (bClip != nullptr) {
+            SessionPlayerEditorView bView(session, *bClip, laf);
+            bView.setSize(960, 420);
+            bView.setViewTabForTest(0);
+            patternsOk = patternsOk && ! bView.isPatternsButtonVisibleForTest();
+            bView.setViewTabForTest(1);
+            patternsOk = patternsOk && ! bView.isPatternsButtonVisibleForTest();
+        } else {
+            patternsOk = false;
+        }
+
+        check("PlayerEditor_PatternsButtonOnlyVisibleOnDrummerMain", patternsOk);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;

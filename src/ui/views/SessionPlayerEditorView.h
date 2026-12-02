@@ -98,6 +98,7 @@ public:
     void setPadSideForTest(int side);
     void setViewTabForTest(int tabIndex);
     int getViewTabForTest() const noexcept { return activeTab; }
+    bool isPatternsButtonVisibleForTest() const noexcept { return patternsButton.isVisible(); }
     /** Bars in the region the preview can scroll through, and the bar it starts on. */
     int getDrumPreviewBarCountForTest() const;
     int getDrumPreviewFirstBarForTest() const noexcept { return drumPreviewFirstBar; }

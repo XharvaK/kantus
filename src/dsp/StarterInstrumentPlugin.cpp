@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <map>
+#include <unordered_map>
 
 namespace kantus {
 
@@ -1307,13 +1308,105 @@ std::shared_ptr<const SfzVelocityTables> buildSfzVelocityTables(const SfzOpcodeS
     return tables;
 }
 
+/** Path of a region's sample on disk, with the control section's default_path applied. */
+static juce::String sfzNormalisedDefaultPath(const SfzControlState& control)
+{
+    if (control.defaultPath.isEmpty())
+        return {};
+
+    auto normDefault = control.defaultPath.replaceCharacter('\\', '/');
+    if (!normDefault.endsWithChar('/'))
+        normDefault += "/";
+    return normDefault;
+}
+
+static juce::File sfzRegionSampleFile(const SfzOpcodeScope& rs,
+                                      const juce::String& normDefault,
+                                      const juce::File& baseDir)
+{
+    juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
+    if (normDefault.isNotEmpty())
+        relPath = normDefault + relPath;
+    return baseDir.getChildFile(relPath);
+}
+
+static juce::String sfzFileCacheKey(const juce::File& sfzFile)
+{
+    return sfzFile.getFullPathName() + "|" + juce::String(sfzFile.getSize()) + "|"
+           + juce::String(sfzFile.getLastModificationTime().toMilliseconds());
+}
+
+static juce::CriticalSection& sfzHasSamplesCacheLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
+
+static std::map<juce::String, bool>& sfzHasSamplesCacheMap()
+{
+    static std::map<juce::String, bool> cache;
+    return cache;
+}
+
+static juce::CriticalSection& sfzKeyLayoutCacheLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
+
+static std::map<juce::String, StarterInstrumentPlugin::SfzKeyLayout>& sfzKeyLayoutCacheMap()
+{
+    static std::map<juce::String, StarterInstrumentPlugin::SfzKeyLayout> cache;
+    return cache;
+}
+
+template <typename SampleExistsFn>
+static StarterInstrumentPlugin::SfzKeyLayout computeSfzKeyLayout(const SfzControlState& control,
+                                                                 const std::vector<SfzOpcodeScope>& parsedRegions,
+                                                                 SampleExistsFn&& sampleExistsAt)
+{
+    StarterInstrumentPlugin::SfzKeyLayout layout;
+    layout.noteOffset = control.noteOffset + 12 * control.octaveOffset;
+
+    for (const auto& rs : parsedRegions) {
+        if (rs.swLow >= 0) {
+            layout.swLow = std::min(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
+            layout.swHigh = std::max(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
+            break;
+        }
+    }
+
+    for (std::size_t i = 0; i < parsedRegions.size(); ++i) {
+        const auto& rs = parsedRegions[i];
+        if (rs.releaseTrigger || !sampleExistsAt(i))
+            continue;
+
+        const int lo = std::clamp(std::min(rs.loKey, rs.hiKey), 0, 127);
+        const int hi = std::clamp(std::max(rs.loKey, rs.hiKey), 0, 127);
+        for (int k = lo; k <= hi; ++k)
+            layout.sampleKeys[static_cast<std::size_t>(k)] = true;
+
+        if (!layout.valid) {
+            layout.valid = true;
+            layout.lowKey = lo;
+            layout.highKey = hi;
+        } else {
+            layout.lowKey = std::min(layout.lowKey, lo);
+            layout.highKey = std::max(layout.highKey, hi);
+        }
+    }
+
+    return layout;
+}
+
 /** Preprocesses an SFZ file (includes, macros), then reads its control values and one opcode scope per
     region that names a sample. Returns false with `error` set when the file cannot be read. */
 static bool readSfzRegionScopes(const juce::File& sfzFile,
                                 SfzControlState& control,
                                 std::vector<SfzOpcodeScope>& parsedRegions,
                                 juce::String& error,
-                                const std::function<bool()>& shouldCancel)
+                                const std::function<bool()>& shouldCancel,
+                                bool stopAtFirstExistingSample = false)
 {
     SfzMacroTable macros;
     juce::StringArray includeStack;
@@ -1391,34 +1484,21 @@ static bool readSfzRegionScopes(const juce::File& sfzFile,
         } else if (sec.header == "region") {
             SfzOpcodeScope regionScope = groupScope;
             parseOpcodesFromText(sec.body, regionScope, control, false);
-            if (regionScope.sampleRelPath.isNotEmpty())
-                parsedRegions.push_back(std::move(regionScope));
+            if (regionScope.sampleRelPath.isNotEmpty()) {
+                if (stopAtFirstExistingSample) {
+                    const auto normDefault = sfzNormalisedDefaultPath(control);
+                    if (sfzRegionSampleFile(regionScope, normDefault, sfzFile.getParentDirectory()).existsAsFile()) {
+                        parsedRegions.push_back(std::move(regionScope));
+                        return true;
+                    }
+                } else {
+                    parsedRegions.push_back(std::move(regionScope));
+                }
+            }
         }
     }
 
     return true;
-}
-
-/** Path of a region's sample on disk, with the control section's default_path applied. */
-static juce::String sfzNormalisedDefaultPath(const SfzControlState& control)
-{
-    if (control.defaultPath.isEmpty())
-        return {};
-
-    auto normDefault = control.defaultPath.replaceCharacter('\\', '/');
-    if (!normDefault.endsWithChar('/'))
-        normDefault += "/";
-    return normDefault;
-}
-
-static juce::File sfzRegionSampleFile(const SfzOpcodeScope& rs,
-                                      const juce::String& normDefault,
-                                      const juce::File& baseDir)
-{
-    juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
-    if (normDefault.isNotEmpty())
-        relPath = normDefault + relPath;
-    return baseDir.getChildFile(relPath);
 }
 
 bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
@@ -1426,17 +1506,11 @@ bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
     if (!sfzFile.existsAsFile())
         return false;
 
-    // The answer is cached per file version: the check runs on the message thread before every
-    // uncached load, and a large kit takes seconds to parse, so repeated loads (a jam, a pack, a
-    // session reload) must not parse it again. The key holds the path, size and modification time.
-    static juce::CriticalSection cacheLock;
-    static std::map<juce::String, bool> cache;
-    const juce::String key = sfzFile.getFullPathName() + "|" + juce::String(sfzFile.getSize()) + "|"
-                             + juce::String(sfzFile.getLastModificationTime().toMilliseconds());
+    const juce::String key = sfzFileCacheKey(sfzFile);
     {
-        const juce::ScopedLock lock(cacheLock);
-        const auto found = cache.find(key);
-        if (found != cache.end())
+        const juce::ScopedLock lock(sfzHasSamplesCacheLock());
+        const auto& cache = sfzHasSamplesCacheMap();
+        if (const auto found = cache.find(key); found != cache.end())
             return found->second;
     }
 
@@ -1444,7 +1518,7 @@ bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
     SfzControlState control;
     std::vector<SfzOpcodeScope> parsedRegions;
     juce::String error;
-    if (readSfzRegionScopes(sfzFile, control, parsedRegions, error, {})) {
+    if (readSfzRegionScopes(sfzFile, control, parsedRegions, error, {}, true)) {
         const auto normDefault = sfzNormalisedDefaultPath(control);
         const auto baseDir = sfzFile.getParentDirectory();
         for (const auto& rs : parsedRegions) {
@@ -1455,8 +1529,8 @@ bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
         }
     }
 
-    const juce::ScopedLock lock(cacheLock);
-    cache[key] = hasSample;
+    const juce::ScopedLock lock(sfzHasSamplesCacheLock());
+    sfzHasSamplesCacheMap()[key] = hasSample;
     return hasSample;
 }
 
@@ -1465,16 +1539,12 @@ StarterInstrumentPlugin::SfzKeyLayout StarterInstrumentPlugin::sfzFileKeyLayout(
     if (!sfzFile.existsAsFile())
         return {};
 
-    // Cached per file version, like sfzFileHasSampleRegions, so a player that asks on every
-    // regenerate never parses a large kit twice.
-    static juce::CriticalSection layoutCacheLock;
-    static std::map<juce::String, SfzKeyLayout> layoutCache;
-    const juce::String key = sfzFile.getFullPathName() + "|" + juce::String(sfzFile.getSize()) + "|"
-                             + juce::String(sfzFile.getLastModificationTime().toMilliseconds());
+    // Cached per file version, so repeated player regenerations and knob drags never re-parse or stat files.
+    const juce::String key = sfzFileCacheKey(sfzFile);
     {
-        const juce::ScopedLock lock(layoutCacheLock);
-        const auto found = layoutCache.find(key);
-        if (found != layoutCache.end())
+        const juce::ScopedLock lock(sfzKeyLayoutCacheLock());
+        const auto& layoutCache = sfzKeyLayoutCacheMap();
+        if (const auto found = layoutCache.find(key); found != layoutCache.end())
             return found->second;
     }
 
@@ -1483,42 +1553,22 @@ StarterInstrumentPlugin::SfzKeyLayout StarterInstrumentPlugin::sfzFileKeyLayout(
     std::vector<SfzOpcodeScope> parsedRegions;
     juce::String error;
     if (readSfzRegionScopes(sfzFile, control, parsedRegions, error, {})) {
-        layout.noteOffset = control.noteOffset + 12 * control.octaveOffset;
-
-        // The keyswitch range is the first region's, as decodeSfzBank reads it.
-        for (const auto& rs : parsedRegions) {
-            if (rs.swLow >= 0) {
-                layout.swLow = std::min(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
-                layout.swHigh = std::max(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
-                break;
-            }
-        }
-
         const auto normDefault = sfzNormalisedDefaultPath(control);
         const auto baseDir = sfzFile.getParentDirectory();
-        for (const auto& rs : parsedRegions) {
-            // A release trigger region never sounds on a note on, so it does not count as a sample key.
-            if (rs.releaseTrigger || !sfzRegionSampleFile(rs, normDefault, baseDir).existsAsFile())
-                continue;
-
-            const int lo = std::clamp(std::min(rs.loKey, rs.hiKey), 0, 127);
-            const int hi = std::clamp(std::max(rs.loKey, rs.hiKey), 0, 127);
-            for (int k = lo; k <= hi; ++k)
-                layout.sampleKeys[static_cast<std::size_t>(k)] = true;
-
-            if (!layout.valid) {
-                layout.valid = true;
-                layout.lowKey = lo;
-                layout.highKey = hi;
-            } else {
-                layout.lowKey = std::min(layout.lowKey, lo);
-                layout.highKey = std::max(layout.highKey, hi);
-            }
-        }
+        std::unordered_map<std::string, bool> existsCache;
+        existsCache.reserve(parsedRegions.size());
+        layout = computeSfzKeyLayout(control, parsedRegions, [&] (std::size_t idx) {
+            const auto samplePath = sfzRegionSampleFile(parsedRegions[idx], normDefault, baseDir).getFullPathName().toStdString();
+            if (const auto it = existsCache.find(samplePath); it != existsCache.end())
+                return it->second;
+            const bool exists = juce::File(juce::String(samplePath)).existsAsFile();
+            existsCache.emplace(samplePath, exists);
+            return exists;
+        });
     }
 
-    const juce::ScopedLock lock(layoutCacheLock);
-    layoutCache[key] = layout;
+    const juce::ScopedLock lock(sfzKeyLayoutCacheLock());
+    sfzKeyLayoutCacheMap()[key] = layout;
     return layout;
 }
 
@@ -1799,6 +1849,23 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
 
     if (progress != nullptr)
         progress->store(0.95f, std::memory_order_release);
+
+    // Pre-populate key-layout and has-samples caches off the message thread so subsequent player edits
+    // and knob drags hit in-memory layout data with zero synchronous filesystem stats.
+    {
+        const juce::String cacheKey = sfzFileCacheKey(sfzFile);
+        auto precomputedLayout = computeSfzKeyLayout(control, parsedRegions, [&] (std::size_t idx) {
+            return ! regionSampleKeys[idx].isEmpty();
+        });
+        {
+            const juce::ScopedLock lock(sfzHasSamplesCacheLock());
+            sfzHasSamplesCacheMap()[cacheKey] = true;
+        }
+        {
+            const juce::ScopedLock lock(sfzKeyLayoutCacheLock());
+            sfzKeyLayoutCacheMap()[cacheKey] = std::move(precomputedLayout);
+        }
+    }
 
     outBank = std::move(newBank);
     return true;

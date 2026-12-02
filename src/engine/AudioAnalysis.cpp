@@ -71,6 +71,18 @@ struct SignalAnalyzer::Impl {
 
         bandPower.fill(0.0);
         bandEdges = makeBandEdges();
+        binToBand.fill(-1);
+        const double binHz = sampleRate / static_cast<double>(kSpectrumFftSize);
+        for (int i = 1; i < kSpectrumFftSize / 2; ++i) {
+            const double hz = binHz * static_cast<double>(i);
+            for (int band = 0; band < kNumSpectrumBands; ++band) {
+                const auto [lo, hi] = bandEdges[static_cast<std::size_t>(band)];
+                if ((hz >= lo && hz < hi) || (band == kNumSpectrumBands - 1 && hz >= hi)) {
+                    binToBand[static_cast<std::size_t>(i)] = band;
+                    break;
+                }
+            }
+        }
     }
 
     ~Impl()
@@ -127,26 +139,17 @@ struct SignalAnalyzer::Impl {
 
     void accumulateBands()
     {
-        const double binHz = sampleRate / static_cast<double>(kSpectrumFftSize);
         const double normalisation = 16.0 / (static_cast<double>(kSpectrumFftSize)
                                              * static_cast<double>(kSpectrumFftSize));
 
         for (int i = 1; i < kSpectrumFftSize / 2; ++i) {
-            const double hz = binHz * static_cast<double>(i);
-            const double magnitude = fftBuffer[static_cast<size_t>(i)];
-            const double power = magnitude * magnitude * normalisation;
-            if (power <= 0.0)
+            const int band = binToBand[static_cast<std::size_t>(i)];
+            if (band < 0)
                 continue;
-
-            for (int band = 0; band < kNumSpectrumBands; ++band) {
-                const auto [lo, hi] = bandEdges[static_cast<size_t>(band)];
-                if (hz >= lo && hz < hi) {
-                    bandPower[static_cast<size_t>(band)] += power;
-                    break;
-                }
-                if (band == kNumSpectrumBands - 1 && hz >= hi)
-                    bandPower[static_cast<size_t>(band)] += power;
-            }
+            const double magnitude = fftBuffer[static_cast<std::size_t>(i)];
+            const double power = magnitude * magnitude * normalisation;
+            if (power > 0.0)
+                bandPower[static_cast<std::size_t>(band)] += power;
         }
     }
 
@@ -180,6 +183,7 @@ struct SignalAnalyzer::Impl {
     std::vector<float> fftBuffer;
     std::vector<float> window;
     std::array<std::pair<double, double>, kNumSpectrumBands> bandEdges {};
+    std::array<int, static_cast<std::size_t>(kSpectrumFftSize / 2)> binToBand {};
     std::array<double, kNumSpectrumBands> bandPower {};
     int spectrumFill = 0;
     int samplesInFftWindow = 0;
@@ -264,25 +268,19 @@ void SignalAnalyzer::processBlock(const float* const* channels, int numChannelsI
                                  static_cast<size_t>(numSamples));
     }
 
-    if (impl->monoState != nullptr) {
-        if (static_cast<int>(impl->monoScratch.size()) < numSamples)
-            impl->monoScratch.resize(static_cast<size_t>(numSamples), 0.0f);
-        for (int i = 0; i < numSamples; ++i) {
-            const float l = channels[0] != nullptr ? channels[0][i] : 0.0f;
-            const float r = usedChannels > 1 && channels[1] != nullptr ? channels[1][i] : l;
-            impl->monoScratch[static_cast<size_t>(i)] = 0.5f * (l + r);
-        }
-        ebur128_add_frames_float(impl->monoState, impl->monoScratch.data(),
-                                 static_cast<size_t>(numSamples));
-    }
-
-    if (impl->monoScratch.size() < static_cast<size_t>(numSamples))
+    if (static_cast<int>(impl->monoScratch.size()) < numSamples)
         impl->monoScratch.resize(static_cast<size_t>(numSamples), 0.0f);
     for (int i = 0; i < numSamples; ++i) {
         const float l = channels[0] != nullptr ? channels[0][i] : 0.0f;
         const float r = usedChannels > 1 && channels[1] != nullptr ? channels[1][i] : l;
         impl->monoScratch[static_cast<size_t>(i)] = 0.5f * (l + r);
     }
+
+    if (impl->monoState != nullptr) {
+        ebur128_add_frames_float(impl->monoState, impl->monoScratch.data(),
+                                 static_cast<size_t>(numSamples));
+    }
+
     impl->processSpectrum(impl->monoScratch.data(), numSamples);
 
     impl->frames += numSamples;

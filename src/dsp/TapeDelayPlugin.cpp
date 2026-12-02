@@ -343,6 +343,7 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float envelopeAttack = 1.0f - std::exp(-1.0f / static_cast<float>(0.004 * audioSampleRate));
     const float envelopeRelease = 1.0f - std::exp(-1.0f / static_cast<float>(0.180 * audioSampleRate));
     const float duckSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(0.030 * audioSampleRate));
+    const bool hasWow = wowDepth > 1.0e-6f;
 
     float* left = buffer.getWritePointer(0, startSample);
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
@@ -355,24 +356,28 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         smoothedDelaySamples += smoothingCoeff * (target - smoothedDelaySamples);
 
-        // Wow and flutter: two low frequency oscillators per channel.
+        // Wow and flutter: two low frequency oscillators per channel (skipped when wowDepth is zero).
         auto& stateL = channelState[0];
         auto& stateR = channelState[1];
 
-        stateL.wowPhase += wowIncrement;
-        stateL.flutterPhase += flutterIncrement;
-        stateR.wowPhase += wowIncrement;
-        stateR.flutterPhase += flutterIncrement;
+        float wowL = 0.0f;
+        float wowR = 0.0f;
+        if (hasWow) {
+            stateL.wowPhase += wowIncrement;
+            stateL.flutterPhase += flutterIncrement;
+            stateR.wowPhase += wowIncrement;
+            stateR.flutterPhase += flutterIncrement;
 
-        if (stateL.wowPhase > kTwoPi) stateL.wowPhase -= kTwoPi;
-        if (stateR.wowPhase > kTwoPi) stateR.wowPhase -= kTwoPi;
-        if (stateL.flutterPhase > kTwoPi) stateL.flutterPhase -= kTwoPi;
-        if (stateR.flutterPhase > kTwoPi) stateR.flutterPhase -= kTwoPi;
+            if (stateL.wowPhase > kTwoPi) stateL.wowPhase -= kTwoPi;
+            if (stateR.wowPhase > kTwoPi) stateR.wowPhase -= kTwoPi;
+            if (stateL.flutterPhase > kTwoPi) stateL.flutterPhase -= kTwoPi;
+            if (stateR.flutterPhase > kTwoPi) stateR.flutterPhase -= kTwoPi;
 
-        const float wowL = std::sin(stateL.wowPhase) * wowDepth
-                           + std::sin(stateL.flutterPhase) * wowDepth * 0.22f;
-        const float wowR = std::sin(stateR.wowPhase + 1.9f) * wowDepth
-                           + std::sin(stateR.flutterPhase + 0.7f) * wowDepth * 0.22f;
+            wowL = std::sin(stateL.wowPhase) * wowDepth
+                   + std::sin(stateL.flutterPhase) * wowDepth * 0.22f;
+            wowR = std::sin(stateR.wowPhase + 1.9f) * wowDepth
+                   + std::sin(stateR.flutterPhase + 0.7f) * wowDepth * 0.22f;
+        }
 
         const float wetL = readDelay(delayLine[0], smoothedDelaySamples + wowL);
         const float wetR = readDelay(delayLine[1], smoothedDelaySamples + wowR);

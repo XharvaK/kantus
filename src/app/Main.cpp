@@ -10,6 +10,8 @@
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/CapabilityExporter.h"
+#include "engine/ExemplaLibrary.h"
+#include "engine/GrooveLibrary.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MelodyneSupport.h"
 #include "engine/PluginHostManager.h"
@@ -127,6 +129,7 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <thread>
 #include <vector>
 
 #if JUCE_WINDOWS
@@ -1686,10 +1689,20 @@ public:
 
         if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent()))
             content->setLoopbackServer(loopbackServer.get());
+
+        // Prewarm heavy read-only Komites catalogs off the message thread after window startup so
+        // creating the first Drummer/Bass player never hitches the UI thread.
+        prewarmThread = std::thread([] {
+            (void) kantus::ExemplaLibrary::shared();
+            (void) kantus::GrooveLibrary::shared();
+        });
     }
 
     void shutdown() override
     {
+        if (prewarmThread.joinable())
+            prewarmThread.join();
+
         if (loopbackServer != nullptr)
             loopbackServer->stop();
 
@@ -1769,6 +1782,7 @@ public:
     };
 
 private:
+    std::thread prewarmThread;
     std::unique_ptr<kantus::AudioSession> session;
     std::unique_ptr<kantus::LoopbackServer> loopbackServer;
     std::unique_ptr<MainWindow> mainWindow;

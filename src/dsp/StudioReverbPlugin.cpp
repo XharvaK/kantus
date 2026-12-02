@@ -22,6 +22,23 @@ const juce::Identifier kWetId { "wetPct" };
 
 constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
+float fastSin(float phase) noexcept
+{
+    constexpr int kLutSize = 2048;
+    constexpr int kLutMask = kLutSize - 1;
+    static const auto kTable = [] {
+        std::array<float, kLutSize + 1> t {};
+        for (int i = 0; i <= kLutSize; ++i)
+            t[static_cast<std::size_t>(i)] = std::sin(kTwoPi * static_cast<float>(i) / static_cast<float>(kLutSize));
+        return t;
+    }();
+    const float norm = phase * (static_cast<float>(kLutSize) / kTwoPi);
+    const int i0 = static_cast<int>(norm) & kLutMask;
+    const float frac = norm - std::floor(norm);
+    return kTable[static_cast<std::size_t>(i0)]
+           + frac * (kTable[static_cast<std::size_t>(i0 + 1)] - kTable[static_cast<std::size_t>(i0)]);
+}
+
 /** Studio Room, Vocal Plate, Lush Concert Hall, Wood Chamber, Shimmer, IR Studio.
     IR Studio reuses the Studio Room table while no impulse response is loaded. */
 const float kBaseLineMs[StudioReverbPlugin::kNumModes][8] = {
@@ -647,14 +664,17 @@ void StudioReverbPlugin::processAlgorithmic(float* left, float* right, int numSa
         }
 
         std::array<float, kNumLines> reads {};
+        const bool hasMod = params.modDepthSamples > 1.0e-6f;
 
         for (int i = 0; i < kNumLines; ++i) {
             auto& line = lines[static_cast<std::size_t>(i)];
-            const float lfo = params.modDepthSamples * std::sin(line.lfoPhase);
-            line.lfoPhase += line.lfoIncrement;
-
-            if (line.lfoPhase > kTwoPi)
-                line.lfoPhase -= kTwoPi;
+            float lfo = 0.0f;
+            if (hasMod) {
+                lfo = params.modDepthSamples * fastSin(line.lfoPhase);
+                line.lfoPhase += line.lfoIncrement;
+                if (line.lfoPhase > kTwoPi)
+                    line.lfoPhase -= kTwoPi;
+            }
 
             float value = readInterpolated(line, line.length + lfo);
 
