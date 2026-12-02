@@ -5278,8 +5278,8 @@ void MainComponent::openNewTracksSheet()
 {
     NewTracksOptions options;
 
-    options.playerRoleNames = { "Drummer", "Bass", "Keys", "Synth", "Full Band" };
-    options.playerRoleIds = { "drummer", "bass", "keys", "synth", "section" };
+    options.playerRoleNames = { "Drummer", "Percussion", "Bass", "Keys", "Guitar", "Synth", "Strings", "Horns", "Full Band" };
+    options.playerRoleIds = { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns", "section" };
 
     auto collectPlayerStyles = [](const juce::String& role,
                                   juce::StringArray& namesOut,
@@ -5299,9 +5299,13 @@ void MainComponent::openNewTracksSheet()
     };
 
     collectPlayerStyles("drummer", options.drummerGenreNames, options.drummerGenreIds);
+    collectPlayerStyles("percussion", options.percussionGenreNames, options.percussionGenreIds);
     collectPlayerStyles("bass", options.bassGenreNames, options.bassGenreIds);
     collectPlayerStyles("keys", options.keysGenreNames, options.keysGenreIds);
+    collectPlayerStyles("guitar", options.guitarGenreNames, options.guitarGenreIds);
     collectPlayerStyles("synth", options.synthGenreNames, options.synthGenreIds);
+    collectPlayerStyles("strings", options.stringsGenreNames, options.stringsGenreIds);
+    collectPlayerStyles("horns", options.hornsGenreNames, options.hornsGenreIds);
 
     if (const auto genres = SessionPlayerJam::describeGenres();
         auto* list = genres.getArray()) {

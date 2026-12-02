@@ -1,5 +1,6 @@
 ﻿#include "ui/views/SessionPlayerEditorView.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
 #include "engine/ChordController.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
@@ -1135,6 +1136,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     addAndMakeVisible(topFollowLabel);
 
     topFollowBox.setWantsKeyboardFocus(true);
+    topFollowBox.setTextWhenNothingSelected("Follow...");
     topFollowBox.setTooltip("Lock rhythm and kick accents to any track in your Edit");
     topFollowBox.onChange = [this] {
         if (updatingTopControls)
@@ -1982,6 +1984,7 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
     slot.knob->setRange(minV, maxV, stepV);
     slot.knob->setWantsKeyboardFocus(true);
     slot.knob->setValueFormatter(fmt);
+    slot.knob->setShowValuePopup(false);
     slot.knob->onDragStart = [this] {
         dragGestureActive = true;
         dragTransactionOpened = false;
@@ -2426,17 +2429,49 @@ void SessionPlayerEditorView::requestPatterns(const juce::var& patterns)
     startTimer(20);
 }
 
+bool SessionPlayerEditorView::isTrackBankLoading() const
+{
+    auto* clip = resolveClip();
+    if (clip == nullptr)
+        return false;
+
+    if (auto* track = clip->getAudioTrack()) {
+        for (auto* plugin : track->pluginList) {
+            if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin))
+                if (starter->isSfzLoadInProgress())
+                    return true;
+        }
+    }
+    return false;
+}
+
 void SessionPlayerEditorView::timerCallback()
 {
-    if (juce::Time::getMillisecondCounterHiRes() - pendingSinceMs < 150.0)
-        return;
+    const bool nowLoading = isTrackBankLoading();
+    if (nowLoading != bankLoadingShown) {
+        bankLoadingShown = nowLoading;
+        repaint();
+    }
 
-    flushPendingChanges();
+    const bool pending = pendingPatternsDirty
+                         || (pendingParams.getDynamicObject() != nullptr
+                             && ! pendingParams.getDynamicObject()->getProperties().isEmpty());
+    if (pending) {
+        if (juce::Time::getMillisecondCounterHiRes() - pendingSinceMs >= 150.0)
+            flushPendingChanges();
+        return;
+    }
+
+    if (! bankLoadingShown)
+        stopTimer();
 }
 
 void SessionPlayerEditorView::flushPendingChanges()
 {
-    stopTimer();
+    if (! bankLoadingShown)
+        stopTimer();
+    else
+        startTimer(120);
 
     const bool hasPatterns = pendingPatternsDirty;
     auto patterns = pendingPatterns;
@@ -3015,6 +3050,9 @@ void SessionPlayerEditorView::refreshFromClip()
     }
 
     updatingTopControls = false;
+    bankLoadingShown = isTrackBankLoading();
+    if (bankLoadingShown && ! isTimerRunning())
+        startTimer(120);
     repaint();
 }
 
@@ -3432,6 +3470,26 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
         g.drawFittedText(currentChordSummary, chordStripBounds.reduced(px(norma::core::space::s8), 0),
                          juce::Justification::centredLeft, 1);
     }
+
+    if (bankLoadingShown && ! bankStatusBounds.isEmpty()) {
+        const auto pill = bankStatusBounds.toFloat();
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+        g.fillRoundedRectangle(pill, norma::core::radius::sm);
+        g.setColour(NormaLookAndFeel::colour(t.status_working));
+        g.drawRoundedRectangle(pill, norma::core::radius::sm, norma::core::border::width);
+
+        const float dotSide = norma::core::space::s6;
+        g.fillEllipse(pill.getX() + norma::core::space::s6,
+                      pill.getCentreY() - dotSide * 0.5f,
+                      dotSide, dotSide);
+
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawFittedText("Loading sample bank...",
+                         bankStatusBounds.withTrimmedLeft(px(norma::core::space::s16))
+                             .reduced(px(norma::core::space::s4), 0),
+                         juce::Justification::centredLeft, 1);
+    }
 }
 
 void SessionPlayerEditorView::updateTitleText()
@@ -3481,48 +3539,82 @@ void SessionPlayerEditorView::resized()
 
     auto area = getLocalBounds().reduced(margin, gap8);
 
-    // Top bar
+    // Top bar (responsive across narrow, compact, and wide dock widths)
     headerBounds = area.removeFromTop(rowH);
     auto hdr = headerBounds;
+    const int availW = getWidth();
+    const bool narrowHeader = availW < 820;
+    const bool compactHeader = ! narrowHeader && availW < 1060;
 
-    convert.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 2.2f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.2f), ctrlSm));
-    hdr.removeFromRight(gap6);
-    newSeed.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 1.7f)).withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));
-    hdr.removeFromRight(gap6);
+    const int convertW = px(norma::core::space::s48 * (narrowHeader ? 1.85f : (compactHeader ? 1.90f : 2.2f)));
+    const int seedW = px(norma::core::space::s48 * (narrowHeader ? 1.35f : (compactHeader ? 1.45f : 1.7f)));
+    const int tabsW = px(norma::core::space::s48 * (narrowHeader ? 1.90f : (compactHeader ? 2.10f : 2.6f)));
+    const int followBoxW = px(norma::core::space::s48 * (narrowHeader ? 2.00f : (compactHeader ? 2.10f : 2.7f)));
+    const int presetBoxW = px(norma::core::space::s48 * (narrowHeader ? 1.90f : (compactHeader ? 2.05f : 2.6f)));
+    const int metaLabelW = px(norma::core::space::s48 * 1.0f);
+    const int hdrGap = narrowHeader ? px(norma::core::space::s4) : gap6;
+    const int hdrSectionGap = narrowHeader ? px(norma::core::space::s4) : gap8;
 
-    auto tabArea = hdr.removeFromRight(px(norma::core::space::s48 * 2.6f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.6f), ctrlSm);
+    convert.setBounds(hdr.removeFromRight(convertW).withSizeKeepingCentre(convertW, ctrlSm));
+    hdr.removeFromRight(hdrGap);
+    newSeed.setBounds(hdr.removeFromRight(seedW).withSizeKeepingCentre(seedW, ctrlSm));
+    hdr.removeFromRight(hdrGap);
+
+    auto tabArea = hdr.removeFromRight(tabsW).withSizeKeepingCentre(tabsW, ctrlSm);
     tabButtons[0].setBounds(tabArea.removeFromLeft(tabArea.getWidth() / 2));
     tabButtons[1].setBounds(tabArea);
-    hdr.removeFromRight(gap8);
+    hdr.removeFromRight(hdrSectionGap);
 
-    topFollowBox.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 2.7f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.7f), ctrlSm));
-    hdr.removeFromRight(gap6 / 2);
-    topFollowLabel.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 0.9f)));
-    hdr.removeFromRight(gap8);
+    topFollowBox.setBounds(hdr.removeFromRight(followBoxW).withSizeKeepingCentre(followBoxW, ctrlSm));
+    if (narrowHeader) {
+        topFollowLabel.setVisible(false);
+        topFollowLabel.setBounds({});
+    } else {
+        topFollowLabel.setVisible(true);
+        hdr.removeFromRight(gap6 / 2);
+        topFollowLabel.setBounds(hdr.removeFromRight(metaLabelW));
+    }
+    hdr.removeFromRight(hdrSectionGap);
 
-    presetBox.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 2.6f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.6f), ctrlSm));
-    hdr.removeFromRight(gap6 / 2);
-    presetLabel.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 0.9f)));
-    hdr.removeFromRight(gap8);
+    presetBox.setBounds(hdr.removeFromRight(presetBoxW).withSizeKeepingCentre(presetBoxW, ctrlSm));
+    if (narrowHeader) {
+        presetLabel.setVisible(false);
+        presetLabel.setBounds({});
+    } else {
+        presetLabel.setVisible(true);
+        hdr.removeFromRight(gap6 / 2);
+        presetLabel.setBounds(hdr.removeFromRight(metaLabelW));
+    }
+    hdr.removeFromRight(hdrSectionGap);
 
-    const int titleW = std::min(px(norma::core::space::s48 * 3.0f), std::max(80, hdr.getWidth() / 2));
+    const int maxTitleW = px(norma::core::space::s48 * (narrowHeader ? 2.0f : (compactHeader ? 2.4f : 3.0f)));
+    const int titleW = std::min(maxTitleW, std::max(56, hdr.getWidth() / 2));
     title.setBounds(hdr.removeFromLeft(titleW));
     updateTitleText();
-    hdr.removeFromLeft(gap6);
-    styleLabel.setBounds(hdr.removeFromLeft(px(norma::core::space::s48 * 0.85f)));
-    styleBox.setBounds(hdr.withSizeKeepingCentre(std::max(60, hdr.getWidth()), ctrlSm));
+    hdr.removeFromLeft(hdrGap);
+    const int styleLabelW = px(norma::core::space::s48 * (narrowHeader ? 0.68f : 0.85f));
+    styleLabel.setBounds(hdr.removeFromLeft(styleLabelW));
+    styleBox.setBounds(hdr.withSizeKeepingCentre(std::max(52, hdr.getWidth()), ctrlSm));
 
     area.removeFromTop(gap8);
     mainBodyBounds = area;
     detailsBodyBounds = area;
 
-    // U-08: the why line is the first row of the Main tab, under the header.
-    whyLabel.setBounds(mainBodyBounds.removeFromTop(px(norma::core::font::lineHeight::xs)));
+    // U-08 / U-09: reserve right pill slot on the status rows for async sample bank loading.
+    auto statusRow1 = mainBodyBounds.removeFromTop(px(norma::core::font::lineHeight::xs));
+    mainBodyBounds.removeFromTop(px(norma::core::space::s4));
+    auto statusRow2 = mainBodyBounds.removeFromTop(px(norma::core::font::lineHeight::xs));
     mainBodyBounds.removeFromTop(px(norma::core::space::s4));
 
-    // U-09: the follow status sits beside it, one line below.
-    followStatusLabel.setBounds(mainBodyBounds.removeFromTop(px(norma::core::font::lineHeight::xs)));
-    mainBodyBounds.removeFromTop(px(norma::core::space::s4));
+    const int bankPillW = px(norma::core::space::s48 * 3.2f);
+    bankStatusBounds = juce::Rectangle<int>(statusRow1.getRight() - bankPillW,
+                                            statusRow1.getY(),
+                                            bankPillW,
+                                            statusRow2.getBottom() - statusRow1.getY())
+                           .constrainedWithin(mainBodyBounds.withY(statusRow1.getY())
+                                                  .withHeight(statusRow2.getBottom() - statusRow1.getY()));
+    whyLabel.setBounds(statusRow1.withTrimmedRight(bankLoadingShown ? (bankPillW + gap8) : 0));
+    followStatusLabel.setBounds(statusRow2.withTrimmedRight(bankLoadingShown ? (bankPillW + gap8) : 0));
 
     // U-05: the take strip spans the bottom of the Main tab.
     takeStripBounds = mainBodyBounds.removeFromBottom(ctrlSm);
@@ -3815,6 +3907,51 @@ void SessionPlayerEditorView::setPadSideForTest(int side)
 {
     if (pad != nullptr)
         pad->setBounds(pad->getX(), pad->getY(), side, side);
+}
+
+bool SessionPlayerEditorView::headerFitsBoundsForTest() const
+{
+    if (headerBounds.isEmpty())
+        return false;
+
+    std::vector<juce::Rectangle<int>> visibleBoxes;
+    for (const juce::Component* comp : { static_cast<const juce::Component*>(&title),
+                                         static_cast<const juce::Component*>(&styleLabel),
+                                         static_cast<const juce::Component*>(&styleBox),
+                                         static_cast<const juce::Component*>(&presetLabel),
+                                         static_cast<const juce::Component*>(&presetBox),
+                                         static_cast<const juce::Component*>(&topFollowLabel),
+                                         static_cast<const juce::Component*>(&topFollowBox),
+                                         static_cast<const juce::Component*>(&tabButtons[0]),
+                                         static_cast<const juce::Component*>(&tabButtons[1]),
+                                         static_cast<const juce::Component*>(&newSeed),
+                                         static_cast<const juce::Component*>(&convert) }) {
+        if (! comp->isVisible())
+            continue;
+        const auto b = comp->getBounds();
+        if (b.getWidth() <= 0 || b.getHeight() <= 0)
+            return false;
+        if (! headerBounds.contains(b))
+            return false;
+        for (const auto& prev : visibleBoxes)
+            if (prev.intersects(b))
+                return false;
+        visibleBoxes.push_back(b);
+    }
+    return ! visibleBoxes.empty();
+}
+
+bool SessionPlayerEditorView::mainKnobsSuppressValuePopupForTest() const
+{
+    int checked = 0;
+    for (const auto& slot : mainKnobs) {
+        if (slot.knob == nullptr)
+            continue;
+        ++checked;
+        if (slot.knob->showsValuePopup())
+            return false;
+    }
+    return checked > 0;
 }
 
 } // namespace kantus

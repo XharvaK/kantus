@@ -62,12 +62,20 @@ struct NewTracksOptions {
     juce::StringArray genreIds;
     juce::StringArray drummerGenreNames; // optional role-specific styles (falls back to genreNames when empty)
     juce::StringArray drummerGenreIds;
+    juce::StringArray percussionGenreNames;
+    juce::StringArray percussionGenreIds;
     juce::StringArray bassGenreNames;
     juce::StringArray bassGenreIds;
     juce::StringArray keysGenreNames;
     juce::StringArray keysGenreIds;
+    juce::StringArray guitarGenreNames;
+    juce::StringArray guitarGenreIds;
     juce::StringArray synthGenreNames;
     juce::StringArray synthGenreIds;
+    juce::StringArray stringsGenreNames;
+    juce::StringArray stringsGenreIds;
+    juce::StringArray hornsGenreNames;
+    juce::StringArray hornsGenreIds;
     juce::StringArray sectionGenreNames;
     juce::StringArray sectionGenreIds;
     juce::StringArray patchNames;        // first entry "None" or "Auto (Style Match)"

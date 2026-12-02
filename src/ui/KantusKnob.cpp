@@ -38,6 +38,13 @@ void KantusKnob::setValueFormatter(std::function<juce::String(double)> newFormat
     formatter = std::move(newFormatter);
 }
 
+void KantusKnob::setShowValuePopup(bool shouldShow) noexcept
+{
+    showValuePopupEnabled = shouldShow;
+    if (! shouldShow)
+        hideValuePopup();
+}
+
 double KantusKnob::computeDragValue(double startValue, double minValue, double maxValue,
                                     int deltaY, bool fine)
 {
@@ -148,6 +155,9 @@ juce::String KantusKnob::valueText()
 
 void KantusKnob::showValuePopup()
 {
+    if (! showValuePopupEnabled)
+        return;
+
     auto* parent = getParentComponent();
     if (parent == nullptr || valuePopup.getComponent() != nullptr)
         return;

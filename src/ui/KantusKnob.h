@@ -21,6 +21,10 @@ public:
     /** Formats the popup text; the slider's own text conversion is used when unset. */
     void setValueFormatter(std::function<juce::String(double)> formatter);
 
+    /** Disables the floating drag value popup when the host already shows a dedicated readout. */
+    void setShowValuePopup(bool shouldShow) noexcept;
+    bool showsValuePopup() const noexcept { return showValuePopupEnabled; }
+
     /** Pure drag mapping: 200 px for full travel, 1200 px with Shift. Exposed for headless tests. */
     static double computeDragValue(double startValue, double minValue, double maxValue,
                                    int deltaY, bool fine);
@@ -48,6 +52,7 @@ private:
     std::function<juce::String(double)> formatter;
     juce::Component::SafePointer<juce::Label> valuePopup;
     bool dragging = false;
+    bool showValuePopupEnabled = true;
     double dragStartValue = 0.0;
     int dragStartY = 0;
     float modulationAmount = 0.0f;

@@ -1655,6 +1655,23 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_PatternsButtonOnlyVisibleOnDrummerMain", patternsOk);
     }
 
+    // 42. Regression: responsive header prevents Follow clipping at narrow widths, and main knobs disable floating popup collision.
+    {
+        bool ok = false;
+        auto* bTrack = projects.addMidiTrack("Editor Responsive Header Bass");
+        auto* bClip = bTrack != nullptr ? insertPlayer(*bTrack, "bass", 35) : nullptr;
+        if (bClip != nullptr) {
+            SessionPlayerEditorView bView(session, *bClip, laf);
+            ok = bView.mainKnobsSuppressValuePopupForTest();
+            for (const int testWidth : { 720, 900, 1280 }) {
+                bView.setSize(testWidth, 300);
+                bView.resized();
+                ok = ok && bView.headerFitsBoundsForTest();
+            }
+        }
+        check("PlayerEditor_NarrowHeaderFitsAndKnobsDisableRedundantPopup", ok);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;

@@ -110,6 +110,10 @@ public:
     int getRegenerationCountForTest() const noexcept { return regenerationCount; }
     /** 2H-M01 test hook: the title label, so a test can assert it fits a narrow header. */
     juce::Label& getTitleLabelForTest() noexcept { return title; }
+    /** Checks that all visible header controls fit inside headerBounds without clipping or overlap. */
+    bool headerFitsBoundsForTest() const;
+    /** True when the main knobs suppress floating value popups (they already render bottom value labels). */
+    bool mainKnobsSuppressValuePopupForTest() const;
 
 private:
     enum class Kind { slider, integer, toggle, combo };
@@ -192,7 +196,11 @@ private:
     te::EditItemID clipId;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
+    bool isTrackBankLoading() const;
+
     std::function<void()> onEditChords;
+    bool bankLoadingShown = false;
+    juce::Rectangle<int> bankStatusBounds;
     juce::String playerType;
     juce::String playerDisplayName;
     bool editable = true;

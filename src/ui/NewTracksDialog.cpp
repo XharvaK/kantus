@@ -246,12 +246,6 @@ public:
             button->setRadioGroupId(groupId, juce::dontSendNotification);
             button->setWantsKeyboardFocus(true);
 
-            if (i > 0)
-                button->setConnectedEdges(juce::Button::ConnectedOnLeft);
-            if (i < labels.size() - 1)
-                button->setConnectedEdges(button->getConnectedEdgeFlags()
-                                          | juce::Button::ConnectedOnRight);
-
             button->onClick = [this, i] { select(i, true); };
             addAndMakeVisible(*button);
             buttons.push_back(std::move(button));
@@ -307,24 +301,44 @@ public:
 
         const auto font = laf.makeFont(norma::core::text::label);
         const int pad = px(norma::core::space::s16);
-        std::vector<float> minW(static_cast<std::size_t>(count), 1.0f);
-        float totalMin = 0.0f;
 
-        for (int i = 0; i < count; ++i) {
-            minW[static_cast<std::size_t>(i)] = text_fit::widthOf(font, labels[i]) + static_cast<float>(pad);
-            totalMin += minW[static_cast<std::size_t>(i)];
-        }
+        auto layoutRow = [&](int startIdx, int endIdx, int y, int h) {
+            const int n = endIdx - startIdx;
+            if (n <= 0)
+                return;
 
-        const float totalAvail = static_cast<float>(std::max(1, getWidth()));
-        float x = 0.0f;
-        for (int i = 0; i < count; ++i) {
-            const float share = (totalMin > 0.0f)
-                                    ? (totalAvail * (minW[static_cast<std::size_t>(i)] / totalMin))
-                                    : (totalAvail / static_cast<float>(count));
-            const int intX = static_cast<int>(std::lround(x));
-            const int intEnd = (i + 1 == count) ? getWidth() : static_cast<int>(std::lround(x + share));
-            buttons[static_cast<std::size_t>(i)]->setBounds(intX, 0, std::max(1, intEnd - intX), getHeight());
-            x += share;
+            std::vector<float> minW(static_cast<std::size_t>(n), 1.0f);
+            float totalMin = 0.0f;
+            for (int i = 0; i < n; ++i) {
+                minW[static_cast<std::size_t>(i)] = text_fit::widthOf(font, labels[startIdx + i])
+                                                    + static_cast<float>(pad);
+                totalMin += minW[static_cast<std::size_t>(i)];
+            }
+
+            const float totalAvail = static_cast<float>(std::max(1, getWidth()));
+            float x = 0.0f;
+            for (int i = 0; i < n; ++i) {
+                const float share = (totalMin > 0.0f)
+                                        ? (totalAvail * (minW[static_cast<std::size_t>(i)] / totalMin))
+                                        : (totalAvail / static_cast<float>(n));
+                const int intX = static_cast<int>(std::lround(x));
+                const int intEnd = (i + 1 == n) ? getWidth() : static_cast<int>(std::lround(x + share));
+                auto* btn = buttons[static_cast<std::size_t>(startIdx + i)].get();
+                btn->setConnectedEdges((i > 0 ? juce::Button::ConnectedOnLeft : 0)
+                                       | (i + 1 < n ? juce::Button::ConnectedOnRight : 0));
+                btn->setBounds(intX, y, std::max(1, intEnd - intX), h);
+                x += share;
+            }
+        };
+
+        if (count > 5) {
+            const int gapY = px(norma::core::space::s4);
+            const int rowH = std::max(1, (getHeight() - gapY) / 2);
+            const int topCount = (count + 1) / 2;
+            layoutRow(0, topCount, 0, rowH);
+            layoutRow(topCount, count, rowH + gapY, std::max(1, getHeight() - (rowH + gapY)));
+        } else {
+            layoutRow(0, count, 0, getHeight());
         }
     }
 
@@ -534,7 +548,7 @@ void NewTracksDialog::buildKindCards()
     };
 
     const CardSpec specs[kKindCardCount] = {
-        { "Komites", "Drummer, bass or keys", KantusIcon::play,
+        { "Komites", "8 players or full band", KantusIcon::play,
           &norma::kantus::DawColors::track_player },
         { "Software Instrument", "Play a patch", KantusIcon::pianoRoll,
           &norma::kantus::DawColors::track_midi },
@@ -567,21 +581,29 @@ namespace {
 
 const juce::StringArray& roleGenreNames(const NewTracksOptions& o, const juce::String& role)
 {
-    if (role == "bass" && ! o.bassGenreNames.isEmpty())       return o.bassGenreNames;
-    if (role == "keys" && ! o.keysGenreNames.isEmpty())       return o.keysGenreNames;
-    if (role == "synth" && ! o.synthGenreNames.isEmpty())     return o.synthGenreNames;
-    if (role == "section" && ! o.sectionGenreNames.isEmpty()) return o.sectionGenreNames;
-    if (role == "drummer" && ! o.drummerGenreNames.isEmpty()) return o.drummerGenreNames;
+    if (role == "percussion" && ! o.percussionGenreNames.isEmpty()) return o.percussionGenreNames;
+    if (role == "bass" && ! o.bassGenreNames.isEmpty())             return o.bassGenreNames;
+    if (role == "keys" && ! o.keysGenreNames.isEmpty())             return o.keysGenreNames;
+    if (role == "guitar" && ! o.guitarGenreNames.isEmpty())         return o.guitarGenreNames;
+    if (role == "synth" && ! o.synthGenreNames.isEmpty())           return o.synthGenreNames;
+    if (role == "strings" && ! o.stringsGenreNames.isEmpty())       return o.stringsGenreNames;
+    if (role == "horns" && ! o.hornsGenreNames.isEmpty())           return o.hornsGenreNames;
+    if (role == "section" && ! o.sectionGenreNames.isEmpty())       return o.sectionGenreNames;
+    if (role == "drummer" && ! o.drummerGenreNames.isEmpty())       return o.drummerGenreNames;
     return o.genreNames;
 }
 
 const juce::StringArray& roleGenreIds(const NewTracksOptions& o, const juce::String& role)
 {
-    if (role == "bass" && ! o.bassGenreIds.isEmpty())       return o.bassGenreIds;
-    if (role == "keys" && ! o.keysGenreIds.isEmpty())       return o.keysGenreIds;
-    if (role == "synth" && ! o.synthGenreIds.isEmpty())     return o.synthGenreIds;
-    if (role == "section" && ! o.sectionGenreIds.isEmpty()) return o.sectionGenreIds;
-    if (role == "drummer" && ! o.drummerGenreIds.isEmpty()) return o.drummerGenreIds;
+    if (role == "percussion" && ! o.percussionGenreIds.isEmpty()) return o.percussionGenreIds;
+    if (role == "bass" && ! o.bassGenreIds.isEmpty())             return o.bassGenreIds;
+    if (role == "keys" && ! o.keysGenreIds.isEmpty())             return o.keysGenreIds;
+    if (role == "guitar" && ! o.guitarGenreIds.isEmpty())         return o.guitarGenreIds;
+    if (role == "synth" && ! o.synthGenreIds.isEmpty())           return o.synthGenreIds;
+    if (role == "strings" && ! o.stringsGenreIds.isEmpty())       return o.stringsGenreIds;
+    if (role == "horns" && ! o.hornsGenreIds.isEmpty())           return o.hornsGenreIds;
+    if (role == "section" && ! o.sectionGenreIds.isEmpty())       return o.sectionGenreIds;
+    if (role == "drummer" && ! o.drummerGenreIds.isEmpty())       return o.drummerGenreIds;
     return o.genreIds;
 }
 
@@ -1133,34 +1155,49 @@ void NewTracksDialog::resized()
 
 void NewTracksDialog::layoutSessionPlayerPage(juce::Rectangle<int> area)
 {
-    RowCursor rows { area,
-                     px(norma::core::space::s48 * 2.6f),
-                     px(norma::core::space::s48 * 7.0f) };
-    const int fullRoleWidth = juce::jmax(rows.controlWidth,
-                                         area.getWidth() - rows.captionWidth - px(norma::core::space::s8));
+    const bool twoRowRoles = options.playerRoleNames.size() > 5;
+    const int captionWidth = px(norma::core::space::s48 * 2.6f);
+    const int controlWidth = px(norma::core::space::s48 * 7.0f);
+    const int fullRoleWidth = juce::jmax(controlWidth,
+                                         area.getWidth() - captionWidth - px(norma::core::space::s8));
     const int narrowControlWidth = px(norma::core::space::s20 * 13.0f);
+    const int gap = px(norma::core::space::s6);
+    const int rowH = px(twoRowRoles ? norma::core::size::controlSm : norma::core::size::controlMd);
 
-    const auto roleRow = rows.nextRow();
-    roleLabel.setBounds(rows.caption(roleRow));
-    roleSegments->setBounds(rows.control(roleRow, fullRoleWidth));
+    auto takeRow = [&area, gap](int height) {
+        auto r = area.removeFromTop(height);
+        area.removeFromTop(gap);
+        return r;
+    };
 
-    const auto styleRow = rows.nextRow();
-    styleLabel.setBounds(rows.caption(styleRow));
-    styleBox.setBounds(rows.control(styleRow, rows.controlWidth));
+    const int roleHeight = twoRowRoles
+                               ? (px(norma::core::size::controlSm) * 2 + px(norma::core::space::s4))
+                               : rowH;
+    const auto roleRow = takeRow(roleHeight);
+    roleLabel.setBounds(roleRow.withWidth(captionWidth).withHeight(px(norma::core::size::controlSm)));
+    auto roleCtrlArea = roleRow;
+    roleCtrlArea.removeFromLeft(captionWidth + px(norma::core::space::s8));
+    roleSegments->setBounds(roleCtrlArea.withWidth(fullRoleWidth));
 
-    auto lengthRow = rows.nextRow();
-    lengthLabel.setBounds(rows.caption(lengthRow));
+    const auto styleRow = takeRow(rowH);
+    styleLabel.setBounds(styleRow.withWidth(captionWidth));
+    auto styleCtrlArea = styleRow;
+    styleCtrlArea.removeFromLeft(captionWidth + px(norma::core::space::s8));
+    styleBox.setBounds(styleCtrlArea.withWidth(controlWidth));
+
+    auto lengthRow = takeRow(rowH);
+    lengthLabel.setBounds(lengthRow.withWidth(captionWidth));
     auto lengthControls = lengthRow;
-    lengthControls.removeFromLeft(rows.captionWidth);
+    lengthControls.removeFromLeft(captionWidth);
     lengthControls.removeFromLeft(px(norma::core::space::s8));
     lengthSegments->setBounds(lengthControls.removeFromLeft(narrowControlWidth));
     lengthControls.removeFromLeft(px(norma::core::space::s16));
     loopToggle.setBounds(lengthControls);
 
-    auto patchRow = rows.nextRow();
-    playerPatchLabel.setBounds(rows.caption(patchRow));
+    auto patchRow = takeRow(rowH);
+    playerPatchLabel.setBounds(patchRow.withWidth(captionWidth));
     auto patchControls = patchRow;
-    patchControls.removeFromLeft(rows.captionWidth);
+    patchControls.removeFromLeft(captionWidth);
     patchControls.removeFromLeft(px(norma::core::space::s8));
     playerPatchBox.setBounds(patchControls.removeFromLeft(narrowControlWidth));
     patchControls.removeFromLeft(px(norma::core::space::s16));

@@ -319,6 +319,29 @@ void runPhase2UiSelfTests(AudioSession& session,
 
         tempFile.deleteFile();
     }
+
+    // All 8 Komites players + Full Band select cleanly inside 640x420 NewTracksDialog.
+    {
+        NewTracksOptions opts = makePopulatedOptions();
+        opts.playerRoleNames = { "Drummer", "Percussion", "Bass", "Keys", "Guitar", "Synth", "Strings", "Horns", "Full Band" };
+        opts.playerRoleIds = { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns", "section" };
+
+        NewTracksDialog dlg(opts, laf, nullptr);
+        dlg.selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
+        dlg.setSize(640, 420);
+        dlg.resized();
+
+        bool allRolesOk = dlg.getWidth() == 640 && dlg.getHeight() == 420;
+        for (const auto& roleId : opts.playerRoleIds) {
+            allRolesOk = allRolesOk && dlg.selectPlayerRoleForTest(roleId);
+            dlg.resized();
+            const auto req = dlg.getRequestForTest();
+            allRolesOk = allRolesOk && req.playerRole == roleId
+                         && req.styleId.isNotEmpty()
+                         && dlg.isCreateEnabledForTest();
+        }
+        check("Phase2Ui_NewTracksSupportsAll8KomitesPlayersAndSection", allRolesOk);
+    }
 }
 
 } // namespace kantus::tests
