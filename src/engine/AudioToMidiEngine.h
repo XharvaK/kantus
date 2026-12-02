@@ -1,5 +1,8 @@
 #pragma once
 
+#include "engine/ChordDetector.h"
+#include "engine/HumHarmonizer.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
 
@@ -61,14 +64,18 @@ struct AudioToMidiOptions
     bool preferOnnx = true;
     bool preferDirectMl = true;
     bool extractPitchBends = true;
+    bool inferChords = true;
     bool snapToBeatGrid = false;
     double quantizeStrength = 0.0; // 0 = preserve rubato/human timing, 1 = strict 16th grid
     double minPitchHz = 50.0;
     double maxPitchHz = 1200.0;
     double minNoteMs = 65.0;
     double minConfidence = 0.38;
+    double polyOnsetThreshold = 0.42;
+    double polyFrameThreshold = 0.28;
     double bpmHint = 0.0;          // 0 = infer automatically
     int beatsPerBarHint = 4;
+    juce::String harmonyGenre = "pop";
 };
 
 struct AudioToMidiResult
@@ -82,6 +89,8 @@ struct AudioToMidiResult
     double elapsedMs = 0.0;
     double audioDurationSeconds = 0.0;
     BeatGridAnalysis beatGrid;
+    KeyEstimate keyEstimate;
+    std::vector<DetectedChord> inferredChords;
     std::vector<PitchFrame> pitchFrames;
     std::vector<TranscribedNote> notes;
 };
@@ -110,6 +119,13 @@ public:
     static std::vector<TranscribedNote> segmentMonophonicNotes(const std::vector<PitchFrame>& frames,
                                                                const std::vector<float>& mono16k,
                                                                const AudioToMidiOptions& options);
+
+    static std::vector<TranscribedNote> transcribePolyphonic(const juce::AudioBuffer<float>& buffer,
+                                                             double sampleRate,
+                                                             const AudioToMidiOptions& options,
+                                                             bool* outUsedOnnx = nullptr,
+                                                             bool* outUsedDml = nullptr,
+                                                             juce::String* outBackend = nullptr);
 
     static std::vector<TranscribedNote> transcribeDrums(const juce::AudioBuffer<float>& buffer,
                                                         double sampleRate,

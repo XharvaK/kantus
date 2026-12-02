@@ -149,6 +149,39 @@ juce::AudioBuffer<float> synthesizeSeparatedDrums(double sampleRate)
     return buf;
 }
 
+juce::AudioBuffer<float> synthesizePolyphonicChords(double chordSec, double sampleRate)
+{
+    // C major (48,60,64,67) -> Am (45,57,60,64) -> F major (53,60,65,69) -> G major (55,59,62,67)
+    const std::vector<std::vector<int>> prog {
+        { 48, 60, 64, 67 },
+        { 45, 57, 60, 64 },
+        { 53, 60, 65, 69 },
+        { 55, 59, 62, 67 }
+    };
+    const int totalSamples = static_cast<int>(std::llround(static_cast<double>(prog.size()) * chordSec * sampleRate));
+    juce::AudioBuffer<float> buf(1, totalSamples);
+    buf.clear();
+    float* dst = buf.getWritePointer(0);
+
+    for (std::size_t c = 0; c < prog.size(); ++c) {
+        const int s0 = static_cast<int>(std::llround(static_cast<double>(c) * chordSec * sampleRate));
+        const int s1 = static_cast<int>(std::llround(static_cast<double>(c + 1) * chordSec * sampleRate));
+        for (int midi : prog[c]) {
+            const double hz = 440.0 * std::pow(2.0, (static_cast<double>(midi) - 69.0) / 12.0);
+            double phase = 0.0;
+            for (int s = s0; s < std::min(s1, totalSamples); ++s) {
+                const double t = static_cast<double>(s - s0) / sampleRate;
+                const double env = std::min(1.0, t / 0.020) * std::exp(-t * 1.15);
+                const double wave = 0.24 * std::sin(phase) + 0.08 * std::sin(2.0 * phase) + 0.03 * std::sin(3.0 * phase);
+                phase += juce::MathConstants<double>::twoPi * hz / sampleRate;
+                dst[s] += static_cast<float>(wave * env);
+            }
+        }
+    }
+
+    return buf;
+}
+
 } // namespace
 
 void runAudioToMidiSelfTests(const CheckFn& check)
@@ -236,6 +269,120 @@ void runAudioToMidiSelfTests(const CheckFn& check)
             summary << juce::String(n.pitch) << " ";
         check("AudioToMidi_DrumTransientClassifierMapsKickSnareHat (pitches=" + summary.trim() + ")",
               res.ok && hitsOk);
+    }
+
+    // 6. Basic Pitch ONNX polyphonic transcription (C -> Am -> F -> G)
+    {
+        const auto polyAudio = synthesizePolyphonicChords(1.2, 48000.0);
+        AudioToMidiOptions opts;
+        opts.mode = AudioToMidiMode::polyphonic;
+        opts.preferOnnx = true;
+        opts.preferDirectMl = true;
+        opts.bpmHint = 100.0;
+
+        const auto res = AudioToMidiEngine::transcribeBuffer(polyAudio, 48000.0, opts);
+        bool hasC = false, hasAm = false, hasF = false, hasG = false;
+        juce::String chordSummary;
+        for (const auto& dc : res.inferredChords) {
+            chordSummary << dc.name << " ";
+            if (dc.rootPc == 0 && dc.quality == ChordQuality::major) hasC = true;
+            if (dc.rootPc == 9 && (dc.quality == ChordQuality::minor || dc.quality == ChordQuality::minorSeventh)) hasAm = true;
+            if (dc.rootPc == 5 && dc.quality == ChordQuality::major) hasF = true;
+            if (dc.rootPc == 7 && (dc.quality == ChordQuality::major || dc.quality == ChordQuality::dominantSeventh)) hasG = true;
+        }
+        const int chordHits = (hasC ? 1 : 0) + (hasAm ? 1 : 0) + (hasF ? 1 : 0) + (hasG ? 1 : 0);
+
+        check("AudioToMidi_BasicPitchOnnxTranscribesPolyphonicTriads (usedOnnx="
+                  + juce::String(res.usedOnnx ? "yes" : "no")
+                  + ", dml=" + juce::String(res.usedDirectMl ? "yes" : "no")
+                  + ", notes=" + juce::String(static_cast<int>(res.notes.size()))
+                  + ", chords=[" + chordSummary.trim() + "], backend=" + res.backend + ")",
+              res.ok && res.usedOnnx && res.notes.size() >= 8 && chordHits >= 3);
+    }
+
+    // 7. Native polyphonic DSP harmonic-comb fallback transcribes C major triad
+    {
+        const auto polyAudio = synthesizePolyphonicChords(1.2, 48000.0);
+        AudioToMidiOptions opts;
+        opts.mode = AudioToMidiMode::polyphonic;
+        opts.preferOnnx = false;
+
+        const auto res = AudioToMidiEngine::transcribeBuffer(polyAudio, 48000.0, opts);
+        bool hasPc0 = false, hasPc4 = false, hasPc7 = false;
+        for (const auto& n : res.notes) {
+            if (n.startSeconds < 1.1) {
+                const int pc = ((n.pitch % 12) + 12) % 12;
+                if (pc == 0) hasPc0 = true;
+                if (pc == 4) hasPc4 = true;
+                if (pc == 7) hasPc7 = true;
+            }
+        }
+        check("AudioToMidi_PolyphonicDspFallbackTranscribesTriad (notes="
+                  + juce::String(static_cast<int>(res.notes.size())) + ")",
+              res.ok && ! res.usedOnnx && hasPc0 && hasPc4 && hasPc7);
+    }
+
+    // 8. HumHarmonizer detects C Major and emits non-empty diatonic chords
+    {
+        std::vector<TranscribedNote> melody;
+        const std::vector<int> pitches { 60, 62, 64, 65, 67, 69, 71, 72, 69, 65, 67, 64, 62, 60 };
+        for (std::size_t i = 0; i < pitches.size(); ++i) {
+            TranscribedNote tn;
+            tn.startBeat = static_cast<double>(i);
+            tn.lengthBeats = 1.0;
+            tn.pitch = pitches[i];
+            tn.confidence = 0.9;
+            melody.push_back(tn);
+        }
+        KeyEstimate key;
+        const auto chords = HumHarmonizer::harmonize(melody, 16.0, { 4.0, 1.0, "pop", 0.6 }, &key);
+        bool allNamed = ! chords.empty();
+        for (const auto& c : chords)
+            allNamed = allNamed && c.name.isNotEmpty();
+
+        check("AudioToMidi_HumHarmonizerDetectsKeyAndHarmonizesMelody (key=" + key.displayName
+                  + ", chords=" + juce::String(static_cast<int>(chords.size())) + ")",
+              key.tonicPc == 0 && key.modeName == "Major" && chords.size() >= 2 && allNamed);
+    }
+
+    // 9. HumHarmonizer supports odd meter 7/8 and Turkish Hijaz mode
+    {
+        std::vector<TranscribedNote> hijaz;
+        // D Hijaz (D=2, Eb=3, F#=6, G=7, A=9, Bb=10, C=0, D=2) over 7/8 (3.5 beats/bar)
+        const std::vector<int> pitches { 62, 63, 66, 67, 69, 70, 72, 74, 69, 67, 66, 63, 62, 62 };
+        for (std::size_t i = 0; i < pitches.size(); ++i) {
+            TranscribedNote tn;
+            tn.startBeat = static_cast<double>(i);
+            tn.lengthBeats = 1.0;
+            tn.pitch = pitches[i];
+            tn.confidence = 0.92;
+            hijaz.push_back(tn);
+        }
+        KeyEstimate key;
+        const auto chords = HumHarmonizer::harmonize(hijaz, 14.0, { 3.5, 1.0, "turkish", 0.5 }, &key);
+        check("AudioToMidi_HumHarmonizerDetectsHijazModeAndOddMeter (key=" + key.displayName
+                  + ", chords=" + juce::String(static_cast<int>(chords.size())) + ")",
+              key.tonicPc == 2 && key.modeName == "Hijaz" && ! chords.empty());
+    }
+
+    // 10. AutoDetect distinguishes monophonic melody vs polyphonic chords vs drums
+    {
+        AudioToMidiOptions autoOpts;
+        autoOpts.mode = AudioToMidiMode::autoDetect;
+        autoOpts.preferOnnx = false;
+
+        const auto monoAudio = synthesizeNoisyMelody({ 60, 64, 67, 72 }, 0.55, 48000.0, 0.01f);
+        const auto polyAudio = synthesizePolyphonicChords(1.0, 48000.0);
+        const auto drumAudio = synthesizeSeparatedDrums(48000.0);
+
+        const auto rMono = AudioToMidiEngine::transcribeBuffer(monoAudio, 48000.0, autoOpts);
+        const auto rPoly = AudioToMidiEngine::transcribeBuffer(polyAudio, 48000.0, autoOpts);
+        const auto rDrum = AudioToMidiEngine::transcribeBuffer(drumAudio, 48000.0, autoOpts);
+
+        check("AudioToMidi_AutoDetectDistinguishesPolyphonicVsMonophonicVsDrums",
+              rMono.resolvedMode == AudioToMidiMode::melodyMonophonic
+                  && rPoly.resolvedMode == AudioToMidiMode::polyphonic
+                  && rDrum.resolvedMode == AudioToMidiMode::drumsPercussion);
     }
 }
 

@@ -490,6 +490,8 @@ target_sources(Kantus
         src/engine/OnnxRuntimeBridge.cpp
         src/engine/AudioToMidiEngine.h
         src/engine/AudioToMidiEngine.cpp
+        src/engine/HumHarmonizer.h
+        src/engine/HumHarmonizer.cpp
         src/tests/AudioToMidiSelfTests.h
         src/tests/AudioToMidiSelfTests.cpp
         src/engine/ExemplaMelodicRenderer.h
