@@ -29,12 +29,20 @@ class ComposerComponent final : public juce::Component,
 public:
     enum class Mode { readOnly, readWrite, stopped };
 
+    struct ResolvedContext {
+        juce::String chipLabel;
+        juce::String payload;
+    };
+
     ComposerComponent (AgentBridgeClient& bridge, NormaLookAndFeel& laf);
     ~ComposerComponent() override;
 
     Mode getMode() const noexcept;
     void setMode (Mode, bool notifyBridge);
     void focusInput();
+    void notifyWriteBlockedInReadOnly (const juce::String& op);
+    void clearConversation();
+    void retryLastPrompt();
 
     // Host hooks
     std::function<void()> onCloseRequested;
@@ -43,10 +51,12 @@ public:
     std::function<void()> onToggleAbRequested;
     std::function<void()> onUndoPassRequested;
     std::function<void()> onLoopChangedBarsRequested;
+    std::function<ResolvedContext (const juce::String& kind)> onResolveContext;
 
     // Test seams
     void appendUserMessageForTest (const juce::String& text);
     void appendAgentMessageForTest (const juce::String& markdown);
+    void appendProactiveNoteForTest (const juce::String& markdown);
     void beginToolGroupForTest (const juce::StringArray& toolNames);
     void endToolGroupForTest();
     void openAskCardForTest (const juce::String& prompt, const juce::StringArray& options);
@@ -73,14 +83,16 @@ private:
         Type type = Type::word;
         juce::String text;
         bool bold = false;
+        bool italic = false;
         bool code = false;
         float width = 0.0f;
     };
 
     struct Block {
-        enum class Kind { paragraph, heading, quote, rule };
+        enum class Kind { paragraph, heading, quote, rule, codeBlock, bulletItem, numberedItem };
         Kind kind = Kind::paragraph;
         juce::String text;
+        juce::String marker;
     };
 
     enum class ItemKind { user, agent, toolGroup, notice };
@@ -88,17 +100,21 @@ private:
     struct Item {
         ItemKind kind = ItemKind::agent;
         juce::String text;
+        juce::String timestamp;
         juce::StringArray tools;
         juce::StringArray summaries;
+        juce::Array<bool> toolBlocked;
         bool expanded = false;
         bool running = false;
         bool showActions = false;
         bool streaming = false;
         bool failed = false;
+        bool proactive = false;
+        bool retryable = false;
     };
 
     struct HitTarget {
-        enum class Kind { region, example, toolGroup, action };
+        enum class Kind { region, example, toolGroup, action, copyMessage, retryTurn, switchToRw };
         Kind kind = Kind::region;
         juce::Rectangle<float> rect;
         juce::String label;
@@ -143,6 +159,7 @@ private:
 
     // Painting
     void paintTopBar (juce::Graphics&);
+    void paintBanner (juce::Graphics&);
     void paintComposer (juce::Graphics&);
     void paintAskCard (juce::Graphics&);
     void paintTranscript (juce::Graphics&);
@@ -150,18 +167,25 @@ private:
     int renderTranscript (juce::Graphics* g, int width);
     int renderEmptyState (juce::Graphics* g, int width, int y);
     int renderItem (juce::Graphics* g, const Item&, int index, int y, int width);
+    int renderWorkingCard (juce::Graphics* g, int y, int width);
     int renderActionStrip (juce::Graphics* g, const Item&, int index, int x, int y, int width);
     int renderFlow (juce::Graphics* g, const juce::String& text, int x, int y, int width,
                     juce::Colour colour, bool chipsClickable, int itemIndex);
     int renderWrapped (juce::Graphics* g, const juce::String& text, const juce::Font& font,
-                       juce::Colour colour, int x, int y, int width, int* widestLine = nullptr);
-    int renderMarkdown (juce::Graphics* g, const juce::String& markdown, int x, int y, int width, int itemIndex);
+                       juce::Colour colour, int x, int y, int width, int* widestLine = nullptr,
+                       int customLineHeight = 0);
+    int renderMarkdown (juce::Graphics* g, const juce::String& markdown, int x, int y, int width,
+                        int itemIndex, juce::Colour bodyColour);
     std::vector<Block> parseBlocks (const juce::String& markdown) const;
     void tokenize (const juce::String& text, std::vector<Token>& tokens) const;
     juce::String matchRegionChip (const juce::String& text, int& consumed) const;
     juce::Font fontFor (const Token&) const;
     float measureToken (const Token&) const;
     juce::String entityLabel() const;
+    static juce::String currentTimestampText();
+    static juce::String formatElapsedText (double seconds);
+    void setBanner (const juce::String& text, bool isError, bool showsSwitchToRw);
+    void dismissBanner();
 
     // Interaction
     void handleTranscriptClick (juce::Point<float>);
@@ -170,8 +194,8 @@ private:
 
     // Conversation
     void appendUserMessage (const juce::String&);
-    void appendAgentMessage (const juce::String&);
-    void appendNotice (const juce::String&, bool failed);
+    void appendAgentMessage (const juce::String&, bool proactive = false);
+    void appendNotice (const juce::String&, bool failed, bool retryable = false);
     void appendToolEvent (const AgentBridgeEvent&);
     void beginToolGroup (const juce::StringArray&, bool running);
     void endToolGroup();
@@ -183,7 +207,8 @@ private:
     void sendCurrentDraft();
     void stopTurn ();
     void showAttachMenu();
-    void attachContext (const juce::String&);
+    void attachContextByKind (const juce::String& kind, const juce::String& fallbackLabel);
+    void attachContext (const juce::String& chipLabel, const juce::String& payload);
     void removeContext (int index);
     void showGearMenu();
     void refreshSendButton();
@@ -211,6 +236,18 @@ private:
     std::vector<Item> items;
     std::vector<HitTarget> transcriptHits;
     juce::StringArray contextChips;
+    juce::StringArray contextPayloads;
+    juce::String lastUserPrompt;
+    juce::StringArray lastUserContext;
+
+    juce::String bannerText;
+    bool bannerIsError = false;
+    bool bannerShowsSwitchToRw = false;
+
+    int copiedItemIndex = -1;
+    double copiedUntilMs = 0.0;
+    float thinkingPulsePhase = 0.0f;
+    int thinkingRepaintTick = 0;
 
     // Ask card
     bool askOpen = false;
@@ -223,7 +260,11 @@ private:
     // Geometry
     juce::Rectangle<int> topBarRect;
     juce::Rectangle<int> topDividerRect;
+    juce::Rectangle<int> bannerRect;
+    juce::Rectangle<int> bannerActionRect;
+    juce::Rectangle<int> bannerDismissRect;
     juce::Rectangle<int> transcriptAreaRect;
+    juce::Rectangle<int> modeHintRect;
     juce::Rectangle<int> composerCardRect;
     juce::Rectangle<int> chipRowRect;
     juce::Rectangle<int> askCardRect;

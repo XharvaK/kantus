@@ -3850,6 +3850,105 @@ void MainComponent::setupSubViews()
         if (arrangeView != nullptr)
             arrangeView->setCycleToSelection();
     };
+    composerView->onResolveContext = [this](const juce::String& kind) -> ComposerComponent::ResolvedContext {
+        auto& currentEdit = session.getEdit();
+        auto& tempo = currentEdit.tempoSequence;
+        const int numBeats = juce::jmax(1, tempo.getTimeSigAt(tracktion::TimePosition::fromSeconds(0.0)).numerator.get());
+
+        const auto beatToBar1 = [numBeats](double beats) {
+            return juce::jmax(1, static_cast<int>(std::floor(beats / static_cast<double>(numBeats))) + 1);
+        };
+
+        if (kind == "selected_regions") {
+            const auto selected = arrangeView != nullptr ? arrangeView->getSelectedClipsSnapshot()
+                                                         : juce::Array<te::Clip*>{};
+            if (selected.isEmpty())
+                return { "Selection (none)", "Selected regions: none." };
+
+            int minBar = 999999;
+            int maxBar = 1;
+            juce::StringArray lines;
+
+            for (int i = 0; i < selected.size(); ++i) {
+                auto* clip = selected[i];
+                if (clip == nullptr)
+                    continue;
+
+                const double startBeat = tempo.toBeats(clip->getPosition().getStart()).inBeats();
+                const double endBeat = tempo.toBeats(clip->getPosition().getEnd()).inBeats();
+                const int startBar = beatToBar1(startBeat);
+                const int endBar = juce::jmax(startBar, beatToBar1(juce::jmax(startBeat, endBeat - 0.001)));
+                minBar = juce::jmin(minBar, startBar);
+                maxBar = juce::jmax(maxBar, endBar);
+
+                if (lines.size() < 6) {
+                    const auto trackName = clip->getTrack() != nullptr ? clip->getTrack()->getName() : juce::String("Track");
+                    lines.add(trackName + " / " + clip->getName() + " (Bars "
+                              + juce::String(startBar) + "-" + juce::String(endBar) + ")");
+                }
+            }
+
+            const juce::String chip = selected.size() == 1 && selected.getFirst() != nullptr
+                                          ? selected.getFirst()->getName() + " (Bars " + juce::String(minBar) + "-" + juce::String(maxBar) + ")"
+                                          : juce::String(selected.size()) + " regions (Bars " + juce::String(minBar) + "-" + juce::String(maxBar) + ")";
+            return { chip, "Selected regions: " + lines.joinIntoString("; ") };
+        }
+
+        if (kind == "cycle_range") {
+            auto& transport = currentEdit.getTransport();
+            const auto loop = transport.getLoopRange();
+            const double startBeat = tempo.toBeats(loop.getStart()).inBeats();
+            const double endBeat = tempo.toBeats(loop.getEnd()).inBeats();
+            const int startBar = beatToBar1(startBeat);
+            const int endBar = juce::jmax(startBar, beatToBar1(juce::jmax(startBeat, endBeat - 0.001)));
+            const bool looping = transport.looping.get();
+            const juce::String chip = looping
+                                          ? "Cycle Bars " + juce::String(startBar) + "-" + juce::String(endBar)
+                                          : "Cycle (off)";
+            const juce::String payload = "Cycle range: " + juce::String(looping ? "active" : "inactive")
+                                         + ", Bars " + juce::String(startBar) + "-" + juce::String(endBar)
+                                         + " (beats " + juce::String(startBeat, 1) + " to " + juce::String(endBeat, 1) + ")";
+            return { chip, payload };
+        }
+
+        if (kind == "open_comments") {
+            CommentStore store(currentEdit, CommentStore::pathForSession(session));
+            store.load();
+            const auto open = store.list("open");
+            if (open.empty())
+                return { "Comments (0 open)", "Open comments: none." };
+
+            juce::StringArray lines;
+            for (const auto& c : open) {
+                if (lines.size() >= 6)
+                    break;
+
+                const int bar = beatToBar1(c.anchor.startBeat);
+                lines.add("Bar " + juce::String(bar) + " [" + c.author + "]: " + c.body.substring(0, 72));
+            }
+
+            return { "Open comments (" + juce::String(static_cast<int>(open.size())) + ")",
+                     "Open comments (" + juce::String(static_cast<int>(open.size())) + "): " + lines.joinIntoString(" | ") };
+        }
+
+        const auto tracks = te::getAudioTracks(currentEdit);
+        const double bpm = tempo.getBpmAt(tracktion::TimePosition::fromSeconds(0.0));
+        const int sigDen = tempo.getTimeSigAt(tracktion::TimePosition::fromSeconds(0.0)).denominator.get();
+        const int playBar = beatToBar1(tempo.toBeats(currentEdit.getTransport().getPosition()).inBeats());
+        const auto rev = CommandService(session).getRevision();
+        juce::StringArray trackNames;
+        for (auto* tr : tracks)
+            if (tr != nullptr && trackNames.size() < 8)
+                trackNames.add(tr->getName());
+
+        const juce::String chip = "Session (" + juce::String(tracks.size()) + " tracks)";
+        const juce::String payload = "Session summary: rev " + juce::String(rev)
+                                     + ", " + juce::String(bpm, 1) + " BPM, "
+                                     + juce::String(numBeats) + "/" + juce::String(sigDen)
+                                     + ", playhead Bar " + juce::String(playBar)
+                                     + ", tracks: " + trackNames.joinIntoString(", ");
+        return { chip, payload };
+    };
     rightPane->setComposerComponent(composerView.get());
 
     agentBridge->setToolHandler([this](const juce::String& op, const juce::var& args) {
@@ -3860,27 +3959,11 @@ void MainComponent::setupSubViews()
             return writeOverviewCapability(CapabilityExporter::defaultRoot(), args);
 
         // Kantus is the authority: a remote packet never writes while the pane is in RO or STOP.
-        const bool readOnlyOp = op.startsWith("state.")
-                                || op.startsWith("session.")
-                                || op.startsWith("analysis.")
-                                || op.startsWith("kantus_cap")
-                                || op.startsWith("player.inspect")
-                                || op.startsWith("player.list")
-                                || op == "library.listPatches"
-                                || op.startsWith("plugin.list")
-                                || op == "region.read"
-                                || op.startsWith("midi.list")
-                                || op.startsWith("chord.list")
-                                || op.startsWith("marker.list")
-                                || op.startsWith("comment.list")
-                                || op.startsWith("automation.get")
-                                || op == "snapshot.list"
-                                || op == "render.status"
-                                || op == "ui.screenshot"
-                                || op == "ui.clearHighlight";
+        const bool readOnlyOp = AgentBridgeClient::isReadOnlyBridgeOp(op);
 
         if (! readOnlyOp && composerView != nullptr
             && composerView->getMode() != ComposerComponent::Mode::readWrite) {
+            composerView->notifyWriteBlockedInReadOnly(op);
             return makeBridgeReply("rejected.mode", "read_only", "The studio is in read only mode.");
         }
 
@@ -9446,7 +9529,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             commandPalette->setQueryForTest({});
         }
     } else if (mode == "composer") {
-        // Screenshot demo: the composer pane in RW with one short exchange and a tool group.
+        // Screenshot demo: the composer pane in RW with desk note, user prompt, tool group, and rich markdown reply.
         showLibrary = false;
         showInspector = true;
         showBottomPane = false;
@@ -9457,14 +9540,22 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 
         if (composerView != nullptr) {
             composerView->setMode(ComposerComponent::Mode::readWrite, false);
-            composerView->appendUserMessageForTest("Give me a warm bassline for bars 1 to 8.");
+            composerView->appendProactiveNoteForTest(
+                "Autosave check: session revision 2 is open with 2 tracks; electric piano comp sits across Bars 1-5.");
+            composerView->appendUserMessageForTest(
+                "Give me a warm bassline for bars 1 to 8, and note the EQ settings.");
             composerView->beginToolGroupForTest({ "player.inspectRegion", "library.listPatches",
                                                   "library.loadPatch", "midi.addNotes" });
             composerView->endToolGroupForTest();
             composerView->appendAgentMessageForTest(
-                "Loaded Fingered Studio P-Bass on a new sketch track and wrote two bars of root and fifth "
-                "pocket with space on beat 3. Try it under the Drummer loop, and I can flip to the walking "
-                "turnaround take whenever you want.");
+                "## Bass Pocket Plan\n\n"
+                "Loaded **Fingered Studio P-Bass** on `Track 3` and wrote a root-fifth line for Bars 1-8 "
+                "with *space* on beat 3:\n\n"
+                "- High-pass filter at `45 Hz` (12 dB/oct) so the kick owns the sub floor.\n"
+                "- Gentle `2 dB` shelf warm-up around `140 Hz`.\n\n"
+                "1. Audition against the electric piano comp on Bars 1-5.\n"
+                "2. Loop Bars 5-8 if you want a walking turnaround fill.\n\n"
+                "```\nC2 . G2 . | A1 . E2 . | F1 . C2 . | G1 . D2 .\n```");
         }
 
         resized();

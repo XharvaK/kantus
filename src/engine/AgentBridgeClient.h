@@ -40,14 +40,18 @@ struct AgentBridgeConfig {
 /** One thing the bridge told the UI, already mapped out of JSON. */
 struct AgentBridgeEvent {
     juce::String kind;        // "connected", "disconnected", "handshake", "chat", "delta",
-                              // "tool", "ask", "status", "error"
+                              // "tool", "ask", "status", "error", "warning"
     juce::String entityName;
     juce::String text;
     juce::String toolName;
     juce::String toolSummary;
     juce::String askId;
+    juce::String turnId;      // the turn this event belongs to, when the bridge names one
     juce::StringArray options;
     juce::var raw;
+    bool isProactive = false; // an unsolicited note, not the answer to the active prompt
+    bool isWarning = false;   // a non-fatal diagnostic (for example a refused capability sync)
+    bool blocked = false;     // a tool call refused by the RO or STOP authority
 };
 
 /**
@@ -91,14 +95,39 @@ public:
     juce::String getLastError() const;
 
     void sendUserMessage (const juce::String& text, const juce::StringArray& contextChips);
+    /** Stops the whole studio session: switches the bridge mode to STOP. Use for the STOP pill. */
     void sendStop();
+    /** Cancels only the running turn. The RO or RW mode stays as it was. */
+    void cancelTurn();
     void sendMode (const juce::String& mode);   // "RO" | "RW" | "STOP"
     void sendAskAnswer (const juce::String& askId, const juce::String& answer);
     void sendToolResult (const juce::String& callId, const juce::var& result);
     void sendTransportEvent (const juce::String& json);
 
+    bool isTurnRunning() const noexcept { return turnRunning.load (std::memory_order_acquire); }
+    /** Seconds since the running turn started, or 0 when no turn is running. */
+    double getActiveTurnElapsedSeconds() const noexcept;
+    /** "RO", "RW" or "STOP". */
+    juce::String getCurrentMode() const;
+
+    /** The capability tree cut into POST sized batches: at most maxFilesPerBatch files and about
+        maxBatchBytes of text each. Only the first batch carries full == true. */
+    static std::vector<juce::var> buildCapabilitiesSyncBatches (const juce::File& root,
+                                                                bool full = true,
+                                                                juce::int64 maxBatchBytes = 64 * 1024,
+                                                                int maxFilesPerBatch = 15);
+
+    /** True when an RPC op only reads or highlights, so Read Only (RO) may allow it. */
+    static bool isReadOnlyBridgeOp (const juce::String& op);
+
     /** Test seams: feed server lines without a network. */
     void injectLineForTest (const juce::String& ndjsonLine);
+    /** Runs the idle watchdog once as if the clock read nowMs. True when it ended a turn. */
+    bool checkTurnTimeoutForTest (double nowMs);
+    /** Resets the turn state the way a dropped session does. */
+    void simulateDisconnectForTest();
+    /** Seconds without any frame after which a running turn is ended. */
+    static constexpr double kTurnIdleTimeoutMs = 90000.0;
     static juce::String tokenFromEnvironment (const AgentBridgeConfig&);
 
     /** DPAPI (CurrentUser) helpers, so a settings panel can store a token without plaintext. */
@@ -109,9 +138,15 @@ public:
     static bool hasResolvableToken (const AgentBridgeConfig&);
 
 private:
+    class PostWorker;
+
     void run() override;
     void postEvents();
     void handleLine (const juce::String& line);
+    bool checkTurnTimeout (double nowMs);
+    void endTurnState();
+    void rememberWarning (const juce::String&);
+    static double nowMs();
 
     /** Resolves the configured token (environment first, then DPAPI). Never logs it. */
     static juce::String resolveToken (const AgentBridgeConfig&, juce::String* error);
@@ -146,12 +181,19 @@ private:
     juce::String statusWord { "Ready" };
     juce::String currentMode { "RO" };
     juce::String lastError;
+    juce::String activeTurnId;
+    juce::String lastTimedOutTurnId;
     std::atomic<bool> connected { false };
     std::atomic<bool> turnRunning { false };
+    std::atomic<int> turnSequence { 0 };
+    std::atomic<double> turnStartedAtMs { 0.0 };
+    std::atomic<double> lastTurnActivityMs { 0.0 };
+    std::atomic<bool> capabilitiesSyncDisabled { false };
 
     juce::CriticalSection configLock;
     AgentBridgeConfig activeConfig;
     juce::File capabilitiesDir;
+    juce::String lastSyncedCapSignature;
 
     juce::CriticalSection outboundLock;
     std::vector<juce::String> sessionLines;
@@ -159,6 +201,7 @@ private:
 
     mutable juce::CriticalSection socketLock;
     std::shared_ptr<SessionBuffer> sessionBuffer;
+    std::unique_ptr<PostWorker> postWorker;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AgentBridgeClient)
 };

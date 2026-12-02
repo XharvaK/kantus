@@ -1,4 +1,5 @@
 #include "engine/AgentBridgeClient.h"
+#include "engine/CommandService.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -22,6 +23,7 @@ namespace {
 
 constexpr const char* kDefaultTokenEnv = "KANTUS_AGENT_TOKEN";
 constexpr const char* kSessionPath = "/kantus/session";
+constexpr const char* kCapabilitiesSyncPath = "/kantus/capabilities-sync";
 constexpr int kReadPollMs = 120;
 constexpr int kPostTimeoutMs = 10000;
 constexpr int kConnectTimeoutMs = 1500;
@@ -45,6 +47,20 @@ juce::File kantusLocalAppDataDir()
         return juce::File(local).getChildFile("Kantus");
 
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Kantus");
+}
+
+/** Path, size and write time of every capability file, folded to one string. */
+juce::String capabilitiesSignature(const juce::File& root)
+{
+    juce::String signature;
+    auto files = root.findChildFiles(juce::File::findFiles, true, "*.md");
+    files.sort();
+
+    for (const auto& file : files)
+        signature << file.getRelativePathFrom(root) << '|' << juce::String(file.getSize()) << '|'
+                  << juce::String(file.getLastModificationTime().toMilliseconds()) << '\n';
+
+    return juce::String(signature.hashCode64());
 }
 
 juce::var makeObject()
@@ -639,11 +655,51 @@ struct AgentBridgeClient::SessionBuffer {
     std::unique_ptr<NdjsonReader> reader;
 };
 
+/** Sends the short HTTP posts (mode, rpc results, capability sync) off the session thread, so a
+    slow POST never stops the NDJSON stream from being read or answered. */
+class AgentBridgeClient::PostWorker final : public juce::Thread {
+public:
+    explicit PostWorker (AgentBridgeClient& ownerToUse)
+        : juce::Thread ("Kantus Agent Bridge POST"), owner (ownerToUse)
+    {
+    }
+
+    void wake() { wakeEvent.signal(); }
+
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            wakeEvent.wait (250);
+
+            if (threadShouldExit())
+                break;
+
+            if (! owner.isConnected())
+                continue;
+
+            AgentBridgeConfig config;
+
+            {
+                const juce::ScopedLock sl (owner.configLock);
+                config = owner.activeConfig;
+            }
+
+            owner.flushPostQueue (config);
+        }
+    }
+
+private:
+    AgentBridgeClient& owner;
+    juce::WaitableEvent wakeEvent;
+};
+
 AgentBridgeClient::AgentBridgeClient()
     : juce::Thread ("Kantus Agent Bridge")
 {
     events = std::make_shared<EventQueue>();
     alive = std::make_shared<std::atomic<bool>> (true);
+    postWorker = std::make_unique<PostWorker> (*this);
 }
 
 AgentBridgeClient::~AgentBridgeClient()
@@ -651,6 +707,11 @@ AgentBridgeClient::~AgentBridgeClient()
     alive->store (false);
     disconnect();
     events->scheduled.store (false);
+}
+
+double AgentBridgeClient::nowMs()
+{
+    return juce::Time::getMillisecondCounterHiRes();
 }
 
 void AgentBridgeClient::setEventCallback (EventCallback callback)
@@ -672,7 +733,10 @@ void AgentBridgeClient::connect (const AgentBridgeConfig& config)
     {
         const juce::ScopedLock sl (configLock);
         activeConfig = config;
+        lastSyncedCapSignature.clear();
     }
+
+    capabilitiesSyncDisabled.store (false);
 
     {
         const juce::ScopedLock sl (stateLock);
@@ -697,11 +761,18 @@ void AgentBridgeClient::connect (const AgentBridgeConfig& config)
 
     setConnected (false, "Offline");
     startThread (juce::Thread::Priority::normal);
+    postWorker->startThread (juce::Thread::Priority::normal);
 }
 
 void AgentBridgeClient::disconnect()
 {
     signalThreadShouldExit();
+
+    if (postWorker != nullptr)
+    {
+        postWorker->signalThreadShouldExit();
+        postWorker->wake();
+    }
 
     {
         const juce::ScopedLock sl (socketLock);
@@ -711,6 +782,9 @@ void AgentBridgeClient::disconnect()
     }
 
     stopThread (3000);
+
+    if (postWorker != nullptr)
+        postWorker->stopThread (4000);
 
     {
         const juce::ScopedLock sl (socketLock);
@@ -723,7 +797,7 @@ void AgentBridgeClient::disconnect()
         pendingPosts.clear();
     }
 
-    turnRunning.store (false, std::memory_order_release);
+    endTurnState();
     setConnected (false, "Offline");
 }
 
@@ -775,8 +849,67 @@ juce::var AgentBridgeClient::buildCapabilitiesSyncPayload (const juce::File& roo
     return body;
 }
 
+std::vector<juce::var> AgentBridgeClient::buildCapabilitiesSyncBatches (const juce::File& root,
+                                                                        bool full,
+                                                                        juce::int64 maxBatchBytes,
+                                                                        int maxFilesPerBatch)
+{
+    std::vector<juce::var> batches;
+    juce::Array<juce::var> entries;
+    juce::int64 batchBytes = 0;
+    juce::int64 totalBytes = 0;
+    const int fileLimit = juce::jmax (1, maxFilesPerBatch);
+
+    const auto flushBatch = [&] {
+        auto body = makeObject();
+        setProp (body, "entries", juce::var (entries));
+        setProp (body, "full", full && batches.empty());
+        batches.push_back (body);
+        entries.clear();
+        batchBytes = 0;
+    };
+
+    if (root.isDirectory())
+    {
+        auto files = root.findChildFiles (juce::File::findFiles, true, "*.md");
+        files.sort();
+
+        for (const auto& file : files)
+        {
+            const auto rel = file.getRelativePathFrom (root).replaceCharacter ('\\', '/');
+            if (rel.isEmpty() || rel.startsWith ("/") || rel.contains (".."))
+                continue;
+
+            const auto text = file.loadFileAsString();
+            const auto bytes = static_cast<juce::int64> (text.getNumBytesAsUTF8());
+
+            if (totalBytes + bytes > kMaxCapabilitiesSyncBytes)
+                continue;
+
+            if (! entries.isEmpty() && (batchBytes + bytes > maxBatchBytes || entries.size() >= fileLimit))
+                flushBatch();
+
+            totalBytes += bytes;
+            batchBytes += bytes;
+
+            auto entry = makeObject();
+            setProp (entry, "path", rel);
+            setProp (entry, "text", text);
+            entries.add (entry);
+        }
+    }
+
+    if (! entries.isEmpty() || batches.empty())
+        flushBatch();
+
+    return batches;
+}
+
 void AgentBridgeClient::syncCapabilitiesDirectory (bool full)
 {
+    if (capabilitiesSyncDisabled.load (std::memory_order_acquire))
+        return;
+
     juce::File root;
     {
         const juce::ScopedLock sl (configLock);
@@ -786,7 +919,21 @@ void AgentBridgeClient::syncCapabilitiesDirectory (bool full)
     if (! root.isDirectory())
         return;
 
-    queuePost ("/kantus/capabilities-sync", buildCapabilitiesSyncPayload (root, full));
+    // A full sync of an unchanged tree is skipped inside one session. A new session always
+    // syncs again, because the bridge may have restarted and lost the files.
+    if (full)
+    {
+        const auto signature = capabilitiesSignature (root);
+        const juce::ScopedLock sl (configLock);
+
+        if (signature == lastSyncedCapSignature)
+            return;
+
+        lastSyncedCapSignature = signature;
+    }
+
+    for (const auto& batch : buildCapabilitiesSyncBatches (root, full))
+        queuePost ("/kantus/capabilities-sync", batch);
 }
 
 juce::String AgentBridgeClient::getEntityName() const
@@ -837,6 +984,24 @@ void AgentBridgeClient::rememberError (const juce::String& error)
         event.entityName = getEntityName();
         pushEvent (std::move (event));
     }
+}
+
+void AgentBridgeClient::rememberWarning (const juce::String& warning)
+{
+    {
+        const juce::ScopedLock sl (stateLock);
+        lastError = warning;
+    }
+
+    if (warning.isEmpty())
+        return;
+
+    AgentBridgeEvent event;
+    event.kind = "warning";
+    event.isWarning = true;
+    event.text = warning;
+    event.entityName = getEntityName();
+    pushEvent (std::move (event));
 }
 
 void AgentBridgeClient::noteStatus (const juce::String& status)
@@ -922,8 +1087,98 @@ void AgentBridgeClient::queueSessionLine (const juce::String& line)
 
 void AgentBridgeClient::queuePost (const juce::String& path, const juce::var& payload)
 {
-    const juce::ScopedLock sl (outboundLock);
-    pendingPosts.emplace_back (path, payload);
+    {
+        const juce::ScopedLock sl (outboundLock);
+        pendingPosts.emplace_back (path, payload);
+    }
+
+    if (postWorker != nullptr)
+        postWorker->wake();
+}
+
+//==============================================================================
+// Turn state
+//==============================================================================
+
+bool AgentBridgeClient::isReadOnlyBridgeOp (const juce::String& op)
+{
+    if (op == "ui.screenshot" || op == "ui.highlight" || op == "ui.clearHighlight"
+        || op.startsWith ("kantus_cap"))
+        return true;
+
+    for (const auto& spec : CommandService::specs())
+        if (spec.id == op)
+            return spec.safetyClass == "read";
+
+    return false;
+}
+
+void AgentBridgeClient::endTurnState()
+{
+    turnRunning.store (false, std::memory_order_release);
+    turnStartedAtMs.store (0.0);
+
+    const juce::ScopedLock sl (stateLock);
+    activeTurnId.clear();
+}
+
+double AgentBridgeClient::getActiveTurnElapsedSeconds() const noexcept
+{
+    if (! turnRunning.load (std::memory_order_acquire))
+        return 0.0;
+
+    return juce::jmax (0.0, (nowMs() - turnStartedAtMs.load()) / 1000.0);
+}
+
+juce::String AgentBridgeClient::getCurrentMode() const
+{
+    const juce::ScopedLock sl (stateLock);
+    return currentMode;
+}
+
+bool AgentBridgeClient::checkTurnTimeout (double now)
+{
+    if (! turnRunning.load (std::memory_order_acquire))
+        return false;
+
+    if (now - lastTurnActivityMs.load() < kTurnIdleTimeoutMs)
+        return false;
+
+    juce::String timedOutTurn;
+
+    {
+        const juce::ScopedLock sl (stateLock);
+        timedOutTurn = activeTurnId;
+        lastTimedOutTurnId = timedOutTurn;
+    }
+
+    endTurnState();
+    noteStatus ("Ready");
+
+    auto raw = makeObject();
+    setProp (raw, "timeout", true);
+
+    AgentBridgeEvent event;
+    event.kind = "error";
+    event.entityName = getEntityName();
+    event.turnId = timedOutTurn;
+    event.text = "No reply from " + getEntityName() + " after "
+                 + juce::String (juce::roundToInt (kTurnIdleTimeoutMs / 1000.0))
+                 + " s. Click Retry to resend.";
+    event.raw = raw;
+    pushEvent (std::move (event));
+    return true;
+}
+
+bool AgentBridgeClient::checkTurnTimeoutForTest (double now)
+{
+    return checkTurnTimeout (now);
+}
+
+void AgentBridgeClient::simulateDisconnectForTest()
+{
+    endTurnState();
+    setConnected (false, "Offline");
 }
 
 //==============================================================================
@@ -937,14 +1192,26 @@ void AgentBridgeClient::sendUserMessage (const juce::String& text, const juce::S
     if (trimmed.isEmpty())
         return;
 
+    const auto turnId = "turn-" + juce::String (++turnSequence);
+
     auto message = makeObject();
     setProp (message, "type", "chat");
+    setProp (message, "turnId", turnId);
     setProp (message, "text", trimmed);
 
     if (! contextChips.isEmpty())
         setProp (message, "context", makeStringArrayVar (contextChips));
 
     queueSessionLine (juce::JSON::toString (message, false));
+
+    {
+        const juce::ScopedLock sl (stateLock);
+        activeTurnId = turnId;
+    }
+
+    const auto now = nowMs();
+    turnStartedAtMs.store (now);
+    lastTurnActivityMs.store (now);
     turnRunning.store (true, std::memory_order_release);
     noteStatus ("Thinking...");
 }
@@ -960,7 +1227,38 @@ void AgentBridgeClient::sendStop()
     setProp (stop, "type", "stop");
     queueSessionLine (juce::JSON::toString (stop, false));
     queuePost ("/kantus/stop", stop);
-    turnRunning.store (false, std::memory_order_release);
+    endTurnState();
+    noteStatus ("Ready");
+}
+
+void AgentBridgeClient::cancelTurn()
+{
+    juce::String turnId;
+
+    {
+        const juce::ScopedLock sl (stateLock);
+        turnId = activeTurnId;
+    }
+
+    auto cancel = makeObject();
+    setProp (cancel, "type", "cancel");
+
+    if (turnId.isNotEmpty())
+        setProp (cancel, "turnId", turnId);
+
+    queueSessionLine (juce::JSON::toString (cancel, false));
+
+    auto post = makeObject();
+    setProp (post, "type", "cancel");
+    setProp (post, "mode", getCurrentMode());
+
+    if (turnId.isNotEmpty())
+        setProp (post, "turnId", turnId);
+
+    queuePost ("/kantus/stop", post);
+
+    // The RO or RW mode is deliberately left alone; only the running turn ends.
+    endTurnState();
     noteStatus ("Ready");
 }
 
@@ -1034,7 +1332,35 @@ void AgentBridgeClient::dispatchToolRequest (const juce::String& callId,
         if (! aliveFlag->load())
             return;
 
-        sendToolResult (callId, handler (op, args));
+        const auto result = handler (op, args);
+
+        if (turnRunning.load (std::memory_order_acquire))
+            lastTurnActivityMs.store (nowMs());
+
+        // Show every local tool call in the stream, including the ones the authority refused.
+        const auto status = stringProp (result, "status");
+        const auto errorCode = stringProp (result, "errorCode");
+        const auto errorMessage = stringProp (result, "errorMessage");
+
+        AgentBridgeEvent event;
+        event.kind = "tool";
+        event.entityName = getEntityName();
+        event.toolName = op;
+        event.blocked = status == "rejected.mode";
+
+        if (event.blocked)
+            event.toolSummary = errorCode == "studio_stopped" ? "Blocked (Stopped)" : "Blocked (Read Only)";
+        else if (status.startsWith ("rejected") || status == "runtime" || errorCode.isNotEmpty())
+            event.toolSummary = "Failed: " + (errorMessage.isNotEmpty() ? errorMessage : errorCode).substring (0, 80);
+        else
+            event.toolSummary = "done";
+
+        auto raw = makeObject();
+        setProp (raw, "local", true);
+        event.raw = raw;
+        pushEvent (std::move (event));
+
+        sendToolResult (callId, result);
     });
 }
 
@@ -1058,6 +1384,10 @@ void AgentBridgeClient::handleLine (const juce::String& line)
         type = "status";
 
     type = type.toLowerCase();
+
+    // Any frame from the bridge proves it is alive, so it restarts the idle watchdog.
+    if (turnRunning.load (std::memory_order_acquire))
+        lastTurnActivityMs.store (nowMs());
 
     if (type == "handshake" || type == "hello")
     {
@@ -1093,13 +1423,34 @@ void AgentBridgeClient::handleLine (const juce::String& line)
 
     if (type == "chat" || type == "message" || type == "reply" || type == "assistant")
     {
-        turnRunning.store (false, std::memory_order_release);
-        noteStatus ("Ready");
+        const auto incomingTurnId = firstStringProp (parsed, { "turnId", "inReplyTo" });
+        bool proactive = static_cast<bool> (varProp (parsed, "proactive"));
+
+        {
+            const juce::ScopedLock sl (stateLock);
+            const bool lateReply = incomingTurnId.isNotEmpty() && incomingTurnId == lastTimedOutTurnId;
+
+            if (! lateReply)
+            {
+                if (! turnRunning.load (std::memory_order_acquire))
+                    proactive = true;
+                else if (incomingTurnId.isNotEmpty() && activeTurnId.isNotEmpty() && incomingTurnId != activeTurnId)
+                    proactive = true;
+            }
+        }
+
+        if (! proactive)
+        {
+            endTurnState();
+            noteStatus ("Ready");
+        }
 
         AgentBridgeEvent event;
         event.kind = "chat";
         event.entityName = firstStringProp (parsed, { "entityName" });
         event.text = firstStringProp (parsed, { "text", "message", "content" });
+        event.turnId = incomingTurnId;
+        event.isProactive = proactive;
         event.raw = parsed;
         pushEvent (std::move (event));
         return;
@@ -1107,7 +1458,13 @@ void AgentBridgeClient::handleLine (const juce::String& line)
 
     if (type == "delta" || type == "token" || type == "stream")
     {
-        turnRunning.store (true, std::memory_order_release);
+        if (! turnRunning.exchange (true, std::memory_order_acq_rel))
+        {
+            const auto now = nowMs();
+            turnStartedAtMs.store (now);
+            lastTurnActivityMs.store (now);
+        }
+
         noteStatus ("Thinking...");
 
         AgentBridgeEvent event;
@@ -1158,10 +1515,22 @@ void AgentBridgeClient::handleLine (const juce::String& line)
         turnRunning.store (working, std::memory_order_release);
 
         if (working)
+        {
+            if (turnStartedAtMs.load (std::memory_order_acquire) <= 0.0)
+            {
+                const auto now = nowMs();
+                turnStartedAtMs.store (now, std::memory_order_release);
+                lastTurnActivityMs.store (now, std::memory_order_release);
+            }
+
             noteStatus ("Thinking...");
+        }
         else
+        {
+            endTurnState();
             noteStatus (state.isEmpty() || state == "idle" || state == "ready" ? juce::String ("Ready")
                                                                               : state);
+        }
 
         AgentBridgeEvent event;
         event.kind = "status";
@@ -1174,7 +1543,7 @@ void AgentBridgeClient::handleLine (const juce::String& line)
 
     if (type == "error" || type == "failed")
     {
-        turnRunning.store (false, std::memory_order_release);
+        endTurnState();
         const auto message = firstStringProp (parsed, { "message", "text", "error" });
         rememberError (message.isNotEmpty() ? message : juce::String ("The agent bridge reported an error."));
         return;
@@ -1291,6 +1660,7 @@ bool AgentBridgeClient::openSession (const AgentBridgeConfig& config, int& httpS
 
 void AgentBridgeClient::pumpSession (const AgentBridgeConfig& config)
 {
+    juce::ignoreUnused (config);
     std::shared_ptr<SessionBuffer> buffer;
 
     {
@@ -1309,7 +1679,7 @@ void AgentBridgeClient::pumpSession (const AgentBridgeConfig& config)
             break;
         }
 
-        flushPostQueue (config);
+        checkTurnTimeout (nowMs());
 
         juce::String line;
         const int got = buffer->reader->readLine (line, kReadPollMs);
@@ -1342,11 +1712,23 @@ bool AgentBridgeClient::flushSessionQueue()
     }
 
     if (buffer == nullptr)
+    {
+        const juce::ScopedLock sl (outboundLock);
+        sessionLines.insert (sessionLines.begin(), lines.begin(), lines.end());
         return false;
+    }
 
-    for (const auto& line : lines)
-        if (! writeChunkedLine (buffer->socket, line))
+    for (std::size_t i = 0; i < lines.size(); ++i)
+    {
+        if (! writeChunkedLine (buffer->socket, lines[i]))
+        {
+            const juce::ScopedLock sl (outboundLock);
+            sessionLines.insert (sessionLines.begin(),
+                                 lines.begin() + static_cast<std::ptrdiff_t> (i),
+                                 lines.end());
             return false;
+        }
+    }
 
     return true;
 }
@@ -1371,6 +1753,10 @@ void AgentBridgeClient::flushPostQueue (const AgentBridgeConfig& config)
         if (threadShouldExit())
             return;
 
+        if (post.first == kCapabilitiesSyncPath
+            && capabilitiesSyncDisabled.load (std::memory_order_acquire))
+            continue;
+
         const auto url = juce::URL (base + post.first).withPOSTData (juce::JSON::toString (post.second, false));
         int status = 0;
 
@@ -1389,10 +1775,27 @@ void AgentBridgeClient::flushPostQueue (const AgentBridgeConfig& config)
             continue;
         }
 
-        stream->readEntireStreamAsString();
+        const auto body = stream->readEntireStreamAsString()
+                              .trim()
+                              .replace ("\r", " ")
+                              .replace ("\n", " ")
+                              .substring (0, 180);
 
         if (status >= 400)
-            rememberError ("The agent bridge answered " + juce::String (status) + " for " + post.first + ".");
+        {
+            if (post.first == kCapabilitiesSyncPath && (status == 400 || status == 404 || status == 413))
+            {
+                if (! capabilitiesSyncDisabled.exchange (true, std::memory_order_acq_rel))
+                {
+                    rememberWarning ("Capabilities sync paused (HTTP " + juce::String (status)
+                                     + (body.isNotEmpty() ? ": " + body : juce::String()) + ").");
+                }
+                continue;
+            }
+
+            rememberError ("The agent bridge answered " + juce::String (status) + " for " + post.first
+                           + (body.isNotEmpty() ? " (" + body + ")" : juce::String()) + ".");
+        }
     }
 }
 
@@ -1443,9 +1846,12 @@ void AgentBridgeClient::run()
             }
             sendMode (initialMode);
             syncCapabilitiesDirectory (true);
+            if (postWorker != nullptr)
+                postWorker->wake();
 
             pumpSession (config);
             closeSession();
+            endTurnState();
         }
 
         if (threadShouldExit())

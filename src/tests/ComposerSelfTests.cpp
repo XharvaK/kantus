@@ -213,6 +213,99 @@ int runComposerSelfTests (AudioSession& session,
     composerBridge.syncCapabilitiesDirectory (true);
     capTemp.deleteRecursively();
 
+    //==============================================================================
+    // Bridge: turn timeout, disconnect cleanup, cancel preserves mode, batching, RO policy
+    //==============================================================================
+
+    {
+        AgentBridgeClient resilient;
+        resilient.sendMode ("RW");
+        resilient.sendUserMessage ("Add a drum groove", {});
+        verify ("Composer_TurnStartsRunningOnSend", resilient.isTurnRunning());
+
+        const double futureMs = juce::Time::getMillisecondCounterHiRes()
+                                + AgentBridgeClient::kTurnIdleTimeoutMs + 5000.0;
+        verify ("Composer_TurnTimeoutClearsThinkingAndAllowsRetry",
+                resilient.checkTurnTimeoutForTest (futureMs)
+                    && ! resilient.isTurnRunning()
+                    && resilient.getStatusLine() != "Thinking...");
+
+        resilient.sendUserMessage ("Second try", {});
+        verify ("Composer_TurnRestartsAfterTimeout", resilient.isTurnRunning());
+        resilient.simulateDisconnectForTest();
+        verify ("Composer_DisconnectClearsBridgeTurnRunning", ! resilient.isTurnRunning());
+
+        resilient.sendMode ("RW");
+        resilient.sendUserMessage ("Cancelable turn", {});
+        verify ("Composer_TurnRunningBeforeCancel", resilient.isTurnRunning());
+        resilient.cancelTurn();
+        verify ("Composer_CancelTurnPreservesMode",
+                ! resilient.isTurnRunning() && resilient.getCurrentMode() == "RW");
+    }
+
+    {
+        const int beforeNote = composer.getMessageCountForTest();
+        composer.appendProactiveNoteForTest ("Desk check: 2 tracks open at 120 BPM.");
+        const int afterNote = composer.getMessageCountForTest();
+        paintOffscreen (composer, 380, 640);
+        verify ("Composer_ProactiveMessageRenderedAsDeskNote", afterNote == beforeNote + 1);
+
+        composer.appendAgentMessageForTest (
+            "### Details\n\n"
+            "Try *soft* gain staging with `HPF 45 Hz` first:\n\n"
+            "- Keep kick headroom around `-6 dBFS`.\n"
+            "- Check `https://example.invalid/super/long/unspaced/diagnostic/token/0123456789abcdef0123456789abcdef` cleanly.\n\n"
+            "1. Solo the drum bus.\n"
+            "2. Flip bypass to compare.\n\n"
+            "```\nHPF = 45 Hz\nRatio = 3:1\n```");
+        paintOffscreen (composer, 380, 640);
+        composer.setSize (300, 560);
+        paintOffscreen (composer, 300, 560);
+        verify ("Composer_MarkdownCodeBlockListsAndLongWordsPaint",
+                composer.getMessageCountForTest() == afterNote + 1);
+    }
+
+    {
+        const auto batchTemp = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                   .getChildFile ("KantusBridgeBatchSyncTest_"
+                                                  + juce::String (juce::Time::currentTimeMillis()));
+        batchTemp.createDirectory();
+        const juce::String payload6k = "# Doc\n" + juce::String::repeatedString ("abcdef0123456789\n", 360);
+
+        for (int i = 0; i < 20; ++i)
+            batchTemp.getChildFile ("File" + juce::String (i).paddedLeft ('0', 2) + ".md")
+                     .replaceWithText (payload6k);
+
+        const auto batches = AgentBridgeClient::buildCapabilitiesSyncBatches (batchTemp, true);
+        bool batchOk = batches.size() >= 2;
+
+        if (batchOk)
+        {
+            batchOk = static_cast<bool> (batches[0].getProperty ("full", false));
+
+            for (std::size_t bi = 0; bi < batches.size(); ++bi)
+            {
+                const auto* arr = batches[bi].getProperty ("entries", {}).getArray();
+                if (arr == nullptr || arr->isEmpty() || arr->size() > 15)
+                    batchOk = false;
+
+                if (bi > 0 && static_cast<bool> (batches[bi].getProperty ("full", true)))
+                    batchOk = false;
+            }
+        }
+
+        batchTemp.deleteRecursively();
+        verify ("Composer_CapabilitiesSyncSplitsIntoSafeBatches", batchOk);
+    }
+
+    verify ("Composer_ReadOnlyPolicyMatchesCommandSpecSafetyClass",
+            AgentBridgeClient::isReadOnlyBridgeOp ("state.get")
+                && AgentBridgeClient::isReadOnlyBridgeOp ("command.list")
+                && AgentBridgeClient::isReadOnlyBridgeOp ("band.inspect")
+                && ! AgentBridgeClient::isReadOnlyBridgeOp ("session.commit")
+                && ! AgentBridgeClient::isReadOnlyBridgeOp ("track.create")
+                && ! AgentBridgeClient::isReadOnlyBridgeOp ("unknown.mutating"));
+
     return failures;
 }
 
