@@ -507,7 +507,7 @@ juce::var playerInsertSchema(bool typeFixed)
 
     if (! typeFixed) {
         auto properties = schema.getDynamicObject()->getProperty("properties");
-        setProp(properties, "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }));
+        setProp(properties, "type", enumSchema("string", { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns" }));
         setProp(schema, "required", stringArray({ "type" }));
     }
 
@@ -517,7 +517,7 @@ juce::var playerInsertSchema(bool typeFixed)
 juce::var playerInsertPerMarkerSchema()
 {
     return objectSchema({
-        { "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }) },
+        { "type", enumSchema("string", { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns" }) },
         { "trackId", stringSchema(1) },
         { "params", typeSchema("object") },
         { "instrument", enumSchema("string", { "auto", "keep" }) },
@@ -581,14 +581,14 @@ juce::var playerRegenerateSchema()
 
 juce::var playerListStylesSchema()
 {
-    return objectSchema({ { "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }) } });
+    return objectSchema({ { "type", enumSchema("string", { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns" }) } });
 }
 
 juce::var playerJamSchema()
 {
     return objectSchema({
         { "genre", stringSchema(1) },
-        { "players", arraySchema(enumSchema("string", { "drummer", "bass", "keys", "synth", "drums", "keyboard", "piano" }), 1) },
+        { "players", arraySchema(enumSchema("string", { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns", "drums", "perc", "gtr", "horn", "brass", "keyboard", "piano" }), 1) },
         { "start", positionUnionSchema() },
         { "bar", integerSchema(1) },
         { "bars", integerSchema(1, kMaxPlayerBars) },
@@ -5160,7 +5160,7 @@ CommandResult handlePlayerInsert(CommandService& service, const juce::var& args,
                                              : SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
 
     if (! PlayerController::isKnownType(type))
-        return badArgsResult("type must be drummer, bass, keys or synth", "type");
+        return badArgsResult("type must be drummer, percussion, bass, keys, guitar, synth, strings or horns", "type");
 
     double beat = 0.0;
     juce::String positionError;
@@ -5236,7 +5236,7 @@ CommandResult handlePlayerInsertPerMarker(CommandService& service, const juce::v
     const auto type = SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
 
     if (! PlayerController::isKnownType(type))
-        return badArgsResult("type must be drummer, bass, keys or synth", "type");
+        return badArgsResult("type must be drummer, percussion, bass, keys, guitar, synth, strings or horns", "type");
 
     const auto params = hasArg(args, "params") ? copyPlayerObject(argValue(args, "params")) : makeObject();
 
@@ -8141,6 +8141,34 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerInsert(service, args, juce::String("synth"), "player.insertSynth");
+                     } });
+
+    list.push_back({ "player.insertPercussion", "Insert Percussion Player Region", "reversible", "document",
+                     playerInsertSchema(true),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String("percussion"), "player.insertPercussion");
+                     } });
+
+    list.push_back({ "player.insertGuitar", "Insert Guitar Player Region", "reversible", "document",
+                     playerInsertSchema(true),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String("guitar"), "player.insertGuitar");
+                     } });
+
+    list.push_back({ "player.insertStrings", "Insert Strings Player Region", "reversible", "document",
+                     playerInsertSchema(true),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String("strings"), "player.insertStrings");
+                     } });
+
+    list.push_back({ "player.insertHorns", "Insert Horns Player Region", "reversible", "document",
+                     playerInsertSchema(true),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String("horns"), "player.insertHorns");
                      } });
 
     list.push_back({ "player.insertPerMarker", "Insert Komites per Marker", "reversible", "document",

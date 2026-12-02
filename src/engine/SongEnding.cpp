@@ -381,6 +381,50 @@ void endSynth (const ChordSpan& chord, const Bars& bars, std::vector<PlayerEvent
         events.push_back (note (root + interval, bars.finalStart, 0.5, 96, "ending.stab"));
 }
 
+void endPercussion (const Bars& bars, std::vector<PlayerEvent>& events)
+{
+    // Final ensemble percussion punctuation on beat 1 of the last bar.
+    events.push_back (note (60, bars.finalStart, 0.35, 102, "ending.accent", kDrumChannel));
+    events.push_back (note (54, bars.finalStart, 0.35, 96, "ending.tambourine", kDrumChannel));
+}
+
+void endGuitar (const ChordSpan& chord, const BandContext& context, const Bars& bars, std::vector<PlayerEvent>& events)
+{
+    const double bpm = context.pocket.bpm > 0.0 ? context.pocket.bpm : 120.0;
+    const int root = nearestPitch (chord.rootPc, registerBefore (events, bars.finalStart, 45));
+    std::vector<int> pitches { root, root + chord.fifth(), root + 12 };
+    if (chord.third() >= 0)
+        pitches.push_back (root + 12 + chord.third());
+    const double roll = players::msToBeats (16.0, bpm);
+    const double dur = juce::jmax (0.5, bars.length - bars.finalStart);
+    for (std::size_t k = 0; k < pitches.size(); ++k) {
+        const double start = bars.finalStart + static_cast<double> (k) * roll;
+        if (start < bars.length - kEps)
+            events.push_back (note (pitches[k], start, bars.length - start, 92 - static_cast<int> (k * 3), "ending.strum"));
+    }
+    juce::ignoreUnused (dur);
+}
+
+void endStrings (const ChordSpan& chord, const Bars& bars, std::vector<PlayerEvent>& events)
+{
+    const int root = nearestPitch (chord.rootPc, 52);
+    const int third = root + 12 + (chord.third() >= 0 ? chord.third() : 7);
+    const int fifth = root + 7;
+    const double dur = juce::jmax (0.5, bars.length - bars.finalStart);
+    for (int p : { root, fifth, third, root + 24 })
+        events.push_back (note (p, bars.finalStart, dur, 86, "ending.sustain"));
+}
+
+void endHorns (const ChordSpan& chord, const Bars& bars, std::vector<PlayerEvent>& events)
+{
+    const int root = juce::jlimit (46, 58, nearestPitch (chord.rootPc, 52));
+    const int fifth = juce::jlimit (53, 66, root + chord.fifth());
+    const int third = juce::jlimit (58, 74, root + 12 + (chord.third() >= 0 ? chord.third() : 4));
+    const double dur = juce::jmin (0.75, juce::jmax (0.25, bars.length - bars.finalStart - 0.15));
+    for (int p : { root, fifth, third })
+        events.push_back (note (p, bars.finalStart, dur, 104, "ending.stab"));
+}
+
 /** Clears the final bar of this lane and writes its ending. */
 void endSong (const juce::String& type, const juce::String& style, const BandContext& context,
               std::vector<PlayerEvent>& events)
@@ -396,6 +440,8 @@ void endSong (const juce::String& type, const juce::String& style, const BandCon
 
     if (type == "drummer")
         endDrums (family, style, bars, events);
+    else if (type == "percussion")
+        endPercussion (bars, events);
     else if (chord.noChord)
         return;
     else if (type == "bass")
@@ -404,6 +450,12 @@ void endSong (const juce::String& type, const juce::String& style, const BandCon
         endKeys (family, chord, context, bars, events);
     else if (type == "synth")
         endSynth (chord, bars, events);
+    else if (type == "guitar")
+        endGuitar (chord, context, bars, events);
+    else if (type == "strings")
+        endStrings (chord, bars, events);
+    else if (type == "horns")
+        endHorns (chord, bars, events);
 }
 
 } // namespace

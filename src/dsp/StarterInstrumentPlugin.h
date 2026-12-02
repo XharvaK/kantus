@@ -280,6 +280,7 @@ private:
         float ampVeltrack = 100.0f;
         bool loopContinuous = false;
         bool releaseTrigger = false;
+        bool rtDead = false;
         /** Inclusive loop frames inside audioData; loopEndFrame <= loopStartFrame
             means "whole sample", which keeps old SFZ behaviour. */
         int loopStartFrame = 0;

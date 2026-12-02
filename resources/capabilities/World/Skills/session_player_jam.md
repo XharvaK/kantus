@@ -1,25 +1,26 @@
-# Skill: Komites Band Jam (Drummer, Bass Player, Keyboard Player, Synth Player)
+# Skill: Komites Band Jam (8 Session Players)
 
-Job: Start, lock together, steer, or humanize Kantus's Komites (`Drummer`, `Bass Player`, `Keyboard Player`, `Synth Player`) across single loops or full multi-section arrangements, powered by both the core styles and the `Exempla` reference library.
+Job: Start, lock together, steer, audit, or humanize Kantus's 8 Komites (`Drummer`, `Percussion Player`, `Bass Player`, `Keyboard Player`, `Guitar Player`, `Synth Player`, `Strings Player`, `Horns Player`) across single loops or full multi-section arrangements, powered by core styles and the `Exempla` v2 reference databank.
 
 ---
 
 ## Mode & Guardrails
 
-- **Requires:** `RW` (Allow Write) for creating or adjusting Komites regions; `player.listStyles` and `player.inspectRegion` work in `RO`.
+- **Requires:** `RW` (Allow Write) for creating or adjusting Komites regions; `player.listStyles`, `exempla.search`, `arrangement.audit_interplay`, and `player.inspectRegion` work in `RO`.
 - **Respect Manual Locks:** Always run `player.inspectRegion` before modifying an existing Komites clip. If Doc enabled `fillLock` or `swingLock` or dialed custom piece toggles, preserve those locks unless Doc explicitly asks to reset them.
-- **Exempla Catalog Coverage:** Call `player.listStyles` to inspect both core headline styles and the `exempla` catalog (227 Drums, 227 Bass, 227 Keys, 151 Synth cards). Pass a genre slug (such as `"balkan"`, `"doomMetal"`, `"deathMetal"`, `"triphop"`, `"idm"`, `"djent"`, `"synthwave"`) or a full card ID (such as `"Balkan/Drums/kopanitsa"` or `"Balkan/Bass/kopanitsa"`). In odd meters such as 7/8 or 11/8, genre slugs like `"balkan"` resolve meter-aware to the matching card (`ruchenitsa` or `kopanitsa`).
-- **Patch Pairing:** When creating a new Komites track via `player.insert` or `player.insertPerMarker` with `"auto"` instrument handling, `SessionPlayerPatch` automatically pairs core and Exempla styles with a fitting `.kpatch` strip (`library.loadPatch` handles explicit swaps).
+- **Exempla v2 Catalog Coverage:** Call `exempla.search` or `player.listStyles` to inspect both core headline styles and all 206 `exempla` v2 folders (Drums, Percussion, Bass, Keys, Guitar, Synth, Strings, Horns - including world non-isochronous meters and Turkish/Balkan `usul` grooves). Pass a genre slug (such as `"balkan"`, `"doomMetal"`, `"deathMetal"`, `"triphop"`, `"idm"`, `"djent"`, `"synthwave"`, `"turkishpop"`) or a full card ID (such as `"Balkan/Drums/kopanitsa"` or `"Pop/Guitar/acousticStrum"`).
+- **Patch Pairing:** When creating a new Komites track via `player.insert` or `player.insertPerMarker` with `"auto"` instrument handling, `SessionPlayerPatch` automatically pairs all 8 player families with a fitting `.kpatch` strip (`library.loadPatch` handles explicit swaps).
+- **Interplay QA:** After inserting or updating a multi-player band, run `arrangement.audit_interplay` to check kick-bass lock ratio, snare-space masking, low-mid Bass/Keys collisions, and RH voice-leading smoothness.
 - **Cycle Friendly:** When starting a new jam from scratch and Cycle is off, set `cycle.set` + `cycle.toggle` across the 4-bar or 8-bar jam section if Doc asked to loop and jam.
 
 ---
 
 ## Verified Commands (Live Now)
 
-- **Discovery & Inspection:** `player.listStyles`, `player.inspectRegion`, `player.explain`, `band.inspect`, `state.summary`, `chord.list`, `marker.list`, `library.listPatches`
-- **Creation & Full-Band Jam:** `player.insert`, `player.insertDrummer`, `player.insertBass`, `player.insertKeys`, `player.insertSynth`, `player.insertPerMarker`, `player.jam`, `library.loadPatch`
+- **Discovery & Inspection:** `player.listStyles`, `exempla.search`, `arrangement.audit_interplay`, `player.inspectRegion`, `player.explain`, `band.inspect`, `state.summary`, `chord.list`, `marker.list`, `library.listPatches`
+- **Creation & Full-Band Jam:** `player.insert`, `player.insertDrummer`, `player.insertPercussion`, `player.insertBass`, `player.insertKeys`, `player.insertGuitar`, `player.insertSynth`, `player.insertStrings`, `player.insertHorns`, `player.insertPerMarker`, `player.jam`, `library.loadPatch`
 - **Arrangement & Harmony:** `marker.add`, `chord.add`, `chord.set`
-- **Musical Steering:** `player.setParam`, `player.setParams` (`complexity`, `intensity`, `swing`, `humanize`, `fills`), `player.setFollow` (locks Bass/Keys/Synth pocket to Drummer), `player.setRegionChords`, `player.regenerate`, `player.newTake`, `player.takes.list`, `player.takes.pin`, `player.convertToMidi`
+- **Musical Steering:** `player.setParam`, `player.setParams` (`complexity`, `intensity`, `swing`, `humanize`, `fills`), `komites.transfer_style`, `player.setFollow` (locks follower pocket to Drummer), `player.setRegionChords`, `player.regenerate`, `player.newTake`, `player.takes.list`, `player.takes.pin`, `player.convertToMidi`
 - **Safety & Loop:** `snapshot.save`, `batch.apply`, `cycle.set`, `cycle.toggle`, `ui.highlight`
 
 ---

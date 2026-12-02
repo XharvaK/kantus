@@ -1,5 +1,6 @@
 #include "engine/commands/CommandModules.h"
 
+#include "engine/ExemplaLibrary.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
@@ -404,6 +405,273 @@ CommandResult handleBandInspect(CommandService& service, const juce::var& args)
     return readResult(PlayerController::inspectBand(edit, startBeat, bars));
 }
 
+double cardAsymmetryMetric(const ExemplaCard& card) noexcept
+{
+    if (! card.v2.phaseWarpLowBpm.empty()) {
+        double lo = card.v2.phaseWarpLowBpm.front();
+        double hi = lo;
+        for (double w : card.v2.phaseWarpLowBpm) {
+            lo = std::min(lo, w);
+            hi = std::max(hi, w);
+        }
+        if (hi > 0.0)
+            return std::clamp((hi - lo) / hi, 0.0, 1.0);
+    }
+    if (! card.meters.empty()) {
+        const int num = card.meters.front().first;
+        const int den = card.meters.front().second;
+        if (den == 8 && (num == 5 || num == 7 || num == 9 || num == 11 || num == 13))
+            return 0.72;
+        if (den == 4 && (num == 5 || num == 7))
+            return 0.60;
+        if (num == 3)
+            return 0.30;
+    }
+    return 0.15;
+}
+
+double cardEnergyMetric(const ExemplaCard& card) noexcept
+{
+    const double tempoNorm = std::clamp((static_cast<double>(card.tempoMin + card.tempoMax) * 0.5 - 60.0) / 130.0, 0.0, 1.0);
+    const double lock = card.v2.present ? card.v2.kickLockWeight : 0.5;
+    return std::clamp(0.6 * tempoNorm + 0.4 * lock, 0.05, 0.98);
+}
+
+CommandResult handleExemplaSearch(CommandService&, const juce::var& args)
+{
+    const auto instrument = commands::argValue(args, "instrument").toString().trim();
+    const auto genre = commands::argValue(args, "genre").toString().trim().toLowerCase();
+    const auto meter = commands::argValue(args, "meter").toString().trim();
+    const auto usul = commands::argValue(args, "usul").toString().trim().toLowerCase();
+    const auto query = commands::argValue(args, "query").toString().trim().toLowerCase();
+    const int bpmMin = commands::hasArg(args, "bpmMin") ? static_cast<int>(commands::argValue(args, "bpmMin")) : 0;
+    const int bpmMax = commands::hasArg(args, "bpmMax") ? static_cast<int>(commands::argValue(args, "bpmMax")) : 999;
+    const int limit = commands::hasArg(args, "limit")
+                          ? std::clamp(static_cast<int>(commands::argValue(args, "limit")), 1, 100)
+                          : 25;
+
+    const auto& lib = ExemplaLibrary::shared();
+    const auto& cards = lib.allCards();
+    auto matches = commands::makeArray();
+    int totalMatched = 0;
+
+    for (const auto& card : cards) {
+        if (instrument.isNotEmpty() && ! card.instrument.equalsIgnoreCase(instrument))
+            continue;
+        if (genre.isNotEmpty() && ! card.genre.toLowerCase().contains(genre))
+            continue;
+        if (usul.isNotEmpty() && ! card.v2.usul.toLowerCase().contains(usul))
+            continue;
+        if (card.tempoMax < bpmMin || card.tempoMin > bpmMax)
+            continue;
+        if (meter.isNotEmpty()) {
+            bool meterOk = false;
+            for (const auto& [num, den] : card.meters) {
+                if ((juce::String(num) + "/" + juce::String(den)) == meter) {
+                    meterOk = true;
+                    break;
+                }
+            }
+            if (! meterOk)
+                continue;
+        }
+        if (query.isNotEmpty()) {
+            const bool textHit = card.id.toLowerCase().contains(query)
+                                 || card.style.toLowerCase().contains(query)
+                                 || card.genre.toLowerCase().contains(query)
+                                 || card.skeleton.toLowerCase().contains(query)
+                                 || card.v2.trackRole.toLowerCase().contains(query)
+                                 || card.v2.usul.toLowerCase().contains(query);
+            bool tagHit = false;
+            for (const auto& t : card.v2.semanticTags)
+                if (t.toLowerCase().contains(query))
+                    tagHit = true;
+            if (! textHit && ! tagHit)
+                continue;
+        }
+
+        ++totalMatched;
+        if (matches.size() < limit) {
+            auto item = commands::makeObject();
+            commands::setProp(item, "id", card.id);
+            commands::setProp(item, "genre", card.genre);
+            commands::setProp(item, "instrument", card.instrument);
+            commands::setProp(item, "style", card.style);
+            commands::setProp(item, "tempoMin", card.tempoMin);
+            commands::setProp(item, "tempoMax", card.tempoMax);
+            if (! card.meters.empty())
+                commands::setProp(item, "meter", juce::String(card.meters.front().first) + "/" + juce::String(card.meters.front().second));
+            if (card.v2.usul.isNotEmpty())
+                commands::setProp(item, "usul", card.v2.usul);
+            commands::setProp(item, "asymmetry", cardAsymmetryMetric(card));
+            commands::setProp(item, "energyDensity", cardEnergyMetric(card));
+            commands::addToArray(matches, item);
+        }
+    }
+
+    auto readback = commands::makeObject();
+    commands::setProp(readback, "totalLibraryCards", static_cast<int>(cards.size()));
+    commands::setProp(readback, "totalMatched", totalMatched);
+    commands::setProp(readback, "count", matches.size());
+    commands::setProp(readback, "matches", matches);
+    return readResult(readback);
+}
+
+CommandResult handleArrangementAuditInterplay(CommandService& service, const juce::var&)
+{
+    auto& edit = service.getSession().getEdit();
+
+    struct TimedNote {
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+        int pitch = 60;
+    };
+
+    std::vector<double> kickBeats;
+    std::vector<double> snareBeats;
+    std::vector<TimedNote> bassNotes;
+    std::vector<TimedNote> keysNotes;
+    std::vector<double> harmonyOnsets;
+    int regionsAudited = 0;
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        for (auto* clip : track->getClips()) {
+            auto* midi = dynamic_cast<te::MidiClip*>(clip);
+            if (midi == nullptr || ! PlayerController::isPlayerRegion(*midi))
+                continue;
+            ++regionsAudited;
+
+            const auto pType = PlayerController::playerType(*midi);
+            const double clipStart = edit.tempoSequence.toBeats(midi->getPosition().getStart()).inBeats();
+
+            for (const auto* n : midi->getSequence().getNotes()) {
+                if (n == nullptr) continue;
+                const double s = clipStart + n->getStartBeat().inBeats();
+                const double e = s + n->getLengthBeats().inBeats();
+                const int p = n->getNoteNumber();
+
+                if (pType == "drummer") {
+                    if (p == 35 || p == 36) kickBeats.push_back(s);
+                    else if (p == 37 || p == 38 || p == 40) snareBeats.push_back(s);
+                } else if (pType == "bass") {
+                    bassNotes.push_back({ s, e, p });
+                } else if (pType == "keys") {
+                    keysNotes.push_back({ s, e, p });
+                    harmonyOnsets.push_back(s);
+                } else if (pType == "guitar" || pType == "horns" || pType == "synth") {
+                    harmonyOnsets.push_back(s);
+                }
+            }
+        }
+    }
+
+    int kickHitsLocked = 0;
+    for (double kb : kickBeats) {
+        const bool matched = std::any_of(bassNotes.begin(), bassNotes.end(),
+            [kb](const TimedNote& bn) { return std::abs(bn.startBeat - kb) <= 0.15; });
+        if (matched)
+            ++kickHitsLocked;
+    }
+    const double kickBassLockRatio = (! kickBeats.empty() && ! bassNotes.empty())
+                                         ? static_cast<double>(kickHitsLocked) / static_cast<double>(kickBeats.size())
+                                         : 1.0;
+
+    int snareMasked = 0;
+    for (double sb : snareBeats) {
+        const bool covered = std::any_of(harmonyOnsets.begin(), harmonyOnsets.end(),
+            [sb](double hb) { return std::abs(hb - sb) <= 0.08; });
+        if (covered)
+            ++snareMasked;
+    }
+    const double snareSpaceMaskingPct = ! snareBeats.empty()
+                                            ? (static_cast<double>(snareMasked) / static_cast<double>(snareBeats.size())) * 100.0
+                                            : 0.0;
+
+    int lowMidCollisions = 0;
+    for (const auto& bn : bassNotes) {
+        for (const auto& kn : keysNotes) {
+            if (kn.pitch >= 48) continue;
+            if (kn.startBeat < bn.endBeat && bn.startBeat < kn.endBeat && std::abs(kn.pitch - bn.pitch) < 4)
+                ++lowMidCollisions;
+        }
+    }
+
+    std::vector<TimedNote> rhNotes;
+    for (const auto& kn : keysNotes)
+        if (kn.pitch >= 55)
+            rhNotes.push_back(kn);
+    std::sort(rhNotes.begin(), rhNotes.end(), [](const TimedNote& a, const TimedNote& b) {
+        if (std::abs(a.startBeat - b.startBeat) > 0.04)
+            return a.startBeat < b.startBeat;
+        return a.pitch > b.pitch;
+    });
+    double totalLeap = 0.0;
+    int leapCount = 0;
+    double lastStart = -10.0;
+    int lastTopPitch = -1;
+    for (const auto& rn : rhNotes) {
+        if (std::abs(rn.startBeat - lastStart) <= 0.04)
+            continue; // same chord block
+        if (lastTopPitch >= 0) {
+            totalLeap += std::abs(rn.pitch - lastTopPitch);
+            ++leapCount;
+        }
+        lastStart = rn.startBeat;
+        lastTopPitch = rn.pitch;
+    }
+    const double avgRhLeap = leapCount > 0 ? totalLeap / static_cast<double>(leapCount) : 0.0;
+
+    auto warnings = commands::makeArray();
+    if (lowMidCollisions > 0)
+        commands::addToArray(warnings, "Low-mid mud: " + juce::String(lowMidCollisions) + " simultaneous Bass/Keys overlaps below C2 (MIDI 48).");
+    if (snareSpaceMaskingPct > 45.0)
+        commands::addToArray(warnings, "High snare-space masking (" + juce::String(snareSpaceMaskingPct, 1) + "%).");
+    if (avgRhLeap > 8.0)
+        commands::addToArray(warnings, "Wide Keys RH average leap (" + juce::String(avgRhLeap, 1) + " semitones).");
+    if (! kickBeats.empty() && ! bassNotes.empty() && kickBassLockRatio < 0.35)
+        commands::addToArray(warnings, "Weak kick-bass rhythmic lock (" + juce::String(kickBassLockRatio * 100.0, 0) + "%).");
+
+    auto readback = commands::makeObject();
+    commands::setProp(readback, "regionsAudited", regionsAudited);
+    commands::setProp(readback, "kickBassLockRatio", kickBassLockRatio);
+    commands::setProp(readback, "snareSpaceMaskingPct", snareSpaceMaskingPct);
+    commands::setProp(readback, "bassKeysLowMidCollisions", lowMidCollisions);
+    commands::setProp(readback, "keysAvgRhLeapSemitones", avgRhLeap);
+    commands::setProp(readback, "warnings", warnings);
+    return readResult(readback);
+}
+
+CommandResult handleKomitesTransferStyle(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto clipId = commands::argValue(args, "clipId").toString();
+    auto* clip = findPlayerClip(edit, clipId);
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return commands::rejectedResult("rejected.not_found", "No Komites region matches clipId '" + clipId + "'.");
+
+    const auto style = commands::argValue(args, "style").toString().trim();
+    if (style.isEmpty())
+        return commands::badArgsResult("style must be non-empty", "style");
+
+    const auto oldRecipe = PlayerController::getRecipe(*clip);
+    auto params = commands::makeObject();
+    commands::setProp(params, "style", style);
+    for (const char* keepKey : { "complexity", "intensity", "dynamics", "seed", "humanize" }) {
+        if (auto* obj = oldRecipe.getDynamicObject())
+            if (obj->hasProperty(juce::Identifier(keepKey)))
+                commands::setProp(params, keepKey, obj->getProperty(juce::Identifier(keepKey)));
+    }
+    if (commands::hasArg(args, "changePatch"))
+        commands::setProp(params, "changePatch", static_cast<bool>(commands::argValue(args, "changePatch")));
+
+    juce::String error;
+    if (! PlayerController::setParams(*clip, params, &error, labelFor(args, "Transfer Komites Style")))
+        return commands::badArgsResult(error.isNotEmpty() ? error : "Failed to transfer style", "style");
+
+    return writeResult("komites.transfer_style", receiptFor(*clip));
+}
+
 void replaceSpec(std::vector<CommandSpec>& list, CommandSpec spec)
 {
     for (auto& existing : list)
@@ -514,7 +782,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                      } });
 
     list.push_back({ "player.preset.list", "List Komites Presets", "read", "document",
-                     objectSchema({ { "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }) } },
+                     objectSchema({ { "type", enumSchema("string", { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns" }) } },
                                   { "type" }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -545,6 +813,38 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerExplain(service, args);
+                     } });
+
+    list.push_back({ "exempla.search", "Search Exempla Style Library", "read", "document",
+                     objectSchema({ { "instrument", stringSchema() },
+                                    { "genre", stringSchema() },
+                                    { "meter", stringSchema() },
+                                    { "usul", stringSchema() },
+                                    { "query", stringSchema() },
+                                    { "bpmMin", integerSchema(20, 320) },
+                                    { "bpmMax", integerSchema(20, 320) },
+                                    { "limit", integerSchema(1, 100) } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleExemplaSearch(service, args);
+                     } });
+
+    list.push_back({ "arrangement.audit_interplay", "Audit Band Interplay", "read", "document",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleArrangementAuditInterplay(service, args);
+                     } });
+
+    list.push_back({ "komites.transfer_style", "Transfer Komites Style", "reversible", "document",
+                     objectSchema({ { "clipId", stringSchema(1) },
+                                    { "style", stringSchema(1) },
+                                    { "changePatch", booleanSchema() },
+                                    { "actor", stringSchema() } },
+                                  { "clipId", "style" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleKomitesTransferStyle(service, args);
                      } });
 }
 

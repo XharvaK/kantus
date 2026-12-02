@@ -803,7 +803,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
     {
         const auto listed = service.execute("player.listStyles", juce::var());
         const auto types = vget(listed.readback, "types");
-        bool countsOk = countOf(types) == 4;
+        bool countsOk = countOf(types) == 8;
         bool paramsOk = true;
         juce::StringArray drummerStyles, bassStyles, keysStyles, synthStyles;
 
@@ -819,9 +819,13 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                         ids.add(vget(style, "id").toString());
 
                 if (type == "drummer") { drummerStyles = ids; countsOk = countsOk && ids.size() >= 7; }
+                if (type == "percussion") { countsOk = countsOk && ids.size() >= 6; }
                 if (type == "bass") { bassStyles = ids; countsOk = countsOk && ids.size() >= 12; }
                 if (type == "keys") { keysStyles = ids; countsOk = countsOk && ids.size() >= 11; }
+                if (type == "guitar") { countsOk = countsOk && ids.size() >= 8; }
                 if (type == "synth") { synthStyles = ids; countsOk = countsOk && ids.size() >= 7; }
+                if (type == "strings") { countsOk = countsOk && ids.size() >= 5; }
+                if (type == "horns") { countsOk = countsOk && ids.size() >= 5; }
             }
         }
 
@@ -845,9 +849,11 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         bool listingHasTurkish = anyRowNamesTurkish(vget(listed.readback, "genres"), "name");
 
         if (auto* types = vget(listed.readback, "types").getArray())
-            for (const auto& entry : *types)
-                if (vget(entry, "type").toString() != "synth")
+            for (const auto& entry : *types) {
+                const auto t = vget(entry, "type").toString();
+                if (t == "drummer" || t == "bass" || t == "keys")
                     listingHasTurkish = listingHasTurkish && anyRowNamesTurkish(vget(entry, "styles"), "id");
+            }
 
         check("Players_ListStylesIncludesTurkishStyles", listingHasTurkish);
 

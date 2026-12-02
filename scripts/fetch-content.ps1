@@ -434,6 +434,90 @@ $WaveAExtra = @(
         SizeBytes  = [int64]440449
         License    = 'UNVERIFIED'
         Note       = 'Royalty-free brushed snare hits and rolls SoundFont (https://ethanwiner.com/ewsf2.html). Verify archive terms before redistribution.'
+    },
+    @{
+        Id         = 'karoryfer-pastabass'
+        Name       = 'Karoryfer Pastabass (Squier Bass VI)'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.pastabass'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.pastabass.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Bass/Pastabass'
+        Marker     = 'Programs/01-pastabass.sfz'
+        Targets    = @('SFZ/Bass/Pastabass/Programs/01-pastabass.sfz')
+        SizeBytes  = [int64]185000 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Squier Bass VI electric bass SFZ with articulations and release samples (CC0-1.0).'
+    },
+    @{
+        Id         = 'karoryfer-shinyguitar'
+        Name       = 'Karoryfer Shinyguitar (Archtop Electric)'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.shinyguitar'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.shinyguitar.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Guitars/Shinyguitar'
+        Marker     = 'Programs/01-shinyguitar.sfz'
+        Targets    = @('SFZ/Guitars/Shinyguitar/Programs/01-shinyguitar.sfz')
+        SizeBytes  = [int64]125000 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Archtop jazz/clean hollowbody guitar SFZ with palm-mute and release mappings (CC0-1.0).'
+    },
+    @{
+        Id         = 'karoryfer-bear-sax'
+        Name       = 'Karoryfer Bear Sax & Bearcussion'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.bear-sax'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.bear-sax.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Winds/BearSax'
+        Marker     = 'Programs/01-bear_sax.sfz'
+        Targets    = @('SFZ/Winds/BearSax/Programs/01-bear_sax.sfz')
+        SizeBytes  = [int64]160000 * 1024
+        License    = 'CC0-1.0'
+        Note       = '1926 Conn baritone saxophone and percussion SFZ (CC0-1.0).'
+    },
+    @{
+        Id         = 'karoryfer-weresax'
+        Name       = 'Karoryfer Weresax'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.weresax'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.weresax.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Winds/Weresax'
+        Marker     = 'Programs/01-weresax.sfz'
+        Targets    = @('SFZ/Winds/Weresax/Programs/01-weresax.sfz')
+        SizeBytes  = [int64]98000 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Expressive hybrid saxophone SFZ with growl and filter layers (CC0-1.0).'
+    },
+    @{
+        Id         = 'karoryfer-war-tuba'
+        Name       = 'Karoryfer War Tuba'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.war-tuba'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.war-tuba.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Winds/WarTuba'
+        Marker     = 'Programs/01-war_tuba.sfz'
+        Targets    = @('SFZ/Winds/WarTuba/Programs/01-war_tuba.sfz')
+        SizeBytes  = [int64]110000 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Low brass tuba SFZ for Balkan, orchestral, and jazz bass/horn beds (CC0-1.0).'
+    },
+    @{
+        Id         = 'karoryfer-bigcat-cello'
+        Name       = 'Karoryfer & Bigcat Cello (Cellofan)'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer-bigcat.cello'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer-bigcat.cello.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Strings/BigcatCello'
+        Marker     = 'Programs/01-cello.sfz'
+        Targets    = @('SFZ/Strings/BigcatCello/Programs/01-cello.sfz')
+        SizeBytes  = [int64]295000 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Solo cello SFZ recorded by Kamila Borowiak in collaboration with Bigcat Instruments (CC0-1.0).'
     }
 )
 

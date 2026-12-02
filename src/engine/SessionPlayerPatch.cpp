@@ -8,10 +8,14 @@
 #include "engine/DrumMap.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/GrooveStats.h"
+#include "engine/GuitarGenerator.h"
+#include "engine/HornsGenerator.h"
 #include "engine/KeysGenerator.h"
 #include "engine/PatchLibrary.h"
+#include "engine/PercussionGenerator.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
+#include "engine/StringsGenerator.h"
 #include "engine/SynthPlayerGenerator.h"
 #include "engine/UndoScope.h"
 
@@ -340,6 +344,30 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
         return list;
     }
 
+    if (type == "percussion") {
+        list.push_back(sf2Candidate(soundFont, 128, 0, ""));
+        list.push_back(builtInCandidate(3, ""));
+        return list;
+    }
+
+    if (type == "guitar") {
+        list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
+        list.push_back(builtInCandidate(1, ""));
+        return list;
+    }
+
+    if (type == "strings") {
+        list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
+        list.push_back(builtInCandidate(2, ""));
+        return list;
+    }
+
+    if (type == "horns") {
+        list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
+        list.push_back(builtInCandidate(5, ""));
+        return list;
+    }
+
     // keys
     if (gmProgram >= 0 && gmProgram <= 3) {
         const auto pianos = sfzRoot.getChildFile("AcousticPianos");
@@ -467,6 +495,36 @@ juce::String styleForGenre(const GenreSpec& genre, const juce::String& type)
 {
     if (type == "drummer") return genre.drummer;
     if (type == "bass") return genre.bass;
+    if (type == "percussion") {
+        const juce::String gName(genre.name);
+        if (gName == "latin" || gName == "reggae") return "latinConga";
+        if (gName == "afrobeat") return "africanTimeline";
+        if (gName == "turkishpop" || gName == "ballad") return "worldDarbuka";
+        if (gName == "country") return "celticBodhran";
+        return "shakerTambourine";
+    }
+    if (type == "guitar") {
+        const juce::String gName(genre.name);
+        if (gName == "funk" || gName == "disco" || gName == "afrobeat") return "cleanFunk";
+        if (gName == "jazz") return "jazzArchtop";
+        if (gName == "rock" || gName == "punk") return "rockPower";
+        if (gName == "latin") return "nylonBossa";
+        if (gName == "indie") return "indieArp";
+        return "acousticStrum";
+    }
+    if (type == "strings") {
+        const juce::String gName(genre.name);
+        if (gName == "jazz" || gName == "ballad" || gName == "country") return "chamberQuartet";
+        if (gName == "electronic" || gName == "disco") return "pizzicatoBed";
+        return "popStringPad";
+    }
+    if (type == "horns") {
+        const juce::String gName(genre.name);
+        if (gName == "funk" || gName == "disco" || gName == "afrobeat") return "funkStabs";
+        if (gName == "jazz") return "jazzBigBand";
+        if (gName == "latin") return "latinBrass";
+        return "soulSection";
+    }
     if (type == "synth") {
         const juce::String gName(genre.name);
         if (gName == "electronic") return "padPulses";
@@ -518,31 +576,51 @@ juce::String SessionPlayerPatch::normaliseType(const juce::String& raw)
         return "drummer";
     if (type == "synth" || type == "synth player" || type == "synthplayer" || type == "synth-player")
         return "synth";
+    if (type == "perc" || type == "percussion" || type == "percussionist")
+        return "percussion";
+    if (type == "gtr" || type == "guitar" || type == "guitarist")
+        return "guitar";
+    if (type == "string" || type == "strings")
+        return "strings";
+    if (type == "horn" || type == "horns" || type == "brass")
+        return "horns";
 
     return type;
 }
 
 juce::String SessionPlayerPatch::displayName(const juce::String& type)
 {
+    if (type == "percussion") return "Percussion Player";
     if (type == "bass") return "Bass Player";
     if (type == "keys") return "Keyboard Player";
+    if (type == "guitar") return "Guitar Player";
     if (type == "synth") return "Synth Player";
+    if (type == "strings") return "Strings Player";
+    if (type == "horns") return "Horns Player";
     return "Drummer";
 }
 
 juce::String SessionPlayerPatch::shortName(const juce::String& type)
 {
+    if (type == "percussion") return "Percussion";
     if (type == "bass") return "Bass";
     if (type == "keys") return "Keys";
+    if (type == "guitar") return "Guitar";
     if (type == "synth") return "Synth";
+    if (type == "strings") return "Strings";
+    if (type == "horns") return "Horns";
     return "Drummer";
 }
 
 juce::String SessionPlayerPatch::defaultStyle(const juce::String& type)
 {
+    if (type == "percussion") return "latinConga";
     if (type == "bass") return "rockFinger";
     if (type == "keys") return "blockChords";
+    if (type == "guitar") return "acousticStrum";
     if (type == "synth") return "arpUp";
+    if (type == "strings") return "popStringPad";
+    if (type == "horns") return "soulSection";
     return "rock";
 }
 
@@ -660,7 +738,7 @@ juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, con
     const auto type = normaliseType(rawType);
 
     if (! PlayerController::isKnownType(type))
-        return "unknown player type '" + rawType + "'; types: drummer, bass, keys, synth";
+        return "unknown player type '" + rawType + "'; types: drummer, percussion, bass, keys, guitar, synth, strings, horns";
 
     if (params.isVoid() || params.isUndefined())
         return {};
@@ -812,6 +890,30 @@ const CuratedPatchRow kCuratedPatchRows[] = {
     { "synth", "sequencedBass", "syn.boogie_synth_bass" },
     { "synth", "pump", "syn.arp_octave_pulse" },
     { "synth", "padPulses", "syn.analog_warm_pad" },
+    { "percussion", "latinConga", "drum.studio_tight_kit_black_pearl" },
+    { "percussion", "worldDarbuka", "drum.swirly_brush_kit" },
+    { "percussion", "africanTimeline", "drum.studio_tight_kit_black_pearl" },
+    { "percussion", "balkanTapan", "drum.studio_tight_kit_black_pearl" },
+    { "percussion", "celticBodhran", "drum.swirly_brush_kit" },
+    { "percussion", "shakerTambourine", "drum.swirly_brush_kit" },
+    { "guitar", "acousticStrum", "gtr.acoustic_steel_fingerpick" },
+    { "guitar", "fingerpick", "gtr.acoustic_steel_fingerpick" },
+    { "guitar", "cleanFunk", "gtr.clean_chorus_twin" },
+    { "guitar", "jazzArchtop", "gtr.warm_jazz_archtop" },
+    { "guitar", "rockPower", "gtr.edge_of_breakup_crunch" },
+    { "guitar", "metalPalmMute", "gtr.lead_sustain_stack" },
+    { "guitar", "nylonBossa", "gtr.intimate_nylon_guitar" },
+    { "guitar", "indieArp", "gtr.indie_jangle_rhythm" },
+    { "strings", "chamberQuartet", "str.intimate_chamber_strings" },
+    { "strings", "popStringPad", "str.studio_string_ensemble" },
+    { "strings", "cinematicSwell", "str.cinematic_swell_strings" },
+    { "strings", "pizzicatoBed", "str.pizzicato_plucks" },
+    { "strings", "celloSolo", "str.warm_cello_section" },
+    { "horns", "soulSection", "brass.soul_section_horns" },
+    { "horns", "funkStabs", "brass.soul_section_horns" },
+    { "horns", "jazzBigBand", "brass.tenor_saxophone" },
+    { "horns", "latinBrass", "brass.soul_section_horns" },
+    { "horns", "balkanBrass", "brass.warm_flugelhorn" },
 };
 
 } // namespace
@@ -957,18 +1059,59 @@ juce::String SessionPlayerPatch::curatedPatchIdFor(const juce::String& rawType, 
                     return "syn.analog_warm_pad";
                 if (card->appId == "sequencedBass")
                     return "syn.boogie_synth_bass";
+            } else if (type == "percussion") {
+                if (genre.contains("latin") || genre.contains("african") || genre.contains("brazilian")
+                    || genre.contains("turkish") || genre.contains("balkan") || genre.contains("middle"))
+                    return "drum.studio_tight_kit_black_pearl";
+                return "drum.swirly_brush_kit";
+            } else if (type == "guitar") {
+                if (genre.contains("metal"))
+                    return "gtr.lead_sustain_stack";
+                if (genre.contains("rock") || genre.contains("punk"))
+                    return "gtr.edge_of_breakup_crunch";
+                if (genre.contains("jazz"))
+                    return "gtr.warm_jazz_archtop";
+                if (genre.contains("latin") || genre.contains("brazilian") || genre.contains("flamenco"))
+                    return "gtr.intimate_nylon_guitar";
+                if (genre.contains("funk") || genre.contains("soul") || genre.contains("reggae") || genre.contains("african"))
+                    return "gtr.clean_chorus_twin";
+                if (genre.contains("indie"))
+                    return "gtr.indie_jangle_rhythm";
+                return "gtr.acoustic_steel_fingerpick";
+            } else if (type == "strings") {
+                if (genre.contains("cinematic") || genre.contains("metal"))
+                    return "str.cinematic_swell_strings";
+                if (genre.contains("electronic"))
+                    return "str.pizzicato_plucks";
+                if (genre.contains("jazz") || genre.contains("folk") || genre.contains("classical") || genre.contains("celtic"))
+                    return "str.intimate_chamber_strings";
+                return "str.studio_string_ensemble";
+            } else if (type == "horns") {
+                if (genre.contains("jazz"))
+                    return "brass.tenor_saxophone";
+                if (genre.contains("balkan") || genre.contains("classical") || genre.contains("cinematic"))
+                    return "brass.orchestral_french_horns";
+                return "brass.soul_section_horns";
             }
         }
     }
 
     if (type == "drummer")
         return "drum.studio_tight_kit_black_pearl";
+    if (type == "percussion")
+        return "drum.swirly_brush_kit";
     if (type == "bass")
         return "bass.fingered_studio_p_bass";
     if (type == "keys")
         return "ap.studio_grand";
+    if (type == "guitar")
+        return "gtr.acoustic_steel_fingerpick";
     if (type == "synth")
         return "syn.arp_glass_pluck";
+    if (type == "strings")
+        return "str.studio_string_ensemble";
+    if (type == "horns")
+        return "brass.soul_section_horns";
 
     return {};
 }
@@ -1005,8 +1148,12 @@ PlayerPatchResult SessionPlayerPatch::apply(te::AudioTrack& track,
 
     const int gmProgram = type == "bass" ? BassGenerator::gmProgramForStyle(style)
                           : type == "keys" ? KeysGenerator::gmProgramForStyle(style)
+                          : type == "guitar" ? GuitarGenerator::gmProgramForStyle(style)
                           : type == "synth" ? SynthPlayerGenerator::gmProgramForStyle(style)
-                                           : -1;
+                          : type == "strings" ? StringsGenerator::gmProgramForStyle(style)
+                          : type == "horns" ? HornsGenerator::gmProgramForStyle(style)
+                          : type == "percussion" ? PercussionGenerator::gmProgramForStyle(style)
+                                                 : -1;
 
     StarterInstrumentPlugin* starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
     const bool allowChainPatch = ! trackHasCustomUserFx(track);
@@ -1139,7 +1286,7 @@ te::MidiClip* SessionPlayerPatch::insertPlayer(AudioSession& session, const Inse
     const auto type = normaliseType(request.type);
 
     if (! PlayerController::isKnownType(type)) {
-        error = "unknown player type '" + request.type + "'; types: drummer, bass, keys, synth";
+        error = "unknown player type '" + request.type + "'; types: drummer, percussion, bass, keys, guitar, synth, strings, horns";
         return nullptr;
     }
 
@@ -1273,7 +1420,7 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
     if (requested.isEmpty())
         return fail("players must name at least one player");
 
-    const std::vector<juce::String> allowedJamOrder { "drummer", "bass", "keys", "synth" };
+    const std::vector<juce::String> allowedJamOrder { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns" };
     juce::StringArray ordered;
 
     for (const auto& type : allowedJamOrder)

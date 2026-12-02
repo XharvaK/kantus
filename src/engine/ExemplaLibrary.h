@@ -120,6 +120,7 @@ public:
 
     bool loadFromDirectory(const juce::File& rootDir);
     bool isLoaded() const noexcept { return loaded; }
+    const std::vector<ExemplaCard>& allCards() const noexcept { return cards; }
 
     int cardCount(const juce::String& instrument = {}) const noexcept;
 

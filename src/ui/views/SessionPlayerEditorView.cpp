@@ -175,6 +175,11 @@ struct SessionPlayerEditorView::StyleInfo {
     juce::String id;
     juce::String name;
     juce::String description;
+    juce::String genre;
+    juce::String meter;
+    double asymmetry = 0.2;
+    double energy = 0.5;
+    bool isBuiltin = true;
     juce::StringArray families;
 };
 
@@ -499,6 +504,136 @@ public:
 private:
     std::function<te::MidiClip*()> resolveClipToShow;
     NormaLookAndFeel& laf;
+};
+
+//==============================================================================
+/** GPU-safe Direct2D 2D scatter map of styles by Rhythmic Asymmetry (X) vs Energy Density (Y). */
+class SessionPlayerEditorView::StyleGalaxyComponent final : public juce::Component {
+public:
+    StyleGalaxyComponent(NormaLookAndFeel& lookAndFeel,
+                         std::vector<StyleInfo>& styleList,
+                         std::function<void(const juce::String&)> onSelect)
+        : laf(lookAndFeel), items(styleList), selectCallback(std::move(onSelect))
+    {
+        setBufferedToImage(false);
+        setWantsKeyboardFocus(true);
+    }
+
+    void setSelectedStyleId(const juce::String& styleId)
+    {
+        if (selectedId != styleId) {
+            selectedId = styleId;
+            repaint();
+        }
+    }
+
+    void setGenreFilter(const juce::String& filter)
+    {
+        if (genreFilter != filter) {
+            genreFilter = filter;
+            repaint();
+        }
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        const auto& d = laf.daw();
+        const auto bounds = getLocalBounds().toFloat();
+
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+        g.fillRoundedRectangle(bounds, norma::core::radius::sm);
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::sm, norma::core::border::width);
+
+        const auto plot = bounds.reduced(norma::core::space::s12, norma::core::space::s12);
+        if (plot.getWidth() < 12.0f || plot.getHeight() < 12.0f)
+            return;
+
+        // Crosshair axes
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(plot.getX(), plot.getCentreY(), plot.getWidth(), norma::core::border::width);
+        g.fillRect(plot.getCentreX(), plot.getY(), norma::core::border::width, plot.getHeight());
+
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.drawText("Asymmetry", plot.withHeight(norma::core::font::lineHeight::xs).withY(plot.getBottom() - norma::core::font::lineHeight::xs),
+                   juce::Justification::centredRight, false);
+        g.drawText("Energy", plot.withHeight(norma::core::font::lineHeight::xs),
+                   juce::Justification::centredLeft, false);
+
+        const StyleInfo* activeItem = nullptr;
+        for (const auto& s : items) {
+            if (! matchesFilter(s))
+                continue;
+            const float px = plot.getX() + static_cast<float>(std::clamp(s.asymmetry, 0.05, 0.95)) * plot.getWidth();
+            const float py = plot.getBottom() - static_cast<float>(std::clamp(s.energy, 0.05, 0.95)) * plot.getHeight();
+            const bool isSelected = (s.id == selectedId);
+            if (isSelected)
+                activeItem = &s;
+
+            const float r = isSelected ? norma::core::space::s6 : (s.isBuiltin ? norma::core::space::s4 : norma::core::space::s2 * 1.4f);
+            g.setColour(NormaLookAndFeel::colour(isSelected ? t.accent_fill : (s.isBuiltin ? t.accent_text : d.track_midi))
+                            .withAlpha(isSelected ? 0.95f : 0.72f));
+            g.fillEllipse(px - r, py - r, r * 2.0f, r * 2.0f);
+
+            if (isSelected) {
+                g.setColour(NormaLookAndFeel::colour(t.line_ring));
+                g.drawEllipse(px - r - 2.0f, py - r - 2.0f, (r + 2.0f) * 2.0f, (r + 2.0f) * 2.0f, norma::core::border::width);
+            }
+        }
+
+        if (activeItem != nullptr) {
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.drawText(activeItem->name, plot.withHeight(norma::core::font::lineHeight::xs),
+                       juce::Justification::centredRight, true);
+        }
+    }
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        const auto plot = getLocalBounds().toFloat().reduced(norma::core::space::s12, norma::core::space::s12);
+        const auto pos = event.position;
+        double bestDist = 18.0;
+        const StyleInfo* best = nullptr;
+
+        for (const auto& s : items) {
+            if (! matchesFilter(s))
+                continue;
+            const float px = plot.getX() + static_cast<float>(std::clamp(s.asymmetry, 0.05, 0.95)) * plot.getWidth();
+            const float py = plot.getBottom() - static_cast<float>(std::clamp(s.energy, 0.05, 0.95)) * plot.getHeight();
+            const double dist = std::hypot(static_cast<double>(pos.x - px), static_cast<double>(pos.y - py));
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = &s;
+            }
+        }
+
+        if (best != nullptr && selectCallback != nullptr) {
+            selectedId = best->id;
+            repaint();
+            selectCallback(best->id);
+        }
+    }
+
+private:
+    bool matchesFilter(const StyleInfo& s) const
+    {
+        if (genreFilter.isEmpty() || genreFilter == "All Genres")
+            return true;
+        if (genreFilter == "Built-in")
+            return s.isBuiltin;
+        if (genreFilter == "Odd Meter")
+            return s.meter.endsWith("/8") && (s.meter.startsWith("5/") || s.meter.startsWith("7/") || s.meter.startsWith("9/") || s.meter.startsWith("11/") || s.meter.startsWith("13/"));
+        return s.genre.equalsIgnoreCase(genreFilter);
+    }
+
+    NormaLookAndFeel& laf;
+    std::vector<StyleInfo>& items;
+    std::function<void(const juce::String&)> selectCallback;
+    juce::String selectedId;
+    juce::String genreFilter { "All Genres" };
 };
 
 //==============================================================================
@@ -840,36 +975,39 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     const auto styleInfo = PlayerController::describeStyles(playerType);
     const auto styleList = propertyOf(styleInfo, "styles");
     if (auto* list = styleList.getArray()) {
+        int idx = 0;
         for (const auto& entry : *list) {
             StyleInfo style;
             style.id = propertyOf(entry, "id").toString();
             style.name = propertyOf(entry, "name").toString();
             style.description = propertyOf(entry, "description").toString();
+            style.genre = "Built-in";
+            style.isBuiltin = true;
+            style.asymmetry = 0.14 + 0.12 * static_cast<double>(idx % 5);
+            style.energy = 0.25 + 0.14 * static_cast<double>((idx * 3) % 5);
             const auto families = propertyOf(entry, "grooveFamilies");
             if (auto* familyList = families.getArray())
                 for (const auto& family : *familyList)
                     style.families.add(family.toString());
             styles.push_back(std::move(style));
-            styleBox.addItem(styles.back().name, static_cast<int>(styles.size()));
+            ++idx;
         }
     }
 
+    juce::StringArray genreFacets;
     if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(playerType); exemplaInst.isNotEmpty()) {
         const auto exempla = propertyOf(styleInfo, "exempla");
         if (auto* genres = propertyOf(exempla, "genres").getArray(); genres != nullptr && ! genres->isEmpty()) {
-            styleBox.addSeparator();
-            styleBox.addSectionHeading("Exempla Library");
-
             for (const auto& genreEntry : *genres) {
                 const auto genreName = propertyOf(genreEntry, "genre").toString();
                 if (genreName.isEmpty())
                     continue;
+                genreFacets.addIfNotAlreadyThere(genreName);
 
                 auto* gStyles = propertyOf(genreEntry, "styles").getArray();
                 if (gStyles == nullptr || gStyles->isEmpty())
                     continue;
 
-                juce::PopupMenu subMenu;
                 for (const auto& s : *gStyles) {
                     const auto styleName = s.toString();
                     if (styleName.isEmpty())
@@ -878,24 +1016,58 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
                     StyleInfo si;
                     si.id = genreName + "/" + exemplaInst + "/" + styleName;
                     si.name = genreName + " / " + styleName;
+                    si.genre = genreName;
+                    si.isBuiltin = false;
+                    if (const auto* card = ExemplaLibrary::shared().findStyle(exemplaInst, si.id)) {
+                        if (! card->meters.empty())
+                            si.meter = juce::String(card->meters.front().first) + "/" + juce::String(card->meters.front().second);
+                        double asym = 0.18;
+                        if (! card->v2.phaseWarpLowBpm.empty()) {
+                            double lo = card->v2.phaseWarpLowBpm.front(), hi = lo;
+                            for (double w : card->v2.phaseWarpLowBpm) { lo = std::min(lo, w); hi = std::max(hi, w); }
+                            if (hi > 0.0) asym = std::clamp((hi - lo) / hi, 0.05, 0.95);
+                        } else if (si.meter == "7/8" || si.meter == "9/8" || si.meter == "5/8" || si.meter == "11/8") {
+                            asym = 0.72;
+                        }
+                        si.asymmetry = asym;
+                        const double tempoNorm = std::clamp((static_cast<double>(card->tempoMin + card->tempoMax) * 0.5 - 60.0) / 130.0, 0.0, 1.0);
+                        si.energy = std::clamp(0.6 * tempoNorm + 0.4 * (card->v2.present ? card->v2.kickLockWeight : 0.5), 0.08, 0.95);
+                    }
                     styles.push_back(std::move(si));
-                    subMenu.addItem(static_cast<int>(styles.size()), styleName);
                 }
-
-                if (subMenu.getNumItems() > 0)
-                    if (auto* rootMenu = styleBox.getRootMenu())
-                        rootMenu->addSubMenu(genreName + " (" + juce::String(subMenu.getNumItems()) + ")", subMenu);
             }
         }
     }
+
+    facetFilterBox.addItem("All Genres", 1);
+    facetFilterBox.addItem("Built-in", 2);
+    facetFilterBox.addItem("Odd Meter", 3);
+    for (int i = 0; i < genreFacets.size(); ++i)
+        facetFilterBox.addItem(genreFacets[i], 4 + i);
+    facetFilterBox.setSelectedId(1, juce::dontSendNotification);
+    facetFilterBox.setWantsKeyboardFocus(true);
+    facetFilterBox.setTooltip("Filter styles by genre or meter");
+    facetFilterBox.onChange = [this] {
+        const auto filterText = facetFilterBox.getText();
+        rebuildStyleBoxItems(filterText);
+        if (galaxyView != nullptr)
+            galaxyView->setGenreFilter(filterText);
+    };
+    addAndMakeVisible(facetFilterBox);
+
+    rebuildStyleBoxItems("All Genres");
     styleBox.setWantsKeyboardFocus(true);
     styleBox.setTitle("Style");
     styleBox.onChange = [this] {
         if (updatingTopControls)
             return;
         const int index = styleBox.getSelectedId() - 1;
-        if (juce::isPositiveAndBelow(index, static_cast<int>(styles.size())))
-            pushStyle(styles[static_cast<size_t>(index)].id);
+        if (juce::isPositiveAndBelow(index, static_cast<int>(styles.size()))) {
+            activeStyleId = styles[static_cast<size_t>(index)].id;
+            if (galaxyView != nullptr)
+                galaxyView->setSelectedStyleId(activeStyleId);
+            pushStyle(activeStyleId);
+        }
     };
     addAndMakeVisible(styleBox);
 
@@ -1149,6 +1321,63 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
         addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
         addControl(Kind::toggle, "swingLock", "Swing Lock", 0.0, 1.0, true);
+    } else if (playerType == "percussion") {
+        detailsSection = "Groove";
+        addControl(Kind::slider, "density", "Density", 0.0, 1.0, false);
+        addControl(Kind::slider, "intensity", "Intensity", 0.0, 1.0, false);
+        addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
+        addControl(Kind::slider, "fills", "Fills", 0.0, 1.0, false);
+        addControl(Kind::toggle, "usul", "Usul Accents", 0.0, 1.0, false);
+        addControl(Kind::toggle, "duckDrums", "Duck Drummer Fills", 0.0, 1.0, false);
+        detailsSection = "Feel";
+        addControl(Kind::slider, "swing", "Swing", 0.0, 1.0, false);
+        addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
+        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+        detailsSection = "Band";
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+    } else if (playerType == "guitar") {
+        detailsSection = "Technique";
+        addControl(Kind::slider, "strumSpeed", "Strum Speed", 0.0, 1.0, false);
+        addControl(Kind::slider, "palmMute", "Palm Mute", 0.0, 1.0, false);
+        addControl(Kind::integer, "capo", "Capo", 0.0, 7.0, false);
+        addControl(Kind::slider, "complexity", "Complexity", 0.0, 1.0, false);
+        addControl(Kind::slider, "intensity", "Intensity", 0.0, 1.0, false);
+        addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
+        addControl(Kind::slider, "fills", "Fills", 0.0, 1.0, false);
+        detailsSection = "Feel";
+        addControl(Kind::slider, "swing", "Swing", 0.0, 1.0, false);
+        addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
+        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+        detailsSection = "Band";
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+        addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
+    } else if (playerType == "strings") {
+        detailsSection = "Articulation";
+        addControl(Kind::slider, "swell", "Bow Swell", 0.0, 1.0, false);
+        addControl(Kind::slider, "pizzicato", "Pizzicato", 0.0, 1.0, false);
+        addControl(Kind::slider, "complexity", "Complexity", 0.0, 1.0, false);
+        addControl(Kind::slider, "intensity", "Intensity", 0.0, 1.0, false);
+        addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
+        detailsSection = "Feel";
+        addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
+        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+        detailsSection = "Band";
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+        addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
+    } else if (playerType == "horns") {
+        detailsSection = "Section";
+        addControl(Kind::toggle, "drop2", "Drop-2 Voicing", 0.0, 1.0, false);
+        addControl(Kind::toggle, "breathGaps", "Breath Gaps", 0.0, 1.0, false);
+        addControl(Kind::toggle, "brassFalls", "Brass Falls", 0.0, 1.0, false);
+        addControl(Kind::slider, "intensity", "Intensity", 0.0, 1.0, false);
+        addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
+        addControl(Kind::slider, "fills", "Fills", 0.0, 1.0, false);
+        detailsSection = "Feel";
+        addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
+        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+        detailsSection = "Band";
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+        addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
     } else {
         detailsSection = "Voicing";
         addControl(Kind::slider, "extensions", "Extensions", 0.0, 1.0, false);
@@ -1211,6 +1440,24 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
     pad = std::make_unique<PadComponent>(laf, [this](double x, double y) { pushXY(x, y); });
     addAndMakeVisible(*pad);
+
+    galaxyView = std::make_unique<StyleGalaxyComponent>(laf, styles, [this](const juce::String& chosenId) {
+        activeStyleId = chosenId;
+        for (int i = 0; i < static_cast<int>(styles.size()); ++i) {
+            if (styles[static_cast<std::size_t>(i)].id == chosenId) {
+                styleBox.setSelectedId(i + 1, juce::dontSendNotification);
+                break;
+            }
+        }
+        pushStyle(chosenId);
+    });
+    addChildComponent(*galaxyView);
+
+    galaxyToggle.setComponentID("styleGalaxyToggle");
+    galaxyToggle.setWantsKeyboardFocus(true);
+    galaxyToggle.setTooltip("Toggle 2D Exempla Style Galaxy");
+    galaxyToggle.onClick = [this] { toggleStyleGalaxy(! galaxyOpen); };
+    addAndMakeVisible(galaxyToggle);
 
     preview = std::make_unique<PreviewComponent>([this] { return resolveClip(); }, laf);
     addAndMakeVisible(*preview);
@@ -1545,6 +1792,100 @@ void SessionPlayerEditorView::buildMainControls()
         mainToggleB.setClickingTogglesState(true);
         mainToggleB.onClick = [this] {
             applyParams(makeParams("legato", juce::var(mainToggleB.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleB);
+
+        editChordsBtn.onClick = [this] {
+            if (onEditChords)
+                onEditChords();
+        };
+        addAndMakeVisible(editChordsBtn);
+    } else if (playerType == "percussion") {
+        setupMainKnob(mainKnobs[0], "density", "Density", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[1], "fills", "Fills", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[2], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[3], "feel", "Feel", -1.0, 1.0, 0.01, false, true);
+
+        mainToggleA.setButtonText("Duck Fills");
+        mainToggleA.setClickingTogglesState(true);
+        mainToggleA.onClick = [this] {
+            applyParams(makeParams("duckDrums", juce::var(mainToggleA.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleA);
+
+        mainToggleB.setButtonText("Usul Weights");
+        mainToggleB.setClickingTogglesState(true);
+        mainToggleB.onClick = [this] {
+            applyParams(makeParams("usul", juce::var(mainToggleB.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleB);
+    } else if (playerType == "guitar") {
+        setupMainKnob(mainKnobs[0], "strumSpeed", "Strum Speed", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[1], "palmMute", "Palm Mute", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[2], "fills", "Fills", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[3], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
+
+        mainToggleA.setButtonText("Follow Chords");
+        mainToggleA.setClickingTogglesState(true);
+        mainToggleA.onClick = [this] {
+            applyParams(makeParams("followChords", juce::var(mainToggleA.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleA);
+
+        mainToggleB.setButtonText("Heavy Mute");
+        mainToggleB.setClickingTogglesState(true);
+        mainToggleB.onClick = [this] {
+            applyParams(makeParams("palmMute", juce::var(mainToggleB.getToggleState() ? 0.85 : 0.15), true));
+        };
+        addAndMakeVisible(mainToggleB);
+
+        editChordsBtn.onClick = [this] {
+            if (onEditChords)
+                onEditChords();
+        };
+        addAndMakeVisible(editChordsBtn);
+    } else if (playerType == "strings") {
+        setupMainKnob(mainKnobs[0], "swell", "Bow Swell", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[1], "pizzicato", "Pizzicato", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[2], "complexity", "Complexity", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[3], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
+
+        mainToggleA.setButtonText("Follow Chords");
+        mainToggleA.setClickingTogglesState(true);
+        mainToggleA.onClick = [this] {
+            applyParams(makeParams("followChords", juce::var(mainToggleA.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleA);
+
+        mainToggleB.setButtonText("Pizzicato Mode");
+        mainToggleB.setClickingTogglesState(true);
+        mainToggleB.onClick = [this] {
+            applyParams(makeParams("pizzicato", juce::var(mainToggleB.getToggleState() ? 0.90 : 0.0), true));
+        };
+        addAndMakeVisible(mainToggleB);
+
+        editChordsBtn.onClick = [this] {
+            if (onEditChords)
+                onEditChords();
+        };
+        addAndMakeVisible(editChordsBtn);
+    } else if (playerType == "horns") {
+        setupMainKnob(mainKnobs[0], "fills", "Fills", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[1], "intensity", "Intensity", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[2], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[3], "feel", "Feel", -1.0, 1.0, 0.01, false, true);
+
+        mainToggleA.setButtonText("Drop-2 Voicing");
+        mainToggleA.setClickingTogglesState(true);
+        mainToggleA.onClick = [this] {
+            applyParams(makeParams("drop2", juce::var(mainToggleA.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleA);
+
+        mainToggleB.setButtonText("Brass Falls");
+        mainToggleB.setClickingTogglesState(true);
+        mainToggleB.onClick = [this] {
+            applyParams(makeParams("brassFalls", juce::var(mainToggleB.getToggleState()), true));
         };
         addAndMakeVisible(mainToggleB);
 
@@ -1905,7 +2246,8 @@ SessionPlayerEditorView::buildVoicingPreview (const te::MidiClip& clip)
         return steps;
 
     const auto type = PlayerController::playerType(clip);
-    if (type != "bass" && type != "keys" && type != "synth")
+    if (type != "bass" && type != "keys" && type != "synth"
+        && type != "guitar" && type != "strings" && type != "horns" && type != "percussion")
         return steps;
 
     const auto recipe = PlayerController::getRecipe(clip);
@@ -2338,11 +2680,15 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
 {
     if (! enabled && patternsOpen)
         openPatternsPanel(false);
+    facetFilterBox.setEnabled(enabled);
     styleBox.setEnabled(enabled);
     presetBox.setEnabled(enabled);
     topFollowBox.setEnabled(enabled);
     if (pad != nullptr)
         pad->setEnabled(enabled);
+    if (galaxyView != nullptr)
+        galaxyView->setEnabled(enabled);
+    galaxyToggle.setEnabled(enabled);
     drummerBox.setEnabled(enabled);
     newSeed.setEnabled(enabled);
     convert.setEnabled(enabled);
@@ -2384,15 +2730,84 @@ void SessionPlayerEditorView::setViewTabForTest(int tabIndex)
     setActiveTab(tabIndex);
 }
 
+void SessionPlayerEditorView::rebuildStyleBoxItems(const juce::String& genreFilter)
+{
+    updatingTopControls = true;
+    styleBox.clear(juce::dontSendNotification);
+
+    const bool all = genreFilter.isEmpty() || genreFilter == "All Genres";
+    const bool onlyBuiltin = genreFilter == "Built-in";
+    const bool onlyOddMeter = genreFilter == "Odd Meter";
+
+    std::map<juce::String, juce::PopupMenu> byGenre;
+    for (int i = 0; i < static_cast<int>(styles.size()); ++i) {
+        const auto& s = styles[static_cast<std::size_t>(i)];
+        if (s.isBuiltin) {
+            if (all || onlyBuiltin)
+                styleBox.addItem(s.name, i + 1);
+            continue;
+        }
+        if (onlyBuiltin)
+            continue;
+        if (onlyOddMeter) {
+            const bool odd = s.meter.endsWith("/8") && (s.meter.startsWith("5/") || s.meter.startsWith("7/")
+                                                        || s.meter.startsWith("9/") || s.meter.startsWith("11/")
+                                                        || s.meter.startsWith("13/"));
+            if (! odd)
+                continue;
+        } else if (! all && ! s.genre.equalsIgnoreCase(genreFilter)) {
+            continue;
+        }
+
+        const auto gKey = s.genre.isNotEmpty() ? s.genre : juce::String("Exempla");
+        const auto itemLabel = (all || onlyOddMeter) ? s.id.fromLastOccurrenceOf("/", false, false) : s.name;
+        if (all || onlyOddMeter)
+            byGenre[gKey].addItem(i + 1, itemLabel);
+        else
+            styleBox.addItem(itemLabel, i + 1);
+    }
+
+    if (! byGenre.empty()) {
+        styleBox.addSeparator();
+        styleBox.addSectionHeading("Exempla Library");
+        if (auto* rootMenu = styleBox.getRootMenu()) {
+            for (const auto& [gName, subMenu] : byGenre)
+                if (subMenu.getNumItems() > 0)
+                    rootMenu->addSubMenu(gName + " (" + juce::String(subMenu.getNumItems()) + ")", subMenu);
+        }
+    }
+
+    int selIdx = -1;
+    for (int i = 0; i < static_cast<int>(styles.size()); ++i)
+        if (styles[static_cast<std::size_t>(i)].id == activeStyleId)
+            selIdx = i;
+    if (selIdx >= 0)
+        styleBox.setSelectedId(selIdx + 1, juce::dontSendNotification);
+    updatingTopControls = false;
+}
+
+void SessionPlayerEditorView::toggleStyleGalaxy(bool open)
+{
+    galaxyOpen = open;
+    stylePillButton(galaxyToggle, laf, galaxyOpen);
+    updateComponentVisibility();
+    resized();
+    repaint();
+}
+
 void SessionPlayerEditorView::updateComponentVisibility()
 {
     const bool isMain = (activeTab == 0);
     const bool isDetails = (activeTab == 1);
 
     if (pad != nullptr)
-        pad->setVisible(isMain);
+        pad->setVisible(isMain && ! galaxyOpen);
+    if (galaxyView != nullptr)
+        galaxyView->setVisible(isMain && galaxyOpen);
+    facetFilterBox.setVisible(isMain && galaxyOpen);
     if (preview != nullptr)
         preview->setVisible(false);
+    galaxyToggle.setVisible(isMain);
     drummerLabel.setVisible(isMain && playerType == "drummer");
     drummerBox.setVisible(isMain && playerType == "drummer");
     description.setVisible(false);
@@ -2404,7 +2819,7 @@ void SessionPlayerEditorView::updateComponentVisibility()
     mainToggleA.setVisible(isMain && playerType != "drummer");
     mainToggleB.setVisible(isMain && playerType != "drummer");
     keysVoicingBox.setVisible(isMain && playerType == "keys");
-    editChordsBtn.setVisible(isMain && playerType != "drummer");
+    editChordsBtn.setVisible(isMain && playerType != "drummer" && playerType != "percussion");
     extractChordsBtn.setVisible(isMain);
     auditionToggle.setVisible(isMain);
     whyLabel.setVisible(isMain);
@@ -2503,6 +2918,9 @@ void SessionPlayerEditorView::refreshFromClip()
         }
     }
     styleBox.setSelectedId(styleIndex >= 0 ? styleIndex + 1 : 0, juce::dontSendNotification);
+    activeStyleId = styleIndex >= 0 ? styles[static_cast<std::size_t>(styleIndex)].id : styleId;
+    if (galaxyView != nullptr)
+        galaxyView->setSelectedStyleId(activeStyleId);
 
     const auto presetId = propertyOf(recipe, "presetId").toString();
     int pIdx = -1;
@@ -2660,6 +3078,18 @@ void SessionPlayerEditorView::syncMainControls(const juce::var& recipe)
         const bool legatoOn = static_cast<bool>(propertyOf(recipe, "legato"));
         stylePillButton(mainToggleA, laf, folChords);
         stylePillButton(mainToggleB, laf, legatoOn);
+    } else if (playerType == "percussion") {
+        stylePillButton(mainToggleA, laf, static_cast<bool>(propertyOf(recipe, "duckDrums")));
+        stylePillButton(mainToggleB, laf, static_cast<bool>(propertyOf(recipe, "usul")));
+    } else if (playerType == "guitar") {
+        stylePillButton(mainToggleA, laf, static_cast<bool>(propertyOf(recipe, "followChords")));
+        stylePillButton(mainToggleB, laf, static_cast<double>(propertyOf(recipe, "palmMute")) >= 0.5);
+    } else if (playerType == "strings") {
+        stylePillButton(mainToggleA, laf, static_cast<bool>(propertyOf(recipe, "followChords")));
+        stylePillButton(mainToggleB, laf, static_cast<double>(propertyOf(recipe, "pizzicato")) >= 0.5);
+    } else if (playerType == "horns") {
+        stylePillButton(mainToggleA, laf, static_cast<bool>(propertyOf(recipe, "drop2")));
+        stylePillButton(mainToggleB, laf, static_cast<bool>(propertyOf(recipe, "brassFalls")));
     } else {
         currentLeftPos = static_cast<int>(propertyOf(recipe, "leftPosition"));
         currentRightPos = static_cast<int>(propertyOf(recipe, "rightPosition"));
@@ -2689,11 +3119,13 @@ void SessionPlayerEditorView::applyThemeColours()
     topFollowLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     drummerLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
 
-    for (auto* box : { &styleBox, &presetBox, &topFollowBox, &drummerBox, &keysVoicingBox }) {
+    for (auto* box : { &facetFilterBox, &styleBox, &presetBox, &topFollowBox, &drummerBox, &keysVoicingBox }) {
         box->setColour(juce::ComboBox::textColourId, NormaLookAndFeel::colour(t.text_primary));
         box->setColour(juce::ComboBox::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
         box->setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
     }
+
+    stylePillButton(galaxyToggle, laf, galaxyOpen);
 
     for (auto* btn : { &newSeed, &convert, &editChordsBtn, &patternsButton,
                        &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton }) {
@@ -2916,7 +3348,7 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
             g.fillRoundedRectangle(thumbX, static_cast<float>(scrollbar.getY()), thumbW, trackH,
                                    trackH * 0.5f);
         }
-    } else if ((playerType == "keys" || playerType == "bass" || playerType == "synth") && !keysVisualBounds.isEmpty()) {
+    } else if (playerType != "drummer" && !keysVisualBounds.isEmpty()) {
         paintSunken(keysVisualBounds);
 
         auto* clip = resolveClip();
@@ -2930,7 +3362,12 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
         const int lastStep = firstStep + 32;
 
         juce::String title = playerType == "bass" ? "Bass Voicing"
-                           : (playerType == "synth" ? "Synth Pattern" : "Two Hand Voicing");
+                           : playerType == "synth" ? "Synth Pattern"
+                           : playerType == "guitar" ? "Guitar Voicing"
+                           : playerType == "strings" ? "SATB Strings"
+                           : playerType == "horns" ? "Horns Section"
+                           : playerType == "percussion" ? "Percussion Pattern"
+                           : "Two Hand Voicing";
         if (! steps.empty())
             title += "  " + steps.front().chordSymbol;
         if (barCount > 1)
@@ -3063,11 +3500,11 @@ void SessionPlayerEditorView::resized()
     presetLabel.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 0.9f)));
     hdr.removeFromRight(gap8);
 
-    const int titleW = std::min(px(norma::core::space::s48 * 3.6f), std::max(80, hdr.getWidth() / 2));
+    const int titleW = std::min(px(norma::core::space::s48 * 3.0f), std::max(80, hdr.getWidth() / 2));
     title.setBounds(hdr.removeFromLeft(titleW));
     updateTitleText();
     hdr.removeFromLeft(gap6);
-    styleLabel.setBounds(hdr.removeFromLeft(px(norma::core::space::s48)));
+    styleLabel.setBounds(hdr.removeFromLeft(px(norma::core::space::s48 * 0.85f)));
     styleBox.setBounds(hdr.withSizeKeepingCentre(std::max(60, hdr.getWidth()), ctrlSm));
 
     area.removeFromTop(gap8);
@@ -3098,11 +3535,23 @@ void SessionPlayerEditorView::resized()
         drummerLabel.setBounds(dRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
         drummerBox.setBounds(dRow);
         leftPane.removeFromBottom(gap6);
-        patternsButton.setBounds(leftPane.removeFromBottom(ctrlSm));
+        auto pRow = leftPane.removeFromBottom(ctrlSm);
+        galaxyToggle.setBounds(pRow.removeFromRight(px(norma::core::space::s48 * 1.4f)));
+        pRow.removeFromRight(gap6);
+        patternsButton.setBounds(pRow);
+        leftPane.removeFromBottom(gap6);
+    } else {
+        galaxyToggle.setBounds(leftPane.removeFromBottom(ctrlSm));
         leftPane.removeFromBottom(gap6);
     }
     const int padSide = std::max(0, std::min(leftPane.getWidth(), leftPane.getHeight()));
-    pad->setBounds(leftPane.getX(), leftPane.getY(), padSide, padSide);
+    const auto padArea = juce::Rectangle<int>(leftPane.getX(), leftPane.getY(), padSide, padSide);
+    pad->setBounds(padArea);
+    auto galaxyArea = leftPane;
+    facetFilterBox.setBounds(galaxyArea.removeFromTop(ctrlSm));
+    galaxyArea.removeFromTop(gap6);
+    if (galaxyView != nullptr)
+        galaxyView->setBounds(galaxyArea);
 
     const int labelH = px(norma::core::font::lineHeight::xs);
     auto layoutFourKnobs = [&](juce::Rectangle<int> strip) {
@@ -3168,10 +3617,10 @@ void SessionPlayerEditorView::resized()
             mainToggleA.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
             topCtrlRow.removeFromLeft(gap6);
             mainToggleB.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
-        } else if (playerType == "synth") {
+        } else if (playerType != "keys") {
             mainToggleA.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
             topCtrlRow.removeFromLeft(gap6);
-            mainToggleB.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
+            mainToggleB.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
         } else {
             keysVoicingBox.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 3.0f)));
             topCtrlRow.removeFromLeft(gap8);

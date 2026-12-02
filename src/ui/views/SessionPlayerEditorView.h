@@ -116,6 +116,7 @@ private:
     class PadComponent;
     class PreviewComponent;
     class PatternsPanel;
+    class StyleGalaxyComponent;
     struct Control;
     struct StyleInfo;
     struct PresetInfo;
@@ -178,6 +179,8 @@ private:
     void updateTitleText();
     void updateWhyText();
     void updateFollowStatus();
+    void rebuildStyleBoxItems(const juce::String& genreFilter);
+    void toggleStyleGalaxy(bool open);
 
     int drumPreviewBarCount() const;
     bool scrollDrumPreviewByBar(int deltaBars);
@@ -219,10 +222,12 @@ private:
     juce::Label whyLabel;
     juce::Label followStatusLabel;
     juce::Label styleLabel;
+    juce::ComboBox facetFilterBox;
     juce::ComboBox styleBox;
     juce::Label presetLabel;
     juce::ComboBox presetBox;
     std::array<juce::TextButton, 2> tabButtons;
+    juce::TextButton galaxyToggle { "Galaxy" };
     juce::Label topFollowLabel;
     juce::ComboBox topFollowBox;
     juce::Label drummerLabel;
@@ -230,6 +235,7 @@ private:
     juce::Label description;
 
     std::unique_ptr<PadComponent> pad;
+    std::unique_ptr<StyleGalaxyComponent> galaxyView;
     std::unique_ptr<PreviewComponent> preview;
     std::unique_ptr<PatternsPanel> patternsPanel;
     std::vector<std::unique_ptr<Control>> controls;
@@ -242,6 +248,8 @@ private:
     bool dragGestureActive = false;
     bool dragTransactionOpened = false;
     bool patternsOpen = false;
+    bool galaxyOpen = false;
+    juce::String activeStyleId;
     int regenerationCount = 0;
 
     // Main tab interactive controls

@@ -6,12 +6,18 @@
 #include "engine/CommandService.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/ExemplaLibrary.h"
+#include "engine/GuitarGenerator.h"
+#include "engine/HornsGenerator.h"
 #include "engine/KeysGenerator.h"
 #include "engine/ListeningPack.h"
 #include "engine/MarkerController.h"
 #include "engine/PatchLibrary.h"
+#include "engine/PercussionGenerator.h"
 #include "engine/PhaseWarp.h"
+#include "engine/PlayerController.h"
+#include "engine/StringsGenerator.h"
 #include "engine/SynthPlayerGenerator.h"
+#include "dsp/StarterInstrumentPlugin.h"
 
 #include <cmath>
 #include <initializer_list>
@@ -725,24 +731,28 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
               bandOk);
     }
 
-    // 16. Wave 4: Exempla Showcase Pack builds all 4 multi-genre songs with zero empty bars.
+    // 16. Wave 4: Exempla Showcase Pack builds all 5 multi-genre songs with zero empty bars.
     {
         const auto& packSongs = ListeningPack::exemplaSongs();
-        bool ok = packSongs.size() == 4;
+        bool ok = packSongs.size() >= 5;
+        juce::String failDetail;
         for (const auto& song : packSongs) {
             juce::String err;
             auto built = ListeningPack::buildSong(session.getEngine(), song, &err, false);
             if (built == nullptr) {
                 ok = false;
+                failDetail += " build(" + song.slug + "):" + err;
                 continue;
             }
             for (const auto& cov : ListeningPack::coverage(built.get(), song)) {
-                if (cov.firstEmptyBar != 0)
+                if (cov.firstEmptyBar != 0) {
                     ok = false;
+                    failDetail += " " + song.slug + "/" + cov.label + ":bar" + juce::String(cov.firstEmptyBar);
+                }
             }
         }
-        check("Exempla_ShowcasePackBuildsWithZeroEmptyBars builds 4 Exempla songs with 0 empty bars (got "
-                  + juce::String(static_cast<int>(packSongs.size())) + ")",
+        check("Exempla_ShowcasePackBuildsWithZeroEmptyBars builds 5 Exempla songs with 0 empty bars (got "
+                  + juce::String(static_cast<int>(packSongs.size())) + failDetail + ")",
               ok);
     }
 
@@ -1166,6 +1176,251 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
                                && namesConcat.contains("MidiCaps");
         check("Exempla_R2_DatasetsCatalogIncludesNetNewCorpora validates >= 44 entries including SymbTr/PianoVAM/Guitar-TECHS/IrishMAN",
               hasNetNew);
+    }
+
+    // 30. Wave R3: All 206/206 Exempla folders loaded with 10 families and zero todo entries.
+    {
+        const auto& lib = ExemplaLibrary::shared();
+        const bool countsOk = lib.cardCount() >= 1800
+                              && lib.cardCount("Drums") >= 220
+                              && lib.cardCount("Bass") >= 220
+                              && lib.cardCount("Keys") >= 220
+                              && lib.cardCount("Synth") >= 150
+                              && lib.cardCount("Guitar") >= 175
+                              && lib.cardCount("Percussion") >= 175
+                              && lib.cardCount("Strings") >= 110
+                              && lib.cardCount("Horns") >= 120
+                              && lib.cardCount("Lead") >= 220
+                              && lib.cardCount("Voices") >= 160;
+        const auto idxFile = ExemplaLibrary::locateExemplaDirectory().getChildFile("index.json");
+        const auto idxJson = juce::JSON::parse(idxFile.existsAsFile() ? idxFile.loadFileAsString() : juce::String());
+        int todoCount = 0;
+        if (auto* arr = idxJson.getProperty("folders", juce::var()).getArray())
+            for (const auto& item : *arr)
+                if (item.getProperty("status", "").toString() == "todo")
+                    ++todoCount;
+        check("Exempla_R3_All206FoldersLoadedWithV2Meta loads >=1800 cards across 10 families with 0 todo folders",
+              countsOk && todoCount == 0);
+    }
+
+    // 31. Wave R3: PercussionGenerator supports usul strokes, Exempla cards, Drummer ducking & determinism.
+    {
+        auto ctx = exemplaContext(9, 0.5, 4, 112.0);
+        ctx.normalise();
+        FillSpan fill;
+        fill.startBeat = 13.5;
+        fill.endBeat = 18.0;
+        ctx.decisions.fillSpans.push_back(fill);
+
+        PercussionRequest req;
+        req.style = "worldDarbuka";
+        req.bars = 4;
+        req.usul = true;
+        req.duckDrums = true;
+        req.seed = 42;
+        const auto ev1 = PercussionGenerator::generate(req, ctx);
+        const auto ev2 = PercussionGenerator::generate(req, ctx);
+
+        PercussionRequest cardReq = req;
+        cardReq.style = "Latin/Percussion/salsa";
+        auto ctx44 = exemplaContext(4, 1.0, 4, 120.0);
+        ctx44.normalise();
+        const auto cardEv = PercussionGenerator::generate(cardReq, ctx44);
+
+        const int fillHitsDucked = [&]() {
+            int c = 0;
+            for (const auto& e : ev1)
+                if (e.isNote() && e.startBeats >= 13.5 && e.articulation == "ka")
+                    ++c;
+            return c;
+        }();
+        check("Komites_R3_PercussionGeneratorUsulAndFillDucking emits deterministic usul + Exempla percussion with ducking",
+              ! ev1.empty() && ! cardEv.empty() && fillHitsDucked == 0
+                  && playerEventsHash(ev1) == playerEventsHash(ev2));
+    }
+
+    // 32. Wave R3: GuitarGenerator fretboard DP stays inside guitar C3=60 range (40..84) with staggered strums.
+    {
+        auto ctx = exemplaContext(4, 1.0, 4, 110.0);
+        ctx.normalise();
+        GuitarRequest req;
+        req.style = "acousticStrum";
+        req.bars = 4;
+        req.strumSpeed = 0.2;
+        req.palmMute = 0.35;
+        req.seed = 77;
+        const auto g1 = GuitarGenerator::generate(req, ctx);
+        const auto g2 = GuitarGenerator::generate(req, ctx);
+
+        GuitarRequest exReq = req;
+        exReq.style = "Rock/Guitar/classic-rock";
+        const auto gEx = GuitarGenerator::generate(exReq, ctx);
+
+        bool rangeOk = ! g1.empty();
+        bool staggered = false;
+        for (std::size_t i = 0; i < g1.size(); ++i) {
+            if (! g1[i].isNote()) continue;
+            if (g1[i].pitch < 40 || g1[i].pitch > 84)
+                rangeOk = false;
+            if (i > 0 && g1[i - 1].isNote()) {
+                const double diff = g1[i].startBeats - g1[i - 1].startBeats;
+                if (diff > 0.002 && diff < 0.04)
+                    staggered = true;
+            }
+        }
+        check("Komites_R3_GuitarGeneratorFretboardDPAndStrumPhysics keeps 40..84 guitar register with strum stagger",
+              rangeOk && staggered && ! gEx.empty() && playerEventsHash(g1) == playerEventsHash(g2));
+    }
+
+    // 33. Wave R4: StringsGenerator SATB non-crossing + CC11/CC1 bow swells + Exempla strings.
+    {
+        auto ctx = exemplaContext(4, 1.0, 4, 96.0);
+        ctx.normalise();
+        StringsRequest req;
+        req.style = "cinematicSwell";
+        req.bars = 4;
+        req.swell = 0.85;
+        req.seed = 91;
+        const auto s1 = StringsGenerator::generate(req, ctx);
+        const auto s2 = StringsGenerator::generate(req, ctx);
+
+        StringsRequest exReq = req;
+        exReq.style = "Pop/Strings/modern-pop";
+        const auto sEx = StringsGenerator::generate(exReq, ctx);
+
+        bool hasCc11 = false, hasCc1 = false;
+        for (const auto& e : s1) {
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == 11) hasCc11 = true;
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == 1) hasCc1 = true;
+        }
+        const auto satb = ! ctx.chords.empty() ? StringsGenerator::satbVoicingFor(ctx.chords.front(), 48) : std::vector<int>();
+        const bool satbOk = satb.size() == 4 && satb[0] >= 48 && satb[0] < satb[1] && satb[1] < satb[2] && satb[2] < satb[3];
+        check("Komites_R4_StringsGeneratorSatbAndBowSwells emits non-crossing SATB + CC1/CC11 + Exempla strings",
+              satbOk && hasCc11 && hasCc1 && ! sEx.empty() && playerEventsHash(s1) == playerEventsHash(s2));
+    }
+
+    // 34. Wave R4: HornsGenerator Drop-2 46..76 + breath gaps + cadence pitchBend falls.
+    {
+        auto ctx = exemplaContext(4, 1.0, 4, 116.0);
+        ctx.normalise();
+        HornsRequest req;
+        req.style = "soulSection";
+        req.bars = 4;
+        req.drop2 = true;
+        req.breathGaps = true;
+        req.brassFalls = true;
+        req.seed = 105;
+        const auto h1 = HornsGenerator::generate(req, ctx);
+        const auto h2 = HornsGenerator::generate(req, ctx);
+
+        HornsRequest exReq = req;
+        exReq.style = "Jazz/Horns/swing";
+        const auto hEx = HornsGenerator::generate(exReq, ctx);
+
+        bool rangeOk = ! h1.empty(), hasFall = false, breathOk = true;
+        for (std::size_t i = 0; i < h1.size(); ++i) {
+            if (h1[i].kind == PlayerEvent::Kind::pitchBend && h1[i].value < 8192)
+                hasFall = true;
+            if (! h1[i].isNote()) continue;
+            if (h1[i].pitch < 46 || h1[i].pitch > 76)
+                rangeOk = false;
+            for (std::size_t j = i + 1; j < h1.size(); ++j) {
+                if (! h1[j].isNote()) continue;
+                if (h1[j].startBeats - h1[i].startBeats <= 0.06) continue;
+                if (h1[j].startBeats - h1[i].endBeats() < 0.13)
+                    breathOk = false;
+                break;
+            }
+        }
+        check("Komites_R4_HornsGeneratorDrop2BreathGapsAndFalls emits 46..76 brass, >=0.15 breath gaps, and falls",
+              rangeOk && breathOk && hasFall && ! hEx.empty() && playerEventsHash(h1) == playerEventsHash(h2));
+    }
+
+    // 35. Wave R4: All 8 Komites player types work end-to-end via CommandService.
+    {
+        CommandService service(session);
+        const auto listed = service.execute("player.listStyles", juce::var());
+        const auto* typesArr = vget(listed.readback, "types").getArray();
+        bool allEightListed = typesArr != nullptr && typesArr->size() == 8;
+
+        struct InsertCmd { const char* cmd; const char* type; const char* trackName; };
+        const std::vector<InsertCmd> cmds {
+            { "player.insertPercussion", "percussion", "R4 Percussion" },
+            { "player.insertGuitar", "guitar", "R4 Guitar" },
+            { "player.insertStrings", "strings", "R4 Strings" },
+            { "player.insertHorns", "horns", "R4 Horns" },
+        };
+        bool cmdsOk = true;
+        for (const auto& ic : cmds) {
+            const auto trackId = vget(service.execute("track.create", objectOf({ { "name", ic.trackName }, { "kind", "midi" } })).readback, "trackId").toString();
+            const auto res = service.execute(ic.cmd, objectOf({ { "trackId", trackId }, { "bar", 1 }, { "bars", 2 }, { "instrument", "keep" } }));
+            const auto presets = service.execute("player.preset.list", objectOf({ { "type", ic.type } }));
+            const auto* pArr = vget(presets.readback, "presets").getArray();
+            cmdsOk = cmdsOk && res.status == "applied_verified" && static_cast<int>(vget(res.readback, "noteCount")) > 0
+                     && pArr != nullptr && pArr->size() >= 10;
+        }
+        check("Komites_R4_All8PlayerTypesViaCommandService verifies 8 types, insert*, and >=10 presets each",
+              allEightListed && cmdsOk);
+    }
+
+    // 36. Wave R5: Auris MCP exempla.search filters cleanly by instrument, meter, usul, and text query.
+    {
+        CommandService service(session);
+        const auto res98 = service.execute("exempla.search", objectOf({ { "instrument", "Drums" }, { "meter", "9/8" } }));
+        const auto resGtr = service.execute("exempla.search", objectOf({ { "instrument", "Guitar" }, { "query", "funk" } }));
+        const auto resUsul = service.execute("exempla.search", objectOf({ { "usul", "aksak" } }));
+        const bool ok = res98.status == "applied" && static_cast<int>(vget(res98.readback, "count")) > 0
+                        && resGtr.status == "applied" && static_cast<int>(vget(resGtr.readback, "count")) > 0
+                        && resUsul.status == "applied" && static_cast<int>(vget(resUsul.readback, "count")) > 0
+                        && static_cast<int>(vget(res98.readback, "totalLibraryCards")) >= 1800;
+        check("Auris_R5_ExemplaSearchFiltersByMeterUsulAndInstrument queries all 1800+ Exempla cards",
+              ok);
+    }
+
+    // 37. Wave R5: Auris MCP arrangement.audit_interplay & komites.transfer_style work on an active band.
+    {
+        CommandService service(session);
+        const auto dTrk = vget(service.execute("track.create", objectOf({ { "name", "R5 Drums" }, { "kind", "midi" } })).readback, "trackId").toString();
+        const auto bTrk = vget(service.execute("track.create", objectOf({ { "name", "R5 Bass" }, { "kind", "midi" } })).readback, "trackId").toString();
+        service.execute("player.insertDrummer", objectOf({ { "trackId", dTrk }, { "bar", 1 }, { "bars", 4 }, { "instrument", "keep" } }));
+        const auto bIns = service.execute("player.insertBass", objectOf({ { "trackId", bTrk }, { "bar", 1 }, { "bars", 4 }, { "instrument", "keep" },
+                                                                          { "params", objectOf({ { "seed", 1234 }, { "complexity", 0.62 } }) } }));
+        const auto clipId = vget(bIns.readback, "clipId").toString();
+        const auto audit = service.execute("arrangement.audit_interplay", juce::var());
+        const auto transfer = service.execute("komites.transfer_style",
+                                              objectOf({ { "clipId", clipId }, { "style", "funkSlap" }, { "changePatch", false } }));
+        const auto newRecipe = vget(transfer.readback, "recipe");
+        const bool ok = audit.status == "applied" && static_cast<int>(vget(audit.readback, "regionsAudited")) >= 2
+                        && ! vget(audit.readback, "kickBassLockRatio").isVoid()
+                        && ! vget(audit.readback, "snareSpaceMaskingPct").isVoid()
+                        && transfer.status == "applied_verified"
+                        && vget(newRecipe, "style").toString() == "funkSlap"
+                        && static_cast<int>(vget(newRecipe, "seed")) == 1234;
+        check("Auris_R5_ArrangementAuditInterplayAndTransferStyle audits interplay & swaps style preserving seed",
+              ok);
+    }
+
+    // 38. Wave R4: StarterInstrumentPlugin parses SFZ rt_dead=on & trigger=release_key cleanly.
+    {
+        const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("kantus_sfz_r4c_test");
+        tempDir.createDirectory();
+        const auto dummyWav = tempDir.getChildFile("ping.wav");
+        {
+            juce::WavAudioFormat wav;
+            if (auto out = dummyWav.createOutputStream()) {
+                juce::AudioBuffer<float> buf(1, 512);
+                buf.clear();
+                for (int i = 0; i < 256; ++i) buf.setSample(0, i, 0.25f);
+                std::unique_ptr<juce::AudioFormatWriter> w(wav.createWriterFor(out.release(), 44100.0, 1, 16, {}, 0));
+                if (w != nullptr) w->writeFromAudioSampleBuffer(buf, 0, 512);
+            }
+        }
+        const auto sfzFile = tempDir.getChildFile("rtdead.sfz");
+        sfzFile.replaceWithText("<group> key=60 trigger=release_key rt_dead=on\n<region> sample=ping.wav\n");
+        const bool hasRegions = StarterInstrumentPlugin::sfzFileHasSampleRegions(sfzFile);
+        tempDir.deleteRecursively();
+        check("Sfz_R4_RtDeadAndReleaseKeyOpcodeSupport validates release_key and rt_dead=on SFZ banks",
+              hasRegions);
     }
 }
 

@@ -482,6 +482,14 @@ target_sources(Kantus
         src/engine/ExemplaMelodicRenderer.cpp
         src/engine/PhaseWarp.h
         src/engine/PhaseWarp.cpp
+        src/engine/PercussionGenerator.h
+        src/engine/PercussionGenerator.cpp
+        src/engine/GuitarGenerator.h
+        src/engine/GuitarGenerator.cpp
+        src/engine/StringsGenerator.h
+        src/engine/StringsGenerator.cpp
+        src/engine/HornsGenerator.h
+        src/engine/HornsGenerator.cpp
         src/engine/BandContext.h
         src/engine/BandContext.cpp
         src/engine/PlayerLfo.h

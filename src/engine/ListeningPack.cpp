@@ -83,9 +83,13 @@ Pack::Player player(const char* type, const char* persona, std::vector<Pack::Pla
 juce::String typeLabel(const juce::String& type)
 {
     if (type == "drummer") return "Drums";
+    if (type == "percussion") return "Percussion";
     if (type == "bass") return "Bass";
     if (type == "keys") return "Keys";
+    if (type == "guitar") return "Guitar";
     if (type == "synth") return "Synth";
+    if (type == "strings") return "Strings";
+    if (type == "horns") return "Horns";
     return type;
 }
 
@@ -724,6 +728,38 @@ const std::vector<ListeningPack::Song>& ListeningPack::exemplaSongs()
             songs.push_back(std::move(song));
         }
 
+        // 5. Bosphorus Ensemble Exempla: full 8-Komites band across Turkish 9/8 Aksak & 4/4 Pop.
+        {
+            Song song;
+            song.number = 5;
+            song.title = "Bosphorus Ensemble Exempla";
+            song.slug = "bosphorus_ensemble_exempla";
+            song.genre = "Turkish Pop 9/8 Aksak Full 8-Komites Band, 112 BPM";
+            song.tempo = { tempo(1, 112.0) };
+            song.meter = {
+                meter(1, 8, 9, 8, "2+2+2+3"),
+                meter(9, 16, 4, 4),
+            };
+            song.sections = {
+                section("Verse A", 4, { "Am", "G", "F", "E7" }),
+                section("Verse B", 4, { "Am", "Dm", "F", "E7" }),
+                section("Chorus A", 4, { "Am", "F", "C", "G" }),
+                section("Chorus B", 4, { "Dm", "Am", "E7", "Am" }),
+            };
+            song.players = {
+                player("drummer", "Exempla Drummer", { span(1, 8, "turkishpop"), span(9, 16, "pop") }),
+                player("percussion", "Komites Percussion", { span(1, 8, "worldDarbuka"), span(9, 16, "shakerTambourine") }),
+                player("bass", "Exempla Bass", { span(1, 8, "turkishPop", "", 28, 52), span(9, 16, "popModern", "", 28, 52) }),
+                player("keys", "Exempla Keys", { span(1, 8, "turkishPop", "", 45, 81), span(9, 16, "blockChords", "", 45, 81) }),
+                player("guitar", "Komites Guitar", { span(1, 8, "nylonBossa"), span(9, 16, "acousticStrum") }),
+                player("synth", "Komites Synth", { span(1, 16, "arpUp") }),
+                player("strings", "Komites Strings", { span(1, 8, "chamberQuartet"), span(9, 16, "popStringPad") }),
+                player("horns", "Komites Horns", { span(1, 8, "balkanBrass"), span(9, 16, "soulSection") }),
+            };
+            song.limits = { "None." };
+            songs.push_back(std::move(song));
+        }
+
         return songs;
     }();
 
@@ -970,9 +1006,9 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
                     continue;
 
                 // Each lane counts only the rests of its own role (N1): drums and bass rest, keys and synth never do.
-                const auto& restBars = lane.type == "drummer" ? laidOut.drums
-                                       : lane.type == "bass" ? laidOut.bass
-                                                             : std::vector<int>();
+                const auto& restBars = (lane.type == "drummer" || lane.type == "percussion")
+                                           ? laidOut.drums
+                                           : (lane.type == "bass" ? laidOut.bass : std::vector<int>());
                 if (std::find(restBars.begin(), restBars.end(), bar) != restBars.end())
                     ++result.layOutBars;
                 else if (result.firstEmptyBar == 0)

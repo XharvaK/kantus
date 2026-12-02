@@ -276,6 +276,7 @@ struct SfzOpcodeScope {
     float releaseSec = 0.28f;
     bool loopContinuous = false;
     bool releaseTrigger = false;
+    bool rtDead = false;
     int loopStartFrame = 0;
     int loopEndFrame = -1;
     juce::String sampleRelPath;
@@ -408,7 +409,11 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
     } else if (keyLower == "loop_end") {
         scope.loopEndFrame = std::max(-1, valueTrimmed.getIntValue());
     } else if (keyLower == "trigger") {
-        scope.releaseTrigger = valueTrimmed.toLowerCase() == "release";
+        const auto trig = valueTrimmed.toLowerCase();
+        scope.releaseTrigger = (trig == "release" || trig == "release_key");
+    } else if (keyLower == "rt_dead") {
+        const auto rd = valueTrimmed.toLowerCase();
+        scope.rtDead = (rd == "on" || rd == "1" || rd == "true");
     } else if (keyLower == "group") {
         scope.group = std::max(0, valueTrimmed.getIntValue());
     } else if (keyLower == "off_by" || keyLower == "offby") {
@@ -1738,6 +1743,7 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         region.releaseSec = rs.releaseSec;
         region.loopContinuous = rs.loopContinuous;
         region.releaseTrigger = rs.releaseTrigger;
+        region.rtDead = rs.rtDead;
         region.loopStartFrame = rs.loopStartFrame;
         region.loopEndFrame = rs.loopEndFrame;
         region.group = rs.group;
@@ -3172,10 +3178,12 @@ void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* b
             return;
     }
 
+    bool anyNoteStopped = false;
     for (auto& v : voices) {
         if (!v.active || v.midiNote != midiNote || v.oneShot)
             continue;
 
+        anyNoteStopped = true;
         if (sustainPedalDown) {
             v.sustainedByPedal = true;
         } else {
@@ -3184,8 +3192,17 @@ void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* b
         }
     }
 
-    if (!sustainPedalDown)
-        startReleaseVoicesAudioThread(midiNote, bank);
+    if (!sustainPedalDown && bank != nullptr) {
+        const int vel7 = std::clamp(static_cast<int>(lastNoteVelocity[static_cast<std::size_t>(midiNote)]), 1, 127);
+        const float velocity = static_cast<float>(vel7) * (1.0f / 127.0f);
+        for (const int regionIndex : bank->keyRegions[static_cast<std::size_t>(midiNote)]) {
+            if (regionIndex < 0 || regionIndex >= static_cast<int>(bank->regions.size()))
+                continue;
+            const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
+            if (reg.releaseTrigger && (anyNoteStopped || reg.rtDead) && vel7 >= reg.loVel && vel7 <= reg.hiVel)
+                startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank);
+        }
+    }
 }
 
 void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& msg,

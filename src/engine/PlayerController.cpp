@@ -11,12 +11,16 @@
 #include "engine/ExemplaLibrary.h"
 #include "engine/GrooveLibrary.h"
 #include "engine/GrooveStats.h"
+#include "engine/GuitarGenerator.h"
+#include "engine/HornsGenerator.h"
 #include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
+#include "engine/PercussionGenerator.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerMetrics.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/SongEnding.h"
+#include "engine/StringsGenerator.h"
 #include "engine/SynthPlayerGenerator.h"
 #include "engine/UndoScope.h"
 
@@ -162,15 +166,28 @@ juce::String normaliseType(const juce::String& raw)
         return "drummer";
     if (type == "synth" || type == "synth player" || type == "synthplayer" || type == "synth-player")
         return "synth";
+    if (type == "perc" || type == "percussion" || type == "percussionist")
+        return "percussion";
+    if (type == "gtr" || type == "guitar" || type == "guitarist")
+        return "guitar";
+    if (type == "string" || type == "strings")
+        return "strings";
+    if (type == "horn" || type == "horns" || type == "brass")
+        return "horns";
     return type;
 }
 
 int typeRank(const juce::String& type)
 {
     if (type == "drummer") return 0;
-    if (type == "bass") return 1;
-    if (type == "keys") return 2;
-    return 3;
+    if (type == "percussion") return 1;
+    if (type == "bass") return 2;
+    if (type == "keys") return 3;
+    if (type == "guitar") return 4;
+    if (type == "synth") return 5;
+    if (type == "strings") return 6;
+    if (type == "horns") return 7;
+    return 8;
 }
 
 /** Style keys ignore case, spaces and hyphens, so "Boom Bap" and "boombap" agree. */
@@ -183,17 +200,25 @@ juce::String styleKeyOf(const juce::String& style)
 
 juce::String displayName(const juce::String& type)
 {
+    if (type == "percussion") return "Percussion Player";
     if (type == "bass") return "Bass Player";
     if (type == "keys") return "Keyboard Player";
+    if (type == "guitar") return "Guitar Player";
     if (type == "synth") return "Synth Player";
+    if (type == "strings") return "Strings Player";
+    if (type == "horns") return "Horns Player";
     return "Drummer";
 }
 
 juce::String defaultStyle(const juce::String& type)
 {
+    if (type == "percussion") return "latinConga";
     if (type == "bass") return "rockFinger";
     if (type == "keys") return "blockChords";
+    if (type == "guitar") return "acousticStrum";
     if (type == "synth") return "arpUp";
+    if (type == "strings") return "popStringPad";
+    if (type == "horns") return "soulSection";
     return "rock";
 }
 
@@ -262,9 +287,13 @@ const juce::StringArray kHiddenDrummerStyles {};
 
 juce::StringArray styleListFor(const juce::String& type, bool includeHidden)
 {
+    if (type == "percussion") return PercussionGenerator::styleIds();
     if (type == "bass") return BassGenerator::styleIds(includeHidden);
     if (type == "keys") return KeysGenerator::styleIds(includeHidden);
+    if (type == "guitar") return GuitarGenerator::styleIds();
     if (type == "synth") return SynthPlayerGenerator::styleIds();
+    if (type == "strings") return StringsGenerator::styleIds();
+    if (type == "horns") return HornsGenerator::styleIds();
 
     auto ids = kDrummerStyles;
     if (! includeHidden)
@@ -317,6 +346,30 @@ juce::var styleDefaults(const juce::String& type, const juce::String& style)
 
     if (type == "synth") {
         auto v = SynthPlayerGenerator::requestToVar(SynthPlayerGenerator::defaultsForStyle(style));
+        setKey(v, "humanize", kDefaultHumanize);
+        return v;
+    }
+
+    if (type == "percussion") {
+        auto v = PercussionGenerator::requestToVar(PercussionGenerator::defaultsForStyle(style));
+        setKey(v, "humanize", kDefaultHumanize);
+        return v;
+    }
+
+    if (type == "guitar") {
+        auto v = GuitarGenerator::requestToVar(GuitarGenerator::defaultsForStyle(style));
+        setKey(v, "humanize", kDefaultHumanize);
+        return v;
+    }
+
+    if (type == "strings") {
+        auto v = StringsGenerator::requestToVar(StringsGenerator::defaultsForStyle(style));
+        setKey(v, "humanize", kDefaultHumanize);
+        return v;
+    }
+
+    if (type == "horns") {
+        auto v = HornsGenerator::requestToVar(HornsGenerator::defaultsForStyle(style));
         setKey(v, "humanize", kDefaultHumanize);
         return v;
     }
@@ -423,6 +476,18 @@ juce::var normaliseRecipe(const juce::String& type, const juce::var& recipe)
     else if (type == "synth")
         clamped = SynthPlayerGenerator::requestToVar(
             SynthPlayerGenerator::normalised(SynthPlayerGenerator::requestFromVar(recipe)));
+    else if (type == "percussion")
+        clamped = PercussionGenerator::requestToVar(
+            PercussionGenerator::normalised(PercussionGenerator::requestFromVar(recipe)));
+    else if (type == "guitar")
+        clamped = GuitarGenerator::requestToVar(
+            GuitarGenerator::normalised(GuitarGenerator::requestFromVar(recipe)));
+    else if (type == "strings")
+        clamped = StringsGenerator::requestToVar(
+            StringsGenerator::normalised(StringsGenerator::requestFromVar(recipe)));
+    else if (type == "horns")
+        clamped = HornsGenerator::requestToVar(
+            HornsGenerator::normalised(HornsGenerator::requestFromVar(recipe)));
     else
         clamped = drummerRequestVar(drummerRequestFrom(recipe));
 
@@ -736,6 +801,38 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
         request.bars = bars;
         out.events = SynthPlayerGenerator::generate(request, context);
         out.source = "synth";
+        return out;
+    }
+
+    if (type == "percussion") {
+        auto request = PercussionGenerator::requestFromVar(recipe);
+        request.bars = bars;
+        out.events = PercussionGenerator::generate(request, context);
+        out.source = "percussion";
+        return out;
+    }
+
+    if (type == "guitar") {
+        auto request = GuitarGenerator::requestFromVar(recipe);
+        request.bars = bars;
+        out.events = GuitarGenerator::generate(request, context);
+        out.source = "guitar";
+        return out;
+    }
+
+    if (type == "strings") {
+        auto request = StringsGenerator::requestFromVar(recipe);
+        request.bars = bars;
+        out.events = StringsGenerator::generate(request, context);
+        out.source = "strings";
+        return out;
+    }
+
+    if (type == "horns") {
+        auto request = HornsGenerator::requestFromVar(recipe);
+        request.bars = bars;
+        out.events = HornsGenerator::generate(request, context);
+        out.source = "horns";
         return out;
     }
 
@@ -1125,7 +1222,11 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             continue;
 
         const auto& e = events[eventIndex];
-        const auto start = juce::jmin(juce::jmax(0.0, limitBeats - 0.005), juce::jmax(0.0, e.startBeats));
+        const double ksPreBeats = (e.kind == PlayerEvent::Kind::keyswitch)
+                                      ? players::msToBeats(5.0, juce::jmax(20.0, bpm))
+                                      : 0.0;
+        const auto start = juce::jmin(juce::jmax(0.0, limitBeats - 0.005),
+                                      juce::jmax(0.0, e.startBeats - ksPreBeats));
 
         switch (e.kind) {
         case PlayerEvent::Kind::note:
@@ -2287,7 +2388,7 @@ juce::String PlayerController::playerType(const te::MidiClip& clip)
 
 juce::StringArray PlayerController::playerTypes()
 {
-    return { "drummer", "bass", "keys", "synth" };
+    return { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns" };
 }
 
 bool PlayerController::isKnownType(const juce::String& type)
@@ -2391,6 +2492,8 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
             setKey(entry, "range", juce::Array<juce::var> { 1, 8 });
         else if (key == "slideTime")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });
+        else if (key == "capo")
+            setKey(entry, "range", juce::Array<juce::var> { 0, 7 });
         else if (value.isDouble() && key != "seed")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });
 
@@ -2545,6 +2648,12 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     if (const auto problem = rangeError("octaveVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("melodyVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("complexity", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("density", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("strumSpeed", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("palmMute", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("capo", 0, 7); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("swell", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("pizzicato", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = integerError("bars", 1, kMaxPlayerBars); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("lengthBeats", 0.0, 1024.0); problem.isNotEmpty()) return problem;
 
@@ -2702,6 +2811,22 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
             setKey(entry, "name", SynthPlayerGenerator::styleDisplayName(id));
             setKey(entry, "description", SynthPlayerGenerator::styleDescription(id));
             setKey(entry, "gmProgram", SynthPlayerGenerator::gmProgramForStyle(id));
+        } else if (type == "percussion") {
+            setKey(entry, "name", PercussionGenerator::styleDisplayName(id));
+            setKey(entry, "description", PercussionGenerator::styleDescription(id));
+            setKey(entry, "gmProgram", PercussionGenerator::gmProgramForStyle(id));
+        } else if (type == "guitar") {
+            setKey(entry, "name", GuitarGenerator::styleDisplayName(id));
+            setKey(entry, "description", GuitarGenerator::styleDescription(id));
+            setKey(entry, "gmProgram", GuitarGenerator::gmProgramForStyle(id));
+        } else if (type == "strings") {
+            setKey(entry, "name", StringsGenerator::styleDisplayName(id));
+            setKey(entry, "description", StringsGenerator::styleDescription(id));
+            setKey(entry, "gmProgram", StringsGenerator::gmProgramForStyle(id));
+        } else if (type == "horns") {
+            setKey(entry, "name", HornsGenerator::styleDisplayName(id));
+            setKey(entry, "description", HornsGenerator::styleDescription(id));
+            setKey(entry, "gmProgram", HornsGenerator::gmProgramForStyle(id));
         } else {
             const bool halfTime = id == "halftimerock";
             const bool neoSoul = id == "neosoul";
@@ -4395,6 +4520,50 @@ juce::var PlayerController::describePresets(const juce::String& rawType)
         addPreset("lfo_wobble", "LFO Wobble",
                   { { "rate", 2 }, { "gate", 0.80 }, { "lfoEnabled", 1.0 }, { "lfoRate", 2.0 }, { "lfoDepth", 40 }, { "lfoController", 74 } },
                   { { "style", "padPulses" }, { "lfoShape", "sine" }, { "lfoSync", "region" } });
+    } else if (type == "percussion") {
+        addPreset("studio_shaker", "Studio Shaker", { { "complexity", 0.50 }, { "intensity", 0.55 }, { "density", 0.55 } }, { { "style", "shakerTambourine" } });
+        addPreset("subtle_pocket", "Subtle Pocket", { { "complexity", 0.35 }, { "intensity", 0.42 }, { "density", 0.40 } }, { { "style", "shakerTambourine" } });
+        addPreset("latin_congas", "Latin Congas", { { "complexity", 0.65 }, { "intensity", 0.68 }, { "density", 0.65 } }, { { "style", "latinConga" } });
+        addPreset("celtic_bodhran", "Celtic Bodhran", { { "complexity", 0.55 }, { "intensity", 0.50 }, { "density", 0.50 } }, { { "style", "celticBodhran" } });
+        addPreset("balkan_tapan", "Balkan Tapan", { { "complexity", 0.58 }, { "intensity", 0.70 }, { "density", 0.60 } }, { { "style", "balkanTapan" } });
+        addPreset("afro_talking", "Afrobeat Aux", { { "complexity", 0.72 }, { "intensity", 0.70 }, { "density", 0.75 } }, { { "style", "africanTimeline" } });
+        addPreset("darbuka_9_8", "Darbuka Aksak", { { "complexity", 0.68 }, { "intensity", 0.72 }, { "density", 0.65 }, { "usul", true } }, { { "style", "worldDarbuka" } });
+        addPreset("hand_drum_folk", "Folk Hand Drum", { { "complexity", 0.45 }, { "intensity", 0.52 }, { "density", 0.45 } }, { { "style", "worldDarbuka" } });
+        addPreset("tambourine_push", "Chorus Tambourine", { { "complexity", 0.58 }, { "intensity", 0.78 }, { "density", 0.70 } }, { { "style", "shakerTambourine" } });
+        addPreset("minimal_pulse", "Minimal Pulse", { { "complexity", 0.25 }, { "intensity", 0.35 }, { "density", 0.25 } }, { { "style", "latinConga" } });
+    } else if (type == "guitar") {
+        addPreset("campfire_strum", "Campfire Strum", { { "complexity", 0.45 }, { "intensity", 0.58 }, { "strumSpeed", 0.45 }, { "palmMute", 0.10 } }, { { "style", "acousticStrum" } });
+        addPreset("intimate_fingerpick", "Intimate Fingerpick", { { "complexity", 0.55 }, { "intensity", 0.45 }, { "strumSpeed", 0.50 }, { "palmMute", 0.05 } }, { { "style", "fingerpick" } });
+        addPreset("nylon_bossa", "Nylon Bossa", { { "complexity", 0.50 }, { "intensity", 0.48 }, { "palmMute", 0.05 } }, { { "style", "nylonBossa" } });
+        addPreset("clean_funk_chank", "Clean Funk Chank", { { "complexity", 0.72 }, { "intensity", 0.76 }, { "strumSpeed", 0.85 }, { "palmMute", 0.32 } }, { { "style", "cleanFunk" } });
+        addPreset("jazz_freddie", "Jazz Archtop", { { "complexity", 0.58 }, { "intensity", 0.52 }, { "strumSpeed", 0.65 }, { "palmMute", 0.25 } }, { { "style", "jazzArchtop" } });
+        addPreset("rock_drive", "Rock Power Chords", { { "complexity", 0.52 }, { "intensity", 0.82 }, { "strumSpeed", 0.80 }, { "palmMute", 0.55 } }, { { "style", "rockPower" } });
+        addPreset("tight_metal_chug", "Metal Palm-Mute", { { "complexity", 0.65 }, { "intensity", 0.90 }, { "strumSpeed", 0.92 }, { "palmMute", 0.90 } }, { { "style", "metalPalmMute" } });
+        addPreset("indie_chiming", "Indie Clean Arp", { { "complexity", 0.60 }, { "intensity", 0.56 }, { "palmMute", 0.12 } }, { { "style", "indieArp" } });
+        addPreset("capo_bright", "Capo 3 Bright", { { "complexity", 0.50 }, { "intensity", 0.60 }, { "capo", 3 }, { "strumSpeed", 0.60 } }, { { "style", "acousticStrum" } });
+        addPreset("palm_muted_verse", "Muted Verse Bed", { { "complexity", 0.35 }, { "intensity", 0.44 }, { "palmMute", 0.72 } }, { { "style", "acousticStrum" } });
+    } else if (type == "strings") {
+        addPreset("warm_pop_pad", "Pop Ensemble Pad", { { "complexity", 0.40 }, { "intensity", 0.50 }, { "swell", 0.65 }, { "pizzicato", 0.0 } }, { { "style", "popStringPad" } });
+        addPreset("chamber_quartet", "Chamber Quartet", { { "complexity", 0.55 }, { "intensity", 0.48 }, { "swell", 0.55 }, { "pizzicato", 0.0 } }, { { "style", "chamberQuartet" } });
+        addPreset("cinematic_arch", "Cinematic Swell", { { "complexity", 0.60 }, { "intensity", 0.72 }, { "swell", 0.92 }, { "pizzicato", 0.0 } }, { { "style", "cinematicSwell" } });
+        addPreset("pizz_pulse", "Pizzicato Pulse", { { "complexity", 0.55 }, { "intensity", 0.58 }, { "swell", 0.15 }, { "pizzicato", 0.95 } }, { { "style", "pizzicatoBed" } });
+        addPreset("solo_cello_bed", "Solo Cello Bed", { { "complexity", 0.45 }, { "intensity", 0.52 }, { "swell", 0.75 }, { "pizzicato", 0.0 } }, { { "style", "celloSolo" } });
+        addPreset("delicate_verse", "Delicate Verse", { { "complexity", 0.25 }, { "intensity", 0.34 }, { "swell", 0.45 }, { "pizzicato", 0.0 } }, { { "style", "popStringPad" } });
+        addPreset("chorus_lift", "Chorus Lift", { { "complexity", 0.65 }, { "intensity", 0.80 }, { "swell", 0.85 }, { "pizzicato", 0.0 } }, { { "style", "cinematicSwell" } });
+        addPreset("short_spiccato", "Short Plucked Grid", { { "complexity", 0.70 }, { "intensity", 0.68 }, { "swell", 0.10 }, { "pizzicato", 0.88 } }, { { "style", "pizzicatoBed" } });
+        addPreset("intimate_duo", "Intimate Chamber", { { "complexity", 0.38 }, { "intensity", 0.42 }, { "swell", 0.50 } }, { { "style", "chamberQuartet" } });
+        addPreset("epic_octave", "Epic Sustain", { { "complexity", 0.50 }, { "intensity", 0.88 }, { "swell", 0.95 } }, { { "style", "cinematicSwell" } });
+    } else if (type == "horns") {
+        addPreset("memphis_soul", "Memphis Soul Section", { { "complexity", 0.52 }, { "intensity", 0.68 }, { "drop2", true }, { "breathGaps", true }, { "brassFalls", true } }, { { "style", "soulSection" } });
+        addPreset("tower_funk", "Tight Funk Stabs", { { "complexity", 0.72 }, { "intensity", 0.80 }, { "drop2", false }, { "breathGaps", true } }, { { "style", "funkStabs" } });
+        addPreset("big_band_shout", "Big Band Shout", { { "complexity", 0.68 }, { "intensity", 0.78 }, { "drop2", true }, { "brassFalls", true } }, { { "style", "jazzBigBand" } });
+        addPreset("salsa_montuno", "Latin Montuno Brass", { { "complexity", 0.70 }, { "intensity", 0.74 }, { "drop2", false } }, { { "style", "latinBrass" } });
+        addPreset("balkan_fanfare", "Balkan Brass", { { "complexity", 0.75 }, { "intensity", 0.82 }, { "drop2", true } }, { { "style", "balkanBrass" } });
+        addPreset("close_stabs", "Close Cluster Stabs", { { "complexity", 0.55 }, { "intensity", 0.70 }, { "drop2", false } }, { { "style", "funkStabs" } });
+        addPreset("wide_swells", "Wide Section Swells", { { "complexity", 0.40 }, { "intensity", 0.55 }, { "drop2", true }, { "brassFalls", true } }, { { "style", "soulSection" } });
+        addPreset("accent_punches", "Minimal Accent Hits", { { "complexity", 0.30 }, { "intensity", 0.62 }, { "fills", 0.25 } }, { { "style", "soulSection" } });
+        addPreset("turnaround_falls", "Turnaround Falls", { { "complexity", 0.60 }, { "intensity", 0.72 }, { "brassFalls", true }, { "fills", 0.80 } }, { { "style", "jazzBigBand" } });
+        addPreset("dry_studio_horns", "Dry Studio Brass", { { "complexity", 0.48 }, { "intensity", 0.66 }, { "breathGaps", true } }, { { "style", "funkStabs" } });
     }
 
     // R20 E10: user presets merge into the same list and say where they came from.

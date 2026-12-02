@@ -676,6 +676,10 @@ juce::String ExemplaLibrary::instrumentForPlayerType(const juce::String& playerT
     if (t == "bass") return "Bass";
     if (t == "keys" || t == "keyboard") return "Keys";
     if (t == "synth") return "Synth";
+    if (t == "percussion") return "Percussion";
+    if (t == "guitar") return "Guitar";
+    if (t == "strings") return "Strings";
+    if (t == "horns") return "Horns";
     return {};
 }
 

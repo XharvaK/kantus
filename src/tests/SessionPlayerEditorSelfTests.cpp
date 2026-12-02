@@ -165,7 +165,7 @@ void checkCuratedPatchMap(const CheckFn& check)
                                 .findChildFiles (juce::File::findFiles, true, "*.kpatch"))
         curated.add (file.getFileNameWithoutExtension());
 
-    const juce::StringArray types { "drummer", "bass", "keys", "synth" };
+    const juce::StringArray types { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns" };
 
     for (const auto& type : types)
         for (const auto& style : PlayerController::knownStyleIds (type))
@@ -176,8 +176,8 @@ void checkCuratedPatchMap(const CheckFn& check)
             check ("W1-SND " + type + " style '" + style + "' maps to curated patch '" + patchId + "' which "
                        + (exists ? "exists" : "has no .kpatch under resources/patches"),
                    exists);
-            check ("W1-SND " + type + " style '" + style + "' does not use a guitar patch (" + patchId + ")",
-                   ! patchId.startsWith ("gtr."));
+            check ("W1-SND " + type + " style '" + style + "' uses non-guitar patch unless guitar (" + patchId + ")",
+                   type == "guitar" || ! patchId.startsWith ("gtr."));
         }
 
     const auto patchFor = [] (const juce::String& type, const juce::String& style) {

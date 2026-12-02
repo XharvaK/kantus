@@ -93,16 +93,19 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 
         list.push_back(makeTool("kantus.player", "Players",
-                                "Insert Drummer, Bass, Keys and Synth regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI, manage takes and presets, inspect the band context and explain a region.",
-                                { "player.insert", "player.insertDrummer", "player.insertBass",
-                                  "player.insertKeys", "player.insertSynth", "player.insertPerMarker", "player.setParam",
+                                "Insert Drummer, Percussion, Bass, Keys, Guitar, Synth, Strings and Horns regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI, manage takes and presets, inspect the band context and explain a region.",
+                                { "player.insert", "player.insertDrummer", "player.insertPercussion",
+                                  "player.insertBass", "player.insertKeys", "player.insertGuitar",
+                                  "player.insertSynth", "player.insertStrings", "player.insertHorns",
+                                  "player.insertPerMarker", "player.setParam",
                                   "player.setParams", "player.setFollow", "player.setRegionChords",
                                   "player.regenerate", "player.convertToMidi", "player.copyToNewMidiTrack", "player.inspectRegion",
                                   "player.listStyles", "player.jam", "player.upgradeAll",
                                   "player.newTake", "player.takes.list", "player.takes.pin",
                                   "player.setPattern",
                                   "player.preset.save", "player.preset.list", "player.preset.apply",
-                                  "band.inspect", "player.explain" }));
+                                  "band.inspect", "player.explain",
+                                  "exempla.search", "komites.transfer_style" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
                                 "Edit tempo and time signature points, the chord track, and detect chords from MIDI or audio.",
@@ -116,9 +119,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
         list.push_back(makeTool("kantus.analysis", "Analysis",
                                 "Measure files and the project, evaluate checks, lint the score, "
-                                "measure masking and render evidence images.",
+                                "measure masking, audit Komites band interplay and render evidence images.",
                                 { "analysis.measure", "analysis.measureEdit", "analysis.evaluate",
-                                  "analysis.lintScore", "analysis.masking", "analysis.renderEvidence" }));
+                                  "analysis.lintScore", "analysis.masking", "analysis.renderEvidence",
+                                  "arrangement.audit_interplay" }));
 
         list.push_back(makeTool("kantus.compose", "Composition",
                                 "Generate deterministic MIDI from progressions, drum grids, Euclidean "

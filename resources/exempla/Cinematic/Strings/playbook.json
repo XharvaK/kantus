@@ -1,0 +1,642 @@
+[
+  {
+    "id": "Cinematic/Strings/trailer-hybrid",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "trailer-hybrid",
+    "app_id": null,
+    "also_called": [
+      "cinematic-trailer-hybrid-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to trailer-hybrid.",
+    "skeleton": "Idiomatic strings phrase skeleton in 4/4 for trailer-hybrid.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "cinematic",
+        "midtempo",
+        "straight",
+        "strings",
+        "trailerhybrid"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "Cinematic/Strings/epic-ostinato",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "epic-ostinato",
+    "app_id": null,
+    "also_called": [
+      "cinematic-epic-ostinato-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to epic-ostinato.",
+    "skeleton": "Idiomatic strings phrase skeleton in 4/4 for epic-ostinato.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "cinematic",
+        "epicostinato",
+        "midtempo",
+        "straight",
+        "strings"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "Cinematic/Strings/emotional-piano",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "emotional-piano",
+    "app_id": null,
+    "also_called": [
+      "cinematic-emotional-piano-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to emotional-piano.",
+    "skeleton": "Idiomatic strings phrase skeleton in 4/4 for emotional-piano.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "cinematic",
+        "emotionalpiano",
+        "slow",
+        "straight",
+        "strings"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "Cinematic/Strings/suspense-pulse",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "suspense-pulse",
+    "app_id": null,
+    "also_called": [
+      "cinematic-suspense-pulse-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      70,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to suspense-pulse.",
+    "skeleton": "Idiomatic strings phrase skeleton in 4/4 for suspense-pulse.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "cinematic",
+        "midtempo",
+        "straight",
+        "strings",
+        "suspensepulse"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "Cinematic/Strings/action-percussion",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "action-percussion",
+    "app_id": null,
+    "also_called": [
+      "cinematic-action-percussion-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      120,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to action-percussion.",
+    "skeleton": "Idiomatic strings phrase skeleton in 4/4 for action-percussion.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "actionpercussion",
+        "cinematic",
+        "straight",
+        "strings",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "Cinematic/Strings/fantasy-orchestral",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "fantasy-orchestral",
+    "app_id": null,
+    "also_called": [
+      "cinematic-fantasy-orchestral-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to fantasy-orchestral.",
+    "skeleton": "Idiomatic strings phrase skeleton in 3/4 for fantasy-orchestral.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "34",
+        "cinematic",
+        "fantasyorchestral",
+        "midtempo",
+        "straight",
+        "strings"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "Cinematic/Strings/ambient-score",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "ambient-score",
+    "app_id": null,
+    "also_called": [
+      "cinematic-ambient-score-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      50,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to ambient-score.",
+    "skeleton": "Idiomatic strings phrase skeleton in 4/4 for ambient-score.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "ambientscore",
+        "cinematic",
+        "slow",
+        "straight",
+        "strings"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "Cinematic/Strings/western-score",
+    "genre": "Cinematic",
+    "instrument": "Strings",
+    "style": "western-score",
+    "app_id": null,
+    "also_called": [
+      "cinematic-western-score-strings"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core Cinematic strings ensemble palette suited to western-score.",
+    "skeleton": "Idiomatic strings phrase skeleton in 6/8 for western-score.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "68",
+        "cinematic",
+        "midtempo",
+        "straight",
+        "strings",
+        "westernscore"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  }
+]

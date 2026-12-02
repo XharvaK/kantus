@@ -1,0 +1,482 @@
+[
+  {
+    "id": "South-Asian/Lead/bhangra",
+    "genre": "South-Asian",
+    "instrument": "Lead",
+    "style": "bhangra",
+    "app_id": null,
+    "also_called": [
+      "south-asian-bhangra-lead"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      140,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core South-Asian lead ensemble palette suited to bhangra.",
+    "skeleton": "Idiomatic lead phrase skeleton in 4/4 for bhangra.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "bhangra",
+        "lead",
+        "southasian",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "South-Asian/Lead/bollywood-pop",
+    "genre": "South-Asian",
+    "instrument": "Lead",
+    "style": "bollywood-pop",
+    "app_id": null,
+    "also_called": [
+      "south-asian-bollywood-pop-lead"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      96,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core South-Asian lead ensemble palette suited to bollywood-pop.",
+    "skeleton": "Idiomatic lead phrase skeleton in 4/4 for bollywood-pop.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "bollywoodpop",
+        "lead",
+        "midtempo",
+        "southasian",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "South-Asian/Lead/filmi-classic",
+    "genre": "South-Asian",
+    "instrument": "Lead",
+    "style": "filmi-classic",
+    "app_id": null,
+    "also_called": [
+      "south-asian-filmi-classic-lead"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      72,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core South-Asian lead ensemble palette suited to filmi-classic.",
+    "skeleton": "Idiomatic lead phrase skeleton in 4/4 for filmi-classic.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "filmiclassic",
+        "lead",
+        "midtempo",
+        "southasian",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "South-Asian/Lead/qawwali",
+    "genre": "South-Asian",
+    "instrument": "Lead",
+    "style": "qawwali",
+    "app_id": null,
+    "also_called": [
+      "south-asian-qawwali-lead"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      80,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core South-Asian lead ensemble palette suited to qawwali.",
+    "skeleton": "Idiomatic lead phrase skeleton in 4/4 for qawwali.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "lead",
+        "midtempo",
+        "qawwali",
+        "southasian",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "South-Asian/Lead/indian-fusion",
+    "genre": "South-Asian",
+    "instrument": "Lead",
+    "style": "indian-fusion",
+    "app_id": null,
+    "also_called": [
+      "south-asian-indian-fusion-lead"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      92,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core South-Asian lead ensemble palette suited to indian-fusion.",
+    "skeleton": "Idiomatic lead phrase skeleton in 4/4 for indian-fusion.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "indianfusion",
+        "lead",
+        "midtempo",
+        "southasian",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  },
+  {
+    "id": "South-Asian/Lead/desi-hip-hop",
+    "genre": "South-Asian",
+    "instrument": "Lead",
+    "style": "desi-hip-hop",
+    "app_id": null,
+    "also_called": [
+      "south-asian-desi-hip-hop-lead"
+    ],
+    "era_region": "Global studio reference, 1990s to present",
+    "tempo_bpm": [
+      82,
+      98
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; aligned to style subdivision grid",
+    "setup": "Core South-Asian lead ensemble palette suited to desi-hip-hop.",
+    "skeleton": "Idiomatic lead phrase skeleton in 4/4 for desi-hip-hop.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats core anchor phrase with subtle bar-4 and bar-8 variation.",
+    "variation": "Adds rhythmic pickup or extension color at phrase boundaries.",
+    "phrase_ends": "Clears downbeat transitions cleanly across chorus and section joins.",
+    "sections": {
+      "intro": "Sparse statement setting tempo and tonal centre.",
+      "verse": "Restrained anchor pocket leaving space for lead.",
+      "pre_chorus": "Increases subdivision momentum into chorus.",
+      "chorus": "Full harmonic/rhythmic projection at higher dynamic tier.",
+      "bridge": "Reduces density for harmonic contrast.",
+      "breakdown": "Minimum sustain or pulse only.",
+      "solo": "Supports lead line with stable groove.",
+      "outro": "Resolves gently onto tonic sustain."
+    },
+    "dynamics": "Verse tier 4-5, chorus tier 6-8.",
+    "register": "MIDI 36..84 (middle C = 60 = C3)",
+    "harmony": "Genre-appropriate modal/triadic voicing.",
+    "interplay": "Locks pulse with Drums and stays clear of Bass floor.",
+    "fake_signs": [
+      "Avoid rigid square-grid unison clashes across chorus downbeats."
+    ],
+    "sources": [
+      "Exempla Wave R3 Round-2 completion reference"
+    ],
+    "confidence": "medium",
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "desihiphop",
+        "lead",
+        "midtempo",
+        "southasian",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  }
+]
