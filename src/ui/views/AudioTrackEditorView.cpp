@@ -112,6 +112,13 @@ AudioTrackEditorView::AudioTrackEditorView(te::Edit& editToUse,
     sliceButton.onClick = [this] { sliceAtTransients(); };
     addAndMakeVisible(sliceButton);
 
+    audioToMidiButton.setTooltip("Transcribe notes, tempo, chords, or build a backing band from this audio region");
+    audioToMidiButton.onClick = [this] {
+        if (auto* wave = resolveWaveClip(); wave != nullptr && onAudioToMidiRequested)
+            onAudioToMidiRequested(wave);
+    };
+    addAndMakeVisible(audioToMidiButton);
+
     setSize(kDefaultWidth, kDefaultHeight);
     applyThemeColours();
     refreshFromClip();
@@ -155,7 +162,7 @@ void AudioTrackEditorView::refreshFromClip()
     for (auto* slider : { &gainSlider, &fadeInSlider, &fadeOutSlider })
         slider->setEnabled(enabled);
 
-    for (auto* button : { &normalizeButton, &flexButton, &sliceButton })
+    for (auto* button : { &normalizeButton, &flexButton, &sliceButton, &audioToMidiButton })
         button->setEnabled(enabled);
 
     repaint();
@@ -633,7 +640,9 @@ void AudioTrackEditorView::resized()
 
     const int gap = px(norma::core::space::s8);
     auto fromRight = toolbar;
-    sliceButton.setBounds(fromRight.removeFromRight(px(norma::core::space::s48 * 3.2f)));
+    audioToMidiButton.setBounds(fromRight.removeFromRight(px(norma::core::space::s48 * 2.55f)));
+    fromRight.removeFromRight(gap);
+    sliceButton.setBounds(fromRight.removeFromRight(px(norma::core::space::s48 * 3.0f)));
     fromRight.removeFromRight(gap);
     flexButton.setBounds(fromRight.removeFromRight(px(norma::core::space::s48 * 1.25f)));
     fromRight.removeFromRight(gap);

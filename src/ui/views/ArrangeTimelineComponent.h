@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/AudioToMidiEngine.h"
 #include "engine/CycleStripModel.h"
 #include "engine/ProjectController.h"
 #include "engine/ToolSettings.h"
@@ -115,6 +116,8 @@ public:
     /** The + button asks the host to open the New Tracks sheet. When unset the fast
         track-creation popup opens instead. */
     std::function<void()> onNewTracksRequested;
+    std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
+    std::function<void(te::WaveAudioClip*)> onHumToBandRequested;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);

@@ -19,6 +19,7 @@ void appendLibrarySpecs(std::vector<CommandSpec>& list);
 void appendPluginHostingSpecs(std::vector<CommandSpec>& list);
 void appendEngineMaintenanceSpecs(std::vector<CommandSpec>& list);
 void appendChordIdSpecs(std::vector<CommandSpec>& list);
+void appendAudioToMidiSpecs(std::vector<CommandSpec>& list);
 void appendWorkflowSpecs(std::vector<CommandSpec>& list);
 void appendSmartControlSpecs(std::vector<CommandSpec>& list);
 

@@ -45,6 +45,7 @@
 #include "ui/ChordEditorWindow.h"
 #include "ui/CommandPaletteOverlay.h"
 #include "ui/GainStagingWindow.h"
+#include "ui/HumToBandDialog.h"
 #include "ui/MasteringWindow.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/PluginManagerWindow.h"
@@ -1374,10 +1375,12 @@ MainComponent::~MainComponent()
     session.removeBackgroundWork(this);
     playerEditorWindow.reset();
     audioEditorWindow.reset();
+    humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedPlayerView.reset();
     dockedAudioView.reset();
     stemSeparationWindow.reset();
+    humToBandWindow.reset();
     freezeController.reset();
     tooltipWindow.reset();
     menuBar.setModel(nullptr);
@@ -1480,7 +1483,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     // Tool windows are separate top-level windows, so the change above does not reach them.
     for (auto* window : { settingsWindow.get(), builtInPluginWindow.get(), shortcutsWindow.get(),
                           aboutWindow.get(), customizeWindow.get(), essentialsWindow.get(),
-                          playerEditorWindow.get(), audioEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(),
+                          playerEditorWindow.get(), audioEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(), humToBandWindow.get(),
                           bounceWindow.get(), masteringWindow.get(), gainStagingWindow.get() }) {
         if (window != nullptr) {
             window->setBackgroundColour(chrome);
@@ -3800,6 +3803,12 @@ void MainComponent::setupSubViews()
             refreshAfterCommand();
     };
     arrangeView->onChordLaneDoubleClicked = [this] { openChordEditor(); };
+    arrangeView->onAudioToMidiRequested = [this](te::WaveAudioClip* clip, AudioToMidiMode mode) {
+        openHumToBandWindow(clip, mode, false);
+    };
+    arrangeView->onHumToBandRequested = [this](te::WaveAudioClip* clip) {
+        openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, true);
+    };
     addAndMakeVisible(*arrangeView);
 
     // First launch: fill %LOCALAPPDATA%/Kantus/Capabilities with the authored Craft,
@@ -5677,6 +5686,10 @@ void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
             safeThis->repaint();
         }
     };
+    dockedAudioView->onAudioToMidiRequested = [safeThis](te::WaveAudioClip* clip) {
+        if (safeThis != nullptr)
+            safeThis->openHumToBandWindow(clip, AudioToMidiMode::autoDetect, true);
+    };
     dockedAudioView->setLookAndFeel(&laf);
     addChildComponent(*dockedAudioView);
 
@@ -5747,6 +5760,39 @@ void MainComponent::openStemSeparationWindow()
     stemSeparationWindow->setResizable(false, false);
     stemSeparationWindow->setVisible(true);
     window_chrome::setTitleBarDark(*stemSeparationWindow, laf.isDark());
+}
+
+void MainComponent::openHumToBandWindow(te::WaveAudioClip* clip,
+                                        AudioToMidiMode initialMode,
+                                        bool focusBackingBand)
+{
+    if (clip == nullptr)
+        return;
+
+    if (headlessDialogMode) {
+        noteDialogRequest("humToBand");
+        return;
+    }
+
+    humToBandWindow.reset();
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new HumToBandDialog(session, clip->itemID, initialMode, focusBackingBand, laf, [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->refreshAfterCommand();
+    });
+    content->setLookAndFeel(&laf);
+
+    humToBandWindow = std::make_unique<InfoDialogWindow>(
+        "Audio to MIDI & Hum to Band",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { humToBandWindow.reset(); });
+    humToBandWindow->setLookAndFeel(&laf);
+    humToBandWindow->setContentOwned(content, true);
+    humToBandWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    humToBandWindow->setResizable(true, true);
+    humToBandWindow->setVisible(true);
+    window_chrome::setTitleBarDark(*humToBandWindow, laf.isDark());
 }
 
 void MainComponent::toggleTuner()
@@ -6640,6 +6686,7 @@ void MainComponent::cancelAndWaitForEditWork()
     // The Session Player and Audio editors resolve regions through the outgoing Edit; close them first.
     playerEditorWindow.reset();
     audioEditorWindow.reset();
+    humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedPlayerView.reset();
     dockedAudioView.reset();
@@ -6661,6 +6708,7 @@ void MainComponent::onEditReplaced(te::Edit&)
     // The editors hold an EditItemID from the old Edit; they cannot resolve into the new one.
     playerEditorWindow.reset();
     audioEditorWindow.reset();
+    humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedPlayerView.reset();
     dockedAudioView.reset();

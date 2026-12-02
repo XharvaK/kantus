@@ -8404,6 +8404,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     appendPluginHostingSpecs(list);
     appendEngineMaintenanceSpecs(list);
     appendChordIdSpecs(list);
+    appendAudioToMidiSpecs(list);
     appendWorkflowSpecs(list);
     appendSmartControlSpecs(list);
 

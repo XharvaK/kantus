@@ -142,6 +142,9 @@ public:
     void noteComposerMode(int mode);
     bool isComposerPaneOpen() const;
     void openStemSeparationWindow();
+    void openHumToBandWindow(te::WaveAudioClip* clip,
+                             AudioToMidiMode initialMode = AudioToMidiMode::autoDetect,
+                             bool focusBackingBand = false);
     void showRecordSettings();
     /** Applies one Record Settings control at once; index is its selected item. */
     void applyRecordSetting(const juce::String& key, int index);
@@ -591,6 +594,7 @@ private:
     std::unique_ptr<juce::DialogWindow> audioEditorWindow;
     std::unique_ptr<juce::DialogWindow> chordEditorWindow;
     std::unique_ptr<juce::DialogWindow> stemSeparationWindow;
+    std::unique_ptr<juce::DialogWindow> humToBandWindow;
     std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<juce::DialogWindow> masteringWindow;
     std::unique_ptr<juce::DialogWindow> gainStagingWindow;

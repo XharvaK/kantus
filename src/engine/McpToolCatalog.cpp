@@ -108,10 +108,11 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "exempla.search", "komites.transfer_style" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
-                                "Edit tempo and time signature points, the chord track, and detect chords from MIDI or audio.",
+                                "Edit tempo and time signature points, the chord track, detect chords from MIDI or audio, transcribe audio to MIDI, and build backing bands.",
                                 { "tempo.add", "tempo.set", "tempo.remove", "tempo.signatureAdd",
                                   "chord.add", "chord.set", "chord.remove", "chord.list",
-                                  "kantus.chord.detect", "kantus.tempo.analyze" }));
+                                  "kantus.chord.detect", "kantus.tempo.analyze",
+                                  "audio.toMidi", "audio.extractTempoAndChords", "audio.humToBand" }));
 
         list.push_back(makeTool("kantus.render", "Render",
                                 "Start an offline export and poll its job status.",

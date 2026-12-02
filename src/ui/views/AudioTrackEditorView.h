@@ -45,6 +45,9 @@ public:
     /** Called after every region change this view makes. */
     std::function<void()> onRegionChanged;
 
+    /** Called when the user asks to transcribe or build a band from this audio region. */
+    std::function<void(te::WaveAudioClip*)> onAudioToMidiRequested;
+
     bool isAudioRegion() const;
 
     //==============================================================================
@@ -116,6 +119,7 @@ private:
     juce::TextButton normalizeButton { "Normalize" };
     juce::TextButton flexButton { "Flex" };
     juce::TextButton sliceButton { "Slice at Transients" };
+    juce::TextButton audioToMidiButton { "Audio to MIDI..." };
 
     std::vector<float> peakMin;
     std::vector<float> peakMax;

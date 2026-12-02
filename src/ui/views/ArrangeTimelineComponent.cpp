@@ -4168,6 +4168,16 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     flexMenu.addItem(25, "Clear Warp Markers", waveClip != nullptr);
     menu.addSubMenu("Flex Time", flexMenu, waveClip != nullptr);
 
+    juce::PopupMenu audioToMidiMenu;
+    audioToMidiMenu.addItem(30, "Auto-Detect to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addItem(31, "Melody / Hum to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addItem(32, "Bass to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addItem(33, "Polyphonic Chords to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addItem(34, "Drums to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addSeparator();
+    audioToMidiMenu.addItem(35, "Hum to Band (Backing Band)...", waveClip != nullptr);
+    menu.addSubMenu("Audio to MIDI", audioToMidiMenu, waveClip != nullptr);
+
     menu.addSeparator();
     menu.addItem(12, "Delete (Del)");
 
@@ -4238,6 +4248,34 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                             FlexController::removeMarker(*targetWave, i);
                         self.refreshFromEdit();
                         self.repaint();
+                    }
+                }
+                break;
+            }
+            case 30:
+            case 31:
+            case 32:
+            case 33:
+            case 34: {
+                if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
+                    if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
+                        AudioToMidiMode mode = AudioToMidiMode::autoDetect;
+                        if (result == 31) mode = AudioToMidiMode::melodyMonophonic;
+                        else if (result == 32) mode = AudioToMidiMode::bassMonophonic;
+                        else if (result == 33) mode = AudioToMidiMode::polyphonic;
+                        else if (result == 34) mode = AudioToMidiMode::drumsPercussion;
+
+                        if (self.onAudioToMidiRequested)
+                            self.onAudioToMidiRequested(targetWave, mode);
+                    }
+                }
+                break;
+            }
+            case 35: {
+                if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
+                    if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
+                        if (self.onHumToBandRequested)
+                            self.onHumToBandRequested(targetWave);
                     }
                 }
                 break;

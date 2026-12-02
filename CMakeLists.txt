@@ -210,6 +210,7 @@ target_sources(Kantus
         src/engine/commands/PluginHostingCommands.cpp
         src/engine/commands/EngineMaintenanceCommands.cpp
         src/engine/commands/ChordIdCommands.cpp
+        src/engine/commands/AudioToMidiCommands.cpp
         src/engine/commands/WorkflowCommands.cpp
         src/engine/commands/SmartControlCommands.cpp
         src/engine/GrooveStats.h
@@ -429,6 +430,8 @@ target_sources(Kantus
         src/ui/ChordEditorWindow.cpp
         src/ui/StemSeparationWindow.h
         src/ui/StemSeparationWindow.cpp
+        src/ui/HumToBandDialog.h
+        src/ui/HumToBandDialog.cpp
         src/ui/UndoHistoryWindow.h
         src/ui/UndoHistoryWindow.cpp
         src/ui/TunerWindow.h
@@ -490,6 +493,8 @@ target_sources(Kantus
         src/engine/OnnxRuntimeBridge.cpp
         src/engine/AudioToMidiEngine.h
         src/engine/AudioToMidiEngine.cpp
+        src/engine/AudioToMidiWorkflow.h
+        src/engine/AudioToMidiWorkflow.cpp
         src/engine/HumHarmonizer.h
         src/engine/HumHarmonizer.cpp
         src/tests/AudioToMidiSelfTests.h
