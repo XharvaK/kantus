@@ -47,6 +47,14 @@ else()
 endif()
 option(KANTUS_ENABLE_ARA "Build with ARA 2 hosting (needs third_party/ARA_SDK)" ${KANTUS_ARA_DEFAULT})
 
+set(KANTUS_ONNX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/include/onnxruntime_c_api.h")
+if(EXISTS "${KANTUS_ONNX_HEADER}")
+    set(KANTUS_ONNX_DEFAULT ON)
+else()
+    set(KANTUS_ONNX_DEFAULT OFF)
+endif()
+option(KANTUS_ENABLE_ONNX "Build with ONNX Runtime DirectML bridge (needs third_party/onnxruntime)" ${KANTUS_ONNX_DEFAULT})
+
 # Tracy zones stay off by default. Turn the option ON to profile the block-level zones
 # declared in src/engine/Profiling.h; fetch the pinned Tracy release first with
 # scripts/fetch-deps.ps1 -Tracy.
@@ -478,6 +486,12 @@ target_sources(Kantus
         src/engine/DrummerGenerator.cpp
         src/engine/ExemplaLibrary.h
         src/engine/ExemplaLibrary.cpp
+        src/engine/OnnxRuntimeBridge.h
+        src/engine/OnnxRuntimeBridge.cpp
+        src/engine/AudioToMidiEngine.h
+        src/engine/AudioToMidiEngine.cpp
+        src/tests/AudioToMidiSelfTests.h
+        src/tests/AudioToMidiSelfTests.cpp
         src/engine/ExemplaMelodicRenderer.h
         src/engine/ExemplaMelodicRenderer.cpp
         src/engine/PhaseWarp.h
@@ -705,6 +719,25 @@ if(KANTUS_ENABLE_ARA)
     target_include_directories(Kantus PRIVATE "${KANTUS_ARA_SDK_DIR}")
 else()
     target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=0)
+endif()
+
+if(KANTUS_ENABLE_ONNX)
+    if(NOT EXISTS "${KANTUS_ONNX_HEADER}")
+        message(FATAL_ERROR
+            "KANTUS_ENABLE_ONNX is ON but third_party/onnxruntime is missing. "
+            "Run scripts/fetch-models.ps1 to fetch ONNX Runtime DirectML.")
+    endif()
+    target_compile_definitions(Kantus PRIVATE KANTUS_HAS_ONNX=1)
+    target_include_directories(Kantus PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/include")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib/onnxruntime.dll")
+        add_custom_command(TARGET Kantus POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib/onnxruntime.dll"
+                    "$<TARGET_FILE_DIR:Kantus>/onnxruntime.dll"
+            VERBATIM)
+    endif()
+else()
+    target_compile_definitions(Kantus PRIVATE KANTUS_HAS_ONNX=0)
 endif()
 
 if(KANTUS_TRACY)

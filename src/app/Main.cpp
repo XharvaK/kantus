@@ -118,6 +118,7 @@
 #include "tests/KeysGeneratorSelfTests.h"
 #include "tests/PlayerCommandSelfTests.h"
 #include "tests/SessionPlayerEditorSelfTests.h"
+#include "tests/AudioToMidiSelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1352,6 +1353,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("midi-export")) kantus::tests::runMidiExportSelfTests(check);
     if (shouldRun("n7-fills")) kantus::tests::runN7FillSelfTests(check);
     if (shouldRun("exempla")) kantus::tests::runExemplaSelfTests(session, check);
+    if (shouldRun("audio-to-midi")) kantus::tests::runAudioToMidiSelfTests(check);
 
     // Auris capability files name only commands and parameters that exist
     if (shouldRun("capability-drift")) kantus::tests::runCapabilityDriftSelfTests(check);

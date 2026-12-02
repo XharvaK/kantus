@@ -9,3 +9,4 @@ sidecar/stem-engine/.venv/
 __pycache__/
 build-*/
 corpus-raw/
+resources/models/
