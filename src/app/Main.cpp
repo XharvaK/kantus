@@ -72,6 +72,7 @@
 #include "tests/AuditAgentSelfTests.h"
 #include "tests/AuditMusicSelfTests.h"
 #include "tests/AuditPunchSelfTests.h"
+#include "tests/StudioBasicsSelfTests.h"
 #include "tests/AuditBatchFSelfTests.h"
 #include "tests/AuditLowSelfTests.h"
 #include "tests/DmdSpikeSelfTests.h"
@@ -1320,6 +1321,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 34. Code audit: Quick Punch pre-roll
     if (shouldRun("audit-punch")) kantus::tests::runAuditPunchSelfTests(session, check);
+
+    // 34b. Report 58 wave S1: track inputs, take delete, take level hint
+    if (shouldRun("studio-basics")) kantus::tests::runStudioBasicsSelfTests(session, check);
 
     // 35. Code audit: low findings
     if (shouldRun("audit-low")) kantus::tests::runAuditLowSelfTests(session, check);

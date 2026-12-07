@@ -125,6 +125,10 @@ public:
     /** Scrolls the arrange canvas so the lane for this audio track is visible. */
     void scrollToTrack(int audioTrackIndex);
     juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
+    /** True when a take folder (or one of its take lanes) is selected; Delete then removes it. */
+    bool hasSelectedTakeFolder() const;
+    /** Deletes the selected take lane's take, or the selected folder. False when none is selected. */
+    bool deleteSelectedTakeOrFolder();
     void setSelectedTakeFolderId(te::EditItemID trackId, const juce::String& folderId);
     void setTakeMenuPreviewFolderId(te::EditItemID trackId, const juce::String& folderId);
     void prewarmTakeThumbnailsSync();
@@ -947,6 +951,9 @@ private:
     te::EditItemID activeTrackId;
     te::EditItemID selectedTakeFolderTrackId;
     juce::String selectedTakeFolderId;
+    /** The take lane last clicked in the selected folder, or -1 when the folder itself is selected. */
+    int selectedTakeIndex = -1;
+    void clearTakeFolderSelection();
     juce::String activeTakeFolderId;
     int activeTakeIndex = -1;
     te::EditItemID previewMenuTrackId;

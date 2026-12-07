@@ -7,7 +7,7 @@
 
 namespace kantus {
 
-/** Persisted audio device setup used at start-up. Lives in settings.xml in the
+/** Persisted audio device setup used at start-up. Lives in kantus-settings.xml in the
     user application data folder. The pure XML and inventory helpers are testable
     without opening a real device. */
 struct AudioDeviceSnapshot {
@@ -59,6 +59,24 @@ public:
 
     /** True the first time a fallback notice is taken, false afterwards. */
     bool takeFallbackNoticeOnce();
+
+    /** A wrapper or virtual ASIO driver (ASIO4ALL, FlexASIO, FL Studio ASIO, ReaRoute,
+        Voicemeeter, Generic Low Latency): never picked automatically, because these grab
+        endpoints, crash when unconfigured, or hang start-up. */
+    static bool isAsioWrapperDriver(const juce::String& driverName);
+    /** The interface's own ASIO driver at 48 kHz / 128 samples, scanning only the ASIO type's
+        device names. A MOTU driver wins; otherwise the first hardware driver. Invalid when the
+        machine has no hardware ASIO driver. */
+    static AudioDeviceSnapshot vendorAsioPreset(juce::AudioDeviceManager& manager);
+    /** The pure part of vendorAsioPreset: the preset for an ASIO type with these driver names. */
+    static AudioDeviceSnapshot vendorAsioPresetFromNames(const juce::String& asioTypeName,
+                                                         const juce::StringArray& driverNames);
+    static bool isAsioType(const juce::String& deviceType) { return deviceType.containsIgnoreCase("ASIO"); }
+
+    /** The one-time move from a saved non-ASIO setup to the vendor ASIO driver has happened
+        (tried once; a later manual choice of another driver sticks). */
+    bool asioPreferenceApplied() const;
+    void markAsioPreferenceApplied() const;
 
 private:
     juce::File file;

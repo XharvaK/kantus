@@ -94,7 +94,8 @@ public:
     RuntimeStatus status();
     bool isAvailable();
 
-    /** Searches %LOCALAPPDATA%\Kantus\Models, <cwd>/resources/models, and <exe>/.../resources/models. */
+    /** Searches %APPDATA%\Kantus\Models, then PatchLibrary::resourcesRoot()/models (KANTUS_RESOURCES,
+        next to the exe and its parents, the working directory last), then the older cwd and exe walks. */
     static juce::File locateModelsDirectory();
     static juce::File locateModelFile(const juce::String& fileName);
 

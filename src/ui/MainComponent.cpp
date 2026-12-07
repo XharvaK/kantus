@@ -1961,6 +1961,11 @@ void MainComponent::setupCommands()
             return pianoRollView->hasNoteSelection();
         return selectionEnabled();
     };
+    // Delete also acts on a selected take folder or take lane, which is not a region selection.
+    auto deleteEnabled = [this, cutCopyEnabled] {
+        return cutCopyEnabled()
+               || (!isPianoRollEditFocused() && arrangeView != nullptr && arrangeView->hasSelectedTakeFolder());
+    };
 
     bind("kantus.edit.normalizeClip", [this] {
         if (arrangeView == nullptr)
@@ -2024,7 +2029,7 @@ void MainComponent::setupCommands()
              arrangeView->deleteSelection();
              refreshAfterCommand();
          },
-         cutCopyEnabled);
+         deleteEnabled);
     bind("kantus.edit.splitAtPlayhead",
          [this] { arrangeView->splitAtPlayhead(); refreshAfterCommand(); },
          [notPianoRollEditing, requireArrange] { return notPianoRollEditing() && requireArrange(); });
@@ -5491,16 +5496,15 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
             auto* track = controller.addAudioTrack("Audio " + juce::String(existing + 1));
 
             if (track != nullptr) {
+                // Input first, then arm and monitor, so the track is armed on the input the sheet
+                // chose. (The old code passed the interface's name as a Tracktion device name,
+                // matched nothing, and left the new track armed with no input.)
+                controller.setTrackInput(*track, { juce::jmax(0, request.inputChannel - 1),
+                                                   request.stereoInput });
                 if (request.recordEnable)
                     controller.setTrackArmed(*track, true);
                 if (request.inputMonitoring)
                     controller.setTrackMonitoring(*track, true);
-
-                if (auto* device = session.getJuceDeviceManager().getCurrentAudioDevice()) {
-                    controller.setTrackInputRouting(*track, device->getName(),
-                                                    juce::jmax(0, request.inputChannel - 1),
-                                                    request.stereoInput);
-                }
 
                 loadPatchOn(*track, request.audioPatchId == "dry" ? juce::String() : request.audioPatchId);
                 selectTrack(te::getAudioTracks(edit).indexOf(track));
@@ -9335,6 +9339,10 @@ void MainComponent::commitLcdEdit(bool apply)
 void MainComponent::timerCallback(){
     if (!headlessDialogMode && session.consumeAudioFallbackNotice())
         showNotice("The saved audio device was unavailable. Kantus fell back to the system default.");
+    if (!headlessDialogMode) {
+        if (const auto audioNotice = session.consumeAudioNotice(); audioNotice.isNotEmpty())
+            showNotice(audioNotice);
+    }
 
     // Autosave and the dirty title marker run once per second; the meters run at 30 Hz.
     const auto nowMs = juce::Time::currentTimeMillis();

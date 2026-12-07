@@ -3245,12 +3245,16 @@ void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* b
             return;
     }
 
-    bool anyNoteStopped = false;
+    // A one-shot attack ignores the note off but still counts as sounding for rt_dead.
+    bool attackSounding = false;
     for (auto& v : voices) {
-        if (!v.active || v.midiNote != midiNote || v.oneShot)
+        if (!v.active || v.midiNote != midiNote)
             continue;
 
-        anyNoteStopped = true;
+        attackSounding = true;
+        if (v.oneShot)
+            continue;
+
         if (sustainPedalDown) {
             v.sustainedByPedal = true;
         } else {
@@ -3262,11 +3266,28 @@ void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* b
     if (!sustainPedalDown && bank != nullptr) {
         const int vel7 = std::clamp(static_cast<int>(lastNoteVelocity[static_cast<std::size_t>(midiNote)]), 1, 127);
         const float velocity = static_cast<float>(vel7) * (1.0f / 127.0f);
-        for (const int regionIndex : bank->keyRegions[static_cast<std::size_t>(midiNote)]) {
+        const auto& keyRegions = bank->keyRegions[static_cast<std::size_t>(midiNote)];
+
+        // rt_dead=off skips the release when the key's attack has died. A key with no attack
+        // region at all (a release-only key, key-off noise) has no attack to wait for, so its
+        // release always plays; requiring a stopped voice silenced it (regression from 30e2910).
+        bool keyHasAttack = false;
+        for (const int regionIndex : keyRegions) {
             if (regionIndex < 0 || regionIndex >= static_cast<int>(bank->regions.size()))
                 continue;
             const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
-            if (reg.releaseTrigger && (anyNoteStopped || reg.rtDead) && vel7 >= reg.loVel && vel7 <= reg.hiVel)
+            if (!reg.releaseTrigger && vel7 >= reg.loVel && vel7 <= reg.hiVel) {
+                keyHasAttack = true;
+                break;
+            }
+        }
+
+        for (const int regionIndex : keyRegions) {
+            if (regionIndex < 0 || regionIndex >= static_cast<int>(bank->regions.size()))
+                continue;
+            const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
+            if (reg.releaseTrigger && (attackSounding || reg.rtDead || !keyHasAttack)
+                && vel7 >= reg.loVel && vel7 <= reg.hiVel)
                 startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank);
         }
     }

@@ -101,6 +101,12 @@ public:
     //==============================================================================
     // Arm and monitoring
     static te::InputDevice::MonitorMode monitorModeForArm(bool armed, bool autoInputMonitoring);
+
+    /** Peak sample level (linear, 0..1+) of an audio file, or -1 when it cannot be read. */
+    static float measureFilePeak(const juce::File& file);
+    /** A plain hint for a take whose peak is too low (below -24 dBFS) or clipped (at or above
+        -0.1 dBFS); empty when the level is fine or unknown (peak < 0). */
+    static juce::String describeTakeLevel(float peakLinear);
     static bool isAutoInputMonitoringEnabled(const te::Edit& edit);
     static void setAutoInputMonitoringEnabled(te::Edit& edit, bool enabled);
 

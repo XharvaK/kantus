@@ -13,6 +13,7 @@ const juce::Identifier kInputAttr("inputDevice");
 const juce::Identifier kOutputAttr("outputDevice");
 const juce::Identifier kSampleRateAttr("sampleRate");
 const juce::Identifier kBufferSizeAttr("bufferSize");
+const juce::Identifier kAsioPreferenceAppliedAttr("asioPreferenceApplied");
 
 int readIntAttribute(const juce::XmlElement& element, const juce::Identifier& name)
 {
@@ -161,20 +162,97 @@ bool AudioDeviceSettings::hasMotuDevice(const AudioDeviceInventory& inventory)
     return false;
 }
 
+bool AudioDeviceSettings::isAsioWrapperDriver(const juce::String& driverName)
+{
+    static const char* const wrappers[] = { "ASIO4ALL", "FlexASIO", "FL Studio", "ReaRoute",
+                                            "Voicemeeter", "Generic Low Latency", "ASIO2WASAPI",
+                                            "Realtek ASIO", "Virtual" };
+    for (const auto* w : wrappers)
+        if (driverName.containsIgnoreCase(w))
+            return true;
+    return false;
+}
+
+AudioDeviceSnapshot AudioDeviceSettings::vendorAsioPreset(juce::AudioDeviceManager& manager)
+{
+    for (auto* type : manager.getAvailableDeviceTypes()) {
+        if (type == nullptr || ! isAsioType(type->getTypeName()))
+            continue;
+
+        type->scanForDevices();
+        return vendorAsioPresetFromNames(type->getTypeName(), type->getDeviceNames(false));
+    }
+
+    return {};
+}
+
+AudioDeviceSnapshot AudioDeviceSettings::vendorAsioPresetFromNames(const juce::String& asioTypeName,
+                                                                   const juce::StringArray& driverNames)
+{
+    juce::String chosen;
+    for (const auto& name : driverNames) {
+        if (isAsioWrapperDriver(name))
+            continue;
+        if (name.containsIgnoreCase("MOTU")) {
+            chosen = name;
+            break;
+        }
+        if (chosen.isEmpty())
+            chosen = name;
+    }
+
+    if (chosen.isEmpty() || asioTypeName.isEmpty())
+        return {};
+
+    AudioDeviceSnapshot preset;
+    preset.deviceType = asioTypeName;
+    preset.inputDevice = chosen;   // an ASIO driver is one device for input and output
+    preset.outputDevice = chosen;
+    preset.sampleRate = 48000.0;
+    preset.bufferSize = 128;       // tracking-friendly without starving plugin-heavy sessions
+    return preset;
+}
+
+bool AudioDeviceSettings::asioPreferenceApplied() const
+{
+    if (file == juce::File{})
+        return true;
+    if (const auto audio = UserSettingsStore::readChildCopy(file, kAudioTag.toString()))
+        return audio->getBoolAttribute(kAsioPreferenceAppliedAttr.toString(), false);
+    return false;
+}
+
+void AudioDeviceSettings::markAsioPreferenceApplied() const
+{
+    if (file == juce::File{})
+        return;
+    UserSettingsStore::updateChild(file, kAudioTag.toString(), [](juce::XmlElement& audio) {
+        audio.setAttribute(kAsioPreferenceAppliedAttr.toString(), true);
+    });
+}
+
 AudioDeviceSnapshot AudioDeviceSettings::motuQuickPreset(const AudioDeviceInventory& inventory)
 {
     if (!hasMotuDevice(inventory))
         return {};
 
+    // The device names below come from every driver type at once, and the first MOTU names are
+    // the Windows ones ("Out 1-2 (MOTU M Series)"). Picking the ASIO type with those names asked
+    // ASIO for a device it does not have, so the setup failed and fell back. ASIO is chosen by
+    // vendorAsioPreset, with the ASIO driver's own name; this preset is the Windows Audio one.
     AudioDeviceSnapshot preset;
     for (const auto& typeName : inventory.deviceTypes) {
-        if (typeName.containsIgnoreCase("ASIO")) {
+        if (typeName == "Windows Audio") {
             preset.deviceType = typeName;
             break;
         }
     }
-    if (preset.deviceType.isEmpty() && !inventory.deviceTypes.isEmpty())
-        preset.deviceType = inventory.deviceTypes[0];
+    for (const auto& typeName : inventory.deviceTypes) {
+        if (preset.deviceType.isNotEmpty())
+            break;
+        if (! isAsioType(typeName))
+            preset.deviceType = typeName;
+    }
 
     for (const auto& name : inventory.outputNames) {
         if (name.containsIgnoreCase("MOTU")) {

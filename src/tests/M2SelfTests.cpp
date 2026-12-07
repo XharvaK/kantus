@@ -862,14 +862,21 @@ void runM2SelfTests(AudioSession& session,
     }
 
     // M2b: a new instrument track falls back to the Starter instrument and points at Essentials.
+    // The outcome depends on the machine: with Surge XT installed (Kantus Essentials), the track
+    // gets Surge and no hint; without it, the Starter synth and the Essentials hint.
     {
+        bool surgeAvailable = false;
+        for (const auto& description : session.getPluginHostManager().getAvailableInstruments())
+            surgeAvailable = surgeAvailable || description.name.containsIgnoreCase("Surge XT");
+
         MainComponent view(session);
         view.setSize(1440, 900);
         view.setHeadlessDialogMode(true);
         view.clearDialogRequests();
         const bool invoked = view.getCommandRegistry().invoke("kantus.track.newMidi");
+        const bool hinted = view.hasDialogRequest("essentials.surge");
         check("Surge_MissingShowsEssentialsHint",
-              invoked && view.hasDialogRequest("essentials.surge"));
+              invoked && (surgeAvailable ? ! hinted : hinted));
     }
 
     // M2b: the Quick Sampler is reachable as its own track command.

@@ -150,6 +150,10 @@ public:
     /** Requested versus actual buffer and sample rate from the last device open. */
     juce::String getAudioDeviceReport() const { return audioDeviceReport; }
 
+    /** A one-time message about the audio driver (the move to ASIO, or why it failed); empty
+        once taken. Message thread only. */
+    juce::String consumeAudioNotice() { return std::exchange(pendingAudioNotice, {}); }
+
     /** Argument-bearing audio commands used by agents and tests. */
     bool applyAudioCommand(const juce::String& commandId,
                            const juce::StringPairArray& arguments,
@@ -568,6 +572,7 @@ private:
     // Playback as last reported to the automation controller (Latch holds and Write passes).
     bool automationTransportPlaying = false;
     juce::String audioDeviceReport;
+    juce::String pendingAudioNotice;
     std::atomic<bool> audioFallbackNoticePending { false };
     UiHighlight uiHighlight;
     ScreenshotProvider screenshotProvider;

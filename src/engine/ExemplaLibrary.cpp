@@ -1,4 +1,5 @@
 #include "engine/ExemplaLibrary.h"
+#include "engine/PatchLibrary.h"
 
 #include <algorithm>
 #include <cctype>
@@ -465,6 +466,12 @@ const ExemplaLibrary& ExemplaLibrary::shared()
 
 juce::File ExemplaLibrary::locateExemplaDirectory()
 {
+    // One rule for every resource folder: KANTUS_RESOURCES, then next to the exe and its
+    // parents, and the working directory last (PatchLibrary::resourcesRoot).
+    const auto sharedRoot = PatchLibrary::resourcesRoot().getChildFile("exempla");
+    if (sharedRoot.isDirectory() && sharedRoot.getChildFile("index.json").existsAsFile())
+        return sharedRoot;
+
     const auto cwdCandidate = juce::File::getCurrentWorkingDirectory().getChildFile("resources/exempla");
     if (cwdCandidate.isDirectory() && cwdCandidate.getChildFile("index.json").existsAsFile())
         return cwdCandidate;

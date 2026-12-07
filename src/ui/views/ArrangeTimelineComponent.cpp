@@ -2189,6 +2189,12 @@ void ArrangeTimelineComponent::deleteSelection()
     }
 
     const auto clips = getSelectedClips();
+
+    // A selected take folder or take lane (its clips are drawn as the folder, never selected
+    // as regions, which is why Delete did nothing until the folder was flattened).
+    if (clips.isEmpty() && deleteSelectedTakeOrFolder())
+        return;
+
     if (!clips.isEmpty()) {
         edit->getUndoManager().beginNewTransaction("Delete Regions");
         {
@@ -3359,6 +3365,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                         return;
                     selectedTakeFolderTrackId = tid;
                     selectedTakeFolderId = folderId;
+                    selectedTakeIndex = -1;
                     const bool expanded = controller->isTakeFolderExpanded(*at, folderId);
                     const int tIdx = te::getAudioTracks(*edit).indexOf(at);
                     if (onTakeFolderExpandRequested && tIdx >= 0) {
@@ -4796,6 +4803,14 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
                     items.push_back({ {}, false, true });
                     items.push_back({ folderOpt->expanded ? "Collapse Take Folder" : "Expand Take Folder", false, false });
                     items.push_back({ "Flatten Take Folder", false, false });
+                    items.push_back({ "Rename Comp...", false, false });
+                    items.push_back({ {}, false, true });
+                    items.push_back({ folderOpt->activeTakeIndex >= 0
+                                          ? "Delete Take " + juce::String(folderOpt->activeTakeIndex + 1)
+                                          : juce::String("Delete Take"),
+                                      false, false });
+                    items.push_back({ "Delete Unused Takes", false, false });
+                    items.push_back({ "Delete Take Folder", false, false });
 
                     const int rowH = px(kSpace24);
                     const int divH = px(kSpace8);
@@ -6092,6 +6107,7 @@ void ArrangeTimelineComponent::setSelectedTakeFolderId(te::EditItemID trackId, c
 {
     selectedTakeFolderTrackId = trackId;
     selectedTakeFolderId = folderId;
+    selectedTakeIndex = -1;
     repaint();
     headerHost.repaint();
 }
@@ -6103,6 +6119,7 @@ void ArrangeTimelineComponent::setTakeMenuPreviewFolderId(te::EditItemID trackId
     if (folderId.isNotEmpty()) {
         selectedTakeFolderTrackId = trackId;
         selectedTakeFolderId = folderId;
+        selectedTakeIndex = -1;
     }
     repaint();
 }
@@ -6246,6 +6263,20 @@ juce::PopupMenu ArrangeTimelineComponent::buildTakeFolderMenu(const ProjectContr
     menu.addItem(1001, folder.expanded ? "Collapse Take Folder" : "Expand Take Folder");
     menu.addItem(1002, "Flatten Take Folder");
     menu.addItem(1003, "Rename Comp...", !folder.compSegments.empty());
+    menu.addSeparator();
+    const bool hasActive = folder.activeTakeIndex >= 0
+                           && folder.activeTakeIndex < static_cast<int>(folder.takes.size());
+    menu.addItem(1004, hasActive ? "Delete Take " + juce::String(folder.activeTakeIndex + 1) : juce::String("Delete Take"),
+                 hasActive);
+    bool anyUnused = false;
+    for (int i = 0; i < static_cast<int>(folder.takes.size()) && !anyUnused; ++i) {
+        bool used = false;
+        for (const auto& seg : folder.compSegments)
+            used = used || seg.takeIndex == i;
+        anyUnused = !used;
+    }
+    menu.addItem(1005, "Delete Unused Takes", anyUnused && !folder.compSegments.empty());
+    menu.addItem(1006, "Delete Take Folder");
     return menu;
 }
 
@@ -6322,8 +6353,68 @@ void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
                 }
                 self.beginCompRename(*at, *folderNow, activeSeg, screenPos);
             }
+        } else if (result == 1004 || result == 1005 || result == 1006) {
+            bool changed = false;
+            if (result == 1004) {
+                if (const auto folderNow = self.controller->getTakeFolder(*at, fid))
+                    changed = self.controller->deleteTake(*at, fid, folderNow->activeTakeIndex);
+            } else if (result == 1005) {
+                changed = self.controller->deleteUnusedTakes(*at, fid) > 0;
+            } else {
+                changed = self.controller->deleteTakeFolder(*at, fid);
+            }
+            if (changed) {
+                if (! self.controller->getTakeFolder(*at, fid).has_value())
+                    self.clearTakeFolderSelection();
+                self.refreshFromEdit();
+                if (self.onEditChanged)
+                    self.onEditChanged();
+            }
         }
     });
+}
+
+bool ArrangeTimelineComponent::hasSelectedTakeFolder() const
+{
+    if (edit == nullptr || controller == nullptr || selectedTakeFolderId.isEmpty())
+        return false;
+    auto* track = te::findAudioTrackForID(*edit, selectedTakeFolderTrackId);
+    return track != nullptr && controller->getTakeFolder(*track, selectedTakeFolderId).has_value();
+}
+
+void ArrangeTimelineComponent::clearTakeFolderSelection()
+{
+    selectedTakeFolderTrackId = {};
+    selectedTakeFolderId.clear();
+    selectedTakeIndex = -1;
+}
+
+bool ArrangeTimelineComponent::deleteSelectedTakeOrFolder()
+{
+    if (! hasSelectedTakeFolder())
+        return false;
+
+    auto* track = te::findAudioTrackForID(*edit, selectedTakeFolderTrackId);
+    const auto folderId = selectedTakeFolderId;
+
+    // Like Logic: a selected take lane deletes that take, a selected folder deletes the folder.
+    const bool deleted = selectedTakeIndex >= 0
+                             ? controller->deleteTake(*track, folderId, selectedTakeIndex)
+                             : controller->deleteTakeFolder(*track, folderId);
+    if (! deleted)
+        return false;
+
+    if (selectedTakeIndex >= 0 && controller->getTakeFolder(*track, folderId).has_value())
+        selectedTakeIndex = -1;  // the folder stays selected
+    else
+        clearTakeFolderSelection();
+
+    refreshFromEdit();
+    if (onEditChanged)
+        onEditChanged();
+    headerHost.repaint();
+    repaint();
+    return true;
 }
 
 void ArrangeTimelineComponent::beginCompRename(te::AudioTrack& track,
@@ -7918,6 +8009,7 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
         if (auto* audioTrack = te::findAudioTrackForID(*edit, row->trackId); audioTrack != nullptr && controller != nullptr) {
             selectedTakeFolderTrackId = row->trackId;
             selectedTakeFolderId = row->takeFolderId;
+            selectedTakeIndex = row->takeIndex;
             const int tIdx = te::getAudioTracks(*edit).indexOf(audioTrack);
             if (onTakeSelectRequested && tIdx >= 0) {
                 onTakeSelectRequested(tIdx, row->takeFolderId, row->takeIndex);
@@ -8367,6 +8459,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         activeTakeFolderId = row->takeFolderId;
         selectedTakeFolderTrackId = row->trackId;
         selectedTakeFolderId = row->takeFolderId;
+        selectedTakeIndex = row->takeIndex;
         activeTakeIndex = row->takeIndex;
         dragStartBeat = snapBeat(dragStartBeat, ignoreSnap);
         dragCurrentBeat = dragStartBeat;
@@ -8478,6 +8571,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 if (!chooserBox.isEmpty() && chooserBox.contains(pos)) {
                     selectedTakeFolderTrackId = row->trackId;
                     selectedTakeFolderId = folder.id;
+                    selectedTakeIndex = -1;
                     showTakeFolderChooserMenu(*at, folder, event.getScreenPosition());
                     repaint();
                     return;
@@ -8486,6 +8580,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 if (headerBox.contains(pos)) {
                     selectedTakeFolderTrackId = row->trackId;
                     selectedTakeFolderId = folder.id;
+                    selectedTakeIndex = -1;
                     const int tIdx = te::getAudioTracks(*edit).indexOf(at);
                     if (event.mods.isPopupMenu()) {
                         showTakeFolderChooserMenu(*at, folder, event.getScreenPosition());
@@ -8504,6 +8599,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 if (folderRect.contains(pos)) {
                     selectedTakeFolderTrackId = row->trackId;
                     selectedTakeFolderId = folder.id;
+                    selectedTakeIndex = -1;
                     break;
                 }
             }
@@ -9394,6 +9490,7 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
         if (auto* at = te::findAudioTrackForID(*edit, row->trackId)) {
             selectedTakeFolderTrackId = row->trackId;
             selectedTakeFolderId = row->takeFolderId;
+            selectedTakeIndex = row->takeIndex;
             const int tIdx = te::getAudioTracks(*edit).indexOf(at);
             if (onTakeSelectRequested && tIdx >= 0) {
                 onTakeSelectRequested(tIdx, row->takeFolderId, row->takeIndex);

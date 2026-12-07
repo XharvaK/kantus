@@ -252,6 +252,42 @@ public:
         return wanted > 0 ? juce::jmin(wanted, allCpus) : allCpus;
     }
 
+    // Recordings go into the project's Audio folder (the bundle's own media folder). An unsaved
+    // session records into Documents/Kantus/Unsaved Recordings, and saving the project copies
+    // the files into its bundle. Tracktion's default was the working directory, which put the
+    // takes next to Kantus.exe, where a rebuild could lose them.
+    juce::File getFileForNewAudioRecording(te::Track& track, const juce::String& fileExtension) override
+    {
+        auto& edit = track.edit;
+        juce::File folder;
+
+        if (edit.editFileRetriever) {
+            const auto editFile = edit.editFileRetriever();
+            if (editFile != juce::File{} && editFile.getParentDirectory().isDirectory())
+                folder = editFile.getParentDirectory().getChildFile("Audio");
+        }
+
+        if (folder == juce::File{}) {
+            const auto editName = juce::File::createLegalFileName(edit.getName().trim());
+            folder = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                         .getChildFile("Kantus")
+                         .getChildFile("Unsaved Recordings")
+                         .getChildFile(editName.isNotEmpty() ? editName : juce::String("Untitled"));
+        }
+
+        auto trackName = juce::File::createLegalFileName(track.getName().trim());
+        if (trackName.isEmpty())
+            trackName = "Audio";
+
+        const auto extension = fileExtension.startsWithChar('.') ? fileExtension : "." + fileExtension;
+        for (int take = 1; take < 100000; ++take) {
+            const auto file = folder.getChildFile(trackName + " Take " + juce::String(take) + extension);
+            if (! file.exists())
+                return file;
+        }
+        return {};
+    }
+
 private:
     const std::atomic<int>& overrideThreads;
     bool openDeviceManagerOnStart = true;
@@ -373,6 +409,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     seedStarterProject();
 
     if (openHardwareDevices) {
+        projectController->setLiveHardwareOpen(true);
         configurePreferredHardware();
         auto& juceDm = getJuceDeviceManager();
         inputLevelMeter = juceDm.getInputLevelGetter();
@@ -380,6 +417,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
         juceDm.addMidiInputDeviceCallback({}, this);
         midiCallbackRegistered = true;
         juceDm.addChangeListener(this);
+        engine->getDeviceManager().addChangeListener(this);
         deviceManagerListenerRegistered = true;
 
         bindDefaultHardwareInputs();
@@ -419,6 +457,10 @@ void AudioSession::prepareForShutdown()
 
     shutdownPrepared = true;
 
+    // No playback context may be allocated for input changes once teardown starts.
+    if (projectController != nullptr)
+        projectController->setLiveHardwareOpen(false);
+
     cancelRecordGates();
     detachMasterLevelClient();
 
@@ -426,8 +468,10 @@ void AudioSession::prepareForShutdown()
         auto& juceDm = getJuceDeviceManager();
         if (midiCallbackRegistered)
             juceDm.removeMidiInputDeviceCallback({}, this);
-        if (deviceManagerListenerRegistered)
+        if (deviceManagerListenerRegistered) {
             juceDm.removeChangeListener(this);
+            engine->getDeviceManager().removeChangeListener(this);
+        }
         if (quickPunchInputCallbackAttached) {
             juceDm.removeAudioCallback(this);
             quickPunchInputCallbackAttached = false;
@@ -631,6 +675,18 @@ void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
         return;
     }
 
+    // Tracktion rebuilt its wave devices (layout change, driver change, endpoint change) and
+    // dropped the bindings of devices that no longer exist: bind every track to its input again.
+    if (source != nullptr && engine != nullptr && source == &engine->getDeviceManager()) {
+        if (projectController != nullptr && edit != nullptr) {
+            projectController->reapplyTrackInputs();
+            // Refresh the input labels and R buttons; this is not an edit, so no unsaved mark.
+            stateRevision.fetch_add(1, std::memory_order_acq_rel);
+            listeners.call([](Listener& l) { l.onSessionMutated(); });
+        }
+        return;
+    }
+
     // One bump per change of undo history position. The undo history is the document
     // model, so undo and redo both change this signature, and so does a new transaction
     // that reuses an earlier label (its time stamp and depth differ).
@@ -671,12 +727,11 @@ void AudioSession::bindDefaultHardwareInputs()
     if (!hardwareDevicesOpened || engine == nullptr || edit == nullptr)
         return;
 
-    auto& dm = engine->getDeviceManager();
-    if (auto* wip = dm.getWaveInDevice(0)) {
-        wip->setChannelConfiguration(te::ChannelConfiguration::mono());
-        wip->setMonitorMode(te::InputDevice::MonitorMode::off);
-        wip->setEnabled(true);
-    }
+    // Hardware inputs are mono unless a track wants a pair as stereo. The old code set a mono
+    // channel configuration on the stereo device in memory only, so the PodMic still recorded
+    // as a pair with a silent right side. The layout change is saved by Tracktion and rebuilds
+    // the devices asynchronously; onTracktionDevicesRebuilt binds the tracks again.
+    projectController->normaliseInputLayout();
 
     for (auto* instance : edit->getAllInputDevices()) {
         if (instance != nullptr)
@@ -686,18 +741,13 @@ void AudioSession::bindDefaultHardwareInputs()
     edit->playInStopEnabled = false;
     edit->getTransport().ensureContextAllocated();
 
-    // Track 0 (Vocals): bind WaveIn 0 safely with monitoring off & disarmed.
+    // Track 0 (Vocals): Input 1, mono, disarmed, monitoring off.
     if (auto* vocalTrack = audioTrackAt(*edit, 0)) {
-        for (auto* instance : edit->getAllInputDevices()) {
-            if (instance != nullptr
-                && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
-                [[maybe_unused]] auto res = instance->setTarget(vocalTrack->itemID, true, &edit->getUndoManager(), 0);
-                instance->setRecordingEnabled(vocalTrack->itemID, false);
-                instance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
-                break;
-            }
-        }
+        if (projectController->getTrackInput(*vocalTrack).isNone()
+            && ! ProjectController::isMidiTrack(*vocalTrack))
+            projectController->setTrackInput(*vocalTrack, { 0, false });
     }
+    projectController->reapplyTrackInputs();
 
     // Track 1 (MIDI): prioritize Launchkey / Novation physical MIDI device, else first physical MIDI device.
     if (auto* midiTrack = audioTrackAt(*edit, 1)) {
@@ -979,6 +1029,13 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
         edit->playInStopEnabled = false;
         edit->getTransport().ensureContextAllocated();
         attachMasterLevelClient();
+
+        // The loaded project's tracks get the inputs they were saved with (older projects:
+        // the inputs their routes imply), on a mono-first layout.
+        if (projectController != nullptr) {
+            projectController->normaliseInputLayout();
+            projectController->reapplyTrackInputs();
+        }
     }
 
     applyRecordingOverlapPolicyToDevices();
@@ -1026,6 +1083,20 @@ void AudioSession::configurePreferredHardware()
         desired = AudioDeviceSettings::motuQuickPreset(inventory);
     }
 
+    // Prefer the interface's own ASIO driver (lower latency, true per-channel inputs, no Windows
+    // processing). A setup saved on Windows Audio or DirectSound moves to it once; if Doc picks
+    // another driver later, that choice sticks. Wrapper drivers are never picked.
+    bool switchingToAsio = false;
+    if (! AudioDeviceSettings::isAsioType(desired.deviceType) && ! store.asioPreferenceApplied()) {
+        const auto asio = AudioDeviceSettings::vendorAsioPreset(juceDm);
+        store.markAsioPreferenceApplied();
+        if (asio.isValid()) {
+            desired = asio;
+            usedSavedSetup = false;
+            switchingToAsio = true;
+        }
+    }
+
     if (desired.isValid()) {
         // Capture the pre-apply state: applyAudioDeviceSnapshot switches type
         // before setAudioDeviceSetup, so a failure must restore the setup from
@@ -1035,16 +1106,33 @@ void AudioSession::configurePreferredHardware()
 
         juce::String error;
         if (!applyAudioDeviceSnapshot(desired, &error)) {
-            if (previousType.isNotEmpty())
-                juceDm.setCurrentAudioDeviceType(previousType, true);
-            juceDm.setAudioDeviceSetup(previous, true);
+            // The ASIO driver would not open (busy in another app, unplugged): stay on the
+            // setup that was saved before, quietly apart from one notice.
+            if (switchingToAsio && saved.isValid() && applyAudioDeviceSnapshot(saved, nullptr)) {
+                pendingAudioNotice = "Kantus tried the " + desired.inputDevice
+                                     + " ASIO driver but could not open it (" + error
+                                     + "). It stays on " + saved.deviceType + ".";
+            } else {
+                if (previousType.isNotEmpty())
+                    juceDm.setCurrentAudioDeviceType(previousType, true);
+                juceDm.setAudioDeviceSetup(previous, true);
 
-            // If there was nothing to fall back to, open the system default.
-            if (juceDm.getCurrentAudioDevice() == nullptr)
-                juceDm.initialise(2, 2, nullptr, true);
+                // If there was nothing to fall back to, open the system default.
+                if (juceDm.getCurrentAudioDevice() == nullptr)
+                    juceDm.initialise(2, 2, nullptr, true);
 
-            audioFallbackNoticePending.store(true, std::memory_order_release);
+                if (switchingToAsio)
+                    pendingAudioNotice = "Kantus tried the " + desired.inputDevice
+                                         + " ASIO driver but could not open it (" + error
+                                         + "). It uses " + juceDm.getCurrentAudioDeviceType() + " instead.";
+                else
+                    audioFallbackNoticePending.store(true, std::memory_order_release);
+            }
             audioDeviceReport = error;
+        } else if (switchingToAsio) {
+            pendingAudioNotice = "Audio now runs on the " + desired.inputDevice
+                                 + " ASIO driver (48 kHz, 128 samples): lower latency and true mono inputs."
+                                   " You can change it in Audio Settings.";
         }
     } else {
         // No saved setup and no MOTU preset: open the system default so the
@@ -1450,9 +1538,29 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     lastRecordStartError.clear();
     recordTargetTrackIndex = resolution.trackIndex;
 
-    // Arm the chosen track (and open its Auto Input Monitor) when needed.
+    // Stopped, Tracktion may have freed its playback context, and without one it sees no inputs:
+    // it refused Record from stop even with R lit, while Record during playback worked. Build the
+    // context and bind every track to its input before arming and starting.
+    if (hardwareDevicesOpened) {
+        transport.ensureContextAllocated();
+        controller->reapplyTrackInputs();
+    }
+
+    // Arm the chosen track when needed. Arming never turns monitoring on.
     if (!controller->isTrackArmed(*targetTrack))
         controller->setTrackArmed(*targetTrack, true);
+
+    // Arming binds the track's input. If it still is not armed, the input is missing: say which,
+    // instead of letting the engine refuse with its generic message.
+    if (!controller->isTrackArmed(*targetTrack)) {
+        lastRecordStartError =
+            ProjectController::isMidiTrack(*targetTrack)
+                ? juce::String("No MIDI input is connected for this track. Connect the keyboard, then press Record again.")
+                : ProjectController::describeTrackInput(controller->getTrackInput(*targetTrack))
+                      + " is not available on the current audio device. Choose an input in the track's Input menu.";
+        notifySessionMutated();
+        return;
+    }
 
     // One record pass is one undo transaction that starts before the engine
     // inserts the recorded clip and ends after the take ingestion path.
@@ -1856,7 +1964,11 @@ void AudioSession::panicSilence()
             wip->setMonitorMode(te::InputDevice::MonitorMode::off);
     }
 
-    edit->playInStopEnabled = false;
+    // Every monitor is off now; an armed track still keeps the context so Record from stop works.
+    if (projectController != nullptr)
+        projectController->recalculatePlayInStopEnabled();
+    else
+        edit->playInStopEnabled = false;
     notifySessionMutated();
 }
 
@@ -3100,6 +3212,18 @@ void AudioSession::recordingFinished(te::InputDeviceInstance&,
         ~ScopedIngestGuard() { flag = false; }
     } guard { ingestingRecording };
     ingestingRecording = true;
+
+    // Take level check: the file is complete here, before ingestion may move it. A dynamic mic
+    // like the PodMic needs a lot of preamp gain, and a quiet take is the usual cause of
+    // "the recording is low"; Kantus says so plainly, once per take.
+    {
+        float takePeak = -1.0f;
+        for (auto* clip : rawClips)
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
+                takePeak = std::max(takePeak, RecordController::measureFilePeak(wave->getOriginalFile()));
+        if (const auto hint = RecordController::describeTakeLevel(takePeak); hint.isNotEmpty())
+            pendingAudioNotice = hint;
+    }
 
     // Trim inside the record pass transaction, before the take is ingested, so one undo
     // still removes the whole take.

@@ -116,8 +116,16 @@ public:
     // Canonical Arm / Input Monitoring helpers
     bool isTrackArmed(const te::AudioTrack& track) const;
     void setTrackArmed(te::AudioTrack& track, bool armed);
+    /** Audio tracks: the track's own I button, nothing else. Arming never turns it on, and
+        Auto Input Monitoring (off by default) never lights it. MIDI tracks: live MIDI play. */
     bool isTrackMonitoring(const te::AudioTrack& track) const;
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
+
+    /** Set by AudioSession when real audio hardware is open. Tracktion frees its playback context
+        when the transport stops, and without one the edit has no input devices at all: arming
+        binds nothing and Record from stop is refused. With live hardware, arming, input and
+        monitoring changes first make sure the context exists. */
+    void setLiveHardwareOpen(bool open) noexcept { liveHardwareOpen = open; }
 
     /** Puts the live MIDI keyboard on a kit's conductor when a kit track is selected, so
         playing the keyboard triggers the pads while stopped and during playback. */
@@ -127,15 +135,48 @@ public:
 
     void recalculatePlayInStopEnabled();
 
-    /** One assigned wave input channel on a track. */
-    struct InputRouteInfo {
-        juce::String deviceName;
-        int channelIndex = 0;
+    /** The hardware input an audio track records from, like Logic's Input menu: a 0-based
+        hardware channel and mono or stereo. channel < 0 is No Input. A stereo input always
+        starts on an even channel (Input 1-2, 3-4). */
+    struct TrackInput {
+        int channel = -1;
+        bool stereo = false;
+        bool isNone() const noexcept { return channel < 0; }
     };
 
-    /** Reads the wave input channels assigned to a track, in channel order. */
+    /** The track's chosen input: the stored choice, or for an older project the input its live
+        routes imply. */
+    TrackInput getTrackInput(const te::AudioTrack& track) const;
+    /** Stores the track's input and binds it, keeping its arm state; one undo step. Switching a
+        pair between mono and stereo rebuilds Tracktion's devices, and the binding completes in
+        reapplyTrackInputs when the rebuild is announced. False for MIDI and bus tracks or an
+        input the interface does not have. */
+    bool setTrackInput(te::AudioTrack& track, TrackInput input);
+    /** Whether the track's input is live now (false with No Input, or while the pair it wants is
+        the wrong shape because another track uses it the other way). */
+    bool isTrackInputBound(const te::AudioTrack& track) const;
+    /** Binds every audio track to its stored input and restores its arm state. Call after a
+        project loads and whenever Tracktion's device list is rebuilt. Never changes the layout. */
+    void reapplyTrackInputs();
+    /** At device open and project load: stores an input on tracks of older projects (from their
+        live routes), then makes every input mono except the pairs a track wants as stereo. */
+    void normaliseInputLayout();
+    /** Input channels on the open audio device (0 when headless). */
+    int getHardwareInputChannelCount() const;
+    /** "Input 1", "Input 1-2" or "No Input". */
+    static juce::String describeTrackInput(TrackInput input);
+
+    /** One assigned hardware input channel on a track. */
+    struct InputRouteInfo {
+        juce::String deviceName;
+        int channelIndex = 0; ///< 0-based hardware channel
+    };
+
+    /** The hardware channels feeding a track, in channel order: one for mono, two for stereo. */
     std::vector<InputRouteInfo> getTrackInputRoutes(const te::AudioTrack& track) const;
-    /** Assigns a mono or stereo pair from one wave input device, one undo step. */
+    /** Older entry point for setTrackInput. An empty deviceName is No Input. When deviceName is a
+        Tracktion wave input device, firstChannel counts from that device's first channel;
+        otherwise (the audio interface's name) firstChannel is the hardware channel. */
     bool setTrackInputRouting(te::AudioTrack& track,
                               const juce::String& deviceName,
                               int firstChannel,
@@ -391,6 +432,14 @@ public:
     bool flattenTakeFolder(te::AudioTrack& track,
                            const juce::String& folderId,
                            double crossfadeSeconds = 0.010);
+    /** Removes the folder and the comp clips it plays through; the take files stay on disk.
+        One undo step. */
+    bool deleteTakeFolder(te::AudioTrack& track, const juce::String& folderId);
+    /** Removes one take; the comp drops its sections (or plays the newest take when nothing is
+        left). Deleting the only take deletes the folder. One undo step. */
+    bool deleteTake(te::AudioTrack& track, const juce::String& folderId, int takeIndex);
+    /** Removes the takes no comp section uses (Logic's Delete Unused Takes). Returns how many. */
+    int deleteUnusedTakes(te::AudioTrack& track, const juce::String& folderId);
 
 private:
     struct CopiedClipEntry {
@@ -411,6 +460,8 @@ private:
     static const juce::Identifier kBusNumberProp;
     static const juce::Identifier kTrackArmedProp;
     static const juce::Identifier kTrackMonitoringProp;
+    static const juce::Identifier kTrackInputChannelProp;
+    static const juce::Identifier kTrackInputStereoProp;
     static const juce::Identifier kTakeFoldersNode;
     static const juce::Identifier kTakeFolderNode;
     static const juce::Identifier kFolderIdProp;
@@ -437,6 +488,21 @@ private:
 
     te::InputDeviceInstance* findPreferredInputDeviceForTrack(const te::AudioTrack& track) const;
     te::InputDeviceInstance* ensureInputDeviceAssigned(te::AudioTrack& track);
+    /** Binds one audio track to its stored input at Tracktion slot 0 and drops it from every
+        other wave input; sets record enable from the arm property. Returns the bound instance. */
+    te::InputDeviceInstance* applyTrackInput(te::AudioTrack& track, juce::UndoManager* um);
+    /** Asks Tracktion to make the pair holding that channel mono or stereo, if it is not already. */
+    void requestInputLayout(TrackInput input);
+    /** True when the edit has live inputs of the track's kind (wave for audio, a physical MIDI
+        device for MIDI); false headless, where the arm property stands in for the device. */
+    bool hasLiveInputsFor(const te::AudioTrack& track) const;
+    /** With live hardware, allocates Tracktion's playback context when it is missing. */
+    void ensureLiveInputContext();
+    /** A wave input's monitor mode is per device in Tracktion: on when any track bound to it has
+        its I button on; with Auto Input Monitoring on, automatic while one of them is armed;
+        otherwise off. */
+    void applyWaveMonitorMode(te::InputDeviceInstance& instance);
+    bool liveHardwareOpen = false;
     juce::File resolveTakeFilePath(const juce::String& storedPath) const;
     juce::String encodeTakeFilePath(const juce::File& file, const juce::File& baseDir) const;
     /** Copies the audio assets of the edit into <bundle>/Audio. With repointReferences

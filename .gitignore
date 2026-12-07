@@ -10,3 +10,9 @@ __pycache__/
 build-*/
 corpus-raw/
 resources/models/
+
+# Agent and tool scratch (opencode wrote temp files here with the path separators lost)
+/Users*AppDataLocalTemp*
+.commandcode/
+.opencode/
+logs/

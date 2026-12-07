@@ -34,6 +34,8 @@ const juce::Identifier ProjectController::kFormatVersionProp { "kantusFormatVers
 const juce::Identifier ProjectController::kBusNumberProp { "kantusBusNumber" };
 const juce::Identifier ProjectController::kTrackArmedProp { "kantusTrackArmed" };
 const juce::Identifier ProjectController::kTrackMonitoringProp { "kantusTrackMonitoring" };
+const juce::Identifier ProjectController::kTrackInputChannelProp { "kantusInputChannel" };
+const juce::Identifier ProjectController::kTrackInputStereoProp { "kantusInputStereo" };
 const juce::Identifier ProjectController::kTakeFoldersNode { "KANTUS_TAKE_FOLDERS" };
 const juce::Identifier ProjectController::kTakeFolderNode { "KANTUS_TAKE_FOLDER" };
 const juce::Identifier ProjectController::kFolderIdProp { "id" };
@@ -414,6 +416,52 @@ void seedStarterMidiClip(te::Edit& edit, te::AudioTrack& midiTrack)
                     0,
                     nullptr);
     }
+}
+
+//==============================================================================
+// Hardware inputs. Tracktion splits the interface's input channels into wave input devices
+// (one per mono channel or stereo pair) and keeps a track's binding in the Edit under that
+// device's ID. When the layout changes, the old device's binding is deleted. Kantus therefore
+// stores each track's chosen input on the track and binds it again after every rebuild.
+
+te::WaveInputDevice* waveDeviceOf(te::InputDeviceInstance* instance)
+{
+    if (instance == nullptr || instance->getInputDevice().getDeviceType() != te::InputDevice::waveDevice)
+        return nullptr;
+    return dynamic_cast<te::WaveInputDevice*>(&instance->getInputDevice());
+}
+
+int firstHardwareChannelOf(const te::WaveInputDevice& device)
+{
+    int first = -1;
+    for (const auto& channel : device.getChannels())
+        if (channel.indexInDevice >= 0 && (first < 0 || channel.indexInDevice < first))
+            first = channel.indexInDevice;
+    return first;
+}
+
+bool waveDeviceCoversChannel(const te::WaveInputDevice& device, int hardwareChannel)
+{
+    for (const auto& channel : device.getChannels())
+        if (channel.indexInDevice == hardwareChannel)
+            return true;
+    return false;
+}
+
+bool waveDeviceMatches(const te::WaveInputDevice& device, int firstChannel, bool stereo)
+{
+    return firstChannel >= 0
+           && firstHardwareChannelOf(device) == firstChannel
+           && device.getChannels().getNumChannels() == (stereo ? 2 : 1);
+}
+
+int destinationCountFor(const te::InputDeviceInstance& instance, te::EditItemID trackId)
+{
+    int count = 0;
+    for (auto* destination : instance.destinations)
+        if (destination != nullptr && destination->targetID == trackId)
+            ++count;
+    return count;
 }
 
 } // namespace
@@ -978,12 +1026,39 @@ te::InputDeviceInstance* ProjectController::ensureInputDeviceAssigned(te::AudioT
             return instance;
     }
 
+    if (! isMidiTrack(track)) {
+        // An audio track with no input gets Input 1, mono, like a new audio track in Logic.
+        // Binding never takes the input away from another track (two tracks can share one).
+        if (getTrackInput(track).isNone()) {
+            track.state.setProperty(kTrackInputChannelProp, 0, &edit->getUndoManager());
+            track.state.setProperty(kTrackInputStereoProp, false, &edit->getUndoManager());
+        }
+        requestInputLayout(getTrackInput(track));
+        return applyTrackInput(track, &edit->getUndoManager());
+    }
+
     if (auto* preferred = findPreferredInputDeviceForTrack(track)) {
         [[maybe_unused]] auto res = preferred->setTarget(track.itemID, true, &edit->getUndoManager(), 0);
         return preferred;
     }
 
     return nullptr;
+}
+
+bool ProjectController::hasLiveInputsFor(const te::AudioTrack& track) const
+{
+    if (edit == nullptr)
+        return false;
+
+    const bool wantMidi = isMidiTrack(track);
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance == nullptr)
+            continue;
+        const auto type = instance->getInputDevice().getDeviceType();
+        if (wantMidi ? type == te::InputDevice::physicalMidiDevice : type == te::InputDevice::waveDevice)
+            return true;
+    }
+    return false;
 }
 
 bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
@@ -1000,6 +1075,12 @@ bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
             return instance->isRecordingEnabled(target.itemID);
     }
 
+    // With live inputs of the track's kind, R tells the truth: no input bound means not armed,
+    // whatever the stored property says (a stale property is what made Record refuse with
+    // "Recording is only possible when at least one active input device is assigned").
+    if (hasLiveInputsFor(target))
+        return false;
+
     // Headless sessions have no input device instance, so the requested arm
     // state is kept on the track for agents and self-tests to read back.
     if (resolvesToConductor)
@@ -1009,10 +1090,46 @@ bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
     return static_cast<bool>(track.state.getProperty(kTrackArmedProp));
 }
 
+void ProjectController::ensureLiveInputContext()
+{
+    if (edit == nullptr || ! liveHardwareOpen)
+        return;
+
+    auto& transport = edit->getTransport();
+    if (! transport.isPlayContextActive())
+        transport.ensureContextAllocated();
+}
+
+void ProjectController::applyWaveMonitorMode(te::InputDeviceInstance& instance)
+{
+    if (edit == nullptr || waveDeviceOf(&instance) == nullptr)
+        return;
+
+    bool explicitOn = false;
+    for (auto* destination : instance.destinations) {
+        if (destination == nullptr)
+            continue;
+        if (auto* bound = te::findAudioTrackForID(*edit, destination->targetID);
+            bound != nullptr && static_cast<bool>(bound->state.getProperty(kTrackMonitoringProp, false))) {
+            explicitOn = true;
+            break;
+        }
+    }
+
+    const auto mode = explicitOn ? te::InputDevice::MonitorMode::on
+                      : (RecordController::isAutoInputMonitoringEnabled(*edit) && instance.isRecordingActive())
+                          ? te::InputDevice::MonitorMode::automatic
+                          : te::InputDevice::MonitorMode::off;
+    if (instance.getInputDevice().getMonitorMode() != mode)
+        instance.getInputDevice().setMonitorMode(mode);
+}
+
 void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
 {
     if (edit == nullptr || isAuxBusTrack(track))
         return;
+
+    ensureLiveInputContext();
 
     // Arming a pad, the conductor or the kit folder arms the conductor; the notes are recorded
     // there, because the conductor is the track the pads take their MIDI from.
@@ -1036,19 +1153,12 @@ void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
             instance->setRecordingEnabled(target.itemID, armed);
     }
 
-    // Auto Input Monitoring: arming a track opens its input monitor, mapped to
-    // Tracktion's automatic mode (audible while recording, silent in playback).
-    // Disarming closes it again. An explicit monitor toggle still wins afterwards.
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr
-            && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
-            && te::isOnTargetTrack(*instance, target, 0)) {
-            instance->getInputDevice().setMonitorMode(
-                RecordController::monitorModeForArm(armed,
-                                                    RecordController::isAutoInputMonitoringEnabled(*edit)));
-            break;
-        }
-    }
+    // Arming never turns monitoring on: the I button alone does (Doc, 2026-12-07). The device's
+    // monitor mode follows the I buttons of the tracks on it, plus Auto Input Monitoring when
+    // that option is turned on in the Record menu.
+    for (auto* instance : edit->getAllInputDevices())
+        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0))
+            applyWaveMonitorMode(*instance);
 
     recalculatePlayInStopEnabled();
 }
@@ -1060,21 +1170,17 @@ std::vector<ProjectController::InputRouteInfo> ProjectController::getTrackInputR
         return routes;
 
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance == nullptr
-            || instance->getInputDevice().getDeviceType() != te::InputDevice::waveDevice)
+        auto* device = waveDeviceOf(instance);
+        if (device == nullptr || destinationCountFor(*instance, track.itemID) == 0)
             continue;
 
-        for (auto* destination : instance->destinations) {
-            if (destination != nullptr && destination->targetID == track.itemID) {
-                routes.push_back({ instance->getInputDevice().getName(), destination->targetIndex });
-            }
-        }
+        for (const auto& channel : device->getChannels())
+            if (channel.indexInDevice >= 0)
+                routes.push_back({ device->getName(), channel.indexInDevice });
     }
 
     std::sort(routes.begin(), routes.end(), [](const InputRouteInfo& a, const InputRouteInfo& b) {
-        if (a.deviceName == b.deviceName)
-            return a.channelIndex < b.channelIndex;
-        return a.deviceName < b.deviceName;
+        return a.channelIndex < b.channelIndex;
     });
     return routes;
 }
@@ -1084,46 +1190,253 @@ bool ProjectController::setTrackInputRouting(te::AudioTrack& track,
                                              int firstChannel,
                                              bool stereo)
 {
-    if (edit == nullptr || isAuxBusTrack(track))
+    if (deviceName.isEmpty())
+        return setTrackInput(track, {});
+
+    // The old menu and the agent command named a Tracktion wave device and a channel inside it.
+    // New Tracks passed the audio interface's own name, which matched nothing, so the new track
+    // was left armed with no input. Both now land on a hardware channel.
+    int channel = std::max(0, firstChannel);
+    if (edit != nullptr) {
+        for (auto* instance : edit->getAllInputDevices()) {
+            if (auto* device = waveDeviceOf(instance); device != nullptr && device->getName() == deviceName) {
+                channel += std::max(0, firstHardwareChannelOf(*device));
+                break;
+            }
+        }
+    }
+
+    return setTrackInput(track, { channel, stereo });
+}
+
+ProjectController::TrackInput ProjectController::getTrackInput(const te::AudioTrack& track) const
+{
+    if (track.state.hasProperty(kTrackInputChannelProp)) {
+        TrackInput input;
+        input.channel = static_cast<int>(track.state.getProperty(kTrackInputChannelProp, -1));
+        input.stereo = static_cast<bool>(track.state.getProperty(kTrackInputStereoProp, false));
+        return input;
+    }
+
+    // Older projects: read the input from the live routes. The old routing misused Tracktion's
+    // slot index as a channel inside the device and added a second slot for stereo.
+    if (edit == nullptr)
+        return {};
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        auto* device = waveDeviceOf(instance);
+        if (device == nullptr)
+            continue;
+
+        const int count = destinationCountFor(*instance, track.itemID);
+        if (count == 0)
+            continue;
+
+        const int first = std::max(0, firstHardwareChannelOf(*device));
+        const int width = device->getChannels().getNumChannels();
+        if (width >= 2 && count >= 2)
+            return { first, true };
+
+        int slot = 0;
+        for (auto* destination : instance->destinations)
+            if (destination != nullptr && destination->targetID == track.itemID) {
+                slot = destination->targetIndex;
+                break;
+            }
+        return { first + juce::jlimit(0, std::max(0, width - 1), slot), false };
+    }
+
+    return {};
+}
+
+int ProjectController::getHardwareInputChannelCount() const
+{
+    if (edit == nullptr)
+        return 0;
+
+    auto& dm = edit->engine.getDeviceManager();
+    int count = 0;
+    for (int i = 0; i < dm.getNumWaveInDevices(); ++i)
+        if (auto* device = dm.getWaveInDevice(i))
+            for (const auto& channel : device->getChannels())
+                count = std::max(count, channel.indexInDevice + 1);
+    return count;
+}
+
+juce::String ProjectController::describeTrackInput(TrackInput input)
+{
+    if (input.isNone())
+        return "No Input";
+    if (input.stereo)
+        return "Input " + juce::String(input.channel + 1) + "-" + juce::String(input.channel + 2);
+    return "Input " + juce::String(input.channel + 1);
+}
+
+void ProjectController::requestInputLayout(TrackInput input)
+{
+    if (edit == nullptr || input.isNone())
+        return;
+
+    auto& dm = edit->engine.getDeviceManager();
+    for (int i = 0; i < dm.getNumWaveInDevices(); ++i)
+        if (auto* device = dm.getWaveInDevice(i); device != nullptr && waveDeviceMatches(*device, input.channel, input.stereo))
+            return;
+
+    for (int i = 0; i < dm.getNumWaveInDevices(); ++i) {
+        if (auto* device = dm.getWaveInDevice(i); device != nullptr && waveDeviceCoversChannel(*device, input.channel)) {
+            // Rebuilds the devices asynchronously; reapplyTrackInputs binds when it is announced.
+            dm.setDeviceNumChannels(*device, input.stereo ? 2u : 1u);
+            return;
+        }
+    }
+}
+
+te::InputDeviceInstance* ProjectController::applyTrackInput(te::AudioTrack& track, juce::UndoManager* um)
+{
+    if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track))
+        return nullptr;
+
+    const auto input = getTrackInput(track);
+    te::InputDeviceInstance* match = nullptr;
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        auto* device = waveDeviceOf(instance);
+        if (device == nullptr)
+            continue;
+
+        if (! input.isNone() && match == nullptr && waveDeviceMatches(*device, input.channel, input.stereo)) {
+            match = instance;
+            continue;
+        }
+
+        if (destinationCountFor(*instance, track.itemID) > 0) {
+            [[maybe_unused]] auto removed = instance->removeTarget(track.itemID, um);
+            applyWaveMonitorMode(*instance);
+        }
+    }
+
+    if (match == nullptr)
+        return nullptr;
+
+    // One destination at slot 0: Tracktion's slot is the track's input slot, not a channel.
+    if (! te::isOnTargetTrack(*match, track, 0) || destinationCountFor(*match, track.itemID) != 1)
+        [[maybe_unused]] auto res = match->setTarget(track.itemID, false, um, 0);
+
+    if (! match->getInputDevice().isEnabled())
+        match->getInputDevice().setEnabled(true);
+
+    match->setRecordingEnabled(track.itemID, static_cast<bool>(track.state.getProperty(kTrackArmedProp, false)));
+    applyWaveMonitorMode(*match);
+    return match;
+}
+
+bool ProjectController::setTrackInput(te::AudioTrack& track, TrackInput input)
+{
+    if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track))
         return false;
+
+    if (! input.isNone()) {
+        if (input.stereo)
+            input.channel -= input.channel % 2;
+        const int available = getHardwareInputChannelCount();
+        if (available > 0 && input.channel + (input.stereo ? 1 : 0) >= available)
+            return false;
+    } else {
+        input = {};
+    }
 
     auto& um = edit->getUndoManager();
     undo::beginTransaction(*edit, "Change Audio Input");
+    track.state.setProperty(kTrackInputChannelProp, input.channel, &um);
+    track.state.setProperty(kTrackInputStereoProp, input.stereo, &um);
 
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr
-            && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
-            [[maybe_unused]] auto removed = instance->removeTarget(track.itemID, &um);
-        }
-    }
+    ensureLiveInputContext();
+    requestInputLayout(input);
+    applyTrackInput(track, &um);
+    recalculatePlayInStopEnabled();
+    return true;
+}
 
-    if (deviceName.isEmpty())
-        return true;
-
-    te::InputDeviceInstance* targetInstance = nullptr;
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr
-            && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
-            && instance->getInputDevice().getName() == deviceName) {
-            targetInstance = instance;
-            break;
-        }
-    }
-
-    if (targetInstance == nullptr)
+bool ProjectController::isTrackInputBound(const te::AudioTrack& track) const
+{
+    if (edit == nullptr)
         return false;
 
-    const int channel = std::max(0, firstChannel);
-    [[maybe_unused]] auto assigned = targetInstance->setTarget(track.itemID, false, &um, channel);
+    const auto input = getTrackInput(track);
+    if (input.isNone())
+        return false;
 
-    if (stereo) {
-        juce::ValueTree destination(te::IDs::INPUTDEVICEDESTINATION);
-        destination.setProperty(te::IDs::targetID, track.itemID, nullptr);
-        destination.setProperty(te::IDs::targetIndex, channel + 1, nullptr);
-        targetInstance->state.addChild(destination, -1, &um);
+    for (auto* instance : edit->getAllInputDevices())
+        if (auto* device = waveDeviceOf(instance);
+            device != nullptr && waveDeviceMatches(*device, input.channel, input.stereo)
+            && te::isOnTargetTrack(*instance, track, 0))
+            return true;
+    return false;
+}
+
+void ProjectController::reapplyTrackInputs()
+{
+    if (edit == nullptr)
+        return;
+
+    ensureLiveInputContext();
+    for (auto* track : te::getAudioTracks(*edit))
+        if (track != nullptr && ! isAuxBusTrack(*track) && ! isMidiTrack(*track)
+            && track->state.hasProperty(kTrackInputChannelProp))
+            applyTrackInput(*track, nullptr);
+    recalculatePlayInStopEnabled();
+}
+
+void ProjectController::normaliseInputLayout()
+{
+    if (edit == nullptr)
+        return;
+
+    auto& dm = edit->engine.getDeviceManager();
+    if (dm.getNumWaveInDevices() == 0)
+        return;
+
+    // Older projects keep their input: store what the live routes imply before the layout moves.
+    juce::Array<int> stereoPairs;
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr || isAuxBusTrack(*track) || isMidiTrack(*track))
+            continue;
+
+        if (! track->state.hasProperty(kTrackInputChannelProp)) {
+            const auto derived = getTrackInput(*track);
+            track->state.setProperty(kTrackInputChannelProp, derived.channel, nullptr);
+            track->state.setProperty(kTrackInputStereoProp, derived.stereo, nullptr);
+        }
+
+        const auto input = getTrackInput(*track);
+        if (! input.isNone() && input.stereo)
+            stereoPairs.addIfNotAlreadyThere(input.channel - input.channel % 2);
     }
 
-    return true;
+    // Inputs are mono unless a track wants the pair as stereo (a mic is one channel; recording
+    // it as a pair gave a silent right side and a quieter file).
+    if (stereoPairs.isEmpty()) {
+        dm.setAllWaveInputsToNumChannels(1);
+        return;
+    }
+
+    // Decide per device from the layout as it is now. Each call rebuilds asynchronously, and
+    // Tracktion finds the matching description by channel, so later calls on the old device
+    // objects still land on the right group.
+    juce::Array<te::WaveInputDevice*> devices;
+    for (int i = 0; i < dm.getNumWaveInDevices(); ++i)
+        if (auto* device = dm.getWaveInDevice(i))
+            devices.add(device);
+
+    for (auto* device : devices) {
+        const int first = firstHardwareChannelOf(*device);
+        if (first < 0)
+            continue;
+        const bool isStereo = device->getChannels().getNumChannels() >= 2;
+        const bool wantStereo = first % 2 == 0 && stereoPairs.contains(first);
+        if (isStereo != wantStereo)
+            dm.setDeviceNumChannels(*device, wantStereo ? 2u : 1u);
+    }
 }
 
 bool ProjectController::isTrackMonitoring(const te::AudioTrack& track) const
@@ -1132,6 +1445,11 @@ bool ProjectController::isTrackMonitoring(const te::AudioTrack& track) const
         return false;
 
     const te::AudioTrack& target = resolveLiveMidiTarget(const_cast<te::AudioTrack&>(track));
+
+    // An audio track's I shows its own button. Reading Tracktion's live-play state lit I
+    // whenever the track was armed (automatic mode), and turning I off could not win.
+    if (! isMidiTrack(target))
+        return static_cast<bool>(target.state.getProperty(kTrackMonitoringProp, false));
 
     for (auto* instance : edit->getAllInputDevices()) {
         if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0))
@@ -1145,6 +1463,8 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
 {
     if (edit == nullptr || isAuxBusTrack(track))
         return;
+
+    ensureLiveInputContext();
 
     // Monitoring a kit track monitors the conductor, which is where the pads take MIDI from.
     te::AudioTrack& target = resolveLiveMidiTarget(track);
@@ -1163,17 +1483,19 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
         targetInstance = ensureInputDeviceAssigned(target);
 
     if (targetInstance != nullptr) {
-        if (monitoring && targetInstance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
-            // Prevent WaveIn 0 from double-monitoring another track simultaneously.
-            const auto targets = targetInstance->getTargets();
-            for (const auto& otherId : targets) {
-                if (otherId != target.itemID)
-                    [[maybe_unused]] auto removed = targetInstance->removeTarget(otherId, &edit->getUndoManager());
-            }
+        // Monitoring never takes the input away from another track: the old code removed every
+        // other track from the device here, which left those tracks armed with no input.
+        if (waveDeviceOf(targetInstance) != nullptr) {
+            // Off means off, armed or not (unless another track on this input has its I on).
+            applyWaveMonitorMode(*targetInstance);
+        } else {
+            const bool autoMonitorArmed = targetInstance->isRecordingActive()
+                                          && RecordController::isAutoInputMonitoringEnabled(*edit);
+            targetInstance->getInputDevice().setMonitorMode(
+                monitoring ? te::InputDevice::MonitorMode::on
+                           : (autoMonitorArmed ? te::InputDevice::MonitorMode::automatic
+                                               : te::InputDevice::MonitorMode::off));
         }
-
-        targetInstance->getInputDevice().setMonitorMode(
-            monitoring ? te::InputDevice::MonitorMode::on : te::InputDevice::MonitorMode::off);
     }
 
     recalculatePlayInStopEnabled();
@@ -1671,6 +1993,16 @@ void ProjectController::recalculatePlayInStopEnabled()
 {
     if (edit == nullptr)
         return;
+
+    // An armed input keeps the playback context alive through Stop. Tracktion frees the context
+    // on stop when this flag is off, and with no context it sees no inputs: Record from stop was
+    // refused ("only possible when at least one active input device is assigned") while R was lit.
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr && instance->isRecordingActive()) {
+            edit->playInStopEnabled = true;
+            return;
+        }
+    }
 
     bool anyMonitoring = false;
     for (auto* track : te::getAudioTracks(*edit)) {
@@ -4722,6 +5054,138 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
     }
 
     return true;
+}
+
+bool ProjectController::deleteTakeFolder(te::AudioTrack& track, const juce::String& folderId)
+{
+    if (edit == nullptr)
+        return false;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return false;
+
+    const juce::String resolvedId = folderTree.getProperty(kFolderIdProp).toString();
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Delete Take Folder");
+
+    // The folder plays through comp clips tagged with its id (older projects: untagged, when
+    // the track has a single folder). They go with the folder. The take files stay on disk, so
+    // Undo brings the folder back whole.
+    const auto totalFolders = getTakeFolders(track).size();
+    juce::Array<te::Clip::Ptr> compClips;
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr || !static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false)))
+            continue;
+        const juce::String clipFolderId = clip->state.getProperty(kTakeFolderIdProp).toString();
+        if (clipFolderId == resolvedId || (clipFolderId.isEmpty() && totalFolders <= 1))
+            compClips.add(te::Clip::Ptr(clip));
+    }
+    for (auto& clip : compClips)
+        if (clip != nullptr)
+            clip->removeFromParent();
+
+    auto parentTree = folderTree.getParent();
+    if (parentTree.isValid()) {
+        parentTree.removeChild(folderTree, &um);
+        if (parentTree.hasType(kTakeFoldersNode) && parentTree.getNumChildren() == 0)
+            track.state.removeChild(parentTree, &um);
+    }
+
+    return true;
+}
+
+bool ProjectController::deleteTake(te::AudioTrack& track, const juce::String& folderId, int takeIndex)
+{
+    if (edit == nullptr)
+        return false;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return false;
+
+    auto takesTree = folderTree.getChildWithName(kTakesListNode);
+    if (!takesTree.isValid() || takeIndex < 0 || takeIndex >= takesTree.getNumChildren())
+        return false;
+
+    // The last take: deleting it deletes the folder, as in Logic.
+    if (takesTree.getNumChildren() == 1)
+        return deleteTakeFolder(track, folderId);
+
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Delete Take " + juce::String(takeIndex + 1));
+    takesTree.removeChild(takeIndex, &um);
+
+    // The comp drops the deleted take's sections; later takes move down one index.
+    std::vector<CompSegment> segments;
+    for (auto seg : readCompSegments(folderTree)) {
+        if (seg.takeIndex == takeIndex)
+            continue;
+        if (seg.takeIndex > takeIndex)
+            --seg.takeIndex;
+        segments.push_back(seg);
+    }
+
+    // Nothing left in the comp: play the newest remaining take, whole.
+    if (segments.empty()) {
+        const auto takes = readTakesFromFolderTree(folderTree);
+        if (!takes.empty()) {
+            const int newest = static_cast<int>(takes.size()) - 1;
+            const auto& take = takes[static_cast<std::size_t>(newest)];
+            segments.push_back({ newest, take.startBeat, take.startBeat + take.lengthBeats });
+        }
+    }
+
+    writeCompSegments(folderTree, segments, &um);
+    folderTree.setProperty(kActiveTakeProp, computeActiveTakeIndex(segments), &um);
+    syncTakeFolderPlayableClips(track, folderTree.getProperty(kFolderIdProp).toString(), 0.010);
+    return true;
+}
+
+int ProjectController::deleteUnusedTakes(te::AudioTrack& track, const juce::String& folderId)
+{
+    if (edit == nullptr)
+        return 0;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return 0;
+
+    auto takesTree = folderTree.getChildWithName(kTakesListNode);
+    if (!takesTree.isValid())
+        return 0;
+
+    const auto segments = readCompSegments(folderTree);
+    std::vector<bool> used(static_cast<std::size_t>(takesTree.getNumChildren()), false);
+    for (const auto& seg : segments)
+        if (seg.takeIndex >= 0 && seg.takeIndex < static_cast<int>(used.size()))
+            used[static_cast<std::size_t>(seg.takeIndex)] = true;
+
+    std::vector<int> newIndex(used.size(), -1);
+    int kept = 0;
+    for (std::size_t i = 0; i < used.size(); ++i)
+        if (used[i])
+            newIndex[i] = kept++;
+
+    const int removed = static_cast<int>(used.size()) - kept;
+    if (removed == 0 || kept == 0)
+        return 0;
+
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Delete Unused Takes");
+    for (int i = static_cast<int>(used.size()); --i >= 0;)
+        if (!used[static_cast<std::size_t>(i)])
+            takesTree.removeChild(i, &um);
+
+    std::vector<CompSegment> remapped;
+    for (auto seg : segments) {
+        seg.takeIndex = newIndex[static_cast<std::size_t>(seg.takeIndex)];
+        remapped.push_back(seg);
+    }
+    writeCompSegments(folderTree, remapped, &um);
+    folderTree.setProperty(kActiveTakeProp, computeActiveTakeIndex(remapped), &um);
+    syncTakeFolderPlayableClips(track, folderTree.getProperty(kFolderIdProp).toString(), 0.010);
+    return removed;
 }
 
 juce::File ProjectController::resolveTakeFilePath(const juce::String& storedPath) const

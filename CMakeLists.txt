@@ -593,6 +593,8 @@ target_sources(Kantus
         src/tests/AuditMusicSelfTests.cpp
         src/tests/AuditPunchSelfTests.h
         src/tests/AuditPunchSelfTests.cpp
+        src/tests/StudioBasicsSelfTests.h
+        src/tests/StudioBasicsSelfTests.cpp
         src/tests/AuditLowSelfTests.h
         src/tests/AuditLowSelfTests.cpp
         src/tests/AuditBatchFSelfTests.h

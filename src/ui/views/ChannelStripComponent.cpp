@@ -2825,19 +2825,18 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
         return;
     }
 
-    // Audio Input Routing menu
+    // Audio Input menu, like Logic's: No Input, the mono inputs, then the stereo pairs.
     menu.addSectionHeader("Audio Input");
 
     struct InputChoice {
         int id = 0;
-        juce::String deviceName;
-        int channel = 0;
-        bool stereo = false;
+        ProjectController::TrackInput input;
     };
     std::vector<InputChoice> choices;
     int choiceId = 100;
 
-    menu.addItem(1, "No Input", true, projectController.getTrackInputRoutes(*track).empty());
+    const auto currentInput = projectController.getTrackInput(*track);
+    menu.addItem(1, "No Input", true, currentInput.isNone());
 
     std::vector<RecordController::InputRoute> allRoutes;
     const auto allTracks = te::getAudioTracks(*edit);
@@ -2863,43 +2862,32 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
             menu.addItem(9000 + conflictIndex, conflicts[static_cast<std::size_t>(conflictIndex)].message, false, false);
     }
 
-    menu.addSeparator();
-    const auto currentRoutes = projectController.getTrackInputRoutes(*track);
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance == nullptr
-            || instance->getInputDevice().getDeviceType() != te::InputDevice::waveDevice)
-            continue;
+    const int hardwareInputs = projectController.getHardwareInputChannelCount();
+    if (hardwareInputs == 0) {
+        menu.addSeparator();
+        menu.addItem(9500, "No audio inputs on the current device", false, false);
+    }
 
-        const auto deviceName = instance->getInputDevice().getName();
-        auto* waveDevice = dynamic_cast<te::WaveInputDevice*>(&instance->getInputDevice());
-        const int numChannels = waveDevice != nullptr
-                                    ? std::max(1, waveDevice->getChannels().getNumChannels())
-                                    : 1;
-
-        juce::PopupMenu deviceMenu;
-        for (int channel = 0; channel < numChannels; ++channel) {
-            const bool isCurrent = !currentRoutes.empty()
-                                   && currentRoutes.front().deviceName == deviceName
-                                   && currentRoutes.front().channelIndex == channel
-                                   && currentRoutes.size() == 1;
-            deviceMenu.addItem(choiceId, "Channel " + juce::String(channel + 1), true, isCurrent);
-            choices.push_back({ choiceId, deviceName, channel, false });
+    if (hardwareInputs > 0) {
+        menu.addSeparator();
+        for (int channel = 0; channel < hardwareInputs; ++channel) {
+            const ProjectController::TrackInput input { channel, false };
+            const bool isCurrent = !currentInput.isNone() && !currentInput.stereo && currentInput.channel == channel;
+            menu.addItem(choiceId, ProjectController::describeTrackInput(input), true, isCurrent);
+            choices.push_back({ choiceId, input });
             ++choiceId;
         }
+    }
 
-        for (int channel = 0; channel + 1 < numChannels; ++channel) {
-            const bool isCurrent = currentRoutes.size() == 2
-                                   && currentRoutes.front().deviceName == deviceName
-                                   && currentRoutes.front().channelIndex == channel
-                                   && currentRoutes.back().channelIndex == channel + 1;
-            deviceMenu.addItem(choiceId,
-                               "Stereo " + juce::String(channel + 1) + "-" + juce::String(channel + 2),
-                               true, isCurrent);
-            choices.push_back({ choiceId, deviceName, channel, true });
+    if (hardwareInputs > 1) {
+        menu.addSeparator();
+        for (int channel = 0; channel + 1 < hardwareInputs; channel += 2) {
+            const ProjectController::TrackInput input { channel, true };
+            const bool isCurrent = !currentInput.isNone() && currentInput.stereo && currentInput.channel == channel;
+            menu.addItem(choiceId, ProjectController::describeTrackInput(input), true, isCurrent);
+            choices.push_back({ choiceId, input });
             ++choiceId;
         }
-
-        menu.addSubMenu(deviceName, deviceMenu);
     }
 
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
@@ -2914,13 +2902,12 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                return;
 
                            if (result == 1) {
-                               safeThis->projectController.setTrackInputRouting(*safeTrack, {}, 0, false);
+                               safeThis->projectController.setTrackInput(*safeTrack, {});
                            } else {
                                for (const auto& choice : choices) {
                                    if (choice.id != result)
                                        continue;
-                                   safeThis->projectController.setTrackInputRouting(
-                                       *safeTrack, choice.deviceName, choice.channel, choice.stereo);
+                                   safeThis->projectController.setTrackInput(*safeTrack, choice.input);
                                    break;
                                }
                            }
@@ -4394,11 +4381,18 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
         return "+ Instrument";
     }
 
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, *track, 0))
-            return instance->getInputDevice().getName();
-    }
-    return "No Input";
+    // Audio tracks show their hardware input the way Logic does. "(n/a)" marks an input the
+    // current device layout cannot give this track (missing channel, or the pair is in use the
+    // other way by another track).
+    // Bindings only exist while Tracktion has a playback context (stopped with nothing armed or
+    // monitored, it has none); without one there is nothing to judge, and Record rebinds first.
+    const auto input = projectController.getTrackInput(*track);
+    auto label = ProjectController::describeTrackInput(input);
+    if (! input.isNone() && edit->getTransport().isPlayContextActive()
+        && ! projectController.isTrackInputBound(*track)
+        && projectController.getHardwareInputChannelCount() > 0)
+        label << " (n/a)";
+    return label;
 }
 
 juce::String ChannelStripComponent::getOutputLabel() const

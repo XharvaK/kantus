@@ -202,6 +202,42 @@ RecordController::TargetResolution RecordController::resolveRecordTarget(const t
 }
 
 //==============================================================================
+float RecordController::measureFilePeak(const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return -1.0f;
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return -1.0f;
+
+    const int channels = static_cast<int>(reader->numChannels);
+    std::vector<juce::Range<float>> ranges(static_cast<std::size_t>(std::max(1, channels)));
+    reader->readMaxLevels(0, reader->lengthInSamples, ranges.data(), channels);
+
+    float peak = 0.0f;
+    for (const auto& r : ranges)
+        peak = std::max(peak, std::max(std::abs(r.getStart()), std::abs(r.getEnd())));
+    return peak;
+}
+
+juce::String RecordController::describeTakeLevel(float peakLinear)
+{
+    if (peakLinear < 0.0f)
+        return {};
+
+    const float peakDb = juce::Decibels::gainToDecibels(peakLinear, -120.0f);
+    if (peakDb >= -0.1f)
+        return "The take clipped (peak " + juce::String(peakDb, 1)
+               + " dBFS). Turn the interface's input gain down a little and record again.";
+    if (peakDb < -24.0f)
+        return "The take is quiet (peak " + juce::String(peakDb, 1)
+               + " dBFS). Turn up the input gain on the interface; aim for peaks around -12 dBFS.";
+    return {};
+}
+
 te::InputDevice::MonitorMode RecordController::monitorModeForArm(bool armed, bool autoInputMonitoring)
 {
     if (!armed)
@@ -213,10 +249,12 @@ te::InputDevice::MonitorMode RecordController::monitorModeForArm(bool armed, boo
 
 bool RecordController::isAutoInputMonitoringEnabled(const te::Edit& edit)
 {
+    // Off unless turned on in the Record settings: arming a track must not start monitoring;
+    // the I button does that (Doc, 2026-12-07).
     const auto settings = getSettings(edit);
     if (settings.isValid())
-        return static_cast<bool>(settings.getProperty(kAutoInputMonitoringProp, true));
-    return true;
+        return static_cast<bool>(settings.getProperty(kAutoInputMonitoringProp, false));
+    return false;
 }
 
 void RecordController::setAutoInputMonitoringEnabled(te::Edit& edit, bool enabled)

@@ -2,6 +2,8 @@
 
 #include "engine/SessionSafety.h"
 
+#include <mutex>
+
 namespace kantus {
 
 namespace {
@@ -19,9 +21,26 @@ std::unique_ptr<juce::XmlElement> createEmptyRoot()
 
 juce::File UserSettingsStore::getDefaultFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
-        .getChildFile("settings.xml");
+    const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                            .getChildFile("Kantus");
+    const auto file = folder.getChildFile("kantus-settings.xml");
+
+    static std::once_flag migrated;
+    std::call_once(migrated, [&] { migrateLegacyFile(folder.getChildFile("settings.xml"), file); });
+    return file;
+}
+
+bool UserSettingsStore::migrateLegacyFile(const juce::File& legacyFile, const juce::File& targetFile)
+{
+    if (targetFile == juce::File{} || targetFile.existsAsFile() || ! legacyFile.existsAsFile())
+        return false;
+
+    // The old name is shared with Tracktion's Settings.xml; only a Kantus root is ours to copy.
+    auto parsed = juce::XmlDocument::parse(legacyFile);
+    if (parsed == nullptr || parsed->getTagName() != kRootTag)
+        return false;
+
+    return saveRoot(targetFile, *parsed);
 }
 
 std::unique_ptr<juce::XmlElement> UserSettingsStore::loadRoot(const juce::File& file)

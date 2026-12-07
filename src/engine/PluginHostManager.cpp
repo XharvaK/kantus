@@ -169,7 +169,7 @@ public:
 
         // Out-of-process scan: one short-lived Kantus child per plugin file. A
         // crash or a hang can never take this process down, and the blacklist
-        // survives in settings.xml.
+        // survives in kantus-settings.xml.
         auto blacklist = owner.loadBlacklistFromDisk();
         for (const auto& existing : workingList.getTypes()) {
             if (existing.fileOrIdentifier.isNotEmpty()

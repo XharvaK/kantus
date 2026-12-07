@@ -1,4 +1,5 @@
 #include "engine/OnnxRuntimeBridge.h"
+#include "engine/PatchLibrary.h"
 
 #if KANTUS_HAS_ONNX
  #include <onnxruntime_c_api.h>
@@ -450,6 +451,12 @@ juce::File OnnxRuntimeBridge::locateModelsDirectory()
                                 .getChildFile("Kantus/Models");
     if (userModels.isDirectory() && userModels.getChildFile("swift_f0.onnx").existsAsFile())
         return userModels;
+
+    // Same rule as patches and Exempla: KANTUS_RESOURCES, then next to the exe and its parents,
+    // and the working directory last (PatchLibrary::resourcesRoot).
+    const auto sharedModels = PatchLibrary::resourcesRoot().getChildFile("models");
+    if (sharedModels.isDirectory())
+        return sharedModels;
 
     const auto cwdModels = juce::File::getCurrentWorkingDirectory().getChildFile("resources/models");
     if (cwdModels.isDirectory())
