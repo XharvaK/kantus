@@ -58,9 +58,38 @@ struct BeatGridAnalysis
     juce::String backend;
 };
 
+/** What the input clean-up did before analysis. */
+struct InputConditioning
+{
+    int channelUsed = -1;          // -1 = both channels mixed, 0 = left, 1 = right
+    double gainDb = 0.0;           // gain applied to bring the take to analysis level
+    double peakDbfs = -120.0;      // the original take's peak
+    double clippedFraction = 0.0;  // share of samples at full scale in the original
+};
+
+/** Auto only suggests a mode, and says why; it never overrides the mode the user picked. */
+struct ModeSuggestion
+{
+    AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
+    juce::String reason;
+};
+
 struct AudioToMidiOptions
 {
     AudioToMidiMode mode = AudioToMidiMode::autoDetect;
+    /** 0..1. Higher lets quieter and less certain frames become notes. */
+    double sensitivity = 0.5;
+    /** 0..1. Higher splits pitch changes and repeated same-pitch notes more readily. */
+    double noteSplit = 0.5;
+    /** Segmenter tuning, measured on Vocadito (the benchmark's --tune-grid). Half width of the
+        vibrato-proof centre line; the centre line only explains frames within centreGuardSemis
+        of it (vibrato), so a quick sung step is read from the raw pitch; the base cost of a
+        pitch change before Note Split lowers it. */
+    double centreHalfMs = 85.0;
+    double centreGuardSemis = 99.0;
+    double changeCostBase = 9.0;
+    /** Pick the louder channel and bring the take to analysis level first. */
+    bool conditionInput = true;
     bool preferOnnx = true;
     bool preferDirectMl = true;
     bool extractPitchBends = true;
@@ -93,6 +122,11 @@ struct AudioToMidiResult
     std::vector<DetectedChord> inferredChords;
     std::vector<PitchFrame> pitchFrames;
     std::vector<TranscribedNote> notes;
+    InputConditioning conditioning;
+    ModeSuggestion suggestion;
+    double voicedFraction = -1.0;  // share of active frames with a clear pitch; -1 when not measured
+    /** A plain sentence when something needs the user's attention: no notes and why, clipping. */
+    juce::String diagnosis;
 };
 
 /**
@@ -140,7 +174,39 @@ public:
                                                  const AudioToMidiOptions& options = {},
                                                  const std::atomic<bool>* cancelFlag = nullptr);
 
+    /** Live re-run for the Sensitivity and Note Split sliders: segments the pitch frames of a
+        melody or bass result again and re-infers its chords, without re-running pitch or beats. */
+    static AudioToMidiResult resegment(const AudioToMidiResult& base, const AudioToMidiOptions& options);
+
+    /** One mono buffer for analysis: the louder channel when the other is much quieter (a mic on
+        one side of a stereo input), else both mixed; scaled so its loud parts sit near -1 dBFS. */
+    static juce::AudioBuffer<float> conditionInput(const juce::AudioBuffer<float>& buffer,
+                                                   InputConditioning* outInfo = nullptr);
+
+    /** What the audio sounds like, with the reason. Voice is never suggested as drums: a take
+        with a clear pitch through most of it stays melody, however sharp its transients.
+        Pass the pitch frames when they exist; otherwise they are extracted here. */
+    static ModeSuggestion suggestMode(const juce::AudioBuffer<float>& buffer,
+                                      double sampleRate,
+                                      const std::vector<PitchFrame>* frames = nullptr);
+
+    /** The mode's name as the UI shows it: "Voice / Hum", "Bass", "Chords", "Drums / Beatbox". */
+    static juce::String modeLabel(AudioToMidiMode mode);
+
+    /** The plain sentence for AudioToMidiResult::diagnosis. */
+    static juce::String diagnose(const AudioToMidiResult& result);
+
+    /** Share of active frames (by the take's own level) that carry a confident pitch. */
+    static double measureVoicedFraction(const std::vector<PitchFrame>& frames);
+
+    static bool isMonophonicMode(AudioToMidiMode mode) noexcept
+    {
+        return mode == AudioToMidiMode::melodyMonophonic || mode == AudioToMidiMode::bassMonophonic;
+    }
+
     static double secondsToQuarterBeats(double seconds, const BeatGridAnalysis& grid, double fallbackBpm = 120.0);
+    /** The inverse of secondsToQuarterBeats: a beat on the detected grid back to seconds in the take. */
+    static double quarterBeatsToSeconds(double quarterBeats, const BeatGridAnalysis& grid, double fallbackBpm = 120.0);
     static int hzToMidi(double hz) noexcept;
     static double hzToMidiFloat(double hz) noexcept;
 };

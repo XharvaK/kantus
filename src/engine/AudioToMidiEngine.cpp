@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <numeric>
 
 namespace kantus {
@@ -354,6 +355,20 @@ bool detectPolyphonicSignal(const juce::AudioBuffer<float>& buffer, double sampl
 
     int activeFrames = 0;
     int polyFrames = 0;
+    // A chord holds its notes from one window to the next. A sung legato change puts the old
+    // note's tail and the new note in one window, and a room adds the old note's reverb, so a
+    // pair of fundamentals counts only when the previous window held the same pair.
+    std::vector<double> previousFundamentals;
+    auto heldOver = [](const std::vector<double>& now, const std::vector<double>& before) {
+        int matches = 0;
+        for (double f : now)
+            for (double g : before)
+                if (std::abs(f - g) / g < 0.03) {
+                    ++matches;
+                    break;
+                }
+        return matches >= 2;
+    };
 
     for (int start = 0; start + kFftSize <= static_cast<int>(mono22k.size()); start += kHop) {
         std::fill(buf.begin(), buf.end(), 0.0f);
@@ -363,8 +378,10 @@ bool detectPolyphonicSignal(const juce::AudioBuffer<float>& buffer, double sampl
             sq += static_cast<double>(x * x);
             buf[static_cast<std::size_t>(i)] = x * win[static_cast<std::size_t>(i)];
         }
-        if (std::sqrt(sq / static_cast<double>(kFftSize)) < 0.008)
+        if (std::sqrt(sq / static_cast<double>(kFftSize)) < 0.008) {
+            previousFundamentals.clear();
             continue;
+        }
 
         fft.performFrequencyOnlyForwardTransform(buf.data());
         ++activeFrames;
@@ -377,24 +394,30 @@ bool detectPolyphonicSignal(const juce::AudioBuffer<float>& buffer, double sampl
                 peaks.push_back({ binHz * static_cast<double>(b), a });
         }
 
-        if (peaks.empty())
+        if (peaks.empty()) {
+            previousFundamentals.clear();
             continue;
+        }
 
-        std::sort(peaks.begin(), peaks.end(), [](const Peak& a, const Peak& b) {
-            return a.amp > b.amp;
-        });
+        // Strong peaks only, then in pitch order: a voice's 6th or 7th harmonic can be louder
+        // than its fundamental, and checked loudest-first it was taken for a second note.
+        float strongest = 0.0f;
+        for (const auto& pk : peaks)
+            strongest = std::max(strongest, pk.amp);
+        const float minAmp = strongest * 0.28f;
+        peaks.erase(std::remove_if(peaks.begin(), peaks.end(),
+                                   [minAmp](const Peak& pk) { return pk.amp < minAmp; }),
+                    peaks.end());
+        std::sort(peaks.begin(), peaks.end(), [](const Peak& a, const Peak& b) { return a.hz < b.hz; });
 
-        const float minAmp = peaks.front().amp * 0.28f;
         std::vector<double> fundamentals;
         for (const auto& pk : peaks) {
-            if (pk.amp < minAmp)
-                break;
             bool isHarmonicOrUnison = false;
             for (double f0 : fundamentals) {
-                const double ratio = pk.hz > f0 ? (pk.hz / f0) : (f0 / pk.hz);
+                const double ratio = pk.hz / f0;
                 const double nearestInt = std::round(ratio);
-                if (nearestInt >= 1.0 && nearestInt <= 5.0
-                    && std::abs(ratio - nearestInt) / nearestInt < 0.038) {
+                if (nearestInt >= 1.0 && nearestInt <= 16.0
+                    && std::abs(ratio - nearestInt) / nearestInt < 0.04) { // ~bin-width error on low f0
                     isHarmonicOrUnison = true;
                     break;
                 }
@@ -405,8 +428,9 @@ bool detectPolyphonicSignal(const juce::AudioBuffer<float>& buffer, double sampl
                 break;
         }
 
-        if (fundamentals.size() >= 2)
+        if (fundamentals.size() >= 2 && heldOver(fundamentals, previousFundamentals))
             ++polyFrames;
+        previousFundamentals = fundamentals;
     }
 
     return activeFrames > 0 && static_cast<double>(polyFrames) / static_cast<double>(activeFrames) >= 0.30;
@@ -604,6 +628,30 @@ double AudioToMidiEngine::secondsToQuarterBeats(double seconds,
     const double base = beats.front() * bpm / 60.0
                         + static_cast<double>(beats.size() - 1) * quarterPerBeat;
     return std::max(0.0, base + (seconds - beats.back()) * bpm / 60.0);
+}
+
+double AudioToMidiEngine::quarterBeatsToSeconds(double quarterBeats,
+                                                const BeatGridAnalysis& grid,
+                                                double fallbackBpm)
+{
+    const double bpm = (grid.ok && grid.bpm > 20.0) ? grid.bpm : std::clamp(fallbackBpm, 20.0, 300.0);
+    if (! grid.ok || grid.beatSeconds.size() < 2)
+        return std::max(0.0, quarterBeats * 60.0 / bpm);
+
+    const auto& beats = grid.beatSeconds;
+    const double quarterPerBeat = 4.0 / static_cast<double>(std::max(1, grid.denominator));
+    const double anchor = beats.front() * bpm / 60.0;
+    if (quarterBeats <= anchor)
+        return std::max(0.0, quarterBeats * 60.0 / bpm);
+
+    const double sinceFirst = (quarterBeats - anchor) / quarterPerBeat;
+    const auto i = static_cast<std::size_t>(std::floor(sinceFirst));
+    if (i + 1 < beats.size()) {
+        const double frac = sinceFirst - static_cast<double>(i);
+        return beats[i] + frac * (beats[i + 1] - beats[i]);
+    }
+    const double lastQuarter = anchor + static_cast<double>(beats.size() - 1) * quarterPerBeat;
+    return beats.back() + (quarterBeats - lastQuarter) * 60.0 / bpm;
 }
 
 BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<float>& buffer,
@@ -950,135 +998,349 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
     return extractPitchYin(mono16k, options);
 }
 
+namespace {
+
+double percentileOf(std::vector<double> values, double q)
+{
+    if (values.empty())
+        return 0.0;
+    std::sort(values.begin(), values.end());
+    const double pos = std::clamp(q, 0.0, 1.0) * static_cast<double>(values.size() - 1);
+    const auto lo = static_cast<std::size_t>(std::floor(pos));
+    const auto hi = std::min(values.size() - 1, lo + 1);
+    return values[lo] + (pos - static_cast<double>(lo)) * (values[hi] - values[lo]);
+}
+
+double gainToDb(double gain) noexcept
+{
+    return gain > 1.0e-9 ? 20.0 * std::log10(gain) : -180.0;
+}
+
+double dbToGain(double db) noexcept
+{
+    return std::pow(10.0, db / 20.0);
+}
+
+struct LevelGate
+{
+    double gate = 1.0e-4;   // frames below this level count as silence
+    double active = 1.0e-3; // the take's loud level (95th percentile of frame levels)
+};
+
+/** The gate comes from the take's own level spread: a margin above its quiet frames (the noise
+    floor), capped well below its loud level. The old floor was 8% of the loudest frame, which
+    removed nearly every frame of a quiet take and the quiet phrases of a loud one. */
+LevelGate levelGateFor(const std::vector<PitchFrame>& frames, double sensitivity)
+{
+    std::vector<double> levels;
+    levels.reserve(frames.size());
+    for (const auto& f : frames)
+        levels.push_back(f.rms);
+
+    LevelGate level;
+    const double noise = percentileOf(levels, 0.10);
+    level.active = std::max(1.0e-6, percentileOf(levels, 0.95));
+    const double marginDb = 14.0 - 10.0 * sensitivity;   // 14 dB over the noise at 0, 4 dB at 1
+    const double capDb = -(12.0 + 12.0 * sensitivity);   // never closer than 12-24 dB to the loud level
+    level.gate = std::min(std::max(noise * dbToGain(marginDb), 1.0e-5), level.active * dbToGain(capDb));
+    return level;
+}
+
+struct SustainShares
+{
+    double held = 0.0;         // active frames within 6 dB of the loudest frame around them
+    double heldPitched = 0.0;  // the same, and carrying a confident pitch
+};
+
+/** How much of the take is held rather than decaying. A frame is held when it is within 6 dB of
+    the loudest frame within 150 ms either side. A sung note sustains, so nearly all of its frames
+    are held; a drum decays from the hit, so even a tuned kick or tom is held only at the hit. */
+SustainShares sustainShares(const std::vector<PitchFrame>& frames)
+{
+    SustainShares shares;
+    if (frames.size() < 3)
+        return shares;
+
+    const double frameStep = std::max(0.004, (frames.back().timeSeconds - frames.front().timeSeconds)
+                                                 / static_cast<double>(frames.size() - 1));
+    const auto reach = static_cast<std::size_t>(std::max(1L, std::lround(0.15 / frameStep)));
+    const auto level = levelGateFor(frames, 0.5);
+    const double heldRatio = dbToGain(-6.0);
+
+    std::size_t active = 0, held = 0, heldPitched = 0;
+    for (std::size_t t = 0; t < frames.size(); ++t) {
+        if (frames[t].rms < level.gate)
+            continue;
+        ++active;
+        double localMax = 0.0;
+        for (std::size_t k = t >= reach ? t - reach : 0; k <= std::min(frames.size() - 1, t + reach); ++k)
+            localMax = std::max(localMax, frames[k].rms);
+        if (frames[t].rms < heldRatio * localMax)
+            continue;
+        ++held;
+        if (frames[t].hz > 1.0 && frames[t].confidence >= 0.5)
+            ++heldPitched;
+    }
+    if (active > 0) {
+        shares.held = static_cast<double>(held) / static_cast<double>(active);
+        shares.heldPitched = static_cast<double>(heldPitched) / static_cast<double>(active);
+    }
+    return shares;
+}
+
+} // namespace
+
+/*  Melody and bass notes from pitch frames, in four steps:
+
+    1. Soft voicing per frame from the tracker's confidence and the take's own level gate.
+    2. A vibrato-proof centre line: a moving median over about one vibrato cycle. The median of
+       a sine over its period is its centre, so vibrato of a semitone or more stays one note,
+       where the old 3-frame median and leaky anchor split it into several.
+    3. A Viterbi note model over rest + one state per semitone. Each frame scores a note by its
+       distance from the raw pitch or the centre line, whichever is nearer (the centre explains
+       vibrato, the raw pitch explains fast runs); leaving a note costs a fixed penalty that the
+       Note Split slider lowers. Scoops and glides into a note are absorbed.
+    4. Repeated notes on one pitch ("la la la") split at level dips, then notes shorter than
+       the minimum merge into a neighbour of nearly the same pitch or are dropped. */
 std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std::vector<PitchFrame>& frames,
-                                                                       const std::vector<float>& mono16k,
+                                                                       const std::vector<float>& /*mono16k*/,
                                                                        const AudioToMidiOptions& options)
 {
     std::vector<TranscribedNote> notes;
-    if (frames.size() < 2)
+    const std::size_t T = frames.size();
+    if (T < 3)
         return notes;
 
-    const double frameStep = frames.size() > 1
-                                 ? std::max(0.004, (frames.back().timeSeconds - frames.front().timeSeconds)
-                                                       / static_cast<double>(frames.size() - 1))
-                                 : (static_cast<double>(kSwiftF0HopSamples) / kSwiftF0SampleRate);
+    const double frameStep = std::max(0.004, (frames.back().timeSeconds - frames.front().timeSeconds)
+                                                 / static_cast<double>(T - 1));
+    const double sens = std::clamp(options.sensitivity, 0.0, 1.0);
+    const double split = std::clamp(options.noteSplit, 0.0, 1.0);
 
-    // Silence threshold relative to overall active peak so noise bursts do not become voiced notes.
-    double maxRms = 0.0;
-    for (const auto& f : frames)
-        maxRms = std::max(maxRms, f.rms);
-    const double rmsFloor = std::max(0.003, maxRms * 0.08);
+    // 1. Soft voicing.
+    const auto level = levelGateFor(frames, sens);
+    const double gateDb = gainToDb(level.gate);
+    const double confFloor = std::clamp(options.minConfidence + (0.5 - sens) * 0.45, 0.08, 0.85);
 
-    std::vector<double> rawMidi(frames.size(), 0.0);
-    std::vector<bool> voiced(frames.size(), false);
-    for (std::size_t i = 0; i < frames.size(); ++i) {
-        const auto& f = frames[i];
-        if (f.hz >= options.minPitchHz && f.hz <= options.maxPitchHz
-            && f.confidence >= options.minConfidence && f.rms >= rmsFloor) {
-            rawMidi[i] = hzToMidiFloat(f.hz);
-            voiced[i] = true;
-        }
-    }
-
-    // Bridge 1..2 frame micro-dropouts if surrounding notes sit within 0.65 semitones.
-    for (std::size_t i = 1; i + 2 < frames.size(); ++i) {
-        if (! voiced[i] && voiced[i - 1]) {
-            if (voiced[i + 1] && std::abs(rawMidi[i - 1] - rawMidi[i + 1]) < 0.65) {
-                voiced[i] = true;
-                rawMidi[i] = 0.5 * (rawMidi[i - 1] + rawMidi[i + 1]);
-            } else if (! voiced[i + 1] && voiced[i + 2]
-                       && std::abs(rawMidi[i - 1] - rawMidi[i + 2]) < 0.65) {
-                voiced[i] = true;
-                voiced[i + 1] = true;
-                rawMidi[i] = rawMidi[i - 1];
-                rawMidi[i + 1] = rawMidi[i + 2];
-            }
-        }
-    }
-
-    // 3-frame median filter over voiced pitch values to damp vibrato & edge jitter during segmentation.
-    std::vector<double> smoothMidi(rawMidi);
-    for (std::size_t i = 1; i + 1 < frames.size(); ++i) {
-        if (voiced[i] && voiced[i - 1] && voiced[i + 1]) {
-            std::array<double, 3> w { rawMidi[i - 1], rawMidi[i], rawMidi[i + 1] };
-            std::sort(w.begin(), w.end());
-            smoothMidi[i] = w[1];
-        }
-    }
-
-    const auto flux = ! mono16k.empty() ? computeSpectralFlux16k(mono16k, frames.size())
-                                        : std::vector<double>(frames.size(), 0.0);
-    double fluxMean = 0.0;
-    for (double v : flux)
-        fluxMean += v;
-    fluxMean = flux.empty() ? 0.0 : fluxMean / static_cast<double>(flux.size());
-    const double onsetFluxThreshold = std::max(0.5, fluxMean * 2.2);
-
-    const double minNoteSec = std::max(0.025, options.minNoteMs * 0.001);
-    std::size_t i = 0;
-    while (i < frames.size()) {
-        if (! voiced[i]) {
-            ++i;
+    std::vector<double> raw(T, 0.0);       // MIDI pitch, 0 where the frame has none
+    std::vector<double> voicing(T, 0.02);  // 0..1 belief that the frame is a sung note
+    for (std::size_t t = 0; t < T; ++t) {
+        const auto& f = frames[t];
+        if (f.hz <= 1.0 || f.hz < options.minPitchHz || f.hz > options.maxPitchHz)
             continue;
-        }
+        raw[t] = hzToMidiFloat(f.hz);
+        const double confTerm = 1.0 / (1.0 + std::exp(-(f.confidence - confFloor) * 12.0));
+        const double levelTerm = 1.0 / (1.0 + std::exp(-(gainToDb(std::max(f.rms, 1.0e-9)) - gateDb) * 0.8));
+        voicing[t] = std::clamp(confTerm * levelTerm, 0.02, 0.98);
+    }
 
-        const std::size_t segStart = i;
-        double anchorMidi = smoothMidi[i];
-        std::size_t segEnd = i + 1;
+    // Single-frame octave slips, a common tracker error, fold back to their neighbours.
+    for (std::size_t t = 0; t < T; ++t) {
+        if (raw[t] <= 0.0)
+            continue;
+        std::vector<double> around;
+        for (std::size_t k = t >= 4 ? t - 4 : 0; k <= std::min(T - 1, t + 4); ++k)
+            if (k != t && raw[k] > 0.0)
+                around.push_back(raw[k]);
+        if (around.size() < 4)
+            continue;
+        const double diff = raw[t] - medianOf(around);
+        if (std::abs(std::abs(diff) - 12.0) < 1.0)
+            raw[t] -= diff > 0.0 ? 12.0 : -12.0;
+    }
 
-        while (segEnd < frames.size() && voiced[segEnd]) {
-            const bool pitchJump = std::abs(smoothMidi[segEnd] - anchorMidi) >= 0.68;
-            const bool sameNoteRetrigger =
-                (segEnd - segStart) * frameStep >= minNoteSec
-                && flux[segEnd] > onsetFluxThreshold
-                && flux[segEnd] > flux[segEnd - 1] * 1.45
-                && (segEnd + 1 >= frames.size() || flux[segEnd] >= flux[segEnd + 1]);
+    // 2. Centre line: moving median over ~170 ms inside each pitched run.
+    const int half = std::max(1, static_cast<int>(std::lround(std::max(10.0, options.centreHalfMs) * 0.001 / frameStep)));
+    std::vector<double> centre(raw);
+    for (std::size_t t = 0; t < T; ++t) {
+        if (raw[t] <= 0.0)
+            continue;
+        std::vector<double> window { raw[t] };
+        for (int d = 1; d <= half && t >= static_cast<std::size_t>(d) && raw[t - static_cast<std::size_t>(d)] > 0.0; ++d)
+            window.push_back(raw[t - static_cast<std::size_t>(d)]);
+        for (int d = 1; d <= half && t + static_cast<std::size_t>(d) < T && raw[t + static_cast<std::size_t>(d)] > 0.0; ++d)
+            window.push_back(raw[t + static_cast<std::size_t>(d)]);
+        centre[t] = medianOf(window);
+    }
 
-            if (pitchJump || sameNoteRetrigger)
-                break;
+    // 3. Viterbi over rest (state 0) and one state per semitone in the pitch range.
+    const int lowNote = std::clamp(static_cast<int>(std::floor(hzToMidiFloat(std::max(8.0, options.minPitchHz)))), 0, 127);
+    const int highNote = std::clamp(static_cast<int>(std::ceil(hzToMidiFloat(std::max(16.0, options.maxPitchHz)))), lowNote, 127);
+    const int numStates = highNote - lowNote + 2;
+    constexpr double kSigma = 0.45;          // semitones; frames off by a semitone cost ~2.5
+    constexpr double kNoPitchPenalty = 8.0;  // a note frame with no pitch at all
+    constexpr double kCostOn = 3.0;
+    constexpr double kCostOff = 3.0;
+    constexpr double kIntervalCost = 0.12;   // per semitone of leap, up to an octave
+    const double costChange = std::max(1.0, options.changeCostBase - 6.0 * split);
 
-            // Track gentle drift without letting vibrato jump semitones.
-            anchorMidi = 0.85 * anchorMidi + 0.15 * smoothMidi[segEnd];
-            ++segEnd;
-        }
+    auto emission = [&](std::size_t t, int s) {
+        if (s == 0)
+            return std::log(1.0 - voicing[t]);
+        const double e = std::log(voicing[t]);
+        if (raw[t] <= 0.0)
+            return e - kNoPitchPenalty;
+        const double target = static_cast<double>(lowNote + s - 1);
+        // The centre line explains vibrato around it; a frame far from it is a real step.
+        const bool useCentre = std::abs(raw[t] - centre[t]) <= options.centreGuardSemis;
+        const double d = (useCentre ? std::min(std::abs(raw[t] - target), std::abs(centre[t] - target))
+                                    : std::abs(raw[t] - target)) / kSigma;
+        return e - 0.5 * d * d;
+    };
 
-        const double startSec = std::max(0.0, frames[segStart].timeSeconds - 0.5 * frameStep);
-        const double endSec = frames[segEnd - 1].timeSeconds + 0.5 * frameStep;
-        const double durSec = endSec - startSec;
+    std::vector<double> score(static_cast<std::size_t>(numStates)), next(static_cast<std::size_t>(numStates));
+    std::vector<std::uint8_t> back(T * static_cast<std::size_t>(numStates), 0);
+    for (int s = 0; s < numStates; ++s)
+        score[static_cast<std::size_t>(s)] = emission(0, s) - (s == 0 ? 0.0 : kCostOn);
 
-        if (durSec >= minNoteSec) {
-            std::vector<double> noteMidis;
-            double peakRms = 0.0;
-            double confSum = 0.0;
-            for (std::size_t k = segStart; k < segEnd; ++k) {
-                noteMidis.push_back(rawMidi[k]);
-                peakRms = std::max(peakRms, frames[k].rms);
-                confSum += frames[k].confidence;
-            }
-
-            const double medMidi = medianOf(noteMidis);
-            const int midiPitch = std::clamp(static_cast<int>(std::llround(medMidi)), 0, 127);
-
-            TranscribedNote note;
-            note.startSeconds = startSec;
-            note.durationSeconds = durSec;
-            note.pitch = midiPitch;
-            note.confidence = std::clamp(confSum / static_cast<double>(segEnd - segStart), 0.0, 1.0);
-            const double normAmp = maxRms > 1.0e-5 ? std::clamp(peakRms / maxRms, 0.0, 1.0) : 0.7;
-            note.velocity = std::clamp(static_cast<int>(std::llround(36.0 + 86.0 * std::sqrt(normAmp))), 24, 124);
-            note.articulation = "monophonic";
-
-            if (options.extractPitchBends) {
-                for (std::size_t k = segStart; k < segEnd; ++k) {
-                    const double cents = std::clamp((rawMidi[k] - static_cast<double>(midiPitch)) * 100.0, -200.0, 200.0);
-                    note.pitchBendCents.emplace_back(frames[k].timeSeconds - startSec, cents);
+    for (std::size_t t = 1; t < T; ++t) {
+        for (int s = 0; s < numStates; ++s) {
+            double best = score[static_cast<std::size_t>(s)];
+            int from = s;
+            if (s == 0) {
+                for (int j = 1; j < numStates; ++j) {
+                    const double c = score[static_cast<std::size_t>(j)] - kCostOff;
+                    if (c > best) { best = c; from = j; }
+                }
+            } else {
+                if (score[0] - kCostOn > best) { best = score[0] - kCostOn; from = 0; }
+                for (int j = 1; j < numStates; ++j) {
+                    if (j == s)
+                        continue;
+                    const double c = score[static_cast<std::size_t>(j)] - costChange
+                                     - kIntervalCost * static_cast<double>(std::min(12, std::abs(j - s)));
+                    if (c > best) { best = c; from = j; }
                 }
             }
+            next[static_cast<std::size_t>(s)] = best + emission(t, s);
+            back[t * static_cast<std::size_t>(numStates) + static_cast<std::size_t>(s)] = static_cast<std::uint8_t>(from);
+        }
+        std::swap(score, next);
+    }
 
-            notes.push_back(std::move(note));
+    std::vector<int> path(T, 0);
+    int state = static_cast<int>(std::distance(score.begin(), std::max_element(score.begin(), score.end())));
+    for (std::size_t t = T; t-- > 0;) {
+        path[t] = state;
+        if (t > 0)
+            state = back[t * static_cast<std::size_t>(numStates) + static_cast<std::size_t>(state)];
+    }
+
+    // 4a. Runs of one note state, then splits at level dips for repeated same-pitch notes.
+    struct Segment { std::size_t start = 0; std::size_t end = 0; int state = 0; };
+    std::vector<Segment> runs;
+    for (std::size_t t = 0; t < T;) {
+        if (path[t] == 0) { ++t; continue; }
+        Segment seg { t, t + 1, path[t] };
+        while (seg.end < T && path[seg.end] == seg.state)
+            ++seg.end;
+        runs.push_back(seg);
+        t = seg.end;
+    }
+
+    const double minNoteSec = std::max(0.03, options.minNoteMs * 0.001 * (1.4 - 0.6 * split));
+    const auto minFrames = static_cast<std::size_t>(std::max(2L, std::lround(minNoteSec / frameStep)));
+    const double dipRatio = 0.3 + 0.3 * split;   // -10.5 dB at 0, -4.4 dB at 1: below a singer's tremolo
+
+    std::vector<Segment> segments;
+    for (const auto& run : runs) {
+        std::size_t cutStart = run.start;
+        for (std::size_t t = run.start + minFrames; t + minFrames < run.end; ++t) {
+            if (t < cutStart + minFrames)
+                continue;
+            const double here = frames[t].rms;
+            if (here > frames[t - 1].rms || here > frames[t + 1].rms)
+                continue;
+            double before = 0.0, after = 0.0;
+            for (std::size_t k = cutStart; k < t; ++k) before = std::max(before, frames[k].rms);
+            for (std::size_t k = t + 1; k < run.end; ++k) after = std::max(after, frames[k].rms);
+            if (here < dipRatio * std::min(before, after)) {
+                segments.push_back({ cutStart, t, run.state });
+                cutStart = t;
+            }
+        }
+        segments.push_back({ cutStart, run.end, run.state });
+    }
+
+    // 4b. Notes: pitch from the steady middle of each segment. A segment shorter than the minimum
+    //     folds into an adjacent note within two semitones - a scoop into the note after it, a
+    //     fall-off into the note before, whichever is nearer in pitch - or is dropped.
+    struct Draft { std::size_t start = 0; std::size_t end = 0; int pitch = 60; double startSec = 0.0; double endSec = 0.0; bool isShort = false; };
+    std::vector<Draft> drafts;
+    drafts.reserve(segments.size());
+    for (const auto& seg : segments) {
+        const std::size_t len = seg.end - seg.start;
+        const int statePitch = lowNote + seg.state - 1;
+
+        std::vector<double> middle;
+        const std::size_t trim = len >= 5 ? len * 15 / 100 : 0;  // skip scoops at either end
+        for (std::size_t k = seg.start + trim; k < seg.end - trim; ++k)
+            if (raw[k] > 0.0)
+                middle.push_back(centre[k]);
+        int pitch = statePitch;
+        if (! middle.empty()) {
+            const int measured = static_cast<int>(std::llround(medianOf(middle)));
+            if (std::abs(measured - statePitch) <= 1)
+                pitch = measured;
         }
 
-        i = segEnd;
+        Draft d;
+        d.start = seg.start;
+        d.end = seg.end;
+        d.pitch = std::clamp(pitch, 0, 127);
+        d.startSec = std::max(0.0, frames[seg.start].timeSeconds - 0.5 * frameStep);
+        d.endSec = frames[seg.end - 1].timeSeconds + 0.5 * frameStep;
+        d.isShort = static_cast<double>(len) * frameStep < minNoteSec;
+        drafts.push_back(d);
+    }
+
+    const auto touching = [frameStep](const Draft& a, const Draft& b) { return b.startSec - a.endSec <= 1.5 * frameStep; };
+    for (std::size_t i = 0; i < drafts.size(); ++i) {
+        if (! drafts[i].isShort)
+            continue;
+        const auto& d = drafts[i];
+        const int prevDist = i > 0 && ! drafts[i - 1].isShort && touching(drafts[i - 1], d)
+                                 ? std::abs(drafts[i - 1].pitch - d.pitch) : 99;
+        const int nextDist = i + 1 < drafts.size() && ! drafts[i + 1].isShort && touching(d, drafts[i + 1])
+                                 ? std::abs(drafts[i + 1].pitch - d.pitch) : 99;
+        if (prevDist <= 2 && prevDist <= nextDist) {
+            drafts[i - 1].end = d.end;
+            drafts[i - 1].endSec = d.endSec;
+        } else if (nextDist <= 2) {
+            drafts[i + 1].start = d.start;
+            drafts[i + 1].startSec = d.startSec;
+        }
+    }
+
+    for (const auto& d : drafts) {
+        if (d.isShort)
+            continue;
+        const std::size_t len = d.end - d.start;
+
+        double peak = 0.0, confSum = 0.0;
+        for (std::size_t k = d.start; k < d.end; ++k) {
+            peak = std::max(peak, frames[k].rms);
+            confSum += frames[k].confidence;
+        }
+
+        TranscribedNote note;
+        note.startSeconds = d.startSec;
+        note.durationSeconds = d.endSec - d.startSec;
+        note.pitch = d.pitch;
+        note.confidence = std::clamp(confSum / static_cast<double>(len), 0.0, 1.0);
+        const double normAmp = std::clamp(peak / level.active, 0.0, 1.0);
+        note.velocity = std::clamp(static_cast<int>(std::llround(36.0 + 86.0 * std::sqrt(normAmp))), 24, 124);
+        note.articulation = "monophonic";
+
+        if (options.extractPitchBends) {
+            for (std::size_t k = d.start; k < d.end; ++k) {
+                if (raw[k] <= 0.0)
+                    continue;
+                const double cents = std::clamp((raw[k] - static_cast<double>(d.pitch)) * 100.0, -200.0, 200.0);
+                note.pitchBendCents.emplace_back(frames[k].timeSeconds - d.startSec, cents);
+            }
+        }
+
+        notes.push_back(std::move(note));
     }
 
     return notes;
@@ -1520,6 +1782,311 @@ std::vector<TranscribedNote> AudioToMidiEngine::transcribeDrums(const juce::Audi
     return hits;
 }
 
+namespace {
+
+AudioToMidiOptions pitchOptionsFor(AudioToMidiMode mode, const AudioToMidiOptions& options)
+{
+    AudioToMidiOptions o = options;
+    if (mode == AudioToMidiMode::bassMonophonic) {
+        o.minPitchHz = std::min(options.minPitchHz, 35.0);
+        o.maxPitchHz = std::min(options.maxPitchHz, 360.0);
+    }
+    return o;
+}
+
+/** Detected-tempo beats for each note, then the chords. Shared by transcribeBuffer and resegment;
+    `audio` is only needed for the polyphonic audio-chord fallback. */
+void finaliseBeatsAndChords(AudioToMidiResult& result,
+                            const AudioToMidiOptions& options,
+                            const juce::AudioBuffer<float>* audio,
+                            double sampleRate)
+{
+    const auto mode = result.resolvedMode;
+    const double fallbackBpm = options.bpmHint > 20.0 ? options.bpmHint : result.beatGrid.bpm;
+    for (auto& note : result.notes) {
+        double startBeat = AudioToMidiEngine::secondsToQuarterBeats(note.startSeconds, result.beatGrid, fallbackBpm);
+        const double endBeat = AudioToMidiEngine::secondsToQuarterBeats(note.startSeconds + note.durationSeconds,
+                                                                        result.beatGrid, fallbackBpm);
+        if (options.snapToBeatGrid && options.quantizeStrength > 0.0) {
+            constexpr double step = 0.25; // 16th-note grid
+            const double snappedStart = std::round(startBeat / step) * step;
+            startBeat += options.quantizeStrength * (snappedStart - startBeat);
+        }
+        note.startBeat = std::max(0.0, startBeat);
+        note.lengthBeats = std::max(0.05, endBeat - note.startBeat);
+    }
+
+    result.inferredChords.clear();
+    result.keyEstimate = {};
+    if (! options.inferChords || mode == AudioToMidiMode::drumsPercussion || result.notes.empty())
+        return;
+
+    const double bpb = static_cast<double>(std::max(1, result.beatGrid.numerator))
+                       * (4.0 / static_cast<double>(std::max(1, result.beatGrid.denominator)));
+    const double totalBeats = std::max(bpb, AudioToMidiEngine::secondsToQuarterBeats(result.audioDurationSeconds,
+                                                                                     result.beatGrid, fallbackBpm));
+
+    if (mode == AudioToMidiMode::polyphonic) {
+        result.keyEstimate = HumHarmonizer::detectKey(result.notes, bpb);
+        if (result.notes.size() >= 6) {
+            std::vector<ChordDetectorNote> detNotes;
+            detNotes.reserve(result.notes.size());
+            for (const auto& tn : result.notes) {
+                ChordDetectorNote dn;
+                dn.startBeat = tn.startBeat;
+                dn.lengthBeats = tn.lengthBeats;
+                dn.pitch = tn.pitch;
+                dn.velocity = static_cast<float>(tn.velocity) / 127.0f;
+                detNotes.push_back(dn);
+            }
+            ChordDetectorOptions chordOpts;
+            chordOpts.beatsPerBar = bpb;
+            chordOpts.grid = ChordSegmentGrid::beat;
+            result.inferredChords = MidiChordDetector::detect(detNotes, totalBeats, chordOpts);
+        }
+        if (result.inferredChords.empty() && audio != nullptr) {
+            AudioChordRequest req;
+            req.audio = audio;
+            req.sampleRate = sampleRate;
+            req.bpm = fallbackBpm;
+            req.lengthBeats = totalBeats;
+            req.options.beatsPerBar = bpb;
+            result.inferredChords = AudioChordDetector::detect(req).chords;
+        }
+    } else {
+        HarmonizerOptions hOpts;
+        hOpts.beatsPerBar = bpb;
+        hOpts.genre = options.harmonyGenre;
+        result.inferredChords = HumHarmonizer::harmonize(result.notes, totalBeats, hOpts, &result.keyEstimate);
+    }
+}
+
+juce::String formatDb(double db)
+{
+    return (db > 0.0 ? "+" : "") + juce::String(juce::roundToInt(db)) + " dB";
+}
+
+} // namespace
+
+juce::String AudioToMidiEngine::modeLabel(AudioToMidiMode mode)
+{
+    switch (mode) {
+        case AudioToMidiMode::melodyMonophonic: return "Voice / Hum";
+        case AudioToMidiMode::bassMonophonic: return "Bass";
+        case AudioToMidiMode::polyphonic: return "Chords";
+        case AudioToMidiMode::drumsPercussion: return "Drums / Beatbox";
+        case AudioToMidiMode::autoDetect: break;
+    }
+    return "Auto";
+}
+
+juce::AudioBuffer<float> AudioToMidiEngine::conditionInput(const juce::AudioBuffer<float>& buffer,
+                                                           InputConditioning* outInfo)
+{
+    InputConditioning info;
+    const int numSamples = buffer.getNumSamples();
+    const int numChannels = buffer.getNumChannels();
+    juce::AudioBuffer<float> mono(1, std::max(1, numSamples));
+    mono.clear();
+    if (numSamples <= 0 || numChannels <= 0) {
+        if (outInfo != nullptr)
+            *outInfo = info;
+        return mono;
+    }
+
+    // The original take: per-channel level, peak and clipping.
+    std::vector<double> channelRms(static_cast<std::size_t>(numChannels), 0.0);
+    double peak = 0.0;
+    std::int64_t clipped = 0;
+    for (int ch = 0; ch < numChannels; ++ch) {
+        const float* src = buffer.getReadPointer(ch);
+        double sumSq = 0.0;
+        for (int i = 0; i < numSamples; ++i) {
+            const double a = std::abs(static_cast<double>(src[i]));
+            sumSq += a * a;
+            peak = std::max(peak, a);
+            if (a >= 0.999)
+                ++clipped;
+        }
+        channelRms[static_cast<std::size_t>(ch)] = std::sqrt(sumSq / static_cast<double>(numSamples));
+    }
+    info.peakDbfs = gainToDb(peak);
+    info.clippedFraction = static_cast<double>(clipped) / (static_cast<double>(numSamples) * numChannels);
+
+    // A mic on one side of a stereo input leaves the other side as noise: averaging would halve the
+    // voice and add that noise. Use the louder side when the other is more than 6 dB down; a real
+    // stereo mix rarely differs that much, and is mixed as before.
+    int useChannel = -1;
+    if (numChannels >= 2) {
+        const auto loudest = static_cast<int>(std::distance(channelRms.begin(),
+                                                            std::max_element(channelRms.begin(), channelRms.end())));
+        double nextLoudest = 0.0;
+        for (int ch = 0; ch < numChannels; ++ch)
+            if (ch != loudest)
+                nextLoudest = std::max(nextLoudest, channelRms[static_cast<std::size_t>(ch)]);
+        if (gainToDb(channelRms[static_cast<std::size_t>(loudest)]) - gainToDb(nextLoudest) > 6.0)
+            useChannel = loudest;
+    } else {
+        useChannel = 0;
+    }
+    info.channelUsed = numChannels >= 2 ? useChannel : -1;
+
+    float* dst = mono.getWritePointer(0);
+    if (useChannel >= 0) {
+        juce::FloatVectorOperations::copy(dst, buffer.getReadPointer(useChannel), numSamples);
+    } else {
+        const float scale = 1.0f / static_cast<float>(numChannels);
+        for (int ch = 0; ch < numChannels; ++ch)
+            juce::FloatVectorOperations::addWithMultiply(dst, buffer.getReadPointer(ch), scale, numSamples);
+    }
+
+    // Bring the loud part of the take (99.9th percentile of |x|) to -1 dBFS, at most +40 dB, and
+    // clamp the rare samples above full scale. A histogram keeps this cheap on long takes.
+    const auto range = juce::FloatVectorOperations::findMinAndMax(dst, numSamples);
+    const float monoPeak = std::max(range.getEnd(), -range.getStart());
+    double gain = 1.0;
+    if (monoPeak > 1.0e-7f) {
+        constexpr std::size_t kBins = 4096;
+        std::vector<std::int64_t> histogram(kBins, 0);
+        const double binScale = static_cast<double>(kBins - 1) / static_cast<double>(monoPeak);
+        for (int i = 0; i < numSamples; ++i)
+            ++histogram[std::min(kBins - 1, static_cast<std::size_t>(std::abs(static_cast<double>(dst[i])) * binScale))];
+        const auto target = static_cast<std::int64_t>(0.999 * static_cast<double>(numSamples));
+        std::int64_t seen = 0;
+        std::size_t bin = 0;
+        for (; bin < kBins; ++bin) {
+            seen += histogram[bin];
+            if (seen >= target)
+                break;
+        }
+        const double loud = std::max(static_cast<double>(bin + 1) / binScale, 1.0e-7);
+        gain = std::min(dbToGain(40.0), 0.89 / loud);
+    }
+    info.gainDb = gainToDb(gain);
+
+    if (std::abs(gain - 1.0) > 1.0e-6)
+        juce::FloatVectorOperations::multiply(dst, static_cast<float>(gain), numSamples);
+    juce::FloatVectorOperations::clip(dst, dst, -1.0f, 1.0f, numSamples);
+
+    if (outInfo != nullptr)
+        *outInfo = info;
+    return mono;
+}
+
+double AudioToMidiEngine::measureVoicedFraction(const std::vector<PitchFrame>& frames)
+{
+    if (frames.empty())
+        return -1.0;
+    const auto level = levelGateFor(frames, 0.5);
+    int active = 0;
+    int voiced = 0;
+    for (const auto& f : frames) {
+        if (f.rms < level.gate)
+            continue;
+        ++active;
+        if (f.hz > 1.0 && f.confidence >= 0.5)
+            ++voiced;
+    }
+    return active > 0 ? static_cast<double>(voiced) / static_cast<double>(active) : 0.0;
+}
+
+ModeSuggestion AudioToMidiEngine::suggestMode(const juce::AudioBuffer<float>& buffer,
+                                              double sampleRate,
+                                              const std::vector<PitchFrame>* frames)
+{
+    ModeSuggestion suggestion;
+    std::vector<PitchFrame> ownFrames;
+    if (frames == nullptr) {
+        ownFrames = extractMonophonicPitch(toMonoResampled(buffer, sampleRate, kSwiftF0SampleRate), AudioToMidiOptions {});
+        frames = &ownFrames;
+    }
+    // A voice holds its pitch through most of its active frames, however sharp its consonants;
+    // drums decay from each hit, even tuned ones (whose low crest factor the transient test misses).
+    const auto sustain = sustainShares(*frames);
+    if (sustain.held < 0.35 || (detectPercussiveSignal(buffer, sampleRate) && sustain.heldPitched < 0.3)) {
+        suggestion.mode = AudioToMidiMode::drumsPercussion;
+        suggestion.reason = "It sounds percussive, short hits that fade at once: try Drums / Beatbox.";
+        return suggestion;
+    }
+    if (detectPolyphonicSignal(buffer, sampleRate)) {
+        suggestion.mode = AudioToMidiMode::polyphonic;
+        suggestion.reason = "It sounds like several notes at once: try Chords.";
+        return suggestion;
+    }
+
+    std::vector<double> pitches;
+    for (const auto& f : *frames)
+        if (f.hz > 1.0 && f.confidence >= 0.5)
+            pitches.push_back(f.hz);
+    if (! pitches.empty() && medianOf(pitches) < 85.0) {
+        suggestion.mode = AudioToMidiMode::bassMonophonic;
+        suggestion.reason = "It sounds low and one note at a time: try Bass.";
+        return suggestion;
+    }
+
+    suggestion.mode = AudioToMidiMode::melodyMonophonic;
+    suggestion.reason = "It sounds like one voice: Voice / Hum fits.";
+    return suggestion;
+}
+
+juce::String AudioToMidiEngine::diagnose(const AudioToMidiResult& result)
+{
+    if (! result.ok)
+        return result.error;
+
+    const auto& c = result.conditioning;
+    if (c.peakDbfs < -55.0)
+        return "The take is nearly silent (peak " + juce::String(juce::roundToInt(c.peakDbfs))
+               + " dBFS). Check the track's input and record closer to the mic.";
+
+    juce::StringArray parts;
+    const bool suggestOther = result.suggestion.mode != result.resolvedMode && result.suggestion.reason.isNotEmpty();
+
+    if (result.notes.empty()) {
+        if (isMonophonicMode(result.resolvedMode)) {
+            if (result.voicedFraction >= 0.0 && result.voicedFraction < 0.2)
+                parts.add(result.suggestion.mode == AudioToMidiMode::drumsPercussion
+                              ? juce::String("No clear pitch found. ") + result.suggestion.reason
+                              : juce::String("No clear pitch found. Hum or sing one note at a time, close to the mic."));
+            else
+                parts.add("No notes passed the filter. Raise Sensitivity.");
+        } else if (result.resolvedMode == AudioToMidiMode::drumsPercussion) {
+            parts.add("No hits found.");
+            if (suggestOther)
+                parts.add(result.suggestion.reason);
+        } else {
+            parts.add("No notes found.");
+            if (suggestOther)
+                parts.add(result.suggestion.reason);
+        }
+    } else if (suggestOther) {
+        parts.add(result.suggestion.reason);
+    }
+
+    if (c.clippedFraction > 0.001)
+        parts.add("The take clips in places, so notes there may be wrong. Record a little quieter.");
+    else if (c.peakDbfs < -30.0 && c.gainDb > 0.5)
+        parts.add("The take is quiet (peak " + juce::String(juce::roundToInt(c.peakDbfs)) + " dBFS); it was raised "
+                  + formatDb(c.gainDb) + " for analysis. Record louder for cleaner notes.");
+
+    return parts.joinIntoString(" ");
+}
+
+AudioToMidiResult AudioToMidiEngine::resegment(const AudioToMidiResult& base, const AudioToMidiOptions& options)
+{
+    AudioToMidiResult result = base;
+    if (! base.ok || ! isMonophonicMode(base.resolvedMode) || base.pitchFrames.empty())
+        return result;
+
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    const auto pitchOpts = pitchOptionsFor(base.resolvedMode, options);
+    result.notes = segmentMonophonicNotes(base.pitchFrames, {}, pitchOpts);
+    finaliseBeatsAndChords(result, pitchOpts, nullptr, 0.0);
+    result.diagnosis = diagnose(result);
+    result.elapsedMs = juce::Time::getMillisecondCounterHiRes() - t0;
+    return result;
+}
+
 AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<float>& buffer,
                                                       double sampleRate,
                                                       const AudioToMidiOptions& options,
@@ -1533,112 +2100,99 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
         return result;
     }
 
-    result.audioDurationSeconds = static_cast<double>(buffer.getNumSamples()) / sampleRate;
-    if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
-        result.error = "Cancelled";
-        return result;
-    }
+    const auto cancelled = [cancelFlag, &result] {
+        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
+            result.error = "Cancelled";
+            return true;
+        }
+        return false;
+    };
 
-    result.beatGrid = analyseBeatGrid(buffer, sampleRate, options);
-    if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
-        result.error = "Cancelled";
+    result.audioDurationSeconds = static_cast<double>(buffer.getNumSamples()) / sampleRate;
+    if (cancelled())
         return result;
+
+    juce::AudioBuffer<float> conditioned;
+    if (options.conditionInput) {
+        conditioned = conditionInput(buffer, &result.conditioning);
+    } else {
+        result.conditioning.peakDbfs = gainToDb(buffer.getMagnitude(0, buffer.getNumSamples()));
     }
+    const auto& audio = options.conditionInput ? conditioned : buffer;
+
+    result.beatGrid = analyseBeatGrid(audio, sampleRate, options);
+    if (cancelled())
+        return result;
+
+    std::vector<float> mono16k;
+    bool pitchExtracted = false;
+    AudioToMidiMode pitchMode = AudioToMidiMode::autoDetect;
+    const auto extractPitchFor = [&](AudioToMidiMode m) {
+        if (mono16k.empty())
+            mono16k = toMonoResampled(audio, sampleRate, kSwiftF0SampleRate);
+        result.pitchFrames = extractMonophonicPitch(mono16k, pitchOptionsFor(m, options),
+                                                    &result.usedOnnx, &result.usedDirectMl, &result.backend);
+        result.voicedFraction = measureVoicedFraction(result.pitchFrames);
+        pitchExtracted = true;
+        pitchMode = m;
+    };
 
     AudioToMidiMode mode = options.mode;
     if (mode == AudioToMidiMode::autoDetect) {
-        if (detectPercussiveSignal(buffer, sampleRate))
-            mode = AudioToMidiMode::drumsPercussion;
-        else if (detectPolyphonicSignal(buffer, sampleRate))
-            mode = AudioToMidiMode::polyphonic;
-        else
-            mode = AudioToMidiMode::melodyMonophonic;
+        extractPitchFor(AudioToMidiMode::melodyMonophonic);
+        result.suggestion = suggestMode(audio, sampleRate, &result.pitchFrames);
+        mode = result.suggestion.mode;
+        if (cancelled())
+            return result;
     }
     result.resolvedMode = mode;
 
     if (mode == AudioToMidiMode::drumsPercussion) {
-        result.notes = transcribeDrums(buffer, sampleRate, options);
+        result.notes = transcribeDrums(audio, sampleRate, options);
         result.backend = "DSP 4-Band Drum Classifier";
         result.usedOnnx = result.beatGrid.usedOnnx;
         result.usedDirectMl = result.beatGrid.usedDirectMl;
     } else if (mode == AudioToMidiMode::polyphonic) {
-        result.notes = transcribePolyphonic(buffer,
-                                            sampleRate,
-                                            options,
-                                            &result.usedOnnx,
-                                            &result.usedDirectMl,
-                                            &result.backend);
+        juce::String polyBackend;
+        bool polyOnnx = false, polyDml = false;
+        result.notes = transcribePolyphonic(audio, sampleRate, options, &polyOnnx, &polyDml, &polyBackend);
+        result.backend = polyBackend;
+        result.usedOnnx = polyOnnx;
+        result.usedDirectMl = polyDml;
     } else {
-        AudioToMidiOptions pitchOpts = options;
-        if (mode == AudioToMidiMode::bassMonophonic) {
-            pitchOpts.minPitchHz = std::min(options.minPitchHz, 35.0);
-            pitchOpts.maxPitchHz = std::min(options.maxPitchHz, 360.0);
-        }
-
-        const auto mono16k = toMonoResampled(buffer, sampleRate, kSwiftF0SampleRate);
-        result.pitchFrames = extractMonophonicPitch(mono16k,
-                                                    pitchOpts,
-                                                    &result.usedOnnx,
-                                                    &result.usedDirectMl,
-                                                    &result.backend);
-        result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchOpts);
+        const bool rangeMatches = pitchExtracted
+                                  && (pitchMode == mode || (pitchMode != AudioToMidiMode::bassMonophonic
+                                                            && mode != AudioToMidiMode::bassMonophonic));
+        if (! rangeMatches)
+            extractPitchFor(mode);
+        result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchOptionsFor(mode, options));
     }
+    if (cancelled())
+        return result;
 
-    const double fallbackBpm = options.bpmHint > 20.0 ? options.bpmHint : result.beatGrid.bpm;
-    for (auto& note : result.notes) {
-        double startBeat = secondsToQuarterBeats(note.startSeconds, result.beatGrid, fallbackBpm);
-        double endBeat = secondsToQuarterBeats(note.startSeconds + note.durationSeconds, result.beatGrid, fallbackBpm);
-        if (options.snapToBeatGrid && options.quantizeStrength > 0.0) {
-            constexpr double step = 0.25; // 16th-note grid
-            const double snappedStart = std::round(startBeat / step) * step;
-            startBeat += options.quantizeStrength * (snappedStart - startBeat);
-        }
-        note.startBeat = std::max(0.0, startBeat);
-        note.lengthBeats = std::max(0.05, endBeat - note.startBeat);
-    }
-
-    if (options.inferChords && mode != AudioToMidiMode::drumsPercussion && ! result.notes.empty()) {
-        const double bpb = static_cast<double>(std::max(1, result.beatGrid.numerator))
-                           * (4.0 / static_cast<double>(std::max(1, result.beatGrid.denominator)));
-        const double totalBeats = std::max(bpb, secondsToQuarterBeats(result.audioDurationSeconds, result.beatGrid, fallbackBpm));
-
-        if (mode == AudioToMidiMode::polyphonic) {
-            result.keyEstimate = HumHarmonizer::detectKey(result.notes, bpb);
-            if (result.notes.size() >= 6) {
-                std::vector<ChordDetectorNote> detNotes;
-                detNotes.reserve(result.notes.size());
-                for (const auto& tn : result.notes) {
-                    ChordDetectorNote dn;
-                    dn.startBeat = tn.startBeat;
-                    dn.lengthBeats = tn.lengthBeats;
-                    dn.pitch = tn.pitch;
-                    dn.velocity = static_cast<float>(tn.velocity) / 127.0f;
-                    detNotes.push_back(dn);
-                }
-                ChordDetectorOptions chordOpts;
-                chordOpts.beatsPerBar = bpb;
-                chordOpts.grid = ChordSegmentGrid::beat;
-                result.inferredChords = MidiChordDetector::detect(detNotes, totalBeats, chordOpts);
-            }
-            if (result.inferredChords.empty()) {
-                AudioChordRequest req;
-                req.audio = &buffer;
-                req.sampleRate = sampleRate;
-                req.bpm = fallbackBpm;
-                req.lengthBeats = totalBeats;
-                req.options.beatsPerBar = bpb;
-                result.inferredChords = AudioChordDetector::detect(req).chords;
-            }
+    // A picked mode gets a second opinion only when it is cheap (the pitch frames exist) or when
+    // the picked mode found almost nothing and the user needs a pointer.
+    if (options.mode != AudioToMidiMode::autoDetect) {
+        if (isMonophonicMode(mode)) {
+            result.suggestion = suggestMode(audio, sampleRate, &result.pitchFrames);
+        } else if (result.notes.size() < 4) {
+            const auto backend = result.backend;
+            const bool onnx = result.usedOnnx, dml = result.usedDirectMl;
+            extractPitchFor(AudioToMidiMode::melodyMonophonic);
+            result.backend = backend;
+            result.usedOnnx = onnx;
+            result.usedDirectMl = dml;
+            result.suggestion = suggestMode(audio, sampleRate, &result.pitchFrames);
         } else {
-            HarmonizerOptions hOpts;
-            hOpts.beatsPerBar = bpb;
-            hOpts.genre = options.harmonyGenre;
-            result.inferredChords = HumHarmonizer::harmonize(result.notes, totalBeats, hOpts, &result.keyEstimate);
+            result.suggestion.mode = mode;
         }
     }
 
-    result.elapsedMs = juce::Time::getMillisecondCounterHiRes() - t0;
+    finaliseBeatsAndChords(result, pitchOptionsFor(mode, options), &audio, sampleRate);
+
     result.ok = true;
+    result.diagnosis = diagnose(result);
+    result.elapsedMs = juce::Time::getMillisecondCounterHiRes() - t0;
     return result;
 }
 

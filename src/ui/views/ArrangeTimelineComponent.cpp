@@ -4176,11 +4176,10 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     menu.addSubMenu("Flex Time", flexMenu, waveClip != nullptr);
 
     juce::PopupMenu audioToMidiMenu;
-    audioToMidiMenu.addItem(30, "Auto-Detect to MIDI...", waveClip != nullptr);
-    audioToMidiMenu.addItem(31, "Melody / Hum to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addItem(31, "Voice / Hum to MIDI...", waveClip != nullptr);
     audioToMidiMenu.addItem(32, "Bass to MIDI...", waveClip != nullptr);
-    audioToMidiMenu.addItem(33, "Polyphonic Chords to MIDI...", waveClip != nullptr);
-    audioToMidiMenu.addItem(34, "Drums to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addItem(33, "Chords to MIDI...", waveClip != nullptr);
+    audioToMidiMenu.addItem(34, "Drums / Beatbox to MIDI...", waveClip != nullptr);
     audioToMidiMenu.addSeparator();
     audioToMidiMenu.addItem(35, "Hum to Band (Backing Band)...", waveClip != nullptr);
     menu.addSubMenu("Audio to MIDI", audioToMidiMenu, waveClip != nullptr);

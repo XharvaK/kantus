@@ -427,9 +427,22 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     const double fallbackBpm = result.beatGrid.bpm > 20.0
                                    ? result.beatGrid.bpm
                                    : edit.tempoSequence.getTempoAt(te::BeatPosition::fromBeats(clipStartBeat)).getBpm();
-    const double approxDurationBeats = std::max(
+
+    // Everything lands by time: a moment in the take becomes a beat on the project's own tempo map
+    // (adapted above or not), so notes, bends and chords sit under the audio whatever the tempo.
+    const auto toProjectBeat = [&edit, clipStartTime, clipStartBeat](double secondsInTake) {
+        return edit.tempoSequence.toBeats(clipStartTime + te::TimeDuration::fromSeconds(std::max(0.0, secondsInTake)))
+                   .inBeats()
+               - clipStartBeat;
+    };
+    const auto& projectSig = edit.tempoSequence.getTimeSigAt(clipStartTime);
+    const double projectBpb = static_cast<double>(std::max(1, projectSig.numerator.get()))
+                              * (4.0 / static_cast<double>(std::max(1, projectSig.denominator.get())));
+    const double approxDurationBeats = std::max(1.0, toProjectBeat(result.audioDurationSeconds));
+    const double detectedDurationBeats = std::max(
         bpb,
         AudioToMidiEngine::secondsToQuarterBeats(result.audioDurationSeconds, result.beatGrid, fallbackBpm));
+    const double quantize = std::clamp(options.quantizeStrength, 0.0, 1.0);
 
     // 2. Write transcribed MIDI clip & pitch bends if requested.
     if (options.writeMidi && ! result.notes.empty()) {
@@ -460,7 +473,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
         double maxEndRelBeat = approxDurationBeats;
         for (const auto& note : result.notes)
-            maxEndRelBeat = std::max(maxEndRelBeat, note.startBeat + note.lengthBeats);
+            maxEndRelBeat = std::max(maxEndRelBeat, toProjectBeat(note.startSeconds + note.durationSeconds));
 
         const auto clipStart = te::BeatPosition::fromBeats(clipStartBeat);
         const auto clipEnd = te::BeatPosition::fromBeats(clipStartBeat + std::max(1.0, maxEndRelBeat));
@@ -478,13 +491,20 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
         auto& sequence = midiClip->getSequence();
         auto* um = &edit.getUndoManager();
-        double secondsPerBeat = 60.0 / std::max(30.0, fallbackBpm);
 
         for (const auto& note : result.notes) {
             const int pitch = juce::jlimit(0, 127, note.pitch);
             const int velocity = juce::jlimit(1, 127, note.velocity);
-            const double startRel = std::max(0.0, note.startBeat);
-            const double lenBeats = std::max(0.0625, note.lengthBeats);
+            const double sungStart = toProjectBeat(note.startSeconds);
+            const double lenBeats = std::max(0.0625, toProjectBeat(note.startSeconds + note.durationSeconds) - sungStart);
+
+            // Quantize on the project's absolute 1/16 grid; the note keeps its length, its bends move with it.
+            double shift = 0.0;
+            if (quantize > 0.0) {
+                const double absStart = clipStartBeat + sungStart;
+                shift = quantize * (std::round(absStart / 0.25) * 0.25 - absStart);
+            }
+            const double startRel = std::max(0.0, sungStart + shift);
 
             if (sequence.addNote(pitch,
                                  te::BeatPosition::fromBeats(startRel),
@@ -497,7 +517,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
             if (options.writePitchBends && ! note.pitchBendCents.empty()) {
                 for (const auto& [offsetSec, cents] : note.pitchBendCents) {
-                    const double relBeat = startRel + offsetSec / secondsPerBeat;
+                    const double relBeat = toProjectBeat(note.startSeconds + offsetSec) + shift;
                     const int wheel = static_cast<int>(std::clamp(
                         8192L + std::lround((cents / 200.0) * 8191.0), 0L, 16383L));
                     sequence.addControllerEvent(te::BeatPosition::fromBeats(std::max(0.0, relBeat)),
@@ -520,8 +540,10 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
     // 3. Apply Global Chord Track if requested.
     std::vector<DetectedChord> chordsToWrite;
+    // Chord beats (inferred or typed per bar) count on the take's detected grid; they go through
+    // seconds to the project's tempo like the notes.
     if (options.overrideChordProgression.trim().isNotEmpty())
-        chordsToWrite = parseChordStripOverride(options.overrideChordProgression, bpb, approxDurationBeats);
+        chordsToWrite = parseChordStripOverride(options.overrideChordProgression, bpb, detectedDurationBeats);
     else
         chordsToWrite = result.inferredChords;
 
@@ -529,13 +551,18 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         std::vector<ChordController::ChordInfo> infos;
         infos.reserve(chordsToWrite.size());
         double rangeEndBeat = clipStartBeat + approxDurationBeats;
+        const auto detectedToProject = [&](double detectedBeat) {
+            return toProjectBeat(AudioToMidiEngine::quarterBeatsToSeconds(detectedBeat, result.beatGrid, fallbackBpm));
+        };
 
         for (const auto& c : chordsToWrite) {
             if (c.endBeat <= c.startBeat + 1.0e-6 || c.name.trim().isEmpty())
                 continue;
             ChordController::ChordInfo info;
-            info.startBeat = clipStartBeat + c.startBeat;
-            info.lengthBeats = c.endBeat - c.startBeat;
+            info.startBeat = clipStartBeat + detectedToProject(c.startBeat);
+            info.lengthBeats = detectedToProject(c.endBeat) - detectedToProject(c.startBeat);
+            if (info.lengthBeats <= 1.0e-6)
+                continue;
             info.name = c.name.trim();
             rangeEndBeat = std::max(rangeEndBeat, info.startBeat + info.lengthBeats);
             infos.push_back(info);
@@ -550,7 +577,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     // 4. Build 1-Click Hum-to-Band Komites Backing Band if requested.
     if (options.buildBackingBand) {
         const auto types = orderedBandTypes(options.bandInstruments);
-        const int bars = std::clamp(static_cast<int>(std::ceil(approxDurationBeats / std::max(1.0, bpb))), 1, 64);
+        const int bars = std::clamp(static_cast<int>(std::ceil(approxDurationBeats / std::max(1.0, projectBpb))), 1, 64);
 
         juce::String drummerTrackId;
         for (const auto& type : types) {

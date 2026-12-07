@@ -17,6 +17,10 @@ struct AudioToMidiApplyOptions
 {
     bool writeMidi = true;
     bool writePitchBends = true;
+    /** 0 keeps the sung timing; 1 snaps note starts to the project's 1/16 grid. */
+    double quantizeStrength = 0.0;
+    /** Adapt the project tempo (and meter) to the take. Off: the take keeps its timing on the
+        project's own tempo, which is right when the project already has a tempo. */
     bool applyTempo = false;
     bool rubatoTempoMap = false;
     bool applyChords = false;

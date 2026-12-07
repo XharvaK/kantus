@@ -321,6 +321,67 @@ bool writeScreenshotSineWav(const juce::File& file, float freqHz, double seconds
     return wrote && file.existsAsFile() && file.getSize() > 0;
 }
 
+/** Screenshot fixture only: a hummed phrase with the things that trip a transcriber - a scoop
+    into a note, vibrato on the long notes, and one note sung twice with a short dip between. */
+bool writeScreenshotHumWav(const juce::File& file)
+{
+    struct SungNote { int midi; double seconds; bool joinNext; };
+    const SungNote phrase[] { { 57, 0.50, false }, { 59, 0.35, true }, { 60, 0.75, false },
+                              { 60, 0.40, false }, { 62, 0.40, true }, { 64, 0.95, false },
+                              { 62, 0.40, true }, { 60, 1.10, false } };
+
+    constexpr double sr = 48000.0;
+    constexpr double leadIn = 0.4;
+    double total = leadIn + 0.5;
+    for (const auto& n : phrase)
+        total += n.seconds + (n.joinNext ? 0.0 : 0.06);
+
+    juce::AudioBuffer<float> buf(1, static_cast<int>(sr * total));
+    buf.clear();
+    auto* dst = buf.getWritePointer(0);
+    juce::Random noise(20261207);
+    for (int i = 0; i < buf.getNumSamples(); ++i)
+        dst[i] = 0.002f * (noise.nextFloat() * 2.0f - 1.0f);
+
+    const double twoPi = juce::MathConstants<double>::twoPi;
+    double phase = 0.0;
+    double t = leadIn;
+    for (const auto& n : phrase) {
+        const int start = static_cast<int>(t * sr);
+        const int count = static_cast<int>(n.seconds * sr);
+        for (int k = 0; k < count && start + k < buf.getNumSamples(); ++k) {
+            const double local = static_cast<double>(k) / sr;
+            double cents = 0.0;
+            if (local < 0.08)
+                cents -= 90.0 * (1.0 - local / 0.08);                       // scoop up into the note
+            if (n.seconds > 0.6 && local > 0.2)
+                cents += 40.0 * std::sin(twoPi * 5.5 * (local - 0.2));      // vibrato on long notes
+            const double hz = 440.0 * std::pow(2.0, (n.midi - 69 + cents / 100.0) / 12.0);
+            phase += twoPi * hz / sr;
+            const double attack = std::min(1.0, local / 0.03);
+            const double release = n.joinNext ? 1.0 : std::min(1.0, (n.seconds - local) / 0.05);
+            const double amp = 0.3 * attack * release;
+            dst[start + k] += static_cast<float>(amp * (std::sin(phase) + 0.45 * std::sin(2.0 * phase)
+                                                        + 0.2 * std::sin(3.0 * phase) + 0.08 * std::sin(4.0 * phase)));
+        }
+        t += n.seconds + (n.joinNext ? 0.0 : 0.06);
+    }
+
+    juce::WavAudioFormat wav;
+    file.deleteFile();
+    std::unique_ptr<juce::OutputStream> out = file.createOutputStream();
+    if (out == nullptr)
+        return false;
+
+    bool wrote = false;
+    {
+        const auto opts = juce::AudioFormatWriterOptions().withSampleRate(sr).withNumChannels(1).withBitsPerSample(16);
+        if (auto writer = wav.createWriterFor(out, opts))
+            wrote = writer->writeFromAudioSampleBuffer(buf, 0, buf.getNumSamples()) && writer->flush();
+    }
+    return wrote && file.existsAsFile() && file.getSize() > 0;
+}
+
 
 class SettingsDialogWindow final : public juce::DialogWindow {
 public:
@@ -5779,7 +5840,7 @@ void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
     };
     dockedAudioView->onAudioToMidiRequested = [safeThis](te::WaveAudioClip* clip) {
         if (safeThis != nullptr)
-            safeThis->openHumToBandWindow(clip, AudioToMidiMode::autoDetect, true);
+            safeThis->openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false);
     };
     dockedAudioView->setLookAndFeel(&laf);
     addChildComponent(*dockedAudioView);
@@ -10310,6 +10371,28 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         screenshotOverlaySize = { 680, 500 };
         screenshotOverlay = std::move(dlg);
         addAndMakeVisible(*screenshotOverlay);
+    } else if (mode == "hum-to-band") {
+        // Screenshot demo: the Audio to MIDI dialog on a hummed phrase, analysed before capture.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        const auto dir = makeScreenshotTempDir("hum");
+        const auto wav = dir.getChildFile("Hum Idea " + dir.getParentDirectory().getFileName() + ".wav");
+        if (writeScreenshotHumWav(wav)) {
+            if (auto* track = getTrackAt(0)) {
+                if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
+                    clip->setName("Hum Idea");
+                    auto dlg = std::make_unique<HumToBandDialog>(session, clip->itemID,
+                                                                 AudioToMidiMode::melodyMonophonic, true, laf);
+                    dlg->waitForAnalysis();
+                    screenshotOverlaySize = { dlg->getWidth(), dlg->getHeight() };
+                    screenshotOverlay = std::move(dlg);
+                    addAndMakeVisible(*screenshotOverlay);
+                }
+            }
+        }
     } else if (mode == "alert") {
         // Screenshot demo: a real AlertWindow with the default look and feel, added as a child so
         // the component capture sees the same alert box the app shows in a desktop window.

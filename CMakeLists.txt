@@ -495,10 +495,14 @@ target_sources(Kantus
         src/engine/AudioToMidiEngine.cpp
         src/engine/AudioToMidiWorkflow.h
         src/engine/AudioToMidiWorkflow.cpp
+        src/engine/AudioToMidiBenchmark.h
+        src/engine/AudioToMidiBenchmark.cpp
         src/engine/HumHarmonizer.h
         src/engine/HumHarmonizer.cpp
         src/tests/AudioToMidiSelfTests.h
         src/tests/AudioToMidiSelfTests.cpp
+        src/tests/AudioToMidiNotesSelfTests.h
+        src/tests/AudioToMidiNotesSelfTests.cpp
         src/engine/ExemplaMelodicRenderer.h
         src/engine/ExemplaMelodicRenderer.cpp
         src/engine/PhaseWarp.h

@@ -415,7 +415,10 @@ void runAudioToMidiSelfTests(AudioSession& session, const CheckFn& check)
         const auto rPoly = AudioToMidiEngine::transcribeBuffer(polyAudio, 48000.0, autoOpts);
         const auto rDrum = AudioToMidiEngine::transcribeBuffer(drumAudio, 48000.0, autoOpts);
 
-        check("AudioToMidi_AutoDetectDistinguishesPolyphonicVsMonophonicVsDrums",
+        check("AudioToMidi_AutoDetectDistinguishesPolyphonicVsMonophonicVsDrums (mono="
+                  + AudioToMidiEngine::modeLabel(rMono.resolvedMode) + " voiced " + juce::String(rMono.voicedFraction, 2)
+                  + ", poly=" + AudioToMidiEngine::modeLabel(rPoly.resolvedMode) + " voiced " + juce::String(rPoly.voicedFraction, 2)
+                  + ", drums=" + AudioToMidiEngine::modeLabel(rDrum.resolvedMode) + " voiced " + juce::String(rDrum.voicedFraction, 2) + ")",
               rMono.resolvedMode == AudioToMidiMode::melodyMonophonic
                   && rPoly.resolvedMode == AudioToMidiMode::polyphonic
                   && rDrum.resolvedMode == AudioToMidiMode::drumsPercussion);

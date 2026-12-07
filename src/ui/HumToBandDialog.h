@@ -22,6 +22,9 @@ namespace te = tracktion;
     Runs ONNX / DSP analysis asynchronously off the UI thread, renders a mini piano-roll
     and chord strip preview, and applies notes, tempo/rubato map, chords, and Komites
     backing tracks inside a single undoable step.
+
+    The user picks the mode; the analysis only suggests another one in the status line.
+    Sensitivity and Note Split re-segment the cached pitch frames live, without re-analysing.
 */
 class HumToBandDialog final : public juce::Component,
                               private juce::Timer {
@@ -49,11 +52,19 @@ public:
 
     juce::String getStatusText() const { return statusLabel.getText(); }
 
+    /** Screenshots and tests: block until the running analysis ends and show its result. */
+    void waitForAnalysis();
+
 private:
     void timerCallback() override;
     void applyThemeColours();
     void stopWorker();
     void onWorkerCompleted();
+    void showResult(const AudioToMidiResult& res);
+    void requestResegment();
+    void runResegment();
+    void updateNoteControls();
+    AudioToMidiOptions currentOptions() const;
     bool executeApply(bool withBand);
     AudioToMidiMode selectedMode() const;
     static int modeToComboId(AudioToMidiMode mode) noexcept;
@@ -72,6 +83,9 @@ private:
     std::atomic<bool> resultReady { false };
     AudioToMidiResult latestResult;
     float spinnerPhase = 0.0f;
+    bool resegmentPending = false;
+    bool chordsEditedByUser = false;
+    bool settingChordsText = false;
 
     juce::Label titleLabel;
     juce::Label clipNameLabel;
@@ -86,15 +100,20 @@ private:
 
     juce::Rectangle<int> previewBounds;
 
+    juce::Label sensitivityLabel;
+    juce::Slider sensitivitySlider;
+    juce::Label splitLabel;
+    juce::Slider splitSlider;
+    juce::Label quantizeLabel;
+    juce::Slider quantizeSlider;
+
     juce::Label chordsLabel;
     juce::TextEditor chordsEditor;
 
-    juce::ToggleButton applyTempoToggle { "Apply Tempo" };
+    juce::ToggleButton applyTempoToggle { "Adapt Project Tempo" };
     juce::ToggleButton rubatoToggle { "Rubato Map" };
     juce::ToggleButton applyChordsToggle { "Apply Chords" };
     juce::ToggleButton pitchBendsToggle { "Pitch Bends" };
-    juce::Label quantizeLabel;
-    juce::Slider quantizeSlider;
 
     juce::Label bandHeaderLabel;
     juce::Label genreLabel;

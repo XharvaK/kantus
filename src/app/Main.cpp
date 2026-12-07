@@ -73,6 +73,8 @@
 #include "tests/AuditMusicSelfTests.h"
 #include "tests/AuditPunchSelfTests.h"
 #include "tests/StudioBasicsSelfTests.h"
+#include "tests/AudioToMidiNotesSelfTests.h"
+#include "engine/AudioToMidiBenchmark.h"
 #include "tests/AuditBatchFSelfTests.h"
 #include "tests/AuditLowSelfTests.h"
 #include "tests/DmdSpikeSelfTests.h"
@@ -1358,6 +1360,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("n7-fills")) kantus::tests::runN7FillSelfTests(check);
     if (shouldRun("exempla")) kantus::tests::runExemplaSelfTests(session, check);
     if (shouldRun("audio-to-midi")) kantus::tests::runAudioToMidiSelfTests(session, check);
+    if (shouldRun("a2m-notes")) kantus::tests::runAudioToMidiNotesSelfTests(session, check);
 
     // Auris capability files name only commands and parameters that exist
     if (shouldRun("capability-drift")) kantus::tests::runCapabilityDriftSelfTests(check);
@@ -1402,6 +1405,7 @@ public:
                || args.contains("--self-test-renderhash")
                || args.contains("--screenshot")
                || args.contains("--measure")
+               || args.contains("--audio-to-midi")
                || args.contains("--render-player-pack")
                || args.contains("--player-metrics")
                || args.contains("--evaluate")
@@ -1564,6 +1568,14 @@ public:
 
         if (args.contains("--measure")) {
             const int code = runMeasureCommand(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--audio-to-midi")) {
+            const int code = kantus::AudioToMidiBenchmark::runCommand(
+                args, [](const juce::String& line) { writeConsoleLine(line); });
             setApplicationReturnValue(code);
             quit();
             return;

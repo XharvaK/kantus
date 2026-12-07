@@ -24,6 +24,16 @@ juce::String midiNoteName(int pitch)
     return juce::String(names[p % 12]) + juce::String(octave);
 }
 
+void setUpNoteSlider(juce::Slider& slider, const juce::String& tooltip)
+{
+    slider.setSliderStyle(juce::Slider::LinearHorizontal);
+    slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    slider.setRange(0.0, 100.0, 1.0);
+    slider.setValue(50.0, juce::dontSendNotification);
+    slider.setDoubleClickReturnValue(true, 50.0);
+    slider.setTooltip(tooltip);
+}
+
 } // namespace
 
 HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
@@ -37,8 +47,9 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
+    juce::ignoreUnused(focusBackingBand);
     setSize(px(norma::core::space::s48 * 16.0f),
-            px(norma::core::space::s48 * 11.6f));
+            px(norma::core::space::s48 * 12.8f));
 
     titleLabel.setText("Audio to MIDI & Hum to Band", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
@@ -57,16 +68,22 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     modeLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(modeLabel);
 
-    modeBox.addItem("Auto-Detect", 1);
-    modeBox.addItem("Melody / Hum", 2);
-    modeBox.addItem("Bass", 3);
-    modeBox.addItem("Polyphonic Chords", 4);
-    modeBox.addItem("Drums / Perc", 5);
+    // The user says what the audio is; the analysis never re-routes a voice to drums.
+    for (const auto mode : { AudioToMidiMode::melodyMonophonic, AudioToMidiMode::bassMonophonic,
+                             AudioToMidiMode::polyphonic, AudioToMidiMode::drumsPercussion })
+        modeBox.addItem(AudioToMidiEngine::modeLabel(mode), modeToComboId(mode));
     modeBox.setSelectedId(modeToComboId(initialMode), juce::dontSendNotification);
-    modeBox.onChange = [this] { startAnalysis(); };
+    modeBox.onChange = [this] {
+        chordsEditedByUser = false;
+        updateNoteControls();
+        startAnalysis();
+    };
     addAndMakeVisible(modeBox);
 
-    reanalyzeButton.onClick = [this] { startAnalysis(); };
+    reanalyzeButton.onClick = [this] {
+        chordsEditedByUser = false;
+        startAnalysis();
+    };
     addAndMakeVisible(reanalyzeButton);
 
     for (auto* badge : { &backendBadge, &tempoBadge, &keyBadge, &notesBadge }) {
@@ -79,16 +96,50 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     keyBadge.setText("Key: ...", juce::dontSendNotification);
     notesBadge.setText("Notes: 0", juce::dontSendNotification);
 
+    sensitivityLabel.setText("Sensitivity", juce::dontSendNotification);
+    splitLabel.setText("Note Split", juce::dontSendNotification);
+    quantizeLabel.setText("Quantize", juce::dontSendNotification);
+    for (auto* label : { &sensitivityLabel, &splitLabel, &quantizeLabel }) {
+        label->setFont(laf.makeFont(norma::core::text::label));
+        addAndMakeVisible(label);
+    }
+
+    setUpNoteSlider(sensitivitySlider, "Higher lets quieter, less certain sounds become notes.");
+    setUpNoteSlider(splitSlider, "Higher splits pitch changes and repeated notes more readily. "
+                                 "Lower keeps slides and vibrato as one note.");
+    sensitivitySlider.onValueChange = [this] { requestResegment(); };
+    splitSlider.onValueChange = [this] { requestResegment(); };
+    addAndMakeVisible(sensitivitySlider);
+    addAndMakeVisible(splitSlider);
+
+    // Quantize applies to the project grid at apply time; the preview keeps the sung timing.
+    quantizeSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    quantizeSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false,
+                                   px(norma::core::space::s48 * 1.1f),
+                                   px(norma::core::size::controlSm));
+    quantizeSlider.setRange(0.0, 100.0, 5.0);
+    quantizeSlider.setValue(0.0, juce::dontSendNotification);
+    quantizeSlider.setTextValueSuffix("%");
+    quantizeSlider.setTooltip("Moves note starts toward the project's 1/16 grid when applied. 0% keeps your timing.");
+    addAndMakeVisible(quantizeSlider);
+
     chordsLabel.setText("Chords", juce::dontSendNotification);
     chordsLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(chordsLabel);
 
     chordsEditor.setFont(laf.makeFont(norma::core::text::body));
     chordsEditor.setTextToShowWhenEmpty("C | Am | F | G", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    chordsEditor.onTextChange = [this] {
+        if (! settingChordsText)
+            chordsEditedByUser = true;
+    };
     addAndMakeVisible(chordsEditor);
 
-    applyTempoToggle.setToggleState(focusBackingBand, juce::dontSendNotification);
+    // The take keeps its timing on the project's tempo unless the user asks to adapt the tempo.
+    applyTempoToggle.setToggleState(false, juce::dontSendNotification);
+    applyTempoToggle.setTooltip("Set the project tempo (and meter) from this take. Off keeps the project's tempo.");
     rubatoToggle.setToggleState(false, juce::dontSendNotification);
+    rubatoToggle.setTooltip("With Adapt Project Tempo: follow the take's tempo beat by beat.");
     applyChordsToggle.setToggleState(true, juce::dontSendNotification);
     pitchBendsToggle.setToggleState(true, juce::dontSendNotification);
 
@@ -97,23 +148,12 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
             if (! applyTempoToggle.getToggleState())
                 rubatoToggle.setToggleState(false, juce::dontSendNotification);
             rubatoToggle.setEnabled(applyTempoToggle.getToggleState());
+            if (resultReady.load(std::memory_order_acquire))
+                showResult(getResult()); // the tempo hint depends on Adapt Project Tempo
         };
         addAndMakeVisible(toggle);
     }
     rubatoToggle.setEnabled(applyTempoToggle.getToggleState());
-
-    quantizeLabel.setText("Quantize", juce::dontSendNotification);
-    quantizeLabel.setFont(laf.makeFont(norma::core::text::label));
-    addAndMakeVisible(quantizeLabel);
-
-    quantizeSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    quantizeSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false,
-                                   px(norma::core::space::s48 * 1.1f),
-                                   px(norma::core::size::controlSm));
-    quantizeSlider.setRange(0.0, 100.0, 5.0);
-    quantizeSlider.setValue(0.0, juce::dontSendNotification);
-    quantizeSlider.setTextValueSuffix("%");
-    addAndMakeVisible(quantizeSlider);
 
     bandHeaderLabel.setText("Backing Band (Komites)", juce::dontSendNotification);
     bandHeaderLabel.setFont(laf.makeFont(norma::core::text::strong));
@@ -132,7 +172,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     genreBox.addItem("Electronic", 7);
     genreBox.addItem("Balkan", 8);
     genreBox.setSelectedId(1, juce::dontSendNotification);
-    genreBox.onChange = [this] { startAnalysis(); };
+    genreBox.onChange = [this] { requestResegment(); }; // the genre only changes the harmonisation
     addAndMakeVisible(genreBox);
 
     drummerToggle.setToggleState(true, juce::dontSendNotification);
@@ -149,6 +189,8 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
 
     statusLabel.setText("Ready", juce::dontSendNotification);
     statusLabel.setFont(laf.makeFont(norma::core::text::meta));
+    statusLabel.setJustificationType(juce::Justification::topLeft);
+    statusLabel.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(statusLabel);
 
     cancelButton.onClick = [this] { closeDialog(); };
@@ -162,6 +204,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     addAndMakeVisible(applyMidiButton);
     addAndMakeVisible(buildBandButton);
 
+    updateNoteControls();
     applyThemeColours();
     startTimerHz(30);
     startAnalysis();
@@ -185,12 +228,10 @@ void HumToBandDialog::applyThemeColours()
 
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     clipNameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
-    modeLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
-    chordsLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
-    quantizeLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+    for (auto* label : { &modeLabel, &chordsLabel, &sensitivityLabel, &splitLabel, &quantizeLabel, &genreLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
     bandHeaderLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
-    genreLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
-    statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
     for (auto* badge : { &backendBadge, &tempoBadge, &keyBadge, &notesBadge }) {
         badge->setColour(juce::Label::backgroundColourId, NormaLookAndFeel::colour(theme.surface_raised));
@@ -200,28 +241,66 @@ void HumToBandDialog::applyThemeColours()
 
     buildBandButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(theme.accent_fill));
     buildBandButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(theme.accent_onFill));
+
+    // The Quantize value box follows the appearance like every other slider value box.
+    quantizeSlider.setColour(juce::Slider::textBoxTextColourId, NormaLookAndFeel::colour(theme.text_primary));
+    quantizeSlider.setColour(juce::Slider::textBoxHighlightColourId,
+                             NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.35f));
 }
 
 int HumToBandDialog::modeToComboId(AudioToMidiMode mode) noexcept
 {
     switch (mode) {
-        case AudioToMidiMode::melodyMonophonic: return 2;
-        case AudioToMidiMode::bassMonophonic: return 3;
-        case AudioToMidiMode::polyphonic: return 4;
-        case AudioToMidiMode::drumsPercussion: return 5;
-        default: return 1;
+        case AudioToMidiMode::bassMonophonic: return 2;
+        case AudioToMidiMode::polyphonic: return 3;
+        case AudioToMidiMode::drumsPercussion: return 4;
+        case AudioToMidiMode::melodyMonophonic:
+        case AudioToMidiMode::autoDetect: break;
     }
+    return 1; // Voice / Hum is the default, also for callers that still pass Auto
 }
 
 AudioToMidiMode HumToBandDialog::selectedMode() const
 {
     switch (modeBox.getSelectedId()) {
-        case 2: return AudioToMidiMode::melodyMonophonic;
-        case 3: return AudioToMidiMode::bassMonophonic;
-        case 4: return AudioToMidiMode::polyphonic;
-        case 5: return AudioToMidiMode::drumsPercussion;
-        default: return AudioToMidiMode::autoDetect;
+        case 2: return AudioToMidiMode::bassMonophonic;
+        case 3: return AudioToMidiMode::polyphonic;
+        case 4: return AudioToMidiMode::drumsPercussion;
+        default: return AudioToMidiMode::melodyMonophonic;
     }
+}
+
+void HumToBandDialog::updateNoteControls()
+{
+    // Sensitivity and Note Split drive the melody segmenter; Chords and Drums have their own detectors.
+    const bool mono = AudioToMidiEngine::isMonophonicMode(selectedMode());
+    for (juce::Component* c : { static_cast<juce::Component*>(&sensitivitySlider), static_cast<juce::Component*>(&splitSlider),
+                                static_cast<juce::Component*>(&sensitivityLabel), static_cast<juce::Component*>(&splitLabel) })
+        c->setEnabled(mono);
+
+    const juce::String why = "Sensitivity and Note Split shape Voice / Hum and Bass notes; Chords and Drums find notes their own way.";
+    sensitivitySlider.setTooltip(mono ? "Higher lets quieter, less certain sounds become notes." : why);
+    splitSlider.setTooltip(mono ? "Higher splits pitch changes and repeated notes more readily. "
+                                  "Lower keeps slides and vibrato as one note."
+                                : why);
+}
+
+AudioToMidiOptions HumToBandDialog::currentOptions() const
+{
+    AudioToMidiOptions opts;
+    opts.mode = selectedMode();
+    opts.preferOnnx = true;
+    opts.preferDirectMl = true;
+    opts.extractPitchBends = true; // cheap; the Pitch Bends toggle decides whether they are written
+    opts.inferChords = true;
+    opts.snapToBeatGrid = false;
+    opts.quantizeStrength = 0.0;
+    opts.sensitivity = sensitivitySlider.getValue() / 100.0;
+    opts.noteSplit = splitSlider.getValue() / 100.0;
+    opts.harmonyGenre = genreBox.getText().trim().toLowerCase();
+    if (opts.harmonyGenre.isEmpty())
+        opts.harmonyGenre = "pop";
+    return opts;
 }
 
 void HumToBandDialog::stopWorker()
@@ -236,6 +315,7 @@ void HumToBandDialog::stopWorker()
 void HumToBandDialog::startAnalysis()
 {
     stopWorker();
+    resegmentPending = false;
 
     auto* clip = te::findClipForID(session.getEdit(), clipId);
     auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip);
@@ -254,25 +334,14 @@ void HumToBandDialog::startAnalysis()
         return;
     }
 
-    AudioToMidiOptions opts;
-    opts.mode = selectedMode();
-    opts.preferOnnx = true;
-    opts.preferDirectMl = true;
-    opts.extractPitchBends = pitchBendsToggle.getToggleState();
-    opts.inferChords = true;
-    const double quant = quantizeSlider.getValue() / 100.0;
-    opts.snapToBeatGrid = quant > 0.01;
-    opts.quantizeStrength = quant;
-    opts.harmonyGenre = genreBox.getText().trim().toLowerCase();
-    if (opts.harmonyGenre.isEmpty())
-        opts.harmonyGenre = "pop";
+    const auto opts = currentOptions();
 
     analyzing.store(true, std::memory_order_release);
     workerDonePendingUi.store(false, std::memory_order_release);
     resultReady.store(false, std::memory_order_release);
     applyMidiButton.setEnabled(false);
     buildBandButton.setEnabled(false);
-    statusLabel.setText("Analyzing audio via ONNX DirectML...", juce::dontSendNotification);
+    statusLabel.setText("Analyzing the take...", juce::dontSendNotification);
 
     workerThread = std::thread([this,
                                 audio = std::move(clipAudio),
@@ -288,6 +357,14 @@ void HumToBandDialog::startAnalysis()
     });
 }
 
+void HumToBandDialog::waitForAnalysis()
+{
+    if (workerThread.joinable())
+        workerThread.join();
+    if (workerDonePendingUi.exchange(false, std::memory_order_acq_rel))
+        onWorkerCompleted();
+}
+
 void HumToBandDialog::timerCallback()
 {
     if (analyzing.load(std::memory_order_acquire)) {
@@ -299,6 +376,31 @@ void HumToBandDialog::timerCallback()
 
     if (workerDonePendingUi.exchange(false, std::memory_order_acq_rel))
         onWorkerCompleted();
+
+    if (resegmentPending)
+        runResegment();
+}
+
+void HumToBandDialog::requestResegment()
+{
+    resegmentPending = true;
+}
+
+void HumToBandDialog::runResegment()
+{
+    if (analyzing.load(std::memory_order_acquire) || ! resultReady.load(std::memory_order_acquire))
+        return; // the running analysis already reads the current slider values
+    resegmentPending = false;
+
+    AudioToMidiResult updated;
+    {
+        std::lock_guard<std::mutex> lock(workerMutex);
+        if (! AudioToMidiEngine::isMonophonicMode(latestResult.resolvedMode))
+            return;
+        latestResult = AudioToMidiEngine::resegment(latestResult, currentOptions());
+        updated = latestResult;
+    }
+    showResult(updated);
 }
 
 juce::String HumToBandDialog::formatChordsBarString(const AudioToMidiResult& res)
@@ -332,31 +434,64 @@ void HumToBandDialog::onWorkerCompleted()
     }
 
     resultReady.store(true, std::memory_order_release);
+    showResult(snapshot);
 
-    const juce::String backendShort = snapshot.backend.isNotEmpty()
-                                          ? snapshot.backend
-                                          : (snapshot.usedOnnx ? "ONNX" : "DSP");
+    // A slider moved while the analysis ran: the worker read the old values.
+    if (resegmentPending)
+        runResegment();
+}
+
+void HumToBandDialog::showResult(const AudioToMidiResult& res)
+{
+    const juce::String backendShort = res.backend.isNotEmpty()
+                                          ? res.backend
+                                          : (res.usedOnnx ? "ONNX" : "DSP");
     backendBadge.setText(backendShort, juce::dontSendNotification);
-    tempoBadge.setText(juce::String(snapshot.beatGrid.bpm, 1) + " BPM "
-                           + juce::String(snapshot.beatGrid.numerator) + "/"
-                           + juce::String(snapshot.beatGrid.denominator),
+    tempoBadge.setText(juce::String(res.beatGrid.bpm, 1) + " BPM "
+                           + juce::String(res.beatGrid.numerator) + "/"
+                           + juce::String(res.beatGrid.denominator),
                        juce::dontSendNotification);
-    keyBadge.setText(snapshot.keyEstimate.displayName.isNotEmpty()
-                         ? snapshot.keyEstimate.displayName
+    keyBadge.setText(res.keyEstimate.displayName.isNotEmpty()
+                         ? res.keyEstimate.displayName
                          : "Unknown Key",
                      juce::dontSendNotification);
-    notesBadge.setText(juce::String(static_cast<int>(snapshot.notes.size())) + " notes ("
-                           + juce::String(juce::roundToInt(snapshot.elapsedMs)) + " ms)",
+    const int noteCount = static_cast<int>(res.notes.size());
+    notesBadge.setText(juce::String(noteCount) + (noteCount == 1 ? " note" : " notes"),
                        juce::dontSendNotification);
 
-    const auto chordStr = formatChordsBarString(snapshot);
-    chordsEditor.setText(chordStr, juce::dontSendNotification);
+    if (! chordsEditedByUser) {
+        const juce::ScopedValueSetter<bool> programmatic(settingChordsText, true);
+        chordsEditor.setText(formatChordsBarString(res), juce::dontSendNotification);
+    }
 
-    const bool hasNotes = ! snapshot.notes.empty();
+    const bool hasNotes = ! res.notes.empty();
     applyMidiButton.setEnabled(hasNotes);
-    buildBandButton.setEnabled(hasNotes || ! snapshot.inferredChords.empty());
-    statusLabel.setText("Ready. Review notes and chords, then apply MIDI or build a backing band.",
-                        juce::dontSendNotification);
+    buildBandButton.setEnabled(hasNotes || ! res.inferredChords.empty());
+
+    juce::StringArray status;
+    if (res.conditioning.channelUsed >= 0)
+        status.add(juce::String("Used the ") + (res.conditioning.channelUsed == 0 ? "left" : "right")
+                   + " channel; the other was much quieter.");
+    if (res.diagnosis.isNotEmpty())
+        status.add(res.diagnosis);
+
+    // The take keeps the project's tempo unless Adapt is on. Say so when the two clearly differ;
+    // half or double the project tempo is the beat tracker's octave error, not a different tempo.
+    if (hasNotes && res.beatGrid.ok && ! applyTempoToggle.getToggleState()) {
+        if (auto* clip = te::findClipForID(session.getEdit(), clipId)) {
+            auto& tempo = session.getEdit().tempoSequence;
+            const double projectBpm = tempo.getTempoAt(tempo.toBeats(clip->getPosition().getStart())).getBpm();
+            const double ratio = projectBpm > 0.0 ? res.beatGrid.bpm / projectBpm : 1.0;
+            const bool sameTempo = std::abs(ratio - 1.0) < 0.04 || std::abs(ratio - 2.0) < 0.08 || std::abs(ratio - 0.5) < 0.02;
+            if (! sameTempo)
+                status.add("The take sounds like " + juce::String(juce::roundToInt(res.beatGrid.bpm))
+                           + " BPM and the project runs at " + juce::String(juce::roundToInt(projectBpm))
+                           + " BPM. If you sang without the click, tick Adapt Project Tempo.");
+        }
+    }
+    if (status.isEmpty())
+        status.add("Ready. Check the notes, then apply MIDI or build a backing band.");
+    statusLabel.setText(status.joinIntoString(" "), juce::dontSendNotification);
     repaint();
 }
 
@@ -383,11 +518,12 @@ bool HumToBandDialog::executeApply(bool withBand)
     AudioToMidiApplyOptions applyOpts;
     applyOpts.writeMidi = true;
     applyOpts.writePitchBends = pitchBendsToggle.getToggleState();
+    applyOpts.quantizeStrength = quantizeSlider.getValue() / 100.0;
     applyOpts.applyTempo = applyTempoToggle.getToggleState();
     applyOpts.rubatoTempoMap = rubatoToggle.getToggleState();
     applyOpts.applyChords = applyChordsToggle.getToggleState();
     applyOpts.buildBackingBand = withBand;
-    applyOpts.overrideChordProgression = chordsEditor.getText().trim();
+    applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
     applyOpts.bandGenre = genreBox.getText().trim().toLowerCase();
     applyOpts.asyncInstrumentLoad = true;
     applyOpts.undoLabel = withBand ? "Hum to Band" : "Audio to MIDI";
@@ -472,8 +608,11 @@ void HumToBandDialog::paint(juce::Graphics& g)
     if (! res.ok || res.notes.empty()) {
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("No notes detected in this audio range.", previewBounds,
-                   juce::Justification::centred, false);
+        const juce::String message = res.ok && res.diagnosis.isNotEmpty()
+                                         ? res.diagnosis
+                                         : juce::String("No notes detected in this audio range.");
+        g.drawFittedText(message, previewBounds.reduced(px(norma::core::space::s24)),
+                         juce::Justification::centred, 3);
         return;
     }
 
@@ -482,13 +621,14 @@ void HumToBandDialog::paint(juce::Graphics& g)
     auto noteArea = previewBounds.withTrimmedTop(chordStripH).reduced(px(norma::core::space::s8),
                                                                       px(norma::core::space::s8));
 
+    // The preview runs on the take's own seconds: what was sung, before any quantize or tempo change.
     int minPitch = 127;
     int maxPitch = 0;
-    double totalBeats = 4.0;
+    double totalSeconds = std::max(1.0, res.audioDurationSeconds);
     for (const auto& n : res.notes) {
         minPitch = std::min(minPitch, n.pitch);
         maxPitch = std::max(maxPitch, n.pitch);
-        totalBeats = std::max(totalBeats, n.startBeat + n.lengthBeats);
+        totalSeconds = std::max(totalSeconds, n.startSeconds + n.durationSeconds);
     }
     if (maxPitch - minPitch < 12) {
         const int pad = (12 - (maxPitch - minPitch)) / 2;
@@ -496,7 +636,19 @@ void HumToBandDialog::paint(juce::Graphics& g)
         maxPitch = std::min(127, maxPitch + pad);
     }
 
-    // Subtle pitch grid lines.
+    const auto xFor = [&noteArea, totalSeconds](double seconds) {
+        return static_cast<float>(noteArea.getX())
+               + static_cast<float>(seconds / totalSeconds) * static_cast<float>(noteArea.getWidth());
+    };
+
+    // Bar lines from the detected downbeats, then subtle pitch grid lines.
+    g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+    for (const double downbeat : res.beatGrid.downbeatSeconds)
+        if (downbeat >= 0.0 && downbeat <= totalSeconds)
+            g.drawVerticalLine(juce::roundToInt(xFor(downbeat)),
+                               static_cast<float>(noteArea.getY()),
+                               static_cast<float>(noteArea.getBottom()));
+
     g.setColour(NormaLookAndFeel::colour(theme.line_divider).withAlpha(0.45f));
     for (int i = 1; i <= 3; ++i) {
         const float y = noteArea.getY() + (static_cast<float>(i) / 4.0f) * static_cast<float>(noteArea.getHeight());
@@ -507,31 +659,52 @@ void HumToBandDialog::paint(juce::Graphics& g)
 
     // Chord strip header badges.
     g.setFont(laf.makeFont(norma::core::text::meta));
+    const double gridBpm = res.beatGrid.bpm;
     for (const auto& c : res.inferredChords) {
-        const float x0 = noteArea.getX() + static_cast<float>(c.startBeat / totalBeats) * noteArea.getWidth();
-        const float x1 = noteArea.getX() + static_cast<float>(std::min(totalBeats, c.endBeat) / totalBeats) * noteArea.getWidth();
-        const float w = std::max(28.0f, x1 - x0 - 2.0f);
-        auto cell = juce::Rectangle<float>(x0, static_cast<float>(chordStrip.getY() + 2), w, static_cast<float>(chordStripH - 4));
+        const double s0 = AudioToMidiEngine::quarterBeatsToSeconds(c.startBeat, res.beatGrid, gridBpm);
+        const double s1 = std::min(totalSeconds, AudioToMidiEngine::quarterBeatsToSeconds(c.endBeat, res.beatGrid, gridBpm));
+        if (s0 >= totalSeconds)
+            continue;
+        const float x0 = xFor(s0);
+        const float w = std::max(norma::core::space::s24, xFor(s1) - x0 - norma::core::border::width * 2.0f);
+        auto cell = juce::Rectangle<float>(x0, static_cast<float>(chordStrip.getY()) + norma::core::space::s2,
+                                           w, static_cast<float>(chordStripH) - norma::core::space::s4);
         g.setColour(NormaLookAndFeel::colour(laf.daw().track_player).withAlpha(0.22f));
         g.fillRoundedRectangle(cell, norma::core::radius::xs);
         g.setColour(NormaLookAndFeel::colour(theme.text_primary));
         g.drawFittedText(c.name, cell.toNearestInt(), juce::Justification::centred, 1);
     }
 
-    // Note bars.
     const int pitchSpan = std::max(1, maxPitch - minPitch + 1);
-    const float rowH = std::max(4.0f, static_cast<float>(noteArea.getHeight()) / static_cast<float>(pitchSpan));
+    const float rowH = std::max(norma::core::space::s4, static_cast<float>(noteArea.getHeight()) / static_cast<float>(pitchSpan));
+    const float barH = std::min(rowH, norma::core::space::s12);
+    const auto yFor = [&](double midi) {
+        const float normY = 1.0f - static_cast<float>(midi - minPitch) / static_cast<float>(pitchSpan);
+        return static_cast<float>(noteArea.getY()) + normY * (static_cast<float>(noteArea.getHeight()) - rowH);
+    };
 
+    // Note bars.
     for (const auto& n : res.notes) {
-        const float x = noteArea.getX() + static_cast<float>(n.startBeat / totalBeats) * noteArea.getWidth();
-        const float w = std::max(4.0f, static_cast<float>(n.lengthBeats / totalBeats) * noteArea.getWidth() - 1.0f);
-        const float normY = 1.0f - static_cast<float>(n.pitch - minPitch) / static_cast<float>(pitchSpan);
-        const float y = noteArea.getY() + normY * (static_cast<float>(noteArea.getHeight()) - rowH);
-
-        const auto bar = juce::Rectangle<float>(x, y, w, std::min(rowH, 10.0f));
+        const float x = xFor(n.startSeconds);
+        const float w = std::max(norma::core::space::s4, xFor(n.startSeconds + n.durationSeconds) - x - norma::core::border::width);
+        const auto bar = juce::Rectangle<float>(x, yFor(n.pitch), w, barH);
         const float alpha = juce::jlimit(0.45f, 1.0f, static_cast<float>(n.velocity) / 127.0f);
         g.setColour(NormaLookAndFeel::colour(laf.daw().track_midi).withAlpha(alpha));
         g.fillRoundedRectangle(bar, norma::core::radius::xs * 0.5f);
+    }
+
+    // The sung pitch over the notes, so slides, vibrato and wrong splits are visible.
+    if (AudioToMidiEngine::isMonophonicMode(res.resolvedMode)) {
+        g.setColour(NormaLookAndFeel::colour(theme.text_primary).withAlpha(0.7f));
+        const float dot = norma::core::border::width * 2.0f;
+        for (const auto& f : res.pitchFrames) {
+            if (f.hz <= 1.0 || f.confidence < 0.5)
+                continue;
+            const double midi = AudioToMidiEngine::hzToMidiFloat(f.hz);
+            if (midi < minPitch - 0.5 || midi > maxPitch + 0.5)
+                continue;
+            g.fillRect(xFor(f.timeSeconds) - dot * 0.5f, yFor(midi) + barH * 0.5f - dot * 0.5f, dot, dot);
+        }
     }
 
     // Min/Max pitch range hint in the corner.
@@ -568,7 +741,7 @@ void HumToBandDialog::resized()
     // Badges row.
     auto badgeRow = area.removeFromTop(ctrlSm);
     const int badgeGap = px(norma::core::space::s8);
-    const int badgeW = std::max(60, (badgeRow.getWidth() - badgeGap * 3) / 4);
+    const int badgeW = std::max(px(norma::core::space::s48), (badgeRow.getWidth() - badgeGap * 3) / 4);
     backendBadge.setBounds(badgeRow.removeFromLeft(badgeW));
     badgeRow.removeFromLeft(badgeGap);
     tempoBadge.setBounds(badgeRow.removeFromLeft(badgeW));
@@ -582,7 +755,7 @@ void HumToBandDialog::resized()
     // Reserve bottom sections cleanly so preview takes remaining center height.
     auto footer = area.removeFromBottom(ctrlMd);
     area.removeFromBottom(gap8);
-    statusLabel.setBounds(area.removeFromBottom(px(norma::core::space::s16)));
+    statusLabel.setBounds(area.removeFromBottom(px(norma::core::space::s32)));
     area.removeFromBottom(gap8);
 
     auto bandRow = area.removeFromBottom(ctrlMd);
@@ -596,27 +769,43 @@ void HumToBandDialog::resized()
     auto chordsRow = area.removeFromBottom(ctrlMd);
     area.removeFromBottom(gap8);
 
+    auto notesRow = area.removeFromBottom(ctrlMd);
+    area.removeFromBottom(gap8);
+
     previewBounds = area;
 
+    // Note controls: three equal groups of label + slider, tighter inside a group than between groups.
+    const int labelW = px(norma::core::space::s48 + norma::core::space::s12);
+    const int groupGap = px(norma::core::space::s24);
+    const int groupW = (notesRow.getWidth() - groupGap * 2) / 3;
+    auto sensGroup = notesRow.removeFromLeft(groupW);
+    notesRow.removeFromLeft(groupGap);
+    auto splitGroup = notesRow.removeFromLeft(groupW);
+    notesRow.removeFromLeft(groupGap);
+    auto quantGroup = notesRow;
+    sensitivityLabel.setBounds(sensGroup.removeFromLeft(labelW));
+    sensitivitySlider.setBounds(sensGroup);
+    splitLabel.setBounds(splitGroup.removeFromLeft(labelW));
+    splitSlider.setBounds(splitGroup);
+    quantizeLabel.setBounds(quantGroup.removeFromLeft(labelW));
+    quantizeSlider.setBounds(quantGroup);
+
     // Chords row.
-    chordsLabel.setBounds(chordsRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
+    chordsLabel.setBounds(chordsRow.removeFromLeft(labelW));
     chordsEditor.setBounds(chordsRow);
 
     // Timing & MIDI options row.
-    const int toggleW = px(norma::core::space::s48 * 2.15f);
-    applyTempoToggle.setBounds(optionsRow.removeFromLeft(toggleW));
+    applyTempoToggle.setBounds(optionsRow.removeFromLeft(px(norma::core::space::s48 * 3.4f)));
+    const int toggleW = px(norma::core::space::s48 * 2.4f);
     rubatoToggle.setBounds(optionsRow.removeFromLeft(toggleW));
     applyChordsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
     pitchBendsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
-    optionsRow.removeFromLeft(gap8);
-    quantizeLabel.setBounds(optionsRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-    quantizeSlider.setBounds(optionsRow);
 
     // Backing band row.
     genreLabel.setBounds(bandRow.removeFromLeft(px(norma::core::space::s48)));
     genreBox.setBounds(bandRow.removeFromLeft(px(norma::core::space::s48 * 2.3f)));
     bandRow.removeFromLeft(gap12);
-    const int instW = std::max(58, bandRow.getWidth() / 7);
+    const int instW = std::max(px(norma::core::space::s48 * 1.2f), bandRow.getWidth() / 7);
     for (auto* toggle : { &drummerToggle, &bassToggle, &keysToggle, &guitarToggle,
                           &percussionToggle, &stringsToggle, &hornsToggle })
         toggle->setBounds(bandRow.removeFromLeft(instW));

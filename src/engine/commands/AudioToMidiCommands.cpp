@@ -127,6 +127,20 @@ juce::var buildCommonReadback(const AudioToMidiResult& res, const AudioToMidiApp
     commands::setProp(readback, "usedDirectMl", res.usedDirectMl);
     commands::setProp(readback, "elapsedMs", res.elapsedMs);
     commands::setProp(readback, "audioDurationSeconds", res.audioDurationSeconds);
+    commands::setProp(readback, "diagnosis", res.diagnosis);
+    commands::setProp(readback, "voicedFraction", res.voicedFraction);
+
+    auto suggestion = commands::makeObject();
+    commands::setProp(suggestion, "mode", modeToString(res.suggestion.mode));
+    commands::setProp(suggestion, "reason", res.suggestion.reason);
+    commands::setProp(readback, "suggestion", suggestion);
+
+    auto conditioning = commands::makeObject();
+    commands::setProp(conditioning, "channelUsed", res.conditioning.channelUsed);
+    commands::setProp(conditioning, "gainDb", res.conditioning.gainDb);
+    commands::setProp(conditioning, "peakDbfs", res.conditioning.peakDbfs);
+    commands::setProp(conditioning, "clippedFraction", res.conditioning.clippedFraction);
+    commands::setProp(readback, "conditioning", conditioning);
 
     auto beatGrid = commands::makeObject();
     commands::setProp(beatGrid, "ok", res.beatGrid.ok);
@@ -192,6 +206,8 @@ CommandResult handleAudioToMidi(CommandService& service, const juce::var& args)
     opts.snapToBeatGrid = boolArg(args, "snapToBeatGrid", false);
     opts.quantizeStrength = std::clamp(numArg(args, "quantizeStrength", 0.0), 0.0, 1.0);
     opts.extractPitchBends = boolArg(args, "extractPitchBends", true);
+    opts.sensitivity = std::clamp(numArg(args, "sensitivity", 0.5), 0.0, 1.0);
+    opts.noteSplit = std::clamp(numArg(args, "noteSplit", 0.5), 0.0, 1.0);
     opts.harmonyGenre = commands::argValue(args, "harmonyGenre").toString().isNotEmpty()
                             ? commands::argValue(args, "harmonyGenre").toString()
                             : juce::String("pop");
@@ -208,6 +224,7 @@ CommandResult handleAudioToMidi(CommandService& service, const juce::var& args)
         AudioToMidiApplyOptions applyOpts;
         applyOpts.writeMidi = true;
         applyOpts.writePitchBends = boolArg(args, "writePitchBends", opts.extractPitchBends);
+        applyOpts.quantizeStrength = opts.snapToBeatGrid ? opts.quantizeStrength : 0.0;
         applyOpts.targetTrackId = commands::argValue(args, "targetTrackId").toString();
         applyOpts.bandGenre = opts.harmonyGenre;
         applyOpts.asyncInstrumentLoad = false;
@@ -309,6 +326,8 @@ CommandResult handleHumToBand(CommandService& service, const juce::var& args)
     opts.quantizeStrength = std::clamp(numArg(args, "quantizeStrength", 0.0), 0.0, 1.0);
     opts.extractPitchBends = true;
     opts.inferChords = true;
+    opts.sensitivity = std::clamp(numArg(args, "sensitivity", 0.5), 0.0, 1.0);
+    opts.noteSplit = std::clamp(numArg(args, "noteSplit", 0.5), 0.0, 1.0);
     opts.harmonyGenre = commands::argValue(args, "genre").toString().isNotEmpty()
                             ? commands::argValue(args, "genre").toString()
                             : juce::String("pop");
@@ -324,7 +343,9 @@ CommandResult handleHumToBand(CommandService& service, const juce::var& args)
         AudioToMidiApplyOptions applyOpts;
         applyOpts.writeMidi = boolArg(args, "writeMidi", true);
         applyOpts.writePitchBends = boolArg(args, "writePitchBends", true);
-        applyOpts.applyTempo = boolArg(args, "applyTempo", true);
+        applyOpts.quantizeStrength = opts.snapToBeatGrid ? opts.quantizeStrength : 0.0;
+        // Project tempo by default: a hum's detected tempo is often off by half or double.
+        applyOpts.applyTempo = boolArg(args, "applyTempo", false);
         applyOpts.rubatoTempoMap = boolArg(args, "rubatoTempoMap", false);
         applyOpts.applyChords = boolArg(args, "applyChords", true);
         applyOpts.buildBackingBand = true;
@@ -379,6 +400,8 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                                         { "snapToBeatGrid", booleanSchema() },
                                         { "quantizeStrength", numberSchema(0.0, 1.0) },
                                         { "extractPitchBends", booleanSchema() },
+                                        { "sensitivity", numberSchema(0.0, 1.0) },
+                                        { "noteSplit", numberSchema(0.0, 1.0) },
                                         { "writeMidi", booleanSchema() },
                                         { "writePitchBends", booleanSchema() },
                                         { "targetTrackId", stringSchema(1) },
@@ -426,6 +449,8 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                                         { "writePitchBends", booleanSchema() },
                                         { "snapToBeatGrid", booleanSchema() },
                                         { "quantizeStrength", numberSchema(0.0, 1.0) },
+                                        { "sensitivity", numberSchema(0.0, 1.0) },
+                                        { "noteSplit", numberSchema(0.0, 1.0) },
                                         { "dryRun", booleanSchema() } },
                                       {}),
                          { requiredBranch({ "clipId" }), requiredBranch({ "filePath" }) }),
