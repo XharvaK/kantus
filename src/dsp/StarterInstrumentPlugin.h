@@ -287,6 +287,17 @@ private:
         int loopEndFrame = -1;
         float tuneCents = 0.0f;
         double sampleRate = 44100.0;
+        /** K2 SFZ opcodes: ampeg_delay and ampeg_hold (seconds), offset (sample frames into the
+            sample), a per-voice filter (fil_type 1 low pass, 2 high pass, 3 band pass; cutoff Hz,
+            resonance dB, fil_veltrack cents at full velocity) and note_polyphony (0 = no limit). */
+        float delaySec = 0.0f;
+        float holdSec = 0.0f;
+        int offsetFrames = 0;
+        int filterType = 0;
+        float cutoffHz = 0.0f;
+        float resonanceDb = 0.0f;
+        float filVeltrackCents = 0.0f;
+        int notePolyphony = 0;
         /** SFZ exclusive groups: `group` is this region's group, `offBy` the group it fades. */
         int group = 0;
         int offBy = 0;
@@ -308,6 +319,8 @@ private:
         std::vector<CcMod> ccAmplitude;
         std::vector<CcMod> ccVeltrack;
         std::vector<CcMod> ccRelease;
+        /** K2: `tune_onccN` (cents), fixed at note on like the other CC modulations. */
+        std::vector<CcMod> ccTune;
         /** Velocity curve and crossfade tables. SF2 zones and SFZ regions without velocity opcodes share
             the default table, so their velocity response is the SFZ default (squared). */
         std::shared_ptr<const SfzVelocityTables> velTables = sfzDefaultVelocityTables();
@@ -336,6 +349,8 @@ private:
         int swDefault = -1;
         /** The `<control>` note_offset + 12 * octave_offset, added to every incoming note (N6d). */
         int controlNoteOffset = 0;
+        /** K2: `bend_up` of the bank in semitones, applied when the bank is switched in; 0 keeps 2. */
+        float bendRangeSemitones = 0.0f;
     };
 
     struct Voice {
@@ -382,6 +397,12 @@ private:
 
         std::uint32_t sfzBankGen = 0;
         int sfzRegionIndex = -1;
+        /** K2: SFZ envelope delay and hold left, in samples, and the voice's filter. */
+        int envDelaySamples = 0;
+        int envHoldSamples = 0;
+        int sfzFilterType = 0;
+        float sfzCutoffHz = 0.0f;
+        float sfzFilterQ = 0.707f;
         /** Region gain (dB from volume and volume_oncc, linear) fixed at note on. */
         float sfzGain = 1.0f;
         std::uint32_t rngState = 0x12345678u;
@@ -518,6 +539,8 @@ private:
     float pitchBendTarget = 0.0f;
     float pitchBendSmoothed = 0.0f;
     float pitchBendRangeSemitones = 2.0f;
+    /** K2: the active bank's bend_up range, or 2; a voice reset returns to it, not to 2. */
+    float bankBendRangeSemitones = 2.0f;
     int rpnMsb = 127;
     int rpnLsb = 127;
     float modWheelTarget = 0.0f;

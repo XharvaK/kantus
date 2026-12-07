@@ -842,7 +842,9 @@ void AudioSession::seedStarterProject()
         }
 
         if (vocalTrack->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>() == nullptr)
-            pluginHost->insertBuiltInOnTrack(*vocalTrack, ChannelDynamicsPlugin::xmlTypeName);
+            if (auto dynPtr = pluginHost->insertBuiltInOnTrack(*vocalTrack, ChannelDynamicsPlugin::xmlTypeName))
+                if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(dynPtr.get()))
+                    dyn->setLimiterEnabled(true); // K2: the vocal chain opts in to its safety ceiling
 
         if (vocalTrack->pluginList.findFirstPluginOfType<UtilityTunerPlugin>() == nullptr)
             pluginHost->insertBuiltInOnTrack(*vocalTrack, UtilityTunerPlugin::xmlTypeName);

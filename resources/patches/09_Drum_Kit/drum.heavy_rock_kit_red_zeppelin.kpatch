@@ -27,7 +27,7 @@
     "audioFx":  [
                     {
                         "xmlType":  "kantusStudioDrive",
-                        "preset":  "Warm Tube Grit"
+                        "preset":  "Subtle Mix Harmonic"
                     },
                     {
                         "xmlType":  "kantusChannelEq",
@@ -44,12 +44,12 @@
                     },
                     {
                         "xmlType":  "kantusChannelDynamics",
-                        "preset":  "Snare Snap",
+                        "preset":  "Drum Bus Glue",
                         "params":  {
-                                       "thresholdDb":  -14,
-                                       "ratio":  5,
-                                       "attackMs":  5,
-                                       "releaseMs":  70
+                                       "thresholdDb":  -12,
+                                       "ratio":  2.2,
+                                       "attackMs":  30,
+                                       "releaseMs":  150
                                    }
                     }
                 ],

@@ -169,11 +169,12 @@ const std::vector<ChannelDynamicsPreset>& getChannelDynamicsPresets()
     static const std::vector<ChannelDynamicsPreset> table {
         { "Vocal Smooth",        "Vocals", { false, -52.0f, true, -20.0f, 3.0f,  12.0f, 110.0f, 2.5f, true, -1.0f } },
         { "Broadcast PodMic",    "Vocals", { true,  -44.0f, true, -22.0f, 3.8f,  8.0f,  95.0f,  4.0f, true, -1.0f } },
-        { "Drum Bus Glue",       "Drums",  { false, -54.0f, true, -14.0f, 2.4f,  28.0f, 140.0f, 1.8f, true, -0.8f } },
-        { "Snare Snap",          "Drums",  { true,  -38.0f, true, -16.0f, 4.5f,  14.0f, 75.0f,  3.0f, true, -1.0f } },
-        { "Bass Lock",           "Bass",   { false, -55.0f, true, -18.0f, 4.0f,  16.0f, 130.0f, 2.8f, true, -1.0f } },
-        { "Acoustic Leveler",    "Keys",   { false, -56.0f, true, -22.0f, 2.2f,  22.0f, 180.0f, 1.5f, true, -1.0f } },
-        { "Parallel Crush",      "Drums",  { false, -60.0f, true, -28.0f, 10.0f, 2.5f,  60.0f,  6.5f, true, -1.0f } },
+        // K2: instrument presets leave the limiter off; the master's safety limiter catches peaks.
+        { "Drum Bus Glue",       "Drums",  { false, -54.0f, true, -14.0f, 2.4f,  28.0f, 140.0f, 1.8f, false, -0.8f } },
+        { "Snare Snap",          "Drums",  { true,  -38.0f, true, -16.0f, 4.5f,  14.0f, 75.0f,  3.0f, false, -1.0f } },
+        { "Bass Lock",           "Bass",   { false, -55.0f, true, -18.0f, 4.0f,  16.0f, 130.0f, 2.8f, false, -1.0f } },
+        { "Acoustic Leveler",    "Keys",   { false, -56.0f, true, -22.0f, 2.2f,  22.0f, 180.0f, 1.5f, false, -1.0f } },
+        { "Parallel Crush",      "Drums",  { false, -60.0f, true, -28.0f, 10.0f, 2.5f,  60.0f,  6.5f, false, -1.0f } },
         { "Transparent Safety",  "Master", { false, -60.0f, true, -10.0f, 1.6f,  35.0f, 200.0f, 0.5f, true, -1.0f } }
     };
     return table;

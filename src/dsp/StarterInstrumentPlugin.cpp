@@ -275,6 +275,20 @@ struct SfzOpcodeScope {
     float pan = 0.0f;
     float attackSec = 0.004f;
     float releaseSec = 0.28f;
+    // K2: the envelope, tuning, offset, filter and polyphony opcodes (SFZ v1 defaults).
+    float delaySec = 0.0f;
+    float holdSec = 0.0f;
+    float decaySec = 0.0f;
+    float sustainPct = 100.0f;
+    float tuneCents = 0.0f;
+    int transpose = 0;
+    int offsetFrames = 0;
+    int filterType = -1;      // -1 not given; set to low pass when only a cutoff is given
+    float cutoffHz = 0.0f;
+    float resonanceDb = 0.0f;
+    float filVeltrackCents = 0.0f;
+    int notePolyphony = 0;
+    float bendUpCents = -1.0f;
     bool loopContinuous = false;
     bool releaseTrigger = false;
     bool rtDead = false;
@@ -316,6 +330,11 @@ struct SfzOpcodeScope {
     std::map<int, int> amplitudeCurveCc;
     std::map<int, float> ampVeltrackOnCc;
     std::map<int, float> releaseOnCc;
+    std::map<int, float> tuneOnCc;
+    // K2: the region moves its cutoff by CC, var, envelope, LFO or keytrack, which the player
+    // cannot follow. Its filter is then bypassed: a static cutoff alone would be wrong (Black
+    // And Blue sets cutoff=250 and opens it to about 9 kHz through var02_oncc90).
+    bool filterModulated = false;
 };
 
 /** Control section values that belong to the whole bank rather than to one region. */
@@ -401,6 +420,33 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
         scope.attackSec = std::clamp(valueTrimmed.getFloatValue(), 0.001f, 5.0f);
     } else if (keyLower == "ampeg_release") {
         scope.releaseSec = std::clamp(valueTrimmed.getFloatValue(), 0.005f, 10.0f);
+    } else if (keyLower == "ampeg_delay") {
+        scope.delaySec = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 10.0f);
+    } else if (keyLower == "ampeg_hold") {
+        scope.holdSec = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 10.0f);
+    } else if (keyLower == "ampeg_decay") {
+        scope.decaySec = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 20.0f);
+    } else if (keyLower == "ampeg_sustain") {
+        scope.sustainPct = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 100.0f);
+    } else if (keyLower == "tune" || keyLower == "pitch") {
+        scope.tuneCents = std::clamp(valueTrimmed.getFloatValue(), -2400.0f, 2400.0f);
+    } else if (keyLower == "transpose") {
+        scope.transpose = std::clamp(valueTrimmed.getIntValue(), -127, 127);
+    } else if (keyLower == "offset") {
+        scope.offsetFrames = std::max(0, valueTrimmed.getIntValue());
+    } else if (keyLower == "fil_type" || keyLower == "filtype") {
+        const auto t = valueTrimmed.toLowerCase();
+        scope.filterType = t.startsWith("hpf") ? 2 : (t.startsWith("bpf") ? 3 : (t.startsWith("lpf") ? 1 : 0));
+    } else if (keyLower == "cutoff") {
+        scope.cutoffHz = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 22000.0f);
+    } else if (keyLower == "resonance") {
+        scope.resonanceDb = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 40.0f);
+    } else if (keyLower == "fil_veltrack") {
+        scope.filVeltrackCents = std::clamp(valueTrimmed.getFloatValue(), -9600.0f, 9600.0f);
+    } else if (keyLower == "note_polyphony") {
+        scope.notePolyphony = std::clamp(valueTrimmed.getIntValue(), 0, 64);
+    } else if (keyLower == "bend_up") {
+        scope.bendUpCents = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 9600.0f);
     } else if (keyLower == "loop_mode") {
         const auto lm = valueTrimmed.toLowerCase();
         scope.loopContinuous = (lm == "loop_continuous" || lm == "loop_sustain");
@@ -483,6 +529,12 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
     } else if (parseNumberedOpcode(keyLower, "ampeg_release_oncc", number)
                || parseNumberedOpcode(keyLower, "ampeg_releasecc", number)) {
         scope.releaseOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -10.0f, 20.0f);
+    } else if (parseNumberedOpcode(keyLower, "tune_oncc", number)
+               || parseNumberedOpcode(keyLower, "pitch_oncc", number)) {
+        scope.tuneOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -9600.0f, 9600.0f);
+    } else if ((keyLower.contains("cutoff") && keyLower != "cutoff") || keyLower.startsWith("fileg_")
+               || keyLower == "fil_keytrack" || keyLower.startsWith("fil2_") || keyLower == "fil_random") {
+        scope.filterModulated = true;
     }
 }
 
@@ -639,6 +691,9 @@ void StarterInstrumentPlugin::Voice::clear() noexcept
     envLevel = 0.0f;
     filterEnv = 0.0f;
     sfzRegionIndex = -1;
+    envDelaySamples = 0;
+    envHoldSamples = 0;
+    sfzFilterType = 0;
     filterL.reset();
     filterR.reset();
 }
@@ -1757,6 +1812,8 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         }
         if (newBank->swDefault < 0 && rs.swDefault >= 0)
             newBank->swDefault = rs.swDefault;
+        if (newBank->bendRangeSemitones <= 0.0f && rs.bendUpCents > 0.0f)
+            newBank->bendRangeSemitones = std::clamp(rs.bendUpCents / 100.0f, 1.0f, 24.0f);
     }
 
     for (std::size_t i = 0; i < parsedRegions.size(); ++i) {
@@ -1791,6 +1848,17 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         region.pan = rs.pan;
         region.attackSec = rs.attackSec;
         region.releaseSec = rs.releaseSec;
+        region.decaySec = rs.decaySec;
+        region.sustainGain = rs.sustainPct * 0.01f;
+        region.delaySec = rs.delaySec;
+        region.holdSec = rs.holdSec;
+        region.tuneCents = rs.tuneCents + 100.0f * static_cast<float>(rs.transpose);
+        region.offsetFrames = rs.offsetFrames;
+        region.filterType = rs.filterModulated ? 0 : (rs.filterType >= 0 ? rs.filterType : (rs.cutoffHz > 0.0f ? 1 : 0));
+        region.cutoffHz = rs.cutoffHz;
+        region.resonanceDb = rs.resonanceDb;
+        region.filVeltrackCents = rs.filVeltrackCents;
+        region.notePolyphony = rs.notePolyphony;
         region.loopContinuous = rs.loopContinuous;
         region.releaseTrigger = rs.releaseTrigger;
         region.rtDead = rs.rtDead;
@@ -1829,6 +1897,8 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         }
         for (const auto& [cc, rel] : rs.releaseOnCc)
             region.ccRelease.push_back({ cc, rel, 0 });
+        for (const auto& [cc, cents] : rs.tuneOnCc)
+            region.ccTune.push_back({ cc, cents, 0 });
         region.sampleRate = decoded.sampleRate;
         region.sharedAudioData = decoded.buffer;
         newBank->regions.push_back(std::move(region));
@@ -2624,7 +2694,7 @@ void StarterInstrumentPlugin::resetVoicesAudioThread() noexcept
     sustainPedalDown = false;
     pitchBendTarget = 0.0f;
     pitchBendSmoothed = 0.0f;
-    pitchBendRangeSemitones = 2.0f;
+    pitchBendRangeSemitones = bankBendRangeSemitones;
     rpnMsb = 127;
     rpnLsb = 127;
     modWheelTarget = 0.0f;
@@ -3114,6 +3184,10 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
         releaseSec += evalCc(mod);
     releaseSec = std::clamp(releaseSec, 0.005f, 20.0f);
 
+    float tuneOffsetCents = 0.0f;
+    for (const auto& mod : reg.ccTune)
+        tuneOffsetCents += evalCc(mod);
+
     // SFZ spec velocity response: the curve (velocity squared unless amp_velcurve says otherwise) is
     // weighted by amp_veltrack. A negative veltrack inverts the response.
     const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
@@ -3123,6 +3197,30 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     const float velGain = veltrack >= 0.0f ? 1.0f - veltrack * (1.0f - velCurve)
                                            : -veltrack * (1.0f - velCurve);
     const float velFade = velTables.fade[static_cast<std::size_t>(velIndex)];
+
+    // K2: note_polyphony. The oldest sounding voices of this note beyond the limit fade quickly.
+    if (reg.notePolyphony > 0) {
+        int sounding = 0;
+        for (const auto& other : voices)
+            if (other.active && other.mode == VoiceMode::sfzSample && other.midiNote == midiNote
+                && other.envStage != EnvStage::release)
+                ++sounding;
+        const float fastRelease = expDecayCoeff(0.03, currentSampleRate);
+        while (sounding >= reg.notePolyphony) {
+            Voice* oldest = nullptr;
+            for (auto& other : voices)
+                if (other.active && other.mode == VoiceMode::sfzSample && other.midiNote == midiNote
+                    && other.envStage != EnvStage::release && (oldest == nullptr || other.age < oldest->age))
+                    oldest = &other;
+            if (oldest == nullptr)
+                break;
+            oldest->sustainedByPedal = false;
+            oldest->envStage = EnvStage::release;
+            oldest->releaseCoeff = fastRelease;
+            --sounding;
+        }
+    }
+
     const int idx = allocateVoiceIndex();
     auto& v = voices[static_cast<std::size_t>(idx)];
     const bool wasActive = v.active;
@@ -3140,7 +3238,7 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     // multiplies it by the pitch bend.
     v.baseHz = 0.0;
     const double semitoneShift = static_cast<double>(midiNote - reg.pitchKeycenter)
-                                 + static_cast<double>(reg.tuneCents) / 100.0;
+                                 + static_cast<double>(reg.tuneCents + tuneOffsetCents) / 100.0;
     v.sfzRateBase = (reg.sampleRate * invSampleRate)
                     * std::pow(2.0, semitoneShift / 12.0);
     v.oneShot = reg.oneShot || reg.releaseTrigger;
@@ -3151,8 +3249,9 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.envStage = EnvStage::attack;
     v.envLevel = 0.0f;
     v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));
-    if (reg.decaySec > 0.001f && reg.sustainGain < 0.999f) {
-        v.decayCoeff = expDecayCoeff(static_cast<double>(reg.decaySec), currentSampleRate);
+    if (reg.sustainGain < 0.999f) {
+        // K2: with no ampeg_decay SFZ goes straight to the sustain level; 2 ms avoids a click.
+        v.decayCoeff = expDecayCoeff(std::max(0.002, static_cast<double>(reg.decaySec)), currentSampleRate);
         v.sustainLevel = std::clamp(reg.sustainGain, 0.0f, 1.0f);
     } else {
         v.decayCoeff = 1.0f;
@@ -3162,6 +3261,19 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     const float pan = std::clamp(reg.pan + panOffset, -1.0f, 1.0f);
     v.panLeft = computePanLeft(pan);
     v.panRight = computePanRight(pan);
+
+    // K2: envelope delay and hold, sample offset and the per-voice filter.
+    v.envDelaySamples = static_cast<int>(std::lround(static_cast<double>(reg.delaySec) * currentSampleRate));
+    v.envHoldSamples = static_cast<int>(std::lround(static_cast<double>(reg.holdSec) * currentSampleRate));
+    v.samplePos = static_cast<double>(std::clamp(reg.offsetFrames, 0, std::max(0, audio.getNumSamples() - 2)));
+    v.sfzFilterType = (reg.filterType > 0 && reg.cutoffHz > 0.0f) ? reg.filterType : 0;
+    if (v.sfzFilterType > 0) {
+        v.sfzCutoffHz = reg.cutoffHz * std::pow(2.0f, reg.filVeltrackCents * clampedVel / 1200.0f);
+        v.sfzFilterQ = std::clamp(0.7071f * juce::Decibels::decibelsToGain(reg.resonanceDb), 0.35f, 8.0f);
+        // A low pass at or above 0.4 of the sample rate (cutoff=22050 in some GM banks) is open.
+        if (v.sfzFilterType == 1 && v.sfzCutoffHz >= 0.4f * static_cast<float>(currentSampleRate))
+            v.sfzFilterType = 0;
+    }
 
     if (!wasActive)
         liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
@@ -3376,11 +3488,22 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             deactivateVoice(v);
             return;
         case EnvStage::attack:
-            v.envLevel += v.attackRate;
-            if (v.envLevel >= 1.0f) {
-                v.envLevel = 1.0f;
-                v.envStage = EnvStage::decay;
+            // K2: ampeg_delay holds the envelope shut, ampeg_hold keeps it open at the top.
+            if (v.envDelaySamples > 0) {
+                --v.envDelaySamples;
+                break;
             }
+            if (v.envLevel < 1.0f) {
+                v.envLevel += v.attackRate;
+                if (v.envLevel < 1.0f)
+                    break;
+                v.envLevel = 1.0f;
+            }
+            if (v.envHoldSamples > 0) {
+                --v.envHoldSamples;
+                break;
+            }
+            v.envStage = EnvStage::decay;
             break;
         case EnvStage::decay:
             v.envLevel = v.sustainLevel + (v.envLevel - v.sustainLevel) * v.decayCoeff;
@@ -4056,9 +4179,24 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 s1 = ch1[i0] + frac * (ch1[i1] - ch1[i0]);
             }
 
+            float f0 = s0, f1 = s1;
+            if (v.sfzFilterType > 0) {
+                const float sr = static_cast<float>(currentSampleRate);
+                float lo = 0.0f, band = 0.0f, hi = 0.0f;
+                v.filterL.process(s0, v.sfzCutoffHz, v.sfzFilterQ, sr, lo, band, hi);
+                f0 = v.sfzFilterType == 1 ? lo : (v.sfzFilterType == 2 ? hi : band);
+                v.filterR.process(s1, v.sfzCutoffHz, v.sfzFilterQ, sr, lo, band, hi);
+                f1 = v.sfzFilterType == 1 ? lo : (v.sfzFilterType == 2 ? hi : band);
+                if (v.sfzFilterType == 3) {
+                    // The SVF band output peaks at q; SFZ's band pass is unity at the centre.
+                    f0 /= v.sfzFilterQ;
+                    f1 /= v.sfzFilterQ;
+                }
+            }
+
             const float gain = v.envLevel * v.velocity * v.sfzGain * 0.72f;
-            sampleL = s0 * gain * v.panLeft * 1.41421356f;
-            sampleR = s1 * gain * v.panRight * 1.41421356f;
+            sampleL = f0 * gain * v.panLeft * 1.41421356f;
+            sampleR = f1 * gain * v.panRight * 1.41421356f;
 
             const double rate = v.sfzRateBase * static_cast<double>(pitchBendRatio);
             v.samplePos += std::max(0.01, rate);
@@ -4143,7 +4281,8 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             activeKeyswitch = bank->swDefault;
             roundRobinCounter.fill(0u);
         }
-        pitchBendRangeSemitones = 2.0f;
+        bankBendRangeSemitones = (bank != nullptr && bank->bendRangeSemitones > 0.0f) ? bank->bendRangeSemitones : 2.0f;
+        pitchBendRangeSemitones = bankBendRangeSemitones;
         rpnMsb = 127;
         rpnLsb = 127;
         lastAudioSfzBank = bank;

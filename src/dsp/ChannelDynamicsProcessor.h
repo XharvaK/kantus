@@ -28,7 +28,10 @@ public:
         float releaseMs = 120.0f;
         float makeupDb = 0.0f;
 
-        bool limiterEnabled = true;
+        // K2 (report 58): off by default. Every Komites lane carried this brickwall at -1 dB
+        // behind a -5 dB lane trim, so 20 of 92 audit stems peaked at exactly -6.000 dBFS with
+        // their transients shaved. The master keeps its own safety limiter; a patch opts in.
+        bool limiterEnabled = false;
         float ceilingDb = -1.0f;
     };
 
@@ -137,7 +140,7 @@ private:
     std::atomic<float> releaseMs { 120.0f };
     std::atomic<float> makeupDb { 0.0f };
 
-    std::atomic<bool> limiterEnabled { true };
+    std::atomic<bool> limiterEnabled { false };
     std::atomic<float> ceilingDb { -1.0f };
 
     std::atomic<float> gainReductionDb { 0.0f };

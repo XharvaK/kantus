@@ -932,6 +932,147 @@ void runInstrumentSoundSelfTests(AudioSession& session,
                   std::abs(level127 - c.referencePeakDb) <= 0.1);
         }
     }
+
+    // K2: the SFZ opcodes the player now reads. ampeg_delay, ampeg_hold, ampeg_decay with
+    // ampeg_sustain, tune and transpose, offset, fil_type with cutoff, note_polyphony and bend_up.
+    // The tone is one second of 440 Hz at half scale, played at its key centre.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusK2_" + juce::Uuid().toString());
+        const auto plain = writeToneSfz(folder, "plain.sfz", "");
+        const auto delayed = writeToneSfz(folder, "delay.sfz", "ampeg_delay=0.1");
+        const auto decaying = writeToneSfz(folder, "decay.sfz", "ampeg_decay=0.05 ampeg_sustain=25");
+        const auto held = writeToneSfz(folder, "hold.sfz", "ampeg_hold=0.2 ampeg_decay=0.02 ampeg_sustain=0");
+        const auto transposed = writeToneSfz(folder, "transpose.sfz", "transpose=12");
+        const auto tuned = writeToneSfz(folder, "tune.sfz", "tune=1200");
+        const auto offsetSfz = writeToneSfz(folder, "offset.sfz", "offset=22050");
+        const auto lowPass = writeToneSfz(folder, "lpf.sfz", "cutoff=150");
+        const auto highPass = writeToneSfz(folder, "hpf.sfz", "fil_type=hpf_2p cutoff=150");
+        const auto polyphonyOne = writeToneSfz(folder, "polyphony.sfz", "note_polyphony=1");
+        const auto bendOctave = writeToneSfz(folder, "bend.sfz", "bend_up=1200");
+        const auto tuneOnCc = writeToneSfz(folder, "tune_oncc.sfz", "tune_oncc1=1200");
+        const auto modulatedCutoff = writeToneSfz(folder, "cutoff_mod.sfz", "cutoff=150 var02_cutoff=9000 var02_oncc90=1");
+
+        // Peak of a held note 60 between fromSec and toSec after its note-on, on a fresh instance.
+        const auto windowPeak = [&edit](const juce::File& sfz, double fromSec, double toSec) -> float {
+            TestInstrument inst(edit);
+            juce::AudioBuffer<float> buffer(2, kBlock);
+            if (!sfz.existsAsFile() || !inst.valid() || !inst->loadSfzFile(sfz))
+                return -1.0f;
+            const int fromBlock = static_cast<int>(fromSec * kSampleRate / kBlock);
+            const int toBlock = blocksFor(toSec);
+            float peak = 0.0f;
+            for (int b = 0; b < toBlock; ++b) {
+                if (b == 0)
+                    renderBlock(inst.get(), buffer, { noteOn(60, 100) });
+                else
+                    renderBlock(inst.get(), buffer);
+                if (b >= fromBlock)
+                    peak = std::max(peak, blockPeak(buffer));
+            }
+            return peak;
+        };
+
+        // Seconds a held note 60 sounds before its voice ends, or -1.
+        const auto lifetime = [&edit](const juce::File& sfz, const Messages& before = {}) -> double {
+            TestInstrument inst(edit);
+            juce::AudioBuffer<float> buffer(2, kBlock);
+            if (!sfz.existsAsFile() || !inst.valid() || !inst->loadSfzFile(sfz))
+                return -1.0;
+            auto first = before;
+            first.push_back(noteOn(60, 100));
+            renderBlock(inst.get(), buffer, first);
+            for (int b = 1; b < blocksFor(3.0); ++b) {
+                renderBlock(inst.get(), buffer);
+                if (inst->getActiveVoiceCount() == 0)
+                    return static_cast<double>(b + 1) * kBlock / kSampleRate;
+            }
+            return -1.0;
+        };
+
+        const float plainEarly = windowPeak(plain, 0.15, 0.3);
+        const float plainMid = windowPeak(plain, 0.5, 0.6);
+        const float plainHold = windowPeak(plain, 0.1, 0.18);
+
+        const float delayFirst = windowPeak(delayed, 0.0, 0.08);
+        const float delayLater = windowPeak(delayed, 0.15, 0.3);
+        check("SfzK2_AmpegDelayKeepsTheFirst80msSilent (peak " + juce::String(delayFirst, 4) + ")",
+              delayFirst == 0.0f);
+        check("SfzK2_AmpegDelaySoundsAfterTheDelay (peak " + juce::String(delayLater, 4) + ", plain "
+                  + juce::String(plainEarly, 4) + ")",
+              plainEarly > 0.0f && delayLater > 0.5f * plainEarly);
+
+        const double sustainDb = decibelsAgainst(windowPeak(decaying, 0.5, 0.6), plainMid);
+        check("SfzK2_AmpegSustain25SettlesNear-12dB (measured " + juce::String(sustainDb, 2) + " dB)",
+              std::abs(sustainDb + 12.04) <= 1.0);
+
+        const double holdDb = decibelsAgainst(windowPeak(held, 0.1, 0.18), plainHold);
+        const float holdAfter = windowPeak(held, 0.5, 0.6);
+        check("SfzK2_AmpegHoldKeepsFullLevelFor200ms (measured " + juce::String(holdDb, 2) + " dB)",
+              std::abs(holdDb) <= 1.0);
+        check("SfzK2_AmpegHoldThenSustain0IsSilentAfterwards (peak " + juce::String(holdAfter, 5) + ")",
+              holdAfter >= 0.0f && holdAfter < 0.01f * plainMid);
+
+        const double plainLife = lifetime(plain);
+        const double transposeLife = lifetime(transposed);
+        const double tuneLife = lifetime(tuned);
+        const double offsetLife = lifetime(offsetSfz);
+        check("SfzK2_PlainToneLastsAboutOneSecond (" + juce::String(plainLife, 3) + " s)",
+              plainLife >= 0.95 && plainLife <= 1.06);
+        check("SfzK2_Transpose12PlaysAnOctaveUp (" + juce::String(transposeLife, 3) + " s)",
+              transposeLife >= 0.45 && transposeLife <= 0.56);
+        check("SfzK2_Tune1200PlaysAnOctaveUp (" + juce::String(tuneLife, 3) + " s)",
+              tuneLife >= 0.45 && tuneLife <= 0.56);
+        check("SfzK2_OffsetHalfTheSampleStartsHalfwayIn (" + juce::String(offsetLife, 3) + " s)",
+              offsetLife >= 0.45 && offsetLife <= 0.56);
+
+        const double lowPassDb = decibelsAgainst(windowPeak(lowPass, 0.2, 0.4), windowPeak(plain, 0.2, 0.4));
+        const double highPassDb = decibelsAgainst(windowPeak(highPass, 0.2, 0.4), windowPeak(plain, 0.2, 0.4));
+        check("SfzK2_Cutoff150LowPassesA440HzToneBy12dBOrMore (measured " + juce::String(lowPassDb, 2) + " dB)",
+              lowPassDb <= -12.0 && lowPassDb > -60.0);
+        check("SfzK2_HighPass150KeepsA440HzToneWithin1dB (measured " + juce::String(highPassDb, 2) + " dB)",
+              std::abs(highPassDb) <= 1.0);
+        const double modulatedDb = decibelsAgainst(windowPeak(modulatedCutoff, 0.2, 0.4), windowPeak(plain, 0.2, 0.4));
+        check("SfzK2_CutoffWithModulationThePlayerCannotFollowIsBypassed (measured " + juce::String(modulatedDb, 2)
+                  + " dB)",
+              std::abs(modulatedDb) <= 0.5);
+
+        int polyVoices = -1;
+        int plainVoices = -1;
+        for (int pass = 0; pass < 2; ++pass) {
+            TestInstrument inst(edit);
+            juce::AudioBuffer<float> buffer(2, kBlock);
+            const auto& sfz = pass == 0 ? polyphonyOne : plain;
+            if (!sfz.existsAsFile() || !inst.valid() || !inst->loadSfzFile(sfz))
+                continue;
+            renderBlock(inst.get(), buffer, { noteOn(60, 100) });
+            for (int b = 0; b < blocksFor(0.05); ++b)
+                renderBlock(inst.get(), buffer);
+            renderBlock(inst.get(), buffer, { noteOn(60, 100) });
+            for (int b = 0; b < blocksFor(0.3); ++b)
+                renderBlock(inst.get(), buffer);
+            (pass == 0 ? polyVoices : plainVoices) = inst->getActiveVoiceCount();
+        }
+        check("SfzK2_NotePolyphony1LeavesOneVoiceAfterARepeatedNote (voices " + juce::String(polyVoices)
+                  + ", without the opcode " + juce::String(plainVoices) + ")",
+              polyVoices == 1);
+
+        const Messages fullBend { juce::MidiMessage::pitchWheel(1, 16383) };
+        const double bendOctaveLife = lifetime(bendOctave, fullBend);
+        const double bendPlainLife = lifetime(plain, fullBend);
+        check("SfzK2_BendUp1200MakesFullBendAnOctave (" + juce::String(bendOctaveLife, 3) + " s)",
+              bendOctaveLife >= 0.45 && bendOctaveLife <= 0.58);
+        check("SfzK2_WithoutBendUpFullBendIsTwoSemitones (" + juce::String(bendPlainLife, 3) + " s)",
+              bendPlainLife >= 0.85 && bendPlainLife <= 0.97);
+
+        const double tuneCcUp = lifetime(tuneOnCc, { juce::MidiMessage::controllerEvent(1, 1, 127) });
+        const double tuneCcRest = lifetime(tuneOnCc);
+        check("SfzK2_TuneOncc1At127PlaysAnOctaveUp (" + juce::String(tuneCcUp, 3) + " s, at 0 "
+                  + juce::String(tuneCcRest, 3) + " s)",
+              tuneCcUp >= 0.45 && tuneCcUp <= 0.56 && tuneCcRest >= 0.95 && tuneCcRest <= 1.06);
+
+        folder.deleteRecursively();
+    }
 }
 
 } // namespace kantus::tests
