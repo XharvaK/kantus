@@ -6,6 +6,7 @@
 #include "engine/DrummerGenerator.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/SessionPlayerPatch.h"
+#include "engine/UserSettingsStore.h"
 #include "ui/NoteNames.h"
 #include "ui/TextFit.h"
 
@@ -27,6 +28,30 @@ int px(float value) noexcept
 juce::var makeObject()
 {
     return juce::var(new juce::DynamicObject());
+}
+
+/** UX: Feel in a drummer's words. Positive pushes ahead of the beat, negative pulls behind it. */
+juce::String feelText(double v)
+{
+    const int percent = juce::roundToInt(std::abs(v) * 100.0);
+    if (percent == 0)
+        return "On beat";
+    return juce::String(v > 0.0 ? "Push " : "Pull ") + juce::String(percent) + "%";
+}
+
+/** K1: Keep Settings when Changing Style, one preference for every player, on by default
+    (report 58: auditioning styles should not lose the knobs). Saved in kantus-settings.xml. */
+bool keepSettingsOnStyleChangePref()
+{
+    if (auto prefs = kantus::UserSettingsStore::readChildCopy(kantus::UserSettingsStore::getDefaultFile(), "KOMITES_PREFS"))
+        return prefs->getBoolAttribute("keepSettingsOnStyleChange", true);
+    return true;
+}
+
+void setKeepSettingsOnStyleChangePref(bool keep)
+{
+    kantus::UserSettingsStore::updateChild(kantus::UserSettingsStore::getDefaultFile(), "KOMITES_PREFS",
+                                           [keep](juce::XmlElement& e) { e.setAttribute("keepSettingsOnStyleChange", keep); });
 }
 
 juce::var makeParams(const juce::String& key, const juce::var& value, bool keepSettings)
@@ -214,6 +239,13 @@ struct SessionPlayerEditorView::Control {
             const int note = juce::roundToInt(value);
             return noteNames ? note_names::forMidiNote(note) : juce::String(note);
         }
+        // UX: 0 to 1 amounts read as percentages, Feel as push or pull, not "0.35".
+        if (key == "feel")
+            return feelText(value);
+        if (slider != nullptr && slider->getMinimum() == 0.0 && slider->getMaximum() == 1.0)
+            return juce::String(juce::roundToInt(value * 100.0)) + "%";
+        if (slider != nullptr && slider->getMinimum() == -1.0 && slider->getMaximum() == 1.0)
+            return juce::String(value > 0.005 ? "+" : "") + juce::String(juce::roundToInt(value * 100.0)) + "%";
         return juce::String(value, 2);
     }
 
@@ -226,8 +258,11 @@ struct SessionPlayerEditorView::Control {
 
 //==============================================================================
 /** Interactive Complexity x Intensity XY pad with clean corner labels that never hit gridlines. */
-class SessionPlayerEditorView::PadComponent final : public juce::Component {
+class SessionPlayerEditorView::PadComponent final : public juce::Component, public juce::TooltipClient {
 public:
+    /** UX: the values live in the tooltip and in a chip while dragging, not across the gridlines. */
+    juce::String getTooltip() override { return readoutText(); }
+
     PadComponent(NormaLookAndFeel& lookAndFeel, std::function<void(double, double)> onCommitCallback)
         : laf(lookAndFeel), onCommit(std::move(onCommitCallback))
     {
@@ -280,10 +315,21 @@ public:
             g.drawLine(plot.getX(), y, plot.getRight(), y, 1.0f);
         }
 
+        // Each axis word sits on a knockout in the pad colour, so no gridline runs through it.
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        for (const auto& label : axisLabels())
+        for (const auto& label : axisLabels()) {
+            // A label in the top or bottom row knocks out to the plot edge, so no gridline stub
+            // shows between the word and the border.
+            auto knockout = label.bounds.expanded(norma::core::space::s2 * 0.5f, 1.0f);
+            if (knockout.getY() - plot.getY() <= norma::core::space::s4 + 1.0f)
+                knockout.setTop(plot.getY());
+            if (plot.getBottom() - knockout.getBottom() <= norma::core::space::s4 + 1.0f)
+                knockout.setBottom(plot.getBottom());
+            g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+            g.fillRect(knockout);
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
             g.drawText(label.text, label.bounds, juce::Justification::centredLeft, false);
+        }
 
         const float puckX = plot.getX() + static_cast<float>(complexity) * plot.getWidth();
         const float puckY = plot.getBottom() - static_cast<float>(intensity) * plot.getHeight();
@@ -294,6 +340,31 @@ public:
         g.fillEllipse(puckX - radius, puckY - radius, radius * 2.0f, radius * 2.0f);
         g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
         g.drawEllipse(puckX - radius, puckY - radius, radius * 2.0f, radius * 2.0f, norma::core::border::width);
+
+        if (dragging) {
+            // The live values while dragging, in a chip at the edge away from the puck.
+            const auto font = laf.makeFont(norma::core::text::meta);
+            const auto lines = juce::StringArray { "Complexity " + percentText(complexity),
+                                                   "Intensity " + percentText(intensity) };
+            const float lineHeight = norma::core::text::meta.lineHeight;
+            const float pad = norma::core::space::s4;
+            const float chipW = juce::jmax(text_fit::widthOf(font, lines[0]), text_fit::widthOf(font, lines[1]))
+                                + pad * 2.0f + 1.0f;
+            const float chipH = lineHeight * 2.0f + pad * 2.0f;
+            const bool puckLow = intensity < 0.5;
+            juce::Rectangle<float> chip(plot.getCentreX() - chipW * 0.5f,
+                                        puckLow ? plot.getY() + pad : plot.getBottom() - pad - chipH, chipW, chipH);
+            chip = chip.constrainedWithin(bounds.reduced(norma::core::border::width));
+            g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+            g.fillRoundedRectangle(chip, norma::core::radius::sm);
+            g.setColour(NormaLookAndFeel::colour(t.line_edge));
+            g.drawRoundedRectangle(chip, norma::core::radius::sm, norma::core::border::width);
+            g.setFont(font);
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.drawText(lines[0], chip.reduced(pad).removeFromTop(lineHeight), juce::Justification::centredLeft, false);
+            g.drawText(lines[1], chip.reduced(pad).withTrimmedTop(lineHeight).removeFromTop(lineHeight),
+                       juce::Justification::centredLeft, false);
+        }
 
         if (hasKeyboardFocus(false)) {
             g.setColour(NormaLookAndFeel::colour(t.line_ring));
@@ -306,6 +377,7 @@ public:
         if (!isEnabled())
             return;
         grabKeyboardFocus();
+        dragging = true;
         setFromPosition(event.position);
     }
 
@@ -317,6 +389,8 @@ public:
 
     void mouseUp(const juce::MouseEvent&) override
     {
+        dragging = false;
+        repaint();
         if (isEnabled() && onCommit)
             onCommit(complexity, intensity);
     }
@@ -367,17 +441,11 @@ private:
         const juce::String soft("Soft");
         const juce::String simple("Simple");
         const juce::String complex("Complex");
-        const juce::String complexityText("Cx " + juce::String(complexity, 2));
-        const juce::String intensityText("In " + juce::String(intensity, 2));
 
         const float loudWidth = text_fit::widthOf(font, loud) + 1.0f;
         const float softWidth = text_fit::widthOf(font, soft) + 1.0f;
         const float simpleWidth = text_fit::widthOf(font, simple) + 1.0f;
         const float complexWidth = text_fit::widthOf(font, complex) + 1.0f;
-        const float readoutsWidth = juce::jmax(text_fit::widthOf(font, complexityText),
-                                               text_fit::widthOf(font, intensityText)) + 1.0f;
-
-        const bool compact = plot.getWidth() < loudWidth + gap + readoutsWidth + edge * 2.0f;
 
         const auto addLabel = [&labels, lineHeight](const juce::String& text, float x, float y, float width) {
             labels.push_back({ text, { x, y, width, lineHeight } });
@@ -386,18 +454,15 @@ private:
         if (plot.getWidth() >= loudWidth + edge * 2.0f)
             addLabel(loud, plot.getX() + edge, plot.getY() + edge, loudWidth);
 
-        if (plot.getWidth() >= readoutsWidth + edge * 2.0f) {
-            const float x = plot.getRight() - edge - readoutsWidth;
-            const float y = compact ? plot.getY() + edge + lineHeight + gap : plot.getY() + edge;
-            addLabel(complexityText, x, y, readoutsWidth);
-            if (!compact || plot.getHeight() >= lineHeight * 4.0f)
-                addLabel(intensityText, x, y + lineHeight, readoutsWidth);
-        }
-
         // Keep "Soft" tucked safely in bottom-left just above "Simple", never crossing the 75% gridline.
-        if (!compact && plot.getHeight() >= lineHeight * 4.0f + edge * 2.0f) {
+        if (plot.getHeight() >= lineHeight * 4.0f + edge * 2.0f) {
             const float simpleY = plot.getBottom() - edge - lineHeight;
-            const float softY = simpleY - lineHeight - gap;
+            // "Soft" sits between the 50% and 75% lines when stacking it on "Simple" would put it
+            // across the 75% line.
+            const float line75 = plot.getY() + 0.75f * plot.getHeight();
+            float softY = simpleY - lineHeight - gap;
+            if (softY < line75 + 1.0f && softY + lineHeight > line75 - 1.0f)
+                softY = line75 - gap - lineHeight;
             const float cxRight = plot.getX() + edge + juce::jmax(simpleWidth, softWidth);
             if (cxRight + gap <= plot.getRight() - edge - complexWidth) {
                 addLabel(soft, plot.getX() + edge, softY, softWidth);
@@ -425,10 +490,21 @@ private:
         repaint();
     }
 
+    static juce::String percentText(double value)
+    {
+        return juce::String(juce::roundToInt(value * 100.0)) + "%";
+    }
+
+    juce::String readoutText() const
+    {
+        return "Complexity " + percentText(complexity) + ", Intensity " + percentText(intensity);
+    }
+
     NormaLookAndFeel& laf;
     std::function<void(double, double)> onCommit;
     double complexity = 0.5;
     double intensity = 0.5;
+    bool dragging = false;
 };
 
 //==============================================================================
@@ -1238,6 +1314,9 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addChoice(tempoMode, "Double Time", juce::var("double"));
 
         addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+        // K1: the drummer's Lock. How strongly kick and snare lean toward the followed part;
+        // the style's own pattern always stays underneath.
+        addControl(Kind::slider, "followStrength", "Follow Lock", 0.0, 1.0, false);
     } else if (playerType == "bass") {
         detailsSection = "Performance";
         addControl(Kind::slider, "melody", "Melody", 0.0, 1.0, false);
@@ -1903,11 +1982,14 @@ void SessionPlayerEditorView::buildMainControls()
         setupMainKnob(mainKnobs[3], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
 
         const std::pair<const char*, const char*> vChoices[] {
-            { "Auto", "auto" }, { "Root", "root" }, { "Root+8va", "rootOctave" },
-            { "Root+5th", "rootFifth" }, { "Shell", "shell" }, { "8ths", "steady8ths" }, { "Off", "off" }
+            { "Auto", "auto" }, { "Root", "root" }, { "Root + Octave", "rootOctave" },
+            { "Root + Fifth", "rootFifth" }, { "Shell", "shell" }, { "Steady Eighths", "steady8ths" }, { "Off", "off" }
         };
         for (int i = 0; i < 7; ++i)
             keysVoicingBox.addItem(vChoices[i].first, i + 1);
+        // UX: the combo had no name (report 57). Say what it sets, in the tooltip and to screen readers.
+        keysVoicingBox.setTitle("Left Hand Voicing");
+        keysVoicingBox.setTooltip("Left Hand Voicing: what the left hand plays under the chords");
         keysVoicingBox.onChange = [this] {
             if (updatingTopControls)
                 return;
@@ -1975,6 +2057,8 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
             return juce::String(v, 2);
         if (integer)
             return juce::String(juce::roundToInt(v));
+        if (key == "feel")
+            return feelText(v);
         if (signedVal)
             return (v > 0.005 ? "+" : "") + juce::String(juce::roundToInt(v * 100.0)) + "%";
         return juce::String(juce::roundToInt(v * 100.0)) + "%";
@@ -2366,7 +2450,8 @@ void SessionPlayerEditorView::pushControl(const Control& control, const juce::va
 
 void SessionPlayerEditorView::pushStyle(const juce::String& styleId)
 {
-    applyParams(makeParams("style", juce::var(styleId), false));
+    const bool keep = keepSettingsForTest >= 0 ? keepSettingsForTest == 1 : keepSettingsOnStyleChangePref();
+    applyParams(makeParams("style", juce::var(styleId), keep));
 }
 
 void SessionPlayerEditorView::pushXY(double complexity, double intensity)
@@ -2771,6 +2856,7 @@ void SessionPlayerEditorView::rebuildStyleBoxItems(const juce::String& genreFilt
 {
     updatingTopControls = true;
     styleBox.clear(juce::dontSendNotification);
+    lastStyleGenreFilter = genreFilter;
 
     const bool all = genreFilter.isEmpty() || genreFilter == "All Genres";
     const bool onlyBuiltin = genreFilter == "Built-in";
@@ -2812,6 +2898,20 @@ void SessionPlayerEditorView::rebuildStyleBoxItems(const juce::String& genreFilt
                 if (subMenu.getNumItems() > 0)
                     rootMenu->addSubMenu(gName + " (" + juce::String(subMenu.getNumItems()) + ")", subMenu);
         }
+    }
+
+    // K1: the Keep Settings choice sits where styles are chosen, as in Logic's library. Its
+    // item has no ID, so picking it runs the action and leaves the selected style alone.
+    if (auto* rootMenu = styleBox.getRootMenu()) {
+        rootMenu->addSeparator();
+        juce::Component::SafePointer<SessionPlayerEditorView> safe(this);
+        rootMenu->addItem(juce::PopupMenu::Item("Keep Settings when Changing Style")
+                              .setTicked(keepSettingsOnStyleChangePref())
+                              .setAction([safe] {
+                                  setKeepSettingsOnStyleChangePref(! keepSettingsOnStyleChangePref());
+                                  if (safe != nullptr)
+                                      safe->rebuildStyleBoxItems(safe->lastStyleGenreFilter);
+                              }));
     }
 
     int selIdx = -1;
@@ -2916,7 +3016,11 @@ void SessionPlayerEditorView::refreshFromClip()
 
     updatingTopControls = true;
     const auto recipe = PlayerController::getRecipe(*clip);
-    titleFullText = playerDisplayName + ": " + clip->getName();
+    // UX: "Drummer: Drummer" said the player twice and truncated early; a region named after
+    // its player shows only its name.
+    titleFullText = clip->getName().startsWithIgnoreCase(playerDisplayName)
+                        ? clip->getName()
+                        : playerDisplayName + ": " + clip->getName();
     updateTitleText();
     whyFullText = propertyOf(PlayerController::explain(*clip), "text").toString();
     updateWhyText();
@@ -2929,12 +3033,19 @@ void SessionPlayerEditorView::refreshFromClip()
                 name = track->getName();
 
             const double strength = static_cast<double>(propertyOf(recipe, "followStrength"));
-            const double alignment = static_cast<double>(
-                propertyOf(PlayerController::inspect(*clip), "followAlignment"));
+            const auto role = propertyOf(PlayerController::inspect(*clip), "followRole").toString();
 
-            followStatusFullText = "Following " + name + ", lock "
-                                   + juce::String(juce::roundToInt(strength * 100.0)) + "%, alignment "
-                                   + juce::String(juce::roundToInt(alignment * 100.0)) + "%";
+            // K1: plain words. Say what is followed and how firmly, not a match percentage.
+            const bool drummer = playerType == "drummer";
+            juce::String what = "its rhythm";
+            if (role == "bass line")          what = drummer ? "kick follows its bass line" : "its bass line";
+            else if (role == "chord changes") what = drummer ? "kick marks its chord changes" : "its chord changes";
+            else if (role == "melody")        what = drummer ? "kick marks its phrase starts" : "its phrase starts";
+            else if (role == "drum part")     what = drummer ? "kick and snare lean on its drums" : "its kick and snare";
+            else if (role == "audio hits")    what = "its audio hits";
+            else if (role == "nothing")       what = "no notes under this region yet";
+            followStatusFullText = "Following " + name + ": " + what + ", lock "
+                                   + juce::String(juce::roundToInt(strength * 100.0)) + "%";
         }
         updateFollowStatus();
     }
@@ -3074,6 +3185,8 @@ void SessionPlayerEditorView::syncMainControls(const juce::var& recipe)
                 slot.valueLabel.setText(juce::String(num, 2), juce::dontSendNotification);
             else if (slot.isInteger)
                 slot.valueLabel.setText(juce::String(juce::roundToInt(num)), juce::dontSendNotification);
+            else if (slot.key == "feel")
+                slot.valueLabel.setText(feelText(num), juce::dontSendNotification);
             else if (slot.isSigned)
                 slot.valueLabel.setText((num > 0.005 ? "+" : "") + juce::String(juce::roundToInt(num * 100.0)) + "%", juce::dontSendNotification);
             else

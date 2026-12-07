@@ -1042,6 +1042,12 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                         && std::abs(static_cast<double>(property(mixer.readback, "sendDb")) + 6.0) < 0.01;
 
         check("Phase2_2B_MixerExpanded", ok);
+
+        // The track was soloed, armed and set to monitor; a solo left on it silences every other track
+        // in later renders (it made S1b render silence in the full run). Remove it.
+        auto deleteTrackArgs = makeObject();
+        setProp(deleteTrackArgs, "trackId", trackId);
+        service.execute("track.delete", deleteTrackArgs, {}, std::nullopt, false, true);
     }
 
     // 2B. Plugin catalog, insertion, parameter readback and lifecycle.

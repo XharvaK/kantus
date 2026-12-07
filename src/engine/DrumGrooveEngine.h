@@ -23,6 +23,7 @@ struct DrumGrooveChoice
     std::vector<int> phraseIndices;
     std::vector<int> fillIndices;
     int inContextFillsUsed = 0;   // N8: fills harvested from the chosen performance's own bars
+    double pocketCentreMs = 0.0;  // K1: the take's own pocket, removed so the groove sits on the grid
     juce::var figures;            // N4b: the templates this region stated, for the cross-region memory (not in toVar)
     juce::var toVar() const;
 };
@@ -30,6 +31,7 @@ struct DrumGrooveChoice
 struct DrumGrooveOptions
 {
     int drummer = 0;              // 0 auto, 1..10 pins a persona
+    bool centrePocket = true;     // K1: subtract the chosen take's median kick/snare offset
 };
 
 /**

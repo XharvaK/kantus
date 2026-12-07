@@ -32,6 +32,7 @@ public:
         double feel = 0.0;
         double humanize = 0.5;
         const te::MidiClip* self = nullptr; // excluded from follow and band scans
+        juce::String style;                 // K1: picks the default progression family
     };
 
     BandContextBuilder() = delete;
@@ -42,10 +43,12 @@ public:
     /** Every beat here is a quarter beat from the edit start, the BandContext unit (see PlayerBeatMap.h).
         Hits of every MIDI clip on a track inside [startBeat, endBeat), region relative,
         classified by drum piece when the clip is a Drummer region or the notes look
-        like drums, else by register. Offsets are measured from the swung grid. */
+        like drums, else by role (bass line, chord part or melody, K1). Offsets are measured
+        from the swung grid. roleOut, when given, receives the role of the first clip read. */
     static std::vector<RhythmOnset> rhythmFromTrack (const te::Edit& edit, te::EditItemID trackId,
                                                      double startBeat, double endBeat,
-                                                     const BandContext& frame, const te::MidiClip* exclude);
+                                                     const BandContext& frame, const te::MidiClip* exclude,
+                                                     FollowRole* roleOut = nullptr);
 
     /** The KANTUS_BAND_BRAIN node, created (with a fresh band seed) when asked. */
     static juce::ValueTree bandBrain (te::Edit& edit, bool createIfMissing, juce::UndoManager* um);

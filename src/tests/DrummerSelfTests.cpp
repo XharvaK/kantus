@@ -742,10 +742,13 @@ void checkSp3FollowBlending (const CheckFn& check)
     const auto half = ratesAt (0.5);
     const auto full = ratesAt (1.0);
 
-    check ("SP3_1 follow blend share of off-downbeat kicks on followed onsets rises 0.0 to 0.5 to 1.0 ("
+    // K1 (report 58 Q4): Lock blends the followed kicks into the style's own pattern instead of
+    // clearing it, so at 1.0 the style keeps some kicks of its own (the share stays under 1).
+    check ("SP3_1 follow blend share of off-downbeat kicks on followed onsets rises 0.0 to 0.5 to 1.0 and "
+           "Lock blends ("
                + juce::String (none.share, 2) + ", " + juce::String (half.share, 2) + ", "
                + juce::String (full.share, 2) + ")",
-           none.share < half.share && half.share < full.share && full.share >= 0.9);
+           none.share < half.share && half.share < full.share && full.share >= 0.6 && full.share < 1.0);
 
     check ("SP3_1 follow at 1.0 gives every followed onset a kick (coverage "
                + juce::String (full.coverage, 3) + " of 24 per seed set)",

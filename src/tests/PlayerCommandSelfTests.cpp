@@ -891,8 +891,10 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // N7B: the drum plan changes this region. It had 29 notes and pitch sum 1186 before N7B, and now has
             // one note fewer with the pitch sum 59 lower.
             { "drummer", "turkishpop", 991, 28, 1127 },
-            { "bass", "turkishPop", 993, 8, 268 },
-            { "keys", "turkishPop", 995, 32, 1864 },
+            // K1 (on purpose): with no chords these regions play the default progression, not the
+            // tonic. Bass was 8 notes, pitch sum 268; keys 32 notes, pitch sum 1864.
+            { "bass", "turkishPop", 993, 8, 271 },
+            { "keys", "turkishPop", 995, 32, 2036 },
         };
 
         // N2: the keys region is the last one in this edit, so it would end the song and take the ending
@@ -902,6 +904,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
 
         // Written from the last region back, so each region has its follower when it is generated.
         bool allStillGenerate = true;
+        juce::String actuals;
         for (auto it = cases.rbegin(); it != cases.rend(); ++it) {
             const auto& turkish = *it;
             const auto params = objectOf({ { "style", turkish.style }, { "seed", 7 } });
@@ -920,10 +923,11 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
 
             allStillGenerate = allStillGenerate && valid && noteCount == turkish.notes
                                && pitchSum == turkish.pitchSum;
+            actuals << " " << turkish.type << " " << noteCount << "/" << pitchSum;
         }
 
         BandContextBuilder::setBandSeed(edit, previousBandSeed);
-        check("Players_TurkishStylesLoadAndGenerateUnchanged", allStillGenerate);
+        check("Players_TurkishStylesLoadAndGenerateUnchanged (actual" + actuals + ")", allStillGenerate);
     }
 
     // 14. A Drummer on a drum machine kit writes to the kit's conductor with the kit's pad notes,
@@ -1242,10 +1246,12 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "drummer", "ukgarage", 205, "2a078f1280ec3504" },
             // N3 (phrase plan, on purpose): see the rock and funk rows above.
             { "drummer", "drumandbass", 206, "54bd3f112db3c400" },
-            { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
-            { "bass", "motownSoul", 104, "28099aeeff95a002" },
-            { "keys", "blockChords", 105, "1b10be508d27be2a" },
-            { "keys", "rhodesGroove", 106, "687441186116c285" },
+            // K1 (on purpose): an edit with no chords now plays the style's 8-bar default
+            // progression instead of holding the tonic, so the bass and keys hashes moved.
+            { "bass", "rockFinger", 103, "b68c1c420718ba08" },
+            { "bass", "motownSoul", 104, "9cdb5a23ca8a33ab" },
+            { "keys", "blockChords", 105, "aff1fd85cee1fbcd" },
+            { "keys", "rhodesGroove", 106, "12d0ab483747d432" },
         };
 
         for (const auto& golden : cases) {

@@ -299,11 +299,12 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
         return { 0, 4, 7, 11, 14, 21 };
 
     const auto lower = suffix.toLowerCase();
+    // K1: brackets only group alterations, so "m7(b5)" reads as "m7b5" and "7(b9)" as "7b9".
+    const auto normalized = lower.removeCharacters ("()");
 
-    auto begins = [&lower] (const char* text) { return lower.startsWith (text); };
+    auto begins = [&normalized] (const char* text) { return normalized.startsWith (text); };
 
     // Minor major seventh family.
-    const auto normalized = lower.removeCharacters ("()");
 
     if (normalized.startsWith ("mmaj9") || normalized.startsWith ("minmaj9"))
         return { 0, 3, 7, 11, 14 };
@@ -323,6 +324,22 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
     // Half-diminished before minor7 so min7b5 is never stripped to min7.
     if (begins ("min7b5") || begins ("min7-5") || begins ("m7b5") || begins ("m7-5") || begins ("halfdim"))
         return { 0, 3, 6, 10 };
+
+    // K1: chords the parser used to read as plain major or as the wrong seventh.
+    if (suffix == juce::String::fromUTF8 ("\xC2\xB0"))                       // a lone degree sign is diminished
+        return { 0, 3, 6 };
+    if (begins ("aug7") || begins ("+7") || begins ("7#5") || begins ("7+5") || begins ("7aug"))
+        return { 0, 4, 8, 10 };
+    if (begins ("7b5") || begins ("7-5"))
+        return { 0, 4, 6, 10 };
+    if (begins ("13sus"))                                                      // sus chords drop the third
+        return { 0, 5, 7, 10, 14, 21 };
+    if (begins ("11sus"))
+        return { 0, 5, 7, 10, 14 };
+    if (begins ("9sus"))
+        return { 0, 5, 7, 10, 14 };
+    if (begins ("7sus"))
+        return { 0, 5, 7, 10 };
 
     // Minor family, longest first so min7 is not a plain minor triad.
     if (begins ("min13"))

@@ -379,6 +379,33 @@ int closedHatRestOpenness (const GrooveLibrary& library, int performance)
     return values[values.size() / 2];
 }
 
+/** K1: the take's pocket, the median offset of its kicks and snares from the grid in ms.
+    A take that sits early or late as a whole is a property of that session, not of the
+    style, so the renderer subtracts it and keeps only the push and pull around it. Feel
+    then moves the groove on purpose. Clamped so a wrongly gridded take cannot shift far. */
+double takePocketMs (const GrooveLibrary& library, int performance, bool swungGrid)
+{
+    const auto& perf = library.performances()[static_cast<size_t> (performance)];
+    std::vector<double> offsets;
+
+    for (int index : playablePhrases (library, performance))
+    {
+        const auto& phrase = library.phrases()[static_cast<std::size_t> (index)];
+        const GrooveEvent* events = library.phraseEvents (phrase);
+
+        for (int e = 0; events != nullptr && e < phrase.eventCount; ++e)
+            if (events[e].piece == GroovePiece::kick || events[e].piece == GroovePiece::snare)
+                offsets.push_back (gridFor (events[e].tick, swungGrid, perf.bpm).offsetMs);
+    }
+
+    if (offsets.size() < 8)
+        return 0.0;
+
+    const auto mid = offsets.begin() + static_cast<std::ptrdiff_t> (offsets.size() / 2);
+    std::nth_element (offsets.begin(), mid, offsets.end());
+    return juce::jlimit (-25.0, 25.0, *mid);
+}
+
 /** Mean position of the off-eighth onsets of a performance's playable phrases, as a
     fraction of the beat: 0.5 for even eighths, about two thirds for a triplet feel.
     Falls back to even eighths when the phrases hold no off-eighth. */
@@ -828,6 +855,7 @@ public:
     double realBpm = 120.0;
     double humanScale = 1.0;
     double feelMs = 0.0;
+    double pocketCentreMs = 0.0;          // K1: the chosen take's median kick/snare offset
     double feel = 0.0;
     double complexity = 0.5;
     double intensity = 0.5;
@@ -1873,7 +1901,7 @@ public:
             hit.bar = bar;
             hit.tick = event.tick;
             hit.grid = grid;
-            hit.beat = placeBeat (grid, point.offsetMs, chunkSwingRatio, isSnarePiece (piece));
+            hit.beat = placeBeat (grid, point.offsetMs, chunkSwingRatio, isSnarePiece (piece), true);
             hit.velocity = velocity;
             hit.openness = openness;
             hits.push_back (hit);
@@ -2305,8 +2333,11 @@ public:
         {
             const double inBar = onset->gridBeat - std::floor (onset->gridBeat / kBarBeats) * kBarBeats;
             const int slotInBar = ((static_cast<int> (std::llround (inBar * 4.0)) % 16) + 16) % 16;
-            const bool strong = slotInBar == 0 || slotInBar == 4 || slotInBar == 8 || slotInBar == 12
-                                || std::abs (inBar - 1.5) < 0.02 || std::abs (inBar - 3.5) < 0.02;
+            // K1: kicks are added only on the bar's strong beats (1 and 3; the corpus is 4/4)
+            // and on firm anticipations of them. Beats 2 and 4 belong to the snare.
+            const bool anticipation = (std::abs (inBar - 1.5) < 0.02 || std::abs (inBar - 3.5) < 0.02)
+                                      && onset->kick >= 0.7f;
+            const bool strong = slotInBar == 0 || slotInBar == 8 || anticipation;
 
             if (! strong)
                 continue;
@@ -2979,10 +3010,15 @@ private:
 
     /** Timing transform shared by grooves, fills and landings. sourceRatio is the
         off-eighth position the source performance was played at. */
-    double placeBeat (double gridBeat, double offsetMs, double sourceRatio, bool snare) const
+    double placeBeat (double gridBeat, double offsetMs, double sourceRatio, bool snare,
+                      bool fromChosenTake = false) const
     {
         const double base = warpSwing (gridBeat, sourceRatio);
-        const double ms = offsetMs * humanScale - feelMs - (snare ? feel * 3.0 : 0.0);
+        // K1: centre the chosen take's pocket on the grid before humanize and feel shape it.
+        // Only offsets recorded in that take move; hits the renderer places itself (offset 0:
+        // crashes, landings, conformed kicks) and fills from other takes are already on the grid.
+        const double recorded = fromChosenTake ? offsetMs - pocketCentreMs : offsetMs;
+        const double ms = recorded * humanScale - feelMs - (snare ? feel * 3.0 : 0.0);
         return juce::jmax (0.0, base + players::msToBeats (ms, realBpm));
     }
 
@@ -3018,8 +3054,18 @@ private:
 
     int performedVelocity (int raw, double mean, double ix) const    {
         const double shaped = mean + (raw - mean) * (0.7 + 0.6 * dynamics);
-        return static_cast<int> (std::lround (shaped))
-             + static_cast<int> (std::lround ((ix - velRank) * 30.0));
+        return softKnee (static_cast<int> (std::lround (shaped))
+                         + static_cast<int> (std::lround ((ix - velRank) * 30.0)));
+    }
+
+    /** K1: a soft knee above 112 keeps the top of the range for accents, landings and crashes.
+        With the pocket centred, the N7A check saw half the chorus backbeats of some takes
+        pinned at 127 (the old early timing had hidden them from it). 127 becomes 118, and
+        only a value past 149 still reaches 127. */
+    static int softKnee (int velocity) noexcept
+    {
+        constexpr int knee = 112;
+        return velocity <= knee ? velocity : knee + static_cast<int> (std::lround ((velocity - knee) * 0.4));
     }
 
     /** N8: harvest in-context fill bars directly from the chosen performance's phrases at run time.
@@ -3706,7 +3752,7 @@ private:
             hit.bar = bar;
             hit.tick = event.tick;
             hit.grid = barStart + static_cast<double> (point.tick) / kTicksPerBeat;
-            hit.beat = placeBeat (hit.grid, point.offsetMs, sourceSwingRatio, isSnarePiece (event.piece));
+            hit.beat = placeBeat (hit.grid, point.offsetMs, sourceSwingRatio, isSnarePiece (event.piece), true);
             const int baseVel = performedVelocity (event.velocity, h.meanVelocity, ixAt (bar)) + velBoost;
             hit.velocity = juce::jlimit (1, preCeiling, baseVel);
             hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
@@ -3899,6 +3945,7 @@ juce::var DrumGrooveChoice::toVar() const
     object->setProperty ("performanceIndex", performanceIndex);
     object->setProperty ("sourceId", sourceId);
     object->setProperty ("sourceBpm", sourceBpm);
+    object->setProperty ("pocketCentreMs", pocketCentreMs);
 
     juce::Array<juce::var> phrases;
 
@@ -4036,6 +4083,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.sourceSwingRatio = measuredSwingRatio (library, pick.performance);
     renderer.ballad = lowerTrimmed (request.style) == "ballad";
     renderer.swungGrid = renderer.sourceSwingRatio >= kSwungSwingRatio;
+    renderer.pocketCentreMs = options.centrePocket ? takePocketMs (library, pick.performance, renderer.swungGrid) : 0.0;
     renderer.drummer = perf.drummer;
     renderer.performanceIndex = pick.performance;
     renderer.performanceBpm = perf.bpm;
@@ -4079,6 +4127,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     result.phraseIndices = renderer.usedPhrases;
     result.fillIndices = renderer.fillsUsed;
     result.inContextFillsUsed = renderer.inContextFillsUsed;
+    result.pocketCentreMs = renderer.pocketCentreMs;
 
     return notes;
 }

@@ -10,6 +10,7 @@
 #include "engine/PlayerBeatMap.h"
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 #include <limits>
 
@@ -64,6 +65,58 @@ ChordSpan spanFromSymbol (const juce::String& symbol, double start, double end)
         span.intervals.insert (span.intervals.begin(), 0);
 
     return span;
+}
+
+/** K1: one chord per bar for a region with no chords anywhere, chosen by style family and
+    mode, so the band moves instead of holding the key's tonic for the whole region. The
+    progression runs on the song's absolute bar, so neighbouring regions continue it. */
+struct DefaultChord { int degree; const char* quality; };
+
+const std::vector<DefaultChord>& defaultProgressionFor (const juce::String& style, bool minor)
+{
+    static const std::vector<DefaultChord> popMajor   { {0,""},{7,""},{9,"m"},{5,""},{0,""},{7,""},{5,""},{7,""} };
+    static const std::vector<DefaultChord> popMinor   { {0,"m"},{8,""},{3,""},{10,""},{0,"m"},{8,""},{5,"m"},{7,""} };
+    static const std::vector<DefaultChord> rockMajor  { {0,""},{10,""},{5,""},{0,""},{0,""},{10,""},{5,""},{7,""} };
+    static const std::vector<DefaultChord> rockMinor  { {0,"m"},{10,""},{8,""},{10,""},{0,"m"},{10,""},{8,""},{7,""} };
+    static const std::vector<DefaultChord> jazzMajor  { {2,"m7"},{7,"7"},{0,"maj7"},{9,"7"},{2,"m7"},{7,"7"},{0,"maj7"},{0,"maj7"} };
+    static const std::vector<DefaultChord> jazzMinor  { {2,"m7b5"},{7,"7"},{0,"m7"},{0,"m7"},{2,"m7b5"},{7,"7"},{0,"m7"},{8,"7"} };
+    static const std::vector<DefaultChord> funkMajor  { {0,"7"},{0,"7"},{5,"7"},{0,"7"},{0,"7"},{0,"7"},{5,"7"},{7,"7"} };
+    static const std::vector<DefaultChord> funkMinor  { {0,"m7"},{0,"m7"},{5,"7"},{0,"m7"},{0,"m7"},{0,"m7"},{5,"7"},{7,"7"} };
+    static const std::vector<DefaultChord> bluesMajor { {0,"7"},{5,"7"},{0,"7"},{0,"7"},{5,"7"},{5,"7"},{0,"7"},{7,"7"} };
+
+    const auto s = style.toLowerCase();
+    const auto has = [&s] (std::initializer_list<const char*> words)
+    {
+        for (const auto* w : words)
+            if (s.contains (w))
+                return true;
+        return false;
+    };
+
+    if (has ({ "jazz", "swing", "bossa", "bebop", "lounge" }))   return minor ? jazzMinor : jazzMajor;
+    if (has ({ "blues", "shuffle" }))                            return minor ? funkMinor : bluesMajor;
+    if (has ({ "funk", "soul", "disco", "motown", "rnb" }))      return minor ? funkMinor : funkMajor;
+    if (has ({ "rock", "punk", "metal", "grunge", "indie" }))    return minor ? rockMinor : rockMajor;
+    return minor ? popMinor : popMajor;
+}
+
+juce::String defaultProgressionName (const juce::String& style, bool minor)
+{
+    static const char* romanMajor[12] = { "I", "bII", "II", "bIII", "III", "IV", "#IV", "V", "bVI", "VI", "bVII", "VII" };
+    juce::StringArray parts;
+    const auto& prog = defaultProgressionFor (style, minor);
+    for (std::size_t i = 0; i < 4 && i < prog.size(); ++i)
+    {
+        const auto& c = prog[i];
+        juce::String roman (romanMajor[((c.degree % 12) + 12) % 12]);
+        const juce::String q (c.quality);
+        if (q.startsWith ("m") && ! q.startsWith ("maj"))
+            roman = roman.toLowerCase() + q.substring (1);
+        else
+            roman += q;
+        parts.add (roman);
+    }
+    return parts.joinIntoString ("-");
 }
 
 /** Inverse of BandContext::swungBeat: the even grid position an as-played onset came from.
@@ -191,8 +244,10 @@ bool clipLooksLikeDrums (const te::MidiClip& midi, bool drummerClip)
         if (DrumMachineKitController::findKitForTrack (*track) != nullptr)
             return true;
 
-    int drumKeys = 0, total = 0;
+    int drumKeys = 0, total = 0, hatsAndCymbals = 0;
     double lenSum = 0.0;
+    std::vector<double> starts;
+    std::set<int> pitches;
 
     for (auto* note : midi.getSequence().getNotes())
     {
@@ -207,14 +262,33 @@ bool clipLooksLikeDrums (const te::MidiClip& midi, bool drummerClip)
 
         if (p >= 35 && p <= 59)
             ++drumKeys;
+        if (p == 42 || p == 44 || p == 46 || p == 49 || p == 51 || p == 53 || p == 57)
+            ++hatsAndCymbals;
+        starts.push_back (note->getStartBeat().inBeats());
+        pitches.insert (p);
     }
 
     if (total == 0)
         return false;
 
     const bool ch10 = midi.getMidiChannel().getChannelNumber() == 10;
+    if (ch10)
+        return true;
+
+    // K1: a bass line in eighths also sits between MIDI 35 and 59 with short notes, and was
+    // read as drums. A drum part stacks hits (kick with hat) or keeps time on hats and
+    // cymbals; a single line does neither.
+    std::sort (starts.begin(), starts.end());
+    int stacked = 0;
+    for (std::size_t i = 0; i < starts.size(); ++i)
+        if ((i > 0 && starts[i] - starts[i - 1] <= 0.02) || (i + 1 < starts.size() && starts[i + 1] - starts[i] <= 0.02))
+            ++stacked;
+    // A kick-only or kick-and-snare part (one or two GM kick and snare keys) still counts.
+    const bool kickSnareOnly = pitches.size() <= 2
+                               && std::all_of (pitches.begin(), pitches.end(), [] (int p) { return p >= 35 && p <= 40; });
+    const bool drumTexture = kickSnareOnly || stacked * 100 >= total * 15 || hatsAndCymbals * 5 >= total;
     const bool shortPercussive = (lenSum / static_cast<double> (total)) <= 0.55;
-    return drumKeys * 4 >= total * 3 && (ch10 || shortPercussive);
+    return drumKeys * 4 >= total * 3 && shortPercussive && drumTexture;
 }
 
 struct UnrolledMidiNote
@@ -364,8 +438,12 @@ te::EditItemID BandContextBuilder::firstDrummerTrack (const te::Edit& edit, cons
 std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& edit, te::EditItemID trackId,
                                                               double startBeat, double endBeat,
                                                               const BandContext& frame,
-                                                              const te::MidiClip* exclude)
+                                                              const te::MidiClip* exclude,
+                                                              FollowRole* roleOut)
 {
+    if (roleOut != nullptr)
+        *roleOut = FollowRole::none;
+
     std::vector<RhythmOnset> result;
     auto* rawTrack = te::findTrackForID (edit, trackId);
 
@@ -410,6 +488,9 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
 
             if (looksLikeDrums)
             {
+                if (roleOut != nullptr && *roleOut == FollowRole::none && ! notes.empty())
+                    *roleOut = FollowRole::drums;
+
                 for (const auto& note : notes)
                 {
                     RhythmOnset onset;
@@ -491,6 +572,57 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
 
                 const double bpb = juce::jmax (1.0, frame.beatsPerBar());
 
+                // K1 (report 58 Q4): classify the source by role first. A bass line gives the
+                // kick its rhythm; a chord part only accents chord changes on strong beats and
+                // anticipations; a melody only marks phrase starts and held pushes. Follow
+                // writes kick and snare weights only, and one onset is a kick or a snare,
+                // never both.
+                int chordClusters = 0;
+                std::vector<int> lows;
+                lows.reserve (clusters.size());
+                for (const auto& c : clusters)
+                {
+                    chordClusters += c.count >= 2 ? 1 : 0;
+                    lows.push_back (c.lowPitch);
+                }
+                std::sort (lows.begin(), lows.end());
+                const int medianLow = lows.empty() ? 60 : lows[lows.size() / 2];
+                const double chordShare = clusters.empty() ? 0.0
+                                                           : static_cast<double> (chordClusters) / static_cast<double> (clusters.size());
+                const FollowRole role = chordShare >= 0.4 ? FollowRole::chords
+                                      : (medianLow < 50 ? FollowRole::bass : FollowRole::melody);
+                if (roleOut != nullptr && *roleOut == FollowRole::none)
+                    *roleOut = role;
+
+                // Strong beats come from the time signature, not a fixed 4/4 grid.
+                const bool compound = frame.meterDenominator() == 8 && ! frame.isOddMeter();
+                auto isStrongBeat = [&frame, bpb, compound] (double gridBeat)
+                {
+                    const int bar = static_cast<int> (std::floor (gridBeat / bpb + 1.0e-9));
+                    const double inBar = gridBeat - bar * bpb;
+                    if (inBar < 0.06)
+                        return true;
+                    if (frame.isOddMeter() || frame.hasGrouping())
+                    {
+                        for (const double g : frame.groupStartsRelative (bar))
+                            if (std::abs (inBar - g) < 0.06)
+                                return true;
+                        return false;
+                    }
+                    if (compound) // 6/8: the second dotted quarter; 12/8: the half bar
+                        return frame.pocket.beatsPerBar % 6 == 0 && std::abs (inBar - bpb * 0.5) < 0.06;
+                    return frame.pocket.beatsPerBar % 2 == 0 && frame.pocket.beatsPerBar >= 4
+                           && std::abs (inBar - bpb * 0.5) < 0.06;
+                };
+                auto isBackbeat = [&frame, bpb, compound] (double gridBeat)
+                {
+                    if (compound || frame.isOddMeter() || frame.pocket.beatsPerBar < 4)
+                        return false;
+                    const double inBar = std::fmod (juce::jmax (0.0, gridBeat), bpb);
+                    const double nearest = std::round (inBar);
+                    return std::abs (inBar - nearest) < 0.1 && static_cast<int> (nearest) % 2 == 1;
+                };
+
                 for (std::size_t ci = 0; ci < clusters.size(); ++ci)
                 {
                     const auto& c = clusters[ci];
@@ -499,14 +631,17 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                     const double nextGap = (ci + 1 < clusters.size())
                                                ? (clusters[ci + 1].beat - c.beat)
                                                : (endBeat - c.beat);
+                    const double prevGap = ci > 0 ? c.beat - clusters[ci - 1].beat : 1.0e9;
                     const double beatInBar = std::fmod (juce::jmax (0.0, grid), bpb);
                     const double frac = beatInBar - std::floor (beatInBar + 1.0e-6);
-                    const bool isDownbeat = beatInBar < 0.06 || std::abs (beatInBar - 2.0) < 0.06;
-                    const bool isSyncopatedPush = frac > 0.2 && nextGap >= 0.45;
-                    const bool isSustained = c.maxLen >= 0.70 || nextGap >= 0.48;
-                    const bool isChordHit = c.count >= 2;
-                    const bool isLowBass = c.lowPitch < 48;
+                    const bool strong = isStrongBeat (grid);
+                    const bool backbeat = isBackbeat (grid);
+                    const bool onPulse = frac < 0.06 || frac > 0.94;
+                    const bool push = frac > 0.2 && frac < 0.94 && nextGap >= 0.45;
                     const bool isDynamicPeak = c.maxVel >= medianVel + 8;
+                    const bool change = ci == 0 || prevGap >= 1.0
+                                        || clusters[ci - 1].lowPitch != c.lowPitch
+                                        || std::abs (clusters[ci - 1].highPitch - c.highPitch) > 2;
 
                     RhythmOnset onset;
                     onset.beat = regBeat;
@@ -515,25 +650,45 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                     onset.velocity = c.maxVel;
 
                     const float velNorm = juce::jlimit (0.4f, 1.0f, static_cast<float> (c.maxVel) / 105.0f);
+                    float kick = 0.0f;
+                    float snare = 0.0f;
 
-                    if (isChordHit || isLowBass || isDownbeat || isSyncopatedPush || isSustained)
+                    switch (role)
                     {
-                        const float salience = isDownbeat ? 0.92f
-                                             : (isChordHit || isSyncopatedPush ? 0.84f
-                                                                               : (isSustained ? 0.74f : 0.64f));
-                        onset.kick = juce::jlimit (0.55f, 1.0f, salience * velNorm);
-                    }
-                    else
-                    {
-                        onset.hat = juce::jlimit (0.3f, 0.7f, 0.55f * velNorm);
+                        case FollowRole::bass:
+                            // Every bass note is a kick candidate, weighted by where it falls.
+                            // A note on the backbeat leaves the snare's place alone; a quick
+                            // passing note can pull a kick but never adds one.
+                            if (strong)                     kick = 0.92f;
+                            else if (backbeat)              kick = 0.25f;
+                            else if (push || onPulse)       kick = 0.72f;
+                            else                            kick = nextGap >= 0.45 ? 0.55f : 0.32f;
+                            break;
+
+                        case FollowRole::chords:
+                            if (! change && ! isDynamicPeak)
+                                break;
+                            if (strong)                     kick = 0.82f;
+                            else if (push && change)        kick = 0.74f;
+                            else if (backbeat && isDynamicPeak) snare = 0.7f;
+                            break;
+
+                        case FollowRole::melody:
+                            if (strong && prevGap >= 1.0)   kick = 0.62f;
+                            else if (push && c.maxLen >= 0.7) kick = 0.56f;
+                            break;
+
+                        case FollowRole::none:
+                        case FollowRole::drums:
+                        case FollowRole::audio:
+                            break;
                     }
 
-                    const bool isBackbeatZone = std::abs (beatInBar - 1.0) < 0.1 || std::abs (beatInBar - 3.0) < 0.1;
-                    if (isBackbeatZone && (isChordHit || isDynamicPeak))
-                        onset.snare = juce::jlimit (0.5f, 0.9f, 0.75f * velNorm);
-                    else if (isDynamicPeak && (isSyncopatedPush || beatInBar < 0.06))
-                        onset.cymbal = juce::jlimit (0.5f, 0.85f, 0.72f * velNorm);
+                    if (kick <= 0.0f && snare <= 0.0f)
+                        continue;
 
+                    onset.kick = kick > 0.0f ? juce::jlimit (0.3f, 1.0f, kick * (0.75f + 0.25f * velNorm)) : 0.0f;
+                    onset.snare = snare > 0.0f ? juce::jlimit (0.5f, 0.9f, snare * velNorm) : 0.0f;
                     result.push_back (onset);
                 }
             }
@@ -543,6 +698,9 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
             const auto transients = FlexController::detectTransients (*wave);
             if (transients.empty())
                 continue;
+
+            if (roleOut != nullptr && *roleOut == FollowRole::none)
+                *roleOut = FollowRole::audio;
 
             const double cStartSec = wave->getPosition().getStart().inSeconds();
             const double cEndSec = wave->getPosition().getEnd().inSeconds();
@@ -771,9 +929,125 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                         }
 
                         context.chordsFromFollowTrack = ! context.chords.empty();
+                        if (context.chordsFromFollowTrack)
+                            context.chordsSource = followTrack->getName();
                     }
                 }
             }
+        }
+
+        if (! context.chords.empty() && context.chordsSource.isEmpty())
+            context.chordsSource = useRegion ? "region chords" : "Chord track";
+
+        // K1: no chords anywhere for this region. A band member would listen to the chords
+        // someone is already playing: read them from a hand-played chordal MIDI part on
+        // another track (not a Komites player, not drums). Failing that, play a default
+        // 8-bar progression for the style instead of one static tonic chord.
+        if (context.chords.empty())
+        {
+            const te::ClipTrack* bestTrack = nullptr;
+            std::vector<ChordDetectorNote> bestNotes;
+            const double extendedEnd = end + juce::jmax (4.0, context.beatsPerBar());
+
+            for (auto* track : te::getAudioTracks (edit))
+            {
+                if (options.self != nullptr && track == options.self->getTrack())
+                    continue;
+                if (DrumMachineKitController::findKitForTrack (*track) != nullptr)
+                    continue;
+
+                std::vector<ChordDetectorNote> notes;
+                for (auto* clip : track->getClips())
+                {
+                    auto* midi = dynamic_cast<te::MidiClip*> (clip);
+                    if (midi == nullptr || midi->isMuted() || midi == options.self)
+                        continue;
+                    if (playerNodeOf (*midi).isValid() || clipLooksLikeDrums (*midi, false))
+                        continue;
+                    for (const auto& n : unrollMidiClipNotes (*midi, start, extendedEnd))
+                        notes.push_back ({ n.absBeat - start, n.lengthBeats, n.pitch,
+                                           static_cast<float> (n.velocity) / 127.0f });
+                }
+
+                if (notes.size() < 6)
+                    continue;
+
+                // Chordal: at least 40% of its onsets sound two or more notes together.
+                std::vector<double> onsets;
+                for (const auto& n : notes)
+                    onsets.push_back (n.startBeat);
+                std::sort (onsets.begin(), onsets.end());
+                int groups = 0, stacked = 0;
+                for (std::size_t i = 0; i < onsets.size();)
+                {
+                    std::size_t j = i + 1;
+                    while (j < onsets.size() && onsets[j] - onsets[i] <= 0.06)
+                        ++j;
+                    ++groups;
+                    stacked += (j - i) >= 2 ? 1 : 0;
+                    i = j;
+                }
+                if (groups == 0 || static_cast<double> (stacked) / groups < 0.4)
+                    continue;
+
+                if (notes.size() > bestNotes.size())
+                {
+                    bestNotes = std::move (notes);
+                    bestTrack = track;
+                }
+            }
+
+            if (bestTrack != nullptr)
+            {
+                ChordDetectorOptions chordOpts;
+                chordOpts.beatsPerBar = context.beatsPerBar();
+                chordOpts.grid = ChordSegmentGrid::halfBar;
+                for (const auto& d : mergeAdjacentChords (MidiChordDetector::detect (bestNotes, extendedEnd - start, chordOpts)))
+                {
+                    if (d.endBeat <= 1.0e-6)
+                        continue;
+                    if (d.startBeat < context.regionLengthBeats - 1.0e-6)
+                        context.chords.push_back (spanFromSymbol (d.name, juce::jmax (0.0, d.startBeat),
+                                                                  juce::jmin (context.regionLengthBeats, d.endBeat)));
+                    else if (! context.hasNextChord && d.startBeat <= context.regionLengthBeats + 1.0e-6)
+                    {
+                        context.nextChord = spanFromSymbol (d.name, context.regionLengthBeats, d.endBeat);
+                        context.hasNextChord = true;
+                    }
+                }
+                if (! context.chords.empty())
+                    context.chordsSource = bestTrack->getName();
+            }
+        }
+
+        if (context.chords.empty())
+        {
+            static const char* names[] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+            const auto& prog = defaultProgressionFor (options.style, context.keyIsMinor);
+            const double barLen = context.beatsPerBar();
+            const auto symbolAt = [&] (int absBar)
+            {
+                const auto& c = prog[static_cast<std::size_t> (((absBar % 8) + 8) % 8)];
+                return juce::String (names[((context.keyRootPc + c.degree) % 12 + 12) % 12]) + c.quality;
+            };
+
+            int bar = 0;
+            for (double s = 0.0; s < context.regionLengthBeats - 1.0e-6; s += barLen, ++bar)
+            {
+                auto span = spanFromSymbol (symbolAt (context.regionStartBar + bar), s,
+                                            juce::jmin (context.regionLengthBeats, s + barLen));
+                span.synthesized = true;
+                context.chords.push_back (span);
+            }
+            if (! context.hasNextChord)
+            {
+                context.nextChord = spanFromSymbol (symbolAt (context.regionStartBar + bar), context.regionLengthBeats,
+                                                    context.regionLengthBeats + barLen);
+                context.nextChord.synthesized = true;
+                context.hasNextChord = true;
+            }
+            context.chordsDefaultProgression = true;
+            context.chordsSource = "default " + defaultProgressionName (options.style, context.keyIsMinor);
         }
     }
 
@@ -1001,7 +1275,8 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                         }
                     }
 
-        context.followRhythm = rhythmFromTrack (edit, options.followTrackId, start, end, context, options.self);
+        context.followRhythm = rhythmFromTrack (edit, options.followTrackId, start, end, context, options.self,
+                                                &context.followRole);
 
         bool anyOverlappingSource = false;
         if (auto* rawFollow = te::findTrackForID (edit, options.followTrackId))

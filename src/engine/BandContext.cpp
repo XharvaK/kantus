@@ -1260,6 +1260,8 @@ juce::var BandContext::toVar() const
     o->setProperty ("followKicks", kicks);
     o->setProperty ("audioFollowUnavailable", audioFollowUnavailable);
     o->setProperty ("chordsFromFollowTrack", chordsFromFollowTrack);
+    o->setProperty ("chordsDefaultProgression", chordsDefaultProgression);
+    o->setProperty ("chordsSource", chordsSource);
     o->setProperty ("previousRegionEndedWithFill", previousRegionEndedWithFill);
     o->setProperty ("bandHasBass", bandHasBass);
     o->setProperty ("bandHasKeys", bandHasKeys);

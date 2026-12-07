@@ -345,6 +345,12 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
             const float quietPeak = quietRendered ? quietBuf.getMagnitude(0, quietBuf.getNumSamples()) : 999.0f;
             const float loudPeak = loudRendered ? loudBuf.getMagnitude(0, loudBuf.getNumSamples()) : 0.0f;
 
+            // Order check: a solo or mute left behind by an earlier suite silences these renders, so name any.
+            juce::StringArray leftovers;
+            for (auto* t : te::getAllTracks(edit))
+                if (t != nullptr && t != loudTrack && t != quietTrack && (t->isSolo(false) || t->isMuted(false)))
+                    leftovers.add(t->getName() + (t->isSolo(false) ? " solo" : " mute"));
+
             for (auto* t : { loudTrack, quietTrack })
                 if (t != nullptr && te::getAllTracks(edit).contains(t))
                     controller.deleteTrack(*t);
@@ -353,7 +359,9 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
             loudOut.deleteFile();
 
             check("S1b an export limited to one track leaves the other tracks out (quiet peak "
-                      + juce::String(quietPeak, 4) + ", loud peak " + juce::String(loudPeak, 4) + ")",
+                      + juce::String(quietPeak, 4) + ", loud peak " + juce::String(loudPeak, 4)
+                      + (leftovers.isEmpty() ? juce::String() : ", left by earlier suites: " + leftovers.joinIntoString(", "))
+                      + ")",
                   quietRendered && loudRendered && quietPeak < 1.0e-4f && loudPeak > 0.05f);
         }
 

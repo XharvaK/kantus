@@ -1383,8 +1383,10 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
         const auto plain = renderWith (request, context);
         const double off = matchRate (plain);
 
+        // K1: kicks are added only on beats 1 and 3 and on firm anticipations; beats 2 and 4
+        // belong to the snare, so a bass on every quarter gives at most half its onsets a kick.
         check ("DrumGroove_FollowBendsKicks (" + juce::String (on, 3) + " vs " + juce::String (off, 3) + ")",
-               choice.served && choice.sourceId.isNotEmpty() && on > off + 0.2 && on >= 0.75);
+               choice.served && choice.sourceId.isNotEmpty() && on > off + 0.2 && on >= 0.5);
     }
 
     // A-06 (R20 DR6, T4): closed hats stay closed, the CC4 closes them before the note, and
@@ -1529,8 +1531,10 @@ void checkAuditHardening (const CheckFn& check)
     const auto notes = renderWith (request, context);
     int beatOneKicks = 0;
 
+    // K1: the groove's own kicks are centred on the take's pocket, so a doubled kick could sit a
+    // few ms after the landing; count every kick within a 32nd of beat 1.
     for (const auto& note : notes)
-        if (note.pitch == 36 && note.startBeats < 0.02)
+        if (note.pitch == 36 && note.startBeats < 0.125)
             ++beatOneKicks;
 
     check ("DrumGroove_OneBeatOneKick (" + juce::String (beatOneKicks) + ")", beatOneKicks == 1);

@@ -437,7 +437,9 @@ void testFourFourGoldens (const CheckFn& check)
         // behaviour change: only the text being hashed changed.
         // Marker-less standalone loops no longer trigger song endings or last-half-beat truncation,
         // so bar 4 keeps playing its full groove. The golden moved from 948b038115a88cd3 on purpose.
-        const bool drummerMatches = hash == "3c7bb1e30ac3fecd";
+        // K1 (on purpose): every drummer entry point uses the recorded-groove engine, the take's
+        // pocket is centred and groove velocities pass a soft knee above 112. Was 3c7bb1e30ac3fecd.
+        const bool drummerMatches = hash == "62c9ebe87a577b5c";
         check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")"
                    + (drummerMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                drummerMatches);
@@ -486,7 +488,8 @@ void testFourFourGoldens (const CheckFn& check)
         // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
         // behaviour change: only the text being hashed changed.
         // Marker-less standalone loop no longer triggers song endings or last-half-beat truncation.
-        const bool calibratedMatches = hash == "3c7bb1e30ac3fecd";
+        // K1 (on purpose): see the W1-X8 drummer golden above. Was 3c7bb1e30ac3fecd.
+        const bool calibratedMatches = hash == "62c9ebe87a577b5c";
         check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")"
                    + (calibratedMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                calibratedMatches);
@@ -512,8 +515,10 @@ void testFourFourGoldens (const CheckFn& check)
         // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
         // are the same, only the text being hashed changed. The old value was c6793a4dbe56c40b.
         // Marker-less standalone loop no longer triggers song endings or last-half-beat truncation.
+        // K1 (on purpose): with no chords the bass plays the style's default progression, not the
+        // tonic. The golden moved from 2dd1ad8ad54403bb.
         check ("W1-X8 4/4 Bass note list keeps its golden (actual " + hash + ")",
-               hash == "2dd1ad8ad54403bb");
+               hash == "d1ffa909e197a050");
     }
 }
 

@@ -545,13 +545,15 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_XYPadIsOneUndoStep", ok);
     }
 
-    // 3. Picking a new style resets the style keys to that style's defaults, even after a knob moved.
-    {
+    // 3. Picking a new style resets the style keys to that style's defaults, even after a knob moved,
+    //    when Keep Settings when Changing Style is off. K1: with it on, the moved knob stays.
+    for (const bool keepSettings : { false, true }) {
         auto* track = projects.addMidiTrack("Editor Bass Style");
         auto* clip = track != nullptr ? insertPlayer(*track, "bass", 13) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
+            view.setKeepSettingsForTest(keepSettings);
             const auto current = recipeValue(*clip, "style").toString();
             juce::String next;
             for (const auto& id : BassGenerator::styleIds())
@@ -564,12 +566,14 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             pumpMessages(250);
             const bool picked = next.isNotEmpty() && view.setStyleForTest(next);
             const auto melody = static_cast<double>(recipeValue(*clip, "melody"));
-            const auto expected = BassGenerator::defaultsForStyle(next).melody;
+            const auto expected = keepSettings ? 0.95 : BassGenerator::defaultsForStyle(next).melody;
             ok = picked
                  && recipeValue(*clip, "style").toString() == next
                  && std::abs(melody - expected) < 1e-6;
         }
-        check("PlayerEditor_StyleChangeResetsStyleKeys", ok);
+        check(keepSettings ? "PlayerEditor_KeepSettingsKeepsTheMovedKnobOnStyleChange"
+                           : "PlayerEditor_StyleChangeResetsStyleKeys",
+              ok);
     }
 
     // 4. The keys controls land in the recipe with their own types.
@@ -758,7 +762,9 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
             view.setPadSideForTest(202);
-            ok = view.xyAxisLabelsClearForTest() && view.xyAxisLabelCountForTest() >= 6;
+            // UX: the Complexity and Intensity readouts left the plot for the tooltip and a drag
+            // chip, so the full-size pad shows its four axis words.
+            ok = view.xyAxisLabelsClearForTest() && view.xyAxisLabelCountForTest() >= 4;
 
             for (const int side : { 170, 146, 120, 100, 80, 40 }) {
                 view.setPadSideForTest(side);
@@ -995,7 +1001,8 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                  // W0-1 re-baseline: the synth count moved from 20 to 21. SP-1 (e68d0d3) added a synth recipe key
                  // "complexity" (SynthPlayerGenerator.h and .cpp), which is the likely new control. The region-end
                  // clamp does not change a control count, so this is not claim 10. The control list itself was not read.
-                 && drummerCount == 15 && bassCount == 21 && keysCount == 21 && synthCount == 21;
+                 // K1: the drummer count moved from 15 to 16 for the Follow Lock knob (followStrength).
+                 && drummerCount == 16 && bassCount == 21 && keysCount == 21 && synthCount == 21;
             detail = "d " + juce::String(drummerCount) + " b " + juce::String(bassCount)
                      + " k " + juce::String(keysCount) + " s " + juce::String(synthCount)
                      + " dOk " + juce::String(drummerControls && drummerStored ? 1 : 0)
@@ -1410,8 +1417,9 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const bool visible = label != nullptr && label->isVisible()
                                  && view.getViewTabForTest() == 0;
             const juce::String before = label != nullptr ? label->getText() : juce::String();
+            // UX: the source reads "Recorded groove" or "Pattern from rules" (was "Corpus take").
             const bool hasSource = before.containsIgnoreCase("rules")
-                                   || before.containsIgnoreCase("corpus");
+                                   || before.containsIgnoreCase("recorded groove");
             const bool fits = labelTextFits(label);
             const bool belowHeader = label != nullptr
                                      && label->getY() >= view.getTitleLabelForTest().getBottom();

@@ -1255,13 +1255,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
 
             if (! followed.empty())
             {
-                if (followStr >= 0.75)
-                {
-                    kicks.clear();
-                    for (const auto& f : followed)
-                        kicks.push_back (f.first);
-                }
-                else
+                // K1: Lock always blends the followed hits into the style's own kicks. There
+                // is no cliff where the style's pattern is thrown away and replaced.
                 {
                     for (auto& k : kicks)
                     {

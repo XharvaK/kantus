@@ -122,6 +122,24 @@ void checkChorusHeadroom (const CheckFn& check, const GrooveLibrary& library)
 
         const auto notes = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, nullptr);
 
+        // K1: the same render without pocket centring, reported beside the count.
+        DrumGrooveOptions uncentredOptions;
+        uncentredOptions.centrePocket = false;
+        int uncentredBackbeats = 0;
+        int uncentredAt127 = 0;
+
+        for (const auto& note : DrumGrooveEngine::generate (request, context, library, uncentredOptions, nullptr))
+        {
+            const double inBar = std::fmod (note.startBeats, 4.0);
+
+            if ((note.pitch == 38 || note.pitch == 40) && note.startBeats >= context.regionLengthBeats / 2.0
+                && (std::abs (inBar - 1.0) <= 0.05 || std::abs (inBar - 3.0) <= 0.05))
+            {
+                ++uncentredBackbeats;
+                uncentredAt127 += note.velocity == 127 ? 1 : 0;
+            }
+        }
+
         int backbeats = 0;
         int backbeatsAt127 = 0;
         int fills = 0;
@@ -171,7 +189,8 @@ void checkChorusHeadroom (const CheckFn& check, const GrooveLibrary& library)
         const double chorusMean = chorusCount > 0 ? chorusSum / chorusCount : 0.0;
 
         check (tag + " chorus backbeats at 127 under 15 percent (" + juce::String (backbeatsAt127) + " of "
-                   + juce::String (backbeats) + ")",
+                   + juce::String (backbeats) + "; uncentred " + juce::String (uncentredAt127) + " of "
+                   + juce::String (uncentredBackbeats) + ")",
                backbeats > 0 && backbeatShare < 0.15);
         check (tag + " chorus fills at 127 under 25 percent (" + juce::String (fillsAt127) + " of "
                    + juce::String (fills) + ")",

@@ -503,6 +503,8 @@ target_sources(Kantus
         src/tests/AudioToMidiSelfTests.cpp
         src/tests/AudioToMidiNotesSelfTests.h
         src/tests/AudioToMidiNotesSelfTests.cpp
+        src/tests/KomitesTruthSelfTests.h
+        src/tests/KomitesTruthSelfTests.cpp
         src/engine/ExemplaMelodicRenderer.h
         src/engine/ExemplaMelodicRenderer.cpp
         src/engine/PhaseWarp.h

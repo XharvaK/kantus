@@ -1047,6 +1047,7 @@ struct WriteStats {
     int pitchBends = 0;
     int droppedForKit = 0;
     int octaveFolds = 0;       // N6d: notes moved by whole octaves onto a key the SFZ bank sounds
+    int droppedOutOfRange = 0; // K1: chord notes left out because the instrument has no key for them
     bool batched = false;      // A3-10: the sequence was rebuilt offline and swapped in one step
 };
 
@@ -1125,6 +1126,81 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
     // the same pitch rule, so that rule sees the notes that are written.
     const auto keyFit = drums ? SfzKeyFit {} : sfzKeyFitFor(clip);
     std::vector<int> foldedPitch(events.size(), -1);
+    // K1: percussion is never octave-folded. A conga folded an octave lands on a ride or a
+    // cymbal key and plays over the drummer. Each hit goes through the kit's drum map by
+    // role (no cross-piece fallbacks: a clap must not become a snare), and a hit the kit
+    // has no key for is dropped and counted.
+    const bool percussion = type == "percussion";
+    std::vector<int> percussionPitch(events.size(), -1);
+    const auto percussionKeyFor = [&](int gmPitch) {
+        const auto piece = gm.pieceFor(gmPitch);
+        int pitch = gmPitch;
+        if (piece != DrumPiece::other)
+            pitch = kit.hasPiece(piece) ? kit.noteFor(piece, gmPitch) : -1;
+        if (pitch < 0 || pitch > 127)
+            return -1;
+        if (keyFit.active && ! keyFit.layout.soundsAt(pitch + keyFit.offset))
+            return -1;
+        return pitch;
+    };
+
+    // K1 (report 58 Q7): chords are re-voiced whole, never note by note. Folding each note on
+    // its own moved a cello voice up an octave above the violas and left 80 of 144 string
+    // chords with their voices out of order. First the whole part moves by the octave shift
+    // that lets the most notes sound, so the voice leading between chords survives; then a
+    // chord note that still has no key is dropped when two or more of its chord sound, and
+    // only single notes (lines) fold on their own as before.
+    std::vector<bool> revoiced(events.size(), false);
+    if (keyFit.active && ! percussion) {
+        std::vector<std::size_t> noteIdx;
+        for (std::size_t i = 0; i < events.size(); ++i)
+            if (events[i].kind == PlayerEvent::Kind::note && juce::jmax(0.0, events[i].startBeats) < limitBeats - 0.01)
+                noteIdx.push_back(i);
+        std::stable_sort(noteIdx.begin(), noteIdx.end(), [&events](std::size_t a, std::size_t b) {
+            return events[a].startBeats < events[b].startBeats;
+        });
+
+        std::vector<std::vector<std::size_t>> groups;
+        for (const auto i : noteIdx) {
+            if (! groups.empty() && events[i].startBeats - events[groups.back().front()].startBeats <= 0.02)
+                groups.back().push_back(i);
+            else
+                groups.push_back({ i });
+        }
+        const bool hasChords = std::any_of(groups.begin(), groups.end(), [](const auto& g) { return g.size() >= 2; });
+
+        if (hasChords) {
+            const auto sounds = [&keyFit](int p) { return p >= 0 && p <= 127 && keyFit.layout.soundsAt(p + keyFit.offset); };
+            int bestShift = 0, bestCount = -1;
+            for (const int shift : { 0, 12, -12, 24, -24 }) {
+                int count = 0;
+                for (const auto i : noteIdx)
+                    count += sounds(events[i].pitch + shift) ? 1 : 0;
+                if (count > bestCount) {
+                    bestCount = count;
+                    bestShift = shift;
+                }
+            }
+
+            for (const auto& group : groups) {
+                int playable = 0;
+                for (const auto i : group)
+                    playable += sounds(events[i].pitch + bestShift) ? 1 : 0;
+                for (const auto i : group) {
+                    const int shifted = events[i].pitch + bestShift;
+                    revoiced[i] = true;
+                    if (sounds(shifted)) {
+                        foldedPitch[i] = shifted;
+                    } else if (group.size() >= 2 && playable >= 2) {
+                        eventDropped[i] = true;
+                        ++stats.droppedOutOfRange;
+                    } else {
+                        foldedPitch[i] = foldIntoSoundingKeys(juce::jlimit(0, 127, shifted), keyFit);
+                    }
+                }
+            }
+        }
+    }
     {
         struct SamePitchNote {
             std::size_t index;
@@ -1141,6 +1217,8 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             const auto& e = events[i];
             if (e.kind != PlayerEvent::Kind::note && e.kind != PlayerEvent::Kind::keyswitch)
                 continue;
+            if (eventDropped[i])
+                continue; // K1: a chord note the instrument cannot play
 
             const double start = juce::jmax(0.0, e.startBeats);
             if (start >= limitBeats - 0.01) {
@@ -1155,7 +1233,17 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                     continue;
             }
 
-            if (keyFit.active && e.kind == PlayerEvent::Kind::note) {
+            if (percussion && e.kind == PlayerEvent::Kind::note) {
+                pitch = percussionKeyFor(e.pitch);
+                if (pitch < 0) {
+                    eventDropped[i] = true;
+                    ++stats.droppedForKit;
+                    continue;
+                }
+                percussionPitch[i] = pitch;
+            } else if (revoiced[i]) {
+                pitch = foldedPitch[i];
+            } else if (keyFit.active && e.kind == PlayerEvent::Kind::note) {
                 pitch = foldIntoSoundingKeys(pitch, keyFit);
                 foldedPitch[i] = pitch;
             }
@@ -1240,6 +1328,10 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                     continue;
                 }
                 velocity = kit.mapVelocity(gm.pieceFor(e.pitch), velocity);
+            } else if (percussionPitch[eventIndex] >= 0) {
+                pitch = percussionPitch[eventIndex];
+                if (const auto piece = gm.pieceFor(e.pitch); piece != DrumPiece::other)
+                    velocity = kit.mapVelocity(piece, velocity);
             }
 
             if (foldedPitch[eventIndex] >= 0) {
@@ -2974,6 +3066,7 @@ BandContext PlayerController::contextFor(const te::MidiClip& clip)
     options.feel = number(getKey(recipe, "feel"), 0.0);
     options.humanize = number(getKey(recipe, "humanize"), 0.5);
     options.self = &clip;
+    options.style = getKey(recipe, "style").toString();
 
     auto context = BandContextBuilder::build(clip.edit, start, lengthBeats, options);
     context.carriedFigures = carriedFiguresFor(clip);
@@ -3093,6 +3186,12 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
 
     const auto stats = writeEvents(clip, type, generated.events, lengthBeats, context.pocket.bpm, um);
 
+    // K1: what writing had to change to fit the instrument, for inspect and the audit.
+    node.setProperty("lastOctaveFolds", stats.octaveFolds, um);
+    node.setProperty("lastDroppedOutOfRange", stats.droppedOutOfRange, um);
+    if (type == "percussion")
+        node.setProperty("lastDroppedForKit", stats.droppedForKit, um);
+
     // Hits the kit has no pad for (after fallbacks) are dropped; the receipt says how many.
     if (type == "drummer") {
         node.setProperty("lastDroppedForKit", stats.droppedForKit, um);
@@ -3113,6 +3212,11 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     }
 
     node.setProperty("lastSource", generated.source, um);
+    // K1: where the pitched players' chords came from, so the editor can say "no Chord track yet".
+    if (type != "drummer" && type != "percussion") {
+        node.setProperty("lastChordsSource", context.chordsSource, um);
+        node.setProperty("lastChordsDefault", context.chordsDefaultProgression, um);
+    }
 
     // N4b: this region's stated figures, read by the regions that start after it on the same track.
     if (generated.figures.isObject())
@@ -3429,11 +3533,14 @@ int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& sel
                                              const juce::var& params, juce::Array<te::MidiClip*>* created,
                                              juce::String* error)
 {
-    const auto markers = MarkerController::getMarkers(edit);
+    auto markers = MarkerController::getMarkers(edit);
+    // K1 (report 58 Q8): with no markers, "per marker" makes one 8-bar region at the song
+    // start instead of an empty track and no message.
     if (markers.empty()) {
-        if (error != nullptr)
-            *error = "the project has no arrangement markers";
-        return 0;
+        MarkerController::MarkerInfo whole;
+        whole.startBeat = 0.0;
+        whole.lengthBeats = 8.0 * beatsPerBarAt(edit, 0.0);
+        markers.push_back(whole);
     }
 
     auto* target = resolveTargetTrack(selected, normaliseType(type), error);
@@ -3743,7 +3850,9 @@ te::MidiClip* PlayerController::insertDrummerRegion(te::AudioTrack& track, doubl
     if (settingsIn.drumMap.isEmpty())
         setKey(params, "drumMap", (DrummerGenerator::isElectronicStyle (settingsIn.request.style) || settingsIn.request.style.equalsIgnoreCase ("electronic")) ? "808" : "avl");
     setKey(params, "bars", juce::jmax(1, bars));
-    setKey(params, "engine", "rules");
+    // K1: every entry point plays real drummer takes when the corpus covers the style; "auto"
+    // falls back to the rules player for styles it does not cover.
+    setKey(params, "engine", "auto");
 
     InsertOptions options;
     options.type = "drummer";
@@ -3764,7 +3873,7 @@ int PlayerController::insertDrummerRegionsPerMarker(te::Edit& edit, te::AudioTra
     }
     if (settings.drumMap.isEmpty())
         setKey(params, "drumMap", (DrummerGenerator::isElectronicStyle (settings.request.style) || settings.request.style.equalsIgnoreCase ("electronic")) ? "808" : "avl");
-    setKey(params, "engine", "rules");
+    setKey(params, "engine", "auto"); // K1, as insertDrummerRegion
     return insertRegionsPerMarker(edit, track, "drummer", params);
 }
 
@@ -3857,6 +3966,8 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
     setKey(result, "pitchBendEvents", pitchBends);
     setKey(result, "hatPedalEvents", hatPedalEvents);
     setKey(result, "followTrackId", resolvedFollowTrack(clip).toString());
+    // K1: what the followed track was read as, for the plain-words status line.
+    setKey(result, "followRole", juce::String(followRoleName(context.followRole)));
     if (!context.followRhythm.empty() && !starts.empty())
         setKey(result, "followAlignment", static_cast<double>(aligned) / static_cast<double>(starts.size()));
     setKey(result, "eventsHash", getKey(recipe, "lastEventsHash"));
@@ -3868,6 +3979,11 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
             phraseRoles.add(BandContext::phraseRoleId(bar.role));
         setKey(result, "phraseRoles", juce::var(phraseRoles));
     }
+
+    setKey(result, "octaveFolds", getKey(recipe, "lastOctaveFolds", 0));
+    setKey(result, "droppedOutOfRange", getKey(recipe, "lastDroppedOutOfRange", 0));
+    if (type == "percussion")
+        setKey(result, "droppedForKit", getKey(recipe, "lastDroppedForKit", 0));
 
     if (type == "drummer") {
         setKey(result, "droppedForKit", getKey(recipe, "lastDroppedForKit", 0));
@@ -4979,7 +5095,8 @@ juce::String reasonTextForSource(const te::MidiClip& clip)
             const int drummer = static_cast<int>(number(getKey(choice, "drummer"), 0.0));
             const auto family = getKey(choice, "family").toString();
             const double bpm = number(getKey(choice, "sourceBpm"), 0.0);
-            juce::String text = "Corpus take";
+            // UX: plain words (report 57 named "Corpus take" as jargon).
+            juce::String text = "Recorded groove";
             if (drummer > 0)
                 text += ": drummer " + juce::String(drummer);
             if (family.isNotEmpty())
@@ -4990,7 +5107,7 @@ juce::String reasonTextForSource(const te::MidiClip& clip)
         }
 
         const auto profile = getKey(choice, "rulesProfile", style).toString();
-        return "Rules profile: " + profile;
+        return "Pattern from rules: " + profile;
     }
 
     return displayName(type) + ": " + style;
@@ -5021,6 +5138,18 @@ juce::var PlayerController::explain(const te::MidiClip& clip)
     };
 
     addReason("source", reasonTextForSource(clip));
+
+    // K1: a visible "no chords" state. A pitched player says whose chords it plays, and says so
+    // plainly when it falls back to the style's default progression.
+    if (type != "drummer" && type != "percussion") {
+        const auto chordsSource = getKey(recipe, "lastChordsSource").toString();
+        if (static_cast<bool>(getKey(recipe, "lastChordsDefault", false)))
+            addReason("chords", "No Chord track yet: playing "
+                                    + chordsSource.fromFirstOccurrenceOf("default ", false, false)
+                                    + " by default");
+        else if (chordsSource.isNotEmpty())
+            addReason("chords", "Chords from " + chordsSource);
+    }
 
     juce::StringArray fillBars;
     if (auto* fills = getKey(digest, "fillBars").getArray())

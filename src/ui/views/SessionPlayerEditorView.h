@@ -89,6 +89,8 @@ public:
     int getDrummerChoiceCount() const;
     bool isEditable() const;
     bool setStyleForTest(const juce::String& styleId);
+    /** Tests pin Keep Settings when Changing Style here, so they never write the user's settings file. */
+    void setKeepSettingsForTest(bool keep) noexcept { keepSettingsForTest = keep ? 1 : 0; }
     void setXYForTest(double complexity, double intensity);
     bool setControlForTest(const juce::String& key, const juce::var& v);
     void newSeedForTest();
@@ -151,6 +153,7 @@ private:
     void applyParams(const juce::var& params);
     void pushControl(const Control& control, const juce::var& value);
     void pushStyle(const juce::String& styleId);
+    int keepSettingsForTest = -1;   // -1 reads the preference; 0 or 1 set by setKeepSettingsForTest
     void pushXY(double complexity, double intensity);
     void pushSeed();
     void convertNow();
@@ -185,6 +188,7 @@ private:
     void updateWhyText();
     void updateFollowStatus();
     void rebuildStyleBoxItems(const juce::String& genreFilter);
+    juce::String lastStyleGenreFilter { "All Genres" };
     void toggleStyleGalaxy(bool open);
 
     int drumPreviewBarCount() const;

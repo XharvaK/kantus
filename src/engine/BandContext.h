@@ -182,6 +182,32 @@ struct SectionSpan
     int bars = 0;
 };
 
+/** K1: what the followed track plays, decided before its notes become kick and snare weights. */
+enum class FollowRole
+{
+    none,     // nothing followed, or no notes in range
+    drums,    // a drum part: pieces map one to one
+    bass,     // a bass line: its rhythm drives the kick
+    chords,   // a chord part: only chord changes on strong beats and anticipations
+    melody,   // a single line above the bass: phrase starts and held pushes only
+    audio     // an audio clip's transients
+};
+
+/** Plain words for a role, for the status line: "bass line", "chord changes", "melody". */
+inline const char* followRoleName (FollowRole role) noexcept
+{
+    switch (role)
+    {
+        case FollowRole::drums:  return "drum part";
+        case FollowRole::bass:   return "bass line";
+        case FollowRole::chords: return "chord changes";
+        case FollowRole::melody: return "melody";
+        case FollowRole::audio:  return "audio hits";
+        case FollowRole::none:   break;
+    }
+    return "nothing";
+}
+
 /** One hit of the followed track (usually the Drummer), as played. */
 struct RhythmOnset
 {
@@ -344,10 +370,13 @@ struct BandContext
 
     std::vector<SectionSpan> sections; // sorted, may be empty
     std::vector<RhythmOnset> followRhythm; // sorted by beat, may be empty
+    FollowRole followRole = FollowRole::none; // K1: what the followed track was read as
 
     bool hasFollowTrack = false;
     bool audioFollowUnavailable = false;   // following a track with no overlapping MIDI or audio clips
     bool chordsFromFollowTrack = false;    // harmony auto-detected from followed melodic MIDI track
+    bool chordsDefaultProgression = false; // K1: no chords anywhere, so a style default plays
+    juce::String chordsSource;             // K1: "Chord track", "region chords", a track name, or "default I-V-vi-IV"
     bool previousRegionEndedWithFill = false;
     bool regionEndsAtSectionChange = false;
 
