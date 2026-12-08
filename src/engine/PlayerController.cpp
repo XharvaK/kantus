@@ -1,4 +1,5 @@
 #include "engine/PlayerController.h"
+#include "engine/MessageStallWatch.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/Profiling.h"
@@ -3335,6 +3336,7 @@ bool PlayerController::syncAfterClipGeometryChange(te::MidiClip& clip, bool begi
 
 int PlayerController::regenerateAll(te::Edit& edit, bool beginTransaction)
 {
+    const ScopedMessageTask task("regenerate all players");
     auto regions = playerRegions(edit);
     if (regions.empty())
         return 0;

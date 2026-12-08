@@ -89,6 +89,9 @@ public:
     /** Deletes the per-run screenshot fixture folder (plan 22 item 2H-M01). */
     void cleanupScreenshotTemp();
     bool renderToPng(const juce::File& outFile, int width = 1440, int height = 900, float scale = 1.0f);
+    /** The image renderToPng writes. paintMs, when given, receives the time of the paint alone,
+        without the layout and session sync before it (P0's --perf-bench). */
+    juce::Image renderToImage(int width = 1440, int height = 900, float scale = 1.0f, double* paintMs = nullptr);
 
     void setMenuPreviewForScreenshot(const juce::String& menuName);
 

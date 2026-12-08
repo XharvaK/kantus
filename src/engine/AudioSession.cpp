@@ -457,6 +457,8 @@ void AudioSession::prepareForShutdown()
 
     shutdownPrepared = true;
 
+    stopHostedAudio();
+
     // No playback context may be allocated for input changes once teardown starts.
     if (projectController != nullptr)
         projectController->setLiveHardwareOpen(false);
@@ -1254,6 +1256,84 @@ bool AudioSession::applyAudioCommand(const juce::String& commandId,
     persistAudioDeviceSetup();
     notifySessionMutated();
     return true;
+}
+
+bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::String* error)
+{
+    auto fail = [error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+        return false;
+    };
+
+    if (hardwareDevicesOpened || engine == nullptr || edit == nullptr)
+        return fail("hosted audio needs a headless session");
+
+    if (hostedAudioRunning)
+        stopHostedAudio();
+
+    auto& dm = engine->getDeviceManager();
+    // Blocks may arrive faster or slower than real time; the CPU guard must not mute them.
+    dm.setCpuLimitBeforeMuting(1000.0);
+
+    te::HostedAudioDeviceInterface::Parameters params;
+    params.sampleRate = sampleRate;
+    params.blockSize = blockSize;
+    params.inputChannels = 2;
+    params.outputChannels = 2;
+
+    auto& hosted = dm.getHostedAudioDeviceInterface();
+    hosted.initialise(params);
+    hosted.prepareToPlay(sampleRate, blockSize);
+    dm.dispatchPendingUpdates();
+
+    auto& juceDm = getJuceDeviceManager();
+    if (juceDm.getCurrentAudioDevice() == nullptr)
+        return fail("the hosted device did not open");
+
+    if (! quickPunchInputCallbackAttached) {
+        juceDm.addAudioCallback(this);
+        quickPunchInputCallbackAttached = true;
+    }
+
+    hostedAudioRunning = true;
+    if (projectController != nullptr)
+        projectController->setLiveHardwareOpen(true);
+
+    edit->dispatchPendingUpdatesSynchronously();
+    edit->getTransport().ensureContextAllocated(true);
+    return true;
+}
+
+void AudioSession::processHostedBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    if (! hostedAudioRunning || engine == nullptr)
+        return;
+
+    engine->getDeviceManager().getHostedAudioDeviceInterface().processBlock(buffer, midi);
+}
+
+void AudioSession::stopHostedAudio()
+{
+    if (! hostedAudioRunning || engine == nullptr)
+        return;
+
+    hostedAudioRunning = false;
+
+    if (edit != nullptr)
+        edit->getTransport().stop(false, true);
+
+    if (projectController != nullptr)
+        projectController->setLiveHardwareOpen(false);
+
+    auto& juceDm = getJuceDeviceManager();
+    if (quickPunchInputCallbackAttached) {
+        juceDm.removeAudioCallback(this);
+        quickPunchInputCallbackAttached = false;
+    }
+
+    juceDm.closeAudioDevice();
+    engine->getDeviceManager().removeHostedAudioDeviceInterface();
 }
 
 juce::AudioDeviceManager& AudioSession::getJuceDeviceManager() noexcept

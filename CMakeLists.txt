@@ -157,6 +157,8 @@ target_sources(Kantus
         src/app/McpServerMain.cpp
         src/app/Vst3ScanWorkerMain.h
         src/app/Vst3ScanWorkerMain.cpp
+        src/app/PerfBench.h
+        src/app/PerfBench.cpp
         src/dsp/ChannelEqProcessor.h
         src/dsp/ChannelEqProcessor.cpp
         src/dsp/ChannelDynamicsProcessor.h
@@ -345,6 +347,8 @@ target_sources(Kantus
         src/engine/PlayerMetricsReport.cpp
         src/engine/ListeningPack.h
         src/engine/ListeningPack.cpp
+        src/engine/MessageStallWatch.h
+        src/engine/MessageStallWatch.cpp
         src/engine/PlayerBeatMap.h
         src/engine/PlayerBeatMap.cpp
         src/engine/SessionPlayerPatch.h

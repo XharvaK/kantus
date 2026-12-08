@@ -86,6 +86,16 @@ public:
 
     te::Engine& getEngine() noexcept { return *engine; }
     bool isHeadlessSession() const noexcept { return ! hardwareDevicesOpened; }
+
+    /** P0: runs the live engine from Tracktion's hosted device instead of a sound card, so a
+        headless session can be played block by block (--perf-bench, live-path tests). The
+        session's own callback is attached as it is on hardware. Headless sessions only. */
+    bool startHostedAudio(double sampleRate, int blockSize, juce::String* error = nullptr);
+    /** One device callback: buffer carries the input in and the output out. Call it from one
+        thread at a time, as a device would. */
+    void processHostedBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi);
+    void stopHostedAudio();
+    bool isHostedAudioRunning() const noexcept { return hostedAudioRunning; }
     /** Test hook: the document position signature the revision listener compares
         (plan 22 item 2H-B04). */
     juce::String getUndoSignatureForTest() const { return makeUndoSignature(); }
@@ -493,6 +503,7 @@ private:
     double autopunchPassStartBeat = 0.0;
     double autopunchPassEndBeat = 0.0;
     bool quickPunchInputCallbackAttached = false;
+    bool hostedAudioRunning = false;
     std::atomic<bool> quickPunchRollingArmed { false };
     std::atomic<bool> quickPunchPlaybackActive { false };
 

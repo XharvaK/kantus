@@ -10449,6 +10449,23 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 
 bool MainComponent::renderToPng(const juce::File& outFile, int width, int height, float scale)
 {
+    const auto img = renderToImage(width, height, scale);
+
+    if (auto parent = outFile.getParentDirectory(); parent != juce::File{})
+        parent.createDirectory();
+
+    juce::FileOutputStream stream(outFile);
+    if (!stream.openedOk())
+        return false;
+
+    stream.setPosition(0);
+    stream.truncate();
+    juce::PNGImageFormat png;
+    return png.writeImageToStream(img, stream);
+}
+
+juce::Image MainComponent::renderToImage(int width, int height, float scale, double* paintMs)
+{
     const float safeScale = juce::jlimit(1.0f, 4.0f, scale);
     const bool hasPeer = getPeer() != nullptr;
 
@@ -10474,10 +10491,13 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
 
     juce::Image img(juce::Image::ARGB, imageWidth, imageHeight, true);
     {
+        const auto paintStart = juce::Time::getHighResolutionTicks();
         juce::Graphics g(img);
         if (safeScale != 1.0f)
             g.addTransform(juce::AffineTransform::scale(safeScale));
         paintEntireComponent(g, false);
+        if (paintMs != nullptr)
+            *paintMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - paintStart) * 1000.0;
     }
 
     if (!hasPeer) {
@@ -10491,17 +10511,7 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
         resized();
     }
 
-    if (auto parent = outFile.getParentDirectory(); parent != juce::File{})
-        parent.createDirectory();
-
-    juce::FileOutputStream stream(outFile);
-    if (!stream.openedOk())
-        return false;
-
-    stream.setPosition(0);
-    stream.truncate();
-    juce::PNGImageFormat png;
-    return png.writeImageToStream(img, stream);
+    return img;
 }
 
 void MainComponent::showCountInMenu()

@@ -6,6 +6,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "app/CommandLineMain.h"
 #include "app/McpServerMain.h"
+#include "app/PerfBench.h"
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
@@ -1448,6 +1449,7 @@ public:
                || args.contains("--measure")
                || args.contains("--audio-to-midi")
                || args.contains("--render-player-pack")
+               || args.contains("--perf-bench")
                || args.contains("--player-metrics")
                || args.contains("--evaluate")
                || args.contains("--craft-check")
@@ -1588,6 +1590,15 @@ public:
 
         if (args.contains("--export-capabilities")) {
             const int code = runExportCapabilitiesCommand(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--perf-bench")) {
+            // P0: the audio, message-thread and UI baseline. Headless; opens no window.
+            const int code = kantus::runPerfBench(args, [](const juce::String& line) { writeConsoleLine(line); },
+                                                  gitShortHash(findRepoRoot()));
             setApplicationReturnValue(code);
             quit();
             return;

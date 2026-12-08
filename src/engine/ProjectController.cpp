@@ -1,4 +1,5 @@
 #include "engine/ProjectController.h"
+#include "engine/MessageStallWatch.h"
 
 #include "tests/PerfUiSelfTests.h"
 
@@ -2061,6 +2062,7 @@ bool ProjectController::isMidiTrack(const te::AudioTrack& track)
 
 bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
 {
+    const ScopedMessageTask task("save project bundle");
     return writeProjectBundle(bundleDir, true);
 }
 
