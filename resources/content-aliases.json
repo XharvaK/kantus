@@ -269,6 +269,38 @@
       "license": "NOASSERTION",
       "licenseStatus": "noassertion",
       "note": "Discord SFZ GM Bank. GitHub reports no license; keep the repository README attribution."
+    },
+    {
+      "canonical": "SFZ/Orchestral/VSCO2/Kantus_StringSection.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Built by scripts/make_sections.py from the fetched VSCO2 parts (contrabass, cello, viola, violin stacked by key range). VSCO 2 CE is CC0-1.0."
+    },
+    {
+      "canonical": "SFZ/Orchestral/VSCO2/Kantus_StringSectionQuiet.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Built by scripts/make_sections.py from the fetched VSCO2 parts, quiet layers. VSCO 2 CE is CC0-1.0."
+    },
+    {
+      "canonical": "SFZ/Orchestral/VSCO2/Kantus_BrassSection.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Built by scripts/make_sections.py from the fetched VSCO2 parts (tuba, trombone, horn, trumpet stacked by key range). VSCO 2 CE is CC0-1.0."
+    },
+    {
+      "canonical": "SFZ/Drums/FreePatsWorldPercussion/WorldPercussion.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "FreePats World Percussion, hand percussion on keys 48-71. Used by the two FreePats kit patches."
     }
   ]
 }

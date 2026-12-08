@@ -285,6 +285,87 @@ bool parseInstrument (const juce::var& value, PatchInfo& out, juce::String* erro
     return true;
 }
 
+/** The optional capabilities block (K1.5). A block that is missing or malformed leaves the patch
+    without one; it never fails the load. */
+void parseCapabilities (const juce::var& value, PatchInfo& out)
+{
+    const auto* object = value.getDynamicObject();
+
+    if (object == nullptr)
+        return;
+
+    auto isNumber = [] (const juce::var& v)
+    {
+        return v.isInt() || v.isInt64() || v.isDouble();
+    };
+
+    auto readSpan = [&isNumber] (const juce::var& v, PatchCapabilities::Span& span)
+    {
+        const auto* spanObject = v.getDynamicObject();
+
+        if (spanObject == nullptr)
+            return false;
+
+        const auto low = spanObject->getProperty ("low");
+        const auto high = spanObject->getProperty ("high");
+
+        if (! isNumber (low) || ! isNumber (high))
+            return false;
+
+        span.low = static_cast<int> (low);
+        span.high = static_cast<int> (high);
+        return span.low >= 0 && span.high <= 127 && span.low <= span.high;
+    };
+
+    PatchCapabilities caps;
+    caps.derivedFrom = object->getProperty ("derivedFrom").toString().trim();
+
+    if (! readSpan (object->getProperty ("range"), caps.range)
+        || ! readSpan (object->getProperty ("sweetSpot"), caps.sweetSpot))
+        return;
+
+    // The sweet spot is the span really sampled, so it sits inside the playable range.
+    if (caps.range.low > caps.sweetSpot.low || caps.sweetSpot.high > caps.range.high)
+        return;
+
+    if (const auto* articulations = object->getProperty ("articulations").getArray())
+        for (const auto& item : *articulations)
+        {
+            const auto* entry = item.getDynamicObject();
+
+            if (entry == nullptr || ! isNumber (entry->getProperty ("keyswitch")))
+                return;
+
+            PatchCapabilities::Articulation articulation;
+            articulation.name = entry->getProperty ("name").toString().trim();
+            articulation.keyswitch = static_cast<int> (entry->getProperty ("keyswitch"));
+            caps.articulations.push_back (std::move (articulation));
+        }
+
+    // Drum kits only: a JSON null (pitched patches) leaves hasPercussionMap false.
+    if (const auto* map = object->getProperty ("percussionMap").getDynamicObject())
+    {
+        caps.hasPercussionMap = true;
+
+        for (const auto& property : map->getProperties())
+        {
+            const auto key = property.name.toString().trim();
+
+            if (key.isEmpty() || ! key.containsOnly ("0123456789") || key.getIntValue() > 127)
+                return;
+
+            caps.percussionMap[key.getIntValue()] = property.value.toString().trim();
+        }
+    }
+
+    const auto attack = object->getProperty ("attackOffsetMs");
+
+    if (isNumber (attack))
+        caps.attackOffsetMs = static_cast<double> (attack);
+
+    out.capabilities = std::move (caps);
+}
+
 //==============================================================================
 // Plugin lookup, kept tolerant so a patch that names an engine this build does not carry
 // still loads with the rest of its chain.
@@ -1085,6 +1166,8 @@ bool PatchLibrary::parsePatch (const juce::String& jsonText,
                 info.padMap[entry.name.toString().trim()] = static_cast<int> (v);
         }
     }
+
+    parseCapabilities (object->getProperty ("capabilities"), info);
 
     out = std::move (info);
     return true;

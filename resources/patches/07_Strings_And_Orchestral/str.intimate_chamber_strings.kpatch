@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Orchestral/VSCO2/ViolinEnsSusVib.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/Kantus_StringSectionQuiet.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",
@@ -51,5 +51,21 @@
                       "busRole":  "room",
                       "levelDb":  -20
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Orchestral/VSCO2/Kantus_StringSectionQuiet.sfz",
+                         "range":  {
+                                       "low":  24,
+                                       "high":  88
+                                   },
+                         "sweetSpot":  {
+                                           "low":  30,
+                                           "high":  86
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  204.9
+                     }
 }

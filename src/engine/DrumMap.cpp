@@ -163,6 +163,28 @@ bool DrumMap::containsNote (int midiNote) const
     return false;
 }
 
+DrumMap& DrumMap::addHandPercussion (int gmKey, int kitKey)
+{
+    if (handKeyFor (gmKey) < 0)
+        handPercussion.emplace_back (gmKey, kitKey);
+
+    return *this;
+}
+
+int DrumMap::handKeyFor (int gmKey) const noexcept
+{
+    for (const auto& [from, to] : handPercussion)
+        if (from == gmKey)
+            return to;
+
+    return -1;
+}
+
+bool DrumMap::declaresHandPercussion() const noexcept
+{
+    return ! handPercussion.empty();
+}
+
 int DrumMap::cc4Value (double openness) const
 {
     const double amount = juce::jlimit (0.0, 1.0, openness);
@@ -294,6 +316,12 @@ DrumMap DrumMap::generalMidi()
        .add (DrumPiece::shaker, 82, "Shaker")
        .add (DrumPiece::shaker, 70, "Maracas")
        .add (DrumPiece::rim, 56, "Cowbell");
+
+    // The standard GM percussion keys that no role claims are hand percussion, and a GM bank
+    // plays them on their own numbers.
+    for (int key = 58; key <= 81; ++key)
+        if (! map.containsNote (key))
+            map.addHandPercussion (key, key);
 
     map.setVelocityCurve (identityCurve());
     return map;
@@ -494,23 +522,75 @@ DrumMap DrumMap::swirlyDrums()
     return map;
 }
 
+DrumMap DrumMap::freepatsWorld()
+{
+    DrumMap map ("FreePats World Percussion");
+
+    // Keys read from WorldPercussion.sfz, not its README. The hand percussion table answers
+    // the keys the percussion generator writes; a GM maracas is the kit's maracas (67), not
+    // its egg shaker, and a cowbell or agogo rings the claves (60) so the bell timeline survives.
+    map.add (DrumPiece::clap, 59, "Hand Clap")
+       .add (DrumPiece::tambourine, 57, "Tambourine")
+       .add (DrumPiece::shaker, 55, "Egg Shaker Fast");
+
+    map.addHandPercussion (64, 63)
+       .addHandPercussion (63, 64)
+       .addHandPercussion (62, 65)
+       .addHandPercussion (61, 53)
+       .addHandPercussion (60, 52)
+       .addHandPercussion (75, 60)
+       .addHandPercussion (70, 67)
+       .addHandPercussion (82, 55)
+       .addHandPercussion (69, 56)
+       .addHandPercussion (76, 61)
+       .addHandPercussion (54, 57)
+       .addHandPercussion (56, 60)
+       .addHandPercussion (67, 60);
+
+    map.setVelocityCurve (identityCurve());
+    return map;
+}
+
+DrumMap DrumMap::freepatsDarbuka()
+{
+    DrumMap map ("FreePats Darbuka");
+
+    // The same SFZ as freepatsWorld(). Doum, tek and pa answer the darbuka and bongo keys;
+    // the other hand percussion has no darbuka sound and is dropped.
+    map.add (DrumPiece::clap, 59, "Hand Clap")
+       .add (DrumPiece::tambourine, 57, "Tambourine (riq stand-in)")
+       .add (DrumPiece::shaker, 55, "Egg Shaker Fast");
+
+    map.addHandPercussion (64, 69)
+       .addHandPercussion (63, 70)
+       .addHandPercussion (62, 71)
+       .addHandPercussion (61, 69)
+       .addHandPercussion (60, 70)
+       .addHandPercussion (54, 57);
+
+    map.setVelocityCurve (identityCurve());
+    return map;
+}
+
 DrumMap DrumMap::byId (const juce::String& id)
 {
     const auto key = id.trim().toLowerCase();
 
-    if (key == "avl")        return avlDrumkits();
-    if (key == "808")        return tr808();
-    if (key == "salamander") return salamanderDrumkit();
-    if (key == "td11")       return rolandTd11();
-    if (key == "mtpower")    return mtPowerDrumKit();
-    if (key == "swirly")     return swirlyDrums();
+    if (key == "avl")             return avlDrumkits();
+    if (key == "808")             return tr808();
+    if (key == "salamander")      return salamanderDrumkit();
+    if (key == "td11")            return rolandTd11();
+    if (key == "mtpower")         return mtPowerDrumKit();
+    if (key == "swirly")          return swirlyDrums();
+    if (key == "freepats-world")  return freepatsWorld();
+    if (key == "freepats-darbuka") return freepatsDarbuka();
 
     return generalMidi();
 }
 
 juce::StringArray DrumMap::ids()
 {
-    return { "gm", "avl", "808", "salamander", "td11", "mtpower", "swirly" };
+    return { "gm", "avl", "808", "salamander", "td11", "mtpower", "swirly", "freepats-world", "freepats-darbuka" };
 }
 
 void DrumMap::setPieceCurve (DrumPiece piece, VelocityCurveProfile curve)

@@ -65,5 +65,21 @@
                       "busRole":  "room",
                       "levelDb":  -24
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/AcousticPianos/OsirisPiano/Programs/01-natural.sfz",
+                         "range":  {
+                                       "low":  21,
+                                       "high":  108
+                                   },
+                         "sweetSpot":  {
+                                           "low":  21,
+                                           "high":  108
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  28.2
+                     }
 }

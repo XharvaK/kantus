@@ -21,6 +21,29 @@ const juce::Identifier kMixId { "mix" };
 
 constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
+/** Gain-like values glide per sample toward each block's target with this time constant. */
+constexpr double kGainSmoothingSeconds = 0.010;
+/** Cutoffs glide per sample in octaves with this time constant. */
+constexpr double kCutoffSmoothingSeconds = 0.020;
+
+/** One-pole step that lands exactly on the target once the remaining gap is below 1e-6. */
+float glideToward(float current, float target, float coefficient) noexcept
+{
+    const float next = current + coefficient * (target - current);
+    return std::abs(target - next) < 1.0e-6f ? target : next;
+}
+
+/** Cutoffs are smoothed in log2 Hz, so a sweep moves through equal musical intervals. */
+float cutoffOctave(float cutoffHz) noexcept
+{
+    return std::log2(juce::jmax(1.0f, cutoffHz));
+}
+
+float currentParamValue(const te::AutomatableParameter::Ptr& parameter, float fallback) noexcept
+{
+    return parameter != nullptr ? parameter->getCurrentValue() : fallback;
+}
+
 /** Beats per division, aligned with getSyncDivisionNames(). Index 0 is Free. */
 const double kDivisionBeats[] = {
     0.0,
@@ -218,6 +241,13 @@ void TapeDelayPlugin::resetState() noexcept
     smoothedDelaySamples = targetDelaySamples();
     duckGain = 1.0f;
     envelopeFollower = 0.0f;
+    smoothedGains = readGainTargets();
+
+    // Cutoffs snap to their current settings, as the gains do.
+    smoothedLowCutOctave = cutoffOctave(currentParamValue(lowCutParam, 120.0f));
+    smoothedHighCutOctave = cutoffOctave(currentParamValue(highCutParam, 9000.0f));
+    highPassCoeff = coefficientForCutoff(std::exp2(smoothedLowCutOctave), audioSampleRate);
+    lowPassCoeff = coefficientForCutoff(std::exp2(smoothedHighCutOctave), audioSampleRate);
 }
 
 void TapeDelayPlugin::reset()
@@ -244,6 +274,16 @@ float TapeDelayPlugin::targetDelaySamples() const noexcept
     return juce::jlimit(1.0f, maxSamples, static_cast<float>(seconds) * static_cast<float>(audioSampleRate));
 }
 
+TapeDelayPlugin::GainValues TapeDelayPlugin::readGainTargets() const noexcept
+{
+    GainValues targets;
+    targets.feedback = juce::jlimit(0.0f, kMaxFeedback, currentParamValue(feedbackParam, 40.0f) / 100.0f);
+    targets.ducking = juce::jlimit(0.0f, 1.0f, currentParamValue(duckingParam, 0.0f) / 100.0f);
+    targets.saturation = juce::jlimit(0.0f, 1.0f, currentParamValue(saturationParam, 25.0f) / 100.0f);
+    targets.mix = juce::jlimit(0.0f, 1.0f, currentParamValue(mixParam, 30.0f) / 100.0f);
+    return targets;
+}
+
 float TapeDelayPlugin::readDelay(const std::vector<float>& buffer, float delaySamples) const noexcept
 {
     if (buffer.empty())
@@ -252,7 +292,8 @@ float TapeDelayPlugin::readDelay(const std::vector<float>& buffer, float delaySa
     const int size = delayMask + 1;
     float readPos = static_cast<float>(writePos) - juce::jlimit(1.0f, static_cast<float>(delayMask - 2), delaySamples);
 
-    while (readPos < 0.0f)
+    // The delay is clamped below the buffer size, so a single wrap is always enough.
+    if (readPos < 0.0f)
         readPos += static_cast<float>(size);
 
     while (readPos >= static_cast<float>(size))
@@ -319,24 +360,25 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         return parameter != nullptr ? parameter->getCurrentValue() : fallback;
     };
 
-    const float feedbackGain = juce::jlimit(0.0f, kMaxFeedback, value(feedbackParam, 40.0f) / 100.0f);
+    const GainValues targets = readGainTargets();
     const bool pingPong = value(pingPongParam, 0.0f) >= 0.5f;
     const float wowAmount = juce::jlimit(0.0f, 1.0f, value(wowParam, 20.0f) / 100.0f);
-    const float duckAmount = juce::jlimit(0.0f, 1.0f, value(duckingParam, 0.0f) / 100.0f);
-    const float saturationAmount = juce::jlimit(0.0f, 1.0f, value(saturationParam, 25.0f) / 100.0f);
-    const float mix = juce::jlimit(0.0f, 1.0f, value(mixParam, 30.0f) / 100.0f);
 
-    const float highPassCoeff = coefficientForCutoff(value(lowCutParam, 120.0f), audioSampleRate);
-    const float lowPassCoeff = coefficientForCutoff(value(highCutParam, 9000.0f), audioSampleRate);
+    // Cutoffs glide in octaves over 20 ms. Their coefficients are recomputed in the sample loop only
+    // while a cutoff is still moving.
+    const float cutoffSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(kCutoffSmoothingSeconds * audioSampleRate));
+    const float lowCutTargetOctave = cutoffOctave(value(lowCutParam, 120.0f));
+    const float highCutTargetOctave = cutoffOctave(value(highCutParam, 9000.0f));
 
-    // Tempo-synced divisions follow the edit tempo at the block start; Free is fixed ms.
-    if (syncDivisionParam != nullptr
-        && juce::roundToInt(syncDivisionParam->getCurrentValue()) > kFreeDivision) {
-        setTempoBpm(edit.tempoSequence.getInternalSequence().getBpmAt(fc.editTime.getStart()));
+    // Tempo-synced divisions follow the edit tempo at the block start, as the LFO modifier does.
+    if (syncDivisionParam != nullptr && juce::roundToInt(syncDivisionParam->getCurrentValue()) > kFreeDivision) {
+        tempoPosition.set (fc.editTime.getStart());
+        setTempoBpm (tempoPosition.getTempo());
     }
 
     const float target = targetDelaySamples();
     const float smoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.08 * audioSampleRate));
+    const float gainSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(kGainSmoothingSeconds * audioSampleRate));
     const float wowDepth = wowAmount * 0.0035f * static_cast<float>(audioSampleRate);
     const float wowIncrement = kTwoPi * 0.63f / static_cast<float>(audioSampleRate);
     const float flutterIncrement = kTwoPi * 6.3f / static_cast<float>(audioSampleRate);
@@ -348,13 +390,27 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* left = buffer.getWritePointer(0, startSample);
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
-    smoothedDelaySamples += smoothingCoeff * (target - smoothedDelaySamples);
-
     for (int n = 0; n < numSamples; ++n) {
         const float inputL = left[n];
         const float inputR = right != nullptr ? right[n] : inputL;
 
+        // Per-sample smoothing: the delay time glides with the tape constant, and the gain-like
+        // values glide over 10 ms toward this block's targets.
         smoothedDelaySamples += smoothingCoeff * (target - smoothedDelaySamples);
+        smoothedGains.feedback = glideToward(smoothedGains.feedback, targets.feedback, gainSmoothing);
+        smoothedGains.ducking = glideToward(smoothedGains.ducking, targets.ducking, gainSmoothing);
+        smoothedGains.saturation = glideToward(smoothedGains.saturation, targets.saturation, gainSmoothing);
+        smoothedGains.mix = glideToward(smoothedGains.mix, targets.mix, gainSmoothing);
+
+        if (smoothedLowCutOctave != lowCutTargetOctave) {
+            smoothedLowCutOctave = glideToward(smoothedLowCutOctave, lowCutTargetOctave, cutoffSmoothing);
+            highPassCoeff = coefficientForCutoff(std::exp2(smoothedLowCutOctave), audioSampleRate);
+        }
+
+        if (smoothedHighCutOctave != highCutTargetOctave) {
+            smoothedHighCutOctave = glideToward(smoothedHighCutOctave, highCutTargetOctave, cutoffSmoothing);
+            lowPassCoeff = coefficientForCutoff(std::exp2(smoothedHighCutOctave), audioSampleRate);
+        }
 
         // Wow and flutter: two low frequency oscillators per channel (skipped when wowDepth is zero).
         auto& stateL = channelState[0];
@@ -387,7 +443,7 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         const float envelopeCoeff = envelope > envelopeFollower ? envelopeAttack : envelopeRelease;
         envelopeFollower += envelopeCoeff * (envelope - envelopeFollower);
 
-        const float duckTarget = 1.0f - duckAmount * juce::jlimit(0.0f, 1.0f, envelopeFollower * 2.5f);
+        const float duckTarget = 1.0f - smoothedGains.ducking * juce::jlimit(0.0f, 1.0f, envelopeFollower * 2.5f);
         duckGain += duckSmoothing * (duckTarget - duckGain);
 
         // 12 dB/oct band pass in the feedback path (two cascaded one poles each way).
@@ -402,19 +458,19 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             return channelStateRef.lowPass2;
         };
 
-        float feedbackL = processSaturator(bandPass(stateL, wetL), saturationAmount);
-        float feedbackR = processSaturator(bandPass(stateR, wetR), saturationAmount);
+        float feedbackL = processSaturator(bandPass(stateL, wetL), smoothedGains.saturation);
+        float feedbackR = processSaturator(bandPass(stateR, wetR), smoothedGains.saturation);
 
-        const float writeL = inputL + (pingPong ? feedbackR : feedbackL) * feedbackGain;
-        const float writeR = inputR + (pingPong ? feedbackL : feedbackR) * feedbackGain;
+        const float writeL = inputL + (pingPong ? feedbackR : feedbackL) * smoothedGains.feedback;
+        const float writeR = inputR + (pingPong ? feedbackL : feedbackR) * smoothedGains.feedback;
 
         writeDelay(delayLine[0], juce::jlimit(-4.0f, 4.0f, writeL));
         writeDelay(delayLine[1], juce::jlimit(-4.0f, 4.0f, writeR));
 
         writePos = (writePos + 1) & delayMask;
 
-        const float dryGain = 1.0f - mix;
-        const float wetGain = mix * duckGain;
+        const float dryGain = 1.0f - smoothedGains.mix;
+        const float wetGain = smoothedGains.mix * duckGain;
 
         left[n] = inputL * dryGain + wetL * wetGain;
 

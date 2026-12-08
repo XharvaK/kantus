@@ -890,12 +890,12 @@ const CuratedPatchRow kCuratedPatchRows[] = {
     { "synth", "sequencedBass", "syn.boogie_synth_bass" },
     { "synth", "pump", "syn.arp_octave_pulse" },
     { "synth", "padPulses", "syn.analog_warm_pad" },
-    { "percussion", "latinConga", "drum.studio_tight_kit_black_pearl" },
-    { "percussion", "worldDarbuka", "drum.swirly_brush_kit" },
-    { "percussion", "africanTimeline", "drum.studio_tight_kit_black_pearl" },
-    { "percussion", "balkanTapan", "drum.studio_tight_kit_black_pearl" },
-    { "percussion", "celticBodhran", "drum.swirly_brush_kit" },
-    { "percussion", "shakerTambourine", "drum.swirly_brush_kit" },
+    { "percussion", "latinConga", "perc.freepats_world_percussion" },
+    { "percussion", "worldDarbuka", "perc.freepats_darbuka" },
+    { "percussion", "africanTimeline", "perc.freepats_world_percussion" },
+    { "percussion", "balkanTapan", "perc.freepats_darbuka" },
+    { "percussion", "celticBodhran", "perc.freepats_darbuka" },
+    { "percussion", "shakerTambourine", "perc.freepats_world_percussion" },
     { "guitar", "acousticStrum", "gtr.acoustic_steel_fingerpick" },
     { "guitar", "fingerpick", "gtr.acoustic_steel_fingerpick" },
     { "guitar", "cleanFunk", "gtr.clean_chorus_twin" },
@@ -1185,8 +1185,12 @@ PlayerPatchResult SessionPlayerPatch::apply(te::AudioTrack& track,
                         result.kind = patch->preferredKind;
                         result.name = patch->name;
                         result.path = resolved.getFullPathName();
-                        result.drumMap = type == "drummer" ? drumMapForCuratedPatch(patch->id, style)
-                                                           : juce::String();
+                        // A percussion player takes its kit patch's own map (the FreePats kits
+                        // declare one), else the GM layout.
+                        result.drumMap = type == "drummer"      ? drumMapForCuratedPatch(patch->id, style)
+                                         : type == "percussion" ? (patch->drumMap.isNotEmpty() ? patch->drumMap
+                                                                                               : juce::String("gm"))
+                                                                : juce::String();
                         result.loading = async && starter->isSfzLoadInProgress();
 
                         if (type == "drummer" && patch->preferredKind == "sfz")
@@ -1315,7 +1319,8 @@ te::MidiClip* SessionPlayerPatch::insertPlayer(AudioSession& session, const Inse
         out.patch = apply(session, *track, type, style, request.asyncPatch);
         out.patched = true;
 
-        if (type == "drummer" && out.patch.drumMap.isNotEmpty() && ! hasProp(params, "drumMap"))
+        if ((type == "drummer" || type == "percussion") && out.patch.drumMap.isNotEmpty()
+            && ! hasProp(params, "drumMap"))
             setProp(params, "drumMap", out.patch.drumMap);
     }
 

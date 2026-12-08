@@ -64,5 +64,21 @@
                       "busRole":  "room",
                       "levelDb":  -18
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/ElectricPianos/GregSullivanEPianos/Wurlitzer EP200/Wurlitzer EP200.sfz",
+                         "range":  {
+                                       "low":  33,
+                                       "high":  96
+                                   },
+                         "sweetSpot":  {
+                                           "low":  33,
+                                           "high":  92
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  1.2
+                     }
 }

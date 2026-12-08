@@ -1,0 +1,105 @@
+{
+    "id":  "perc.freepats_darbuka",
+    "name":  "Darbuka Kit (FreePats)",
+    "category":  "Drum Kit",
+    "subcategory":  "World Percussion",
+    "trackType":  "instrument",
+    "tags":  [
+                 "drums",
+                 "kit",
+                 "percussion",
+                 "darbuka",
+                 "world",
+                 "freepats"
+             ],
+    "drumMap":  "freepats-darbuka",
+    "padMap":  {
+                   "darbukaDoum":  69,
+                   "darbukaTek":  70,
+                   "darbukaPa":  71
+               },
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Drums/FreePatsWorldPercussion/WorldPercussion.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "studio_drums"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
+                        "params":  {
+                                       "thresholdDb":  -24,
+                                       "ratio":  1.8,
+                                       "attackMs":  35
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  120,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  900,
+                                       "mid1Gain":  -0.5,
+                                       "mid2Freq":  6000,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  10000,
+                                       "highShelfGain":  0.5
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -18
+                  }
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Drums/FreePatsWorldPercussion/WorldPercussion.sfz",
+                         "range":  {
+                                       "low":  48,
+                                       "high":  71
+                                   },
+                         "sweetSpot":  {
+                                           "low":  48,
+                                           "high":  71
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  {
+                                               "48":  "unmapped",
+                                               "49":  "unmapped",
+                                               "50":  "unmapped",
+                                               "51":  "unmapped",
+                                               "52":  "unmapped",
+                                               "53":  "unmapped",
+                                               "54":  "unmapped",
+                                               "55":  "unmapped",
+                                               "56":  "unmapped",
+                                               "57":  "unmapped",
+                                               "58":  "unmapped",
+                                               "59":  "unmapped",
+                                               "60":  "unmapped",
+                                               "61":  "unmapped",
+                                               "62":  "unmapped",
+                                               "63":  "unmapped",
+                                               "64":  "unmapped",
+                                               "65":  "unmapped",
+                                               "66":  "unmapped",
+                                               "67":  "unmapped",
+                                               "68":  "unmapped",
+                                               "69":  "darbukaDoum",
+                                               "70":  "darbukaTek",
+                                               "71":  "darbukaPa"
+                                           },
+                         "attackOffsetMs":  1.9
+                     }
+}

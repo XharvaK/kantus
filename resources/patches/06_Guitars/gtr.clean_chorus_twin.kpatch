@@ -60,5 +60,28 @@
                       "busRole":  "room",
                       "levelDb":  -16
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Guitars/BlackAndGreenGuitars/Programs/01-green_keyswitch.sfz",
+                         "range":  {
+                                       "low":  40,
+                                       "high":  86
+                                   },
+                         "sweetSpot":  {
+                                           "low":  40,
+                                           "high":  86
+                                       },
+                         "articulations":  [
+                                               {
+                                                   "name":  "Twang",
+                                                   "keyswitch":  36
+                                               },
+                                               {
+                                                   "name":  "Hammer-on",
+                                                   "keyswitch":  38
+                                               }
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  0.6
+                     }
 }

@@ -806,11 +806,13 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
         context.keyIsMinor = isMinorScale (pitch.getScale());
     }
 
-    // Harmony: region chords shadow the Chord track for this region only.
+    // Harmony: region chords shadow the Chord track for this region only. With ignoreChordTrack
+    // set, no chord source is read (region, Chord track, followed or hand-played track), so the
+    // style's default progression plays.
     if (options.followChords)
     {
-        const bool useRegion = options.chordSource == "region" && options.regionChords.isValid()
-                               && options.regionChords.getNumChildren() > 0;
+        const bool useRegion = ! options.ignoreChordTrack && options.chordSource == "region"
+                               && options.regionChords.isValid() && options.regionChords.getNumChildren() > 0;
 
         if (useRegion)
         {
@@ -824,7 +826,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                 context.chords.push_back (spanFromSymbol (chord.getProperty ("symbol", "C").toString(), cs, cs + cl));
             }
         }
-        else
+        else if (! options.ignoreChordTrack)
         {
             for (const auto& info : ChordController::getChords (edit))
             {
@@ -927,7 +929,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
         // someone is already playing: read them from a hand-played chordal MIDI part on
         // another track (not a Komites player, not drums). Failing that, play a default
         // 8-bar progression for the style instead of one static tonic chord.
-        if (context.chords.empty())
+        if (context.chords.empty() && ! options.ignoreChordTrack)
         {
             const te::ClipTrack* bestTrack = nullptr;
             std::vector<ChordDetectorNote> bestNotes;

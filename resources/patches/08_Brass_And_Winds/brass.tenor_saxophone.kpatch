@@ -56,5 +56,21 @@
                       "busRole":  "room",
                       "levelDb":  -16
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Winds/SoloSax/MTG Solo Saxophones/MTG Tenor Sax.sfz",
+                         "range":  {
+                                       "low":  44,
+                                       "high":  76
+                                   },
+                         "sweetSpot":  {
+                                           "low":  44,
+                                           "high":  76
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  34.5
+                     }
 }

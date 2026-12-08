@@ -21,6 +21,29 @@ const juce::Identifier kSyncDivisionId { "syncDivision" };
 constexpr float kPi = juce::MathConstants<float>::pi;
 constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
+/** Gain-like values glide per sample toward each block's target with this time constant. */
+constexpr double kGainSmoothingSeconds = 0.010;
+/** Cutoffs glide per sample in octaves with this time constant. */
+constexpr double kCutoffSmoothingSeconds = 0.020;
+
+/** One-pole step that lands exactly on the target once the remaining gap is below 1e-6. */
+float glideToward(float current, float target, float coefficient) noexcept
+{
+    const float next = current + coefficient * (target - current);
+    return std::abs(target - next) < 1.0e-6f ? target : next;
+}
+
+/** Cutoffs are smoothed in log2 Hz, so a sweep moves through equal musical intervals. */
+float cutoffOctave(float cutoffHz) noexcept
+{
+    return std::log2(juce::jmax(1.0f, cutoffHz));
+}
+
+float currentParamValue(const te::AutomatableParameter::Ptr& parameter, float fallback) noexcept
+{
+    return parameter != nullptr ? parameter->getCurrentValue() : fallback;
+}
+
 /** Beats per division, aligned with getSyncDivisionNames(): 1/4, 1/8, 1/8D, 1/16, 1/2. */
 const double kDivisionBeats[] = { 1.0, 0.5, 0.75, 0.25, 2.0 };
 
@@ -177,6 +200,10 @@ void StudioModulationPlugin::prepareBuffers()
 
     modMask = size - 1;
     modWritePos = 0;
+
+    // One-pole coefficient for the per-sample gain smoothing, derived from the sample rate.
+    gainSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(kGainSmoothingSeconds * audioSampleRate));
+    cutoffSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(kCutoffSmoothingSeconds * audioSampleRate));
 }
 
 void StudioModulationPlugin::resetState() noexcept
@@ -191,6 +218,11 @@ void StudioModulationPlugin::resetState() noexcept
     phaserState = {};
     phaserFeedback = { 0.0f, 0.0f };
     tremoloPhase = 0.0f;
+    smoothedGains = readGainTargets();
+
+    // The warmth cutoff snaps to its current setting, as the gains do.
+    smoothedWarmthOctave = warmthTargetOctave();
+    warmthCoefficient = coefficientForCutoff(std::exp2(smoothedWarmthOctave), audioSampleRate);
 }
 
 void StudioModulationPlugin::reset()
@@ -200,6 +232,41 @@ void StudioModulationPlugin::reset()
 }
 
 //==============================================================================
+StudioModulationPlugin::GainValues StudioModulationPlugin::readGainTargets() const noexcept
+{
+    GainValues targets;
+    targets.depth = juce::jlimit(0.0f, 1.0f, currentParamValue(depthParam, 45.0f) / 100.0f);
+    targets.feedback = juce::jlimit(0.0f, 0.9f, currentParamValue(feedbackParam, 15.0f) / 100.0f);
+    targets.mix = juce::jlimit(0.0f, 1.0f, currentParamValue(mixParam, 50.0f) / 100.0f);
+    return targets;
+}
+
+StudioModulationPlugin::GainValues StudioModulationPlugin::stepGains(const GainValues& targets) noexcept
+{
+    smoothedGains.depth = glideToward(smoothedGains.depth, targets.depth, gainSmoothing);
+    smoothedGains.feedback = glideToward(smoothedGains.feedback, targets.feedback, gainSmoothing);
+    smoothedGains.mix = glideToward(smoothedGains.mix, targets.mix, gainSmoothing);
+    return smoothedGains;
+}
+
+float StudioModulationPlugin::stepWarmth(float targetOctave) noexcept
+{
+    // The warmth cutoff glides in octaves. Its coefficient is recomputed only while it is moving.
+    if (smoothedWarmthOctave != targetOctave) {
+        smoothedWarmthOctave = glideToward(smoothedWarmthOctave, targetOctave, cutoffSmoothing);
+        warmthCoefficient = coefficientForCutoff(std::exp2(smoothedWarmthOctave), audioSampleRate);
+    }
+
+    return warmthCoefficient;
+}
+
+float StudioModulationPlugin::warmthTargetOctave() const noexcept
+{
+    // Warmth closes the tone filter; 0 % is open, 100 % is dark.
+    const float warmth = juce::jlimit(0.0f, 1.0f, currentParamValue(warmthParam, 35.0f) / 100.0f);
+    return cutoffOctave(18000.0f * std::pow(0.08f, warmth));
+}
+
 float StudioModulationPlugin::coefficientForCutoff(float cutoffHz, double sampleRate) noexcept
 {
     if (cutoffHz <= 0.0f || sampleRate <= 0.0)
@@ -271,18 +338,15 @@ void StudioModulationPlugin::restorePluginStateFromValueTree(const juce::ValueTr
 
 //==============================================================================
 void StudioModulationPlugin::processChorus(float* left, float* right, int numSamples, int mode,
-                                           float rateHz, float depthNorm, float feedbackNorm,
-                                           float stereoPhaseDeg, float mix,
-                                           float warmthCoeff) noexcept
+                                           float rateHz, const GainValues& targets,
+                                           float stereoPhaseDeg, float warmthOctave) noexcept
 {
     const bool ensemble = mode == 1;
     const int tapCount = ensemble ? 3 : 2;
     const float baseDelay = (ensemble ? 0.014f : 0.009f) * static_cast<float>(audioSampleRate);
-    const float depthSamples = depthNorm * (ensemble ? 0.008f : 0.004f) * static_cast<float>(audioSampleRate);
+    const float depthScale = (ensemble ? 0.008f : 0.004f) * static_cast<float>(audioSampleRate);
     const float lfoIncrement = kTwoPi * rateHz / static_cast<float>(audioSampleRate);
     const float channelOffset = stereoPhaseDeg * kPi / 180.0f;
-    const float feedback = feedbackNorm * 0.9f;
-    const float dryGain = 1.0f - mix;
 
     std::array<float, 3> tapGains {};
 
@@ -293,6 +357,12 @@ void StudioModulationPlugin::processChorus(float* left, float* right, int numSam
     }
 
     for (int n = 0; n < numSamples; ++n) {
+        const GainValues gains = stepGains(targets);
+        const float warmthCoeff = stepWarmth(warmthOctave);
+        const float depthSamples = gains.depth * depthScale;
+        const float feedback = gains.feedback * 0.9f;
+        const float dryGain = 1.0f - gains.mix;
+
         const float inputL = left[n];
         const float inputR = right != nullptr ? right[n] : inputL;
         const std::array<float, 2> inputs { inputL, inputR };
@@ -330,25 +400,28 @@ void StudioModulationPlugin::processChorus(float* left, float* right, int numSam
 
         modWritePos = (modWritePos + 1) & modMask;
 
-        left[n] = inputL * dryGain + outputs[0] * mix;
+        left[n] = inputL * dryGain + outputs[0] * gains.mix;
 
         if (right != nullptr)
-            right[n] = inputR * dryGain + outputs[1] * mix;
+            right[n] = inputR * dryGain + outputs[1] * gains.mix;
     }
 }
 
 void StudioModulationPlugin::processPhaser(float* left, float* right, int numSamples, float rateHz,
-                                           float depthNorm, float feedbackNorm, float stereoPhaseDeg,
-                                           float mix, float warmthCoeff) noexcept
+                                           const GainValues& targets, float stereoPhaseDeg,
+                                           float warmthOctave) noexcept
 {
     const float lfoIncrement = kTwoPi * rateHz / static_cast<float>(audioSampleRate);
     const float channelOffset = stereoPhaseDeg * kPi / 180.0f;
-    const float sweepOctaves = 0.5f + depthNorm * 3.0f;
-    const float feedback = feedbackNorm * 0.9f;
-    const float dryGain = 1.0f - mix;
     const float sampleRateHz = static_cast<float>(audioSampleRate);
 
     for (int n = 0; n < numSamples; ++n) {
+        const GainValues gains = stepGains(targets);
+        const float warmthCoeff = stepWarmth(warmthOctave);
+        const float sweepOctaves = 0.5f + gains.depth * 3.0f;
+        const float feedback = gains.feedback * 0.9f;
+        const float dryGain = 1.0f - gains.mix;
+
         const float inputL = left[n];
         const float inputR = right != nullptr ? right[n] : inputL;
         const std::array<float, 2> inputs { inputL, inputR };
@@ -386,22 +459,25 @@ void StudioModulationPlugin::processPhaser(float* left, float* right, int numSam
             outputs[static_cast<std::size_t>(channel)] = value;
         }
 
-        left[n] = inputL * dryGain + outputs[0] * mix;
+        left[n] = inputL * dryGain + outputs[0] * gains.mix;
 
         if (right != nullptr)
-            right[n] = inputR * dryGain + outputs[1] * mix;
+            right[n] = inputR * dryGain + outputs[1] * gains.mix;
     }
 }
 
 void StudioModulationPlugin::processTremolo(float* left, float* right, int numSamples, float rateHz,
-                                            float depthNorm, float stereoPhaseDeg, float mix,
-                                            float warmthCoeff) noexcept
+                                            const GainValues& targets, float stereoPhaseDeg,
+                                            float warmthOctave) noexcept
 {
     const float lfoIncrement = kTwoPi * rateHz / static_cast<float>(audioSampleRate);
     const float channelOffset = stereoPhaseDeg * kPi / 180.0f;
-    const float dryGain = 1.0f - mix;
 
     for (int n = 0; n < numSamples; ++n) {
+        const GainValues gains = stepGains(targets);
+        const float warmthCoeff = stepWarmth(warmthOctave);
+        const float dryGain = 1.0f - gains.mix;
+
         tremoloPhase += lfoIncrement;
 
         if (tremoloPhase > kTwoPi)
@@ -419,17 +495,17 @@ void StudioModulationPlugin::processTremolo(float* left, float* right, int numSa
             // a vintage amp tremolo.
             const float shape = 0.72f * std::sin(theta) + 0.28f * std::sin(3.0f * theta);
             const float modulation = 0.5f + 0.5f * shape;
-            const float gain = 1.0f - depthNorm * (1.0f - modulation);
+            const float gain = 1.0f - gains.depth * (1.0f - modulation);
 
             auto& toneState = warmthState[static_cast<std::size_t>(channel)];
             toneState += warmthCoeff * (inputs[static_cast<std::size_t>(channel)] - toneState);
             outputs[static_cast<std::size_t>(channel)] = toneState * gain;
         }
 
-        left[n] = inputL * dryGain + outputs[0] * mix;
+        left[n] = inputL * dryGain + outputs[0] * gains.mix;
 
         if (right != nullptr)
-            right[n] = inputR * dryGain + outputs[1] * mix;
+            right[n] = inputR * dryGain + outputs[1] * gains.mix;
     }
 }
 
@@ -457,42 +533,37 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     };
 
     const int mode = juce::jlimit(0, kNumModes - 1, juce::roundToInt(value(modeParam, 0.0f)));
-    // A synced modulation rate follows the edit tempo read at the block start, before computing rateHz.
-    if (value(syncParam, 0.0f) >= 0.5f)
-        setTempoBpm(edit.tempoSequence.getInternalSequence().getBpmAt(fc.editTime.getStart()));
+
+    // A synced rate follows the edit tempo at the block's start, as the LFO modifier does.
+    if (value(syncParam, 0.0f) >= 0.5f) {
+        tempoPosition.set (fc.editTime.getStart());
+        setTempoBpm (tempoPosition.getTempo());
+    }
 
     const float rateHz = effectiveRateHz(value(rateParam, 0.8f), value(syncParam, 0.0f),
                                          value(syncDivisionParam, 0.0f));
-    const float depth = juce::jlimit(0.0f, 1.0f, value(depthParam, 45.0f) / 100.0f);
-    const float feedback = juce::jlimit(0.0f, 0.9f, value(feedbackParam, 15.0f) / 100.0f);
-    const float warmth = juce::jlimit(0.0f, 1.0f, value(warmthParam, 35.0f) / 100.0f);
     const float stereoPhase = juce::jlimit(0.0f, 180.0f, value(stereoPhaseParam, 90.0f));
-    const float mix = juce::jlimit(0.0f, 1.0f, value(mixParam, 50.0f) / 100.0f);
+    const GainValues targets = readGainTargets();
+    const float warmthOctave = warmthTargetOctave();
 
     processedBlocks.fetch_add(1, std::memory_order_relaxed);
-
-    // Warmth closes the tone filter; 0 % is open, 100 % is dark.
-    const float warmthCutoff = 18000.0f * std::pow(0.08f, warmth);
-    const float warmthCoeff = coefficientForCutoff(warmthCutoff, audioSampleRate);
 
     float* left = buffer.getWritePointer(0, startSample);
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
     switch (mode) {
         case 2:
-            processPhaser(left, right, numSamples, rateHz, depth, feedback, stereoPhase, mix, warmthCoeff);
+            processPhaser(left, right, numSamples, rateHz, targets, stereoPhase, warmthOctave);
             break;
         case 3:
-            processTremolo(left, right, numSamples, rateHz, depth, stereoPhase, mix, warmthCoeff);
+            processTremolo(left, right, numSamples, rateHz, targets, stereoPhase, warmthOctave);
             break;
         case 1:
-            processChorus(left, right, numSamples, 1, rateHz, depth, feedback, stereoPhase, mix,
-                          warmthCoeff);
+            processChorus(left, right, numSamples, 1, rateHz, targets, stereoPhase, warmthOctave);
             break;
         case 0:
         default:
-            processChorus(left, right, numSamples, 0, rateHz, depth, feedback, stereoPhase, mix,
-                          warmthCoeff);
+            processChorus(left, right, numSamples, 0, rateHz, targets, stereoPhase, warmthOctave);
             break;
     }
 }

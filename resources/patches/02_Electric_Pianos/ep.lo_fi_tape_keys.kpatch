@@ -65,5 +65,21 @@
                       "busRole":  "room",
                       "levelDb":  -20
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz",
+                         "range":  {
+                                       "low":  21,
+                                       "high":  108
+                                   },
+                         "sweetSpot":  {
+                                           "low":  29,
+                                           "high":  96
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  0.1
+                     }
 }

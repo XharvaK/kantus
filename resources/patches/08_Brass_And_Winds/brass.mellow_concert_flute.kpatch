@@ -55,5 +55,21 @@
                       "busRole":  "delay",
                       "levelDb":  -24
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Orchestral/VSCO2/FluteSusVib.sfz",
+                         "range":  {
+                                       "low":  60,
+                                       "high":  96
+                                   },
+                         "sweetSpot":  {
+                                           "low":  60,
+                                           "high":  96
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  56.9
+                     }
 }

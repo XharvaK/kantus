@@ -623,6 +623,9 @@ void testReverbImpulseMode(te::Edit& edit, const CheckFn& check)
     setParameter(*reverb, "wetPct", 100.0f);
     reverb->reset();
 
+    // The impulse response loads on a background thread; a headless render waits for it.
+    reverb->waitForImpulseResponse(2000);
+
     juce::AudioBuffer<float> impulse(2, kBlockSize);
     impulse.clear();
     impulse.setSample(0, 0, 0.9f);
@@ -1478,18 +1481,24 @@ void testNewMidiEffects(te::Edit& edit, const CheckFn& check)
 
         int transitions = 0;
         bool extremes = ! values.empty();
+        bool noRepeats = true;
 
         for (std::size_t i = 0; i < values.size(); ++i) {
             extremes = extremes && (values[i] == 0 || values[i] == 127);
+
+            if (i > 0 && values[i] == values[i - 1])
+                noRepeats = false;
 
             if (i > 0 && ((values[i - 1] < 32 && values[i] > 96)
                           || (values[i - 1] > 96 && values[i] < 32)))
                 ++transitions;
         }
 
-        // 2 Hz over 2 s: four full periods, at least six level changes.
+        // 2 Hz over 2 s: four full periods, at least six level changes. Since 2026-12-08 the modulator
+        // sends a CC only when its value changes (spec section 6), so a square sends one per edge,
+        // not one per block.
         check("StudioDsp_ModulatorTempoSyncedSquareWritesCC",
-              plugin != nullptr && values.size() > 100 && extremes && transitions >= 6);
+              plugin != nullptr && values.size() >= 7 && extremes && noRepeats && transitions >= 6);
     }
 
     // Every added MIDI effect must be allocation free on the audio thread.

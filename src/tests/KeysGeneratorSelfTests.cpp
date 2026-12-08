@@ -3015,6 +3015,52 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         check ("Keys_StyleGoldenHashes every style keeps its golden hash", matched == caseCount);
     }
+
+    // W5b. With a bass in the band the keys left hand stays at E3 (52) or above, or plays a
+    // rootless shell. For every comping style, the share of left hand notes below E3 is at most 0.15.
+    // Pads keep the register their card declares (N5), so the rule and this check leave them out.
+    {
+        for (const auto& style : KeysGenerator::styleIds (true))
+        {
+            if (style == "synthPad" || style == "simplePad" || style == "modulatedPad")
+                continue;
+
+            int total = 0;
+            int below = 0;
+
+            for (int key = 0; key < 12; key += 3)
+                for (std::uint32_t seed = 1; seed <= 2; ++seed)
+                    for (int position : { 36, 45, 57 })
+                    {
+                        auto context = makeContext (12.0,
+                            { makeChord (0.0, 4.0, (2 + key) % 12, { 0, 3, 7, 10 }, "ii7"),
+                              makeChord (4.0, 8.0, (7 + key) % 12, { 0, 4, 7, 10 }, "V7"),
+                              makeChord (8.0, 12.0, key, { 0, 4, 7, 11 }, "Imaj7") });
+                        context.bandHasBass = true;
+                        context.normalise();
+
+                        auto request = KeysGenerator::defaultsForStyle (style);
+                        request.seed = seed;
+                        request.bars = 3;
+                        request.fills = 0.0;
+                        request.humanize = 0.35;
+                        request.leftPosition = position;
+
+                        for (const auto& n : leftNotesOf (KeysGenerator::generate (request, context)))
+                        {
+                            ++total;
+
+                            if (n.pitch < 52)
+                                ++below;
+                        }
+                    }
+
+            const double share = total > 0 ? static_cast<double> (below) / static_cast<double> (total) : 0.0;
+            check (juce::String ("Keys_LeftHandOverBass ") + style + " share below E3 "
+                       + juce::String (share, 3) + " (" + juce::String (below) + " of " + juce::String (total) + ")",
+                   share <= 0.15);
+        }
+    }
 }
 
 } // namespace kantus::tests

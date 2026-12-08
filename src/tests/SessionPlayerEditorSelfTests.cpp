@@ -41,6 +41,29 @@ juce::var recipeValue(const te::MidiClip& clip, const char* key)
     return propertyOfVar(PlayerController::getRecipe(clip), key);
 }
 
+bool recipeHasKey(const te::MidiClip& clip, const juce::String& key)
+{
+    const auto recipe = PlayerController::getRecipe(clip);
+    return recipe.getDynamicObject() != nullptr && recipe.getDynamicObject()->hasProperty(juce::Identifier(key));
+}
+
+// W5b: a view shows its named key controls, and each control writes a recipe key that the region stores.
+bool hasNamedControls(const juce::StringArray& shown, std::initializer_list<const char*> named)
+{
+    for (const auto* key : named)
+        if (! shown.contains(key))
+            return false;
+    return true;
+}
+
+bool everyControlStored(const juce::StringArray& shown, const te::MidiClip& clip)
+{
+    for (const auto& key : shown)
+        if (! recipeHasKey(clip, key))
+            return false;
+    return ! shown.isEmpty();
+}
+
 /** A region on a MIDI track with a fixed seed. Bass and keys follow nothing. */
 te::MidiClip* insertPlayer(te::AudioTrack& track, const juce::String& type, int seed)
 {
@@ -996,13 +1019,28 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const int keysCount = keysView.getControlCount();
             const int synthCount = synthView.getControlCount();
 
+            // W5b: named controls instead of counts. Each view shows its named key controls (the drummer
+            // includes the Follow Lock control followStrength), and every control it shows writes a recipe
+            // key that its region stores. A knob added later no longer breaks this check.
+            const auto drummerKeys = drummerView.getControlKeysForTest();
+            const auto bassKeys = bassView.getControlKeysForTest();
+            const auto keysKeys = keysView.getControlKeysForTest();
+            const auto synthKeys = synthView.getControlKeysForTest();
+
+            const bool namedControls = hasNamedControls(drummerKeys, { "followStrength", "variation", "hatOpenness",
+                                                                       "percussion", "brushMode", "snareMode", "tomsMode" })
+                                       && hasNamedControls(bassKeys, { "slideMode", "slideRange", "pickupHits", "lockMode" })
+                                       && hasNamedControls(keysKeys, { "lhStyle", "rhMode", "movement" })
+                                       && hasNamedControls(synthKeys, { "rate", "gate", "octaveRange", "phraseLength",
+                                                                        "legato", "lfoShape", "lfoDepth", "lfoController" });
+            const bool controlsStored = everyControlStored(drummerKeys, *drummerClip)
+                                        && everyControlStored(bassKeys, *bassClip)
+                                        && everyControlStored(keysKeys, *keysClip)
+                                        && everyControlStored(synthKeys, *synthClip);
+
             ok = drummerControls && drummerStored && bassControls && bassStored && keysControls && keysStored
-                 && synthControls && synthStored
-                 // W0-1 re-baseline: the synth count moved from 20 to 21. SP-1 (e68d0d3) added a synth recipe key
-                 // "complexity" (SynthPlayerGenerator.h and .cpp), which is the likely new control. The region-end
-                 // clamp does not change a control count, so this is not claim 10. The control list itself was not read.
-                 // K1: the drummer count moved from 15 to 16 for the Follow Lock knob (followStrength).
-                 && drummerCount == 16 && bassCount == 21 && keysCount == 21 && synthCount == 21;
+                 && synthControls && synthStored && namedControls && controlsStored
+                 && drummerCount > 0 && bassCount > 0 && keysCount > 0 && synthCount > 0;
             detail = "d " + juce::String(drummerCount) + " b " + juce::String(bassCount)
                      + " k " + juce::String(keysCount) + " s " + juce::String(synthCount)
                      + " dOk " + juce::String(drummerControls && drummerStored ? 1 : 0)

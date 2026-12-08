@@ -427,8 +427,8 @@ inline double peakNear(const std::vector<double>& amplitude, int centre, int rad
 // Tail check for the impulse guard in T3.
 
 struct TailResult {
-    bool crossesMinus100 = false;   ///< some window falls below -100 dBFS while still above -140
-    bool snapsAboveMinus140 = false; ///< a window goes to exact zero while the level before it was above -140
+    bool crossesMinus100 = false;   ///< some non-zero window falls below -100 dBFS
+    bool snapsAboveMinus140 = false; ///< the tail's last non-zero window is above -140 and exact zero follows it
     double lowestNonzeroDb = 0.0;   ///< lowest nonzero window level seen
 };
 
@@ -439,21 +439,20 @@ inline TailResult tailCheck(const Signal& s, int from, int windowSamples)
     TailResult result;
     bool haveNonzero = false;
     bool crossed = false;
+    bool zeroSinceLastNonzero = false;
     double previousNonzeroDb = 0.0;
 
     for (int start = from; start + windowSamples <= s.getNumSamples(); start += windowSamples) {
         const double levelDb = dbOf(peakOver(s, start, start + windowSamples));
 
         if (levelDb <= -200.0) {
-            // An exact-zero window after the tail crossed -100 while it was still above -140 is a gate.
-            if (crossed && haveNonzero && previousNonzeroDb > -140.0)
-                result.snapsAboveMinus140 = true;
+            zeroSinceLastNonzero = haveNonzero;
             continue;
         }
 
         // A non-zero window below -100 dBFS means the tail decayed through it. At 96 kHz a fast filter tail
         // can fall more than 40 dB inside one 1 ms window, so no window need land between -140 and -100
-        // (2026-12-08); a gate is still caught by the exact-zero test above.
+        // (2026-12-08); a gate is still caught by the exact-zero test below.
         if (levelDb < -100.0) {
             crossed = true;
             result.crossesMinus100 = true;
@@ -462,8 +461,13 @@ inline TailResult tailCheck(const Signal& s, int from, int windowSamples)
         result.lowestNonzeroDb = haveNonzero ? std::min(result.lowestNonzeroDb, levelDb) : levelDb;
         previousNonzeroDb = levelDb;
         haveNonzero = true;
+        zeroSinceLastNonzero = false;
     }
 
+    // A gate is the tail's last step to exact zero from above -140 dBFS. Exact-zero windows that more non-zero
+    // windows follow are gaps between repeats, not a gate: a chorus or delay with feedback is silent between
+    // its echoes once its filter state decays past the float range (Studio Modulation, 2026-12-08).
+    result.snapsAboveMinus140 = crossed && haveNonzero && zeroSinceLastNonzero && previousNonzeroDb > -140.0;
     return result;
 }
 

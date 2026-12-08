@@ -17,7 +17,7 @@
     "audioFx":  [
                     {
                         "xmlType":  "kantusChannelDynamics",
-                        "preset":  "Snare Snap",
+                        "preset":  "Transparent Safety",
                         "params":  {
                                        "thresholdDb":  -14,
                                        "ratio":  3.33,

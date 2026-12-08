@@ -39,7 +39,7 @@
                     },
                     {
                         "xmlType":  "kantusChannelDynamics",
-                        "preset":  "Snare Snap",
+                        "preset":  "Bass Lock",
                         "params":  {
                                        "thresholdDb":  -18,
                                        "ratio":  3.33,

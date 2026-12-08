@@ -623,4 +623,16 @@ bool BuiltInPluginPresets::applyPreset(te::Plugin& plugin, const juce::String& p
     return false;
 }
 
+bool BuiltInPluginPresets::channelDynamicsPresetGate(const juce::String& presetName, bool& gateEnabled)
+{
+    for (const auto& preset : getChannelDynamicsPresets()) {
+        if (presetName.equalsIgnoreCase(preset.name)) {
+            gateEnabled = preset.params.gateEnabled;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 } // namespace kantus

@@ -2467,6 +2467,28 @@ void SessionPlayerEditorView::pushSeed()
     applyParams(makeParams("seed", juce::var(seed), true));
 }
 
+void SessionPlayerEditorView::runRegionAction(const std::function<bool(te::MidiClip&, juce::String&)>& action)
+{
+    auto* clip = resolveClip();
+    if (!editable || clip == nullptr || !PlayerController::isPlayerRegion(*clip))
+        return;
+
+    // A knob change still waiting in the debounce must not land on top of the action afterwards.
+    pendingParams = makeObject();
+    if (! pendingPatternsDirty)
+        stopTimer();
+
+    juce::String error;
+    if (action(*clip, error))
+        ++regenerationCount;
+    refreshFromClip();
+
+    if (onChanged)
+        onChanged();
+    if (pad != nullptr)
+        pad->repaint();
+}
+
 void SessionPlayerEditorView::convertNow()
 {
     auto* clip = resolveClip();
@@ -2911,6 +2933,43 @@ void SessionPlayerEditorView::rebuildStyleBoxItems(const juce::String& genreFilt
                                   setKeepSettingsOnStyleChangePref(! keepSettingsOnStyleChangePref());
                                   if (safe != nullptr)
                                       safe->rebuildStyleBoxItems(safe->lastStyleGenreFilter);
+                              }));
+
+        // W5b: the chord source actions apply to a pitched player; Reset Style Defaults to any player.
+        const auto* clip = resolveClip();
+        const bool pitched = editable && clip != nullptr && PlayerController::isPlayerRegion(*clip)
+                             && playerType != "drummer" && playerType != "percussion";
+        const bool ignoring = pitched
+                              && static_cast<bool>(propertyOf(PlayerController::getRecipe(*clip), "ignoreTrackChords"));
+
+        rootMenu->addItem(juce::PopupMenu::Item("Copy to Chord Track")
+                              .setEnabled(pitched)
+                              .setAction([safe] {
+                                  if (safe != nullptr)
+                                      safe->runRegionAction([](te::MidiClip& region, juce::String& error) {
+                                          return PlayerController::copyChordsToChordTrack(region, &error);
+                                      });
+                              }));
+        rootMenu->addItem(juce::PopupMenu::Item("Ignore Track Chords")
+                              .setEnabled(pitched)
+                              .setTicked(ignoring)
+                              .setAction([safe, ignoring] {
+                                  if (safe == nullptr)
+                                      return;
+                                  safe->runRegionAction([ignoring](te::MidiClip& region, juce::String& error) {
+                                      return PlayerController::setParams(region,
+                                                                         makeParams("ignoreTrackChords", juce::var(! ignoring), false),
+                                                                         &error, "Ignore Track Chords");
+                                  });
+                                  safe->rebuildStyleBoxItems(safe->lastStyleGenreFilter);
+                              }));
+        rootMenu->addItem(juce::PopupMenu::Item("Reset Style Defaults")
+                              .setEnabled(editable && clip != nullptr)
+                              .setAction([safe] {
+                                  if (safe != nullptr)
+                                      safe->runRegionAction([](te::MidiClip& region, juce::String& error) {
+                                          return PlayerController::resetStyleDefaults(region, &error);
+                                      });
                               }));
     }
 
@@ -3930,6 +3989,16 @@ void SessionPlayerEditorView::resized()
 juce::String SessionPlayerEditorView::getPlayerType() const { return playerType; }
 int SessionPlayerEditorView::getStyleCount() const { return static_cast<int>(styles.size()); }
 int SessionPlayerEditorView::getControlCount() const { return static_cast<int>(controls.size()); }
+
+juce::StringArray SessionPlayerEditorView::getControlKeysForTest() const
+{
+    juce::StringArray keys;
+
+    for (const auto& control : controls)
+        keys.add(control->key);
+
+    return keys;
+}
 int SessionPlayerEditorView::getDrummerChoiceCount() const { return playerType == "drummer" ? drummerBox.getNumItems() : 0; }
 
 bool SessionPlayerEditorView::isEditable() const

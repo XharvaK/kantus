@@ -65,6 +65,12 @@ juce::StringArray noteNamesC()
     return { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 }
 
+/** Note-offs and all-notes-off / all-sound-off: the events captureInput never drops. */
+bool releasesNotes(const juce::MidiMessage& message) noexcept
+{
+    return message.isNoteOff(true) || message.isAllNotesOff() || message.isAllSoundOff();
+}
+
 } // namespace
 
 //==============================================================================
@@ -76,7 +82,9 @@ void KantusMidiFxBase::initialise(const te::PluginInitialisationInfo& info)
                          ? info.sampleRate
                          : kMidiSampleRateFallback;
     midiBlockSize = juce::jmax(32, info.blockSizeSamples);
-    inputScratch.reserve(512);
+
+    // Reserved here so captureInput never grows the scratch on the audio thread.
+    inputScratch.reserve(kMidiEventCapacity);
 }
 
 void KantusMidiFxBase::deinitialise()
@@ -85,21 +93,30 @@ void KantusMidiFxBase::deinitialise()
 
 void KantusMidiFxBase::applyToBuffer(const te::PluginRenderContext& fc)
 {
-    if (! isEnabled())
+    // Spec section 1: a zero-sample block returns at once and moves no clock, counter, tempo or note state.
+    if (! isEnabled() || fc.bufferNumSamples <= 0)
         return;
 
     juce::ScopedNoDenormals noDenormals;
+
+    const int numSamples = fc.bufferNumSamples;
+
+    currentBlockEditTimeSeconds = fc.editTime.getStart().inSeconds();
+    currentBlockIsPlaying = fc.isPlaying;
+    currentBlockStartSamples = runningSampleCount;
+    runningSampleCount += numSamples;
 
     auto* midi = fc.bufferForMidiMessages;
 
     if (midi == nullptr || midiSampleRate <= 0.0)
         return;
 
-    currentBlockEditTimeSeconds = fc.editTime.getStart().inSeconds();
+    onBlockStart(fc);
 
     if (panicRequested.exchange(false, std::memory_order_acq_rel)) {
+        // Keep the non-note events and drop the note events, then release every note this plugin holds.
         inputScratch.clear();
-        const int n = juce::jmin(512, midi->size());
+        const int n = juce::jmin(kMidiEventCapacity, midi->size());
         for (int i = 0; i < n; ++i)
             if (! (*midi)[i].isNoteOnOrOff())
                 inputScratch.addMidiMessage((*midi)[i], {});
@@ -110,8 +127,41 @@ void KantusMidiFxBase::applyToBuffer(const te::PluginRenderContext& fc)
         return;
     }
 
-    const int numSamples = juce::jmax(1, fc.bufferNumSamples);
     processMidiBuffer(*midi, numSamples, static_cast<double>(numSamples) / midiSampleRate);
+}
+
+void KantusMidiFxBase::captureInput(te::MidiMessageArray& midi)
+{
+    inputScratch.clear();
+    const int total = midi.size();
+
+    // Note-offs still to come. Every other event may take a slot only if the slots left after it
+    // can still hold all of them, so a full scratch sheds note-ons, never note-offs.
+    int noteOffsAhead = 0;
+
+    for (int i = 0; i < total; ++i)
+        if (releasesNotes(midi[i]))
+            ++noteOffsAhead;
+
+    for (int i = 0; i < total; ++i) {
+        const auto& message = midi[i];
+        const int freeSlots = kMidiEventCapacity - inputScratch.size();
+
+        if (releasesNotes(message)) {
+            --noteOffsAhead;
+
+            if (freeSlots > 0)
+                inputScratch.addMidiMessage(message, {});
+            else
+                droppedNoteOffCount.fetch_add(1, std::memory_order_relaxed);
+        } else if (freeSlots - 1 >= noteOffsAhead) {
+            inputScratch.addMidiMessage(message, {});
+        } else if (message.isNoteOn(false)) {
+            droppedNoteOnCount.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+
+    midi.clear();
 }
 
 void KantusMidiFxBase::flushPluginStateToValueTree()
@@ -240,14 +290,12 @@ void KantusArpeggiatorPlugin::setTempoBpm(double bpm) noexcept
                    std::memory_order_relaxed);
 }
 
-void KantusArpeggiatorPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+void KantusArpeggiatorPlugin::onBlockStart(const te::PluginRenderContext& fc)
 {
-    // The arp rate is always tempo-synced, so the edit tempo is read here, inside the
-    // render call, and never from the message thread.
-    if (isEnabled())
-        setTempoBpm(editTempoBpmAt(fc));
-
-    KantusMidiFxBase::applyToBuffer(fc);
+    // The arp rate is always tempo-synced: the tempo map is walked from the block's editTime,
+    // the way Tracktion's LFO modifier does it, so no tempo-sequence lookup allocates or locks.
+    tempoPosition.set(fc.editTime.getStart());
+    setTempoBpm(tempoPosition.getTempo());
 }
 
 void KantusArpeggiatorPlugin::reset()
@@ -305,8 +353,10 @@ void KantusArpeggiatorPlugin::addHeldNote(int note, float velocity, int channel)
         return;
     }
 
-    if (heldCount >= kMaxHeldNotes)
+    if (heldCount >= kMaxHeldNotes) {
+        countDroppedNoteOns(1);
         return;
+    }
 
     auto& entry = held[static_cast<std::size_t>(heldCount++)];
     entry.note = note;
@@ -339,10 +389,12 @@ void KantusArpeggiatorPlugin::advanceCounters(double samples) noexcept
 void KantusArpeggiatorPlugin::scheduleNoteOff(te::MidiMessageArray& midi, int note, int velocity, int channel,
                                              double timeSeconds, double gateSamples) noexcept
 {
-    juce::ignoreUnused(velocity);
+    juce::ignoreUnused(midi, velocity, timeSeconds);
 
+    // triggerStep reserves this slot before it sends the note-on, so the queue is never full here.
+    // Releasing the oldest pending note-off early instead would push a note-off out.
     if (pendingCount >= kMaxPendingOffs)
-        releasePending(midi, 0, timeSeconds);
+        return;
 
     auto& entry = pendingOffs[static_cast<std::size_t>(pendingCount++)];
     entry.note = note;
@@ -383,6 +435,15 @@ void KantusArpeggiatorPlugin::triggerStep(te::MidiMessageArray& midi, double tim
 {
     if (heldCount == 0)
         return;
+
+    // Reserve the note-off slots before any note-on goes out: a full queue skips the step, so a
+    // note-on never sounds without its note-off and no pending note-off is pushed out.
+    const int slotsNeeded = mode == 5 ? heldCount : 1;
+
+    if (pendingCount + slotsNeeded > kMaxPendingOffs) {
+        countDroppedNoteOns(slotsNeeded);
+        return;
+    }
 
     const double gateSamples = stepSamples * juce::jlimit(10.0, 110.0, static_cast<double>(gatePct)) / 100.0;
     const int total = heldCount * juce::jlimit(1, 4, octaveRange);
@@ -524,13 +585,8 @@ void KantusArpeggiatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int 
 
     // Snapshot input messages chronologically using pre-allocated storage so same-block
     // Note-On + Note-Off always process in true timeline order without RT allocation.
-    inputScratch.clear();
-    const int inputCount = juce::jmin(512, midi.size());
-
-    for (int i = 0; i < inputCount; ++i)
-        inputScratch.addMidiMessage(midi[i], {});
-
-    midi.clear();
+    captureInput(midi);
+    const int inputCount = inputScratch.size();
 
     const double bpm = getTempoBpm();
     const double secondsPerBeat = 60.0 / juce::jmax(20.0, bpm);
@@ -931,13 +987,9 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
 
     // Snapshot incoming messages chronologically so same-block Note-On + Note-Off always
     // process in timeline order, then flush any scheduled strum notes and append results.
-    inputScratch.clear();
-    const int inputCount = juce::jmin(512, midi.size());
+    captureInput(midi);
+    const int inputCount = inputScratch.size();
 
-    for (int i = 0; i < inputCount; ++i)
-        inputScratch.addMidiMessage(midi[i], {});
-
-    midi.clear();
     flushStrumQueue(midi, numSamplesClamped, safeBlockSeconds);
 
     for (int i = 0; i < inputCount; ++i) {
@@ -963,8 +1015,12 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
             if (count <= 0)
                 continue;
 
-            if (activeCount >= kMaxActiveNotes)
-                releaseChord(midi, 0, message.getTimeStamp(), 0);
+            // Full: the new chord is dropped and counted. Releasing the oldest chord here would
+            // push its note-offs out early.
+            if (activeCount >= kMaxActiveNotes) {
+                countDroppedNoteOns(1);
+                continue;
+            }
 
             auto& chord = activeChords[static_cast<std::size_t>(activeCount++)];
             chord.inputNote = inputNote;
@@ -995,6 +1051,10 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
                     entry.velocity = static_cast<int>(velocity);
                     entry.samplesUntil = (at - safeBlockSeconds) * midiSampleRate;
                     chord.notes[static_cast<std::size_t>(chord.count++)] = notes[static_cast<std::size_t>(k)];
+                } else {
+                    // No room for this strummed note: it is not recorded in the chord, so its
+                    // note-off is never owed. Counted as a dropped note-on.
+                    countDroppedNoteOns(1);
                 }
             }
         } else if (message.isNoteOff(true)) {
@@ -1182,13 +1242,8 @@ void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, i
         return juce::jlimit(0, 127, shifted);
     };
 
-    inputScratch.clear();
-    const int inputCount = juce::jmin(512, midi.size());
-
-    for (int i = 0; i < inputCount; ++i)
-        inputScratch.addMidiMessage(midi[i], {});
-
-    midi.clear();
+    captureInput(midi);
+    const int inputCount = inputScratch.size();
 
     for (int i = 0; i < inputCount; ++i) {
         auto message = inputScratch[i];
@@ -1300,12 +1355,10 @@ void KantusNoteRepeaterPlugin::setTempoBpm(double bpm) noexcept
                    std::memory_order_relaxed);
 }
 
-void KantusNoteRepeaterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+void KantusNoteRepeaterPlugin::onBlockStart(const te::PluginRenderContext& fc)
 {
-    if (isEnabled())
-        setTempoBpm(editTempoBpmAt(fc));
-
-    KantusMidiFxBase::applyToBuffer(fc);
+    tempoPosition.set(fc.editTime.getStart());
+    setTempoBpm(tempoPosition.getTempo());
 }
 
 void KantusNoteRepeaterPlugin::reset()
@@ -1440,13 +1493,9 @@ void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
         target.addMidiMessage(message, time, {});
     };
 
-    inputScratch.clear();
-    const int inputCount = juce::jmin(512, midi.size());
+    captureInput(midi);
+    const int inputCount = inputScratch.size();
 
-    for (int i = 0; i < inputCount; ++i)
-        inputScratch.addMidiMessage(midi[i], {});
-
-    midi.clear();
     flushEvents(midi, blockSamples, blockSeconds);
 
     for (int i = 0; i < inputCount; ++i) {
@@ -1484,8 +1533,12 @@ void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
                 const bool offInBlock = off.samplesUntil < static_cast<double>(blockSamples);
                 const int neededSlots = (onInBlock ? 0 : 1) + (offInBlock ? 0 : 1);
 
-                if (eventCount + neededSlots > kMaxEvents)
+                // Reserve the queue room before the repeat goes out: when it is full, this repeat and
+                // every later one are skipped as a whole pair, so no note-on sounds without its note-off.
+                if (eventCount + neededSlots > kMaxEvents) {
+                    countDroppedNoteOns(repeats - r);
                     break;
+                }
 
                 if (onInBlock)
                     emitNow(on, midi, on.samplesUntil / midiSampleRate);
@@ -1629,13 +1682,8 @@ void KantusRandomizerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int n
     const std::int64_t blockStartSamples = static_cast<std::int64_t>(
         std::llround(currentBlockEditTimeSeconds * midiSampleRate));
 
-    inputScratch.clear();
-    const int inputCount = juce::jmin(512, midi.size());
-
-    for (int i = 0; i < inputCount; ++i)
-        inputScratch.addMidiMessage(midi[i], {});
-
-    midi.clear();
+    captureInput(midi);
+    const int inputCount = inputScratch.size();
 
     for (int i = 0; i < inputCount; ++i) {
         auto message = inputScratch[i];
@@ -1942,6 +1990,9 @@ namespace {
 /** Beats per cycle, aligned with KantusModulatorPlugin::getRateNames(). */
 const double kModulatorRateBeats[] = { 1.0, 0.5, 0.75, 0.25, 2.0 };
 
+/** CC grid: one point every 1/750 s (1.33 ms), whatever the buffer size. */
+constexpr double kModulatorGridHz = 750.0;
+
 } // namespace
 
 juce::ValueTree KantusModulatorPlugin::create()
@@ -2015,17 +2066,17 @@ void KantusModulatorPlugin::setTempoBpm(double bpm) noexcept
                    std::memory_order_relaxed);
 }
 
-void KantusModulatorPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+void KantusModulatorPlugin::onBlockStart(const te::PluginRenderContext& fc)
 {
-    if (isEnabled())
-        setTempoBpm(editTempoBpmAt(fc));
-
-    KantusMidiFxBase::applyToBuffer(fc);
+    tempoPosition.set(fc.editTime.getStart());
+    setTempoBpm(tempoPosition.getTempo());
+    blockStartBeats = tempoPosition.getBeats().inBeats();
 }
 
 void KantusModulatorPlugin::reset()
 {
-    phase = 0.0f;
+    runningSampleCount = 0;
+    lastSentCcValue = -1;
 }
 
 void KantusModulatorPlugin::midiPanic()
@@ -2071,29 +2122,64 @@ float KantusModulatorPlugin::shapeValue(int shape, float position) noexcept
 void KantusModulatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples,
                                               double blockSeconds)
 {
+    juce::ignoreUnused(blockSeconds);
+
     const int ccNumber = juce::jlimit(0, 127, juce::roundToInt(parameterValue(ccNumberParam, 11.0f)));
     const int rateIndex = juce::jlimit(0, kNumRates - 1, juce::roundToInt(parameterValue(rateParam, 0.0f)));
     const int shape = juce::jlimit(0, kNumShapes - 1, juce::roundToInt(parameterValue(shapeParam, 0.0f)));
     const float depth = juce::jlimit(0.0f, 127.0f, parameterValue(depthParam, 64.0f));
 
-    // The edit tempo is read in applyToBuffer and kept in tempoBpm by the override above.
+    // The tempo of this block comes from onBlockStart.
     const double bpm = getTempoBpm();
     const double secondsPerBeat = 60.0 / juce::jmax(20.0, bpm);
-    const double cycleSeconds = juce::jmax(1.0e-4, kModulatorRateBeats[rateIndex] * secondsPerBeat);
-    const float rateHz = static_cast<float>(1.0 / cycleSeconds);
+    const double cycleBeats = juce::jmax(1.0e-4, kModulatorRateBeats[rateIndex]);
 
-    const float bipolar = shapeValue(shape, phase);
-    const int value = juce::jlimit(0, 127,
-                                   juce::roundToInt(63.5 + 63.5 * static_cast<double>(bipolar)
-                                                               * static_cast<double>(depth) / 127.0));
+    // The song clock: the edit position while the transport plays, this plugin's own sample
+    // count while it is stopped. Both are sample counts, so the grid never depends on block size.
+    const double fs = midiSampleRate;
+    const std::int64_t blockStart = currentBlockIsPlaying
+                                        ? std::llround(currentBlockEditTimeSeconds * fs)
+                                        : currentBlockStartSamples;
+    const std::int64_t blockEnd = blockStart + numSamples;
 
-    midi.addMidiMessage(juce::MidiMessage::controllerEvent(1, ccNumber, value), 0.0, {});
+    // Grid point k sits at k / kModulatorGridHz seconds, rounded to a whole sample. Walking the grid
+    // by index keeps the same points whichever way the block is split.
+    const double gridSamples = fs / kModulatorGridHz;
+    std::int64_t index = std::max<std::int64_t>(0, static_cast<std::int64_t>(
+                                                       std::floor(static_cast<double>(blockStart) / gridSamples)));
 
-    juce::ignoreUnused(numSamples);
-    phase = std::fmod(phase + rateHz * static_cast<float>(blockSeconds), 1.0f);
+    for (;; ++index) {
+        const std::int64_t gridSample = std::llround(static_cast<double>(index) * gridSamples);
 
-    if (phase < 0.0f)
-        phase += 1.0f;
+        if (gridSample >= blockEnd)
+            break;
+
+        if (gridSample < blockStart)
+            continue;
+
+        // The phase follows beats: from the edit's beat position while playing, so a tempo change
+        // bends the rate without a jump, and from the plugin's own clock while stopped.
+        const double beats = currentBlockIsPlaying
+                                 ? blockStartBeats + static_cast<double>(gridSample - blockStart) / fs / secondsPerBeat
+                                 : static_cast<double>(gridSample) / fs / secondsPerBeat;
+        const double cyclePosition = beats / cycleBeats;
+        const float phase = static_cast<float>(cyclePosition - std::floor(cyclePosition));
+
+        const float bipolar = shapeValue(shape, phase);
+        const int value = juce::jlimit(0, 127,
+                                       juce::roundToInt(63.5 + 63.5 * static_cast<double>(bipolar)
+                                                                   * static_cast<double>(depth) / 127.0));
+
+        if (value == lastSentCcValue)
+            continue;
+
+        lastSentCcValue = value;
+        midi.addMidiMessage(juce::MidiMessage::controllerEvent(1, ccNumber, value),
+                            static_cast<double>(gridSample - blockStart) / fs, {});
+    }
+
+    if (midi.size() > 1)
+        midi.sortByTimestamp();
 }
 
 } // namespace kantus

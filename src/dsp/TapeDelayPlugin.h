@@ -18,7 +18,7 @@ namespace te = tracktion;
     time changes glide like tape speed, a 12 dB/oct band pass in the feedback
     path, optional ping-pong crossfeed, wow and flutter modulation of the read
     position, input ducking of the repeats and tanh saturation in the loop.
-    Tempo sync reads the edit tempo through setTempoBpm().
+    Tempo sync follows the edit tempo, read once per block through a tempo position.
 
     Real-time contract: the delay line, filter states and LFOs are allocated in
     initialise(); applyToBuffer allocates nothing, takes no locks, does no file
@@ -93,6 +93,16 @@ private:
 
     float targetDelaySamples() const noexcept;
 
+    /** Block targets for the gain-like values. applyToBuffer glides smoothedGains toward them per sample. */
+    struct GainValues {
+        float feedback = 0.0f;
+        float ducking = 0.0f;
+        float saturation = 0.0f;
+        float mix = 0.0f;
+    };
+
+    GainValues readGainTargets() const noexcept;
+
     //==============================================================================
     te::AutomatableParameter::Ptr syncDivisionParam;
     te::AutomatableParameter::Ptr timeParam;
@@ -127,8 +137,14 @@ private:
     float smoothedDelaySamples = 4800.0f;
     float duckGain = 1.0f;
     float envelopeFollower = 0.0f;
+    GainValues smoothedGains;
+    float smoothedLowCutOctave = 0.0f;
+    float smoothedHighCutOctave = 0.0f;
+    float highPassCoeff = 0.0f;
+    float lowPassCoeff = 0.0f;
 
     std::atomic<double> tempoBpm { 120.0 };
+    te::tempo::Sequence::Position tempoPosition { te::createPosition (edit.tempoSequence) };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TapeDelayPlugin)
 };

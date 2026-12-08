@@ -67,5 +67,21 @@
                       "busRole":  "room",
                       "levelDb":  -14
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/GM/DiscordGM/Discord GM/Melodic/017-Drawbar Organ.sfz",
+                         "range":  {
+                                       "low":  0,
+                                       "high":  127
+                                   },
+                         "sweetSpot":  {
+                                           "low":  60,
+                                           "high":  60
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  null
+                     }
 }

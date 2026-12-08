@@ -110,6 +110,20 @@ public:
     bool containsNote (int midiNote) const;
 
     /**
+        Hand percussion: a GM key that is not a drum role (congas, bongos, claves, cabasa,
+        agogo). The kit plays such a hit only when it declares the key here, on the kit note
+        given; any other hit of that kind is dropped and counted. The first binding for a
+        GM key wins, as with add().
+    */
+    DrumMap& addHandPercussion (int gmKey, int kitKey);
+
+    /** Kit note for a GM hand percussion key, or -1 when the kit does not declare it. */
+    int handKeyFor (int gmKey) const noexcept;
+
+    /** True when the kit declares at least one hand percussion key. */
+    bool declaresHandPercussion() const noexcept;
+
+    /**
         Translates note on and note off pairs from this map onto target.
 
         Roles missing from the target are dropped and reported once per role, for
@@ -188,7 +202,17 @@ public:
     /** Karoryfer Swirly Drums brushed drum kit. */
     static DrumMap swirlyDrums();
 
-    /** Map for a stable id: gm, avl, 808, salamander, td11, mtpower or swirly. Unknown ids give gm. */
+    /**
+        FreePats World Percussion (WorldPercussion.sfz). The keys come from the SFZ itself:
+        cajon, bongos, congas, claves, maracas, egg shakers, tambourine and clap on 48 to 71.
+        Congas, bongos and claves are hand percussion; the rest are bound roles.
+    */
+    static DrumMap freepatsWorld();
+
+    /** FreePats darbuka, from the same SFZ: doum, tek and pa on 69 to 71, which the bongo and conga keys reach. */
+    static DrumMap freepatsDarbuka();
+
+    /** Map for a stable id: gm, avl, 808, salamander, td11, mtpower, swirly, freepats-world or freepats-darbuka. Unknown ids give gm. */
     static DrumMap byId (const juce::String& id);
 
     /** The ids byId() accepts. */
@@ -197,6 +221,7 @@ public:
 private:
     juce::String name;
     std::vector<DrumMapEntry> entries;
+    std::vector<std::pair<int, int>> handPercussion; // GM key, kit key
     bool cc4ClosedIsHigh = true;
     VelocityCurveProfile velocityCurveProfile;
     std::array<VelocityCurveProfile, 20> pieceCurves;

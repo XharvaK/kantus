@@ -33,6 +33,7 @@ namespace te = tracktion;
         followTrackId    "" no follow track, "auto" the first Drummer track, or a track id
         followChords     follow the Chord track (or the region chords)
         chordSource      global (Chord track) or region (REGION_CHORDS child of PLAYER)
+        ignoreTrackChords  play the style default even when a Chord track exists
         presetId         the preset the settings came from, informational
 
     Beat units (see PlayerBeatMap.h). A position the caller passes in, such as startBeat,
@@ -271,6 +272,16 @@ public:
         sets chordSource to global. Regenerates. */
     static bool setRegionChords(te::MidiClip& clip, const juce::var& chords, juce::String* error = nullptr);
     static juce::var getRegionChords(const te::MidiClip& clip);
+
+    /** W5b, Copy to Chord Track: writes the chords the player plays now (its style default when
+        there is no Chord track, or the region chords) into the Chord track, creating it if
+        needed, and sets the region to chordSource global. One undo step. Fails for drummers and
+        percussion, and when the chords already come from the Chord track. */
+    static bool copyChordsToChordTrack(te::MidiClip& clip, juce::String* error = nullptr);
+
+    /** W5b, Reset Style Defaults: puts every knob of the region back to its style's defaults. The
+        length, seed, follow track, chord source, drum kit, preset and locks stay. One undo step. */
+    static bool resetStyleDefaults(te::MidiClip& clip, juce::String* error = nullptr);
 
     /** Removes the PLAYER block and keeps every baked note. */
     static bool convertToMidi(te::MidiClip& clip, const juce::String& label = {});

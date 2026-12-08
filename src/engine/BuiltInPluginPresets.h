@@ -40,6 +40,9 @@ public:
 
     /** Applies a named preset to any built-in plugin inside one undo step (optional). */
     static bool applyPreset(te::Plugin& plugin, const juce::String& presetName, bool createUndoTransaction = true);
+
+    /** Whether the named Channel Dynamics preset turns its gate on. False when no preset has that name. */
+    static bool channelDynamicsPresetGate(const juce::String& presetName, bool& gateEnabled);
 };
 
 } // namespace kantus

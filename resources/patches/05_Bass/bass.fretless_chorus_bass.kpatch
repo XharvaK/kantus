@@ -61,5 +61,21 @@
                       "busRole":  "room",
                       "levelDb":  -22
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Bass/BlackAndBlueBasses/Programs/01-darkblack_keysw.sfz",
+                         "range":  {
+                                       "low":  23,
+                                       "high":  72
+                                   },
+                         "sweetSpot":  {
+                                           "low":  23,
+                                           "high":  72
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  24.3
+                     }
 }

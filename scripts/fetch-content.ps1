@@ -916,6 +916,25 @@ $licenseLines.Add('')
 $licenseLines.Add('CC-BY items keep the attribution in the Note column. NOASSERTION and UNVERIFIED items need the Owner check named in the Note before any redistribution.')
 Set-Content -LiteralPath $licensePath -Value $licenseLines -Encoding UTF8
 
+# The string and brass section files (VSCO2 parts stacked by key range) are built from the VSCO2
+# folder fetched above. Skipped quietly when Python is not installed.
+if (-not $DryRun -and (Get-Command py -ErrorAction SilentlyContinue)) {
+    & py -I (Join-Path $PSScriptRoot 'make_sections.py') $Root
+    if ($LASTEXITCODE -ne 0) { Write-Host 'make_sections.py failed; the section files were not rebuilt.' -ForegroundColor Yellow }
+
+    # The patches name these files, so say when one is missing after the build step.
+    $sectionTargets = @(
+        'SFZ/Orchestral/VSCO2/Kantus_StringSection.sfz',
+        'SFZ/Orchestral/VSCO2/Kantus_StringSectionQuiet.sfz',
+        'SFZ/Orchestral/VSCO2/Kantus_BrassSection.sfz'
+    )
+    foreach ($target in $sectionTargets) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Root $target))) {
+            Write-Host ('Section file missing: {0}' -f $target) -ForegroundColor Yellow
+        }
+    }
+}
+
 Write-Host ''
 Write-Host '================ Content summary ================'
 $script:Results |

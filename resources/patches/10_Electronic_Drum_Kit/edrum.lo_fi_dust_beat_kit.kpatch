@@ -80,5 +80,41 @@
                       "busRole":  "room",
                       "levelDb":  -22
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Drums/TR808_Fischer/TR808.sfz",
+                         "range":  {
+                                       "low":  36,
+                                       "high":  75
+                                   },
+                         "sweetSpot":  {
+                                           "low":  36,
+                                           "high":  75
+                                       },
+                         "articulations":  [
+                                               {
+                                                   "name":  "keyswitch 22",
+                                                   "keyswitch":  22
+                                               }
+                                           ],
+                         "percussionMap":  {
+                                               "36":  "kick",
+                                               "37":  "rim",
+                                               "38":  "snare",
+                                               "39":  "clap",
+                                               "41":  "tomLow",
+                                               "42":  "hatClosed",
+                                               "46":  "hatOpen",
+                                               "47":  "tomMid",
+                                               "48":  "tomHigh",
+                                               "51":  "crash",
+                                               "56":  "unmapped",
+                                               "62":  "unmapped",
+                                               "63":  "unmapped",
+                                               "64":  "unmapped",
+                                               "70":  "shaker",
+                                               "75":  "unmapped"
+                                           },
+                         "attackOffsetMs":  0.4
+                     }
 }

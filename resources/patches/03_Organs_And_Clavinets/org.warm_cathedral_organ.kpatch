@@ -53,5 +53,21 @@
                       "busRole":  "plate",
                       "levelDb":  -20
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Orchestral/VSCO2/OrganLoud.sfz",
+                         "range":  {
+                                       "low":  36,
+                                       "high":  96
+                                   },
+                         "sweetSpot":  {
+                                           "low":  36,
+                                           "high":  96
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  64.9
+                     }
 }

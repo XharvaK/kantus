@@ -2698,7 +2698,7 @@ namespace {
     28..60 and below the right hand (low is the lowest sounding right hand note, or -1). No pitch repeats,
     no two notes are closer than 3 semitones, and a pair whose lower note is below 52 (E3) is at least
     7 semitones apart: the upper note moves up an octave when that fits, else it is dropped. */
-void finishLeft (std::vector<int>& pitches, int low, bool hasRoot)
+void finishLeft (std::vector<int>& pitches, int low, bool hasRoot, int lowestNote = 28, int highestNote = 60)
 {
     std::vector<int> kept;
 
@@ -2707,7 +2707,7 @@ void finishLeft (std::vector<int>& pitches, int low, bool hasRoot)
         const int p = pitches[i];
         const bool isRoot = hasRoot && i == 0;
 
-        if (! isRoot && (p < 28 || p > 60))
+        if (! isRoot && (p < lowestNote || p > highestNote))
             continue;
 
         if (! isRoot && low >= 0 && p > low - 3)
@@ -2765,9 +2765,42 @@ void Engine::leftHit (char ch, double beat, double writtenLen, int step, std::ui
     const int third = chord.third();
     const int seventh = chord.seventh();
     const bool powerChord = chord.intervals == std::vector<int> { 0, 7 };
+    // The E3 floor over a bass is for comping hands. A pad keeps the register its card declares (N5),
+    // and a power chord has no third or seventh to make a shell from.
+    const bool bassInBand = context.bandHasBass && ! isPadStyle (request.style) && ! powerChord;
     std::vector<int> pitches;
 
-    if (rootlessShell)
+    // W5b: with a bass in the band the left hand stays at E3 (52) or above. Its fallback is the
+    // rootless shell, the third and seventh in the octave from E3 that holds each class, moved
+    // under the right hand when one sounds.
+    const auto bassShell = [&]
+    {
+        std::vector<int> shell;
+
+        for (const int interval : { third, seventh })
+        {
+            if (interval < 0)
+                continue;
+
+            int p = 52 + pcOf (chord.rootPc + interval - 52);
+
+            if (low >= 0)
+                while (p > low - 3 && p - 12 >= 52)
+                    p -= 12;
+
+            shell.push_back (p);
+        }
+
+        return shell;
+    };
+
+    bool shell = rootlessShell;
+
+    if (shell && bassInBand)
+    {
+        pitches = bassShell();
+    }
+    else if (shell)
     {
         const int target = request.leftPosition + 5;
 
@@ -2832,8 +2865,19 @@ void Engine::leftHit (char ch, double beat, double writtenLen, int step, std::ui
         for (auto& pitch : pitches)
             pitch = foldPitchIntoRange (pitch, request.leftPosition - 7, request.rightPosition + 7);
 
+    // W5b: a voicing that would sit under E3 over a bass becomes the rootless shell instead.
+    if (bassInBand && ! shell && std::any_of (pitches.begin(), pitches.end(), [] (int p) { return p < 52; }))
+    {
+        pitches = bassShell();
+        shell = true;
+    }
+
     // Only R, O, F, S and V start from the root; 5 and 8 are a single upper note and get the same limits.
-    finishLeft (pitches, low, ! rootlessShell && ch != '5' && ch != '8');
+    // Over a bass the register is E3 to the top of the third and seventh shell (63).
+    if (bassInBand)
+        finishLeft (pitches, low, ! shell && ch != '5' && ch != '8', 52, 63);
+    else
+        finishLeft (pitches, low, ! shell && ch != '5' && ch != '8');
 
     std::vector<Hit> hits;
 

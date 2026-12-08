@@ -60,5 +60,21 @@
                       "busRole":  "room",
                       "levelDb":  -18
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz",
+                         "range":  {
+                                       "low":  21,
+                                       "high":  108
+                                   },
+                         "sweetSpot":  {
+                                           "low":  21,
+                                           "high":  108
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  14.4
+                     }
 }

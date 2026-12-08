@@ -21,13 +21,14 @@ namespace te = tracktion;
     matrix, per-line damping/low-cut/high-cut filtering and modulated reads.
     Mode 4 adds a granular +1 octave shifter into the network for shimmer.
     Mode 5 convolves the input with the IR bundled in resources/impulses/ and
-    falls back to the Studio Room algorithm while that file is missing.
+    runs the Studio Room tank until that impulse response is in the convolution.
 
-    Real-time contract: every buffer and filter state is allocated in
-    initialise(), so applyToBuffer allocates nothing, takes no locks, does no
-    file I/O and builds no strings. Mode changes glide the delay line lengths
-    instead of reallocating, so switching is click free. The IR is loaded on
-    the message thread only.
+    Real-time contract: every buffer is allocated in initialise(), so
+    applyToBuffer allocates nothing, takes no locks, does no file I/O and builds
+    no strings. Two complete tanks exist so a mode change, or the switch to the
+    impulse response, crossfades over 20 ms: the outgoing path keeps running
+    until the fade ends, then it is dropped. Delay lengths glide per sample and
+    are read at fractional positions. Gains and widths are smoothed per sample.
 */
 class StudioReverbPlugin final : public te::Plugin {
 public:
@@ -62,6 +63,7 @@ public:
 
     bool noTail() override { return false; }
     double getTailLength() const override;
+    double getLatencySeconds() override;
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -72,11 +74,22 @@ public:
     void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
 
     //==============================================================================
-    // Message-thread helpers (editor / tests)
+    // Impulse response (mode 5)
 
-    /** Harmlessly looks for the bundled impulse response and loads it if found. */
+    /** Queues the bundled impulse response for the convolution, once. The load runs on JUCE's
+        background thread, so this is safe on the audio thread too. Returns false when no file was
+        found at initialise() or the convolution is not prepared yet. */
     bool loadBundledImpulseResponse();
+
+    /** True once the convolution has installed the impulse response on the audio thread. */
     bool hasImpulseResponse() const noexcept { return impulseReady.load(std::memory_order_relaxed); }
+    bool isImpulseResponseReady() const noexcept { return impulseReady.load(std::memory_order_acquire); }
+
+    /** For headless renders only: call from the message thread after initialise() and before
+        the first block, while no block is rendering this instance. JUCE's prepare() installs a
+        finished background load, so this polls until the convolution holds the impulse response
+        or the timeout passes. Returns true when it does. */
+    bool waitForImpulseResponse(int timeoutMs);
 
     /** The file the IR mode looks for, empty when none of the names exist. */
     static juce::File findBundledImpulseFile();
@@ -88,9 +101,17 @@ private:
     //==============================================================================
     static constexpr int kNumLines = 8;
     static constexpr int kNumDiffusers = 4;
+    static constexpr int kNumTanks = 2;
     static constexpr float kMaxLineSeconds = 0.20f;
     static constexpr float kMaxPreDelaySeconds = 0.15f;
     static constexpr float kMaxDiffuserSeconds = 0.040f;
+    static constexpr float kLengthGlideSeconds = 0.05f;   ///< delay lines and diffusers
+    static constexpr float kGainSmoothSeconds = 0.01f;    ///< mix, width and decay
+    static constexpr float kCrossfadeSeconds = 0.02f;     ///< mode and IR switches
+    /// The convolution's default impulse is one sample, so one sample means "nothing loaded".
+    static constexpr int kIdentityIrSize = 1;
+    /** How long an offline render's initialise waits for the impulse response. */
+    static constexpr int kOfflineRenderIrWaitMs = 2000;
 
     struct Line {
         std::vector<float> buffer;
@@ -103,13 +124,18 @@ private:
         float dampState = 0.0f;
         float dcState = 0.0f;
         float highCutState = 0.0f;
+        /** The feedback gain and the inputs it was computed from. A slope of 1 never occurs (it is negative). */
+        float gain = 0.0f;
+        float gainSlope = 1.0f;
+        float gainLength = -1.0f;
     };
 
     struct Diffuser {
         std::vector<float> buffer;
         int mask = 0;
         int writePos = 0;
-        int length = 1;
+        float length = 1.0f;
+        float targetLength = 1.0f;
         float gain = 0.6f;
     };
 
@@ -129,9 +155,25 @@ private:
         float grainSamples = 1024.0f;
     };
 
+    /** One complete algorithmic reverb, fixed to one mode. */
+    struct Tank {
+        std::array<Line, kNumLines> lines;
+        std::array<Diffuser, kNumDiffusers> diffusersLeft;
+        std::array<Diffuser, kNumDiffusers> diffusersRight;
+        PreDelay preDelay;
+        Octaver octaver;
+        std::array<float, kNumLines> hadamardScratch {};
+        int mode = kStudioRoomMode;
+        /// False after a reset or a start: the first block snaps the lengths to their targets.
+        bool primed = false;
+        /// An incoming tank starts empty. Its input fades in on the smoothstep curve over
+        /// inputFadeLength samples, so the input's abrupt start is not echoed after the crossfade.
+        int inputFadeDone = 0;
+        int inputFadeLength = 0;
+    };
+
     struct RuntimeParams {
         int mode = kStudioRoomMode;
-        int algorithmicMode = kStudioRoomMode;
         float preDelaySamples = 0.0f;
         float decaySeconds = 2.0f;
         float sizeNorm = 0.5f;
@@ -142,32 +184,57 @@ private:
         float width = 1.0f;
         float dryGain = 1.0f;
         float wetGain = 0.2f;
-        bool shimmer = false;
+    };
+
+    /** What one block renders: the convolution, or the algorithmic tank in a given mode. */
+    struct Path {
+        bool convolution = false;
+        int mode = kStudioRoomMode;
+
+        bool operator== (const Path& other) const noexcept
+        {
+            return convolution == other.convolution && (convolution || mode == other.mode);
+        }
+
+        bool operator!= (const Path& other) const noexcept { return ! (*this == other); }
+    };
+
+    /** One-pole smoother. fillGains advances it once per sample. */
+    struct Smoothed {
+        float current = 0.0f;
+        float target = 0.0f;
+        float coefficient = 1.0f;
     };
 
     //==============================================================================
     void prepareBuffers();
-    void releaseBuffers();
+    void resetTank(Tank& tank) noexcept;
     void resetState() noexcept;
+    void prepareConvolution();
 
     void fillRuntimeParams(RuntimeParams& params) const noexcept;
-    void updateLineTargets(const RuntimeParams& params) noexcept;
+    void setSmoothingTargets(const RuntimeParams& params) noexcept;
+    void updateTankTargets(Tank& tank, const RuntimeParams& params) noexcept;
+    void choosePath(const RuntimeParams& params) noexcept;
+    void switchPath(Path desired, bool fade) noexcept;
+    bool updateImpulseReadiness() noexcept;
+    void fillGains(int numSamples) noexcept;
 
-    void processAlgorithmic(float* left, float* right, int numSamples,
+    void renderBlock(float* left, float* right, int numSamples, const RuntimeParams& params) noexcept;
+    void renderPath(const Path& path, int tankIndex, float* left, float* right,
+                    int numSamples, const RuntimeParams& params) noexcept;
+    void processAlgorithmic(Tank& tank, float* left, float* right, int numSamples,
                             const RuntimeParams& params) noexcept;
     void processConvolution(float* left, float* right, int numSamples) noexcept;
+    void feedConvolutionSilence(int numSamples) noexcept;
 
-    static float readInterpolated(const Line& line, float delaySamples) noexcept;
-    static void writeLine(Line& line, float value) noexcept;
-    static float processAllpass(Diffuser& diffuser, float input) noexcept;
+    /** Hermite read `delaySamples` behind writePos; the delay must be at least 3. */
+    static float readHermite(const float* buffer, int mask, int writePos, float delaySamples) noexcept;
+    /** Linear read `delaySamples` behind writePos, for delays of at most mask - 1. */
+    static float readLinear(const float* buffer, int mask, int writePos, float delaySamples) noexcept;
+    static float processAllpass(Diffuser& diffuser, float input, float glide) noexcept;
     static float softLimit(float value) noexcept;
-
-    float readPreDelay(const std::vector<float>& buffer, float delaySamples) const noexcept;
-    void writePreDelay(std::vector<float>& buffer, float value) noexcept;
-    float processOctaver(float input) noexcept;
-
-    void prepareConvolution();
-    bool loadImpulseFile(const juce::File& file);
+    static float processOctaver(Octaver& octaver, float input) noexcept;
 
     //==============================================================================
     te::AutomatableParameter::Ptr modeParam;
@@ -197,17 +264,34 @@ private:
     double audioSampleRate = 48000.0;
     int preparedBlockSize = 512;
 
-    std::array<Line, kNumLines> lines;
-    std::array<Diffuser, kNumDiffusers> diffusersLeft;
-    std::array<Diffuser, kNumDiffusers> diffusersRight;
-    PreDelay preDelay;
-    Octaver octaver;
+    float lengthCoefficient = 1.0f;     ///< 50 ms one-pole, for line and diffuser lengths
+    int crossfadeLength = 960;          ///< 20 ms in samples
+    int convolutionInputFadeDone = 0;   ///< the convolution's input fade-in after a switch to IR mode
+    int convolutionInputFadeLength = 0;
+    int crossfadeDone = 0;
+    bool crossfading = false;
+    bool hasActivePath = false;
+    bool smoothersPrimed = false;
 
-    // Scratch wet signal, allocated once in prepareBuffers().
-    std::array<std::vector<float>, 2> wetBuffer;
+    std::array<Tank, kNumTanks> tanks;
+    int activeTank = 0;
+    int outgoingTank = 1;
+    Path activePath;
+    Path outgoingPath;
+
+    Smoothed dryGainSmooth;
+    Smoothed wetGainSmooth;
+    Smoothed widthSmooth;
+    Smoothed decaySmooth;
+
+    // Chunk scratch, allocated once in prepareBuffers().
     int wetBufferSize = 0;
-
-    std::array<float, kNumLines> hadamardScratch {};
+    std::vector<float> gainDry;
+    std::vector<float> gainWet;
+    std::vector<float> gainWidth;
+    std::vector<float> gainDecay;
+    std::vector<float> monoRight;
+    std::array<std::vector<float>, 2> fadeScratch;
 
     juce::dsp::Convolution convolution;
     juce::dsp::ProcessSpec convolutionSpec { 48000.0, 512, 2 };
@@ -216,8 +300,10 @@ private:
 
     bool convolutionPrepared = false;
     std::atomic<bool> impulseReady { false };
-    bool impulseLoadAttempted = false;
-    bool lineLengthsPrimed = false;
+    std::atomic<bool> irLoadIssued { false };
+    std::atomic<int> convolutionLatencySamples { 0 };
+    bool irFileAvailable = false;
+    juce::File irFile;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioReverbPlugin)
 };

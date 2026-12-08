@@ -60,5 +60,21 @@
                       "busRole":  "room",
                       "levelDb":  -20
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Bass/DoubleBass/d_smolken_rubner_bass_pizz.sfz",
+                         "range":  {
+                                       "low":  12,
+                                       "high":  120
+                                   },
+                         "sweetSpot":  {
+                                           "low":  24,
+                                           "high":  110
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  7.5
+                     }
 }

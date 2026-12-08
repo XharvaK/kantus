@@ -52,5 +52,21 @@
                       "busRole":  "room",
                       "levelDb":  -20
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Orchestral/VSCO2/SViolinPizz.sfz",
+                         "range":  {
+                                       "low":  55,
+                                       "high":  96
+                                   },
+                         "sweetSpot":  {
+                                           "low":  55,
+                                           "high":  96
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  1.2
+                     }
 }

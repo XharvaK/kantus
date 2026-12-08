@@ -33,6 +33,7 @@ public:
         double humanize = 0.5;
         const te::MidiClip* self = nullptr; // excluded from follow and band scans
         juce::String style;                 // K1: picks the default progression family
+        bool ignoreChordTrack = false;      // K1.5: read no chord source; the default progression plays
     };
 
     BandContextBuilder() = delete;

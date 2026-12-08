@@ -20,7 +20,7 @@ namespace te = tracktion;
     triangular stereo LFO set. Mode 2 is a six stage warm phaser built from
     first-order allpass sections; mode 3 is a harmonic/optical stereo tremolo.
     Warmth is a tone filter on the wet path, stereoPhase offsets the right
-    channel LFO and sync locks the rate to the edit tempo through setTempoBpm().
+    channel LFO and sync locks the rate to the edit tempo, read once per block.
 
     Real-time contract: every delay line and filter state is allocated in
     initialise(); applyToBuffer allocates nothing, takes no locks, does no file
@@ -82,8 +82,20 @@ private:
     static constexpr int kNumPhaserStages = 6;
     static constexpr float kMaxModDelaySeconds = 0.050f;
 
+    /** Gain-like values: block targets, and the per-sample smoothed copies that follow them. */
+    struct GainValues {
+        float depth = 0.0f;
+        float feedback = 0.0f;
+        float mix = 0.0f;
+    };
+
     void prepareBuffers();
     void resetState() noexcept;
+
+    GainValues readGainTargets() const noexcept;
+    GainValues stepGains(const GainValues& targets) noexcept;
+    float stepWarmth(float targetOctave) noexcept;
+    float warmthTargetOctave() const noexcept;
 
     float readModLine(int channel, float delaySamples) const noexcept;
     void writeModLine(int channel, float value) noexcept;
@@ -93,13 +105,11 @@ private:
     static float coefficientForCutoff(float cutoffHz, double sampleRate) noexcept;
 
     void processChorus(float* left, float* right, int numSamples, int mode, float rateHz,
-                       float depth, float feedback, float stereoPhase,
-                       float mix, float warmthCoeff) noexcept;
+                       const GainValues& targets, float stereoPhase, float warmthOctave) noexcept;
     void processPhaser(float* left, float* right, int numSamples, float rateHz,
-                       float depth, float feedback, float stereoPhase, float mix,
-                       float warmthCoeff) noexcept;
+                       const GainValues& targets, float stereoPhase, float warmthOctave) noexcept;
     void processTremolo(float* left, float* right, int numSamples, float rateHz,
-                        float depth, float stereoPhase, float mix, float warmthCoeff) noexcept;
+                        const GainValues& targets, float stereoPhase, float warmthOctave) noexcept;
 
     //==============================================================================
     te::AutomatableParameter::Ptr modeParam;
@@ -136,7 +146,14 @@ private:
     std::array<float, 2> phaserFeedback { 0.0f, 0.0f };
     float tremoloPhase = 0.0f;
 
+    GainValues smoothedGains;
+    float gainSmoothing = 0.0f;
+    float cutoffSmoothing = 0.0f;
+    float smoothedWarmthOctave = 0.0f;
+    float warmthCoefficient = 0.0f;
+
     std::atomic<double> tempoBpm { 120.0 };
+    te::tempo::Sequence::Position tempoPosition { te::createPosition (edit.tempoSequence) };
     std::atomic<std::uint64_t> processedBlocks { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioModulationPlugin)

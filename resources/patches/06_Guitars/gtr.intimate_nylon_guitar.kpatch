@@ -52,5 +52,21 @@
                       "busRole":  "room",
                       "levelDb":  -20
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/GM/DiscordGM/Discord GM/Melodic/025-Acoustic Guitar (nylon).sfz",
+                         "range":  {
+                                       "low":  0,
+                                       "high":  127
+                                   },
+                         "sweetSpot":  {
+                                           "low":  60,
+                                           "high":  60
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  null
+                     }
 }

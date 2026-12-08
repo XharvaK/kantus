@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Orchestral/VSCO2/TrumpetSus.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/Kantus_BrassSection.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",
@@ -60,5 +60,21 @@
                       "busRole":  "room",
                       "levelDb":  -14
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Orchestral/VSCO2/Kantus_BrassSection.sfz",
+                         "range":  {
+                                       "low":  26,
+                                       "high":  84
+                                   },
+                         "sweetSpot":  {
+                                           "low":  29,
+                                           "high":  84
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  13.3
+                     }
 }

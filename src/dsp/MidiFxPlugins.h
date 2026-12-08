@@ -16,6 +16,10 @@ namespace te = tracktion;
     place, pass audio through untouched and keep every note table preallocated. */
 class KantusMidiFxBase : public te::Plugin {
 public:
+    /** Events the fixed scratch buffer and the queues hold. Reserved in initialise(), never
+        grown on the audio thread. */
+    static constexpr int kMidiEventCapacity = 4096;
+
     explicit KantusMidiFxBase(te::PluginCreationInfo info)
         : te::Plugin(info)
     {
@@ -44,10 +48,39 @@ public:
     /** Called from applyToBuffer (audio thread) and from reset/midiPanic. */
     virtual void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) = 0;
 
+    /** Note-ons dropped because a fixed buffer or queue was full. A note-off is never counted
+        here: captureInput keeps every note-off it is given. */
+    std::uint64_t getDroppedNoteOns() const noexcept
+    {
+        return droppedNoteOnCount.load(std::memory_order_relaxed);
+    }
+
+    /** Note-offs lost. Only possible when one block holds more than kMidiEventCapacity note-offs. */
+    std::uint64_t getDroppedNoteOffs() const noexcept
+    {
+        return droppedNoteOffCount.load(std::memory_order_relaxed);
+    }
+
 protected:
     /** Called by applyToBuffer before the base MIDI processing. Implementations
         must consume or rewrite note events and leave other messages alone. */
     virtual void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) = 0;
+
+    /** Called on the audio thread for each block that has samples, before any MIDI work and
+        only while the plugin is enabled. Tempo-synced plugins read their tempo here. */
+    virtual void onBlockStart(const te::PluginRenderContext& fc) { juce::ignoreUnused(fc); }
+
+    /** Copies the block's events into inputScratch in order, then clears midi so the plugin can
+        refill it. When the scratch is short of room, a note-on is dropped (and counted) only if
+        keeping it would leave no slot for a note-off that still follows. Note-offs are always kept
+        up to kMidiEventCapacity. */
+    void captureInput(te::MidiMessageArray& midi);
+
+    /** Counts note-ons a plugin drops itself, such as a full held-note table or a full queue. */
+    void countDroppedNoteOns(int count) noexcept
+    {
+        droppedNoteOnCount.fetch_add(static_cast<std::uint64_t>(count), std::memory_order_relaxed);
+    }
 
     /** Reads a parameter in its own units, falling back when unregistered. */
     static float parameterValue(const te::AutomatableParameter::Ptr& parameter, float fallback) noexcept
@@ -58,19 +91,22 @@ protected:
     /** Requests a lock-free MIDI panic handled at the top of the next audio block. */
     void requestMidiPanic() noexcept { panicRequested.store(true, std::memory_order_release); }
 
-    /** The edit tempo at the start of the block, read without allocation or locks.
-        A tempo change between blocks is picked up on the next block. */
-    double editTempoBpmAt(const te::PluginRenderContext& fc) const noexcept
-    {
-        const double bpm = edit.tempoSequence.getInternalSequence().getBpmAt(fc.editTime.getStart());
-        return std::isfinite(bpm) && bpm > 0.0 ? juce::jlimit(20.0, 300.0, bpm) : 120.0;
-    }
-
     double midiSampleRate = 48000.0;
     int midiBlockSize = 512;
     double currentBlockEditTimeSeconds = 0.0;
+    bool currentBlockIsPlaying = false;
+
+    /** Samples counted since the last reset, and the count at the start of the current block.
+        While the transport is stopped this is the song clock for sample-locked output. */
+    std::int64_t runningSampleCount = 0;
+    std::int64_t currentBlockStartSamples = 0;
+
     std::atomic<bool> panicRequested { false };
     te::MidiMessageArray inputScratch;
+
+private:
+    std::atomic<std::uint64_t> droppedNoteOnCount { 0 };
+    std::atomic<std::uint64_t> droppedNoteOffCount { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusMidiFxBase)
 };
@@ -87,7 +123,8 @@ public:
     static constexpr int kNumModes = 6;
     static constexpr int kNumRates = 11;
     static constexpr int kMaxHeldNotes = 32;
-    static constexpr int kMaxPendingOffs = 32;
+    /** Sized to the event capacity so a chord-repeat step never pushes a pending note-off out. */
+    static constexpr int kMaxPendingOffs = kMidiEventCapacity;
 
     static const char* xmlTypeName;
     static const char* getPluginName() noexcept { return "Arpeggiator"; }
@@ -108,9 +145,6 @@ public:
     void setTempoBpm(double bpm) noexcept;
     double getTempoBpm() const noexcept { return tempoBpm.load(std::memory_order_relaxed); }
 
-    /** Steps are tempo-synced: every block re-reads the edit tempo at its start. */
-    void applyToBuffer(const te::PluginRenderContext& fc) override;
-
     /** Drops every latched note (editor button / panic). */
     void clearHeldNotes() noexcept { heldCount = 0; physicalHeldCount = 0; }
 
@@ -123,6 +157,8 @@ public:
     void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
 
 protected:
+    /** Steps are tempo-synced: every block reads the edit tempo at its start. */
+    void onBlockStart(const te::PluginRenderContext& fc) override;
     void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
 
 private:
@@ -189,6 +225,9 @@ private:
 
     std::atomic<double> tempoBpm { 120.0 };
 
+    /** Walks the edit's tempo map from the audio thread, the way Tracktion's own LFO modifier does. */
+    te::tempo::Sequence::Position tempoPosition { te::createPosition(edit.tempoSequence) };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusArpeggiatorPlugin)
 };
 
@@ -203,8 +242,8 @@ class KantusChordTriggerPlugin final : public KantusMidiFxBase {
 public:
     static constexpr int kNumVoicings = 13;
     static constexpr int kMaxChordNotes = 8;
-    static constexpr int kMaxActiveNotes = 32;
-    static constexpr int kMaxStrumNotes = kMaxActiveNotes * kMaxChordNotes;
+    static constexpr int kMaxActiveNotes = 128;
+    static constexpr int kMaxStrumNotes = kMidiEventCapacity;
 
     static const char* xmlTypeName;
     static const char* getPluginName() noexcept { return "Chord Trigger"; }
@@ -347,7 +386,7 @@ private:
 class KantusNoteRepeaterPlugin final : public KantusMidiFxBase {
 public:
     static constexpr int kNumRates = 6;
-    static constexpr int kMaxEvents = 512;
+    static constexpr int kMaxEvents = kMidiEventCapacity;
 
     static const char* xmlTypeName;
     static const char* getPluginName() noexcept { return "Note Repeater"; }
@@ -363,8 +402,6 @@ public:
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Kantus Note Repeater"; }
 
-    /** The repeat rate is always tempo-synced, so the edit tempo is read per block. */
-    void applyToBuffer(const te::PluginRenderContext& fc) override;
     void setTempoBpm(double bpm) noexcept;
     double getTempoBpm() const noexcept { return tempoBpm.load(std::memory_order_relaxed); }
 
@@ -377,6 +414,8 @@ public:
     void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
 
 protected:
+    /** The repeat rate is always tempo-synced, so the edit tempo is read per block. */
+    void onBlockStart(const te::PluginRenderContext& fc) override;
     void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
 
 private:
@@ -399,6 +438,9 @@ private:
     std::uint64_t nextPairId = 1;
 
     std::atomic<double> tempoBpm { 120.0 };
+
+    /** Walks the edit's tempo map from the audio thread, the way Tracktion's own LFO modifier does. */
+    te::tempo::Sequence::Position tempoPosition { te::createPosition(edit.tempoSequence) };
 
     te::AutomatableParameter::Ptr rateParam;
     te::AutomatableParameter::Ptr repeatsParam;
@@ -557,8 +599,10 @@ private:
 
 //==============================================================================
 /**
-    Kantus Modulator: a tempo-synced LFO written as one CC message per block. The
-    rate follows the edit tempo, so the modulation stays locked to the bar.
+    Kantus Modulator: a tempo-synced LFO written as CC messages on a fixed 1.33 ms
+    grid anchored to the song position (or to the plugin's own sample count while
+    the transport is stopped). Repeated values are not sent again. The rate follows
+    the edit tempo, so the modulation stays locked to the bar.
 */
 class KantusModulatorPlugin final : public KantusMidiFxBase {
 public:
@@ -580,8 +624,6 @@ public:
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Kantus Modulator"; }
 
-    /** The LFO rate follows the edit tempo, read per block. */
-    void applyToBuffer(const te::PluginRenderContext& fc) override;
     void setTempoBpm(double bpm) noexcept;
     double getTempoBpm() const noexcept { return tempoBpm.load(std::memory_order_relaxed); }
 
@@ -594,13 +636,22 @@ public:
     void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
 
 protected:
+    /** The LFO rate follows the edit tempo, read per block. */
+    void onBlockStart(const te::PluginRenderContext& fc) override;
     void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
 
 private:
     static float shapeValue(int shape, float phase) noexcept;
 
-    float phase = 0.0f;
+    /** Last CC value sent on the grid, so a repeated value is skipped. -1 before the first send. */
+    int lastSentCcValue = -1;
     std::atomic<double> tempoBpm { 120.0 };
+
+    /** The edit's beat position at this block's start, so the LFO phase follows beats across tempo changes. */
+    double blockStartBeats = 0.0;
+
+    /** Walks the edit's tempo map from the audio thread, the way Tracktion's own LFO modifier does. */
+    te::tempo::Sequence::Position tempoPosition { te::createPosition(edit.tempoSequence) };
 
     te::AutomatableParameter::Ptr ccNumberParam;
     te::AutomatableParameter::Ptr rateParam;

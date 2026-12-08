@@ -21,6 +21,8 @@ const juce::Identifier kDryId { "dryPct" };
 const juce::Identifier kWetId { "wetPct" };
 
 constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
+/// 3 * ln(10): a line of length L samples gives gain 10^(-3 L / D) = exp(-this * L / D).
+constexpr float kThreeDecadesNepers = 6.9077552790f;
 
 float fastSin(float phase) noexcept
 {
@@ -207,17 +209,37 @@ double StudioReverbPlugin::getTailLength() const
     return juce::jlimit(0.3, 20.0, decay + 1.0);
 }
 
+double StudioReverbPlugin::getLatencySeconds()
+{
+    // JUCE's default convolution is zero latency, so this is 0 and constant across modes.
+    // A non-zero value would have to come with a matching delay on the dry path.
+    return audioSampleRate > 0.0
+               ? static_cast<double>(convolutionLatencySamples.load(std::memory_order_relaxed)) / audioSampleRate
+               : 0.0;
+}
+
 //==============================================================================
 void StudioReverbPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
     preparedBlockSize = juce::jmax(32, info.blockSizeSamples);
 
+    irFile = findBundledImpulseFile();
+    irFileAvailable = irFile.existsAsFile();
+
     prepareBuffers();
     resetState();
 
-    if (getCurrentMode() == kIrStudioMode)
+    if (getCurrentMode() == kIrStudioMode) {
         loadBundledImpulseResponse();
+
+        // An offline render (export, freeze, analysis) runs faster than real time, so the first
+        // blocks would beat JUCE's background load and the render would depend on timing. Every
+        // render path holds the Edit's render status, which frees the live playback context, and
+        // initialise then runs off the audio thread: waiting here is safe.
+        if (edit.isRendering())
+            waitForImpulseResponse(kOfflineRenderIrWaitMs);
+    }
 }
 
 void StudioReverbPlugin::deinitialise()
@@ -228,86 +250,83 @@ void StudioReverbPlugin::deinitialise()
 void StudioReverbPlugin::prepareBuffers()
 {
     const int lineSize = nextPowerOfTwo(static_cast<int>(std::ceil(kMaxLineSeconds * audioSampleRate)) + 8);
-
-    for (auto& line : lines) {
-        line.buffer.assign(static_cast<std::size_t>(lineSize), 0.0f);
-        line.mask = lineSize - 1;
-        line.writePos = 0;
-        line.length = 100.0f;
-        line.targetLength = 100.0f;
-        line.lfoPhase = 0.0f;
-        line.dampState = 0.0f;
-        line.dcState = 0.0f;
-        line.highCutState = 0.0f;
-    }
-
     const int diffuserMax = nextPowerOfTwo(static_cast<int>(std::ceil(kMaxDiffuserSeconds * audioSampleRate)) + 8);
-
-    for (int d = 0; d < kNumDiffusers; ++d) {
-        for (auto* set : { &diffusersLeft, &diffusersRight }) {
-            auto& diffuser = (*set)[static_cast<std::size_t>(d)];
-            diffuser.buffer.assign(static_cast<std::size_t>(diffuserMax), 0.0f);
-            diffuser.mask = diffuserMax - 1;
-            diffuser.writePos = 0;
-            diffuser.length = 1;
-            diffuser.gain = 0.6f;
-        }
-    }
-
     const int preDelaySize = nextPowerOfTwo(static_cast<int>(std::ceil(kMaxPreDelaySeconds * audioSampleRate)) + 8);
-    preDelay.left.assign(static_cast<std::size_t>(preDelaySize), 0.0f);
-    preDelay.right.assign(static_cast<std::size_t>(preDelaySize), 0.0f);
-    preDelay.mask = preDelaySize - 1;
-    preDelay.writePos = 0;
-
     const int grainSize = juce::jmax(64, static_cast<int>(std::ceil(0.03 * audioSampleRate)));
     const int octaverSize = nextPowerOfTwo(grainSize * 2 + 8);
-    octaver.buffer.assign(static_cast<std::size_t>(octaverSize), 0.0f);
-    octaver.mask = octaverSize - 1;
-    octaver.writePos = 0;
-    octaver.phase = 0.0f;
-    octaver.grainSamples = static_cast<float>(grainSize);
+
+    for (auto& tank : tanks) {
+        for (auto& line : tank.lines) {
+            line.buffer.assign(static_cast<std::size_t>(lineSize), 0.0f);
+            line.mask = lineSize - 1;
+            line.writePos = 0;
+            line.length = 100.0f;
+            line.targetLength = 100.0f;
+            line.lfoPhase = 0.0f;
+            line.lfoIncrement = 0.0f;
+            line.dampState = 0.0f;
+            line.dcState = 0.0f;
+            line.highCutState = 0.0f;
+        }
+
+        for (auto* set : { &tank.diffusersLeft, &tank.diffusersRight }) {
+            for (auto& diffuser : *set) {
+                diffuser.buffer.assign(static_cast<std::size_t>(diffuserMax), 0.0f);
+                diffuser.mask = diffuserMax - 1;
+                diffuser.writePos = 0;
+                diffuser.length = 1.0f;
+                diffuser.targetLength = 1.0f;
+                diffuser.gain = 0.6f;
+            }
+        }
+
+        tank.preDelay.left.assign(static_cast<std::size_t>(preDelaySize), 0.0f);
+        tank.preDelay.right.assign(static_cast<std::size_t>(preDelaySize), 0.0f);
+        tank.preDelay.mask = preDelaySize - 1;
+        tank.preDelay.writePos = 0;
+
+        tank.octaver.buffer.assign(static_cast<std::size_t>(octaverSize), 0.0f);
+        tank.octaver.mask = octaverSize - 1;
+        tank.octaver.writePos = 0;
+        tank.octaver.phase = 0.0f;
+        tank.octaver.grainSamples = static_cast<float>(grainSize);
+
+        tank.hadamardScratch.fill(0.0f);
+        tank.mode = kStudioRoomMode;
+        tank.primed = false;
+    }
 
     wetBufferSize = juce::jmax(2048, preparedBlockSize * 2);
 
-    for (auto& channel : wetBuffer)
+    for (auto& channel : fadeScratch)
         channel.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
+
+    gainDry.assign(static_cast<std::size_t>(wetBufferSize), 1.0f);
+    gainWet.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
+    gainWidth.assign(static_cast<std::size_t>(wetBufferSize), 1.0f);
+    gainDecay.assign(static_cast<std::size_t>(wetBufferSize), 2.4f);
+    monoRight.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
 
     convolutionScratchSize = juce::jmax(512, preparedBlockSize);
     for (auto& channel : convolutionScratch)
         channel.assign(static_cast<std::size_t>(convolutionScratchSize), 0.0f);
 
-    lineLengthsPrimed = false;
+    lengthCoefficient = 1.0f - std::exp(-1.0f / (kLengthGlideSeconds * static_cast<float>(audioSampleRate)));
+
+    const float gainCoefficient = 1.0f - std::exp(-1.0f / (kGainSmoothSeconds * static_cast<float>(audioSampleRate)));
+    dryGainSmooth.coefficient = gainCoefficient;
+    wetGainSmooth.coefficient = gainCoefficient;
+    widthSmooth.coefficient = gainCoefficient;
+    decaySmooth.coefficient = gainCoefficient;
+
+    crossfadeLength = juce::jmax(1, juce::roundToInt(kCrossfadeSeconds * static_cast<float>(audioSampleRate)));
+
     prepareConvolution();
 }
 
-void StudioReverbPlugin::releaseBuffers()
+void StudioReverbPlugin::resetTank(Tank& tank) noexcept
 {
-    for (auto& line : lines) {
-        line.buffer.clear();
-        line.buffer.shrink_to_fit();
-    }
-
-    for (auto* set : { &diffusersLeft, &diffusersRight })
-        for (auto& diffuser : *set) {
-            diffuser.buffer.clear();
-            diffuser.buffer.shrink_to_fit();
-        }
-
-    preDelay.left.clear();
-    preDelay.right.clear();
-    octaver.buffer.clear();
-
-    for (auto& channel : wetBuffer)
-        channel.clear();
-
-    for (auto& channel : convolutionScratch)
-        channel.clear();
-}
-
-void StudioReverbPlugin::resetState() noexcept
-{
-    for (auto& line : lines) {
+    for (auto& line : tank.lines) {
         std::fill(line.buffer.begin(), line.buffer.end(), 0.0f);
         line.writePos = 0;
         line.dampState = 0.0f;
@@ -316,25 +335,43 @@ void StudioReverbPlugin::resetState() noexcept
         line.lfoPhase = 0.0f;
     }
 
-    for (auto* set : { &diffusersLeft, &diffusersRight })
+    for (auto* set : { &tank.diffusersLeft, &tank.diffusersRight })
         for (auto& diffuser : *set) {
             std::fill(diffuser.buffer.begin(), diffuser.buffer.end(), 0.0f);
             diffuser.writePos = 0;
         }
 
-    std::fill(preDelay.left.begin(), preDelay.left.end(), 0.0f);
-    std::fill(preDelay.right.begin(), preDelay.right.end(), 0.0f);
-    preDelay.writePos = 0;
+    std::fill(tank.preDelay.left.begin(), tank.preDelay.left.end(), 0.0f);
+    std::fill(tank.preDelay.right.begin(), tank.preDelay.right.end(), 0.0f);
+    tank.preDelay.writePos = 0;
 
-    std::fill(octaver.buffer.begin(), octaver.buffer.end(), 0.0f);
-    octaver.writePos = 0;
-    octaver.phase = 0.0f;
+    std::fill(tank.octaver.buffer.begin(), tank.octaver.buffer.end(), 0.0f);
+    tank.octaver.writePos = 0;
+    tank.octaver.phase = 0.0f;
+
+    tank.hadamardScratch.fill(0.0f);
+    tank.primed = false;
+    tank.inputFadeDone = 0;
+    tank.inputFadeLength = 0;
+}
+
+void StudioReverbPlugin::resetState() noexcept
+{
+    for (auto& tank : tanks)
+        resetTank(tank);
+
+    hasActivePath = false;
+    crossfading = false;
+    crossfadeDone = 0;
+    activeTank = 0;
+    outgoingTank = 1;
+    smoothersPrimed = false;
+
+    for (auto& channel : fadeScratch)
+        std::fill(channel.begin(), channel.end(), 0.0f);
 
     for (auto& scratch : convolutionScratch)
         std::fill(scratch.begin(), scratch.end(), 0.0f);
-
-    lineLengthsPrimed = false;
-    convolution.reset();
 }
 
 void StudioReverbPlugin::prepareConvolution()
@@ -349,10 +386,10 @@ void StudioReverbPlugin::prepareConvolution()
 
 void StudioReverbPlugin::reset()
 {
-    if (impulseReady)
+    if (impulseReady.load(std::memory_order_relaxed))
         convolution.reset();
 
-    if (! lines[0].buffer.empty())
+    if (! tanks[0].lines[0].buffer.empty())
         resetState();
 }
 
@@ -397,31 +434,66 @@ juce::File StudioReverbPlugin::findBundledImpulseFile()
     return {};
 }
 
-bool StudioReverbPlugin::loadImpulseFile(const juce::File& file)
+bool StudioReverbPlugin::loadBundledImpulseResponse()
 {
-    if (! convolutionPrepared || ! file.existsAsFile())
+    if (irLoadIssued.load(std::memory_order_relaxed))
+        return true;
+
+    if (! convolutionPrepared || ! irFileAvailable)
         return false;
 
-    convolution.loadImpulseResponse(file,
+    // JUCE reads and builds the impulse response on its background thread, and installs it on
+    // the next process() call. This call itself is wait-free, so the audio thread may make it.
+    convolution.loadImpulseResponse(irFile,
                                     juce::dsp::Convolution::Stereo::yes,
                                     juce::dsp::Convolution::Trim::yes,
                                     0,
                                     juce::dsp::Convolution::Normalise::yes);
 
-    impulseReady = true;
+    irLoadIssued.store(true, std::memory_order_relaxed);
     return true;
 }
 
-bool StudioReverbPlugin::loadBundledImpulseResponse()
+bool StudioReverbPlugin::updateImpulseReadiness() noexcept
 {
-    if (impulseReady)
+    if (impulseReady.load(std::memory_order_relaxed))
         return true;
 
-    if (impulseLoadAttempted)
+    if (! irLoadIssued.load(std::memory_order_relaxed))
         return false;
 
-    impulseLoadAttempted = true;
-    return loadImpulseFile(findBundledImpulseFile());
+    // The default engine holds a one-sample identity, so only a longer IR counts as loaded.
+    if (convolution.getCurrentIRSize() <= kIdentityIrSize)
+        return false;
+
+    convolutionLatencySamples.store(convolution.getLatency(), std::memory_order_relaxed);
+    impulseReady.store(true, std::memory_order_release);
+    return true;
+}
+
+bool StudioReverbPlugin::waitForImpulseResponse(int timeoutMs)
+{
+    if (isImpulseResponseReady())
+        return true;
+
+    if (! convolutionPrepared || ! irLoadIssued.load(std::memory_order_relaxed))
+        return false;
+
+    const double deadline = juce::Time::getMillisecondCounterHiRes() + static_cast<double>(juce::jmax(0, timeoutMs));
+
+    for (;;) {
+        // prepare() first waits for queued loads, then installs the finished engine. JUCE documents
+        // this as the way to make the latest impulse response active for the next process() call.
+        convolution.prepare(convolutionSpec);
+
+        if (updateImpulseReadiness())
+            return true;
+
+        if (juce::Time::getMillisecondCounterHiRes() >= deadline)
+            return false;
+
+        juce::Thread::sleep(5);
+    }
 }
 
 //==============================================================================
@@ -449,13 +521,10 @@ void StudioReverbPlugin::fillRuntimeParams(RuntimeParams& params) const noexcept
         return parameter != nullptr ? parameter->getCurrentValue() : fallback;
     };
 
-    params.mode = juce::jlimit(0, kNumModes - 1, juce::roundToInt(value(modeParam, 0.0f)));
-    // IR Studio convolves when the impulse response is ready; until then it
-    // behaves exactly like the Studio Room algorithm.
-    params.algorithmicMode = params.mode == kIrStudioMode ? kStudioRoomMode : params.mode;
+    const float preDelayLimit = static_cast<float>(tanks[0].preDelay.mask - 2);
 
-    params.shimmer = params.algorithmicMode == kShimmerMode;
-    params.preDelaySamples = juce::jlimit(0.0f, static_cast<float>(preDelay.mask - 2),
+    params.mode = juce::jlimit(0, kNumModes - 1, juce::roundToInt(value(modeParam, 0.0f)));
+    params.preDelaySamples = juce::jlimit(0.0f, preDelayLimit,
                                           value(preDelayParam, 12.0f) * static_cast<float>(audioSampleRate) / 1000.0f);
     params.decaySeconds = juce::jlimit(0.20f, 16.0f, value(decayParam, 2.4f));
     params.sizeNorm = juce::jlimit(0.0f, 1.0f, value(sizeParam, 55.0f) / 100.0f);
@@ -469,85 +538,197 @@ void StudioReverbPlugin::fillRuntimeParams(RuntimeParams& params) const noexcept
     params.wetGain = juce::jlimit(0.0f, 1.0f, value(wetParam, 20.0f) / 100.0f);
 }
 
-void StudioReverbPlugin::updateLineTargets(const RuntimeParams& params) noexcept
+void StudioReverbPlugin::setSmoothingTargets(const RuntimeParams& params) noexcept
 {
-    const int mode = juce::jlimit(0, kNumModes - 1, params.algorithmicMode);
+    dryGainSmooth.target = params.dryGain;
+    wetGainSmooth.target = params.wetGain;
+    widthSmooth.target = params.width;
+    decaySmooth.target = params.decaySeconds;
+}
+
+void StudioReverbPlugin::updateTankTargets(Tank& tank, const RuntimeParams& params) noexcept
+{
+    const int mode = juce::jlimit(0, kNumModes - 1, tank.mode);
     const bool wideSpace = mode == 2 || mode == kShimmerMode;
     const float sizeScale = wideSpace ? (0.55f + 0.45f * params.sizeNorm)
                                       : (0.45f + 0.55f * params.sizeNorm);
     const float sampleRateScale = static_cast<float>(audioSampleRate / 1000.0);
 
     for (int i = 0; i < kNumLines; ++i) {
-        auto& line = lines[static_cast<std::size_t>(i)];
-        const float target = kBaseLineMs[mode][i] * sizeScale * sampleRateScale;
+        auto& line = tank.lines[static_cast<std::size_t>(i)];
+        const float target = juce::jlimit(4.0f, static_cast<float>(line.mask - 4),
+                                          kBaseLineMs[mode][i] * sizeScale * sampleRateScale);
 
-        line.targetLength = juce::jlimit(4.0f, static_cast<float>(line.mask - 4), target);
+        line.targetLength = target;
 
-        // Snap on the first block after prepare/reset so a fresh instance starts
-        // at the right lengths; afterwards the glide keeps mode changes click free.
-        line.length = lineLengthsPrimed
-                          ? line.length + 0.2f * (line.targetLength - line.length)
-                          : line.targetLength;
+        // Snap on the first block after a prepare, reset or start; afterwards the per-sample glide
+        // in processAlgorithmic moves the length.
+        if (! tank.primed)
+            line.length = target;
 
         const float lfoRateHz = 0.23f + 0.037f * static_cast<float>(i);
         line.lfoIncrement = kTwoPi * lfoRateHz / static_cast<float>(audioSampleRate);
     }
 
     for (int d = 0; d < kNumDiffusers; ++d) {
-        const int leftLength = juce::jlimit(4, diffusersLeft[static_cast<std::size_t>(d)].mask - 2,
-                                            juce::roundToInt(kDiffuserMs[mode][d] * sampleRateScale));
-        const int rightLength = juce::jlimit(4, diffusersRight[static_cast<std::size_t>(d)].mask - 2,
-                                             leftLength + static_cast<int>(audioSampleRate / 44100.0) + 1);
+        auto& left = tank.diffusersLeft[static_cast<std::size_t>(d)];
+        auto& right = tank.diffusersRight[static_cast<std::size_t>(d)];
 
-        diffusersLeft[static_cast<std::size_t>(d)].length = leftLength;
-        diffusersRight[static_cast<std::size_t>(d)].length = rightLength;
-        diffusersLeft[static_cast<std::size_t>(d)].gain = kDiffuserGain[mode];
-        diffusersRight[static_cast<std::size_t>(d)].gain = kDiffuserGain[mode];
+        const float leftTarget = juce::jlimit(4.0f, static_cast<float>(left.mask - 4),
+                                              static_cast<float>(juce::roundToInt(kDiffuserMs[mode][d] * sampleRateScale)));
+        const float rightTarget = juce::jlimit(4.0f, static_cast<float>(right.mask - 4),
+                                               leftTarget + static_cast<float>(static_cast<int>(audioSampleRate / 44100.0) + 1));
+
+        left.targetLength = leftTarget;
+        right.targetLength = rightTarget;
+
+        if (! tank.primed) {
+            left.length = leftTarget;
+            right.length = rightTarget;
+        }
+
+        left.gain = kDiffuserGain[mode];
+        right.gain = kDiffuserGain[mode];
     }
 
-    lineLengthsPrimed = true;
+    tank.primed = true;
+}
+
+void StudioReverbPlugin::switchPath(Path desired, bool fade) noexcept
+{
+    if (fade) {
+        outgoingPath = activePath;
+        outgoingTank = activeTank;
+    }
+
+    activePath = desired;
+    crossfading = fade;
+    crossfadeDone = 0;
+
+    if (desired.convolution) {
+        // Start the convolution from silence so no old history comes out after the switch, and fade
+        // its input in, as an incoming tank's.
+        convolution.reset();
+        convolutionInputFadeDone = 0;
+        convolutionInputFadeLength = fade ? crossfadeLength : 0;
+        return;
+    }
+
+    // The incoming tank takes the spare slot, so the outgoing one keeps its state until the fade ends.
+    activeTank = (fade && ! outgoingPath.convolution) ? 1 - outgoingTank : 0;
+
+    auto& tank = tanks[static_cast<std::size_t>(activeTank)];
+    resetTank(tank);
+    tank.mode = desired.mode;
+
+    // The new tank's output is only line reads, so it stays silent until its shortest line fills,
+    // which is after the 20 ms crossfade. Its input therefore fades in instead of starting mid-cycle
+    // (2026-12-08: the abrupt start, echoed at full weight, read -56.1 dBFS on T5).
+    tank.inputFadeLength = fade ? crossfadeLength : 0;
+}
+
+void StudioReverbPlugin::choosePath(const RuntimeParams& params) noexcept
+{
+    Path desired;
+
+    if (params.mode == kIrStudioMode && impulseReady.load(std::memory_order_relaxed))
+        desired.convolution = true;
+    else
+        desired.mode = params.mode == kIrStudioMode ? kStudioRoomMode : params.mode;
+
+    if (! hasActivePath) {
+        switchPath(desired, false);
+        hasActivePath = true;
+        return;
+    }
+
+    // A change requested during a fade waits for the next block after the fade ends.
+    if (crossfading || desired == activePath)
+        return;
+
+    switchPath(desired, true);
+}
+
+void StudioReverbPlugin::fillGains(int numSamples) noexcept
+{
+    if (! smoothersPrimed) {
+        dryGainSmooth.current = dryGainSmooth.target;
+        wetGainSmooth.current = wetGainSmooth.target;
+        widthSmooth.current = widthSmooth.target;
+        decaySmooth.current = decaySmooth.target;
+        smoothersPrimed = true;
+    }
+
+    const auto step = [](Smoothed& smoothed) noexcept {
+        smoothed.current += smoothed.coefficient * (smoothed.target - smoothed.current);
+        return smoothed.current;
+    };
+
+    // Each smoother advances once per sample here, so every path in a crossfade reads the same gains.
+    for (int n = 0; n < numSamples; ++n) {
+        const auto index = static_cast<std::size_t>(n);
+        gainDry[index] = step(dryGainSmooth);
+        gainWet[index] = step(wetGainSmooth);
+        gainWidth[index] = step(widthSmooth);
+        gainDecay[index] = step(decaySmooth);
+    }
 }
 
 //==============================================================================
-float StudioReverbPlugin::readInterpolated(const Line& line, float delaySamples) noexcept
+float StudioReverbPlugin::readHermite(const float* buffer, int mask, int writePos, float delaySamples) noexcept
 {
-    if (line.buffer.empty())
-        return 0.0f;
+    // The whole part of the delay picks the samples, so the read never depends on float rounding
+    // of writePos - delay and no index can reach past the buffer end.
+    const int whole = static_cast<int>(delaySamples);
+    const float fraction = delaySamples - static_cast<float>(whole);
 
-    const int size = line.mask + 1;
-    float readPos = static_cast<float>(line.writePos) - juce::jlimit(1.0f, static_cast<float>(line.mask - 2),
-                                                                    delaySamples);
+    int base = writePos - whole;
+    float t = 0.0f;
 
-    while (readPos < 0.0f)
-        readPos += static_cast<float>(size);
+    if (fraction > 0.0f) {
+        base -= 1;
+        t = 1.0f - fraction;
+    }
 
-    while (readPos >= static_cast<float>(size))
-        readPos -= static_cast<float>(size);
+    const float ym1 = buffer[(base - 1) & mask];
+    const float y0 = buffer[base & mask];
+    const float y1 = buffer[(base + 1) & mask];
+    const float y2 = buffer[(base + 2) & mask];
 
-    const int index = static_cast<int>(readPos);
-    const float fraction = readPos - static_cast<float>(index);
-    const float first = line.buffer[static_cast<std::size_t>(index)];
-    const float second = line.buffer[static_cast<std::size_t>((index + 1) & line.mask)];
+    // Cubic Hermite, as in DSP for Vibecoders chapter 6.
+    const float c0 = y0;
+    const float c1 = 0.5f * (y1 - ym1);
+    const float c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+    const float c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+
+    return ((c3 * t + c2) * t + c1) * t + c0;
+}
+
+float StudioReverbPlugin::readLinear(const float* buffer, int mask, int writePos, float delaySamples) noexcept
+{
+    float readPos = static_cast<float>(writePos) - delaySamples;
+
+    // The delay is below the buffer size, so one wrap is enough.
+    if (readPos < 0.0f)
+        readPos += static_cast<float>(mask + 1);
+
+    // Masking the index matters: a position of -1e-7 wrapped to size - 1e-7 rounds to exactly size,
+    // and that index is one past the end of the buffer. The mask maps it to 0, which is correct.
+    const int whole = static_cast<int>(readPos);
+    const float fraction = readPos - static_cast<float>(whole);
+    const int index = whole & mask;
+    const float first = buffer[index];
+    const float second = buffer[(index + 1) & mask];
 
     return first + fraction * (second - first);
 }
 
-void StudioReverbPlugin::writeLine(Line& line, float value) noexcept
+float StudioReverbPlugin::processAllpass(Diffuser& diffuser, float input, float glide) noexcept
 {
-    if (line.buffer.empty())
-        return;
+    diffuser.length += glide * (diffuser.targetLength - diffuser.length);
 
-    line.buffer[static_cast<std::size_t>(line.writePos)] = value;
-    line.writePos = (line.writePos + 1) & line.mask;
-}
-
-float StudioReverbPlugin::processAllpass(Diffuser& diffuser, float input) noexcept
-{
-    if (diffuser.buffer.empty())
-        return input;
-
-    const int readPos = (diffuser.writePos - diffuser.length) & diffuser.mask;
-    const float delayed = diffuser.buffer[static_cast<std::size_t>(readPos)];
+    const float delayed = readHermite(diffuser.buffer.data(), diffuser.mask, diffuser.writePos,
+                                      juce::jlimit(3.0f, static_cast<float>(diffuser.mask - 3), diffuser.length));
     const float stored = input + diffuser.gain * delayed;
     const float output = delayed - diffuser.gain * stored;
 
@@ -565,31 +746,8 @@ float StudioReverbPlugin::softLimit(float value) noexcept
     return juce::jlimit(-4.0f, 4.0f, value);
 }
 
-float StudioReverbPlugin::readPreDelay(const std::vector<float>& buffer, float delaySamples) const noexcept
+float StudioReverbPlugin::processOctaver(Octaver& octaver, float input) noexcept
 {
-    if (buffer.empty())
-        return 0.0f;
-
-    const int size = preDelay.mask + 1;
-    float readPos = static_cast<float>(preDelay.writePos) - juce::jlimit(0.0f, static_cast<float>(preDelay.mask - 2),
-                                                                        delaySamples);
-
-    while (readPos < 0.0f)
-        readPos += static_cast<float>(size);
-
-    const int index = static_cast<int>(readPos);
-    const float fraction = readPos - static_cast<float>(index);
-    const float first = buffer[static_cast<std::size_t>(index)];
-    const float second = buffer[static_cast<std::size_t>((index + 1) & preDelay.mask)];
-
-    return first + fraction * (second - first);
-}
-
-float StudioReverbPlugin::processOctaver(float input) noexcept
-{
-    if (octaver.buffer.empty())
-        return input;
-
     octaver.buffer[static_cast<std::size_t>(octaver.writePos)] = input;
     octaver.writePos = (octaver.writePos + 1) & octaver.mask;
 
@@ -599,7 +757,6 @@ float StudioReverbPlugin::processOctaver(float input) noexcept
     if (octaver.phase >= 1.0f)
         octaver.phase -= 1.0f;
 
-    const int size = octaver.mask + 1;
     float output = 0.0f;
 
     for (int grain = 0; grain < 2; ++grain) {
@@ -613,70 +770,84 @@ float StudioReverbPlugin::processOctaver(float input) noexcept
         const float window = 0.5f - 0.5f * std::cos(kTwoPi * phase);
         const float lag = phase * octaver.grainSamples;
 
-        float readPos = static_cast<float>(octaver.writePos) - lag;
-
-        while (readPos < 0.0f)
-            readPos += static_cast<float>(size);
-
-        const int index = static_cast<int>(readPos);
-        const float fraction = readPos - static_cast<float>(index);
-        const float first = octaver.buffer[static_cast<std::size_t>(index)];
-        const float second = octaver.buffer[static_cast<std::size_t>((index + 1) & octaver.mask)];
-
-        output += window * (first + fraction * (second - first));
+        output += window * readLinear(octaver.buffer.data(), octaver.mask, octaver.writePos, lag);
     }
 
     return output;
 }
 
 //==============================================================================
-void StudioReverbPlugin::processAlgorithmic(float* left, float* right, int numSamples,
+void StudioReverbPlugin::processAlgorithmic(Tank& tank, float* left, float* right, int numSamples,
                                             const RuntimeParams& params) noexcept
 {
     const float feedbackScale = 1.0f / std::sqrt(static_cast<float>(kNumLines));
-
-    std::array<float, kNumLines> gains {};
-
-    for (int i = 0; i < kNumLines; ++i) {
-        const auto& line = lines[static_cast<std::size_t>(i)];
-        const float lengthSamples = juce::jmax(1.0f, line.length);
-        const float decaySamples = juce::jmax(1.0f, params.decaySeconds * static_cast<float>(audioSampleRate));
-
-        gains[static_cast<std::size_t>(i)] = std::pow(10.0f, -3.0f * lengthSamples / decaySamples);
-    }
-
-    const float shimmerFeedback = params.shimmer ? 0.30f : 0.0f;
+    const float shimmerFeedback = tank.mode == kShimmerMode ? 0.30f : 0.0f;
+    const bool hasMod = params.modDepthSamples > 1.0e-6f;
+    const float rate = static_cast<float>(audioSampleRate);
+    const float glide = lengthCoefficient;
+    const float* dryGains = gainDry.data();
+    const float* wetGains = gainWet.data();
+    const float* widthGains = gainWidth.data();
+    const float* decayGains = gainDecay.data();
 
     for (int n = 0; n < numSamples; ++n) {
         const float inputL = left[n];
         const float inputR = right[n];
+        const float decaySamples = juce::jmax(1.0f, decayGains[n] * rate);
+        const float lengthSlope = -kThreeDecadesNepers / decaySamples;
 
-        preDelay.left[static_cast<std::size_t>(preDelay.writePos)] = inputL;
-        preDelay.right[static_cast<std::size_t>(preDelay.writePos)] = inputR;
+        float inputGain = 1.0f;
 
-        float diffusedL = readPreDelay(preDelay.left, params.preDelaySamples);
-        float diffusedR = readPreDelay(preDelay.right, params.preDelaySamples);
-        preDelay.writePos = (preDelay.writePos + 1) & preDelay.mask;
+        if (tank.inputFadeDone < tank.inputFadeLength) {
+            const float x = static_cast<float>(tank.inputFadeDone) / static_cast<float>(tank.inputFadeLength);
+            inputGain = x * x * (3.0f - 2.0f * x);
+            ++tank.inputFadeDone;
+        }
+
+        tank.preDelay.left[static_cast<std::size_t>(tank.preDelay.writePos)] = inputL * inputGain;
+        tank.preDelay.right[static_cast<std::size_t>(tank.preDelay.writePos)] = inputR * inputGain;
+
+        float diffusedL = readLinear(tank.preDelay.left.data(), tank.preDelay.mask, tank.preDelay.writePos,
+                                     params.preDelaySamples);
+        float diffusedR = readLinear(tank.preDelay.right.data(), tank.preDelay.mask, tank.preDelay.writePos,
+                                     params.preDelaySamples);
+        tank.preDelay.writePos = (tank.preDelay.writePos + 1) & tank.preDelay.mask;
 
         for (int d = 0; d < kNumDiffusers; ++d) {
-            diffusedL = processAllpass(diffusersLeft[static_cast<std::size_t>(d)], diffusedL);
-            diffusedR = processAllpass(diffusersRight[static_cast<std::size_t>(d)], diffusedR);
+            diffusedL = processAllpass(tank.diffusersLeft[static_cast<std::size_t>(d)], diffusedL, glide);
+            diffusedR = processAllpass(tank.diffusersRight[static_cast<std::size_t>(d)], diffusedR, glide);
         }
 
         std::array<float, kNumLines> reads {};
-        const bool hasMod = params.modDepthSamples > 1.0e-6f;
 
         for (int i = 0; i < kNumLines; ++i) {
-            auto& line = lines[static_cast<std::size_t>(i)];
+            auto& line = tank.lines[static_cast<std::size_t>(i)];
+
+            // The length glides per sample, and the gain follows it, so a size change moves every line smoothly.
+            line.length += glide * (line.targetLength - line.length);
+
+            // exp only when its inputs moved: once the length and decay settle, a float glide stops
+            // changing, so a steady reverb costs no exp per sample. The result is bit-identical.
+            if (lengthSlope != line.gainSlope || line.length != line.gainLength) {
+                line.gain = std::exp(lengthSlope * line.length);
+                line.gainSlope = lengthSlope;
+                line.gainLength = line.length;
+            }
+
+            const float gain = line.gain;
+
             float lfo = 0.0f;
+
             if (hasMod) {
                 lfo = params.modDepthSamples * fastSin(line.lfoPhase);
                 line.lfoPhase += line.lfoIncrement;
+
                 if (line.lfoPhase > kTwoPi)
                     line.lfoPhase -= kTwoPi;
             }
 
-            float value = readInterpolated(line, line.length + lfo);
+            float value = readHermite(line.buffer.data(), line.mask, line.writePos,
+                                      juce::jlimit(3.0f, static_cast<float>(line.mask - 3), line.length + lfo));
 
             line.dampState += params.dampingCoeff * (value - line.dampState);
             value = line.dampState;
@@ -688,12 +859,12 @@ void StudioReverbPlugin::processAlgorithmic(float* left, float* right, int numSa
             value -= line.dcState;
 
             reads[static_cast<std::size_t>(i)] = value;
-            hadamardScratch[static_cast<std::size_t>(i)] = value * gains[static_cast<std::size_t>(i)];
+            tank.hadamardScratch[static_cast<std::size_t>(i)] = value * gain;
         }
 
         // Fast Walsh-Hadamard mixing matrix (orthonormal after the 1/sqrt(8) scale).
         {
-            auto& s = hadamardScratch;
+            auto& s = tank.hadamardScratch;
 
             for (int h = 1; h < kNumLines; h <<= 1)
                 for (int i = 0; i < kNumLines; i += h << 1)
@@ -714,31 +885,35 @@ void StudioReverbPlugin::processAlgorithmic(float* left, float* right, int numSa
         float shimmer = 0.0f;
 
         if (shimmerFeedback > 0.0f)
-            shimmer = processOctaver(0.5f * (wetL + wetR)) * shimmerFeedback;
+            shimmer = processOctaver(tank.octaver, 0.5f * (wetL + wetR)) * shimmerFeedback;
 
         const float driveL = diffusedL * 0.85f;
         const float driveR = diffusedR * 0.85f;
 
         for (int i = 0; i < kNumLines; ++i) {
+            auto& line = tank.lines[static_cast<std::size_t>(i)];
             const float feed = (i & 1) == 0 ? driveL : driveR;
-            writeLine(lines[static_cast<std::size_t>(i)],
-                      softLimit(feed + shimmer + hadamardScratch[static_cast<std::size_t>(i)]));
+            const float written = softLimit(feed + shimmer + tank.hadamardScratch[static_cast<std::size_t>(i)]);
+
+            line.buffer[static_cast<std::size_t>(line.writePos)] = written;
+            line.writePos = (line.writePos + 1) & line.mask;
         }
 
         const float mid = 0.5f * (wetL + wetR);
-        const float side = 0.5f * (wetL - wetR) * params.width;
+        const float side = 0.5f * (wetL - wetR) * widthGains[n];
         const float outL = mid + side;
         const float outR = mid - side;
 
-        left[n] = inputL * params.dryGain + outL * params.wetGain;
-        right[n] = inputR * params.dryGain + outR * params.wetGain;
+        left[n] = inputL * dryGains[n] + outL * wetGains[n];
+        right[n] = inputR * dryGains[n] + outR * wetGains[n];
     }
 }
 
 void StudioReverbPlugin::processConvolution(float* left, float* right, int numSamples) noexcept
 {
-    if (! impulseReady || convolutionScratchSize <= 0)
-        return;
+    const float* dryGains = gainDry.data();
+    const float* wetGains = gainWet.data();
+    const float* widthGains = gainWidth.data();
 
     int offset = 0;
 
@@ -747,16 +922,119 @@ void StudioReverbPlugin::processConvolution(float* left, float* right, int numSa
         auto& scratchL = convolutionScratch[0];
         auto& scratchR = convolutionScratch[1];
 
+        // The one scratch copy: the dry chunk goes in, the convolution runs in place, and the mix goes
+        // back into the destination, which still holds the dry signal.
         std::copy(left + offset, left + offset + chunk, scratchL.begin());
         std::copy(right + offset, right + offset + chunk, scratchR.begin());
+
+        // After a switch to IR mode the convolution starts empty: fade its input in (see switchPath).
+        for (int k = 0; k < chunk && convolutionInputFadeDone < convolutionInputFadeLength; ++k) {
+            const float x = static_cast<float>(convolutionInputFadeDone) / static_cast<float>(convolutionInputFadeLength);
+            const float inputGain = x * x * (3.0f - 2.0f * x);
+            scratchL[static_cast<std::size_t>(k)] *= inputGain;
+            scratchR[static_cast<std::size_t>(k)] *= inputGain;
+            ++convolutionInputFadeDone;
+        }
 
         float* channels[] = { scratchL.data(), scratchR.data() };
         juce::dsp::AudioBlock<float> block(channels, 2, static_cast<std::size_t>(chunk));
         juce::dsp::ProcessContextReplacing<float> context(block);
         convolution.process(context);
 
-        std::copy(scratchL.begin(), scratchL.begin() + chunk, left + offset);
-        std::copy(scratchR.begin(), scratchR.begin() + chunk, right + offset);
+        for (int k = 0; k < chunk; ++k) {
+            const int i = offset + k;
+            const float wetL = scratchL[static_cast<std::size_t>(k)];
+            const float wetR = scratchR[static_cast<std::size_t>(k)];
+            const float mid = 0.5f * (wetL + wetR);
+            const float side = 0.5f * (wetL - wetR) * widthGains[i];
+
+            left[i] = left[i] * dryGains[i] + (mid + side) * wetGains[i];
+            right[i] = right[i] * dryGains[i] + (mid - side) * wetGains[i];
+        }
+
+        offset += chunk;
+    }
+}
+
+void StudioReverbPlugin::feedConvolutionSilence(int numSamples) noexcept
+{
+    // JUCE installs a pending impulse response inside process(), so an IR that is still loading
+    // needs the convolution run. Its output is thrown away until the IR is ready.
+    int offset = 0;
+
+    while (offset < numSamples) {
+        const int chunk = juce::jmin(convolutionScratchSize, numSamples - offset);
+        auto& scratchL = convolutionScratch[0];
+        auto& scratchR = convolutionScratch[1];
+
+        std::fill(scratchL.begin(), scratchL.begin() + chunk, 0.0f);
+        std::fill(scratchR.begin(), scratchR.begin() + chunk, 0.0f);
+
+        float* channels[] = { scratchL.data(), scratchR.data() };
+        juce::dsp::AudioBlock<float> block(channels, 2, static_cast<std::size_t>(chunk));
+        juce::dsp::ProcessContextReplacing<float> context(block);
+        convolution.process(context);
+
+        offset += chunk;
+    }
+}
+
+void StudioReverbPlugin::renderPath(const Path& path, int tankIndex, float* left, float* right,
+                                    int numSamples, const RuntimeParams& params) noexcept
+{
+    if (path.convolution)
+        processConvolution(left, right, numSamples);
+    else
+        processAlgorithmic(tanks[static_cast<std::size_t>(tankIndex)], left, right, numSamples, params);
+}
+
+void StudioReverbPlugin::renderBlock(float* left, float* right, int numSamples, const RuntimeParams& params) noexcept
+{
+    int offset = 0;
+
+    while (offset < numSamples) {
+        int chunk = juce::jmin(wetBufferSize, numSamples - offset);
+
+        // Split at the fade end, so the fade never runs past the chunk it was planned for.
+        if (crossfading)
+            chunk = juce::jmin(chunk, crossfadeLength - crossfadeDone);
+
+        float* dstL = left + offset;
+        float* dstR = right != nullptr ? right + offset : monoRight.data();
+
+        if (right == nullptr)
+            std::copy(dstL, dstL + chunk, dstR);
+
+        fillGains(chunk);
+
+        if (crossfading) {
+            float* fadeL = fadeScratch[0].data();
+            float* fadeR = fadeScratch[1].data();
+
+            std::copy(dstL, dstL + chunk, fadeL);
+            std::copy(dstR, dstR + chunk, fadeR);
+
+            renderPath(outgoingPath, outgoingTank, fadeL, fadeR, chunk, params);
+            renderPath(activePath, activeTank, dstL, dstR, chunk, params);
+
+            for (int k = 0; k < chunk; ++k) {
+                // Smoothstep weight: no slope corner at either end, and the incoming tank's onset
+                // (it starts empty) enters at about 3t², not t (2026-12-08: the linear fade read
+                // -56.1 dBFS on T5).
+                const float x = static_cast<float>(crossfadeDone + k) / static_cast<float>(crossfadeLength);
+                const float t = x * x * (3.0f - 2.0f * x);
+
+                dstL[k] = fadeL[k] + t * (dstL[k] - fadeL[k]);
+                dstR[k] = fadeR[k] + t * (dstR[k] - fadeR[k]);
+            }
+
+            crossfadeDone += chunk;
+
+            if (crossfadeDone >= crossfadeLength)
+                crossfading = false;
+        } else {
+            renderPath(activePath, activeTank, dstL, dstR, chunk, params);
+        }
 
         offset += chunk;
     }
@@ -773,7 +1051,7 @@ void StudioReverbPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     juce::ScopedNoDenormals noDenormals;
 
-    if (wetBufferSize <= 0 || lines[0].buffer.empty())
+    if (wetBufferSize <= 0 || tanks[0].lines[0].buffer.empty())
         return;
 
     auto& buffer = *fc.destBuffer;
@@ -783,63 +1061,29 @@ void StudioReverbPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     RuntimeParams params;
     fillRuntimeParams(params);
-    updateLineTargets(params);
+    setSmoothingTargets(params);
 
-    const bool useConvolution = params.mode == kIrStudioMode && impulseReady;
-    const bool useAlgorithmic = ! useConvolution;
+    const bool wantsIr = params.mode == kIrStudioMode;
+
+    if (wantsIr && ! irLoadIssued.load(std::memory_order_relaxed))
+        loadBundledImpulseResponse();
+
+    updateImpulseReadiness();
+    choosePath(params);
+
+    if (! activePath.convolution)
+        updateTankTargets(tanks[static_cast<std::size_t>(activeTank)], params);
+
+    if (crossfading && ! outgoingPath.convolution)
+        updateTankTargets(tanks[static_cast<std::size_t>(outgoingTank)], params);
+
+    if (wantsIr && irLoadIssued.load(std::memory_order_relaxed) && ! impulseReady.load(std::memory_order_relaxed))
+        feedConvolutionSilence(numSamples);
 
     float* left = buffer.getWritePointer(0, startSample);
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
-    if (! useAlgorithmic) {
-        // Copy the dry signal into the wet scratch, convolve it, then mix.
-        for (int offset = 0; offset < numSamples; offset += wetBufferSize) {
-            const int chunk = juce::jmin(wetBufferSize, numSamples - offset);
-            auto& wetL = wetBuffer[0];
-            auto& wetR = wetBuffer[1];
-
-            std::copy(left + offset, left + offset + chunk, wetL.begin());
-            std::copy(right != nullptr ? right + offset : left + offset,
-                      right != nullptr ? right + offset + chunk : left + offset + chunk, wetR.begin());
-
-            processConvolution(wetL.data(), wetR.data(), chunk);
-
-            for (int n = 0; n < chunk; ++n) {
-                const float dryL = left[offset + n];
-                const float dryR = right != nullptr ? right[offset + n] : dryL;
-                const float mid = 0.5f * (wetL[static_cast<std::size_t>(n)] + wetR[static_cast<std::size_t>(n)]);
-                const float side = 0.5f * (wetL[static_cast<std::size_t>(n)] - wetR[static_cast<std::size_t>(n)])
-                                   * params.width;
-
-                left[offset + n] = dryL * params.dryGain + (mid + side) * params.wetGain;
-
-                if (right != nullptr)
-                    right[offset + n] = dryR * params.dryGain + (mid - side) * params.wetGain;
-            }
-        }
-
-        return;
-    }
-
-    for (int offset = 0; offset < numSamples; offset += wetBufferSize) {
-        const int chunk = juce::jmin(wetBufferSize, numSamples - offset);
-        auto& wetL = wetBuffer[0];
-        auto& wetR = wetBuffer[1];
-
-        for (int n = 0; n < chunk; ++n) {
-            wetL[static_cast<std::size_t>(n)] = left[offset + n];
-            wetR[static_cast<std::size_t>(n)] = right != nullptr ? right[offset + n] : left[offset + n];
-        }
-
-        processAlgorithmic(wetL.data(), wetR.data(), chunk, params);
-
-        for (int n = 0; n < chunk; ++n)
-            left[offset + n] = wetL[static_cast<std::size_t>(n)];
-
-        if (right != nullptr)
-            for (int n = 0; n < chunk; ++n)
-                right[offset + n] = wetR[static_cast<std::size_t>(n)];
-    }
+    renderBlock(left, right, numSamples, params);
 }
 
 } // namespace kantus

@@ -4,6 +4,7 @@
 #include "engine/Profiling.h"
 #include "engine/BandContextBuilder.h"
 #include "engine/BassGenerator.h"
+#include "engine/ChordController.h"
 #include "engine/ComposeEngine.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMachineKitController.h"
@@ -54,7 +55,7 @@ const juce::StringArray kKeptOnStyleChange { "bars", "seed", "followChords", "fo
                                              "swingLock", "fillLock", "presetId", "drumMap", "engine",
                                              "drummer", "pieceMask", "channel", "lowestNote", "highestNote",
                                              "emitKeyswitches", "leftHand", "rightHand", "leftPosition",
-                                             "rightPosition" };
+                                             "rightPosition", "ignoreTrackChords" };
 
 const juce::StringArray kDrummerStyles { "rock", "pop", "funk", "jazz", "ballad", "punk", "electronic",
                                          "soul", "hiphop", "latin", "reggae", "afrobeat", "disco",
@@ -403,6 +404,8 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "followTrackId", type == "drummer" ? juce::String() : juce::String("auto"));
     setKey(v, "followChords", true);
     setKey(v, "chordSource", "global");
+    // W5b: play the style default even when a Chord track exists. Kept across style changes.
+    setKey(v, "ignoreTrackChords", false);
     // W0-6: a control key, never stored. Only an explicit changePatch true in a style change call
     // loads the style's patch; the default leaves the loaded chain and the drum map alone.
     setKey(v, "changePatch", false);
@@ -1130,13 +1133,19 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
     // cymbal key and plays over the drummer. Each hit goes through the kit's drum map by
     // role (no cross-piece fallbacks: a clap must not become a snare), and a hit the kit
     // has no key for is dropped and counted.
+    // W5b: hand percussion (congas, bongos, claves...) is not a role, so it never passes through
+    // as its GM number: the kit must declare it, else it is dropped. A kit's hand percussion
+    // table is read first, so a GM maracas can be the kit's maracas rather than its shaker.
     const bool percussion = type == "percussion";
     std::vector<int> percussionPitch(events.size(), -1);
     const auto percussionKeyFor = [&](int gmPitch) {
-        const auto piece = gm.pieceFor(gmPitch);
-        int pitch = gmPitch;
-        if (piece != DrumPiece::other)
+        int pitch = kit.handKeyFor(gmPitch);
+        if (pitch < 0) {
+            const auto piece = gm.pieceFor(gmPitch);
+            if (piece == DrumPiece::other)
+                return -1;
             pitch = kit.hasPiece(piece) ? kit.noteFor(piece, gmPitch) : -1;
+        }
         if (pitch < 0 || pitch > 127)
             return -1;
         if (keyFit.active && ! keyFit.layout.soundsAt(pitch + keyFit.offset))
@@ -3058,6 +3067,7 @@ BandContext PlayerController::contextFor(const te::MidiClip& clip)
     options.playerType = playerType(clip);
     options.followChords = static_cast<bool>(getKey(recipe, "followChords", true));
     options.chordSource = getKey(recipe, "chordSource", "global").toString();
+    options.ignoreChordTrack = static_cast<bool>(getKey(recipe, "ignoreTrackChords", false));
     options.regionChords = node.getChildWithName(BandContextBuilder::regionChordsNode());
     options.followTrackId = resolvedFollowTrack(clip);
     options.swing = number(getKey(recipe, "swing"), 0.0);
@@ -3641,7 +3651,8 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
         if (auto* track = dynamic_cast<te::AudioTrack*>(clip.getTrack())) {
             if (track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() != nullptr) {
                 const auto patch = SessionPlayerPatch::apply(*track, type, getKey(next, "style").toString(), true);
-                if (type == "drummer" && !hasKey(params, "drumMap") && patch.drumMap.isNotEmpty())
+                // W5b: a percussion patch brings its own hand percussion map, as a Drummer's kit does.
+                if ((type == "drummer" || type == "percussion") && !hasKey(params, "drumMap") && patch.drumMap.isNotEmpty())
                     setKey(next, "drumMap", patch.drumMap);
             }
         }
@@ -3770,6 +3781,102 @@ int PlayerController::convertHandEditedRegions(te::Edit& edit, juce::StringArray
 
     undo::sealOpenTransaction(edit);
     return static_cast<int>(edited.size());
+}
+
+bool PlayerController::copyChordsToChordTrack(te::MidiClip& clip, juce::String* error)
+{
+    auto fail = [error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+        return false;
+    };
+
+    if (! isPlayerRegion(clip))
+        return fail("not a Session Player region");
+
+    const auto type = playerType(clip);
+
+    if (type == "drummer" || type == "percussion")
+        return fail("only a pitched player has chords to copy");
+
+    auto& edit = clip.edit;
+    const auto context = contextFor(clip);
+
+    if (context.chordsSource == "Chord track")
+        return fail("the chords already come from the Chord track");
+
+    if (context.chords.empty())
+        return fail("this player has no chords to copy");
+
+    // The progression the player plays now, in region relative quarter beats. The Chord track
+    // holds engine beats, so each span converts once, here.
+    const double regionStart = clipStartBeat(clip);
+    std::vector<ChordController::ChordInfo> chords;
+
+    for (const auto& span : context.chords) {
+        ChordController::ChordInfo info;
+        const double quarterStart = regionStart + span.startBeat;
+        info.startBeat = playerbeats::quarterToEngine(edit.tempoSequence, quarterStart);
+        info.lengthBeats = playerbeats::quarterSpanToEngine(edit.tempoSequence, quarterStart,
+                                                             span.endBeat - span.startBeat);
+        info.name = span.symbol;
+        chords.push_back(info);
+    }
+
+    // One undo step for the chords, the chord source and the regeneration. The batch scope keeps
+    // the transactions that the chord and recipe writes open from splitting it.
+    undo::beginTransaction(edit, "Copy to Chord Track");
+    undo::BatchScope batch;
+
+    const double rangeStart = playerbeats::quarterToEngine(edit.tempoSequence, regionStart);
+    const double rangeEnd = playerbeats::quarterToEngine(edit.tempoSequence,
+                                                         regionStart + context.regionLengthBeats);
+
+    if (! ChordController::replaceChordsInRange(edit, chords, rangeStart, rangeEnd, "Copy to Chord Track"))
+        return fail("the chords could not be written to the Chord track");
+
+    auto params = makeObject();
+    setKey(params, "chordSource", "global");
+    return setParams(clip, params, error, "Copy to Chord Track", false);
+}
+
+bool PlayerController::resetStyleDefaults(te::MidiClip& clip, juce::String* error)
+{
+    auto fail = [error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+        return false;
+    };
+
+    if (! isPlayerRegion(clip))
+        return fail("not a Session Player region");
+
+    const auto recipe = getRecipe(clip);
+    const auto type = playerType(clip);
+    const auto style = getKey(recipe, "style").toString();
+    const bool swingLock = static_cast<bool>(getKey(recipe, "swingLock", false));
+
+    // The region keeps its structure: its length and seed, the track it follows, its chord
+    // source, drum kit, preset and locks. Every other knob returns to the style's default.
+    static const juce::StringArray kept { "type", "generatorVersion", "generatorRevision", "style", "bars",
+                                          "seed", "followTrackId", "chordSource", "channel", "drumMap",
+                                          "presetId", "lengthBeats", "swingLock", "fillLock", "changePatch" };
+    const double bpm = bpmAtQuarter(clip.edit, clipStartBeat(clip));
+    auto params = makeObject();
+
+    for (const auto& defaults : { styleDefaults(type, style), commonDefaults(type, style, bpm) }) {
+        if (auto* o = defaults.getDynamicObject())
+            for (const auto& p : o->getProperties()) {
+                const auto key = p.name.toString();
+
+                if (kept.contains(key) || (swingLock && (key == "swing" || key == "swingSixteenths")))
+                    continue;
+
+                setKey(params, key, p.value);
+            }
+    }
+
+    return setParams(clip, params, error, "Reset Style Defaults");
 }
 
 bool PlayerController::convertToMidi(te::MidiClip& clip, const juce::String& label)
@@ -4749,6 +4856,7 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
     ctxOpts.playerType = type;
     ctxOpts.followChords = static_cast<bool>(getKey(recipe, "followChords", true));
     ctxOpts.chordSource = getKey(recipe, "chordSource", "global").toString();
+    ctxOpts.ignoreChordTrack = static_cast<bool>(getKey(recipe, "ignoreTrackChords", false));
     ctxOpts.regionChords = node.getChildWithName(BandContextBuilder::regionChordsNode());
     const auto followIdStr = getKey(recipe, "followTrackId").toString();
     if (followIdStr == "auto") {
@@ -5143,8 +5251,10 @@ juce::var PlayerController::explain(const te::MidiClip& clip)
     // plainly when it falls back to the style's default progression.
     if (type != "drummer" && type != "percussion") {
         const auto chordsSource = getKey(recipe, "lastChordsSource").toString();
+        const bool ignoringTrack = static_cast<bool>(getKey(recipe, "ignoreTrackChords", false));
         if (static_cast<bool>(getKey(recipe, "lastChordsDefault", false)))
-            addReason("chords", "No Chord track yet: playing "
+            addReason("chords", (ignoringTrack ? juce::String("Track chords ignored: playing ")
+                                               : juce::String("No Chord track yet: playing "))
                                     + chordsSource.fromFirstOccurrenceOf("default ", false, false)
                                     + " by default");
         else if (chordsSource.isNotEmpty())

@@ -133,6 +133,11 @@ dc::Signal render(te::Edit& edit, const Run& run, const dc::Signal& input)
     if (run.afterInit)
         run.afterInit(*plugin);
 
+    // JUCE loads the reverb's impulse response on a background thread. A headless render waits for
+    // it, as an offline render does, so IR mode renders the same every time.
+    if (auto* reverb = dynamic_cast<kantus::StudioReverbPlugin*>(plugin.get()))
+        reverb->waitForImpulseResponse(2000);
+
     dc::Signal output(2, input.getNumSamples());
     dc::RenderOptions options = run.options;
     te::Plugin* target = plugin.get();

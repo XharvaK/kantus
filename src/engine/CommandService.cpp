@@ -5290,7 +5290,7 @@ CommandResult handlePlayerInsertPerMarker(CommandService& service, const juce::v
         const auto patch = SessionPlayerPatch::apply(session, *track, type, style, true);
         patchVar = patch.toVar();
 
-        if (type == "drummer" && patch.drumMap.isNotEmpty() && ! hasArg(insertParams, "drumMap"))
+        if ((type == "drummer" || type == "percussion") && patch.drumMap.isNotEmpty() && ! hasArg(insertParams, "drumMap"))
             setProp(insertParams, "drumMap", patch.drumMap);
     }
 

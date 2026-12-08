@@ -5,6 +5,7 @@
 
 #include <map>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -51,6 +52,35 @@ struct PatchFx {
 };
 
 /**
+    The capabilities block of an SFZ patch, written by scripts/patch_capabilities.py (K1.5).
+
+    range and sweetSpot are the MIDI keys a track writes, that is the sounding key less every
+    offset the loader adds, so a written note lands on a key the bank plays. articulations holds
+    one entry per keyswitch. percussionMap is set for drum kits only: key to pad name, where
+    "unmapped" means no padMap entry matches that key. attackOffsetMs is empty when no sample
+    could be decoded.
+*/
+struct PatchCapabilities {
+    struct Span {
+        int low = 0;
+        int high = 127;
+    };
+
+    struct Articulation {
+        juce::String name;
+        int keyswitch = 0;
+    };
+
+    juce::String derivedFrom;
+    Span range;
+    Span sweetSpot;
+    std::vector<Articulation> articulations;
+    bool hasPercussionMap = false;
+    std::map<int, juce::String> percussionMap;
+    std::optional<double> attackOffsetMs;
+};
+
+/**
     One parsed .kpatch file.
 
     trackType is "instrument", "audio", "bus", "master" or "drummer".
@@ -71,6 +101,8 @@ struct PatchInfo {
     /** Optional drum/pad kit map metadata parsed from electronic/brush drum kits. */
     juce::String drumMap;
     std::map<juce::String, int> padMap;
+    /** The capabilities block of an SFZ patch. Empty when the patch has none, or the block is malformed. */
+    std::optional<PatchCapabilities> capabilities;
     /** A saved instrument device (built-in or hosted). Empty xmlType means the patch has
         no instrument section, as every factory audio/bus patch does. */
     PatchFx instrumentFx;

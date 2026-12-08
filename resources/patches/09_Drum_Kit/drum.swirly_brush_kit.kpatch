@@ -62,5 +62,39 @@
                       "busRole":  "room",
                       "levelDb":  -20
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Drums/SwirlyDrums/Programs/Basic_kit.sfz",
+                         "range":  {
+                                       "low":  36,
+                                       "high":  64
+                                   },
+                         "sweetSpot":  {
+                                           "low":  36,
+                                           "high":  64
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  {
+                                               "36":  "unmapped",
+                                               "38":  "unmapped",
+                                               "39":  "unmapped",
+                                               "40":  "unmapped",
+                                               "41":  "unmapped",
+                                               "42":  "unmapped",
+                                               "44":  "unmapped",
+                                               "45":  "unmapped",
+                                               "46":  "unmapped",
+                                               "47":  "unmapped",
+                                               "49":  "unmapped",
+                                               "51":  "unmapped",
+                                               "54":  "unmapped",
+                                               "60":  "unmapped",
+                                               "61":  "unmapped",
+                                               "63":  "unmapped",
+                                               "64":  "unmapped"
+                                           },
+                         "attackOffsetMs":  14.3
+                     }
 }

@@ -60,5 +60,21 @@
                       "busRole":  "room",
                       "levelDb":  -18
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/GM/DiscordGM/Discord GM/Melodic/026-Acoustic Guitar (steel).sfz",
+                         "range":  {
+                                       "low":  35,
+                                       "high":  88
+                                   },
+                         "sweetSpot":  {
+                                           "low":  40,
+                                           "high":  83
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  0.5
+                     }
 }

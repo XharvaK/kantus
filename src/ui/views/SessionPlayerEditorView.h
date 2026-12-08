@@ -86,6 +86,8 @@ public:
     juce::String getPlayerType() const;
     int getStyleCount() const;
     int getControlCount() const;
+    /** W5b: the recipe key of every control the view shows, in the order they were built. */
+    juce::StringArray getControlKeysForTest() const;
     int getDrummerChoiceCount() const;
     bool isEditable() const;
     bool setStyleForTest(const juce::String& styleId);
@@ -190,6 +192,10 @@ private:
     void rebuildStyleBoxItems(const juce::String& genreFilter);
     juce::String lastStyleGenreFilter { "All Genres" };
     void toggleStyleGalaxy(bool open);
+
+    /** W5b: one engine action from the style menu (chord source and reset). It drops a debounced
+        control change that is still waiting, runs the action on the region and refreshes the view. */
+    void runRegionAction(const std::function<bool(te::MidiClip&, juce::String&)>& action);
 
     int drumPreviewBarCount() const;
     bool scrollDrumPreviewByBar(int deltaBars);

@@ -51,5 +51,21 @@
                       "busRole":  "room",
                       "levelDb":  -18
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Orchestral/VSCO2/FHornSus.sfz",
+                         "range":  {
+                                       "low":  33,
+                                       "high":  77
+                                   },
+                         "sweetSpot":  {
+                                           "low":  33,
+                                           "high":  77
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  null,
+                         "attackOffsetMs":  26.9
+                     }
 }

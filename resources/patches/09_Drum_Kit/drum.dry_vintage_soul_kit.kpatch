@@ -57,5 +57,43 @@
                       "busRole":  "room",
                       "levelDb":  -22
                   }
-              ]
+              ],
+    "capabilities":  {
+                         "derivedFrom":  "SFZ/Drums/Virtuosity/Programs/01-basic-kit.sfz",
+                         "range":  {
+                                       "low":  35,
+                                       "high":  59
+                                   },
+                         "sweetSpot":  {
+                                           "low":  35,
+                                           "high":  59
+                                       },
+                         "articulations":  [
+
+                                           ],
+                         "percussionMap":  {
+                                               "35":  "unmapped",
+                                               "36":  "unmapped",
+                                               "37":  "unmapped",
+                                               "38":  "unmapped",
+                                               "39":  "unmapped",
+                                               "40":  "unmapped",
+                                               "41":  "unmapped",
+                                               "42":  "unmapped",
+                                               "43":  "unmapped",
+                                               "44":  "unmapped",
+                                               "45":  "unmapped",
+                                               "46":  "unmapped",
+                                               "47":  "unmapped",
+                                               "48":  "unmapped",
+                                               "49":  "unmapped",
+                                               "50":  "unmapped",
+                                               "51":  "unmapped",
+                                               "53":  "unmapped",
+                                               "55":  "unmapped",
+                                               "57":  "unmapped",
+                                               "59":  "unmapped"
+                                           },
+                         "attackOffsetMs":  5.3
+                     }
 }
