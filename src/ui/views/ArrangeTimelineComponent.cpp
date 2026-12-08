@@ -1781,8 +1781,6 @@ void ArrangeTimelineComponent::refreshFromEdit()
     if (edit == nullptr)
         return;
 
-    thumbnailFileExists.clear();
-
     const auto audioTracks = te::getAudioTracks(*edit);
     if (audioTracks.isEmpty())
         selectedTrackIndex = -1;

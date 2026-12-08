@@ -6,6 +6,7 @@
 #include "engine/commands/CommandSchemaHelpers.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <algorithm>
@@ -227,7 +228,8 @@ CommandResult handleAudioToMidi(CommandService& service, const juce::var& args)
         applyOpts.quantizeStrength = opts.snapToBeatGrid ? opts.quantizeStrength : 0.0;
         applyOpts.targetTrackId = commands::argValue(args, "targetTrackId").toString();
         applyOpts.bandGenre = opts.harmonyGenre;
-        applyOpts.asyncInstrumentLoad = false;
+        applyOpts.asyncInstrumentLoad = juce::MessageManager::existsAndIsCurrentThread()
+                                        && ! boolArg(args, "syncInstrumentLoad", false);
         applyOpts.undoLabel = "Audio to MIDI";
 
         receipt = AudioToMidiWorkflow::applyToEdit(service.getSession(), src.waveClip, res, applyOpts);
@@ -242,6 +244,8 @@ CommandResult handleAudioToMidi(CommandService& service, const juce::var& args)
 
     auto readback = buildCommonReadback(res, &receipt);
     commands::setProp(readback, "dryRun", dryRun);
+    if (writeMidi && juce::MessageManager::existsAndIsCurrentThread() && ! boolArg(args, "syncInstrumentLoad", false))
+        commands::setProp(readback, "instrumentLoading", true);
 
     auto entry = commands::makeObject();
     commands::setProp(entry, "op", "audio.toMidi");
@@ -286,7 +290,8 @@ CommandResult handleExtractTempoAndChords(CommandService& service, const juce::v
         applyOpts.rubatoTempoMap = boolArg(args, "rubatoTempoMap", false);
         applyOpts.applyChords = applyChords;
         applyOpts.bandGenre = opts.harmonyGenre;
-        applyOpts.asyncInstrumentLoad = false;
+        applyOpts.asyncInstrumentLoad = juce::MessageManager::existsAndIsCurrentThread()
+                                        && ! boolArg(args, "syncInstrumentLoad", false);
         applyOpts.undoLabel = "Extract Tempo and Chords";
 
         receipt = AudioToMidiWorkflow::applyToEdit(service.getSession(), src.waveClip, res, applyOpts);
@@ -350,7 +355,8 @@ CommandResult handleHumToBand(CommandService& service, const juce::var& args)
         applyOpts.applyChords = boolArg(args, "applyChords", true);
         applyOpts.buildBackingBand = true;
         applyOpts.bandGenre = opts.harmonyGenre;
-        applyOpts.asyncInstrumentLoad = false;
+        applyOpts.asyncInstrumentLoad = juce::MessageManager::existsAndIsCurrentThread()
+                                        && ! boolArg(args, "syncInstrumentLoad", false);
         applyOpts.undoLabel = "Hum to Band";
 
         if (const auto* instArr = commands::argValue(args, "instruments").getArray()) {
@@ -372,6 +378,8 @@ CommandResult handleHumToBand(CommandService& service, const juce::var& args)
 
     auto readback = buildCommonReadback(res, &receipt);
     commands::setProp(readback, "dryRun", dryRun);
+    if (! dryRun && juce::MessageManager::existsAndIsCurrentThread() && ! boolArg(args, "syncInstrumentLoad", false))
+        commands::setProp(readback, "instrumentLoading", true);
 
     auto entry = commands::makeObject();
     commands::setProp(entry, "op", "audio.humToBand");
@@ -406,6 +414,7 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                                         { "writePitchBends", booleanSchema() },
                                         { "targetTrackId", stringSchema(1) },
                                         { "harmonyGenre", stringSchema(1) },
+                                        { "syncInstrumentLoad", booleanSchema() },
                                         { "dryRun", booleanSchema() } },
                                       {}),
                          { requiredBranch({ "clipId" }), requiredBranch({ "filePath" }) }),
@@ -451,6 +460,7 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                                         { "quantizeStrength", numberSchema(0.0, 1.0) },
                                         { "sensitivity", numberSchema(0.0, 1.0) },
                                         { "noteSplit", numberSchema(0.0, 1.0) },
+                                        { "syncInstrumentLoad", booleanSchema() },
                                         { "dryRun", booleanSchema() } },
                                       {}),
                          { requiredBranch({ "clipId" }), requiredBranch({ "filePath" }) }),

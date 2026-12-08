@@ -1,5 +1,6 @@
 #include "ui/views/PianoRollComponent.h"
 
+#include "engine/MessageStallWatch.h"
 #include "engine/PerfUiCounters.h"
 #include "engine/AutomationController.h"
 #include "engine/PlayerController.h"
@@ -211,6 +212,7 @@ PianoRollComponent::PianoRollComponent(te::Edit& editRef, NormaLookAndFeel& look
 PianoRollComponent::~PianoRollComponent()
 {
     stopTimer();
+    cancelPendingUpdate();
     if (pressedKeyNote >= 0) {
         sendPreviewNote(pressedKeyNote, 0);
         pressedKeyNote = -1;
@@ -558,6 +560,10 @@ void PianoRollComponent::setPreviewNoteCallback(std::function<void(int midiNote,
 void PianoRollComponent::attachClipListener()
 {
     detachClipListener();
+    // X2-13: stay detached while hidden inside a parent pane so closed-pane edits do not fire.
+    if (getParentComponent() != nullptr && !isVisible())
+        return;
+
     if (auto* clip = targetClip.get()) {
         if (clip->hasValidSequence()) {
             observedSequenceState = clip->getSequence().state;
@@ -572,6 +578,25 @@ void PianoRollComponent::detachClipListener()
     if (observedSequenceState.isValid()) {
         observedSequenceState.removeListener(this);
         observedSequenceState = {};
+    }
+}
+
+void PianoRollComponent::visibilityChanged()
+{
+    if (getParentComponent() != nullptr && !isVisible()) {
+        cancelPendingUpdate();
+        listenerDirty = false;
+        listenerNeedsScrollBars = false;
+        listenerNeedsPrune = false;
+        detachClipListener();
+        return;
+    }
+
+    if (targetClip.get() != nullptr) {
+        attachClipListener();
+        pruneSelection();
+        updateScrollBars();
+        repaint();
     }
 }
 
@@ -3428,48 +3453,69 @@ void PianoRollComponent::requestPlaybackRepaint()
     repaint();
 }
 
+void PianoRollComponent::handleAsyncUpdate()
+{
+    const ScopedMessageTask task("piano roll update");
+    const bool needsPrune = listenerNeedsPrune;
+    const bool needsScroll = listenerNeedsScrollBars;
+    listenerDirty = false;
+    listenerNeedsPrune = false;
+    listenerNeedsScrollBars = false;
+
+    if (getParentComponent() != nullptr && !isVisible())
+        return;
+
+    if (needsPrune)
+        pruneSelection();
+    if (needsScroll)
+        updateScrollBars();
+
+    ++coalescedListenerUpdatesForTest;
+    repaint();
+}
+
 void PianoRollComponent::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)
 {
     if (!suppressListenerRepaint) {
-        repaint();
-        notifyNotesChanged();
+        listenerDirty = true;
+        triggerAsyncUpdate();
     }
 }
 
 void PianoRollComponent::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&)
 {
     if (!suppressListenerRepaint) {
-        updateScrollBars();
-        repaint();
-        notifyNotesChanged();
+        listenerDirty = true;
+        listenerNeedsScrollBars = true;
+        triggerAsyncUpdate();
     }
 }
 
 void PianoRollComponent::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int)
 {
     if (!suppressListenerRepaint) {
-        pruneSelection();
-        updateScrollBars();
-        repaint();
-        notifyNotesChanged();
+        listenerDirty = true;
+        listenerNeedsPrune = true;
+        listenerNeedsScrollBars = true;
+        triggerAsyncUpdate();
     }
 }
 
 void PianoRollComponent::valueTreeChildOrderChanged(juce::ValueTree&, int, int)
 {
     if (!suppressListenerRepaint) {
-        repaint();
-        notifyNotesChanged();
+        listenerDirty = true;
+        triggerAsyncUpdate();
     }
 }
 
 void PianoRollComponent::valueTreeRedirected(juce::ValueTree&)
 {
     if (!suppressListenerRepaint) {
-        pruneSelection();
-        updateScrollBars();
-        repaint();
-        notifyNotesChanged();
+        listenerDirty = true;
+        listenerNeedsPrune = true;
+        listenerNeedsScrollBars = true;
+        triggerAsyncUpdate();
     }
 }
 

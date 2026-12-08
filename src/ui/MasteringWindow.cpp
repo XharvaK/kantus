@@ -1,11 +1,79 @@
 #include "ui/MasteringWindow.h"
 
 #include "engine/AudioSession.h"
+#include "engine/MessageStallWatch.h"
 #include "engine/ProjectController.h"
 
 #include <cmath>
 
 namespace kantus {
+
+class MasteringWindow::WorkerThread final : public juce::Thread {
+public:
+    WorkerThread(AudioSession* sessionIn,
+                 te::TimeRange rangeIn,
+                 std::shared_ptr<std::atomic<bool>> aliveIn,
+                 std::shared_ptr<std::atomic<std::uint64_t>> reqCounterIn,
+                 std::uint64_t requestIdIn,
+                 std::shared_ptr<std::atomic<bool>> cancelIn,
+                 std::shared_ptr<std::atomic<bool>> doneIn,
+                 juce::Component::SafePointer<MasteringWindow> safeThisIn)
+        : juce::Thread("KantusMasteringWorker"),
+          sessionPtr(sessionIn),
+          actualRange(rangeIn),
+          alive(std::move(aliveIn)),
+          reqCounter(std::move(reqCounterIn)),
+          requestId(requestIdIn),
+          cancel(std::move(cancelIn)),
+          done(std::move(doneIn)),
+          safeThis(safeThisIn)
+    {
+    }
+
+    void run() override
+    {
+        MasteringPlan built;
+        if (! threadShouldExit()
+            && alive->load(std::memory_order_acquire)
+            && ! cancel->load(std::memory_order_acquire)
+            && reqCounter->load(std::memory_order_acquire) == requestId) {
+            built = MasteringAssistant::buildPlan(sessionPtr->getEdit(), actualRange, "clean", -14.0, cancel.get());
+        }
+        sessionPtr->releaseRenderClaim();
+        done->store(true, std::memory_order_release);
+
+        if (! threadShouldExit()
+            && alive->load(std::memory_order_acquire)
+            && juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+            juce::MessageManager::callAsync([safeThis = safeThis,
+                                             alive = alive,
+                                             reqCounter = reqCounter,
+                                             requestId = requestId,
+                                             built = std::move(built)]() mutable {
+                const ScopedMessageTask task("analysis reply");
+                if (safeThis == nullptr || ! alive->load(std::memory_order_acquire)
+                    || reqCounter->load(std::memory_order_acquire) != requestId)
+                    return;
+
+                safeThis->analysing = false;
+                safeThis->plan = std::move(built);
+                safeThis->analyseButton.setEnabled(true);
+                safeThis->applyButton.setEnabled(safeThis->plan.valid);
+                safeThis->refreshLabels();
+            });
+        }
+    }
+
+private:
+    AudioSession* sessionPtr = nullptr;
+    te::TimeRange actualRange;
+    std::shared_ptr<std::atomic<bool>> alive;
+    std::shared_ptr<std::atomic<std::uint64_t>> reqCounter;
+    std::uint64_t requestId = 0;
+    std::shared_ptr<std::atomic<bool>> cancel;
+    std::shared_ptr<std::atomic<bool>> done;
+    juce::Component::SafePointer<MasteringWindow> safeThis;
+};
 
 MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
                                  NormaLookAndFeel& lookAndFeel,
@@ -42,6 +110,34 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
 
     applyThemeColours();
     refreshLabels();
+    session.addBackgroundWork(this);
+}
+
+MasteringWindow::~MasteringWindow()
+{
+    aliveToken->store(false, std::memory_order_release);
+    activeRequestId->fetch_add(1, std::memory_order_acq_rel);
+    cancelAndWaitForEditWork();
+    session.removeBackgroundWork(this);
+}
+
+void MasteringWindow::cancelAndWaitForEditWork()
+{
+    cancelRequested->store(true, std::memory_order_release);
+    if (workerThread != nullptr) {
+        workerThread->signalThreadShouldExit();
+        const auto deadline = juce::Time::getMillisecondCounter() + 5000u;
+        while ((workerThread->isThreadRunning() || ! workerDone->load(std::memory_order_acquire))
+               && static_cast<juce::int32>(deadline - juce::Time::getMillisecondCounter()) > 0) {
+            if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+                mm->runDispatchLoopUntil(5);
+            else
+                juce::Thread::sleep(5);
+        }
+        workerThread->stopThread(1000);
+        workerThread.reset();
+    }
+    analysing = false;
 }
 
 void MasteringWindow::lookAndFeelChanged()
@@ -64,15 +160,50 @@ void MasteringWindow::applyThemeColours()
 
 void MasteringWindow::analyse()
 {
+    if (! workerDone->load(std::memory_order_acquire))
+        cancelAndWaitForEditWork();
+
+    if (! session.tryClaimRender()) {
+        status.setText("Another render is already running.", juce::dontSendNotification);
+        return;
+    }
+
     const auto range = session.getProjectController().getDefaultExportRange();
     const auto actualRange = range.has_value()
                                  ? *range
                                  : te::TimeRange(te::TimePosition::fromSeconds(0.0),
                                                  te::TimePosition::fromSeconds(0.0)
                                                      + session.getEdit().getLength());
-    plan = MasteringAssistant::buildPlan(session.getEdit(), actualRange, "clean", -14.0);
-    applyButton.setEnabled(plan.valid);
-    refreshLabels();
+
+    const auto requestId = activeRequestId->fetch_add(1, std::memory_order_acq_rel) + 1;
+    cancelRequested->store(false, std::memory_order_release);
+    workerDone->store(false, std::memory_order_release);
+    analysing = true;
+    analyseButton.setEnabled(false);
+    applyButton.setEnabled(false);
+    status.setText("Analyzing mix...", juce::dontSendNotification);
+
+    auto* sessionPtr = &session;
+    auto alive = aliveToken;
+    auto reqCounter = activeRequestId;
+    auto cancel = cancelRequested;
+    auto done = workerDone;
+    juce::Component::SafePointer<MasteringWindow> safeThis(this);
+
+    workerThread = std::make_unique<WorkerThread>(
+        sessionPtr, actualRange, alive, reqCounter, requestId, cancel, done, safeThis);
+    workerThread->startThread();
+}
+
+void MasteringWindow::waitForAnalysisForTest(int timeoutMs)
+{
+    const auto deadline = juce::Time::getMillisecondCounter() + static_cast<juce::uint32>(juce::jmax(1, timeoutMs));
+    while (analysing && static_cast<juce::int32>(deadline - juce::Time::getMillisecondCounter()) > 0) {
+        if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+            mm->runDispatchLoopUntil(10);
+        else
+            juce::Thread::sleep(10);
+    }
 }
 
 void MasteringWindow::apply()

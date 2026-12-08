@@ -85,7 +85,8 @@ public:
     /** Every library file under root (.sfz, .sf2, .vst3preset, .mid), sorted by path and
         cached by directoryStamp. Shared with the sampler browser so the content root is
         walked once per change instead of once per caller. */
-    static std::vector<juce::File> contentFiles(const juce::File& root);
+    static std::vector<juce::File> contentFiles(const juce::File& root,
+                                                std::optional<juce::int64> precomputedStamp = std::nullopt);
 
     /** The directory stamp the current entries were scanned under, or 0 before the first
         scan. Persisted with the manifest, so an unchanged content root is skipped on the

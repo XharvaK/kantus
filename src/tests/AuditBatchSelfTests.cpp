@@ -1,5 +1,7 @@
 #include "tests/AuditBatchSelfTests.h"
 
+#include "dsp/SoundFontLoader.h"
+#include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/AutomationController.h"
@@ -17,6 +19,8 @@
 #include "engine/SessionSafety.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/PianoRollComponent.h"
 
 #include <juce_core/juce_core.h>
 
@@ -169,12 +173,13 @@ AutomationController::ParameterRef findVolume(te::AudioTrack& track)
 }
 
 // Leaves a single tempo point at beat 0 running at 120 BPM.
-void resetTempoMap(TempoMapController& map)
+void resetTempoMap(TempoMapController& map, te::Edit& edit)
 {
     for (int index = map.getNumTempoPoints() - 1; index >= 1; --index)
         map.removeTempoPoint(index);
 
     map.setTempoAtIndex(0, kStartBpm);
+    edit.getUndoManager().beginNewTransaction();
 }
 
 // Creates a midi track through the command service and returns its id.
@@ -313,6 +318,9 @@ void checkFamily(const CheckFn& check, const juce::String& family, const Verdict
 void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
 {
     auto& edit = session.getEdit();
+    TempoMapController initialTempo(edit);
+    resetTempoMap(initialTempo, edit);
+    edit.getUndoManager().clearUndoHistory();
     CommandService service(session);
     std::vector<juce::String> createdTrackIds;
 
@@ -358,7 +366,7 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
     // Tempo: add two tempo changes, then fail.
     {
         TempoMapController map(edit);
-        resetTempoMap(map);
+        resetTempoMap(map, edit);
 
         const auto tempoOf = [&edit]() -> juce::String {
             TempoMapController current(edit);
@@ -371,7 +379,7 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
                                             { makeOp("tempo.add", tempoArgs(100.0, 4.0)),
                                               makeOp("tempo.add", tempoArgs(90.0, 6.0)) },
                                             tempoOf);
-        resetTempoMap(map);
+        resetTempoMap(map, edit);
         checkFamily(check, "tempo", verdict);
     }
 
@@ -901,6 +909,177 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
         cFile.deleteFile();
         check("P2 E2-04 CommentStore indexed resolver detects moved notes",
               resolved != nullptr && resolved->anchorState == "moved" && std::abs(resolved->anchor.startBeat - 2.0) < 0.05);
+    }
+
+    // Wave P3 regression tests
+    {
+        // X2-07 & X2-12: saving during LLM preserves LLM state, and autosave flushes pending regen
+        {
+            AudioSession s(false);
+            auto& ctrl = s.getProjectController();
+            int suspendCalls = 0;
+            int resumeCalls = 0;
+            ctrl.setRuntimeBypassHooks([&] { ++suspendCalls; }, [&] { ++resumeCalls; });
+            s.toggleLowLatencyMode();
+            const auto bundle = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                    .getChildFile("p3_x2_07_" + juce::String(juce::Time::currentTimeMillis()) + ".kantus");
+            bundle.deleteRecursively();
+            const bool saved = ctrl.saveProjectBundle(bundle);
+            const bool stillLlm = s.isLowLatencyEnabled();
+            bundle.deleteRecursively();
+            if (stillLlm)
+                s.toggleLowLatencyMode();
+            ctrl.setRuntimeBypassHooks({}, {});
+            check("P3 X2-07 saveProjectBundle preserves Low Latency Monitoring without toggling bypass",
+                  saved && stillLlm && suspendCalls == 0 && resumeCalls == 0);
+        }
+
+        // X2-12: autosave flushes pending PlayerController regeneration before snapshotting
+        {
+            AudioSession s(false);
+            auto& e = s.getEdit();
+            auto& ctrl = s.getProjectController();
+            auto* tr = ctrl.addMidiTrack("P3 Pending Regen");
+            if (tr != nullptr) {
+                PlayerController::InsertOptions ins;
+                ins.type = "keys";
+                ins.startBeat = 0.0;
+                ins.bars = 4;
+                ins.deferRegenerate = true;
+                PlayerController::insertRegion(*tr, ins, nullptr);
+                PlayerController::regenerateRange(e, 0.0, 16.0);
+            }
+            SessionSafety safety(ctrl, e);
+            const auto bundle = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                    .getChildFile("p3_x2_12_" + juce::String(juce::Time::currentTimeMillis()) + ".kantus");
+            bundle.deleteRecursively();
+            safety.setProjectFile(bundle);
+            safety.markEdited();
+            safety.noteStateChanged();
+            const bool queued = safety.runAutosave(juce::Time::currentTimeMillis() + 600000);
+            bool hasGeneratedNotes = false;
+            if (tr != nullptr)
+                for (auto* c : tr->getClips())
+                    if (auto* mc = dynamic_cast<te::MidiClip*>(c))
+                        if (mc->getSequence().getNumNotes() > 0)
+                            hasGeneratedNotes = true;
+            safety.deleteAutosave();
+            bundle.deleteRecursively();
+            check("P3 X2-12 autosave flushes pending PlayerController regeneration", queued && hasGeneratedNotes);
+        }
+
+        // X2-13: PianoRollComponent coalesces multiple ValueTree sequence updates into one async update
+        {
+            AudioSession s(false);
+            auto& e = s.getEdit();
+            auto& ctrl = s.getProjectController();
+            auto* tr = ctrl.addMidiTrack("P3 PianoRoll Track");
+            auto clip = tr != nullptr ? tr->insertMIDIClip("PR Clip",
+                                                            { te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(8.0) },
+                                                            nullptr)
+                                      : nullptr;
+            bool ok = false;
+            if (clip != nullptr) {
+                NormaLookAndFeel laf;
+                PianoRollComponent pr(e, laf);
+                pr.setBounds(0, 0, 800, 400);
+                pr.setVisible(true);
+                pr.setTargetClip(clip.get());
+                pr.resetCoalescedListenerUpdateCountForTest();
+                for (int i = 0; i < 8; ++i)
+                    clip->getSequence().addNote(60 + i, te::BeatPosition::fromBeats(0.5 * i),
+                                                te::BeatDuration::fromBeats(0.4), 90, 0, nullptr);
+                if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+                    mm->runDispatchLoopUntil(40);
+                const int updates = pr.getCoalescedListenerUpdateCountForTest();
+                ok = (updates >= 1 && updates <= 2);
+            }
+            check("P3 X2-13 PianoRollComponent coalesces rapid external sequence mutations", ok);
+        }
+
+        // E1-05 / A-05 & A-06: in-memory measureEdit and async analysis job via render.status
+        {
+            AudioSession s(false);
+            auto& e = s.getEdit();
+            auto& ctrl = s.getProjectController();
+            if (auto* tr = ctrl.addMidiTrack("P3 Analysis Track")) {
+                if (auto clip = tr->insertMIDIClip("Tone",
+                                                   { te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(1.0) },
+                                                   nullptr))
+                    clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0),
+                                                te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+            }
+            const auto report = kantus::analysis::measureEdit(e, std::nullopt, true);
+            check("P3 E1-05 in-memory measureEdit returns master and track metrics",
+                  report.durationSeconds > 0.0 && report.tracks.size() >= 1);
+
+            CommandService svc(s);
+            auto args = juce::var(new juce::DynamicObject());
+            args.getDynamicObject()->setProperty("async", true);
+            const auto startRes = svc.execute("analysis.measureEdit", args);
+            auto* rb = startRes.readback.getDynamicObject();
+            const juce::String jobId = rb != nullptr ? rb->getProperty("jobId").toString() : juce::String();
+            juce::String finalState;
+            if (jobId.isNotEmpty()) {
+                for (int i = 0; i < 200; ++i) {
+                    if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+                        mm->runDispatchLoopUntil(15);
+                    auto stArgs = juce::var(new juce::DynamicObject());
+                    stArgs.getDynamicObject()->setProperty("jobId", jobId);
+                    const auto st = svc.execute("render.status", stArgs);
+                    if (auto* srb = st.readback.getDynamicObject()) {
+                        finalState = srb->getProperty("state").toString();
+                        if (finalState != "running")
+                            break;
+                    }
+                }
+            }
+            check("P3 A-06 analysis.measureEdit async=true completes via render.status",
+                  jobId.isNotEmpty() && finalState == "succeeded");
+        }
+
+        // D-23: streaming SoundFont preset info parser reads phdr without decoding sdta
+        {
+            const auto sf2 = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("p3_d23_" + juce::String(juce::Time::currentTimeMillis()) + ".sf2");
+            juce::MemoryOutputStream out;
+            auto writeFourCC = [&out](const char* cc) { out.write(cc, 4); };
+            // Build pdta/phdr (2 records: "Test Patch" + "EOP")
+            juce::MemoryBlock phdrBlock(76, true);
+            std::memcpy(phdrBlock.getData(), "Test Patch", 10);
+            auto* ph0 = static_cast<unsigned char*>(phdrBlock.getData());
+            ph0[20] = 7; ph0[21] = 0;  // preset = 7
+            ph0[22] = 0; ph0[23] = 0;  // bank = 0
+            std::memcpy(ph0 + 38, "EOP", 3);
+            const auto phdrSize = static_cast<std::uint32_t>(phdrBlock.getSize());
+            const std::uint32_t pdtaPayloadSize = 4 + 8 + phdrSize;
+            const std::uint32_t sdtaPayloadSize = 4; // empty list
+            const std::uint32_t infoPayloadSize = 4; // empty list
+            const std::uint32_t riffPayloadSize = 4 + (8 + infoPayloadSize) + (8 + sdtaPayloadSize) + (8 + pdtaPayloadSize);
+
+            writeFourCC("RIFF");
+            out.writeInt(static_cast<int>(riffPayloadSize));
+            writeFourCC("sfbk");
+            writeFourCC("LIST");
+            out.writeInt(static_cast<int>(infoPayloadSize));
+            writeFourCC("INFO");
+            writeFourCC("LIST");
+            out.writeInt(static_cast<int>(sdtaPayloadSize));
+            writeFourCC("sdta");
+            writeFourCC("LIST");
+            out.writeInt(static_cast<int>(pdtaPayloadSize));
+            writeFourCC("pdta");
+            writeFourCC("phdr");
+            out.writeInt(static_cast<int>(phdrSize));
+            out.write(phdrBlock.getData(), phdrBlock.getSize());
+            sf2.replaceWithData(out.getData(), out.getDataSize());
+
+            juce::String err;
+            const auto presets = kantus::soundfont::readPresetInfo(sf2, &err);
+            sf2.deleteFile();
+            check("P3 D-23 streaming SF2 readPresetInfo reads phdr without loading sdta",
+                  presets.size() == 1 && presets[0].name == "Test Patch" && presets[0].program == 7 && err.isEmpty());
+        }
     }
 }
 

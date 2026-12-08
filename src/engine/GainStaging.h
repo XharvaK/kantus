@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <atomic>
 #include <optional>
 #include <vector>
 
@@ -48,7 +49,8 @@ public:
     static std::vector<TrackGainProposal> propose(te::Edit& edit,
                                                   te::TimeRange range,
                                                   double targetLufs = -18.0,
-                                                  double ceilingDb = -1.0);
+                                                  double ceilingDb = -1.0,
+                                                  const std::atomic<bool>* cancelFlag = nullptr);
 
     /** Applies every proposal as one undo step. */
     static bool apply(te::Edit& edit, const std::vector<TrackGainProposal>& proposals);

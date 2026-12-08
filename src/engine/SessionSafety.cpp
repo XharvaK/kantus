@@ -1,6 +1,8 @@
 #include "engine/SessionSafety.h"
 
 #include "engine/AutosaveWriter.h"
+#include "engine/MessageStallWatch.h"
+#include "engine/PlayerController.h"
 #include "engine/Profiling.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
@@ -96,6 +98,7 @@ void SessionSafety::setEdit(te::Edit& newEdit)
     savedSignature = makeChangeSignature();
     autosavedSignature = savedSignature;
     lastAutosaveMs = juce::Time::currentTimeMillis();
+    refreshCachedUndoDepth();
 }
 
 void SessionSafety::attachToEdit()
@@ -292,6 +295,13 @@ void SessionSafety::markClean()
     autosavedSignature = savedSignature;
     lastAutosaveMs = juce::Time::currentTimeMillis();
     ++revision;
+    refreshCachedUndoDepth();
+}
+
+void SessionSafety::markCleanAfterAsyncSave(const juce::File& target)
+{
+    projectFile = target;
+    markClean();
 }
 
 void SessionSafety::markSaved()
@@ -342,6 +352,16 @@ void SessionSafety::discardUnsavedChanges()
 void SessionSafety::noteStateChanged()
 {
     ++revision;
+    refreshCachedUndoDepth();
+}
+
+void SessionSafety::refreshCachedUndoDepth()
+{
+    if (edit != nullptr)
+        cachedUndoDepth.store(edit->getUndoManager().getUndoDescriptions().size(),
+                              std::memory_order_release);
+    else
+        cachedUndoDepth.store(0, std::memory_order_release);
 }
 
 void SessionSafety::deleteAutosave()
@@ -404,7 +424,33 @@ bool SessionSafety::runAutosave(juce::int64 nowMs)
 
 bool SessionSafety::requestAutosave(juce::int64 nowMs)
 {
+    const ScopedMessageTask task("autosave");
     return writeAutosaveCopy(nowMs, true);
+}
+
+bool SessionSafety::requestManualSave(const juce::File& target,
+                                      bool isPlainEdit,
+                                      bool markSaved,
+                                      std::function<void()> postWriteWorkerTask,
+                                      std::function<void(bool)> completionCallback)
+{
+    const ScopedMessageTask task("save snapshot");
+    if (edit == nullptr || controller == nullptr || autosaveWriter == nullptr)
+        return false;
+
+    ProjectController::AsyncSavePlan plan;
+    if (!controller->prepareManualSavePlan(target, isPlainEdit, markSaved, plan))
+        return false;
+
+    AutosaveWriter::SaveJob job;
+    job.stateFile = std::move(plan.stateFile);
+    job.ensureAudioDir = std::move(plan.ensureAudioDir);
+    job.snapshot = std::move(plan.snapshot);
+    job.assets = std::move(plan.assets);
+    job.postWriteWorkerTask = std::move(postWriteWorkerTask);
+    job.completionCallback = std::move(completionCallback);
+    job.isManual = true;
+    return autosaveWriter->requestJob(std::move(job));
 }
 
 bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread)
@@ -435,6 +481,9 @@ bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread
     if (! saveWasPending && ! autosaveDue(nowMs))
         return false;
 
+    // X2-12: flush debounced player regeneration before the signature and snapshot.
+    PlayerController::flushPendingRegeneration(*edit);
+
     const auto target = getAutosaveFile();
     if (target == juce::File{})
         return false;
@@ -447,16 +496,22 @@ bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread
     lastAutosaveMs = nowMs;
     pendingAfterPlayback = false;
 
-    const auto stateFile = controller->prepareAutosaveTarget(target);
-    if (stateFile == juce::File{})
-        return false;
-
-    auto snapshot = controller->createSaveSnapshotXml();
-    if (snapshot == nullptr)
-        return false;
-
     if (onBackgroundThread) {
-        if (autosaveWriter == nullptr || ! autosaveWriter->requestSave(stateFile, std::move(snapshot)))
+        if (autosaveWriter == nullptr)
+            return false;
+
+        ProjectController::AsyncSavePlan plan;
+        if (! controller->prepareAutosavePlan(target, plan))
+            return false;
+
+        AutosaveWriter::SaveJob job;
+        job.stateFile = std::move(plan.stateFile);
+        job.ensureAudioDir = std::move(plan.ensureAudioDir);
+        job.snapshot = std::move(plan.snapshot);
+        job.assets = std::move(plan.assets);
+        job.isManual = false;
+
+        if (! autosaveWriter->requestJob(std::move(job)))
             return false;
 
         autosavedSignature = signature;
@@ -464,6 +519,14 @@ bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread
         ++revision;
         return true;
     }
+
+    const auto stateFile = controller->prepareAutosaveTarget(target);
+    if (stateFile == juce::File{})
+        return false;
+
+    auto snapshot = controller->createSaveSnapshotXml();
+    if (snapshot == nullptr)
+        return false;
 
     if (! writeXmlAtomically(stateFile, *snapshot))
         return false;

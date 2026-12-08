@@ -1503,8 +1503,7 @@ public:
         }
 
         if (kantus::isCommandLineRequest(args)) {
-            kantus::AudioSession headless(false);
-            const int code = kantus::runCommandLine(headless, args);
+            const int code = kantus::runCommandLine(args);
             setApplicationReturnValue(code);
             quit();
             return;

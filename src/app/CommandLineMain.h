@@ -29,4 +29,10 @@ bool isCommandLineRequest(const juce::StringArray& args);
 */
 int runCommandLine(AudioSession& session, const juce::StringArray& args);
 
+/**
+    Fast-path CLI entry point (P3 A-01): parses arguments and attempts live loopback
+    discovery before constructing a throwaway headless AudioSession.
+*/
+int runCommandLine(const juce::StringArray& args);
+
 } // namespace kantus

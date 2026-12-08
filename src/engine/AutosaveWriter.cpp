@@ -2,6 +2,8 @@
 
 #include "engine/SessionSafety.h"
 
+#include <juce_events/juce_events.h>
+
 namespace kantus {
 
 AutosaveWriter::AutosaveWriter()
@@ -33,7 +35,16 @@ AutosaveWriter::~AutosaveWriter()
 bool AutosaveWriter::requestSave(const juce::File& targetFile,
                                  std::unique_ptr<juce::XmlElement> snapshot)
 {
-    if (targetFile == juce::File{} || snapshot == nullptr)
+    SaveJob job;
+    job.stateFile = targetFile;
+    job.snapshot = std::move(snapshot);
+    job.isManual = false;
+    return requestJob(std::move(job));
+}
+
+bool AutosaveWriter::requestJob(SaveJob saveJob)
+{
+    if (saveJob.stateFile == juce::File{} || saveJob.snapshot == nullptr)
         return false;
 
     const juce::ScopedLock lock(queueLock);
@@ -41,12 +52,30 @@ bool AutosaveWriter::requestSave(const juce::File& targetFile,
     if (stopping)
         return false;
 
-    if (waiting.hasJob)
-        ++coalescedRequests;
+    if (saveJob.isManual) {
+        Job j;
+        j.file = std::move(saveJob.stateFile);
+        j.ensureAudioDir = std::move(saveJob.ensureAudioDir);
+        j.snapshot = std::move(saveJob.snapshot);
+        j.assets = std::move(saveJob.assets);
+        j.postWriteWorkerTask = std::move(saveJob.postWriteWorkerTask);
+        j.completionCallback = std::move(saveJob.completionCallback);
+        j.isManual = true;
+        j.hasJob = true;
+        manualQueue.push_back(std::move(j));
+    } else {
+        if (waiting.hasJob)
+            ++coalescedRequests;
 
-    waiting.file = targetFile;
-    waiting.snapshot = std::move(snapshot);
-    waiting.hasJob = true;
+        waiting.file = std::move(saveJob.stateFile);
+        waiting.ensureAudioDir = std::move(saveJob.ensureAudioDir);
+        waiting.snapshot = std::move(saveJob.snapshot);
+        waiting.assets = std::move(saveJob.assets);
+        waiting.postWriteWorkerTask = std::move(saveJob.postWriteWorkerTask);
+        waiting.completionCallback = std::move(saveJob.completionCallback);
+        waiting.isManual = false;
+        waiting.hasJob = true;
+    }
 
     idle.reset();
     workReady.signal();
@@ -56,7 +85,7 @@ bool AutosaveWriter::requestSave(const juce::File& targetFile,
 bool AutosaveWriter::isBusy() const
 {
     const juce::ScopedLock lock(queueLock);
-    return writing || waiting.hasJob;
+    return writing || waiting.hasJob || !manualQueue.empty();
 }
 
 bool AutosaveWriter::waitForIdle(int timeoutMs)
@@ -104,11 +133,15 @@ void AutosaveWriter::run()
         {
             const juce::ScopedLock lock(queueLock);
 
-            if (waiting.hasJob) {
-                job.file = waiting.file;
-                job.snapshot = std::move(waiting.snapshot);
+            if (!manualQueue.empty()) {
+                job = std::move(manualQueue.front());
+                manualQueue.pop_front();
                 job.hasJob = true;
-                waiting.hasJob = false;
+                writing = true;
+            } else if (waiting.hasJob) {
+                job = std::move(waiting);
+                waiting = Job {};
+                job.hasJob = true;
                 writing = true;
             } else {
                 writing = false;
@@ -128,16 +161,54 @@ void AutosaveWriter::run()
             continue;
         }
 
-        const bool ok = SessionSafety::writeXmlAtomically(job.file, *job.snapshot);
+        bool ok = true;
+        const auto parentDir = job.file.getParentDirectory();
+        if (parentDir != juce::File{} && !parentDir.exists() && !parentDir.createDirectory().wasOk())
+            ok = false;
+
+        if (ok && job.ensureAudioDir != juce::File{} && !job.ensureAudioDir.exists()
+            && !job.ensureAudioDir.createDirectory().wasOk())
+            ok = false;
+
+        if (ok && job.isManual && !job.file.existsAsFile() && !job.file.create().wasOk())
+            ok = false;
+
+        for (const auto& asset : job.assets) {
+            if (!ok)
+                break;
+            if (!asset.source.existsAsFile())
+                continue;
+            if (asset.skipIfSameSizeAndNewer
+                && asset.destination.existsAsFile()
+                && asset.destination.getSize() == asset.source.getSize()
+                && asset.destination.getLastModificationTime() >= asset.source.getLastModificationTime())
+                continue;
+            if (!asset.source.copyFileTo(asset.destination))
+                ok = false;
+        }
+
+        if (ok)
+            ok = SessionSafety::writeXmlAtomically(job.file, *job.snapshot);
+
+        if (ok && job.postWriteWorkerTask)
+            job.postWriteWorkerTask();
+
+        if (job.completionCallback) {
+            auto cb = std::move(job.completionCallback);
+            if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+                juce::MessageManager::callAsync([cb = std::move(cb), ok]() mutable { cb(ok); });
+        }
 
         const juce::ScopedLock lock(queueLock);
         writing = false;
-        finished.file = job.file;
-        finished.ok = ok;
-        hasFinished = true;
-        ++completedWrites;
+        if (!job.isManual) {
+            finished.file = job.file;
+            finished.ok = ok;
+            hasFinished = true;
+            ++completedWrites;
+        }
 
-        if (! waiting.hasJob)
+        if (! waiting.hasJob && manualQueue.empty())
             idle.signal();
     }
 }

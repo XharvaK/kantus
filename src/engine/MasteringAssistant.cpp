@@ -28,12 +28,13 @@ void tagPlanPlugin(te::Plugin& plugin, juce::UndoManager* um)
 MasteringPlan MasteringAssistant::buildPlan(te::Edit& edit,
                                             te::TimeRange range,
                                             const juce::String& character,
-                                            double targetLufs)
+                                            double targetLufs,
+                                            const std::atomic<bool>* cancelFlag)
 {
     MasteringPlan plan;
     plan.character = character;
 
-    const auto report = analysis::measureEdit(edit, range, false);
+    const auto report = analysis::measureEdit(edit, range, false, {}, nullptr, cancelFlag);
     const auto& master = report.master.metrics;
     if (master.integratedLufs <= -99.0)
         return plan;

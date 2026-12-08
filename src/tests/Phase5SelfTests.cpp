@@ -891,9 +891,9 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
                                  .getChildFile("KantusPhase5Mask_"
                                                + juce::String(juce::Time::currentTimeMillis()));
         tempDir.createDirectory();
-        const auto lowFile = tempDir.getChildFile("tone_250.wav");
-        const auto highFile = tempDir.getChildFile("tone_400.wav");
-        const bool filesOk = writeSineWav(lowFile, 250.0f, 1.0) && writeSineWav(highFile, 400.0f, 1.0);
+        const auto lowFile = tempDir.getChildFile("tone_300.wav");
+        const auto highFile = tempDir.getChildFile("tone_330.wav");
+        const bool filesOk = writeSineWav(lowFile, 300.0f, 1.0) && writeSineWav(highFile, 330.0f, 1.0);
         auto* lowTrack = analysisSession.getProjectController().addAudioTrack(uniqueName("Phase5 Low"));
         auto* highTrack = analysisSession.getProjectController().addAudioTrack(uniqueName("Phase5 High"));
         bool maskOk = false;

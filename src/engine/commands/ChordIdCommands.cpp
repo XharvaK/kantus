@@ -132,42 +132,46 @@ bool detectAudioClip(te::Edit& edit,
         edit.tempoSequence.toTime(te::BeatPosition::fromBeats(rangeStartBeat)),
         edit.tempoSequence.toTime(te::BeatPosition::fromBeats(rangeEndBeat)));
 
-    TempFileGuard temp;
+    constexpr double kSampleRate = 48000.0;
+    const juce::int64 expectedSamples = te::toSamples(timeRange.getLength(), kSampleRate);
+    const juce::int64 maxSamples = static_cast<juce::int64>(kSampleRate * 600.0);
+    const int capacitySamples = static_cast<int>(std::min<juce::int64>(std::max<juce::int64>(expectedSamples, 512), maxSamples));
+
+    juce::AudioBuffer<float> audio(2, capacitySamples);
+    audio.clear();
+    int writtenSamples = 0;
+
     juce::Array<te::Track*> tracks;
     tracks.add(track);
 
-    if (! analysis::renderRangeToWav(edit, tracks, false, timeRange, temp.file)) {
+    if (! analysis::renderRangeToCallback(
+            edit, tracks, false, timeRange,
+            [&](const juce::AudioBuffer<float>& block, int blockSamples) {
+                const int toCopy = std::min(blockSamples, capacitySamples - writtenSamples);
+                if (toCopy <= 0)
+                    return;
+                const int copyChans = std::min(block.getNumChannels(), 2);
+                for (int ch = 0; ch < copyChans; ++ch)
+                    audio.copyFrom(ch, writtenSamples, block, ch, 0, toCopy);
+                if (copyChans == 1)
+                    audio.copyFrom(1, writtenSamples, block, 0, 0, toCopy);
+                writtenSamples += toCopy;
+            },
+            kSampleRate, 512)) {
         error = "The offline render produced no audio.";
         return false;
     }
 
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(temp.file));
-
-    if (reader == nullptr) {
-        error = "The rendered audio could not be read.";
-        return false;
-    }
-
-    const juce::int64 maxSamples = static_cast<juce::int64>(juce::jmax(1.0, reader->sampleRate) * 600.0);
-    const auto numSamples = static_cast<int>(std::min<juce::int64>(reader->lengthInSamples, maxSamples));
-
-    if (numSamples <= 0 || reader->numChannels <= 0) {
+    if (writtenSamples <= 0) {
         error = "The rendered audio is empty.";
         return false;
     }
 
-    juce::AudioBuffer<float> audio(static_cast<int>(reader->numChannels), numSamples);
-
-    if (! reader->read(&audio, 0, numSamples, 0, true, true)) {
-        error = "The rendered audio could not be decoded.";
-        return false;
-    }
+    juce::AudioBuffer<float> trimmedAudio(audio.getArrayOfWritePointers(), 2, writtenSamples);
 
     AudioChordRequest request;
-    request.audio = &audio;
-    request.sampleRate = reader->sampleRate;
+    request.audio = &trimmedAudio;
+    request.sampleRate = kSampleRate;
     request.bpm = edit.tempoSequence.getTempoAt(
         te::BeatPosition::fromBeats(rangeStartBeat)).getBpm();
     request.startBeat = rangeStartBeat;

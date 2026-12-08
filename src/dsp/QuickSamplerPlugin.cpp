@@ -1,9 +1,12 @@
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/PluginParameterDetach.h"
 
+#include <juce_events/juce_events.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <thread>
 #include <vector>
 
 namespace kantus {
@@ -129,10 +132,16 @@ QuickSamplerPlugin::QuickSamplerPlugin(te::PluginCreationInfo info)
     if (persistedPath.isNotEmpty()) {
         // The stored text is kept as it is, so a relative path survives the load and the next save bundles it again.
         const juce::File sampleFile = resolveSamplePath(edit, persistedPath);
-        if (sampleFile.existsAsFile())
-            loadSampleInternal(sampleFile, slicesValue.get(), persistedPath);
-        else
+        if (sampleFile.existsAsFile()) {
+            // D-12: decode persisted samples asynchronously off the message thread when available.
+            if (juce::MessageManager::getInstanceWithoutCreating() != nullptr
+                && juce::MessageManager::existsAndIsCurrentThread())
+                startAsyncSampleLoad(sampleFile, slicesValue.get(), persistedPath);
+            else
+                loadSampleInternal(sampleFile, slicesValue.get(), persistedPath);
+        } else {
             markSampleMissing(sampleFile, persistedPath);
+        }
     }
 }
 
@@ -140,6 +149,9 @@ QuickSamplerPlugin::~QuickSamplerPlugin()
 {
     // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
     detachParametersFromCachedValues(*this);
+    asyncLoadState->requestId.fetch_add(1u, std::memory_order_acq_rel);
+    asyncLoadState->alive.store(false, std::memory_order_release);
+    asyncLoadState->done.signal();
     aliveToken->store(false, std::memory_order_release);
     activeSnapshot.store(nullptr, std::memory_order_seq_cst);
     notifyListenersOfDeletion();
@@ -386,6 +398,10 @@ bool QuickSamplerPlugin::markSampleMissing(const juce::File& file, const juce::S
 bool QuickSamplerPlugin::loadSampleInternal(const juce::File& file, const juce::String& savedSlices,
                                             const juce::String& storedText)
 {
+    asyncLoadState->requestId.fetch_add(1u, std::memory_order_acq_rel);
+    asyncLoadState->loading.store(false, std::memory_order_release);
+    asyncLoadState->done.signal();
+
     if (file == juce::File {})
         return false;
 
@@ -437,6 +453,121 @@ bool QuickSamplerPlugin::loadSampleInternal(const juce::File& file, const juce::
 bool QuickSamplerPlugin::loadSampleFile(const juce::File& file)
 {
     return loadSampleInternal(file, juce::String {});
+}
+
+void QuickSamplerPlugin::startAsyncSampleLoad(const juce::File& file,
+                                              const juce::String& savedSlices,
+                                              const juce::String& storedText)
+{
+    if (file == juce::File {})
+        return;
+
+    const std::uint32_t requestId = asyncLoadState->requestId.fetch_add(1u, std::memory_order_acq_rel) + 1u;
+    asyncLoadState->loading.store(true, std::memory_order_release);
+    asyncLoadState->done.reset();
+
+    auto loadState = asyncLoadState;
+    auto parseSlicesFn = [savedSlices](const SampleBuffer& buffer, std::array<int, kMaxSlices>& starts) -> int {
+        if (savedSlices.isEmpty())
+            return 0;
+        juce::StringArray tokens;
+        tokens.addTokens(savedSlices, ",", "");
+        tokens.removeEmptyStrings(true);
+        const int numSamples = buffer.audio.getNumSamples();
+        int count = 0;
+        for (const auto& token : tokens) {
+            if (count >= kMaxSlices)
+                break;
+            const int frame = token.trim().getIntValue();
+            if (frame >= 0 && frame < numSamples)
+                starts[static_cast<std::size_t>(count++)] = frame;
+        }
+        return count;
+    };
+
+    std::thread([this, file, savedSlices, storedText, loadState, requestId, parseSlicesFn]() {
+        if (! loadState->alive.load(std::memory_order_acquire)
+            || loadState->requestId.load(std::memory_order_acquire) != requestId) {
+            loadState->loading.store(false, std::memory_order_release);
+            loadState->done.signal();
+            return;
+        }
+
+        std::shared_ptr<SampleBuffer> buffer;
+        const bool decoded = decodeFileToBuffer(file, buffer);
+        std::shared_ptr<SampleSnapshot> snapshot;
+        bool restoring = savedSlices.isNotEmpty();
+
+        if (decoded && buffer != nullptr) {
+            snapshot = std::make_shared<SampleSnapshot>();
+            snapshot->buffer = buffer;
+            snapshot->sliceCount = 1;
+            snapshot->sliceStarts[0] = 0;
+            if (restoring) {
+                std::array<int, kMaxSlices> starts {};
+                const int count = parseSlicesFn(*buffer, starts);
+                if (count > 0) {
+                    snapshot->sliceStarts = starts;
+                    snapshot->sliceCount = count;
+                }
+            }
+        }
+
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+            juce::MessageManager::callAsync([this, file, storedText, decoded, restoring,
+                                             snapshot = std::move(snapshot), loadState, requestId]() mutable {
+                if (! loadState->alive.load(std::memory_order_acquire)
+                    || loadState->requestId.load(std::memory_order_acquire) != requestId) {
+                    loadState->loading.store(false, std::memory_order_release);
+                    loadState->done.signal();
+                    return;
+                }
+
+                if (decoded && snapshot != nullptr) {
+                    publishSnapshot(std::move(snapshot));
+                    sampleMissingFlag.store(false, std::memory_order_release);
+                    state.setProperty(kSampleMissingProp, false, nullptr);
+                    if (! restoring) {
+                        if (loopStartParam != nullptr)
+                            loopStartParam->setParameter(0.0f, juce::dontSendNotification);
+                        if (loopEndParam != nullptr) {
+                            const int length = ownedSnapshot != nullptr && ownedSnapshot->buffer != nullptr
+                                                   ? ownedSnapshot->buffer->audio.getNumSamples()
+                                                   : 0;
+                            loopEndParam->setParameter(static_cast<float>(juce::jlimit(0, kMaxLoopSamples, length)),
+                                                       juce::dontSendNotification);
+                        }
+                        if (sliceCountParam != nullptr)
+                            sliceCountParam->setParameter(1.0f, juce::dontSendNotification);
+                    }
+                    changed();
+                } else {
+                    markSampleMissing(file, storedText);
+                }
+
+                loadState->loading.store(false, std::memory_order_release);
+                loadState->done.signal();
+            });
+        } else {
+            loadState->loading.store(false, std::memory_order_release);
+            loadState->done.signal();
+        }
+    }).detach();
+}
+
+void QuickSamplerPlugin::waitForPendingLoadForTest(int timeoutMs)
+{
+    if (! asyncLoadState->loading.load(std::memory_order_acquire))
+        return;
+
+    const auto deadline = juce::Time::getMillisecondCounter() + static_cast<juce::uint32>(std::max(1, timeoutMs));
+    while (asyncLoadState->loading.load(std::memory_order_acquire)
+           && juce::Time::getMillisecondCounter() < deadline) {
+        if (auto* mm = juce::MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread())
+            mm->runDispatchLoopUntil(10);
+        else
+            asyncLoadState->done.wait(10);
+    }
 }
 
 juce::File QuickSamplerPlugin::resolveSamplePath(const te::Edit& edit, const juce::String& stored)

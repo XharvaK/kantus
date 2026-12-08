@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <unordered_set>
 
 namespace kantus {
 
@@ -312,7 +313,8 @@ juce::int64 LibraryManifest::directoryStamp(const juce::File& root)
     return static_cast<juce::int64>(hash & 0x7fffffffffffffffull);
 }
 
-std::vector<juce::File> LibraryManifest::contentFiles(const juce::File& root)
+std::vector<juce::File> LibraryManifest::contentFiles(const juce::File& root,
+                                                      std::optional<juce::int64> precomputedStamp)
 {
     struct Cache {
         juce::CriticalSection lock;
@@ -323,7 +325,7 @@ std::vector<juce::File> LibraryManifest::contentFiles(const juce::File& root)
 
     static Cache cache;
 
-    const auto stamp = directoryStamp(root);
+    const auto stamp = precomputedStamp.has_value() ? *precomputedStamp : directoryStamp(root);
     const auto rootPath = root.getFullPathName();
 
     {
@@ -375,7 +377,7 @@ int LibraryManifest::scanContentRoot(const juce::File& root, const juce::String&
     if (stamp != 0 && stamp == scannedStamp)
         return 0;
 
-    const auto files = contentFiles(root);
+    const auto files = contentFiles(root, stamp);
 
     const auto explicitCategory = category.trim();
     int added = 0;
@@ -643,14 +645,55 @@ bool LibraryManifest::isLibraryItemHidden(const LibraryItem& item,
     return false;
 }
 
+bool isLibraryItemHiddenFast(const LibraryItem& item,
+                               const std::unordered_set<juce::String>& kitFoldersLower)
+{
+    const auto path = normalisedRelativePath(item.relativePath);
+    if (path.isEmpty())
+        return false;
+
+    const auto contentPath = pathWithoutSfzPrefix(path);
+
+    if (isUnderFolder(contentPath, "Groove"))
+        return true;
+
+    const auto extension = juce::File(contentPath).getFileExtension().toLowerCase();
+    if (extension == ".sfz") {
+        const auto fileName = fileNameOf(contentPath);
+        const auto stem = fileName.upToLastOccurrenceOf(".", false, true);
+
+        if (! fileName.equalsIgnoreCase("ALL.sfz")
+            && ! isKitMasterFile(contentPath)
+            && isDrumPieceStem(stem))
+        {
+            const auto folder = parentFolderOf(contentPath).toLowerCase();
+            if (folder.isNotEmpty() && kitFoldersLower.count(folder) > 0)
+                return true;
+        }
+    }
+
+    return false;
+}
+
 std::vector<LibraryItem> LibraryManifest::visibleLibraryItems(const std::vector<LibraryItem>& items)
 {
+    // E3-08: precompute the set of lower-case folders that hold a kit master file once in O(N).
+    std::unordered_set<juce::String> kitFoldersLower;
+    for (const auto& item : items) {
+        const auto contentPath = pathWithoutSfzPrefix(normalisedRelativePath(item.relativePath));
+        if (contentPath.isEmpty() || ! isKitMasterFile(contentPath))
+            continue;
+        const auto folder = parentFolderOf(contentPath).toLowerCase();
+        if (folder.isNotEmpty())
+            kitFoldersLower.insert(folder);
+    }
+
     std::vector<LibraryItem> visible;
     visible.reserve(items.size());
 
     for (const auto& item : items) {
         const auto path = normalisedRelativePath(item.relativePath);
-        if (isLibraryItemHidden(item, items))
+        if (isLibraryItemHiddenFast(item, kitFoldersLower))
             continue;
 
         LibraryItem row = item;

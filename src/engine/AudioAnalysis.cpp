@@ -9,10 +9,18 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_dsp/juce_dsp.h>
 #include <tracktion_engine/tracktion_engine.h>
+#include <tracktion_graph/tracktion_graph.h>
+#include <tracktion_engine/playback/graph/tracktion_TracktionEngineNode.h>
+#include <tracktion_engine/playback/graph/tracktion_EditNodeBuilder.h>
+#include <tracktion_engine/playback/graph/tracktion_MultiThreadedNodePlayer.h>
+#include <tracktion_engine/playback/graph/tracktion_TracktionNodePlayer.h>
+#include <tracktion_engine/playback/graph/tracktion_PluginNode.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <limits>
+#include <memory>
 
 namespace kantus::analysis {
 namespace {
@@ -483,7 +491,7 @@ FileMeasurement measureFile(const juce::File& file, const std::function<void(flo
             break;
 
         reader->read(&buffer, 0, toRead, position, true, true);
-        analyzer.processBlock(buffer);
+        analyzer.processBlock(buffer.getArrayOfReadPointers(), buffer.getNumChannels(), toRead);
 
         position += toRead;
         if (progress && result.numSamples > 0)
@@ -546,6 +554,270 @@ juce::String MeasurementReport::toSummary() const
 }
 
 namespace {
+
+bool runBlockingOnMessageThread(std::function<void()> fn, const std::atomic<bool>* cancelFlag = nullptr)
+{
+    if (juce::MessageManager::getInstanceWithoutCreating() == nullptr
+        || juce::MessageManager::existsAndIsCurrentThread()) {
+        fn();
+        return true;
+    }
+
+    auto shouldAbort = [cancelFlag]() {
+        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+            return true;
+        if (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit())
+            return true;
+        if (auto* t = juce::Thread::getCurrentThread())
+            return t->threadShouldExit();
+        return false;
+    };
+
+    if (shouldAbort())
+        return false;
+
+    struct SharedCall {
+        std::function<void()> fn;
+        juce::WaitableEvent done;
+        std::atomic<bool> abandoned { false };
+    };
+    auto call = std::make_shared<SharedCall>();
+    call->fn = std::move(fn);
+
+    juce::MessageManager::callAsync([call]() {
+        if (!call->abandoned.load(std::memory_order_acquire) && call->fn)
+            call->fn();
+        call->done.signal();
+    });
+
+    while (!call->done.wait(20)) {
+        if (shouldAbort()) {
+            call->abandoned.store(true, std::memory_order_release);
+            return false;
+        }
+    }
+    return true;
+}
+
+bool renderTrackInMemory(te::Edit& edit,
+                         const juce::Array<te::Track*>& tracks,
+                         bool useMasterPlugins,
+                         const te::TimeRange& range,
+                         const std::function<void(const juce::AudioBuffer<float>&, int)>& onBlock,
+                         double sampleRate,
+                         int blockSize,
+                         const std::atomic<bool>* cancelFlag = nullptr,
+                         bool acquireRenderStatus = true)
+{
+    if (tracks.isEmpty() || !onBlock || range.getLength() <= te::TimeDuration::fromSeconds(0.0)
+        || (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)))
+        return false;
+
+    std::unique_ptr<MessageThreadRenderStatus> scopedRender;
+    if (acquireRenderStatus) {
+        scopedRender = std::make_unique<MessageThreadRenderStatus>(edit);
+        if (!scopedRender->isHeld())
+            return false;
+    }
+
+    // Match Tracktion's renderTrackToFile stem source discovery so muted sidechain/key buses
+    // feeding a rendered track still process cleanly.
+    juce::Array<te::EditItemID> stemIds;
+    for (auto* track : tracks)
+        if (track != nullptr)
+            stemIds.add(track->itemID);
+
+    auto tracksWithSources = tracks;
+    const auto sourceIds = te::findStemSourceTracks(edit, stemIds);
+    for (const auto& id : sourceIds)
+        if (auto* source = te::findTrackForID(edit, id))
+            tracksWithSources.addIfNotAlreadyThere(source);
+
+    auto tracksToDoBitSet = te::toBitSet(tracksWithSources);
+    auto trackArray = te::toTrackArray(edit, tracksToDoBitSet);
+
+    auto playHead = std::make_unique<tracktion::graph::PlayHead>();
+    auto playHeadState = std::make_unique<tracktion::graph::PlayHeadState>(*playHead);
+    auto processState = std::make_unique<te::ProcessState>(*playHeadState, edit.tempoSequence);
+
+    std::unique_ptr<tracktion::graph::Node> graphNode;
+    if (!runBlockingOnMessageThread([&]() {
+            juce::Array<te::Clip*> validClips;
+            bool skippedMissingAudioClip = false;
+            const auto& tracksToScan = tracksToDoBitSet.isZero() ? te::getAllTracks(edit) : trackArray;
+            for (auto* track : tracksToScan) {
+                if (auto* ct = dynamic_cast<te::ClipTrack*>(track)) {
+                    for (auto* clip : ct->getClips()) {
+                        if (auto* wc = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                            if (! wc->getAudioFile().getFile().existsAsFile()
+                                && ! wc->getOriginalFile().existsAsFile())
+                            {
+                                skippedMissingAudioClip = true;
+                                continue;
+                            }
+                        }
+                        validClips.add(clip);
+                    }
+                }
+            }
+
+            te::CreateNodeParams cnp { *processState };
+            cnp.sampleRate = sampleRate;
+            cnp.blockSize = blockSize;
+            cnp.allowedTracks = tracksToDoBitSet.isZero() ? nullptr : &trackArray;
+            if (skippedMissingAudioClip)
+                cnp.allowedClips = &validClips;
+            cnp.forRendering = true;
+            cnp.includePlugins = true;
+            cnp.includeMasterPlugins = useMasterPlugins;
+            cnp.includeBypassedPlugins = false;
+            cnp.allowClipSlots = edit.engine.getEngineBehaviour().areClipSlotsEnabled();
+            cnp.tracksToProcessWhileMuted = sourceIds;
+            graphNode = te::createNodeForEdit(edit, cnp);
+        }, cancelFlag) || graphNode == nullptr)
+    {
+        return false;
+    }
+
+    const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
+    auto nodePlayer = std::make_unique<te::TracktionNodePlayer>(*processState);
+    nodePlayer->setNumThreads(0);
+    nodePlayer->setNode(std::move(graphNode), sampleRate, blockSize);
+
+    auto* rootNode = nodePlayer->getNode();
+    if (rootNode == nullptr)
+        return false;
+
+    const auto props = rootNode->getNodeProperties();
+    const int graphChans = juce::jmax(2, static_cast<int>(props.numberOfChannels));
+    const int outputChans = juce::jmin(2, graphChans);
+    int latencyToDrop = props.latencyNumSamples;
+
+    te::Plugin::Array plugins;
+    for (auto* n : tracktion::graph::getNodes(*rootNode, tracktion::graph::VertexOrdering::preordering))
+        if (auto* pn = dynamic_cast<te::PluginNode*>(n))
+            plugins.add(&pn->getPlugin());
+    te::Renderer::RenderTask::setAllPluginsRealtime(plugins, false);
+
+    nodePlayer->prepareToPlay(sampleRate, blockSize);
+    te::Renderer::RenderTask::flushAllPlugins(plugins, sampleRate, blockSize);
+
+    const auto graphNodes = tracktion::graph::getNodes(*nodePlayer->getNode(),
+                                                       tracktion::graph::VertexOrdering::postordering);
+
+    const te::TimeDuration blockDuration = te::TimeDuration::fromSamples(blockSize, sampleRate);
+    const int numWarmupBlocks = juce::jmin(8, static_cast<int>(sampleRate / blockSize / 4 + 1));
+    int precount = numWarmupBlocks;
+    te::TimePosition streamTime = range.getStart() - blockDuration * precount;
+
+    playHead->stop();
+    playHead->setPosition(te::toSamples(range.getStart(), sampleRate));
+
+    juce::int64 samplesRemaining = te::toSamples(range.getLength(), sampleRate) + latencyToDrop;
+    juce::AudioBuffer<float> renderBuffer(graphChans, blockSize + 64);
+    juce::AudioBuffer<float> outputViewBuffer;
+    te::MidiMessageArray midiBuffer;
+    std::atomic<double> currentTempoBpm { edit.tempoSequence.getTempoAt(range.getStart()).getBpm() };
+
+    auto shouldAbort = [cancelFlag]() {
+        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+            return true;
+        if (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit())
+            return true;
+        if (auto* t = juce::Thread::getCurrentThread())
+            return t->threadShouldExit();
+        return false;
+    };
+
+    bool completed = true;
+    bool syncStarted = false;
+    while (precount > 0 || samplesRemaining > 0) {
+        if (shouldAbort()) {
+            completed = false;
+            break;
+        }
+
+        if (precount > numWarmupBlocks / 2)
+            playHead->setPosition(te::toSamples(streamTime, sampleRate));
+        else if (precount == numWarmupBlocks / 2)
+            playHead->playSyncedToRange({ te::toSamples(streamTime, sampleRate), std::numeric_limits<int64_t>::max() });
+
+        if (precount == 0) {
+            if (! syncStarted) {
+                syncStarted = true;
+                streamTime = range.getStart();
+                playHead->playSyncedToRange(te::toSamples(te::TimeRange(streamTime, te::Edit::getMaximumLength()), sampleRate));
+                playHeadState->update(te::toSamples(te::TimeRange(streamTime, streamTime + blockDuration), sampleRate));
+            }
+        }
+
+        const auto refRange = juce::Range<int64_t>::withStartAndLength(
+            te::toSamples(streamTime, sampleRate), blockSize);
+        edit.updateModifierTimers(streamTime, blockSize);
+
+        auto leafNodesReady = [&graphNodes, refRange]() {
+            for (auto* n : graphNodes) {
+                n->prepareForNextBlock(refRange);
+                if (n->getDirectInputNodes().empty() && ! n->isReadyToProcess())
+                    return false;
+            }
+            return true;
+        };
+        int leafRetries = 0;
+        while (! leafNodesReady()) {
+            if (++leafRetries > 200 || shouldAbort()) {
+                completed = false;
+                break;
+            }
+            juce::Thread::sleep(5);
+        }
+        if (! completed)
+            break;
+
+        const auto numFrames = static_cast<choc::buffer::FrameCount>(blockSize);
+        renderBuffer.clear(0, blockSize);
+        midiBuffer.clear();
+
+        auto destView = choc::buffer::createChannelArrayView(renderBuffer.getArrayOfWritePointers(),
+                                                             static_cast<choc::buffer::ChannelCount>(graphChans),
+                                                             numFrames);
+        nodePlayer->process({ numFrames, refRange, { destView, midiBuffer } });
+
+        if (precount <= 0) {
+            int nDone = static_cast<int>(juce::jmin(samplesRemaining, static_cast<juce::int64>(blockSize)));
+            samplesRemaining -= nDone;
+
+            int offset = 0;
+            if (latencyToDrop > 0) {
+                const int dropped = std::min(latencyToDrop, nDone);
+                latencyToDrop -= dropped;
+                nDone -= dropped;
+                offset = dropped;
+            }
+
+            if (nDone > 0) {
+                if (offset == 0 && outputChans == graphChans) {
+                    onBlock(renderBuffer, nDone);
+                } else {
+                    float* ptrs[2] {};
+                    for (int ch = 0; ch < outputChans; ++ch)
+                        ptrs[ch] = renderBuffer.getWritePointer(ch, offset);
+                    outputViewBuffer.setDataToReferTo(ptrs, outputChans, nDone);
+                    onBlock(outputViewBuffer, nDone);
+                }
+            }
+        }
+
+        streamTime = streamTime + blockDuration;
+        if (precount > 0)
+            --precount;
+    }
+
+    playHead->stop();
+    te::Renderer::RenderTask::setAllPluginsRealtime(plugins, true);
+    runBlockingOnMessageThread([&]() { nodePlayer.reset(); }, cancelFlag);
+    return completed;
+}
 
 bool renderTrackToFile(te::Edit& edit,
                        const juce::Array<te::Track*>& tracks,
@@ -613,7 +885,8 @@ MeasurementReport measureEdit(te::Edit& edit,
                               std::optional<te::TimeRange> range,
                               bool includeTracks,
                               const std::function<void(float)>& progress,
-                              const juce::StringArray* trackIds)
+                              const juce::StringArray* trackIds,
+                              const std::atomic<bool>* cancelFlag)
 {
     MeasurementReport report;
     report.source = "project";
@@ -633,30 +906,38 @@ MeasurementReport measureEdit(te::Edit& edit,
     if (range.has_value())
         report.rangeDescription = "custom range";
 
-    const auto tempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                              .getChildFile("KantusMeasure_" + juce::String(juce::Time::currentTimeMillis()));
-    tempRoot.createDirectory();
-    const auto cleanup = [&tempRoot] { tempRoot.deleteRecursively(); };
-
     const auto allTracks = te::getAllTracks(edit);
-    if (allTracks.isEmpty()) {
-        cleanup();
+    if (allTracks.isEmpty() || (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)))
         return report;
-    }
+
+    const MessageThreadRenderStatus scopedRender(edit);
+    if (!scopedRender.isHeld())
+        return report;
 
     report.master.id = "master";
     report.master.name = "Master";
 
-    const auto masterFile = tempRoot.getChildFile("master.wav");
-    if (renderTrackToFile(edit, allTracks, true, *renderRange, masterFile)) {
-        auto measurement = measureFile(masterFile);
-        if (measurement.ok) {
-            report.master.metrics = measurement.metrics;
-            report.sampleRate = measurement.sampleRate;
-            report.numChannels = measurement.numChannels;
-            report.durationSeconds = measurement.durationSeconds;
+    constexpr double kMeasureSampleRate = 48000.0;
+    {
+        SignalAnalyzer analyzer(kMeasureSampleRate, 2);
+        juce::int64 sampleCount = 0;
+        if (renderTrackInMemory(edit, allTracks, true, *renderRange,
+                                [&](const juce::AudioBuffer<float>& block, int numSamples) {
+                                    analyzer.processBlock(block.getArrayOfReadPointers(),
+                                                          block.getNumChannels(),
+                                                          numSamples);
+                                    sampleCount += numSamples;
+                                },
+                                kMeasureSampleRate, 512, cancelFlag, false)) {
+            report.master.metrics = analyzer.finish();
+            report.sampleRate = kMeasureSampleRate;
+            report.numChannels = 2;
+            report.durationSeconds = static_cast<double>(sampleCount) / kMeasureSampleRate;
         }
     }
+
+    if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+        return report;
 
     if (progress)
         progress(0.35f);
@@ -665,6 +946,9 @@ MeasurementReport measureEdit(te::Edit& edit,
         const auto audioTracks = te::getAudioTracks(edit);
         int index = 0;
         for (auto* track : audioTracks) {
+            if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+                break;
+
             const bool inMidiStack = track != nullptr
                                      && TrackStacks::findMidiSummingStackForTrack(*track) != nullptr;
             if (track == nullptr || (track->getClips().isEmpty() && ! inMidiStack)) {
@@ -682,11 +966,15 @@ MeasurementReport measureEdit(te::Edit& edit,
             bus.id = track->itemID.toString();
             bus.name = track->getName();
 
-            const auto trackFile = tempRoot.getChildFile("track_" + juce::String(index) + ".wav");
-            if (renderTrackToFile(edit, { track }, false, *renderRange, trackFile)) {
-                auto measurement = measureFile(trackFile);
-                if (measurement.ok)
-                    bus.metrics = measurement.metrics;
+            SignalAnalyzer analyzer(kMeasureSampleRate, 2);
+            if (renderTrackInMemory(edit, { track }, false, *renderRange,
+                                    [&](const juce::AudioBuffer<float>& block, int numSamples) {
+                                        analyzer.processBlock(block.getArrayOfReadPointers(),
+                                                              block.getNumChannels(),
+                                                              numSamples);
+                                    },
+                                    kMeasureSampleRate, 512, cancelFlag, false)) {
+                bus.metrics = analyzer.finish();
             }
 
             report.tracks.push_back(bus);
@@ -698,12 +986,22 @@ MeasurementReport measureEdit(te::Edit& edit,
         }
     }
 
-    cleanup();
-
     if (progress)
         progress(1.0f);
 
     return report;
+}
+
+bool renderRangeToCallback(te::Edit& edit,
+                           const juce::Array<te::Track*>& tracks,
+                           bool useMasterPlugins,
+                           te::TimeRange range,
+                           const std::function<void(const juce::AudioBuffer<float>&, int numSamples)>& onBlock,
+                           double sampleRate,
+                           int blockSize,
+                           const std::atomic<bool>* cancelFlag)
+{
+    return renderTrackInMemory(edit, tracks, useMasterPlugins, range, onBlock, sampleRate, blockSize, cancelFlag);
 }
 
 bool renderRangeToWav(te::Edit& edit,

@@ -5,6 +5,8 @@
 
 #include "engine/PluginHostManager.h"
 
+#include <atomic>
+
 namespace kantus {
 
 namespace te = tracktion;
@@ -34,7 +36,8 @@ public:
     static MasteringPlan buildPlan(te::Edit& edit,
                                    te::TimeRange range,
                                    const juce::String& character = "clean",
-                                   double targetLufs = -14.0);
+                                   double targetLufs = -14.0,
+                                   const std::atomic<bool>* cancelFlag = nullptr);
 
     static bool applyPlan(te::Edit& edit,
                           PluginHostManager& host,

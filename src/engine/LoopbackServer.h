@@ -124,6 +124,7 @@ private:
 
     /** Reads the transport, undo depth and project path into the cache. Message thread only. */
     void captureSnapshot();
+    int getSseClientCount() const;
 
     /** Queues work for the message thread and waits at most timeoutMs for it. */
     LoopbackDispatch dispatchPending(const std::shared_ptr<PendingRequest>& pending,
@@ -155,6 +156,7 @@ private:
     std::atomic<bool> cachedPlaying { false };
     std::atomic<bool> cachedRecording { false };
     std::atomic<bool> snapshotRefreshPending { false };
+    std::atomic<juce::uint32> lastSnapshotRequestMs { 0 };
     juce::SpinLock cachedProjectLock;
     juce::String cachedProjectPath;
     std::shared_ptr<std::atomic<bool>> ownerAlive;

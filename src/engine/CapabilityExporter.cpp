@@ -828,13 +828,35 @@ void CapabilityExporter::seedAuthoredSheets(const juce::File& root)
 
 void CapabilityExporter::exportContent(const juce::File& root)
 {
-    seedAuthoredSheets(root);
-
     const auto folder = root.getChildFile("Content");
     if (! folder.createDirectory().wasOk())
         return;
 
     const auto& catalog = getLibraryPatchCatalog();
+    static juce::CriticalSection contentLibraryLock;
+    const juce::ScopedLock contentLibraryGuard(contentLibraryLock);
+    PatchLibrary& library = PatchLibrary::shared();
+    library.refresh();
+
+    juce::int64 stamp = static_cast<juce::int64>(catalog.size()) * 1315423911ll;
+    stamp ^= static_cast<juce::int64>(library.allPatches().size()) * 2654435761ll;
+    if (const auto res = resourcesFolder(); res != juce::File{}) {
+        const auto capDir = res.getChildFile("capabilities");
+        if (capDir.isDirectory())
+            stamp ^= capDir.getLastModificationTime().toMilliseconds();
+    }
+    for (const auto& patch : library.allPatches()) {
+        stamp = (stamp * 1099511628211ll) ^ static_cast<juce::int64>(patch.id.hashCode64());
+        stamp = (stamp * 1099511628211ll) ^ static_cast<juce::int64>(patch.sourceFile.getLastModificationTime().toMilliseconds());
+    }
+
+    const auto stampFile = folder.getChildFile(".stamp");
+    const auto indexFile = folder.getChildFile("INDEX.md");
+    const auto stampText = juce::String(stamp);
+    if (indexFile.existsAsFile() && stampFile.existsAsFile() && stampFile.loadFileAsString() == stampText)
+        return;
+
+    seedAuthoredSheets(root);
 
     juce::String text = "# Content index\n\n";
     text << "Library patch catalog, " << juce::String(static_cast<int>(catalog.size())) << " entries.\n\n";
@@ -844,14 +866,6 @@ void CapabilityExporter::exportContent(const juce::File& root)
     for (const auto& entry : catalog)
         text << "| " << cell(juce::String(entry.name)) << " | "
              << (entry.isInstrument ? "instrument" : "patch") << " |\n";
-
-    // Channel strip patches: the categories an agent browses first with library.listPatches.
-    // One parsed library serves every export, and refresh() only rescans when a patches
-    // folder changed. The lock lets the startup thread and the scan thread share it.
-    static juce::CriticalSection contentLibraryLock;
-    const juce::ScopedLock contentLibraryGuard(contentLibraryLock);
-    static PatchLibrary library;
-    library.refresh();
 
     const auto patchCategories = library.categories();
 
@@ -871,7 +885,8 @@ void CapabilityExporter::exportContent(const juce::File& root)
                  << " |\n";
     }
 
-    writeText(folder.getChildFile("INDEX.md"), text);
+    writeText(indexFile, text);
+    writeText(stampFile, stampText);
 }
 
 void CapabilityExporter::rebuildIndex(const juce::File& root, const std::vector<PluginCapability>& all)

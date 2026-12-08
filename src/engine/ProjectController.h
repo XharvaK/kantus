@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/AutosaveWriter.h"
 #include "engine/ToolSettings.h"
 
 #include <juce_core/juce_core.h>
@@ -277,6 +278,25 @@ public:
     bool writeEditFile(const juce::File& editFile, bool markSaved);
     /** Writes edit.state to targetFile through temp file, flush and rename. */
     bool writeEditStateAtomically(const juce::File& targetFile);
+    /** Prepares directories/assets/XML plan for background manual or autosave write (`E4-01`, `X2-08`). */
+    struct AsyncSavePlan {
+        juce::File stateFile;
+        juce::File ensureAudioDir;
+        std::unique_ptr<juce::XmlElement> snapshot;
+        std::vector<AutosaveWriter::AssetCopy> assets;
+    };
+
+    /** Message thread: collects an autosave plan (directories, asset copy list, snapshot XML)
+        without touching disk on the message thread. Live clip references stay untouched. */
+    bool prepareAutosavePlan(const juce::File& target, AsyncSavePlan& plan);
+    /** Message thread: prepares a manual bundle or plain-edit save plan and snapshot XML so all
+        directory creation, asset copies, XML serialisation, FlushFileBuffers and cleanup run off the
+        message thread (`X2-08`). */
+    bool prepareManualSavePlan(const juce::File& target,
+                               bool isPlainEdit,
+                               bool markSaved,
+                               AsyncSavePlan& plan,
+                               juce::File* outEditFileForMarkSaved = nullptr);
     /** Message thread: makes an autosave target ready and returns the state file to write.
         A bundle target gets its folder and a copy of the audio assets (names preserved);
         a plain edit file is used as is. The live clip references are never repointed. */

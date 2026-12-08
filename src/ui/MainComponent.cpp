@@ -1,5 +1,6 @@
 #include "ui/MainComponent.h"
 
+#include "engine/MessageStallWatch.h"
 #include "engine/Profiling.h"
 #include "ui/RecentProjects.h"
 #include "ui/UiSettingsFile.h"
@@ -84,6 +85,43 @@
 namespace kantus {
 
 namespace {
+
+class ContentCapabilityExportThread final : public juce::Thread,
+                                          private juce::DeletedAtShutdown {
+public:
+    static void startOnce(const juce::File& root)
+    {
+        static std::atomic<bool> launched { false };
+        if (launched.exchange(true, std::memory_order_acq_rel))
+            return;
+
+        if (juce::MessageManager::getInstanceWithoutCreating() == nullptr)
+            return;
+
+        auto* worker = new ContentCapabilityExportThread(root);
+        worker->startThread(juce::Thread::Priority::low);
+    }
+
+    ~ContentCapabilityExportThread() override
+    {
+        stopThread(3000);
+    }
+
+private:
+    explicit ContentCapabilityExportThread(juce::File rootToExport)
+        : juce::Thread("KantusCapabilityExport"),
+          root(std::move(rootToExport))
+    {
+    }
+
+    void run() override
+    {
+        if (! threadShouldExit())
+            CapabilityExporter::exportContent(root);
+    }
+
+    juce::File root;
+};
 
 /** A label with the shortcut its command shows in the registry, for example "Mixer (X)". */
 juce::String labelWithShortcut(const commands::CommandRegistry& registry,
@@ -1415,6 +1453,21 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     addChildComponent(*noticeBanner);
     juce::Desktop::getInstance().addFocusChangeListener(this);
     startTimerHz(30);
+
+    // X2-01 + X2-02: defer library scans and capability export until after the first window shows.
+    juce::MessageManager::callAsync([safeThis = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safeThis == nullptr)
+            return;
+
+        safeThis->ensureLibraryRowsLoaded();
+
+        const auto capabilitiesRoot = CapabilityExporter::defaultRoot();
+        const auto builtInFolder = capabilitiesRoot.getChildFile("BuiltIn");
+        if (builtInFolder.getNumberOfChildFiles(juce::File::findFiles, "*.md") == 0)
+            CapabilityExporter::exportBuiltIns(safeThis->session.getEngine(), capabilitiesRoot);
+
+        ContentCapabilityExportThread::startOnce(capabilitiesRoot);
+    });
 }
 
 MainComponent::MainComponent(AudioSession& audioSession, AppearanceChoice choice)
@@ -1858,17 +1911,24 @@ void MainComponent::scanVst3Plugins()
 
 void MainComponent::refreshAfterCommand()
 {
+    const ScopedMessageTask task("refresh views");
     KANTUS_ZONE("Main refreshAfterCommand");
+    struct RefreshGuard {
+        bool& flag;
+        bool prev = false;
+        explicit RefreshGuard(bool& f) : flag(f), prev(f) { flag = true; }
+        ~RefreshGuard() { flag = prev; }
+    } guard(inRefreshAfterCommand);
+
     if (arrangeView != nullptr)
         arrangeView->refreshFromEdit();
     if (mixerView != nullptr)
         mixerView->refreshTracks();
     if (pianoRollView != nullptr)
         pianoRollView->refreshFromClip();
-    if (dockedPlayerView != nullptr && dockedPlayerView->hasClip())
-        dockedPlayerView->refreshFromClip();
 
     updatePaneButtonStates();
+    // X2-14: syncFromSession already calls dockedPlayerView->refreshFromClip once.
     syncFromSession();
     updateWindowTitle();
 }
@@ -3474,8 +3534,6 @@ void MainComponent::showAboutWindow()
 
 void MainComponent::setupControls()
 {
-    rebuildLibraryRows();
-
     auto configureButton = [this](juce::Button& btn, const juce::String& tooltip) {
         btn.setTooltip(tooltip);
         btn.setWantsKeyboardFocus(true);
@@ -3877,20 +3935,6 @@ void MainComponent::setupSubViews()
     };
     addAndMakeVisible(*arrangeView);
 
-    // First launch: fill %LOCALAPPDATA%/Kantus/Capabilities with the authored Craft,
-    // Playbook and World sheets and the built-in plugin reference, so an agent can read
-    // them before any plugin scan has run.
-    {
-        const auto capabilitiesRoot = CapabilityExporter::defaultRoot();
-        CapabilityExporter::seedAuthoredSheets(capabilitiesRoot);
-
-        const auto builtInFolder = capabilitiesRoot.getChildFile("BuiltIn");
-        if (builtInFolder.getNumberOfChildFiles(juce::File::findFiles, "*.md") == 0)
-            CapabilityExporter::exportBuiltIns(session.getEngine(), capabilitiesRoot);
-
-        CapabilityExporter::exportContent(capabilitiesRoot);
-    }
-
     rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
 
     agentBridge = std::make_unique<AgentBridgeClient>();
@@ -3903,7 +3947,10 @@ void MainComponent::setupSubViews()
         if (arrangeView != nullptr)
             arrangeView->highlightTargetForAgent(target);
     };
-    composerView->onUndoPassRequested = [this] { session.getEdit().getUndoManager().undo(); };
+    composerView->onUndoPassRequested = [this] {
+        if (session.getProjectController().undo())
+            refreshAfterCommand();
+    };
     composerView->onToggleAbRequested = [this] {
         CommandService service(session);
         const auto result = service.execute("snapshot.toggleAb", juce::var(new juce::DynamicObject()), "user");
@@ -4341,6 +4388,7 @@ void MainComponent::showLibraryRowMenu(int rowIndex)
 
 void MainComponent::setLibraryViewForTest(const juce::String& view)
 {
+    ensureLibraryRowsLoaded();
     if (librarySf2BrowserActive)
         closeLibrarySf2Browser();
 
@@ -4374,6 +4422,7 @@ juce::String MainComponent::getLibraryViewForTest() const
 
 void MainComponent::selectLibraryRowForTest(int rowIndex)
 {
+    ensureLibraryRowsLoaded();
     if (rowIndex < 0 || rowIndex >= static_cast<int>(libraryRows.size()))
         return;
 
@@ -4384,6 +4433,7 @@ void MainComponent::selectLibraryRowForTest(int rowIndex)
 
 bool MainComponent::applyLibrarySelectionForTest()
 {
+    ensureLibraryRowsLoaded();
     if (selectedPatchIndex < 0 || selectedPatchIndex >= static_cast<int>(libraryRows.size()))
         return false;
 
@@ -4411,8 +4461,15 @@ juce::File MainComponent::getContentRoot() const
     return primary;
 }
 
+void MainComponent::ensureLibraryRowsLoaded()
+{
+    if (!libraryRowsLoaded)
+        rebuildLibraryRows();
+}
+
 void MainComponent::rebuildLibraryRows()
 {
+    libraryRowsLoaded = true;
     libraryRows.clear();
 
     const auto& catalog = getLibraryPatchCatalog();
@@ -5336,11 +5393,13 @@ void MainComponent::updateLibraryHover(juce::Point<int> position)
 
 int MainComponent::getVisibleLibraryRowCountForTest() const noexcept
 {
+    const_cast<MainComponent*>(this)->ensureLibraryRowsLoaded();
     return static_cast<int>(visibleLibraryPatches.size());
 }
 
 void MainComponent::setLibraryCategoryFilterForTest(const juce::String& category)
 {
+    ensureLibraryRowsLoaded();
     libraryCategory = category;
     int itemId = 1;
 
@@ -5356,6 +5415,7 @@ void MainComponent::setLibraryCategoryFilterForTest(const juce::String& category
 
 bool MainComponent::previewLibraryRowForTest(int rowIndex)
 {
+    ensureLibraryRowsLoaded();
     if (rowIndex < 0 || rowIndex >= static_cast<int>(libraryRows.size()))
         return false;
 
@@ -5373,6 +5433,7 @@ juce::String MainComponent::getLcdCaptionForTest(const juce::String& fieldId)
 
 bool MainComponent::handleLibraryListKeyForTest(const juce::KeyPress& key)
 {
+    ensureLibraryRowsLoaded();
     return handleLibraryListKey(key);
 }
 
@@ -6130,38 +6191,62 @@ void MainComponent::saveProjectThen(std::function<void()> onSuccess)
     });
 }
 
+void MainComponent::waitForPendingSaveForTest()
+{
+    session.getSessionSafety().waitForAutosaveWrite();
+    if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+        mm->runDispatchLoopUntil(50);
+}
+
 void MainComponent::performSaveToFile(const juce::File& target, bool markSaved, std::function<void()> onSuccess)
 {
-    auto& controller = session.getProjectController();
+    const ScopedMessageTask task("save project");
     auto& safety = session.getSessionSafety();
 
     const bool isPlainEdit = !target.isDirectory() && target.hasFileExtension("tracktionedit");
-    const bool ok = isPlainEdit ? controller.writeEditFile(target, markSaved)
-                                : controller.writeProjectBundle(target, markSaved);
-
-    if (!ok) {
-        showSaveFailure(target);
-        return;
-    }
-
-    // Save As: remove the previous project's recovery copy before switching. Otherwise opening
-    // the old project would offer to recover a state that has already been saved elsewhere.
     const auto previousProject = safety.getProjectFile();
+    const auto settingsFile = ui_settings::file();
 
-    if (markSaved && previousProject != target)
-        SessionSafety::deleteAutosaveForProject(previousProject);
+    auto postWriteTask = [target, previousProject, settingsFile, markSaved]() {
+        if (markSaved) {
+            if (previousProject != target)
+                SessionSafety::deleteAutosaveForProject(previousProject);
 
-    safety.setProjectFile(target);
-    recent_projects::add(ui_settings::file(), target);
+            SessionSafety::deleteAutosaveForProject(target);
+            const auto untitled = SessionSafety::getAutosaveFileForProject({});
+            if (untitled != juce::File{} && untitled != SessionSafety::getAutosaveFileForProject(target))
+                SessionSafety::deleteAutosaveForProject({});
+        }
+        recent_projects::add(settingsFile, target);
+    };
 
-    if (markSaved)
-        safety.markSaved();
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto onComplete = [safeThis, target, markSaved, onSuccess = std::move(onSuccess)](bool ok) mutable {
+        if (safeThis == nullptr)
+            return;
 
-    updateWindowTitle();
-    repaint();
+        if (!ok) {
+            safeThis->showSaveFailure(target);
+            return;
+        }
 
-    if (onSuccess)
-        onSuccess();
+        auto& s = safeThis->session.getSessionSafety();
+        if (markSaved)
+            s.markCleanAfterAsyncSave(target);
+        else
+            s.setProjectFile(target);
+
+        safeThis->updateWindowTitle();
+        safeThis->repaint();
+
+        if (onSuccess)
+            onSuccess();
+    };
+
+    if (!safety.requestManualSave(target, isPlainEdit, markSaved,
+                                  std::move(postWriteTask), std::move(onComplete))) {
+        showSaveFailure(target);
+    }
 }
 
 void MainComponent::showSaveFailure(const juce::File& target)
@@ -6230,8 +6315,10 @@ void MainComponent::newProject()
             return;
 
         // Stop freezes, exports and render jobs before the tracks they read are deleted.
+        safeThis->inDocumentRefresh = true;
         safeThis->session.cancelAllBackgroundWork();
         safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
+        safeThis->inDocumentRefresh = false;
         safeThis->session.getSessionSafety().setProjectFile({});
         safeThis->session.getSessionSafety().markClean();
         safeThis->controlBarConfig = ControlBarModel::StateStore::readUserDefault();
@@ -6270,8 +6357,11 @@ void MainComponent::chooseAndOpenProject()
 
 void MainComponent::openProjectFile(const juce::File& target)
 {
+    const ScopedMessageTask task("open project");
     if (auto loaded = session.getProjectController().loadProjectBundle(target)) {
+        inDocumentRefresh = true;
         session.replaceEdit(std::move(loaded));
+        inDocumentRefresh = false;
         session.getSessionSafety().setProjectFile(target);
         session.getSessionSafety().markClean();
         recent_projects::add(ui_settings::file(), target);
@@ -6518,6 +6608,14 @@ void MainComponent::globalFocusChanged(juce::Component* focusedComponent)
 
 void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
 {
+    const ScopedMessageTask task("refresh views");
+    struct Guard {
+        bool& flag;
+        bool prev = false;
+        explicit Guard(bool& f) : flag(f), prev(f) { flag = true; }
+        ~Guard() { flag = prev; }
+    } guard(inRefreshAfterCommand);
+
     inlineEqOverlayView.reset();
     builtInPluginWindow.reset();
     tunerWindow.reset();
@@ -6543,6 +6641,8 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
         selectTrack(0);
 
     syncFromSession();
+    if (libraryRowsLoaded)
+        updateLibraryViewForSelection();
 }
 
 void MainComponent::updateWindowTitle()
@@ -6745,6 +6845,7 @@ void MainComponent::updatePaneButtonStates()
 
 void MainComponent::syncFromSession()
 {
+    const ScopedMessageTask task("sync session");
     const bool playing = session.isPlaying();
     const bool recording = session.isRecording();
     const bool cycling = session.isCycleEnabled();
@@ -6820,6 +6921,19 @@ void MainComponent::onSessionMutated()
     repaint(controlBarBounds);
     if (arrangeView != nullptr)
         arrangeView->repaint();
+
+    // X2-19: coalesce a structural UI refresh after agent/loopback mutations unless we are
+    // already inside refreshAfterCommand or document replacement.
+    if (!inRefreshAfterCommand && !inDocumentRefresh && !pendingExternalRefresh) {
+        pendingExternalRefresh = true;
+        juce::MessageManager::callAsync([safeThis = juce::Component::SafePointer<MainComponent>(this)] {
+            if (safeThis == nullptr)
+                return;
+            safeThis->pendingExternalRefresh = false;
+            if (!safeThis->inRefreshAfterCommand && !safeThis->inDocumentRefresh)
+                safeThis->refreshAfterCommand();
+        });
+    }
 }
 
 void MainComponent::onUiHighlightChanged()
@@ -6869,9 +6983,13 @@ void MainComponent::onEditReplaced(te::Edit&)
     if (regionInspector != nullptr)
         regionInspector->clearClips();
 
-    syncFromSession();
-    // A loaded project may sit on a MIDI or audio track, so the open Library follows it.
-    updateLibraryViewForSelection();
+    // X2-03: when called from openProjectFile/newProject, refreshViewsAfterDocumentChange runs
+    // syncFromSession and updateLibraryViewForSelection once after all views hold the new Edit.
+    if (!inDocumentRefresh) {
+        syncFromSession();
+        if (libraryRowsLoaded)
+            updateLibraryViewForSelection();
+    }
     showLegacyLowLatencyNotice();
 }
 
@@ -6911,8 +7029,10 @@ void MainComponent::toggleLibraryPane()
     showLibrary = !showLibrary;
 
     // Link to Selection applies as the browser opens, not only on the next track click.
-    if (showLibrary)
+    if (showLibrary) {
+        ensureLibraryRowsLoaded();
         updateLibraryViewForSelection();
+    }
 
     updatePaneButtonStates();
     resized();
@@ -9409,7 +9529,7 @@ void MainComponent::timerCallback(){
     const auto nowMs = juce::Time::currentTimeMillis();
     if (nowMs - lastSafetyTickMs >= 1000) {
         lastSafetyTickMs = nowMs;
-        session.getSessionSafety().runAutosave(nowMs);
+        session.getSessionSafety().requestAutosave(nowMs);
         updateWindowTitle();
         updateAgentPill();
         updateSnapshotPill();
@@ -10216,6 +10336,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         if (arrangeView != nullptr)
             arrangeView->refreshFromEdit();
     } else if (mode == "library-v2") {
+        ensureLibraryRowsLoaded();
         showLibrary = true;
         showInspector = true;
         showBottomPane = false;

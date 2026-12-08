@@ -360,9 +360,15 @@ void LoopbackServer::stop()
     boundPort.store(0, std::memory_order_release);
 }
 
+int LoopbackServer::getSseClientCount() const
+{
+    const juce::ScopedLock lock(clientLock);
+    return static_cast<int>(sseClients.size());
+}
+
 void LoopbackServer::run()
 {
-    auto lastSnapshotRequestMs = juce::Time::getMillisecondCounter();
+    lastSnapshotRequestMs.store(juce::Time::getMillisecondCounter(), std::memory_order_release);
 
     while (! threadShouldExit())
     {
@@ -379,15 +385,15 @@ void LoopbackServer::run()
             }
         }
 
-        // The transport is only read on the message thread. This loop asks for at
-        // most one refresh at a time, and the refresh checks liveness before it
-        // touches this server, so a refresh queued before stop() stays inert.
+        // E3-06: skip 50 ms message-thread polling when no SSE client is connected.
         const auto now = juce::Time::getMillisecondCounter();
+        const auto prevSnapshotMs = lastSnapshotRequestMs.load(std::memory_order_acquire);
 
-        if (now - lastSnapshotRequestMs >= kSnapshotIntervalMs
+        if (getSseClientCount() > 0
+            && (prevSnapshotMs == 0 || now - prevSnapshotMs >= kSnapshotIntervalMs)
             && ! snapshotRefreshPending.exchange(true, std::memory_order_acq_rel))
         {
-            lastSnapshotRequestMs = now;
+            lastSnapshotRequestMs.store(now, std::memory_order_release);
             auto alive = ownerAlive;
 
             juce::MessageManager::callAsync([this, alive] {
@@ -958,6 +964,7 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
             const juce::ScopedLock lock(clientLock);
             sseClients.push_back(std::make_shared<SseClient>(connection));
         }
+        lastSnapshotRequestMs.store(0, std::memory_order_release);
         return;
     }
 
@@ -1098,7 +1105,7 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
 
             outcome->result = commandService->execute(op, args, requestId, expectedRevision,
                                                       dryRun, confirmed);
-            cachedUndoDepth.store(session.getEdit().getUndoManager().getUndoDescriptions().size(),
+            cachedUndoDepth.store(session.getSessionSafety().getCachedUndoTransactionCount(),
                                   std::memory_order_relaxed);
         };
 
@@ -1167,7 +1174,7 @@ void LoopbackServer::captureSnapshot()
 {
     cachedPlaying.store(session.isPlaying(), std::memory_order_release);
     cachedRecording.store(session.isRecording(), std::memory_order_release);
-    cachedUndoDepth.store(session.getEdit().getUndoManager().getUndoDescriptions().size(),
+    cachedUndoDepth.store(session.getSessionSafety().getCachedUndoTransactionCount(),
                           std::memory_order_relaxed);
 
     const auto projectFile = session.getSessionSafety().getProjectFile();

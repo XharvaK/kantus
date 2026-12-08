@@ -2343,6 +2343,7 @@ void testNodeMemorySharingHostedNull(const CheckFn& check)
                 setup(session);
                 pumpMessages();
                 session.getEdit().dispatchPendingUpdatesSynchronously();
+                const int savedThreads = session.getAudioThreadCountSetting();
                 session.setAudioThreadCount(tc);
 
                 auto& target = (pass == 0) ? outOff : outOn;
@@ -2377,6 +2378,7 @@ void testNodeMemorySharingHostedNull(const CheckFn& check)
                     }
                     session.stopHostedAudio();
                 }
+                session.setAudioThreadCount(savedThreads);
             }
 
             double sumSq = 0.0;

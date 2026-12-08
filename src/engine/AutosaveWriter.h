@@ -2,7 +2,10 @@
 
 #include <juce_core/juce_core.h>
 
+#include <deque>
+#include <functional>
 #include <memory>
+#include <vector>
 
 namespace kantus {
 
@@ -22,6 +25,22 @@ class AutosaveWriter final : private juce::Thread {
 public:
     static constexpr int kDefaultWaitTimeoutMs = 5000;
 
+    struct AssetCopy {
+        juce::File source;
+        juce::File destination;
+        bool skipIfSameSizeAndNewer = true;
+    };
+
+    struct SaveJob {
+        juce::File stateFile;
+        juce::File ensureAudioDir;
+        std::unique_ptr<juce::XmlElement> snapshot;
+        std::vector<AssetCopy> assets;
+        std::function<void()> postWriteWorkerTask;
+        std::function<void(bool)> completionCallback;
+        bool isManual = false;
+    };
+
     struct Result {
         juce::File file;
         bool ok = false;
@@ -30,9 +49,12 @@ public:
     AutosaveWriter();
     ~AutosaveWriter() override;
 
-    /** Queues a snapshot for targetFile. Returns false for an empty target or a null
-        snapshot, and once the writer is shutting down. */
+    /** Queues an autosave snapshot for targetFile (coalesced in a single slot). */
     bool requestSave(const juce::File& targetFile, std::unique_ptr<juce::XmlElement> snapshot);
+
+    /** Queues a structured save job (autosave coalesced, or manual FIFO) including off-thread
+        directory creation, asset copies, atomic XML flush, and optional post-write tasks. */
+    bool requestJob(SaveJob job);
 
     /** True while a write runs or a request waits. */
     bool isBusy() const;
@@ -52,11 +74,17 @@ private:
 
     struct Job {
         juce::File file;
+        juce::File ensureAudioDir;
         std::unique_ptr<juce::XmlElement> snapshot;
+        std::vector<AssetCopy> assets;
+        std::function<void()> postWriteWorkerTask;
+        std::function<void(bool)> completionCallback;
+        bool isManual = false;
         bool hasJob = false;
     };
 
     mutable juce::CriticalSection queueLock;
+    std::deque<Job> manualQueue;
     Job waiting;
     bool writing = false;
     bool stopping = false;

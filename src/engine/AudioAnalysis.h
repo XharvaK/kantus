@@ -5,10 +5,16 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <array>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
+
+namespace juce {
+template <typename SampleType>
+class AudioBuffer;
+}
 
 namespace kantus::analysis {
 
@@ -115,7 +121,8 @@ MeasurementReport measureEdit(tracktion::Edit& edit,
                               std::optional<tracktion::TimeRange> range,
                               bool includeTracks = true,
                               const std::function<void(float)>& progress = {},
-                              const juce::StringArray* trackIds = nullptr);
+                              const juce::StringArray* trackIds = nullptr,
+                              const std::atomic<bool>* cancelFlag = nullptr);
 
 /** Offline render of an explicit track set to a WAV. Shared by evidence and masking. */
 bool renderRangeToWav(tracktion::Edit& edit,
@@ -151,6 +158,17 @@ std::vector<CheckResult> evaluate(const MeasurementReport& report,
 
 /** The ids and descriptions of every check this build can run. */
 std::vector<std::pair<juce::String, juce::String>> listChecks();
+
+/** Offline-renders the chosen tracks directly to a callback in memory (`E1-05`, `A-05`),
+    without writing intermediate WAV files to disk. */
+bool renderRangeToCallback(tracktion::Edit& edit,
+                           const juce::Array<tracktion::Track*>& tracks,
+                           bool useMasterPlugins,
+                           tracktion::TimeRange range,
+                           const std::function<void(const juce::AudioBuffer<float>&, int numSamples)>& onBlock,
+                           double sampleRate = 48000.0,
+                           int blockSize = 512,
+                           const std::atomic<bool>* cancelFlag = nullptr);
 
 /** Human-readable report used by `--measure` and the master strip. */
 juce::String formatChecksAsJsonLines(const std::vector<CheckResult>& results);

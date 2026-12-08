@@ -179,10 +179,12 @@ public:
     /** Builds a fresh shortcut sheet and returns how many command rows it lists. */
     int getShortcutSheetRowCountForTest();
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
-    /** Test hook: runs the Save As path to a known file. */
+    /** Test hook: runs the Save As path to a known file and waits for background completion. */
+    void waitForPendingSaveForTest();
     void saveToFileForTest(const juce::File& target, bool markSaved)
     {
         performSaveToFile(target, markSaved, nullptr);
+        waitForPendingSaveForTest();
     }
     juce::Slider& getMasterVolumeSliderForTest() noexcept { return masterVolumeSlider; }
     /** Replaces the text of an open LCD editor, as if the user had typed it. */
@@ -381,6 +383,7 @@ private:
     void updateSnapshotPill();
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
+    void ensureLibraryRowsLoaded();
     void rebuildLibraryRows();
     bool applyLibraryRow(const LibraryRow& row);
     bool loadLibraryRowOnNewTrack(int rowIndex);
@@ -621,6 +624,10 @@ private:
     juce::Array<te::EditItemID> lastRegionInspectorClipIds;
     juce::int64 lastSafetyTickMs = 0;
     juce::int64 lastRegionPollMs = 0;
+    bool inDocumentRefresh = false;
+    bool inRefreshAfterCommand = false;
+    bool pendingExternalRefresh = false;
+    bool libraryRowsLoaded = false;
     bool quitPromptActive = false;
     bool recoveryPromptActive = false;
     bool headlessDialogMode = false;

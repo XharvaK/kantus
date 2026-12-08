@@ -3036,22 +3036,41 @@ struct LowLatencyRenderScope final {
 
 CommandResult handleAnalysisMeasureEdit(CommandService& service, const juce::var& args)
 {
-    auto& edit = service.getSession().getEdit();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
     const auto range = analysisRangeFromArgs(edit, args);
     const bool includeTracks = ! hasArg(args, "includeTracks")
                                || static_cast<bool>(argValue(args, "includeTracks"));
-    RenderClaimScope renderClaim(service.getSession());
+    const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
+
+    auto runMeasure = [&session, &edit, range, includeTracks]() -> CommandResult {
+        const LowLatencyRenderScope renderScope(session.getPluginHostManager(), edit);
+        const auto report = analysis::measureEdit(edit, range, includeTracks);
+
+        CommandResult result;
+        result.status = "applied";
+        result.readback = report.toVar();
+        return result;
+    };
+
+    if (async) {
+        return service.startBackgroundJob(
+            "analysis.measureEdit", "measureEdit", true,
+            [&edit, range, includeTracks]() -> CommandResult {
+                const auto report = analysis::measureEdit(edit, range, includeTracks);
+                CommandResult result;
+                result.status = "applied";
+                result.readback = report.toVar();
+                return result;
+            });
+    }
+
+    RenderClaimScope renderClaim(session);
 
     if (! renderClaim.isHeld())
         return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
 
-    const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
-    const auto report = analysis::measureEdit(edit, range, includeTracks);
-
-    CommandResult result;
-    result.status = "applied";
-    result.readback = report.toVar();
-    return result;
+    return runMeasure();
 }
 
 CommandResult handleAnalysisEvaluate(CommandService& service, const juce::var& args)
@@ -3173,27 +3192,8 @@ CommandResult handleAnalysisLintScore(CommandService& service, const juce::var& 
     return result;
 }
 
-CommandResult handleAnalysisMasking(CommandService& service, const juce::var& args)
+CommandResult buildMaskingResult(const analysis::MeasurementReport& report)
 {
-    auto& edit = service.getSession().getEdit();
-    RenderClaimScope renderClaim(service.getSession());
-
-    if (! renderClaim.isHeld())
-        return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
-
-    const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
-
-    // Optional focus: only compare the requested tracks, so a busy session does
-    // not bury the pair an agent asked about under unrelated overlap.
-    juce::StringArray wanted;
-
-    if (auto* trackIds = argValue(args, "trackIds").getArray())
-        for (const auto& trackId : *trackIds)
-            wanted.add(trackId.toString());
-
-    auto report = analysis::measureEdit(edit, analysisRangeFromArgs(edit, args), true, {},
-                                        wanted.isEmpty() ? nullptr : &wanted);
-
     if (report.tracks.size() < 2) {
         CommandResult result;
         result.status = "applied";
@@ -3236,8 +3236,6 @@ CommandResult handleAnalysisMasking(CommandService& service, const juce::var& ar
             double denominator = 0.0;
             bool lowA = false;
             bool lowB = false;
-            double hottestA = -200.0;
-            double hottestB = -200.0;
 
             for (std::size_t band = 0; band < bands.size(); ++band) {
                 const double aDb = report.tracks[i].metrics.spectrumDb[band];
@@ -3253,9 +3251,6 @@ CommandResult handleAnalysisMasking(CommandService& service, const juce::var& ar
                     lowB = true;
 
                 if (std::min(aDb, bDb) > -58.0 && std::abs(aDb - bDb) < 12.0) {
-                    hottestA = std::max(hottestA, aDb);
-                    hottestB = std::max(hottestB, bDb);
-
                     auto* bandObject = new juce::DynamicObject();
                     bandObject->setProperty("centreHz", bands[band]);
                     bandObject->setProperty("aDb", aDb);
@@ -3324,6 +3319,42 @@ CommandResult handleAnalysisMasking(CommandService& service, const juce::var& ar
     return result;
 }
 
+CommandResult handleAnalysisMasking(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto range = analysisRangeFromArgs(edit, args);
+    const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
+
+    // Optional focus: only compare the requested tracks, so a busy session does
+    // not bury the pair an agent asked about under unrelated overlap.
+    juce::StringArray wanted;
+
+    if (auto* trackIds = argValue(args, "trackIds").getArray())
+        for (const auto& trackId : *trackIds)
+            wanted.add(trackId.toString());
+
+    if (async) {
+        return service.startBackgroundJob(
+            "analysis.masking", "masking", true,
+            [&edit, range, wanted]() -> CommandResult {
+                const auto report = analysis::measureEdit(edit, range, true, {},
+                                                          wanted.isEmpty() ? nullptr : &wanted);
+                return buildMaskingResult(report);
+            });
+    }
+
+    RenderClaimScope renderClaim(session);
+
+    if (! renderClaim.isHeld())
+        return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
+    const LowLatencyRenderScope renderScope(session.getPluginHostManager(), edit);
+    const auto report = analysis::measureEdit(edit, range, true, {},
+                                              wanted.isEmpty() ? nullptr : &wanted);
+    return buildMaskingResult(report);
+}
+
 CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -3381,12 +3412,34 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
     if (hasArg(args, "compareTo") && argValue(args, "compareTo").toString().isNotEmpty())
         options.compareMetrics = juce::File(argValue(args, "compareTo").toString());
 
-    RenderClaimScope renderClaim(service.getSession());
+    const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
+    auto& session = service.getSession();
+
+    if (async) {
+        return service.startBackgroundJob(
+            "analysis.renderEvidence", options.outputFolder.getFullPathName(), true,
+            [&edit, options]() -> CommandResult {
+                const auto evidence = renderEvidence(edit, options);
+                auto readback = evidence.toVar();
+                if (! evidence.ok) {
+                    auto result = rejectedResult("rejected.no_op", evidence.error);
+                    result.readback = readback;
+                    return result;
+                }
+                CommandResult result;
+                result.status = "applied_verified";
+                result.applied.add(appliedEntry("analysis.renderEvidence"));
+                result.readback = readback;
+                return result;
+            });
+    }
+
+    RenderClaimScope renderClaim(session);
 
     if (! renderClaim.isHeld())
         return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
 
-    const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
+    const LowLatencyRenderScope renderScope(session.getPluginHostManager(), edit);
     const auto evidence = renderEvidence(edit, options);
     auto readback = evidence.toVar();
 
@@ -6172,6 +6225,7 @@ PatchLibrary& commandPatchLibrary()
 
 CommandResult handleLibraryListPatches(CommandService& service, const juce::var& args)
 {
+    juce::ignoreUnused(service);
     const auto category = argValue(args, "category").toString();
     const auto query = argValue(args, "query").toString();
     const auto trackType = argValue(args, "trackType").toString();
@@ -6703,6 +6757,7 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         juce::String error;
         juce::String finalPath;
         juce::Array<juce::var> files;
+        juce::var resultReadback;
         std::thread thread;
         // Lets cancelAndJoinAll wake a worker that waits on the message thread.
         std::optional<te::ScopedThreadExitStatusEnabler> exitStatus;
@@ -7385,7 +7440,8 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                       { "startBeat", numberSchema(0.0) },
                                       { "end", positionUnionSchema() },
                                       { "endBeat", numberSchema(0.0) },
-                                      { "includeTracks", booleanSchema() }
+                                      { "includeTracks", booleanSchema() },
+                                      { "async", booleanSchema() }
                                   }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -7430,7 +7486,8 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                       { "startBeat", numberSchema(0.0) },
                                       { "end", positionUnionSchema() },
                                       { "endBeat", numberSchema(0.0) },
-                                      { "trackIds", arraySchema(stringSchema(1)) }
+                                      { "trackIds", arraySchema(stringSchema(1)) },
+                                      { "async", booleanSchema() }
                                   }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -7448,7 +7505,8 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                       { "includeSpectrogram", booleanSchema() },
                                       { "includeWaveform", booleanSchema() },
                                       { "includeAudition", booleanSchema() },
-                                      { "compareTo", stringSchema(1) }
+                                      { "compareTo", stringSchema(1) },
+                                      { "async", booleanSchema() }
                                   }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -9097,10 +9155,114 @@ CommandResult CommandService::getRenderStatusCommand(const juce::var& args)
     {
         setProp(readback, "finalPath", job->finalPath);
         setProp(readback, "files", juce::var(job->files));
+        if (! job->resultReadback.isVoid())
+            setProp(readback, "result", job->resultReadback);
     }
 
     CommandResult result;
     result.status = "runtime";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult CommandService::startBackgroundJob(const juce::String& opName,
+                                                 const juce::String& pathLabel,
+                                                 bool claimRender,
+                                                 std::function<CommandResult()> work)
+{
+    if (claimRender && ! session.tryClaimRender())
+        return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
+    if (claimRender)
+        session.getPluginHostManager().suspendLowLatencyBypass(session.getEdit());
+
+    std::shared_ptr<Impl::RenderJob> job;
+    juce::String jobId;
+
+    {
+        const juce::ScopedLock lockGuard(impl->lock);
+        jobId = "job-" + juce::String(impl->nextJobNumber++);
+        job = std::make_shared<Impl::RenderJob>();
+        job->id = jobId;
+        job->path = pathLabel;
+        job->holdsRenderClaim = claimRender;
+        impl->jobs[jobId] = job;
+    }
+
+    auto* sessionPointer = &session;
+    auto startGate = std::make_shared<juce::WaitableEvent>();
+
+    try
+    {
+        job->thread = std::thread([job, startGate, sessionPointer, claimRender, work = std::move(work)]() {
+            startGate->wait();
+
+            CommandResult outcome;
+            try
+            {
+                outcome = work();
+            }
+            catch (const std::exception& exception)
+            {
+                outcome = rejectedResult("rejected.runtime", exception.what());
+            }
+            catch (...)
+            {
+                outcome = rejectedResult("rejected.runtime", "Background job failed.");
+            }
+
+            job->success = (outcome.status == "applied" || outcome.status == "applied_verified" || outcome.status == "runtime");
+            job->error = outcome.errorMessage;
+            job->resultReadback = outcome.readback;
+            if (job->success)
+                job->progress.store(1.0f, std::memory_order_relaxed);
+
+            job->running.store(false, std::memory_order_release);
+
+            if (job->holdsRenderClaim) {
+                if (claimRender)
+                    juce::MessageManager::callAsync([sessionPointer]() {
+                        sessionPointer->getPluginHostManager().resumeLowLatencyBypass();
+                    });
+                sessionPointer->releaseRenderClaim();
+                job->holdsRenderClaim = false;
+            }
+        });
+
+        job->exitStatus.emplace(job->thread.get_id());
+        startGate->signal();
+    }
+    catch (const std::exception& exception)
+    {
+        job->running.store(false, std::memory_order_release);
+
+        if (job->holdsRenderClaim) {
+            if (claimRender)
+                session.getPluginHostManager().resumeLowLatencyBypass();
+            session.releaseRenderClaim();
+            job->holdsRenderClaim = false;
+        }
+
+        {
+            const juce::ScopedLock lockGuard(impl->lock);
+            impl->jobs.erase(jobId);
+        }
+
+        return rejectedResult("rejected.busy",
+                              juce::String("Could not start the background job: ") + exception.what());
+    }
+
+    auto entry = appliedEntry(opName);
+    setProp(entry, "jobId", jobId);
+
+    auto readback = makeObject();
+    setProp(readback, "jobId", jobId);
+    setProp(readback, "state", "running");
+    setProp(readback, "progress", 0.0);
+
+    CommandResult result;
+    result.status = "applied";
+    result.applied.add(entry);
     result.readback = readback;
     return result;
 }

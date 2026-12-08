@@ -74,6 +74,9 @@ public:
     bool loadSampleFile(const juce::File& file);
     void clearSample();
 
+    /** Test-only: waits for any asynchronous constructor sample load to finish publishing. */
+    void waitForPendingLoadForTest(int timeoutMs = 5000);
+
     /** Resolves the stored sample path. Absolute paths are returned as they are; a
         relative path (written by a project bundle save) is resolved against the folder
         of the Edit's file. Returns an empty File when a relative path has no Edit file. */
@@ -196,6 +199,8 @@ private:
     /** storedText, when not empty, is the path text to keep (a relative bundle path); otherwise the absolute path is stored. */
     bool loadSampleInternal(const juce::File& file, const juce::String& savedSlices,
                             const juce::String& storedText = {});
+    void startAsyncSampleLoad(const juce::File& file, const juce::String& savedSlices,
+                              const juce::String& storedText);
     bool markSampleMissing(const juce::File& file, const juce::String& storedText = {});
 
     std::shared_ptr<SampleSnapshot> makeSingleSliceSnapshot(std::shared_ptr<SampleBuffer> buffer) const;
@@ -286,6 +291,13 @@ private:
     std::shared_ptr<SampleSnapshot> ownedSnapshot;
     std::vector<std::shared_ptr<SampleSnapshot>> retiredSnapshots;
     std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
+    struct AsyncLoadState {
+        std::atomic<bool> alive { true };
+        std::atomic<std::uint32_t> requestId { 0 };
+        std::atomic<bool> loading { false };
+        juce::WaitableEvent done { true };
+    };
+    std::shared_ptr<AsyncLoadState> asyncLoadState { std::make_shared<AsyncLoadState>() };
 
     //==============================================================================
     // Audio-thread state

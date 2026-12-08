@@ -141,6 +141,13 @@ public:
     void recordAgentCommand(const juce::String& historyBefore);
     bool isNewestUndoStepAgents() const;
 
+    /** Runs an analysis/work function on a tracked background job (`E1-05`, `A-06`), returning
+        a `{ jobId, state: "running" }` readback whose final result is reported via `render.status`. */
+    CommandResult startBackgroundJob(const juce::String& opName,
+                                     const juce::String& pathLabel,
+                                     bool claimRender,
+                                     std::function<CommandResult()> work);
+
     /** The session this service drives. Handlers use it; callers normally do not. */
     AudioSession& getSession() const noexcept { return session; }
 

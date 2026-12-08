@@ -403,7 +403,7 @@ void KantusSynthEditorView::rebuildSoundCatalog()
     }
 
     // Instrument .kpatch entries
-    PatchLibrary patchLib;
+    PatchLibrary& patchLib = PatchLibrary::shared();
     patchLib.refresh();
     for (const auto* info : patchLib.listPatches({}, {}, "instrument")) {
         if (info == nullptr)

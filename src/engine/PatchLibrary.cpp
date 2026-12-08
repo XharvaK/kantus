@@ -693,10 +693,33 @@ juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patc
 
 /** Combined directory stamp of the factory and user patch roots. Adding, removing or
     renaming a .kpatch moves it. */
+juce::int64 shallowDirectoryStamp(const juce::File& root)
+{
+    if (root == juce::File{} || ! root.isDirectory())
+        return 0;
+
+    std::uint64_t hash = 14695981039346656037ull;
+    auto mix = [&hash](std::uint64_t v) {
+        hash ^= v;
+        hash *= 1099511628211ull;
+    };
+
+    mix(static_cast<std::uint64_t>(root.getLastModificationTime().toMilliseconds()));
+    for (const auto& entry : juce::RangedDirectoryIterator(root, false, "*", juce::File::findDirectories)) {
+        const auto dir = entry.getFile();
+        const auto name = dir.getFileName();
+        for (int i = 0; i < name.length(); ++i)
+            mix(static_cast<std::uint64_t>(name[i]));
+        mix(static_cast<std::uint64_t>(dir.getLastModificationTime().toMilliseconds()));
+    }
+    return static_cast<juce::int64>(hash & 0x7fffffffffffffffull);
+}
+
 juce::int64 patchesDirectoryStamp()
 {
-    const auto factory = LibraryManifest::directoryStamp (PatchLibrary::locatePatchesRoot());
-    const auto user = LibraryManifest::directoryStamp (PatchLibrary::userPatchesRoot());
+    // E3-09: stat root + immediate category folders rather than full recursive folder enumeration.
+    const auto factory = shallowDirectoryStamp (PatchLibrary::locatePatchesRoot());
+    const auto user = shallowDirectoryStamp (PatchLibrary::userPatchesRoot());
     const auto mixed = static_cast<std::uint64_t> (factory)
                        ^ (static_cast<std::uint64_t> (user) * 1099511628211ull);
     return static_cast<juce::int64> (mixed & 0x7fffffffffffffffull);
@@ -934,7 +957,8 @@ ContentHealthReport PatchLibrary::scanContentHealth()
     report.rootStamp = contentHealthStamp();
     report.generatedAtMs = juce::Time::currentTimeMillis();
 
-    PatchLibrary library;
+    PatchLibrary& library = PatchLibrary::shared();
+    library.refresh();
 
     for (const auto& patch : library.allPatches())
     {
@@ -989,64 +1013,45 @@ ContentHealthReport PatchLibrary::scanContentHealth()
 
 juce::File PatchLibrary::locatePatchesRoot()
 {
-    constexpr int maxUpwardSteps = 8;
-
-    auto isUsable = [] (const juce::File& folder)
-    {
-        return folder.isDirectory();
-    };
-
-    juce::Array<juce::File> candidates;
-
-    auto addCandidate = [&candidates] (const juce::File& folder)
-    {
-        if (folder == juce::File())
-            return;
-
-        if (! candidates.contains (folder))
-            candidates.add (folder);
-    };
-
     const auto environmentRoot = juce::SystemStats::getEnvironmentVariable ("KANTUS_RESOURCES", {}).trim();
-
-    if (environmentRoot.isNotEmpty())
-    {
-        const juce::File resourcesFolder (environmentRoot);
-
-        addCandidate (resourcesFolder.getChildFile ("patches"));
-        addCandidate (resourcesFolder.getChildFile ("resources").getChildFile ("patches"));
-        addCandidate (resourcesFolder);
+    if (environmentRoot.isEmpty()) {
+        static const juce::File cachedRoot = []() -> juce::File {
+            constexpr int maxUpwardSteps = 8;
+            const auto executableFolder = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                                              .getParentDirectory();
+            juce::Array<juce::File> candidates;
+            auto add = [&candidates] (const juce::File& folder) {
+                if (folder != juce::File() && ! candidates.contains (folder))
+                    candidates.add (folder);
+            };
+            add (executableFolder.getChildFile ("resources").getChildFile ("patches"));
+            add (executableFolder.getChildFile ("patches"));
+            auto folder = executableFolder;
+            for (int step = 0; step < maxUpwardSteps; ++step) {
+                auto parent = folder.getParentDirectory();
+                if (parent == folder)
+                    break;
+                add (parent.getChildFile ("resources").getChildFile ("patches"));
+                folder = parent;
+            }
+            add (juce::File::getCurrentWorkingDirectory().getChildFile ("resources").getChildFile ("patches"));
+            for (const auto& candidate : candidates)
+                if (candidate.isDirectory())
+                    return candidate;
+            return executableFolder.getChildFile ("resources").getChildFile ("patches");
+        }();
+        return cachedRoot;
     }
 
-    const auto executableFolder = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
-                                      .getParentDirectory();
-
-    addCandidate (executableFolder.getChildFile ("resources").getChildFile ("patches"));
-    addCandidate (executableFolder.getChildFile ("patches"));
-
-    auto folder = executableFolder;
-
-    for (int step = 0; step < maxUpwardSteps; ++step)
-    {
-        auto parent = folder.getParentDirectory();
-
-        if (parent == folder)
-            break;
-
-        addCandidate (parent.getChildFile ("resources").getChildFile ("patches"));
-        folder = parent;
-    }
-
-    // Last resort for a build tree or a renamed executable: the working directory.
-    addCandidate (juce::File::getCurrentWorkingDirectory()
-                      .getChildFile ("resources")
-                      .getChildFile ("patches"));
-
-    for (const auto& candidate : candidates)
-        if (isUsable (candidate))
+    const juce::File resourcesFolder (environmentRoot);
+    for (const auto& candidate : { resourcesFolder.getChildFile ("patches"),
+                                   resourcesFolder.getChildFile ("resources").getChildFile ("patches"),
+                                   resourcesFolder }) {
+        if (candidate.isDirectory())
             return candidate;
+    }
 
-    return executableFolder.getChildFile ("resources").getChildFile ("patches");
+    return resourcesFolder.getChildFile ("patches");
 }
 
 juce::File PatchLibrary::resourcesRoot()
@@ -1202,20 +1207,28 @@ void PatchLibrary::reload()
     if (userRoot.isDirectory() && userRoot != root)
         userRoot.findChildFiles (files, juce::File::findFiles, true, "*.kpatch");
 
-    // Display order follows the numbered folder, then the file name.
-    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
-    {
-        const auto folderA = a.getParentDirectory().getFileName().toLowerCase();
-        const auto folderB = b.getParentDirectory().getFileName().toLowerCase();
-
-        if (folderA != folderB)
-            return folderA < folderB;
-
-        return a.getFileName().toLowerCase() < b.getFileName().toLowerCase();
+    // E3-08: precompute sort keys once per file instead of allocating per comparison.
+    struct SortEntry {
+        juce::String folderLower;
+        juce::String fileLower;
+        juce::File file;
+    };
+    std::vector<SortEntry> decorated;
+    decorated.reserve (static_cast<std::size_t> (files.size()));
+    for (const auto& file : files) {
+        decorated.push_back ({ file.getParentDirectory().getFileName().toLowerCase(),
+                               file.getFileName().toLowerCase(),
+                               file });
+    }
+    std::sort (decorated.begin(), decorated.end(), [] (const SortEntry& a, const SortEntry& b) {
+        if (a.folderLower != b.folderLower)
+            return a.folderLower < b.folderLower;
+        return a.fileLower < b.fileLower;
     });
 
-    for (const auto& file : files)
+    for (const auto& sorted : decorated)
     {
+        const auto& file = sorted.file;
         PatchInfo info;
         juce::String error;
 
@@ -1240,6 +1253,12 @@ void PatchLibrary::reload()
     patches = std::move (loaded);
     hasLoaded = true;
     loadedStamp = stamp;
+}
+
+PatchLibrary& PatchLibrary::shared()
+{
+    static PatchLibrary instance;
+    return instance;
 }
 
 void PatchLibrary::refresh()

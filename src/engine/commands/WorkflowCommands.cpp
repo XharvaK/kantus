@@ -456,37 +456,73 @@ CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
     const auto apply = hasArg(args, "apply")
                            ? argValue(args, "apply").toString().trim()
                            : juce::String("none");
+    const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
+
+    auto finishTempoResult = [clipId, apply, clip, &edit](const std::optional<SmartTempo::Analysis>& analysis) -> CommandResult {
+        if (! analysis.has_value())
+            return rejectedResult("rejected.analysis_failed",
+                                  "No stable tempo was found in the clip.");
+
+        juce::String error;
+
+        if (apply == "project" && ! SmartTempo::applyProjectTempo(edit, *analysis, &error))
+            return rejectedResult("rejected.tempo_failed",
+                                  error.isNotEmpty() ? error : juce::String("The tempo could not be applied."));
+
+        if (apply == "clip" && ! SmartTempo::conformClip(*clip, *analysis, &error))
+            return rejectedResult("rejected.conform_failed",
+                                  error.isNotEmpty() ? error : juce::String("The clip could not be conformed."));
+
+        auto entry = appliedEntry("kantus.tempo.analyze");
+        setProp(entry, "clipId", clipId);
+        setProp(entry, "bpm", analysis->bpm);
+        setProp(entry, "apply", apply);
+
+        auto readback = SmartTempo::toVar(*analysis);
+        setProp(readback, "clipId", clipId);
+        setProp(readback, "applied", apply);
+
+        CommandResult result;
+        result.status = "applied_verified";
+        result.applied.add(entry);
+        result.readback = readback;
+        return result;
+    };
+
+    if (async) {
+        return service.startBackgroundJob(
+            "kantus.tempo.analyze", clipId, false,
+            [clip, beatsPerBar, apply, clipId, &edit, finishTempoResult]() -> CommandResult {
+                const auto analysis = SmartTempo::analyseClip(*clip, beatsPerBar);
+                if (! analysis.has_value())
+                    return rejectedResult("rejected.analysis_failed",
+                                          "No stable tempo was found in the clip.");
+                if (apply == "none" || juce::MessageManager::getInstanceWithoutCreating() == nullptr)
+                    return finishTempoResult(analysis);
+
+                struct SharedApply {
+                    CommandResult outcome;
+                    juce::WaitableEvent done;
+                    std::atomic<bool> abandoned { false };
+                };
+                auto shared = std::make_shared<SharedApply>();
+                juce::MessageManager::callAsync([shared, finishTempoResult, analysis]() {
+                    if (! shared->abandoned.load(std::memory_order_acquire))
+                        shared->outcome = finishTempoResult(analysis);
+                    shared->done.signal();
+                });
+                while (! shared->done.wait(20)) {
+                    if (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit()) {
+                        shared->abandoned.store(true, std::memory_order_release);
+                        return rejectedResult("rejected.cancelled", "Cancelled.");
+                    }
+                }
+                return shared->outcome;
+            });
+    }
 
     const auto analysis = SmartTempo::analyseClip(*clip, beatsPerBar);
-
-    if (! analysis.has_value())
-        return rejectedResult("rejected.analysis_failed",
-                              "No stable tempo was found in the clip.");
-
-    juce::String error;
-
-    if (apply == "project" && ! SmartTempo::applyProjectTempo(edit, *analysis, &error))
-        return rejectedResult("rejected.tempo_failed",
-                              error.isNotEmpty() ? error : juce::String("The tempo could not be applied."));
-
-    if (apply == "clip" && ! SmartTempo::conformClip(*clip, *analysis, &error))
-        return rejectedResult("rejected.conform_failed",
-                              error.isNotEmpty() ? error : juce::String("The clip could not be conformed."));
-
-    auto entry = appliedEntry("kantus.tempo.analyze");
-    setProp(entry, "clipId", clipId);
-    setProp(entry, "bpm", analysis->bpm);
-    setProp(entry, "apply", apply);
-
-    auto readback = SmartTempo::toVar(*analysis);
-    setProp(readback, "clipId", clipId);
-    setProp(readback, "applied", apply);
-
-    CommandResult result;
-    result.status = "applied_verified";
-    result.applied.add(entry);
-    result.readback = readback;
-    return result;
+    return finishTempoResult(analysis);
 }
 
 } // namespace
@@ -589,7 +625,8 @@ void appendWorkflowSpecs(std::vector<CommandSpec>& list)
                      "document",
                      objectSchema({ { "clipId", stringSchema(1) },
                                     { "beatsPerBar", integerSchema(2, 12) },
-                                    { "apply", enumSchema("string", { "none", "project", "clip" }) } },
+                                    { "apply", enumSchema("string", { "none", "project", "clip" }) },
+                                    { "async", booleanSchema() } },
                                   { "clipId" }),
                      [](CommandService& service, const juce::var& args) {
                          return handleTempoAnalyze(service, args);

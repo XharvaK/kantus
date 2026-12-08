@@ -130,11 +130,11 @@ public:
         This is the value the track state exposes as bankLoading. */
     bool isBankLoading() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
     juce::String getPendingBankDisplayName() const;
-    float getSfzLoadProgress() const noexcept { return sfzLoadProgress.load(std::memory_order_acquire); }
+    float getSfzLoadProgress() const noexcept { return sfzAsyncState->progress.load(std::memory_order_acquire); }
     /** True when the last decode actually ran off the message thread. */
     bool getLastSfzDecodeRanOffMessageThread() const noexcept
     {
-        return sfzDecodeOffMessageThread.load(std::memory_order_acquire);
+        return sfzAsyncState->decodeOffMessageThread.load(std::memory_order_acquire);
     }
     void clearSfz();
     bool isSfzLoaded() const noexcept;
@@ -550,9 +550,15 @@ private:
     std::atomic<int> liveVoiceCount { 0 };
     std::atomic<int> lastNoteOnCandidates { 0 };
     std::atomic<bool> sfzLoadInProgress { false };
-    std::atomic<float> sfzLoadProgress { 0.0f };
-    std::atomic<bool> sfzDecodeOffMessageThread { false };
-    std::atomic<std::uint32_t> sfzLoadRequestId { 0 };
+    /** Shared state for detached async decode workers (`D-10`): workers touch only this block,
+        never `this`, so destroying or superseding never joins on the message thread. */
+    struct SfzAsyncState {
+        std::atomic<bool> alive { true };
+        std::atomic<std::uint32_t> requestId { 0 };
+        std::atomic<float> progress { 0.0f };
+        std::atomic<bool> decodeOffMessageThread { false };
+    };
+    std::shared_ptr<SfzAsyncState> sfzAsyncState { std::make_shared<SfzAsyncState>() };
     /** Plugin-level SFZ note offset (N6d), mirrored from sfzNoteOffsetValue for the audio thread. */
     std::atomic<int> sfzNoteOffsetSemitones { 0 };
     /** Linear form of sfzGainDbValue for the audio thread. */
@@ -566,8 +572,6 @@ private:
     juce::String lastSfzError;
     juce::String pendingBankDisplayName;
     bool sfzMissing = false;
-    std::thread sfzLoadThread;
-    std::shared_ptr<std::atomic<bool>> sfzAliveToken { std::make_shared<std::atomic<bool>>(true) };
 
     // Audio-thread synthesis state. The first kMaxVoices slots take notes; the rest are the fade spares.
     std::array<Voice, kMaxVoices + kFadeVoices> voices {};

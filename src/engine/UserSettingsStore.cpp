@@ -8,6 +8,12 @@ namespace kantus {
 
 namespace {
 
+std::mutex& settingsFileMutex()
+{
+    static std::mutex m;
+    return m;
+}
+
 constexpr const char* kRootTag = "KANTUS_SETTINGS";
 
 std::unique_ptr<juce::XmlElement> createEmptyRoot()
@@ -45,6 +51,7 @@ bool UserSettingsStore::migrateLegacyFile(const juce::File& legacyFile, const ju
 
 std::unique_ptr<juce::XmlElement> UserSettingsStore::loadRoot(const juce::File& file)
 {
+    const std::lock_guard<std::mutex> lock(settingsFileMutex());
     if (file == juce::File{} || !file.existsAsFile())
         return createEmptyRoot();
 
@@ -57,6 +64,7 @@ std::unique_ptr<juce::XmlElement> UserSettingsStore::loadRoot(const juce::File& 
 
 bool UserSettingsStore::saveRoot(const juce::File& file, const juce::XmlElement& root)
 {
+    const std::lock_guard<std::mutex> lock(settingsFileMutex());
     return SessionSafety::writeXmlAtomically(file, root);
 }
 
@@ -67,7 +75,9 @@ bool UserSettingsStore::updateChild(const juce::File& file,
     if (file == juce::File{} || tagName.isEmpty() || !updater)
         return false;
 
-    auto root = loadRoot(file);
+    const std::lock_guard<std::mutex> lock(settingsFileMutex());
+    auto parsed = (file.existsAsFile() ? juce::XmlDocument::parse(file) : nullptr);
+    auto root = (parsed != nullptr && parsed->getTagName() == kRootTag) ? std::move(parsed) : createEmptyRoot();
     if (root == nullptr)
         return false;
 
@@ -76,7 +86,7 @@ bool UserSettingsStore::updateChild(const juce::File& file,
         child = root->createNewChildElement(tagName);
 
     updater(*child);
-    return saveRoot(file, *root);
+    return SessionSafety::writeXmlAtomically(file, *root);
 }
 
 std::unique_ptr<juce::XmlElement> UserSettingsStore::readChildCopy(const juce::File& file,
@@ -100,14 +110,16 @@ bool UserSettingsStore::removeChild(const juce::File& file, const juce::String& 
     if (file == juce::File{} || tagName.isEmpty() || !file.existsAsFile())
         return true;
 
-    auto root = loadRoot(file);
+    const std::lock_guard<std::mutex> lock(settingsFileMutex());
+    auto parsed = juce::XmlDocument::parse(file);
+    auto root = (parsed != nullptr && parsed->getTagName() == kRootTag) ? std::move(parsed) : createEmptyRoot();
     if (root == nullptr)
         return false;
 
     while (auto* child = root->getChildByName(tagName))
         root->removeChildElement(child, true);
 
-    return saveRoot(file, *root);
+    return SessionSafety::writeXmlAtomically(file, *root);
 }
 
 } // namespace kantus

@@ -83,10 +83,11 @@ ClipNormalizeResult GainStaging::normalizeClip(te::WaveAudioClip& clip,
 std::vector<TrackGainProposal> GainStaging::propose(te::Edit& edit,
                                                     te::TimeRange range,
                                                     double targetLufs,
-                                                    double ceilingDb)
+                                                    double ceilingDb,
+                                                    const std::atomic<bool>* cancelFlag)
 {
     std::vector<TrackGainProposal> proposals;
-    const auto report = analysis::measureEdit(edit, range, true);
+    const auto report = analysis::measureEdit(edit, range, true, {}, nullptr, cancelFlag);
 
     for (const auto& bus : report.tracks) {
         if (bus.metrics.integratedLufs <= -99.0)

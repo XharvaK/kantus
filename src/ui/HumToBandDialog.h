@@ -7,10 +7,10 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <thread>
 
 namespace kantus {
 
@@ -76,14 +76,18 @@ private:
     std::function<void()> onChanged;
 
     mutable std::mutex workerMutex;
-    std::thread workerThread;
-    std::atomic<bool> cancelFlag { false };
+    std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
+    std::shared_ptr<std::atomic<std::uint64_t>> activeGeneration { std::make_shared<std::atomic<std::uint64_t>>(0) };
+    std::shared_ptr<std::atomic<std::uint64_t>> resegmentGeneration { std::make_shared<std::atomic<std::uint64_t>>(0) };
+    std::shared_ptr<std::atomic<bool>> currentCancelFlag { std::make_shared<std::atomic<bool>>(false) };
+    std::shared_ptr<juce::WaitableEvent> currentJobDone;
     std::atomic<bool> analyzing { false };
     std::atomic<bool> workerDonePendingUi { false };
     std::atomic<bool> resultReady { false };
     AudioToMidiResult latestResult;
     float spinnerPhase = 0.0f;
     bool resegmentPending = false;
+    juce::int64 resegmentRequestMs = 0;
     bool chordsEditedByUser = false;
     bool settingChordsText = false;
 

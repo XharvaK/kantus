@@ -228,6 +228,9 @@ public:
         Cheap enough to call before a list, a load or an editor build. */
     void refresh();
 
+    /** Shared thread-safe PatchLibrary instance for internal queries (`E3-08`). */
+    static PatchLibrary& shared();
+
     std::vector<const PatchInfo*> listPatches (const juce::String& category,
                                                const juce::String& query,
                                                const juce::String& trackType) const;

@@ -2169,6 +2169,7 @@ juce::File ProjectController::prepareAutosaveTarget(const juce::File& target)
 
 std::unique_ptr<juce::XmlElement> ProjectController::createSaveSnapshotXml()
 {
+    const ScopedMessageTask task("save snapshot");
     if (edit == nullptr)
         return {};
 
@@ -2191,6 +2192,275 @@ std::unique_ptr<juce::XmlElement> ProjectController::createSaveSnapshotXml()
     return snapshot.createXml();
 }
 
+bool ProjectController::prepareAutosavePlan(const juce::File& target, AsyncSavePlan& plan)
+{
+    if (edit == nullptr || target == juce::File{})
+        return false;
+
+    plan = AsyncSavePlan {};
+
+    if (target.hasFileExtension("tracktionedit")) {
+        plan.stateFile = target;
+        plan.snapshot = createSaveSnapshotXml();
+        return plan.snapshot != nullptr;
+    }
+
+    plan.ensureAudioDir = target.getChildFile("Audio");
+    plan.stateFile = target.getChildFile("project.tracktionedit");
+
+    const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
+    auto fromPreviousLocation = [&previousEditFile](const juce::File& resolved, const juce::String& stored) {
+        if (resolved.existsAsFile() || stored.isEmpty() || juce::File::isAbsolutePath(stored)
+            || previousEditFile == juce::File{})
+            return resolved;
+
+        const juce::File candidate = previousEditFile.getParentDirectory().getChildFile(stored);
+        return candidate.existsAsFile() ? candidate : resolved;
+    };
+
+    auto queuePreserved = [&](const juce::File& src) {
+        if (!src.existsAsFile())
+            return;
+        AutosaveWriter::AssetCopy copy;
+        copy.source = src;
+        copy.destination = plan.ensureAudioDir.getChildFile(src.getFileName());
+        copy.skipIfSameSizeAndNewer = true;
+        plan.assets.push_back(std::move(copy));
+    };
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* clip : track->getClips()) {
+            if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                queuePreserved(fromPreviousLocation(waveClip->getOriginalFile(),
+                                                    waveClip->getSourceFileReference().source.get()));
+            }
+        }
+
+        auto queueFolder = [&](juce::ValueTree folderTree) {
+            if (!folderTree.isValid())
+                return;
+            auto takesTree = folderTree.getChildWithName(kTakesListNode);
+            if (!takesTree.isValid())
+                return;
+            for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+                const juce::String stored = takesTree.getChild(i).getProperty(kTakeFileProp).toString();
+                if (stored.isNotEmpty())
+                    queuePreserved(fromPreviousLocation(resolveTakeFilePath(stored), stored));
+            }
+        };
+
+        auto foldersTree = track->state.getChildWithName(kTakeFoldersNode);
+        if (foldersTree.isValid()) {
+            for (int f = 0; f < foldersTree.getNumChildren(); ++f)
+                queueFolder(foldersTree.getChild(f));
+        }
+        queueFolder(track->state.getChildWithName(kTakeFolderNode));
+    }
+
+    for (auto* track : te::getAllTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+        for (auto* plugin : track->pluginList) {
+            if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin)) {
+                const juce::String stored = sampler->getSamplePath();
+                queuePreserved(fromPreviousLocation(QuickSamplerPlugin::resolveSamplePath(*edit, stored), stored));
+            }
+        }
+    }
+
+    for (auto* plugin : edit->getMasterPluginList()) {
+        if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin)) {
+            const juce::String stored = sampler->getSamplePath();
+            queuePreserved(fromPreviousLocation(QuickSamplerPlugin::resolveSamplePath(*edit, stored), stored));
+        }
+    }
+
+    plan.snapshot = createSaveSnapshotXml();
+    return plan.snapshot != nullptr;
+}
+
+bool ProjectController::prepareManualSavePlan(const juce::File& target,
+                                              bool isPlainEdit,
+                                              bool markSaved,
+                                              AsyncSavePlan& plan,
+                                              juce::File* outEditFileForMarkSaved)
+{
+    if (edit == nullptr || target == juce::File{})
+        return false;
+
+    PlayerController::flushPendingRegeneration(*edit);
+    if (pendingAutosaveWaiter)
+        pendingAutosaveWaiter();
+
+    plan = AsyncSavePlan {};
+
+    if (isPlainEdit) {
+        if (target.isDirectory())
+            return false;
+        plan.stateFile = target;
+        if (markSaved)
+            edit->editFileRetriever = [target] { return target; };
+        plan.snapshot = createSaveSnapshotXml();
+        if (plan.snapshot == nullptr)
+            return false;
+        if (outEditFileForMarkSaved != nullptr)
+            *outEditFileForMarkSaved = target;
+        if (markSaved)
+            edit->resetChangedStatus();
+        return true;
+    }
+
+    // X2-07: no suspendRuntimeBypass here; createSaveSnapshotXml patches the ValueTree copy.
+    if (!target.exists() && !target.createDirectory().wasOk())
+        return false;
+
+    const juce::File audioDir = target.getChildFile("Audio");
+    if (!audioDir.exists() && !audioDir.createDirectory().wasOk())
+        return false;
+
+    const juce::File editFile = target.getChildFile("project.tracktionedit");
+    if (!editFile.existsAsFile() && !editFile.create().wasOk())
+        return false;
+
+    const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
+
+    if (markSaved) {
+        edit->editFileRetriever = [editFile] { return editFile; };
+        edit->alwaysUseRelativePaths = true;
+    }
+
+    auto fromPreviousLocation = [&previousEditFile](const juce::File& resolved, const juce::String& stored) {
+        if (resolved.existsAsFile() || stored.isEmpty() || juce::File::isAbsolutePath(stored)
+            || previousEditFile == juce::File{})
+            return resolved;
+
+        const juce::File candidate = previousEditFile.getParentDirectory().getChildFile(stored);
+        return candidate.existsAsFile() ? candidate : resolved;
+    };
+
+    std::unordered_map<juce::String, juce::File> plannedByName;
+    auto planBundleAsset = [&](const juce::File& src) -> juce::File {
+        if (!src.existsAsFile())
+            return src;
+        if (src.isAChildOf(audioDir))
+            return src;
+
+        const juce::String baseName = src.getFileNameWithoutExtension();
+        const juce::String ext = src.getFileExtension();
+        juce::File candidate = audioDir.getChildFile(src.getFileName());
+        int suffix = 1;
+        while (candidate.existsAsFile() || plannedByName.count(candidate.getFileName()) > 0) {
+            if (auto it = plannedByName.find(candidate.getFileName()); it != plannedByName.end() && it->second == src)
+                return candidate;
+            if (candidate.existsAsFile()
+                && (candidate == src
+                    || (candidate.getSize() == src.getSize() && candidate.hasIdenticalContentTo(src)))) {
+                return candidate;
+            }
+            candidate = audioDir.getChildFile(baseName + "_" + juce::String(suffix++) + ext);
+        }
+
+        plannedByName[candidate.getFileName()] = src;
+        plan.assets.push_back({ src, candidate, false });
+        return candidate;
+    };
+
+    plan.ensureAudioDir = audioDir;
+    plan.stateFile = editFile;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* clip : track->getClips()) {
+            if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                const juce::File src = fromPreviousLocation(waveClip->getOriginalFile(),
+                                                            waveClip->getSourceFileReference().source.get());
+                if (!src.existsAsFile())
+                    continue;
+                if (markSaved) {
+                    const juce::File bundled = planBundleAsset(src);
+                    waveClip->getSourceFileReference().setToFile(
+                        bundled, te::SourceFileReference::PathStyle::alwaysRelative, false);
+                } else {
+                    plan.assets.push_back({ src, audioDir.getChildFile(src.getFileName()), true });
+                }
+            }
+        }
+
+        auto planFolderAssets = [&](juce::ValueTree folderTree) {
+            if (!folderTree.isValid())
+                return;
+            auto takesTree = folderTree.getChildWithName(kTakesListNode);
+            if (!takesTree.isValid())
+                return;
+            for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+                auto takeNode = takesTree.getChild(i);
+                const juce::String stored = takeNode.getProperty(kTakeFileProp).toString();
+                if (stored.isEmpty())
+                    continue;
+                const juce::File src = fromPreviousLocation(resolveTakeFilePath(stored), stored);
+                if (!src.existsAsFile())
+                    continue;
+                if (markSaved) {
+                    const juce::File bundled = planBundleAsset(src);
+                    takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(bundled, target), nullptr);
+                } else {
+                    plan.assets.push_back({ src, audioDir.getChildFile(src.getFileName()), true });
+                }
+            }
+        };
+
+        auto foldersTree = track->state.getChildWithName(kTakeFoldersNode);
+        if (foldersTree.isValid()) {
+            for (int f = 0; f < foldersTree.getNumChildren(); ++f)
+                planFolderAssets(foldersTree.getChild(f));
+        }
+        planFolderAssets(track->state.getChildWithName(kTakeFolderNode));
+    }
+
+    auto planSampler = [&](QuickSamplerPlugin& sampler) {
+        const juce::String stored = sampler.getSamplePath();
+        const juce::File src = fromPreviousLocation(QuickSamplerPlugin::resolveSamplePath(*edit, stored), stored);
+        if (!src.existsAsFile())
+            return;
+        if (markSaved) {
+            const juce::File bundled = planBundleAsset(src);
+            sampler.setStoredSamplePath(encodeTakeFilePath(bundled, target));
+        } else {
+            plan.assets.push_back({ src, audioDir.getChildFile(src.getFileName()), true });
+        }
+    };
+
+    for (auto* track : te::getAllTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+        for (auto* plugin : track->pluginList) {
+            if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin))
+                planSampler(*sampler);
+        }
+    }
+
+    for (auto* plugin : edit->getMasterPluginList()) {
+        if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin))
+            planSampler(*sampler);
+    }
+
+    plan.snapshot = createSaveSnapshotXml();
+    if (plan.snapshot == nullptr)
+        return false;
+
+    if (outEditFileForMarkSaved != nullptr)
+        *outEditFileForMarkSaved = editFile;
+    if (markSaved)
+        edit->resetChangedStatus();
+
+    return true;
+}
+
 bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool markSaved)
 {
     if (edit == nullptr || bundleDir == juce::File{})
@@ -2204,9 +2474,8 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
     if (pendingAutosaveWaiter)
         pendingAutosaveWaiter();
 
-    if (suspendRuntimeBypass)
-        suspendRuntimeBypass();
-    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
+    // X2-07: writeEditStateAtomically patches bypassed plugin flags in the ValueTree copy
+    // via createSaveSnapshotXml(), so never toggle live plugins during save.
 
     if (!bundleDir.exists() && !bundleDir.createDirectory().wasOk())
         return false;
@@ -2390,10 +2659,7 @@ bool ProjectController::writeEditStateAtomically(const juce::File& targetFile)
     if (edit == nullptr || targetFile == juce::File{})
         return false;
 
-    if (suspendRuntimeBypass)
-        suspendRuntimeBypass();
-    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
-
+    // X2-07: createSaveSnapshotXml already patches runtime-bypassed plugins in the copy.
     const auto xml = createSaveSnapshotXml();
     if (xml == nullptr)
         return false;
@@ -2429,6 +2695,7 @@ bool ProjectController::writeEditFile(const juce::File& editFile, bool markSaved
 
 std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File& bundleDir)
 {
+    const ScopedMessageTask task("open project");
     if (engine == nullptr || bundleDir == juce::File{})
         return nullptr;
 
@@ -2946,6 +3213,7 @@ void ProjectController::cancelAndWaitForExport()
 
 bool ProjectController::undo()
 {
+    const ScopedMessageTask task("undo");
     if (edit == nullptr || !edit->getUndoManager().canUndo())
         return false;
 
@@ -2956,6 +3224,7 @@ bool ProjectController::undo()
 
 bool ProjectController::redo()
 {
+    const ScopedMessageTask task("redo");
     if (edit == nullptr || !edit->getUndoManager().canRedo())
         return false;
 

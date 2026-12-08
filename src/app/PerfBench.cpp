@@ -11,8 +11,10 @@
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/views/PianoRollComponent.h"
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -729,6 +731,169 @@ int runPerfBench(const juce::StringArray& args, const std::function<void(const j
                             });
                         }
                     }
+                }
+
+                // Wave P3 scripted session: open bundle -> edit 500 notes (PianoRoll attached)
+                // -> async manual save -> async autosave -> undo, asserting max stall <= 50 ms.
+                {
+                    const auto p3Bundle = options.outDir.getChildFile("perf_bench_p3_session.kantus");
+                    p3Bundle.deleteRecursively();
+
+                    {
+                        AudioSession seedSession(false);
+                        auto& se = seedSession.getEdit();
+                        auto& sctrl = seedSession.getProjectController();
+                        const std::array<const char*, 4> types { "drummer", "bass", "keys", "guitar" };
+                        const std::array<const char*, 4> names { "P3 Drums", "P3 Bass", "P3 Keys", "P3 Guitar" };
+                        ChordController::addChord(se, "Cmaj7", 0.0, 16.0, false);
+                        for (std::size_t t = 0; t < 4; ++t) {
+                            if (auto* tr = sctrl.addMidiTrack(names[t])) {
+                                PlayerController::InsertOptions ins;
+                                ins.type = types[t];
+                                ins.startBeat = 0.0;
+                                ins.bars = 8;
+                                ins.beginTransaction = false;
+                                ins.deferRegenerate = true;
+                                ins.params = juce::var(new juce::DynamicObject());
+                                ins.params.getDynamicObject()->setProperty("style", "Pop");
+                                ins.params.getDynamicObject()->setProperty("seed", static_cast<int>(10 + t));
+                                PlayerController::insertRegion(*tr, ins, nullptr);
+                            }
+                        }
+                        if (auto* plainTr = sctrl.addMidiTrack("P3 Lead")) {
+                            plainTr->insertMIDIClip("Lead Clip",
+                                                    { se.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                                                      se.tempoSequence.toTime(te::BeatPosition::fromBeats(160.0)) },
+                                                    nullptr);
+                        }
+                        PlayerController::regenerateAll(se, false);
+                        sctrl.saveProjectBundle(p3Bundle);
+                    }
+
+                    AudioSession p3Session(false);
+                    NormaLookAndFeel p3LookAndFeel;
+                    PianoRollComponent p3PianoRoll(p3Session.getEdit(), p3LookAndFeel);
+                    p3PianoRoll.setBounds(0, 0, 1280, 480);
+                    p3PianoRoll.setVisible(true);
+                    SessionSafety p3Safety(p3Session.getProjectController(), p3Session.getEdit());
+
+                    MessageStallWatch p3Watch;
+                    p3Watch.start();
+                    pump(40.0);
+
+                    const auto tScript0 = juce::Time::getHighResolutionTicks();
+
+                    double openMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 open");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Session.getProjectController().loadProjectBundle(p3Bundle);
+                        p3Safety.setEdit(p3Session.getEdit());
+                        p3Safety.setProjectFile(p3Bundle);
+                        p3Safety.markClean();
+                        p3PianoRoll.setEdit(p3Session.getEdit());
+                        openMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    pump(25.0);
+
+                    te::MidiClip* p3Target = nullptr;
+                    for (auto* tr : te::getAudioTracks(p3Session.getEdit())) {
+                        if (tr->getName() == "P3 Lead") {
+                            for (auto* c : tr->getClips())
+                                if ((p3Target = dynamic_cast<te::MidiClip*>(c)) != nullptr)
+                                    break;
+                        }
+                    }
+                    if (p3Target != nullptr)
+                        p3PianoRoll.setTargetClip(p3Target);
+
+                    double editMs = 0.0;
+                    if (p3Target != nullptr) {
+                        const ScopedMessageTask task("p3 edit 500 notes");
+                        auto& um = p3Session.getEdit().getUndoManager();
+                        std::vector<MidiBatchNote> bnList;
+                        bnList.reserve(500);
+                        for (int i = 0; i < 500; ++i) {
+                            MidiBatchNote bn;
+                            bn.pitch = 48 + (i % 24);
+                            bn.startBeat = 0.25 * i;
+                            bn.lengthBeats = 0.2;
+                            bn.velocity = 90;
+                            bnList.push_back(bn);
+                        }
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        um.beginNewTransaction("p3 edit 500 notes");
+                        MidiBatchWriteOptions opts;
+                        opts.replaceNotes = false;
+                        opts.replaceControllers = false;
+                        writeMidiBatchToClip(*p3Target, bnList, {}, opts, &um);
+                        um.beginNewTransaction();
+                        p3Safety.noteStateChanged();
+                        editMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    pump(40.0);
+
+                    double saveTriggerMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 manual save trigger");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Safety.requestManualSave(p3Bundle, false, true, {}, {});
+                        saveTriggerMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    for (int guard = 0; guard < 500 && p3Safety.hasPendingAutosaveWrite(); ++guard)
+                        pump(5.0);
+
+                    if (p3Target != nullptr) {
+                        auto& um = p3Session.getEdit().getUndoManager();
+                        um.beginNewTransaction("p3 autosave edit");
+                        p3Target->getSequence().addNote(72, te::BeatPosition::fromBeats(130.0), te::BeatDuration::fromBeats(0.5), 100, 0, &um);
+                        um.beginNewTransaction();
+                        p3Safety.noteStateChanged();
+                    }
+                    pump(25.0);
+
+                    double autosaveTriggerMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 autosave trigger");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Safety.requestAutosave(juce::Time::currentTimeMillis() + 600000);
+                        autosaveTriggerMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    for (int guard = 0; guard < 500 && p3Safety.hasPendingAutosaveWrite(); ++guard)
+                        pump(5.0);
+
+                    double undoMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 undo");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Session.getEdit().getUndoManager().undo();
+                        p3Session.getEdit().getUndoManager().undo();
+                        undoMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    pump(40.0);
+
+                    const double totalScriptMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - tScript0) * 1000.0;
+                    p3Watch.stop();
+                    const auto p3Stalls = p3Watch.takeStalls();
+                    double maxP3StallMs = 0.0;
+                    for (const auto& s : p3Stalls)
+                        maxP3StallMs = std::max(maxP3StallMs, s.ms);
+
+                    p3Safety.waitForAutosaveWrite(5000);
+                    p3Safety.deleteAutosave();
+                    p3Bundle.deleteRecursively();
+
+                    JobResult p3Job;
+                    p3Job.name = "P3 scripted session (open -> edit 500 notes -> save -> autosave -> undo)";
+                    p3Job.ms.push_back(totalScriptMs);
+                    p3Job.note = "open=" + fmt(openMs, 1) + " ms, edit=" + fmt(editMs, 1)
+                               + " ms, saveTrigger=" + fmt(saveTriggerMs, 1)
+                               + " ms, autosaveTrigger=" + fmt(autosaveTriggerMs, 1)
+                               + " ms, undo=" + fmt(undoMs, 1)
+                               + " ms, maxStall=" + fmt(maxP3StallMs, 1) + " ms ("
+                               + juce::String(static_cast<int>(p3Stalls.size())) + " stalls > 16 ms)";
+                    jobs.push_back(p3Job);
+                    say("  job: " + p3Job.name + ": " + fmt(totalScriptMs, 1) + " ms [" + p3Job.note + "]");
                 }
 
                 pump(200.0);

@@ -1144,7 +1144,14 @@ void runM2SelfTests(AudioSession& session,
             GainStagingWindow window(session, laf);
             window.setSize(504, 384);
             window.analyse();
-            check("GainStage_WindowBuildsAndProposes", window.getProposalCount() > 0);
+            window.waitForAnalysisForTest();
+            const bool proposed = window.getProposalCount() > 0;
+            check(proposed
+                      ? juce::String("GainStage_WindowBuildsAndProposes")
+                      : ("GainStage_WindowBuildsAndProposes (analysing="
+                         + juce::String(window.isAnalysing() ? "1" : "0")
+                         + ", count=" + juce::String(window.getProposalCount()) + ")"),
+                  proposed);
         }
 
         const int masterBefore = edit.getMasterPluginList().size();

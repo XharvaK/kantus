@@ -5,6 +5,7 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -177,7 +178,18 @@ public:
         has not elapsed again. Returns true when a write was queued. */
     bool requestAutosave(juce::int64 nowMs);
 
-    /** Waits until a queued background autosave write finished. True when idle. */
+    /** Queues a manual save on the serialized background writer (`X2-08`), running snapshot creation
+        on the message thread and disk I/O + FlushFileBuffers + cleanup off the message thread. */
+    bool requestManualSave(const juce::File& target,
+                           bool isPlainEdit,
+                           bool markSaved,
+                           std::function<void()> postWriteWorkerTask,
+                           std::function<void(bool)> completionCallback);
+
+    /** Completes a clean mark-saved baseline update after an async manual save finished writing. */
+    void markCleanAfterAsyncSave(const juce::File& target);
+
+    /** Waits until a queued background autosave or manual write finished. True when idle. */
     bool waitForAutosaveWrite(int timeoutMs = kDefaultAutosaveWaitTimeoutMs);
 
     /** True while an autosave write is queued or running. */
@@ -207,6 +219,8 @@ public:
     /** Applies the action based undo history limit to an Edit. */
     static void applyUndoHistoryLimit(te::Edit& edit, int maxActions = kUndoHistoryDepth);
     static int getUndoTransactionCount(const te::Edit& edit);
+    /** E3-06: cached undo transaction count maintained on undo changes (avoids StringArray builds). */
+    int getCachedUndoTransactionCount() const noexcept { return cachedUndoDepth.load(std::memory_order_acquire); }
 
     //==============================================================================
     // Atomic file writes
@@ -237,6 +251,7 @@ private:
 
     /** Takes the finished background result, and lets a failed write retry at the next tick. */
     void pollAutosaveWriter();
+    void refreshCachedUndoDepth();
 
     ProjectController* controller = nullptr;
     te::Edit* edit = nullptr;
@@ -247,6 +262,7 @@ private:
     std::unique_ptr<AutosaveWriter> autosaveWriter;
 
     std::uint64_t revision = 0;
+    std::atomic<int> cachedUndoDepth { 0 };
     juce::String savedSignature;
     juce::String autosavedSignature;
     juce::String lastQueuedAutosaveSignature;

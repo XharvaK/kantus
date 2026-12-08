@@ -20,6 +20,7 @@ class ProjectController;
  * velocity color spectrum, drum-kit key naming, and a collapsible bottom velocity lane.
  */
 class PianoRollComponent final : public juce::Component,
+                                 private juce::AsyncUpdater,
                                  private juce::ScrollBar::Listener,
                                  private juce::Timer,
                                  private juce::ValueTree::Listener {
@@ -45,7 +46,10 @@ public:
 
     /** Shortcut text for a command id, such as "kantus.edit.quantize", shown in tooltips. Empty hides the hint. */
     void setShortcutTextProvider(std::function<juce::String(const juce::String&)> provider);
-    /** Test hook: the caption and tooltip of each toolbar control, in order. */
+    /** X2-13 test hook: coalesced async update count from external sequence changes. */
+    int getCoalescedListenerUpdateCountForTest() const noexcept { return coalescedListenerUpdatesForTest; }
+    void resetCoalescedListenerUpdateCountForTest() noexcept { coalescedListenerUpdatesForTest = 0; }
+    void visibilityChanged() override;
     juce::StringArray getVisibleStringsForTests();
 
     /** Logic's note spelling (MIDI 60 is C3), shared with the List Editor. */
@@ -235,6 +239,7 @@ private:
     void paintPlayhead(juce::Graphics& g, juce::Rectangle<int> clipArea);
 
     // Listeners
+    void handleAsyncUpdate() override;
     void scrollBarMoved(juce::ScrollBar* scrollBarThatHasMoved, double newRangeStart) override;
     void timerCallback() override;
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;
@@ -336,6 +341,10 @@ private:
     juce::ValueTree shiftClickNote;
 
     bool suppressListenerRepaint = false;
+    bool listenerDirty = false;
+    bool listenerNeedsScrollBars = false;
+    bool listenerNeedsPrune = false;
+    int coalescedListenerUpdatesForTest = 0;
     double lastPaintedPlayheadSec = -1.0;
 
     /** Records one playback repaint request in the perf counters and asks JUCE for it

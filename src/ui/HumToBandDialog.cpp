@@ -2,10 +2,12 @@
 
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/MessageStallWatch.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 
 namespace kantus {
 
@@ -213,6 +215,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
 HumToBandDialog::~HumToBandDialog()
 {
     stopTimer();
+    aliveToken->store(false, std::memory_order_release);
     stopWorker();
 }
 
@@ -305,11 +308,13 @@ AudioToMidiOptions HumToBandDialog::currentOptions() const
 
 void HumToBandDialog::stopWorker()
 {
-    cancelFlag.store(true, std::memory_order_release);
-    if (workerThread.joinable())
-        workerThread.join();
-    cancelFlag.store(false, std::memory_order_release);
+    // U-03 / U1-07: cancel via shared token + generation bump without joining on the message thread.
+    activeGeneration->fetch_add(1u, std::memory_order_acq_rel);
+    resegmentGeneration->fetch_add(1u, std::memory_order_acq_rel);
+    if (currentCancelFlag != nullptr)
+        currentCancelFlag->store(true, std::memory_order_release);
     analyzing.store(false, std::memory_order_release);
+    workerDonePendingUi.store(false, std::memory_order_release);
 }
 
 void HumToBandDialog::startAnalysis()
@@ -324,17 +329,38 @@ void HumToBandDialog::startAnalysis()
         return;
     }
 
-    juce::AudioBuffer<float> clipAudio;
-    double clipSampleRate = 0.0;
-    juce::String extractError;
-    if (! AudioToMidiWorkflow::extractClipAudio(session.getEdit(), *waveClip,
-                                                clipAudio, clipSampleRate, extractError)) {
-        statusLabel.setText(extractError.isNotEmpty() ? extractError : "Failed to extract clip audio.",
-                            juce::dontSendNotification);
+    const auto pos = waveClip->getPosition();
+    const double lengthSec = pos.getLength().inSeconds();
+    if (lengthSec <= 0.005) {
+        statusLabel.setText("Audio clip duration is empty.", juce::dontSendNotification);
         return;
     }
 
+    const juce::File sourceFile = waveClip->getOriginalFile();
+    const double offsetSec = pos.getOffset().inSeconds();
+    const double speedRatio = std::max(0.05, waveClip->getSpeedRatio());
+
+    // Only extract on the message thread if there is no backing file and offline render fallback is needed.
+    juce::AudioBuffer<float> fallbackAudio;
+    double fallbackSampleRate = 0.0;
+    if (! sourceFile.existsAsFile()) {
+        juce::String extractError;
+        if (! AudioToMidiWorkflow::extractClipAudio(session.getEdit(), *waveClip,
+                                                    fallbackAudio, fallbackSampleRate, extractError)) {
+            statusLabel.setText(extractError.isNotEmpty() ? extractError : "Failed to extract clip audio.",
+                                juce::dontSendNotification);
+            return;
+        }
+    }
+
     const auto opts = currentOptions();
+    const std::uint64_t jobGen = activeGeneration->load(std::memory_order_acquire);
+    auto alive = aliveToken;
+    auto activeGenPtr = activeGeneration;
+    auto cancelPtr = std::make_shared<std::atomic<bool>>(false);
+    auto doneEvent = std::make_shared<juce::WaitableEvent>(true);
+    currentCancelFlag = cancelPtr;
+    currentJobDone = doneEvent;
 
     analyzing.store(true, std::memory_order_release);
     workerDonePendingUi.store(false, std::memory_order_release);
@@ -343,24 +369,100 @@ void HumToBandDialog::startAnalysis()
     buildBandButton.setEnabled(false);
     statusLabel.setText("Analyzing the take...", juce::dontSendNotification);
 
-    workerThread = std::thread([this,
-                                audio = std::move(clipAudio),
-                                sr = clipSampleRate,
-                                opts]() mutable {
-        auto res = AudioToMidiEngine::transcribeBuffer(audio, sr, opts, &cancelFlag);
-        {
-            std::lock_guard<std::mutex> lock(workerMutex);
-            latestResult = std::move(res);
+    juce::Component::SafePointer<HumToBandDialog> safeThis(this);
+    auto analyzingFlag = std::make_shared<std::atomic<bool>>(true);
+    std::thread([sourceFile,
+                 offsetSec,
+                 lengthSec,
+                 speedRatio,
+                 fallbackAudio = std::move(fallbackAudio),
+                 fallbackSampleRate,
+                 opts,
+                 alive,
+                 activeGenPtr,
+                 jobGen,
+                 cancelPtr,
+                 doneEvent,
+                 safeThis]() mutable {
+        juce::AudioBuffer<float> clipAudio = std::move(fallbackAudio);
+        double clipSampleRate = fallbackSampleRate;
+        juce::String extractError;
+
+        if (clipAudio.getNumSamples() == 0 && sourceFile.existsAsFile()) {
+            juce::AudioFormatManager formats;
+            formats.registerBasicFormats();
+            if (std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(sourceFile));
+                reader != nullptr && reader->sampleRate > 0.0 && reader->numChannels > 0) {
+                const double sr = reader->sampleRate;
+                const juce::int64 maxSamples = static_cast<juce::int64>(sr * 600.0);
+                const juce::int64 startSample = std::max<juce::int64>(
+                    0, static_cast<juce::int64>(std::llround(offsetSec * sr)));
+                const juce::int64 desiredSamples = static_cast<juce::int64>(
+                    std::llround(lengthSec * speedRatio * sr));
+                const juce::int64 available = std::max<juce::int64>(0, reader->lengthInSamples - startSample);
+                const int numSamples = static_cast<int>(std::min({ available, desiredSamples, maxSamples }));
+                if (numSamples > 64) {
+                    const int channels = std::min(2, static_cast<int>(reader->numChannels));
+                    clipAudio.setSize(channels, numSamples);
+                    clipAudio.clear();
+                    if (reader->read(&clipAudio, 0, numSamples, startSample, true, channels > 1))
+                        clipSampleRate = sr;
+                    else
+                        extractError = "Failed to decode clip audio.";
+                } else {
+                    extractError = "Audio clip duration is empty.";
+                }
+            } else {
+                extractError = "Failed to open clip audio file.";
+            }
         }
-        analyzing.store(false, std::memory_order_release);
-        workerDonePendingUi.store(true, std::memory_order_release);
-    });
+
+        AudioToMidiResult res;
+        if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
+            && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+            if (clipAudio.getNumSamples() > 0 && clipSampleRate > 0.0) {
+                res = AudioToMidiEngine::transcribeBuffer(clipAudio, clipSampleRate, opts, cancelPtr.get());
+            } else {
+                res.ok = false;
+                res.error = extractError.isNotEmpty() ? extractError : juce::String("Failed to extract clip audio.");
+            }
+        }
+
+        if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
+            && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+            if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+                juce::MessageManager::callAsync([safeThis, alive, activeGenPtr, jobGen,
+                                                 doneEvent, res = std::move(res)]() mutable {
+                    const ScopedMessageTask task("analysis reply");
+                    if (safeThis != nullptr && alive->load(std::memory_order_acquire)
+                        && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+                        {
+                            std::lock_guard<std::mutex> lock(safeThis->workerMutex);
+                            safeThis->latestResult = std::move(res);
+                        }
+                        safeThis->analyzing.store(false, std::memory_order_release);
+                        safeThis->workerDonePendingUi.store(false, std::memory_order_release);
+                        safeThis->onWorkerCompleted();
+                    }
+                    doneEvent->signal();
+                });
+                return;
+            }
+        }
+
+        doneEvent->signal();
+    }).detach();
 }
 
 void HumToBandDialog::waitForAnalysis()
 {
-    if (workerThread.joinable())
-        workerThread.join();
+    auto doneEvent = currentJobDone;
+    if (doneEvent != nullptr) {
+        while (! doneEvent->wait(10)) {
+            if (auto* mm = juce::MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread())
+                mm->runDispatchLoopUntil(5);
+        }
+    }
     if (workerDonePendingUi.exchange(false, std::memory_order_acq_rel))
         onWorkerCompleted();
 }
@@ -377,13 +479,16 @@ void HumToBandDialog::timerCallback()
     if (workerDonePendingUi.exchange(false, std::memory_order_acq_rel))
         onWorkerCompleted();
 
-    if (resegmentPending)
+    if (resegmentPending && ! analyzing.load(std::memory_order_acquire)
+        && (juce::Time::currentTimeMillis() - resegmentRequestMs >= 60)) {
         runResegment();
+    }
 }
 
 void HumToBandDialog::requestResegment()
 {
     resegmentPending = true;
+    resegmentRequestMs = juce::Time::currentTimeMillis();
 }
 
 void HumToBandDialog::runResegment()
@@ -392,15 +497,43 @@ void HumToBandDialog::runResegment()
         return; // the running analysis already reads the current slider values
     resegmentPending = false;
 
-    AudioToMidiResult updated;
+    AudioToMidiResult inputResult;
     {
         std::lock_guard<std::mutex> lock(workerMutex);
         if (! AudioToMidiEngine::isMonophonicMode(latestResult.resolvedMode))
             return;
-        latestResult = AudioToMidiEngine::resegment(latestResult, currentOptions());
-        updated = latestResult;
+        inputResult = latestResult;
     }
-    showResult(updated);
+
+    const auto opts = currentOptions();
+    const std::uint64_t resegGen = resegmentGeneration->fetch_add(1u, std::memory_order_acq_rel) + 1u;
+    auto alive = aliveToken;
+    auto resegGenPtr = resegmentGeneration;
+    juce::Component::SafePointer<HumToBandDialog> safeThis(this);
+
+    std::thread([this, alive, resegGenPtr, resegGen, safeThis, opts,
+                 inputResult = std::move(inputResult)]() mutable {
+        auto resegResult = AudioToMidiEngine::resegment(inputResult, opts);
+        if (! alive->load(std::memory_order_acquire)
+            || resegGenPtr->load(std::memory_order_acquire) != resegGen)
+            return;
+
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+            juce::MessageManager::callAsync([safeThis, alive, resegGenPtr, resegGen,
+                                             resegResult = std::move(resegResult)]() mutable {
+                const ScopedMessageTask task("analysis reply");
+                if (safeThis == nullptr || ! alive->load(std::memory_order_acquire)
+                    || resegGenPtr->load(std::memory_order_acquire) != resegGen)
+                    return;
+
+                {
+                    std::lock_guard<std::mutex> lock(safeThis->workerMutex);
+                    safeThis->latestResult = std::move(resegResult);
+                    safeThis->showResult(safeThis->latestResult);
+                }
+            });
+        }
+    }).detach();
 }
 
 juce::String HumToBandDialog::formatChordsBarString(const AudioToMidiResult& res)

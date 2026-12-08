@@ -251,6 +251,112 @@ bool parseRiff(const juce::MemoryBlock& block, Sf2Chunks& chunks, juce::String& 
     return true;
 }
 
+bool parsePhdrFromRiffStream(const juce::File& sf2File,
+                             juce::MemoryBlock& phdrOut,
+                             juce::String& error)
+{
+    if (! sf2File.existsAsFile()) {
+        error = "Missing SoundFont: " + sf2File.getFullPathName();
+        return false;
+    }
+
+    const auto fileSize = sf2File.getSize();
+    if (fileSize <= 0 || fileSize > kMaxSf2FileBytes) {
+        error = "SoundFont is empty or larger than the 512 MB limit";
+        return false;
+    }
+
+    std::unique_ptr<juce::FileInputStream> stream(sf2File.createInputStream());
+    if (stream == nullptr || ! stream->openedOk()) {
+        error = "Could not read SoundFont: " + sf2File.getFullPathName();
+        return false;
+    }
+
+    juce::uint8 riffHeader[12] = {};
+    if (stream->read(riffHeader, 12) != 12
+        || std::memcmp(riffHeader, "RIFF", 4) != 0
+        || std::memcmp(riffHeader + 8, "sfbk", 4) != 0) {
+        error = "Not a SoundFont 2 file (missing RIFF/sfbk header)";
+        return false;
+    }
+
+    const auto declaredSize = static_cast<juce::int64>(readU32(riffHeader + 4));
+    const auto end = std::min<juce::int64>(fileSize, 8 + declaredSize);
+
+    while (stream->getPosition() + 8 <= end) {
+        juce::uint8 hdr[8] = {};
+        if (stream->read(hdr, 8) != 8) {
+            error = "Truncated RIFF chunk";
+            return false;
+        }
+
+        char id[5] = {};
+        std::memcpy(id, hdr, 4);
+        const auto chunkSize = static_cast<juce::int64>(readU32(hdr + 4));
+        const auto bodyStart = stream->getPosition();
+        const auto paddedEnd = bodyStart + static_cast<juce::int64>(align2(static_cast<std::size_t>(chunkSize)));
+
+        if (chunkSize < 0 || bodyStart + chunkSize > end) {
+            error = juce::String("Truncated ") + juce::String(id) + " chunk";
+            return false;
+        }
+
+        if (std::strcmp(id, "LIST") == 0 && chunkSize >= 4) {
+            char listType[5] = {};
+            if (stream->read(listType, 4) != 4) {
+                error = "Malformed LIST chunk";
+                return false;
+            }
+
+            if (std::strcmp(listType, "pdta") == 0) {
+                const auto listEnd = bodyStart + chunkSize;
+                while (stream->getPosition() + 8 <= listEnd) {
+                    juce::uint8 subHdr[8] = {};
+                    if (stream->read(subHdr, 8) != 8) {
+                        error = "Truncated pdta sub-chunk";
+                        return false;
+                    }
+
+                    char subId[5] = {};
+                    std::memcpy(subId, subHdr, 4);
+                    const auto subSize = static_cast<juce::int64>(readU32(subHdr + 4));
+                    const auto subBody = stream->getPosition();
+
+                    if (subSize < 0 || subBody + subSize > listEnd) {
+                        error = juce::String("Truncated ") + juce::String(subId) + " chunk";
+                        return false;
+                    }
+
+                    if (std::strcmp(subId, "phdr") == 0) {
+                        if (subSize == 0)
+                            return true;
+                        phdrOut.setSize(static_cast<std::size_t>(subSize), false);
+                        if (stream->read(phdrOut.getData(), static_cast<int>(subSize)) != static_cast<int>(subSize)) {
+                            error = "Could not read SoundFont phdr chunk";
+                            return false;
+                        }
+                        return true;
+                    }
+
+                    const auto nextSub = subBody + static_cast<juce::int64>(align2(static_cast<std::size_t>(subSize)));
+                    if (! stream->setPosition(nextSub)) {
+                        error = "Failed seeking SoundFont pdta chunk";
+                        return false;
+                    }
+                }
+            }
+        }
+
+        if (! stream->setPosition(paddedEnd)) {
+            error = "Failed seeking SoundFont RIFF chunk";
+            return false;
+        }
+    }
+
+    error = "SoundFont is missing pdta/phdr preset header chunk";
+    return false;
+}
+
 std::vector<PresetInfo> readPresets(const Chunk& phdr)
 {
     std::vector<PresetInfo> presets;
@@ -551,35 +657,22 @@ juce::StringArray readPresetNames(const juce::File& sf2File, juce::String* error
 {
     juce::String localError;
     juce::StringArray names;
+    juce::MemoryBlock phdrBlock;
 
-    if (! sf2File.existsAsFile()) {
-        localError = "Missing SoundFont: " + sf2File.getFullPathName();
-    } else if (sf2File.getSize() <= 0 || sf2File.getSize() > kMaxSf2FileBytes) {
-        localError = "SoundFont is empty or larger than the 512 MB limit";
-    } else {
-        juce::MemoryBlock block;
-        if (! sf2File.loadFileAsData(block)) {
-            localError = "Could not read SoundFont: " + sf2File.getFullPathName();
-        } else {
-            Sf2Chunks chunks;
-            chunks.file = std::move(block);
-            if (! parseRiff(chunks.file, chunks, localError)) {
-                // parseRiff already set the error.
-            } else {
-                const auto presets = readPresets(chunks.phdr);
-                names.ensureStorageAllocated(static_cast<int>(presets.size()));
+    if (parsePhdrFromRiffStream(sf2File, phdrBlock, localError)) {
+        const Chunk phdrChunk { static_cast<const juce::uint8*>(phdrBlock.getData()), phdrBlock.getSize() };
+        const auto presets = readPresets(phdrChunk);
+        names.ensureStorageAllocated(static_cast<int>(presets.size()));
 
-                for (const auto& preset : presets) {
-                    auto label = juce::String(preset.bank).paddedLeft('0', 3)
-                                 + ":" + juce::String(preset.program).paddedLeft('0', 3)
-                                 + " " + preset.name;
-                    names.add(label);
-                }
-
-                if (names.isEmpty())
-                    localError = "SoundFont has no presets";
-            }
+        for (const auto& preset : presets) {
+            auto label = juce::String(preset.bank).paddedLeft('0', 3)
+                         + ":" + juce::String(preset.program).paddedLeft('0', 3)
+                         + " " + preset.name;
+            names.add(label);
         }
+
+        if (names.isEmpty())
+            localError = "SoundFont has no presets";
     }
 
     if (error != nullptr)
@@ -592,24 +685,14 @@ std::vector<PresetInfo> readPresetInfo(const juce::File& sf2File, juce::String* 
 {
     juce::String localError;
     std::vector<PresetInfo> presets;
+    juce::MemoryBlock phdrBlock;
 
-    if (! sf2File.existsAsFile()) {
-        localError = "Missing SoundFont: " + sf2File.getFullPathName();
-    } else if (sf2File.getSize() <= 0 || sf2File.getSize() > kMaxSf2FileBytes) {
-        localError = "SoundFont is empty or larger than the 512 MB limit";
-    } else {
-        juce::MemoryBlock block;
-        if (! sf2File.loadFileAsData(block)) {
-            localError = "Could not read SoundFont: " + sf2File.getFullPathName();
-        } else {
-            Sf2Chunks chunks;
-            chunks.file = std::move(block);
-            if (parseRiff(chunks.file, chunks, localError))
-                presets = readPresets(chunks.phdr);
+    if (parsePhdrFromRiffStream(sf2File, phdrBlock, localError)) {
+        const Chunk phdrChunk { static_cast<const juce::uint8*>(phdrBlock.getData()), phdrBlock.getSize() };
+        presets = readPresets(phdrChunk);
 
-            if (localError.isEmpty() && presets.empty())
-                localError = "SoundFont has no presets";
-        }
+        if (presets.empty())
+            localError = "SoundFont has no presets";
     }
 
     if (error != nullptr)
