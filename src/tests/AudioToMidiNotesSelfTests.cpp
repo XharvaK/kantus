@@ -282,6 +282,26 @@ void runAudioToMidiNotesSelfTests(AudioSession& session, const CheckFn& check)
         check("A2M-S2 the annotation reader takes onset, Hz and duration rows",
               loaded.size() == 2 && std::abs(loaded[0].midi - 60.0) < 0.01 && std::abs(loaded[1].midi - 62.0) < 0.01
                   && std::abs(loaded[1].durationSeconds - 0.3) < 1.0e-9);
+
+        // S2.5: labels that are the prompt melody (HumTrans) sit late and an octave away from the take.
+        std::vector<ReferenceNote> prompt;
+        const int promptMelody[] = { 62, 66, 67, 69, 69, 72, 74, 73, 71, 69 };
+        for (int i = 0; i < 10; ++i)
+            prompt.push_back({ 0.4 * i, 0.3, static_cast<double>(promptMelody[i]) });
+        std::vector<TranscribedNote> hummed(10);
+        for (int i = 0; i < 10; ++i) {
+            hummed[static_cast<std::size_t>(i)].startSeconds = 0.4 * i + 0.22;
+            hummed[static_cast<std::size_t>(i)].durationSeconds = 0.3;
+            hummed[static_cast<std::size_t>(i)].pitch = promptMelody[i] - 12;
+        }
+        const auto fit = AudioToMidiBenchmark::fitLabelAlignment(prompt, hummed);
+        const auto aligned = AudioToMidiBenchmark::scoreNotes(AudioToMidiBenchmark::applyAlignment(prompt, fit), hummed);
+        check("A2M-S2.5 label alignment finds a 220 ms lag an octave down (shift "
+                  + juce::String(1000.0 * fit.shiftSeconds, 0) + " ms, " + juce::String(fit.semis) + " st, x"
+                  + juce::String(fit.scale, 3) + ", F1 " + juce::String(aligned.f1, 3) + ")",
+              std::abs(fit.shiftSeconds - 0.22) <= 0.006 && fit.semis == -12 && std::abs(fit.scale - 1.0) < 1.0e-9
+                  && aligned.f1 > 0.999 && fit.looseRecall > 0.999
+                  && AudioToMidiBenchmark::scoreNotes(prompt, hummed).matched == 0);
     }
 
     // 12. Notes land by time on the project's own tempo, and quantize snaps to the project grid.

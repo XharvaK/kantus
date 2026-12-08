@@ -27,6 +27,8 @@ struct PitchFrame
     double hz = 0.0;
     double confidence = 0.0;
     double rms = 0.0;
+    double spectralFlux = 0.0;
+    double onsetProb = 0.0;
 };
 
 struct TranscribedNote
@@ -86,8 +88,20 @@ struct AudioToMidiOptions
         of it (vibrato), so a quick sung step is read from the raw pitch; the base cost of a
         pitch change before Note Split lowers it. */
     double centreHalfMs = 85.0;
-    double centreGuardSemis = 99.0;
+    double centreGuardSemis = 1.2;
     double changeCostBase = 9.0;
+    double viterbiSigma = 0.55;
+    double onsetCostOnOff = 3.0;
+    /** S2.5 segmenter changes, each measured alone on Vocadito against the S2 settings (report 78;
+        the benchmark's --legacy-s2, --only-* and --with-* switches). Kept: note pitch from the raw
+        frames and the vibrato band. Off, because each one lost F1 on its own: onset cues, neural
+        onsets, the 35 ms scoop cap and the per-take tuning offset. */
+    bool useRawPitchMedian = true;
+    bool useVibratoBand = true;
+    bool useOnsetCues = false;
+    bool useNeuralOnsets = false;
+    bool capScoopOnset = false;
+    bool autoTuneReferencePitch = false;
     /** Pick the louder channel and bring the take to analysis level first. */
     bool conditionInput = true;
     bool preferOnnx = true;
@@ -99,6 +113,9 @@ struct AudioToMidiOptions
     double minPitchHz = 50.0;
     double maxPitchHz = 1200.0;
     double minNoteMs = 65.0;
+    /** Voice mode's shortest note: sung notes under 65 ms are common (Vocadito: short-note recall
+        0.37 at 65 ms, 0.42 at 50 ms). */
+    double voiceMinNoteMs = 50.0;
     double minConfidence = 0.38;
     double polyOnsetThreshold = 0.42;
     double polyFrameThreshold = 0.28;

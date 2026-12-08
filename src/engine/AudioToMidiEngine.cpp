@@ -187,6 +187,56 @@ std::vector<PitchFrame> extractPitchYin(const std::vector<float>& mono16k,
     return frames;
 }
 
+std::vector<double> computeSpectralFluxAtTimes16k(const std::vector<float>& mono16k,
+                                                 const std::vector<PitchFrame>& frames)
+{
+    std::vector<double> flux(frames.size(), 0.0);
+    if (mono16k.empty() || frames.empty())
+        return flux;
+
+    constexpr int kFftOrder = 10; // 1024 samples = 64 ms at 16 kHz
+    constexpr int kFftSize = 1 << kFftOrder;
+    juce::dsp::FFT fft(kFftOrder);
+    std::vector<float> buf(static_cast<std::size_t>(kFftSize) * 2, 0.0f);
+    std::vector<float> win(static_cast<std::size_t>(kFftSize), 0.0f);
+    for (int i = 0; i < kFftSize; ++i) {
+        win[static_cast<std::size_t>(i)] = 0.5f - 0.5f * std::cos(
+            juce::MathConstants<float>::twoPi * static_cast<float>(i) / static_cast<float>(kFftSize - 1));
+    }
+
+    std::vector<float> prevMag(static_cast<std::size_t>(kFftSize / 2), 0.0f);
+    for (std::size_t f = 0; f < frames.size(); ++f) {
+        const int center = static_cast<int>(std::llround(frames[f].timeSeconds * kSwiftF0SampleRate));
+        const int start = center - kFftSize / 2;
+        std::fill(buf.begin(), buf.end(), 0.0f);
+        for (int i = 0; i < kFftSize; ++i) {
+            const int idx = start + i;
+            if (idx >= 0 && idx < static_cast<int>(mono16k.size()))
+                buf[static_cast<std::size_t>(i)] = mono16k[static_cast<std::size_t>(idx)] * win[static_cast<std::size_t>(i)];
+        }
+        fft.performFrequencyOnlyForwardTransform(buf.data());
+        double diffSum = 0.0;
+        for (int bin = 1; bin < kFftSize / 2; ++bin) {
+            const float m = std::log1p(buf[static_cast<std::size_t>(bin)]);
+            const float delta = m - prevMag[static_cast<std::size_t>(bin)];
+            if (delta > 0.0f)
+                diffSum += static_cast<double>(delta);
+            prevMag[static_cast<std::size_t>(bin)] = m;
+        }
+        flux[f] = diffSum;
+    }
+    return flux;
+}
+
+void populateSpectralFlux(std::vector<PitchFrame>& frames, const std::vector<float>& mono16k)
+{
+    if (frames.empty() || mono16k.empty())
+        return;
+    const auto flux = computeSpectralFluxAtTimes16k(mono16k, frames);
+    for (std::size_t i = 0; i < frames.size(); ++i)
+        frames[i].spectralFlux = flux[i];
+}
+
 std::vector<double> computeSpectralFlux16k(const std::vector<float>& mono16k, std::size_t numFrames)
 {
     std::vector<double> flux(numFrames, 0.0);
@@ -671,9 +721,10 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
         const auto logmelFile = OnnxRuntimeBridge::locateModelFile("beat_this_logmel.onnx");
         const auto beatFile = OnnxRuntimeBridge::locateModelFile("beat_this_small0.onnx");
         if (logmelFile.existsAsFile() && beatFile.existsAsFile()) {
+            const bool useDmlForBeat = options.preferDirectMl && durationSec <= 45.0;
             auto& bridge = OnnxRuntimeBridge::shared();
-            auto logmelSess = bridge.getOrLoadSession(logmelFile, options.preferDirectMl);
-            auto beatSess = bridge.getOrLoadSession(beatFile, options.preferDirectMl);
+            auto logmelSess = bridge.getOrLoadSession(logmelFile, useDmlForBeat);
+            auto beatSess = bridge.getOrLoadSession(beatFile, useDmlForBeat);
 
             if (logmelSess != nullptr && logmelSess->isValid()
                 && beatSess != nullptr && beatSess->isValid()
@@ -919,29 +970,32 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
             auto& bridge = OnnxRuntimeBridge::shared();
             if (auto sess = bridge.getOrLoadSession(swiftFile, options.preferDirectMl);
                 sess != nullptr && sess->isValid() && ! sess->inputs().empty()) {
-                std::vector<OnnxRuntimeBridge::FloatInput> feeds;
                 float fminVal = static_cast<float>(std::clamp(options.minPitchHz, 20.0, 500.0));
                 float fmaxVal = static_cast<float>(std::clamp(options.maxPitchHz, fminVal + 50.0, 4000.0));
 
-                for (const auto& spec : sess->inputs()) {
-                    if (containsIgnoreCase(spec.name, "fmin")) {
-                        feeds.push_back({ spec.name, spec.shape, &fminVal, 1 });
-                    } else if (containsIgnoreCase(spec.name, "fmax")) {
-                        feeds.push_back({ spec.name, spec.shape, &fmaxVal, 1 });
-                    } else {
-                        std::vector<std::int64_t> audioShape;
-                        if (spec.shape.size() <= 1)
-                            audioShape = { static_cast<std::int64_t>(mono16k.size()) };
-                        else if (spec.shape.size() == 2)
-                            audioShape = { 1, static_cast<std::int64_t>(mono16k.size()) };
-                        else
-                            audioShape = { 1, static_cast<std::int64_t>(mono16k.size()), 1 };
-                        feeds.push_back({ spec.name, audioShape, mono16k.data(), mono16k.size() });
+                auto runSwiftChunk = [&](const float* chunkPtr, std::size_t chunkLen, std::vector<float>& pitchesOut, std::vector<float>& confsOut) -> bool {
+                    std::vector<OnnxRuntimeBridge::FloatInput> feeds;
+                    for (const auto& spec : sess->inputs()) {
+                        if (containsIgnoreCase(spec.name, "fmin")) {
+                            feeds.push_back({ spec.name, spec.shape, &fminVal, 1 });
+                        } else if (containsIgnoreCase(spec.name, "fmax")) {
+                            feeds.push_back({ spec.name, spec.shape, &fmaxVal, 1 });
+                        } else {
+                            std::vector<std::int64_t> audioShape;
+                            if (spec.shape.size() <= 1)
+                                audioShape = { static_cast<std::int64_t>(chunkLen) };
+                            else if (spec.shape.size() == 2)
+                                audioShape = { 1, static_cast<std::int64_t>(chunkLen) };
+                            else
+                                audioShape = { 1, static_cast<std::int64_t>(chunkLen), 1 };
+                            feeds.push_back({ spec.name, audioShape, chunkPtr, chunkLen });
+                        }
                     }
-                }
 
-                std::vector<OnnxRuntimeBridge::FloatOutput> outputs;
-                if (sess->run(feeds, outputs) && ! outputs.empty()) {
+                    std::vector<OnnxRuntimeBridge::FloatOutput> outputs;
+                    if (! sess->run(feeds, outputs) || outputs.empty())
+                        return false;
+
                     int pitchIdx = 0;
                     int confIdx = outputs.size() > 1 ? 1 : -1;
                     for (int i = 0; i < static_cast<int>(outputs.size()); ++i) {
@@ -953,12 +1007,19 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
                         }
                     }
 
-                    const auto& pitches = outputs[static_cast<std::size_t>(pitchIdx)].data;
-                    const std::vector<float> emptyConf;
-                    const auto& confs = confIdx >= 0 ? outputs[static_cast<std::size_t>(confIdx)].data : emptyConf;
+                    pitchesOut = std::move(outputs[static_cast<std::size_t>(pitchIdx)].data);
+                    if (confIdx >= 0)
+                        confsOut = std::move(outputs[static_cast<std::size_t>(confIdx)].data);
+                    else
+                        confsOut.clear();
+                    return ! pitchesOut.empty();
+                };
 
-                    if (! pitches.empty()) {
-                        std::vector<PitchFrame> out;
+                std::vector<PitchFrame> out;
+                constexpr std::size_t kMaxSingleChunk = 480000; // 30 s @ 16 kHz (bounds DirectML workload)
+                if (mono16k.size() <= kMaxSingleChunk) {
+                    std::vector<float> pitches, confs;
+                    if (runSwiftChunk(mono16k.data(), mono16k.size(), pitches, confs)) {
                         out.reserve(pitches.size());
                         const double durationSec = static_cast<double>(mono16k.size()) / kSwiftF0SampleRate;
                         const double frameSec = durationSec / static_cast<double>(pitches.size());
@@ -983,19 +1044,72 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
                                 pf.confidence = 0.0;
                             out.push_back(pf);
                         }
-
-                        if (outUsedOnnx != nullptr) *outUsedOnnx = true;
-                        if (outUsedDml != nullptr) *outUsedDml = sess->usedDirectMl();
-                        if (outBackend != nullptr)
-                            *outBackend = sess->usedDirectMl() ? "SwiftF0 ONNX (DirectML)" : "SwiftF0 ONNX (CPU)";
-                        return out;
                     }
+                } else {
+                    constexpr std::size_t kStride = 448000; // 28 s advance, 2 s overlap
+                    bool okAll = true;
+                    double coveredUntilSec = 0.0;
+                    for (std::size_t start = 0; start < mono16k.size(); start += kStride) {
+                        const std::size_t len = std::min(kMaxSingleChunk, mono16k.size() - start);
+                        std::vector<float> pitches, confs;
+                        if (! runSwiftChunk(mono16k.data() + start, len, pitches, confs)) {
+                            okAll = false;
+                            break;
+                        }
+                        const double chunkStartSec = static_cast<double>(start) / kSwiftF0SampleRate;
+                        const double chunkDurSec = static_cast<double>(len) / kSwiftF0SampleRate;
+                        const double frameSec = chunkDurSec / static_cast<double>(pitches.size());
+                        const bool isLast = (start + len >= mono16k.size());
+                        const double keepEndSec = isLast
+                                                      ? chunkStartSec + chunkDurSec + 1.0
+                                                      : (static_cast<double>(start + kStride) / kSwiftF0SampleRate) + 1.0;
+
+                        for (std::size_t i = 0; i < pitches.size(); ++i) {
+                            const double tAbs = chunkStartSec + (static_cast<double>(i) + 0.5) * frameSec;
+                            if (tAbs <= coveredUntilSec || tAbs > keepEndSec)
+                                continue;
+                            const int s0 = static_cast<int>(std::floor(tAbs * kSwiftF0SampleRate - 0.5 * kSwiftF0HopSamples));
+                            const int clampedS0 = std::max(0, s0);
+                            const int s1 = std::min(static_cast<int>(mono16k.size()), clampedS0 + kSwiftF0HopSamples);
+                            double sumSq = 0.0;
+                            const int n = std::max(1, s1 - clampedS0);
+                            for (int s = clampedS0; s < s1; ++s) {
+                                const double x = mono16k[static_cast<std::size_t>(s)];
+                                sumSq += x * x;
+                            }
+                            PitchFrame pf;
+                            pf.timeSeconds = tAbs;
+                            pf.hz = static_cast<double>(pitches[i]);
+                            pf.confidence = i < confs.size() ? static_cast<double>(confs[i])
+                                                             : (pf.hz > 1.0 ? 0.8 : 0.0);
+                            pf.rms = std::sqrt(sumSq / static_cast<double>(n));
+                            if (pf.hz < options.minPitchHz || pf.hz > options.maxPitchHz)
+                                pf.confidence = 0.0;
+                            out.push_back(pf);
+                            coveredUntilSec = tAbs;
+                        }
+                        if (isLast)
+                            break;
+                    }
+                    if (! okAll)
+                        out.clear();
+                }
+
+                if (! out.empty()) {
+                    populateSpectralFlux(out, mono16k);
+                    if (outUsedOnnx != nullptr) *outUsedOnnx = true;
+                    if (outUsedDml != nullptr) *outUsedDml = sess->usedDirectMl();
+                    if (outBackend != nullptr)
+                        *outBackend = sess->usedDirectMl() ? "SwiftF0 ONNX (DirectML)" : "SwiftF0 ONNX (CPU)";
+                    return out;
                 }
             }
         }
     }
 
-    return extractPitchYin(mono16k, options);
+    auto yinFrames = extractPitchYin(mono16k, options);
+    populateSpectralFlux(yinFrames, mono16k);
+    return yinFrames;
 }
 
 namespace {
@@ -1103,7 +1217,7 @@ SustainShares sustainShares(const std::vector<PitchFrame>& frames)
     4. Repeated notes on one pitch ("la la la") split at level dips, then notes shorter than
        the minimum merge into a neighbour of nearly the same pitch or are dropped. */
 std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std::vector<PitchFrame>& frames,
-                                                                       const std::vector<float>& /*mono16k*/,
+                                                                       const std::vector<float>& mono16k,
                                                                        const AudioToMidiOptions& options)
 {
     std::vector<TranscribedNote> notes;
@@ -1133,22 +1247,24 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
         voicing[t] = std::clamp(confTerm * levelTerm, 0.02, 0.98);
     }
 
-    // Single-frame octave slips, a common tracker error, fold back to their neighbours.
+    // Multi-frame octave slips (up to ~6 frames / ~100 ms), a common tracker error, fold back to their context.
     for (std::size_t t = 0; t < T; ++t) {
         if (raw[t] <= 0.0)
             continue;
         std::vector<double> around;
-        for (std::size_t k = t >= 4 ? t - 4 : 0; k <= std::min(T - 1, t + 4); ++k)
-            if (k != t && raw[k] > 0.0)
+        for (std::size_t k = t >= 12 ? t - 12 : 0; k <= std::min(T - 1, t + 12); ++k)
+            if ((k + 3 < t || k > t + 3) && raw[k] > 0.0)
                 around.push_back(raw[k]);
-        if (around.size() < 4)
+        if (around.size() < 6)
             continue;
         const double diff = raw[t] - medianOf(around);
-        if (std::abs(std::abs(diff) - 12.0) < 1.0)
+        if (std::abs(std::abs(diff) - 12.0) < 0.9)
             raw[t] -= diff > 0.0 ? 12.0 : -12.0;
     }
 
-    // 2. Centre line: moving median over ~170 ms inside each pitched run.
+    const std::vector<double> rawConcert = raw;
+
+    // 2. Centre line: moving median over ~170 ms inside each pitched run, plus local vibrato detection.
     const int half = std::max(1, static_cast<int>(std::lround(std::max(10.0, options.centreHalfMs) * 0.001 / frameStep)));
     std::vector<double> centre(raw);
     for (std::size_t t = 0; t < T; ++t) {
@@ -1162,16 +1278,169 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
         centre[t] = medianOf(window);
     }
 
-    // 3. Viterbi over rest (state 0) and one state per semitone in the pitch range.
+    std::vector<bool> inVibrato(T, false);
+    {
+        const int vibHalf = std::max(2, static_cast<int>(std::lround(0.150 / frameStep)));
+        for (std::size_t t = 0; t < T; ++t) {
+            if (raw[t] <= 0.0)
+                continue;
+            const std::size_t lo = t >= static_cast<std::size_t>(vibHalf) ? t - static_cast<std::size_t>(vibHalf) : 0;
+            const std::size_t hi = std::min(T - 1, t + static_cast<std::size_t>(vibHalf));
+            int prevSign = 0;
+            int reversals = 0;
+            double maxPos = 0.0;
+            double minNeg = 0.0;
+            int count = 0;
+            for (std::size_t k = lo; k <= hi; ++k) {
+                if (raw[k] <= 0.0)
+                    continue;
+                ++count;
+                const double diff = raw[k] - centre[k];
+                maxPos = std::max(maxPos, diff);
+                minNeg = std::min(minNeg, diff);
+                if (std::abs(diff) >= 0.07) {
+                    const int sign = diff > 0.0 ? 1 : -1;
+                    if (prevSign != 0 && sign != prevSign)
+                        ++reversals;
+                    prevSign = sign;
+                }
+            }
+            const double spanSec = static_cast<double>(std::max(1, count - 1)) * frameStep;
+            const double reversalRateHz = spanSec > 0.05 ? static_cast<double>(reversals) / spanSec : 0.0;
+            // Vocal vibrato (~4-8 Hz) crosses its moving centre multiple times on both sides.
+            inVibrato[t] = count >= 8
+                           && reversals >= 2
+                           && reversalRateHz >= 4.0 && reversalRateHz <= 18.0
+                           && maxPos >= 0.12 && minNeg <= -0.12
+                           && std::abs(raw[t] - centre[t]) <= 1.25;
+        }
+    }
+
+    // 2a. Optional per-take tuning offset: circular mean on non-vibrato steady voiced frames.
+    if (options.autoTuneReferencePitch) {
+        double sumSin = 0.0, sumCos = 0.0, sumW = 0.0;
+        int steadyCount = 0;
+        for (std::size_t t = 1; t + 1 < T; ++t) {
+            if (raw[t] <= 0.0 || voicing[t] < 0.5 || inVibrato[t])
+                continue;
+            const bool steadyPrev = raw[t - 1] > 0.0 && std::abs(raw[t] - raw[t - 1]) < 0.18;
+            const bool steadyNext = raw[t + 1] > 0.0 && std::abs(raw[t + 1] - raw[t]) < 0.18;
+            if (! (steadyPrev || steadyNext))
+                continue;
+            const double w = voicing[t];
+            const double angle = juce::MathConstants<double>::twoPi * (raw[t] - std::floor(raw[t]));
+            sumSin += w * std::sin(angle);
+            sumCos += w * std::cos(angle);
+            sumW += w;
+            ++steadyCount;
+        }
+        if (steadyCount >= 12 && sumW > 1.0) {
+            const double coherence = std::hypot(sumSin, sumCos) / sumW;
+            const double offsetSemis = std::atan2(sumSin, sumCos) / juce::MathConstants<double>::twoPi;
+            if (coherence >= 0.35 && std::abs(offsetSemis) >= 0.06) {
+                for (std::size_t t = 0; t < T; ++t) {
+                    if (raw[t] > 0.0) {
+                        raw[t] -= offsetSemis;
+                        centre[t] -= offsetSemis;
+                    }
+                }
+            }
+        }
+    }
+
+    // 2b. Multi-cue onset strength (neural pitch-gated Basic Pitch onsets + acoustic flux/RMS/confidence).
+    bool hasNeuralOnset = false;
+    std::vector<double> neuralOnset(T, 0.0);
+    if (options.useNeuralOnsets) {
+        for (std::size_t t = 0; t < T; ++t) {
+            if (frames[t].onsetProb > 0.05)
+                hasNeuralOnset = true;
+            neuralOnset[t] = std::clamp((frames[t].onsetProb - 0.10) / 0.65, 0.0, 1.0);
+        }
+    }
+
+    std::vector<double> onsetStrength(T, 0.0);
+    std::vector<double> rmsValleyDepth(T, 1.0); // ratio here / min(localBeforeMax, localAfterMax) in +-150 ms
+    std::vector<bool> onsetConfDip(T, false);
+    std::vector<double> fluxVals(T, 0.0);
+    bool hasFlux = false;
+    for (std::size_t t = 0; t < T; ++t) {
+        fluxVals[t] = frames[t].spectralFlux;
+        if (fluxVals[t] > 1.0e-6)
+            hasFlux = true;
+    }
+    if (! hasFlux && ! mono16k.empty()) {
+        fluxVals = computeSpectralFluxAtTimes16k(mono16k, frames);
+        for (double v : fluxVals)
+            if (v > 1.0e-6) { hasFlux = true; break; }
+    }
+
+    if (options.useOnsetCues) {
+        const int rmsReach = std::max(2, static_cast<int>(std::lround(0.150 / frameStep)));
+        const int fluxHalf = std::max(4, static_cast<int>(std::lround(0.250 / frameStep)));
+        for (std::size_t t = 1; t + 1 < T; ++t) {
+            if (frames[t].rms < level.gate * 0.5)
+                continue;
+
+            // Local +-150 ms RMS valley
+            double beforePeak = 0.0, afterPeak = 0.0;
+            const std::size_t rLo = t >= static_cast<std::size_t>(rmsReach) ? t - static_cast<std::size_t>(rmsReach) : 0;
+            const std::size_t rHi = std::min(T - 1, t + static_cast<std::size_t>(rmsReach));
+            for (std::size_t k = rLo; k < t; ++k) beforePeak = std::max(beforePeak, frames[k].rms);
+            for (std::size_t k = t + 1; k <= rHi; ++k) afterPeak = std::max(afterPeak, frames[k].rms);
+            const double localSide = std::min(beforePeak, afterPeak);
+            const double ratio = localSide > 1.0e-7 ? frames[t].rms / localSide : 1.0;
+            rmsValleyDepth[t] = ratio;
+
+            double rmsCue = 0.0;
+            if (frames[t].rms <= frames[t - 1].rms && frames[t].rms <= frames[t + 1].rms && localSide > level.gate)
+                rmsCue = std::clamp((0.80 - ratio) / 0.45, 0.0, 1.0);
+
+            // Confidence dip around voiced frames
+            double confCue = 0.0;
+            if (frames[t].confidence <= frames[t - 1].confidence && frames[t].confidence <= frames[t + 1].confidence) {
+                double cBefore = 0.0, cAfter = 0.0;
+                for (std::size_t k = t >= 3 ? t - 3 : 0; k < t; ++k) cBefore = std::max(cBefore, frames[k].confidence);
+                for (std::size_t k = t + 1; k <= std::min(T - 1, t + 3); ++k) cAfter = std::max(cAfter, frames[k].confidence);
+                const double dip = std::min(cBefore, cAfter) - frames[t].confidence;
+                confCue = std::clamp((dip - 0.12) / 0.45, 0.0, 1.0);
+                onsetConfDip[t] = (confCue > 0.25);
+            }
+
+            // Adaptive log-spectral flux peak
+            double fluxCue = 0.0;
+            if (hasFlux && fluxVals[t] >= fluxVals[t - 1] && fluxVals[t] >= fluxVals[t + 1]) {
+                std::vector<double> fWin;
+                const std::size_t fLo = t >= static_cast<std::size_t>(fluxHalf) ? t - static_cast<std::size_t>(fluxHalf) : 0;
+                const std::size_t fHi = std::min(T - 1, t + static_cast<std::size_t>(fluxHalf));
+                fWin.reserve(fHi - fLo + 1);
+                for (std::size_t k = fLo; k <= fHi; ++k)
+                    fWin.push_back(fluxVals[k]);
+                const double fMed = std::max(1.0e-3, medianOf(fWin));
+                const double norm = fluxVals[t] / fMed;
+                fluxCue = std::clamp((norm - 1.35) / 2.0, 0.0, 1.0);
+            }
+
+            onsetStrength[t] = std::clamp(0.45 * fluxCue + 0.30 * rmsCue + 0.25 * confCue, 0.0, 1.0);
+        }
+    }
+
+    // 3. Viterbi over rest (state 0) and semitone (or half-semitone) states in the pitch range.
+    const bool useHalfStep = options.useRawPitchMedian || options.useVibratoBand;
+    const int stepsPerSemi = useHalfStep ? 2 : 1;
     const int lowNote = std::clamp(static_cast<int>(std::floor(hzToMidiFloat(std::max(8.0, options.minPitchHz)))), 0, 127);
     const int highNote = std::clamp(static_cast<int>(std::ceil(hzToMidiFloat(std::max(16.0, options.maxPitchHz)))), lowNote, 127);
-    const int numStates = highNote - lowNote + 2;
-    constexpr double kSigma = 0.45;          // semitones; frames off by a semitone cost ~2.5
+    const int numStates = (highNote - lowNote) * stepsPerSemi + 2;
+    const double kSigma = useHalfStep ? options.viterbiSigma : 0.45;
     constexpr double kNoPitchPenalty = 8.0;  // a note frame with no pitch at all
-    constexpr double kCostOn = 3.0;
-    constexpr double kCostOff = 3.0;
+    const double kCostOn = options.onsetCostOnOff;
+    const double kCostOff = options.onsetCostOnOff;
     constexpr double kIntervalCost = 0.12;   // per semitone of leap, up to an octave
     const double costChange = std::max(1.0, options.changeCostBase - 6.0 * split);
+
+    auto stateTargetMidi = [&](int s) -> double {
+        return static_cast<double>(lowNote) + static_cast<double>(s - 1) / static_cast<double>(stepsPerSemi);
+    };
 
     auto emission = [&](std::size_t t, int s) {
         if (s == 0)
@@ -1179,40 +1448,62 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
         const double e = std::log(voicing[t]);
         if (raw[t] <= 0.0)
             return e - kNoPitchPenalty;
-        const double target = static_cast<double>(lowNote + s - 1);
-        // The centre line explains vibrato around it; a frame far from it is a real step.
-        const bool useCentre = std::abs(raw[t] - centre[t]) <= options.centreGuardSemis;
+        const double target = stateTargetMidi(s);
+        const double guard = options.useVibratoBand
+                                 ? (options.centreGuardSemis > 90.0 ? 1.2 : options.centreGuardSemis)
+                                 : options.centreGuardSemis;
+        const bool useCentre = std::abs(raw[t] - centre[t]) <= guard;
         const double d = (useCentre ? std::min(std::abs(raw[t] - target), std::abs(centre[t] - target))
                                     : std::abs(raw[t] - target)) / kSigma;
         return e - 0.5 * d * d;
     };
 
     std::vector<double> score(static_cast<std::size_t>(numStates)), next(static_cast<std::size_t>(numStates));
-    std::vector<std::uint8_t> back(T * static_cast<std::size_t>(numStates), 0);
+    std::vector<std::uint16_t> back(T * static_cast<std::size_t>(numStates), 0);
     for (int s = 0; s < numStates; ++s)
         score[static_cast<std::size_t>(s)] = emission(0, s) - (s == 0 ? 0.0 : kCostOn);
 
     for (std::size_t t = 1; t < T; ++t) {
+        const double combinedOnset = std::max(options.useOnsetCues ? onsetStrength[t] : 0.0,
+                                              (options.useNeuralOnsets && hasNeuralOnset) ? neuralOnset[t] : 0.0);
+        const double stepCostChange = (options.useOnsetCues || (options.useNeuralOnsets && hasNeuralOnset))
+                                          ? std::max(1.2, costChange * (1.0 - 0.55 * combinedOnset))
+                                          : costChange;
+        const int maxSpan = 12 * stepsPerSemi;
+        int farBestIdx = 1;
+        double farBestScore = -1.0e18;
+        for (int j = 1; j < numStates; ++j) {
+            if (score[static_cast<std::size_t>(j)] > farBestScore) {
+                farBestScore = score[static_cast<std::size_t>(j)];
+                farBestIdx = j;
+            }
+        }
+        const double farBestTransition = farBestScore - stepCostChange - kIntervalCost * 12.0;
+
         for (int s = 0; s < numStates; ++s) {
             double best = score[static_cast<std::size_t>(s)];
             int from = s;
             if (s == 0) {
-                for (int j = 1; j < numStates; ++j) {
-                    const double c = score[static_cast<std::size_t>(j)] - kCostOff;
-                    if (c > best) { best = c; from = j; }
+                if (numStates > 1) {
+                    const double c = farBestScore - kCostOff;
+                    if (c > best) { best = c; from = farBestIdx; }
                 }
             } else {
                 if (score[0] - kCostOn > best) { best = score[0] - kCostOn; from = 0; }
-                for (int j = 1; j < numStates; ++j) {
+                if (farBestIdx != s && farBestTransition > best) { best = farBestTransition; from = farBestIdx; }
+                const int jLo = std::max(1, s - maxSpan);
+                const int jHi = std::min(numStates - 1, s + maxSpan);
+                for (int j = jLo; j <= jHi; ++j) {
                     if (j == s)
                         continue;
-                    const double c = score[static_cast<std::size_t>(j)] - costChange
-                                     - kIntervalCost * static_cast<double>(std::min(12, std::abs(j - s)));
+                    const double semis = static_cast<double>(std::abs(j - s)) / static_cast<double>(stepsPerSemi);
+                    const double c = score[static_cast<std::size_t>(j)] - stepCostChange
+                                     - kIntervalCost * semis;
                     if (c > best) { best = c; from = j; }
                 }
             }
             next[static_cast<std::size_t>(s)] = best + emission(t, s);
-            back[t * static_cast<std::size_t>(numStates) + static_cast<std::size_t>(s)] = static_cast<std::uint8_t>(from);
+            back[t * static_cast<std::size_t>(numStates) + static_cast<std::size_t>(s)] = static_cast<std::uint16_t>(from);
         }
         std::swap(score, next);
     }
@@ -1225,12 +1516,12 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
             state = back[t * static_cast<std::size_t>(numStates) + static_cast<std::size_t>(state)];
     }
 
-    // 4a. Runs of one note state, then splits at level dips for repeated same-pitch notes.
-    struct Segment { std::size_t start = 0; std::size_t end = 0; int state = 0; };
+    // 4a. Runs of one note state, then splits at level dips / onset cues for repeated same-pitch notes.
+    struct Segment { std::size_t start = 0; std::size_t end = 0; int state = 0; bool splitByOnset = false; };
     std::vector<Segment> runs;
     for (std::size_t t = 0; t < T;) {
         if (path[t] == 0) { ++t; continue; }
-        Segment seg { t, t + 1, path[t] };
+        Segment seg { t, t + 1, path[t], false };
         while (seg.end < T && path[seg.end] == seg.state)
             ++seg.end;
         runs.push_back(seg);
@@ -1238,48 +1529,104 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     }
 
     const double minNoteSec = std::max(0.03, options.minNoteMs * 0.001 * (1.4 - 0.6 * split));
+    const double minOnsetNoteSec = std::max(0.045, minNoteSec * 0.72);
     const auto minFrames = static_cast<std::size_t>(std::max(2L, std::lround(minNoteSec / frameStep)));
-    const double dipRatio = 0.3 + 0.3 * split;   // -10.5 dB at 0, -4.4 dB at 1: below a singer's tremolo
+    const auto repeatMinFrames = static_cast<std::size_t>(std::max(4L, std::lround(
+        std::max(0.060, minNoteSec * 0.90) / frameStep)));
+    const double dipRatio = 0.3 + 0.3 * split;   // -10.5 dB at 0, -4.4 dB at 1 (legacy whole-run)
+    const double localDipRatio = 0.38 + 0.27 * split; // ~-5.8 dB at 0.5 with local +-150 ms side peaks
 
     std::vector<Segment> segments;
     for (const auto& run : runs) {
         std::size_t cutStart = run.start;
-        for (std::size_t t = run.start + minFrames; t + minFrames < run.end; ++t) {
-            if (t < cutStart + minFrames)
+        bool nextSplitFlag = false;
+        const auto scanMin = (options.useNeuralOnsets && hasNeuralOnset) ? repeatMinFrames : minFrames;
+        for (std::size_t t = run.start + scanMin; t + scanMin < run.end; ++t) {
+            if (t < cutStart + scanMin)
                 continue;
-            const double here = frames[t].rms;
-            if (here > frames[t - 1].rms || here > frames[t + 1].rms)
-                continue;
-            double before = 0.0, after = 0.0;
-            for (std::size_t k = cutStart; k < t; ++k) before = std::max(before, frames[k].rms);
-            for (std::size_t k = t + 1; k < run.end; ++k) after = std::max(after, frames[k].rms);
-            if (here < dipRatio * std::min(before, after)) {
-                segments.push_back({ cutStart, t, run.state });
+            const bool neuralPeak = options.useNeuralOnsets && hasNeuralOnset
+                                    && ! inVibrato[t]
+                                    && frames[t].onsetProb >= (0.50 - 0.22 * split)
+                                    && frames[t].onsetProb > frames[t - 1].onsetProb * 1.30
+                                    && frames[t].onsetProb > frames[t + 1].onsetProb
+                                    && (rmsValleyDepth[t] < 0.86 || onsetConfDip[t] || frames[t].onsetProb >= 0.72);
+            bool acousticSplit = false;
+            if (options.useOnsetCues) {
+                const bool localRmsSplit = frames[t].rms <= frames[t - 1].rms
+                                           && frames[t].rms <= frames[t + 1].rms
+                                           && rmsValleyDepth[t] < localDipRatio;
+                const bool strongOnsetSplit = onsetStrength[t] >= (0.68 - 0.22 * split)
+                                              && onsetStrength[t] >= onsetStrength[t - 1]
+                                              && onsetStrength[t] > onsetStrength[t + 1]
+                                              && (rmsValleyDepth[t] < 0.78 || onsetConfDip[t]);
+                acousticSplit = localRmsSplit || strongOnsetSplit;
+            } else if (! (options.useNeuralOnsets && hasNeuralOnset)) {
+                const double here = frames[t].rms;
+                if (here <= frames[t - 1].rms && here <= frames[t + 1].rms) {
+                    double before = 0.0, after = 0.0;
+                    for (std::size_t k = cutStart; k < t; ++k) before = std::max(before, frames[k].rms);
+                    for (std::size_t k = t + 1; k < run.end; ++k) after = std::max(after, frames[k].rms);
+                    acousticSplit = here < dipRatio * std::min(before, after);
+                }
+            }
+            if (neuralPeak || acousticSplit) {
+                segments.push_back({ cutStart, t, run.state, nextSplitFlag });
                 cutStart = t;
+                nextSplitFlag = true;
             }
         }
-        segments.push_back({ cutStart, run.end, run.state });
+        segments.push_back({ cutStart, run.end, run.state, nextSplitFlag });
     }
 
-    // 4b. Notes: pitch from the steady middle of each segment. A segment shorter than the minimum
-    //     folds into an adjacent note within two semitones - a scoop into the note after it, a
-    //     fall-off into the note before, whichever is nearer in pitch - or is dropped.
-    struct Draft { std::size_t start = 0; std::size_t end = 0; int pitch = 60; double startSec = 0.0; double endSec = 0.0; bool isShort = false; };
+    // 4b. Notes: pitch from each segment, merge same-integer-pitch neighbors without an onset split,
+    //     then absorb short scoops/fall-offs.
+    struct Draft {
+        std::size_t start = 0;
+        std::size_t end = 0;
+        int pitch = 60;
+        double startSec = 0.0;
+        double endSec = 0.0;
+        bool isShort = false;
+        bool splitByOnset = false;
+    };
     std::vector<Draft> drafts;
     drafts.reserve(segments.size());
-    for (const auto& seg : segments) {
+    for (std::size_t si = 0; si < segments.size(); ++si) {
+        const auto& seg = segments[si];
         const std::size_t len = seg.end - seg.start;
-        const int statePitch = lowNote + seg.state - 1;
+        const double stateTarget = stateTargetMidi(seg.state);
+        const int statePitch = static_cast<int>(std::llround(stateTarget));
 
         std::vector<double> middle;
-        const std::size_t trim = len >= 5 ? len * 15 / 100 : 0;  // skip scoops at either end
-        for (std::size_t k = seg.start + trim; k < seg.end - trim; ++k)
-            if (raw[k] > 0.0)
-                middle.push_back(centre[k]);
+        if (! options.useRawPitchMedian) {
+            const std::size_t trim = len >= 5 ? len * 15 / 100 : 0;
+            for (std::size_t k = seg.start + trim; k < seg.end - trim; ++k)
+                if (raw[k] > 0.0)
+                    middle.push_back(centre[k]);
+        } else if (len < 10) {
+            const std::size_t trim = len >= 5 ? len * 20 / 100 : 0;
+            for (std::size_t k = seg.start + trim; k < seg.end - trim; ++k)
+                if (raw[k] > 0.0)
+                    middle.push_back(raw[k]);
+        } else {
+            // Within-segment clamped moving median: smooths vibrato without bleeding across note boundaries.
+            const std::size_t trim = len * 15 / 100;
+            for (std::size_t k = seg.start + trim; k < seg.end - trim; ++k) {
+                if (raw[k] <= 0.0)
+                    continue;
+                std::vector<double> win { raw[k] };
+                for (int d = 1; d <= half && k >= seg.start + static_cast<std::size_t>(d) && raw[k - static_cast<std::size_t>(d)] > 0.0; ++d)
+                    win.push_back(raw[k - static_cast<std::size_t>(d)]);
+                for (int d = 1; d <= half && k + static_cast<std::size_t>(d) < seg.end && raw[k + static_cast<std::size_t>(d)] > 0.0; ++d)
+                    win.push_back(raw[k + static_cast<std::size_t>(d)]);
+                middle.push_back(medianOf(win));
+            }
+        }
         int pitch = statePitch;
         if (! middle.empty()) {
-            const int measured = static_cast<int>(std::llround(medianOf(middle)));
-            if (std::abs(measured - statePitch) <= 1)
+            const double med = medianOf(middle);
+            const int measured = static_cast<int>(std::llround(med));
+            if (std::abs(measured - stateTarget) <= (useHalfStep ? 1.25 : 1.0))
                 pitch = measured;
         }
 
@@ -1287,13 +1634,42 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
         d.start = seg.start;
         d.end = seg.end;
         d.pitch = std::clamp(pitch, 0, 127);
-        d.startSec = std::max(0.0, frames[seg.start].timeSeconds - 0.5 * frameStep);
+        const double onsetLead = useHalfStep ? 0.70 : 0.50;
+        d.startSec = std::max(0.0, frames[seg.start].timeSeconds - onsetLead * frameStep);
         d.endSec = frames[seg.end - 1].timeSeconds + 0.5 * frameStep;
-        d.isShort = static_cast<double>(len) * frameStep < minNoteSec;
+        d.splitByOnset = seg.splitByOnset;
         drafts.push_back(d);
     }
 
     const auto touching = [frameStep](const Draft& a, const Draft& b) { return b.startSec - a.endSec <= 1.5 * frameStep; };
+    if (useHalfStep && ! drafts.empty()) {
+        std::vector<Draft> merged;
+        merged.reserve(drafts.size());
+        merged.push_back(drafts.front());
+        for (std::size_t i = 1; i < drafts.size(); ++i) {
+            auto& prev = merged.back();
+            const auto& cur = drafts[i];
+            if (touching(prev, cur) && prev.pitch == cur.pitch && ! cur.splitByOnset) {
+                prev.end = cur.end;
+                prev.endSec = cur.endSec;
+            } else {
+                merged.push_back(cur);
+            }
+        }
+        drafts = std::move(merged);
+    }
+
+    for (std::size_t i = 0; i < drafts.size(); ++i) {
+        const double durSec = static_cast<double>(drafts[i].end - drafts[i].start) * frameStep;
+        double segMinSec = minNoteSec;
+        const double edgeOnset = (drafts[i].start < T)
+                                     ? std::max(frames[drafts[i].start].onsetProb,
+                                                drafts[i].start + 1 < drafts[i].end ? frames[drafts[i].start + 1].onsetProb : 0.0)
+                                     : 0.0;
+        if (options.useNeuralOnsets && hasNeuralOnset && edgeOnset >= 0.38)
+            segMinSec = minOnsetNoteSec;
+        drafts[i].isShort = durSec < segMinSec;
+    }
     for (std::size_t i = 0; i < drafts.size(); ++i) {
         if (! drafts[i].isShort)
             continue;
@@ -1306,8 +1682,10 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
             drafts[i - 1].end = d.end;
             drafts[i - 1].endSec = d.endSec;
         } else if (nextDist <= 2) {
-            drafts[i + 1].start = d.start;
-            drafts[i + 1].startSec = d.startSec;
+            if (! options.capScoopOnset || (d.endSec - d.startSec) <= 0.035) {
+                drafts[i + 1].start = d.start;
+                drafts[i + 1].startSec = d.startSec;
+            }
         }
     }
 
@@ -1333,9 +1711,9 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
 
         if (options.extractPitchBends) {
             for (std::size_t k = d.start; k < d.end; ++k) {
-                if (raw[k] <= 0.0)
+                if (rawConcert[k] <= 0.0)
                     continue;
-                const double cents = std::clamp((raw[k] - static_cast<double>(d.pitch)) * 100.0, -200.0, 200.0);
+                const double cents = std::clamp((rawConcert[k] - static_cast<double>(d.pitch)) * 100.0, -200.0, 200.0);
                 note.pitchBendCents.emplace_back(frames[k].timeSeconds - d.startSec, cents);
             }
         }
@@ -1345,6 +1723,263 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
 
     return notes;
 }
+
+namespace {
+
+struct BasicPitchPosteriorgram
+{
+    bool ok = false;
+    bool usedDirectMl = false;
+    double frameSec = 0.0;
+    int totalFrames = 0;
+    static constexpr int kBins = 88;
+    static constexpr int kContourBins = 264;
+    std::vector<float> fullNote;
+    std::vector<float> fullOnset;
+    std::vector<float> fullContour;
+};
+
+BasicPitchPosteriorgram runBasicPitchPosteriorgram(const std::vector<float>& mono22k,
+                                                  const AudioToMidiOptions& options,
+                                                  bool includeContour)
+{
+    BasicPitchPosteriorgram out;
+    if (mono22k.empty() || ! options.preferOnnx)
+        return out;
+
+    const auto bpFile = OnnxRuntimeBridge::locateModelFile("basic_pitch.onnx");
+    if (! bpFile.existsAsFile())
+        return out;
+
+    const double durationSec = static_cast<double>(mono22k.size()) / kBasicPitchSampleRate;
+    const bool useDml = options.preferDirectMl && durationSec <= 45.0;
+
+    auto& bridge = OnnxRuntimeBridge::shared();
+    auto sess = bridge.getOrLoadSession(bpFile, useDml);
+    if (sess == nullptr || ! sess->isValid() || sess->inputs().empty())
+        return out;
+
+    const auto& inSpec = sess->inputs().front();
+    const int hopSamples = kBasicPitchWindowSamples - kBasicPitchOverlapSamples;
+    const int nWinFrames = 172;
+    const double frameSec = static_cast<double>(kBasicPitchWindowSamples)
+                            / (kBasicPitchSampleRate * static_cast<double>(nWinFrames));
+
+    const int totalFrames = std::max(1, static_cast<int>(std::ceil(
+        static_cast<double>(mono22k.size()) / (kBasicPitchSampleRate * frameSec))));
+
+    if (includeContour) {
+        out.fullNote.assign(static_cast<std::size_t>(totalFrames * BasicPitchPosteriorgram::kBins), 0.0f);
+        out.fullContour.assign(static_cast<std::size_t>(totalFrames * BasicPitchPosteriorgram::kContourBins), 0.0f);
+    }
+    out.fullOnset.assign(static_cast<std::size_t>(totalFrames * BasicPitchPosteriorgram::kBins), 0.0f);
+    std::vector<float> frameWeight(static_cast<std::size_t>(totalFrames), 0.0f);
+
+    std::vector<float> chunk(static_cast<std::size_t>(kBasicPitchWindowSamples), 0.0f);
+    const std::vector<std::int64_t> inShape = (inSpec.shape.size() <= 2)
+                                                  ? std::vector<std::int64_t> { 1, kBasicPitchWindowSamples }
+                                                  : std::vector<std::int64_t> { 1, kBasicPitchWindowSamples, 1 };
+
+    bool allOk = true;
+    for (int winStart = 0; winStart < static_cast<int>(mono22k.size()) || winStart == 0; winStart += hopSamples) {
+        std::fill(chunk.begin(), chunk.end(), 0.0f);
+        const int copyCount = std::min(kBasicPitchWindowSamples,
+                                       std::max(0, static_cast<int>(mono22k.size()) - winStart));
+        if (copyCount > 0)
+            std::copy_n(mono22k.data() + winStart, copyCount, chunk.data());
+
+        OnnxRuntimeBridge::FloatInput feed {
+            inSpec.name, inShape, chunk.data(), chunk.size()
+        };
+        std::vector<OnnxRuntimeBridge::FloatOutput> outputs;
+        if (! sess->run({ feed }, outputs) || outputs.size() < 2) {
+            allOk = false;
+            break;
+        }
+
+        int contourIdx = -1;
+        std::vector<int> bins88;
+        for (int k = 0; k < static_cast<int>(outputs.size()); ++k) {
+            const auto& s = outputs[static_cast<std::size_t>(k)].shape;
+            const std::int64_t lastDim = s.empty() ? 0 : s.back();
+            if (lastDim == BasicPitchPosteriorgram::kContourBins
+                || containsIgnoreCase(outputs[static_cast<std::size_t>(k)].name, "contour"))
+                contourIdx = k;
+            else if (lastDim == BasicPitchPosteriorgram::kBins)
+                bins88.push_back(k);
+        }
+        if (bins88.size() < 2) {
+            allOk = false;
+            break;
+        }
+
+        int noteIdx = bins88[0];
+        int onsetIdx = bins88[1];
+        if (containsIgnoreCase(outputs[static_cast<std::size_t>(bins88[0])].name, "onset")) {
+            onsetIdx = bins88[0];
+            noteIdx = bins88[1];
+        } else if (containsIgnoreCase(outputs[static_cast<std::size_t>(bins88[1])].name, "onset")) {
+            noteIdx = bins88[0];
+            onsetIdx = bins88[1];
+        } else {
+            auto meanAbs = [](const std::vector<float>& v) {
+                double s = 0.0;
+                for (float x : v)
+                    s += std::abs(x);
+                return v.empty() ? 0.0 : s / static_cast<double>(v.size());
+            };
+            if (meanAbs(outputs[static_cast<std::size_t>(bins88[0])].data)
+                < meanAbs(outputs[static_cast<std::size_t>(bins88[1])].data)) {
+                onsetIdx = bins88[0];
+                noteIdx = bins88[1];
+            }
+        }
+
+        const auto& nData = outputs[static_cast<std::size_t>(noteIdx)].data;
+        const auto& oData = outputs[static_cast<std::size_t>(onsetIdx)].data;
+        const int actualFrames = static_cast<int>(oData.size() / static_cast<std::size_t>(BasicPitchPosteriorgram::kBins));
+        const int baseFrame = static_cast<int>(std::llround(
+            (static_cast<double>(winStart) / kBasicPitchSampleRate) / frameSec));
+
+        const int trimStart = (winStart == 0) ? 0 : 12;
+        const int trimEnd = (winStart + kBasicPitchWindowSamples >= static_cast<int>(mono22k.size()))
+                                ? actualFrames
+                                : std::max(trimStart, actualFrames - 12);
+
+        for (int lf = trimStart; lf < trimEnd; ++lf) {
+            const int gf = baseFrame + lf;
+            if (gf < 0 || gf >= totalFrames)
+                continue;
+            const float edgeDist = static_cast<float>(std::min(lf + 1, actualFrames - lf));
+            const float w = std::clamp(edgeDist / 16.0f, 0.1f, 1.0f);
+            frameWeight[static_cast<std::size_t>(gf)] += w;
+
+            for (int b = 0; b < BasicPitchPosteriorgram::kBins; ++b) {
+                const std::size_t srcOff = static_cast<std::size_t>(lf * BasicPitchPosteriorgram::kBins + b);
+                const std::size_t dstOff = static_cast<std::size_t>(gf * BasicPitchPosteriorgram::kBins + b);
+                if (includeContour && srcOff < nData.size())
+                    out.fullNote[dstOff] += nData[srcOff] * w;
+                if (srcOff < oData.size())
+                    out.fullOnset[dstOff] += oData[srcOff] * w;
+            }
+            if (includeContour && contourIdx >= 0) {
+                const auto& cData = outputs[static_cast<std::size_t>(contourIdx)].data;
+                for (int c = 0; c < BasicPitchPosteriorgram::kContourBins; ++c) {
+                    const std::size_t srcOff = static_cast<std::size_t>(lf * BasicPitchPosteriorgram::kContourBins + c);
+                    const std::size_t dstOff = static_cast<std::size_t>(gf * BasicPitchPosteriorgram::kContourBins + c);
+                    if (srcOff < cData.size())
+                        out.fullContour[dstOff] += cData[srcOff] * w;
+                }
+            }
+        }
+
+        if (winStart + kBasicPitchWindowSamples >= static_cast<int>(mono22k.size()))
+            break;
+    }
+
+    if (! allOk)
+        return out;
+
+    for (int gf = 0; gf < totalFrames; ++gf) {
+        const float w = frameWeight[static_cast<std::size_t>(gf)];
+        if (w <= 1.0e-5f)
+            continue;
+        const float invW = 1.0f / w;
+        for (int b = 0; b < BasicPitchPosteriorgram::kBins; ++b) {
+            const std::size_t off = static_cast<std::size_t>(gf * BasicPitchPosteriorgram::kBins + b);
+            if (includeContour)
+                out.fullNote[off] *= invW;
+            out.fullOnset[off] *= invW;
+        }
+        if (includeContour) {
+            for (int c = 0; c < BasicPitchPosteriorgram::kContourBins; ++c)
+                out.fullContour[static_cast<std::size_t>(gf * BasicPitchPosteriorgram::kContourBins + c)] *= invW;
+        }
+    }
+
+    auto normalizeProbabilities = [](std::vector<float>& buf) {
+        if (buf.empty())
+            return;
+        bool outOfRange = false;
+        for (float x : buf) {
+            if (x < -1.0e-4f || x > 1.0001f) {
+                outOfRange = true;
+                break;
+            }
+        }
+        if (outOfRange) {
+            for (float& x : buf)
+                x = sigmoid(x);
+        } else {
+            for (float& x : buf)
+                x = std::clamp(x, 0.0f, 1.0f);
+        }
+    };
+    if (includeContour)
+        normalizeProbabilities(out.fullNote);
+    normalizeProbabilities(out.fullOnset);
+
+    out.ok = true;
+    out.usedDirectMl = sess->usedDirectMl();
+    out.frameSec = frameSec;
+    out.totalFrames = totalFrames;
+    return out;
+}
+
+/** Populates PitchFrame::onsetProb from Basic Pitch's onset head, gated strictly to +/-2 semitones
+    around the active SwiftF0 fundamental pitch so upper harmonics never leak into monophonic notes. */
+void populateBasicPitchOnsets(const juce::AudioBuffer<float>& audio,
+                              double sampleRate,
+                              const AudioToMidiOptions& options,
+                              std::vector<PitchFrame>& frames)
+{
+    if (! options.preferOnnx || ! options.useNeuralOnsets || frames.size() < 2)
+        return;
+
+    const auto mono22k = toMonoResampled(audio, sampleRate, kBasicPitchSampleRate);
+    const auto bp = runBasicPitchPosteriorgram(mono22k, options, false);
+    if (! bp.ok || bp.frameSec <= 0.0 || bp.totalFrames < 3)
+        return;
+
+    const double swiftStart = frames.front().timeSeconds;
+    const double swiftStep = std::max(0.004, (frames.back().timeSeconds - swiftStart)
+                                                 / static_cast<double>(frames.size() - 1));
+
+    // Precompute per-frame SwiftF0 MIDI pitch lookup.
+    std::vector<int> frameMidi(frames.size(), -1);
+    for (std::size_t i = 0; i < frames.size(); ++i)
+        if (frames[i].hz > 1.0 && frames[i].hz >= options.minPitchHz && frames[i].hz <= options.maxPitchHz)
+            frameMidi[i] = static_cast<int>(std::llround(AudioToMidiEngine::hzToMidiFloat(frames[i].hz)));
+
+    // Map only sharp temporal local maxima in Basic Pitch's onset posteriorgram (shifted +14 ms to align
+    // with SwiftF0's note-start frames) strictly within +/-2 semitones of the active pitch.
+    for (int gf = 1; gf + 1 < bp.totalFrames; ++gf) {
+        const double onsetSec = static_cast<double>(gf) * bp.frameSec + 0.014;
+        const auto swiftIdx = static_cast<long>(std::llround((onsetSec - swiftStart) / swiftStep));
+        if (swiftIdx < 0 || swiftIdx >= static_cast<long>(frames.size()))
+            continue;
+        const auto i = static_cast<std::size_t>(swiftIdx);
+
+        const int midi = frameMidi[i] >= 0 ? frameMidi[i]
+                                           : (i + 1 < frames.size() && frameMidi[i + 1] >= 0 ? frameMidi[i + 1] : -1);
+        if (midi < 0)
+            continue;
+
+        const int bLo = std::clamp(midi - 2 - 21, 0, BasicPitchPosteriorgram::kBins - 1);
+        const int bHi = std::clamp(midi + 2 - 21, 0, BasicPitchPosteriorgram::kBins - 1);
+        double bestPeak = 0.0;
+        for (int b = bLo; b <= bHi; ++b) {
+            const float v = bp.fullOnset[static_cast<std::size_t>(gf * BasicPitchPosteriorgram::kBins + b)];
+            const float vPrev = bp.fullOnset[static_cast<std::size_t>((gf - 1) * BasicPitchPosteriorgram::kBins + b)];
+            const float vNext = bp.fullOnset[static_cast<std::size_t>((gf + 1) * BasicPitchPosteriorgram::kBins + b)];
+            if (v >= 0.25f && v >= vPrev && v > vNext)
+                bestPeak = std::max(bestPeak, static_cast<double>(v));
+        }
+        frames[i].onsetProb = std::max(frames[i].onsetProb, std::clamp(bestPeak, 0.0, 1.0));
+    }
+}
+
+} // namespace
 
 std::vector<TranscribedNote> AudioToMidiEngine::transcribePolyphonic(const juce::AudioBuffer<float>& buffer,
                                                                      double sampleRate,
@@ -1362,257 +1997,108 @@ std::vector<TranscribedNote> AudioToMidiEngine::transcribePolyphonic(const juce:
         return {};
 
     if (options.preferOnnx) {
-        const auto bpFile = OnnxRuntimeBridge::locateModelFile("basic_pitch.onnx");
-        if (bpFile.existsAsFile()) {
-            auto& bridge = OnnxRuntimeBridge::shared();
-            if (auto sess = bridge.getOrLoadSession(bpFile, options.preferDirectMl);
-                sess != nullptr && sess->isValid() && ! sess->inputs().empty()) {
-                const auto& inSpec = sess->inputs().front();
-                const int hopSamples = kBasicPitchWindowSamples - kBasicPitchOverlapSamples;
-                const int nWinFrames = 172;
-                const int nBins = 88;
-                const int nContourBins = 264;
-                const double frameSec = static_cast<double>(kBasicPitchWindowSamples)
-                                        / (kBasicPitchSampleRate * static_cast<double>(nWinFrames));
+        const auto bp = runBasicPitchPosteriorgram(mono22k, options, true);
+        if (bp.ok) {
+            constexpr int nBins = BasicPitchPosteriorgram::kBins;
+            constexpr int nContourBins = BasicPitchPosteriorgram::kContourBins;
+            const int totalFrames = bp.totalFrames;
+            const double frameSec = bp.frameSec;
+            const auto& fullNote = bp.fullNote;
+            const auto& fullOnset = bp.fullOnset;
+            const auto& fullContour = bp.fullContour;
 
-                const int totalFrames = std::max(1, static_cast<int>(std::ceil(
-                    static_cast<double>(mono22k.size()) / (kBasicPitchSampleRate * frameSec))));
+            std::vector<TranscribedNote> notes;
+            const double onsetThr = std::clamp(options.polyOnsetThreshold, 0.15, 0.90);
+            const double frameThr = std::clamp(options.polyFrameThreshold, 0.10, 0.85);
+            const double minNoteSec = std::max(0.035, options.minNoteMs * 0.001);
 
-                std::vector<float> fullNote(static_cast<std::size_t>(totalFrames * nBins), 0.0f);
-                std::vector<float> fullOnset(static_cast<std::size_t>(totalFrames * nBins), 0.0f);
-                std::vector<float> fullContour(static_cast<std::size_t>(totalFrames * nContourBins), 0.0f);
-                std::vector<float> frameWeight(static_cast<std::size_t>(totalFrames), 0.0f);
+            for (int b = 0; b < nBins; ++b) {
+                const int midiPitch = 21 + b;
+                int f = 0;
+                while (f < totalFrames) {
+                    const float o = fullOnset[static_cast<std::size_t>(f * nBins + b)];
+                    const float n = fullNote[static_cast<std::size_t>(f * nBins + b)];
+                    const float oPrev = f > 0 ? fullOnset[static_cast<std::size_t>((f - 1) * nBins + b)] : 0.0f;
+                    const float oNext = f + 1 < totalFrames ? fullOnset[static_cast<std::size_t>((f + 1) * nBins + b)] : 0.0f;
 
-                std::vector<float> chunk(static_cast<std::size_t>(kBasicPitchWindowSamples), 0.0f);
-                const std::vector<std::int64_t> inShape = (inSpec.shape.size() <= 2)
-                                                              ? std::vector<std::int64_t> { 1, kBasicPitchWindowSamples }
-                                                              : std::vector<std::int64_t> { 1, kBasicPitchWindowSamples, 1 };
-
-                bool allOk = true;
-                for (int winStart = 0; winStart < static_cast<int>(mono22k.size()) || winStart == 0; winStart += hopSamples) {
-                    std::fill(chunk.begin(), chunk.end(), 0.0f);
-                    const int copyCount = std::min(kBasicPitchWindowSamples,
-                                                   std::max(0, static_cast<int>(mono22k.size()) - winStart));
-                    if (copyCount > 0)
-                        std::copy_n(mono22k.data() + winStart, copyCount, chunk.data());
-
-                    OnnxRuntimeBridge::FloatInput feed {
-                        inSpec.name, inShape, chunk.data(), chunk.size()
-                    };
-                    std::vector<OnnxRuntimeBridge::FloatOutput> outputs;
-                    if (! sess->run({ feed }, outputs) || outputs.size() < 2) {
-                        allOk = false;
-                        break;
+                    const bool onsetPeak = (o >= onsetThr && o >= oPrev && o >= oNext);
+                    const bool strongSustain = (n >= std::max(frameThr + 0.18, 0.45) && o >= 0.15f);
+                    if (! onsetPeak && ! strongSustain) {
+                        ++f;
+                        continue;
                     }
 
-                    int contourIdx = -1;
-                    std::vector<int> bins88;
-                    for (int k = 0; k < static_cast<int>(outputs.size()); ++k) {
-                        const auto& s = outputs[static_cast<std::size_t>(k)].shape;
-                        const std::int64_t lastDim = s.empty() ? 0 : s.back();
-                        if (lastDim == nContourBins || containsIgnoreCase(outputs[static_cast<std::size_t>(k)].name, "contour"))
-                            contourIdx = k;
-                        else if (lastDim == nBins)
-                            bins88.push_back(k);
-                    }
-                    if (bins88.size() < 2) {
-                        allOk = false;
-                        break;
-                    }
+                    const int segStart = f;
+                    float peakAct = n;
+                    float peakOnset = o;
+                    int segEnd = f + 1;
+                    while (segEnd < totalFrames) {
+                        const float ns = fullNote[static_cast<std::size_t>(segEnd * nBins + b)];
+                        const float os = fullOnset[static_cast<std::size_t>(segEnd * nBins + b)];
+                        const float osPrev = fullOnset[static_cast<std::size_t>((segEnd - 1) * nBins + b)];
+                        if ((segEnd - segStart) >= 4 && os >= std::max(onsetThr, 0.48) && os > osPrev * 1.45f)
+                            break;
 
-                    int noteIdx = bins88[0];
-                    int onsetIdx = bins88[1];
-                    if (containsIgnoreCase(outputs[static_cast<std::size_t>(bins88[0])].name, "onset")) {
-                        onsetIdx = bins88[0];
-                        noteIdx = bins88[1];
-                    } else if (containsIgnoreCase(outputs[static_cast<std::size_t>(bins88[1])].name, "onset")) {
-                        noteIdx = bins88[0];
-                        onsetIdx = bins88[1];
-                    } else {
-                        // Sparse onset posteriorgrams have lower mean than sustained notes.
-                        auto meanAbs = [](const std::vector<float>& v) {
-                            double s = 0.0;
-                            for (float x : v)
-                                s += std::abs(x);
-                            return v.empty() ? 0.0 : s / static_cast<double>(v.size());
-                        };
-                        if (meanAbs(outputs[static_cast<std::size_t>(bins88[0])].data)
-                            < meanAbs(outputs[static_cast<std::size_t>(bins88[1])].data)) {
-                            onsetIdx = bins88[0];
-                            noteIdx = bins88[1];
-                        }
-                    }
-
-                    const auto& nData = outputs[static_cast<std::size_t>(noteIdx)].data;
-                    const auto& oData = outputs[static_cast<std::size_t>(onsetIdx)].data;
-                    const int actualFrames = static_cast<int>(nData.size() / static_cast<std::size_t>(nBins));
-                    const int baseFrame = static_cast<int>(std::llround(
-                        (static_cast<double>(winStart) / kBasicPitchSampleRate) / frameSec));
-
-                    const int trimStart = (winStart == 0) ? 0 : 12;
-                    const int trimEnd = (winStart + kBasicPitchWindowSamples >= static_cast<int>(mono22k.size()))
-                                            ? actualFrames
-                                            : std::max(trimStart, actualFrames - 12);
-
-                    for (int lf = trimStart; lf < trimEnd; ++lf) {
-                        const int gf = baseFrame + lf;
-                        if (gf < 0 || gf >= totalFrames)
-                            continue;
-                        const float edgeDist = static_cast<float>(std::min(lf + 1, actualFrames - lf));
-                        const float w = std::clamp(edgeDist / 16.0f, 0.1f, 1.0f);
-                        frameWeight[static_cast<std::size_t>(gf)] += w;
-
-                        for (int b = 0; b < nBins; ++b) {
-                            const std::size_t srcOff = static_cast<std::size_t>(lf * nBins + b);
-                            const std::size_t dstOff = static_cast<std::size_t>(gf * nBins + b);
-                            if (srcOff < nData.size())
-                                fullNote[dstOff] += nData[srcOff] * w;
-                            if (srcOff < oData.size())
-                                fullOnset[dstOff] += oData[srcOff] * w;
-                        }
-                        if (contourIdx >= 0) {
-                            const auto& cData = outputs[static_cast<std::size_t>(contourIdx)].data;
-                            for (int c = 0; c < nContourBins; ++c) {
-                                const std::size_t srcOff = static_cast<std::size_t>(lf * nContourBins + c);
-                                const std::size_t dstOff = static_cast<std::size_t>(gf * nContourBins + c);
-                                if (srcOff < cData.size())
-                                    fullContour[dstOff] += cData[srcOff] * w;
-                            }
-                        }
-                    }
-
-                    if (winStart + kBasicPitchWindowSamples >= static_cast<int>(mono22k.size()))
-                        break;
-                }
-
-                if (allOk) {
-                    for (int gf = 0; gf < totalFrames; ++gf) {
-                        const float w = frameWeight[static_cast<std::size_t>(gf)];
-                        if (w <= 1.0e-5f)
-                            continue;
-                        const float invW = 1.0f / w;
-                        for (int b = 0; b < nBins; ++b) {
-                            fullNote[static_cast<std::size_t>(gf * nBins + b)] *= invW;
-                            fullOnset[static_cast<std::size_t>(gf * nBins + b)] *= invW;
-                        }
-                        for (int c = 0; c < nContourBins; ++c)
-                            fullContour[static_cast<std::size_t>(gf * nContourBins + c)] *= invW;
-                    }
-
-                    // Apply sigmoid if the exported ONNX graph emits pre-sigmoid logits.
-                    auto normalizeProbabilities = [](std::vector<float>& buf) {
-                        bool outOfRange = false;
-                        for (float x : buf) {
-                            if (x < -1.0e-4f || x > 1.0001f) {
-                                outOfRange = true;
-                                break;
-                            }
-                        }
-                        if (outOfRange) {
-                            for (float& x : buf)
-                                x = sigmoid(x);
+                        if (ns >= frameThr) {
+                            peakAct = std::max(peakAct, ns);
+                            peakOnset = std::max(peakOnset, os);
+                            ++segEnd;
+                        } else if (segEnd + 1 < totalFrames
+                                   && fullNote[static_cast<std::size_t>((segEnd + 1) * nBins + b)] >= frameThr) {
+                            segEnd += 2;
                         } else {
-                            for (float& x : buf)
-                                x = std::clamp(x, 0.0f, 1.0f);
+                            break;
                         }
-                    };
-                    normalizeProbabilities(fullNote);
-                    normalizeProbabilities(fullOnset);
+                    }
 
-                    std::vector<TranscribedNote> notes;
-                    const double onsetThr = std::clamp(options.polyOnsetThreshold, 0.15, 0.90);
-                    const double frameThr = std::clamp(options.polyFrameThreshold, 0.10, 0.85);
-                    const double minNoteSec = std::max(0.035, options.minNoteMs * 0.001);
+                    const double startSec = static_cast<double>(segStart) * frameSec;
+                    const double durSec = static_cast<double>(segEnd - segStart) * frameSec;
+                    if (durSec >= minNoteSec) {
+                        TranscribedNote tn;
+                        tn.startSeconds = startSec;
+                        tn.durationSeconds = durSec;
+                        tn.pitch = midiPitch;
+                        tn.confidence = std::clamp(0.6 * peakAct + 0.4 * peakOnset, 0.0, 1.0);
+                        tn.velocity = std::clamp(static_cast<int>(std::llround(40.0 + 82.0 * tn.confidence)), 28, 122);
+                        tn.articulation = "polyphonic";
 
-                    for (int b = 0; b < nBins; ++b) {
-                        const int midiPitch = 21 + b;
-                        int f = 0;
-                        while (f < totalFrames) {
-                            const float o = fullOnset[static_cast<std::size_t>(f * nBins + b)];
-                            const float n = fullNote[static_cast<std::size_t>(f * nBins + b)];
-                            const float oPrev = f > 0 ? fullOnset[static_cast<std::size_t>((f - 1) * nBins + b)] : 0.0f;
-                            const float oNext = f + 1 < totalFrames ? fullOnset[static_cast<std::size_t>((f + 1) * nBins + b)] : 0.0f;
-
-                            const bool onsetPeak = (o >= onsetThr && o >= oPrev && o >= oNext);
-                            const bool strongSustain = (n >= std::max(frameThr + 0.18, 0.45) && o >= 0.15f);
-                            if (! onsetPeak && ! strongSustain) {
-                                ++f;
-                                continue;
-                            }
-
-                            const int segStart = f;
-                            float peakAct = n;
-                            float peakOnset = o;
-                            int segEnd = f + 1;
-                            while (segEnd < totalFrames) {
-                                const float ns = fullNote[static_cast<std::size_t>(segEnd * nBins + b)];
-                                const float os = fullOnset[static_cast<std::size_t>(segEnd * nBins + b)];
-                                const float osPrev = fullOnset[static_cast<std::size_t>((segEnd - 1) * nBins + b)];
-                                if ((segEnd - segStart) >= 4 && os >= std::max(onsetThr, 0.48) && os > osPrev * 1.45f)
-                                    break;
-
-                                if (ns >= frameThr) {
-                                    peakAct = std::max(peakAct, ns);
-                                    peakOnset = std::max(peakOnset, os);
-                                    ++segEnd;
-                                } else if (segEnd + 1 < totalFrames
-                                           && fullNote[static_cast<std::size_t>((segEnd + 1) * nBins + b)] >= frameThr) {
-                                    segEnd += 2;
-                                } else {
-                                    break;
-                                }
-                            }
-
-                            const double startSec = static_cast<double>(segStart) * frameSec;
-                            const double durSec = static_cast<double>(segEnd - segStart) * frameSec;
-                            if (durSec >= minNoteSec) {
-                                TranscribedNote tn;
-                                tn.startSeconds = startSec;
-                                tn.durationSeconds = durSec;
-                                tn.pitch = midiPitch;
-                                tn.confidence = std::clamp(0.6 * peakAct + 0.4 * peakOnset, 0.0, 1.0);
-                                tn.velocity = std::clamp(static_cast<int>(std::llround(40.0 + 82.0 * tn.confidence)), 28, 122);
-                                tn.articulation = "polyphonic";
-
-                                if (options.extractPitchBends) {
-                                    const int centerC = 3 * b + 1;
-                                    for (int lf = segStart; lf < segEnd; ++lf) {
-                                        double num = 0.0;
-                                        double den = 0.0;
-                                        for (int d = -2; d <= 2; ++d) {
-                                            const int ci = centerC + d;
-                                            if (ci >= 0 && ci < nContourBins) {
-                                                const float w = fullContour[static_cast<std::size_t>(lf * nContourBins + ci)];
-                                                num += static_cast<double>(d) * (100.0 / 3.0) * static_cast<double>(w);
-                                                den += static_cast<double>(w);
-                                            }
-                                        }
-                                        if (den > 0.05) {
-                                            const double cents = std::clamp(num / den, -200.0, 200.0);
-                                            tn.pitchBendCents.emplace_back(static_cast<double>(lf - segStart) * frameSec, cents);
-                                        }
+                        if (options.extractPitchBends) {
+                            const int centerC = 3 * b + 1;
+                            for (int lf = segStart; lf < segEnd; ++lf) {
+                                double num = 0.0;
+                                double den = 0.0;
+                                for (int d = -2; d <= 2; ++d) {
+                                    const int ci = centerC + d;
+                                    if (ci >= 0 && ci < nContourBins) {
+                                        const float w = fullContour[static_cast<std::size_t>(lf * nContourBins + ci)];
+                                        num += static_cast<double>(d) * (100.0 / 3.0) * static_cast<double>(w);
+                                        den += static_cast<double>(w);
                                     }
                                 }
-
-                                notes.push_back(std::move(tn));
+                                if (den > 0.05) {
+                                    const double cents = std::clamp(num / den, -200.0, 200.0);
+                                    tn.pitchBendCents.emplace_back(static_cast<double>(lf - segStart) * frameSec, cents);
+                                }
                             }
-                            f = segEnd;
                         }
+
+                        notes.push_back(std::move(tn));
                     }
-
-                    std::sort(notes.begin(), notes.end(), [](const TranscribedNote& a, const TranscribedNote& b) {
-                        if (std::abs(a.startSeconds - b.startSeconds) > 1.0e-4)
-                            return a.startSeconds < b.startSeconds;
-                        return a.pitch < b.pitch;
-                    });
-
-                    if (outUsedOnnx != nullptr) *outUsedOnnx = true;
-                    if (outUsedDml != nullptr) *outUsedDml = sess->usedDirectMl();
-                    if (outBackend != nullptr)
-                        *outBackend = sess->usedDirectMl() ? "BasicPitch ONNX (DirectML)" : "BasicPitch ONNX (CPU)";
-                    return notes;
+                    f = segEnd;
                 }
             }
+
+            std::sort(notes.begin(), notes.end(), [](const TranscribedNote& a, const TranscribedNote& b) {
+                if (std::abs(a.startSeconds - b.startSeconds) > 1.0e-4)
+                    return a.startSeconds < b.startSeconds;
+                return a.pitch < b.pitch;
+            });
+
+            if (outUsedOnnx != nullptr) *outUsedOnnx = true;
+            if (outUsedDml != nullptr) *outUsedDml = bp.usedDirectMl;
+            if (outBackend != nullptr)
+                *outBackend = bp.usedDirectMl ? "BasicPitch ONNX (DirectML)" : "BasicPitch ONNX (CPU)";
+            return notes;
         }
     }
 
@@ -1787,6 +2273,8 @@ namespace {
 AudioToMidiOptions pitchOptionsFor(AudioToMidiMode mode, const AudioToMidiOptions& options)
 {
     AudioToMidiOptions o = options;
+    if (mode == AudioToMidiMode::melodyMonophonic)
+        o.minNoteMs = options.voiceMinNoteMs;
     if (mode == AudioToMidiMode::bassMonophonic) {
         o.minPitchHz = std::min(options.minPitchHz, 35.0);
         o.maxPitchHz = std::min(options.maxPitchHz, 360.0);
@@ -2165,7 +2653,9 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
                                                             && mode != AudioToMidiMode::bassMonophonic));
         if (! rangeMatches)
             extractPitchFor(mode);
-        result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchOptionsFor(mode, options));
+        const auto pitchedOpts = pitchOptionsFor(mode, options);
+        populateBasicPitchOnsets(audio, sampleRate, pitchedOpts, result.pitchFrames);
+        result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchedOpts);
     }
     if (cancelled())
         return result;
