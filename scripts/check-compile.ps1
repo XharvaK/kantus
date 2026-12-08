@@ -53,6 +53,9 @@ foreach ($f in $Files) {
     # Drop the sccache wrapper, the object and PDB outputs; add /Zs (check only, write nothing).
     $cmd = $cmd -replace '^\S*sccache\.exe\s+', ''
     $cmd = $cmd -replace '\s/Fo\S+', '' -replace '\s/Fd\S+', '' -replace '\s/showIncludes', ''
+    # With KANTUS_PCH the command uses the built precompiled header (/Yu, /Fp). Drop both and keep the
+    # forced include (/FI), so the check parses the header itself and needs no prior build of the .pch.
+    $cmd = $cmd -replace '\s/Yu\S*', '' -replace '\s/Fp\S+', ''
     $cmd = $cmd -replace '\s-c\s', ' /Zs -c '
     Write-Host ("== {0}" -f $f)
     Push-Location $entry.directory

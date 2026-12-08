@@ -895,14 +895,33 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     auto focusedPending = onlySuites;
     bool focusedMatched = false;
-    auto shouldRun = [&](const juce::String& suiteName) {
-        if (onlySuites.isEmpty())
-            return true;
-        if (! focusedPending.contains(suiteName))
-            return false;
 
-        focusedPending.removeString(suiteName);
-        focusedMatched = true;
+    // A-25: each suite's wall time, from its shouldRun to the next one, printed slowest first at the end.
+    struct SuiteTime {
+        juce::String name;
+        double ms = 0.0;
+    };
+    std::vector<SuiteTime> suiteTimes;
+    juce::String currentSuite;
+    double currentSuiteStart = 0.0;
+    auto closeSuite = [&] {
+        if (currentSuite.isNotEmpty())
+            suiteTimes.push_back({ currentSuite, juce::Time::getMillisecondCounterHiRes() - currentSuiteStart });
+        currentSuite.clear();
+    };
+
+    auto shouldRun = [&](const juce::String& suiteName) {
+        if (! onlySuites.isEmpty()) {
+            if (! focusedPending.contains(suiteName))
+                return false;
+
+            focusedPending.removeString(suiteName);
+            focusedMatched = true;
+        }
+
+        closeSuite();
+        currentSuite = suiteName;
+        currentSuiteStart = juce::Time::getMillisecondCounterHiRes();
         return true;
     };
 
@@ -1382,6 +1401,19 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         writeConsoleLine("No self-test suite matched: " + onlySuites.joinIntoString(", "));
         return 2;
     }
+
+    closeSuite();
+    std::sort(suiteTimes.begin(), suiteTimes.end(),
+              [](const SuiteTime& a, const SuiteTime& b) { return a.ms > b.ms; });
+    double suiteTotalMs = 0.0;
+    for (const auto& suite : suiteTimes)
+        suiteTotalMs += suite.ms;
+
+    writeConsoleLine("---------------------------------------------------------------");
+    writeConsoleLine("Suite times, slowest first (" + juce::String(suiteTimes.size()) + " suites, "
+                     + juce::String(suiteTotalMs / 1000.0, 1) + " s):");
+    for (const auto& suite : suiteTimes)
+        writeConsoleLine("  " + suite.name.paddedRight(' ', 28) + juce::String(suite.ms / 1000.0, 2) + " s");
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

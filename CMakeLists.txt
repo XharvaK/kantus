@@ -61,6 +61,7 @@ option(KANTUS_ENABLE_ONNX "Build with ONNX Runtime DirectML bridge (needs third_
 option(KANTUS_TRACY "Tracy zones" OFF)
 option(KANTUS_LTO "Enable MSVC /GL and /LTCG whole-program optimization" OFF)
 option(KANTUS_AVX2 "Enable /arch:AVX2 on MSVC x64" ON)
+option(KANTUS_PCH "Precompile the JUCE and Tracktion headers for Kantus's own sources" ON)
 
 add_subdirectory(third_party/JUCE)
 
@@ -791,6 +792,17 @@ target_link_libraries(Kantus
         $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:juce::juce_recommended_config_flags>
         $<$<PLATFORM_ID:Windows>:dwmapi>
 )
+
+# Dev speed A-15: one precompiled header for Kantus's own C++ sources. The JUCE and Tracktion module
+# sources compile into this target too (they arrive as interface sources), so they skip it: each
+# module source sets its own configuration macros before including its headers.
+if(KANTUS_PCH)
+    target_precompile_headers(Kantus PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/app/KantusPch.h>")
+    file(GLOB KANTUS_MODULE_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/JUCE/modules/*/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tracktion_engine/modules/*/*.cpp")
+    set_source_files_properties(${KANTUS_MODULE_SOURCES} TARGET_DIRECTORY Kantus PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+endif()
 
 if(WIN32)
     # Inbox Windows Media Foundation AAC encoder for M4A delivery (F-N16).
