@@ -138,6 +138,20 @@ void runPatchRulesSelfTests (const CheckFn& check)
     check ("every SFZ patch has a well-formed capabilities block (" + juce::String (sfzPatches) + ")",
            sfzPatches > 0 && badCapabilities.isEmpty());
 
+    // RB (report 71): removing the x0.72 output stage made SFZ 2.85 dB louder, so every factory sample
+    // bank patch names its level. -2.85 keeps the old loudness; a patch tuned since may differ, but
+    // it must name one and stay within -12 to 0 dB.
+    juce::StringArray noLevel;
+
+    for (const auto& patch : library.allPatches())
+        if (patch.sourceFile.isAChildOf (root) && (patch.preferredKind == "sfz" || patch.preferredKind == "sf2")
+            && (patch.preferredGainDb >= 0.0f || patch.preferredGainDb < -12.0f))
+            noLevel.add (patch.id + " (" + juce::String (patch.preferredGainDb, 2) + " dB)");
+
+    check ("every factory SFZ/SF2 patch names a level from -12 to 0 dB"
+               + (noLevel.isEmpty() ? juce::String() : ": " + noLevel.joinIntoString (", ")),
+           noLevel.isEmpty());
+
     // Both FreePats percussion kits load under their drum map ids.
     const auto* world = library.findPatch ("perc.freepats_world_percussion");
     check ("FreePats world percussion kit loads with drumMap freepats-world",

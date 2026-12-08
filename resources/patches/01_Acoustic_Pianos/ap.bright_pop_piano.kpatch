@@ -16,7 +16,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/AcousticPianos/OsirisPiano/Programs/01-natural.sfz"
+                                         "relPath":  "SFZ/AcousticPianos/OsirisPiano/Programs/01-natural.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

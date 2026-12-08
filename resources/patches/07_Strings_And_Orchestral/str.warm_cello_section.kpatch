@@ -16,7 +16,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Orchestral/VSCO2/CelloEnsSusVib.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/CelloEnsSusVib.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

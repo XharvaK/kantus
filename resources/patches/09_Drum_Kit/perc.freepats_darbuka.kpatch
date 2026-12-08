@@ -24,7 +24,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/FreePatsWorldPercussion/WorldPercussion.sfz"
+                                         "relPath":  "SFZ/Drums/FreePatsWorldPercussion/WorldPercussion.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

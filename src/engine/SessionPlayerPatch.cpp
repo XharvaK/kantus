@@ -1211,9 +1211,10 @@ PlayerPatchResult SessionPlayerPatch::apply(te::AudioTrack& track,
         }
     }
 
-    // N6d: a kpatch note offset belongs to its own SFZ. The curated patch did not play here (missing
-    // content or a stub), so a reused starter must not carry that offset onto a candidate bank.
+    // N6d: a kpatch note offset and level belong to their own SFZ. The curated patch did not play here
+    // (missing content or a stub), so a reused starter must not carry them onto a candidate bank.
     starter->setSfzNoteOffset(0);
+    starter->setSfzGainDb(0.0f);
 
     for (const auto& candidate : candidatesFor(type, style, contentRoot(), gmProgram)) {
         if (candidate.kind == Candidate::Kind::sfz) {

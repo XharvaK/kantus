@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sf2",
-                                         "relPath":  "SF2/Drums/EthanWinerBrushedSnare/snare_brushed.sf2"
+                                         "relPath":  "SF2/Drums/EthanWinerBrushedSnare/snare_brushed.sf2",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

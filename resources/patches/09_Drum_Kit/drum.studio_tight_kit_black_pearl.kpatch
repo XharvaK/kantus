@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/BlackPearl/BlackPearl.sfz"
+                                         "relPath":  "SFZ/Drums/BlackPearl/BlackPearl.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

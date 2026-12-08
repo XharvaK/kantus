@@ -16,7 +16,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Orchestral/VSCO2/OrganLoud.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/OrganLoud.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/Virtuosity/Programs/01-basic-kit.sfz"
+                                         "relPath":  "SFZ/Drums/Virtuosity/Programs/01-basic-kit.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

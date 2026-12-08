@@ -901,6 +901,8 @@ void runInstrumentSoundSelfTests(AudioSession& session,
     // velocity 127 keeps its level. The 127 reference is the peak in dBFS measured on the build
     // before card N6b, where velocity 127 is unchanged (the amp law a + b * v is 1 there). The
     // render is deterministic, so the reference is the measured level, to 0.01 dB.
+    // Re-pinned in RB (report 71): batch A removed the output tanh(x * 0.92) (spec section 2), so each
+    // preset's velocity-127 peak rose 0.9 to 1.7 dB. Were -5.51, -13.48, -11.24 and -8.02.
     {
         struct PresetCase {
             int preset;
@@ -909,10 +911,10 @@ void runInstrumentSoundSelfTests(AudioSession& session,
             double referencePeakDb;
         };
         const std::array<PresetCase, 4> cases { {
-            { 4, 40, "Bass", -5.51 },
-            { 1, 60, "Keys", -13.48 },
-            { 2, 60, "Pad", -11.24 },
-            { 3, 36, "Drums", -8.02 },
+            { 4, 40, "Bass", -3.85 },
+            { 1, 60, "Keys", -12.62 },
+            { 2, 60, "Pad", -10.30 },
+            { 3, 36, "Drums", -6.80 },
         } };
 
         for (const auto& c : cases) {

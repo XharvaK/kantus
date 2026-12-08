@@ -16,7 +16,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz"
+                                         "relPath":  "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

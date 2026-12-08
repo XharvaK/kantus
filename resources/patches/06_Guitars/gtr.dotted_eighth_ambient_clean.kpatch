@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Guitars/BlackAndGreenGuitars/Programs/01-green_keyswitch.sfz"
+                                         "relPath":  "SFZ/Guitars/BlackAndGreenGuitars/Programs/01-green_keyswitch.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

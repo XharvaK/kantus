@@ -16,7 +16,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Melodic/026-Acoustic Guitar (steel).sfz"
+                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Melodic/026-Acoustic Guitar (steel).sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

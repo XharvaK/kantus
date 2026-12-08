@@ -18,7 +18,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/SwirlyDrums/Programs/Basic_kit.sfz"
+                                         "relPath":  "SFZ/Drums/SwirlyDrums/Programs/Basic_kit.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

@@ -258,6 +258,9 @@ bool parseInstrument (const juce::var& value, PatchInfo& out, juce::String* erro
 
         if (preferred->hasProperty ("noteOffset"))
             out.preferredNoteOffset = std::clamp (static_cast<int> (preferred->getProperty ("noteOffset")), -127, 127);
+
+        if (preferred->hasProperty ("gainDb"))
+            out.preferredGainDb = std::clamp (static_cast<float> (preferred->getProperty ("gainDb")), -48.0f, 12.0f);
     }
 
     auto* fallback = instrument->getProperty ("fallback").getDynamicObject();
@@ -1143,6 +1146,11 @@ bool PatchLibrary::parsePatch (const juce::String& jsonText,
         if (auto* savedObject = savedInstrument.getDynamicObject(); savedObject != nullptr
             && savedObject->hasProperty ("noteOffset"))
             info.preferredNoteOffset = std::clamp (static_cast<int> (savedObject->getProperty ("noteOffset")), -127, 127);
+
+        // And its patch level, the same way.
+        if (auto* savedObject = savedInstrument.getDynamicObject(); savedObject != nullptr
+            && savedObject->hasProperty ("gainDb"))
+            info.preferredGainDb = std::clamp (static_cast<float> (savedObject->getProperty ("gainDb")), -48.0f, 12.0f);
     }
 
     if (! parseFxList (object->getProperty ("midiFx"), "midiFx", info.midiFx, error))
@@ -1575,6 +1583,10 @@ SavedPatch PatchLibrary::savePatchFromTrack (te::Edit& edit, te::AudioTrack& tra
             if (const int noteOffset = starter->getSfzNoteOffset(); noteOffset != 0)
                 if (auto* object = instrumentVar.getDynamicObject())
                     object->setProperty ("noteOffset", noteOffset);
+
+            if (const float gainDb = starter->getSfzGainDb(); gainDb != 0.0f)
+                if (auto* object = instrumentVar.getDynamicObject())
+                    object->setProperty ("gainDb", static_cast<double> (gainDb));
         }
     }
 
@@ -1837,9 +1849,12 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
 
         if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
         {
-            // A saved instrument keeps its own offset unless the patch names one (N6d).
+            // A saved instrument keeps its own offset and level unless the patch names them (N6d).
             if (patch.preferredNoteOffset != 0)
                 starter->setSfzNoteOffset (patch.preferredNoteOffset);
+
+            if (patch.preferredGainDb != 0.0f)
+                starter->setSfzGainDb (patch.preferredGainDb);
 
             juce::String instrumentNote;
             tryLoadPreferredInstrument (*starter, patch, &instrumentNote, asyncInstrument);
@@ -1850,9 +1865,11 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     {
         starter->setPreset (presetIndex);
 
-        // The offset applies when the preferred SFZ plays; the built-in fallback ignores it (N6d).
+        // The offset and level apply when the preferred SFZ plays; the built-in fallback ignores them (N6d).
         if (patch.preferredNoteOffset != 0)
             starter->setSfzNoteOffset (patch.preferredNoteOffset);
+
+        starter->setSfzGainDb (patch.preferredGainDb);
 
         juce::String instrumentNote;
         tryLoadPreferredInstrument (*starter, patch, &instrumentNote, asyncInstrument);

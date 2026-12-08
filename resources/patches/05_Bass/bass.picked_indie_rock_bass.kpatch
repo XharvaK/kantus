@@ -18,7 +18,8 @@
                        "preferred":  {
                                          "kind":  "sfz",
                                          "relPath":  "SFZ/Bass/BlackAndBlueBasses/Programs/01-darkblack_keysw.sfz",
-                                         "noteOffset":  12
+                                         "noteOffset":  12,
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

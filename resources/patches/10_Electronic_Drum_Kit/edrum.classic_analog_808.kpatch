@@ -32,7 +32,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/TR808_Fischer/TR808.sfz"
+                                         "relPath":  "SFZ/Drums/TR808_Fischer/TR808.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

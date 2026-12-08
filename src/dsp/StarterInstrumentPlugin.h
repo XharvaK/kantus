@@ -109,6 +109,12 @@ public:
     void setSfzNoteOffset(int semitones);
     int getSfzNoteOffset() const noexcept;
 
+    /** The patch level of a loaded SFZ or SF2 bank in dB (kpatch `instrument.preferred.gainDb`), applied to
+        every note as it starts, so a change never steps a sounding note. 0 dB by default: the
+        instrument plays a 0 dBFS sample at 0 dBFS (spec section 2). Saved with the plugin state. */
+    void setSfzGainDb(float gainDb);
+    float getSfzGainDb() const noexcept;
+
     bool loadSf2File(const juce::File& sf2File, int presetIndex = 0);
     /** Decodes one SF2 preset on a background thread and publishes it on the
         message thread; the callback runs there with the load result. */
@@ -526,6 +532,7 @@ private:
     juce::CachedValue<int> presetIndexValue;
     juce::CachedValue<juce::String> sfzPathValue;
     juce::CachedValue<int> sfzNoteOffsetValue;
+    juce::CachedValue<float> sfzGainDbValue;
 
     // Lock-free cross-thread atomics
     std::atomic<int> activePreset { 0 };
@@ -546,6 +553,8 @@ private:
     std::atomic<std::uint32_t> sfzLoadRequestId { 0 };
     /** Plugin-level SFZ note offset (N6d), mirrored from sfzNoteOffsetValue for the audio thread. */
     std::atomic<int> sfzNoteOffsetSemitones { 0 };
+    /** Linear form of sfzGainDbValue for the audio thread. */
+    std::atomic<float> sfzGainLinear { 1.0f };
     std::array<std::uint8_t, 128> lastNoteVelocity {};
 
     // Message-thread-only SFZ ownership (never locked on audio thread)

@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Drums/041-Brush Kit.sfz"
+                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Drums/041-Brush Kit.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

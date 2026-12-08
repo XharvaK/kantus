@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Melodic/017-Drawbar Organ.sfz"
+                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Melodic/017-Drawbar Organ.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz"
+                                         "relPath":  "SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

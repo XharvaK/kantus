@@ -20,6 +20,14 @@ namespace {
 const juce::Identifier kPresetIndexProp { "presetIndex" };
 const juce::Identifier kSfzFilePathProp { "sfzFilePath" };
 const juce::Identifier kSfzNoteOffsetProp { "sfzNoteOffset" };
+const juce::Identifier kSfzGainDbProp { "sfzGainDb" };
+
+/** The patch level range in dB. A gain of exactly 0 dB is linear 1, so it changes no sample. */
+float sfzGainLinearFor(float gainDb) noexcept
+{
+    const float clamped = std::clamp(std::isfinite(gainDb) ? gainDb : 0.0f, -48.0f, 12.0f);
+    return clamped == 0.0f ? 1.0f : juce::Decibels::decibelsToGain(clamped);
+}
 const juce::Identifier kSfzMissingProp { "sfzMissing" };
 const juce::Identifier kSampleBankKindProp { "sampleBankKind" };
 const juce::Identifier kSf2PresetIndexProp { "sf2PresetIndex" };
@@ -784,6 +792,8 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
     sfzPathValue.referTo(state, kSfzFilePathProp, um, juce::String {});
     sfzNoteOffsetValue.referTo(state, kSfzNoteOffsetProp, um, 0);
     sfzNoteOffsetSemitones.store(std::clamp(sfzNoteOffsetValue.get(), -127, 127), std::memory_order_release);
+    sfzGainDbValue.referTo(state, kSfzGainDbProp, um, 0.0f);
+    sfzGainLinear.store(sfzGainLinearFor(sfzGainDbValue.get()), std::memory_order_release);
 
     juce::NormalisableRange<float> cutoffRange { 20.0f, 20000.0f, 0.1f };
     cutoffRange.setSkewForCentre(1500.0f);
@@ -1702,6 +1712,18 @@ void StarterInstrumentPlugin::setSfzNoteOffset(int semitones)
 int StarterInstrumentPlugin::getSfzNoteOffset() const noexcept
 {
     return sfzNoteOffsetSemitones.load(std::memory_order_acquire);
+}
+
+void StarterInstrumentPlugin::setSfzGainDb(float gainDb)
+{
+    const float clamped = std::clamp(std::isfinite(gainDb) ? gainDb : 0.0f, -48.0f, 12.0f);
+    sfzGainDbValue = clamped;
+    sfzGainLinear.store(sfzGainLinearFor(clamped), std::memory_order_release);
+}
+
+float StarterInstrumentPlugin::getSfzGainDb() const noexcept
+{
+    return sfzGainDbValue.get();
 }
 
 bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
@@ -2658,8 +2680,9 @@ void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueT
                                      lfoRateValue, lfoDepthValue, lfoTargetValue,
                                      envAttackValue, envDecayValue, envSustainValue, envReleaseValue,
                                      layerBModeValue, layerBMixValue, layerBOctaveValue,
-                                     spaceMixValue, morphXValue, morphYValue, sfzNoteOffsetValue);
+                                     spaceMixValue, morphXValue, morphYValue, sfzNoteOffsetValue, sfzGainDbValue);
     sfzNoteOffsetSemitones.store(std::clamp(sfzNoteOffsetValue.get(), -127, 127), std::memory_order_release);
+    sfzGainLinear.store(sfzGainLinearFor(sfzGainDbValue.get()), std::memory_order_release);
     for (auto* param : getAutomatableParameters())
         if (param != nullptr)
             param->updateFromAttachedValue();
@@ -2759,6 +2782,9 @@ void StarterInstrumentPlugin::valueTreePropertyChanged(juce::ValueTree& tree, co
     if (tree == state && property == kSfzNoteOffsetProp)
         sfzNoteOffsetSemitones.store(std::clamp(static_cast<int>(state.getProperty(kSfzNoteOffsetProp, 0)), -127, 127),
                                      std::memory_order_release);
+    if (tree == state && property == kSfzGainDbProp)
+        sfzGainLinear.store(sfzGainLinearFor(static_cast<float>(state.getProperty(kSfzGainDbProp, 0.0f))),
+                            std::memory_order_release);
     te::Plugin::valueTreePropertyChanged(tree, property);
 }
 
@@ -3369,10 +3395,11 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.sfzRateBase = (reg.sampleRate * invSampleRate)
                     * std::pow(2.0, semitoneShift / 12.0);
     v.oneShot = reg.oneShot || reg.releaseTrigger;
+    // The patch level (sfzGainDb) is fixed at note on with the region gain; at 0 dB it is exactly 1.
     v.sfzGain = ((volumeOffsetDb != 0.0f)
                      ? reg.gainLinear * juce::Decibels::decibelsToGain(volumeOffsetDb)
                      : reg.gainLinear)
-                * ampScale * velFade;
+                * ampScale * velFade * sfzGainLinear.load(std::memory_order_relaxed);
     v.envStage = EnvStage::attack;
     v.envLevel = 0.0f;
     v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));

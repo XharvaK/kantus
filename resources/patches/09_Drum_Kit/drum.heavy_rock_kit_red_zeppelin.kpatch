@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/RedZeppelin/RedZeppelin.sfz"
+                                         "relPath":  "SFZ/Drums/RedZeppelin/RedZeppelin.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz"
+                                         "relPath":  "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

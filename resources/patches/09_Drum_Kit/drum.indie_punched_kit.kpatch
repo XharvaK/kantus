@@ -16,7 +16,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Drums/NakedDrums/Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz"
+                                         "relPath":  "SFZ/Drums/NakedDrums/Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

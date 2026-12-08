@@ -16,7 +16,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Orchestral/VSCO2/Kantus_StringSection.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/Kantus_StringSection.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

@@ -439,7 +439,9 @@ void testFourFourGoldens (const CheckFn& check)
         // so bar 4 keeps playing its full groove. The golden moved from 948b038115a88cd3 on purpose.
         // K1 (on purpose): every drummer entry point uses the recorded-groove engine, the take's
         // pocket is centred and groove velocities pass a soft knee above 112. Was 3c7bb1e30ac3fecd.
-        const bool drummerMatches = hash == "62c9ebe87a577b5c";
+        // K1.5 (on purpose, batch A W5a): a loose take gives no pocket centre (pocketCentreFor), so this
+        // take's notes no longer shift by its median offset. Was 62c9ebe87a577b5c; re-pinned in RB.
+        const bool drummerMatches = hash == "ce238cfdce541ff1";
         check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")"
                    + (drummerMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                drummerMatches);
@@ -489,7 +491,7 @@ void testFourFourGoldens (const CheckFn& check)
         // behaviour change: only the text being hashed changed.
         // Marker-less standalone loop no longer triggers song endings or last-half-beat truncation.
         // K1 (on purpose): see the W1-X8 drummer golden above. Was 3c7bb1e30ac3fecd.
-        const bool calibratedMatches = hash == "62c9ebe87a577b5c";
+        const bool calibratedMatches = hash == "ce238cfdce541ff1"; // K1.5 pocket change, as above
         check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")"
                    + (calibratedMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                calibratedMatches);

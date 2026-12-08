@@ -17,9 +17,10 @@ namespace {
 // Wave K1.5 (W5b): three fixed player parts, rendered headlessly as MIDI events with no Edit and no
 // audio. Each hash is pinned in the constants below. A constant of 0 means unpinned: the test prints
 // UNPINNED <name> <hash> and passes, so the hash can be read and then pinned once both waves land.
-constexpr std::uint64_t kPopDrummerHash = 0;
-constexpr std::uint64_t kFunkBassHash = 0;
-constexpr std::uint64_t kBalladKeysHash = 0;
+// Pinned by the re-baseline (report 71) from the batch B build, 4c746e5.
+constexpr std::uint64_t kPopDrummerHash = 0x2cb1db101637c18fULL;
+constexpr std::uint64_t kFunkBassHash = 0x77b2272f4e9eee69ULL;
+constexpr std::uint64_t kBalladKeysHash = 0x4352beb263f60c5eULL;
 
 constexpr double kTicksPerBeat = 480.0;
 constexpr int kBars = 8;

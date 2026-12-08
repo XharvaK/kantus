@@ -97,6 +97,10 @@ struct PatchInfo {
     /** Semitones added to every note of the preferred SFZ (N6d, instrument.preferred.noteOffset). Zero
         when the patch sets none. A saved user patch keeps it on its instrument as noteOffset. */
     int preferredNoteOffset = 0;
+    /** The patch level of the preferred SFZ or SF2 in dB (kpatch `instrument.preferred.gainDb`). The factory
+        SFZ patches carry -2.85: removing the old x0.72 output stage made SFZ 2.85 dB louder, and the
+        re-baseline (report 71) keeps their loudness here, in the patch, where it can be tuned. */
+    float preferredGainDb = 0.0f;
     juce::String fallbackKind, fallbackSynthPreset;
     /** Optional drum/pad kit map metadata parsed from electronic/brush drum kits. */
     juce::String drumMap;

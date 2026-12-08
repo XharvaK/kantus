@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Melodic/004-Honky-tonk Piano.sfz"
+                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Melodic/004-Honky-tonk Piano.sfz",
+                                         "gainDb":  -2.85
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",
