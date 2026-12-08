@@ -39,6 +39,7 @@ public:
     }
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -66,6 +67,12 @@ public:
     /** Lock-free vocal pitch tracker readout using YIN autocorrelation + parabolic refinement. */
     TunerReading getTunerReading() const noexcept;
 
+    /** The pitch ring is written only while at least one tuner view or test reader is active (P1 D-17). */
+    void acquireTunerReader() noexcept { tunerReaders.fetch_add(1, std::memory_order_relaxed); }
+    void releaseTunerReader() noexcept { tunerReaders.fetch_sub(1, std::memory_order_relaxed); }
+    bool isTunerActive() const noexcept { return tunerReaders.load(std::memory_order_relaxed) > 0; }
+    std::uint32_t getPitchWritePosForTest() const noexcept { return pitchWritePos.load(std::memory_order_relaxed); }
+
     /** Formats a MIDI note number (0..127) as scientific pitch name (e.g. 69 -> "A4"). */
     static juce::String midiNoteToName(int midiNote);
 
@@ -88,12 +95,14 @@ private:
     // Audio-thread smoothing state
     double audioSampleRate = 48000.0;
     std::atomic<double> activeSampleRate { 48000.0 };
+    float smoothAlpha = 0.004158f;
     float smoothedGainLinear = 1.0f;
     float smoothedWidth = 1.0f;
 
     // Lock-free mono analysis ring buffer for autocorrelation pitch tracker
     std::array<std::atomic<float>, kPitchBufferSize> pitchRing;
     std::atomic<std::uint32_t> pitchWritePos { 0 };
+    std::atomic<int> tunerReaders { 0 };
 
     bool updatingValueTree = false;
 

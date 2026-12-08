@@ -68,6 +68,7 @@ public:
     bool isSynth() override { return false; }
     bool takesMidiInput() override { return true; }
     bool noTail() override { return true; }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
     double getTailLength() const override { return 0.0; }
     int getNumOutputChannelsGivenInputs(int numInputChannels) override;
     BusLayout getBusses() const override;
@@ -105,7 +106,7 @@ private:
     /** Calls back for any change in a ValueTree and its descendants. Detaches on destruction. */
     class StateWatcher final : private juce::ValueTree::Listener {
     public:
-        explicit StateWatcher(std::function<void()> onChange);
+        explicit StateWatcher(std::function<void()> onChange, bool midiClipsOnly = false);
         ~StateWatcher() override;
 
         /** Watches tree, or does nothing when it already watches it. */
@@ -113,16 +114,20 @@ private:
         void detach();
 
     private:
-        void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&) override { notify(); }
-        void valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&) override { notify(); }
-        void valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int) override { notify(); }
-        void valueTreeChildOrderChanged(juce::ValueTree&, int, int) override { notify(); }
-        void valueTreeParentChanged(juce::ValueTree&) override { notify(); }
-        void valueTreeRedirected(juce::ValueTree&) override { notify(); }
+        bool isRelevantTree(const juce::ValueTree& tree) const;
+        bool isRelevantChild(const juce::ValueTree& parent, const juce::ValueTree& child) const;
+
+        void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier&) override;
+        void valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child) override;
+        void valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int) override;
+        void valueTreeChildOrderChanged(juce::ValueTree& parent, int, int) override;
+        void valueTreeParentChanged(juce::ValueTree& tree) override;
+        void valueTreeRedirected(juce::ValueTree& tree) override;
 
         void notify();
 
         std::function<void()> onChange;
+        bool midiClipsOnly = false;
         juce::ValueTree watched;
     };
 

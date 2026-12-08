@@ -62,6 +62,7 @@ option(KANTUS_TRACY "Tracy zones" OFF)
 option(KANTUS_LTO "Enable MSVC /GL and /LTCG whole-program optimization" OFF)
 option(KANTUS_AVX2 "Enable /arch:AVX2 on MSVC x64" ON)
 option(KANTUS_PCH "Precompile the JUCE and Tracktion headers for Kantus's own sources" ON)
+option(KANTUS_BUILD_TESTS "Build the KantusTests self-test executable" OFF)
 
 add_subdirectory(third_party/JUCE)
 
@@ -137,580 +138,579 @@ if(MSVC)
     target_compile_options(kantus_lame PRIVATE /W0)
 endif()
 
-juce_add_gui_app(Kantus
-    PRODUCT_NAME "Kantus"
-    COMPANY_NAME "Kantus"
-    BUNDLE_ID "com.kantus.daw"
-    VERSION 0.1.0
-    MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Kantus records microphone and line audio inputs."
-    NEEDS_CURL FALSE
-    NEEDS_WEB_BROWSER FALSE
+# Core engine, UI, and non-instrumented DSP library compiled once and shared by Kantus and KantusTests (P1 A-14).
+add_library(kantus_core STATIC
+    src/app/CommandLineMain.h
+    src/app/CommandLineMain.cpp
+    src/app/McpServerMain.h
+    src/app/McpServerMain.cpp
+    src/app/Vst3ScanWorkerMain.h
+    src/app/Vst3ScanWorkerMain.cpp
+    src/app/PerfBench.h
+    src/app/PerfBench.cpp
+    src/dsp/DspOpCounters.h
+    src/dsp/ChannelEqProcessor.h
+    src/dsp/ChannelDynamicsProcessor.h
+    src/dsp/MasterLimiterProcessor.h
+    src/dsp/UtilityTunerProcessor.h
+    src/dsp/UtilityTunerProcessor.cpp
+    src/dsp/StarterInstrumentPlugin.h
+    src/dsp/SoundFontLoader.h
+    src/dsp/SoundFontLoader.cpp
+    src/dsp/QuickSamplerPlugin.h
+    src/dsp/QuickSamplerPlugin.cpp
+    src/dsp/KitPadFilterPlugin.h
+    src/dsp/KitPadFilterPlugin.cpp
+    src/dsp/KitPadSourcePlugin.h
+    src/dsp/KitPadSourcePlugin.cpp
+    src/dsp/TrimProcessor.h
+    src/dsp/TrimProcessor.cpp
+    src/dsp/StudioReverbPlugin.h
+    src/dsp/StudioReverbPlugin.cpp
+    src/dsp/TapeDelayPlugin.h
+    src/dsp/TapeDelayPlugin.cpp
+    src/dsp/StudioModulationPlugin.h
+    src/dsp/StudioModulationPlugin.cpp
+    src/dsp/StudioFilterPlugin.h
+    src/dsp/StudioDrivePlugin.h
+    src/dsp/StudioMeterPlugin.h
+    src/dsp/StudioMeterPlugin.cpp
+    src/dsp/StudioOscillatorPlugin.h
+    src/dsp/StudioOscillatorPlugin.cpp
+    src/dsp/MidiFxPlugins.h
+    src/dsp/MidiFxPlugins.cpp
+    src/engine/PerfUiCounters.h
+    src/engine/AudioSession.h
+    src/engine/AudioSession.cpp
+    src/engine/AgentBridgeClient.h
+    src/engine/AgentBridgeClient.cpp
+    src/engine/CommandService.h
+    src/engine/CommandService.cpp
+    src/engine/McpToolCatalog.h
+    src/engine/McpToolCatalog.cpp
+    src/engine/commands/CommandModules.h
+    src/engine/commands/CommandSchemaHelpers.h
+    src/engine/commands/CommandSchemaHelpers.cpp
+    src/engine/commands/PlayerExtraCommands.cpp
+    src/engine/commands/LibraryCommands.cpp
+    src/engine/commands/PluginHostingCommands.cpp
+    src/engine/commands/EngineMaintenanceCommands.cpp
+    src/engine/commands/ChordIdCommands.cpp
+    src/engine/commands/AudioToMidiCommands.cpp
+    src/engine/commands/WorkflowCommands.cpp
+    src/engine/commands/SmartControlCommands.cpp
+    src/engine/GrooveStats.h
+    src/engine/GrooveStats.cpp
+    src/engine/BankCache.h
+    src/engine/BankCache.cpp
+    src/engine/AirwindowsCatalog.h
+    src/engine/AirwindowsCatalog.cpp
+    src/engine/MultiOutRouting.h
+    src/engine/MultiOutRouting.cpp
+    src/ui/PluginManagerWindow.h
+    src/ui/PluginManagerWindow.cpp
+    src/engine/AutosaveWriter.h
+    src/engine/AutosaveWriter.cpp
+    src/engine/SynthPlayerGenerator.h
+    src/engine/SynthPlayerGenerator.cpp
+    src/engine/ChordDetector.h
+    src/engine/ChordDetector.cpp
+    src/engine/ProjectTemplates.h
+    src/engine/ProjectTemplates.cpp
+    src/engine/TrackStacks.h
+    src/engine/TrackStacks.cpp
+    src/engine/PatternRegion.h
+    src/engine/PatternRegion.cpp
+    src/engine/SmartTempo.h
+    src/engine/SmartTempo.cpp
+    src/ui/views/StepSequencerView.h
+    src/ui/views/StepSequencerView.cpp
+    src/engine/SmartControls.h
+    src/engine/SmartControls.cpp
+    src/ui/SmartControlsPanel.h
+    src/ui/SmartControlsPanel.cpp
+    src/ui/KeyCommandsWindow.h
+    src/ui/KeyCommandsWindow.cpp
+    src/engine/UndoScope.h
+    src/engine/UndoScope.cpp
+    src/engine/PositionResolver.h
+    src/engine/PositionResolver.cpp
+    src/engine/AudioAnalysis.h
+    src/engine/AudioAnalysis.cpp
+    src/engine/ComposeEngine.h
+    src/engine/ComposeEngine.cpp
+    src/engine/EvidenceRenderer.h
+    src/engine/EvidenceRenderer.cpp
+    src/engine/ScoreLinter.h
+    src/engine/ScoreLinter.cpp
+    src/engine/ScreensetStore.h
+    src/engine/ScreensetStore.cpp
+    src/engine/AutomationController.h
+    src/engine/AutomationController.cpp
+    src/engine/ChordController.h
+    src/engine/ChordController.cpp
+    src/engine/CommentStore.h
+    src/engine/CommentStore.cpp
+    src/engine/BuiltInEffects.h
+    src/engine/BuiltInEffects.cpp
+    src/engine/ExportController.h
+    src/engine/ExportController.cpp
+    src/engine/RenderThreading.h
+    src/engine/RenderThreading.cpp
+    src/engine/GainStaging.h
+    src/engine/GainStaging.cpp
+    src/engine/MasteringAssistant.h
+    src/engine/MasteringAssistant.cpp
+    src/engine/MelodyneSupport.h
+    src/engine/MelodyneSupport.cpp
+    src/engine/FreezeController.h
+    src/engine/FreezeController.cpp
+    src/engine/FlexController.h
+    src/engine/FlexController.cpp
+    src/engine/StemSeparation.h
+    src/engine/StemSeparation.cpp
+    src/engine/Mp3Encoder.h
+    src/engine/Mp3Encoder.cpp
+    src/engine/AudioDeviceSettings.h
+    src/engine/AudioDeviceSettings.cpp
+    src/engine/CycleController.h
+    src/engine/CycleController.cpp
+    src/engine/CycleStripModel.h
+    src/engine/CycleStripModel.cpp
+    src/engine/LowLatencyMigration.h
+    src/engine/LowLatencyMigration.cpp
+    src/engine/LibraryCatalog.h
+    src/engine/LibraryCatalog.cpp
+    src/engine/PatchLibrary.h
+    src/engine/PatchLibrary.cpp
+    src/engine/MarkerController.h
+    src/engine/MarkerController.cpp
+    src/engine/RegionController.h
+    src/engine/RegionController.cpp
+    src/engine/PlayerController.h
+    src/engine/PlayerController.cpp
+    src/engine/PlayerMetrics.h
+    src/engine/PlayerMetrics.cpp
+    src/engine/PlayerMetricsReport.h
+    src/engine/PlayerMetricsReport.cpp
+    src/engine/ListeningPack.h
+    src/engine/ListeningPack.cpp
+    src/engine/MessageStallWatch.h
+    src/engine/MessageStallWatch.cpp
+    src/engine/PlayerBeatMap.h
+    src/engine/PlayerBeatMap.cpp
+    src/engine/SessionPlayerPatch.h
+    src/engine/SessionPlayerPatch.cpp
+    src/engine/PluginHostManager.h
+    src/engine/PluginHostManager.cpp
+    src/engine/BuiltInPluginPresets.h
+    src/engine/BuiltInPluginPresets.cpp
+    src/engine/PluginScanWorker.h
+    src/engine/PluginScanWorker.cpp
+    src/engine/CapabilityExporter.h
+    src/engine/CapabilityExporter.cpp
+    src/engine/LibraryManifest.h
+    src/engine/LibraryManifest.cpp
+    src/engine/LoopbackServer.h
+    src/engine/LoopbackServer.cpp
+    src/engine/BuiltInEffectPresets.h
+    src/engine/BuiltInEffectPresets.cpp
+    src/engine/ProjectController.h
+    src/engine/ProjectController.cpp
+    src/engine/PunchController.h
+    src/engine/PunchController.cpp
+    src/engine/RecordController.h
+    src/engine/RecordController.cpp
+    src/engine/TakeController.h
+    src/engine/TakeController.cpp
+    src/engine/TempoGrid.h
+    src/engine/TempoGrid.cpp
+    src/engine/TempoMapController.h
+    src/engine/TempoMapController.cpp
+    src/engine/ToolSettings.h
+    src/engine/ToolSettings.cpp
+    src/engine/UserSettingsStore.h
+    src/engine/UserSettingsStore.cpp
+    src/engine/MixSnapshotController.h
+    src/engine/MixSnapshotController.cpp
+    src/engine/SessionStateSerializer.h
+    src/engine/SessionStateSerializer.cpp
+    src/engine/SessionSafety.h
+    src/engine/SessionSafety.cpp
+    src/ui/CommandRegistry.h
+    src/ui/CommandRegistry.cpp
+    src/ui/CommandPaletteOverlay.h
+    src/ui/CommandPaletteOverlay.cpp
+    src/ui/ControlBarModel.h
+    src/ui/ControlBarModel.cpp
+    src/ui/KantusKnob.h
+    src/ui/KantusKnob.cpp
+    src/ui/MainMenuModel.h
+    src/ui/MainMenuModel.cpp
+    src/ui/NormaLookAndFeel.h
+    src/ui/NormaLookAndFeel.cpp
+    src/ui/KantusIcons.h
+    src/ui/KantusIcons.cpp
+    src/ui/WindowChromeUtils.h
+    src/ui/WindowChromeUtils.cpp
+    src/ui/PluginEditorWindowManager.h
+    src/ui/PluginEditorWindowManager.cpp
+    src/ui/RightPaneHost.h
+    src/ui/RightPaneHost.cpp
+    src/ui/NotesPaneComponent.h
+    src/ui/NotesPaneComponent.cpp
+    src/ui/ComposerComponent.h
+    src/ui/ComposerComponent.cpp
+    src/ui/RegionInspectorComponent.h
+    src/ui/RegionInspectorComponent.cpp
+    src/ui/ListEditorModel.h
+    src/ui/ListEditorModel.cpp
+    src/ui/EssentialsWindow.h
+    src/ui/EssentialsWindow.cpp
+    src/ui/BounceDialog.h
+    src/ui/BounceDialog.cpp
+    src/ui/MasteringWindow.h
+    src/ui/MasteringWindow.cpp
+    src/ui/GainStagingWindow.h
+    src/ui/GainStagingWindow.cpp
+    src/ui/ChordEditorWindow.h
+    src/ui/ChordEditorWindow.cpp
+    src/ui/StemSeparationWindow.h
+    src/ui/StemSeparationWindow.cpp
+    src/ui/HumToBandDialog.h
+    src/ui/HumToBandDialog.cpp
+    src/ui/UndoHistoryWindow.h
+    src/ui/UndoHistoryWindow.cpp
+    src/ui/TunerWindow.h
+    src/ui/TunerWindow.cpp
+    src/ui/MainComponent.h
+    src/ui/MainComponent.cpp
+    src/ui/views/ArrangeTimelineComponent.h
+    src/ui/views/ArrangeTimelineComponent.cpp
+    src/ui/views/PianoRollComponent.h
+    src/ui/views/PianoRollComponent.cpp
+    src/ui/views/BuiltInPluginViews.h
+    src/ui/views/BuiltInPluginViews.cpp
+    src/ui/views/StudioPluginViews.cpp
+    src/ui/views/KantusSynthEditorView.h
+    src/ui/views/KantusSynthEditorView.cpp
+    src/ui/views/QuickSamplerView.h
+    src/ui/views/QuickSamplerView.cpp
+    src/ui/views/SessionPlayerEditorView.h
+    src/ui/views/SessionPlayerEditorView.cpp
+    src/ui/views/ChannelStripComponent.h
+    src/ui/views/ChannelStripComponent.cpp
+    src/ui/views/MixerViewComponent.h
+    src/ui/views/MixerViewComponent.cpp
+    src/ui/UiSettingsFile.h
+    src/ui/UiSettingsFile.cpp
+    src/ui/AppearanceSettings.h
+    src/ui/AppearanceSettings.cpp
+    src/ui/RecentProjects.h
+    src/ui/RecentProjects.cpp
+    src/ui/WindowChrome.h
+    src/ui/WindowChrome.cpp
+    src/ui/craft/CraftCheck.h
+    src/ui/craft/CraftCheck.cpp
+    src/ui/NewTracksDialog.h
+    src/ui/NewTracksDialog.cpp
+    src/ui/MusicalTypingWindow.h
+    src/ui/MusicalTypingWindow.cpp
+    src/ui/views/AudioTrackEditorView.h
+    src/ui/views/AudioTrackEditorView.cpp
+    src/engine/DrumMap.h
+    src/engine/DrumMap.cpp
+    src/engine/DrumMachineKitController.h
+    src/engine/DrumMachineKitController.cpp
+    src/engine/DrummerGenerator.h
+    src/engine/DrummerGenerator.cpp
+    src/engine/ExemplaLibrary.h
+    src/engine/ExemplaLibrary.cpp
+    src/engine/OnnxRuntimeBridge.h
+    src/engine/OnnxRuntimeBridge.cpp
+    src/engine/AudioToMidiEngine.h
+    src/engine/AudioToMidiEngine.cpp
+    src/engine/AudioToMidiWorkflow.h
+    src/engine/AudioToMidiWorkflow.cpp
+    src/engine/AudioToMidiBenchmark.h
+    src/engine/AudioToMidiBenchmark.cpp
+    src/engine/HumHarmonizer.h
+    src/engine/HumHarmonizer.cpp
+    src/engine/ExemplaMelodicRenderer.h
+    src/engine/ExemplaMelodicRenderer.cpp
+    src/engine/PhaseWarp.h
+    src/engine/PhaseWarp.cpp
+    src/engine/PercussionGenerator.h
+    src/engine/PercussionGenerator.cpp
+    src/engine/GuitarGenerator.h
+    src/engine/GuitarGenerator.cpp
+    src/engine/StringsGenerator.h
+    src/engine/StringsGenerator.cpp
+    src/engine/HornsGenerator.h
+    src/engine/HornsGenerator.cpp
+    src/engine/BandContext.h
+    src/engine/BandContext.cpp
+    src/engine/PlayerLfo.h
+    src/engine/PlayerLfo.cpp
+    src/engine/BandContextBuilder.h
+    src/engine/BandContextBuilder.cpp
+    src/engine/SongEnding.h
+    src/engine/SongEnding.cpp
+    src/engine/BassGenerator.h
+    src/engine/BassGenerator.cpp
+    src/engine/KeysGenerator.h
+    src/engine/KeysGenerator.cpp
+    src/engine/GrooveLibrary.h
+    src/engine/GrooveLibrary.cpp
+    src/engine/DrumGrooveEngine.h
+    src/engine/DrumGrooveEngine.cpp
+    src/engine/DrumFillPlan.h
+    src/engine/DrumFillPlan.cpp
 )
 
-target_sources(Kantus
-    PRIVATE
-        src/app/Main.cpp
-        src/app/CommandLineMain.h
-        src/app/CommandLineMain.cpp
-        src/app/McpServerMain.h
-        src/app/McpServerMain.cpp
-        src/app/Vst3ScanWorkerMain.h
-        src/app/Vst3ScanWorkerMain.cpp
-        src/app/PerfBench.h
-        src/app/PerfBench.cpp
-        src/dsp/ChannelEqProcessor.h
-        src/dsp/ChannelEqProcessor.cpp
-        src/dsp/ChannelDynamicsProcessor.h
-        src/dsp/ChannelDynamicsProcessor.cpp
-        src/dsp/MasterLimiterProcessor.h
-        src/dsp/MasterLimiterProcessor.cpp
-        src/dsp/UtilityTunerProcessor.h
-        src/dsp/UtilityTunerProcessor.cpp
-        src/dsp/StarterInstrumentPlugin.h
-        src/dsp/StarterInstrumentPlugin.cpp
-        src/dsp/SoundFontLoader.h
-        src/dsp/SoundFontLoader.cpp
-        src/dsp/QuickSamplerPlugin.h
-        src/dsp/QuickSamplerPlugin.cpp
-        src/dsp/KitPadFilterPlugin.h
-        src/dsp/KitPadFilterPlugin.cpp
-        src/dsp/KitPadSourcePlugin.h
-        src/dsp/KitPadSourcePlugin.cpp
-        src/dsp/TrimProcessor.h
-        src/dsp/TrimProcessor.cpp
-        src/dsp/StudioReverbPlugin.h
-        src/dsp/StudioReverbPlugin.cpp
-        src/dsp/TapeDelayPlugin.h
-        src/dsp/TapeDelayPlugin.cpp
-        src/dsp/StudioModulationPlugin.h
-        src/dsp/StudioModulationPlugin.cpp
-        src/dsp/StudioFilterPlugin.h
-        src/dsp/StudioFilterPlugin.cpp
-        src/dsp/StudioDrivePlugin.h
-        src/dsp/StudioDrivePlugin.cpp
-        src/dsp/StudioMeterPlugin.h
-        src/dsp/StudioMeterPlugin.cpp
-        src/dsp/StudioOscillatorPlugin.h
-        src/dsp/StudioOscillatorPlugin.cpp
-        src/dsp/MidiFxPlugins.h
-        src/dsp/MidiFxPlugins.cpp
-        src/tests/StudioDspSelfTests.h
-        src/tests/StudioDspSelfTests.cpp
-        src/engine/AudioSession.h
-        src/engine/AudioSession.cpp
-        src/engine/AgentBridgeClient.h
-        src/engine/AgentBridgeClient.cpp
-        src/engine/CommandService.h
-        src/engine/CommandService.cpp
-        src/engine/McpToolCatalog.h
-        src/engine/McpToolCatalog.cpp
-        src/engine/commands/CommandModules.h
-        src/engine/commands/CommandSchemaHelpers.h
-        src/engine/commands/CommandSchemaHelpers.cpp
-        src/engine/commands/PlayerExtraCommands.cpp
-        src/engine/commands/LibraryCommands.cpp
-        src/engine/commands/PluginHostingCommands.cpp
-        src/engine/commands/EngineMaintenanceCommands.cpp
-        src/engine/commands/ChordIdCommands.cpp
-        src/engine/commands/AudioToMidiCommands.cpp
-        src/engine/commands/WorkflowCommands.cpp
-        src/engine/commands/SmartControlCommands.cpp
-        src/engine/GrooveStats.h
-        src/engine/GrooveStats.cpp
-        src/engine/BankCache.h
-        src/engine/BankCache.cpp
-        src/engine/AirwindowsCatalog.h
-        src/engine/AirwindowsCatalog.cpp
-        src/engine/MultiOutRouting.h
-        src/engine/MultiOutRouting.cpp
-        src/ui/PluginManagerWindow.h
-        src/ui/PluginManagerWindow.cpp
-        src/engine/AutosaveWriter.h
-        src/engine/AutosaveWriter.cpp
-        src/engine/SynthPlayerGenerator.h
-        src/engine/SynthPlayerGenerator.cpp
-        src/engine/ChordDetector.h
-        src/engine/ChordDetector.cpp
-        src/engine/ProjectTemplates.h
-        src/engine/ProjectTemplates.cpp
-        src/engine/TrackStacks.h
-        src/engine/TrackStacks.cpp
-        src/engine/PatternRegion.h
-        src/engine/PatternRegion.cpp
-        src/engine/SmartTempo.h
-        src/engine/SmartTempo.cpp
-        src/ui/views/StepSequencerView.h
-        src/ui/views/StepSequencerView.cpp
-        src/engine/SmartControls.h
-        src/engine/SmartControls.cpp
-        src/ui/SmartControlsPanel.h
-        src/ui/SmartControlsPanel.cpp
-        src/ui/KeyCommandsWindow.h
-        src/ui/KeyCommandsWindow.cpp
-        src/tests/RenderHashSelfTests.h
-        src/tests/RenderHashSelfTests.cpp
-        src/tests/RenderHashGolden.inc
-        src/tests/PerfDspSelfTests.h
-        src/tests/PerfDspSelfTests.cpp
-        src/tests/PerfUiSelfTests.h
-        src/tests/PerfUiSelfTests.cpp
-        src/tests/AirwindowsCatalogSelfTests.h
-        src/tests/AirwindowsCatalogSelfTests.cpp
-        src/tests/ContentHealthSelfTests.h
-        src/tests/ContentHealthSelfTests.cpp
-        src/tests/ContentLayoutSelfTests.h
-        src/tests/ContentLayoutSelfTests.cpp
-        src/tests/HostingSelfTests.h
-        src/tests/HostingSelfTests.cpp
-        src/tests/FreezeSelfTests.h
-        src/tests/FreezeSelfTests.cpp
-        src/tests/BandInterplaySelfTests.h
-        src/tests/BandInterplaySelfTests.cpp
-        src/tests/SynthPlayerSelfTests.h
-        src/tests/SynthPlayerSelfTests.cpp
-        src/tests/ChordIdSelfTests.h
-        src/tests/ChordIdSelfTests.cpp
-        src/tests/WorkflowSelfTests.h
-        src/tests/WorkflowSelfTests.cpp
-        src/tests/BandQaSelfTests.h
-        src/tests/BandQaSelfTests.cpp
-        src/tests/SmartControlsSelfTests.h
-        src/tests/SmartControlsSelfTests.cpp
-        src/tests/OddMeterSelfTests.h
-        src/tests/OddMeterSelfTests.cpp
-        src/tests/N7FillSelfTests.h
-        src/tests/N7FillSelfTests.cpp
-        src/tests/ExemplaSelfTests.h
-        src/tests/ExemplaSelfTests.cpp
-        src/engine/UndoScope.h
-        src/engine/UndoScope.cpp
-        src/engine/PositionResolver.h
-        src/engine/PositionResolver.cpp
-        src/engine/AudioAnalysis.h
-        src/engine/AudioAnalysis.cpp
-        src/engine/ComposeEngine.h
-        src/engine/ComposeEngine.cpp
-        src/engine/EvidenceRenderer.h
-        src/engine/EvidenceRenderer.cpp
-        src/engine/ScoreLinter.h
-        src/engine/ScoreLinter.cpp
-        src/engine/ScreensetStore.h
-        src/engine/ScreensetStore.cpp
-        src/engine/AutomationController.h
-        src/engine/AutomationController.cpp
-        src/engine/ChordController.h
-        src/engine/ChordController.cpp
-        src/engine/CommentStore.h
-        src/engine/CommentStore.cpp
-        src/engine/BuiltInEffects.h
-        src/engine/BuiltInEffects.cpp
-        src/engine/ExportController.h
-        src/engine/ExportController.cpp
-        src/engine/RenderThreading.h
-        src/engine/RenderThreading.cpp
-        src/engine/GainStaging.h
-        src/engine/GainStaging.cpp
-        src/engine/MasteringAssistant.h
-        src/engine/MasteringAssistant.cpp
-        src/engine/MelodyneSupport.h
-        src/engine/MelodyneSupport.cpp
-        src/engine/FreezeController.h
-        src/engine/FreezeController.cpp
-        src/engine/FlexController.h
-        src/engine/FlexController.cpp
-        src/engine/StemSeparation.h
-        src/engine/StemSeparation.cpp
-        src/engine/Mp3Encoder.h
-        src/engine/Mp3Encoder.cpp
-        src/engine/AudioDeviceSettings.h
-        src/engine/AudioDeviceSettings.cpp
-        src/engine/CycleController.h
-        src/engine/CycleController.cpp
-        src/engine/CycleStripModel.h
-        src/engine/CycleStripModel.cpp
-        src/engine/LowLatencyMigration.h
-        src/engine/LowLatencyMigration.cpp
-        src/engine/LibraryCatalog.h
-        src/engine/LibraryCatalog.cpp
-        src/engine/PatchLibrary.h
-        src/engine/PatchLibrary.cpp
-        src/engine/MarkerController.h
-        src/engine/MarkerController.cpp
-        src/engine/RegionController.h
-        src/engine/RegionController.cpp
-        src/engine/PlayerController.h
-        src/engine/PlayerController.cpp
-        src/engine/PlayerMetrics.h
-        src/engine/PlayerMetrics.cpp
-        src/engine/PlayerMetricsReport.h
-        src/engine/PlayerMetricsReport.cpp
-        src/engine/ListeningPack.h
-        src/engine/ListeningPack.cpp
-        src/engine/MessageStallWatch.h
-        src/engine/MessageStallWatch.cpp
-        src/engine/PlayerBeatMap.h
-        src/engine/PlayerBeatMap.cpp
-        src/engine/SessionPlayerPatch.h
-        src/engine/SessionPlayerPatch.cpp
-        src/engine/PluginHostManager.h
-        src/engine/PluginHostManager.cpp
-        src/engine/BuiltInPluginPresets.h
-        src/engine/BuiltInPluginPresets.cpp
-        src/engine/PluginScanWorker.h
-        src/engine/PluginScanWorker.cpp
-        src/engine/CapabilityExporter.h
-        src/engine/CapabilityExporter.cpp
-        src/engine/LibraryManifest.h
-        src/engine/LibraryManifest.cpp
-        src/engine/LoopbackServer.h
-        src/engine/LoopbackServer.cpp
-        src/engine/BuiltInEffectPresets.h
-        src/engine/BuiltInEffectPresets.cpp
-        src/engine/ProjectController.h
-        src/engine/ProjectController.cpp
-        src/engine/PunchController.h
-        src/engine/PunchController.cpp
-        src/engine/RecordController.h
-        src/engine/RecordController.cpp
-        src/engine/TakeController.h
-        src/engine/TakeController.cpp
-        src/engine/TempoGrid.h
-        src/engine/TempoGrid.cpp
-        src/engine/TempoMapController.h
-        src/engine/TempoMapController.cpp
-        src/engine/ToolSettings.h
-        src/engine/ToolSettings.cpp
-        src/engine/UserSettingsStore.h
-        src/engine/UserSettingsStore.cpp
-        src/engine/MixSnapshotController.h
-        src/engine/MixSnapshotController.cpp
-        src/engine/SessionStateSerializer.h
-        src/engine/SessionStateSerializer.cpp
-        src/tests/TempoSelfTests.h
-        src/tests/TempoSelfTests.cpp
-        src/engine/SessionSafety.h
-        src/engine/SessionSafety.cpp
-        src/tests/SessionSafetySelfTests.h
-        src/tests/SessionSafetySelfTests.cpp
-        src/ui/CommandRegistry.h
-        src/ui/CommandRegistry.cpp
-        src/ui/CommandPaletteOverlay.h
-        src/ui/CommandPaletteOverlay.cpp
-        src/ui/ControlBarModel.h
-        src/ui/ControlBarModel.cpp
-        src/ui/KantusKnob.h
-        src/ui/KantusKnob.cpp
-        src/ui/MainMenuModel.h
-        src/ui/MainMenuModel.cpp
-        src/tests/UiSelfTests.h
-        src/tests/UiSelfTests.cpp
-        src/ui/NormaLookAndFeel.h
-        src/ui/NormaLookAndFeel.cpp
-        src/ui/KantusIcons.h
-        src/ui/KantusIcons.cpp
-        src/ui/WindowChromeUtils.h
-        src/ui/WindowChromeUtils.cpp
-        src/ui/PluginEditorWindowManager.h
-        src/ui/PluginEditorWindowManager.cpp
-        src/ui/RightPaneHost.h
-        src/ui/RightPaneHost.cpp
-        src/ui/NotesPaneComponent.h
-        src/ui/NotesPaneComponent.cpp
-        src/ui/ComposerComponent.h
-        src/ui/ComposerComponent.cpp
-        src/ui/RegionInspectorComponent.h
-        src/ui/RegionInspectorComponent.cpp
-        src/ui/ListEditorModel.h
-        src/ui/ListEditorModel.cpp
-        src/ui/EssentialsWindow.h
-        src/ui/EssentialsWindow.cpp
-        src/ui/BounceDialog.h
-        src/ui/BounceDialog.cpp
-        src/ui/MasteringWindow.h
-        src/ui/MasteringWindow.cpp
-        src/ui/GainStagingWindow.h
-        src/ui/GainStagingWindow.cpp
-        src/ui/ChordEditorWindow.h
-        src/ui/ChordEditorWindow.cpp
-        src/ui/StemSeparationWindow.h
-        src/ui/StemSeparationWindow.cpp
-        src/ui/HumToBandDialog.h
-        src/ui/HumToBandDialog.cpp
-        src/ui/UndoHistoryWindow.h
-        src/ui/UndoHistoryWindow.cpp
-        src/ui/TunerWindow.h
-        src/ui/TunerWindow.cpp
-        src/ui/MainComponent.h
-        src/ui/MainComponent.cpp
-        src/ui/views/ArrangeTimelineComponent.h
-        src/ui/views/ArrangeTimelineComponent.cpp
-        src/ui/views/PianoRollComponent.h
-        src/ui/views/PianoRollComponent.cpp
-        src/ui/views/BuiltInPluginViews.h
-        src/ui/views/BuiltInPluginViews.cpp
-        src/ui/views/StudioPluginViews.cpp
-        src/ui/views/KantusSynthEditorView.h
-        src/ui/views/KantusSynthEditorView.cpp
-        src/ui/views/QuickSamplerView.h
-        src/ui/views/QuickSamplerView.cpp
-        src/ui/views/SessionPlayerEditorView.h
-        src/ui/views/SessionPlayerEditorView.cpp
-        src/ui/views/ChannelStripComponent.h
-        src/ui/views/ChannelStripComponent.cpp
-        src/ui/views/MixerViewComponent.h
-        src/ui/views/MixerViewComponent.cpp
-        src/tests/UxSelfTests.h
-        src/tests/UxSelfTests.cpp
-        src/tests/CommandWiringSelfTests.h
-        src/tests/CommandWiringSelfTests.cpp
-        src/tests/CycleTakeSelfTests.h
-        src/tests/CycleTakeSelfTests.cpp
-        src/tests/W0SelfTests.h
-        src/tests/W0SelfTests.cpp
-        src/tests/PluginDetachSelfTests.h
-        src/tests/PluginDetachSelfTests.cpp
-        src/tests/SoundFontSelfTests.h
-        src/tests/SoundFontSelfTests.cpp
-        src/tests/InstrumentSoundSelfTests.h
-        src/tests/InstrumentSoundSelfTests.cpp
-        src/tests/RecordArrangeSelfTests.h
-        src/tests/RecordArrangeSelfTests.cpp
-        src/tests/RegionSelfTests.h
-        src/tests/RegionSelfTests.cpp
-        src/tests/StudioPolishSelfTests.h
-        src/tests/StudioPolishSelfTests.cpp
-        src/tests/Pass1DefectSelfTests.h
-        src/tests/Pass1DefectSelfTests.cpp
-        src/tests/ControlBarSelfTests.h
-        src/tests/ControlBarSelfTests.cpp
-        src/tests/M2SelfTests.h
-        src/tests/M2SelfTests.cpp
-        src/engine/DrumMap.h
-        src/engine/DrumMap.cpp
-        src/engine/DrumMachineKitController.h
-        src/engine/DrumMachineKitController.cpp
-        src/engine/DrummerGenerator.h
-        src/engine/DrummerGenerator.cpp
-        src/engine/ExemplaLibrary.h
-        src/engine/ExemplaLibrary.cpp
-        src/engine/OnnxRuntimeBridge.h
-        src/engine/OnnxRuntimeBridge.cpp
-        src/engine/AudioToMidiEngine.h
-        src/engine/AudioToMidiEngine.cpp
-        src/engine/AudioToMidiWorkflow.h
-        src/engine/AudioToMidiWorkflow.cpp
-        src/engine/AudioToMidiBenchmark.h
-        src/engine/AudioToMidiBenchmark.cpp
-        src/engine/HumHarmonizer.h
-        src/engine/HumHarmonizer.cpp
-        src/tests/AudioToMidiSelfTests.h
-        src/tests/AudioToMidiSelfTests.cpp
-        src/tests/AudioToMidiNotesSelfTests.h
-        src/tests/AudioToMidiNotesSelfTests.cpp
-        src/tests/KomitesTruthSelfTests.h
-        src/tests/KomitesTruthSelfTests.cpp
-        src/tests/DspContractSelfTests.h
-        src/tests/DspContractSelfTests.cpp
-        src/tests/GoldenTripwireSelfTests.h
-        src/tests/GoldenTripwireSelfTests.cpp
-        src/tests/PatchRulesSelfTests.h
-        src/tests/PatchRulesSelfTests.cpp
-        src/engine/ExemplaMelodicRenderer.h
-        src/engine/ExemplaMelodicRenderer.cpp
-        src/engine/PhaseWarp.h
-        src/engine/PhaseWarp.cpp
-        src/engine/PercussionGenerator.h
-        src/engine/PercussionGenerator.cpp
-        src/engine/GuitarGenerator.h
-        src/engine/GuitarGenerator.cpp
-        src/engine/StringsGenerator.h
-        src/engine/StringsGenerator.cpp
-        src/engine/HornsGenerator.h
-        src/engine/HornsGenerator.cpp
-        src/engine/BandContext.h
-        src/engine/BandContext.cpp
-        src/engine/PlayerLfo.h
-        src/engine/PlayerLfo.cpp
-        src/engine/BandContextBuilder.h
-        src/engine/BandContextBuilder.cpp
-        src/engine/SongEnding.h
-        src/engine/SongEnding.cpp
-        src/engine/BassGenerator.h
-        src/engine/BassGenerator.cpp
-        src/engine/KeysGenerator.h
-        src/engine/KeysGenerator.cpp
-        src/engine/GrooveLibrary.h
-        src/engine/GrooveLibrary.cpp
-        src/engine/DrumGrooveEngine.h
-        src/engine/DrumGrooveEngine.cpp
-        src/engine/DrumFillPlan.h
-        src/engine/DrumFillPlan.cpp
-        src/tests/DrummerSelfTests.h
-        src/tests/DrummerSelfTests.cpp
-        src/tests/DrummerV2aSelfTests.h
-        src/tests/DrummerV2aSelfTests.cpp
-        src/tests/CapabilityDriftSelfTests.h
-        src/tests/CapabilityDriftSelfTests.cpp
-        src/tests/DrumGrooveEngineSelfTests.h
-        src/tests/DrumGrooveEngineSelfTests.cpp
-        src/tests/GrooveLibrarySelfTests.h
-        src/tests/GrooveLibrarySelfTests.cpp
-        src/tests/BassGeneratorSelfTests.h
-        src/tests/BassGeneratorSelfTests.cpp
-        src/tests/KeysGeneratorSelfTests.h
-        src/tests/KeysGeneratorSelfTests.cpp
-        src/tests/PlayerCommandSelfTests.h
-        src/tests/PlayerCommandSelfTests.cpp
-        src/tests/PlayerMetricsSelfTests.h
-        src/tests/PlayerMetricsSelfTests.cpp
-        src/tests/ListeningPackSelfTests.h
-        src/tests/ListeningPackSelfTests.cpp
-        src/tests/PlayerBeatMapSelfTests.h
-        src/tests/PlayerBeatMapSelfTests.cpp
-        src/tests/MidiExportSelfTests.h
-        src/tests/MidiExportSelfTests.cpp
-        src/tests/SessionPlayerEditorSelfTests.h
-        src/tests/SessionPlayerEditorSelfTests.cpp
-        src/tests/StemSelfTests.h
-        src/tests/StemSelfTests.cpp
-        src/tests/QuickSamplerSelfTests.h
-        src/tests/QuickSamplerSelfTests.cpp
-        src/tests/CommandServiceSelfTests.h
-        src/tests/CommandServiceSelfTests.cpp
-        src/tests/Phase2SelfTests.h
-        src/tests/Phase2SelfTests.cpp
-        src/tests/Phase3SelfTests.h
-        src/tests/Phase3SelfTests.cpp
-        src/tests/Phase4SelfTests.h
-        src/tests/Phase4SelfTests.cpp
-        src/tests/Phase5SelfTests.h
-        src/tests/Phase5SelfTests.cpp
-        src/tests/Phase6SelfTests.h
-        src/tests/Phase6SelfTests.cpp
-        src/tests/Phase65SelfTests.h
-        src/tests/Phase65SelfTests.cpp
-        src/tests/RtAllocationProbe.h
-        src/tests/RtAllocationProbe.cpp
-        src/tests/RtSafetySelfTests.h
-        src/tests/RtSafetySelfTests.cpp
-        src/tests/AuditFixSelfTests.h
-        src/tests/AuditFixSelfTests.cpp
-        src/tests/AuditLoopbackSelfTests.h
-        src/tests/AuditLoopbackSelfTests.cpp
-        src/tests/AuditTempoSelfTests.h
-        src/tests/AuditTempoSelfTests.cpp
-        src/tests/AuditRenderSelfTests.h
-        src/tests/AuditRenderSelfTests.cpp
-        src/tests/AuditBatchSelfTests.h
-        src/tests/AuditBatchSelfTests.cpp
-        src/tests/AuditAgentSelfTests.h
-        src/tests/AuditAgentSelfTests.cpp
-        src/tests/AuditMusicSelfTests.h
-        src/tests/AuditMusicSelfTests.cpp
-        src/tests/AuditPunchSelfTests.h
-        src/tests/AuditPunchSelfTests.cpp
-        src/tests/StudioBasicsSelfTests.h
-        src/tests/StudioBasicsSelfTests.cpp
-        src/tests/AuditLowSelfTests.h
-        src/tests/AuditLowSelfTests.cpp
-        src/tests/AuditBatchFSelfTests.h
-        src/tests/AuditBatchFSelfTests.cpp
-        src/tests/DmdSpikeSelfTests.h
-        src/tests/DmdSpikeSelfTests.cpp
-        src/tests/McpSelfTests.h
-        src/tests/McpSelfTests.cpp
-        src/tests/ScannerSelfTests.h
-        src/tests/ScannerSelfTests.cpp
-        src/tests/LibrarySelfTests.h
-        src/tests/LibrarySelfTests.cpp
-        src/tests/EssentialsSelfTests.h
-        src/tests/EssentialsSelfTests.cpp
-        src/ui/craft/CraftCheck.h
-        src/ui/craft/CraftCheck.cpp
-        src/tests/CraftCheckSelfTests.h
-        src/tests/CraftCheckSelfTests.cpp
-        src/tests/UxAuditArrangeSelfTests.h
-        src/tests/UxAuditArrangeSelfTests.cpp
-        src/tests/UxAuditMainSelfTests.h
-        src/tests/UxAuditMainSelfTests.cpp
-        src/tests/UxAuditEditorsSelfTests.h
-        src/tests/UxAuditEditorsSelfTests.cpp
-        src/tests/UxAuditMixerSelfTests.h
-        src/tests/UxAuditMixerSelfTests.cpp
-        src/tests/UxAuditDialogsSelfTests.h
-        src/tests/UxAuditDialogsSelfTests.cpp
-        src/tests/UxAuditPluginsSelfTests.h
-        src/tests/UxAuditPluginsSelfTests.cpp
-        src/ui/UiSettingsFile.h
-        src/ui/UiSettingsFile.cpp
-        src/ui/AppearanceSettings.h
-        src/ui/AppearanceSettings.cpp
-        src/ui/RecentProjects.h
-        src/ui/RecentProjects.cpp
-        src/ui/WindowChrome.h
-        src/ui/WindowChrome.cpp
-        src/tests/UxAuditModulesSelfTests.h
-        src/tests/UxAuditModulesSelfTests.cpp
-        src/tests/UxAuditShellSelfTests.h
-        src/tests/UxAuditShellSelfTests.cpp
-        src/tests/UxAuditAutomationLaneSelfTests.h
-        src/tests/UxAuditAutomationLaneSelfTests.cpp
-        src/tests/UxAuditAppearanceSelfTests.h
-        src/tests/UxAuditAppearanceSelfTests.cpp
-        src/tests/UxAuditSafetySelfTests.h
-        src/tests/UxAuditSafetySelfTests.cpp
-        src/tests/UxAuditLabelsArrangeSelfTests.h
-        src/tests/UxAuditLabelsArrangeSelfTests.cpp
-        src/tests/UxAuditLabelsMainSelfTests.h
-        src/tests/UxAuditLabelsMainSelfTests.cpp
-        src/tests/UxAuditLabelsMixerSelfTests.h
-        src/tests/UxAuditLabelsMixerSelfTests.cpp
-        src/tests/UxAuditParityPianoSelfTests.h
-        src/tests/UxAuditParityPianoSelfTests.cpp
-        src/tests/UxAuditParityListSelfTests.h
-        src/tests/UxAuditParityListSelfTests.cpp
-        src/tests/UxAuditParityArrangeSelfTests.h
-        src/tests/UxAuditParityArrangeSelfTests.cpp
-        src/tests/UxAuditParityMainSelfTests.h
-        src/tests/UxAuditParityMainSelfTests.cpp
-        src/tests/UxAuditCraftLafSelfTests.h
-        src/tests/UxAuditCraftLafSelfTests.cpp
-        src/tests/UxAuditCraftArrangeSelfTests.h
-        src/tests/UxAuditCraftArrangeSelfTests.cpp
-        src/tests/UxAuditCraftMainSelfTests.h
-        src/tests/UxAuditCraftMainSelfTests.cpp
-        src/tests/UxAuditCraftStripsSelfTests.h
-        src/tests/UxAuditCraftStripsSelfTests.cpp
-        src/ui/NewTracksDialog.h
-        src/ui/NewTracksDialog.cpp
-        src/ui/MusicalTypingWindow.h
-        src/ui/MusicalTypingWindow.cpp
-        src/ui/views/AudioTrackEditorView.h
-        src/ui/views/AudioTrackEditorView.cpp
-        src/tests/Phase2UiSelfTests.h
-        src/tests/Phase2UiSelfTests.cpp
-        src/tests/ComposerSelfTests.h
-        src/tests/ComposerSelfTests.cpp
+# Instrumented DSP sources compiled with KANTUS_DSP_OP_COUNTERS=0 in Kantus and 1 in KantusTests (P1 D-04).
+set(KANTUS_INSTRUMENTED_DSP_SOURCES
+    src/dsp/ChannelEqProcessor.cpp
+    src/dsp/ChannelDynamicsProcessor.cpp
+    src/dsp/MasterLimiterProcessor.cpp
+    src/dsp/StarterInstrumentPlugin.cpp
+    src/dsp/StudioFilterPlugin.cpp
+    src/dsp/StudioDrivePlugin.cpp
 )
 
-target_include_directories(Kantus
-    PRIVATE
+set(KANTUS_TEST_SOURCES
+    src/tests/StudioDspSelfTests.h
+    src/tests/StudioDspSelfTests.cpp
+    src/tests/RenderHashSelfTests.h
+    src/tests/RenderHashSelfTests.cpp
+    src/tests/RenderHashGolden.inc
+    src/tests/PerfDspSelfTests.h
+    src/tests/PerfDspSelfTests.cpp
+    src/tests/PerfUiSelfTests.h
+    src/tests/PerfUiSelfTests.cpp
+    src/tests/AirwindowsCatalogSelfTests.h
+    src/tests/AirwindowsCatalogSelfTests.cpp
+    src/tests/ContentHealthSelfTests.h
+    src/tests/ContentHealthSelfTests.cpp
+    src/tests/ContentLayoutSelfTests.h
+    src/tests/ContentLayoutSelfTests.cpp
+    src/tests/HostingSelfTests.h
+    src/tests/HostingSelfTests.cpp
+    src/tests/FreezeSelfTests.h
+    src/tests/FreezeSelfTests.cpp
+    src/tests/BandInterplaySelfTests.h
+    src/tests/BandInterplaySelfTests.cpp
+    src/tests/SynthPlayerSelfTests.h
+    src/tests/SynthPlayerSelfTests.cpp
+    src/tests/ChordIdSelfTests.h
+    src/tests/ChordIdSelfTests.cpp
+    src/tests/WorkflowSelfTests.h
+    src/tests/WorkflowSelfTests.cpp
+    src/tests/BandQaSelfTests.h
+    src/tests/BandQaSelfTests.cpp
+    src/tests/SmartControlsSelfTests.h
+    src/tests/SmartControlsSelfTests.cpp
+    src/tests/OddMeterSelfTests.h
+    src/tests/OddMeterSelfTests.cpp
+    src/tests/N7FillSelfTests.h
+    src/tests/N7FillSelfTests.cpp
+    src/tests/ExemplaSelfTests.h
+    src/tests/ExemplaSelfTests.cpp
+    src/tests/TempoSelfTests.h
+    src/tests/TempoSelfTests.cpp
+    src/tests/SessionSafetySelfTests.h
+    src/tests/SessionSafetySelfTests.cpp
+    src/tests/UiSelfTests.h
+    src/tests/UiSelfTests.cpp
+    src/tests/UxSelfTests.h
+    src/tests/UxSelfTests.cpp
+    src/tests/CommandWiringSelfTests.h
+    src/tests/CommandWiringSelfTests.cpp
+    src/tests/CycleTakeSelfTests.h
+    src/tests/CycleTakeSelfTests.cpp
+    src/tests/W0SelfTests.h
+    src/tests/W0SelfTests.cpp
+    src/tests/PluginDetachSelfTests.h
+    src/tests/PluginDetachSelfTests.cpp
+    src/tests/SoundFontSelfTests.h
+    src/tests/SoundFontSelfTests.cpp
+    src/tests/InstrumentSoundSelfTests.h
+    src/tests/InstrumentSoundSelfTests.cpp
+    src/tests/RecordArrangeSelfTests.h
+    src/tests/RecordArrangeSelfTests.cpp
+    src/tests/RegionSelfTests.h
+    src/tests/RegionSelfTests.cpp
+    src/tests/StudioPolishSelfTests.h
+    src/tests/StudioPolishSelfTests.cpp
+    src/tests/Pass1DefectSelfTests.h
+    src/tests/Pass1DefectSelfTests.cpp
+    src/tests/ControlBarSelfTests.h
+    src/tests/ControlBarSelfTests.cpp
+    src/tests/M2SelfTests.h
+    src/tests/M2SelfTests.cpp
+    src/tests/AudioToMidiSelfTests.h
+    src/tests/AudioToMidiSelfTests.cpp
+    src/tests/AudioToMidiNotesSelfTests.h
+    src/tests/AudioToMidiNotesSelfTests.cpp
+    src/tests/KomitesTruthSelfTests.h
+    src/tests/KomitesTruthSelfTests.cpp
+    src/tests/DspContractSelfTests.h
+    src/tests/DspContractSelfTests.cpp
+    src/tests/GoldenTripwireSelfTests.h
+    src/tests/GoldenTripwireSelfTests.cpp
+    src/tests/PatchRulesSelfTests.h
+    src/tests/PatchRulesSelfTests.cpp
+    src/tests/DrummerSelfTests.h
+    src/tests/DrummerSelfTests.cpp
+    src/tests/DrummerV2aSelfTests.h
+    src/tests/DrummerV2aSelfTests.cpp
+    src/tests/CapabilityDriftSelfTests.h
+    src/tests/CapabilityDriftSelfTests.cpp
+    src/tests/DrumGrooveEngineSelfTests.h
+    src/tests/DrumGrooveEngineSelfTests.cpp
+    src/tests/GrooveLibrarySelfTests.h
+    src/tests/GrooveLibrarySelfTests.cpp
+    src/tests/BassGeneratorSelfTests.h
+    src/tests/BassGeneratorSelfTests.cpp
+    src/tests/KeysGeneratorSelfTests.h
+    src/tests/KeysGeneratorSelfTests.cpp
+    src/tests/PlayerCommandSelfTests.h
+    src/tests/PlayerCommandSelfTests.cpp
+    src/tests/PlayerMetricsSelfTests.h
+    src/tests/PlayerMetricsSelfTests.cpp
+    src/tests/ListeningPackSelfTests.h
+    src/tests/ListeningPackSelfTests.cpp
+    src/tests/PlayerBeatMapSelfTests.h
+    src/tests/PlayerBeatMapSelfTests.cpp
+    src/tests/MidiExportSelfTests.h
+    src/tests/MidiExportSelfTests.cpp
+    src/tests/SessionPlayerEditorSelfTests.h
+    src/tests/SessionPlayerEditorSelfTests.cpp
+    src/tests/StemSelfTests.h
+    src/tests/StemSelfTests.cpp
+    src/tests/QuickSamplerSelfTests.h
+    src/tests/QuickSamplerSelfTests.cpp
+    src/tests/CommandServiceSelfTests.h
+    src/tests/CommandServiceSelfTests.cpp
+    src/tests/Phase2SelfTests.h
+    src/tests/Phase2SelfTests.cpp
+    src/tests/Phase3SelfTests.h
+    src/tests/Phase3SelfTests.cpp
+    src/tests/Phase4SelfTests.h
+    src/tests/Phase4SelfTests.cpp
+    src/tests/Phase5SelfTests.h
+    src/tests/Phase5SelfTests.cpp
+    src/tests/Phase6SelfTests.h
+    src/tests/Phase6SelfTests.cpp
+    src/tests/Phase65SelfTests.h
+    src/tests/Phase65SelfTests.cpp
+    src/tests/RtAllocationProbe.h
+    src/tests/RtAllocationProbe.cpp
+    src/tests/RtSafetySelfTests.h
+    src/tests/RtSafetySelfTests.cpp
+    src/tests/AuditFixSelfTests.h
+    src/tests/AuditFixSelfTests.cpp
+    src/tests/AuditLoopbackSelfTests.h
+    src/tests/AuditLoopbackSelfTests.cpp
+    src/tests/AuditTempoSelfTests.h
+    src/tests/AuditTempoSelfTests.cpp
+    src/tests/AuditRenderSelfTests.h
+    src/tests/AuditRenderSelfTests.cpp
+    src/tests/AuditBatchSelfTests.h
+    src/tests/AuditBatchSelfTests.cpp
+    src/tests/AuditAgentSelfTests.h
+    src/tests/AuditAgentSelfTests.cpp
+    src/tests/AuditMusicSelfTests.h
+    src/tests/AuditMusicSelfTests.cpp
+    src/tests/AuditPunchSelfTests.h
+    src/tests/AuditPunchSelfTests.cpp
+    src/tests/StudioBasicsSelfTests.h
+    src/tests/StudioBasicsSelfTests.cpp
+    src/tests/AuditLowSelfTests.h
+    src/tests/AuditLowSelfTests.cpp
+    src/tests/AuditBatchFSelfTests.h
+    src/tests/AuditBatchFSelfTests.cpp
+    src/tests/DmdSpikeSelfTests.h
+    src/tests/DmdSpikeSelfTests.cpp
+    src/tests/McpSelfTests.h
+    src/tests/McpSelfTests.cpp
+    src/tests/ScannerSelfTests.h
+    src/tests/ScannerSelfTests.cpp
+    src/tests/LibrarySelfTests.h
+    src/tests/LibrarySelfTests.cpp
+    src/tests/EssentialsSelfTests.h
+    src/tests/EssentialsSelfTests.cpp
+    src/tests/CraftCheckSelfTests.h
+    src/tests/CraftCheckSelfTests.cpp
+    src/tests/UxAuditArrangeSelfTests.h
+    src/tests/UxAuditArrangeSelfTests.cpp
+    src/tests/UxAuditMainSelfTests.h
+    src/tests/UxAuditMainSelfTests.cpp
+    src/tests/UxAuditEditorsSelfTests.h
+    src/tests/UxAuditEditorsSelfTests.cpp
+    src/tests/UxAuditMixerSelfTests.h
+    src/tests/UxAuditMixerSelfTests.cpp
+    src/tests/UxAuditDialogsSelfTests.h
+    src/tests/UxAuditDialogsSelfTests.cpp
+    src/tests/UxAuditPluginsSelfTests.h
+    src/tests/UxAuditPluginsSelfTests.cpp
+    src/tests/UxAuditModulesSelfTests.h
+    src/tests/UxAuditModulesSelfTests.cpp
+    src/tests/UxAuditShellSelfTests.h
+    src/tests/UxAuditShellSelfTests.cpp
+    src/tests/UxAuditAutomationLaneSelfTests.h
+    src/tests/UxAuditAutomationLaneSelfTests.cpp
+    src/tests/UxAuditAppearanceSelfTests.h
+    src/tests/UxAuditAppearanceSelfTests.cpp
+    src/tests/UxAuditSafetySelfTests.h
+    src/tests/UxAuditSafetySelfTests.cpp
+    src/tests/UxAuditLabelsArrangeSelfTests.h
+    src/tests/UxAuditLabelsArrangeSelfTests.cpp
+    src/tests/UxAuditLabelsMainSelfTests.h
+    src/tests/UxAuditLabelsMainSelfTests.cpp
+    src/tests/UxAuditLabelsMixerSelfTests.h
+    src/tests/UxAuditLabelsMixerSelfTests.cpp
+    src/tests/UxAuditParityPianoSelfTests.h
+    src/tests/UxAuditParityPianoSelfTests.cpp
+    src/tests/UxAuditParityListSelfTests.h
+    src/tests/UxAuditParityListSelfTests.cpp
+    src/tests/UxAuditParityArrangeSelfTests.h
+    src/tests/UxAuditParityArrangeSelfTests.cpp
+    src/tests/UxAuditParityMainSelfTests.h
+    src/tests/UxAuditParityMainSelfTests.cpp
+    src/tests/UxAuditCraftLafSelfTests.h
+    src/tests/UxAuditCraftLafSelfTests.cpp
+    src/tests/UxAuditCraftArrangeSelfTests.h
+    src/tests/UxAuditCraftArrangeSelfTests.cpp
+    src/tests/UxAuditCraftMainSelfTests.h
+    src/tests/UxAuditCraftMainSelfTests.cpp
+    src/tests/UxAuditCraftStripsSelfTests.h
+    src/tests/UxAuditCraftStripsSelfTests.cpp
+    src/tests/Phase2UiSelfTests.h
+    src/tests/Phase2UiSelfTests.cpp
+    src/tests/ComposerSelfTests.h
+    src/tests/ComposerSelfTests.cpp
+)
+
+target_include_directories(kantus_core
+    PUBLIC
         src
         third_party
         third_party/asio/common
         third_party/lame/include
 )
 
-target_compile_features(Kantus PRIVATE cxx_std_20)
+target_compile_features(kantus_core PUBLIC cxx_std_20)
 
-target_compile_definitions(Kantus
-    PRIVATE
+target_compile_definitions(kantus_core
+    PUBLIC
         TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1
         TRACKTION_BUILD_RUBBERBAND=1
         TRACKTION_ENABLE_TIMESTRETCH_SIGNALSMITH=1
+        TRACKTION_ENABLE_PLUGIN_CPU_MEASUREMENT=0
         TRACKTION_AIR_WINDOWS=1
         _USE_MATH_DEFINES=1
+        JUCE_STANDALONE_APPLICATION=1
         JUCE_DIRECT2D=1
         JUCE_ASIO=1
         JUCE_ASIO_USE_EXTERNAL_SDK=1
@@ -727,13 +727,12 @@ target_compile_definitions(Kantus
 if(MSVC)
     # Replace juce::juce_recommended_config_flags (/Ox) with explicit /Od vs /O2 so MSVC
     # never emits D9025 overriding /O2 from RelWithDebInfo flags (Z9).
-    target_compile_options(Kantus PRIVATE /W4 /bigobj /utf-8 $<IF:$<CONFIG:Debug>,/Od,/O2> /MP /EHsc)
+    target_compile_options(kantus_core PUBLIC /W4 /bigobj /utf-8 $<IF:$<CONFIG:Debug>,/Od,/O2> /MP /EHsc)
     if(KANTUS_AVX2 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-        target_compile_options(Kantus PRIVATE /arch:AVX2)
+        target_compile_options(kantus_core PUBLIC /arch:AVX2)
     endif()
     if(KANTUS_LTO OR CMAKE_BUILD_TYPE STREQUAL "Release")
-        target_compile_options(Kantus PRIVATE $<$<NOT:$<CONFIG:Debug>>:/GL>)
-        target_link_options(Kantus PRIVATE $<$<NOT:$<CONFIG:Debug>>:/LTCG>)
+        target_compile_options(kantus_core PUBLIC $<$<NOT:$<CONFIG:Debug>>:/GL>)
     endif()
 endif()
 
@@ -741,10 +740,10 @@ if(KANTUS_ENABLE_ARA)
     # TRACKTION_ENABLE_ARA must be visible while the tracktion_engine module
     # sources compile (they are built as part of this target), and
     # JUCE_PLUGINHOST_ARA enables JUCE's host-side ARA implementation.
-    target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=1 JUCE_PLUGINHOST_ARA=1 TRACKTION_ENABLE_ARA=1)
-    target_include_directories(Kantus PRIVATE "${KANTUS_ARA_SDK_DIR}")
+    target_compile_definitions(kantus_core PUBLIC KANTUS_ENABLE_ARA=1 JUCE_PLUGINHOST_ARA=1 TRACKTION_ENABLE_ARA=1)
+    target_include_directories(kantus_core PUBLIC "${KANTUS_ARA_SDK_DIR}")
 else()
-    target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=0)
+    target_compile_definitions(kantus_core PUBLIC KANTUS_ENABLE_ARA=0)
 endif()
 
 if(KANTUS_ENABLE_ONNX)
@@ -753,17 +752,10 @@ if(KANTUS_ENABLE_ONNX)
             "KANTUS_ENABLE_ONNX is ON but third_party/onnxruntime is missing. "
             "Run scripts/fetch-models.ps1 to fetch ONNX Runtime DirectML.")
     endif()
-    target_compile_definitions(Kantus PRIVATE KANTUS_HAS_ONNX=1)
-    target_include_directories(Kantus PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/include")
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib/onnxruntime.dll")
-        add_custom_command(TARGET Kantus POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib/onnxruntime.dll"
-                    "$<TARGET_FILE_DIR:Kantus>/onnxruntime.dll"
-            VERBATIM)
-    endif()
+    target_compile_definitions(kantus_core PUBLIC KANTUS_HAS_ONNX=1)
+    target_include_directories(kantus_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/include")
 else()
-    target_compile_definitions(Kantus PRIVATE KANTUS_HAS_ONNX=0)
+    target_compile_definitions(kantus_core PUBLIC KANTUS_HAS_ONNX=0)
 endif()
 
 if(KANTUS_TRACY)
@@ -773,65 +765,167 @@ if(KANTUS_TRACY)
             "Run scripts/fetch-deps.ps1 -Tracy to fetch the pinned release.")
     endif()
     add_subdirectory(third_party/tracy)
-    target_compile_definitions(Kantus PRIVATE KANTUS_TRACY=1 TRACY_ENABLE=1)
-    target_link_libraries(Kantus PRIVATE TracyClient)
+    target_compile_definitions(kantus_core PUBLIC KANTUS_TRACY=1 TRACY_ENABLE=1)
+    target_link_libraries(kantus_core PUBLIC TracyClient)
 else()
-    target_compile_definitions(Kantus PRIVATE KANTUS_TRACY=0)
+    target_compile_definitions(kantus_core PUBLIC KANTUS_TRACY=0)
 endif()
 
-target_link_libraries(Kantus
-    PRIVATE
-        kantus_ebur128
-        kantus_lame
-        tracktion::tracktion_core
-        tracktion::tracktion_engine
-        tracktion::tracktion_graph
-        juce::juce_audio_devices
-        juce::juce_audio_formats
-        juce::juce_audio_processors
-        juce::juce_audio_utils
-        juce::juce_dsp
-        juce::juce_gui_basics
-        juce::juce_gui_extra
-        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:juce::juce_recommended_config_flags>
-        $<$<PLATFORM_ID:Windows>:dwmapi>
+set(KANTUS_MODULE_TARGETS
+    tracktion::tracktion_core
+    tracktion::tracktion_engine
+    tracktion::tracktion_graph
+    juce::juce_audio_devices
+    juce::juce_audio_formats
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_dsp
+    juce::juce_gui_basics
+    juce::juce_gui_extra
 )
 
-# Dev speed A-15: one precompiled header for Kantus's own C++ sources. The JUCE and Tracktion module
-# sources compile into this target too (they arrive as interface sources), so they skip it: each
-# module source sets its own configuration macros before including its headers.
-if(KANTUS_PCH)
-    target_precompile_headers(Kantus PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/app/KantusPch.h>")
-    file(GLOB KANTUS_MODULE_SOURCES
-        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/JUCE/modules/*/*.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tracktion_engine/modules/*/*.cpp")
-    set_source_files_properties(${KANTUS_MODULE_SOURCES} TARGET_DIRECTORY Kantus PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-endif()
+# Link JUCE and Tracktion module targets PRIVATE to kantus_core so their INTERFACE_SOURCES
+# compile once, and propagate ONLY their include dirs and compile definitions PUBLIC so
+# Kantus and KantusTests can include JUCE/Tracktion headers without recompiling modules.
+set(_kantus_seen_module_targets "")
+function(_kantus_propagate_module_headers dest_target src_target)
+    if(NOT TARGET "${src_target}")
+        return()
+    endif()
+    get_target_property(_aliased "${src_target}" ALIASED_TARGET)
+    if(_aliased)
+        set(_real_target "${_aliased}")
+    else()
+        set(_real_target "${src_target}")
+    endif()
+    if(_real_target IN_LIST _kantus_seen_module_targets)
+        return()
+    endif()
+    list(APPEND _kantus_seen_module_targets "${_real_target}")
+    set(_kantus_seen_module_targets "${_kantus_seen_module_targets}" PARENT_SCOPE)
+
+    get_target_property(_inc "${_real_target}" INTERFACE_INCLUDE_DIRECTORIES)
+    if(_inc)
+        target_include_directories(${dest_target} PUBLIC ${_inc})
+    endif()
+    get_target_property(_defs "${_real_target}" INTERFACE_COMPILE_DEFINITIONS)
+    if(_defs)
+        target_compile_definitions(${dest_target} PUBLIC ${_defs})
+    endif()
+
+    get_target_property(_deps "${_real_target}" INTERFACE_LINK_LIBRARIES)
+    if(_deps)
+        foreach(_dep IN LISTS _deps)
+            if(TARGET "${_dep}")
+                _kantus_propagate_module_headers(${dest_target} "${_dep}")
+            endif()
+        endforeach()
+    endif()
+    set(_kantus_seen_module_targets "${_kantus_seen_module_targets}" PARENT_SCOPE)
+endfunction()
+
+foreach(_mod IN LISTS KANTUS_MODULE_TARGETS)
+    _kantus_propagate_module_headers(kantus_core "${_mod}")
+endforeach()
+
+target_link_libraries(kantus_core
+    PUBLIC
+        kantus_ebur128
+        kantus_lame
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:juce::juce_recommended_config_flags>
+        $<$<PLATFORM_ID:Windows>:dwmapi>
+    PRIVATE
+        ${KANTUS_MODULE_TARGETS}
+)
 
 if(WIN32)
     # Inbox Windows Media Foundation AAC encoder for M4A delivery (F-N16).
-    target_link_libraries(Kantus PRIVATE mfplat mfreadwrite mfuuid ole32 bcrypt)
+    target_link_libraries(kantus_core PUBLIC mfplat mfreadwrite mfuuid ole32 bcrypt)
 endif()
 
 # Linux builds of Tracktion's 16 byte atomics need libatomic; Windows does not.
 if(NOT WIN32)
-    target_link_libraries(Kantus PRIVATE atomic)
+    target_link_libraries(kantus_core PUBLIC atomic)
 endif()
 
-# The Drummer's human groove library (Magenta Groove MIDI, CC BY 4.0) ships next to the app,
-# where GrooveLibrary::locateLibraryFile looks first.
-add_custom_command(TARGET Kantus POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Kantus>/resources/drummer"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/groove_library.bin"
-            "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/patterns.json"
-            "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/ATTRIBUTION.md"
-            "$<TARGET_FILE_DIR:Kantus>/resources/drummer/"
-    VERBATIM)
+if(KANTUS_PCH)
+    target_precompile_headers(kantus_core PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/app/KantusPch.h>")
+    file(GLOB KANTUS_MODULE_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/JUCE/modules/*/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tracktion_engine/modules/*/*.cpp")
+    set_source_files_properties(${KANTUS_MODULE_SOURCES} TARGET_DIRECTORY kantus_core PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+endif()
 
-# The built-in .kantustemplate folders ship next to the app for installed builds.
-add_custom_command(TARGET Kantus POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/resources/templates"
-            "$<TARGET_FILE_DIR:Kantus>/resources/templates"
-    VERBATIM)
+function(_kantus_configure_app_target target_name)
+    target_link_libraries(${target_name} PRIVATE kantus_core)
+    if(MSVC AND (KANTUS_LTO OR CMAKE_BUILD_TYPE STREQUAL "Release"))
+        target_link_options(${target_name} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/LTCG>)
+    endif()
+    if(KANTUS_PCH)
+        target_precompile_headers(${target_name} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/app/KantusPch.h>")
+    endif()
+    if(KANTUS_ENABLE_ONNX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib/onnxruntime.dll")
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib/onnxruntime.dll"
+                    "$<TARGET_FILE_DIR:${target_name}>/onnxruntime.dll"
+            VERBATIM)
+    endif()
+    # The Drummer's human groove library (Magenta Groove MIDI, CC BY 4.0) ships next to the app,
+    # where GrooveLibrary::locateLibraryFile looks first.
+    add_custom_command(TARGET ${target_name} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${target_name}>/resources/drummer"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/groove_library.bin"
+                "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/patterns.json"
+                "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/ATTRIBUTION.md"
+                "$<TARGET_FILE_DIR:${target_name}>/resources/drummer/"
+        VERBATIM)
+    # The built-in .kantustemplate folders ship next to the app for installed builds.
+    add_custom_command(TARGET ${target_name} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_CURRENT_SOURCE_DIR}/resources/templates"
+                "$<TARGET_FILE_DIR:${target_name}>/resources/templates"
+        VERBATIM)
+endfunction()
+
+juce_add_gui_app(Kantus
+    PRODUCT_NAME "Kantus"
+    COMPANY_NAME "Kantus"
+    BUNDLE_ID "com.kantus.daw"
+    VERSION 0.1.0
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Kantus records microphone and line audio inputs."
+    NEEDS_CURL FALSE
+    NEEDS_WEB_BROWSER FALSE
+)
+
+target_sources(Kantus
+    PRIVATE
+        src/app/Main.cpp
+        ${KANTUS_INSTRUMENTED_DSP_SOURCES}
+)
+target_compile_definitions(Kantus PRIVATE KANTUS_BUILD_TESTS=0 KANTUS_DSP_OP_COUNTERS=0)
+_kantus_configure_app_target(Kantus)
+
+if(KANTUS_BUILD_TESTS)
+    juce_add_gui_app(KantusTests
+        PRODUCT_NAME "KantusTests"
+        COMPANY_NAME "Kantus"
+        BUNDLE_ID "com.kantus.daw.tests"
+        VERSION 0.1.0
+        MICROPHONE_PERMISSION_ENABLED TRUE
+        MICROPHONE_PERMISSION_TEXT "Kantus records microphone and line audio inputs."
+        NEEDS_CURL FALSE
+        NEEDS_WEB_BROWSER FALSE
+    )
+
+    target_sources(KantusTests
+        PRIVATE
+            src/app/Main.cpp
+            ${KANTUS_INSTRUMENTED_DSP_SOURCES}
+            ${KANTUS_TEST_SOURCES}
+    )
+    target_compile_definitions(KantusTests PRIVATE KANTUS_BUILD_TESTS=1 KANTUS_DSP_OP_COUNTERS=1)
+    _kantus_configure_app_target(KantusTests)
+endif()

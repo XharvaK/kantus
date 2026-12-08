@@ -54,6 +54,7 @@ public:
     }
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     bool noTail() override { return false; }
     double getTailLength() const override;

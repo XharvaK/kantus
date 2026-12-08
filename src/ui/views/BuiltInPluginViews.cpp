@@ -21,7 +21,7 @@
 #include "ui/views/KantusSynthEditorView.h"
 #include "ui/views/QuickSamplerView.h"
 #include "ui/WindowChromeUtils.h"
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1832,6 +1832,8 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
 
     syncFromPlugin();
     setSize(px(norma::core::space::s48 * 10.0f), px(norma::core::space::s48 * 7.0f));
+    if (auto* p = utilityPlugin.get())
+        p->acquireTunerReader();
     startTimerHz(kUiRefreshHz);
 
     // Seed the display key so the first idle timer tick already matches the first frame.
@@ -1841,6 +1843,8 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
 UtilityTunerEditorView::~UtilityTunerEditorView()
 {
     stopTimer();
+    if (auto* p = utilityPlugin.get())
+        p->releaseTunerReader();
     setLookAndFeel(nullptr);
 }
 

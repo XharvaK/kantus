@@ -2,7 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 
 #include <array>
 #include <cstdint>

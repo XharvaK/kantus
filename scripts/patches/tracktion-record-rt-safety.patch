@@ -1,0 +1,74 @@
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+index 55cefed..3ef11c4 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+@@ -143,6 +143,9 @@ struct RetrospectiveRecordBuffer
+ 
+     void updateSizeIfNeeded (int newNumChannels, double newSampleRate)
+     {
++        if (lengthInSeconds <= 0.0)
++            return;
++
+         int newNumSamples = juce::roundToInt (lengthInSeconds * newSampleRate);
+ 
+         if (newNumChannels != numChannels || newNumSamples != numSamples || newSampleRate != sampleRate)
+@@ -158,6 +161,9 @@ struct RetrospectiveRecordBuffer
+ 
+     void processBuffer (double streamTime, const juce::AudioBuffer<float>& inputBuffer, int numSamplesIn)
+     {
++        if (lengthInSeconds <= 0.0)
++            return;
++
+         if (numSamplesIn < numSamples)
+         {
+             lastStreamTime = streamTime;
+@@ -169,6 +175,9 @@ struct RetrospectiveRecordBuffer
+ 
+     void syncToEdit (Edit& edit, EditPlaybackContext& context, double streamTime, int numSamplesIn)
+     {
++        if (lengthInSeconds <= 0.0)
++            return;
++
+         const juce::SpinLock::ScopedLockType sl (editInfoLock);
+         auto& pei = editInfo[edit.getProjectItemRef()];
+ 
+@@ -1429,8 +1438,11 @@ juce::StringArray WaveInputDevice::getRecordFormatNames()
+ 
+ InputDeviceInstance* WaveInputDevice::createInstance (EditPlaybackContext& ed)
+ {
+-    if (! isTrackDevice() && retrospectiveBuffer == nullptr)
++    if (! isTrackDevice() && retrospectiveBuffer == nullptr
++        && static_cast<double> (ed.edit.engine.getPropertyStorage().getProperty (SettingID::retrospectiveRecord, 30)) > 0.0)
++    {
+         retrospectiveBuffer = std::make_unique<RetrospectiveRecordBuffer> (ed.edit.engine);
++    }
+ 
+     return new WaveInputDeviceInstance (*this, ed);
+ }
+@@ -1827,7 +1839,7 @@ struct WaveInputRecordingThread::BlockQueue
+ {
+     BlockQueue()
+     {
+-        for (int i = 32; --i >= 0;)
++        for (int i = 64; --i >= 0;)
+             addToFreeQueue (new QueuedBlock());
+     }
+ 
+@@ -1838,7 +1850,7 @@ struct WaveInputRecordingThread::BlockQueue
+         void load (AudioFileWriter& w, const juce::AudioBuffer<float>& newBuffer,
+                    int start, int numSamples, const RecordingThumbnailManager::Thumbnail::Ptr& thumb)
+         {
+-            buffer.setSize (newBuffer.getNumChannels(), numSamples);
++            buffer.setSize (newBuffer.getNumChannels(), numSamples, false, false, true);
+ 
+             for (int i = buffer.getNumChannels(); --i >= 0;)
+                 buffer.copyFrom (i, 0, newBuffer, i, start, numSamples);
+@@ -1849,7 +1861,7 @@ struct WaveInputRecordingThread::BlockQueue
+ 
+         std::atomic<AudioFileWriter*> writer { nullptr };
+         QueuedBlock* next = nullptr;
+-        juce::AudioBuffer<float> buffer { 2, 512 };
++        juce::AudioBuffer<float> buffer { 2, 2048 };
+         RecordingThumbnailManager::Thumbnail::Ptr thumbnail;
+ 
+         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (QueuedBlock)

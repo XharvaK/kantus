@@ -1,6 +1,6 @@
 #include "ui/views/ChannelStripComponent.h"
 
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 #include "engine/Profiling.h"
 #include "ui/KantusKnob.h"
 #include "ui/TextFit.h"

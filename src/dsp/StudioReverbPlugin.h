@@ -45,6 +45,8 @@ public:
     explicit StudioReverbPlugin(te::PluginCreationInfo info);
     ~StudioReverbPlugin() override;
 
+    bool shouldSanitiseOutput() const noexcept override { return false; }
+
     //==============================================================================
     // te::Plugin overrides
 
@@ -106,7 +108,8 @@ private:
     static constexpr float kMaxPreDelaySeconds = 0.15f;
     static constexpr float kMaxDiffuserSeconds = 0.040f;
     static constexpr float kLengthGlideSeconds = 0.05f;   ///< delay lines and diffusers
-    static constexpr float kGainSmoothSeconds = 0.01f;    ///< mix, width and decay
+    static constexpr float kGainSmoothSeconds = 0.01f;    ///< mix, width, decay and mod depth
+    static constexpr float kCutoffSmoothSeconds = 0.02f;  ///< damping, low cut and high cut (octaves)
     static constexpr float kCrossfadeSeconds = 0.02f;     ///< mode and IR switches
     /// The convolution's default impulse is one sample, so one sample means "nothing loaded".
     static constexpr int kIdentityIrSize = 1;
@@ -177,6 +180,9 @@ private:
         float preDelaySamples = 0.0f;
         float decaySeconds = 2.0f;
         float sizeNorm = 0.5f;
+        float dampingHz = 9000.0f;
+        float lowCutHz = 30.0f;
+        float highCutHz = 18000.0f;
         float dampingCoeff = 0.5f;
         float lowCutCoeff = 0.0f;
         float highCutCoeff = 1.0f;
@@ -218,7 +224,7 @@ private:
     void choosePath(const RuntimeParams& params) noexcept;
     void switchPath(Path desired, bool fade) noexcept;
     bool updateImpulseReadiness() noexcept;
-    void fillGains(int numSamples) noexcept;
+    void fillGains(int numSamples, const RuntimeParams& params) noexcept;
 
     void renderBlock(float* left, float* right, int numSamples, const RuntimeParams& params) noexcept;
     void renderPath(const Path& path, int tankIndex, float* left, float* right,
@@ -283,6 +289,14 @@ private:
     Smoothed wetGainSmooth;
     Smoothed widthSmooth;
     Smoothed decaySmooth;
+    Smoothed dampingOctSmooth;
+    Smoothed lowCutOctSmooth;
+    Smoothed highCutOctSmooth;
+    Smoothed modDepthSmooth;
+
+    float lastDampingTargetHz = -1.0f;
+    float lastLowCutTargetHz = -1.0f;
+    float lastHighCutTargetHz = -1.0f;
 
     // Chunk scratch, allocated once in prepareBuffers().
     int wetBufferSize = 0;
@@ -290,6 +304,10 @@ private:
     std::vector<float> gainWet;
     std::vector<float> gainWidth;
     std::vector<float> gainDecay;
+    std::vector<float> coeffDamping;
+    std::vector<float> coeffLowCut;
+    std::vector<float> coeffHighCut;
+    std::vector<float> gainModDepth;
     std::vector<float> monoRight;
     std::array<std::vector<float>, 2> fadeScratch;
 

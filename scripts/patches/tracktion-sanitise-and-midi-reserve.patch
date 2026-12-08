@@ -1,0 +1,110 @@
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
+index 2f55d8c..c8f3ae2 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
+@@ -120,6 +120,11 @@ void PluginNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationIn
+     if (shouldUseFineGrainAutomation (*plugin))
+         subBlockSizeToUse = std::max (128, 128 * juce::roundToInt (info.sampleRate / 44100.0));
+ 
++    sanitiseOutput = plugin->shouldSanitiseOutput();
++
++    if (props.hasMidi || plugin->takesMidiInput())
++        midiMessageArray.reserve (std::max (512, info.blockSize));
++
+     canProcessBypassed = balanceLatency
+                             && dynamic_cast<ExternalPlugin*> (plugin.get()) != nullptr
+                             && latencyNumSamples > 0;
+@@ -293,8 +298,11 @@ void PluginNode::process (ProcessContext& pc)
+     }
+ 
+    #if TRACKTION_SANITISE_PLUGIN_OUTPUT
+-    // Some plugins flake and add NaNs so zero these out to avoid killing all the audio downstream
+-    sanitise (outputAudioView);
++    if (sanitiseOutput)
++    {
++        // Some plugins flake and add NaNs or Infs so zero these out to avoid killing all the audio downstream
++        sanitise (outputAudioView);
++    }
+    #endif
+ }
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.h b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.h
+index 9000b7e..82264f5 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.h
+@@ -75,7 +75,7 @@ private:
+ 
+     std::shared_ptr<tracktion::graph::LatencyProcessor> latencyProcessor;
+     std::optional<NodeProperties> cachedNodeProperties;
+-    bool isPrepared = false, canUseSourceBuffers = false;
++    bool isPrepared = false, canUseSourceBuffers = false, sanitiseOutput = true;
+ 
+     //==============================================================================
+     void initialisePlugin (double sampleRateToUse, int blockSizeToUse);
+diff --git a/modules/tracktion_engine/plugins/internal/tracktion_LevelMeter.h b/modules/tracktion_engine/plugins/internal/tracktion_LevelMeter.h
+index b162a48..b2aeec1 100644
+--- a/modules/tracktion_engine/plugins/internal/tracktion_LevelMeter.h
++++ b/modules/tracktion_engine/plugins/internal/tracktion_LevelMeter.h
+@@ -29,6 +29,7 @@ public:
+     juce::String getTooltip() override                  { return TRANS("Level meter plugin") + "$levelmeterplugin"; }
+     bool canBeDisabled() override                       { return false; }
+     bool shouldMeasureCpuUsage() const noexcept final   { return false; }
++    bool shouldSanitiseOutput() const noexcept override { return false; }
+ 
+     int getNumOutputChannelsGivenInputs (int numInputChannels) override     { return numInputChannels; }
+     BusLayout getBusses() const override   { return BusLayout::singlePassThrough(); }
+diff --git a/modules/tracktion_engine/plugins/internal/tracktion_VolumeAndPan.h b/modules/tracktion_engine/plugins/internal/tracktion_VolumeAndPan.h
+index 12a877a..7ed8b50 100644
+--- a/modules/tracktion_engine/plugins/internal/tracktion_VolumeAndPan.h
++++ b/modules/tracktion_engine/plugins/internal/tracktion_VolumeAndPan.h
+@@ -47,6 +47,7 @@ public:
+     void muteOrUnmute();
+ 
+     bool shouldMeasureCpuUsage() const noexcept final       { return false; }
++    bool shouldSanitiseOutput() const noexcept override     { return false; }
+ 
+     //==============================================================================
+     static const char* xmlTypeName;
+diff --git a/modules/tracktion_engine/plugins/tracktion_Plugin.h b/modules/tracktion_engine/plugins/tracktion_Plugin.h
+index 3712e3e..d1cc993 100644
+--- a/modules/tracktion_engine/plugins/tracktion_Plugin.h
++++ b/modules/tracktion_engine/plugins/tracktion_Plugin.h
+@@ -274,6 +274,11 @@ public:
+     */
+     virtual bool shouldMeasureCpuUsage() const noexcept  { return true; }
+ 
++    /** Plugins that already sanitise their own output (or are simple passthroughs/gains
++        without divisions or feedback) can return false to skip PluginNode's post-process scan.
++    */
++    virtual bool shouldSanitiseOutput() const noexcept   { return true; }
++
+     /** Returns the proportion of the current buffer size spent processing this plugin. */
+     double getCpuUsage() const noexcept     { return juce::jlimit (0.0, 1.0, timeToCpuScale * cpuUsageMs.load()); }
+ 
+diff --git a/modules/tracktion_graph/tracktion_graph/tracktion_Node.h b/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
+index a6833bc..34b7c50 100644
+--- a/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
++++ b/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
+@@ -500,6 +500,9 @@ inline void Node::initialise (const PlaybackInitialisationInfo& info)
+         audioBuffer.resize (audioBufferSize);
+     }
+ 
++    if (props.hasMidi)
++        midiBuffer.reserve (std::max (512, info.blockSize));
++
+     directInputNodes = getDirectInputNodes();
+ }
+ 
+diff --git a/modules/tracktion_graph/utilities/tracktion_GlueCode.h b/modules/tracktion_graph/utilities/tracktion_GlueCode.h
+index 7a55ba6..27d61ad 100644
+--- a/modules/tracktion_graph/utilities/tracktion_GlueCode.h
++++ b/modules/tracktion_graph/utilities/tracktion_GlueCode.h
+@@ -107,7 +107,7 @@ void sanitise (Buffer& buffer)
+     choc::buffer::setAllSamples (buffer,
+         [] (auto s)
+         {
+-            return std::isnan (s) ? typename Buffer::Sample() : s;
++            return std::isfinite (s) ? s : typename Buffer::Sample();
+         });
+ }
+ 

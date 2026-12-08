@@ -79,8 +79,9 @@ juce::ValueTree KitPadSourcePlugin::create(te::EditItemID conductorTrackId, int 
 }
 
 //==============================================================================
-KitPadSourcePlugin::StateWatcher::StateWatcher(std::function<void()> onChangeToUse)
-    : onChange(std::move(onChangeToUse))
+KitPadSourcePlugin::StateWatcher::StateWatcher(std::function<void()> onChangeToUse, bool midiClipsOnlyIn)
+    : onChange(std::move(onChangeToUse)),
+      midiClipsOnly(midiClipsOnlyIn)
 {
 }
 
@@ -110,6 +111,66 @@ void KitPadSourcePlugin::StateWatcher::detach()
     watched = juce::ValueTree {};
 }
 
+bool KitPadSourcePlugin::StateWatcher::isRelevantTree(const juce::ValueTree& tree) const
+{
+    if (! midiClipsOnly)
+        return true;
+
+    for (auto t = tree; t.isValid(); t = t.getParent()) {
+        if (t.hasType(te::IDs::MIDICLIP))
+            return true;
+        if (t == watched)
+            break;
+    }
+
+    return false;
+}
+
+bool KitPadSourcePlugin::StateWatcher::isRelevantChild(const juce::ValueTree& parent,
+                                                       const juce::ValueTree& child) const
+{
+    if (! midiClipsOnly)
+        return true;
+
+    return child.hasType(te::IDs::MIDICLIP) || isRelevantTree(parent);
+}
+
+void KitPadSourcePlugin::StateWatcher::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier&)
+{
+    if (isRelevantTree(tree))
+        notify();
+}
+
+void KitPadSourcePlugin::StateWatcher::valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child)
+{
+    if (isRelevantChild(parent, child))
+        notify();
+}
+
+void KitPadSourcePlugin::StateWatcher::valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int)
+{
+    if (isRelevantChild(parent, child))
+        notify();
+}
+
+void KitPadSourcePlugin::StateWatcher::valueTreeChildOrderChanged(juce::ValueTree& parent, int, int)
+{
+    if (! midiClipsOnly || parent == watched || isRelevantTree(parent))
+        notify();
+}
+
+void KitPadSourcePlugin::StateWatcher::valueTreeParentChanged(juce::ValueTree& tree)
+{
+    if (! midiClipsOnly || tree == watched || isRelevantTree(tree))
+        notify();
+}
+
+void KitPadSourcePlugin::StateWatcher::valueTreeRedirected(juce::ValueTree& tree)
+{
+    if (! midiClipsOnly || tree == watched || isRelevantTree(tree))
+        notify();
+}
+
 void KitPadSourcePlugin::StateWatcher::notify()
 {
     if (onChange)
@@ -119,8 +180,8 @@ void KitPadSourcePlugin::StateWatcher::notify()
 //==============================================================================
 KitPadSourcePlugin::KitPadSourcePlugin(te::PluginCreationInfo info)
     : te::Plugin(info),
-      conductorWatcher([this] { requestSnapshotRebuild(); }),
-      tempoWatcher([this] { requestSnapshotRebuild(); })
+      conductorWatcher([this] { requestSnapshotRebuild(); }, true),
+      tempoWatcher([this] { requestSnapshotRebuild(); }, false)
 {
     auto* um = getUndoManager();
 

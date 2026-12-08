@@ -1,7 +1,7 @@
 #include "dsp/MasterLimiterProcessor.h"
 
 #include "engine/Profiling.h"
-#include "tests/RtAllocationProbe.h"
+#include "dsp/DspOpCounters.h"
 #include <algorithm>
 #include <cmath>
 
@@ -113,6 +113,14 @@ void MasterLimiterPlugin::initialise(const te::PluginInitialisationInfo& info)
                           : 48000.0;
     resizeForSampleRate();
     interpolatorTaps = sharedTruePeakKernel();
+    float maxL1 = 0.0f;
+    for (int phase = 0; phase < 3; ++phase) {
+        double sum = 0.0;
+        for (int q = 0; q < kInterpTaps; ++q)
+            sum += std::abs(static_cast<double>(interpolatorTaps[static_cast<std::size_t>(phase)][static_cast<std::size_t>(q)]));
+        maxL1 = std::max(maxL1, static_cast<float>(sum));
+    }
+    truePeakKernelL1 = maxL1 * 1.0001f;
     clearAudioState();
 }
 
@@ -224,6 +232,24 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* left = buffer.getWritePointer(0, startSample);
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
+    // Fast block-level bound: if the previous 11 ring samples plus this whole block cannot reach
+    // safeCeiling even after worst-case 4x sinc gain (L1 norm), requiredGain is guaranteed 1.0f.
+    float boundPeak = 0.0f;
+    const int ringHistory = static_cast<int>(std::min<std::int64_t>(processedSamples, kInterpTaps - 1));
+    for (int k = 1; k <= ringHistory; ++k) {
+        int slot = delayWritePos - k;
+        if (slot < 0)
+            slot += delaySize;
+        boundPeak = std::max(boundPeak, std::max(std::abs(delayLeft[static_cast<std::size_t>(slot)]),
+                                                 std::abs(delayRight[static_cast<std::size_t>(slot)])));
+    }
+    for (int i = 0; i < numSamples; ++i) {
+        const float l = std::isfinite(left[i]) ? std::abs(left[i]) : 0.0f;
+        const float r = (right != nullptr && std::isfinite(right[i])) ? std::abs(right[i]) : 0.0f;
+        boundPeak = std::max(boundPeak, std::max(l, r));
+    }
+    const bool blockUnderCeiling = (boundPeak * truePeakKernelL1) <= safeCeiling;
+
     float blockMinGain = 1.0f;
 
     for (int i = 0; i < numSamples; ++i) {
@@ -237,10 +263,12 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         // Detector: once x[n] is in the ring, the segment between x[n-6] and x[n-5] has every
         // sample its 4x kernel reads. Its required gain is reported for index n - kDetectDelay.
         if (processedSamples >= kDetectDelay) {
-            const float truePeak = segmentPeak(writePos);
-            const float requiredGain = (truePeak > safeCeiling && truePeak > 1.0e-7f)
-                                           ? safeCeiling / truePeak
-                                           : 1.0f;
+            float requiredGain = 1.0f;
+            if (!blockUnderCeiling) {
+                const float truePeak = segmentPeak(writePos, safeCeiling);
+                if (truePeak > safeCeiling && truePeak > 1.0e-7f)
+                    requiredGain = safeCeiling / truePeak;
+            }
 
             // Monotonic deque: values at or above the new gain can never be the window minimum
             // while the newer, smaller gain is in the window.
@@ -339,7 +367,7 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 100.0f), std::memory_order_relaxed);
 }
 
-float MasterLimiterPlugin::segmentPeak(int writePos) const noexcept
+float MasterLimiterPlugin::segmentPeak(int writePos, float safeCeiling) const noexcept
 {
     // The 12 newest samples, oldest first. Taps 5 and 6 are x[n-6] and x[n-5], the segment that
     // is reported for index n - kDetectDelay; the sinc tails reach five samples on either side.
@@ -347,13 +375,20 @@ float MasterLimiterPlugin::segmentPeak(int writePos) const noexcept
     std::array<float, kInterpTaps> left {};
     std::array<float, kInterpTaps> right {};
     const int first = writePos - (kInterpTaps - 1);
+    float absMax = 0.0f;
     for (int q = 0; q < kInterpTaps; ++q) {
         int slot = first + q;
         if (slot < 0)
             slot += size;
-        left[static_cast<std::size_t>(q)] = delayLeft[static_cast<std::size_t>(slot)];
-        right[static_cast<std::size_t>(q)] = delayRight[static_cast<std::size_t>(slot)];
+        const float l = delayLeft[static_cast<std::size_t>(slot)];
+        const float r = delayRight[static_cast<std::size_t>(slot)];
+        left[static_cast<std::size_t>(q)] = l;
+        right[static_cast<std::size_t>(q)] = r;
+        absMax = std::max(absMax, std::max(std::abs(l), std::abs(r)));
     }
+
+    if (absMax * truePeakKernelL1 <= safeCeiling)
+        return absMax;
 
     float peak = std::max(std::max(std::abs(left[5]), std::abs(right[5])),
                           std::max(std::abs(left[6]), std::abs(right[6])));

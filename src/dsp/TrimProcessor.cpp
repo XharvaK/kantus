@@ -56,6 +56,7 @@ void TrimPlugin::initialise(const te::PluginInitialisationInfo& info)
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0)
                           ? info.sampleRate
                           : 48000.0;
+    smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.010 * audioSampleRate)));
     reset();
 }
 
@@ -85,7 +86,23 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int startSample = fc.bufferStartSample;
 
     const float targetGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
-    const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.010 * audioSampleRate)));
+    float* chPtrs[2] {
+        buffer.getWritePointer(0, startSample),
+        numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr
+    };
+
+    // Fast path when settled: unity is an exact no-op; constant gain scales per channel (P1 D-18).
+    if (smoothedGain == targetGain) {
+        if (targetGain == 1.0f)
+            return;
+
+        for (int channel = 0; channel < numChannels; ++channel) {
+            float* data = chPtrs[channel];
+            for (int sample = 0; sample < numSamples; ++sample)
+                data[sample] *= targetGain;
+        }
+        return;
+    }
 
     // One ramp for the whole block, shared by every channel, with the
     // end-of-block gain stored back so the next block continues the ramp.
@@ -94,11 +111,13 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     for (int sample = 0; sample < numSamples; ++sample) {
         gain += smoothAlpha * (targetGain - gain);
 
-        for (int channel = 0; channel < numChannels; ++channel) {
-            auto* data = buffer.getWritePointer(channel, startSample);
-            data[sample] *= gain;
-        }
+        chPtrs[0][sample] *= gain;
+        if (chPtrs[1] != nullptr)
+            chPtrs[1][sample] *= gain;
     }
+
+    if (std::abs(targetGain - gain) < 1.0e-6f)
+        gain = targetGain;
 
     smoothedGain = gain;
 }

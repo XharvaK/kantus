@@ -44,6 +44,7 @@ public:
     }
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -88,6 +89,7 @@ private:
     std::atomic<float> dimGainDb { 0.0f };
 
     double audioSampleRate = 48000.0;
+    float smoothAlpha = 0.002081f;
     float smoothedGain = 1.0f;
 };
 

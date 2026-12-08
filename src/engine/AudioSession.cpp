@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <vector>
 
@@ -64,30 +65,34 @@ constexpr double kRetrospectiveMaxSeconds = 60.0;
 void copyRingOut(const std::vector<float>& ring, std::int64_t capacity, std::int64_t first,
                  std::int64_t count, float* destination)
 {
+    if (count <= 0 || capacity <= 0)
+        return;
+
     const auto size = static_cast<std::size_t>(capacity);
-    auto slot = static_cast<std::size_t>(first % capacity);
+    const auto slot = static_cast<std::size_t>(first % capacity);
+    const auto remaining = static_cast<std::size_t>(count);
+    const auto firstPart = std::min(remaining, size - slot);
 
-    for (std::int64_t i = 0; i < count; ++i) {
-        destination[i] = ring[slot];
-
-        if (++slot == size)
-            slot = 0;
-    }
+    std::memcpy(destination, ring.data() + slot, firstPart * sizeof(float));
+    if (remaining > firstPart)
+        std::memcpy(destination + firstPart, ring.data(), (remaining - firstPart) * sizeof(float));
 }
 
 // Copies `count` samples into the slots starting at absolute sample index `first`.
 void copyRingIn(std::vector<float>& ring, std::int64_t capacity, std::int64_t first,
                 const float* source, std::int64_t count)
 {
+    if (count <= 0 || capacity <= 0)
+        return;
+
     const auto size = static_cast<std::size_t>(capacity);
-    auto slot = static_cast<std::size_t>(first % capacity);
+    const auto slot = static_cast<std::size_t>(first % capacity);
+    const auto remaining = static_cast<std::size_t>(count);
+    const auto firstPart = std::min(remaining, size - slot);
 
-    for (std::int64_t i = 0; i < count; ++i) {
-        ring[slot] = source[i];
-
-        if (++slot == size)
-            slot = 0;
-    }
+    std::memcpy(ring.data() + slot, source, firstPart * sizeof(float));
+    if (remaining > firstPart)
+        std::memcpy(ring.data(), source + firstPart, (remaining - firstPart) * sizeof(float));
 }
 
 // For a copy of `count` samples starting at absolute index `first`, returns how many
@@ -363,6 +368,8 @@ AudioSession::AudioSession(bool openHardwareDevices)
             std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, false));
     }
 
+    te::EditPlaybackContext::enableNodeMemorySharing(true);
+    engine->getPropertyStorage().setProperty(te::SettingID::retrospectiveRecord, 0);
     engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
 
     pluginHost = std::make_unique<PluginHostManager>(*engine);

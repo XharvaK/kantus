@@ -140,6 +140,7 @@ QuickSamplerPlugin::~QuickSamplerPlugin()
 {
     // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
     detachParametersFromCachedValues(*this);
+    aliveToken->store(false, std::memory_order_release);
     activeSnapshot.store(nullptr, std::memory_order_seq_cst);
     notifyListenersOfDeletion();
 
@@ -342,6 +343,8 @@ void QuickSamplerPlugin::publishSnapshot(std::shared_ptr<SampleSnapshot> snapsho
     sampleRevision.store(nextRevision, std::memory_order_seq_cst);
 
     reclaimRetiredSnapshotsLocked();
+    if (! retiredSnapshots.empty())
+        scheduleRetiredSnapshotReclaim();
 }
 
 void QuickSamplerPlugin::reclaimRetiredSnapshotsLocked()
@@ -349,6 +352,21 @@ void QuickSamplerPlugin::reclaimRetiredSnapshotsLocked()
     // Safe once no audio callback can be inside applyToBuffer with the old pointer.
     if (audioInFlight.load(std::memory_order_seq_cst) == 0)
         retiredSnapshots.clear();
+}
+
+void QuickSamplerPlugin::scheduleRetiredSnapshotReclaim()
+{
+    // Retry off-thread reclaim when the audio thread was in flight on publish (P1 D-11).
+    auto alive = aliveToken;
+    juce::Timer::callAfterDelay(50, [this, alive] {
+        if (! alive->load(std::memory_order_acquire))
+            return;
+
+        std::lock_guard<std::mutex> lock(sampleManageMutex);
+        reclaimRetiredSnapshotsLocked();
+        if (! retiredSnapshots.empty())
+            scheduleRetiredSnapshotReclaim();
+    });
 }
 
 bool QuickSamplerPlugin::markSampleMissing(const juce::File& file, const juce::String& storedText)
@@ -1384,15 +1402,14 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                                 timedEvents[static_cast<std::size_t>(nextEvent)].sampleOffset)
                                    : numSamples;
 
-        bool anyVoiceActive = false;
-        for (const auto& voice : voices) {
-            if (voice.active) {
-                anyVoiceActive = true;
-                break;
-            }
+        std::array<int, kMaxVoices + kFadeVoices> activeIndices {};
+        int activeCount = 0;
+        for (int vi = 0; vi < static_cast<int>(voices.size()); ++vi) {
+            if (voices[static_cast<std::size_t>(vi)].active)
+                activeIndices[static_cast<std::size_t>(activeCount++)] = vi;
         }
 
-        if (!anyVoiceActive) {
+        if (activeCount == 0) {
             cursor = segmentEnd;
             continue;
         }
@@ -1401,15 +1418,24 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             float sumL = 0.0f;
             float sumR = 0.0f;
 
-            for (auto& voice : voices)
-                if (voice.active)
-                    renderVoiceSample(voice,
-                                      *snapshot->buffer,
-                                      sampleRateRatio,
-                                      static_cast<float>(tuneRatio),
-                                      gainLinear,
-                                      &sumL,
-                                      &sumR);
+            for (int idx = 0; idx < activeCount;) {
+                const int vi = activeIndices[static_cast<std::size_t>(idx)];
+                auto& voice = voices[static_cast<std::size_t>(vi)];
+                renderVoiceSample(voice,
+                                  *snapshot->buffer,
+                                  sampleRateRatio,
+                                  static_cast<float>(tuneRatio),
+                                  gainLinear,
+                                  &sumL,
+                                  &sumR);
+                if (! voice.active) {
+                    for (int k = idx; k + 1 < activeCount; ++k)
+                        activeIndices[static_cast<std::size_t>(k)] = activeIndices[static_cast<std::size_t>(k + 1)];
+                    --activeCount;
+                } else {
+                    ++idx;
+                }
+            }
 
             // No output soft clipper (dsp-spec 2): the master limiter is the only safety stage.
             const float finalL = std::isfinite(sumL) ? sumL : 0.0f;

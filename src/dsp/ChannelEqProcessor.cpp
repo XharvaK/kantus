@@ -1,7 +1,7 @@
 #include "dsp/ChannelEqProcessor.h"
 
 #include "engine/Profiling.h"
-#include "tests/RtAllocationProbe.h"
+#include "dsp/DspOpCounters.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -280,7 +280,11 @@ void ChannelEqPlugin::reset()
 
 void ChannelEqPlugin::BandGlide::setTargets(const Band& target) noexcept
 {
-    targetFreqOct = std::log2(static_cast<double>(std::clamp(target.freqHz, kMinFreqHz, kMaxFreqHz)));
+    const float clampedFreq = std::clamp(target.freqHz, kMinFreqHz, kMaxFreqHz);
+    if (clampedFreq != lastInputFreqHz) {
+        lastInputFreqHz = clampedFreq;
+        targetFreqOct = std::log2(static_cast<double>(clampedFreq));
+    }
     targetGainDb = static_cast<double>(target.gainDb);
     targetQ = static_cast<double>(target.q);
 }
@@ -405,26 +409,32 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             if (rampLeft[idx] == 0 && glide.isSettled()) {
                 // Settled: grid points ahead would change nothing, so the rest of the block runs in one pass.
                 count = numSamples - pos;
-                const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
-                const double a2 = now.g * a1;
-                const double a3 = now.g * a2;
-                for (int ch = 0; ch < numChannels; ++ch) {
-                    float* x = buffer.getWritePointer(ch, startSample + pos);
-                    auto& st = svfState[static_cast<size_t>(ch)][idx];
-                    double ic1 = st.ic1, ic2 = st.ic2;
-                    for (int i = 0; i < count; ++i) {
-                        const double v0 = static_cast<double>(x[i]);
-                        const double v3 = v0 - ic2;
-                        const double v1 = a1 * ic1 + a2 * v3;
-                        const double v2 = ic2 + a2 * ic1 + a3 * v3;
-                        ic1 = 2.0 * v1 - ic1;
-                        ic2 = 2.0 * v2 - ic2;
-                        const float y = static_cast<float>(now.m0 * v0 + now.m1 * v1 + now.m2 * v2);
-                        hadNonFinite |= !std::isfinite(y);
-                        x[i] = y;
+                if (now.m0 == 1.0 && now.m1 == 0.0 && now.m2 == 0.0) {
+                    // Identity band (e.g. 0 dB shelf or peak): output equals input bit-for-bit (P1 D-03).
+                    for (int ch = 0; ch < numChannels; ++ch)
+                        svfState[static_cast<size_t>(ch)][idx] = {};
+                } else {
+                    const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
+                    const double a2 = now.g * a1;
+                    const double a3 = now.g * a2;
+                    for (int ch = 0; ch < numChannels; ++ch) {
+                        float* x = buffer.getWritePointer(ch, startSample + pos);
+                        auto& st = svfState[static_cast<size_t>(ch)][idx];
+                        double ic1 = st.ic1, ic2 = st.ic2;
+                        for (int i = 0; i < count; ++i) {
+                            const double v0 = static_cast<double>(x[i]);
+                            const double v3 = v0 - ic2;
+                            const double v1 = a1 * ic1 + a2 * v3;
+                            const double v2 = ic2 + a2 * ic1 + a3 * v3;
+                            ic1 = 2.0 * v1 - ic1;
+                            ic2 = 2.0 * v2 - ic2;
+                            const float y = static_cast<float>(now.m0 * v0 + now.m1 * v1 + now.m2 * v2);
+                            hadNonFinite |= !std::isfinite(y);
+                            x[i] = y;
+                        }
+                        st.ic1 = ic1;
+                        st.ic2 = ic2;
                     }
-                    st.ic1 = ic1;
-                    st.ic2 = ic2;
                 }
             } else {
                 // Moving: the coefficients step once per sample, shared by both channels.

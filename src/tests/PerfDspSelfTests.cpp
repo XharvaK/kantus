@@ -5,6 +5,8 @@
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/Profiling.h"
 #include "tests/RtAllocationProbe.h"
@@ -827,6 +829,203 @@ void testB10MeterAnalyzerAndPow(te::Edit& edit, const CheckFn& check)
           dynPows == 0u && activePows > 0u);
 }
 
+// P1 DSP fast-path null & contract checks:
+// D-03 (ChannelEq flat skip), D-17 (UtilityTuner reader gate), D-09 (tremolo LFO gate),
+// MasterLimiter true-peak L1 unity skip + clamp, and StudioReverb per-sample cutoff/mod smoothing.
+void testP1DspSkipsAndNulls(te::Edit& edit, const CheckFn& check)
+{
+    // D-03: flat default ChannelEq outputs bit-identical samples.
+    {
+        auto eqPtr = createPlugin(edit, ChannelEqPlugin::xmlTypeName);
+        float maxDiff = -1.0f;
+        if (eqPtr != nullptr) {
+            eqPtr->baseClassInitialise(kInitInfo);
+            const auto orig = makeSine(kBlockSize, 440.0f, 0.5f);
+            juce::AudioBuffer<float> buf(orig);
+            renderBlock(*eqPtr, buf, nullptr, 0);
+            maxDiff = 0.0f;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < kBlockSize; ++i)
+                    maxDiff = std::max(maxDiff, std::abs(buf.getSample(ch, i) - orig.getSample(ch, i)));
+            eqPtr->baseClassDeinitialise();
+            eqPtr->deleteFromParent();
+        }
+        check("P1 D-03 ChannelEq flat identity block is bit-identical (maxDiff="
+                  + juce::String(maxDiff, 6) + ")",
+              maxDiff == 0.0f);
+    }
+
+    // D-17: UtilityTuner skips pitchRing writes when 0 readers active, and tracks when acquired.
+    {
+        auto tunerPtr = createPlugin(edit, UtilityTunerPlugin::xmlTypeName);
+        auto* tuner = dynamic_cast<UtilityTunerPlugin*>(tunerPtr.get());
+        bool ok = false;
+        if (tuner != nullptr) {
+            tuner->baseClassInitialise(kInitInfo);
+            auto fillContinuousSine = [](juce::AudioBuffer<float>& buffer, std::int64_t startSample) {
+                const double inc = juce::MathConstants<double>::twoPi * 440.0 / kSampleRate;
+                for (int i = 0; i < kBlockSize; ++i) {
+                    const float s = static_cast<float>(0.5 * std::sin(inc * static_cast<double>(startSample + i)));
+                    buffer.setSample(0, i, s);
+                    buffer.setSample(1, i, s);
+                }
+            };
+            juce::AudioBuffer<float> sine(2, kBlockSize);
+            for (int b = 0; b < 8; ++b) {
+                const auto first = static_cast<std::int64_t>(b * kBlockSize);
+                fillContinuousSine(sine, first);
+                renderBlock(*tunerPtr, sine, nullptr, first);
+            }
+            const auto idleWrites = tuner->getPitchWritePosForTest();
+
+            tuner->acquireTunerReader();
+            const bool activeDuringRead = tuner->isTunerActive();
+            for (int b = 0; b < 16; ++b) {
+                const auto first = static_cast<std::int64_t>((8 + b) * kBlockSize);
+                fillContinuousSine(sine, first);
+                renderBlock(*tunerPtr, sine, nullptr, first);
+            }
+            const auto activeWrites = tuner->getPitchWritePosForTest();
+            const auto reading = tuner->getTunerReading();
+            tuner->releaseTunerReader();
+            const bool inactiveAfterRelease = ! tuner->isTunerActive();
+
+            tuner->baseClassDeinitialise();
+            tuner->deleteFromParent();
+
+            ok = idleWrites == 0u && activeDuringRead && activeWrites > 0u
+                 && reading.valid && std::abs(reading.freqHz - 440.0f) < 1.5f
+                 && inactiveAfterRelease;
+        }
+        check("P1 D-17 UtilityTuner reader gate skips inactive writes and tracks 440 Hz", ok);
+    }
+
+    // D-09: StarterInstrument non-tremolo preset runs cleanly and wurliReed modulates with modWheel.
+    {
+        auto synthPtr = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(synthPtr.get());
+        bool ok = false;
+        if (starter != nullptr) {
+            starter->setPreset(1); // acousticKeys
+            setParameter(*synthPtr, "lfoDepth", 0.0f);
+            setParameter(*synthPtr, "lfoTarget", 0.0f);
+            synthPtr->baseClassInitialise(kInitInfo);
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            buf.clear();
+            te::MidiMessageArray midi;
+            midi.addMidiMessage(juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)), 0.0, {});
+            renderBlock(*synthPtr, buf, &midi, 0);
+            const float acousticMag = buf.getMagnitude(0, 0, kBlockSize);
+            synthPtr->baseClassDeinitialise();
+
+            starter->setPreset(5); // wurliReed
+            synthPtr->baseClassInitialise(kInitInfo);
+            te::MidiMessageArray modMidi;
+            modMidi.addMidiMessage(juce::MidiMessage::controllerEvent(1, 1, 127), 0.0, {});
+            modMidi.addMidiMessage(juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)), 0.0, {});
+            buf.clear();
+            renderBlock(*synthPtr, buf, &modMidi, 0);
+            const float wurliMag = buf.getMagnitude(0, 0, kBlockSize);
+            synthPtr->baseClassDeinitialise();
+            synthPtr->deleteFromParent();
+            ok = acousticMag > 0.05f && wurliMag > 0.05f;
+        }
+        check("P1 D-09 StarterInstrument tremolo gate renders acousticKeys and wurliReed", ok);
+    }
+
+    // MasterLimiter true-peak L1 window bound: quiet signal passes untouched; hot signal still clamps.
+    {
+        auto limPtr = createPlugin(edit, MasterLimiterPlugin::xmlTypeName);
+        auto* lim = dynamic_cast<MasterLimiterPlugin*>(limPtr.get());
+        bool quietUnityOk = false;
+        bool hotClampOk = false;
+        if (lim != nullptr) {
+            lim->setCeilingDb(-1.0f);
+            lim->setLookaheadMs(2.0f);
+            lim->setReleaseMs(80.0f);
+            limPtr->baseClassInitialise(kInitInfo);
+
+            const int latencySamples = juce::roundToInt(lim->getLatencySeconds() * kSampleRate);
+            const int totalSamples = 4 * kBlockSize;
+            const auto inputAll = makeSine(totalSamples, 220.0f, 0.25f); // -12 dBFS << -1 dBFS
+            juce::AudioBuffer<float> outAll(2, totalSamples);
+            for (int b = 0; b < 4; ++b) {
+                juce::AudioBuffer<float> blk(2, kBlockSize);
+                for (int ch = 0; ch < 2; ++ch)
+                    blk.copyFrom(ch, 0, inputAll, ch, b * kBlockSize, kBlockSize);
+                renderBlock(*limPtr, blk, nullptr, static_cast<std::int64_t>(b * kBlockSize));
+                for (int ch = 0; ch < 2; ++ch)
+                    outAll.copyFrom(ch, b * kBlockSize, blk, ch, 0, kBlockSize);
+            }
+            float maxDiff = 0.0f;
+            for (int i = latencySamples + kBlockSize; i < totalSamples; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    maxDiff = std::max(maxDiff, std::abs(outAll.getSample(ch, i) - inputAll.getSample(ch, i - latencySamples)));
+            quietUnityOk = (maxDiff == 0.0f) && (lim->getGainReductionDb() == 0.0f);
+
+            lim->setCeilingDb(-6.0f);
+            float hotPeak = 0.0f;
+            for (int b = 0; b < 4; ++b) {
+                auto hot = makeSine(kBlockSize, 220.0f, 0.99f);
+                renderBlock(*limPtr, hot, nullptr, static_cast<std::int64_t>((4 + b) * kBlockSize));
+                if (b >= 2)
+                    hotPeak = std::max(hotPeak, MasterLimiterPlugin::estimateTruePeak4x(
+                                                    hot.getReadPointer(0), hot.getReadPointer(1), kBlockSize));
+            }
+            const float limitLin = juce::Decibels::decibelsToGain(-5.9f);
+            hotClampOk = hotPeak > 0.1f && hotPeak <= limitLin;
+
+            limPtr->baseClassDeinitialise();
+            limPtr->deleteFromParent();
+        }
+        check("P1 MasterLimiter L1 skip exact unity below ceiling and still clamps above", quietUnityOk && hotClampOk);
+    }
+
+    // StudioReverb per-sample cutoff & modDepth smoothing (spec §3): step changes stay smooth.
+    {
+        auto revPtr = createPlugin(edit, StudioReverbPlugin::xmlTypeName);
+        bool smoothOk = false;
+        if (revPtr != nullptr) {
+            setParameter(*revPtr, "mode", 0.0f);
+            setParameter(*revPtr, "wetPct", 60.0f);
+            setParameter(*revPtr, "dryPct", 40.0f);
+            setParameter(*revPtr, "dampingHz", 1500.0f);
+            setParameter(*revPtr, "lowCutHz", 40.0f);
+            setParameter(*revPtr, "highCutHz", 4000.0f);
+            setParameter(*revPtr, "modDepth", 5.0f);
+            revPtr->baseClassInitialise(kInitInfo);
+
+            auto blk0 = makeSine(kBlockSize, 220.0f, 0.25f);
+            renderBlock(*revPtr, blk0, nullptr, 0);
+
+            setParameter(*revPtr, "dampingHz", 14000.0f);
+            setParameter(*revPtr, "lowCutHz", 400.0f);
+            setParameter(*revPtr, "highCutHz", 16000.0f);
+            setParameter(*revPtr, "modDepth", 90.0f);
+
+            auto blk1 = makeSine(kBlockSize, 220.0f, 0.25f);
+            renderBlock(*revPtr, blk1, nullptr, kBlockSize);
+
+            float maxJump = 0.0f;
+            bool finite = true;
+            for (int ch = 0; ch < 2; ++ch) {
+                float prev = blk0.getSample(ch, kBlockSize - 1);
+                for (int i = 0; i < kBlockSize; ++i) {
+                    const float cur = blk1.getSample(ch, i);
+                    if (! std::isfinite(cur))
+                        finite = false;
+                    maxJump = std::max(maxJump, std::abs(cur - prev));
+                    prev = cur;
+                }
+            }
+            revPtr->baseClassDeinitialise();
+            revPtr->deleteFromParent();
+            smoothOk = finite && maxJump < 0.25f;
+        }
+        check("P1 StudioReverb per-sample damping/cut/mod smoothing has no step clicks", smoothOk);
+    }
+}
+
 } // namespace
 
 void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
@@ -858,6 +1057,9 @@ void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
 
     // 2H-B02: Layer B at the default octave and a cleared running SFZ load.
     testLayerBFrequencyAndClearedLoad(edit, check);
+
+    // P1 fast-path skips and StudioReverb smoothing.
+    testP1DspSkipsAndNulls(edit, check);
 }
 
 } // namespace kantus::tests

@@ -7,7 +7,7 @@
 #include "dsp/StudioMeterPlugin.h"
 #include "dsp/StudioOscillatorPlugin.h"
 #include "engine/BuiltInPluginPresets.h"
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 
 #include <algorithm>
 #include <cmath>

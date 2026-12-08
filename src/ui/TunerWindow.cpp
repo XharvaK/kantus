@@ -36,12 +36,15 @@ TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lo
     };
     addAndMakeVisible(referenceSlider);
 
+    tuner->acquireTunerReader();
     startTimerHz(15);
 }
 
 TunerComponent::~TunerComponent()
 {
     stopTimer();
+    if (plugin != nullptr && tuner != nullptr)
+        tuner->releaseTunerReader();
 }
 
 void TunerComponent::setReferenceHz(double hz)

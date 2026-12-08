@@ -908,6 +908,7 @@ void runM2SelfTests(AudioSession& session,
                 te::TimePosition::fromSeconds(0.0), sampleRate, blockSize
             };
             tuner->baseClassInitialise(initInfo);
+            tuner->acquireTunerReader();
 
             const te::TimeRange editRange(te::TimePosition::fromSeconds(0.0),
                                           te::TimePosition::fromSeconds(blockSize / sampleRate));
@@ -930,6 +931,7 @@ void runM2SelfTests(AudioSession& session,
             const auto reading = tuner->getTunerReading();
             detected = reading.valid && std::abs(reading.freqHz - 440.0f) < 1.0f
                        && reading.midiNote == 69;
+            tuner->releaseTunerReader();
             tuner->baseClassDeinitialise();
         }
         check("Tuner_DetectsSineWithinOneCent", detected);

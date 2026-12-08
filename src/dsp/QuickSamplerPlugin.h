@@ -64,6 +64,8 @@ public:
     explicit QuickSamplerPlugin(te::PluginCreationInfo info);
     ~QuickSamplerPlugin() override;
 
+    bool shouldSanitiseOutput() const noexcept override { return false; }
+
     //==============================================================================
     // Sample loading (message thread only)
 
@@ -203,6 +205,7 @@ private:
     juce::String encodeSliceStarts(const SampleSnapshot& snapshot) const;
     void publishSnapshot(std::shared_ptr<SampleSnapshot> snapshot);
     void reclaimRetiredSnapshotsLocked();
+    void scheduleRetiredSnapshotReclaim();
 
     //==============================================================================
     // Audio-thread helpers (no allocation, no locks, no logging)
@@ -282,6 +285,7 @@ private:
     mutable std::mutex sampleManageMutex;
     std::shared_ptr<SampleSnapshot> ownedSnapshot;
     std::vector<std::shared_ptr<SampleSnapshot>> retiredSnapshots;
+    std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
 
     //==============================================================================
     // Audio-thread state

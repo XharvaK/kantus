@@ -1,6 +1,6 @@
 #include "ui/RightPaneHost.h"
 
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"

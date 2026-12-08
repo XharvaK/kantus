@@ -1,6 +1,6 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 
 #include "engine/Profiling.h"
 #include "ui/views/ChannelStripComponent.h"
@@ -3650,6 +3650,30 @@ void ArrangeTimelineComponent::updateHeaderWidgetFromTrack(HeaderWidgets& w)
 
 void ArrangeTimelineComponent::rebuildTrackMeterBindings()
 {
+    if (edit == nullptr) {
+        detachAllTrackMeters();
+        return;
+    }
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    bool unchanged = true;
+    std::size_t expectedCount = 0;
+    for (auto* at : audioTracks) {
+        if (at == nullptr)
+            continue;
+        auto* meterPlugin = at->getLevelMeterPlugin();
+        te::LevelMeasurer* targetMeasurer = meterPlugin != nullptr ? &meterPlugin->measurer : nullptr;
+        if (expectedCount >= meterBindings.size()
+            || meterBindings[expectedCount].trackId != at->itemID
+            || meterBindings[expectedCount].measurer.get() != targetMeasurer) {
+            unchanged = false;
+            break;
+        }
+        ++expectedCount;
+    }
+    if (unchanged && expectedCount == meterBindings.size())
+        return;
+
     struct SavedMeterState {
         float peakL = 0.0f;
         float peakR = 0.0f;
@@ -3660,10 +3684,6 @@ void ArrangeTimelineComponent::rebuildTrackMeterBindings()
         prevPeaks[b.trackId.getRawID()] = { b.peakL, b.peakR, b.inputPeak };
 
     detachAllTrackMeters();
-    if (edit == nullptr)
-        return;
-
-    const auto audioTracks = te::getAudioTracks(*edit);
     meterBindings.reserve(static_cast<std::size_t>(audioTracks.size()));
 
     for (auto* at : audioTracks) {

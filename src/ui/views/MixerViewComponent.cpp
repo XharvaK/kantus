@@ -1,6 +1,6 @@
 #include "ui/views/MixerViewComponent.h"
 
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TrackStacks.h"

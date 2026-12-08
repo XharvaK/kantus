@@ -1,6 +1,6 @@
 #include "ui/views/PianoRollComponent.h"
 
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 #include "engine/AutomationController.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"

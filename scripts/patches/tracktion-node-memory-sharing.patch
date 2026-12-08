@@ -1,0 +1,359 @@
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.cpp
+index b767c6a..1c8c22d 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.cpp
+@@ -164,6 +164,14 @@ std::vector<tracktion::graph::Node*> FadeInOutNode::getDirectInputNodes()
+     return { input.get() };
+ }
+ 
++void FadeInOutNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&)
++{
++    if (input->numOutputNodes > 1 || ! input->canShareOutputBuffer())
++        setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                            tracktion::graph::AllocateAudioBuffer::yes,
++                            tracktion::graph::ShareOutputBuffer::no });
++}
++
+ bool FadeInOutNode::isReadyToProcess()
+ {
+     return input->hasProcessed();
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.h b/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.h
+index badf549..24f0b5d 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_FadeInOutNode.h
+@@ -33,6 +33,7 @@ public:
+     //==============================================================================
+     tracktion::graph::NodeProperties getNodeProperties() override;
+     std::vector<Node*> getDirectInputNodes() override;
++    void prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&) override;
+     bool isReadyToProcess() override;
+     void process (ProcessContext&) override;
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_InsertSendNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_InsertSendNode.cpp
+index 2a697a2..80abc78 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_InsertSendNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_InsertSendNode.cpp
+@@ -72,6 +72,12 @@ std::vector<Node*> InsertNode::getDirectInputNodes()
+ 
+ void InsertNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&)
+ {
++    const auto share = (returnNode->numOutputNodes == 1 && returnNode->canShareOutputBuffer())
++                           ? tracktion::graph::ShareOutputBuffer::yes
++                           : tracktion::graph::ShareOutputBuffer::no;
++    setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                        tracktion::graph::AllocateAudioBuffer::no,
++                        share });
+ }
+ 
+ bool InsertNode::isReadyToProcess()
+@@ -154,8 +160,14 @@ TransformResult InsertSendNode::transform (TransformOptions& options)
+ void InsertSendNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&)
+ {
+     if (input)
++    {
++        const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                               ? tracktion::graph::ShareOutputBuffer::yes
++                               : tracktion::graph::ShareOutputBuffer::no;
+         setOptimisations ({ tracktion::graph::ClearBuffers::no,
+-                            tracktion::graph::AllocateAudioBuffer::no });
++                            tracktion::graph::AllocateAudioBuffer::no,
++                            share });
++    }
+ }
+ 
+ bool InsertSendNode::isReadyToProcess()
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LevelMeasurerProcessingNode.h b/modules/tracktion_engine/playback/graph/tracktion_LevelMeasurerProcessingNode.h
+index 6b45c65..2b793eb 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LevelMeasurerProcessingNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_LevelMeasurerProcessingNode.h
+@@ -58,7 +58,13 @@ public:
+         const auto inputProps = input->getNodeProperties();
+         const auto nodeProps = getNodeProperties();
+ 
+-        if (info.enableNodeMemorySharing && input->numOutputNodes == 1 && input->canShareOutputBuffer())
++        if (input->numOutputNodes == 1 && ! input->canShareOutputBuffer())
++        {
++            setOptimisations ({ tracktion::graph::ClearBuffers::yes,
++                                tracktion::graph::AllocateAudioBuffer::yes,
++                                tracktion::graph::ShareOutputBuffer::no });
++        }
++        else if (info.enableNodeMemorySharing && input->numOutputNodes == 1 && input->canShareOutputBuffer())
+         {
+             const auto inputNumChannels = inputProps.numberOfChannels;
+             const auto desiredNumChannels = nodeProps.numberOfChannels;
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.cpp
+index b14c458..49aba51 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.cpp
+@@ -28,6 +28,15 @@ tracktion::graph::NodeProperties LevelMeasuringNode::getNodeProperties()
+     return props;
+ }
+ 
++void LevelMeasuringNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&)
++{
++    const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                           ? tracktion::graph::ShareOutputBuffer::yes
++                           : tracktion::graph::ShareOutputBuffer::no;
++    setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                        tracktion::graph::AllocateAudioBuffer::no,
++                        share });
++}
+ 
+ void LevelMeasuringNode::process (tracktion::graph::Node::ProcessContext& pc)
+ {
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.h b/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.h
+index ef14ea3..cfdd955 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_LevelMeasuringNode.h
+@@ -20,6 +20,7 @@ public:
+ 
+     tracktion::graph::NodeProperties getNodeProperties() override;
+     std::vector<tracktion::graph::Node*> getDirectInputNodes() override  { return { input.get() }; }
++    void prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&) override;
+     bool isReadyToProcess() override                                    { return input->hasProcessed(); }
+     void process (tracktion::graph::Node::ProcessContext&) override;
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp
+index f19112d..9cf1aeb 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp
+@@ -44,12 +44,21 @@ std::vector<tracktion::graph::Node*> LiveMidiInjectingNode::getDirectInputNodes(
+ 
+ void LiveMidiInjectingNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
++    const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                           ? tracktion::graph::ShareOutputBuffer::yes
++                           : tracktion::graph::ShareOutputBuffer::no;
++    setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                        tracktion::graph::AllocateAudioBuffer::no,
++                        share });
++
+     if (auto oldNode = findNodeWithIDIfNonZero<LiveMidiInjectingNode> (info.nodeGraphToReplace, getNodeProperties().nodeID))
+     {
+         if (oldNode->track == track)
+         {
+             const juce::ScopedLock sl2 (oldNode->liveMidiLock);
+             liveMidiMessages.swapWith (oldNode->liveMidiMessages);
++            hasLiveMessages.store (! liveMidiMessages.isEmpty(), std::memory_order_release);
++            oldNode->hasLiveMessages.store (false, std::memory_order_release);
+             midiSourceID = oldNode->midiSourceID;
+         }
+     }
+@@ -69,12 +78,19 @@ void LiveMidiInjectingNode::process (ProcessContext& pc)
+     destMidiBlock.copyFrom (sourceBuffers.midi);
+     setAudioOutput (input.get(), sourceBuffers.audio);
+ 
++    if (! hasLiveMessages.load (std::memory_order_acquire))
++        return;
++
+     const juce::ScopedLock sl (liveMidiLock);
+ 
+     if (liveMidiMessages.isEmpty())
++    {
++        hasLiveMessages.store (false, std::memory_order_release);
+         return;
++    }
+ 
+     destMidiBlock.mergeFromAndClear (liveMidiMessages);
++    hasLiveMessages.store (false, std::memory_order_release);
+ }
+ 
+ //==============================================================================
+@@ -84,6 +100,7 @@ void LiveMidiInjectingNode::injectMessage (MidiMessageWithSource mm)
+ 
+     const juce::ScopedLock sl (liveMidiLock);
+     liveMidiMessages.add (std::move (mm));
++    hasLiveMessages.store (true, std::memory_order_release);
+ }
+ 
+ //==============================================================================
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.h b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.h
+index 30e77ea..bef1f3c 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.h
+@@ -37,6 +37,7 @@ private:
+ 
+     juce::CriticalSection liveMidiLock;
+     MidiMessageArray liveMidiMessages;
++    std::atomic<bool> hasLiveMessages { false };
+     MPESourceID midiSourceID = createUniqueMPESourceID();
+ 
+     //==============================================================================
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiOutputNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiOutputNode.cpp
+index f9ad244..b9d8c50 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiOutputNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiOutputNode.cpp
+@@ -56,6 +56,12 @@ std::vector<tracktion::graph::Node*> LiveMidiOutputNode::getDirectInputNodes()
+ 
+ void LiveMidiOutputNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&)
+ {
++    const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                           ? tracktion::graph::ShareOutputBuffer::yes
++                           : tracktion::graph::ShareOutputBuffer::no;
++    setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                        tracktion::graph::AllocateAudioBuffer::no,
++                        share });
+ }
+ 
+ bool LiveMidiOutputNode::isReadyToProcess()
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_PlayHeadPositionNode.h b/modules/tracktion_engine/playback/graph/tracktion_PlayHeadPositionNode.h
+index bf9093d..de40be6 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_PlayHeadPositionNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_PlayHeadPositionNode.h
+@@ -44,6 +44,13 @@ public:
+ 
+     void prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info) override
+     {
++        const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                               ? ShareOutputBuffer::yes
++                               : ShareOutputBuffer::no;
++        setOptimisations ({ ClearBuffers::no,
++                            AllocateAudioBuffer::no,
++                            share });
++
+         latencyNumSamples = info.nodeGraph.rootNode->getNodeProperties().latencyNumSamples;
+ 
+         // Member variables have to be updated from the previous Node or if the graph gets
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_RackReturnNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_RackReturnNode.cpp
+index a1bba45..aa5c303 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_RackReturnNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_RackReturnNode.cpp
+@@ -74,8 +74,11 @@ TransformResult RackReturnNode::transform (TransformOptions& options)
+     return TransformResult::none;
+ }
+ 
+-void RackReturnNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&)
++void RackReturnNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
++    if (! info.enableNodeMemorySharing)
++        return;
++
+     if (wetInput->numOutputNodes > 1)
+         return;
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_SharedLevelMeasuringNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_SharedLevelMeasuringNode.cpp
+index 00f311f..2bca226 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_SharedLevelMeasuringNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_SharedLevelMeasuringNode.cpp
+@@ -38,6 +38,13 @@ tracktion::graph::NodeProperties SharedLevelMeasuringNode::getNodeProperties()
+ 
+ void SharedLevelMeasuringNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
++    const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                           ? tracktion::graph::ShareOutputBuffer::yes
++                           : tracktion::graph::ShareOutputBuffer::no;
++    setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                        tracktion::graph::AllocateAudioBuffer::no,
++                        share });
++
+     sampleRate = info.sampleRate;
+     levelMeasurer->setSize (2, info.blockSize);
+ }
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_TimedMutingNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TimedMutingNode.cpp
+index 1daaf97..0a5adf6 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_TimedMutingNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_TimedMutingNode.cpp
+@@ -41,6 +41,11 @@ std::vector<tracktion::graph::Node*> TimedMutingNode::getDirectInputNodes()
+ 
+ void TimedMutingNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
++    if (input->numOutputNodes > 1 || ! input->canShareOutputBuffer())
++        setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                            tracktion::graph::AllocateAudioBuffer::yes,
++                            tracktion::graph::ShareOutputBuffer::no });
++
+     sampleRate = info.sampleRate;
+ }
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
+index 4be0198..233541a 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
+@@ -12,11 +12,12 @@
+ namespace tracktion::inline engine {
+ 
+ TrackMidiInputDeviceNode::TrackMidiInputDeviceNode (MidiInputDevice& owner, std::unique_ptr<Node> inputNode, ProcessState& ps,
+-                                                    bool copyInputsToOutputs_)
++                                                    bool copyInputsToOutputs_, bool sendMidiToDevice_)
+     : TracktionEngineNode (ps),
+       midiInputDevice (owner),
+       input (std::move (inputNode)),
+-      copyInputsToOutputs (copyInputsToOutputs_)
++      copyInputsToOutputs (copyInputsToOutputs_),
++      sendMidiToDevice (sendMidiToDevice_)
+ {
+     jassert (midiInputDevice.isTrackDevice());
+ 
+@@ -37,6 +38,16 @@ tracktion::graph::NodeProperties TrackMidiInputDeviceNode::getNodeProperties()
+ 
+ void TrackMidiInputDeviceNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
++    if (copyInputsToOutputs)
++    {
++        const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                               ? tracktion::graph::ShareOutputBuffer::yes
++                               : tracktion::graph::ShareOutputBuffer::no;
++        setOptimisations ({ tracktion::graph::ClearBuffers::yes,
++                            tracktion::graph::AllocateAudioBuffer::no,
++                            share });
++    }
++
+     offsetSeconds = tracktion::graph::sampleToTime (info.blockSize, info.sampleRate);
+ }
+ 
+@@ -58,6 +69,9 @@ void TrackMidiInputDeviceNode::process (ProcessContext& pc)
+         pc.buffers.midi.copyFrom (sourceBuffers.midi);
+     }
+ 
++    if (! sendMidiToDevice)
++        return;
++
+     const double midiStreamTime = tracktion::graph::sampleToTime (getReferenceSampleRange().getStart(), getSampleRate())
+                                    - midiInputDevice.getAdjustSecs();
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp
+index eb32318..fbcfefb 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp
+@@ -110,13 +110,15 @@ std::vector<tracktion::graph::Node*> TrackMutingNode::getDirectInputNodes()
+ 
+ void TrackMutingNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
+-    if (! info.enableNodeMemorySharing)
+-        return;
+-
+-    if (input->numOutputNodes > 1)
++    if (input->numOutputNodes > 1 || ! input->canShareOutputBuffer())
++    {
++        setOptimisations ({ tracktion::graph::ClearBuffers::yes,
++                            tracktion::graph::AllocateAudioBuffer::yes,
++                            tracktion::graph::ShareOutputBuffer::no });
+         return;
++    }
+ 
+-    if (! input->canShareOutputBuffer())
++    if (! info.enableNodeMemorySharing)
+         return;
+ 
+     const auto inputNumChannels = input->getNodeProperties().numberOfChannels;
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackWaveInputDeviceNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TrackWaveInputDeviceNode.cpp
+index 3e3f8f0..2f871df 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_TrackWaveInputDeviceNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_TrackWaveInputDeviceNode.cpp
+@@ -40,6 +40,16 @@ tracktion::graph::NodeProperties TrackWaveInputDeviceNode::getNodeProperties()
+ 
+ void TrackWaveInputDeviceNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
++    if (copyInputsToOutputs)
++    {
++        const auto share = (input->numOutputNodes == 1 && input->canShareOutputBuffer())
++                               ? tracktion::graph::ShareOutputBuffer::yes
++                               : tracktion::graph::ShareOutputBuffer::no;
++        setOptimisations ({ tracktion::graph::ClearBuffers::no,
++                            tracktion::graph::AllocateAudioBuffer::no,
++                            share });
++    }
++
+     sampleRate = info.sampleRate;
+ 
+     auto latencyUpToThisPoint = getNodeProperties().latencyNumSamples;

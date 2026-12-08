@@ -305,6 +305,10 @@ void StudioReverbPlugin::prepareBuffers()
     gainWet.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
     gainWidth.assign(static_cast<std::size_t>(wetBufferSize), 1.0f);
     gainDecay.assign(static_cast<std::size_t>(wetBufferSize), 2.4f);
+    coeffDamping.assign(static_cast<std::size_t>(wetBufferSize), 0.5f);
+    coeffLowCut.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
+    coeffHighCut.assign(static_cast<std::size_t>(wetBufferSize), 1.0f);
+    gainModDepth.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
     monoRight.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
 
     convolutionScratchSize = juce::jmax(512, preparedBlockSize);
@@ -314,10 +318,18 @@ void StudioReverbPlugin::prepareBuffers()
     lengthCoefficient = 1.0f - std::exp(-1.0f / (kLengthGlideSeconds * static_cast<float>(audioSampleRate)));
 
     const float gainCoefficient = 1.0f - std::exp(-1.0f / (kGainSmoothSeconds * static_cast<float>(audioSampleRate)));
+    const float cutoffCoefficient = 1.0f - std::exp(-1.0f / (kCutoffSmoothSeconds * static_cast<float>(audioSampleRate)));
     dryGainSmooth.coefficient = gainCoefficient;
     wetGainSmooth.coefficient = gainCoefficient;
     widthSmooth.coefficient = gainCoefficient;
     decaySmooth.coefficient = gainCoefficient;
+    modDepthSmooth.coefficient = gainCoefficient;
+    dampingOctSmooth.coefficient = cutoffCoefficient;
+    lowCutOctSmooth.coefficient = cutoffCoefficient;
+    highCutOctSmooth.coefficient = cutoffCoefficient;
+    lastDampingTargetHz = -1.0f;
+    lastLowCutTargetHz = -1.0f;
+    lastHighCutTargetHz = -1.0f;
 
     crossfadeLength = juce::jmax(1, juce::roundToInt(kCrossfadeSeconds * static_cast<float>(audioSampleRate)));
 
@@ -528,9 +540,12 @@ void StudioReverbPlugin::fillRuntimeParams(RuntimeParams& params) const noexcept
                                           value(preDelayParam, 12.0f) * static_cast<float>(audioSampleRate) / 1000.0f);
     params.decaySeconds = juce::jlimit(0.20f, 16.0f, value(decayParam, 2.4f));
     params.sizeNorm = juce::jlimit(0.0f, 1.0f, value(sizeParam, 55.0f) / 100.0f);
-    params.dampingCoeff = coefficientForCutoff(value(dampingParam, 9000.0f), audioSampleRate);
-    params.lowCutCoeff = coefficientForCutoff(value(lowCutParam, 30.0f), audioSampleRate);
-    params.highCutCoeff = coefficientForCutoff(value(highCutParam, 18000.0f), audioSampleRate);
+    params.dampingHz = static_cast<float>(juce::jlimit(1.0, audioSampleRate * 0.49, static_cast<double>(value(dampingParam, 9000.0f))));
+    params.lowCutHz = static_cast<float>(juce::jlimit(1.0, audioSampleRate * 0.49, static_cast<double>(value(lowCutParam, 30.0f))));
+    params.highCutHz = static_cast<float>(juce::jlimit(1.0, audioSampleRate * 0.49, static_cast<double>(value(highCutParam, 18000.0f))));
+    params.dampingCoeff = coefficientForCutoff(params.dampingHz, audioSampleRate);
+    params.lowCutCoeff = coefficientForCutoff(params.lowCutHz, audioSampleRate);
+    params.highCutCoeff = coefficientForCutoff(params.highCutHz, audioSampleRate);
     params.modDepthSamples = juce::jlimit(0.0f, 100.0f, value(modDepthParam, 25.0f))
                              * 0.12f * static_cast<float>(audioSampleRate / 48000.0);
     params.width = juce::jlimit(0.0f, 1.5f, value(widthParam, 100.0f) / 100.0f);
@@ -544,6 +559,20 @@ void StudioReverbPlugin::setSmoothingTargets(const RuntimeParams& params) noexce
     wetGainSmooth.target = params.wetGain;
     widthSmooth.target = params.width;
     decaySmooth.target = params.decaySeconds;
+    modDepthSmooth.target = params.modDepthSamples;
+
+    if (params.dampingHz != lastDampingTargetHz) {
+        lastDampingTargetHz = params.dampingHz;
+        dampingOctSmooth.target = std::log2(params.dampingHz);
+    }
+    if (params.lowCutHz != lastLowCutTargetHz) {
+        lastLowCutTargetHz = params.lowCutHz;
+        lowCutOctSmooth.target = std::log2(params.lowCutHz);
+    }
+    if (params.highCutHz != lastHighCutTargetHz) {
+        lastHighCutTargetHz = params.highCutHz;
+        highCutOctSmooth.target = std::log2(params.highCutHz);
+    }
 }
 
 void StudioReverbPlugin::updateTankTargets(Tank& tank, const RuntimeParams& params) noexcept
@@ -649,19 +678,36 @@ void StudioReverbPlugin::choosePath(const RuntimeParams& params) noexcept
     switchPath(desired, true);
 }
 
-void StudioReverbPlugin::fillGains(int numSamples) noexcept
+void StudioReverbPlugin::fillGains(int numSamples, const RuntimeParams& params) noexcept
 {
     if (! smoothersPrimed) {
         dryGainSmooth.current = dryGainSmooth.target;
         wetGainSmooth.current = wetGainSmooth.target;
         widthSmooth.current = widthSmooth.target;
         decaySmooth.current = decaySmooth.target;
+        dampingOctSmooth.current = dampingOctSmooth.target;
+        lowCutOctSmooth.current = lowCutOctSmooth.target;
+        highCutOctSmooth.current = highCutOctSmooth.target;
+        modDepthSmooth.current = modDepthSmooth.target;
         smoothersPrimed = true;
     }
 
     const auto step = [](Smoothed& smoothed) noexcept {
         smoothed.current += smoothed.coefficient * (smoothed.target - smoothed.current);
+        if (std::abs(smoothed.target - smoothed.current) < 1.0e-6f)
+            smoothed.current = smoothed.target;
         return smoothed.current;
+    };
+
+    const auto stepCutoff = [this](Smoothed& smoothed, float settledCoeff) noexcept {
+        if (smoothed.current == smoothed.target)
+            return settledCoeff;
+        smoothed.current += smoothed.coefficient * (smoothed.target - smoothed.current);
+        if (std::abs(smoothed.target - smoothed.current) < 1.0e-6f) {
+            smoothed.current = smoothed.target;
+            return settledCoeff;
+        }
+        return coefficientForCutoff(std::exp2(smoothed.current), audioSampleRate);
     };
 
     // Each smoother advances once per sample here, so every path in a crossfade reads the same gains.
@@ -671,6 +717,10 @@ void StudioReverbPlugin::fillGains(int numSamples) noexcept
         gainWet[index] = step(wetGainSmooth);
         gainWidth[index] = step(widthSmooth);
         gainDecay[index] = step(decaySmooth);
+        gainModDepth[index] = step(modDepthSmooth);
+        coeffDamping[index] = stepCutoff(dampingOctSmooth, params.dampingCoeff);
+        coeffLowCut[index] = stepCutoff(lowCutOctSmooth, params.lowCutCoeff);
+        coeffHighCut[index] = stepCutoff(highCutOctSmooth, params.highCutCoeff);
     }
 }
 
@@ -782,13 +832,16 @@ void StudioReverbPlugin::processAlgorithmic(Tank& tank, float* left, float* righ
 {
     const float feedbackScale = 1.0f / std::sqrt(static_cast<float>(kNumLines));
     const float shimmerFeedback = tank.mode == kShimmerMode ? 0.30f : 0.0f;
-    const bool hasMod = params.modDepthSamples > 1.0e-6f;
     const float rate = static_cast<float>(audioSampleRate);
     const float glide = lengthCoefficient;
     const float* dryGains = gainDry.data();
     const float* wetGains = gainWet.data();
     const float* widthGains = gainWidth.data();
     const float* decayGains = gainDecay.data();
+    const float* dampingCoeffs = coeffDamping.data();
+    const float* lowCutCoeffs = coeffLowCut.data();
+    const float* highCutCoeffs = coeffHighCut.data();
+    const float* modDepths = gainModDepth.data();
 
     for (int n = 0; n < numSamples; ++n) {
         const float inputL = left[n];
@@ -819,6 +872,11 @@ void StudioReverbPlugin::processAlgorithmic(Tank& tank, float* left, float* righ
         }
 
         std::array<float, kNumLines> reads {};
+        const float modDepthNow = modDepths[n];
+        const bool hasMod = modDepthNow > 1.0e-6f;
+        const float dampCoeffNow = dampingCoeffs[n];
+        const float highCutCoeffNow = highCutCoeffs[n];
+        const float lowCutCoeffNow = lowCutCoeffs[n];
 
         for (int i = 0; i < kNumLines; ++i) {
             auto& line = tank.lines[static_cast<std::size_t>(i)];
@@ -839,7 +897,7 @@ void StudioReverbPlugin::processAlgorithmic(Tank& tank, float* left, float* righ
             float lfo = 0.0f;
 
             if (hasMod) {
-                lfo = params.modDepthSamples * fastSin(line.lfoPhase);
+                lfo = modDepthNow * fastSin(line.lfoPhase);
                 line.lfoPhase += line.lfoIncrement;
 
                 if (line.lfoPhase > kTwoPi)
@@ -849,13 +907,13 @@ void StudioReverbPlugin::processAlgorithmic(Tank& tank, float* left, float* righ
             float value = readHermite(line.buffer.data(), line.mask, line.writePos,
                                       juce::jlimit(3.0f, static_cast<float>(line.mask - 3), line.length + lfo));
 
-            line.dampState += params.dampingCoeff * (value - line.dampState);
+            line.dampState += dampCoeffNow * (value - line.dampState);
             value = line.dampState;
 
-            line.highCutState += params.highCutCoeff * (value - line.highCutState);
+            line.highCutState += highCutCoeffNow * (value - line.highCutState);
             value = line.highCutState;
 
-            line.dcState += params.lowCutCoeff * (value - line.dcState);
+            line.dcState += lowCutCoeffNow * (value - line.dcState);
             value -= line.dcState;
 
             reads[static_cast<std::size_t>(i)] = value;
@@ -1005,7 +1063,7 @@ void StudioReverbPlugin::renderBlock(float* left, float* right, int numSamples, 
         if (right == nullptr)
             std::copy(dstL, dstL + chunk, dstR);
 
-        fillGains(chunk);
+        fillGains(chunk, params);
 
         if (crossfading) {
             float* fadeL = fadeScratch[0].data();

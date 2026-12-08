@@ -6,6 +6,8 @@ param(
     # main build takes about 10 minutes and 16 GB), debug info embedded in the objects (/Z7) so sccache
     # can cache every compile. The main build folder keeps LTO on, as the app Doc runs is built.
     [switch]$Dev,
+    # Build the KantusTests self-test executable alongside Kantus (always on with -Dev).
+    [switch]$Tests,
     # Extra -D cache entries, e.g. -CMakeOptions "-DKANTUS_ENABLE_ARA=ON".
     [string[]]$CMakeOptions = @()
 )
@@ -54,6 +56,9 @@ foreach ($p in $extraPaths) {
     }
 }
 
+$wantTests = ($Dev -or $Tests)
+$wantTestsStr = if ($wantTests) { "ON" } else { "OFF" }
+
 $cache = Join-Path $BuildDir "CMakeCache.txt"
 $needConfigure = $Reconfigure -or -not (Test-Path $cache)
 if (-not $needConfigure -and (Test-Path $cache)) {
@@ -64,6 +69,10 @@ if (-not $needConfigure -and (Test-Path $cache)) {
     # A malformed KANTUS_LTO value (once "OFF,-DKANTUS_AVX2=ON", which CMake reads as true) is set again.
     $lto = Select-String -Path $cache -Pattern "^KANTUS_LTO:BOOL=(.*)$" -ErrorAction SilentlyContinue
     if (-not $lto -or $lto.Matches[0].Groups[1].Value -notin @("ON", "OFF")) {
+        $needConfigure = $true
+    }
+    $bt = Select-String -Path $cache -Pattern "^KANTUS_BUILD_TESTS:BOOL=(.*)$" -ErrorAction SilentlyContinue
+    if (-not $bt -or $bt.Matches[0].Groups[1].Value -ne $wantTestsStr) {
         $needConfigure = $true
     }
 }
@@ -77,7 +86,8 @@ if ($needConfigure) {
         "-B", $BuildDir,
         "-G", "Ninja",
         "-DCMAKE_BUILD_TYPE=$Config",
-        "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+        "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+        "-DKANTUS_BUILD_TESTS=$wantTestsStr"
     )
     if ($sccache) {
         $cmakeArgs += "-DCMAKE_CXX_COMPILER_LAUNCHER=$sccache", "-DCMAKE_C_COMPILER_LAUNCHER=$sccache"

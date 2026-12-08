@@ -2,11 +2,15 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/MidiFxPlugins.h"
+#include "dsp/StudioDrivePlugin.h"
 #include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/CommandService.h"
 #include "engine/ExportController.h"
+#include "engine/MultiOutRouting.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -22,6 +26,7 @@
 #include <juce_graphics/juce_graphics.h>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -2185,6 +2190,361 @@ void testWaveS1PatchLibrary(const CheckFn& check, AudioSession& session, const j
           savedTrav && travFile.existsAsFile() && travFile.isAChildOf(patchRoot));
 }
 
+// P1 X1-02 / X1-10: non-Kantus plugins emitting Inf or NaN are sanitized to 0.0f by PluginNode,
+// while Kantus built-ins and VolumeAndPan/LevelMeter report shouldSanitiseOutput() == false.
+class NonFiniteTestPlugin final : public te::Plugin
+{
+public:
+    static const char* xmlTypeName;
+
+    explicit NonFiniteTestPlugin(te::PluginCreationInfo info)
+        : te::Plugin(info)
+    {
+    }
+
+    ~NonFiniteTestPlugin() override { notifyListenersOfDeletion(); }
+
+    juce::String getName() const override { return "NonFinite Test"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "NonFin"; }
+    juce::String getVendor() override { return "Kantus Tests"; }
+    juce::String getSelectableDescription() override { return "NonFinite test plugin"; }
+
+    bool producesAudioWhenNoAudioInput() override { return true; }
+    int getNumOutputChannelsGivenInputs(int n) override { return juce::jmax(2, n); }
+    BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+
+    void initialise(const te::PluginInitialisationInfo&) override {}
+    void deinitialise() override {}
+    void reset() override {}
+
+    void applyToBuffer(const te::PluginRenderContext& fc) override
+    {
+        if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0)
+            return;
+        auto& buf = *fc.destBuffer;
+        const int start = fc.bufferStartSample;
+        const int n = fc.bufferNumSamples;
+        if (buf.getNumChannels() > 0)
+            for (int i = 0; i < n; ++i)
+                buf.setSample(0, start + i, std::numeric_limits<float>::infinity());
+        if (buf.getNumChannels() > 1)
+            for (int i = 0; i < n; ++i)
+                buf.setSample(1, start + i, std::numeric_limits<float>::quiet_NaN());
+    }
+};
+
+const char* NonFiniteTestPlugin::xmlTypeName = "kantusNonFiniteTest";
+
+void testPluginOutputSanitisation(const CheckFn& check)
+{
+    AudioSession s(false);
+    auto& engine = s.getEngine();
+    engine.getPluginManager().createBuiltInType<NonFiniteTestPlugin>();
+    auto& edit = s.getEdit();
+
+    auto eq = edit.getPluginCache().createNewPlugin(ChannelEqPlugin::xmlTypeName, {});
+    auto synth = edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+    auto lim = edit.getPluginCache().createNewPlugin(MasterLimiterPlugin::xmlTypeName, {});
+    auto rev = edit.getPluginCache().createNewPlugin(StudioReverbPlugin::xmlTypeName, {});
+    auto vol = edit.getPluginCache().createNewPlugin(te::VolumeAndPanPlugin::xmlTypeName, {});
+    auto meter = edit.getPluginCache().createNewPlugin(te::LevelMeterPlugin::xmlTypeName, {});
+    auto bad = edit.getPluginCache().createNewPlugin(NonFiniteTestPlugin::xmlTypeName, {});
+
+    const bool flagsOk = eq != nullptr && ! eq->shouldSanitiseOutput()
+                         && synth != nullptr && ! synth->shouldSanitiseOutput()
+                         && lim != nullptr && ! lim->shouldSanitiseOutput()
+                         && rev != nullptr && ! rev->shouldSanitiseOutput()
+                         && vol != nullptr && ! vol->shouldSanitiseOutput()
+                         && meter != nullptr && ! meter->shouldSanitiseOutput()
+                         && bad != nullptr && bad->shouldSanitiseOutput();
+    check("P1 X1-02/X1-10 shouldSanitiseOutput flags match contract", flagsOk);
+
+    for (auto* t : te::getAudioTracks(edit))
+        if (t != nullptr)
+            t->setMute(true);
+
+    auto* track = s.getProjectController().addAudioTrack("X1-10 NonFinite Track");
+    if (track != nullptr && bad != nullptr)
+        track->pluginList.insertPlugin(bad, 0, nullptr);
+
+    pumpMessages();
+    edit.dispatchPendingUpdatesSynchronously();
+
+    bool allFiniteZero = true;
+    if (s.startHostedAudio(48000.0, 128)) {
+        edit.getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+        edit.getTransport().play(false);
+        juce::AudioBuffer<float> buf(2, 128);
+        juce::MidiBuffer midi;
+        for (int b = 0; b < 8; ++b) {
+            buf.clear();
+            midi.clear();
+            s.processHostedBlock(buf, midi);
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch) {
+                for (int i = 0; i < buf.getNumSamples(); ++i) {
+                    const float v = buf.getSample(ch, i);
+                    if (! std::isfinite(v) || v != 0.0f)
+                        allFiniteZero = false;
+                }
+            }
+        }
+        s.stopHostedAudio();
+    } else {
+        allFiniteZero = false;
+    }
+
+    check("P1 X1-10 PluginNode sanitises +Inf and NaN outputs from unknown plugins to 0.0f", allFiniteZero);
+}
+
+// P1 X1-01: Hosted-device bit-for-bit null tests for EditPlaybackContext::enableNodeMemorySharing
+// across 6 graph topologies and both single-thread and multi-core graph modes.
+void testNodeMemorySharingHostedNull(const CheckFn& check)
+{
+    struct SharingGuard {
+        SharingGuard() { te::EditPlaybackContext::enableNodeMemorySharing(true); }
+        ~SharingGuard() { te::EditPlaybackContext::enableNodeMemorySharing(true); }
+    } guard;
+
+    auto addSustainedNote = [](te::Edit& edit, te::AudioTrack& track, int noteNumber) {
+        auto clip = track.insertMIDIClip(
+            "X1-01 Notes",
+            te::TimeRange(te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(2.0)),
+            nullptr);
+        if (clip != nullptr) {
+            clip->getSequence().addNote(noteNumber,
+                                        te::BeatPosition::fromBeats(0.0),
+                                        te::BeatDuration::fromBeats(4.0),
+                                        100, 0, nullptr);
+        }
+        juce::ignoreUnused(edit);
+    };
+
+    const int allCpus = juce::jmax(1, juce::SystemStats::getNumCpus());
+    const std::vector<int> threadCounts = (allCpus > 1) ? std::vector<int>{ 1, allCpus } : std::vector<int>{ 1 };
+
+    auto runCase = [&](const juce::String& label, const std::function<void(AudioSession&)>& setup, bool useTransport, bool injectMidi) {
+        for (int tc : threadCounts) {
+            std::vector<float> outOff;
+            std::vector<float> outOn;
+            constexpr int kBlocks = 32;
+            constexpr int kBlockSize = 128;
+
+            for (int pass = 0; pass < 2; ++pass) {
+                const bool sharing = (pass == 1);
+                te::EditPlaybackContext::enableNodeMemorySharing(sharing);
+
+                AudioSession session(false);
+                session.getEngine().getPluginManager().createBuiltInType<MultiOutTestInstrument>();
+                for (auto* t : te::getAudioTracks(session.getEdit()))
+                    if (t != nullptr)
+                        t->setMute(true);
+
+                setup(session);
+                pumpMessages();
+                session.getEdit().dispatchPendingUpdatesSynchronously();
+                session.setAudioThreadCount(tc);
+
+                auto& target = (pass == 0) ? outOff : outOn;
+                target.resize(static_cast<std::size_t>(kBlocks * kBlockSize * 2), 0.0f);
+
+                if (session.startHostedAudio(48000.0, kBlockSize)) {
+                    if (useTransport) {
+                        session.getEdit().getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+                        session.getEdit().getTransport().play(false);
+                    }
+                    if (injectMidi) {
+                        for (auto* t : te::getAudioTracks(session.getEdit())) {
+                            if (t != nullptr && ! t->isMuted(false)
+                                && t->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() != nullptr) {
+                                t->injectLiveMidiMessage(
+                                    juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)), {});
+                            }
+                        }
+                    }
+
+                    juce::AudioBuffer<float> buf(2, kBlockSize);
+                    juce::MidiBuffer midi;
+                    for (int b = 0; b < kBlocks; ++b) {
+                        buf.clear();
+                        midi.clear();
+                        session.processHostedBlock(buf, midi);
+                        for (int i = 0; i < kBlockSize; ++i) {
+                            const std::size_t idx = static_cast<std::size_t>((b * kBlockSize + i) * 2);
+                            target[idx] = buf.getSample(0, i);
+                            target[idx + 1] = buf.getSample(1, i);
+                        }
+                    }
+                    session.stopHostedAudio();
+                }
+            }
+
+            double sumSq = 0.0;
+            float maxDiff = 0.0f;
+            for (std::size_t i = 0; i < outOff.size(); ++i) {
+                sumSq += static_cast<double>(outOff[i]) * static_cast<double>(outOff[i]);
+                maxDiff = std::max(maxDiff, std::abs(outOff[i] - outOn[i]));
+            }
+            const double rms = std::sqrt(sumSq / static_cast<double>(std::max<std::size_t>(1, outOff.size())));
+            const bool ok = rms > 1.0e-4 && maxDiff == 0.0f;
+            check("P1 X1-01 hosted null [" + label + ", threads=" + juce::String(tc)
+                      + "] (rms=" + juce::String(rms, 5) + ", maxDiff=" + juce::String(maxDiff, 6) + ")",
+                  ok);
+        }
+    };
+
+    // 1. Multi-out rack
+    runCase("1:multi-out-rack", [&](AudioSession& s) {
+        auto* track = s.getProjectController().addMidiTrack("T1 MultiOut");
+        if (track == nullptr)
+            return;
+        auto plugin = s.getPluginHostManager().insertBuiltInOnTrack(*track, MultiOutTestInstrument::xmlTypeName);
+        if (plugin != nullptr) {
+            plugin->initialiseFully();
+            juce::String err;
+            MultiOutRouting::addInstrumentOutputs(s.getEdit(), *plugin, &err);
+        }
+    }, true, false);
+
+    // 2. Dry/wet rack blend
+    runCase("2:dry-wet-rack", [&](AudioSession& s) {
+        auto* track = s.getProjectController().addMidiTrack("T2 DryWet");
+        if (track == nullptr)
+            return;
+        addSustainedNote(s.getEdit(), *track, 60);
+        auto synth = s.getPluginHostManager().insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName);
+        if (auto* st = dynamic_cast<StarterInstrumentPlugin*>(synth.get()))
+            st->setPreset(8); // bright poly saw
+        auto eq = s.getEdit().getPluginCache().createNewPlugin(ChannelEqPlugin::xmlTypeName, {});
+        if (auto* eqP = dynamic_cast<ChannelEqPlugin*>(eq.get())) {
+            auto band = eqP->getBand(2);
+            band.enabled = true;
+            band.gainDb = 9.0f;
+            band.freqHz = 1500.0f;
+            eqP->setBand(2, band);
+        }
+        track->pluginList.insertPlugin(eq, 1, nullptr);
+        te::Plugin::Array toWrap;
+        toWrap.add(eq);
+        if (auto rack = te::RackType::createTypeToWrapPlugins(toWrap, s.getEdit())) {
+            auto instPtr = track->pluginList.insertPlugin(te::RackInstance::create(*rack), 1);
+            if (auto* inst = dynamic_cast<te::RackInstance*>(instPtr.get())) {
+                inst->dryValue = 0.5f;
+                inst->wetValue = 0.5f;
+                if (inst->dryGain != nullptr)
+                    inst->dryGain->setParameter(0.5f, juce::dontSendNotification);
+                if (inst->wetGain != nullptr)
+                    inst->wetGain->setParameter(0.5f, juce::dontSendNotification);
+            }
+        }
+    }, true, false);
+
+    // 3. Pre-fader + post-fader aux sends on the same track
+    runCase("3:pre-post-aux-sends", [&](AudioSession& s) {
+        auto& ctrl = s.getProjectController();
+        auto& host = s.getPluginHostManager();
+        auto* track = ctrl.addMidiTrack("T3 Src");
+        auto* bus0 = ctrl.addAuxBusTrack("T3 PreBus", 0);
+        auto* bus1 = ctrl.addAuxBusTrack("T3 PostBus", 1);
+        if (track == nullptr || bus0 == nullptr || bus1 == nullptr)
+            return;
+        addSustainedNote(s.getEdit(), *track, 64);
+        host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName);
+        host.insertBuiltInOnTrack(*bus0, ChannelEqPlugin::xmlTypeName);
+        host.insertBuiltInOnTrack(*bus1, StudioDrivePlugin::xmlTypeName);
+
+        auto prePtr = s.getEdit().getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {});
+        auto postPtr = s.getEdit().getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {});
+        if (auto* pre = dynamic_cast<te::AuxSendPlugin*>(prePtr.get())) {
+            pre->busNumber = 0;
+            pre->setGainDb(-3.0f);
+        }
+        if (auto* post = dynamic_cast<te::AuxSendPlugin*>(postPtr.get())) {
+            post->busNumber = 1;
+            post->setGainDb(-3.0f);
+        }
+        const int volIdx = track->getVolumePlugin() != nullptr
+                               ? track->pluginList.indexOf(track->getVolumePlugin())
+                               : track->pluginList.size();
+        track->pluginList.insertPlugin(prePtr, std::max(0, volIdx), nullptr);
+        track->pluginList.insertPlugin(postPtr, track->pluginList.size(), nullptr);
+    }, true, false);
+
+    // 4. Sidechain compression keyed from a muted source track
+    runCase("4:muted-sidechain", [&](AudioSession& s) {
+        auto& ctrl = s.getProjectController();
+        auto& host = s.getPluginHostManager();
+        auto* keyTrack = ctrl.addMidiTrack("T4 Key");
+        auto* destTrack = ctrl.addMidiTrack("T4 Dest");
+        if (keyTrack == nullptr || destTrack == nullptr)
+            return;
+        addSustainedNote(s.getEdit(), *keyTrack, 48);
+        addSustainedNote(s.getEdit(), *destTrack, 60);
+        host.insertBuiltInOnTrack(*keyTrack, StarterInstrumentPlugin::xmlTypeName);
+        host.insertBuiltInOnTrack(*destTrack, StarterInstrumentPlugin::xmlTypeName);
+        auto dynPtr = host.insertBuiltInOnTrack(*destTrack, ChannelDynamicsPlugin::xmlTypeName);
+        if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(dynPtr.get())) {
+            dyn->setGateEnabled(false);
+            dyn->setCompEnabled(true);
+            dyn->setThresholdDb(-30.0f);
+            dyn->setRatio(8.0f);
+            dyn->setAttackMs(1.0f);
+            dyn->setReleaseMs(80.0f);
+            juce::String err;
+            PluginHostManager::setPluginSidechainSource(s.getEdit(), *dyn, keyTrack->itemID.toString(), true, &err);
+        }
+        keyTrack->setMute(true);
+    }, true, false);
+
+    // 5. Synth on a track with no clips, with LevelMeterPlugin and pre-fader send before it, driven by live MIDI
+    runCase("5:live-midi-no-clips", [&](AudioSession& s) {
+        auto& ctrl = s.getProjectController();
+        auto* track = ctrl.addMidiTrack("T5 LiveSynth");
+        auto* bus0 = ctrl.addAuxBusTrack("T5 Aux", 0);
+        if (track == nullptr || bus0 == nullptr)
+            return;
+        auto meterPtr = s.getEdit().getPluginCache().createNewPlugin(te::LevelMeterPlugin::xmlTypeName, {});
+        auto sendPtr = s.getEdit().getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {});
+        if (auto* send = dynamic_cast<te::AuxSendPlugin*>(sendPtr.get())) {
+            send->busNumber = 0;
+            send->setGainDb(-6.0f);
+        }
+        auto synthPtr = s.getEdit().getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+        track->pluginList.insertPlugin(meterPtr, 0, nullptr);
+        track->pluginList.insertPlugin(sendPtr, 1, nullptr);
+        track->pluginList.insertPlugin(synthPtr, 2, nullptr);
+    }, false, true);
+
+    // 6. Wide-bus (4+ channel) pass-through inside a rack feeding a stereo track
+    runCase("6:wide-bus-rack", [&](AudioSession& s) {
+        auto* track = s.getProjectController().addMidiTrack("T6 WideBus");
+        if (track == nullptr)
+            return;
+        auto inst = s.getPluginHostManager().insertBuiltInOnTrack(*track, MultiOutTestInstrument::xmlTypeName);
+        if (inst == nullptr)
+            return;
+        inst->initialiseFully();
+        te::Plugin::Array toWrap;
+        toWrap.add(inst);
+        if (auto rack = te::RackType::createTypeToWrapPlugins(toWrap, s.getEdit())) {
+            while (rack->getOutputNames().size() < 5)
+                rack->addOutput(-1, "Wide " + juce::String(rack->getOutputNames().size()));
+            // Mix main bus (pins 1,2 -> rack outs 1,2) + extra bus (pins 3,4 -> rack outs 1,2)
+            rack->addConnection(inst->itemID, 1, {}, 1);
+            rack->addConnection(inst->itemID, 2, {}, 2);
+            rack->addConnection(inst->itemID, 3, {}, 1);
+            rack->addConnection(inst->itemID, 4, {}, 2);
+
+            auto riPtr = track->pluginList.insertPlugin(te::RackInstance::create(*rack), 0);
+            if (auto* ri = dynamic_cast<te::RackInstance*>(riPtr.get())) {
+                ri->setNumOutputChannels(2);
+                ri->setOutputMapping(0, 1);
+                ri->setOutputMapping(1, 2);
+            }
+        }
+    }, true, false);
+}
+
 } // namespace
 
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
@@ -2211,6 +2571,8 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testHostedSidechainBus(check, session, directory);
     testBuiltInRegistrationCount(check, session);
     testWaveS1PatchLibrary(check, session, directory);
+    testPluginOutputSanitisation(check);
+    testNodeMemorySharingHostedNull(check);
     directory.deleteRecursively();
 }
 

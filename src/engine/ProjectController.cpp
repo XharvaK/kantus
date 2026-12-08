@@ -1,7 +1,7 @@
 #include "engine/ProjectController.h"
 #include "engine/MessageStallWatch.h"
 
-#include "tests/PerfUiSelfTests.h"
+#include "engine/PerfUiCounters.h"
 
 #include "engine/RecordController.h"
 #include "engine/RenderThreading.h"

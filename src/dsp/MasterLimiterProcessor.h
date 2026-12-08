@@ -39,6 +39,7 @@ public:
     }
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -87,7 +88,7 @@ private:
     void setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um);
     void resizeForSampleRate();
     void clearAudioState() noexcept;
-    float segmentPeak(int writePos) const noexcept;
+    float segmentPeak(int writePos, float safeCeiling) const noexcept;
 
     std::atomic<float> ceilingDb { -1.0f };
     std::atomic<float> lookaheadMs { 2.0f };
@@ -108,6 +109,7 @@ private:
     // Windowed-sinc 4x interpolator for the detector: three phases (1/4, 1/2, 3/4 of a
     // base-rate sample), kInterpTaps taps each, built in initialise.
     std::array<std::array<float, kInterpTaps>, 3> interpolatorTaps {};
+    float truePeakKernelL1 = 1.0f;
 
     // Monotonic deque over the lookahead window of required gains. The largest
     // element is dropped on push, so the front is always the window minimum and

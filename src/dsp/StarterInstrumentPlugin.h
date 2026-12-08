@@ -55,6 +55,8 @@ public:
     explicit StarterInstrumentPlugin(te::PluginCreationInfo info);
     ~StarterInstrumentPlugin() override;
 
+    bool shouldSanitiseOutput() const noexcept override { return false; }
+
     // Built-in musical presets (persisted to ValueTree)
     void setPreset(int presetIndex);
     int getPreset() const noexcept;
@@ -691,6 +693,7 @@ private:
     float spaceDelayLSamples = 0.0f;
     float spaceDelayRSamples = 0.0f;
     float spaceTapLpCoeff = 0.0f;
+    bool masterFilterWasActive = false;
 
     // Lock-free SPSC queue for UI keyboard note auditioning
     struct AuditionEvent {

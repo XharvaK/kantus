@@ -59,6 +59,7 @@ public:
     void getChannelNames(juce::StringArray* ins, juce::StringArray* outs) override;
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;

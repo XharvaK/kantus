@@ -148,6 +148,26 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-fx-rt-safety.patch"
         Why = "clear IR convolution on undo to empty and pre-allocate Chorus delay buffer"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-node-memory-sharing.patch"
+        Why = "propagate ShareOutputBuffer::no through pass-through graph nodes for safe memory sharing"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-sanitise-and-midi-reserve.patch"
+        Why = "check isfinite in sanitise, skip PluginNode sanitise for self-sanitising plugins, and reserve MIDI capacity"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-lockfree-meters.patch"
+        Why = "make LevelMeasurer audio-thread updates lock-free via atomic sequence rings"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-record-rt-safety.patch"
+        Why = "skip Tracktion retrospective capture when disabled and avoid audio-thread recording buffer reallocations"
     }
 )
 

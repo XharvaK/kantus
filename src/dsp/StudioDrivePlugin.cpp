@@ -2,7 +2,7 @@
 #include "dsp/PluginParameterDetach.h"
 
 #include "engine/Profiling.h"
-#include "tests/RtAllocationProbe.h"
+#include "dsp/DspOpCounters.h"
 #include <algorithm>
 #include <cmath>
 
@@ -289,6 +289,10 @@ void StudioDrivePlugin::reset()
     adaaPrevF.fill(0.0);
     adaaMode = -1;
     adaaBias = -1.0;
+    cachedToneOct = -1.0;
+    cachedLpAlpha = 0.0;
+    cachedLowCutOct = -1.0;
+    cachedHpAlpha = 0.0;
 
     for (auto& ring : dryRing)
         std::fill(ring.begin(), ring.end(), 0.0f);
@@ -409,8 +413,16 @@ void StudioDrivePlugin::processChunk(float* left, float* right, int numSamples, 
         p.mix = smoothMix;
         p.gate = gateLevel;
         p.enable = enableLevel;
-        p.lpAlpha = 1.0 - std::exp(-kTwoPi * std::exp2(smoothToneOct) / rate);
-        p.hpAlpha = 1.0 - std::exp(-kTwoPi * std::exp2(smoothLowCutOct) / rate);
+        if (smoothToneOct != cachedToneOct) {
+            cachedToneOct = smoothToneOct;
+            cachedLpAlpha = 1.0 - std::exp(-kTwoPi * std::exp2(smoothToneOct) / rate);
+        }
+        if (smoothLowCutOct != cachedLowCutOct) {
+            cachedLowCutOct = smoothLowCutOct;
+            cachedHpAlpha = 1.0 - std::exp(-kTwoPi * std::exp2(smoothLowCutOct) / rate);
+        }
+        p.lpAlpha = cachedLpAlpha;
+        p.hpAlpha = cachedHpAlpha;
         // The hold is a time: (1 + 14 d) / 48000 s, in base-rate samples.
         p.crushHold = (1.0 + 14.0 * smoothDrive) * rate / 48000.0;
 

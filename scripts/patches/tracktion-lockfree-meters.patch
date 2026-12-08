@@ -1,0 +1,452 @@
+diff --git a/modules/tracktion_engine/playback/tracktion_LevelMeasurer.cpp b/modules/tracktion_engine/playback/tracktion_LevelMeasurer.cpp
+index 65aa698..65a7e2d 100644
+--- a/modules/tracktion_engine/playback/tracktion_LevelMeasurer.cpp
++++ b/modules/tracktion_engine/playback/tracktion_LevelMeasurer.cpp
+@@ -49,12 +49,126 @@ LevelMeasurer::LevelMeasurer()
+ LevelMeasurer::~LevelMeasurer()
+ {
+     TRACKTION_ASSERT_MESSAGE_THREAD
++    const std::scoped_lock sl (clientsMutex);
++
++    for (auto* c : clients)
++    {
++        const juce::SpinLock::ScopedLockType clientLock (c->mutex);
++        c->ownerMeasurer = nullptr;
++    }
++
++    clients.clear();
++    numClients.store (0, std::memory_order_release);
++}
++
++//==============================================================================
++LevelMeasurer::Client::~Client()
++{
++    LevelMeasurer* owner = nullptr;
++    {
++        const juce::SpinLock::ScopedLockType sl (mutex);
++        owner = ownerMeasurer;
++    }
++
++    if (owner != nullptr)
++        owner->removeClient (*this);
++}
++
++void LevelMeasurer::Client::drainAudioLocked() const noexcept
++{
++    auto* m = ownerMeasurer;
++    if (m == nullptr)
++        return;
++
++    const uint64_t writeSeq = m->audioWriteSeq.load (std::memory_order_acquire);
++    if (lastAudioSeq >= writeSeq)
++        return;
++
++    uint64_t startSeq = lastAudioSeq;
++    constexpr uint64_t maxReadable = static_cast<uint64_t> (kAudioRingSize - 1);
++    if (writeSeq - startSeq > maxReadable)
++        startSeq = writeSeq - maxReadable;
++
++    auto* self = const_cast<Client*> (this);
++
++    for (uint64_t s = startSeq; s < writeSeq; ++s)
++    {
++        const auto& slot = m->audioRing[static_cast<size_t> (s & (kAudioRingSize - 1))];
++        const uint64_t expectedEven = s * 2 + 2;
++        if (slot.seq.load (std::memory_order_acquire) != expectedEven)
++            continue;
++
++        const uint32_t t = slot.time;
++        const int chCount = juce::jlimit (0, kMaxRingChannels, slot.numChannels);
++        std::array<float, kMaxRingChannels> dbs {};
++        std::array<bool, kMaxRingChannels> ovs {};
++
++        for (int i = 0; i < chCount; ++i)
++        {
++            dbs[static_cast<size_t> (i)] = slot.dB[static_cast<size_t> (i)];
++            ovs[static_cast<size_t> (i)] = slot.overloaded[static_cast<size_t> (i)];
++        }
++
++        std::atomic_thread_fence (std::memory_order_acquire);
++        if (slot.seq.load (std::memory_order_relaxed) != expectedEven)
++            continue;
++
++        self->ensureNumChannels (chCount);
++        numChannelsUsed.store (chCount, std::memory_order_relaxed);
++
++        for (int i = 0; i < chCount; ++i)
++        {
++            const auto idx = static_cast<size_t> (i);
++            if (dbs[idx] >= audioLevels[idx].dB)
++                audioLevels[idx] = { t, dbs[idx] };
++            if (ovs[idx])
++                overload[idx] = true;
++        }
++    }
++
++    lastAudioSeq = writeSeq;
++}
++
++void LevelMeasurer::Client::drainMidiLocked() const noexcept
++{
++    auto* m = ownerMeasurer;
++    if (m == nullptr)
++        return;
++
++    const uint64_t writeSeq = m->midiWriteSeq.load (std::memory_order_acquire);
++    if (lastMidiSeq >= writeSeq)
++        return;
++
++    uint64_t startSeq = lastMidiSeq;
++    constexpr uint64_t maxReadable = static_cast<uint64_t> (kMidiRingSize - 1);
++    if (writeSeq - startSeq > maxReadable)
++        startSeq = writeSeq - maxReadable;
++
++    for (uint64_t s = startSeq; s < writeSeq; ++s)
++    {
++        const auto& slot = m->midiRing[static_cast<size_t> (s & (kMidiRingSize - 1))];
++        const uint64_t expectedEven = s * 2 + 2;
++        if (slot.seq.load (std::memory_order_acquire) != expectedEven)
++            continue;
++
++        const DbTimePair lvl = slot.level;
++        std::atomic_thread_fence (std::memory_order_acquire);
++        if (slot.seq.load (std::memory_order_relaxed) != expectedEven)
++            continue;
++
++        if (lvl.dB >= midiLevels.dB)
++            midiLevels = lvl;
++    }
++
++    lastMidiSeq = writeSeq;
+ }
+ 
+ //==============================================================================
+ int LevelMeasurer::Client::getNumChannelsUsed() const noexcept
+ {
+-    return numChannelsUsed;
++    juce::SpinLock::ScopedLockType sl (mutex);
++    drainAudioLocked();
++    return numChannelsUsed.load (std::memory_order_relaxed);
+ }
+ 
+ void LevelMeasurer::Client::reset() noexcept
+@@ -67,11 +181,18 @@ void LevelMeasurer::Client::reset() noexcept
+ 
+     midiLevels = {};
+     clearOverload = true;
++
++    if (ownerMeasurer != nullptr)
++    {
++        lastAudioSeq = ownerMeasurer->audioWriteSeq.load (std::memory_order_acquire);
++        lastMidiSeq  = ownerMeasurer->midiWriteSeq.load (std::memory_order_acquire);
++    }
+ }
+ 
+ bool LevelMeasurer::Client::getAndClearOverload() noexcept
+ {
+     juce::SpinLock::ScopedLockType sl (mutex);
++    drainAudioLocked();
+     auto result = clearOverload;
+     clearOverload = false;
+     return result;
+@@ -80,6 +201,7 @@ bool LevelMeasurer::Client::getAndClearOverload() noexcept
+ bool LevelMeasurer::Client::getAndClearPeak() noexcept
+ {
+     juce::SpinLock::ScopedLockType sl (mutex);
++    drainAudioLocked();
+     auto result = clearPeak;
+     clearPeak = false;
+     return result;
+@@ -88,6 +210,7 @@ bool LevelMeasurer::Client::getAndClearPeak() noexcept
+ DbTimePair LevelMeasurer::Client::getAndClearMidiLevel() noexcept
+ {
+     juce::SpinLock::ScopedLockType sl (mutex);
++    drainMidiLocked();
+     auto result = midiLevels;
+     midiLevels.dB = -100.0f;
+     return result;
+@@ -96,6 +219,7 @@ DbTimePair LevelMeasurer::Client::getAndClearMidiLevel() noexcept
+ DbTimePair LevelMeasurer::Client::getAndClearAudioLevel (int chan) noexcept
+ {
+     juce::SpinLock::ScopedLockType sl (mutex);
++    drainAudioLocked();
+ 
+     if (chan < 0 || chan >= (int) audioLevels.size())
+         return {};
+@@ -177,58 +301,63 @@ void LevelMeasurer::Client::updateAllChannels (const ChannelLevel* levels, int n
+ //==============================================================================
+ void LevelMeasurer::processBuffer (juce::AudioBuffer<float>& buffer, int start, int numSamples)
+ {
+-    const std::scoped_lock sl (clientsMutex);
++    if (numClients.load (std::memory_order_relaxed) <= 0 || numSamples <= 0)
++        return;
+ 
+-    if (clients.isEmpty())
++    const auto numChans = buffer.getNumChannels();
++    if (numChans <= 0)
+         return;
+ 
+-    auto numChans = buffer.getNumChannels();
+-    auto now = juce::Time::getApproximateMillisecondCounter();
++    const auto now = juce::Time::getApproximateMillisecondCounter();
++    const auto currentMode = static_cast<Mode> (modeAtomic.load (std::memory_order_relaxed));
+ 
+-    // Compute all channel levels first, then batch-update each client with a single lock
+-    int resultNumChans;
++    std::array<ChannelLevel, kMaxRingChannels> levels {};
++    int resultNumChans = 0;
+ 
+-    if (mode == LevelMeasurer::sumDiffMode)
++    if (currentMode == LevelMeasurer::sumDiffMode)
+     {
+         float sum, diff;
+         getSumAndDiff (buffer, sum, diff, start, numSamples);
+ 
+         resultNumChans = 2;
+-
+-        if ((int) channelLevels.size() < resultNumChans)
+-            channelLevels.resize ((size_t) resultNumChans);
+-
+-        channelLevels[0] = { { now, gainToDb (sum) },  sum  > 0.999f };
+-        channelLevels[1] = { { now, gainToDb (diff) }, diff > 0.999f };
++        levels[0] = { { now, gainToDb (sum) },  sum  > 0.999f };
++        levels[1] = { { now, gainToDb (diff) }, diff > 0.999f };
+     }
+     else
+     {
+-        resultNumChans = numChans;
+-
+-        if ((int) channelLevels.size() < resultNumChans)
+-            channelLevels.resize ((size_t) resultNumChans);
++        resultNumChans = juce::jmin (numChans, kMaxRingChannels);
+ 
+         for (int i = 0; i < resultNumChans; ++i)
+         {
+-            auto gain = (mode == LevelMeasurer::peakMode)
+-                            ? buffer.getMagnitude (i, start, numSamples)
+-                            : buffer.getRMSLevel (i, start, numSamples);
++            const auto gain = (currentMode == LevelMeasurer::peakMode)
++                                  ? buffer.getMagnitude (i, start, numSamples)
++                                  : buffer.getRMSLevel (i, start, numSamples);
+ 
+-            channelLevels[(size_t) i] = { { now, gainToDb (gain) }, gain > 0.999f };
++            levels[(size_t) i] = { { now, gainToDb (gain) }, gain > 0.999f };
+         }
+     }
+ 
+-    numActiveChannels = resultNumChans;
++    numActiveChannels.store (resultNumChans, std::memory_order_relaxed);
+ 
+-    for (auto c : clients)
+-        c->updateAllChannels (channelLevels.data(), resultNumChans);
++    const uint64_t seq = audioWriteSeq.load (std::memory_order_relaxed);
++    auto& slot = audioRing[static_cast<size_t> (seq & (kAudioRingSize - 1))];
++    slot.seq.store (seq * 2 + 1, std::memory_order_release);
++    slot.time = now;
++    slot.numChannels = resultNumChans;
++
++    for (int i = 0; i < resultNumChans; ++i)
++    {
++        slot.dB[(size_t) i] = levels[(size_t) i].level.dB;
++        slot.overloaded[(size_t) i] = levels[(size_t) i].overloaded;
++    }
++
++    slot.seq.store (seq * 2 + 2, std::memory_order_release);
++    audioWriteSeq.store (seq + 1, std::memory_order_release);
+ }
+ 
+ void LevelMeasurer::processMidi (MidiMessageArray& midiBuffer, const float*)
+ {
+-    const std::scoped_lock sl (clientsMutex);
+-
+-    if (clients.isEmpty() || ! showMidi)
++    if (numClients.load (std::memory_order_relaxed) <= 0 || ! showMidiAtomic.load (std::memory_order_relaxed))
+         return;
+ 
+     float max = 0.0f;
+@@ -237,23 +366,27 @@ void LevelMeasurer::processMidi (MidiMessageArray& midiBuffer, const float*)
+         if (m.isNoteOn())
+             max = juce::jmax (max, m.getFloatVelocity());
+ 
+-    auto now = juce::Time::getApproximateMillisecondCounter();
+-
+-    for (auto c : clients)
+-        c->updateMidiLevel ({ now, gainToDb (max) });
++    const auto now = juce::Time::getApproximateMillisecondCounter();
++    const uint64_t seq = midiWriteSeq.load (std::memory_order_relaxed);
++    auto& slot = midiRing[static_cast<size_t> (seq & (kMidiRingSize - 1))];
++    slot.seq.store (seq * 2 + 1, std::memory_order_release);
++    slot.level = { now, gainToDb (max) };
++    slot.seq.store (seq * 2 + 2, std::memory_order_release);
++    midiWriteSeq.store (seq + 1, std::memory_order_release);
+ }
+ 
+ void LevelMeasurer::processMidiLevel (float level)
+ {
+-    const std::scoped_lock sl (clientsMutex);
+-
+-    if (clients.isEmpty() || ! showMidi)
++    if (numClients.load (std::memory_order_relaxed) <= 0 || ! showMidiAtomic.load (std::memory_order_relaxed))
+         return;
+ 
+-    auto now = juce::Time::getApproximateMillisecondCounter();
+-
+-    for (auto c : clients)
+-        c->updateMidiLevel ({ now, gainToDb (level) });
++    const auto now = juce::Time::getApproximateMillisecondCounter();
++    const uint64_t seq = midiWriteSeq.load (std::memory_order_relaxed);
++    auto& slot = midiRing[static_cast<size_t> (seq & (kMidiRingSize - 1))];
++    slot.seq.store (seq * 2 + 1, std::memory_order_release);
++    slot.level = { now, gainToDb (level) };
++    slot.seq.store (seq * 2 + 2, std::memory_order_release);
++    midiWriteSeq.store (seq + 1, std::memory_order_release);
+ }
+ 
+ void LevelMeasurer::clearOverload()
+@@ -283,25 +416,39 @@ void LevelMeasurer::clear()
+ void LevelMeasurer::setMode (LevelMeasurer::Mode m)
+ {
+     clear();
+-    mode = m;
++    modeAtomic.store (static_cast<int> (m), std::memory_order_relaxed);
+ }
+ 
+ void LevelMeasurer::addClient (Client& c)
+ {
+     const std::scoped_lock sl (clientsMutex);
+     jassert (! clients.contains (&c));
++    {
++        const juce::SpinLock::ScopedLockType clientLock (c.mutex);
++        c.ensureNumChannels (kMaxRingChannels);
++        c.ownerMeasurer = this;
++        c.lastAudioSeq = audioWriteSeq.load (std::memory_order_acquire);
++        c.lastMidiSeq  = midiWriteSeq.load (std::memory_order_acquire);
++    }
+     clients.add (&c);
++    numClients.store (clients.size(), std::memory_order_release);
+ }
+ 
+ void LevelMeasurer::removeClient (Client& c)
+ {
+     const std::scoped_lock sl (clientsMutex);
++    {
++        const juce::SpinLock::ScopedLockType clientLock (c.mutex);
++        if (c.ownerMeasurer == this)
++            c.ownerMeasurer = nullptr;
++    }
+     clients.removeFirstMatchingValue (&c);
++    numClients.store (clients.size(), std::memory_order_release);
+ }
+ 
+ void LevelMeasurer::setShowMidi (bool show)
+ {
+-    showMidi = show;
++    showMidiAtomic.store (show, std::memory_order_relaxed);
+ }
+ 
+ //==============================================================================
+diff --git a/modules/tracktion_engine/playback/tracktion_LevelMeasurer.h b/modules/tracktion_engine/playback/tracktion_LevelMeasurer.h
+index 60e9eca..699fb15 100644
+--- a/modules/tracktion_engine/playback/tracktion_LevelMeasurer.h
++++ b/modules/tracktion_engine/playback/tracktion_LevelMeasurer.h
+@@ -46,11 +46,11 @@ public:
+     };
+ 
+     void setMode (Mode);
+-    Mode getMode() const noexcept                       { return mode; }
++    Mode getMode() const noexcept                       { return static_cast<Mode> (modeAtomic.load (std::memory_order_relaxed)); }
+ 
+     void setShowMidi (bool showMidi);
+ 
+-    int getNumActiveChannels() const noexcept           { return numActiveChannels; }
++    int getNumActiveChannels() const noexcept           { return numActiveChannels.load (std::memory_order_relaxed); }
+ 
+     //==============================================================================
+     /** Per-channel measurement result, used to batch updates in a single lock. */
+@@ -60,9 +60,14 @@ public:
+         bool overloaded = false;
+     };
+ 
++    static constexpr int kAudioRingSize = 128;
++    static constexpr int kMidiRingSize = 64;
++    static constexpr int kMaxRingChannels = 8;
++
+     struct Client
+     {
+         Client() = default;
++        ~Client();
+ 
+         int getNumChannelsUsed() const noexcept;
+         void reset() noexcept;
+@@ -84,16 +89,24 @@ public:
+         void updateAllChannels (const ChannelLevel* levels, int numChannels) noexcept;
+ 
+     private:
++        friend class LevelMeasurer;
++
+         void ensureNumChannels (int needed);
++        void drainAudioLocked() const noexcept;
++        void drainMidiLocked() const noexcept;
++
++        mutable std::vector<DbTimePair> audioLevels;
++        mutable std::vector<bool> overload;
++        mutable DbTimePair midiLevels;
++        mutable std::atomic<int> numChannelsUsed { 0 };
++        mutable bool clearOverload = true;
++        mutable bool clearPeak = true;
+ 
+-        std::vector<DbTimePair> audioLevels;
+-        std::vector<bool> overload;
+-        DbTimePair midiLevels;
+-        std::atomic<int> numChannelsUsed { 0 };
+-        bool clearOverload = true;
+-        bool clearPeak = true;
++        LevelMeasurer* ownerMeasurer = nullptr;
++        mutable uint64_t lastAudioSeq = 0;
++        mutable uint64_t lastMidiSeq = 0;
+ 
+-        juce::SpinLock mutex;
++        mutable juce::SpinLock mutex;
+     };
+ 
+     //==============================================================================
+@@ -101,15 +114,35 @@ public:
+     void removeClient (Client&);
+ 
+ private:
+-    Mode mode = peakMode;
++    struct AudioRingSlot
++    {
++        std::atomic<uint64_t> seq { 0 };
++        uint32_t time = 0;
++        int numChannels = 0;
++        std::array<float, kMaxRingChannels> dB {};
++        std::array<bool, kMaxRingChannels> overloaded {};
++    };
++
++    struct MidiRingSlot
++    {
++        std::atomic<uint64_t> seq { 0 };
++        DbTimePair level {};
++    };
++
++    std::atomic<int> modeAtomic { peakMode };
+     std::atomic<int> numActiveChannels { 1 };
+-    bool showMidi = false;
++    std::atomic<bool> showMidiAtomic { false };
++    std::atomic<int> numClients { 0 };
++
++    std::array<AudioRingSlot, kAudioRingSize> audioRing;
++    std::atomic<uint64_t> audioWriteSeq { 0 };
++
++    std::array<MidiRingSlot, kMidiRingSize> midiRing;
++    std::atomic<uint64_t> midiWriteSeq { 0 };
+ 
+     juce::Array<Client*> clients;
+     RealTimeSpinLock clientsMutex;
+ 
+-    choc::SmallVector<ChannelLevel, 32> channelLevels;
+-
+     JUCE_DECLARE_WEAK_REFERENCEABLE(LevelMeasurer)
+     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LevelMeasurer)
+ };

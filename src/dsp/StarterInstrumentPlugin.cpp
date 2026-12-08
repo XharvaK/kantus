@@ -4,7 +4,7 @@
 #include "engine/BankCache.h"
 #include "engine/Profiling.h"
 #include "dsp/SoundFontLoader.h"
-#include "tests/RtAllocationProbe.h"
+#include "dsp/DspOpCounters.h"
 
 #include <algorithm>
 #include <cctype>
@@ -4674,33 +4674,43 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                    ? std::min(numSamples, blockEvents[static_cast<std::size_t>(nextEventIdx)].sampleOffset)
                                    : numSamples;
 
-        bool anyVoiceActive = false;
+        std::array<int, kMaxVoices + kFadeVoices> activeVoiceIndices {};
+        int activeVoiceCount = 0;
         bool anyFreeVibratoVoice = false;
-        for (const auto& v : voices) {
+        bool anyTremoloVoice = false;
+        for (int vi = 0; vi < static_cast<int>(voices.size()); ++vi) {
+            const auto& v = voices[static_cast<std::size_t>(vi)];
             if (v.active) {
-                anyVoiceActive = true;
+                activeVoiceIndices[static_cast<std::size_t>(activeVoiceCount++)] = vi;
                 // These modes keep a small constant vibrato term, so their pitch
                 // moves even with the mod wheel at zero.
                 if (v.mode == VoiceMode::analogPad
                     || v.mode == VoiceMode::polySawPad
                     || v.mode == VoiceMode::ensembleStrings)
                     anyFreeVibratoVoice = true;
+                if (v.mode == VoiceMode::electricPiano
+                    || v.mode == VoiceMode::analogPad
+                    || v.mode == VoiceMode::wurliReed
+                    || v.mode == VoiceMode::drawbarOrgan)
+                    anyTremoloVoice = true;
             }
         }
 
-        if (!anyVoiceActive && tailSamplesLeft <= 0) {
+        if (activeVoiceCount == 0 && tailSamplesLeft <= 0) {
             // Buffer is already cleared to exact 0.0f: advance cursor with zero CPU work.
             goIdle();
+            masterFilterWasActive = false;
             cursor = segmentEnd;
             continue;
         }
 
-        bool voicesSounding = anyVoiceActive;
+        bool voicesSounding = activeVoiceCount > 0;
         for (int s = cursor; s < segmentEnd; ++s) {
             if (!voicesSounding && tailSamplesLeft <= 0) {
                 // The tail ran out inside this segment: go idle on this exact sample, before any state moves,
                 // just as a segment start would. The rest of the buffer stays at exact zero.
                 goIdle();
+                masterFilterWasActive = false;
                 break;
             }
 
@@ -4759,7 +4769,10 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 return static_cast<float>(std::sin(lfoPhase * kTwoPi));
             }();
             const float effectiveVibMod = modWheelSmoothed + (lfoTarget == 1 ? depthS * 0.85f : 0.0f);
-            const float tremoloLfo = static_cast<float>(std::sin(lfoPhase * kTwoPi * (lfoTarget == 2 ? 1.0 : 0.72)));
+            const bool tremoloNeeded = anyTremoloVoice || (lfoTarget == 2 && depthS != 0.0f);
+            const float tremoloLfo = tremoloNeeded
+                                         ? static_cast<float>(std::sin(lfoPhase * kTwoPi * (lfoTarget == 2 ? 1.0 : 0.72)))
+                                         : 0.0f;
             const float pitchBendRatio = (std::abs(pitchBendSmoothed) > 1.0e-5f)
                                              ? static_cast<float>(std::pow(2.0, static_cast<double>(pitchBendSmoothed) / 12.0))
                                              : 1.0f;
@@ -4768,11 +4781,10 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             float sumR = 0.0f;
             float envAccum = 0.0f;
             int envCount = 0;
-            bool stillSounding = false;
 
-            for (auto& v : voices) {
-                if (!v.active)
-                    continue;
+            for (int idx = 0; idx < activeVoiceCount;) {
+                const int vi = activeVoiceIndices[static_cast<std::size_t>(idx)];
+                auto& v = voices[static_cast<std::size_t>(vi)];
 
                 envAccum += v.envLevel;
                 ++envCount;
@@ -4791,8 +4803,17 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 } else {
                     renderVoiceSample(v, bank, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, sumL, sumR);
                 }
-                stillSounding = stillSounding || v.active;
+
+                if (!v.active) {
+                    for (int k = idx; k + 1 < activeVoiceCount; ++k)
+                        activeVoiceIndices[static_cast<std::size_t>(k)] = activeVoiceIndices[static_cast<std::size_t>(k + 1)];
+                    --activeVoiceCount;
+                } else {
+                    ++idx;
+                }
             }
+
+            const bool stillSounding = activeVoiceCount > 0;
 
             // The tail restarts on every sample a voice is left sounding, and counts down once none is.
             voicesSounding = stillSounding;
@@ -4810,14 +4831,11 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             }
 
             // Drive (dsp-spec 2): y = (1 + g^2)^(1/4) * tanh(g x) / g, with ADAA1 in double, then a 7 Hz DC
-            // blocker. As the drive falls to 0 the law reaches identity; zero drive itself is an exact bypass,
-            // and the stage crossfades in from it.
+            // blocker. When the gate is closed (0), skip ADAA1/DC arithmetic and track input directly.
             driveGateMix = stepToward(driveGateMix, driveWanted ? 1.0f : 0.0f, gateStep);
             const double dryInL = static_cast<double>(sumL);
             const double dryInR = static_cast<double>(sumR);
-            // The shaper runs all the time, so its histories follow the signal and a gate that opens later
-            // starts from true state. The gate only mixes the wet and dry signals.
-            {
+            if (driveGateMix > 0.0f) {
                 const double outScale = std::sqrt(std::sqrt(1.0 + driveG * driveG)) / driveG;
                 const double shapedL = adaaTanhAverage(driveG * drivePrevInL, driveG * dryInL) * outScale;
                 const double shapedR = adaaTanhAverage(driveG * drivePrevInR, driveG * dryInR) * outScale;
@@ -4825,38 +4843,48 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 driveDcInL = shapedL;
                 driveDcOutR = shapedR - driveDcInR + driveDcCoeff * driveDcOutR;
                 driveDcInR = shapedR;
-                if (driveGateMix > 0.0f) {
-                    const float wetL = static_cast<float>(driveDcOutL);
-                    const float wetR = static_cast<float>(driveDcOutR);
-                    sumL += (wetL - sumL) * driveGateMix;
-                    sumR += (wetR - sumR) * driveGateMix;
-                }
+                const float wetL = static_cast<float>(driveDcOutL);
+                const float wetR = static_cast<float>(driveDcOutR);
+                sumL += (wetL - sumL) * driveGateMix;
+                sumR += (wetR - sumR) * driveGateMix;
+            } else {
+                driveDcInL = dryInL;
+                driveDcInR = dryInR;
+                driveDcOutL = dryInL;
+                driveDcOutR = dryInR;
             }
             drivePrevInL = dryInL;
             drivePrevInR = dryInR;
 
-            // Master filter (dsp-spec 3). It always tracks its input, and its output crossfades in over 10 ms.
+            // Master filter (dsp-spec 3). Skip processing while the gate is 0.
             const float cc74Gate = std::abs(cc74Smoothed) > 0.005f ? 1.0f : 0.0f;
             filterGateMix = stepToward(filterGateMix, (filterBlockWanted || cc74Gate > 0.0f) ? 1.0f : 0.0f, gateStep);
-            const float avgEnv = envCount > 0 ? (envAccum / static_cast<float>(envCount)) : 0.0f;
-            const float lfoOct = (lfoTarget == 0) ? (lfoSin * depthS * 2.5f) : 0.0f;
-            const float envOct = avgEnv * filterEnvAmt * 3.0f;
-            const float ccOct = cc74Smoothed;
-            // With no modulation the pow is the identity, so a static cutoff costs
-            // no transcendental call (plan 22 item 2H-B10).
-            float dynCut = std::clamp(cutoffS, 20.0f, 20000.0f);
-            if (std::abs(lfoOct) + std::abs(envOct) + std::abs(ccOct) > 1.0e-6f) {
-                tests::countPowCall();
-                dynCut = std::clamp(cutoffS * std::pow(2.0f, lfoOct + envOct + ccOct), 20.0f, 20000.0f);
+            if (filterGateMix > 0.0f) {
+                masterFilterWasActive = true;
+                const float avgEnv = envCount > 0 ? (envAccum / static_cast<float>(envCount)) : 0.0f;
+                const float lfoOct = (lfoTarget == 0) ? (lfoSin * depthS * 2.5f) : 0.0f;
+                const float envOct = avgEnv * filterEnvAmt * 3.0f;
+                const float ccOct = cc74Smoothed;
+                // With no modulation the pow is the identity, so a static cutoff costs
+                // no transcendental call (plan 22 item 2H-B10).
+                float dynCut = std::clamp(cutoffS, 20.0f, 20000.0f);
+                if (std::abs(lfoOct) + std::abs(envOct) + std::abs(ccOct) > 1.0e-6f) {
+                    tests::countPowCall();
+                    dynCut = std::clamp(cutoffS * std::pow(2.0f, lfoOct + envOct + ccOct), 20.0f, 20000.0f);
+                }
+                float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+                float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+                masterFilterL.process(sumL, dynCut, filterQ, srF, lpL, bpL, hpL);
+                masterFilterR.process(sumR, dynCut, filterQ, srF, lpR, bpR, hpR);
+                const float filteredL = (filterType == 1) ? bpL : ((filterType == 2) ? hpL : lpL);
+                const float filteredR = (filterType == 1) ? bpR : ((filterType == 2) ? hpR : lpR);
+                sumL += (filteredL - sumL) * filterGateMix;
+                sumR += (filteredR - sumR) * filterGateMix;
+            } else if (masterFilterWasActive) {
+                masterFilterL.reset();
+                masterFilterR.reset();
+                masterFilterWasActive = false;
             }
-            float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
-            float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-            masterFilterL.process(sumL, dynCut, filterQ, srF, lpL, bpL, hpL);
-            masterFilterR.process(sumR, dynCut, filterQ, srF, lpR, bpR, hpR);
-            const float filteredL = (filterType == 1) ? bpL : ((filterType == 2) ? hpL : lpL);
-            const float filteredR = (filterType == 1) ? bpR : ((filterType == 2) ? hpR : lpR);
-            sumL += (filteredL - sumL) * filterGateMix;
-            sumR += (filteredR - sumR) * filterGateMix;
 
             // Stereo width (dsp-spec 3). It always runs; at width 1 it passes the signal through.
             {

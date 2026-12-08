@@ -51,6 +51,7 @@ void UtilityTunerPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
     activeSampleRate.store(audioSampleRate, std::memory_order_relaxed);
+    smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.005 * audioSampleRate)));
     reset();
 }
 
@@ -88,24 +89,24 @@ void UtilityTunerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float targetGain = juce::Decibels::decibelsToGain(targetGainDb) * targetSign;
     const float targetWidth = width.load(std::memory_order_relaxed);
     const bool sumToMono = monoSum.load(std::memory_order_relaxed);
-
-    // ~5 ms one-pole parameter smoothing to prevent zipper noise.
-    const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.005 * audioSampleRate)));
+    const bool capturePitch = tunerReaders.load(std::memory_order_relaxed) > 0;
 
     float* ch0 = buffer.getWritePointer(0, startSample);
     float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
-    std::uint32_t writePos = pitchWritePos.load(std::memory_order_relaxed);
+    std::uint32_t writePos = capturePitch ? pitchWritePos.load(std::memory_order_relaxed) : 0u;
     constexpr std::uint32_t kMask = static_cast<std::uint32_t>(kPitchBufferSize - 1);
 
     for (int i = 0; i < numSamples; ++i) {
         float l = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
         float r = ch1 != nullptr ? (std::isfinite(ch1[i]) ? ch1[i] : 0.0f) : l;
 
-        // Capture pre-gain sanitized mono signal for lock-free pitch tracker.
+        // Capture pre-gain sanitized mono signal for lock-free pitch tracker only while a view is open.
         const float monoIn = ch1 != nullptr ? 0.5f * (l + r) : l;
-        pitchRing[static_cast<size_t>(writePos & kMask)].store(monoIn, std::memory_order_relaxed);
-        ++writePos;
+        if (capturePitch) {
+            pitchRing[static_cast<size_t>(writePos & kMask)].store(monoIn, std::memory_order_relaxed);
+            ++writePos;
+        }
 
         smoothedGainLinear += smoothAlpha * (targetGain - smoothedGainLinear);
         smoothedWidth += smoothAlpha * (targetWidth - smoothedWidth);
@@ -130,7 +131,8 @@ void UtilityTunerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         }
     }
 
-    pitchWritePos.store(writePos, std::memory_order_release);
+    if (capturePitch)
+        pitchWritePos.store(writePos, std::memory_order_release);
 }
 
 void UtilityTunerPlugin::setGainDb(float db)

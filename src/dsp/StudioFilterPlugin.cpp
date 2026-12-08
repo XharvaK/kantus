@@ -2,7 +2,7 @@
 #include "dsp/PluginParameterDetach.h"
 
 #include "engine/Profiling.h"
-#include "tests/RtAllocationProbe.h"
+#include "dsp/DspOpCounters.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>

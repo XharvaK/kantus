@@ -13,10 +13,13 @@
 #include "engine/CapabilityExporter.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/GrooveLibrary.h"
+#include "engine/ListeningPack.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MelodyneSupport.h"
+#include "engine/PlayerMetricsReport.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#if KANTUS_BUILD_TESTS
 #include "tests/TempoSelfTests.h"
 #include "tests/SessionSafetySelfTests.h"
 #include "tests/CommandWiringSelfTests.h"
@@ -32,10 +35,8 @@
 #include "tests/M2SelfTests.h"
 #include "tests/PlayerMetricsSelfTests.h"
 #include "tests/ListeningPackSelfTests.h"
-#include "engine/ListeningPack.h"
 #include "tests/PlayerBeatMapSelfTests.h"
 #include "tests/MidiExportSelfTests.h"
-#include "engine/PlayerMetricsReport.h"
 #include "tests/DrummerSelfTests.h"
 #include "tests/EssentialsSelfTests.h"
 #include "tests/LibrarySelfTests.h"
@@ -79,7 +80,9 @@
 #include "tests/DspContractSelfTests.h"
 #include "tests/GoldenTripwireSelfTests.h"
 #include "tests/PatchRulesSelfTests.h"
+#endif
 #include "engine/AudioToMidiBenchmark.h"
+#if KANTUS_BUILD_TESTS
 #include "tests/AuditBatchFSelfTests.h"
 #include "tests/AuditLowSelfTests.h"
 #include "tests/DmdSpikeSelfTests.h"
@@ -113,9 +116,11 @@
 #include "tests/UxAuditCraftArrangeSelfTests.h"
 #include "tests/UxAuditCraftMainSelfTests.h"
 #include "tests/UxAuditCraftStripsSelfTests.h"
+#endif
 #include "ui/AppearanceSettings.h"
 #include "ui/WindowChrome.h"
 #include "ui/craft/CraftCheck.h"
+#if KANTUS_BUILD_TESTS
 #include "tests/SoundFontSelfTests.h"
 #include "tests/InstrumentSoundSelfTests.h"
 #include "tests/BassGeneratorSelfTests.h"
@@ -127,6 +132,7 @@
 #include "tests/PlayerCommandSelfTests.h"
 #include "tests/SessionPlayerEditorSelfTests.h"
 #include "tests/AudioToMidiSelfTests.h"
+#endif
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -184,6 +190,7 @@ void writeConsoleLine(const juce::String& text)
 #endif
 }
 
+#if KANTUS_BUILD_TESTS
 bool writeTestSineWav(const juce::File& file, float freqHz, double durationSec = 1.0)
 {
     constexpr double kSampleRate = 48000.0;
@@ -238,6 +245,7 @@ bool isBufferExactSilence(const juce::AudioBuffer<float>& buf) noexcept
     }
     return true;
 }
+#endif
 
 int runFlexProbe()
 {
@@ -864,6 +872,7 @@ int runEvaluateCommand(const juce::StringArray& args)
     return 0;
 }
 
+#if KANTUS_BUILD_TESTS
 int runHeadlessSelfTest(const juce::StringArray& args)
 {
     writeConsoleLine("Kantus Headless Self-Test Suite (Silent / No Live Audio Opened)");
@@ -1420,6 +1429,13 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
     return (failed == 0) ? 0 : 1;
 }
+#else
+int runHeadlessSelfTest(const juce::StringArray&)
+{
+    writeConsoleLine("Self-tests are built in KantusTests.exe (configure with -DKANTUS_BUILD_TESTS=ON or scripts/build.ps1 -Dev / -Tests).");
+    return 2;
+}
+#endif
 
 } // namespace
 

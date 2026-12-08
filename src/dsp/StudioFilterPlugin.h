@@ -44,6 +44,7 @@ public:
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool noTail() override { return true; }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;

@@ -50,6 +50,7 @@ public:
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool noTail() override { return true; }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -131,6 +132,12 @@ private:
     double smoothMix = 1.0;
     double gateLevel = 0.0;
     double enableLevel = 1.0;
+
+    // Cached tone/low-cut filter coefficients to skip exp/exp2 while settled.
+    double cachedToneOct = -1.0;
+    double cachedLpAlpha = 0.0;
+    double cachedLowCutOct = -1.0;
+    double cachedHpAlpha = 0.0;
 
     // Audio-thread filter and shaper state, per channel.
     std::array<double, 2> hpState {};

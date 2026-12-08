@@ -53,6 +53,7 @@ public:
     }
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool shouldSanitiseOutput() const noexcept override { return false; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -143,6 +144,7 @@ private:
         double targetFreqOct = 0.0;
         double targetGainDb = 0.0;
         double targetQ = 1.0;
+        float lastInputFreqHz = -1.0f;
         bool dirty = true;
 
         void setTargets(const Band& target) noexcept;
