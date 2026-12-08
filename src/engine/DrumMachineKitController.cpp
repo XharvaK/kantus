@@ -137,7 +137,7 @@ te::FolderTrack* DrumMachineKitController::createKit(te::Edit& edit, const juce:
         track->state.setProperty(kPadPieceProp, static_cast<int>(pad.piece), &um);
 
         // The pad listens to the conductor's MIDI in real time, live and offline. The filter
-        // keeps this pad's note (and turns a sibling's choke note into All Sound Off), then
+        // keeps this pad's note (and turns a sibling's choke note into a CC 119 = 127 choke), then
         // the sampler plays it at the pad's root note in one-shot mode.
         const auto filterState = te::createValueTree(te::IDs::PLUGIN, te::IDs::type,
                                                     KitPadFilterPlugin::xmlTypeName);

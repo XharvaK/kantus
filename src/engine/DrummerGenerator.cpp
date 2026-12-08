@@ -6,6 +6,7 @@
 #include "engine/ExemplaLibrary.h"
 #include "engine/GrooveStats.h"
 #include "engine/PhaseWarp.h"
+#include "engine/StrongBeats.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1132,6 +1133,14 @@ int kickVelocityAt (const StyleProfile& style, const DrummerRequest& request, do
 // Skeleton.
 // ---------------------------------------------------------------------------
 
+/** K1.5: one followed onset that may carry a kick in this bar, in groove beats of the bar. */
+struct FollowedKick
+{
+    double position = 0.0;
+    float weight = 0.0f;
+    strongbeats::KickSlot slot = strongbeats::KickSlot::none;
+};
+
 void appendSkeleton (std::vector<RawHit>& hits,
                      const DrummerRequest& request,
                      const StyleProfile& style,
@@ -1226,6 +1235,36 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 kicks.push_back (std::floor (barLength * 0.5));
         }
 
+        // Snare backbeat. Compound 6/8 and 12/8 place snare on dotted-quarter backbeats; 3/4 avoids beat 1 collision.
+        // Read before Follow, so a followed kick never sits in a snare's window.
+        std::vector<double> backbeats = style.snare;
+
+        if (compoundSixEight)
+        {
+            backbeats = { 1.5 };
+        }
+        else if (compoundTwelveEight)
+        {
+            backbeats = { 1.5, 4.5 };
+        }
+        else if (threeFour)
+        {
+            backbeats = { 1.0 };
+        }
+        else if (! fourFour)
+        {
+            backbeats.clear();
+
+            if (barLength >= 3.0)
+                backbeats.push_back (1.0);
+
+            if (barLength >= 2.0)
+                backbeats.push_back (barLength - 1.0);
+        }
+
+        std::vector<double> snareSpots = backbeats;
+        snareSpots.insert (snareSpots.end(), style.snareComp.begin(), style.snareComp.end());
+
         // Follow Track alignment: continuous blend between style kicks and followed onsets,
         // plus chord-stab cymbal/snare accents driven by followStrength.
         const double followStr = clamp01 (request.followStrength);
@@ -1233,22 +1272,32 @@ void appendSkeleton (std::vector<RawHit>& hits,
         {
             const auto followStream = players::stream (request.seed, players::tag ("drum.follow"));
             const double invScale = 1.0 / juce::jmax (0.25, scale);
-            std::vector<std::pair<double, float>> followed;
+            // K1.5: the same rule as the groove engine (strongbeats::followKickSlot). A followed
+            // onset may carry a kick only on a strong beat or a push, or on a bass sixteenth at
+            // Lock 0.75 and up, clear of the backbeat and of a snare's window.
+            const auto meter = strongbeats::barOf (context, bar, barLength);
+            const bool bassRole = context.followRole == FollowRole::bass;
+            const auto nearSnare = [&snareSpots] (double position)
+            {
+                for (const double spot : snareSpots)
+                    if (std::abs (position - spot) <= strongbeats::kSnareWindowBeats + kEpsilon)
+                        return true;
+
+                return false;
+            };
+            std::vector<FollowedKick> followed;
 
             for (const auto& onset : context.followRhythm)
             {
-                if (onset.kick <= 0.3f)
-                    continue;
-
                 const double rel = (onset.gridBeat - barStart * scale) * invScale;
                 if (rel < -0.125 || rel >= barLength - 0.125)
                     continue;
                 const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 4.0) / 4.0;
-                const bool onBackbeat = sameGrid (q, 1.0) || sameGrid (q, 3.0);
-                if (onBackbeat && request.complexity < 0.75)
+                const auto slot = strongbeats::followKickSlot (q, onset.kick, followStr, meter, bassRole, nearSnare (q));
+                if (slot == strongbeats::KickSlot::none)
                     continue;
-                if (std::none_of (followed.begin(), followed.end(), [q] (const auto& p) { return sameGrid (p.first, q); }))
-                    followed.emplace_back (q, onset.kick);
+                if (std::none_of (followed.begin(), followed.end(), [q] (const FollowedKick& f) { return sameGrid (f.position, q); }))
+                    followed.push_back ({ q, onset.kick, slot });
                 if (followed.size() >= 5)
                     break;
             }
@@ -1264,11 +1313,11 @@ void appendSkeleton (std::vector<RawHit>& hits,
                             continue;
                         for (const auto& f : followed)
                         {
-                            if (std::abs (k - f.first) <= 0.25 + kEpsilon)
+                            if (std::abs (k - f.position) <= 0.25 + kEpsilon)
                             {
                                 const auto slot = static_cast<std::uint32_t> (slotTickOf (k));
                                 if (players::unit (followStream, drawBar, slot, players::tag ("snap")) < followStr)
-                                    k = f.first;
+                                    k = f.position;
                                 break;
                             }
                         }
@@ -1278,11 +1327,16 @@ void appendSkeleton (std::vector<RawHit>& hits,
                     {
                         if (kicks.size() >= 5)
                             break;
-                        if (containsPosition (kicks, f.first) || f.second < 0.5f)
+                        if (containsPosition (kicks, f.position))
                             continue;
-                        const auto slot = static_cast<std::uint32_t> (slotTickOf (f.first));
-                        if (players::unit (followStream, drawBar, slot, players::tag ("add")) < followStr * static_cast<double> (f.second))
-                            kicks.push_back (f.first);
+                        // K1.5: a strong beat or push keeps the blend weight of its kick; a bass
+                        // sixteenth is added with the Lock itself, since its gate already passed.
+                        const double chance = f.slot == strongbeats::KickSlot::strongOrPush
+                                                  ? followStr * static_cast<double> (f.weight)
+                                                  : followStr;
+                        const auto slot = static_cast<std::uint32_t> (slotTickOf (f.position));
+                        if (players::unit (followStream, drawBar, slot, players::tag ("add")) < chance)
+                            kicks.push_back (f.position);
                     }
                 }
 
@@ -1302,7 +1356,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
             {
                 for (const auto& onset : context.followRhythm)
                 {
-                    if (onset.cymbal < 0.55f && !(onset.kick >= 0.8f && onset.snare >= 0.7f))
+                    // K1.5: only a followed cymbal stabs. A followed onset is never both a kick and a snare, so the old
+                    // kick-and-snare test could not fire and is gone.
+                    if (onset.cymbal < 0.55f)
                         continue;
 
                     const double rel = (onset.gridBeat - barStart * scale) * invScale;
@@ -1354,32 +1410,6 @@ void appendSkeleton (std::vector<RawHit>& hits,
             if (lift < 0.35 + 0.5 * pickupComplexity)
                 add (DrumPiece::kick, kKickPitch, barStart + barLength - 0.25, 0.2,
                      kickVelocityAt (style, request, barLength - 0.25), "normal", true);
-        }
-
-        // Snare backbeat. Compound 6/8 and 12/8 place snare on dotted-quarter backbeats; 3/4 avoids beat 1 collision.
-        std::vector<double> backbeats = style.snare;
-
-        if (compoundSixEight)
-        {
-            backbeats = { 1.5 };
-        }
-        else if (compoundTwelveEight)
-        {
-            backbeats = { 1.5, 4.5 };
-        }
-        else if (threeFour)
-        {
-            backbeats = { 1.0 };
-        }
-        else if (! fourFour)
-        {
-            backbeats.clear();
-
-            if (barLength >= 3.0)
-                backbeats.push_back (1.0);
-
-            if (barLength >= 2.0)
-                backbeats.push_back (barLength - 1.0);
         }
 
         for (double position : backbeats)
@@ -1639,23 +1669,41 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
                                                   request.hatOpenness > 0.55 ? (request.hatOpenness - 0.5) * 0.90 : 0.0);
 
         // Odd-meter follow-rhythm kicks: align kicks with followed track onsets in output beats.
+        // K1.5: the group starts already carry a kick, so an extra kick is a followed push (or a bass
+        // sixteenth at Lock 0.75 and up) under the same rule as the regular meters.
         std::vector<double> extraFollowKicks;
         if (! context.followRhythm.empty() && request.followStrength > 0.0)
         {
             const double invScale = 1.0 / juce::jmax (0.25, scale);
+            const double lock = juce::jlimit (0.0, 1.0, request.followStrength);
             const auto followStream = players::stream (request.seed, players::tag ("drum.oddFollow"));
+            const auto meter = strongbeats::barOf (context, bar, barLength);
+            const bool bassRole = context.followRole == FollowRole::bass;
             for (const auto& onset : context.followRhythm)
             {
-                if (onset.kick <= 0.3f)
-                    continue;
                 const double rel = (onset.gridBeat - barStart * scale) * invScale;
-                if (rel < -0.1 || rel >= barLength - 0.1)
+                if (rel < -0.125 || rel >= barLength - 0.125)
                     continue;
-                const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 2.0) / 2.0;
+                // Neon 67 B: sixteenths, as the regular meters quantise (the eighth grid here lost every
+                // sixteenth push and bass sixteenth).
+                const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 4.0) / 4.0;
+                const bool nearSnare = std::abs (q - backbeat) <= strongbeats::kSnareWindowBeats + kEpsilon;
+                // In an odd meter a push can fall a sixteenth before the backbeat group's snare, which no
+                // 4/4 push can reach; a Follow kick never lands in the snare's window.
+                if (nearSnare)
+                    continue;
+                const auto kickSlot = strongbeats::followKickSlot (q, onset.kick, lock, meter, bassRole, nearSnare);
+                if (kickSlot == strongbeats::KickSlot::none)
+                    continue;
                 if (! containsPosition (starts, q) && ! containsPosition (extraFollowKicks, q))
                 {
+                    // A strong beat or push keeps the blend weight of its kick, as in the regular meters; a
+                    // bass sixteenth is added with the Lock itself, since its gate already passed.
+                    const double chance = kickSlot == strongbeats::KickSlot::strongOrPush
+                                              ? request.followStrength * static_cast<double> (onset.kick)
+                                              : request.followStrength;
                     const auto slot = static_cast<std::uint32_t> (slotTickOf (q));
-                    if (players::unit (followStream, drawBar, slot, players::tag ("oddKick")) < request.followStrength)
+                    if (players::unit (followStream, drawBar, slot, players::tag ("oddKick")) < chance)
                         extraFollowKicks.push_back (q);
                 }
             }

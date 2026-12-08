@@ -152,6 +152,7 @@ private:
     int gateHoldCounter = 0;
 
     float compGrDb = 0.0f;
+    float compHoldGrDb = 0.0f; // the held peak reduction, before the attack smoothing
     float limiterEnv = 0.0f;
 
     /** Test-only: see setLegacyMeteringPathForTest. Read once per block. */

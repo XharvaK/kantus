@@ -10,6 +10,15 @@ namespace kantus {
 
 namespace {
 
+/** The choke and steal fade curve (dsp-spec 4): fadeGain falls linearly from 1 to 0, and the output follows
+    smoothstep t^2 (3 - 2t), whose slope is zero at both ends, so the fade has no slope corner to click. T5
+    reads a full-scale tone choked this way at -71.7 dBFS through its 2 kHz high-pass (2026-12-08). */
+inline float chokeFadeCurve(float fadeGain) noexcept
+{
+    const float t = std::clamp(fadeGain, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 const juce::Identifier kSamplePathProp { "samplePath" };
 const juce::Identifier kSlicesProp { "slices" };
 const juce::Identifier kSampleMissingProp { "sampleMissing" };
@@ -24,6 +33,9 @@ const juce::Identifier kSliceCountProp { "sliceCount" };
 const juce::Identifier kPlayModeProp { "playMode" };
 
 constexpr int kMaxEventsPerBlock = 256;
+
+/** Steal and choke fades (dsp-spec 4): 5 ms, on the smoothstep curve. */
+constexpr double kChokeFadeSec = 0.005;
 
 float releaseCoefficient(double releaseMs, double sampleRate) noexcept
 {
@@ -921,11 +933,64 @@ int QuickSamplerPlugin::allocateVoiceIndex() noexcept
     return oldestIndex;
 }
 
+void QuickSamplerPlugin::fadeOutVoiceAudioThread(Voice& voice) noexcept
+{
+    if (voice.fading)
+        return;
+
+    voice.fading = true;
+    voice.fadeGain = 1.0f;
+    voice.fadeStep = static_cast<float>(1.0 / std::max(1.0, kChokeFadeSec * currentSampleRate));
+    voice.sustainedByPedal = false;
+}
+
+void QuickSamplerPlugin::fadeOutAllVoicesAudioThread() noexcept
+{
+    for (auto& voice : voices)
+        if (voice.active)
+            fadeOutVoiceAudioThread(voice);
+}
+
+int QuickSamplerPlugin::claimFadeSlotAudioThread() noexcept
+{
+    // An inactive spare first. When every spare is still fading, the one nearest silence is cut.
+    int quietest = kMaxVoices;
+    float lowestGain = 2.0f;
+    for (int i = kMaxVoices; i < kMaxVoices + kFadeVoices; ++i) {
+        const auto& spare = voices[static_cast<std::size_t>(i)];
+        if (!spare.active)
+            return i;
+        if (spare.fadeGain < lowestGain) {
+            lowestGain = spare.fadeGain;
+            quietest = i;
+        }
+    }
+    return quietest;
+}
+
+int QuickSamplerPlugin::claimVoiceSlotAudioThread() noexcept
+{
+    const int index = allocateVoiceIndex();
+    auto& victim = voices[static_cast<std::size_t>(index)];
+    if (victim.active) {
+        // The stolen voice is not cut: its copy fades out in a spare slot over 5 ms while the new note
+        // takes its slot (dsp-spec 4). Spares are not counted, so only the victim leaves the count here.
+        auto& spare = voices[static_cast<std::size_t>(claimFadeSlotAudioThread())];
+        spare = victim;
+        spare.spare = true;
+        fadeOutVoiceAudioThread(spare);
+        liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
+    }
+    victim = Voice {};
+    return index;
+}
+
 void QuickSamplerPlugin::deactivateVoice(Voice& voice) noexcept
 {
     if (voice.active) {
         voice.active = false;
-        liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
+        if (!voice.spare)
+            liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
     }
 }
 
@@ -968,9 +1033,8 @@ void QuickSamplerPlugin::startVoiceAudioThread(int midiNote,
     if (playEnd - playStart < 2)
         return;
 
-    const int index = allocateVoiceIndex();
+    const int index = claimVoiceSlotAudioThread();
     auto& voice = voices[static_cast<std::size_t>(index)];
-    const bool wasActive = voice.active;
 
     voice = Voice {};
     voice.active = true;
@@ -991,8 +1055,7 @@ void QuickSamplerPlugin::startVoiceAudioThread(int midiNote,
         voice.pitchRatio = juce::jlimit(1.0 / 64.0, 64.0, std::pow(2.0, semitones / 12.0));
     }
 
-    if (!wasActive)
-        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+    liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
 
     if (playMode == static_cast<int>(PlayMode::classic) && loopMode != static_cast<int>(LoopMode::off)) {
         const int loopStart = juce::jlimit(playStart, playEnd - 2, loopStartParameter);
@@ -1010,7 +1073,8 @@ void QuickSamplerPlugin::startVoiceAudioThread(int midiNote,
 void QuickSamplerPlugin::stopNoteAudioThread(int midiNote) noexcept
 {
     for (auto& voice : voices) {
-        if (!voice.active || voice.midiNote != midiNote || voice.ignoresNoteOff)
+        // A voice already fading out has no note to release.
+        if (!voice.active || voice.fading || voice.midiNote != midiNote || voice.ignoresNoteOff)
             continue;
 
         if (sustainPedalDown)
@@ -1064,6 +1128,9 @@ void QuickSamplerPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& m
             }
 
             sustainPedalDown = down;
+        } else if (controller == kChokeController && value == 127) {
+            // Kantus choke (dsp-spec 4): the sibling pad's choke fades this pad's sounding voices out over 5 ms.
+            fadeOutAllVoicesAudioThread();
         } else if (controller == 120) {
             chokeAllVoicesAudioThread();
         } else if (controller == 123) {
@@ -1126,7 +1193,7 @@ void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
 
     fade = juce::jlimit(0.0f, 1.0f, fade);
 
-    const float amplitude = voice.envLevel * voice.velocity * gainLinear * fade;
+    const float amplitude = voice.envLevel * voice.velocity * gainLinear * fade * chokeFadeCurve(voice.fadeGain);
     if (std::isfinite(amplitude)) {
         *outL += leftSample * amplitude;
         *outR += rightSample * amplitude;
@@ -1163,6 +1230,12 @@ void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
     }
 
     voice.samplePos = next;
+
+    if (voice.fading) {
+        voice.fadeGain -= voice.fadeStep;
+        if (voice.fadeGain <= 0.0f)
+            deactivateVoice(voice);
+    }
 }
 
 void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
@@ -1338,8 +1411,9 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                       &sumL,
                                       &sumR);
 
-            const float finalL = std::isfinite(sumL) ? std::tanh(sumL * 0.95f) : 0.0f;
-            const float finalR = std::isfinite(sumR) ? std::tanh(sumR * 0.95f) : 0.0f;
+            // No output soft clipper (dsp-spec 2): the master limiter is the only safety stage.
+            const float finalL = std::isfinite(sumL) ? sumL : 0.0f;
+            const float finalR = std::isfinite(sumR) ? sumR : 0.0f;
 
             if (outR != nullptr) {
                 outL[sample] = finalL;

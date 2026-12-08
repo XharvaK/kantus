@@ -827,7 +827,9 @@ void testKitPadFilter(AudioSession& session, const CheckFn& check)
         bool kept = false;
 
         for (int i = 0; i < chokeMidi.size(); ++i) {
-            if (chokeMidi[i].isAllSoundOff() && std::abs(chokeMidi[i].getTimeStamp() - 0.25) < 1.0e-9)
+            // A sibling's choke is CC 119 = 127, which the sampler fades over 5 ms (dsp-spec 4).
+            if (chokeMidi[i].isControllerOfType(119) && chokeMidi[i].getControllerValue() == 127
+                && std::abs(chokeMidi[i].getTimeStamp() - 0.25) < 1.0e-9)
                 choked = true;
             if (chokeMidi[i].isNoteOn() && chokeMidi[i].getNoteNumber() == 46)
                 kept = true;

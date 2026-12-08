@@ -9,6 +9,10 @@ namespace {
 const juce::Identifier kPadNoteId("padNote");
 const juce::Identifier kChokeNotesId("chokeNotes");
 
+/** Kantus choke controller (the MIDI spec leaves 119 undefined). Keep in step with
+    StarterInstrumentPlugin::kChokeController and QuickSamplerPlugin::kChokeController. */
+constexpr int kKitChokeController = 119;
+
 void setMaskBit(std::array<std::atomic<std::uint32_t>, 4>& mask, int note, bool value)
 {
     if (note < 0 || note > 127)
@@ -116,8 +120,8 @@ void KitPadFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int wantedNote = padNote.load(std::memory_order_acquire);
     auto& midi = *fc.bufferForMidiMessages;
 
-    // One pass, in place: a sibling pad's choke note-on becomes All Sound Off at the same
-    // sample position; every note that is not this pad's note is dropped. No allocation.
+    // One pass, in place: a sibling pad's choke note-on becomes a Kantus choke at the same sample position;
+    // every note that is not this pad's note is dropped. No allocation.
     for (int i = midi.size(); --i >= 0;)
     {
         const auto& message = midi[static_cast<std::size_t>(i)];
@@ -125,10 +129,12 @@ void KitPadFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         if (message.isNoteOn() && note != wantedNote && maskHas(chokeMask, note))
         {
-            juce::MidiMessage allSoundOff = juce::MidiMessage::allSoundOff(message.getChannel());
-            allSoundOff.setTimeStamp(message.getTimeStamp());
+            // The choke is CC 119 = 127, which fades this pad's sounding voices over 5 ms. All Sound Off would
+            // cut them and click. QuickSamplerPlugin and StarterInstrumentPlugin answer it (dsp-spec 4).
+            juce::MidiMessage choke = juce::MidiMessage::controllerEvent(message.getChannel(), kKitChokeController, 127);
+            choke.setTimeStamp(message.getTimeStamp());
             midi[static_cast<std::size_t>(i)] =
-                te::MidiMessageWithSource(allSoundOff, message.mpeSourceID);
+                te::MidiMessageWithSource(choke, message.mpeSourceID);
             continue;
         }
 

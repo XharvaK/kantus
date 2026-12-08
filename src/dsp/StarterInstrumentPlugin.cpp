@@ -68,7 +68,8 @@ float renderLayerBOsc(double phase, double inc, int mode, float noiseSample) noe
 
 constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kPiFloat = 3.14159265358979323846f;
-constexpr int kMaxEventsPerBlock = 256;
+/** Steal, choke and All-Choke fades (dsp-spec 4): 5 ms, on the smoothstep curve. */
+constexpr double kChokeFadeSec = 0.005;
 constexpr int kMaxSfzSampleFrames = 48000 * 24;
 
 /** Counts every real bank decode, so the cache tests can prove a reload was skipped. */
@@ -173,6 +174,39 @@ float polyBlep(double t, double dt) noexcept
     return 0.0f;
 }
 
+/** Gain of an additive partial at freqHz: full below 0.40 fs, zero from 0.45 fs (dsp-spec 2), so a partial
+    fades out before it can alias. */
+float partialFadeGain(double freqHz, double sampleRate) noexcept
+{
+    return static_cast<float>(std::clamp((0.45 * sampleRate - freqHz) / (0.05 * sampleRate), 0.0, 1.0));
+}
+
+/** ln(cosh x) without overflow: |x| + log1p(exp(-2|x|)) - ln 2. Adapted from DSP for Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT */
+inline double lnCoshD(double x) noexcept
+{
+    const double ax = std::abs(x);
+    // Below |x| = 0.01 the two ln 2 terms cancel to about u^2/2 and lose their digits, which ADAA1 would
+    // divide by a tiny step (Neon 67 A). The Taylor series ln cosh x = x^2/2 - x^4/12 + x^6/45 is exact there.
+    if (ax < 1.0e-2) {
+        const double x2 = x * x;
+        return x2 * (0.5 - x2 * (1.0 / 12.0 - x2 / 45.0));
+    }
+    return ax + std::log1p(std::exp(-2.0 * ax)) - 0.693147180559945309417;
+}
+
+/** Average of tanh over [u0, u1], the first order antiderivative anti-aliasing (ADAA1) of tanh. Falls back
+    to tanh at the midpoint when the step is tiny, so the division never sees 0/0. Adapted from DSP for
+    Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT */
+inline double adaaTanhAverage(double u0, double u1) noexcept
+{
+    const double du = u1 - u0;
+    if (std::abs(du) < 1.0e-5) {
+        tests::countTanhCall();
+        return std::tanh(0.5 * (u0 + u1));
+    }
+    return (lnCoshD(u1) - lnCoshD(u0)) / du;
+}
+
 float computePanLeft(float pan) noexcept
 {
     const float clamped = std::clamp(pan, -1.0f, 1.0f);
@@ -249,6 +283,15 @@ bool isValidOpcodeChar(juce::juce_wchar ch) noexcept
 inline float velocityGain(float v, float veltrack) noexcept
 {
     return 1.0f - veltrack * (1.0f - v * v);
+}
+
+/** The choke and steal fade curve (dsp-spec 4): fadeGain falls linearly from 1 to 0, and the output follows
+    smoothstep t^2 (3 - 2t), whose slope is zero at both ends, so the fade has no slope corner to click. T5
+    reads a full-scale tone choked this way at -71.7 dBFS through its 2 kHz high-pass (2026-12-08). */
+inline float chokeFadeCurve(float fadeGain) noexcept
+{
+    const float t = std::clamp(fadeGain, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
 }
 
 /** SFZ *_curvecc shape of a controller value x in 0..1 (the default curves of the SFZ spec). */
@@ -331,6 +374,8 @@ struct SfzOpcodeScope {
     std::map<int, float> ampVeltrackOnCc;
     std::map<int, float> releaseOnCc;
     std::map<int, float> tuneOnCc;
+    /** `cutoff_onccN` / `cutoff_ccN`: cents per full CC. These no longer bypass the filter (dsp-spec 4). */
+    std::map<int, float> cutoffOnCc;
     // K2: the region moves its cutoff by CC, var, envelope, LFO or keytrack, which the player
     // cannot follow. Its filter is then bypassed: a static cutoff alone would be wrong (Black
     // And Blue sets cutoff=250 and opens it to about 9 kHz through var02_oncc90).
@@ -532,6 +577,10 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
     } else if (parseNumberedOpcode(keyLower, "tune_oncc", number)
                || parseNumberedOpcode(keyLower, "pitch_oncc", number)) {
         scope.tuneOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -9600.0f, 9600.0f);
+    } else if (parseNumberedOpcode(keyLower, "cutoff_oncc", number)
+               || parseNumberedOpcode(keyLower, "cutoff_cc", number)) {
+        // Plain cutoff CC modulation is applied at note on, so it does not bypass the region's filter.
+        scope.cutoffOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -9600.0f, 9600.0f);
     } else if ((keyLower.contains("cutoff") && keyLower != "cutoff") || keyLower.startsWith("fileg_")
                || keyLower == "fil_keytrack" || keyLower.startsWith("fil2_") || keyLower == "fil_random") {
         scope.filterModulated = true;
@@ -622,6 +671,13 @@ void StarterInstrumentPlugin::TptSvf::process(float input,
                                               float& outBand,
                                               float& outHigh) noexcept
 {
+    if (bypass) {
+        outLow = input;
+        outBand = 0.0f;
+        outHigh = 0.0f;
+        return;
+    }
+
     const float safeSr = std::max(8000.0f, sr);
     const float safeCutoff = std::clamp(cutoffHz, 25.0f, safeSr * 0.40f);
     const float safeQ = std::clamp(q, 0.35f, 8.0f);
@@ -671,8 +727,15 @@ void StarterInstrumentPlugin::TptSvf::process(float input,
 void StarterInstrumentPlugin::Voice::clear() noexcept
 {
     active = false;
+    coreTest = false;
+    filterL.bypass = false;
+    filterR.bypass = false;
     sustainedByPedal = false;
     oneShot = false;
+    spare = false;
+    fading = false;
+    fadeGain = 1.0f;
+    fadeStep = 0.0f;
     envStage = EnvStage::idle;
     velocity = 0.0f;
     phase1 = 0.0;
@@ -700,6 +763,8 @@ void StarterInstrumentPlugin::Voice::clear() noexcept
 
 float StarterInstrumentPlugin::Voice::nextNoise() noexcept
 {
+    if (coreTest)
+        return 0.0f;
     std::uint32_t x = rngState;
     x ^= x << 13;
     x ^= x >> 17;
@@ -1899,6 +1964,8 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
             region.ccRelease.push_back({ cc, rel, 0 });
         for (const auto& [cc, cents] : rs.tuneOnCc)
             region.ccTune.push_back({ cc, cents, 0 });
+        for (const auto& [cc, cents] : rs.cutoffOnCc)
+            region.ccCutoff.push_back({ cc, cents, 0 });
         region.sampleRate = decoded.sampleRate;
         region.sharedAudioData = decoded.buffer;
         newBank->regions.push_back(std::move(region));
@@ -2545,7 +2612,18 @@ void StarterInstrumentPlugin::initialise(const te::PluginInitialisationInfo& inf
     spaceWritePos = 0;
     spaceLpL = 0.0f;
     spaceLpR = 0.0f;
-    spaceTailSamples = 0;
+    tailSamplesLeft = 0;
+    // dsp-spec 2: the echo taps are 59.2 ms and 87.0 ms, and the taps low-pass at 3.3 kHz, all from fs.
+    spaceDelayLSamples = static_cast<float>(std::min(0.0592 * currentSampleRate, kSpaceBufSize - 2.0));
+    spaceDelayRSamples = static_cast<float>(std::min(0.0870 * currentSampleRate, kSpaceBufSize - 2.0));
+    spaceTapLpCoeff = static_cast<float>(1.0 - std::exp(-kTwoPi * 3300.0 / currentSampleRate));
+    driveDcCoeff = std::exp(-kTwoPi * 7.0 / currentSampleRate);
+    drivePrevInL = 0.0;
+    drivePrevInR = 0.0;
+    driveDcInL = driveDcOutL = driveDcInR = driveDcOutR = 0.0;
+    driveGateMix = 0.0f;
+    filterGateMix = 0.0f;
+    smoothersNeedSnap = true;
     resetVoicesAudioThread();
 }
 
@@ -2691,6 +2769,7 @@ void StarterInstrumentPlugin::resetVoicesAudioThread() noexcept
         voice.clear();
 
     liveVoiceCount.store(0, std::memory_order_relaxed);
+    smoothersNeedSnap = true;
     sustainPedalDown = false;
     pitchBendTarget = 0.0f;
     pitchBendSmoothed = 0.0f;
@@ -2727,12 +2806,12 @@ int StarterInstrumentPlugin::allocateVoiceIndex() noexcept
             return i;
     }
 
-    // 2. The oldest released voice.
+    // 2. The oldest released voice. A voice already fading out counts as released.
     int oldestReleased = -1;
     std::uint64_t oldestReleasedAge = 0;
     for (int i = 0; i < kMaxVoices; ++i) {
         const auto& v = voices[static_cast<std::size_t>(i)];
-        if (v.envStage == EnvStage::release && (oldestReleased < 0 || v.age < oldestReleasedAge)) {
+        if ((v.envStage == EnvStage::release || v.fading) && (oldestReleased < 0 || v.age < oldestReleasedAge)) {
             oldestReleased = i;
             oldestReleasedAge = v.age;
         }
@@ -2751,6 +2830,58 @@ int StarterInstrumentPlugin::allocateVoiceIndex() noexcept
         }
     }
     return quietest;
+}
+
+void StarterInstrumentPlugin::fadeOutVoiceAudioThread(Voice& voice, double fadeSec) noexcept
+{
+    if (voice.fading)
+        return;
+
+    voice.fading = true;
+    voice.fadeGain = 1.0f;
+    voice.fadeStep = static_cast<float>(1.0 / std::max(1.0, std::max(kChokeFadeSec, fadeSec) * currentSampleRate));
+    voice.sustainedByPedal = false;
+}
+
+int StarterInstrumentPlugin::claimFadeSlotAudioThread() noexcept
+{
+    // An inactive spare first. When every spare is still fading, the one nearest silence is cut.
+    int quietest = kMaxVoices;
+    float lowestGain = 2.0f;
+    for (int i = kMaxVoices; i < kMaxVoices + kFadeVoices; ++i) {
+        const auto& spare = voices[static_cast<std::size_t>(i)];
+        if (!spare.active)
+            return i;
+        if (spare.fadeGain < lowestGain) {
+            lowestGain = spare.fadeGain;
+            quietest = i;
+        }
+    }
+    return quietest;
+}
+
+int StarterInstrumentPlugin::claimVoiceSlotAudioThread() noexcept
+{
+    const int index = allocateVoiceIndex();
+    auto& victim = voices[static_cast<std::size_t>(index)];
+    if (victim.active) {
+        // The stolen voice is not cut: its copy fades out in a spare slot over 5 ms while the new note
+        // takes its slot (dsp-spec 4). Spares are not counted, so only the victim leaves the count here.
+        auto& spare = voices[static_cast<std::size_t>(claimFadeSlotAudioThread())];
+        spare = victim;
+        spare.spare = true;
+        fadeOutVoiceAudioThread(spare);
+        liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
+    }
+    victim.clear();
+    return index;
+}
+
+void StarterInstrumentPlugin::fadeOutAllVoicesAudioThread() noexcept
+{
+    for (auto& voice : voices)
+        if (voice.active)
+            fadeOutVoiceAudioThread(voice);
 }
 
 void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
@@ -2791,31 +2922,28 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
     if (mode == VoiceMode::drumKit) {
         const int drumType = mapMidiNoteToDrumType(clampedNote);
         if (drumType == kDrumClosedHat) {
-            const float chokeCoeff = expDecayCoeff(0.015, currentSampleRate);
             for (auto& existing : voices) {
-                if (existing.active && existing.mode == VoiceMode::drumKit && existing.drumType == kDrumOpenHat) {
-                    existing.envStage = EnvStage::release;
-                    existing.releaseCoeff = chokeCoeff;
-                }
+                if (existing.active && existing.mode == VoiceMode::drumKit && existing.drumType == kDrumOpenHat)
+                    fadeOutVoiceAudioThread(existing);
             }
         }
     }
 
-    const int idx = allocateVoiceIndex();
+    const int idx = claimVoiceSlotAudioThread();
     auto& v = voices[static_cast<std::size_t>(idx)];
-    const float prevEnv = v.active ? v.envLevel : 0.0f;
-    const bool wasActive = v.active;
 
     v.clear();
     v.active = true;
-    if (!wasActive)
-        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+    v.coreTest = oscillatorCoreTest.load(std::memory_order_relaxed);
+    v.filterL.bypass = v.coreTest;
+    v.filterR.bypass = v.coreTest;
+    liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
     v.mode = mode;
     v.midiNote = clampedNote;
     v.velocity = clampedVel;
     v.age = ++voiceAgeCounter;
     v.envStage = EnvStage::attack;
-    v.envLevel = std::min(prevEnv * 0.25f, 0.15f);
+    v.envLevel = 0.0f;
     v.filterEnv = 1.0f;
     v.baseHz = midiNoteToHz(static_cast<double>(v.midiNote));
 
@@ -3110,7 +3238,7 @@ void StarterInstrumentPlugin::startSfzNoteAudioThread(int midiNote, float veloci
         if (reg.group > 0)
             chokeSfzGroupAudioThread(reg.group, ageBeforeNote, bank);
 
-        startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank);
+        startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank, ageBeforeNote);
     }
 
     if (sequenced)
@@ -3119,12 +3247,12 @@ void StarterInstrumentPlugin::startSfzNoteAudioThread(int midiNote, float veloci
 
 void StarterInstrumentPlugin::chokeSfzGroupAudioThread(int group, std::uint64_t maxAge, const SfzBank* bank) noexcept
 {
-    // A voice whose region has off_by equal to this group fades out. The fade time comes from
-    // the voice's own off_mode (fast 5 ms, normal 40 ms). Nothing is hard stopped.
+    // A voice whose region has off_by equal to this group fades out linearly over its region's off_mode
+    // time (dsp-spec 4). Nothing is hard stopped.
     const auto bankGeneration = publishedBankGeneration.load(std::memory_order_acquire);
 
     for (auto& v : voices) {
-        if (!v.active || v.mode != VoiceMode::sfzSample || v.age > maxAge
+        if (!v.active || v.fading || v.mode != VoiceMode::sfzSample || v.age > maxAge
             || v.sfzBankGen != bankGeneration)
             continue;
 
@@ -3135,16 +3263,16 @@ void StarterInstrumentPlugin::chokeSfzGroupAudioThread(int group, std::uint64_t 
         if (victim.offBy != group)
             continue;
 
-        v.sustainedByPedal = false;
-        v.envStage = EnvStage::release;
-        v.releaseCoeff = decayCoeffToFloor(static_cast<double>(victim.offFadeSec), currentSampleRate);
+        // The region's own off_mode sets the fade: fast 5 ms, normal 40 ms, SF2 exclusive class 8 ms.
+        fadeOutVoiceAudioThread(v, static_cast<double>(victim.offFadeSec));
     }
 }
 
 void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
                                                              float velocity,
                                                              int regionIndex,
-                                                             const SfzBank* bank) noexcept
+                                                             const SfzBank* bank,
+                                                             std::uint64_t maxAge) noexcept
 {
     if (bank == nullptr || regionIndex < 0
         || regionIndex >= static_cast<int>(bank->regions.size()))
@@ -3198,35 +3326,34 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
                                            : -veltrack * (1.0f - velCurve);
     const float velFade = velTables.fade[static_cast<std::size_t>(velIndex)];
 
-    // K2: note_polyphony. The oldest sounding voices of this note beyond the limit fade quickly.
+    // K2: note_polyphony. The oldest sounding voices of this note beyond the limit fade out over 5 ms.
+    // Only voices started before this note on count (dsp-spec 4), and a voice already fading is not sounding.
     if (reg.notePolyphony > 0) {
         int sounding = 0;
         for (const auto& other : voices)
-            if (other.active && other.mode == VoiceMode::sfzSample && other.midiNote == midiNote
-                && other.envStage != EnvStage::release)
+            if (other.active && !other.fading && !other.spare && other.mode == VoiceMode::sfzSample
+                && other.midiNote == midiNote && other.envStage != EnvStage::release && other.age <= maxAge)
                 ++sounding;
-        const float fastRelease = expDecayCoeff(0.03, currentSampleRate);
         while (sounding >= reg.notePolyphony) {
             Voice* oldest = nullptr;
             for (auto& other : voices)
-                if (other.active && other.mode == VoiceMode::sfzSample && other.midiNote == midiNote
-                    && other.envStage != EnvStage::release && (oldest == nullptr || other.age < oldest->age))
+                if (other.active && !other.fading && !other.spare && other.mode == VoiceMode::sfzSample
+                    && other.midiNote == midiNote && other.envStage != EnvStage::release
+                    && other.age <= maxAge && (oldest == nullptr || other.age < oldest->age))
                     oldest = &other;
             if (oldest == nullptr)
                 break;
-            oldest->sustainedByPedal = false;
-            oldest->envStage = EnvStage::release;
-            oldest->releaseCoeff = fastRelease;
+            fadeOutVoiceAudioThread(*oldest);
             --sounding;
         }
     }
 
-    const int idx = allocateVoiceIndex();
+    const int idx = claimVoiceSlotAudioThread();
     auto& v = voices[static_cast<std::size_t>(idx)];
-    const bool wasActive = v.active;
 
     v.clear();
     v.active = true;
+    liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
     v.mode = VoiceMode::sfzSample;
     v.midiNote = midiNote;
     v.velocity = velGain;
@@ -3269,14 +3396,17 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.sfzFilterType = (reg.filterType > 0 && reg.cutoffHz > 0.0f) ? reg.filterType : 0;
     if (v.sfzFilterType > 0) {
         v.sfzCutoffHz = reg.cutoffHz * std::pow(2.0f, reg.filVeltrackCents * clampedVel / 1200.0f);
+        // cutoff_onccN moves the cutoff by cents at note on, from the controller's current value (set_ccN
+        // by default). It no longer bypasses the filter (dsp-spec 4).
+        float cutoffCents = 0.0f;
+        for (const auto& mod : reg.ccCutoff)
+            cutoffCents += evalCc(mod);
+        v.sfzCutoffHz *= std::pow(2.0f, cutoffCents / 1200.0f);
         v.sfzFilterQ = std::clamp(0.7071f * juce::Decibels::decibelsToGain(reg.resonanceDb), 0.35f, 8.0f);
         // A low pass at or above 0.4 of the sample rate (cutoff=22050 in some GM banks) is open.
         if (v.sfzFilterType == 1 && v.sfzCutoffHz >= 0.4f * static_cast<float>(currentSampleRate))
             v.sfzFilterType = 0;
     }
-
-    if (!wasActive)
-        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
 }
 
 void StarterInstrumentPlugin::startElectricBassVoiceAudioThread(int midiNote, float velocity) noexcept
@@ -3292,14 +3422,12 @@ void StarterInstrumentPlugin::startElectricBassVoiceAudioThread(int midiNote, fl
     }
 
     const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
-    const int idx = allocateVoiceIndex();
+    const int idx = claimVoiceSlotAudioThread();
     auto& v = voices[static_cast<std::size_t>(idx)];
-    const bool wasActive = v.active;
 
     v.clear();
     v.active = true;
-    if (!wasActive)
-        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+    liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
     v.mode = VoiceMode::electricBass;
     v.midiNote = midiNote;
     v.velocity = clampedVel;
@@ -3330,7 +3458,7 @@ void StarterInstrumentPlugin::startReleaseVoicesAudioThread(int midiNote, const 
 
         const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
         if (reg.releaseTrigger && vel7 >= reg.loVel && vel7 <= reg.hiVel)
-            startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank);
+            startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank, voiceAgeCounter);
     }
 }
 
@@ -3344,7 +3472,8 @@ void StarterInstrumentPlugin::deactivateVoice(Voice& voice) noexcept
 {
     if (voice.active) {
         voice.active = false;
-        liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
+        if (!voice.spare)
+            liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
     }
 }
 
@@ -3360,7 +3489,8 @@ void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* b
     // A one-shot attack ignores the note off but still counts as sounding for rt_dead.
     bool attackSounding = false;
     for (auto& v : voices) {
-        if (!v.active || v.midiNote != midiNote)
+        // A voice already fading out has no note to release.
+        if (!v.active || v.fading || v.midiNote != midiNote)
             continue;
 
         attackSounding = true;
@@ -3400,7 +3530,7 @@ void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* b
             const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
             if (reg.releaseTrigger && (attackSounding || reg.rtDead || !keyHasAttack)
                 && vel7 >= reg.loVel && vel7 <= reg.hiVel)
-                startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank);
+                startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank, voiceAgeCounter);
         }
     }
 }
@@ -3454,6 +3584,10 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
             rpnLsb = val;
         } else if (cc == 6 && rpnMsb == 0 && rpnLsb == 0) {
             pitchBendRangeSemitones = static_cast<float>(std::clamp(val, 1, 24));
+        } else if (cc == kChokeController && val == 127) {
+            // Kantus choke (dsp-spec 4): every sounding voice fades out over 5 ms. KitPadFilterPlugin sends it
+            // for a sibling pad's choke. It is not CC 120, which stays a hard clear.
+            fadeOutAllVoicesAudioThread();
         } else if (cc == 120) {
             resetVoicesAudioThread();
         } else if (cc == 123) {
@@ -3482,8 +3616,10 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
     tests::countVoiceSample();
 
-    // Advance ADSR envelope
-    switch (v.envStage) {
+    // Advance ADSR envelope. The T6 core test holds it at 1.
+    if (v.coreTest)
+        v.envLevel = 1.0f;
+    else switch (v.envStage) {
         case EnvStage::idle:
             deactivateVoice(v);
             return;
@@ -3560,11 +3696,16 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float tineEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 11.5));
             const float bodyModEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 2.2));
             const float velBright = v.velocity * v.velocity;
-            const float tineMod = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * (0.20f + 1.15f * velBright) * tineEnv;
-            const float bodyMod = static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.18f + 0.55f * v.velocity) * bodyModEnv;
+            // Each partial fades before it can alias (dsp-spec 2). The 7x tine partial is the one that reaches
+            // Nyquist first.
+            const float gain1 = partialFadeGain(freq, currentSampleRate);
+            const float gain2 = partialFadeGain(freq * 2.0, currentSampleRate);
+            const float gain7 = partialFadeGain(freq * 7.0, currentSampleRate);
+            const float tineMod = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * (0.20f + 1.15f * velBright) * tineEnv * gain7;
+            const float bodyMod = static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.18f + 0.55f * v.velocity) * bodyModEnv * gain2;
 
-            const float carrier = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(tineMod + bodyMod)));
-            const float tineClick = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.14f * velBright * tineEnv;
+            const float carrier = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(tineMod + bodyMod))) * gain1;
+            const float tineClick = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.14f * velBright * tineEnv * gain7;
             const float tremolo = 1.0f - (0.35f * modWheelAmount * (0.5f - 0.5f * tremoloLfo));
             const float amp = v.envLevel * velocityGain(v.velocity, 0.80f) * 0.42f * tremolo;
 
@@ -3591,15 +3732,18 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const double p2 = v.phase2 * kTwoPi;
 
             // Warm harmonic series with natural high-partial rolloff
+            // Each partial fades before Nyquist (dsp-spec 2).
+            const double sr = currentSampleRate;
             const float str1 = static_cast<float>(
-                std::sin(p1) * 0.58
-                + std::sin(2.0 * p1) * 0.27
-                + std::sin(3.0 * p1) * 0.12
-                + std::sin(4.0 * p1) * 0.05);
+                std::sin(p1) * 0.58 * partialFadeGain(baseFreq, sr)
+                + std::sin(2.0 * p1) * 0.27 * partialFadeGain(2.0 * baseFreq, sr)
+                + std::sin(3.0 * p1) * 0.12 * partialFadeGain(3.0 * baseFreq, sr)
+                + std::sin(4.0 * p1) * 0.05 * partialFadeGain(4.0 * baseFreq, sr));
+            const double baseFreq2 = baseFreq * 1.00045;
             const float str2 = static_cast<float>(
-                std::sin(p2) * 0.52
-                + std::sin(2.0 * p2) * 0.22
-                + std::sin(3.0 * p2) * 0.08);
+                std::sin(p2) * 0.52 * partialFadeGain(baseFreq2, sr)
+                + std::sin(2.0 * p2) * 0.22 * partialFadeGain(2.0 * baseFreq2, sr)
+                + std::sin(3.0 * p2) * 0.08 * partialFadeGain(3.0 * baseFreq2, sr));
 
             // Soft wooden hammer attack burst
             const float hammerEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 140.0));
@@ -3642,7 +3786,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float saw2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
             const float tri1 = 1.0f - 4.0f * std::abs(static_cast<float>(v.phase1) - 0.5f);
             const float tri2 = 1.0f - 4.0f * std::abs(static_cast<float>(v.phase2) - 0.5f);
-            const float sub = static_cast<float>(std::sin(v.phase3 * kTwoPi)) * 0.24f;
+            const float sub = static_cast<float>(std::sin(v.phase3 * kTwoPi)) * 0.24f * partialFadeGain(baseFreq * 0.5, currentSampleRate);
 
             const float oscL = (saw1 * 0.65f + tri1 * 0.35f) * 0.55f + (saw2 * 0.65f + tri2 * 0.35f) * 0.25f + sub;
             const float oscR = (saw2 * 0.65f + tri2 * 0.35f) * 0.55f + (saw1 * 0.65f + tri1 * 0.35f) * 0.25f + sub;
@@ -3860,9 +4004,13 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             if (v.phase3 >= 1.0)
                 v.phase3 -= std::floor(v.phase3);
 
-            const float fundamental = static_cast<float>(std::sin(v.phase1 * kTwoPi));
-            const float second = static_cast<float>(std::sin(v.phase2 * kTwoPi));
-            const float third = static_cast<float>(std::sin(v.phase3 * kTwoPi));
+            const double bassHz = v.baseHz * static_cast<double>(pitchBendRatio);
+            const float fundamental = static_cast<float>(std::sin(v.phase1 * kTwoPi))
+                                      * partialFadeGain(bassHz, currentSampleRate);
+            const float second = static_cast<float>(std::sin(v.phase2 * kTwoPi))
+                                 * partialFadeGain(2.0 * bassHz, currentSampleRate);
+            const float third = static_cast<float>(std::sin(v.phase3 * kTwoPi))
+                                * partialFadeGain(3.0 * bassHz, currentSampleRate);
             const float pluckEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 160.0));
             const float pluck = v.nextNoise() * pluckEnv * (0.10f + 0.30f * v.velocity);
             const float raw = fundamental * 0.80f
@@ -3898,11 +4046,14 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float barkEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 16.0));
             const float velDrive = v.velocity * v.velocity;
             const float modSignal = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * (0.28f + 0.85f * velDrive) * reedEnv
-                                    + static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.14f + 0.45f * velDrive) * barkEnv;
+                                        * partialFadeGain(freq * 3.0, currentSampleRate)
+                                    + static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.14f + 0.45f * velDrive) * barkEnv
+                                          * partialFadeGain(freq * 5.0, currentSampleRate);
             const float reedRaw = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(modSignal)));
             const float driven = std::tanh(reedRaw * (1.15f + 0.95f * velDrive));
             const float tremolo = 1.0f - (0.30f * (0.25f + 0.75f * modWheelAmount) * (0.5f - 0.5f * tremoloLfo));
-            const float amp = v.envLevel * velocityGain(v.velocity, 0.78f) * 0.40f * tremolo;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.78f) * 0.40f * tremolo
+                              * partialFadeGain(freq, currentSampleRate);
 
             sampleL = driven * amp * v.panLeft;
             sampleR = driven * amp * v.panRight;
@@ -3927,12 +4078,13 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
             const float percEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 18.0));
             const float keyClick = v.nextNoise() * static_cast<float>(std::exp(-v.elapsedSeconds * 240.0)) * 0.14f;
-            const float tone = static_cast<float>(std::sin(v.phase1 * kTwoPi)) * 0.24f
-                               + static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.34f
-                               + static_cast<float>(std::sin(v.phase3 * kTwoPi)) * 0.14f
-                               + static_cast<float>(std::sin(v.phase4 * kTwoPi)) * (0.20f + 0.25f * percEnv)
-                               + static_cast<float>(std::sin(v.phase5 * kTwoPi)) * 0.08f
-                               + static_cast<float>(std::sin(v.phase6 * kTwoPi)) * 0.10f;
+            // Drawbar partials at 0.5, 1, 1.5, 2, 3 and 4 times the pitch, each faded before Nyquist (dsp-spec 2).
+            const float tone = static_cast<float>(std::sin(v.phase1 * kTwoPi)) * 0.24f * partialFadeGain(freq * 0.5, currentSampleRate)
+                               + static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.34f * partialFadeGain(freq, currentSampleRate)
+                               + static_cast<float>(std::sin(v.phase3 * kTwoPi)) * 0.14f * partialFadeGain(freq * 1.5, currentSampleRate)
+                               + static_cast<float>(std::sin(v.phase4 * kTwoPi)) * (0.20f + 0.25f * percEnv) * partialFadeGain(freq * 2.0, currentSampleRate)
+                               + static_cast<float>(std::sin(v.phase5 * kTwoPi)) * 0.08f * partialFadeGain(freq * 3.0, currentSampleRate)
+                               + static_cast<float>(std::sin(v.phase6 * kTwoPi)) * 0.10f * partialFadeGain(freq * 4.0, currentSampleRate);
             const float rotaryAmt = 0.10f + 0.18f * modWheelAmount;
             const float panModL = 1.0f + rotaryAmt * tremoloLfo;
             const float panModR = 1.0f - rotaryAmt * tremoloLfo;
@@ -3952,9 +4104,10 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
 
             const double pwmWidth = 0.22;
+            // Rising edge at phase 0 adds polyBlep, falling edge at pwmWidth subtracts it (dsp-spec 2).
             const float pulse = ((v.phase1 < pwmWidth) ? 1.0f : -1.0f)
-                                - polyBlep(v.phase1, inc)
-                                + polyBlep(std::fmod(v.phase1 + (1.0 - pwmWidth), 1.0), inc);
+                                + polyBlep(v.phase1, inc)
+                                - polyBlep(std::fmod(v.phase1 + (1.0 - pwmWidth), 1.0), inc);
             const float saw = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc);
             const float raw = pulse * 0.65f + saw * 0.35f;
 
@@ -4009,7 +4162,8 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
             const float s1 = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc1);
             const float s2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
-            const float subSq = ((v.phase3 < 0.5) ? 1.0f : -1.0f) - polyBlep(v.phase3, incSub) + polyBlep(std::fmod(v.phase3 + 0.5, 1.0), incSub);
+            // Rising edge at phase 0 adds polyBlep, falling edge at 0.5 subtracts it (dsp-spec 2).
+            const float subSq = ((v.phase3 < 0.5) ? 1.0f : -1.0f) + polyBlep(v.phase3, incSub) - polyBlep(std::fmod(v.phase3 + 0.5, 1.0), incSub);
             const float rawL = s1 * 0.55f + s2 * 0.25f + subSq * 0.25f;
             const float rawR = s2 * 0.55f + s1 * 0.25f + subSq * 0.25f;
 
@@ -4034,8 +4188,11 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             v.phase2 += inc * 0.5;
             if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
 
-            const float subSine = static_cast<float>(std::sin(v.phase1 * kTwoPi));
-            const float lowSub = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.30f;
+            const double subHz = v.baseHz * static_cast<double>(pitchBendRatio);
+            const float subSine = static_cast<float>(std::sin(v.phase1 * kTwoPi))
+                                  * partialFadeGain(subHz, currentSampleRate);
+            const float lowSub = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.30f
+                                 * partialFadeGain(0.5 * subHz, currentSampleRate);
             const float saw = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc);
             const float raw = subSine * 0.55f + lowSub + saw * 0.45f;
 
@@ -4057,11 +4214,12 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
             const double p = v.phase1 * kTwoPi;
             const float highTrim = static_cast<float>(std::exp(-v.elapsedSeconds * 5.2));
+            const double stringHz = v.baseHz * static_cast<double>(pitchBendRatio);
             const float stringWave = static_cast<float>(
-                std::sin(p) * 0.62
-                + std::sin(2.0 * p) * 0.28
-                + std::sin(3.0 * p) * (0.14 * highTrim)
-                + std::sin(4.0 * p) * (0.06 * highTrim));
+                std::sin(p) * 0.62 * partialFadeGain(stringHz, currentSampleRate)
+                + std::sin(2.0 * p) * 0.28 * partialFadeGain(2.0 * stringHz, currentSampleRate)
+                + std::sin(3.0 * p) * (0.14 * highTrim) * partialFadeGain(3.0 * stringHz, currentSampleRate)
+                + std::sin(4.0 * p) * (0.06 * highTrim) * partialFadeGain(4.0 * stringHz, currentSampleRate));
             const float fingerThump = v.nextNoise() * static_cast<float>(std::exp(-v.elapsedSeconds * 190.0)) * (0.08f + 0.18f * v.velocity);
             const float raw = stringWave + fingerThump;
 
@@ -4113,7 +4271,9 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
             const float s1 = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc1);
             const float s2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
-            const float p1 = ((v.phase1 < 0.35) ? 1.0f : -1.0f) - polyBlep(v.phase1, inc1);
+            // 0.35 pulse: rising edge at phase 0 adds polyBlep; the falling edge at 0.35 subtracts it (dsp-spec 2).
+            const float p1 = ((v.phase1 < 0.35) ? 1.0f : -1.0f) + polyBlep(v.phase1, inc1)
+                             - polyBlep(std::fmod(v.phase1 + 0.65, 1.0), inc1);
             const float brassL = s1 * 0.50f + s2 * 0.30f + p1 * 0.20f;
             const float brassR = s2 * 0.50f + s1 * 0.30f + p1 * 0.20f;
 
@@ -4194,7 +4354,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 }
             }
 
-            const float gain = v.envLevel * v.velocity * v.sfzGain * 0.72f;
+            const float gain = v.envLevel * v.velocity * v.sfzGain;
             sampleL = f0 * gain * v.panLeft * 1.41421356f;
             sampleR = f1 * gain * v.panRight * 1.41421356f;
 
@@ -4204,7 +4364,9 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         }
     }
 
-    if (params.layerBMix > 0.001f && params.layerBMode > 0
+    // The layer runs whenever its mode is set; the mix scales it, so a mix sweep through zero does not
+    // switch the stage (dsp-spec 7).
+    if (params.layerBMode > 0
         && v.mode != VoiceMode::drumKit && v.mode != VoiceMode::sfzSample) {
         if (v.baseHzBOctave != params.layerBOctave) {
             v.baseHzB = midiNoteToHz(static_cast<double>(v.midiNote + params.layerBOctave * 12));
@@ -4217,7 +4379,11 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         if (v.phaseB >= 1.0)
             v.phaseB -= std::floor(v.phaseB);
         const float bOsc = renderLayerBOsc(v.phaseB, incB, params.layerBMode, v.nextNoise());
-        const float bGain = v.envLevel * velocityGain(v.velocity, 0.76f) * 0.28f * params.layerBMix;
+        // Layer mode 1 is a sine partial, faded before Nyquist like the other partials (dsp-spec 2).
+        const float bPartial = params.layerBMode == 1
+                                   ? partialFadeGain(v.baseHzB * static_cast<double>(pitchBendRatio), currentSampleRate)
+                                   : 1.0f;
+        const float bGain = v.envLevel * velocityGain(v.velocity, 0.76f) * 0.28f * params.layerBMix * bPartial;
         sampleL += bOsc * bGain * v.panLeft;
         sampleR += bOsc * bGain * v.panRight;
     }
@@ -4336,29 +4502,65 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float effSpaceMix = std::clamp(readParam(spaceMixParam, 0.0f) + interpCell(&TransformCell::spaceMixDelta), 0.0f, 100.0f) * 0.01f;
 
     const float brightCutoff = std::clamp(effCutoffBase * std::pow(2.0f, effBright * 0.025f), 20.0f, 20000.0f);
-    const bool needsPostShaping = (brightCutoff < 17900.0f)
-                                  || (effResPct > 0.5f)
-                                  || (filterType != 0)
-                                  || (std::abs(filterEnvAmt) > 0.005f)
-                                  || (effDrive > 0.005f)
-                                  || (std::abs(effWidth - 1.0f) > 0.005f)
-                                  || (effLfoDepth > 0.005f)
-                                  || (effSpaceMix > 0.005f)
-                                  || (std::abs(cc74Target) > 0.005f)
-                                  || (std::abs(cc74Smoothed) > 0.005f)
-                                  || (spaceTailSamples > 0);
-    const float filterQ = 0.55f + (effResPct * 0.01f) * 5.2f;
 
-    // Everything the voice renderer needs that is constant for the whole block.
-    const BlockParams blockParams { layerBMode, layerBOctave, effLayerBMix };
+    // Block targets. Each smoothed parameter moves toward its target one sample at a time (dsp-spec 3).
+    // The gates read the targets: a gated stage crossfades over 10 ms when its gate flips.
+    const double cutoffTargetOct = std::log2(static_cast<double>(brightCutoff));
+    const bool filterBlockWanted = (brightCutoff < 17900.0f)
+                                   || (effResPct > 0.5f)
+                                   || (filterType != 0)
+                                   || (lfoTarget == 0 && effLfoDepth > 0.005f)
+                                   || (std::abs(filterEnvAmt) > 0.005f);
+    const bool driveWanted = effDrive > 0.005f;
 
-    struct TimedEvent {
-        int sampleOffset = 0;
-        int msgIndex = 0;
+    const double cutoffAlpha = 1.0 - std::exp(-1.0 / (0.020 * currentSampleRate));
+    const float alpha20 = static_cast<float>(cutoffAlpha);
+    const float alpha10 = static_cast<float>(1.0 - std::exp(-1.0 / (0.010 * currentSampleRate)));
+    const float gateStep = static_cast<float>(1.0 / std::max(1.0, 0.010 * currentSampleRate));
+
+    // Snap to the targets on prepare and reset, and while the instrument is silent, so nothing glides
+    // when playback starts.
+    const auto snapToTargets = [&]() noexcept {
+        smoothCutoffOct = cutoffTargetOct;
+        smoothResonance = effResPct;
+        smoothDrive = effDrive;
+        smoothWidth = effWidth;
+        smoothLfoDepth = effLfoDepth;
+        smoothLayerBMix = effLayerBMix;
+        smoothSpaceMix = effSpaceMix;
+        driveGateMix = driveWanted ? 1.0f : 0.0f;
+        filterGateMix = filterBlockWanted ? 1.0f : 0.0f;
+        smoothersNeedSnap = false;
+    };
+    if (smoothersNeedSnap)
+        snapToTargets();
+
+    // The instrument goes idle once no voice sounds and the post-chain tail has run out. The output stays at
+    // exact zero from then on; the smoothers follow their targets so nothing glides when the next note
+    // starts, and the drive history and the master filter start the next note from a true zero.
+    const auto goIdle = [&]() noexcept {
+        snapToTargets();
+        drivePrevInL = 0.0;
+        drivePrevInR = 0.0;
+        driveDcInL = driveDcOutL = driveDcInR = driveDcOutR = 0.0;
+        masterFilterL.reset();
+        masterFilterR.reset();
     };
 
-    std::array<TimedEvent, kMaxEventsPerBlock> timedEvents {};
+    // The post chain rings on after the last voice stops: 50 ms for the master filter and the DC blocker,
+    // or, with Space on, until the echo loop has fallen 120 dB. Each pass through the loop scales the echo
+    // by its feedback and takes at most 87 ms. The old fixed 1.1 s cut the echo off near -40 dB.
+    const double spaceFeedback = 0.45 + 0.30 * static_cast<double>(effSpaceMix);
+    const int tailLength = effSpaceMix > 0.005f
+                               ? static_cast<int>(currentSampleRate * 0.087 * (120.0 / (-20.0 * std::log10(spaceFeedback))))
+                               : static_cast<int>(currentSampleRate * 0.05);
+
+    // Everything the voice renderer needs that is constant for the whole block, except the layer B mix,
+    // which is smoothed per sample.
+    BlockParams blockParams { layerBMode, layerBOctave, effLayerBMix };
+
     int eventCount = 0;
+    int firstOverflow = -1;
 
     if (fc.bufferForMidiMessages != nullptr) {
         if (fc.bufferForMidiMessages->isAllNotesOff)
@@ -4372,22 +4574,34 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 0,
                 numSamples - 1);
 
-            if (eventCount < kMaxEventsPerBlock) {
-                timedEvents[static_cast<std::size_t>(eventCount++)] = { offset, i };
-            } else {
-                handleMidiMessageAudioThread(msg, preset, bank);
+            if (eventCount < kMaxBlockEvents) {
+                blockEvents[static_cast<std::size_t>(eventCount++)] = { offset, i };
+            } else if (firstOverflow < 0) {
+                firstOverflow = i;
             }
         }
 
-        // Stable insertion sort on stack array (zero heap allocation)
-        for (int i = 1; i < eventCount; ++i) {
-            const auto key = timedEvents[static_cast<std::size_t>(i)];
-            int j = i - 1;
-            while (j >= 0 && timedEvents[static_cast<std::size_t>(j)].sampleOffset > key.sampleOffset) {
-                timedEvents[static_cast<std::size_t>(j + 1)] = timedEvents[static_cast<std::size_t>(j)];
-                --j;
+        // The events keep their exact sample positions. A deterministic sort on (position, message order)
+        // is the stable order, and it never allocates.
+        std::sort(blockEvents.begin(), blockEvents.begin() + eventCount,
+                  [](const BlockEvent& a, const BlockEvent& b) noexcept {
+                      return a.sampleOffset != b.sampleOffset ? a.sampleOffset < b.sampleOffset
+                                                              : a.msgIndex < b.msgIndex;
+                  });
+
+        // Past the capacity (dsp-spec 4): note-offs go first and are never dropped. They take effect at the
+        // block start, then the rest of the overflow follows in message order.
+        if (firstOverflow >= 0) {
+            for (int i = firstOverflow; i < totalMsgs; ++i) {
+                const auto& msg = (*fc.bufferForMidiMessages)[i];
+                if (msg.isNoteOff())
+                    handleMidiMessageAudioThread(msg, preset, bank);
             }
-            timedEvents[static_cast<std::size_t>(j + 1)] = key;
+            for (int i = firstOverflow; i < totalMsgs; ++i) {
+                const auto& msg = (*fc.bufferForMidiMessages)[i];
+                if (!msg.isNoteOff())
+                    handleMidiMessageAudioThread(msg, preset, bank);
+            }
         }
     }
 
@@ -4395,27 +4609,42 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* outR = (numChannels > 1) ? fc.destBuffer->getWritePointer(1, startSample) : nullptr;
 
     const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.008 * currentSampleRate)));
-    const double lfoInc = (effLfoDepth > 0.005f ? static_cast<double>(lfoRateHz) : 5.2) / std::max(8000.0, currentSampleRate);
     const float srF = static_cast<float>(currentSampleRate);
 
-    // Both the drive gain and the tanh that normalises it are constant for the block.
-    const float driveGain = 1.0f + effDrive * 4.5f;
-    const float driveNormaliser = std::tanh(driveGain);
-    const bool lfoDrivesFilter = (lfoTarget == 0) && (effLfoDepth != 0.0f);
+    // A gate's crossfade moves toward 0 or 1 by one 10 ms step per sample.
+    const auto stepToward = [](float current, float target, float step) noexcept {
+        if (current < target)
+            return std::min(target, current + step);
+        if (current > target)
+            return std::max(target, current - step);
+        return current;
+    };
+
+    // Reads a fractional echo tap, linear interpolation between the two neighbouring samples (dsp-spec 2).
+    const auto readEchoTap = [](const std::array<float, kSpaceBufSize>& buffer, int writePos, float delaySamples) noexcept {
+        const float pos = static_cast<float>(writePos) - delaySamples;
+        const float wrapped = pos < 0.0f ? pos + static_cast<float>(kSpaceBufSize) : pos;
+        const float floorPos = std::floor(wrapped);
+        const int i0 = static_cast<int>(floorPos) & (kSpaceBufSize - 1);
+        const int i1 = (i0 + 1) & (kSpaceBufSize - 1);
+        const float frac = wrapped - floorPos;
+        return buffer[static_cast<std::size_t>(i0)]
+               + frac * (buffer[static_cast<std::size_t>(i1)] - buffer[static_cast<std::size_t>(i0)]);
+    };
 
     int cursor = 0;
     int nextEventIdx = 0;
 
     while (cursor < numSamples) {
         while (nextEventIdx < eventCount
-               && timedEvents[static_cast<std::size_t>(nextEventIdx)].sampleOffset <= cursor) {
-            const int msgIdx = timedEvents[static_cast<std::size_t>(nextEventIdx)].msgIndex;
+               && blockEvents[static_cast<std::size_t>(nextEventIdx)].sampleOffset <= cursor) {
+            const int msgIdx = blockEvents[static_cast<std::size_t>(nextEventIdx)].msgIndex;
             handleMidiMessageAudioThread((*fc.bufferForMidiMessages)[msgIdx], preset, bank);
             ++nextEventIdx;
         }
 
         const int segmentEnd = (nextEventIdx < eventCount)
-                                   ? std::min(numSamples, timedEvents[static_cast<std::size_t>(nextEventIdx)].sampleOffset)
+                                   ? std::min(numSamples, blockEvents[static_cast<std::size_t>(nextEventIdx)].sampleOffset)
                                    : numSamples;
 
         bool anyVoiceActive = false;
@@ -4432,31 +4661,69 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             }
         }
 
-        if (!anyVoiceActive && spaceTailSamples <= 0) {
+        if (!anyVoiceActive && tailSamplesLeft <= 0) {
             // Buffer is already cleared to exact 0.0f: advance cursor with zero CPU work.
+            goIdle();
             cursor = segmentEnd;
             continue;
         }
 
-        if (anyVoiceActive && effSpaceMix > 0.005f)
-            spaceTailSamples = static_cast<int>(currentSampleRate * 1.1);
-
+        bool voicesSounding = anyVoiceActive;
         for (int s = cursor; s < segmentEnd; ++s) {
+            if (!voicesSounding && tailSamplesLeft <= 0) {
+                // The tail ran out inside this segment: go idle on this exact sample, before any state moves,
+                // just as a segment start would. The rest of the buffer stays at exact zero.
+                goIdle();
+                break;
+            }
+
             pitchBendSmoothed += (pitchBendTarget - pitchBendSmoothed) * smoothAlpha;
             modWheelSmoothed += (modWheelTarget - modWheelSmoothed) * smoothAlpha;
             expressionSmoothed += (expressionTarget - expressionSmoothed) * smoothAlpha;
             cc74Smoothed += (cc74Target - cc74Smoothed) * smoothAlpha;
 
-            lfoPhase += lfoInc;
+            // One smoothing stage per parameter, per sample (dsp-spec 3). The cutoff moves in octaves.
+            smoothCutoffOct += (cutoffTargetOct - smoothCutoffOct) * cutoffAlpha;
+            if (std::abs(cutoffTargetOct - smoothCutoffOct) < 1.0e-6)
+                smoothCutoffOct = cutoffTargetOct;
+            smoothResonance += (effResPct - smoothResonance) * alpha20;
+            smoothDrive += (effDrive - smoothDrive) * alpha10;
+            smoothWidth += (effWidth - smoothWidth) * alpha10;
+            smoothLfoDepth += (effLfoDepth - smoothLfoDepth) * alpha10;
+            smoothLayerBMix += (effLayerBMix - smoothLayerBMix) * alpha10;
+            smoothSpaceMix += (effSpaceMix - smoothSpaceMix) * alpha10;
+
+            // The converged cutoff is the block target itself, so a static cutoff costs no pow.
+            float cutoffS = brightCutoff;
+            if (smoothCutoffOct != cutoffTargetOct) {
+                tests::countPowCall();
+                cutoffS = static_cast<float>(std::pow(2.0, smoothCutoffOct));
+            }
+            const float resS = smoothResonance;
+            const float filterQ = 0.55f + (resS * 0.01f) * 5.2f;
+            const float driveS = smoothDrive;
+            // g = 5.5 d, floored so the shaper never divides by zero (dsp-spec 2).
+            const double driveG = std::max(5.5 * static_cast<double>(driveS), 1.0e-6);
+            const float widthS = smoothWidth;
+            const float depthS = smoothLfoDepth;
+            const float spaceS = smoothSpaceMix;
+            blockParams.layerBMix = smoothLayerBMix;
+
+            // The LFO runs at its chosen rate with a depth, and at 5.2 Hz when idle. The rate eases between
+            // the two over the 0 to 0.5 % depth range, so no gate switches the phase speed (dsp-spec 3).
+            const double lfoRateNow = 5.2 + (static_cast<double>(lfoRateHz) - 5.2)
+                                                * std::clamp(static_cast<double>(depthS) * 200.0, 0.0, 1.0);
+            lfoPhase += lfoRateNow / std::max(8000.0, currentSampleRate);
             if (lfoPhase >= 1.0)
                 lfoPhase -= 1.0;
 
+            const bool lfoDrivesFilter = (lfoTarget == 0) && (depthS > 1.0e-6f);
+            const float effectiveVibProbe = modWheelSmoothed + (lfoTarget == 1 ? depthS * 0.85f : 0.0f);
             const float lfoSin = [&] {
                 // The sine advances the phase every sample, but is only evaluated when
                 // something multiplies it by a non zero value.
-                const float effectiveVibModProbe = modWheelSmoothed + (lfoTarget == 1 ? effLfoDepth * 0.85f : 0.0f);
                 const bool needed = anyFreeVibratoVoice
-                                    || (effectiveVibModProbe != 0.0f)
+                                    || (effectiveVibProbe != 0.0f)
                                     || lfoDrivesFilter;
                 if (!needed)
                     return 0.0f;
@@ -4464,7 +4731,7 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 tests::countLfoSinCall();
                 return static_cast<float>(std::sin(lfoPhase * kTwoPi));
             }();
-            const float effectiveVibMod = modWheelSmoothed + (lfoTarget == 1 ? effLfoDepth * 0.85f : 0.0f);
+            const float effectiveVibMod = modWheelSmoothed + (lfoTarget == 1 ? depthS * 0.85f : 0.0f);
             const float tremoloLfo = static_cast<float>(std::sin(lfoPhase * kTwoPi * (lfoTarget == 2 ? 1.0 : 0.72)));
             const float pitchBendRatio = (std::abs(pitchBendSmoothed) > 1.0e-5f)
                                              ? static_cast<float>(std::pow(2.0, static_cast<double>(pitchBendSmoothed) / 12.0))
@@ -4474,80 +4741,129 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             float sumR = 0.0f;
             float envAccum = 0.0f;
             int envCount = 0;
+            bool stillSounding = false;
 
             for (auto& v : voices) {
-                if (v.active) {
-                    envAccum += v.envLevel;
-                    ++envCount;
+                if (!v.active)
+                    continue;
+
+                envAccum += v.envLevel;
+                ++envCount;
+                if (v.fading) {
+                    // A choked or stolen voice: its output follows the smoothstep fade curve down to silence
+                    // over 5 ms (or its off_mode time), and then the voice is deactivated (dsp-spec 4).
+                    float voiceL = 0.0f;
+                    float voiceR = 0.0f;
+                    renderVoiceSample(v, bank, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, voiceL, voiceR);
+                    const float fadeGain = chokeFadeCurve(v.fadeGain);
+                    sumL += voiceL * fadeGain;
+                    sumR += voiceR * fadeGain;
+                    v.fadeGain -= v.fadeStep;
+                    if (v.fadeGain <= 0.0f)
+                        deactivateVoice(v);
+                } else {
                     renderVoiceSample(v, bank, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, sumL, sumR);
                 }
+                stillSounding = stillSounding || v.active;
             }
 
-            if (needsPostShaping) {
-                if (lfoTarget == 2 && effLfoDepth > 0.005f) {
-                    const float trem = 1.0f - effLfoDepth * 0.55f * (0.5f - 0.5f * tremoloLfo);
-                    sumL *= trem;
-                    sumR *= trem;
+            // The tail restarts on every sample a voice is left sounding, and counts down once none is.
+            voicesSounding = stillSounding;
+            if (stillSounding)
+                tailSamplesLeft = tailLength;
+            else if (tailSamplesLeft > 0)
+                --tailSamplesLeft;
+
+            // The post-shaping chain (dsp-spec 2 and 3). It runs whenever the instrument sounds. Its gated
+            // stages crossfade in and out over 10 ms, so no threshold makes a step.
+            if (lfoTarget == 2) {
+                const float trem = 1.0f - depthS * 0.55f * (0.5f - 0.5f * tremoloLfo);
+                sumL *= trem;
+                sumR *= trem;
+            }
+
+            // Drive (dsp-spec 2): y = (1 + g^2)^(1/4) * tanh(g x) / g, with ADAA1 in double, then a 7 Hz DC
+            // blocker. As the drive falls to 0 the law reaches identity; zero drive itself is an exact bypass,
+            // and the stage crossfades in from it.
+            driveGateMix = stepToward(driveGateMix, driveWanted ? 1.0f : 0.0f, gateStep);
+            const double dryInL = static_cast<double>(sumL);
+            const double dryInR = static_cast<double>(sumR);
+            // The shaper runs all the time, so its histories follow the signal and a gate that opens later
+            // starts from true state. The gate only mixes the wet and dry signals.
+            {
+                const double outScale = std::sqrt(std::sqrt(1.0 + driveG * driveG)) / driveG;
+                const double shapedL = adaaTanhAverage(driveG * drivePrevInL, driveG * dryInL) * outScale;
+                const double shapedR = adaaTanhAverage(driveG * drivePrevInR, driveG * dryInR) * outScale;
+                driveDcOutL = shapedL - driveDcInL + driveDcCoeff * driveDcOutL;
+                driveDcInL = shapedL;
+                driveDcOutR = shapedR - driveDcInR + driveDcCoeff * driveDcOutR;
+                driveDcInR = shapedR;
+                if (driveGateMix > 0.0f) {
+                    const float wetL = static_cast<float>(driveDcOutL);
+                    const float wetR = static_cast<float>(driveDcOutR);
+                    sumL += (wetL - sumL) * driveGateMix;
+                    sumR += (wetR - sumR) * driveGateMix;
                 }
-                if (effDrive > 0.005f) {
-                    tests::countTanhCall(); // tanh of the left transfer argument
-                    tests::countTanhCall(); // tanh of the right transfer argument
-                    sumL = std::tanh(sumL * driveGain) / driveNormaliser;
-                    sumR = std::tanh(sumR * driveGain) / driveNormaliser;
-                }
-                if (brightCutoff < 17900.0f || effResPct > 0.5f || filterType != 0
-                    || (lfoTarget == 0 && effLfoDepth > 0.005f) || std::abs(filterEnvAmt) > 0.005f
-                    || std::abs(cc74Smoothed) > 0.005f) {
-                    const float avgEnv = envCount > 0 ? (envAccum / static_cast<float>(envCount)) : 0.0f;
-                    const float lfoOct = (lfoTarget == 0) ? (lfoSin * effLfoDepth * 2.5f) : 0.0f;
-                    const float envOct = avgEnv * filterEnvAmt * 3.0f;
-                    const float ccOct = cc74Smoothed;
-                    // With no modulation the pow is the identity, so a static cutoff costs
-                    // no transcendental call (plan 22 item 2H-B10).
-                    float dynCut = std::clamp(brightCutoff, 20.0f, 20000.0f);
-                    if (std::abs(lfoOct) + std::abs(envOct) + std::abs(ccOct) > 1.0e-6f) {
-                        tests::countPowCall();
-                        dynCut = std::clamp(brightCutoff * std::pow(2.0f, lfoOct + envOct + ccOct), 20.0f, 20000.0f);
-                    }
-                    float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
-                    float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-                    masterFilterL.process(sumL, dynCut, filterQ, srF, lpL, bpL, hpL);
-                    masterFilterR.process(sumR, dynCut, filterQ, srF, lpR, bpR, hpR);
-                    sumL = (filterType == 1) ? bpL : ((filterType == 2) ? hpL : lpL);
-                    sumR = (filterType == 1) ? bpR : ((filterType == 2) ? hpR : lpR);
-                }
-                if (std::abs(effWidth - 1.0f) > 0.005f) {
-                    const float mid = 0.5f * (sumL + sumR);
-                    const float side = 0.5f * (sumL - sumR) * effWidth;
-                    sumL = mid + side;
-                    sumR = mid - side;
-                }
-                if (effSpaceMix > 0.005f || spaceTailSamples > 0) {
-                    const int rIdxL = (spaceWritePos - 2843 + kSpaceBufSize) % kSpaceBufSize;
-                    const int rIdxR = (spaceWritePos - 4177 + kSpaceBufSize) % kSpaceBufSize;
-                    const float tapL = spaceBufL[static_cast<std::size_t>(rIdxL)];
-                    const float tapR = spaceBufR[static_cast<std::size_t>(rIdxR)];
-                    spaceLpL += 0.35f * (tapL - spaceLpL);
-                    spaceLpR += 0.35f * (tapR - spaceLpR);
-                    const float fb = effSpaceMix > 0.005f ? (0.45f + effSpaceMix * 0.30f) : 0.35f;
-                    const float inMix = sumL * 0.55f + spaceLpR * fb;
-                    const float inMixR = sumR * 0.55f + spaceLpL * fb;
-                    spaceBufL[static_cast<std::size_t>(spaceWritePos)] = std::isfinite(inMix) ? inMix : 0.0f;
-                    spaceBufR[static_cast<std::size_t>(spaceWritePos)] = std::isfinite(inMixR) ? inMixR : 0.0f;
-                    spaceWritePos = (spaceWritePos + 1) % kSpaceBufSize;
-                    const float wetScale = effSpaceMix * 0.65f;
-                    sumL = sumL * (1.0f - effSpaceMix * 0.25f) + tapL * wetScale;
-                    sumR = sumR * (1.0f - effSpaceMix * 0.25f) + tapR * wetScale;
-                    if (!anyVoiceActive && spaceTailSamples > 0)
-                        --spaceTailSamples;
-                }
+            }
+            drivePrevInL = dryInL;
+            drivePrevInR = dryInR;
+
+            // Master filter (dsp-spec 3). It always tracks its input, and its output crossfades in over 10 ms.
+            const float cc74Gate = std::abs(cc74Smoothed) > 0.005f ? 1.0f : 0.0f;
+            filterGateMix = stepToward(filterGateMix, (filterBlockWanted || cc74Gate > 0.0f) ? 1.0f : 0.0f, gateStep);
+            const float avgEnv = envCount > 0 ? (envAccum / static_cast<float>(envCount)) : 0.0f;
+            const float lfoOct = (lfoTarget == 0) ? (lfoSin * depthS * 2.5f) : 0.0f;
+            const float envOct = avgEnv * filterEnvAmt * 3.0f;
+            const float ccOct = cc74Smoothed;
+            // With no modulation the pow is the identity, so a static cutoff costs
+            // no transcendental call (plan 22 item 2H-B10).
+            float dynCut = std::clamp(cutoffS, 20.0f, 20000.0f);
+            if (std::abs(lfoOct) + std::abs(envOct) + std::abs(ccOct) > 1.0e-6f) {
+                tests::countPowCall();
+                dynCut = std::clamp(cutoffS * std::pow(2.0f, lfoOct + envOct + ccOct), 20.0f, 20000.0f);
+            }
+            float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+            float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+            masterFilterL.process(sumL, dynCut, filterQ, srF, lpL, bpL, hpL);
+            masterFilterR.process(sumR, dynCut, filterQ, srF, lpR, bpR, hpR);
+            const float filteredL = (filterType == 1) ? bpL : ((filterType == 2) ? hpL : lpL);
+            const float filteredR = (filterType == 1) ? bpR : ((filterType == 2) ? hpR : lpR);
+            sumL += (filteredL - sumL) * filterGateMix;
+            sumR += (filteredR - sumR) * filterGateMix;
+
+            // Stereo width (dsp-spec 3). It always runs; at width 1 it passes the signal through.
+            {
+                const float mid = 0.5f * (sumL + sumR);
+                const float side = 0.5f * (sumL - sumR) * widthS;
+                sumL = mid + side;
+                sumR = mid - side;
+            }
+
+            // Space echo (dsp-spec 2): taps at 59.2 ms (left) and 87.0 ms (right), low-passed at 3.3 kHz. The
+            // feedback is one continuous function of the mix, so no threshold changes the loop.
+            {
+                const float tapL = readEchoTap(spaceBufL, spaceWritePos, spaceDelayLSamples);
+                const float tapR = readEchoTap(spaceBufR, spaceWritePos, spaceDelayRSamples);
+                spaceLpL += spaceTapLpCoeff * (tapL - spaceLpL);
+                spaceLpR += spaceTapLpCoeff * (tapR - spaceLpR);
+                const float fb = 0.45f + spaceS * 0.30f;
+                const float inMixL = sumL * 0.55f + spaceLpR * fb;
+                const float inMixR = sumR * 0.55f + spaceLpL * fb;
+                spaceBufL[static_cast<std::size_t>(spaceWritePos)] = std::isfinite(inMixL) ? inMixL : 0.0f;
+                spaceBufR[static_cast<std::size_t>(spaceWritePos)] = std::isfinite(inMixR) ? inMixR : 0.0f;
+                spaceWritePos = (spaceWritePos + 1) & (kSpaceBufSize - 1);
+                const float wetScale = spaceS * 0.65f;
+                sumL = sumL * (1.0f - spaceS * 0.25f) + tapL * wetScale;
+                sumR = sumR * (1.0f - spaceS * 0.25f) + tapR * wetScale;
             }
 
             sumL *= expressionSmoothed;
             sumR *= expressionSmoothed;
 
-            const float finalL = std::isfinite(sumL) ? std::tanh(sumL * 0.92f) : 0.0f;
-            const float finalR = std::isfinite(sumR) ? std::tanh(sumR * 0.92f) : 0.0f;
+            // No output soft clipper (dsp-spec 2): the master limiter is the only safety stage. The finite
+            // guard stays.
+            const float finalL = std::isfinite(sumL) ? sumL : 0.0f;
+            const float finalR = std::isfinite(sumR) ? sumR : 0.0f;
 
             if (outR != nullptr) {
                 outL[s] = finalL;

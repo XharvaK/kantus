@@ -37,6 +37,15 @@ std::shared_ptr<const SfzVelocityTables> sfzDefaultVelocityTables();
 class StarterInstrumentPlugin final : public te::Plugin {
 public:
     static constexpr int kMaxVoices = 64;
+    /** Spare slots that hold a stolen or choked voice while it fades out. They are not counted as
+        sounding notes, so polyphony stays at kMaxVoices. */
+    static constexpr int kFadeVoices = 8;
+    /** Events one block can hold. Past this, note-offs are still applied, never dropped (dsp-spec 4). */
+    static constexpr int kMaxBlockEvents = 4096;
+    /** Kantus choke: CC 119 with value 127 fades every sounding voice out over 5 ms. The MIDI spec leaves
+        controller 119 undefined. KitPadFilterPlugin sends it for a sibling pad's choke; CC 120 and All
+        Sound Off stay hard clears. */
+    static constexpr int kChokeController = 119;
     static constexpr int kNumBuiltInPresets = 14;
 
     static const char* xmlTypeName;
@@ -50,6 +59,10 @@ public:
     void setPreset(int presetIndex);
     int getPreset() const noexcept;
     static juce::StringArray getPresetNames();
+
+    /** Test hook for dsp-spec T6: voices started while it is on play their oscillator core alone, with the
+        envelope held at 1, the voice filters passed through and the noise silent. Off in normal use. */
+    void setOscillatorCoreTest(bool on) noexcept { oscillatorCoreTest.store(on, std::memory_order_relaxed); }
 
     // Lightweight SFZ sample loader (off-audio-thread load, lock-free swap onto audio thread)
     bool loadSfzFile(const juce::File& sfzFile);
@@ -240,6 +253,7 @@ private:
     struct TptSvf {
         float ic1eq = 0.0f;
         float ic2eq = 0.0f;
+        bool bypass = false; ///< the T6 core test: low = input, band = high = 0
 
         void reset() noexcept
         {
@@ -321,6 +335,8 @@ private:
         std::vector<CcMod> ccRelease;
         /** K2: `tune_onccN` (cents), fixed at note on like the other CC modulations. */
         std::vector<CcMod> ccTune;
+        /** `cutoff_onccN` / `cutoff_ccN` (cents per full CC), applied to the region filter at note on. */
+        std::vector<CcMod> ccCutoff;
         /** Velocity curve and crossfade tables. SF2 zones and SFZ regions without velocity opcodes share
             the default table, so their velocity response is the SFZ default (squared). */
         std::shared_ptr<const SfzVelocityTables> velTables = sfzDefaultVelocityTables();
@@ -355,6 +371,7 @@ private:
 
     struct Voice {
         bool active = false;
+        bool coreTest = false; ///< started under setOscillatorCoreTest
         bool sustainedByPedal = false;
         bool oneShot = false;
         VoiceMode mode = VoiceMode::electricPiano;
@@ -364,6 +381,14 @@ private:
         int drumType = 0;
         float velocity = 0.0f;
         std::uint64_t age = 0;
+
+        /** A voice in a spare slot (`spare`) or one that is choked or stolen (`fading`) scales its output by
+            fadeGain, which falls by fadeStep per sample to zero, and then it is deactivated. fadeGain falls
+            linearly over 5 ms and the output follows its smoothstep curve (chokeFadeCurve). A spare is not counted in the active-voice count. */
+        bool spare = false;
+        bool fading = false;
+        float fadeGain = 1.0f;
+        float fadeStep = 0.0f;
 
         // Oscillator & envelope state
         double phase1 = 0.0;
@@ -420,7 +445,8 @@ private:
 
         Every automatable parameter is read once per block in applyToBuffer and passed
         down here. Tracktion updates the parameter value at block boundaries, so a
-        per-sample read returns what a per-block read returned. */
+        per-sample read returns what a per-block read returned. The exception is the layer B
+        mix, which is smoothed per sample (dsp-spec 3) and rewritten before each sample. */
     struct BlockParams {
         int layerBMode = 0;
         int layerBOctave = 0;
@@ -441,10 +467,14 @@ private:
     /** The key an incoming note plays on this bank after the bank's and the plugin's offsets, or -1
         when it falls outside 0 to 127 (N6d). Reads only the bank and an atomic. */
     int sfzSoundingNoteAudioThread(int incomingNote, const SfzBank& bank) const noexcept;
+    /** maxAge: only voices started at or before this age count toward note_polyphony, so the other
+        layers of the same note on sparing each other (dsp-spec 4). */
     void startSfzRegionVoiceAudioThread(int midiNote,
                                         float velocity,
                                         int regionIndex,
-                                        const SfzBank* bank) noexcept;
+                                        const SfzBank* bank,
+                                        std::uint64_t maxAge) noexcept;
+    void fadeOutAllVoicesAudioThread() noexcept;
     void chokeSfzGroupAudioThread(int group, std::uint64_t maxAge, const SfzBank* bank) noexcept;
     void startElectricBassVoiceAudioThread(int midiNote, float velocity) noexcept;
     float nextRandomUnitAudioThread() noexcept;
@@ -452,6 +482,13 @@ private:
     void markVoiceActive(Voice& voice) noexcept;
     void deactivateVoice(Voice& voice) noexcept;
     int allocateVoiceIndex() noexcept;
+    /** Frees a slot for a new note. A ringing victim is not cut: it moves to a spare slot and fades out
+        over 5 ms while the new note takes its slot (dsp-spec 4). Returns an inactive, cleared slot. */
+    int claimVoiceSlotAudioThread() noexcept;
+    int claimFadeSlotAudioThread() noexcept;
+    /** Starts the 5 ms fade of a voice, unless it is already fading. */
+    /** Fades a voice out linearly over fadeSec (at least 5 ms, dsp-spec 4), then frees it. */
+    void fadeOutVoiceAudioThread(Voice& voice, double fadeSec = 0.005) noexcept;
     void renderVoiceSample(Voice& voice,
                            const SfzBank* bank,
                            const BlockParams& params,
@@ -493,6 +530,7 @@ private:
     // Lock-free cross-thread atomics
     std::atomic<int> activePreset { 0 };
     std::atomic<bool> sfzActive { false };
+    std::atomic<bool> oscillatorCoreTest { false };
     std::atomic<const SfzBank*> activeSfzBank { nullptr };
     std::atomic<std::uint32_t> sfzGeneration { 0 };
     /** Per-instance publication generation. Banks can be shared through the cache,
@@ -520,8 +558,8 @@ private:
     std::thread sfzLoadThread;
     std::shared_ptr<std::atomic<bool>> sfzAliveToken { std::make_shared<std::atomic<bool>>(true) };
 
-    // Audio-thread synthesis state
-    std::array<Voice, kMaxVoices> voices {};
+    // Audio-thread synthesis state. The first kMaxVoices slots take notes; the rest are the fade spares.
+    std::array<Voice, kMaxVoices + kFadeVoices> voices {};
     double currentSampleRate = 48000.0;
     /** 1 / currentSampleRate, so the sample loop never divides. Set in initialise,
         which also clears every voice, so no cached voice value survives a rate change. */
@@ -543,6 +581,39 @@ private:
     float bankBendRangeSemitones = 2.0f;
     int rpnMsb = 127;
     int rpnLsb = 127;
+
+    // Per-sample smoothing of the block parameters (dsp-spec 3). Each has one smoothing stage. The
+    // values snap to their targets on prepare, on reset and while the instrument is silent.
+    double smoothCutoffOct = 0.0;   // filter cutoff in octaves (log2 of Hz), 20 ms
+    float smoothResonance = 0.0f;   // 20 ms
+    float smoothDrive = 0.0f;       // 10 ms
+    float smoothWidth = 1.0f;       // 10 ms
+    float smoothLfoDepth = 0.0f;    // 10 ms
+    float smoothLayerBMix = 0.0f;   // 10 ms
+    float smoothSpaceMix = 0.0f;    // 10 ms
+    bool smoothersNeedSnap = true;
+
+    // Gate crossfades (dsp-spec 3): 0 is stage off, 1 is stage on, moved linearly over 10 ms. A gated
+    // stage that is off passes the dry signal through exactly.
+    float driveGateMix = 0.0f;
+    float filterGateMix = 0.0f;
+
+    // Drive stage state, per channel: the ADAA1 previous input and the DC blocker (dsp-spec 2).
+    double drivePrevInL = 0.0;
+    double drivePrevInR = 0.0;
+    double driveDcInL = 0.0;
+    double driveDcOutL = 0.0;
+    double driveDcInR = 0.0;
+    double driveDcOutR = 0.0;
+    double driveDcCoeff = 0.0; // exp(-2 pi 7 / fs)
+
+    /** One MIDI event of the current block, with its sample position. */
+    struct BlockEvent {
+        int sampleOffset = 0;
+        int msgIndex = 0;
+    };
+    std::array<BlockEvent, kMaxBlockEvents> blockEvents {};
+
     float modWheelTarget = 0.0f;
     float modWheelSmoothed = 0.0f;
     float expressionTarget = 1.0f;
@@ -597,13 +668,20 @@ private:
     // Pre-allocated master voice-bus filter & stereo shimmer/space delay (zero audio allocations)
     TptSvf masterFilterL;
     TptSvf masterFilterR;
-    static constexpr int kSpaceBufSize = 8192;
+    // 32768 samples hold the 87 ms right tap at 192 kHz (16704 samples) with room to spare.
+    static constexpr int kSpaceBufSize = 32768;
     std::array<float, kSpaceBufSize> spaceBufL {};
     std::array<float, kSpaceBufSize> spaceBufR {};
     int spaceWritePos = 0;
     float spaceLpL = 0.0f;
     float spaceLpR = 0.0f;
-    int spaceTailSamples = 0;
+    /** Samples the post chain still runs after the last voice stops, counted per sample so the point where
+        the instrument goes idle doesn't depend on block boundaries (T2). */
+    int tailSamplesLeft = 0;
+    /** Echo taps at 59.2 ms (left) and 87.0 ms (right), and the 3.3 kHz tap low-pass, from the sample rate. */
+    float spaceDelayLSamples = 0.0f;
+    float spaceDelayRSamples = 0.0f;
+    float spaceTapLpCoeff = 0.0f;
 
     // Lock-free SPSC queue for UI keyboard note auditioning
     struct AuditionEvent {

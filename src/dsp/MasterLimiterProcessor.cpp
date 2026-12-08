@@ -24,6 +24,70 @@ float sanitizeFloat(float value, float fallback, float lo, float hi) noexcept
     return std::clamp(std::isfinite(value) ? value : fallback, lo, hi);
 }
 
+/** One step of a fade toward its target, at most `step` per sample. */
+double fadeToward(double value, double target, double step) noexcept
+{
+    if (value < target)
+        return std::min(target, value + step);
+    return std::max(target, value - step);
+}
+
+double besselI0(double x) noexcept
+{
+    // Power series: I0(x) = sum_k ((x/2)^k / k!)^2.
+    double sum = 1.0;
+    double term = 1.0;
+    for (int k = 1; k < 200; ++k) {
+        const double half = 0.5 * x / static_cast<double>(k);
+        term *= half * half;
+        sum += term;
+        if (term < 1.0e-18 * sum)
+            break;
+    }
+    return sum;
+}
+
+/** Windowed-sinc 4x interpolator for the true-peak detector. Three phases, at 1/4, 1/2 and 3/4
+    of a base-rate sample, each with kTaps taps (48 in all, Kaiser beta = 8). Tap q reads the
+    sample q - 5 relative to the segment start; each phase is normalised to unity DC gain. */
+std::array<std::array<float, MasterLimiterPlugin::kInterpTaps>, 3> makeTruePeakKernel()
+{
+    constexpr double kBeta = 8.0;
+    constexpr double kHalfWidth = 6.0;
+    constexpr double kPi = 3.14159265358979323846;
+
+    std::array<std::array<float, MasterLimiterPlugin::kInterpTaps>, 3> kernel {};
+    const double i0Beta = besselI0(kBeta);
+
+    for (int phase = 0; phase < 3; ++phase) {
+        const double t = 0.25 * static_cast<double>(phase + 1);
+        std::array<double, MasterLimiterPlugin::kInterpTaps> taps {};
+        double sum = 0.0;
+
+        for (int q = 0; q < MasterLimiterPlugin::kInterpTaps; ++q) {
+            const double d = static_cast<double>(q - 5) - t;
+            const double ratio = d / kHalfWidth;
+            const double window = besselI0(kBeta * std::sqrt(std::max(0.0, 1.0 - ratio * ratio))) / i0Beta;
+            const double sinc = std::abs(d) < 1.0e-12 ? 1.0 : std::sin(kPi * d) / (kPi * d);
+            taps[static_cast<size_t>(q)] = sinc * window;
+            sum += taps[static_cast<size_t>(q)];
+        }
+
+        for (int q = 0; q < MasterLimiterPlugin::kInterpTaps; ++q)
+            kernel[static_cast<size_t>(phase)][static_cast<size_t>(q)] =
+                static_cast<float>(taps[static_cast<size_t>(q)] / sum);
+    }
+
+    return kernel;
+}
+
+/** The kernel is built once and shared by the limiter instances and the static estimator. */
+const std::array<std::array<float, MasterLimiterPlugin::kInterpTaps>, 3>& sharedTruePeakKernel()
+{
+    static const auto kernel = makeTruePeakKernel();
+    return kernel;
+}
+
 } // namespace
 
 const char* MasterLimiterPlugin::xmlTypeName = "kantusMasterLimiter";
@@ -48,6 +112,7 @@ void MasterLimiterPlugin::initialise(const te::PluginInitialisationInfo& info)
                           ? info.sampleRate
                           : 48000.0;
     resizeForSampleRate();
+    interpolatorTaps = sharedTruePeakKernel();
     clearAudioState();
 }
 
@@ -68,6 +133,7 @@ void MasterLimiterPlugin::resizeForSampleRate()
     monotonicCapacity = maxSamples;
     monotonicHead = 0;
     monotonicTail = 0;
+    averageValues.assign(static_cast<std::size_t>(maxSamples), 1.0f);
     delayWritePos = 0;
 }
 
@@ -76,10 +142,15 @@ void MasterLimiterPlugin::clearAudioState() noexcept
     std::fill(delayLeft.begin(), delayLeft.end(), 0.0f);
     std::fill(delayRight.begin(), delayRight.end(), 0.0f);
     delayWritePos = 0;
-    previousLeft = 0.0f;
-    previousRight = 0.0f;
     currentGain = 1.0f;
+    bypassFade = isEnabled() ? 1.0 : 0.0;
     gainReductionDb.store(0.0f, std::memory_order_relaxed);
+
+    // Before the first sample the averaging ring holds unity minima, and the sum is rebuilt from
+    // it on the next block (appliedLookahead is reset below).
+    std::fill(averageValues.begin(), averageValues.end(), 1.0f);
+    averageSum = 0.0;
+    appliedLookahead = -1;
 
     // Before the first written sample the old scan saw the ring's initial gain
     // of 1.0 for the whole lookahead window. One sentinel at index -1 stands in
@@ -105,11 +176,6 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (!isEnabled()) {
-        gainReductionDb.store(0.0f, std::memory_order_relaxed);
-        return;
-    }
-
     juce::ScopedNoDenormals noDenormals;
 
     auto& buffer = *fc.destBuffer;
@@ -118,14 +184,35 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int startSample = fc.bufferStartSample;
 
     const int delaySize = static_cast<int>(delayLeft.size());
-    if (delaySize <= 4 || monotonicCapacity != delaySize || monotonicValues.empty())
+    if (delaySize <= 4 || monotonicCapacity != delaySize || monotonicValues.empty()
+        || averageValues.size() != static_cast<std::size_t>(delaySize))
         return;
 
+    // Bypass keeps the delay, detector and gain running, and only crossfades the output to the
+    // delayed dry signal over 10 ms. The reported latency is the same whether the limiter is on.
+    const bool limiterOn = isEnabled();
+    const double fadeTarget = limiterOn ? 1.0 : 0.0;
+    const double fadeStep = 1.0 / (0.010 * audioSampleRate);
+
     const int lookaheadSamples = juce::jlimit(
-        1, delaySize - 4,
+        2 * kDetectDelay, delaySize - 4,
         static_cast<int>(std::lround(sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed),
                                                    2.0f, 1.0f, 5.0f)
                                      * 0.001 * audioSampleRate)));
+
+    // The average covers the minima of the last lookahead - kDetectDelay + 1 samples. When the
+    // lookahead changes, its sum is rebuilt from the ring (once per change, not per sample).
+    if (lookaheadSamples != appliedLookahead) {
+        appliedLookahead = lookaheadSamples;
+        averageLength = lookaheadSamples - kDetectDelay + 1;
+        averageSum = 0.0;
+        for (int k = 1; k <= averageLength; ++k) {
+            int idx = delayWritePos - k;
+            if (idx < 0)
+                idx += delaySize;
+            averageSum += static_cast<double>(averageValues[static_cast<std::size_t>(idx)]);
+        }
+    }
 
     const float ceilingLin = juce::Decibels::decibelsToGain(
         sanitizeFloat(ceilingDb.load(std::memory_order_relaxed), -1.0f, -24.0f, 0.0f));
@@ -143,51 +230,60 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         const float inLeft = std::isfinite(left[i]) ? left[i] : 0.0f;
         const float inRight = (right != nullptr && std::isfinite(right[i])) ? right[i] : 0.0f;
 
-        // 4x inter-sample estimate: sample points plus quarter steps between the
-        // previous and current frame. Conservative enough for a safety limiter.
-        float truePeak = std::max(std::abs(inLeft), std::abs(inRight));
-        for (int step = 1; step <= 3; ++step) {
-            const float t = static_cast<float>(step) * 0.25f;
-            const float midLeft = previousLeft + (inLeft - previousLeft) * t;
-            const float midRight = previousRight + (inRight - previousRight) * t;
-            truePeak = std::max(truePeak, std::abs(midLeft));
-            truePeak = std::max(truePeak, std::abs(midRight));
+        const int writePos = delayWritePos;
+        delayLeft[static_cast<std::size_t>(writePos)] = inLeft;
+        delayRight[static_cast<std::size_t>(writePos)] = inRight;
+
+        // Detector: once x[n] is in the ring, the segment between x[n-6] and x[n-5] has every
+        // sample its 4x kernel reads. Its required gain is reported for index n - kDetectDelay.
+        if (processedSamples >= kDetectDelay) {
+            const float truePeak = segmentPeak(writePos);
+            const float requiredGain = (truePeak > safeCeiling && truePeak > 1.0e-7f)
+                                           ? safeCeiling / truePeak
+                                           : 1.0f;
+
+            // Monotonic deque: values at or above the new gain can never be the window minimum
+            // while the newer, smaller gain is in the window.
+            while (monotonicHead != monotonicTail) {
+                tests::countMinScanStep();
+                const int back = (monotonicTail == 0 ? monotonicCapacity : monotonicTail) - 1;
+                if (monotonicValues[static_cast<std::size_t>(back)] < requiredGain)
+                    break;
+                monotonicTail = back;
+            }
+
+            monotonicIndices[static_cast<std::size_t>(monotonicTail)] = processedSamples - kDetectDelay;
+            monotonicValues[static_cast<std::size_t>(monotonicTail)] = requiredGain;
+            if (++monotonicTail == monotonicCapacity)
+                monotonicTail = 0;
         }
 
-        const float requiredGain = (truePeak > safeCeiling && truePeak > 1.0e-7f)
-                                       ? safeCeiling / truePeak
-                                       : 1.0f;
-
-        delayLeft[static_cast<std::size_t>(delayWritePos)] = inLeft;
-        delayRight[static_cast<std::size_t>(delayWritePos)] = inRight;
-
-        // The delayed output sample can see every required gain in the lookahead
-        // window, so the reduction is already in place before the peak arrives.
-        // A monotonic deque keeps the window minimum: values above the new gain
-        // can never be the minimum while a newer, smaller gain is in the window.
-        while (monotonicHead != monotonicTail) {
-            tests::countMinScanStep();
-            const int back = (monotonicTail + monotonicCapacity - 1) % monotonicCapacity;
-            if (monotonicValues[static_cast<std::size_t>(back)] < requiredGain)
-                break;
-            monotonicTail = back;
-        }
-
-        monotonicIndices[static_cast<std::size_t>(monotonicTail)] = processedSamples;
-        monotonicValues[static_cast<std::size_t>(monotonicTail)] = requiredGain;
-        monotonicTail = (monotonicTail + 1) % monotonicCapacity;
-
+        // Window minimum over the detection indices [n - lookahead, n - kDetectDelay].
         const std::int64_t windowStart = processedSamples - lookaheadSamples;
         while (monotonicHead != monotonicTail
                && monotonicIndices[static_cast<std::size_t>(monotonicHead)] < windowStart) {
             tests::countMinScanStep();
-            monotonicHead = (monotonicHead + 1) % monotonicCapacity;
+            if (++monotonicHead == monotonicCapacity)
+                monotonicHead = 0;
         }
 
-        const float targetGain = monotonicHead != monotonicTail
-                                     ? monotonicValues[static_cast<std::size_t>(monotonicHead)]
-                                     : 1.0f;
+        const float minGain = monotonicHead != monotonicTail
+                                  ? monotonicValues[static_cast<std::size_t>(monotonicHead)]
+                                  : 1.0f;
 
+        // Moving average of the window minimum over averageLength samples: add this sample's
+        // minimum and drop the one averageLength samples back (that slot is not yet overwritten).
+        int dropPos = writePos - averageLength;
+        if (dropPos < 0)
+            dropPos += delaySize;
+        averageSum += static_cast<double>(minGain)
+                      - static_cast<double>(averageValues[static_cast<std::size_t>(dropPos)]);
+        averageValues[static_cast<std::size_t>(writePos)] = minGain;
+
+        const float targetGain = static_cast<float>(
+            std::clamp(averageSum / static_cast<double>(averageLength), 0.0, 1.0));
+
+        // Instant attack to the average; the one-pole release acts only while the gain rises.
         if (targetGain < currentGain)
             currentGain = targetGain;
         else
@@ -196,15 +292,23 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         if (!std::isfinite(currentGain))
             currentGain = 1.0f;
 
-        int readPos = delayWritePos - lookaheadSamples;
+        // Output sample x[n - lookahead] leaves the delay with the gain the average has reached.
+        int readPos = writePos - lookaheadSamples;
         if (readPos < 0)
             readPos += delaySize;
 
-        float outLeft = delayLeft[static_cast<std::size_t>(readPos)] * currentGain;
-        float outRight = delayRight[static_cast<std::size_t>(readPos)] * currentGain;
+        const float dryLeft = delayLeft[static_cast<std::size_t>(readPos)];
+        const float dryRight = delayRight[static_cast<std::size_t>(readPos)];
 
-        outLeft = std::clamp(outLeft, -safeCeiling, safeCeiling);
-        outRight = std::clamp(outRight, -safeCeiling, safeCeiling);
+        const float wetLeft = std::clamp(dryLeft * currentGain, -safeCeiling, safeCeiling);
+        const float wetRight = std::clamp(dryRight * currentGain, -safeCeiling, safeCeiling);
+
+        // Bypass crossfade: the output moves between the limited signal and the delayed dry
+        // signal over 10 ms. Latency is the same in both states.
+        const float wetMix = static_cast<float>(bypassFade);
+        const float dryMix = 1.0f - wetMix;
+        const float outLeft = wetMix * wetLeft + dryMix * dryLeft;
+        const float outRight = wetMix * wetRight + dryMix * dryRight;
 
         // Any finite reduction counts: the old lower bound hid everything past 80 dB
         // from the meter (plan 22 item 2H-B10).
@@ -215,17 +319,17 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         if (right != nullptr)
             right[i] = (std::isfinite(outRight) && outRight != 0.0f) ? outRight : 0.0f;
 
-        previousLeft = inLeft;
-        previousRight = inRight;
+        bypassFade = fadeToward(bypassFade, fadeTarget, fadeStep);
 
-        delayWritePos = (delayWritePos + 1) % delaySize;
+        // D-21: wrap by compare, not a divide per sample.
+        delayWritePos = writePos + 1 == delaySize ? 0 : writePos + 1;
         ++processedSamples;
     }
 
     // The meter only reads the block's largest reduction; one log10 per block
-    // gives the same dB as the largest per-sample value.
+    // gives the same dB as the largest per-sample value. Bypass applies no reduction.
     float blockMaxGrDb = 0.0f;
-    if (blockMinGain < 1.0f) {
+    if (limiterOn && blockMinGain < 1.0f) {
         tests::countLog10Call();
         const float grDb = -20.0f * std::log10(blockMinGain);
         if (std::isfinite(grDb) && grDb > 0.0f)
@@ -235,33 +339,66 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 100.0f), std::memory_order_relaxed);
 }
 
-float MasterLimiterPlugin::estimateTruePeak4x(const float* left, const float* right, int numSamples)
+float MasterLimiterPlugin::segmentPeak(int writePos) const noexcept
 {
-    float peak = 0.0f;
-    for (int i = 1; i < numSamples; ++i) {
-        const float xm1 = left[i - 1];
-        const float x0 = left[i];
-        for (int step = 1; step <= 3; ++step) {
-            const float t = static_cast<float>(step) * 0.25f;
-            const float mid = xm1 + (x0 - xm1) * t;
-            peak = std::max(peak, std::abs(mid));
-        }
-
-        if (right != nullptr) {
-            const float ym1 = right[i - 1];
-            const float y0 = right[i];
-            for (int step = 1; step <= 3; ++step) {
-                const float t = static_cast<float>(step) * 0.25f;
-                const float mid = ym1 + (y0 - ym1) * t;
-                peak = std::max(peak, std::abs(mid));
-            }
-        }
+    // The 12 newest samples, oldest first. Taps 5 and 6 are x[n-6] and x[n-5], the segment that
+    // is reported for index n - kDetectDelay; the sinc tails reach five samples on either side.
+    const int size = static_cast<int>(delayLeft.size());
+    std::array<float, kInterpTaps> left {};
+    std::array<float, kInterpTaps> right {};
+    const int first = writePos - (kInterpTaps - 1);
+    for (int q = 0; q < kInterpTaps; ++q) {
+        int slot = first + q;
+        if (slot < 0)
+            slot += size;
+        left[static_cast<std::size_t>(q)] = delayLeft[static_cast<std::size_t>(slot)];
+        right[static_cast<std::size_t>(q)] = delayRight[static_cast<std::size_t>(slot)];
     }
 
-    if (numSamples > 0) {
-        peak = std::max(peak, std::abs(left[0]));
-        if (right != nullptr)
-            peak = std::max(peak, std::abs(right[0]));
+    float peak = std::max(std::max(std::abs(left[5]), std::abs(right[5])),
+                          std::max(std::abs(left[6]), std::abs(right[6])));
+    for (int phase = 0; phase < 3; ++phase) {
+        float accLeft = 0.0f;
+        float accRight = 0.0f;
+        for (int q = 0; q < kInterpTaps; ++q) {
+            const float tap = interpolatorTaps[static_cast<std::size_t>(phase)][static_cast<std::size_t>(q)];
+            accLeft += tap * left[static_cast<std::size_t>(q)];
+            accRight += tap * right[static_cast<std::size_t>(q)];
+        }
+        peak = std::max(peak, std::max(std::abs(accLeft), std::abs(accRight)));
+    }
+    return peak;
+}
+
+float MasterLimiterPlugin::estimateTruePeak4x(const float* left, const float* right, int numSamples)
+{
+    if (left == nullptr || numSamples <= 0)
+        return 0.0f;
+
+    const auto& kernel = sharedTruePeakKernel();
+
+    // Samples outside the block read as silence, like the detector's ring before the first sample.
+    auto sampleAt = [numSamples](const float* channel, int index) noexcept -> float {
+        return (channel != nullptr && index >= 0 && index < numSamples) ? channel[index] : 0.0f;
+    };
+
+    float peak = 0.0f;
+    for (int i = 0; i < numSamples; ++i) {
+        peak = std::max(peak, std::abs(sampleAt(left, i)));
+        peak = std::max(peak, std::abs(sampleAt(right, i)));
+
+        // Segment between samples i-1 and i, read with the same 12 taps the detector uses.
+        for (int phase = 0; phase < 3; ++phase) {
+            float accLeft = 0.0f;
+            float accRight = 0.0f;
+            for (int q = 0; q < kInterpTaps; ++q) {
+                const float tap = kernel[static_cast<std::size_t>(phase)][static_cast<std::size_t>(q)];
+                const int index = i - 6 + q;
+                accLeft += tap * sampleAt(left, index);
+                accRight += tap * sampleAt(right, index);
+            }
+            peak = std::max(peak, std::max(std::abs(accLeft), std::abs(accRight)));
+        }
     }
 
     return peak;

@@ -311,9 +311,13 @@ void runQuickSamplerSelfTests(const CheckFn& check)
 
         bool bounded = bufferIsFinite(output);
 
+        // The output has no soft clipper since DSP1 (dsp-spec 2: the master limiter is the only safety stage),
+        // so the bound is the voice sum: 32 voices plus the stolen one fading in a spare, each at most the
+        // 0.5 sample peak.
+        const float sumBound = static_cast<float>(QuickSamplerPlugin::kMaxVoices + 1) * 0.5f;
         for (int channel = 0; channel < output.getNumChannels() && bounded; ++channel)
             for (int i = 0; i < output.getNumSamples(); ++i)
-                if (std::abs(output.getSample(channel, i)) > 1.0f + 1.0e-4f)
+                if (std::abs(output.getSample(channel, i)) > sumBound + 1.0e-4f)
                     bounded = false;
 
         check("QuickSampler_VoiceLimitIs32",

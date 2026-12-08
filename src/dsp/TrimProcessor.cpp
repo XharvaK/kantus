@@ -85,7 +85,7 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int startSample = fc.bufferStartSample;
 
     const float targetGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
-    const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.005 * audioSampleRate)));
+    const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.010 * audioSampleRate)));
 
     // One ramp for the whole block, shared by every channel, with the
     // end-of-block gain stored back so the next block continues the ramp.

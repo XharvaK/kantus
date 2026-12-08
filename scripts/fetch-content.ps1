@@ -48,6 +48,11 @@ $ProgressPreference = 'SilentlyContinue'
 $UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 $TempRoot = Join-Path ([IO.Path]::GetTempPath()) 'kantus-content'
 
+# Windows' own bsdtar reads tar.bz2 and 7z. Run from Git Bash, a bare 'tar.exe' can resolve to
+# Git's GNU tar, which reads neither 7z nor a drive-letter path, so name the system copy first.
+$script:TarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
+if (-not (Test-Path -LiteralPath $script:TarExe)) { $script:TarExe = 'tar.exe' }
+
 # ---------------------------------------------------------------------------
 # The pack. One row per library. Fields:
 #   Id        stable selector for -Only
@@ -441,10 +446,10 @@ $WaveAExtra = @(
         Kind       = 'repo'
         Url        = 'https://github.com/sfzinstruments/karoryfer.pastabass'
         CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.pastabass.git'
-        Branch     = 'main'
+        Branch     = 'master'
         Dest       = 'SFZ/Bass/Pastabass'
-        Marker     = 'Programs/01-pastabass.sfz'
-        Targets    = @('SFZ/Bass/Pastabass/Programs/01-pastabass.sfz')
+        Marker     = 'combo_platter.sfz'
+        Targets    = @('SFZ/Bass/Pastabass/combo_platter.sfz')
         SizeBytes  = [int64]185000 * 1024
         License    = 'CC0-1.0'
         Note       = 'Squier Bass VI electric bass SFZ with articulations and release samples (CC0-1.0).'
@@ -455,10 +460,10 @@ $WaveAExtra = @(
         Kind       = 'repo'
         Url        = 'https://github.com/sfzinstruments/karoryfer.shinyguitar'
         CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.shinyguitar.git'
-        Branch     = 'main'
+        Branch     = 'master'
         Dest       = 'SFZ/Guitars/Shinyguitar'
-        Marker     = 'Programs/01-shinyguitar.sfz'
-        Targets    = @('SFZ/Guitars/Shinyguitar/Programs/01-shinyguitar.sfz')
+        Marker     = 'Programs/main.sfz'
+        Targets    = @('SFZ/Guitars/Shinyguitar/Programs/main.sfz')
         SizeBytes  = [int64]125000 * 1024
         License    = 'CC0-1.0'
         Note       = 'Archtop jazz/clean hollowbody guitar SFZ with palm-mute and release mappings (CC0-1.0).'
@@ -469,10 +474,10 @@ $WaveAExtra = @(
         Kind       = 'repo'
         Url        = 'https://github.com/sfzinstruments/karoryfer.bear-sax'
         CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.bear-sax.git'
-        Branch     = 'main'
+        Branch     = 'master'
         Dest       = 'SFZ/Winds/BearSax'
-        Marker     = 'Programs/01-bear_sax.sfz'
-        Targets    = @('SFZ/Winds/BearSax/Programs/01-bear_sax.sfz')
+        Marker     = 'Programs/1-solo-mono.sfz'
+        Targets    = @('SFZ/Winds/BearSax/Programs/1-solo-mono.sfz')
         SizeBytes  = [int64]160000 * 1024
         License    = 'CC0-1.0'
         Note       = '1926 Conn baritone saxophone and percussion SFZ (CC0-1.0).'
@@ -483,10 +488,10 @@ $WaveAExtra = @(
         Kind       = 'repo'
         Url        = 'https://github.com/sfzinstruments/karoryfer.weresax'
         CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.weresax.git'
-        Branch     = 'main'
+        Branch     = 'master'
         Dest       = 'SFZ/Winds/Weresax'
-        Marker     = 'Programs/01-weresax.sfz'
-        Targets    = @('SFZ/Winds/Weresax/Programs/01-weresax.sfz')
+        Marker     = 'Programs/Sax.sfz'
+        Targets    = @('SFZ/Winds/Weresax/Programs/Sax.sfz')
         SizeBytes  = [int64]98000 * 1024
         License    = 'CC0-1.0'
         Note       = 'Expressive hybrid saxophone SFZ with growl and filter layers (CC0-1.0).'
@@ -497,10 +502,10 @@ $WaveAExtra = @(
         Kind       = 'repo'
         Url        = 'https://github.com/sfzinstruments/karoryfer.war-tuba'
         CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.war-tuba.git'
-        Branch     = 'main'
+        Branch     = 'master'
         Dest       = 'SFZ/Winds/WarTuba'
-        Marker     = 'Programs/01-war_tuba.sfz'
-        Targets    = @('SFZ/Winds/WarTuba/Programs/01-war_tuba.sfz')
+        Marker     = 'Programs/1-solo-legato.sfz'
+        Targets    = @('SFZ/Winds/WarTuba/Programs/1-solo-legato.sfz')
         SizeBytes  = [int64]110000 * 1024
         License    = 'CC0-1.0'
         Note       = 'Low brass tuba SFZ for Balkan, orchestral, and jazz bass/horn beds (CC0-1.0).'
@@ -511,13 +516,27 @@ $WaveAExtra = @(
         Kind       = 'repo'
         Url        = 'https://github.com/sfzinstruments/karoryfer-bigcat.cello'
         CloneUrl   = 'https://github.com/sfzinstruments/karoryfer-bigcat.cello.git'
-        Branch     = 'main'
+        Branch     = 'master'
         Dest       = 'SFZ/Strings/BigcatCello'
-        Marker     = 'Programs/01-cello.sfz'
-        Targets    = @('SFZ/Strings/BigcatCello/Programs/01-cello.sfz')
+        Marker     = 'Programs/01- Bowed (velocity layer).sfz'
+        Targets    = @('SFZ/Strings/BigcatCello/Programs/01- Bowed (velocity layer).sfz')
         SizeBytes  = [int64]295000 * 1024
         License    = 'CC0-1.0'
         Note       = 'Solo cello SFZ recorded by Kamila Borowiak in collaboration with Bigcat Instruments (CC0-1.0).'
+    },
+    @{
+        Id         = 'freepats-world-percussion'
+        Name       = 'FreePats World Percussion'
+        Kind       = 'zip'
+        Url        = 'https://github.com/freepats/world-percussion/releases/download/2020-09-05/WorldPercussion-SFZ+WAV-20200905.7z'
+        Dest       = 'SFZ/Drums/FreePatsWorldPercussion'
+        Marker     = 'WorldPercussion.sfz'
+        Targets    = @('SFZ/Drums/FreePatsWorldPercussion/WorldPercussion.sfz')
+        Renames    = @(@{ From = 'WorldPercussion 20200905.sfz'; To = 'WorldPercussion.sfz' })
+        SizeBytes  = [int64]8749854
+        Sha256     = '71a17639bd1884e9a1698de6f801770931e848e41b99a35aa6763f5a876663b2'
+        License    = 'CC0-1.0'
+        Note       = 'Hand percussion on keys 48-71: cajon, bongos, shakers, tambourine, clap, claves, castanets, congas, maracas and darbuka. Trust the SFZ over the README: key 63 is the low conga and 64 the high one. picture.jpg is CC-BY-4.0.'
     }
 )
 
@@ -652,7 +671,7 @@ function Expand-TarContent {
 
     # List the entries first: an archive that names an absolute path or a parent segment
     # must never be unpacked over the content root.
-    $entries = & tar.exe -tf $Archive 2>&1
+    $entries = & $script:TarExe -tf $Archive 2>&1
     $listCode = $LASTEXITCODE
     if ($listCode -ne 0) {
         $entries | Select-Object -First 10 | ForEach-Object { Write-Host ("    tar: {0}" -f $_) }
@@ -665,7 +684,7 @@ function Expand-TarContent {
         }
     }
 
-    $output = & tar.exe -xf $Archive -C $Dest 2>&1
+    $output = & $script:TarExe -xf $Archive -C $Dest 2>&1
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         $output | Select-Object -First 10 | ForEach-Object { Write-Host ("    tar: {0}" -f $_) }
@@ -760,7 +779,7 @@ function Invoke-Item {
             $archive = Join-Path $TempRoot (Split-Path -Leaf $Item.Url)
             if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
             Invoke-Download -Url $Item.Url -Path $archive -MinBytes 1000 | Out-Null
-            if ($archive -match '\.tar\.bz2$') {
+            if ($archive -match '\.(tar\.bz2|7z)$') {
                 $code = Expand-TarContent -Archive $archive -Dest $dest
                 $sfz = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.sfz' -ErrorAction SilentlyContinue)
                 if ($sfz.Count -eq 0) { throw ("no SFZ found after extraction (tar exit {0})" -f $code) }

@@ -21,11 +21,36 @@ constexpr float kPi = 3.14159265358979323846f;
 constexpr float kMinCutoffHz = 20.0f;
 constexpr float kMaxCutoffHz = 20000.0f;
 
+// ADAA1 falls back to the midpoint value when consecutive inputs are this close.
+constexpr double kAdaaEpsilon = 1.0e-5;
+constexpr double kLn2 = 0.693147180559945309417;
+
 juce::String formatHz(float hz)
 {
     if (hz >= 1000.0f)
         return juce::String(hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz";
     return juce::String(juce::roundToInt(hz)) + " Hz";
+}
+
+/** ln(cosh x) without overflow: |x| + ln(1 + e^(-2|x|)) - ln 2. The antiderivative of tanh. */
+inline double lncosh(double x) noexcept
+{
+    const double ax = std::abs(x);
+    // Below |x| = 0.01 the two ln 2 terms cancel to about u^2/2 and lose their digits, which ADAA1 would
+    // divide by a tiny step (Neon 67 A). The Taylor series ln cosh x = x^2/2 - x^4/12 + x^6/45 is exact there.
+    if (ax < 1.0e-2) {
+        const double x2 = x * x;
+        return x2 * (0.5 - x2 * (1.0 / 12.0 - x2 / 45.0));
+    }
+    return ax + std::log1p(std::exp(-2.0 * ax)) - kLn2;
+}
+
+/** One step of a fade toward its target, at most `step` per sample. */
+inline double fadeToward(double value, double target, double step) noexcept
+{
+    if (value < target)
+        return std::min(target, value + step);
+    return std::max(target, value - step);
 }
 
 } // namespace
@@ -106,6 +131,7 @@ StudioFilterPlugin::~StudioFilterPlugin()
 void StudioFilterPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    driveGateStep = 1.0 / (0.010 * audioSampleRate);
     reset();
 }
 
@@ -125,7 +151,50 @@ void StudioFilterPlugin::reset()
     smoothedDrive = (driveParam != nullptr ? driveParam->getCurrentValue() : 0.0f) * 0.01f;
     smoothedMix = (mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f) * 0.01f;
     tanCacheValid = false;
-    tanhDriveCacheValid = false;
+
+    // The drive gate jumps to its target on reset; the ADAA history starts empty.
+    driveGate = smoothedDrive > 0.0f ? 1.0 : 0.0;
+    adaaValid = { false, false };
+    adaaPrevU.fill(0.0);
+    adaaPrevF.fill(0.0);
+}
+
+float StudioFilterPlugin::driveSample(int channel, float input, double driveGain) noexcept
+{
+    // Gate off: the drive is bypassed exactly and no ADAA history is kept.
+    if (driveGate <= 0.0) {
+        adaaValid[static_cast<size_t>(channel)] = false;
+        return input;
+    }
+
+    // Drive law y = (1 + g^2)^(1/4) tanh(g x) / g with ADAA1 on the tanh. The antiderivative of tanh
+    // does not depend on the drive, so the cached value of the previous sample stays valid.
+    const auto ch = static_cast<size_t>(channel);
+    const double x = static_cast<double>(input);
+    const double u = driveGain * x;
+    const double fu = lncosh(u);
+
+    double y;
+    if (! adaaValid[ch]) {
+        tests::countTanhCall();
+        y = std::tanh(u);
+    } else {
+        const double du = u - adaaPrevU[ch];
+        if (std::abs(du) < kAdaaEpsilon) {
+            tests::countTanhCall();
+            y = std::tanh(0.5 * (u + adaaPrevU[ch]));
+        } else {
+            y = (fu - adaaPrevF[ch]) / du;
+        }
+    }
+
+    adaaPrevU[ch] = u;
+    adaaPrevF[ch] = fu;
+    adaaValid[ch] = true;
+
+    const double shaped = y * std::sqrt(std::sqrt(1.0 + driveGain * driveGain)) / driveGain;
+    const double out = x + driveGate * (shaped - x);
+    return std::isfinite(out) ? static_cast<float>(out) : input;
 }
 
 float StudioFilterPlugin::processStage(SvfStage& stage, float input, float g, float k, int mode) noexcept
@@ -200,21 +269,12 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         // k = 1/Q; map 0..100% resonance smoothly from Q=0.6 (butterworth-ish) to Q=14.
         const float q = 0.6f + smoothedResonance * smoothedResonance * 13.4f;
         const float k = 1.0f / q;
-        const float driveGain = 1.0f + smoothedDrive * 3.5f;
-        if (smoothedDrive > 1.0e-4f
-            && (! tanhDriveCacheValid || driveGain != cachedTanhDriveGain)) {
-            cachedTanhDriveGain = driveGain;
-            cachedTanhDriveGainValue = std::tanh(driveGain);
-            tanhDriveCacheValid = true;
-            tests::countTanhCall();
-        }
+        // g = 4.5 d, floored so the shaper never divides by zero (dsp-spec 2).
+        const double driveGain = std::max(static_cast<double>(smoothedDrive) * 4.5, 1.0e-6);
+        driveGate = fadeToward(driveGate, targetDrive > 0.0f ? 1.0 : 0.0, driveGateStep);
 
         const float in0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
-        float wet0 = in0;
-        if (smoothedDrive > 1.0e-4f && in0 != 0.0f) {
-            tests::countTanhCall();
-            wet0 = std::tanh(wet0 * driveGain) / cachedTanhDriveGainValue;
-        }
+        float wet0 = driveSample(0, in0, driveGain);
         wet0 = processStage(stages[0][0], wet0, g, k, mode);
         if (is24Db)
             wet0 = processStage(stages[0][1], wet0, g, k * 0.85f, mode);
@@ -223,11 +283,7 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         if (ch1 != nullptr) {
             const float in1 = std::isfinite(ch1[i]) ? ch1[i] : 0.0f;
-            float wet1 = in1;
-            if (smoothedDrive > 1.0e-4f && in1 != 0.0f) {
-                tests::countTanhCall();
-                wet1 = std::tanh(wet1 * driveGain) / cachedTanhDriveGainValue;
-            }
+            float wet1 = driveSample(1, in1, driveGain);
             wet1 = processStage(stages[1][0], wet1, g, k, mode);
             if (is24Db)
                 wet1 = processStage(stages[1][1], wet1, g, k * 0.85f, mode);

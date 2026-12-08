@@ -8,6 +8,7 @@
 #include "engine/FlexController.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerBeatMap.h"
+#include "engine/StrongBeats.h"
 
 #include <algorithm>
 #include <set>
@@ -505,6 +506,8 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                     switch (map.pieceFor (pitch))
                     {
                         case DrumPiece::kick:       onset.kick = juce::jmax (0.55f, strength); break;
+                        // A followed drum part's snare is a real hit. The drummers place kicks only, but the
+                        // bass (backbeatSnareAt, snareSpace) and the accent map read these marks.
                         case DrumPiece::snare:
                         case DrumPiece::snareGhost:
                         case DrumPiece::sideStick:
@@ -575,8 +578,9 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                 // K1 (report 58 Q4): classify the source by role first. A bass line gives the
                 // kick its rhythm; a chord part only accents chord changes on strong beats and
                 // anticipations; a melody only marks phrase starts and held pushes. Follow
-                // writes kick and snare weights only, and one onset is a kick or a snare,
-                // never both.
+                // writes kick and snare weights only, and one onset is a kick or a snare, never
+                // both. The drummers place kicks only (K1.5); the bass and the accent map read
+                // the snare marks.
                 int chordClusters = 0;
                 std::vector<int> lows;
                 lows.reserve (clusters.size());
@@ -594,35 +598,6 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                 if (roleOut != nullptr && *roleOut == FollowRole::none)
                     *roleOut = role;
 
-                // Strong beats come from the time signature, not a fixed 4/4 grid.
-                const bool compound = frame.meterDenominator() == 8 && ! frame.isOddMeter();
-                auto isStrongBeat = [&frame, bpb, compound] (double gridBeat)
-                {
-                    const int bar = static_cast<int> (std::floor (gridBeat / bpb + 1.0e-9));
-                    const double inBar = gridBeat - bar * bpb;
-                    if (inBar < 0.06)
-                        return true;
-                    if (frame.isOddMeter() || frame.hasGrouping())
-                    {
-                        for (const double g : frame.groupStartsRelative (bar))
-                            if (std::abs (inBar - g) < 0.06)
-                                return true;
-                        return false;
-                    }
-                    if (compound) // 6/8: the second dotted quarter; 12/8: the half bar
-                        return frame.pocket.beatsPerBar % 6 == 0 && std::abs (inBar - bpb * 0.5) < 0.06;
-                    return frame.pocket.beatsPerBar % 2 == 0 && frame.pocket.beatsPerBar >= 4
-                           && std::abs (inBar - bpb * 0.5) < 0.06;
-                };
-                auto isBackbeat = [&frame, bpb, compound] (double gridBeat)
-                {
-                    if (compound || frame.isOddMeter() || frame.pocket.beatsPerBar < 4)
-                        return false;
-                    const double inBar = std::fmod (juce::jmax (0.0, gridBeat), bpb);
-                    const double nearest = std::round (inBar);
-                    return std::abs (inBar - nearest) < 0.1 && static_cast<int> (nearest) % 2 == 1;
-                };
-
                 for (std::size_t ci = 0; ci < clusters.size(); ++ci)
                 {
                     const auto& c = clusters[ci];
@@ -632,12 +607,16 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                                                ? (clusters[ci + 1].beat - c.beat)
                                                : (endBeat - c.beat);
                     const double prevGap = ci > 0 ? c.beat - clusters[ci - 1].beat : 1.0e9;
+                    // K1.5: strong beats and backbeats come from the shared helper, read for this bar.
                     const double beatInBar = std::fmod (juce::jmax (0.0, grid), bpb);
                     const double frac = beatInBar - std::floor (beatInBar + 1.0e-6);
-                    const bool strong = isStrongBeat (grid);
-                    const bool backbeat = isBackbeat (grid);
+                    const auto meter = strongbeats::barOf (frame, static_cast<int> (std::floor (grid / bpb + 1.0e-9)), bpb);
+                    const double inBar = strongbeats::inBarOf (grid, bpb);
+                    const bool strong = strongbeats::isStrong (inBar, meter);
+                    const bool backbeat = strongbeats::isBackbeat (inBar, meter);
                     const bool onPulse = frac < 0.06 || frac > 0.94;
-                    const bool push = frac > 0.2 && frac < 0.94 && nextGap >= 0.45;
+                    // A held note off the pulse. This is the weighting's own sense, not the push the drummers test.
+                    const bool syncopated = frac > 0.2 && frac < 0.94 && nextGap >= 0.45;
                     const bool isDynamicPeak = c.maxVel >= medianVel + 8;
                     const bool change = ci == 0 || prevGap >= 1.0
                                         || clusters[ci - 1].lowPitch != c.lowPitch
@@ -653,15 +632,16 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                     float kick = 0.0f;
                     float snare = 0.0f;
 
+                    // K1.5: a kick weight of 0 means no kick. A backbeat carries none (the snare's place),
+                    // and there is no floor: the drummers decide from the weight and the Lock.
                     switch (role)
                     {
                         case FollowRole::bass:
                             // Every bass note is a kick candidate, weighted by where it falls.
-                            // A note on the backbeat leaves the snare's place alone; a quick
-                            // passing note can pull a kick but never adds one.
+                            // A quick passing note can pull a kick but is weighted low.
                             if (strong)                     kick = 0.92f;
-                            else if (backbeat)              kick = 0.25f;
-                            else if (push || onPulse)       kick = 0.72f;
+                            else if (backbeat)              kick = 0.0f;
+                            else if (syncopated || onPulse) kick = 0.72f;
                             else                            kick = nextGap >= 0.45 ? 0.55f : 0.32f;
                             break;
 
@@ -669,13 +649,13 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                             if (! change && ! isDynamicPeak)
                                 break;
                             if (strong)                     kick = 0.82f;
-                            else if (push && change)        kick = 0.74f;
+                            else if (syncopated && change)  kick = 0.74f;
                             else if (backbeat && isDynamicPeak) snare = 0.7f;
                             break;
 
                         case FollowRole::melody:
                             if (strong && prevGap >= 1.0)   kick = 0.62f;
-                            else if (push && c.maxLen >= 0.7) kick = 0.56f;
+                            else if (syncopated && c.maxLen >= 0.7) kick = 0.56f;
                             break;
 
                         case FollowRole::none:
@@ -684,10 +664,12 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                             break;
                     }
 
-                    if (kick <= 0.0f && snare <= 0.0f)
+                    // Every bass note stays an onset, a backbeat one with no kick weight: its timing still
+                    // feeds the pocket and the bass's band lock. Other roles emit only weighted onsets.
+                    if (kick <= 0.0f && snare <= 0.0f && role != FollowRole::bass)
                         continue;
 
-                    onset.kick = kick > 0.0f ? juce::jlimit (0.3f, 1.0f, kick * (0.75f + 0.25f * velNorm)) : 0.0f;
+                    onset.kick = juce::jlimit (0.0f, 1.0f, kick * (0.75f + 0.25f * velNorm));
                     onset.snare = snare > 0.0f ? juce::jlimit (0.5f, 0.9f, snare * velNorm) : 0.0f;
                     result.push_back (onset);
                 }
@@ -744,7 +726,6 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
 
                     const double regBeat = absBeat - startBeat;
                     const double grid = std::round (straightenSwing (regBeat, frame) * 4.0) / 4.0;
-                    const double beatInBar = std::fmod (juce::jmax (0.0, grid), bpb);
                     const float str = juce::jlimit (0.25f, 1.0f, static_cast<float> (t.strength));
 
                     RhythmOnset onset;
@@ -753,13 +734,16 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                     onset.offsetMs = players::beatsToMs (onset.beat - frame.swungBeat (onset.gridBeat), bpm);
                     onset.velocity = juce::jlimit (35, 127, static_cast<int> (std::lround (45.0f + 78.0f * str)));
 
-                    if (str >= 0.45f)
+                    // K1.5: a transient is a kick or a snare, never both. On a backbeat a strong one is a
+                    // snare and a weaker one a hat; a kick never lands on a backbeat.
+                    const auto meter = strongbeats::barOf (frame, static_cast<int> (std::floor (grid / bpb + 1.0e-9)), bpb);
+                    const bool backbeat = strongbeats::isBackbeat (strongbeats::inBarOf (grid, bpb), meter);
+                    if (backbeat && str >= 0.6f)
+                        onset.snare = str;
+                    else if (! backbeat && str >= 0.45f)
                         onset.kick = juce::jlimit (0.55f, 1.0f, str);
                     else
                         onset.hat = str;
-
-                    if (str >= 0.6f && (std::abs (beatInBar - 1.0) < 0.15 || std::abs (beatInBar - 3.0) < 0.15))
-                        onset.snare = str;
 
                     result.push_back (onset);
                 }

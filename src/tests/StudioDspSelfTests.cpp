@@ -2112,14 +2112,17 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
             presetApplied = firstId.isNotEmpty() && PlayerController::applyPreset(*dClip, firstId);
         }
 
-        // Drummer Follow Track shifts/aligns kicks toward explicit BandContext::followRhythm
+        // Drummer Follow Track shifts/aligns kicks toward explicit BandContext::followRhythm. With no role
+        // read, only strong beats and pushes can take a Follow kick (strongbeats::followKickSlot), so the
+        // onsets sit on sixteenth pushes: 1.75 before the half-bar strong beat at 2.0, and 3.75 before the
+        // next downbeat.
         DrummerRequest req;
         req.style = "rock";
         req.bars = 4;
         req.seed = 42;
         BandContext noFollow;
         BandContext withFollow;
-        for (double b : { 0.75, 2.75, 4.75 }) {
+        for (double b : { 1.75, 3.75, 5.75 }) {
             RhythmOnset onset;
             onset.beat = b;
             onset.gridBeat = b;

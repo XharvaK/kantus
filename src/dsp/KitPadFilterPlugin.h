@@ -11,9 +11,10 @@ namespace kantus {
 namespace te = tracktion;
 
 /** Per-pad MIDI filter for a drum machine kit. The conductor's MIDI reaches every pad track;
-    this keeps only the notes belonging to one pad, and turns a sibling pad's choke note into
-    All Sound Off so a closed hat cuts an open hat. RT-01: the buffer is filtered in place and
-    nothing is allocated on the audio thread. */
+    this keeps only the notes belonging to one pad, and turns a sibling pad's choke note into a
+    Kantus choke (CC 119 = 127, which fades this pad's voices over 5 ms) so a closed hat chokes an
+    open hat without a click. RT-01: the buffer is filtered in place and nothing is allocated on
+    the audio thread. */
 class KitPadFilterPlugin final : public te::Plugin {
 public:
     explicit KitPadFilterPlugin(te::PluginCreationInfo info);

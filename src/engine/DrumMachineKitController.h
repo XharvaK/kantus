@@ -70,7 +70,8 @@ struct KitPad {
     Round 2: the pad source plugin does not take MIDI from another track. It reads the conductor's notes
     from the Edit model and writes its own pad's notes (and the choke All Sound Off for choke partners)
     into its track's MIDI, so the split also renders offline. It is the per-pad note filter, and the
-    Quick Sampler fades a choke on CC 120 over about 15 ms. See dsp/KitPadSourcePlugin.h.
+    Quick Sampler fades a choke on CC 119 = 127 over 5 ms (dsp-spec 4); the legacy pad source still
+    sends All Sound Off. See dsp/KitPadSourcePlugin.h.
 */
 class DrumMachineKitController {
 public:

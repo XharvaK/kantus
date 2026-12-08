@@ -31,6 +31,12 @@ namespace te = tracktion;
 class QuickSamplerPlugin final : public te::Plugin {
 public:
     static constexpr int kMaxVoices = 32;
+    /** Spare slots that hold a stolen voice while it fades out over 5 ms. They are not counted as sounding
+        notes, so polyphony stays at kMaxVoices. */
+    static constexpr int kFadeVoices = 8;
+    /** Kantus choke: CC 119 with value 127 fades every sounding voice out over 5 ms. KitPadFilterPlugin sends
+        it for a sibling pad's choke, and the kit's pad samplers answer it. CC 120 keeps its fast choke. */
+    static constexpr int kChokeController = 119;
     static constexpr int kMaxSlices = 64;
     /** 5 minutes at 48 kHz. Quick Sampler is for short samples, not full songs. */
     static constexpr int kMaxSampleFrames = 48000 * 60 * 5;
@@ -172,6 +178,14 @@ private:
         float envLevel = 1.0f;
         float releaseCoeff = 0.0f;
         std::uint64_t age = 0;
+
+        /** A spare-slot copy of a stolen voice, or a voice choked by CC 119, scales its output by fadeGain,
+            which falls by fadeStep per sample. At zero the voice is deactivated. fadeGain falls linearly over 5 ms
+            and the output follows its smoothstep curve (chokeFadeCurve). */
+        bool spare = false;
+        bool fading = false;
+        float fadeGain = 1.0f;
+        float fadeStep = 0.0f;
     };
 
     //==============================================================================
@@ -196,6 +210,13 @@ private:
     void releaseAllVoicesAudioThread(bool fastRelease, float releaseCoeff) noexcept;
     void chokeAllVoicesAudioThread() noexcept;
     int allocateVoiceIndex() noexcept;
+    /** Frees a slot for a new note. A ringing victim is not cut: it moves to a spare slot and fades out over
+        5 ms while the new note takes its slot. Returns an inactive, cleared slot. */
+    int claimVoiceSlotAudioThread() noexcept;
+    int claimFadeSlotAudioThread() noexcept;
+    /** Starts the 5 ms fade of a voice, unless it is already fading. */
+    void fadeOutVoiceAudioThread(Voice& voice) noexcept;
+    void fadeOutAllVoicesAudioThread() noexcept;
     void deactivateVoice(Voice& voice) noexcept;
     void startVoiceAudioThread(int midiNote,
                                float velocity,
@@ -264,7 +285,8 @@ private:
 
     //==============================================================================
     // Audio-thread state
-    std::array<Voice, kMaxVoices> voices {};
+    // The first kMaxVoices slots take notes; the rest are the fade spares.
+    std::array<Voice, kMaxVoices + kFadeVoices> voices {};
     double currentSampleRate = 48000.0;
     int currentFadeSamples = 64;
     std::uint64_t voiceAgeCounter = 0;

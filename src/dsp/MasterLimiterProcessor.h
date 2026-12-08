@@ -68,9 +68,15 @@ public:
     }
     std::size_t getBufferCapacityForTest() const noexcept { return delayLeft.size(); }
 
-    /** Estimates the 4x oversampled peak of an interleaved-free stereo block.
-        Public so the headless tests can verify the ceiling the same way the DSP does. */
+    /** Estimates the 4x true peak of a stereo block with the same windowed-sinc interpolator
+        the limiter uses for detection. Public so the headless tests can verify the ceiling
+        the same way the DSP does. */
     static float estimateTruePeak4x(const float* left, const float* right, int numSamples);
+
+    /** The detector reads the newest kInterpTaps input samples, and it reports each sample's
+        required gain kDetectDelay samples after the sample arrives. */
+    static constexpr int kInterpTaps = 12;
+    static constexpr int kDetectDelay = 5;
 
 protected:
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& prop) override;
@@ -81,6 +87,7 @@ private:
     void setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um);
     void resizeForSampleRate();
     void clearAudioState() noexcept;
+    float segmentPeak(int writePos) const noexcept;
 
     std::atomic<float> ceilingDb { -1.0f };
     std::atomic<float> lookaheadMs { 2.0f };
@@ -92,8 +99,15 @@ private:
     float currentGain = 1.0f;
     float releaseCoeff = 0.0f;
 
+    // Bypass crossfade: 1 while the limiter is on, 0 while it is off (10 ms ramp).
+    double bypassFade = 1.0;
+
     std::vector<float> delayLeft;
     std::vector<float> delayRight;
+
+    // Windowed-sinc 4x interpolator for the detector: three phases (1/4, 1/2, 3/4 of a
+    // base-rate sample), kInterpTaps taps each, built in initialise.
+    std::array<std::array<float, kInterpTaps>, 3> interpolatorTaps {};
 
     // Monotonic deque over the lookahead window of required gains. The largest
     // element is dropped on push, so the front is always the window minimum and
@@ -106,8 +120,12 @@ private:
     int monotonicTail = 0;
     std::int64_t processedSamples = 0;
 
-    float previousLeft = 0.0f;
-    float previousRight = 0.0f;
+    // Moving average of the window minimum, over the same number of samples as the window
+    // (lookahead - kDetectDelay + 1). The ring holds one minimum per input sample.
+    std::vector<float> averageValues;
+    double averageSum = 0.0;
+    int averageLength = 0;
+    int appliedLookahead = -1;
 
     juce::UndoManager* undoManager = nullptr;
 

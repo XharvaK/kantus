@@ -3,6 +3,7 @@
 #include "engine/DrumFillPlan.h"
 #include "engine/DrumMap.h"
 #include "engine/GrooveStats.h"
+#include "engine/StrongBeats.h"
 
 #include <algorithm>
 #include <array>
@@ -383,7 +384,7 @@ int closedHatRestOpenness (const GrooveLibrary& library, int performance)
     A take that sits early or late as a whole is a property of that session, not of the
     style, so the renderer subtracts it and keeps only the push and pull around it. Feel
     then moves the groove on purpose. Clamped so a wrongly gridded take cannot shift far. */
-double takePocketMs (const GrooveLibrary& library, int performance, bool swungGrid)
+double takePocketMs (const GrooveLibrary& library, int performance, bool swungGrid, double* spreadMs)
 {
     const auto& perf = library.performances()[static_cast<size_t> (performance)];
     std::vector<double> offsets;
@@ -398,12 +399,8 @@ double takePocketMs (const GrooveLibrary& library, int performance, bool swungGr
                 offsets.push_back (gridFor (events[e].tick, swungGrid, perf.bpm).offsetMs);
     }
 
-    if (offsets.size() < 8)
-        return 0.0;
-
-    const auto mid = offsets.begin() + static_cast<std::ptrdiff_t> (offsets.size() / 2);
-    std::nth_element (offsets.begin(), mid, offsets.end());
-    return juce::jlimit (-25.0, 25.0, *mid);
+    // K1.5: a loose take gives no pocket; see DrumGrooveEngine::pocketCentreFor.
+    return DrumGrooveEngine::pocketCentreFor (std::move (offsets), spreadMs);
 }
 
 /** Mean position of the off-eighth onsets of a performance's playable phrases, as a
@@ -856,6 +853,7 @@ public:
     double humanScale = 1.0;
     double feelMs = 0.0;
     double pocketCentreMs = 0.0;          // K1: the chosen take's median kick/snare offset
+    double pocketSpreadMs = 0.0;          // K1.5: the interquartile range of those offsets
     double feel = 0.0;
     double complexity = 0.5;
     double intensity = 0.5;
@@ -987,9 +985,17 @@ public:
         // A-05: the followed kick slots (16ths inside the bar) the phrase choice leans toward.
         std::set<int> followedSlots;
 
+        // K1.5: only the onsets that may carry a kick at this Lock count (the snares are not rendered yet).
+        const bool bassFollowed = context.followRole == FollowRole::bass;
+
         for (const auto& onset : context.followRhythm)
-            if (onset.kick > 0.3f)
+        {
+            const int bar = static_cast<int> (std::floor (onset.gridBeat / kBarBeats + 1.0e-9));
+            if (strongbeats::followKickSlot (strongbeats::inBarOf (onset.gridBeat, kBarBeats), onset.kick, followStrength,
+                                             strongbeats::barOf (context, bar, kBarBeats), bassFollowed, false)
+                != strongbeats::KickSlot::none)
                 followedSlots.insert (((static_cast<int> (std::llround (onset.gridBeat * 4.0)) % 16) + 16) % 16);
+        }
 
         auto jaccardOf = [this, &phrases, &followedSlots] (int phraseIndex)
         {
@@ -2273,23 +2279,44 @@ public:
     }
 
     /** A-05: keep the corpus groove and bend the kicks toward the followed track.
-        1. A corpus kick within one sixteenth of a followed onset snaps to it with
-           probability followStrength.
-        2. A strong followed onset (slots 0, 4, 8 and 12, or the and of 2 and 4) with no
-           corpus kick nearby gains one with probability followStrength * w(slot), at a
-           table velocity.
-        3. A corpus kick on e or a with no followed onset nearby is dropped with
-           probability 0.5 * followStrength. */
+        K1.5: a followed onset is a kick candidate only where strongbeats::followKickSlot says so: a
+        strong beat or a push with a weight past the Lock gate, or a bass sixteenth at Lock 0.75 and up.
+        1. A corpus kick within one sixteenth of a candidate snaps to it with probability followStrength.
+        2. A candidate with no corpus kick nearby gains one at a table velocity: on a strong beat or a
+           push with probability followStrength * w(slot), on a bass sixteenth with probability
+           followStrength.
+        3. A corpus kick on e or a with no candidate nearby is dropped with probability
+           0.5 * followStrength. */
     void conformKicks()
     {
         if (followStrength <= 0.0 || context.followRhythm.empty())
             return;
 
-        std::vector<const RhythmOnset*> followed;
+        const bool bassRole = context.followRole == FollowRole::bass;
+
+        struct FollowedKick
+        {
+            const RhythmOnset* onset = nullptr;
+            strongbeats::KickSlot slot = strongbeats::KickSlot::none;
+        };
+
+        std::vector<FollowedKick> candidates;
 
         for (const auto& onset : context.followRhythm)
-            if (onset.kick > 0.3f)
-                followed.push_back (&onset);
+        {
+            const int bar = static_cast<int> (std::floor (onset.gridBeat / kBarBeats + 1.0e-9));
+            const auto slot = strongbeats::followKickSlot (strongbeats::inBarOf (onset.gridBeat, kBarBeats), onset.kick,
+                                                           followStrength, strongbeats::barOf (context, bar, kBarBeats),
+                                                           bassRole,
+                                                           snareNear (onset.gridBeat, strongbeats::kSnareWindowBeats));
+            if (slot != strongbeats::KickSlot::none)
+                candidates.push_back ({ &onset, slot });
+        }
+
+        std::vector<const RhythmOnset*> followed;
+
+        for (const auto& candidate : candidates)
+            followed.push_back (candidate.onset);
 
         if (followed.empty())
             return;
@@ -2329,18 +2356,11 @@ public:
                 }
         }
 
-        for (const auto* onset : followed)
+        for (const auto& candidate : candidates)
         {
+            const auto* onset = candidate.onset;
             const double inBar = onset->gridBeat - std::floor (onset->gridBeat / kBarBeats) * kBarBeats;
             const int slotInBar = ((static_cast<int> (std::llround (inBar * 4.0)) % 16) + 16) % 16;
-            // K1: kicks are added only on the bar's strong beats (1 and 3; the corpus is 4/4)
-            // and on firm anticipations of them. Beats 2 and 4 belong to the snare.
-            const bool anticipation = (std::abs (inBar - 1.5) < 0.02 || std::abs (inBar - 3.5) < 0.02)
-                                      && onset->kick >= 0.7f;
-            const bool strong = slotInBar == 0 || slotInBar == 8 || anticipation;
-
-            if (! strong)
-                continue;
 
             bool have = false;
 
@@ -2360,10 +2380,13 @@ public:
             if (bar < 0 || bar >= bars)
                 continue;
 
-            const double weight = kickOnsetWeight (slotInBar);
+            // K1.5: a strong beat or push keeps the table weight of its slot. A bass sixteenth is
+            // added with the Lock itself, since its gate already passed at this Lock.
+            const double chance = candidate.slot == strongbeats::KickSlot::strongOrPush
+                                      ? followStrength * kickOnsetWeight (slotInBar)
+                                      : followStrength;
 
-            if (players::unit (seed, u32 (bar), u32 (slotInBar), players::tag ("conformAdd"))
-                >= followStrength * weight)
+            if (players::unit (seed, u32 (bar), u32 (slotInBar), players::tag ("conformAdd")) >= chance)
                 continue;
 
             Hit hit;
@@ -3052,10 +3075,16 @@ private:
         return 100 + static_cast<int> (std::lround (18.0 * ix));
     }
 
-    int performedVelocity (int raw, double mean, double ix) const    {
+    int performedVelocity (int raw, double mean, double ix) const
+    {
         const double shaped = mean + (raw - mean) * (0.7 + 0.6 * dynamics);
-        return softKnee (static_cast<int> (std::lround (shaped))
-                         + static_cast<int> (std::lround ((ix - velRank) * 30.0)));
+        const int hit = static_cast<int> (std::lround (shaped));
+        // K1.5: the chorus boost is scaled by the headroom the hit has left under 127, so a hit near
+        // the top gains little and the boost cannot push it past the knee on its own. A cut (a section
+        // quieter than the take) is not scaled: headroom says nothing about how far a hit may drop.
+        const double step = (ix - velRank) * 30.0;
+        const double boost = step > 0.0 ? step * DrumGrooveEngine::chorusBoostShare (hit) : step;
+        return softKnee (hit + static_cast<int> (std::lround (boost)));
     }
 
     /** K1: a soft knee above 112 keeps the top of the range for accents, landings and crashes.
@@ -3935,6 +3964,35 @@ private:
 } // namespace
 
 //==============================================================================
+double DrumGrooveEngine::pocketCentreFor (std::vector<double> offsetsMs, double* spreadMs)
+{
+    if (spreadMs != nullptr)
+        *spreadMs = 0.0;
+
+    if (offsetsMs.size() < 8)
+        return 0.0;
+
+    // Sorted once: the median and the quartiles are read from the same order.
+    std::sort (offsetsMs.begin(), offsetsMs.end());
+    const std::size_t count = offsetsMs.size();
+    const double median = offsetsMs[count / 2];
+    const double spread = offsetsMs[(3 * count) / 4] - offsetsMs[count / 4];
+
+    if (spreadMs != nullptr)
+        *spreadMs = spread;
+
+    // A loose take: its median is no real pocket, so the renderer must not centre on it.
+    if (spread > 25.0)
+        return 0.0;
+
+    return juce::jlimit (-25.0, 25.0, median);
+}
+
+double DrumGrooveEngine::chorusBoostShare (int velocity) noexcept
+{
+    return juce::jlimit (0.0, 1.0, (127.0 - static_cast<double> (velocity)) / 63.0);
+}
+
 juce::var DrumGrooveChoice::toVar() const
 {
     auto* object = new juce::DynamicObject();
@@ -3946,6 +4004,7 @@ juce::var DrumGrooveChoice::toVar() const
     object->setProperty ("sourceId", sourceId);
     object->setProperty ("sourceBpm", sourceBpm);
     object->setProperty ("pocketCentreMs", pocketCentreMs);
+    object->setProperty ("pocketSpreadMs", pocketSpreadMs);
 
     juce::Array<juce::var> phrases;
 
@@ -4083,7 +4142,12 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.sourceSwingRatio = measuredSwingRatio (library, pick.performance);
     renderer.ballad = lowerTrimmed (request.style) == "ballad";
     renderer.swungGrid = renderer.sourceSwingRatio >= kSwungSwingRatio;
-    renderer.pocketCentreMs = options.centrePocket ? takePocketMs (library, pick.performance, renderer.swungGrid) : 0.0;
+    // K1.5: takePocketMs gives 0 for a loose take. The spread is reported either way.
+    renderer.pocketCentreMs = takePocketMs (library, pick.performance, renderer.swungGrid, &renderer.pocketSpreadMs);
+
+    if (! options.centrePocket)
+        renderer.pocketCentreMs = 0.0;
+
     renderer.drummer = perf.drummer;
     renderer.performanceIndex = pick.performance;
     renderer.performanceBpm = perf.bpm;
@@ -4128,6 +4192,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     result.fillIndices = renderer.fillsUsed;
     result.inContextFillsUsed = renderer.inContextFillsUsed;
     result.pocketCentreMs = renderer.pocketCentreMs;
+    result.pocketSpreadMs = renderer.pocketSpreadMs;
 
     return notes;
 }

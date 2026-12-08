@@ -11,6 +11,7 @@
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
 #include "engine/SessionPlayerPatch.h"
+#include "engine/StrongBeats.h"
 
 #include <algorithm>
 #include <cmath>
@@ -643,26 +644,76 @@ BandContext meterContext (int numerator, int denominator, int bars)
     return context;
 }
 
-// SP-3 #1: followStrength blends style kicks toward followed onsets. Followed kicks sit off the
-// backbeat (0.5, 2.5, 3.5), so the backbeat filter in the engine does not drop them.
-void checkSp3FollowBlending (const CheckFn& check)
+// SP-3, after K1.5 and Neon 67 B. A followed onset carries a Follow kick only on a strong beat or a push
+// (or, for a bass line at Lock 0.75 and up, on a sixteenth), never on the backbeat or inside a snare's
+// window. The old SP3_1 and SP3_2 asked every followed onset for a kick, which the rule forbids.
+struct FollowMeter
 {
-    const double barLength = 4.0;
-    const int bars = 8;
-    const double followed[] = { 0.5, 2.5, 3.5 };
-    const std::uint32_t seeds[] = { 11u, 23u, 37u, 51u };
+    int numerator;
+    int denominator;
+    const char* label;
+};
 
-    BandContext context;
-    context.regionLengthBeats = bars * barLength;
-    context.regionStartBar = 0;
-    context.pocket.bpm = 120.0;
-    context.pocket.beatsPerBar = 4;
-    context.pocket.beatUnit = 1.0;
-    context.pocket.humanize = 0.0;
-    context.pocket.bandSeed = 7;
+constexpr FollowMeter kFollowMeters[] = { { 4, 4, "4/4" }, { 5, 4, "5/4" }, { 7, 8, "7/8" }, { 9, 8, "9/8" } };
+constexpr std::uint32_t kFollowSeeds[] = { 11u, 23u, 37u };
+constexpr int kFollowBars = 4;
 
-    for (int bar = 0; bar < bars; ++bar)
-        for (double p : followed)
+DrummerRequest followRequest (const FollowMeter& meter, double lock, std::uint32_t seed)
+{
+    auto request = meterRequest (kFollowBars, meter.numerator, -1.0, seed);
+    request.ghostAmount = 0.0; // only the placed backbeat snares, so the snare window is unambiguous
+    request.followStrength = lock;
+    return request;
+}
+
+/** The in-bar positions of the placed snares, read from a render with no Follow at all. */
+std::vector<double> placedSnares (const FollowMeter& meter, double barLength)
+{
+    const auto context = meterContext (meter.numerator, meter.denominator, kFollowBars);
+    const auto notes = DrummerGenerator::generate (followRequest (meter, 0.0, kFollowSeeds[0]), context);
+    return distinctInBarPositions (hitsOfPitch (notes, 38), barLength, [] (const DrumNote&) { return true; });
+}
+
+bool withinSnareWindow (double position, const std::vector<double>& snares, double barLength)
+{
+    for (const double snare : snares)
+        for (const double shift : { -barLength, 0.0, barLength })
+            if (std::abs (position - (snare + shift)) <= strongbeats::kSnareWindowBeats + 1.0e-6)
+                return true;
+
+    return false;
+}
+
+/** Kicks at Lock 1.0 that the same request at Lock 0 does not have: the ones Follow added. */
+std::vector<double> addedKicks (const std::vector<DrumNote>& locked, const std::vector<DrumNote>& free)
+{
+    std::vector<double> added;
+
+    for (const auto& kick : locked)
+        if (std::none_of (free.begin(), free.end(), [&kick] (const DrumNote& k) { return nearBeat (k.startBeats, kick.startBeats); }))
+            added.push_back (kick.startBeats);
+
+    return added;
+}
+
+struct FollowCounts
+{
+    int wanted = 0;      // eligible onsets
+    int covered = 0;     // eligible onsets with a kick at Lock 1.0
+    int forbidden = 0;   // added kicks on a backbeat, an interior non-push or inside a snare window
+    int added = 0;
+};
+
+/** Renders one meter and role at Lock 0 and 1.0 with the given onsets, and counts against `eligible`. */
+void countFollow (const FollowMeter& meter, FollowRole role, const std::vector<double>& onsets,
+                  const std::vector<double>& eligible, const std::vector<double>& snares, FollowCounts& counts)
+{
+    const double barLength = meter.numerator * (4.0 / meter.denominator);
+    auto context = meterContext (meter.numerator, meter.denominator, kFollowBars);
+    context.followRole = role;
+
+    for (int bar = 0; bar < kFollowBars; ++bar)
+        for (const double p : onsets)
         {
             RhythmOnset onset;
             onset.beat = bar * barLength + p;
@@ -674,175 +725,129 @@ void checkSp3FollowBlending (const CheckFn& check)
 
     context.normalise();
 
-    struct Rates
+    for (const auto seed : kFollowSeeds)
     {
-        double share = 0.0;     // off-downbeat kicks that land on a followed onset
-        double coverage = 0.0;  // followed onsets that get a kick
-        int kicks = 0;
-    };
+        const auto locked = hitsOfPitch (DrummerGenerator::generate (followRequest (meter, 1.0, seed), context), 36);
+        const auto free = hitsOfPitch (DrummerGenerator::generate (followRequest (meter, 0.0, seed), context), 36);
 
-    auto ratesAt = [&] (double strength)
-    {
-        Rates rates;
-        int onFollowed = 0;
-        int offDownbeat = 0;
-        int covered = 0;
-
-        for (auto seed : seeds)
-        {
-            auto request = baseRequest();
-            request.style = "rock";
-            request.bars = bars;
-            request.fills = 0.0;
-            request.humanize = 0.0;
-            request.complexity = 0.6;
-            request.followStrength = strength;
-            request.seed = seed;
-
-            const auto kicks = hitsOfPitch (DrummerGenerator::generate (request, context), 36);
-
-            for (int bar = 0; bar < bars; ++bar)
-                for (double p : followed)
-                {
-                    const double target = bar * barLength + p;
-                    for (const auto& kick : kicks)
-                        if (nearBeat (kick.startBeats, target))
-                        {
-                            ++covered;
-                            break;
-                        }
-                }
-
-            for (const auto& kick : kicks)
+        for (int bar = 0; bar < kFollowBars; ++bar)
+            for (const double p : eligible)
             {
-                const double inBar = inBarBeat (kick.startBeats, barLength);
-
-                if (inBar < 0.02 || inBar > barLength - 0.02)
-                    continue;
-
-                ++offDownbeat;
-
-                for (double p : followed)
-                    if (nearBeat (inBar, p))
-                    {
-                        ++onFollowed;
-                        break;
-                    }
+                ++counts.wanted;
+                if (std::any_of (locked.begin(), locked.end(), [&] (const DrumNote& k) { return nearBeat (k.startBeats, bar * barLength + p); }))
+                    ++counts.covered;
             }
 
-            rates.kicks += static_cast<int> (kicks.size());
+        for (const double beat : addedKicks (locked, free))
+        {
+            ++counts.added;
+            const double inBar = inBarBeat (beat, barLength);
+            const bool onEligible = std::any_of (eligible.begin(), eligible.end(), [inBar] (double p) { return nearBeat (p, inBar); });
+            if (! onEligible || withinSnareWindow (inBar, snares, barLength))
+                ++counts.forbidden;
         }
-
-        rates.share = offDownbeat > 0 ? static_cast<double> (onFollowed) / offDownbeat : 0.0;
-        rates.coverage = static_cast<double> (covered) / (static_cast<double> (std::size (seeds)) * bars * 3);
-        return rates;
-    };
-
-    const auto none = ratesAt (0.0);
-    const auto half = ratesAt (0.5);
-    const auto full = ratesAt (1.0);
-
-    // K1 (report 58 Q4): Lock blends the followed kicks into the style's own pattern instead of
-    // clearing it, so at 1.0 the style keeps some kicks of its own (the share stays under 1).
-    check ("SP3_1 follow blend share of off-downbeat kicks on followed onsets rises 0.0 to 0.5 to 1.0 and "
-           "Lock blends ("
-               + juce::String (none.share, 2) + ", " + juce::String (half.share, 2) + ", "
-               + juce::String (full.share, 2) + ")",
-           none.share < half.share && half.share < full.share && full.share >= 0.6 && full.share < 1.0);
-
-    check ("SP3_1 follow at 1.0 gives every followed onset a kick (coverage "
-               + juce::String (full.coverage, 3) + " of 24 per seed set)",
-           full.coverage >= 0.999);
+    }
 }
 
-// SP-3 #2: odd meters (5/4, 7/8, 9/8) add kicks on followed kick onsets when followStrength > 0.
-void checkSp3OddMeterFollow (const CheckFn& check)
+/** Sixteenth positions of one bar, from 0.25 up to the bar's end. */
+std::vector<double> sixteenthsOf (double barLength)
 {
-    struct Meter
-    {
-        int numerator;
-        int denominator;
-        const char* label;
-    };
+    std::vector<double> positions;
+    for (double p = 0.25; p < barLength - 1.0e-6; p += 0.25)
+        positions.push_back (p);
+    return positions;
+}
 
-    for (const auto& meter : { Meter { 5, 4, "5/4" }, Meter { 7, 8, "7/8" }, Meter { 9, 8, "9/8" } })
+// Checks 1 and 3 (roles none, chords, drums): at Lock 1.0 every eligible strong beat or push gets a kick,
+// and Follow adds none on the backbeat, on an interior non-push, or inside a snare's window.
+void checkFollowEligibleKicks (const CheckFn& check)
+{
+    for (const auto& meter : kFollowMeters)
     {
-        const int bars = 4;
         const double barLength = meter.numerator * (4.0 / meter.denominator);
-        auto context = meterContext (meter.numerator, meter.denominator, bars);
-        std::vector<double> followed;
+        const auto snares = placedSnares (meter, barLength);
+        const auto frame = meterContext (meter.numerator, meter.denominator, kFollowBars);
+        const auto bar = strongbeats::barOf (frame, 0, barLength);
 
-        for (double p = 0.5; p < barLength - 0.4; p += 1.0)
-            followed.push_back (p);
-
-        for (int bar = 0; bar < bars; ++bar)
-            for (double p : followed)
-            {
-                RhythmOnset onset;
-                onset.beat = bar * barLength + p;
-                onset.gridBeat = onset.beat;
-                onset.velocity = 110;
-                onset.kick = 1.0f;
-                context.followRhythm.push_back (onset);
-            }
-
-        context.normalise();
-
-        int missedOnSnare = 0;
-        int missedTotal = 0;
-
-        auto coverageAt = [&] (double strength)
+        std::vector<double> eligible;
+        std::vector<double> interior;
+        for (const double p : sixteenthsOf (barLength))
         {
-            int covered = 0;
-            const std::uint32_t seeds[] = { 11u, 23u, 37u };
+            if (withinSnareWindow (p, snares, barLength))
+                continue;
+            if (strongbeats::isStrong (p, bar) || strongbeats::isPush (p, bar))
+                eligible.push_back (p);
+            else
+                interior.push_back (p);
+        }
 
-            for (auto seed : seeds)
-            {
-                auto request = meterRequest (bars, meter.numerator, -1.0, seed);
-                request.followStrength = strength;
-                const auto notes = DrummerGenerator::generate (request, context);
-                const auto kicks = hitsOfPitch (notes, 36);
-                const auto snares = hitsOfPitch (notes, 38);
+        // The first and last eligible slots, one interior non-push, the snare itself and one sixteenth
+        // inside its window.
+        std::vector<double> chosen;
+        if (! eligible.empty())
+            chosen.push_back (eligible.front());
+        if (eligible.size() > 1)
+            chosen.push_back (eligible.back());
 
-                for (int bar = 0; bar < bars; ++bar)
-                    for (double p : followed)
-                    {
-                        const double target = bar * barLength + p;
-                        bool hit = false;
+        std::vector<double> onsets = chosen;
+        if (! interior.empty())
+            onsets.push_back (interior[interior.size() / 2]);
+        if (! snares.empty())
+        {
+            onsets.push_back (snares.front());
+            if (snares.front() >= 0.25)
+                onsets.push_back (snares.front() - 0.25);
+        }
 
-                        for (const auto& kick : kicks)
-                            if (nearBeat (kick.startBeats, target))
-                                hit = true;
+        FollowCounts counts;
+        for (const auto role : { FollowRole::none, FollowRole::chords, FollowRole::drums })
+            countFollow (meter, role, onsets, chosen, snares, counts);
 
-                        if (hit)
-                        {
-                            ++covered;
-                            continue;
-                        }
+        check (juce::String ("SP3_1 ") + meter.label + " Follow at Lock 1.0 kicks every eligible strong beat or push for roles "
+                   "none, chords and drums (" + juce::String (counts.covered) + " of " + juce::String (counts.wanted)
+                   + ", slots " + positionsText (chosen) + ", snares " + positionsText (snares) + ")",
+               counts.wanted > 0 && counts.covered == counts.wanted);
+        check (juce::String ("SP3_3 ") + meter.label + " Follow adds no kick on a backbeat, an interior non-push or inside "
+                   "a snare window (" + juce::String (counts.forbidden) + " of " + juce::String (counts.added) + " added)",
+               counts.forbidden == 0);
+    }
+}
 
-                        if (strength > 0.5)
-                        {
-                            ++missedTotal;
+// Check 2 (bass role): at Lock 1.0 every bass onset outside the snare windows gets a kick, sixteenths
+// included, in 4/4, 5/4, 7/8 and 9/8; an onset inside a snare window gets none.
+void checkFollowBassSixteenths (const CheckFn& check)
+{
+    for (const auto& meter : kFollowMeters)
+    {
+        const double barLength = meter.numerator * (4.0 / meter.denominator);
+        const auto snares = placedSnares (meter, barLength);
+        const auto frame = meterContext (meter.numerator, meter.denominator, kFollowBars);
+        const auto bar = strongbeats::barOf (frame, 0, barLength);
 
-                            for (const auto& snare : snares)
-                                if (nearBeat (snare.startBeats, target))
-                                {
-                                    ++missedOnSnare;
-                                    break;
-                                }
-                        }
-                    }
-            }
+        // Two interior sixteenths (neither strong nor a push, clear of every snare) and one inside a window.
+        std::vector<double> interior;
+        for (const double p : sixteenthsOf (barLength))
+            if (! withinSnareWindow (p, snares, barLength) && ! strongbeats::isStrong (p, bar) && ! strongbeats::isPush (p, bar)
+                && std::fmod (p, 0.5) > 0.1)
+                interior.push_back (p);
 
-            return static_cast<double> (covered) / (3.0 * bars * static_cast<double> (followed.size()));
-        };
+        std::vector<double> chosen;
+        if (! interior.empty())
+            chosen.push_back (interior.front());
+        if (interior.size() > 1)
+            chosen.push_back (interior.back());
 
-        const double off = coverageAt (0.0);
-        const double on = coverageAt (1.0);
-        check (juce::String ("SP3_2 ") + meter.label + " follow adds kicks on followed onsets (coverage "
-                   + juce::String (off, 2) + " at 0.0, " + juce::String (on, 2) + " at 1.0; missed "
-                   + juce::String (missedTotal) + ", of which on a snare " + juce::String (missedOnSnare) + ")",
-               on >= 0.8 && on > off + 0.5);
+        std::vector<double> onsets = chosen;
+        if (! snares.empty() && snares.front() >= 0.25)
+            onsets.push_back (snares.front() - 0.25);
+
+        FollowCounts counts;
+        countFollow (meter, FollowRole::bass, onsets, chosen, snares, counts);
+
+        check (juce::String ("SP3_2 ") + meter.label + " Follow at Lock 1.0 kicks every bass sixteenth clear of a snare ("
+                   + juce::String (counts.covered) + " of " + juce::String (counts.wanted) + ", slots " + positionsText (chosen)
+                   + "; " + juce::String (counts.forbidden) + " forbidden of " + juce::String (counts.added) + " added)",
+               counts.wanted > 0 && counts.covered == counts.wanted && counts.forbidden == 0);
     }
 }
 
@@ -1524,8 +1529,8 @@ void checkW02Claims (const CheckFn& check)
 
 void checkSp3Claims (const CheckFn& check)
 {
-    checkSp3FollowBlending (check);
-    checkSp3OddMeterFollow (check);
+    checkFollowEligibleKicks (check);
+    checkFollowBassSixteenths (check);
     checkSp3HatOpenness (check);
     checkSp3NativeSkeletons (check);
     checkSp3TrapRolls (check);

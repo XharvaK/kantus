@@ -214,8 +214,8 @@ struct RhythmOnset
     double beat = 0.0;        // as played, region relative
     double gridBeat = 0.0;    // nearest straight 16th
     double offsetMs = 0.0;    // (beat - gridBeat) in milliseconds
-    float kick = 0.0f;        // 0..1 piece weights
-    float snare = 0.0f;
+    float kick = 0.0f;        // 0..1 piece weights; 0 means no kick (K1.5: a backbeat carries none)
+    float snare = 0.0f;       // K1.5: the builder writes no followed snare, so it stays 0 for a followed track
     float hat = 0.0f;
     float cymbal = 0.0f;
     int velocity = 100;

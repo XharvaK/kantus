@@ -16,25 +16,135 @@ const juce::Identifier kLowCutId { "lowCutHz" };
 const juce::Identifier kOutputId { "outputDb" };
 const juce::Identifier kMixId { "mix" };
 
-constexpr float kTwoPi = 6.28318530717958647692f;
+constexpr double kTwoPi = 6.28318530717958647692;
+constexpr double kLn2 = 0.693147180559945309417;
 
-/** Tube-mode constants that depend only on the block's drive amount. */
-struct TubeConstants {
-    bool active = false;
-    float gain = 1.0f;
-    float bias = 0.0f;
-    float biasTanh = 0.0f;
-    float norm = 0.0f;
+// Shaper constants from dsp-spec section 2. Console: u - k u^3 up to the knee u_t = 1/sqrt(3k),
+// then flat at (2/3) u_t, which keeps the curve C1 and bounded.
+constexpr double kConsoleK = 0.12;
+const double kConsoleKnee = 1.0 / std::sqrt(3.0 * kConsoleK);
+const double kConsoleFlat = (2.0 / 3.0) * kConsoleKnee;
+const double kConsoleAreaAtKnee = kConsoleKnee * kConsoleKnee * (0.5 - 0.25 * kConsoleK * kConsoleKnee * kConsoleKnee);
+
+// Oversampling factor 2^3 = 8x. At 4x the tube's 13th harmonic of a 15 kHz tone folded to 3 kHz at
+// -66.7 dBFS (T6 limit -70); 8x with ADAA1 puts the worst alias at -88.6 dBFS (simulated 2026-12-08).
+constexpr int kOversampleRatio = 8;
+
+// ADAA1 falls back to the midpoint value when consecutive inputs are this close.
+constexpr double kAdaaEpsilon = 1.0e-5;
+
+/** ln(cosh x) without overflow: |x| + ln(1 + e^(-2|x|)) - ln 2. */
+inline double lncosh(double x) noexcept
+{
+    const double ax = std::abs(x);
+    // Below |x| = 0.01 the two ln 2 terms cancel to about u^2/2 and lose their digits, which ADAA1 would
+    // divide by a tiny step (Neon 67 A). The Taylor series ln cosh x = x^2/2 - x^4/12 + x^6/45 is exact there.
+    if (ax < 1.0e-2) {
+        const double x2 = x * x;
+        return x2 * (0.5 - x2 * (1.0 / 12.0 - x2 / 45.0));
+    }
+    return ax + std::log1p(std::exp(-2.0 * ax)) - kLn2;
+}
+
+/** The shaping curve f(u) of the drive law. */
+inline double shapeCurve(int mode, double bias, double biasTanh, double u) noexcept
+{
+    switch (mode) {
+        case StudioDrivePlugin::kModeTube:
+            tests::countTanhCall();
+            return std::tanh(u + bias) - biasTanh;
+        case StudioDrivePlugin::kModeTape:
+            return u / std::hypot(1.0, u);
+        case StudioDrivePlugin::kModeConsole:
+            if (std::abs(u) <= kConsoleKnee)
+                return u - kConsoleK * u * u * u;
+            return std::copysign(kConsoleFlat, u);
+        default:
+            return u;
+    }
+}
+
+/** The antiderivative F of f (F' = f), used by ADAA1. */
+inline double antiderivative(int mode, double bias, double biasTanh, double u) noexcept
+{
+    switch (mode) {
+        case StudioDrivePlugin::kModeTube:
+            return lncosh(u + bias) - u * biasTanh;
+        case StudioDrivePlugin::kModeTape:
+            // sqrt(1 + u^2) - 1, written so small u loses no precision.
+            return u * u / (1.0 + std::hypot(1.0, u));
+        case StudioDrivePlugin::kModeConsole: {
+            const double au = std::abs(u);
+            if (au <= kConsoleKnee)
+                return au * au * (0.5 - 0.25 * kConsoleK * au * au);
+            return kConsoleAreaAtKnee + kConsoleFlat * (au - kConsoleKnee);
+        }
+        default:
+            return 0.5 * u * u;
+    }
+}
+
+struct DriveLaw {
+    double gain = 1.0;       // g
+    double bias = 0.0;       // tube bias b = 0.14 d
+    double biasTanh = 0.0;   // tanh(b)
+    double outScale = 1.0;   // T(g) / (g f'(0)): the makeup trim over the shaper's own 1/g
 };
 
-float transferTubeSample(const TubeConstants& tube, float x) noexcept
+/** The makeup trim T(g) = (1 + g^2)^(1/4): 1 at g = 0, close to sqrt(g) above g = 1. */
+inline double makeupTrim(double g) noexcept
 {
-    if (x == 0.0f)
-        return x;
+    return std::sqrt(std::sqrt(1.0 + g * g));
+}
 
-    tests::countTanhCall();
-    const float shaped = std::tanh(x * tube.gain + tube.bias) - tube.biasTanh;
-    return tube.norm > 1.0e-4f ? std::clamp(shaped / tube.norm, -1.2f, 1.2f) : x;
+/** y = T(g) f(g x) / (g f'(0)) with g = G d, for one drive value d in 0..1 (dsp-spec 2).
+    g is floored at 1e-6, so the law tends to identity as d falls to 0 and never divides by zero. */
+inline DriveLaw driveLaw(int mode, double drive) noexcept
+{
+    constexpr double kMinGain = 1.0e-6;
+    DriveLaw law;
+    switch (mode) {
+        case StudioDrivePlugin::kModeTube:
+            law.gain = std::max(8.5 * drive, kMinGain);
+            law.bias = 0.14 * drive;
+            law.biasTanh = std::tanh(law.bias);
+            // f'(0) = sech^2(b) = 1 - tanh^2(b)
+            law.outScale = makeupTrim(law.gain) / (law.gain * (1.0 - law.biasTanh * law.biasTanh));
+            break;
+        case StudioDrivePlugin::kModeTape:
+            law.gain = std::max(5.5 * drive, kMinGain);
+            law.outScale = makeupTrim(law.gain) / law.gain;
+            break;
+        case StudioDrivePlugin::kModeConsole:
+            law.gain = std::max(3.4 * drive, kMinGain);
+            law.outScale = makeupTrim(law.gain) / law.gain;
+            break;
+        default:
+            break;
+    }
+    return law;
+}
+
+/** Bitcrush: quantise the pre-gained sample to `levels` steps. */
+inline double crushSample(double x, double drive, double levels) noexcept
+{
+    const double driven = std::clamp(x * (1.0 + 1.5 * drive), -1.0, 1.0);
+    return std::round(driven * levels) / levels;
+}
+
+/** One step of a one-pole smoother, snapped to the target once the gap is negligible. */
+inline double smoothToward(double value, double target, double coeff) noexcept
+{
+    const double next = value + coeff * (target - value);
+    return std::abs(target - next) < 1.0e-12 ? target : next;
+}
+
+/** Moves a fade toward its target by at most `step` per sample. */
+inline double fadeToward(double value, double target, double step) noexcept
+{
+    if (value < target)
+        return std::min(target, value + step);
+    return std::max(target, value - step);
 }
 
 juce::String formatHz(float hz)
@@ -117,6 +227,35 @@ StudioDrivePlugin::~StudioDrivePlugin()
 void StudioDrivePlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    maxBlockSamples = std::max(1, info.blockSizeSamples);
+
+    // Half-band FIR, max quality, with an integer latency. The filter design allocates, so it
+    // happens here, never on the audio thread.
+    if (oversampling == nullptr)
+        oversampling = std::make_unique<juce::dsp::Oversampling<float>>(
+            static_cast<size_t>(2), static_cast<size_t>(3),
+            juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true);
+    oversampling->initProcessing(static_cast<size_t>(maxBlockSamples));
+    latencySamples = juce::roundToInt(oversampling->getLatencyInSamples());
+
+    int ringSize = 1;
+    while (ringSize < latencySamples + 1)
+        ringSize <<= 1;
+    dryMask = ringSize - 1;
+
+    for (size_t ch = 0; ch < 2; ++ch) {
+        dryRing[ch].assign(static_cast<size_t>(ringSize), 0.0f);
+        hpBuffer[ch].assign(static_cast<size_t>(maxBlockSamples), 0.0f);
+        dryBuffer[ch].assign(static_cast<size_t>(maxBlockSamples), 0.0f);
+        wetBuffer[ch].assign(static_cast<size_t>(maxBlockSamples), 0.0f);
+    }
+    sampleParams.assign(static_cast<size_t>(maxBlockSamples), SampleParams {});
+
+    smoothCoeff10ms = 1.0 - std::exp(-1.0 / (0.010 * audioSampleRate));
+    smoothCoeff20ms = 1.0 - std::exp(-1.0 / (0.020 * audioSampleRate));
+    gateStep = 1.0 / (0.010 * audioSampleRate);
+    dcR = std::exp(-kTwoPi * 7.0 / audioSampleRate);
+
     reset();
 }
 
@@ -127,19 +266,49 @@ void StudioDrivePlugin::deinitialise()
 
 void StudioDrivePlugin::reset()
 {
-    hpState.fill(0.0f);
-    lpState.fill(0.0f);
-    holdSample.fill(0.0f);
-    holdCounter = 0.0f;
-    dcL = 0.0f;
-    dcR = 0.0f;
+    // Smoothers and fades jump to their targets, so nothing glides when playback starts.
+    const Targets targets = readTargets();
+    smoothDrive = targets.drive;
+    smoothToneOct = targets.toneOct;
+    smoothLowCutOct = targets.lowCutOct;
+    smoothOutGain = targets.outGain;
+    smoothMix = targets.mix;
+    gateLevel = targets.drive > 0.0 ? 1.0 : 0.0;
+    enableLevel = targets.enabled;
+
+    hpState.fill(0.0);
+    lpState.fill(0.0);
+    dcInput.fill(0.0);
+    dcOutput.fill(0.0);
+    holdSample.fill(0.0);
+    holdCounter = 0.0;
+    holdEngaged = false;
+
+    adaaValid = { false, false };
+    adaaPrevU.fill(0.0);
+    adaaPrevF.fill(0.0);
+    adaaMode = -1;
+    adaaBias = -1.0;
+
+    for (auto& ring : dryRing)
+        std::fill(ring.begin(), ring.end(), 0.0f);
+    dryPos = 0;
+
+    if (oversampling != nullptr)
+        oversampling->reset();
+
     activity.store(0.0f, std::memory_order_relaxed);
+}
+
+double StudioDrivePlugin::getLatencySeconds()
+{
+    return audioSampleRate > 0.0 ? static_cast<double>(latencySamples) / audioSampleRate : 0.0;
 }
 
 float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x) noexcept
 {
     // Single-sample callers (the editor curve preview) compute the level count here; the
-    // audio block hoists it out of the loop (plan 22 item 2H-B10).
+    // audio block computes it once per block.
     return transferSample(mode, driveNorm, x,
                           std::pow(2.0f, std::max(3.0f,
                                                       16.0f - std::clamp(driveNorm, 0.0f, 1.0f) * 12.0f)));
@@ -147,45 +316,41 @@ float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x) noex
 
 float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x, float crushLevels) noexcept
 {
-    const float d = std::clamp(driveNorm, 0.0f, 1.0f);
-    if (d <= 1.0e-5f || x == 0.0f)
+    // Plain curve with no ADAA: the same law as the audio path, sample by sample.
+    const double d = std::clamp(static_cast<double>(driveNorm), 0.0, 1.0);
+    if (d <= 1.0e-5 || x == 0.0f)
         return x;
 
-    switch (mode) {
-        case kModeTube: {
-            // Warm asymmetric triode saturation
-            const float gain = 1.0f + d * 7.5f;
-            const float bias = 0.14f * d;
-            tests::countTanhCall();
-            const float shaped = std::tanh(x * gain + bias) - std::tanh(bias);
-            tests::countTanhCall();
-            const float norm = std::tanh(gain);
-            return norm > 1.0e-4f ? std::clamp(shaped / norm, -1.2f, 1.2f) : x;
-        }
-        case kModeTape: {
-            // Smooth symmetric magnetic compression
-            const float gain = 1.0f + d * 4.5f;
-            const float s = x * gain;
-            const float soft = s / (1.0f + 0.55f * std::abs(s) + 0.25f * s * s);
-            const float norm = gain / (1.0f + 0.55f * gain + 0.25f * gain * gain);
-            return norm > 1.0e-4f ? std::clamp(soft / std::max(0.6f, norm), -1.1f, 1.1f) : x;
-        }
-        case kModeConsole: {
-            // Subtle transformer punch
-            const float gain = 1.0f + d * 2.4f;
-            const float s = std::clamp(x * gain, -2.5f, 2.5f);
-            const float cubic = s - (s * s * s) * 0.12f;
-            return std::clamp(cubic / std::max(1.0f, gain * 0.72f), -1.1f, 1.1f);
-        }
-        case kModeBitcrush:
-        default: {
-            // Quantize amplitude between 24-bit and 4-bit; the level count is a per-block
-            // constant, so the pow runs once per block, not once per sample
-            // (plan 22 item 2H-B10).
-            const float driven = std::clamp(x * (1.0f + d * 1.5f), -1.0f, 1.0f);
-            return std::round(driven * crushLevels) / crushLevels;
-        }
+    if (mode == kModeTube || mode == kModeTape || mode == kModeConsole) {
+        const DriveLaw law = driveLaw(mode, d);
+        return static_cast<float>(law.outScale * shapeCurve(mode, law.bias, law.biasTanh, law.gain * x));
     }
+
+    return static_cast<float>(crushSample(x, d, crushLevels));
+}
+
+StudioDrivePlugin::Targets StudioDrivePlugin::readTargets() const
+{
+    Targets t;
+    t.mode = getCurrentMode();
+
+    const double drive = driveParam != nullptr ? driveParam->getCurrentValue() : 28.0f;
+    t.drive = std::clamp(drive * 0.01, 0.0, 1.0);
+
+    const double tone = toneParam != nullptr ? toneParam->getCurrentValue() : 10000.0f;
+    t.toneOct = std::log2(std::clamp(tone, 800.0, audioSampleRate * 0.45));
+
+    const double lowCut = lowCutParam != nullptr ? lowCutParam->getCurrentValue() : 40.0f;
+    t.lowCutOct = std::log2(std::clamp(lowCut, 20.0, 400.0));
+
+    const double outputDb = outputParam != nullptr ? outputParam->getCurrentValue() : 0.0f;
+    t.outGain = juce::Decibels::decibelsToGain(std::clamp(outputDb, -18.0, 12.0));
+
+    const double mix = mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f;
+    t.mix = std::clamp(mix * 0.01, 0.0, 1.0);
+
+    t.enabled = isEnabled() ? 1.0 : 0.0;
+    return t;
 }
 
 void StudioDrivePlugin::applyToBuffer(const te::PluginRenderContext& fc)
@@ -194,103 +359,214 @@ void StudioDrivePlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (! isEnabled()) {
-        activity.store(0.0f, std::memory_order_relaxed);
+    if (oversampling == nullptr || maxBlockSamples <= 0)
         return;
-    }
 
     juce::ScopedNoDenormals noDenormals;
 
     auto& buffer = *fc.destBuffer;
-    const int numChannels = std::min(buffer.getNumChannels(), 2);
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
 
-    const int mode = getCurrentMode();
-    const float driveNorm = std::clamp((driveParam != nullptr ? driveParam->getCurrentValue() : 28.0f) * 0.01f, 0.0f, 1.0f);
-    const float toneHz = std::clamp(toneParam != nullptr ? toneParam->getCurrentValue() : 10000.0f,
-                                    800.0f, static_cast<float>(audioSampleRate * 0.45));
-    const float lowCutHz = std::clamp(lowCutParam != nullptr ? lowCutParam->getCurrentValue() : 40.0f, 20.0f, 400.0f);
-    const float outputGain = juce::Decibels::decibelsToGain(
-        std::clamp(outputParam != nullptr ? outputParam->getCurrentValue() : 0.0f, -18.0f, 12.0f));
-    const float mix = std::clamp((mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f) * 0.01f, 0.0f, 1.0f);
-
-    const float hpAlpha = 1.0f - std::exp(-kTwoPi * lowCutHz / static_cast<float>(audioSampleRate));
-    const float lpAlpha = 1.0f - std::exp(-kTwoPi * toneHz / static_cast<float>(audioSampleRate));
-    const float crushHoldSamples = (mode == kModeBitcrush) ? (1.0f + driveNorm * 14.0f) : 1.0f;
-
-    // In tube mode tanh(bias) and tanh(gain) are block constants. Hoisting them
-    // keeps the per-sample work to the one shaped tanh per channel.
-    TubeConstants tube;
-    tube.active = (mode == kModeTube) && driveNorm > 1.0e-5f;
-    if (tube.active) {
-        tube.gain = 1.0f + driveNorm * 7.5f;
-        tube.bias = 0.14f * driveNorm;
-        tests::countTanhCall();
-        tube.biasTanh = std::tanh(tube.bias);
-        tests::countTanhCall();
-        tube.norm = std::tanh(tube.gain);
-    }
-    // The bitcrush level count is constant for the whole block (plan 22 item 2H-B10).
-    float crushLevels = 1.0f;
-    if (mode == kModeBitcrush && ! tube.active) {
+    Targets targets = readTargets();
+    if (targets.mode == kModeBitcrush) {
+        // The level count is one pow per call, from the target drive (see the report).
         tests::countPowCall();
-        crushLevels = std::pow(2.0f, std::max(3.0f, 16.0f - driveNorm * 12.0f));
+        targets.crushLevels = std::pow(2.0, std::max(3.0, 16.0 - targets.drive * 12.0));
     }
-
-    auto shape = [&tube, mode, driveNorm, crushLevels](float x) noexcept {
-        return tube.active ? transferTubeSample(tube, x) : transferSample(mode, driveNorm, x, crushLevels);
-    };
 
     float* ch0 = buffer.getWritePointer(0, startSample);
-    float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
-    float peakAct = 0.0f;
+    float* ch1 = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
+    // Long blocks are split so every buffer sized in initialise is large enough.
+    for (int offset = 0; offset < numSamples; offset += maxBlockSamples) {
+        const int chunk = std::min(maxBlockSamples, numSamples - offset);
+        processChunk(ch0 + offset, ch1 != nullptr ? ch1 + offset : nullptr, chunk, targets);
+    }
+}
+
+void StudioDrivePlugin::processChunk(float* left, float* right, int numSamples, const Targets& targets)
+{
+    const int mode = targets.mode;
+    const double rate = audioSampleRate;
+
+    // Pass A, per base-rate sample: smoothers, fades, shaper constants, the low cut and the
+    // dry path delayed by the oversampler latency.
+    DriveLaw law;
+    double lawDrive = -1.0; // no drive value yet: the first sample computes the law
     for (int i = 0; i < numSamples; ++i) {
-        const float in0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
-        const float in1 = (ch1 != nullptr && std::isfinite(ch1[i])) ? ch1[i] : in0;
+        smoothDrive = smoothToward(smoothDrive, targets.drive, smoothCoeff10ms);
+        smoothToneOct = smoothToward(smoothToneOct, targets.toneOct, smoothCoeff20ms);
+        smoothLowCutOct = smoothToward(smoothLowCutOct, targets.lowCutOct, smoothCoeff20ms);
+        smoothOutGain = smoothToward(smoothOutGain, targets.outGain, smoothCoeff10ms);
+        smoothMix = smoothToward(smoothMix, targets.mix, smoothCoeff10ms);
+        gateLevel = fadeToward(gateLevel, targets.drive > 0.0 ? 1.0 : 0.0, gateStep);
+        enableLevel = fadeToward(enableLevel, targets.enabled, gateStep);
 
-        hpState[0] += hpAlpha * (in0 - hpState[0]);
-        float w0 = in0 - hpState[0];
-        hpState[1] += hpAlpha * (in1 - hpState[1]);
-        float w1 = in1 - hpState[1];
+        SampleParams& p = sampleParams[static_cast<size_t>(i)];
+        p.drive = smoothDrive;
+        p.outGain = smoothOutGain;
+        p.mix = smoothMix;
+        p.gate = gateLevel;
+        p.enable = enableLevel;
+        p.lpAlpha = 1.0 - std::exp(-kTwoPi * std::exp2(smoothToneOct) / rate);
+        p.hpAlpha = 1.0 - std::exp(-kTwoPi * std::exp2(smoothLowCutOct) / rate);
+        // The hold is a time: (1 + 14 d) / 48000 s, in base-rate samples.
+        p.crushHold = (1.0 + 14.0 * smoothDrive) * rate / 48000.0;
 
-        if (mode == kModeBitcrush && crushHoldSamples > 1.25f) {
-            holdCounter += 1.0f;
-            if (holdCounter >= crushHoldSamples) {
-                holdCounter -= crushHoldSamples;
-                holdSample[0] = shape(w0);
-                holdSample[1] = shape(w1);
-            }
-            w0 = (w0 == 0.0f) ? 0.0f : holdSample[0];
-            w1 = (w1 == 0.0f) ? 0.0f : holdSample[1];
-        } else {
-            w0 = shape(w0);
-            w1 = shape(w1);
+        // The law's constants change only while the drive glides; a settled drive costs one tanh(bias)
+        // per chunk.
+        if (smoothDrive != lawDrive) {
+            if (mode == kModeTube)
+                tests::countTanhCall(); // tanh(bias)
+            law = driveLaw(mode, smoothDrive);
+            lawDrive = smoothDrive;
         }
+        p.gain = law.gain;
+        p.bias = law.bias;
+        p.biasTanh = law.biasTanh;
+        p.outScale = law.outScale;
 
-        // Remove any tiny DC offset on exact zero silence or asymmetric tube bias.
-        dcL = (w0 == 0.0f) ? 0.0f : (dcL * 0.999f + w0 * 0.001f);
-        w0 -= dcL;
-        lpState[0] += lpAlpha * (w0 - lpState[0]);
-        w0 = lpState[0] * outputGain;
+        // A mono buffer is processed as identical left and right channels; only channel 0 is written back.
+        const double inLeft = std::isfinite(left[i]) ? static_cast<double>(left[i]) : 0.0;
+        const double inRight = (right != nullptr && std::isfinite(right[i])) ? static_cast<double>(right[i]) : inLeft;
+        const std::array<double, 2> in { inLeft, inRight };
 
-        const float out0 = in0 * (1.0f - mix) + w0 * mix;
-        ch0[i] = (std::isfinite(out0) && out0 != 0.0f) ? out0 : 0.0f;
-        peakAct = std::max(peakAct, std::abs(w0 - in0));
+        for (size_t ch = 0; ch < 2; ++ch) {
+            hpState[ch] += p.hpAlpha * (in[ch] - hpState[ch]);
+            hpBuffer[ch][static_cast<size_t>(i)] = static_cast<float>(in[ch] - hpState[ch]);
 
-        if (ch1 != nullptr) {
-            dcR = (w1 == 0.0f) ? 0.0f : (dcR * 0.999f + w1 * 0.001f);
-            w1 -= dcR;
-            lpState[1] += lpAlpha * (w1 - lpState[1]);
-            w1 = lpState[1] * outputGain;
-            const float out1 = in1 * (1.0f - mix) + w1 * mix;
-            ch1[i] = (std::isfinite(out1) && out1 != 0.0f) ? out1 : 0.0f;
-            peakAct = std::max(peakAct, std::abs(w1 - in1));
+            // The dry path reads the input from latencySamples ago, so Mix stays aligned with the wet path.
+            auto& ring = dryRing[ch];
+            dryBuffer[ch][static_cast<size_t>(i)] = ring[static_cast<size_t>((dryPos - latencySamples) & dryMask)];
+            ring[static_cast<size_t>(dryPos & dryMask)] = static_cast<float>(in[ch]);
+        }
+        dryPos = (dryPos + 1) & dryMask;
+    }
+
+    // Upsample the low-cut output to 8x.
+    std::array<float*, 2> hpPointers { hpBuffer[0].data(), hpBuffer[1].data() };
+    juce::dsp::AudioBlock<float> hpBlock(hpPointers.data(), 2, static_cast<size_t>(numSamples));
+    juce::dsp::AudioBlock<float> upBlock = oversampling->processSamplesUp(hpBlock);
+
+    // Pass C, 8x: the shaper with ADAA1 and the drive gate. Bitcrush works at the base rate.
+    if (mode != kModeBitcrush) {
+        std::array<float*, 2> up { upBlock.getChannelPointer(0), upBlock.getChannelPointer(1) };
+
+        for (int i = 0; i < numSamples; ++i) {
+            const SampleParams& p = sampleParams[static_cast<size_t>(i)];
+
+            // Gate off: exact bypass of the shaper, and no ADAA history is kept.
+            if (p.gate <= 0.0) {
+                adaaValid = { false, false };
+                continue;
+            }
+
+            // The antiderivative depends on the mode and, for tube, on the bias. When either
+            // changes, the cached F of the previous sample is recomputed with the new curve.
+            const bool keyChanged = mode != adaaMode || p.bias != adaaBias;
+            adaaMode = mode;
+            adaaBias = p.bias;
+
+            for (size_t ch = 0; ch < 2; ++ch) {
+                if (keyChanged && adaaValid[ch])
+                    adaaPrevF[ch] = antiderivative(mode, p.bias, p.biasTanh, adaaPrevU[ch]);
+
+                for (int k = 0; k < kOversampleRatio; ++k) {
+                    float& sample = up[ch][static_cast<size_t>(kOversampleRatio * i + k)];
+                    const double x = static_cast<double>(sample);
+                    const double u = p.gain * x;
+                    const double fu = antiderivative(mode, p.bias, p.biasTanh, u);
+
+                    double y;
+                    if (! adaaValid[ch]) {
+                        y = shapeCurve(mode, p.bias, p.biasTanh, u);
+                    } else {
+                        const double du = u - adaaPrevU[ch];
+                        if (std::abs(du) < kAdaaEpsilon)
+                            y = shapeCurve(mode, p.bias, p.biasTanh, 0.5 * (u + adaaPrevU[ch]));
+                        else
+                            y = (fu - adaaPrevF[ch]) / du;
+                    }
+
+                    adaaPrevU[ch] = u;
+                    adaaPrevF[ch] = fu;
+                    adaaValid[ch] = true;
+
+                    const double shaped = p.outScale * y;
+                    const double out = x + p.gate * (shaped - x);
+                    sample = static_cast<float>(std::isfinite(out) ? out : x);
+                }
+            }
         }
     }
 
-    activity.store(std::clamp(peakAct, 0.0f, 1.0f), std::memory_order_relaxed);
+    // Downsample back to the base rate: the wet path is now latencySamples behind the input.
+    std::array<float*, 2> wetPointers { wetBuffer[0].data(), wetBuffer[1].data() };
+    juce::dsp::AudioBlock<float> wetBlock(wetPointers.data(), 2, static_cast<size_t>(numSamples));
+    oversampling->processSamplesDown(wetBlock);
+
+    // Pass E, per base-rate sample: bitcrush, DC blocker, tone low-pass, output gain, Mix and the
+    // plugin enable fade.
+    float peak = 0.0f;
+    for (int i = 0; i < numSamples; ++i) {
+        const SampleParams& p = sampleParams[static_cast<size_t>(i)];
+
+        bool refreshHold = false;
+        if (mode == kModeBitcrush && p.crushHold > 1.25) {
+            if (! holdEngaged) {
+                // The hold starts on this sample: take it now. Holding the value left from the last
+                // time the hold ran was a step of up to the signal's full swing (T5, 2026-12-08).
+                holdEngaged = true;
+                holdCounter = 0.0;
+                refreshHold = true;
+            } else {
+                holdCounter += 1.0;
+                if (holdCounter >= p.crushHold) {
+                    holdCounter -= p.crushHold;
+                    refreshHold = true;
+                }
+            }
+        } else {
+            holdEngaged = false;
+        }
+
+        for (size_t ch = 0; ch < 2; ++ch) {
+            const double dry = static_cast<double>(dryBuffer[ch][static_cast<size_t>(i)]);
+            double wet = static_cast<double>(wetBuffer[ch][static_cast<size_t>(i)]);
+
+            if (mode == kModeBitcrush) {
+                double crushed;
+                if (p.crushHold > 1.25) {
+                    if (refreshHold)
+                        holdSample[ch] = crushSample(wet, p.drive, targets.crushLevels);
+                    crushed = wet == 0.0 ? 0.0 : holdSample[ch];
+                } else {
+                    crushed = crushSample(wet, p.drive, targets.crushLevels);
+                }
+                wet += p.gate * (crushed - wet);
+            }
+
+            const double blocked = wet - dcInput[ch] + dcR * dcOutput[ch];
+            dcInput[ch] = wet;
+            dcOutput[ch] = blocked;
+
+            lpState[ch] += p.lpAlpha * (blocked - lpState[ch]);
+            const double toned = lpState[ch] * p.outGain;
+            const double mixed = dry * (1.0 - p.mix) + toned * p.mix;
+            const double output = dry + p.enable * (mixed - dry);
+
+            peak = std::max(peak, static_cast<float>(std::abs(p.enable * (mixed - dry))));
+
+            const float value = std::isfinite(output) ? static_cast<float>(output) : 0.0f;
+            if (ch == 0)
+                left[i] = value;
+            else if (right != nullptr)
+                right[i] = value;
+        }
+    }
+
+    activity.store(std::clamp(peak, 0.0f, 1.0f), std::memory_order_relaxed);
 }
 
 void StudioDrivePlugin::flushPluginStateToValueTree()

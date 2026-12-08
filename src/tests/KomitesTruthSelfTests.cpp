@@ -105,8 +105,9 @@ void checkFollowRoles(const CheckFn& check)
             const double inBar = std::fmod(o.gridBeat, 4.0);
             if (nearBeat(inBar, 0.0) || nearBeat(inBar, 2.0))
                 strongKicks = strongKicks && o.kick >= 0.7f;
+            // K1.5: a followed onset on a backbeat carries no kick or snare weight at all.
             if (nearBeat(inBar, 1.0) || nearBeat(inBar, 3.0))
-                backbeatLight = backbeatLight && o.kick <= 0.3f;
+                backbeatLight = backbeatLight && o.kick == 0.0f && o.snare == 0.0f;
         }
         check("K1 Follow reads a low single line as a bass line, kicks on 1 and 3, the backbeat left to the snare (role "
                   + juce::String(followRoleName(role)) + ", onsets " + describe(onsets) + ")",
@@ -364,6 +365,7 @@ void checkPocketCentred(const CheckFn& check)
     context.pocket.bandSeed = 7;
 
     double worstCentre = 0.0;
+    bool looseOk = true;
     juce::String detail;
     for (const char* style : { "rock", "funk", "pop" }) {
         DrummerRequest request;
@@ -385,14 +387,372 @@ void checkPocketCentred(const CheckFn& check)
         }
         if (offsets.size() < 8)
             continue;
+        // K1.5: a take whose kick and snare offsets spread over 25 ms is loose. It is not centred, so its
+        // median is no pocket to measure; it must come out with a take pocket of 0.
+        if (choice.pocketSpreadMs > 25.0) {
+            looseOk = looseOk && choice.pocketCentreMs == 0.0;
+            detail << style << " loose take (spread " << juce::String(choice.pocketSpreadMs, 1) << " ms, left uncentred), ";
+            continue;
+        }
         std::nth_element(offsets.begin(), offsets.begin() + static_cast<std::ptrdiff_t>(offsets.size() / 2), offsets.end());
         const double median = offsets[offsets.size() / 2];
         worstCentre = std::max(worstCentre, std::abs(median));
         detail << style << " " << juce::String(median, 1) << " ms (take pocket " << juce::String(choice.pocketCentreMs, 1) << "), ";
     }
-    check("K1 corpus drummers sit centred on the grid with Feel at 0 (median kick and snare offset: "
+    check("K1 corpus drummers sit centred on the grid with Feel at 0, and a loose take is left uncentred (median kick and snare offset: "
               + detail.trimCharactersAtEnd(", ") + ")",
-          worstCentre <= 6.0);
+          worstCentre <= 6.0 && looseOk);
+}
+
+//==============================================================================
+// K1.5: Follow moves kicks only, from every source. Both drummers judge strong beats, pushes and
+// bass sixteenths with one helper (engine/StrongBeats.h), the pocket skips loose takes, and the
+// chorus boost keeps to the headroom under 127.
+
+std::vector<Note> bassNotes()
+{
+    std::vector<Note> notes;
+    for (int bar = 0; bar < 2; ++bar)
+        for (const double b : { 0.0, 1.0, 1.5, 2.0, 3.0, 3.5 })
+            notes.push_back({ bar * 4.0 + b, b < 2.0 ? 36 : 43, 0.45 });
+    return notes;
+}
+
+// Chords on every beat, three notes and a fourth on the strong beats. The backbeats are louder, so
+// the median velocity stays soft and the old reader would have marked them as dynamic peaks.
+void addChordsWithLouderBackbeats(te::AudioTrack& track)
+{
+    std::vector<Note> notes;
+    for (int bar = 0; bar < 2; ++bar)
+        for (const double b : { 0.0, 1.0, 2.0, 3.0 }) {
+            const double beat = bar * 4.0 + b;
+            for (const int p : { 60, 64, 67 })
+                notes.push_back({ beat, p, 0.9 });
+            if (std::fmod(b, 2.0) < 0.5)
+                notes.push_back({ beat, 72, 0.9 });
+        }
+    auto* clip = addClip(track, "Electric Piano Chords", 0.0, 8.0, notes);
+    if (clip != nullptr)
+        for (auto* n : clip->getSequence().getNotes())
+            if (std::fmod(n->getStartBeat().inBeats(), 2.0) > 0.5)
+                n->setVelocity(124, nullptr);
+}
+
+void checkFollowChordSnares(const CheckFn& check)
+{
+    // A chord part's loud backbeats are snare marks (the bass and the accent map read them), its strong
+    // beats are kicks, and no onset is both.
+    KomitesTruthFixture fixture(1);
+    auto* track = fixture.track(0);
+    addChordsWithLouderBackbeats(*track);
+
+    const auto onsets = BandContextBuilder::rhythmFromTrack(fixture.get(), track->itemID, 0.0, 8.0, frameFor(8.0), nullptr);
+    int backbeatSnares = 0, strongKicks = 0;
+    bool snaresOnBackbeatsOnly = true, neverBoth = true;
+    for (const auto& o : onsets) {
+        const double inBar = std::fmod(o.gridBeat, 4.0);
+        const bool backbeat = nearBeat(inBar, 1.0) || nearBeat(inBar, 3.0);
+        if (o.snare > 0.0f) {
+            snaresOnBackbeatsOnly = snaresOnBackbeatsOnly && backbeat;
+            backbeatSnares += backbeat && o.snare >= 0.5f ? 1 : 0;
+        }
+        if ((nearBeat(inBar, 0.0) || nearBeat(inBar, 2.0)) && o.kick > 0.0f)
+            ++strongKicks;
+        neverBoth = neverBoth && ! (o.kick > 0.0f && o.snare > 0.0f);
+    }
+    check("Follow: a chord part marks its loud backbeats as snares and its strong beats as kicks, never both "
+          "(onsets " + describe(onsets) + ")",
+          backbeatSnares == 4 && strongKicks == 4 && snaresOnBackbeatsOnly && neverBoth);
+}
+
+void checkFollowKickOrSnare(const CheckFn& check)
+{
+    // A drum part with kick and snare, a chord part and a bass line. A drum part's snares come through as
+    // snare marks, its kicks as kicks; the bass line writes no snare; no onset from any source is both.
+    KomitesTruthFixture fixture(3);
+    auto* drums = fixture.track(0);
+    auto* chords = fixture.track(1);
+    auto* bass = fixture.track(2);
+
+    std::vector<Note> drumNotes;
+    for (int bar = 0; bar < 2; ++bar) {
+        drumNotes.push_back({ bar * 4.0, 36, 0.2 });
+        drumNotes.push_back({ bar * 4.0 + 2.0, 36, 0.2 });
+        drumNotes.push_back({ bar * 4.0 + 1.0, 38, 0.2 });
+        drumNotes.push_back({ bar * 4.0 + 3.0, 38, 0.2 });
+    }
+    addClip(*drums, "Drums", 0.0, 8.0, drumNotes);
+    addChordsWithLouderBackbeats(*chords);
+    addClip(*bass, "Bass Line", 0.0, 8.0, bassNotes());
+
+    int total = 0, both = 0, drumSnares = 0, drumKicks = 0, bassSnares = 0;
+    for (auto* track : { drums, chords, bass }) {
+        const auto onsets = BandContextBuilder::rhythmFromTrack(fixture.get(), track->itemID, 0.0, 8.0, frameFor(8.0), nullptr);
+        for (const auto& o : onsets) {
+            ++total;
+            both += (o.kick > 0.0f && o.snare > 0.0f) ? 1 : 0;
+            const double inBar = std::fmod(o.gridBeat, 4.0);
+            if (track == drums) {
+                drumSnares += ((nearBeat(inBar, 1.0) || nearBeat(inBar, 3.0)) && o.snare >= 0.6f) ? 1 : 0;
+                drumKicks += ((nearBeat(inBar, 0.0) || nearBeat(inBar, 2.0)) && o.kick >= 0.55f) ? 1 : 0;
+            }
+            if (track == bass)
+                bassSnares += o.snare > 0.0f ? 1 : 0;
+        }
+    }
+    check("Follow: a followed onset is a kick or a snare, never both; a drum part's snares come through (drum "
+          "part, chord part, bass line; " + juce::String(total) + " onsets, " + juce::String(both) + " both, drum snares "
+              + juce::String(drumSnares) + "/4, drum kicks " + juce::String(drumKicks) + "/4, bass snares "
+              + juce::String(bassSnares) + ")",
+          total > 0 && both == 0 && drumSnares == 4 && drumKicks == 4 && bassSnares == 0);
+}
+
+void checkFollowStoredGrouping(const CheckFn& check)
+{
+    KomitesTruthFixture fixture(1);
+    auto* track = fixture.track(0);
+    addClip(*track, "Bass Line", 0.0, 8.0, bassNotes());
+
+    // A region built by the builder stores the even grouping of 4/4 (four quarter pulses) for every bar.
+    // That must not make beats 2 and 4 strong: only the downbeat and beat 3 are.
+    BandContext frame = frameFor(8.0);
+    frame.pocket.groupStarts.assign(2, std::vector<double> { 0.0, 1.0, 2.0, 3.0 });
+    FollowRole role = FollowRole::none;
+    const auto onsets = BandContextBuilder::rhythmFromTrack(fixture.get(), track->itemID, 0.0, 8.0, frame, nullptr, &role);
+
+    // A backbeat bass note is an onset with no kick weight (K1.5), so a kick on beat 2 or 4 would show up
+    // as a weighted onset on a backbeat. The strong ones must still come through as kicks.
+    int strongOnsets = 0;
+    bool quietBackbeats = true, strongKicks = true;
+    for (const auto& o : onsets) {
+        const double inBar = std::fmod(o.gridBeat, 4.0);
+        if (nearBeat(inBar, 1.0) || nearBeat(inBar, 3.0))
+            quietBackbeats = quietBackbeats && o.kick == 0.0f;
+        if (nearBeat(inBar, 0.0) || nearBeat(inBar, 2.0)) {
+            ++strongOnsets;
+            strongKicks = strongKicks && o.kick >= 0.7f;
+        }
+    }
+    check("Follow: a stored 4/4 grouping does not make beats 2 and 4 strong (role " + juce::String(followRoleName(role))
+              + ", onsets " + describe(onsets) + ")",
+          role == FollowRole::bass && strongOnsets > 0 && quietBackbeats && strongKicks);
+}
+
+/** Where a kick (pitch 36) sits at beat, within a tolerance. */
+bool kickNear(const std::vector<DrumNote>& notes, double beat)
+{
+    for (const auto& n : notes)
+        if (! n.muted && n.pitch == 36 && std::abs(n.startBeats - beat) < 0.12)
+            return true;
+    return false;
+}
+
+/** A followed bass line: one onset per entry (beat, kick weight), in beat order. */
+void addBassOnsets(BandContext& context, const std::vector<std::pair<double, float>>& onsets)
+{
+    context.followRole = FollowRole::bass;
+    context.hasFollowTrack = true;
+    for (const auto& [beat, weight] : onsets) {
+        RhythmOnset onset;
+        onset.beat = beat;
+        onset.gridBeat = beat;
+        onset.offsetMs = 0.0;
+        onset.kick = weight;
+        onset.velocity = 100;
+        context.followRhythm.push_back(onset);
+    }
+}
+
+void checkFollowStrongKickFourFour(const CheckFn& check)
+{
+    // A followed bass note on beat 3 of every bar, at full weight and full Lock. The style's own pattern
+    // (hip hop) has no kick there, so the kick must come from the follow.
+    const int bars = 8;
+    BandContext context = frameFor(bars * 4.0);
+    context.pocket.bandSeed = 7;
+    std::vector<std::pair<double, float>> onsets;
+    for (int bar = 0; bar < bars; ++bar)
+        onsets.emplace_back(bar * 4.0 + 2.0, 1.0f);
+    addBassOnsets(context, onsets);
+
+    DrummerRequest request;
+    request.style = "hiphop";
+    request.bars = bars;
+    request.beatsPerBar = 4;
+    request.bpm = 120.0;
+    request.complexity = 0.5;
+    request.intensity = 0.5;
+    request.humanize = 0.0;
+    request.feel = 0.0;
+    request.fills = 0.0;
+    request.followStrength = 1.0;
+    request.seed = 99;
+    const auto drums = DrummerGenerator::generate(request, context);
+
+    int placed = 0;
+    for (int bar = 0; bar < bars; ++bar)
+        placed += kickNear(drums, bar * 4.0 + 2.0) ? 1 : 0;
+    check("Follow: a followed strong-beat bass note gets its kick in 4/4 (rules drummer, " + juce::String(placed)
+              + " of " + juce::String(bars) + " bars)",
+          placed == bars);
+}
+
+void checkFollowStrongKickSixEight(const CheckFn& check)
+{
+    // In 6/8 the strong beats are the bar and the second dotted quarter (1.5). The pattern places no kick there.
+    const int bars = 4;
+    BandContext context;
+    context.pocket.bpm = 120.0;
+    context.pocket.beatsPerBar = 6;
+    context.pocket.beatUnit = 0.5;
+    context.pocket.humanize = 0.0;
+    context.pocket.bandSeed = 7;
+    context.regionStartBar = 0;
+    context.regionLengthBeats = bars * 3.0;
+    std::vector<std::pair<double, float>> onsets;
+    for (int bar = 0; bar < bars; ++bar)
+        onsets.emplace_back(bar * 3.0 + 1.5, 1.0f);
+    addBassOnsets(context, onsets);
+
+    DrummerRequest request;
+    request.style = "rock";
+    request.bars = bars;
+    request.beatsPerBar = 3;   // quarter note beats per bar, as the player sets it for 6/8
+    request.bpm = 120.0;
+    request.complexity = 0.5;
+    request.intensity = 0.5;
+    request.humanize = 0.0;
+    request.feel = 0.0;
+    request.fills = 0.0;
+    request.followStrength = 1.0;
+    request.seed = 99;
+    const auto drums = DrummerGenerator::generate(request, context);
+
+    int placed = 0;
+    for (int bar = 0; bar < bars; ++bar)
+        placed += kickNear(drums, bar * 3.0 + 1.5) ? 1 : 0;
+    check("Follow: a followed strong-beat bass note gets its kick in 6/8 (rules drummer, " + juce::String(placed)
+              + " of " + juce::String(bars) + " bars)",
+          placed == bars);
+}
+
+void checkFollowSixteenthBass(const CheckFn& check)
+{
+    // Bass sixteenths on 1e and 3e: neither strong, a push, a backbeat nor beside a snare. Each one may add
+    // a kick at Lock 0.9 and none at Lock 0.4.
+    const int bars = 8;
+    auto kicksOnSixteenths = [bars](double lock) {
+        BandContext context = frameFor(bars * 4.0);
+        context.pocket.bandSeed = 7;
+        std::vector<std::pair<double, float>> onsets;
+        for (int bar = 0; bar < bars; ++bar) {
+            onsets.emplace_back(bar * 4.0 + 0.25, 0.32f);
+            onsets.emplace_back(bar * 4.0 + 2.25, 0.32f);
+        }
+        addBassOnsets(context, onsets);
+
+        DrummerRequest request;
+        request.style = "rock";
+        request.bars = bars;
+        request.beatsPerBar = 4;
+        request.bpm = 120.0;
+        request.complexity = 0.5;
+        request.intensity = 0.5;
+        request.humanize = 0.0;
+        request.feel = 0.0;
+        request.fills = 0.0;
+        request.followStrength = lock;
+        request.seed = 99;
+        const auto drums = DrummerGenerator::generate(request, context);
+
+        int count = 0;
+        for (const auto& n : drums) {
+            if (n.muted || n.pitch != 36)
+                continue;
+            const double inBar = std::fmod(n.startBeats, 4.0);
+            count += (std::abs(inBar - 0.25) < 0.05 || std::abs(inBar - 2.25) < 0.05) ? 1 : 0;
+        }
+        return count;
+    };
+
+    const int high = kicksOnSixteenths(0.9);
+    const int low = kicksOnSixteenths(0.4);
+    check("Follow: a Lock 0.9 bass sixteenth adds a kick, the same note at Lock 0.4 does not (sixteenth kicks "
+              + juce::String(high) + " at Lock 0.9, " + juce::String(low) + " at Lock 0.4)",
+          high > 0 && low == 0);
+}
+
+void checkFollowGrooveEngineStrongKick(const CheckFn& check)
+{
+    const auto& library = GrooveLibrary::shared();
+    if (! library.isLoaded()) {
+        check("Follow: groove engine strong-beat kick skipped: the groove library is not loaded in this run", true);
+        return;
+    }
+
+    // The corpus engine serves 4/4 only, so the 6/8 case is covered by the rules drummer alone.
+    const int bars = 16;
+    BandContext context = frameFor(bars * 4.0);
+    context.pocket.bpm = 100.0;
+    context.pocket.humanize = 0.0;
+    context.pocket.bandSeed = 7;
+    std::vector<std::pair<double, float>> onsets;
+    for (int bar = 0; bar < bars; ++bar)
+        onsets.emplace_back(bar * 4.0 + 2.0, 1.0f);
+    addBassOnsets(context, onsets);
+
+    DrummerRequest request;
+    request.style = "rock";
+    request.bars = bars;
+    request.beatsPerBar = 4;
+    request.bpm = 100.0;
+    request.complexity = 0.5;
+    request.intensity = 0.5;
+    request.humanize = 0.0;
+    request.feel = 0.0;
+    request.fills = 0.0;
+    request.followStrength = 1.0;
+    request.seed = 4242;
+    DrumGrooveChoice choice;
+    const auto notes = DrumGrooveEngine::generate(request, context, library, {}, &choice);
+
+    int placed = 0;
+    for (int bar = 0; bar < bars; ++bar)
+        placed += kickNear(notes, bar * 4.0 + 2.0) ? 1 : 0;
+    // The corpus adds a strong kick with the table weight of its slot (0.7 on beat 3), so most bars must have one.
+    check("Follow: the groove engine gets a followed strong-beat bass note's kick in 4/4 (served "
+              + juce::String(choice.served ? "yes" : "no") + ", " + juce::String(placed) + " of " + juce::String(bars) + " bars)",
+          choice.served && placed >= bars / 2);
+}
+
+void checkPocketSpread(const CheckFn& check)
+{
+    // A loose take: kick and snare offsets spread over 40 ms around a median of 10 ms. Its median is no pocket.
+    const std::vector<double> loose { -30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0, 40.0, 50.0 };
+    double looseSpread = 0.0;
+    const double looseCentre = DrumGrooveEngine::pocketCentreFor(loose, &looseSpread);
+
+    // A tight take: the same median with a 10 ms spread, so the take is centred on it.
+    const std::vector<double> tight { 0.0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0, 17.5, 20.0 };
+    double tightSpread = 0.0;
+    const double tightCentre = DrumGrooveEngine::pocketCentreFor(tight, &tightSpread);
+
+    check("Follow: a take with a 40 ms spread is not centred, one with a 10 ms spread is (spreads "
+              + juce::String(looseSpread, 1) + " and " + juce::String(tightSpread, 1) + " ms, centres "
+              + juce::String(looseCentre, 1) + " and " + juce::String(tightCentre, 1) + " ms)",
+          std::abs(looseSpread - 40.0) < 1.0e-6 && looseCentre == 0.0
+              && std::abs(tightSpread - 10.0) < 1.0e-6 && std::abs(tightCentre - 10.0) < 1.0e-6);
+}
+
+void checkChorusHeadroom(const CheckFn& check)
+{
+    // A hit at 118 has 9 of the 63 steps of headroom under 127, so it gains at most 9/63 of the full boost.
+    const double share = DrumGrooveEngine::chorusBoostShare(118);
+    const double limit = (127.0 - 118.0) / 63.0;
+    check("Follow: a chorus hit at velocity 118 gains at most (127-118)/63 of the full boost (share "
+              + juce::String(share, 4) + ", limit " + juce::String(limit, 4) + ")",
+          share <= limit + 1.0e-9 && DrumGrooveEngine::chorusBoostShare(64) >= 1.0 - 1.0e-9
+              && DrumGrooveEngine::chorusBoostShare(127) <= 1.0e-9);
 }
 
 } // namespace
@@ -408,6 +768,15 @@ void runKomitesTruthSelfTests(const CheckFn& check)
     checkPerMarkerWithoutMarkers(check);
     checkNoChordsIsVisible(check);
     checkPocketCentred(check);
+    checkFollowChordSnares(check);
+    checkFollowKickOrSnare(check);
+    checkFollowStoredGrouping(check);
+    checkFollowStrongKickFourFour(check);
+    checkFollowStrongKickSixEight(check);
+    checkFollowSixteenthBass(check);
+    checkFollowGrooveEngineStrongKick(check);
+    checkPocketSpread(check);
+    checkChorusHeadroom(check);
 }
 
 } // namespace kantus::tests

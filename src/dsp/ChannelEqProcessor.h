@@ -111,18 +111,67 @@ private:
     static Band sanitizeBand(const Band& band) noexcept;
     static std::array<float, 6> computeCoefficients(const Band& band, double sr) noexcept;
 
+    /** One band in the Cytomic (Andrew Simper) trapezoidal SVF form: g = tan(pi f / fs), damping k,
+        and the mix of input, band and low outputs. Its magnitude matches the RBJ cookbook biquads the
+        band used before within 0.05 dB, and it stays well behaved while its coefficients move. */
+    struct SvfCoeffs {
+        double g = 0.0;
+        double k = 1.0;
+        double m0 = 1.0;
+        double m1 = 0.0;
+        double m2 = 0.0;
+    };
+    struct SvfState {
+        double ic1 = 0.0;
+        double ic2 = 0.0;
+    };
+    static SvfCoeffs computeSvf(const Band& band, double sr) noexcept;
+    void snapBandCoefficients(int band, int type) noexcept;
+
     void storeBandAtomic(int index, const Band& band) noexcept;
     void writeBandToValueTree(int index, const Band& band, juce::UndoManager* um);
     void loadBandsFromValueTree(const juce::ValueTree& sourceTree);
     void clearSpectrumBuffer() noexcept;
 
+    /** Per-band glide state for frequency (in octaves), gain (dB) and Q, advanced once per
+        sample on the audio thread. dirty means the values moved since the coefficients were
+        last computed. */
+    struct BandGlide {
+        double freqOct = 0.0;
+        double gainDb = 0.0;
+        double q = 1.0;
+        double targetFreqOct = 0.0;
+        double targetGainDb = 0.0;
+        double targetQ = 1.0;
+        bool dirty = true;
+
+        void setTargets(const Band& target) noexcept;
+        void snapToTargets() noexcept;
+        void advance(double coeff) noexcept;
+        bool isSettled() const noexcept
+        {
+            return !dirty && freqOct == targetFreqOct && gainDb == targetGainDb && q == targetQ;
+        }
+        Band toBand(int type) const noexcept;
+    };
+
     std::array<AtomicBand, numBands> atomicBands;
-    std::array<std::uint32_t, numBands> appliedRevisions {};
     std::array<bool, numBands> appliedEnabled {};
+    std::array<int, numBands> appliedTypes {};
+    std::array<BandGlide, numBands> glides {};
+    double glideCoeff = 0.0;
     double audioSampleRate = 48000.0;
     std::atomic<double> activeSampleRate { 48000.0 };
 
-    std::array<std::array<juce::dsp::IIR::Filter<float>, numBands>, maxChannels> filters;
+    // The coefficients are recomputed on a fixed grid of kCoefficientInterval samples that runs on
+    // across blocks (coeffPhase), and each new set is reached by a linear ramp over one interval, so
+    // the output never depends on where the blocks split.
+    std::array<std::array<SvfState, numBands>, maxChannels> svfState {};
+    std::array<SvfCoeffs, numBands> coeffNow {};
+    std::array<SvfCoeffs, numBands> coeffTarget {};
+    std::array<SvfCoeffs, numBands> coeffStep {};
+    std::array<int, numBands> rampLeft {};
+    int coeffPhase = 0;
 
     // Lock-free post-EQ audio ring buffer for spectrum readout
     std::array<std::atomic<float>, kFftSize> spectrumRing;

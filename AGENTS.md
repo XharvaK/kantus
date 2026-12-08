@@ -16,6 +16,10 @@
 - Consumes `src/ui/tokens/norma_core.hpp` and `src/ui/tokens/kantus.hpp`.
 - Every UI pass must render `--screenshot <path>` and inspect the image against `c:\Users\Xharv\Projects\Norma\norma\patterns\detail-pass.md`.
 
+## DSP Reference
+- Before changing anything under `src/dsp/` (the SFZ/SF2 player, dynamics, EQ, drive, filters, reverb, delay, meters), read the matching chapter of `c:\Users\Xharv\Projects\dsp-for-vibecoders\README.md` ("DSP for Vibecoders"). Review every DSP change against its Appendix A.3 red flags.
+- The author confirmed MIT to Doc on 2026-12-07; the repo has no LICENSE file yet. Code adapted from it carries the comment `// Adapted from DSP for Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT`.
+
 ## Build & Verify
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/fetch-deps.ps1

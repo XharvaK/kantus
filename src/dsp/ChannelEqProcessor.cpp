@@ -19,6 +19,13 @@ constexpr float kMaxQ = 18.0f;
 constexpr float kSpectrumFloorDb = -100.0f;
 constexpr float kSpectrumCeilingDb = 6.0f;
 
+// While a band's frequency, gain or Q moves, its coefficients are recomputed this often.
+constexpr int kCoefficientInterval = 16;
+// Glide time constant for frequency, gain and Q.
+constexpr double kGlideSeconds = 0.020;
+// A glide snaps to its target once the remaining gap is this small.
+constexpr double kGlideSnapEpsilon = 1.0e-6;
+
 const std::array<juce::Identifier, ChannelEqPlugin::numBands> kBandEnabledIds = {
     juce::Identifier("b0_en"), juce::Identifier("b1_en"), juce::Identifier("b2_en"), juce::Identifier("b3_en"),
     juce::Identifier("b4_en"), juce::Identifier("b5_en"), juce::Identifier("b6_en"), juce::Identifier("b7_en")
@@ -113,6 +120,7 @@ ChannelEqPlugin::Band ChannelEqPlugin::sanitizeBand(const Band& band) noexcept
     return clean;
 }
 
+// The RBJ biquad of a band, used only to draw the response curve: the SVF below has the same magnitude.
 std::array<float, 6> ChannelEqPlugin::computeCoefficients(const Band& band, double sr) noexcept
 {
     const double safeSr = (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
@@ -136,6 +144,55 @@ std::array<float, 6> ChannelEqPlugin::computeCoefficients(const Band& band, doub
     }
 }
 
+// Cytomic SVF ("Linear Trapezoidal Integrated State Variable Filter", Andrew Simper). With A = 10^(dB/40)
+// these mixes give the RBJ cookbook responses the band used before (checked within 0.05 dB): dsp-spec 3.
+ChannelEqPlugin::SvfCoeffs ChannelEqPlugin::computeSvf(const Band& band, double sr) noexcept
+{
+    const double safeSr = (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
+    const double maxSafeFreq = safeSr * 0.49;
+    const double freq = std::clamp(static_cast<double>(band.freqHz), static_cast<double>(kMinFreqHz),
+                                   std::min(static_cast<double>(kMaxFreqHz), maxSafeFreq));
+    const double q = std::clamp(static_cast<double>(band.q), static_cast<double>(kMinQ), static_cast<double>(kMaxQ));
+    const double gainDb = std::clamp(static_cast<double>(band.gainDb), static_cast<double>(kMinGainDb),
+                                     static_cast<double>(kMaxGainDb));
+    const double a = std::pow(10.0, gainDb / 40.0);
+    const double g = std::tan(std::numbers::pi * freq / safeSr);
+    const double k = 1.0 / q;
+
+    SvfCoeffs c;
+    switch (band.type) {
+        case LowCut:
+            c = { g, k, 1.0, -k, -1.0 };
+            break;
+        case HighCut:
+            c = { g, k, 0.0, 0.0, 1.0 };
+            break;
+        case LowShelf:
+            c = { g / std::sqrt(a), k, 1.0, k * (a - 1.0), a * a - 1.0 };
+            break;
+        case HighShelf:
+            c = { g * std::sqrt(a), k, a * a, k * (1.0 - a) * a, 1.0 - a * a };
+            break;
+        case Peak:
+        default: {
+            const double kb = 1.0 / (q * a);
+            c = { g, kb, 1.0, kb * (a * a - 1.0), 0.0 };
+            break;
+        }
+    }
+    return c;
+}
+
+void ChannelEqPlugin::snapBandCoefficients(int band, int type) noexcept
+{
+    const auto idx = static_cast<size_t>(band);
+    coeffNow[idx] = computeSvf(glides[idx].toBand(type), audioSampleRate);
+    coeffTarget[idx] = coeffNow[idx];
+    coeffStep[idx] = {};
+    rampLeft[idx] = 0;
+    glides[idx].dirty = false;
+}
+
 ChannelEqPlugin::ChannelEqPlugin(te::PluginCreationInfo info)
     : te::Plugin(info)
 {
@@ -145,23 +202,14 @@ ChannelEqPlugin::ChannelEqPlugin(te::PluginCreationInfo info)
         hannWindow[static_cast<size_t>(i)] = static_cast<float>(0.5 * (1.0 - std::cos(phase)));
     }
 
-    // Pre-allocate order-2 biquad Coefficients buffers (capacity >= 8) so audio-thread updates never allocate.
-    for (int ch = 0; ch < maxChannels; ++ch) {
-        for (int b = 0; b < numBands; ++b) {
-            filters[static_cast<size_t>(ch)][static_cast<size_t>(b)].coefficients =
-                new juce::dsp::IIR::Coefficients<float>(1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
-            filters[static_cast<size_t>(ch)][static_cast<size_t>(b)].reset();
-        }
-    }
-
     clearSpectrumBuffer();
 
     // Seed defaults, then overlay any persisted ValueTree properties.
     for (int b = 0; b < numBands; ++b) {
         const Band def = makeDefaultBand(b);
         storeBandAtomic(b, def);
-        appliedRevisions[static_cast<size_t>(b)] = 0;
         appliedEnabled[static_cast<size_t>(b)] = def.enabled;
+        appliedTypes[static_cast<size_t>(b)] = def.type;
     }
 
     loadBandsFromValueTree(state);
@@ -183,26 +231,23 @@ void ChannelEqPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
     activeSampleRate.store(audioSampleRate, std::memory_order_relaxed);
-
-    const juce::dsp::ProcessSpec spec {
-        audioSampleRate,
-        static_cast<juce::uint32>(std::max(1, info.blockSizeSamples)),
-        1u
-    };
+    glideCoeff = 1.0 - std::exp(-1.0 / (kGlideSeconds * audioSampleRate));
+    coeffPhase = 0;
 
     for (int b = 0; b < numBands; ++b) {
         const auto idx = static_cast<size_t>(b);
         const Band band = getBand(b);
-        const auto coeffs = computeCoefficients(band, audioSampleRate);
-        appliedRevisions[idx] = atomicBands[idx].revision.load(std::memory_order_acquire);
         appliedEnabled[idx] = band.enabled;
+        appliedTypes[idx] = band.type;
 
-        for (int ch = 0; ch < maxChannels; ++ch) {
-            auto& filter = filters[static_cast<size_t>(ch)][idx];
-            *filter.coefficients = coeffs;
-            filter.prepare(spec);
-            filter.reset();
-        }
+        // The glide starts at the band's current values, so nothing sweeps in on start.
+        auto& glide = glides[idx];
+        glide.setTargets(band);
+        glide.snapToTargets();
+        snapBandCoefficients(b, band.type);
+
+        for (int ch = 0; ch < maxChannels; ++ch)
+            svfState[static_cast<size_t>(ch)][idx] = {};
     }
 
     clearSpectrumBuffer();
@@ -217,10 +262,67 @@ void ChannelEqPlugin::reset()
 {
     for (int ch = 0; ch < maxChannels; ++ch) {
         for (int b = 0; b < numBands; ++b)
-            filters[static_cast<size_t>(ch)][static_cast<size_t>(b)].reset();
+            svfState[static_cast<size_t>(ch)][static_cast<size_t>(b)] = {};
+    }
+
+    // Glides and coefficients jump to the current targets, so nothing sweeps when playback starts.
+    coeffPhase = 0;
+    for (int b = 0; b < numBands; ++b) {
+        auto& glide = glides[static_cast<size_t>(b)];
+        const Band band = getBand(b);
+        glide.setTargets(band);
+        glide.snapToTargets();
+        snapBandCoefficients(b, band.type);
     }
 
     clearSpectrumBuffer();
+}
+
+void ChannelEqPlugin::BandGlide::setTargets(const Band& target) noexcept
+{
+    targetFreqOct = std::log2(static_cast<double>(std::clamp(target.freqHz, kMinFreqHz, kMaxFreqHz)));
+    targetGainDb = static_cast<double>(target.gainDb);
+    targetQ = static_cast<double>(target.q);
+}
+
+void ChannelEqPlugin::BandGlide::snapToTargets() noexcept
+{
+    freqOct = targetFreqOct;
+    gainDb = targetGainDb;
+    q = targetQ;
+    dirty = true;
+}
+
+void ChannelEqPlugin::BandGlide::advance(double coeff) noexcept
+{
+    // One-pole glide per value. It snaps once the gap is negligible, so a settled band stops moving.
+    const auto step = [coeff](double& value, double target, bool& moved) noexcept {
+        if (value == target)
+            return;
+        double next = value + coeff * (target - value);
+        if (std::abs(target - next) < kGlideSnapEpsilon)
+            next = target;
+        value = next;
+        moved = true;
+    };
+
+    bool moved = false;
+    step(freqOct, targetFreqOct, moved);
+    step(gainDb, targetGainDb, moved);
+    step(q, targetQ, moved);
+    if (moved)
+        dirty = true;
+}
+
+ChannelEqPlugin::Band ChannelEqPlugin::BandGlide::toBand(int type) const noexcept
+{
+    Band band;
+    band.enabled = true;
+    band.type = type;
+    band.freqHz = static_cast<float>(std::exp2(freqOct));
+    band.gainDb = static_cast<float>(gainDb);
+    band.q = static_cast<float>(q);
+    return band;
 }
 
 void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
@@ -248,58 +350,133 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         }
     }
 
-    // Lock-free, zero-allocation coefficient sync and biquad filtering per band.
+    // Per band, enable and type apply at once. Frequency, gain and Q glide per sample, and the
+    // coefficients follow every kCoefficientInterval samples while they move. Lock-free and
+    // allocation-free: the coefficient objects are overwritten in place.
     for (int b = 0; b < numBands; ++b) {
         const auto idx = static_cast<size_t>(b);
-        const auto& ab = atomicBands[idx];
-        const std::uint32_t rev = ab.revision.load(std::memory_order_acquire);
+        const Band target = getBand(b);
+        auto& glide = glides[idx];
+        glide.setTargets(target);
 
-        if (rev != appliedRevisions[idx]) {
-            Band updated;
-            updated.enabled = ab.enabled.load(std::memory_order_relaxed);
-            updated.type = ab.type.load(std::memory_order_relaxed);
-            updated.freqHz = ab.freqHz.load(std::memory_order_relaxed);
-            updated.gainDb = ab.gainDb.load(std::memory_order_relaxed);
-            updated.q = ab.q.load(std::memory_order_relaxed);
+        const bool justEnabled = target.enabled && !appliedEnabled[idx];
+        if (target.type != appliedTypes[idx]) {
+            appliedTypes[idx] = target.type;
+            glide.dirty = true;
+        }
+        appliedEnabled[idx] = target.enabled;
 
-            const auto coeffs = computeCoefficients(updated, audioSampleRate);
-            const bool justEnabled = updated.enabled && !appliedEnabled[idx];
-
-            for (int ch = 0; ch < maxChannels; ++ch) {
-                auto& filter = filters[static_cast<size_t>(ch)][idx];
-                *filter.coefficients = coeffs;
-                if (justEnabled)
-                    filter.reset();
-            }
-
-            appliedEnabled[idx] = updated.enabled;
-            appliedRevisions[idx] = rev;
+        if (!target.enabled) {
+            glide.snapToTargets();
+            continue;
         }
 
-        if (!appliedEnabled[idx])
-            continue;
+        if (justEnabled) {
+            glide.snapToTargets();
+            snapBandCoefficients(b, target.type);
+            for (int ch = 0; ch < maxChannels; ++ch)
+                svfState[static_cast<size_t>(ch)][idx] = {};
+        }
 
-        for (int ch = 0; ch < numChannels; ++ch) {
-            float* chanPtr = buffer.getWritePointer(ch, startSample);
-            juce::dsp::AudioBlock<float> monoBlock(&chanPtr, 1u, static_cast<size_t>(numSamples));
-            juce::dsp::ProcessContextReplacing<float> context(monoBlock);
+        auto& now = coeffNow[idx];
+        bool hadNonFinite = false;
+        int phase = coeffPhase;
+        int pos = 0;
 
-            auto& filter = filters[static_cast<size_t>(ch)][idx];
-            filter.process(context);
-            filter.snapToZero();
+        while (pos < numSamples) {
+            // A grid point: advance the glide one interval and, when it moved, ramp to the new set.
+            if (phase == 0) {
+                for (int s = 0; s < kCoefficientInterval; ++s)
+                    glide.advance(glideCoeff);
 
-            // Guard against any numerical blow-up.
-            bool hadNonFinite = false;
-            for (int i = 0; i < numSamples; ++i) {
-                if (!std::isfinite(chanPtr[i])) {
-                    chanPtr[i] = 0.0f;
-                    hadNonFinite = true;
+                if (glide.dirty) {
+                    const auto next = computeSvf(glide.toBand(target.type), audioSampleRate);
+                    constexpr double inv = 1.0 / static_cast<double>(kCoefficientInterval);
+                    coeffTarget[idx] = next;
+                    coeffStep[idx] = { (next.g - now.g) * inv, (next.k - now.k) * inv, (next.m0 - now.m0) * inv,
+                                       (next.m1 - now.m1) * inv, (next.m2 - now.m2) * inv };
+                    rampLeft[idx] = kCoefficientInterval;
+                    glide.dirty = false;
                 }
             }
-            if (hadNonFinite)
-                filter.reset();
+
+            int count = std::min(kCoefficientInterval - phase, numSamples - pos);
+
+            if (rampLeft[idx] == 0 && glide.isSettled()) {
+                // Settled: grid points ahead would change nothing, so the rest of the block runs in one pass.
+                count = numSamples - pos;
+                const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
+                const double a2 = now.g * a1;
+                const double a3 = now.g * a2;
+                for (int ch = 0; ch < numChannels; ++ch) {
+                    float* x = buffer.getWritePointer(ch, startSample + pos);
+                    auto& st = svfState[static_cast<size_t>(ch)][idx];
+                    double ic1 = st.ic1, ic2 = st.ic2;
+                    for (int i = 0; i < count; ++i) {
+                        const double v0 = static_cast<double>(x[i]);
+                        const double v3 = v0 - ic2;
+                        const double v1 = a1 * ic1 + a2 * v3;
+                        const double v2 = ic2 + a2 * ic1 + a3 * v3;
+                        ic1 = 2.0 * v1 - ic1;
+                        ic2 = 2.0 * v2 - ic2;
+                        const float y = static_cast<float>(now.m0 * v0 + now.m1 * v1 + now.m2 * v2);
+                        hadNonFinite |= !std::isfinite(y);
+                        x[i] = y;
+                    }
+                    st.ic1 = ic1;
+                    st.ic2 = ic2;
+                }
+            } else {
+                // Moving: the coefficients step once per sample, shared by both channels.
+                for (int i = 0; i < count; ++i) {
+                    if (rampLeft[idx] > 0) {
+                        if (--rampLeft[idx] == 0) {
+                            now = coeffTarget[idx];
+                        } else {
+                            const auto& d = coeffStep[idx];
+                            now.g += d.g;
+                            now.k += d.k;
+                            now.m0 += d.m0;
+                            now.m1 += d.m1;
+                            now.m2 += d.m2;
+                        }
+                    }
+                    const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
+                    const double a2 = now.g * a1;
+                    const double a3 = now.g * a2;
+                    for (int ch = 0; ch < numChannels; ++ch) {
+                        float* x = buffer.getWritePointer(ch, startSample + pos);
+                        auto& st = svfState[static_cast<size_t>(ch)][idx];
+                        const double v0 = static_cast<double>(x[i]);
+                        const double v3 = v0 - st.ic2;
+                        const double v1 = a1 * st.ic1 + a2 * v3;
+                        const double v2 = st.ic2 + a2 * st.ic1 + a3 * v3;
+                        st.ic1 = 2.0 * v1 - st.ic1;
+                        st.ic2 = 2.0 * v2 - st.ic2;
+                        const float y = static_cast<float>(now.m0 * v0 + now.m1 * v1 + now.m2 * v2);
+                        hadNonFinite |= !std::isfinite(y);
+                        x[i] = y;
+                    }
+                }
+            }
+
+            pos += count;
+            phase = (phase + count) % kCoefficientInterval;
+        }
+
+        // Guard against any numerical blow-up: one check per band and block.
+        if (hadNonFinite) {
+            for (int ch = 0; ch < numChannels; ++ch) {
+                float* x = buffer.getWritePointer(ch, startSample);
+                for (int i = 0; i < numSamples; ++i)
+                    if (!std::isfinite(x[i]))
+                        x[i] = 0.0f;
+                svfState[static_cast<size_t>(ch)][idx] = {};
+            }
         }
     }
+
+    coeffPhase = (coeffPhase + numSamples) % kCoefficientInterval;
 
     // Feed post-EQ mono sum into lock-free ring buffer for UI FFT readout. The
     // ring is a pure UI readout, so it is written only while a view is reading

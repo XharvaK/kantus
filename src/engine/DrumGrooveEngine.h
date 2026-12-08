@@ -24,6 +24,7 @@ struct DrumGrooveChoice
     std::vector<int> fillIndices;
     int inContextFillsUsed = 0;   // N8: fills harvested from the chosen performance's own bars
     double pocketCentreMs = 0.0;  // K1: the take's own pocket, removed so the groove sits on the grid
+    double pocketSpreadMs = 0.0;  // K1.5: the interquartile range of the take's kick and snare offsets
     juce::var figures;            // N4b: the templates this region stated, for the cross-region memory (not in toVar)
     juce::var toVar() const;
 };
@@ -48,6 +49,16 @@ public:
                                            const DrumGrooveOptions& options = {}, DrumGrooveChoice* choice = nullptr);
     /** One line per drummer persona: number, main families, tempo range, feel (ahead or behind), busyness. */
     static juce::var describePersonas (const GrooveLibrary&);
+
+    /** K1.5: the pocket to centre a take on, from its kick and snare offsets in ms against the swung grid. The
+        median, clamped to 25 ms, unless the interquartile range of the offsets is wider than 25 ms: then the
+        take is loose, the median is no real pocket, and 0 comes back. `spreadMs`, when given, takes the
+        interquartile range. Fewer than eight offsets give 0. */
+    static double pocketCentreFor (std::vector<double> offsetsMs, double* spreadMs = nullptr);
+
+    /** K1.5: the share of a chorus velocity boost a hit still gets: 1 at 64 and below, 0 at 127, linear between.
+        A hit near the top of the range gains little, so the boost cannot push it into the knee. */
+    static double chorusBoostShare (int velocity) noexcept;
 };
 
 } // namespace kantus

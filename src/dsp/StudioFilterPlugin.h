@@ -72,6 +72,7 @@ private:
     };
 
     float processStage(SvfStage& stage, float input, float g, float k, int mode) noexcept;
+    float driveSample(int channel, float input, double driveGain) noexcept;
 
     te::AutomatableParameter::Ptr modeParam;
     te::AutomatableParameter::Ptr slopeParam;
@@ -93,15 +94,18 @@ private:
     float smoothedDrive = 0.0f;
     float smoothedMix = 1.0f;
 
-    // The cutoff tan and the drive stage's tanh denominator depend only on values
-    // that are constant between parameter changes. They are recomputed only when
-    // their input changes bit for bit, which keeps a static setting free of both.
+    // The cutoff tan depends only on the cutoff, which is recomputed only when
+    // it changes bit for bit, which keeps a static setting free of it.
     float cachedTanCutoffHz = 0.0f;
     float cachedTan = 0.0f;
     bool tanCacheValid = false;
-    float cachedTanhDriveGain = 0.0f;
-    float cachedTanhDriveGainValue = 0.0f;
-    bool tanhDriveCacheValid = false;
+
+    // Drive: the on/off gate crossfades over 10 ms, and the ADAA1 history is per channel.
+    double driveGate = 0.0;
+    double driveGateStep = 0.0;
+    std::array<double, 2> adaaPrevU {};
+    std::array<double, 2> adaaPrevF {};
+    std::array<bool, 2> adaaValid { false, false };
 
     std::array<std::array<SvfStage, 2>, 2> stages {};
 

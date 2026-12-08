@@ -505,6 +505,12 @@ target_sources(Kantus
         src/tests/AudioToMidiNotesSelfTests.cpp
         src/tests/KomitesTruthSelfTests.h
         src/tests/KomitesTruthSelfTests.cpp
+        src/tests/DspContractSelfTests.h
+        src/tests/DspContractSelfTests.cpp
+        src/tests/GoldenTripwireSelfTests.h
+        src/tests/GoldenTripwireSelfTests.cpp
+        src/tests/PatchRulesSelfTests.h
+        src/tests/PatchRulesSelfTests.cpp
         src/engine/ExemplaMelodicRenderer.h
         src/engine/ExemplaMelodicRenderer.cpp
         src/engine/PhaseWarp.h

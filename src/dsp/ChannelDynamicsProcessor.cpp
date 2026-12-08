@@ -109,6 +109,7 @@ void ChannelDynamicsPlugin::reset()
     gateIsOpen = false;
     gateHoldCounter = 0;
     compGrDb = 0.0f;
+    compHoldGrDb = 0.0f;
     limiterEnv = 0.0f;
     gainReductionDb.store(0.0f, std::memory_order_relaxed);
 }
@@ -146,6 +147,9 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const bool limOn = limiterEnabled.load(std::memory_order_relaxed);
     const float limCeilingLin = fastDbToGain(ceilingDb.load(std::memory_order_relaxed));
     const float limReleaseCoeff = timeMsToCoeff(50.0f, audioSampleRate);
+    // The limiter attacks over the preset's attack time (at least 0.1 ms), not in one sample.
+    const float limAttackCoeff = timeMsToCoeff(std::max(attackMs.load(std::memory_order_relaxed), kMinAttackMs),
+                                               audioSampleRate);
 
     const bool legacyPath = legacyMeteringPathForTest.load(std::memory_order_relaxed);
     const float gateOpenLinear = fastDbToGain(gateOpenThreshDb);
@@ -275,8 +279,14 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 }
             }
 
-            const float cCoeff = (targetGrDb > compGrDb) ? compAttackCoeff : compReleaseCoeff;
-            compGrDb = targetGrDb + cCoeff * (compGrDb - targetGrDb);
+            // Smooth decoupled peak detector (Giannoulis, Massberg and Reiss, JAES 2012): the reduction is
+            // held at its peak and released at the release time, then smoothed at the attack time. Smoothing
+            // the raw per-sample reduction instead let it sag between a sine's peaks, about 3 % short of the
+            // static curve at every level (T4, 2026-12-08).
+            compHoldGrDb = std::max(targetGrDb, targetGrDb + compReleaseCoeff * (compHoldGrDb - targetGrDb));
+            compGrDb = compHoldGrDb + compAttackCoeff * (compGrDb - compHoldGrDb);
+            if (compHoldGrDb < 1e-4f || !std::isfinite(compHoldGrDb))
+                compHoldGrDb = 0.0f;
             if (compGrDb < 1e-4f || !std::isfinite(compGrDb))
                 compGrDb = 0.0f;
 
@@ -295,13 +305,14 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             }
         } else {
             compGrDb = 0.0f;
+            compHoldGrDb = 0.0f;
         }
 
         // 3. Zero-Latency Safety Limiter
         if (limOn) {
             const float limPeak = ch1 != nullptr ? std::max(std::abs(s0), std::abs(s1)) : std::abs(s0);
             if (limPeak > limiterEnv)
-                limiterEnv = limPeak;
+                limiterEnv = limPeak + limAttackCoeff * (limiterEnv - limPeak);
             else
                 limiterEnv = limPeak + limReleaseCoeff * (limiterEnv - limPeak);
 

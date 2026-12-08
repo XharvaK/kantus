@@ -75,6 +75,9 @@
 #include "tests/StudioBasicsSelfTests.h"
 #include "tests/AudioToMidiNotesSelfTests.h"
 #include "tests/KomitesTruthSelfTests.h"
+#include "tests/DspContractSelfTests.h"
+#include "tests/GoldenTripwireSelfTests.h"
+#include "tests/PatchRulesSelfTests.h"
 #include "engine/AudioToMidiBenchmark.h"
 #include "tests/AuditBatchFSelfTests.h"
 #include "tests/AuditLowSelfTests.h"
@@ -1364,6 +1367,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("audio-to-midi")) kantus::tests::runAudioToMidiSelfTests(session, check);
     if (shouldRun("a2m-notes")) kantus::tests::runAudioToMidiNotesSelfTests(session, check);
     if (shouldRun("komites-k1")) kantus::tests::runKomitesTruthSelfTests(check);
+    if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
+    if (shouldRun("golden-tripwire")) kantus::tests::runGoldenTripwireSelfTests(session, check);
+    if (shouldRun("dsp-contract")) kantus::tests::runDspContractSelfTests(session, check);
 
     // Auris capability files name only commands and parameters that exist
     if (shouldRun("capability-drift")) kantus::tests::runCapabilityDriftSelfTests(check);
