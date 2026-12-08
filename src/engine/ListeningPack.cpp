@@ -1,4 +1,5 @@
 #include "engine/ListeningPack.h"
+#include "engine/PhraseBank.h"
 
 #include "engine/BandContextBuilder.h"
 #include "engine/ChordController.h"
@@ -608,6 +609,82 @@ const std::vector<ListeningPack::Song>& ListeningPack::songs()
     return songList();
 }
 
+const std::vector<ListeningPack::Song>& ListeningPack::k3aSongs(bool played)
+{
+    // K3a blind A/B (report 73 section 10): the same five 32-bar songs, once with the report-57
+    // style for each genre and player ("sketch") and once with the phrase bank ("played").
+    struct GenreSong {
+        const char* genre; const char* title; const char* slug; double bpm;
+        std::initializer_list<const char*> intro, verse, chorus, outro;
+        const char* drums; const char* bass; const char* keys; const char* guitar;
+        int keysLow, keysHigh;
+    };
+    static const auto build = [](bool usePlayed) {
+        const GenreSong table[] = {
+            { "pop", "Paper Lanterns", "paper_lanterns", 100.0,
+              { "C", "G", "Am", "F" }, { "C", "G", "Am", "F" }, { "F", "G", "C", "Am" }, { "F", "G", "C", "C" },
+              "pop", "popModern", "blockChords", "acousticStrum", 48, 79 },
+            { "rock", "Gravel Road", "gravel_road", 126.0,
+              { "E", "D", "A", "E" }, { "E", "D", "A", "E" }, { "A", "B", "E", "C#m" }, { "A", "B", "E", "E" },
+              "rock", "rockFinger", "rhythmicChords", "rockPower", 48, 79 },
+            { "funk_soul", "Brass Tacks", "brass_tacks", 98.0,
+              { "Dm7", "G7", "Dm7", "G7" }, { "Dm7", "Dm7", "G7", "G7" }, { "Bbmaj7", "A7", "Dm7", "G7" }, { "Dm7", "G7", "Dm7", "Dm7" },
+              "funk", "funkSlap", "rhodesGroove", "cleanFunk", 50, 81 },
+            { "jazz", "Late Tram", "late_tram", 150.0,
+              { "Gm7", "C7", "Fmaj7", "D7" }, { "Gm7", "C7", "Fmaj7", "Dm7" }, { "Bbmaj7", "Bbm7", "Am7", "D7" }, { "Gm7", "C7", "Fmaj7", "Fmaj7" },
+              "jazz", "uprightJazz", "jazzComp", "jazzArchtop", 52, 79 },
+            { "bossa", "Salt Window", "salt_window", 128.0,
+              { "Cmaj7", "Dm7", "G7", "Cmaj7" }, { "Cmaj7", "A7", "Dm7", "G7" }, { "Fmaj7", "Fm7", "Em7", "A7" }, { "Dm7", "G7", "Cmaj7", "Cmaj7" },
+              "bossa", "latinTumbao", "jazzComp", "nylonBossa", 52, 79 },
+        };
+        std::vector<Song> list;
+        int number = 1;
+        for (const auto& g : table) {
+            Song song;
+            song.number = number++;
+            song.title = g.title;
+            song.slug = g.slug;
+            song.genre = juce::String(PhraseBank::displayName(g.genre)) + ", " + juce::String(juce::roundToInt(g.bpm)) + " BPM, 4/4";
+            song.tempo = { tempo(1, g.bpm) };
+            song.meter = { meter(1, 32, 4, 4) };
+            Pack::Section intro, verse1, chorus, verse2, outro;
+            intro.name = "Intro"; intro.bars = 4; for (auto* c : g.intro) intro.chords.add(c);
+            verse1.name = "Verse"; verse1.bars = 8; for (auto* c : g.verse) verse1.chords.add(c);
+            chorus.name = "Chorus"; chorus.bars = 8; for (auto* c : g.chorus) chorus.chords.add(c);
+            verse2 = verse1;
+            outro.name = "Outro"; outro.bars = 4; for (auto* c : g.outro) outro.chords.add(c);
+            song.sections = { intro, verse1, chorus, verse2, outro };
+            const auto styleFor = [&](const char* role, const char* sketchStyle) {
+                return usePlayed ? PhraseBank::styleId(role, g.genre) : juce::String(sketchStyle);
+            };
+            const auto lane = [&](const char* type, const char* role, const char* sketchStyle, int lo, int hi) {
+                Pack::Player out;
+                out.type = type;
+                out.persona = usePlayed ? "Played" : "Sketch";
+                Pack::PlayerSpan s;
+                s.fromBar = 1; s.toBar = 32;
+                s.style = styleFor(role, sketchStyle);
+                s.nominal = s.style;
+                s.lowNote = lo; s.highNote = hi;
+                out.spans = { s };
+                return out;
+            };
+            song.players = {
+                lane("drummer", "drums", g.drums, 0, 0),
+                lane("bass", "bass", g.bass, 28, 52),
+                lane("keys", "keys", g.keys, g.keysLow, g.keysHigh),
+                lane("guitar", "guitar", g.guitar, 0, 0),
+            };
+            song.limits = { usePlayed ? "Phrase bank (K3a)." : "Report-57 styles; bossa bass uses Latin Tumbao (no bossa bass style)." };
+            list.push_back(std::move(song));
+        }
+        return list;
+    };
+    static const std::vector<Song> playedList = build(true);
+    static const std::vector<Song> sketchList = build(false);
+    return played ? playedList : sketchList;
+}
+
 const std::vector<ListeningPack::Song>& ListeningPack::exemplaSongs()
 {
     static const std::vector<Song> list = [] {
@@ -1139,7 +1216,9 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
     int fallbackLanes = 0;
     std::vector<juce::String> sections;
 
-    const auto& selectedSongs = wave.containsIgnoreCase("exempla") ? exemplaSongs() : songs();
+    const auto& selectedSongs = wave.containsIgnoreCase("k3a-played") ? k3aSongs(true)
+                              : wave.containsIgnoreCase("k3a-sketch") ? k3aSongs(false)
+                              : wave.containsIgnoreCase("exempla") ? exemplaSongs() : songs();
     for (const auto& song : selectedSongs) {
         const juce::String base = juce::String(song.number).paddedLeft('0', 2) + "_" + song.slug;
         const juce::String name = "Song " + juce::String(song.number) + " " + song.title;

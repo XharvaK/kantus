@@ -76,6 +76,7 @@
 #include "tests/AuditPunchSelfTests.h"
 #include "tests/StudioBasicsSelfTests.h"
 #include "tests/AudioToMidiNotesSelfTests.h"
+#include "tests/PhraseBankSelfTests.h"
 #include "tests/KomitesTruthSelfTests.h"
 #include "tests/DspContractSelfTests.h"
 #include "tests/GoldenTripwireSelfTests.h"
@@ -1395,6 +1396,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("exempla")) kantus::tests::runExemplaSelfTests(session, check);
     if (shouldRun("audio-to-midi")) kantus::tests::runAudioToMidiSelfTests(session, check);
     if (shouldRun("a2m-notes")) kantus::tests::runAudioToMidiNotesSelfTests(session, check);
+    if (shouldRun("phrase-bank")) kantus::tests::runPhraseBankSelfTests(check);
     if (shouldRun("komites-k1")) kantus::tests::runKomitesTruthSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("golden-tripwire")) kantus::tests::runGoldenTripwireSelfTests(session, check);

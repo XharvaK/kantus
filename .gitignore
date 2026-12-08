@@ -16,3 +16,6 @@ resources/models/
 .commandcode/
 .opencode/
 logs/
+
+# Kompitum worker briefs (name local paths; never commit)
+.kompitum/

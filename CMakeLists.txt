@@ -428,6 +428,10 @@ add_library(kantus_core STATIC
     src/engine/DrummerGenerator.cpp
     src/engine/ExemplaLibrary.h
     src/engine/ExemplaLibrary.cpp
+    src/engine/PhraseBank.h
+    src/engine/PhraseBank.cpp
+    src/engine/PhrasePlayer.h
+    src/engine/PhrasePlayer.cpp
     src/engine/OnnxRuntimeBridge.h
     src/engine/OnnxRuntimeBridge.cpp
     src/engine/AudioToMidiEngine.h
@@ -554,6 +558,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/AudioToMidiSelfTests.cpp
     src/tests/AudioToMidiNotesSelfTests.h
     src/tests/AudioToMidiNotesSelfTests.cpp
+    src/tests/PhraseBankSelfTests.h
+    src/tests/PhraseBankSelfTests.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h

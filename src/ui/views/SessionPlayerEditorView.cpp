@@ -5,6 +5,7 @@
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/ExemplaLibrary.h"
+#include "engine/PhraseBank.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/UserSettingsStore.h"
 #include "ui/NoteNames.h"
@@ -206,6 +207,7 @@ struct SessionPlayerEditorView::StyleInfo {
     double asymmetry = 0.2;
     double energy = 0.5;
     bool isBuiltin = true;
+    bool isPlayed = false;
     juce::StringArray families;
 };
 
@@ -1051,6 +1053,40 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
     const auto styleInfo = PlayerController::describeStyles(playerType);
     const auto styleList = propertyOf(styleInfo, "styles");
+
+    // K3a: the played phrases come first, one style per bank genre, and the sketch styles after.
+    juce::StringArray genreFacets;
+    {
+        const auto played = propertyOf(styleInfo, "played");
+
+        if (auto* list = played.getArray())
+        {
+            int idx = 0;
+
+            for (const auto& entry : *list)
+            {
+                const auto genre = propertyOf(entry, "genre").toString();
+
+                if (genre.isEmpty())
+                    continue;
+
+                genreFacets.addIfNotAlreadyThere("Played");
+
+                StyleInfo style;
+                style.id = PhraseBank::styleId(playerType == "drummer" ? "drums" : playerType, genre);
+                style.name = propertyOf(entry, "name").toString();
+                style.description = "Played phrases";
+                style.genre = "Played";
+                style.isBuiltin = false;
+                style.isPlayed = true;
+                style.asymmetry = 0.14 + 0.12 * static_cast<double>(idx % 5);
+                style.energy = 0.25 + 0.14 * static_cast<double>((idx * 3) % 5);
+                styles.push_back(std::move(style));
+                ++idx;
+            }
+        }
+    }
+
     if (auto* list = styleList.getArray()) {
         int idx = 0;
         for (const auto& entry : *list) {
@@ -1071,7 +1107,6 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         }
     }
 
-    juce::StringArray genreFacets;
     if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(playerType); exemplaInst.isNotEmpty()) {
         const auto exempla = propertyOf(styleInfo, "exempla");
         if (auto* genres = propertyOf(exempla, "genres").getArray(); genres != nullptr && ! genres->isEmpty()) {
@@ -1079,7 +1114,9 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
                 const auto genreName = propertyOf(genreEntry, "genre").toString();
                 if (genreName.isEmpty())
                     continue;
-                genreFacets.addIfNotAlreadyThere(genreName);
+                // K3a: the sketch facets and their style names say what they are.
+                const auto sketchFacet = "Sketch · " + genreName;
+                genreFacets.addIfNotAlreadyThere(sketchFacet);
 
                 auto* gStyles = propertyOf(genreEntry, "styles").getArray();
                 if (gStyles == nullptr || gStyles->isEmpty())
@@ -1092,8 +1129,8 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
                     StyleInfo si;
                     si.id = genreName + "/" + exemplaInst + "/" + styleName;
-                    si.name = genreName + " / " + styleName;
-                    si.genre = genreName;
+                    si.name = sketchFacet + " / " + styleName;
+                    si.genre = sketchFacet;
                     si.isBuiltin = false;
                     if (const auto* card = ExemplaLibrary::shared().findStyle(exemplaInst, si.id)) {
                         if (! card->meters.empty())
@@ -2904,12 +2941,27 @@ void SessionPlayerEditorView::rebuildStyleBoxItems(const juce::String& genreFilt
             continue;
         }
 
+        // K3a: the played phrases sit under their own heading, before the Exempla sketches.
+        if (s.isPlayed) {
+            byGenre["Played"].addItem(i + 1, s.name);
+            continue;
+        }
+
         const auto gKey = s.genre.isNotEmpty() ? s.genre : juce::String("Exempla");
         const auto itemLabel = (all || onlyOddMeter) ? s.id.fromLastOccurrenceOf("/", false, false) : s.name;
         if (all || onlyOddMeter)
             byGenre[gKey].addItem(i + 1, itemLabel);
         else
             styleBox.addItem(itemLabel, i + 1);
+    }
+
+    // K1: played phrases first, then the sketch library.
+    if (const auto played = byGenre.find("Played"); played != byGenre.end() && played->second.getNumItems() > 0) {
+        styleBox.addSeparator();
+        styleBox.addSectionHeading("Played");
+        if (auto* rootMenu = styleBox.getRootMenu())
+            rootMenu->addSubMenu("Played (" + juce::String(played->second.getNumItems()) + ")", played->second);
+        byGenre.erase(played);
     }
 
     if (! byGenre.empty()) {

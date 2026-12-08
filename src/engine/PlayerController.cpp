@@ -19,6 +19,8 @@
 #include "engine/MarkerController.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/PercussionGenerator.h"
+#include "engine/PhraseBank.h"
+#include "engine/PhrasePlayer.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerMetrics.h"
 #include "engine/SessionPlayerPatch.h"
@@ -538,8 +540,12 @@ juce::String validateParams(const juce::String& type, const juce::var& params, c
         const bool knownBuiltin = styleListFor(type, true).contains(style);
         const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(type);
         const bool knownExempla = exemplaInst.isNotEmpty() && ExemplaLibrary::shared().hasStyle(exemplaInst, style);
+        // K3a: a played style names a bank genre, and the bank may simply not exist yet, so any
+        // well formed played id is accepted and the dispatch falls back when the bank lacks it.
+        juce::String playedPart, playedGenre;
+        const bool knownPlayed = PhraseBank::parseStyleId(style, playedPart, playedGenre);
         // Validation accepts hidden styles too, so saved projects still load.
-        if (! knownBuiltin && ! knownExempla)
+        if (! knownBuiltin && ! knownExempla && ! knownPlayed)
             return "unknown " + type + " style '" + style + "'; styles: " + stylesFor(type).joinIntoString(", ");
     }
 
@@ -783,6 +789,19 @@ void applyDrumRestsAndHeartbeat(std::vector<DrumNote>& notes, const BandContext&
 Generated generateEvents(const juce::String& type, const juce::var& recipe, const BandContext& context, int bars){
     Generated out;
 
+    // K3a: a played style replays a real phrase from the local bank when the bank has its genre.
+    const bool playedRole = type == "bass" || type == "keys" || type == "guitar";
+    juce::String playedPart, playedGenre;
+
+    if (playedRole && PhraseBank::parseStyleId(getKey(recipe, "style").toString(), playedPart, playedGenre)
+        && PhraseBank::shared().has(playedGenre, type)) {
+        auto request = PhrasePlayer::requestFromVar(type, recipe, context);
+        request.bars = bars;
+        out.events = PhrasePlayer::generate(request, context);
+        out.source = "phrase-bank";
+        return out;
+    }
+
     if (type == "bass") {
         auto request = BassGenerator::requestFromVar(recipe);
         request.bars = bars;
@@ -864,6 +883,26 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
 
     const auto engine = getKey(recipe, "engine", "rules").toString();
     std::vector<DrumNote> notes;
+
+    // K3a: a played drum style replaces the region with a bank phrase and its fills.
+    {
+        juce::String drumPart, drumGenre;
+
+        if (PhraseBank::parseStyleId(getKey(recipe, "style").toString(), drumPart, drumGenre)
+            && PhraseBank::shared().has(drumGenre, "drums")) {
+            auto phraseRequest = PhrasePlayer::requestFromVar("drums", recipe, context);
+            phraseRequest.bars = bars;
+            notes = PhrasePlayer::generateDrums(phraseRequest, context);
+            out.source = "phrase-bank";
+            applyDrumRestsAndHeartbeat(notes, context, bars);
+
+            for (const auto& note : notes)
+                if (!note.muted)
+                    out.events.push_back(fromDrumNote(note));
+
+            return out;
+        }
+    }
 
     // R20 DR9: the corpus renderer brings its own hats and snare, so a requested brush layer
     // plays through the rules profile; percussion layers on top of either engine.
@@ -2946,6 +2985,8 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
     setKey(result, "styles", styles);
     if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(type); exemplaInst.isNotEmpty())
         setKey(result, "exempla", ExemplaLibrary::shared().describeCatalog(exemplaInst));
+    if (type == "drummer" || type == "bass" || type == "keys" || type == "guitar")
+        setKey(result, "played", PhraseBank::shared().describeCatalog(type == "drummer" ? "drums" : type));
     if (type == "drummer" && GrooveLibrary::shared().isLoaded()) {
         // U-11: neutral persona names and traits, computed only from the measured pocket and
         // busyness. The thresholds are taste, not measured, so they are UNVERIFIED.
