@@ -4,8 +4,10 @@
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/ChordController.h"
 #include "engine/ListeningPack.h"
 #include "engine/MessageStallWatch.h"
+#include "engine/MidiSequenceBatch.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -654,6 +656,79 @@ int runPerfBench(const juce::StringArray& args, const std::function<void(const j
                     });
                     timeJob("Undo the 500 notes", 1, [&um] { return um.undo() ? juce::String("undone") : juce::String("nothing to undo"); });
                     timeJob("Redo the 500 notes", 1, [&um] { return um.redo() ? juce::String("redone") : juce::String("nothing to redo"); });
+                }
+
+                // Wave P2: 200-bar 4-lane song regeneration + batched 500-note undo/redo jobs.
+                {
+                    AudioSession longSession(false);
+                    auto& le = longSession.getEdit();
+                    auto& ctrl = longSession.getProjectController();
+                    const std::array<const char*, 4> chords { "Cmaj7", "Am7", "Fmaj7", "G7" };
+                    for (int bar = 0; bar < 200; bar += 4)
+                        ChordController::addChord(le, chords[static_cast<std::size_t>((bar / 4) % 4)],
+                                                  bar * 4.0, 16.0, false);
+
+                    const std::array<const char*, 4> types { "drummer", "bass", "keys", "guitar" };
+                    const std::array<const char*, 4> names { "Drummer 200", "Bass 200", "Keys 200", "Guitar 200" };
+                    for (std::size_t t = 0; t < 4; ++t) {
+                        if (auto* tr = ctrl.addMidiTrack(names[t])) {
+                            for (int blk = 0; blk < 4; ++blk) {
+                                PlayerController::InsertOptions ins;
+                                ins.type = types[t];
+                                ins.startBeat = blk * 200.0;
+                                ins.bars = 50;
+                                ins.beginTransaction = false;
+                                ins.deferRegenerate = true;
+                                ins.params = juce::var(new juce::DynamicObject());
+                                ins.params.getDynamicObject()->setProperty("style", "Pop");
+                                ins.params.getDynamicObject()->setProperty("seed", static_cast<int>(100 + t * 10 + blk));
+                                PlayerController::insertRegion(*tr, ins, nullptr);
+                            }
+                        }
+                    }
+                    PlayerController::regenerateAll(le, false);
+                    le.getUndoManager().clearUndoHistory();
+
+                    timeJob("Regenerate 200-bar 4-lane song", 3, [&le] {
+                        return juce::String(PlayerController::regenerateAll(le, true)) + " regions (200 bars)";
+                    });
+
+                    if (auto* plainTrack = ctrl.addMidiTrack("Batch 500 Track")) {
+                        auto plainClip = plainTrack->insertMIDIClip(
+                            "200-bar Batch Target",
+                            { le.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                              le.tempoSequence.toTime(te::BeatPosition::fromBeats(800.0)) },
+                            nullptr);
+                        if (plainClip != nullptr) {
+                            auto& lum = le.getUndoManager();
+                            std::vector<MidiBatchNote> batchNotes;
+                            batchNotes.reserve(500);
+                            for (int i = 0; i < 500; ++i) {
+                                MidiBatchNote bn;
+                                bn.pitch = 48 + (i % 24);
+                                bn.startBeat = 1.5 * i;
+                                bn.lengthBeats = 0.25;
+                                bn.velocity = 90;
+                                batchNotes.push_back(bn);
+                            }
+                            timeJob("Batch-add 500 notes (200-bar clip)", 1, [&lum, plainClip, &batchNotes] {
+                                lum.beginNewTransaction("perf-bench batch 500 notes");
+                                MidiBatchWriteOptions opts;
+                                opts.replaceNotes = false;
+                                opts.replaceControllers = false;
+                                opts.keepSysex = true;
+                                writeMidiBatchToClip(*plainClip, batchNotes, {}, opts, &lum);
+                                lum.beginNewTransaction();
+                                return juce::String(plainClip->getSequence().getNumNotes()) + " notes in the clip";
+                            });
+                            timeJob("Undo 500 batched notes (200-bar clip)", 1, [&lum] {
+                                return lum.undo() ? juce::String("undone") : juce::String("nothing to undo");
+                            });
+                            timeJob("Redo 500 batched notes (200-bar clip)", 1, [&lum] {
+                                return lum.redo() ? juce::String("redone") : juce::String("nothing to redo");
+                            });
+                        }
+                    }
                 }
 
                 pump(200.0);

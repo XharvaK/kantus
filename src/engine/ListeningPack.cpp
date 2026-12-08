@@ -954,6 +954,7 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
                 options.bars = run.toBar - run.fromBar + 1;
                 options.params = regionParams(lane, part, seed);
                 options.name = laneLabel(lane);
+                options.deferRegenerate = true;
 
                 juce::String insertError;
                 if (PlayerController::insertRegion(*track, options, &insertError) == nullptr)

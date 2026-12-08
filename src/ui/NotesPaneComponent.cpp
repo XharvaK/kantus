@@ -237,7 +237,6 @@ void NotesPaneComponent::refresh()
     if (edit != nullptr)
     {
         CommentStore store(*edit, getCommentsFile());
-        store.resolveAnchors();
         visible = store.list(filterName());
     }
 

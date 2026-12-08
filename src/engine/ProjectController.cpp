@@ -14,6 +14,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AutomationController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/MidiSequenceBatch.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
@@ -162,16 +163,28 @@ void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,
 
 void copyClipNotes(const te::MidiClip& source, te::MidiClip& target, juce::UndoManager* um)
 {
-    auto& sequence = target.getSequence();
-    sequence.removeAllNotes(um);
+    std::vector<MidiBatchNote> batchNotes;
+    const auto& srcNotes = source.getSequence().getNotes();
+    batchNotes.reserve(static_cast<std::size_t>(srcNotes.size()));
 
-    for (auto* note : source.getSequence().getNotes()) {
+    for (auto* note : srcNotes) {
         if (note == nullptr)
             continue;
-
-        sequence.addNote(note->getNoteNumber(), note->getStartBeat(), note->getLengthBeats(),
-                         note->getVelocity(), note->getColour(), um);
+        MidiBatchNote bn;
+        bn.pitch = note->getNoteNumber();
+        bn.startBeat = note->getStartBeat().inBeats();
+        bn.lengthBeats = note->getLengthBeats().inBeats();
+        bn.velocity = note->getVelocity();
+        bn.colour = note->getColour();
+        bn.muted = note->isMute();
+        batchNotes.push_back(bn);
     }
+
+    MidiBatchWriteOptions opts;
+    opts.replaceNotes = true;
+    opts.replaceControllers = false;
+    opts.keepSysex = true;
+    writeMidiBatchToClip(target, batchNotes, {}, opts, um);
 }
 
 
@@ -219,6 +232,11 @@ void copyMidiSegmentIntoList(const te::MidiList& srcList,
     if (replaceExisting)
         dstList.setMidiChannel(srcList.getMidiChannel());
 
+    std::vector<MidiBatchNote> batchNotes;
+    std::vector<MidiBatchController> batchControllers;
+    batchNotes.reserve(static_cast<std::size_t>(srcList.getNumNotes()));
+    batchControllers.reserve(static_cast<std::size_t>(srcList.getNumControllerEvents()));
+
     for (auto* note : srcList.getNotes()) {
         if (note == nullptr)
             continue;
@@ -229,15 +247,15 @@ void copyMidiSegmentIntoList(const te::MidiList& srcList,
         const double clampedStart = std::max(0.0, relStart);
         const double rawLen = note->getLengthBeats().inBeats();
         const double clampedLen = std::max(0.01, std::min(rawLen, segLen - clampedStart));
-        if (auto* added = dstList.addNote(note->getNoteNumber(),
-                                          te::BeatPosition::fromBeats(clampedStart),
-                                          te::BeatDuration::fromBeats(clampedLen),
-                                          note->getVelocity(),
-                                          note->getColour(),
-                                          um)) {
-            if (note->isMute())
-                added->setMute(true, um);
-        }
+
+        MidiBatchNote bn;
+        bn.pitch = note->getNoteNumber();
+        bn.startBeat = clampedStart;
+        bn.lengthBeats = clampedLen;
+        bn.velocity = note->getVelocity();
+        bn.colour = note->getColour();
+        bn.muted = note->isMute();
+        batchNotes.push_back(bn);
     }
 
     for (auto* cc : srcList.getControllerEvents()) {
@@ -247,12 +265,20 @@ void copyMidiSegmentIntoList(const te::MidiList& srcList,
         if (relBeat < -kBeatEpsilon || relBeat >= segLen - kBeatEpsilon)
             continue;
 
-        dstList.addControllerEvent(te::BeatPosition::fromBeats(std::max(0.0, relBeat)),
-                                   cc->getType(),
-                                   cc->getControllerValue(),
-                                   cc->getMetadata(),
-                                   um);
+        MidiBatchController bc;
+        bc.beat = std::max(0.0, relBeat);
+        bc.type = cc->getType();
+        bc.value = cc->getControllerValue();
+        bc.metadata = cc->getMetadata();
+        bc.hasMetadata = true;
+        batchControllers.push_back(bc);
     }
+
+    MidiBatchWriteOptions opts;
+    opts.replaceNotes = false;
+    opts.replaceControllers = false;
+    opts.keepSysex = true;
+    writeMidiBatchToList(dstList, batchNotes, batchControllers, opts, um);
 }
 
 std::vector<ProjectController::CompSegment> spliceAndCoalesceCompSegments(
@@ -3619,26 +3645,37 @@ te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& cli
     if (merged == nullptr)
         return nullptr;
 
-    merged->setMidiChannel(midiChannel);
-    auto& seq = merged->getSequence();
+    std::vector<MidiBatchNote> batchNotes;
+    batchNotes.reserve(notes.size());
     for (const auto& n : notes) {
-        if (auto* added = seq.addNote(n.pitch,
-                                      te::BeatPosition::fromBeats(n.startBeat),
-                                      te::BeatDuration::fromBeats(n.lengthBeats),
-                                      n.velocity,
-                                      n.colour,
-                                      &um)) {
-            if (n.muted)
-                added->setMute(true, &um);
-        }
+        MidiBatchNote bn;
+        bn.pitch = n.pitch;
+        bn.startBeat = n.startBeat;
+        bn.lengthBeats = n.lengthBeats;
+        bn.velocity = n.velocity;
+        bn.colour = n.colour;
+        bn.muted = n.muted;
+        batchNotes.push_back(bn);
     }
+
+    std::vector<MidiBatchController> batchControllers;
+    batchControllers.reserve(ccs.size());
     for (const auto& c : ccs) {
-        seq.addControllerEvent(te::BeatPosition::fromBeats(c.beat),
-                               c.type,
-                               c.value,
-                               c.metadata,
-                               &um);
+        MidiBatchController bc;
+        bc.beat = c.beat;
+        bc.type = c.type;
+        bc.value = c.value;
+        bc.metadata = c.metadata;
+        bc.hasMetadata = true;
+        batchControllers.push_back(bc);
     }
+
+    MidiBatchWriteOptions opts;
+    opts.replaceNotes = true;
+    opts.replaceControllers = true;
+    opts.keepSysex = true;
+    opts.midiChannel = midiChannel;
+    writeMidiBatchToClip(*merged, batchNotes, batchControllers, opts, &um);
 
     for (auto& oldClip : toRemove) {
         if (oldClip != nullptr)

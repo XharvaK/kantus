@@ -4,6 +4,7 @@
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/ComposeEngine.h"
+#include "engine/MidiSequenceBatch.h"
 #include "engine/PlayerController.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/TempoMapController.h"
@@ -489,8 +490,11 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             return receipt;
         }
 
-        auto& sequence = midiClip->getSequence();
         auto* um = &edit.getUndoManager();
+
+        std::vector<MidiBatchNote> batchNotes;
+        std::vector<MidiBatchController> batchControllers;
+        batchNotes.reserve(result.notes.size());
 
         for (const auto& note : result.notes) {
             const int pitch = juce::jlimit(0, 127, note.pitch);
@@ -506,32 +510,47 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             }
             const double startRel = std::max(0.0, sungStart + shift);
 
-            if (sequence.addNote(pitch,
-                                 te::BeatPosition::fromBeats(startRel),
-                                 te::BeatDuration::fromBeats(lenBeats),
-                                 velocity,
-                                 0,
-                                 um) != nullptr) {
-                ++receipt.noteCount;
-            }
+            MidiBatchNote bn;
+            bn.pitch = pitch;
+            bn.startBeat = startRel;
+            bn.lengthBeats = lenBeats;
+            bn.velocity = velocity;
+            bn.colour = 0;
+            batchNotes.push_back(bn);
 
             if (options.writePitchBends && ! note.pitchBendCents.empty()) {
                 for (const auto& [offsetSec, cents] : note.pitchBendCents) {
                     const double relBeat = toProjectBeat(note.startSeconds + offsetSec) + shift;
                     const int wheel = static_cast<int>(std::clamp(
                         8192L + std::lround((cents / 200.0) * 8191.0), 0L, 16383L));
-                    sequence.addControllerEvent(te::BeatPosition::fromBeats(std::max(0.0, relBeat)),
-                                              te::MidiControllerEvent::pitchWheelType,
-                                              wheel,
-                                              um);
-                    ++receipt.pitchBendCount;
+                    MidiBatchController bc;
+                    bc.beat = std::max(0.0, relBeat);
+                    bc.type = te::MidiControllerEvent::pitchWheelType;
+                    bc.value = wheel;
+                    batchControllers.push_back(bc);
                 }
                 // Reset pitch wheel cleanly at note end.
-                sequence.addControllerEvent(te::BeatPosition::fromBeats(startRel + lenBeats),
-                                          te::MidiControllerEvent::pitchWheelType,
-                                          8192,
-                                          um);
+                MidiBatchController reset;
+                reset.beat = startRel + lenBeats;
+                reset.type = te::MidiControllerEvent::pitchWheelType;
+                reset.value = 8192;
+                batchControllers.push_back(reset);
             }
+        }
+
+        MidiBatchWriteOptions writeOpts;
+        writeOpts.replaceNotes = true;
+        writeOpts.replaceControllers = true;
+        writeOpts.keepSysex = true;
+        writeMidiBatchToClip(*midiClip, batchNotes, batchControllers, writeOpts, um);
+        receipt.noteCount = static_cast<int>(batchNotes.size());
+        receipt.pitchBendCount = static_cast<int>(batchControllers.size());
+        // Preserve previous count of bend points (excluding reset events) in receipt if any resets were added.
+        if (options.writePitchBends && ! batchControllers.empty()) {
+            int bendPoints = 0;
+            for (const auto& note : result.notes)
+                bendPoints += static_cast<int>(note.pitchBendCents.size());
+            receipt.pitchBendCount = bendPoints;
         }
 
         receipt.midiTrackId = targetTrack->itemID.toString();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/AudioToMidiEngine.h"
+#include "engine/CommentStore.h"
 #include "engine/CycleStripModel.h"
 #include "engine/ProjectController.h"
 #include "engine/ToolSettings.h"
@@ -981,6 +982,11 @@ private:
 
     juce::File commentsFile;
     std::vector<CommentPin> commentPins;
+    std::unique_ptr<CommentStore> cachedCommentStore;
+    te::Edit* cachedCommentEdit = nullptr;
+    juce::File cachedCommentsPath;
+    juce::Time cachedCommentsMtime;
+    juce::int64 cachedCommentsSize = -1;
 
     PunchHit activePunchHit = PunchHit::none;
     double initialPunchStart = 0.0;

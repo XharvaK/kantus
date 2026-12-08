@@ -1,4 +1,5 @@
 #include "engine/ComposeEngine.h"
+#include "engine/MidiSequenceBatch.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -1311,23 +1312,25 @@ int ComposeEngine::applyNotes(te::MidiClip& clip,
                               const std::vector<ComposeNote>& notes,
                               juce::UndoManager* um)
 {
-    auto& sequence = clip.getSequence();
-    sequence.removeAllNotes(um);
-    sequence.removeAllControllers(um);
-
-    int written = 0;
+    std::vector<MidiBatchNote> batchNotes;
+    batchNotes.reserve(notes.size());
 
     for (const auto& note : notes) {
-        sequence.addNote(juce::jlimit(0, 127, note.pitch),
-                         te::BeatPosition::fromBeats(std::max(0.0, note.startBeats)),
-                         te::BeatDuration::fromBeats(std::max(0.01, note.lengthBeats)),
-                         juce::jlimit(1, 127, note.velocity),
-                         juce::jlimit(1, 16, note.channel),
-                         um);
-        ++written;
+        MidiBatchNote bn;
+        bn.pitch = juce::jlimit(0, 127, note.pitch);
+        bn.startBeat = std::max(0.0, note.startBeats);
+        bn.lengthBeats = std::max(0.01, note.lengthBeats);
+        bn.velocity = juce::jlimit(1, 127, note.velocity);
+        bn.colour = juce::jlimit(1, 16, note.channel);
+        batchNotes.push_back(bn);
     }
 
-    return written;
+    MidiBatchWriteOptions opts;
+    opts.replaceNotes = true;
+    opts.replaceControllers = true;
+    opts.keepSysex = true;
+    writeMidiBatchToClip(clip, batchNotes, {}, opts, um);
+    return static_cast<int>(batchNotes.size());
 }
 
 te::MidiClip* ComposeEngine::bakeClip(te::AudioTrack& track,

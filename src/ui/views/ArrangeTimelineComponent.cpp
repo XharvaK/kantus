@@ -2595,13 +2595,31 @@ void ArrangeTimelineComponent::refreshComments()
     if (file == juce::File{})
         file = CommentStore::pathForEdit(*edit);
 
-    if (file == juce::File{} || ! file.existsAsFile())
+    if (file == juce::File{} || ! file.existsAsFile()) {
+        cachedCommentStore.reset();
+        cachedCommentEdit = nullptr;
+        cachedCommentsPath = {};
+        cachedCommentsSize = -1;
         return;
+    }
 
-    CommentStore store(*edit, file);
-    store.resolveAnchors();
+    const auto mtime = file.getLastModificationTime();
+    const auto fileSize = file.getSize();
+    if (cachedCommentStore == nullptr
+        || cachedCommentEdit != edit
+        || cachedCommentsPath != file
+        || cachedCommentsMtime != mtime
+        || cachedCommentsSize != fileSize) {
+        cachedCommentStore = std::make_unique<CommentStore>(*edit, file);
+        cachedCommentEdit = edit;
+        cachedCommentsPath = file;
+        cachedCommentsMtime = mtime;
+        cachedCommentsSize = fileSize;
+    } else {
+        cachedCommentStore->resolveAnchors();
+    }
 
-    for (const auto& comment : store.getAll()) {
+    for (const auto& comment : cachedCommentStore->getAll()) {
         CommentPin pin;
         pin.id = comment.id;
         pin.startBeat = comment.anchor.startBeat;
@@ -2616,6 +2634,7 @@ void ArrangeTimelineComponent::refreshComments()
 void ArrangeTimelineComponent::setCommentsFile(const juce::File& file)
 {
     commentsFile = file;
+    cachedCommentsSize = -1;
     refreshComments();
     repaint();
 }
@@ -3148,7 +3167,7 @@ void ArrangeTimelineComponent::rebuildRows()
             displayRows.push_back(row);
             cursorY += row.height;
 
-            if (row.kind == RowKind::audioTrack && controller != nullptr) {
+            if (row.kind == RowKind::audioTrack && controller != nullptr && controller->hasTakeFolders(*audioTrack)) {
                 for (const auto& folder : controller->getTakeFolders(*audioTrack)) {
                     if (!folder.expanded)
                         continue;
@@ -3983,7 +4002,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     const bool isAudioTrack = (audioTrack != nullptr);
     const bool isStackFolder = TrackStacks::isStackFolder(&track);
     const bool isBus = (audioTrack != nullptr && ProjectController::isAuxBusTrack(*audioTrack));
-    const bool hasTakes = (audioTrack != nullptr && !controller->getTakeFolders(*audioTrack).empty());
+    const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
     const bool deletable = canDeleteTrack(track);
 
     // Determine if creating a MIDI Summing Stack is valid for the target track(s).
@@ -4466,7 +4485,7 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTrackTitleRect(const DisplayRo
         topLine.removeFromRight(px(kBadgeW) + gap4);
     } else if (edit != nullptr) {
         auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
-        const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
+        const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
         if (hasTakes)
             topLine.removeFromRight(px(kFlattenBtnW) + gap4 + ctrlSm + gap4);
         else
@@ -5346,7 +5365,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         } else {
             topLine.removeFromRight(ctrlSm * 4 + gap4 * 3);
             auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
-            const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
+            const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
             if (hasTakes && !twoRows)
                 topLine.removeFromRight(gap4 + ctrlSm + gap4 + px(kFlattenBtnW));
         }
@@ -6183,7 +6202,7 @@ void ArrangeTimelineComponent::prewarmTakeThumbnailsSync()
         return;
 
     for (auto* track : te::getAudioTracks(*edit)) {
-        if (track == nullptr)
+        if (track == nullptr || ! controller->hasTakeFolders(*track))
             continue;
         for (const auto& folder : controller->getTakeFolders(*track)) {
             if (folder.kind != ProjectController::TakeFolderKind::audio)
@@ -6197,7 +6216,7 @@ void ArrangeTimelineComponent::prewarmTakeThumbnailsSync()
 
 juce::String ArrangeTimelineComponent::resolveTargetFolderIdForTrack(const te::AudioTrack& track) const
 {
-    if (controller == nullptr)
+    if (controller == nullptr || ! controller->hasTakeFolders(track))
         return {};
 
     const auto folders = controller->getTakeFolders(track);
@@ -6583,6 +6602,9 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
         return;
 
     const auto& t = laf.theme();
+    if (! controller->hasTakeFolders(track))
+        return;
+
     const auto& d = laf.daw();
 
     for (const auto& folder : controller->getTakeFolders(track)) {
@@ -8579,7 +8601,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
     // 4. Take folder composite disclosure toggle or Logic-style chooser pill click
     if (row->kind == RowKind::audioTrack && controller != nullptr) {
-        if (auto* at = te::findAudioTrackForID(*edit, row->trackId)) {
+        if (auto* at = te::findAudioTrackForID(*edit, row->trackId);
+            at != nullptr && controller->hasTakeFolders(*at)) {
             const auto folders = controller->getTakeFolders(*at);
             for (int fIdx = static_cast<int>(folders.size()) - 1; fIdx >= 0; --fIdx) {
                 const auto& folder = folders[static_cast<std::size_t>(fIdx)];
@@ -9727,7 +9750,8 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                 }
 
                 if (!handled && row->kind == RowKind::audioTrack && controller != nullptr) {
-                    if (auto* at = te::findAudioTrackForID(*edit, row->trackId)) {
+                    if (auto* at = te::findAudioTrackForID(*edit, row->trackId);
+                        at != nullptr && controller->hasTakeFolders(*at)) {
                         const auto folders = controller->getTakeFolders(*at);
                         for (int fIdx = static_cast<int>(folders.size()) - 1; fIdx >= 0; --fIdx) {
                             const auto& folder = folders[static_cast<std::size_t>(fIdx)];

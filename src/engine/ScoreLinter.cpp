@@ -472,13 +472,6 @@ LintReport lintScore(const te::Edit& edit, const LintOptions& options)
         report.findings.push_back(finding);
     }
 
-    std::sort(report.findings.begin(), report.findings.end(),
-              [](const LintFinding& a, const LintFinding& b) {
-                  if (a.bar != b.bar)
-                      return a.bar < b.bar;
-                  return a.beat < b.beat;
-              });
-
     for (auto& finding : report.findings) {
         const auto bars = edit.tempoSequence.toBarsAndBeats(
             edit.tempoSequence.toTime(te::BeatPosition::fromBeats(juce::jmax(0.0, finding.beat))));
@@ -492,6 +485,13 @@ LintReport lintScore(const te::Edit& edit, const LintOptions& options)
         else
             ++report.infos;
     }
+
+    std::sort(report.findings.begin(), report.findings.end(),
+              [](const LintFinding& a, const LintFinding& b) {
+                  if (a.bar != b.bar)
+                      return a.bar < b.bar;
+                  return a.beat < b.beat;
+              });
 
     return report;
 }

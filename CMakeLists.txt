@@ -207,6 +207,8 @@ add_library(kantus_core STATIC
     src/engine/AirwindowsCatalog.cpp
     src/engine/MultiOutRouting.h
     src/engine/MultiOutRouting.cpp
+    src/engine/MidiSequenceBatch.h
+    src/engine/MidiSequenceBatch.cpp
     src/ui/PluginManagerWindow.h
     src/ui/PluginManagerWindow.cpp
     src/engine/AutosaveWriter.h

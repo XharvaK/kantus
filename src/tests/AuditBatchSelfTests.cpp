@@ -1,10 +1,19 @@
 #include "tests/AuditBatchSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/AudioToMidiWorkflow.h"
 #include "engine/AutomationController.h"
+#include "engine/ChordController.h"
 #include "engine/CommentStore.h"
 #include "engine/CommandService.h"
+#include "engine/ComposeEngine.h"
+#include "engine/ExportController.h"
+#include "engine/MarkerController.h"
+#include "engine/MidiSequenceBatch.h"
+#include "engine/PatternRegion.h"
+#include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
+#include "engine/ScoreLinter.h"
 #include "engine/SessionSafety.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
@@ -579,6 +588,320 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
     for (const auto& trackId : createdTrackIds)
         if (auto* track = findTrackById(edit, trackId))
             session.getProjectController().deleteTrack(*track);
+
+    // Wave P2 tests (note batching undo/redo across all 7 callers, E3-03, E3-04, A-34, E2-04).
+    auto clipSig = [](const te::MidiClip& clip) {
+        juce::String s;
+        const auto& seq = clip.getSequence();
+        for (auto* n : seq.getNotes()) {
+            if (n == nullptr)
+                continue;
+            s << n->getNoteNumber() << ":"
+              << juce::String(std::llround(n->getStartBeat().inBeats() * 1000.0)) << ":"
+              << juce::String(std::llround(n->getLengthBeats().inBeats() * 1000.0)) << ":"
+              << n->getVelocity() << ":"
+              << (n->isMute() ? 1 : 0) << ";";
+        }
+        s << "|cc=";
+        for (auto* c : seq.getControllerEvents()) {
+            if (c == nullptr)
+                continue;
+            s << c->getType() << "@"
+              << juce::String(std::llround(c->getBeatPosition().inBeats() * 1000.0)) << "="
+              << c->getControllerValue() << ";";
+        }
+        return s;
+    };
+
+    // 1. E1-03: midi.addNotes & record.captureLastTake undo/redo round-trip via MidiSequenceBatch.
+    {
+        AudioSession p2(false);
+        auto& e = p2.getEdit();
+        auto& um = e.getUndoManager();
+        auto& ctrl = p2.getProjectController();
+        auto* track = ctrl.addMidiTrack("P2 AddNotes Track");
+        auto clip = track != nullptr
+                        ? track->insertMIDIClip("Base", { te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(8.0) }, nullptr)
+                        : te::MidiClip::Ptr{};
+        if (clip != nullptr)
+            clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(0.5), 100, 0, nullptr);
+        const auto beforeSig = clip != nullptr ? clipSig(*clip) : juce::String();
+        um.clearUndoHistory();
+
+        CommandService svc(p2);
+        auto addArgs = makeObject();
+        setProp(addArgs, "clipId", clip != nullptr ? clip->itemID.toString() : juce::String());
+        juce::Array<juce::var> arr;
+        for (int i = 0; i < 60; ++i) {
+            auto n = makeObject();
+            setProp(n, "pitch", 48 + (i % 24));
+            setProp(n, "startBeat", 0.25 * (i + 2));
+            setProp(n, "lengthBeats", 0.2);
+            setProp(n, "velocity", 95);
+            arr.add(n);
+        }
+        setProp(addArgs, "notes", juce::var(arr));
+        const auto res = svc.execute("midi.addNotes", addArgs);
+        const auto afterSig = clip != nullptr ? clipSig(*clip) : juce::String();
+        const int countAfter = clip != nullptr ? clip->getSequence().getNumNotes() : 0;
+        um.undo();
+        const auto undoSig = clip != nullptr ? clipSig(*clip) : juce::String();
+        um.redo();
+        const auto redoSig = clip != nullptr ? clipSig(*clip) : juce::String();
+
+        check("P2 E1-03 midi.addNotes batched undo/redo round-trip",
+              res.status == "applied_verified" && countAfter == 61
+                  && undoSig == beforeSig && redoSig == afterSig);
+
+        // record.captureLastTake
+        p2.clearRetrospectiveCapture();
+        for (int i = 0; i < 6; ++i) {
+            p2.simulateMidiMessageForTest(juce::MidiMessage::noteOn(1, 60 + i, static_cast<juce::uint8>(100)));
+            p2.simulateMidiMessageForTest(juce::MidiMessage::noteOff(1, 60 + i));
+        }
+        auto* retroTrack = ctrl.addMidiTrack("P2 Retro Track");
+        ctrl.setTrackArmed(*retroTrack, true);
+        um.clearUndoHistory();
+        const auto capRes = svc.execute("record.captureLastTake", makeObject());
+        const auto capClipId = property(capRes.readback, "clipId").toString();
+        auto* capClip = dynamic_cast<te::MidiClip*>(te::findClipForID(e, te::EditItemID::fromString(capClipId)));
+        const auto capAfter = capClip != nullptr ? clipSig(*capClip) : juce::String();
+        um.undo();
+        const bool capUndone = te::findClipForID(e, te::EditItemID::fromString(capClipId)) == nullptr;
+        um.redo();
+        auto* capRedone = dynamic_cast<te::MidiClip*>(te::findClipForID(e, te::EditItemID::fromString(capClipId)));
+        check("P2 E1-03 record.captureLastTake batched undo/redo round-trip",
+              capRes.status == "applied_verified" && capClip != nullptr && capUndone
+                  && capRedone != nullptr && clipSig(*capRedone) == capAfter);
+    }
+
+    // 2. E1-15: AudioToMidiWorkflow dense pitch bends undo/redo round-trip.
+    {
+        AudioSession p2(false);
+        auto& e = p2.getEdit();
+        auto& um = e.getUndoManager();
+        AudioToMidiResult a2m;
+        a2m.ok = true;
+        a2m.resolvedMode = AudioToMidiMode::melodyMonophonic;
+        for (int i = 0; i < 8; ++i) {
+            TranscribedNote tn;
+            tn.pitch = 60 + i;
+            tn.startSeconds = 0.25 * i;
+            tn.durationSeconds = 0.2;
+            tn.velocity = 100;
+            tn.pitchBendCents = { { 0.02, 25.0 }, { 0.08, -15.0 }, { 0.14, 10.0 } };
+            a2m.notes.push_back(tn);
+        }
+        AudioToMidiApplyOptions opts;
+        opts.writeMidi = true;
+        opts.writePitchBends = true;
+        um.clearUndoHistory();
+        const auto receipt = AudioToMidiWorkflow::applyToEdit(p2, nullptr, a2m, opts);
+        auto* clip = dynamic_cast<te::MidiClip*>(te::findClipForID(e, te::EditItemID::fromString(receipt.midiClipId)));
+        const auto afterSig = clip != nullptr ? clipSig(*clip) : juce::String();
+        const int noteCount = clip != nullptr ? clip->getSequence().getNumNotes() : 0;
+        const int ccCount = clip != nullptr ? clip->getSequence().getNumControllerEvents() : 0;
+        um.undo();
+        const bool undone = te::findClipForID(e, te::EditItemID::fromString(receipt.midiClipId)) == nullptr;
+        um.redo();
+        auto* redone = dynamic_cast<te::MidiClip*>(te::findClipForID(e, te::EditItemID::fromString(receipt.midiClipId)));
+        check("P2 E1-15 AudioToMidiWorkflow batched pitch-bend undo/redo round-trip",
+              receipt.ok && noteCount == 8 && ccCount == 32 && undone
+                  && redone != nullptr && clipSig(*redone) == afterSig);
+    }
+
+    // 3. E2-01 (ComposeEngine) & E2-02 (ExportController::importMidi) & E3-11 (PatternRegion).
+    {
+        AudioSession p2(false);
+        auto& e = p2.getEdit();
+        auto& um = e.getUndoManager();
+        auto* track = p2.getProjectController().addMidiTrack("P2 Compose Pattern Import");
+        auto clip = track->insertMIDIClip("Compose", { te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(4.0) }, nullptr);
+        clip->getSequence().addNote(55, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(0.5), 80, 0, nullptr);
+        const auto beforeCompose = clipSig(*clip);
+
+        std::vector<ComposeNote> cnotes;
+        for (int i = 0; i < 16; ++i)
+            cnotes.push_back({ 60 + (i % 7), 0.25 * i, 0.2, 90, 1 });
+        um.beginNewTransaction("Compose Batch Test");
+        ComposeEngine::applyNotes(*clip, cnotes, &um);
+        const auto afterCompose = clipSig(*clip);
+        um.undo();
+        const auto undoCompose = clipSig(*clip);
+        um.redo();
+        const auto redoCompose = clipSig(*clip);
+        check("P2 E2-01 ComposeEngine::applyNotes batched undo/redo round-trip",
+              clip->getSequence().getNumNotes() == 16 && undoCompose == beforeCompose && redoCompose == afterCompose);
+
+        // E2-02: exportMidi then importMidi back
+        const auto tempMid = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("p2_import_roundtrip_" + juce::String(juce::Time::currentTimeMillis()) + ".mid");
+        ExportController exporter(e);
+        juce::String expErr, impErr;
+        const bool exported = exporter.exportMidi(tempMid, std::nullopt, track->itemID, &expErr);
+        const bool imported = exported && ExportController::importMidi(e, *track, tempMid, 16.0, &impErr);
+        tempMid.deleteFile();
+        auto* impClip = imported && track->getClips().size() >= 2 ? dynamic_cast<te::MidiClip*>(track->getClips().getLast()) : nullptr;
+        check("P2 E2-02 ExportController::importMidi writes full note set",
+              exported && imported && impClip != nullptr && impClip->getSequence().getNumNotes() == 16);
+
+        // E3-11: PatternRegion::renderToMidi undo/redo
+        auto pat = PatternRegion::defaultPattern();
+        pat.rows[0].steps[0].enabled = true;
+        pat.rows[0].steps[0].ratchet = 3;
+        pat.rows[0].steps[4].enabled = true;
+        pat.rows[0].steps[4].repeat = 2;
+        const auto beforePat = clipSig(*clip);
+        um.beginNewTransaction("Pattern Batch Test");
+        const int written = PatternRegion::renderToMidi(clip->getSequence(), pat, 4.0, {}, &um);
+        const auto afterPat = clipSig(*clip);
+        um.undo();
+        const auto undoPat = clipSig(*clip);
+        um.redo();
+        const auto redoPat = clipSig(*clip);
+        check("P2 E3-11 PatternRegion::renderToMidi batched undo/redo round-trip",
+              written > 0 && undoPat == beforePat && redoPat == afterPat);
+    }
+
+    // 4. E3-01, E3-03, E3-04: Player batched write + undo/redo, insertRegionsPerMarker once, pinTake no-regen.
+    {
+        AudioSession p2(false);
+        auto& e = p2.getEdit();
+        auto& um = e.getUndoManager();
+        auto& ctrl = p2.getProjectController();
+        MarkerController::add(e, "Verse", 0.0, 16.0);
+        MarkerController::add(e, "Chorus", 16.0, 16.0);
+        MarkerController::add(e, "Bridge", 32.0, 16.0);
+        auto* drums = ctrl.addMidiTrack("P2 Drums");
+        juce::Array<te::MidiClip*> markerClips;
+        PlayerController::resetRegenerationCountsForTests();
+        const int inserted = PlayerController::insertRegionsPerMarker(e, *drums, "drummer", juce::var(new juce::DynamicObject()), &markerClips, nullptr);
+        const int totalAfterMarkerInsert = PlayerController::totalRegenerationCountForTests();
+        bool perMarkerOk = (inserted == 3 && markerClips.size() == 3 && totalAfterMarkerInsert == 3);
+
+        auto* c0 = markerClips.isEmpty() ? nullptr : markerClips[0];
+        if (c0 != nullptr) {
+            const auto node = c0->state.getChildWithName("PLAYER");
+            const bool batchedFlag = node.getProperty("lastWriteMode").toString() == "batched";
+
+            // E3-04: pinTake does NOT trigger any regeneration.
+            PlayerController::newTake(*c0, nullptr);
+            const auto takesInfo = PlayerController::listTakes(*c0);
+            const int activeSeed = static_cast<int>(property(takesInfo, "active"));
+            const int countBeforePin = PlayerController::regenerationCountForTests(*c0);
+            const auto sigBeforePin = clipSig(*c0);
+            const bool pinned = PlayerController::pinTake(*c0, activeSeed, nullptr, true);
+            const int countAfterPin = PlayerController::regenerationCountForTests(*c0);
+            const auto sigAfterPin = clipSig(*c0);
+
+            // E3-01: regenerate undo/redo round-trip, and control keys keep lastInputsHash consistent
+            // with scheduled tempo-range regeneration (0 extra regens).
+            const auto beforeRegen = clipSig(*c0);
+            um.clearUndoHistory();
+            auto pObj = makeObject();
+            setProp(pObj, "complexity", 0.9);
+            setProp(pObj, "changePatch", false);
+            PlayerController::setParams(*c0, pObj, nullptr, "Tweak Drums", true);
+            const auto afterRegen = clipSig(*c0);
+            const int countAfterSetParams = PlayerController::regenerationCountForTests(*c0);
+            PlayerController::regenerateRange(e, 0.0, 4.0);
+            PlayerController::flushPendingRegeneration(e);
+            const int countAfterRangeFlush = PlayerController::regenerationCountForTests(*c0);
+            um.undo();
+            const auto undoRegen = clipSig(*c0);
+            um.redo();
+            const auto redoRegen = clipSig(*c0);
+
+            check("P2 E3-01/E3-03/E3-04 batched regen undo/redo, 1-pass marker insert & pinTake no-regen",
+                  perMarkerOk && batchedFlag && pinned
+                      && countBeforePin == countAfterPin && sigBeforePin == sigAfterPin
+                      && countAfterRangeFlush == countAfterSetParams
+                      && undoRegen == beforeRegen && redoRegen == afterRegen);
+        } else {
+            check("P2 E3-01/E3-03/E3-04 batched regen undo/redo, 1-pass marker insert & pinTake no-regen", false);
+        }
+    }
+
+    // 5. E4-04: joinMidiClips & syncAliasGroup undo/redo preserving muted notes & CCs.
+    {
+        AudioSession p2(false);
+        auto& e = p2.getEdit();
+        auto& um = e.getUndoManager();
+        auto* track = p2.getProjectController().addMidiTrack("P2 Join Alias Track");
+        auto c1 = track->insertMIDIClip("A", { e.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                                               e.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0)) }, nullptr);
+        auto c2 = track->insertMIDIClip("B", { e.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0)),
+                                               e.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0)) }, nullptr);
+        auto* n1 = c1->getSequence().addNote(60, te::BeatPosition::fromBeats(0.5), te::BeatDuration::fromBeats(0.5), 100, 0, nullptr);
+        if (n1 != nullptr)
+            n1->setMute(true, nullptr);
+        c2->getSequence().addNote(64, te::BeatPosition::fromBeats(1.0), te::BeatDuration::fromBeats(0.5), 90, 0, nullptr);
+        c2->getSequence().addControllerEvent(te::BeatPosition::fromBeats(1.0), 64, 127 << 7, nullptr);
+        um.clearUndoHistory();
+
+        auto joined = p2.getProjectController().joinMidiClips({ c1.get(), c2.get() });
+        const auto joinedSig = joined != nullptr ? clipSig(*joined) : juce::String();
+        const int joinedCount = joined != nullptr ? joined->getSequence().getNumNotes() : 0;
+        const bool firstMuted = joined != nullptr && joinedCount >= 2 && joined->getSequence().getNotes()[0]->isMute();
+        um.undo();
+        const bool undoRestoredClips = track->getClips().size() == 2;
+        um.redo();
+        auto* redoneJoined = track->getClips().size() == 1 ? dynamic_cast<te::MidiClip*>(track->getClips()[0]) : nullptr;
+        check("P2 E4-04 joinMidiClips batched undo/redo preserves mute & CCs",
+              joined != nullptr && joinedCount == 2 && firstMuted && undoRestoredClips
+                  && redoneJoined != nullptr && clipSig(*redoneJoined) == joinedSig);
+    }
+
+    // 6. A-34 (ScoreLinter ascending bar sort + PlayerExtraCommands tight chord RH leap) & E2-04 (CommentStore moved anchor).
+    {
+        AudioSession p2(false);
+        auto& e = p2.getEdit();
+        auto* armEmpty = p2.getProjectController().addMidiTrack("Empty Arm");
+        p2.getProjectController().setTrackArmed(*armEmpty, true);
+        auto* t = p2.getProjectController().addMidiTrack("P2 Keys Lint");
+        t->setName("Keys");
+        auto clip = t->insertMIDIClip("Lint", { e.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                                              e.tempoSequence.toTime(te::BeatPosition::fromBeats(20.0)) }, nullptr);
+        // Write low-interval muddy notes at bar 3 (beat 9) AND bar 1 (beat 1) + tight RH chords < 0.04 beats apart
+        clip->getSequence().addNote(36, te::BeatPosition::fromBeats(9.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+        clip->getSequence().addNote(37, te::BeatPosition::fromBeats(9.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+        clip->getSequence().addNote(40, te::BeatPosition::fromBeats(1.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+        clip->getSequence().addNote(41, te::BeatPosition::fromBeats(1.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+        clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(0.5), 90, 0, nullptr);
+        clip->getSequence().addNote(67, te::BeatPosition::fromBeats(0.02), te::BeatDuration::fromBeats(0.5), 90, 0, nullptr);
+        clip->getSequence().addNote(72, te::BeatPosition::fromBeats(0.03), te::BeatDuration::fromBeats(0.5), 90, 0, nullptr);
+
+        const auto report = lintScore(e, {});
+        bool sortedByBar = true;
+        for (std::size_t i = 1; i < report.findings.size(); ++i) {
+            const auto& prev = report.findings[i - 1];
+            const auto& cur = report.findings[i];
+            if (cur.bar < prev.bar || (cur.bar == prev.bar && cur.beat < prev.beat))
+                sortedByBar = false;
+        }
+        check("P2 A-34 ScoreLinter findings are sorted by populated bar/beat",
+              report.findings.size() >= 2 && sortedByBar && report.findings.front().bar <= 2.0);
+
+        // E2-04: CommentStore moved note anchor resolution
+        const auto cFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                               .getChildFile("p2_comment_e204_" + juce::String(juce::Time::currentTimeMillis()) + ".jsonl");
+        CommentStore store(e, cFile);
+        CommentStore::Anchor anchor;
+        anchor.kind = "notes";
+        anchor.trackId = t->itemID.toString();
+        anchor.clipId = clip->itemID.toString();
+        anchor.noteTuples = { { 960, 960, 40 }, { 960, 960, 41 } };
+        const auto cid = store.add("Moved block", "Doc", anchor);
+        // Move the notes by +960 ticks (+1 beat): edit note starts from 1.0 -> 2.0
+        for (auto* n : clip->getSequence().getNotes())
+            if (n != nullptr && (n->getNoteNumber() == 40 || n->getNoteNumber() == 41))
+                n->setStartAndLength(te::BeatPosition::fromBeats(2.0), te::BeatDuration::fromBeats(1.0), nullptr);
+        store.resolveAnchors();
+        const auto* resolved = store.find(cid);
+        cFile.deleteFile();
+        check("P2 E2-04 CommentStore indexed resolver detects moved notes",
+              resolved != nullptr && resolved->anchorState == "moved" && std::abs(resolved->anchor.startBeat - 2.0) < 0.05);
+    }
 }
 
 } // namespace kantus::tests

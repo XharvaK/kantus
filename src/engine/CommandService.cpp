@@ -21,6 +21,7 @@
 #include "engine/ExportController.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
+#include "engine/MidiSequenceBatch.h"
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
@@ -1325,32 +1326,35 @@ CommandResult handleMidiAddNotes(CommandService& service, const juce::var& args)
     if (notes == nullptr || notes->isEmpty())
         return badArgsResult("notes must contain at least one note", "notes");
 
-    auto& sequence = clip->getSequence();
-    const int notesBefore = sequence.getNumNotes();
+    const int notesBefore = clip->getSequence().getNumNotes();
     auto& undoManager = edit.getUndoManager();
     undo::beginTransaction(edit, "Add MIDI Notes");
 
-    for (const auto& noteVar : *notes)
-    {
+    std::vector<MidiBatchNote> batchNotes;
+    batchNotes.reserve(static_cast<std::size_t>(notes->size()));
+    for (const auto& noteVar : *notes) {
         auto* note = noteVar.getDynamicObject();
-
         if (note == nullptr)
             continue;
 
-        const int pitch = static_cast<int>(note->getProperty("pitch"));
-        const double startBeat = static_cast<double>(note->getProperty("startBeat"));
-        const double lengthBeats = static_cast<double>(note->getProperty("lengthBeats"));
-        const int velocity = static_cast<int>(note->getProperty("velocity"));
-
-        sequence.addNote(pitch,
-                         te::BeatPosition::fromBeats(startBeat),
-                         te::BeatDuration::fromBeats(lengthBeats),
-                         velocity,
-                         0,
-                         &undoManager);
+        MidiBatchNote bn;
+        bn.pitch = static_cast<int>(note->getProperty("pitch"));
+        bn.startBeat = static_cast<double>(note->getProperty("startBeat"));
+        bn.lengthBeats = static_cast<double>(note->getProperty("lengthBeats"));
+        bn.velocity = static_cast<int>(note->getProperty("velocity"));
+        bn.colour = 0;
+        batchNotes.push_back(bn);
     }
 
-    const int notesAfter = sequence.getNumNotes();
+    if (! batchNotes.empty()) {
+        MidiBatchWriteOptions opts;
+        opts.replaceNotes = false;
+        opts.replaceControllers = false;
+        opts.keepSysex = true;
+        writeMidiBatchToClip(*clip, batchNotes, {}, opts, &undoManager);
+    }
+
+    const int notesAfter = clip->getSequence().getNumNotes();
     const int added = notesAfter - notesBefore;
 
     if (added <= 0)
@@ -2384,20 +2388,28 @@ CommandResult handleRecordCaptureLastTake(CommandService& service, const juce::v
             if (clip == nullptr)
                 return rejectedResult("rejected.no_op", "Could not create the retrospective MIDI clip.");
 
-            auto& sequence = clip->getSequence();
             auto& um = edit.getUndoManager();
+            std::vector<MidiBatchNote> batchNotes;
+            batchNotes.reserve(notes.size());
 
             for (const auto& note : notes) {
                 const double noteBeat = currentBeat
                                         - (nowSeconds - note.startSeconds) * secondsToBeats;
                 const double lengthBeats = juce::jmax(0.05, note.lengthSeconds * secondsToBeats);
-                sequence.addNote(juce::jlimit(0, 127, note.pitch),
-                                 te::BeatPosition::fromBeats(juce::jmax(0.0, noteBeat - startBeat)),
-                                 te::BeatDuration::fromBeats(lengthBeats),
-                                 juce::jlimit(1, 127, note.velocity),
-                                 1,
-                                 &um);
+                MidiBatchNote bn;
+                bn.pitch = juce::jlimit(0, 127, note.pitch);
+                bn.startBeat = juce::jmax(0.0, noteBeat - startBeat);
+                bn.lengthBeats = lengthBeats;
+                bn.velocity = juce::jlimit(1, 127, note.velocity);
+                bn.colour = 1;
+                batchNotes.push_back(bn);
             }
+
+            MidiBatchWriteOptions opts;
+            opts.replaceNotes = true;
+            opts.replaceControllers = false;
+            opts.keepSysex = true;
+            writeMidiBatchToClip(*clip, batchNotes, {}, opts, &um);
 
             session.notifySessionMutated();
 

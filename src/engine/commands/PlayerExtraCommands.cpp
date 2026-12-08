@@ -565,32 +565,54 @@ CommandResult handleArrangementAuditInterplay(CommandService& service, const juc
         }
     }
 
+    // A-34: sort once and sweep/binary-search instead of quadratic scans, and use strict weak ordering.
+    std::vector<double> bassStarts;
+    bassStarts.reserve(bassNotes.size());
+    for (const auto& bn : bassNotes)
+        bassStarts.push_back(bn.startBeat);
+    std::sort(bassStarts.begin(), bassStarts.end());
+
     int kickHitsLocked = 0;
-    for (double kb : kickBeats) {
-        const bool matched = std::any_of(bassNotes.begin(), bassNotes.end(),
-            [kb](const TimedNote& bn) { return std::abs(bn.startBeat - kb) <= 0.15; });
-        if (matched)
-            ++kickHitsLocked;
+    if (! bassStarts.empty()) {
+        for (double kb : kickBeats) {
+            auto it = std::lower_bound(bassStarts.begin(), bassStarts.end(), kb - 0.15);
+            if (it != bassStarts.end() && std::abs(*it - kb) <= 0.15)
+                ++kickHitsLocked;
+        }
     }
     const double kickBassLockRatio = (! kickBeats.empty() && ! bassNotes.empty())
                                          ? static_cast<double>(kickHitsLocked) / static_cast<double>(kickBeats.size())
                                          : 1.0;
 
+    std::sort(harmonyOnsets.begin(), harmonyOnsets.end());
     int snareMasked = 0;
-    for (double sb : snareBeats) {
-        const bool covered = std::any_of(harmonyOnsets.begin(), harmonyOnsets.end(),
-            [sb](double hb) { return std::abs(hb - sb) <= 0.08; });
-        if (covered)
-            ++snareMasked;
+    if (! harmonyOnsets.empty()) {
+        for (double sb : snareBeats) {
+            auto it = std::lower_bound(harmonyOnsets.begin(), harmonyOnsets.end(), sb - 0.08);
+            if (it != harmonyOnsets.end() && std::abs(*it - sb) <= 0.08)
+                ++snareMasked;
+        }
     }
     const double snareSpaceMaskingPct = ! snareBeats.empty()
                                             ? (static_cast<double>(snareMasked) / static_cast<double>(snareBeats.size())) * 100.0
                                             : 0.0;
 
+    std::vector<TimedNote> lowKeys;
+    for (const auto& kn : keysNotes)
+        if (kn.pitch < 48)
+            lowKeys.push_back(kn);
+    std::sort(bassNotes.begin(), bassNotes.end(),
+              [](const TimedNote& a, const TimedNote& b) { return a.startBeat < b.startBeat; });
+    std::sort(lowKeys.begin(), lowKeys.end(),
+              [](const TimedNote& a, const TimedNote& b) { return a.startBeat < b.startBeat; });
+
     int lowMidCollisions = 0;
+    std::size_t kHead = 0;
     for (const auto& bn : bassNotes) {
-        for (const auto& kn : keysNotes) {
-            if (kn.pitch >= 48) continue;
+        while (kHead < lowKeys.size() && lowKeys[kHead].endBeat <= bn.startBeat)
+            ++kHead;
+        for (std::size_t ki = kHead; ki < lowKeys.size() && lowKeys[ki].startBeat < bn.endBeat; ++ki) {
+            const auto& kn = lowKeys[ki];
             if (kn.startBeat < bn.endBeat && bn.startBeat < kn.endBeat && std::abs(kn.pitch - bn.pitch) < 4)
                 ++lowMidCollisions;
         }
@@ -601,23 +623,34 @@ CommandResult handleArrangementAuditInterplay(CommandService& service, const juc
         if (kn.pitch >= 55)
             rhNotes.push_back(kn);
     std::sort(rhNotes.begin(), rhNotes.end(), [](const TimedNote& a, const TimedNote& b) {
-        if (std::abs(a.startBeat - b.startBeat) > 0.04)
+        if (a.startBeat != b.startBeat)
             return a.startBeat < b.startBeat;
         return a.pitch > b.pitch;
     });
     double totalLeap = 0.0;
     int leapCount = 0;
-    double lastStart = -10.0;
+    double clusterStart = -10.0;
+    int clusterTopPitch = -1;
+    bool haveCluster = false;
     int lastTopPitch = -1;
     for (const auto& rn : rhNotes) {
-        if (std::abs(rn.startBeat - lastStart) <= 0.04)
-            continue; // same chord block
-        if (lastTopPitch >= 0) {
-            totalLeap += std::abs(rn.pitch - lastTopPitch);
-            ++leapCount;
+        if (! haveCluster || std::abs(rn.startBeat - clusterStart) > 0.04) {
+            if (haveCluster && lastTopPitch >= 0) {
+                totalLeap += std::abs(clusterTopPitch - lastTopPitch);
+                ++leapCount;
+            }
+            if (haveCluster)
+                lastTopPitch = clusterTopPitch;
+            haveCluster = true;
+            clusterStart = rn.startBeat;
+            clusterTopPitch = rn.pitch;
+        } else {
+            clusterTopPitch = std::max(clusterTopPitch, rn.pitch);
         }
-        lastStart = rn.startBeat;
-        lastTopPitch = rn.pitch;
+    }
+    if (haveCluster && lastTopPitch >= 0) {
+        totalLeap += std::abs(clusterTopPitch - lastTopPitch);
+        ++leapCount;
     }
     const double avgRhLeap = leapCount > 0 ? totalLeap / static_cast<double>(leapCount) : 0.0;
 

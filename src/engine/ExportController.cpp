@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/MidiSequenceBatch.h"
 #include "engine/Mp3Encoder.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerController.h"
@@ -1355,16 +1356,23 @@ bool ExportController::importMidi(te::Edit& edit,
         return false;
     }
 
-    auto& sequence = clip->getSequence();
-    sequence.removeAllNotes(nullptr);
+    std::vector<MidiBatchNote> batchNotes;
+    batchNotes.reserve(notes.size());
     for (const auto& note : notes) {
-        sequence.addNote(note.pitch,
-                         te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat) + note.startBeats),
-                         te::BeatDuration::fromBeats(note.lengthBeats),
-                         note.velocity,
-                         0,
-                         nullptr);
+        MidiBatchNote bn;
+        bn.pitch = note.pitch;
+        bn.startBeat = juce::jmax(0.0, startBeat) + note.startBeats;
+        bn.lengthBeats = note.lengthBeats;
+        bn.velocity = note.velocity;
+        bn.colour = 0;
+        batchNotes.push_back(bn);
     }
+
+    MidiBatchWriteOptions opts;
+    opts.replaceNotes = true;
+    opts.replaceControllers = false;
+    opts.keepSysex = true;
+    writeMidiBatchToClip(*clip, batchNotes, {}, opts, nullptr);
 
     return true;
 }

@@ -1145,6 +1145,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
                      const DrummerRequest& request,
                      const StyleProfile& style,
                      const BandContext& context,
+                     const std::vector<PhraseBar>& plan,
                      int grooveBars)
 {
     const double barLength = static_cast<double> (request.beatsPerBar);
@@ -1174,8 +1175,6 @@ void appendSkeleton (std::vector<RawHit>& hits,
         hit.articulation = articulation;
         hits.push_back (hit);
     };
-
-    const auto plan = context.phrasePlan();
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
@@ -1620,6 +1619,7 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
                             const DrummerRequest& request,
                             const StyleProfile& style,
                             const BandContext& context,
+                            const std::vector<PhraseBar>& plan,
                             int grooveBars)
 {
     const double barLength = juce::jmax (0.25, context.beatsPerBar());
@@ -1648,8 +1648,6 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
         hit.articulation = articulation;
         hits.push_back (hit);
     };
-
-    const auto plan = context.phrasePlan();
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
@@ -1911,6 +1909,7 @@ void applyGhostTarget (std::vector<RawHit>& hits,
                        const DrummerRequest& request,
                        const StyleProfile& style,
                        const BandContext& context,
+                       const std::vector<PhraseBar>& phraseBars,
                        int grooveBars,
                        int family,
                        const GrooveStats& stats)
@@ -1938,8 +1937,6 @@ void applyGhostTarget (std::vector<RawHit>& hits,
                                                 - measuredAccentGap (family, stats, style, request.dynamics))))
                              + intensityShift (request.intensity, 1.0);
     std::vector<Candidate> candidates;
-
-    const auto phraseBars = context.phrasePlan();
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
@@ -2143,6 +2140,7 @@ std::vector<double> fillSnapGroupsFor (const BandContext& context, int bar, doub
 
 std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StyleProfile& style,
                                     const BandContext& context,
+                                    const std::vector<PhraseBar>& plan,
                                     int grooveBars, double scale, double barLengthOverride = 0.0)
 {
     std::vector<FillSpan> spans;
@@ -2155,7 +2153,6 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StylePr
     const double barLength = barLengthOverride > 0.0 ? barLengthOverride
                                                      : static_cast<double> (request.beatsPerBar);
     const double step = fillStepFor (style, request.fills, request.fillComplexity);
-    const auto plan = context.phrasePlan();
 
     // N7B4: one pass over the output bars. The shared plan decides which bars fill and how much; this only places
     // the span. A grouped bar snaps its fill to a group start and runs to the bar line.
@@ -2541,11 +2538,11 @@ void appendExemplaSkeleton (std::vector<RawHit>& hits,
                             const DrummerRequest& request,
                             const ExemplaCard& card,
                             const BandContext& context,
+                            const std::vector<PhraseBar>& plan,
                             int grooveBars,
                             double scale)
 {
     const double barLength = juce::jmax (0.25, context.beatsPerBar());
-    const auto plan = context.phrasePlan();
     const auto cxStream = players::stream (request.seed, players::tag ("exempla.cx"));
     const auto ghostStream = players::stream (request.seed, players::tag ("exempla.ghost"));
 
@@ -3626,21 +3623,26 @@ double millisecondsOf (const RawHit& hit, double bpm) noexcept
 /** A crash or tom takes the hat or ride at its slot, so the pedal hat is the only hat that stays. */
 void applyCrashAndTomRule (std::vector<RawHit>& hits, std::vector<bool>& removed, double bpm)
 {
+    // E2-15: sort crash/tom ms once and test hats/rides via lower_bound.
+    std::vector<double> crashOrTomMs;
     for (std::size_t c = 0; c < hits.size(); ++c)
+        if (! removed[c] && isCrashOrTom (hits[c].piece))
+            crashOrTomMs.push_back (millisecondsOf (hits[c], bpm));
+
+    if (crashOrTomMs.empty())
+        return;
+
+    std::sort (crashOrTomMs.begin(), crashOrTomMs.end());
+
+    for (std::size_t h = 0; h < hits.size(); ++h)
     {
-        if (removed[c] || ! isCrashOrTom (hits[c].piece))
+        if (removed[h] || ! isHatOrRide (hits[h].piece))
             continue;
 
-        const double crashMs = millisecondsOf (hits[c], bpm);
-
-        for (std::size_t h = 0; h < hits.size(); ++h)
-        {
-            if (removed[h] || ! isHatOrRide (hits[h].piece))
-                continue;
-
-            if (std::abs (millisecondsOf (hits[h], bpm) - crashMs) <= kLimbWindowMs)
-                removed[h] = true;
-        }
+        const double t = millisecondsOf (hits[h], bpm);
+        auto it = std::lower_bound (crashOrTomMs.begin(), crashOrTomMs.end(), t - kLimbWindowMs);
+        if (it != crashOrTomMs.end() && std::abs (*it - t) <= kLimbWindowMs)
+            removed[h] = true;
     }
 }
 
@@ -4007,7 +4009,8 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
                                   : static_cast<double> (request.bars) * static_cast<double> (request.beatsPerBar);
     const double bpm = juce::jmax (20.0, request.bpm);
     const double fillBarLength = oddMeter ? juce::jmax (0.25, context.beatsPerBar()) : 0.0;
-    const auto spans = fillSpansFor (request, style, context, grooveBars, scale, fillBarLength);
+    const auto plan = context.phrasePlan(); // E2-14: compute phrasePlan once per generate
+    const auto spans = fillSpansFor (request, style, context, plan, grooveBars, scale, fillBarLength);
 
     // Receipt for inspect and tests. An odd meter consults no corpus table, so it can never
     // report a corpus choice or a rock profile fallback.
@@ -4037,7 +4040,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
                                     * exemplaCard->grooveA.stepBeats;
         if (! oddMeter || std::abs (patternBeats - context.beatsPerBar()) < 0.05)
         {
-            appendExemplaSkeleton (hits, request, *exemplaCard, context, grooveBars, scale);
+            appendExemplaSkeleton (hits, request, *exemplaCard, context, plan, grooveBars, scale);
             info.corpusTablesUsed = false;
             playedExempla = true;
         }
@@ -4045,14 +4048,14 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
 
     if (! playedExempla && oddMeter)
     {
-        appendGroupedSkeleton (hits, request, style, context, grooveBars);
+        appendGroupedSkeleton (hits, request, style, context, plan, grooveBars);
         info.corpusTablesUsed = false;
     }
     else if (! playedExempla)
     {
-        appendSkeleton (hits, request, style, context, grooveBars);
+        appendSkeleton (hits, request, style, context, plan, grooveBars);
         applyMeasuredVelocities (hits, request, style, context, family, stats);
-        applyGhostTarget (hits, request, style, context, grooveBars, family, stats);
+        applyGhostTarget (hits, request, style, context, plan, grooveBars, family, stats);
         info.corpusTablesUsed = family >= 0 && stats.isBuilt();
     }
 
@@ -4095,8 +4098,6 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     eraseHitsInsideFills (hits, replacing);
     hits.insert (hits.end(), pedals.begin(), pedals.end());
 
-    const auto fillPlan = context.phrasePlan();
-
     for (const auto& span : spans)
     {
         if (span.tier == FillTier::micro)
@@ -4121,7 +4122,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
 
         // N7B4: a landing crash respects the crash rule of the bar it lands on (no crash after a drop).
         const int landingBar = static_cast<int> (std::floor (static_cast<double> (span.bar + 1) * scale + 0.5));
-        const bool landingCrashAllowed = context.crashAllowedInBar (fillPlan, landingBar);
+        const bool landingCrashAllowed = context.crashAllowedInBar (plan, landingBar);
 
         // A heavy fill ends with a crash on the next downbeat. A fill at the region end
         // sets nothing, because that crash would sit past the region. The odd meter group
@@ -4193,7 +4194,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     if (context.previousRegionEndedWithFill)
     {
         // N7B4: the crash on the downbeat follows the crash rule of this region's first bar.
-        if (context.crashAllowedInBar (fillPlan, 0))
+        if (context.crashAllowedInBar (plan, 0))
         {
             RawHit crash;
             crash.piece = DrumPiece::crash;
@@ -4260,7 +4261,6 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     // or on the anticipation of a decided push. This catches the fill landings and the region start
     // crash alike.
     {
-        const auto crashPlan = context.phrasePlan();
         const double barLen = context.beatsPerBar();
         const auto& pushes = context.decisions.pushIntoSection;
 
@@ -4274,7 +4274,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
             for (std::size_t section = 0; section < context.sections.size() && section < pushes.size(); ++section)
                 pushCrash = pushCrash || (pushes[section] && std::abs (hits[i].beat - pushAnticipationBeat (context, section)) <= 0.02);
 
-            if (! pushCrash && ! context.crashAllowedInBar (crashPlan, static_cast<int> (std::floor (hits[i].beat / barLen + 1.0e-6))))
+            if (! pushCrash && ! context.crashAllowedInBar (plan, static_cast<int> (std::floor (hits[i].beat / barLen + 1.0e-6))))
                 removed[i] = true;
         }
     }

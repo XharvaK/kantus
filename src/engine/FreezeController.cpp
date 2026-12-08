@@ -8,6 +8,8 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 
@@ -225,14 +227,105 @@ FreezeController::State FreezeController::getState(const te::AudioTrack& track)
     return state;
 }
 
+namespace {
+
+class StreamingFnv1a64 final {
+public:
+    void feedByte(std::uint8_t b) noexcept
+    {
+        state ^= b;
+        state *= 1099511628211ull;
+    }
+
+    void feedBytes(const void* data, std::size_t size) noexcept
+    {
+        const auto* bytes = static_cast<const std::uint8_t*>(data);
+        for (std::size_t i = 0; i < size; ++i)
+            feedByte(bytes[i]);
+    }
+
+    void feedInt64(juce::int64 v) noexcept
+    {
+        feedBytes(&v, sizeof(v));
+    }
+
+    void feedDouble(double v) noexcept
+    {
+        const double normalized = (v == 0.0) ? 0.0 : v;
+        feedBytes(&normalized, sizeof(normalized));
+    }
+
+    void feedString(const juce::String& s) noexcept
+    {
+        const auto* utf8 = s.toRawUTF8();
+        const auto len = s.getNumBytesAsUTF8();
+        feedInt64(static_cast<juce::int64>(len));
+        if (len > 0)
+            feedBytes(utf8, static_cast<std::size_t>(len));
+    }
+
+    void feedVar(const juce::var& v) noexcept
+    {
+        if (v.isVoid() || v.isUndefined()) {
+            feedByte(0);
+        } else if (v.isBool()) {
+            feedByte(1);
+            feedByte(static_cast<bool>(v) ? 1u : 0u);
+        } else if (v.isInt()) {
+            feedByte(2);
+            feedInt64(static_cast<int>(v));
+        } else if (v.isInt64()) {
+            feedByte(3);
+            feedInt64(static_cast<juce::int64>(v));
+        } else if (v.isDouble()) {
+            feedByte(4);
+            feedDouble(static_cast<double>(v));
+        } else {
+            feedByte(5);
+            feedString(v.toString());
+        }
+    }
+
+    void feedTree(const juce::ValueTree& tree, bool skipEnabledProp = false) noexcept
+    {
+        if (!tree.isValid()) {
+            feedByte(0xfeu);
+            return;
+        }
+        feedByte(0xa1u);
+        feedString(tree.getType().toString());
+        const int numProps = tree.getNumProperties();
+        feedInt64(numProps);
+        for (int i = 0; i < numProps; ++i) {
+            const auto name = tree.getPropertyName(i);
+            if (skipEnabledProp && name == te::IDs::enabled)
+                continue;
+            feedByte(0xb2u);
+            feedString(name.toString());
+            feedVar(tree.getProperty(name));
+        }
+        const int numChildren = tree.getNumChildren();
+        feedInt64(numChildren);
+        for (int i = 0; i < numChildren; ++i)
+            feedTree(tree.getChild(i), false);
+    }
+
+    juce::int64 digest() const noexcept { return static_cast<juce::int64>(state); }
+
+private:
+    std::uint64_t state = 14695981039346656037ull;
+};
+
+} // namespace
+
 juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioTrack& track,
                                                 bool preFader, bool flushPluginState)
 {
     const auto state = getState(track);
 
-    juce::String text;
-    text << edit.tempoSequence.getState().toXmlString();
-    text << "|sr:" << juce::String(edit.engine.getDeviceManager().getSampleRate(), 3) << ";";
+    StreamingFnv1a64 hasher;
+    hasher.feedTree(edit.tempoSequence.getState());
+    hasher.feedDouble(std::round(edit.engine.getDeviceManager().getSampleRate() * 1000.0));
 
     for (auto* plugin : track.pluginList) {
         if (plugin == nullptr)
@@ -248,7 +341,9 @@ juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioT
         if (flushPluginState && juce::MessageManager::existsAndIsCurrentThread())
             plugin->flushPluginStateToValueTree();
 
-        text << plugin->getPluginType() << "|" << plugin->getName() << ";";
+        hasher.feedByte(0xc1u);
+        hasher.feedString(plugin->getPluginType());
+        hasher.feedString(plugin->getName());
 
         // The explicit value is the user's value and never the playhead's automation
         // output. The curve tree covers the automated shape, so moving the playhead does
@@ -257,19 +352,15 @@ juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioT
             if (param == nullptr)
                 continue;
 
-            text << param->paramID << "="
-                 << juce::String(static_cast<double>(param->getCurrentExplicitValue()), 6) << ";";
-            text << "curve:" << param->getCurve().state.toXmlString() << ";";
+            hasher.feedString(param->paramID);
+            hasher.feedDouble(static_cast<double>(param->getCurrentExplicitValue()));
+            hasher.feedTree(param->getCurve().state);
         }
 
         // The plugin state hash covers the rest of the plugin state (sample paths and so on).
         // The enabled flag is runtime state: Low Latency Mode and freeze itself toggle it,
         // so leaving it in would make a fresh freeze look stale at once.
-        auto stateCopy = plugin->state.createCopy();
-        stateCopy.removeProperty(te::IDs::enabled, nullptr);
-
-        if (auto xml = stateCopy.createXml())
-            text << "state:" << xml->toString() << ";";
+        hasher.feedTree(plugin->state, true);
     }
 
     for (auto* clip : track.getClips()) {
@@ -278,13 +369,12 @@ juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioT
 
         // The full clip tree covers MIDI notes and audio source, offset, gain, fades and
         // mute, not only the clip position (plan 22 item 2H-B03).
-        if (auto xml = clip->state.createXml())
-            text << "clip:" << clip->itemID.toString() << ":" << xml->toString() << ";";
-        else
-            text << clip->itemID.toString() << ";";
+        hasher.feedByte(0xd1u);
+        hasher.feedString(clip->itemID.toString());
+        hasher.feedTree(clip->state);
     }
 
-    return text.hashCode64();
+    return hasher.digest();
 }
 
 bool FreezeController::freezeTrack(te::AudioTrack& track,

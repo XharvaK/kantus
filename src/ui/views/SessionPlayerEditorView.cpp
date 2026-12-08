@@ -3081,7 +3081,8 @@ void SessionPlayerEditorView::refreshFromClip()
                         ? clip->getName()
                         : playerDisplayName + ": " + clip->getName();
     updateTitleText();
-    whyFullText = propertyOf(PlayerController::explain(*clip), "text").toString();
+    const auto inspected = PlayerController::inspect(*clip);
+    whyFullText = propertyOf(PlayerController::explain(*clip, inspected), "text").toString();
     updateWhyText();
 
     if (! dragGestureActive) {
@@ -3092,7 +3093,7 @@ void SessionPlayerEditorView::refreshFromClip()
                 name = track->getName();
 
             const double strength = static_cast<double>(propertyOf(recipe, "followStrength"));
-            const auto role = propertyOf(PlayerController::inspect(*clip), "followRole").toString();
+            const auto role = propertyOf(inspected, "followRole").toString();
 
             // K1: plain words. Say what is followed and how firmly, not a match percentage.
             const bool drummer = playerType == "drummer";

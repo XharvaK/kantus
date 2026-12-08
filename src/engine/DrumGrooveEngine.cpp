@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -450,15 +451,21 @@ std::vector<double> percentileRanks (const std::vector<double>& values)
     if (n < 2)
         return ranks;
 
+    std::vector<size_t> order (n);
     for (size_t i = 0; i < n; ++i)
+        order[i] = i;
+
+    std::sort (order.begin(), order.end(), [&values] (size_t a, size_t b)
     {
-        size_t below = 0;
+        return values[a] < values[b];
+    });
 
-        for (size_t j = 0; j < n; ++j)
-            if (values[j] < values[i])
-                ++below;
-
-        ranks[i] = static_cast<double> (below) / static_cast<double> (n - 1);
+    size_t below = 0;
+    for (size_t k = 0; k < n; ++k)
+    {
+        if (k > 0 && values[order[k - 1]] < values[order[k]])
+            below = k;
+        ranks[order[k]] = static_cast<double> (below) / static_cast<double> (n - 1);
     }
 
     return ranks;
@@ -982,8 +989,8 @@ public:
         const auto ranks = percentileRanks (busy);
         const int chunks = (bars + spanBars - 1) / spanBars;
 
-        // A-05: the followed kick slots (16ths inside the bar) the phrase choice leans toward.
-        std::set<int> followedSlots;
+        // A-05: the followed kick slots (16ths inside the bar) the phrase choice leans toward (E2-07 bitmask).
+        std::uint16_t followedMask = 0;
 
         // K1.5: only the onsets that may carry a kick at this Lock count (the snares are not rendered yet).
         const bool bassFollowed = context.followRole == FollowRole::bass;
@@ -994,40 +1001,50 @@ public:
             if (strongbeats::followKickSlot (strongbeats::inBarOf (onset.gridBeat, kBarBeats), onset.kick, followStrength,
                                              strongbeats::barOf (context, bar, kBarBeats), bassFollowed, false)
                 != strongbeats::KickSlot::none)
-                followedSlots.insert (((static_cast<int> (std::llround (onset.gridBeat * 4.0)) % 16) + 16) % 16);
+            {
+                const int slot = ((static_cast<int> (std::llround (onset.gridBeat * 4.0)) % 16) + 16) % 16;
+                followedMask |= static_cast<std::uint16_t> (1u << slot);
+            }
         }
 
-        auto jaccardOf = [this, &phrases, &followedSlots] (int phraseIndex)
+        const int followedCount = std::popcount (static_cast<unsigned> (followedMask));
+        std::vector<double> phraseJaccard (n, 0.0);
+
+        if (followedMask != 0)
         {
-            if (followedSlots.empty())
-                return 0.0;
+            for (size_t p = 0; p < n; ++p)
+            {
+                const auto& phrase = phrases[static_cast<size_t> (playable[p])];
+                const GrooveEvent* events = library.phraseEvents (phrase);
+                std::uint16_t slotsMask = 0;
 
-            const auto& phrase = phrases[static_cast<size_t> (phraseIndex)];
-            const GrooveEvent* events = library.phraseEvents (phrase);
-            std::set<int> slots;
+                for (int e = 0; events != nullptr && e < phrase.eventCount; ++e)
+                {
+                    if (events[e].piece == GroovePiece::kick)
+                    {
+                        const int slot = ((static_cast<int> (std::llround (events[e].tick / 120.0)) % 16) + 16) % 16;
+                        slotsMask |= static_cast<std::uint16_t> (1u << slot);
+                    }
+                }
 
-            for (int e = 0; events != nullptr && e < phrase.eventCount; ++e)
-                if (events[e].piece == GroovePiece::kick)
-                    slots.insert (((static_cast<int> (std::llround (events[e].tick / 120.0)) % 16) + 16) % 16);
-
-            int intersection = 0;
-
-            for (int slot : slots)
-                if (followedSlots.count (slot) > 0)
-                    ++intersection;
-
-            const int unionCount = static_cast<int> (slots.size() + followedSlots.size()) - intersection;
-            return unionCount > 0 ? static_cast<double> (intersection) / static_cast<double> (unionCount) : 0.0;
-        };
+                const int intersection = std::popcount (static_cast<unsigned> (slotsMask & followedMask));
+                const int slotsCount = std::popcount (static_cast<unsigned> (slotsMask));
+                const int unionCount = slotsCount + followedCount - intersection;
+                phraseJaccard[p] = unionCount > 0 ? static_cast<double> (intersection) / static_cast<double> (unionCount)
+                                                  : 0.0;
+            }
+        }
 
         double bestScore = 0.0;
         bool haveBest = false;
         std::vector<int> bestRun;
+        std::vector<size_t> cycle;
+        cycle.reserve (n);
 
         for (size_t s = 0; s < n; ++s)
         {
             const bool ride = phrases[static_cast<size_t> (playable[s])].usesRide;
-            std::vector<size_t> cycle;
+            cycle.clear();
 
             for (size_t t = 0; t < n; ++t)
             {
@@ -1043,7 +1060,7 @@ public:
             {
                 const size_t position = cycle[static_cast<size_t> (chunk) % cycle.size()];
                 fit += 0.3 + 1.0 - std::abs (ranks[position] - complexity);
-                fit += 2.0 * followStrength * jaccardOf (playable[position]);
+                fit += 2.0 * followStrength * phraseJaccard[position];
             }
 
             const double score = fit + 0.2 * players::unit (seed, u32 (static_cast<int> (s)), players::tag ("start"));
@@ -1554,7 +1571,7 @@ public:
     }
 
     /** N3b: the nearest earlier anchor bar of the same section and parity that sounds (has live hits), or -1. */
-    int referenceBarOf (int bar) const
+    int referenceBarOf (int bar, const std::vector<std::vector<Hit>>& relByBar) const
     {
         const auto& entry = plan[static_cast<size_t> (bar)];
 
@@ -1566,7 +1583,7 @@ public:
                 || figureParityOf (r) != figureParityOf (bar) || barLaysOut (r))
                 continue;
 
-            if (! cellsOfRelative (relativeHits (hits, 0, r)).empty())
+            if (static_cast<size_t> (r) < relByBar.size() && ! cellsOfRelative (relByBar[static_cast<size_t> (r)]).empty())
                 return r;
         }
 
@@ -1578,44 +1595,77 @@ public:
         reference keeps its template copy. */
     void varyVariedBars()
     {
+        if (variedBars.empty())
+            return;
+
+        // E2-08: bucket live relative hits per bar once so reference/variation lookups stay O(hits) overall.
+        std::vector<std::vector<Hit>> relByBar (static_cast<size_t> (bars));
+        std::vector<std::vector<Hit>> ownByBar (static_cast<size_t> (bars));
+
+        for (const auto& hit : hits)
+        {
+            if (hit.dead || hit.bar < 0 || hit.bar >= bars)
+                continue;
+
+            Hit rel = hit;
+            rel.bar = 0;
+            rel.grid -= hit.bar * kBarBeats;
+            rel.beat -= hit.bar * kBarBeats;
+            relByBar[static_cast<size_t> (hit.bar)].push_back (rel);
+            if (! hit.fixed && ! hit.fill)
+                ownByBar[static_cast<size_t> (hit.bar)].push_back (rel);
+        }
+
+        std::vector<bool> barReplaced (static_cast<size_t> (bars), false);
+        std::vector<Hit> appendedVaried;
+
         for (const int bar : variedBars)
         {
-            if (barLaysOut (bar) || static_cast<size_t> (bar) >= plan.size())
+            if (barLaysOut (bar) || static_cast<size_t> (bar) >= plan.size() || bar < 0 || bar >= bars)
                 continue;
 
             const auto* templ = templateFor (plan[static_cast<size_t> (bar)].sectionIndex, figureParityOf (bar));
-            const int reference = referenceBarOf (bar);
+            const int reference = referenceBarOf (bar, relByBar);
 
             if (templ == nullptr || reference < 0)
                 continue;
 
-            // The bar's own groove: its live hits that a template or a run phrase placed, bar relative.
-            std::vector<Hit> rel;
-
-            for (const auto& hit : hits)
-                if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar)
-                {
-                    Hit own = hit;
-                    own.bar = 0;
-                    own.grid -= bar * kBarBeats;
-                    own.beat -= bar * kBarBeats;
-                    rel.push_back (own);
-                }
-
-            varyBar (rel, drawKey (bar), cellsOfRelative (relativeHits (hits, 0, reference)),
+            auto& rel = ownByBar[static_cast<size_t> (bar)];
+            varyBar (rel, drawKey (bar), cellsOfRelative (relByBar[static_cast<size_t> (reference)]),
                      kickVelocityOf (templ->hits));
 
-            hits.erase (std::remove_if (hits.begin(), hits.end(),
-                                        [bar] (const Hit& hit) { return ! hit.fixed && ! hit.fill && hit.bar == bar; }),
-                        hits.end());
+            barReplaced[static_cast<size_t> (bar)] = true;
+
+            // Keep relByBar[bar] current in case a later bar reads it.
+            auto& rebuilt = relByBar[static_cast<size_t> (bar)];
+            std::vector<Hit> fixedOrFill;
+            for (const auto& h : rebuilt)
+                if (h.fixed || h.fill)
+                    fixedOrFill.push_back (h);
+            rebuilt = std::move (fixedOrFill);
+            for (const auto& h : rel)
+                rebuilt.push_back (h);
 
             for (auto hit : rel)
             {
                 hit.bar = bar;
                 hit.grid += bar * kBarBeats;
                 hit.beat += bar * kBarBeats;
-                hits.push_back (hit);
+                appendedVaried.push_back (hit);
             }
+        }
+
+        if (! appendedVaried.empty() || std::any_of (barReplaced.begin(), barReplaced.end(), [] (bool b) { return b; }))
+        {
+            hits.erase (std::remove_if (hits.begin(), hits.end(),
+                                        [this, &barReplaced] (const Hit& hit)
+                                        {
+                                            return hit.bar >= 0 && hit.bar < bars
+                                                   && barReplaced[static_cast<size_t> (hit.bar)]
+                                                   && ! hit.fixed && ! hit.fill;
+                                        }),
+                        hits.end());
+            hits.insert (hits.end(), appendedVaried.begin(), appendedVaried.end());
         }
     }
 
@@ -2156,6 +2206,36 @@ public:
         const double u2Stretch = 0.6 + 0.8 * juce::jlimit (0.0, 1.0, dynamics);
         const int firstBar = chunk * spanBars;
         const int lastBar = juce::jmin (bars, firstBar + spanBars);
+
+        // E2-06: precompute sorted live snare grids and flam pair grids once per addGhosts call.
+        std::vector<double> snareGrids;
+        snareGrids.reserve (hits.size() / 3 + 4);
+        for (const auto& hit : hits)
+            if (! hit.dead && isSnarePiece (hit.piece))
+                snareGrids.push_back (hit.grid);
+        std::sort (snareGrids.begin(), snareGrids.end());
+
+        std::vector<double> flamGrids;
+        for (std::size_t i = 0; i < snareGrids.size(); ++i)
+        {
+            for (std::size_t j = i + 1; j < snareGrids.size(); ++j)
+            {
+                if (snareGrids[j] - snareGrids[i] > kGhostClearBeats)
+                    break;
+                flamGrids.push_back (snareGrids[i]);
+                flamGrids.push_back (snareGrids[j]);
+            }
+        }
+        std::sort (flamGrids.begin(), flamGrids.end());
+
+        auto sortedNear = [] (const std::vector<double>& sorted, double grid, double tol) noexcept
+        {
+            if (sorted.empty())
+                return false;
+            auto it = std::lower_bound (sorted.begin(), sorted.end(), grid - tol);
+            return it != sorted.end() && std::abs (*it - grid) <= tol;
+        };
+
         std::vector<Candidate> candidates;
 
         for (int bar = firstBar; bar < lastBar; ++bar)
@@ -2167,7 +2247,8 @@ public:
                 if (grid >= context.regionLengthBeats - 1.0e-9)
                     continue;
 
-                if (snareNear (grid, kGhostClearBeats) || flamNear (grid))
+                if (sortedNear (snareGrids, grid, kGhostClearBeats + 1.0e-9)
+                    || sortedNear (flamGrids, grid, 2.0 * kGhostClearBeats))
                     continue;
 
                 double weight = 0.5;
@@ -2708,24 +2789,27 @@ public:
     /** At most two hand pieces in any 15 ms window; no hat or ride within 15 ms of a crash or tom. */
     void limitHands()
     {
-        // Hats and rides next to a crash or tom go first.
-        for (size_t i = 0; i < hits.size(); ++i)
+        // E2-09: sort crash/tom timestamps once and test hats/rides with lower_bound.
+        std::vector<double> crashOrTomMs;
+        for (const auto& other : hits)
+            if (! other.dead && (isCrashPiece (other.piece) || isTomPiece (other.piece)))
+                crashOrTomMs.push_back (msOf (other));
+
+        if (! crashOrTomMs.empty())
         {
-            auto& hit = hits[i];
+            std::sort (crashOrTomMs.begin(), crashOrTomMs.end());
+            const double tol = kWindowMs + 1.0e-9;
 
-            if (hit.dead || ! (isHatPiece (hit.piece) || isRidePiece (hit.piece)))
-                continue;
-
-            for (const auto& other : hits)
+            for (size_t i = 0; i < hits.size(); ++i)
             {
-                if (other.dead || ! (isCrashPiece (other.piece) || isTomPiece (other.piece)))
+                auto& hit = hits[i];
+                if (hit.dead || ! (isHatPiece (hit.piece) || isRidePiece (hit.piece)))
                     continue;
 
-                if (std::abs (msOf (hit) - msOf (other)) <= kWindowMs + 1.0e-9)
-                {
+                const double t = msOf (hit);
+                auto it = std::lower_bound (crashOrTomMs.begin(), crashOrTomMs.end(), t - tol);
+                if (it != crashOrTomMs.end() && std::abs (*it - t) <= tol)
                     hit.dead = true;
-                    break;
-                }
             }
         }
 
@@ -2738,6 +2822,7 @@ public:
         std::stable_sort (order.begin(), order.end(),
                           [this] (size_t a, size_t b) { return msOf (hits[a]) < msOf (hits[b]); });
 
+        std::vector<size_t> members;
         for (size_t pos = 0; pos < order.size(); ++pos)
         {
             const size_t anchor = order[pos];
@@ -2745,7 +2830,7 @@ public:
             while (! hits[anchor].dead)
             {
                 const double start = msOf (hits[anchor]);
-                std::vector<size_t> members;
+                members.clear();
 
                 for (size_t q = pos; q < order.size(); ++q)
                 {

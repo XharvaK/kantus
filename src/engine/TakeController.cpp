@@ -138,7 +138,7 @@ TakeController::Result TakeController::applyCommand(te::Edit& edit,
     } else {
         for (int i = 0; i < tracks.size(); ++i) {
             auto* tr = tracks.getUnchecked(i);
-            if (tr != nullptr && !controller.getTakeFolders(*tr).empty()) {
+            if (tr != nullptr && controller.hasTakeFolders(*tr)) {
                 targetTrack = tr;
                 resolvedTrackIdx = i;
                 break;

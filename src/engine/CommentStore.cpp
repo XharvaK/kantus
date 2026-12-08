@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <map>
 #include <set>
+#include <unordered_set>
 
 namespace kantus {
 
@@ -437,62 +440,68 @@ void CommentStore::resolveOne(Comment& comment) const
             }
 
             // Find the uniform tick offset that keeps the most stored notes
-            // matched to live notes of the same pitch and length. That covers a
-            // note selection moved inside its clip and reports the moved range.
+            // E2-04: index live notes by (length, pitch) and hash full live tuples so candidate delta
+            // scoring is near-linear instead of O((stored * live)^2).
             int bestDelta = 0;
             int bestMatches = 0;
             int bestDistance = 0;
 
-            for (const auto& storedTuple : stored)
-            {
-                for (const auto& liveTuple : live)
+            struct TupleHash {
+                std::size_t operator()(const NoteTuple& t) const noexcept
                 {
-                    if (liveTuple[1] != storedTuple[1] || liveTuple[2] != storedTuple[2])
+                    const auto h1 = static_cast<std::uint64_t>(static_cast<std::uint32_t>(t[0]));
+                    const auto h2 = static_cast<std::uint64_t>(static_cast<std::uint32_t>(t[1]));
+                    const auto h3 = static_cast<std::uint64_t>(static_cast<std::uint32_t>(t[2]));
+                    std::uint64_t h = h1 * 0x9e3779b97f4a7c15ull;
+                    h ^= (h2 + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2));
+                    h ^= (h3 + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2));
+                    return static_cast<std::size_t>(h);
+                }
+            };
+
+            std::map<std::pair<int, int>, std::vector<int>> liveStartsByLenPitch;
+            std::unordered_set<NoteTuple, TupleHash> liveSet;
+            liveSet.reserve(live.size() * 2 + 1);
+
+            for (const auto& liveTuple : live) {
+                liveStartsByLenPitch[{ liveTuple[1], liveTuple[2] }].push_back(liveTuple[0]);
+                liveSet.insert(liveTuple);
+            }
+
+            std::unordered_set<int> testedDeltas;
+            testedDeltas.reserve(stored.size() * 4 + 8);
+            const int storedCount = static_cast<int>(stored.size());
+
+            for (const auto& storedTuple : stored) {
+                const auto byLP = liveStartsByLenPitch.find({ storedTuple[1], storedTuple[2] });
+                if (byLP == liveStartsByLenPitch.end())
+                    continue;
+
+                for (const int liveStart : byLP->second) {
+                    const int delta = liveStart - storedTuple[0];
+                    if (! testedDeltas.insert(delta).second)
                         continue;
 
-                    const int delta = liveTuple[0] - storedTuple[0];
                     int matches = 0;
-                    int minTick = 0;
-                    int maxTick = 0;
-                    bool first = true;
-
-                    for (const auto& candidate : stored)
-                    {
-                        const bool found = std::any_of(live.begin(), live.end(),
-                                                       [&candidate, delta](const NoteTuple& entry) {
-                                                           return entry[0] == candidate[0] + delta
-                                                                  && entry[1] == candidate[1]
-                                                                  && entry[2] == candidate[2];
-                                                       });
-
-                        if (! found)
-                            continue;
-
-                        ++matches;
-                        const int startTick = candidate[0] + delta;
-
-                        if (first)
-                        {
-                            minTick = startTick;
-                            maxTick = startTick + candidate[1];
-                            first = false;
-                        }
-                        else
-                        {
-                            minTick = std::min(minTick, startTick);
-                            maxTick = std::max(maxTick, startTick + candidate[1]);
-                        }
+                    for (const auto& candidate : stored) {
+                        if (liveSet.count({ candidate[0] + delta, candidate[1], candidate[2] }) > 0)
+                            ++matches;
                     }
 
                     if (matches > bestMatches
                         || (matches == bestMatches && matches > 0
-                            && std::abs(delta) < bestDistance))
-                    {
+                            && std::abs(delta) < bestDistance)) {
                         bestMatches = matches;
                         bestDistance = std::abs(delta);
                         bestDelta = delta;
+
+                        if (bestMatches == storedCount && bestDistance == 0)
+                            break;
                     }
                 }
+
+                if (bestMatches == storedCount && bestDistance == 0)
+                    break;
             }
 
             if (bestMatches <= 0)

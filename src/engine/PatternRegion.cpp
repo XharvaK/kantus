@@ -1,5 +1,6 @@
 #include "engine/PatternRegion.h"
 
+#include "engine/MidiSequenceBatch.h"
 #include "engine/UndoScope.h"
 
 #include <cmath>
@@ -277,14 +278,14 @@ int PatternRegion::renderToMidi(te::MidiList& list, const Pattern& pattern,
                                 double clipLengthBeats, const RenderOptions& options,
                                 juce::UndoManager* undoManager)
 {
-    if (options.clearExisting)
-        list.removeAllNotes(undoManager);
-
-    if (! std::isfinite(clipLengthBeats) || clipLengthBeats <= 0.0)
+    if (! std::isfinite(clipLengthBeats) || clipLengthBeats <= 0.0) {
+        if (options.clearExisting)
+            list.removeAllNotes(undoManager);
         return 0;
+    }
 
     const auto clean = normalised(pattern);
-    int created = 0;
+    std::vector<MidiBatchNote> batchNotes;
 
     for (int r = 0; r < kRowCount; ++r) {
         const auto& row = clean.rows[static_cast<std::size_t>(r)];
@@ -326,19 +327,25 @@ int PatternRegion::renderToMidi(te::MidiList& list, const Pattern& pattern,
                         if (length < kMinNoteBeats * 0.5)
                             continue;
 
-                        if (list.addNote(note,
-                                         te::BeatPosition::fromBeats(start),
-                                         te::BeatDuration::fromBeats(length),
-                                         juce::jlimit(kMinVelocity, kMaxVelocity, step.velocity),
-                                         0, undoManager) != nullptr)
-                            ++created;
+                        MidiBatchNote bn;
+                        bn.pitch = note;
+                        bn.startBeat = start;
+                        bn.lengthBeats = length;
+                        bn.velocity = juce::jlimit(kMinVelocity, kMaxVelocity, step.velocity);
+                        bn.colour = 0;
+                        batchNotes.push_back(bn);
                     }
                 }
             }
         }
     }
 
-    return created;
+    MidiBatchWriteOptions opts;
+    opts.replaceNotes = options.clearExisting;
+    opts.replaceControllers = false;
+    opts.keepSysex = true;
+    writeMidiBatchToList(list, batchNotes, {}, opts, undoManager);
+    return static_cast<int>(batchNotes.size());
 }
 
 } // namespace kantus

@@ -17,6 +17,7 @@
 #include "engine/HornsGenerator.h"
 #include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
+#include "engine/MidiSequenceBatch.h"
 #include "engine/PercussionGenerator.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerMetrics.h"
@@ -1450,71 +1451,55 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
     const double regionStartQuarter = clipStartBeat(clip);
     const double contentOffsetEngine = clip.getContentStartBeat().inBeats() - clipStartEngineBeat(clip);
 
-    auto writePending = [&] (te::MidiList& list, const std::vector<PendingEvent>& writes, juce::UndoManager* manager) {
-        for (const auto& write : writes) {
-            const double offset = juce::jmax (0.0, write.start);
-            const double startEngine = playerbeats::quarterSpanToEngine (tempoSequence, regionStartQuarter, offset)
-                                       - contentOffsetEngine;
-            const auto start = te::BeatPosition::fromBeats (juce::jmax (0.0, startEngine));
+    std::vector<MidiBatchNote> batchNotes;
+    std::vector<MidiBatchController> batchControllers;
+    batchNotes.reserve(static_cast<std::size_t>(pendingNotes));
+    batchControllers.reserve(static_cast<std::size_t>(pendingControllers));
 
-            if (write.note)
-                list.addNote (write.pitch, start,
-                              te::BeatDuration::fromBeats (playerbeats::quarterSpanToEngine (tempoSequence,
-                                                                                             regionStartQuarter + offset,
-                                                                                             write.length)),
-                              write.velocity, 0, manager);
-            else
-                list.addControllerEvent (start, write.controller, write.value, manager);
-        }
-    };
+    for (const auto& write : pending) {
+        const double offset = juce::jmax(0.0, write.start);
+        const double startEngine = playerbeats::quarterSpanToEngine(tempoSequence, regionStartQuarter, offset)
+                                   - contentOffsetEngine;
+        const double startBeat = juce::jmax(0.0, startEngine);
 
-    const bool canSwap = ! clip.hasAnyTakes()
-                         && ! clip.state.getChildWithName (te::IDs::TAKES).isValid()
-                         && clip.getSequence().getSysexEvents().isEmpty()
-                         && clip.getSequence().state.getParent() == clip.state;
-
-    if (canSwap) {
-        auto freshState = te::MidiList::createMidiList();
-        freshState.copyPropertiesFrom (clip.getSequence().state, nullptr);
-        te::MidiList fresh (freshState, nullptr);
-        writePending (fresh, pending, nullptr);
-
-        // Tracktion invariant: the offline list holds every pending note and controller
-        // before it touches the clip.
-        if (fresh.getNumNotes() == pendingNotes && fresh.getNumControllerEvents() == pendingControllers) {
-            const auto oldSequence = clip.state.getChildWithName (te::IDs::SEQUENCE);
-
-            // Add first, then remove, so MidiClip always has a sequence to return.
-            clip.state.appendChild (freshState, um);
-            clip.state.removeChild (oldSequence, um);
-
-            stats.batched = clip.getSequence().getNumNotes() == pendingNotes
-                            && clip.getSequence().getNumControllerEvents() == pendingControllers;
-            jassert (stats.batched);
-
-            if (stats.batched) {
-                // PL-C1: MidiClip only clears cachedLoopedSequence and TreeWatcher only calls
-                // restart() when a child inside IDs::SEQUENCE changes, not on a bare SEQUENCE swap.
-                // Re-insert child 0 (or pulse a CONTROL child) with nullptr so undo stays untouched.
-                auto seqState = clip.getSequence().state;
-                if (seqState.getNumChildren() > 0) {
-                    auto firstChild = seqState.getChild (0);
-                    seqState.removeChild (0, nullptr);
-                    seqState.addChild (firstChild, 0, nullptr);
-                } else {
-                    juce::ValueTree ping (te::IDs::CONTROL);
-                    seqState.addChild (ping, -1, nullptr);
-                    seqState.removeChild (ping, nullptr);
-                }
-            }
+        if (write.note) {
+            MidiBatchNote bn;
+            bn.pitch = write.pitch;
+            bn.startBeat = startBeat;
+            bn.lengthBeats = playerbeats::quarterSpanToEngine(tempoSequence,
+                                                              regionStartQuarter + offset,
+                                                              write.length);
+            bn.velocity = write.velocity;
+            bn.colour = 0;
+            batchNotes.push_back(bn);
+        } else {
+            MidiBatchController bc;
+            bc.beat = startBeat;
+            bc.type = write.controller;
+            bc.value = write.value;
+            batchControllers.push_back(bc);
         }
     }
 
-    if (! stats.batched) {
+    if (clip.getSequence().getSysexEvents().isEmpty()) {
+        MidiBatchWriteOptions opts;
+        opts.replaceNotes = true;
+        opts.replaceControllers = true;
+        opts.keepSysex = true;
+        stats.batched = writeMidiBatchToClip(clip, batchNotes, batchControllers, opts, um).batched;
+    }
+
+    if (!stats.batched) {
         auto& sequence = clip.getSequence();
-        sequence.removeAllNotes (um);
-        sequence.removeAllControllers (um);
-        writePending (sequence, pending, um);
+        sequence.removeAllNotes(um);
+        sequence.removeAllControllers(um);
+        for (const auto& bn : batchNotes) {
+            sequence.addNote(bn.pitch, te::BeatPosition::fromBeats(bn.startBeat),
+                             te::BeatDuration::fromBeats(bn.lengthBeats), bn.velocity, bn.colour, um);
+        }
+        for (const auto& bc : batchControllers) {
+            sequence.addControllerEvent(te::BeatPosition::fromBeats(bc.beat), bc.type, bc.value, um);
+        }
     }
 
     return stats;
@@ -2189,7 +2174,8 @@ juce::String generationInputsSignature(const juce::String& type, const juce::var
 
         for (const auto& property : object->getProperties()) {
             const auto name = property.name.toString();
-            if (!name.startsWith("last") && name != "measuredSwing")
+            if (!name.startsWith("last") && name != "measuredSwing"
+                && name != "takeSeeds" && name != "takePins" && name != "takeActive")
                 keys.add(name);
         }
 
@@ -2261,14 +2247,21 @@ int regenerateTouchedRegions(te::Edit& edit, std::vector<BeatRange> ranges)
         for (auto* clip : regionsTouching(edit, ranges)) {
             const auto stored = findPlayerNode(*clip).getProperty("lastInputsHash").toString();
 
-            if (stored.isNotEmpty() && stored == regenerationInputsHashOf(*clip))
+            const auto recipe = nodeToVar(findPlayerNode(*clip));
+            const double start = clipStartBeat(*clip);
+            const auto timing = regionTimingOf(recipe, beatsPerBarAtQuarter(clip->edit, start));
+            const auto context = PlayerController::contextFor(*clip);
+            const auto inputsHash = fnv1aHexOf(generationInputsSignature(
+                PlayerController::playerType(*clip), recipe, start, timing, context));
+
+            if (stored.isNotEmpty() && stored == inputsHash)
                 continue;
 
             if (!undo::hasOpenTransaction(undoManager))
                 undo::beginTransaction(edit, "Update Komites");
 
             const auto before = findPlayerNode(*clip).getProperty("lastEventsHash").toString();
-            if (!PlayerController::regenerate(*clip, {}, false))
+            if (!PlayerController::regenerateWithPrebuilt(*clip, {}, false, &context, &inputsHash))
                 continue;
 
             ++count;
@@ -3148,6 +3141,15 @@ int PlayerController::flushPendingRegeneration(te::Edit& edit)
 
 bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label, bool beginTransaction)
 {
+    return regenerateWithPrebuilt(clip, label, beginTransaction, nullptr, nullptr);
+}
+
+bool PlayerController::regenerateWithPrebuilt(te::MidiClip& clip,
+                                              const juce::String& label,
+                                              bool beginTransaction,
+                                              const BandContext* prebuiltContext,
+                                              const juce::String* prebuiltInputsHash)
+{
     if (!isPlayerRegion(clip))
         return false;
 
@@ -3163,8 +3165,9 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     // A revision bump only refreshes the stamp, because the recipe already has every key.
     const int storedVersion = static_cast<int>(node.getProperty(kVersionProp, 1));
     const int storedRevision = static_cast<int>(node.getProperty(kRevisionProp, 0));
+    const bool upgradedVersion = storedVersion < generatorVersion;
 
-    if (storedVersion < generatorVersion) {
+    if (upgradedVersion) {
         const auto common = commonDefaults(type, node.getProperty("style").toString(), bpmAtQuarter(edit, clipStartBeat(clip)));
         if (auto* o = common.getDynamicObject())
             for (const auto& p : o->getProperties())
@@ -3176,7 +3179,8 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
         node.setProperty(kTypeProp, type, um);
     }
 
-    if (storedVersion < generatorVersion || storedRevision < kGeneratorRevision)
+    const bool updatedStamp = upgradedVersion || storedRevision < kGeneratorRevision;
+    if (updatedStamp)
         node.setProperty(kRevisionProp, kGeneratorRevision, um);
 
     const auto recipe = nodeToVar(node);
@@ -3185,8 +3189,12 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     const auto timing = regionTimingOf(recipe, bpb);
     const int bars = timing.bars;
     const double lengthBeats = timing.lengthBeats;
-    const auto context = contextFor(clip);
-    const auto inputsHash = fnv1aHexOf(generationInputsSignature(type, recipe, start, timing, context));
+    const auto ownedContext = (prebuiltContext == nullptr) ? std::optional<BandContext>(contextFor(clip))
+                                                           : std::nullopt;
+    const auto& context = (prebuiltContext != nullptr) ? *prebuiltContext : *ownedContext;
+    const auto inputsHash = (!updatedStamp && prebuiltInputsHash != nullptr)
+                                ? *prebuiltInputsHash
+                                : fnv1aHexOf(generationInputsSignature(type, recipe, start, timing, context));
     auto generated = generateEvents(type, recipe, context, bars);
     generated.events = drummerPostPasses(type, recipe, context, bars, bpb, std::move(generated.events));
     generated.events = songending::apply(type, getKey(recipe, "style").toString(), context, std::move(generated.events));
@@ -3527,17 +3535,19 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const Ins
     writeRecipe(node, recipe, nullptr);
     clip->state.appendChild(node, um);
 
-    regenerate(*clip, {}, false);
-    for (auto* other : playerRegions(edit)) {
-        if (other == clip.get())
-            continue;
-        const double otherEnd = clipEndBeat(*other);
-        const bool predecessor = other->getTrack() == &track && std::abs(otherEnd - startQuarter) < 0.02;
-        const bool endedSong = previousSongEnd > 0.0 && std::abs(otherEnd - previousSongEnd) < 0.02;
-        if (predecessor || endedSong)
-            regenerate(*other, {}, false);
+    if (!options.deferRegenerate) {
+        regenerate(*clip, {}, false);
+        for (auto* other : playerRegions(edit)) {
+            if (other == clip.get())
+                continue;
+            const double otherEnd = clipEndBeat(*other);
+            const bool predecessor = other->getTrack() == &track && std::abs(otherEnd - startQuarter) < 0.02;
+            const bool endedSong = previousSongEnd > 0.0 && std::abs(otherEnd - previousSongEnd) < 0.02;
+            if (predecessor || endedSong)
+                regenerate(*other, {}, false);
+        }
+        regenerateFollowersInQuarters(edit, track, startQuarter, startQuarter + lengthBeats);
     }
-    regenerateFollowersInQuarters(edit, track, startQuarter, startQuarter + lengthBeats);
     return clip.get();
 }
 
@@ -3568,10 +3578,19 @@ int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& sel
 
     undo::beginTransaction(edit, "Insert " + displayName(normaliseType(type)) + " Regions per Marker");
 
+    // Snapshot song end before inserting new marker regions so regions that previously ended the
+    // song still get their ending updated once after the batch insert (E3-03).
+    double previousSongEnd = -1.0;
+    for (auto* existing : playerRegions(edit))
+        previousSongEnd = juce::jmax(previousSongEnd, clipEndBeat(*existing));
+
     // One seed for the whole run keeps the player recognisable from section to section.
     auto shared = copyObject(params);
     if (!hasKey(shared, "seed"))
         setKey(shared, "seed", static_cast<juce::int64>(juce::Random().nextInt(0x7ffffffe) + 1));
+
+    std::vector<te::MidiClip*> insertedClips;
+    insertedClips.reserve(markers.size());
 
     int count = 0;
     for (std::size_t i = 0; i < markers.size(); ++i) {
@@ -3594,13 +3613,54 @@ int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& sel
             o->removeProperty("bars");
         options.name = marker.name.isNotEmpty() ? marker.name : displayName(normaliseType(type));
         options.beginTransaction = false;
+        options.deferRegenerate = true;
 
         if (auto* clip = insertRegion(track, options, error)) {
             ++count;
+            insertedClips.push_back(clip);
             if (created != nullptr)
                 created->add(clip);
         }
     }
+
+    if (!insertedClips.empty()) {
+        std::vector<te::MidiClip*> toRegen = insertedClips;
+        double minStart = std::numeric_limits<double>::max();
+        double maxEnd = -std::numeric_limits<double>::max();
+
+        for (auto* clip : insertedClips) {
+            minStart = std::min(minStart, clipStartBeat(*clip));
+            maxEnd = std::max(maxEnd, clipEndBeat(*clip));
+        }
+
+        for (auto* other : playerRegions(edit)) {
+            if (std::find(insertedClips.begin(), insertedClips.end(), other) != insertedClips.end())
+                continue;
+            const double otherEnd = clipEndBeat(*other);
+            const bool endedSong = previousSongEnd > 0.0 && std::abs(otherEnd - previousSongEnd) < 0.02;
+            bool isPredecessor = false;
+            if (other->getTrack() == &track) {
+                for (auto* clip : insertedClips) {
+                    if (std::abs(otherEnd - clipStartBeat(*clip)) < 0.02) {
+                        isPredecessor = true;
+                        break;
+                    }
+                }
+            }
+            if (isPredecessor || endedSong) {
+                toRegen.push_back(other);
+                minStart = std::min(minStart, clipStartBeat(*other));
+                maxEnd = std::max(maxEnd, clipEndBeat(*other));
+            }
+        }
+
+        sortBandOrder(toRegen);
+        for (auto* clip : toRegen)
+            regenerate(*clip, {}, false);
+
+        regenerateFollowersInQuarters(edit, track, minStart, maxEnd);
+    }
+
     return count;
 }
 
@@ -3661,7 +3721,24 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
     }
 
     writeRecipe(node, next, &clip.edit.getUndoManager());
-    regenerate(clip, {}, false);
+
+    // E3-04 + E3-02: if no generation input changed (for example pinTake metadata edits) and
+    // no patch/version upgrade occurred, skip regenerating both this region and its followers.
+    // Hash `nodeToVar(node)` (not `next`) so stripped control keys like `changePatch` or
+    // `keepSettings` cannot make `lastInputsHash` disagree with `regenerateTouchedRegions`.
+    const int storedVersion = static_cast<int>(node.getProperty(kVersionProp, 1));
+    const int storedRevision = static_cast<int>(node.getProperty(kRevisionProp, 0));
+    const auto storedInputsHash = node.getProperty("lastInputsHash").toString();
+    const auto storedRecipe = nodeToVar(node);
+    const auto nextContext = contextFor(clip);
+    const auto nextTiming = regionTimingOf(storedRecipe, beatsPerBarAtQuarter(clip.edit, start));
+    const auto nextInputsHash = fnv1aHexOf(generationInputsSignature(type, storedRecipe, start, nextTiming, nextContext));
+
+    if (!loadPatch && storedVersion >= generatorVersion && storedRevision >= kGeneratorRevision
+        && storedInputsHash.isNotEmpty() && storedInputsHash == nextInputsHash)
+        return true;
+
+    regenerateWithPrebuilt(clip, {}, false, &nextContext, &nextInputsHash);
     if (auto* track = clip.getTrack())
         regenerateFollowersInQuarters(clip.edit, *track, start, clipEndBeat(clip));
     return true;
@@ -4009,9 +4086,18 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
 
     int notes = 0, ghosts = 0, lowest = 128, highest = -1, onChordTones = 0, pitched = 0;
     double velocitySum = 0.0;
+    struct InspectNote {
+        double start = 0.0;
+        int pitch = 0;
+        int velocity = 0;
+    };
+    const auto& rawNotes = sequence.getNotes();
+    std::vector<InspectNote> inspectNotes;
+    inspectNotes.reserve(static_cast<std::size_t>(rawNotes.size()));
     std::vector<double> starts;
+    starts.reserve(static_cast<std::size_t>(rawNotes.size()));
 
-    for (auto* note : sequence.getNotes()) {
+    for (auto* note : rawNotes) {
         ++notes;
         const int pitch = note->getNoteNumber();
         const int velocity = note->getVelocity();
@@ -4020,11 +4106,13 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
         highest = juce::jmax(highest, pitch);
         if (velocity < 50)
             ++ghosts;
-        starts.push_back(noteStartQuarter(clip, *note));
+        const double s = noteStartQuarter(clip, *note);
+        starts.push_back(s);
+        inspectNotes.push_back({ s, pitch, velocity });
 
         if (type != "drummer") {
             ++pitched;
-            const auto& chord = context.chordAt(noteStartQuarter(clip, *note) + 0.01);
+            const auto& chord = context.chordAt(s + 0.01);
             const int pc = ((pitch % 12) + 12) % 12;
             for (const int pcChord : chord.pitchClasses())
                 if (pcChord == pc) {
@@ -4033,6 +4121,9 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
                 }
         }
     }
+
+    std::sort(inspectNotes.begin(), inspectNotes.end(),
+              [](const InspectNote& a, const InspectNote& b) { return a.start < b.start; });
 
     int sustainEvents = 0, pitchBends = 0, hatPedalEvents = 0;
     for (auto* event : sequence.getControllerEvents()) {
@@ -4046,12 +4137,22 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
     int aligned = 0;
     const double bpm = juce::jmax(20.0, context.pocket.bpm);
     if (!context.followRhythm.empty()) {
-        for (double s : starts)
-            for (const auto& onset : context.followRhythm)
-                if (std::abs(players::beatsToMs(s - onset.beat, bpm)) <= 30.0) {
-                    ++aligned;
-                    break;
-                }
+        std::vector<double> followBeats;
+        followBeats.reserve(context.followRhythm.size());
+        for (const auto& onset : context.followRhythm)
+            followBeats.push_back(onset.beat);
+        std::sort(followBeats.begin(), followBeats.end());
+
+        for (double s : starts) {
+            auto it = std::lower_bound(followBeats.begin(), followBeats.end(), s);
+            bool hit = false;
+            if (it != followBeats.end() && std::abs(players::beatsToMs(s - *it, bpm)) <= 30.0)
+                hit = true;
+            if (!hit && it != followBeats.begin() && std::abs(players::beatsToMs(s - *std::prev(it), bpm)) <= 30.0)
+                hit = true;
+            if (hit)
+                ++aligned;
+        }
     }
 
     setKey(result, "clipId", clip.itemID.toString());
@@ -4156,14 +4257,14 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
         std::vector<int> notesPerBar(static_cast<std::size_t>(bars), 0);
         std::vector<double> offEighths;
 
-        for (auto* note : sequence.getNotes()) {
-            const double start = noteStartQuarter(clip, *note);
-            const int velocity = note->getVelocity();
+        for (const auto& note : inspectNotes) {
+            const double start = note.start;
+            const int velocity = note.velocity;
             const int bar = juce::jlimit(0, bars - 1, static_cast<int>(std::floor(start / beatsPerBar + 1.0e-9)));
             ++notesPerBar[static_cast<std::size_t>(bar)];
 
-            const auto pieceId = type == "drummer" ? drumPieceId(map.pieceFor(note->getNoteNumber()))
-                                                   : juce::String(note->getNoteNumber());
+            const auto pieceId = type == "drummer" ? drumPieceId(map.pieceFor(note.pitch))
+                                                   : juce::String(note.pitch);
             auto& digest = digestFor(pieceId);
             ++digest.count;
             digest.bins[velocity < 32 ? 0 : (velocity < 64 ? 1 : (velocity < 96 ? 2 : 3))]++;
@@ -4258,13 +4359,11 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
 
             for (const auto& chord : context.chords) {
                 std::vector<int> left;
-                for (auto* note : sequence.getNotes()) {
-                    const double noteStart = noteStartQuarter(clip, *note);
-                    if (noteStart < chord.startBeat - 1.0e-6 || noteStart >= chord.endBeat - 1.0e-6)
-                        continue;
-                    const int pitch = note->getNoteNumber();
-                    if (pitch < split)
-                        left.push_back(pitch);
+                auto it = std::lower_bound(inspectNotes.begin(), inspectNotes.end(), chord.startBeat - 1.0e-6,
+                                           [](const InspectNote& n, double t) { return n.start < t; });
+                for (; it != inspectNotes.end() && it->start < chord.endBeat - 1.0e-6; ++it) {
+                    if (it->pitch < split)
+                        left.push_back(it->pitch);
                 }
                 std::sort(left.begin(), left.end());
                 ++familyCounts[voicingFamilyName(left)];
@@ -4286,8 +4385,8 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
             int lowViolations = 0;
             int avoidViolations = 0;
             std::map<long long, std::vector<int>> byStart;
-            for (auto* note : sequence.getNotes())
-                byStart[std::llround(noteStartQuarter(clip, *note) * 1000.0)].push_back(note->getNoteNumber());
+            for (const auto& note : inspectNotes)
+                byStart[std::llround(note.start * 1000.0)].push_back(note.pitch);
 
             for (auto& [key, pitches] : byStart) {
                 std::sort(pitches.begin(), pitches.end());
@@ -4325,12 +4424,10 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
 
             for (const auto& chord : context.chords) {
                 int top = -1;
-                for (auto* note : sequence.getNotes()) {
-                    const double noteStart = noteStartQuarter(clip, *note);
-                    if (noteStart < chord.startBeat - 1.0e-6 || noteStart >= chord.endBeat - 1.0e-6)
-                        continue;
-                    top = juce::jmax(top, note->getNoteNumber());
-                }
+                auto it = std::lower_bound(inspectNotes.begin(), inspectNotes.end(), chord.startBeat - 1.0e-6,
+                                           [](const InspectNote& n, double t) { return n.start < t; });
+                for (; it != inspectNotes.end() && it->start < chord.endBeat - 1.0e-6; ++it)
+                    top = juce::jmax(top, it->pitch);
                 if (top >= 0) {
                     topLow = juce::jmin(topLow, top);
                     topHigh = juce::jmax(topHigh, top);
@@ -4350,33 +4447,41 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
         }
 
         if (type == "bass" && !context.followRhythm.empty()) {
-            std::vector<RhythmOnset> kicks;
+            std::vector<double> kickBeats;
             for (const auto& onset : context.followRhythm)
                 if (onset.kick > 0.5f)
-                    kicks.push_back(onset);
+                    kickBeats.push_back(onset.beat);
+            std::sort(kickBeats.begin(), kickBeats.end());
 
             int matched = 0, onsets = 0;
             double offsetSum = 0.0;
 
-            for (double start : starts) {
-                ++onsets;
-                double bestDelta = 1.0e9;
-                for (const auto& kick : kicks) {
-                    const double delta = players::beatsToMs(start - kick.beat, blockBpm);
-                    if (std::abs(delta) < std::abs(bestDelta))
-                        bestDelta = delta;
+            if (!kickBeats.empty()) {
+                for (double start : starts) {
+                    ++onsets;
+                    auto it = std::lower_bound(kickBeats.begin(), kickBeats.end(), start);
+                    double bestDelta = 1.0e9;
+                    if (it != kickBeats.end())
+                        bestDelta = players::beatsToMs(start - *it, blockBpm);
+                    if (it != kickBeats.begin()) {
+                        const double prevDelta = players::beatsToMs(start - *std::prev(it), blockBpm);
+                        if (std::abs(prevDelta) < std::abs(bestDelta))
+                            bestDelta = prevDelta;
+                    }
+                    if (std::abs(bestDelta) <= 30.0) {
+                        ++matched;
+                        offsetSum += bestDelta;
+                    }
                 }
-                if (std::abs(bestDelta) <= 30.0) {
-                    ++matched;
-                    offsetSum += bestDelta;
-                }
+            } else {
+                onsets = static_cast<int>(starts.size());
             }
 
             auto lock = makeObject();
             setKey(lock, "share", onsets > 0 ? static_cast<double>(matched) / onsets : 0.0);
             setKey(lock, "meanOffsetMs", matched > 0 ? offsetSum / matched : 0.0);
             setKey(lock, "onsets", onsets);
-            setKey(lock, "kicks", static_cast<int>(kicks.size()));
+            setKey(lock, "kicks", static_cast<int>(kickBeats.size()));
             setKey(result, "lockAlignment", lock);
         }
     }
@@ -5227,11 +5332,15 @@ juce::String reasonTextForSource(const te::MidiClip& clip)
 
 juce::var PlayerController::explain(const te::MidiClip& clip)
 {
+    return explain(clip, inspect(clip));
+}
+
+juce::var PlayerController::explain(const te::MidiClip& clip, const juce::var& digest)
+{
     auto result = makeObject();
     if (! isPlayerRegion(clip))
         return result;
 
-    const auto digest = inspect(clip);
     const auto recipe = getRecipe(clip);
     const auto type = playerType(clip);
     juce::Array<juce::var> reasons;

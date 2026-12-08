@@ -150,6 +150,8 @@ public:
 
     /** R20 E8: the one line "why" text and the structured reasons behind it. */
     static juce::var explain(const te::MidiClip& clip);
+    /** E3-05: reuses an already-computed inspect() digest to avoid double inspection. */
+    static juce::var explain(const te::MidiClip& clip, const juce::var& inspectedDigest);
 
     /** U-01 (R20 12.1): section map, per bar energy curve and the shared band decisions
         for a range, read only. */
@@ -183,6 +185,7 @@ public:
         juce::String name;           // clip name, defaults to the player's display name
         juce::String label;          // undo label, defaults to "Insert <Player> Region"
         bool beginTransaction = true;
+        bool deferRegenerate = false; // E3-03: batch callers can defer cascade regen to a final band pass
     };
 
     /** The track a player of this type writes to when `selected` is chosen. A drum machine kit
@@ -220,6 +223,11 @@ public:
     static bool regenerate(te::MidiClip& clip,
                            const juce::String& label = "Regenerate Session Player",
                            bool beginTransaction = true);
+    static bool regenerateWithPrebuilt(te::MidiClip& clip,
+                                       const juce::String& label,
+                                       bool beginTransaction,
+                                       const BandContext* prebuiltContext,
+                                       const juce::String* prebuiltInputsHash);
 
     /** Updates start/bars/lengthBeats after a clip resize, trim, or split and regenerates
         (newStartBeat is an edit beat, newLengthBeats a length in quarter beats)
