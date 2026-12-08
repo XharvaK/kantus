@@ -1,5 +1,6 @@
 #include "ui/views/MixerViewComponent.h"
 
+#include "engine/AudioSession.h"
 #include "engine/PerfUiCounters.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -709,6 +710,61 @@ void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float 
 void MixerViewComponent::updateMeters(float inputPeak, float masterPeak)
 {
     updateMeters(inputPeak, masterPeak, masterPeak);
+}
+
+void MixerViewComponent::updateMeters(const AudioSession& session,
+                                      const std::array<float, 32>& hwInPeaks,
+                                      const std::array<bool, 32>& hwInClipped,
+                                      float masterPeakL,
+                                      float masterPeakR)
+{
+    auto& perf = perf_ui::mixerCounters();
+    if (perf.enabled)
+        ++perf.meterTicks;
+
+    if (!metersVisible())
+        return;
+
+    if (masterStrip != nullptr) {
+        masterStrip->setMeterLevels(masterPeakL, masterPeakR, 0.0f);
+        if (perf.enabled)
+            ++perf.meterStripUpdates;
+    }
+
+    if (edit == nullptr)
+        return;
+
+    for (auto& strip : trackStrips) {
+        if (strip == nullptr)
+            continue;
+
+        auto* track = strip->getTrack();
+        if (track == nullptr) {
+            if (strip->getFolderTrack() != nullptr) {
+                strip->setMeterLevels(0.0f, 0.0f, 0.0f);
+                if (perf.enabled)
+                    ++perf.meterStripUpdates;
+            }
+            continue;
+        }
+
+        const auto reading = session.readTrackInputLevel(*track, hwInPeaks, hwInClipped);
+        strip->setInputMeterLevels(reading.peakL, reading.peakR, reading.clipped,
+                                   reading.active, reading.stereo);
+        if (perf.enabled)
+            ++perf.meterStripUpdates;
+    }
+}
+
+ChannelStripComponent* MixerViewComponent::getStripForAudioTrackForTest(const te::AudioTrack* track) const noexcept
+{
+    if (track == nullptr)
+        return nullptr;
+    for (const auto& strip : trackStrips) {
+        if (strip != nullptr && strip->getTrack() == track)
+            return strip.get();
+    }
+    return nullptr;
 }
 
 void MixerViewComponent::layoutStripRack()

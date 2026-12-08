@@ -6,6 +6,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <unordered_set>
@@ -15,6 +16,7 @@ namespace kantus {
 
 namespace te = tracktion;
 
+class AudioSession;
 class PluginHostManager;
 class ProjectController;
 
@@ -74,6 +76,12 @@ public:
 
     void updateMeters(float inputPeak, float masterPeakL, float masterPeakR);
     void updateMeters(float inputPeak, float masterPeak);
+    void updateMeters(const AudioSession& session,
+                      const std::array<float, 32>& hwInPeaks,
+                      const std::array<bool, 32>& hwInClipped,
+                      float masterPeakL,
+                      float masterPeakR);
+    ChannelStripComponent* getStripForAudioTrackForTest(const te::AudioTrack* track) const noexcept;
     /** True when the mixer has pixels on screen, so the meter and refresh work is needed. */
     bool metersVisible() const noexcept;
 

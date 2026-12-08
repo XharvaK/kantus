@@ -9567,23 +9567,38 @@ void MainComponent::timerCallback(){
         }
     }
 
+    std::array<float, AudioSession::kMaxInputMeterChannels> hwInPeaks {};
+    std::array<bool, AudioSession::kMaxInputMeterChannels> hwInClipped {};
+    session.consumeHardwareInputPeaks(hwInPeaks, hwInClipped);
+
     const float rawIn = session.consumeInputPeak();
     const float rawOut = session.getOutputPeak();
     smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
     smoothedMasterPeak = std::max(rawOut, smoothedMasterPeak * 0.82f);
 
     if (inspectorTrackStrip != nullptr) {
-        const float trackPeak = (selectedTrackIndex == 0) ? smoothedInputPeak : 0.0f;
-        inspectorTrackStrip->setMeterLevels(trackPeak, trackPeak, 0.0f);
+        if (auto* selectedAudio = inspectorTrackStrip->getTrack()) {
+            const auto reading = session.readTrackInputLevel(*selectedAudio, hwInPeaks, hwInClipped);
+            inspectorTrackStrip->setInputMeterLevels(reading.peakL, reading.peakR, reading.clipped,
+                                                     reading.active, reading.stereo);
+        } else {
+            inspectorTrackStrip->setInputMeterLevels(0.0f, 0.0f, false, false, false);
+        }
     }
     if (inspectorMasterStrip != nullptr) {
         inspectorMasterStrip->setMeterLevels(smoothedMasterPeak, smoothedMasterPeak, 0.0f);
     }
     if (mixerView != nullptr && mixerView->isVisible()) {
-        mixerView->updateMeters(smoothedInputPeak, smoothedMasterPeak);
+        mixerView->updateMeters(session, hwInPeaks, hwInClipped, smoothedMasterPeak, smoothedMasterPeak);
     }
     if (arrangeView != nullptr && arrangeView->isVisible()) {
-        arrangeView->setTrackInputPeak(0, smoothedInputPeak);
+        const auto audioTracks = te::getAudioTracks(session.getEdit());
+        for (int i = 0; i < audioTracks.size(); ++i) {
+            if (auto* track = audioTracks.getUnchecked(i)) {
+                const auto reading = session.readTrackInputLevel(*track, hwInPeaks, hwInClipped);
+                arrangeView->setTrackInputPeak(i, reading.active ? std::max(reading.peakL, reading.peakR) : 0.0f);
+            }
+        }
     }
 
     const auto barState = juce::String(session.isPlaying() ? "1" : "0") + "|"
@@ -9689,6 +9704,37 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showBottomPane = true;
         activeBottomTab = BottomTab::mixer;
         selectTrack(0);
+    } else if (mode == "input-meter") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        activeBottomTab = BottomTab::mixer;
+        auto& pc = session.getProjectController();
+        auto* vocal = getTrackAt(0);
+        if (vocal != nullptr) {
+            pc.setTrackInput(*vocal, { 0, false });
+            pc.setTrackArmed(*vocal, true);
+            pc.setTrackMonitoring(*vocal, false);
+        }
+        auto* guitar = pc.addAudioTrack("Guitar Stereo");
+        if (guitar != nullptr) {
+            pc.setTrackInput(*guitar, { 0, true });
+            pc.setTrackArmed(*guitar, false);
+            pc.setTrackMonitoring(*guitar, true);
+        }
+        selectTrack(0);
+        updatePaneButtonStates();
+        resized();
+        syncFromSession();
+        if (inspectorTrackStrip != nullptr)
+            inspectorTrackStrip->setInputMeterLevels(0.25f, 0.25f, false, true, false);
+        if (mixerView != nullptr) {
+            mixerView->refreshTracks();
+            if (auto* vocalStrip = mixerView->getStripForAudioTrackForTest(vocal))
+                vocalStrip->setInputMeterLevels(0.25f, 0.25f, false, true, false);
+            if (auto* guitarStrip = mixerView->getStripForAudioTrackForTest(guitar))
+                guitarStrip->setInputMeterLevels(0.65f, 0.42f, true, true, true);
+        }
     } else if (mode == "pianoroll" || mode == "editor") {
         showLibrary = false;
         showInspector = true;

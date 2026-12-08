@@ -545,6 +545,7 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
 
 ChannelStripComponent::~ChannelStripComponent()
 {
+    inputFormatTimer.stopTimer();
     // Drop an open rename first, so its focus loss finds nothing left to commit.
     renameEditor.reset();
     detachLevelMeasurer();
@@ -728,6 +729,11 @@ void ChannelStripComponent::setTrack(te::AudioTrack* track)
         audioTrack = track;
         folderTrack = nullptr;
         selectedSidechainTargetId = {};
+        inputMeterActive = false;
+        inputMeterStereo = false;
+        inputMeterLinearL = 0.0f;
+        inputMeterLinearR = 0.0f;
+        inputMeterClippedNow = false;
         resetMeterClip();
         attachLevelMeasurer();
     }
@@ -745,6 +751,11 @@ void ChannelStripComponent::setFolderTrack(te::FolderTrack* track)
         folderTrack = track;
         audioTrack = nullptr;
         selectedSidechainTargetId = {};
+        inputMeterActive = false;
+        inputMeterStereo = false;
+        inputMeterLinearL = 0.0f;
+        inputMeterLinearR = 0.0f;
+        inputMeterClippedNow = false;
         resetMeterClip();
         attachLevelMeasurer();
     }
@@ -816,6 +827,7 @@ void ChannelStripComponent::detachLevelMeasurer()
 void ChannelStripComponent::resetMeterClip()
 {
     clipLatched = false;
+    inputMeterClippedNow = false;
     peakHoldL = 0.0f;
     peakHoldR = 0.0f;
     peakHoldTicksL = 0;
@@ -826,7 +838,36 @@ void ChannelStripComponent::resetMeterClip()
         repaint(layout.stereoMeterRect);
 }
 
+void ChannelStripComponent::setInputMeterLevels(float linearPeakL, float linearPeakR, bool clippedNow,
+                                                bool active, bool stereo)
+{
+    inputMeterActive = active;
+    inputMeterStereo = stereo;
+
+    const float rawL = active ? std::max(0.0f, linearPeakL) : 0.0f;
+    const float rawR = active ? std::max(0.0f, stereo ? linearPeakR : linearPeakL) : 0.0f;
+
+    inputMeterLinearL = std::max(rawL, inputMeterLinearL * 0.82f);
+    inputMeterLinearR = std::max(rawR, inputMeterLinearR * 0.82f);
+
+    if (inputMeterLinearL < 0.001f)
+        inputMeterLinearL = 0.0f;
+    if (inputMeterLinearR < 0.001f)
+        inputMeterLinearR = 0.0f;
+
+    inputMeterClippedNow = active && (clippedNow || rawL >= 0.9999f || rawR >= 0.9999f);
+    updateMeterLevelsInternal(lastExternalPeakL, lastExternalPeakR, lastExternalGrDb);
+}
+
 void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainReductionDb)
+{
+    lastExternalPeakL = peakL;
+    lastExternalPeakR = peakR;
+    lastExternalGrDb = gainReductionDb;
+    updateMeterLevelsInternal(peakL, peakR, gainReductionDb);
+}
+
+void ChannelStripComponent::updateMeterLevelsInternal(float peakL, float peakR, float gainReductionDb)
 {
     auto& perf = perf_ui::channelStripCounters();
     if (perf.enabled)
@@ -836,7 +877,18 @@ void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainR
     const float rawR = std::max(0.0f, peakR);
     float liveL = std::clamp(rawL, 0.0f, 1.0f);
     float liveR = std::clamp(rawR, 0.0f, 1.0f);
-    bool clippedNow = (rawL >= 0.99f || rawR >= 0.99f);
+    bool clippedNow = (rawL >= 0.99f || rawR >= 0.99f) || inputMeterClippedNow;
+
+    if (inputMeterLinearL > 0.0f || inputMeterLinearR > 0.0f) {
+        const float inDbL = inputMeterLinearL > 0.0f
+                                ? juce::Decibels::gainToDecibels(inputMeterLinearL, kMeterFloorDb)
+                                : kMeterFloorDb;
+        const float inDbR = inputMeterLinearR > 0.0f
+                                ? juce::Decibels::gainToDecibels(inputMeterLinearR, kMeterFloorDb)
+                                : kMeterFloorDb;
+        liveL = std::max(liveL, dbToMeterNormalized(inDbL));
+        liveR = std::max(liveR, dbToMeterNormalized(inDbR));
+    }
 
     if (!masterStrip && attachedMeasurer != nullptr) {
         const auto ch0 = measurerClient.getAndClearAudioLevel(0);
@@ -896,7 +948,6 @@ void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainR
     meterGainReductionDb = liveGr;
 
     if (changed) {
-        auto& perf = perf_ui::channelStripCounters();
         if (perf.enabled)
             ++perf.meterChildRepaints;
 
@@ -1287,7 +1338,13 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         b.removeFromTop(vertGap);
 
         // Input / Instrument slot
-        o.inputRect = b.removeFromTop(ctrlSm);
+        auto inputRow = b.removeFromTop(ctrlSm);
+        if (!masterStrip && audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::audio
+            && inputRow.getWidth() >= ctrlSm * 2 + gap2) {
+            o.inputFormatRect = inputRow.removeFromLeft(ctrlSm);
+            inputRow.removeFromLeft(gap2);
+        }
+        o.inputRect = inputRow;
         b.removeFromTop(gap2);
         o.inputToFxDividerY = b.getY();
         b.removeFromTop(gap2);
@@ -1501,6 +1558,8 @@ ChannelStripComponent::HoverZone ChannelStripComponent::hitTestZone(juce::Point<
 {
     if (layout.eqRect.contains(pos))
         return HoverZone::eqThumb;
+    if (!layout.inputFormatRect.isEmpty() && layout.inputFormatRect.contains(pos))
+        return HoverZone::inputFormat;
     if (layout.inputRect.contains(pos))
         return HoverZone::inputSlot;
 
@@ -1915,6 +1974,39 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     if (masterStrip) {
         paintPlainSlot(layout.inputRect, getInputOrInstrumentLabel());
     } else {
+        if (!layout.inputFormatRect.isEmpty() && kind == TrackKind::audio && audioTrack != nullptr) {
+            const auto inputIntent = projectController.getTrackInput(*audioTrack);
+            const bool hasInput = !inputIntent.isNone();
+            const bool isStereo = hasInput && inputIntent.stereo;
+            const bool isHovered = (hoverZone == HoverZone::inputFormat);
+            const auto fmtF = layout.inputFormatRect.toFloat();
+
+            g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+            g.fillRoundedRectangle(fmtF, norma::core::radius::xs);
+            if (isHovered) {
+                g.setColour(NormaLookAndFeel::colour(t.state_hover));
+                g.fillRoundedRectangle(fmtF, norma::core::radius::xs);
+            }
+            g.setColour(NormaLookAndFeel::colour(isHovered ? t.line_edge : t.line_divider));
+            g.drawRoundedRectangle(fmtF.reduced(norma::core::border::width * 0.5f),
+                                   norma::core::radius::xs, norma::core::border::width);
+
+            g.setColour(NormaLookAndFeel::colour(hasInput ? t.text_primary : t.text_disabled));
+            const float ringD = norma::core::space::s8;
+            const float ringStroke = norma::core::border::width * 1.4f;
+            const float cy = fmtF.getCentreY();
+            if (isStereo) {
+                const float offset = norma::core::space::s4 * 0.65f;
+                g.drawEllipse(fmtF.getCentreX() - offset - ringD * 0.5f, cy - ringD * 0.5f,
+                              ringD, ringD, ringStroke);
+                g.drawEllipse(fmtF.getCentreX() + offset - ringD * 0.5f, cy - ringD * 0.5f,
+                              ringD, ringD, ringStroke);
+            } else {
+                g.drawEllipse(fmtF.getCentreX() - ringD * 0.5f, cy - ringD * 0.5f,
+                              ringD, ringD, ringStroke);
+            }
+        }
+
         paintSlot(layout.inputRect,
                   getInputOrInstrumentLabel(),
                   hasInst || (kind == TrackKind::bus),
@@ -2240,7 +2332,7 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
             const float chGap = norma::core::border::width;
             const float chW = std::max(norma::core::border::width, (barRegion.getWidth() - chGap) * 0.5f);
 
-            auto paintSegmentedChannel = [&](float x, float level, float hold) {
+            auto paintSegmentedChannel = [&](float x, float level, float hold, float width) {
                 const float clamped = std::clamp(level, 0.0f, 1.0f);
                 const float totalH = barRegion.getHeight();
                 const float bottomY = barRegion.getBottom();
@@ -2251,7 +2343,7 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
                     if (safeTop > 0.004f) {
                         const float h = totalH * safeTop;
                         g.setColour(NormaLookAndFeel::colour(d.meterSafe));
-                        g.fillRect(x, bottomY - h, chW, h);
+                        g.fillRect(x, bottomY - h, width, h);
                     }
 
                     // Band 2: Warn amber (-12 dB .. -3 dB)
@@ -2260,7 +2352,7 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
                         const float y0 = bottomY - totalH * warnTop;
                         const float y1 = bottomY - totalH * kMeterWarnThreshold;
                         g.setColour(NormaLookAndFeel::colour(d.meterWarn));
-                        g.fillRect(x, y0, chW, std::max(norma::core::border::width, y1 - y0));
+                        g.fillRect(x, y0, width, std::max(norma::core::border::width, y1 - y0));
                     }
 
                     // Band 3: Clip red (> -3 dB)
@@ -2268,14 +2360,14 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
                         const float y0 = bottomY - totalH * clamped;
                         const float y1 = bottomY - totalH * kMeterClipThreshold;
                         g.setColour(NormaLookAndFeel::colour(d.meterClip));
-                        g.fillRect(x, y0, chW, std::max(norma::core::border::width, y1 - y0));
+                        g.fillRect(x, y0, width, std::max(norma::core::border::width, y1 - y0));
                     }
 
                     // Subtle LED segment dividers across lit region
                     const float segPitch = norma::core::space::s4;
                     g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
                     for (float sy = bottomY - segPitch; sy > bottomY - totalH * clamped; sy -= segPitch) {
-                        g.fillRect(x, sy, chW, norma::core::border::width);
+                        g.fillRect(x, sy, width, norma::core::border::width);
                     }
                 }
 
@@ -2286,12 +2378,16 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
                                                    barRegion.getY(),
                                                    bottomY - norma::core::space::s2);
                     g.setColour(NormaLookAndFeel::colour(d.meterPeak));
-                    g.fillRect(x, holdY, chW, norma::core::space::s2);
+                    g.fillRect(x, holdY, width, norma::core::space::s2);
                 }
             };
 
-            paintSegmentedChannel(barRegion.getX(), meterPeakL, peakHoldL);
-            paintSegmentedChannel(barRegion.getX() + chW + chGap, meterPeakR, peakHoldR);
+            if (inputMeterActive && !inputMeterStereo) {
+                paintSegmentedChannel(barRegion.getX(), meterPeakL, peakHoldL, barRegion.getWidth());
+            } else {
+                paintSegmentedChannel(barRegion.getX(), meterPeakL, peakHoldL, chW);
+                paintSegmentedChannel(barRegion.getX() + chW + chGap, meterPeakR, peakHoldR, chW);
+            }
         }
     }
 }
@@ -2391,6 +2487,10 @@ void ChannelStripComponent::mouseMove(const juce::MouseEvent& event)
 
 void ChannelStripComponent::mouseExit(const juce::MouseEvent&)
 {
+    if (inputFormatPressActive) {
+        inputFormatTimer.stopTimer();
+        inputFormatPressActive = false;
+    }
     if (hoverZone != HoverZone::none || hoveredFxSubZone != FxSubZone::none) {
         hoverZone = HoverZone::none;
         hoveredFxSubZone = FxSubZone::none;
@@ -2418,6 +2518,17 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
 
     if (zone == HoverZone::eqThumb) {
         handleEqThumbnailClick();
+        return;
+    }
+
+    if (zone == HoverZone::inputFormat && !masterStrip) {
+        if (event.mods.isPopupMenu()) {
+            showInputFormatMenu();
+        } else {
+            inputFormatPressActive = true;
+            inputFormatMenuShown = false;
+            inputFormatTimer.startTimer(350);
+        }
         return;
     }
 
@@ -2542,6 +2653,11 @@ void ChannelStripComponent::mouseDoubleClick(const juce::MouseEvent& event)
 
 void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
 {
+    if (inputFormatPressActive && !layout.inputFormatRect.contains(event.getPosition())) {
+        inputFormatTimer.stopTimer();
+        inputFormatPressActive = false;
+    }
+
     if (!draggingSendLevel)
         return;
 
@@ -2564,6 +2680,15 @@ void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
 
 void ChannelStripComponent::mouseUp(const juce::MouseEvent&)
 {
+    if (inputFormatPressActive) {
+        inputFormatTimer.stopTimer();
+        const bool shouldToggle = !inputFormatMenuShown;
+        inputFormatPressActive = false;
+        inputFormatMenuShown = false;
+        if (shouldToggle)
+            toggleInputMonoStereo();
+    }
+
     if (draggingSendLevel) {
         const bool wasClick = !sendDidDrag;
         draggingSendLevel = false;
@@ -2914,6 +3039,100 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
 
                            safeThis->refreshFromTrack();
                            safeThis->notifyListChanged();
+                       });
+}
+
+void ChannelStripComponent::InputFormatTimer::timerCallback()
+{
+    stopTimer();
+    if (!owner.inputFormatPressActive)
+        return;
+    owner.inputFormatMenuShown = true;
+    owner.inputFormatPressActive = false;
+    owner.showInputFormatMenu();
+}
+
+void ChannelStripComponent::toggleInputMonoStereoForTest()
+{
+    toggleInputMonoStereo();
+}
+
+void ChannelStripComponent::applyInputFormatChoiceForTest(int choice)
+{
+    applyInputFormatChoice(choice);
+}
+
+void ChannelStripComponent::toggleInputMonoStereo()
+{
+    auto* track = audioTrack.get();
+    if (edit == nullptr || track == nullptr || classifyTrack(*track) != TrackKind::audio)
+        return;
+
+    const auto current = projectController.getTrackInput(*track);
+    if (current.isNone()) {
+        projectController.setTrackInput(*track, { 0, false });
+    } else if (current.stereo) {
+        projectController.setTrackInput(*track, { current.channel, false });
+    } else {
+        const int pairBase = current.channel - (current.channel % 2);
+        projectController.setTrackInput(*track, { pairBase, true });
+    }
+
+    refreshFromTrack();
+    notifyListChanged();
+}
+
+void ChannelStripComponent::applyInputFormatChoice(int choice)
+{
+    auto* track = audioTrack.get();
+    if (edit == nullptr || track == nullptr || classifyTrack(*track) != TrackKind::audio)
+        return;
+
+    const auto current = projectController.getTrackInput(*track);
+    const int pairBase = current.isNone() ? 0 : (current.channel - (current.channel % 2));
+
+    ProjectController::TrackInput next;
+    switch (choice) {
+        case 1: next = { current.isNone() ? 0 : current.channel, false }; break; // Mono
+        case 2: next = { pairBase, true }; break;                                // Stereo
+        case 3: next = { pairBase, false }; break;                               // Left
+        case 4: next = { pairBase + 1, false }; break;                           // Right
+        default: return;
+    }
+
+    projectController.setTrackInput(*track, next);
+    refreshFromTrack();
+    notifyListChanged();
+}
+
+void ChannelStripComponent::showInputFormatMenu()
+{
+    auto* track = audioTrack.get();
+    if (edit == nullptr || track == nullptr || classifyTrack(*track) != TrackKind::audio)
+        return;
+
+    const auto current = projectController.getTrackInput(*track);
+    const int pairBase = current.isNone() ? 0 : (current.channel - (current.channel % 2));
+    const int hwInputs = projectController.getHardwareInputChannelCount();
+    const bool hasPair = (hwInputs == 0 || pairBase + 1 < hwInputs);
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader("Input Format");
+    menu.addItem(1, "Mono", true, !current.isNone() && !current.stereo);
+    menu.addItem(2, "Stereo", hasPair, !current.isNone() && current.stereo);
+    menu.addSeparator();
+    menu.addItem(3, "Left", true, !current.isNone() && !current.stereo && current.channel == pairBase);
+    menu.addItem(4, "Right", hasPair, !current.isNone() && !current.stereo && current.channel == pairBase + 1);
+
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+    const te::Edit* expectedEdit = edit;
+    const auto targetBounds = layout.inputFormatRect.isEmpty() ? getLocalBounds() : layout.inputFormatRect;
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this)
+                                                 .withTargetScreenArea(localAreaToGlobal(targetBounds)),
+                       [safeThis, expectedEdit](int result) {
+                           if (safeThis == nullptr || result <= 0 || safeThis->edit != expectedEdit)
+                               return;
+                           safeThis->applyInputFormatChoice(result);
                        });
 }
 
@@ -4462,6 +4681,18 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
         return getStripTitle();
 
     const auto zone = hitTestZone(position);
+
+    if (zone == HoverZone::inputFormat) {
+        const auto* track = audioTrack.get();
+        if (track == nullptr)
+            return {};
+        const auto input = projectController.getTrackInput(*track);
+        if (input.isNone())
+            return "Input format: off. Click to set Mono Input 1; hold for Mono, Stereo, Left, or Right.";
+        return "Input format: " + juce::String(input.stereo ? "Stereo" : "Mono")
+               + " (" + ProjectController::describeTrackInput(input)
+               + "). Click to toggle Mono/Stereo; hold for Mono, Stereo, Left, or Right.";
+    }
 
     if (zone == HoverZone::inputSlot) {
         const juce::String text = "Input: " + getInputOrInstrumentLabel() + ".";

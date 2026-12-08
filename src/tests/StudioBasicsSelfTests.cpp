@@ -5,7 +5,10 @@
 #include "engine/ProjectController.h"
 #include "engine/RecordController.h"
 #include "engine/UserSettingsStore.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ChannelStripComponent.h"
 
+#include <array>
 #include <cmath>
 #include <memory>
 
@@ -310,6 +313,162 @@ void testTakeLevelHint(const CheckFn& check)
     check("StudioBasics_TakeLevelJustUnderClip", RecordController::describeTakeLevel(fromDb(-0.5f)).isEmpty());
 }
 
+void testS15InputFormatAndMeter(const CheckFn& check)
+{
+    AudioSession hosted(false);
+    juce::String hostedErr;
+    const bool started = hosted.startHostedAudio(48000.0, 256, &hostedErr);
+    auto& edit = hosted.getEdit();
+    auto& pc = hosted.getProjectController();
+
+    te::AudioTrack* track0 = nullptr;
+    for (auto* t : te::getAudioTracks(edit)) {
+        if (t != nullptr && ! ProjectController::isMidiTrack(*t) && ! ProjectController::isAuxBusTrack(*t)) {
+            track0 = t;
+            break;
+        }
+    }
+
+    bool defaultMonoOk = false;
+    bool offSilentOk = false;
+    bool buttonLayoutOk = false;
+    bool clickToggleOk = false;
+    bool longPressChoicesOk = false;
+    bool sineMeterOk = false;
+    bool decayOk = false;
+    bool clipLatchedOk = false;
+    bool clipPersistsOk = false;
+    bool clipClearsOk = false;
+    bool iOnlyChannelOk = false;
+    bool stereoChannelOk = false;
+
+    if (started && track0 != nullptr) {
+        const auto initInput = pc.getTrackInput(*track0);
+        defaultMonoOk = (initInput.channel == 0) && !initInput.stereo
+                        && !pc.isTrackArmed(*track0) && !pc.isTrackMonitoring(*track0)
+                        && !RecordController::isAutoInputMonitoringEnabled(edit);
+
+        std::array<float, AudioSession::kMaxInputMeterChannels> hwPeaks {};
+        std::array<bool, AudioSession::kMaxInputMeterChannels> hwClips {};
+        hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+
+        auto feedBlock = [&](float ampL, float ampR, bool impulseL = false) {
+            juce::AudioBuffer<float> buf(2, 256);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 256; ++i) {
+                const float ph = static_cast<float>(std::sin(2.0 * juce::MathConstants<double>::pi * 1000.0 * i / 48000.0));
+                buf.setSample(0, i, impulseL && i == 64 ? 1.0f : ampL * ph);
+                buf.setSample(1, i, ampR * ph);
+            }
+            hosted.processHostedBlock(buf, midi);
+        };
+
+        // Both R and I off: meter must stay inactive.
+        feedBlock(0.25f, 0.0f);
+        hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+        const auto rOff = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+        offSilentOk = !rOff.active && rOff.peakL == 0.0f && !rOff.clipped;
+
+        // UI Mono/Stereo button placement, toggle click, and long-press choices (Mono/Stereo/Left/Right).
+        NormaLookAndFeel laf;
+        ChannelStripComponent strip(edit, hosted.getPluginHostManager(), pc, laf, false);
+        strip.setTrack(track0);
+        strip.setBounds(0, 0, 128, 560);
+        strip.resized();
+
+        const auto fmtRect = strip.getInputFormatBoundsForTest();
+        const auto slotRect = strip.getInputSlotBoundsForTest();
+        buttonLayoutOk = !fmtRect.isEmpty() && !slotRect.isEmpty() && !fmtRect.intersects(slotRect);
+
+        strip.toggleInputMonoStereoForTest();
+        const auto afterFirst = pc.getTrackInput(*track0);
+        strip.toggleInputMonoStereoForTest();
+        const auto afterSecond = pc.getTrackInput(*track0);
+        clickToggleOk = (afterFirst.channel == 0 && afterFirst.stereo)
+                        && (afterSecond.channel == 0 && !afterSecond.stereo);
+
+        strip.applyInputFormatChoiceForTest(2); // Stereo
+        const bool chStereo = pc.getTrackInput(*track0).channel == 0 && pc.getTrackInput(*track0).stereo;
+        strip.applyInputFormatChoiceForTest(4); // Right (ch 1)
+        pc.reapplyTrackInputs();
+        const bool chRight = pc.getTrackInput(*track0).channel == 1 && !pc.getTrackInput(*track0).stereo;
+        strip.applyInputFormatChoiceForTest(3); // Left (ch 0)
+        const bool chLeft = pc.getTrackInput(*track0).channel == 0 && !pc.getTrackInput(*track0).stereo;
+        strip.applyInputFormatChoiceForTest(1); // Mono
+        const bool chMono = pc.getTrackInput(*track0).channel == 0 && !pc.getTrackInput(*track0).stereo;
+        longPressChoicesOk = chStereo && chRight && chLeft && chMono;
+
+        // Arm R (I remains OFF), feed mono 1kHz sine -> decay -> 0 dBFS impulse -> reset clip.
+        pc.setTrackArmed(*track0, true);
+        const bool armedWithoutMonitoring = pc.isTrackArmed(*track0) && !pc.isTrackMonitoring(*track0);
+
+        for (int b = 0; b < 4; ++b) {
+            feedBlock(0.25f, 0.0f);
+            hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+            const auto r = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+            strip.setInputMeterLevels(r.peakL, r.peakR, r.clipped, r.active, r.stereo);
+        }
+        const float activePeak = strip.getMeterPeakLForTest();
+        sineMeterOk = armedWithoutMonitoring && strip.isInputMeterActiveForTest()
+                      && !strip.isInputMeterStereoForTest()
+                      && activePeak > 0.3f && !strip.isClipLatchedForTest();
+
+        for (int tick = 0; tick < 30; ++tick) {
+            feedBlock(0.0f, 0.0f);
+            hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+            const auto r = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+            strip.setInputMeterLevels(r.peakL, r.peakR, r.clipped, r.active, r.stereo);
+        }
+        decayOk = strip.getMeterPeakLForTest() < activePeak * 0.25f;
+
+        feedBlock(0.0f, 0.0f, true); // 0 dBFS single-sample impulse on ch 0
+        hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+        const auto rClip = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+        strip.setInputMeterLevels(rClip.peakL, rClip.peakR, rClip.clipped, rClip.active, rClip.stereo);
+        clipLatchedOk = rClip.clipped && strip.isClipLatchedForTest();
+
+        for (int tick = 0; tick < 30; ++tick) {
+            feedBlock(0.0f, 0.0f);
+            hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+            const auto r = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+            strip.setInputMeterLevels(r.peakL, r.peakR, r.clipped, r.active, r.stereo);
+        }
+        clipPersistsOk = strip.isClipLatchedForTest();
+        strip.resetMeterClip();
+        clipClearsOk = !strip.isClipLatchedForTest();
+
+        // R off, I on: verify ch 1 does not bleed into mono Left (ch 0), and Right/Stereo track inputs work.
+        pc.setTrackArmed(*track0, false);
+        pc.setTrackMonitoring(*track0, true);
+        feedBlock(0.0f, 0.35f);
+        hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+        const auto rLeft = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+
+        strip.applyInputFormatChoiceForTest(4); // Right (ch 1)
+        feedBlock(0.0f, 0.35f);
+        hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+        const auto rRight = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+        iOnlyChannelOk = rLeft.active && rLeft.peakL < 0.001f
+                         && rRight.active && !rRight.stereo && rRight.peakL > 0.30f;
+
+        strip.applyInputFormatChoiceForTest(2); // Stereo (ch 0 & 1)
+        feedBlock(0.35f, 0.15f);
+        hosted.consumeHardwareInputPeaks(hwPeaks, hwClips);
+        const auto rStereo = hosted.readTrackInputLevel(*track0, hwPeaks, hwClips);
+        stereoChannelOk = rStereo.active && rStereo.stereo
+                          && rStereo.peakL > 0.30f
+                          && rStereo.peakR > 0.12f && rStereo.peakR < 0.20f;
+    }
+
+    hosted.stopHostedAudio();
+
+    check("S1.5_DefaultMonoInput", started && defaultMonoOk && offSilentOk);
+    check("S1.5_MonoStereoButtonAndLongPress", buttonLayoutOk && clickToggleOk && longPressChoicesOk);
+    check("S1.5_InputMeterSineDecayAndClipLatch",
+          sineMeterOk && decayOk && clipLatchedOk && clipPersistsOk && clipClearsOk);
+    check("S1.5_InputMeterWorksWithIOnlyAndIsolatesChannels", iOnlyChannelOk && stereoChannelOk);
+}
+
 } // namespace
 
 void runStudioBasicsSelfTests(AudioSession& session, const CheckFn& check)
@@ -323,6 +482,7 @@ void runStudioBasicsSelfTests(AudioSession& session, const CheckFn& check)
     testMonitoringIsTheIButton(session, check);
     testAudioDevicePresets(check);
     testSettingsFileMigration(check);
+    testS15InputFormatAndMeter(check);
 }
 
 } // namespace kantus::tests

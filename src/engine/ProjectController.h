@@ -164,6 +164,16 @@ public:
     void normaliseInputLayout();
     /** Input channels on the open audio device (0 when headless). */
     int getHardwareInputChannelCount() const;
+    /** Sets initial track input intent without creating an undo step or touching live devices. */
+    static void seedTrackInput(te::AudioTrack& track, TrackInput input)
+    {
+        track.state.setProperty(kTrackInputChannelProp, input.channel, nullptr);
+        track.state.setProperty(kTrackInputStereoProp, input.stereo, nullptr);
+    }
+    static bool hasExplicitTrackInput(const te::AudioTrack& track)
+    {
+        return track.state.hasProperty(kTrackInputChannelProp);
+    }
     /** "Input 1", "Input 1-2" or "No Input". */
     static juce::String describeTrackInput(TrackInput input);
 

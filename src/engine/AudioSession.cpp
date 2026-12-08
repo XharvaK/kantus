@@ -810,6 +810,7 @@ void AudioSession::seedStarterProject()
     if (auto* vocalTrack = audioTrackAt(*edit, 0)) {
         vocalTrack->setName("Audio 1 - Vocals");
         vocalTrack->state.setProperty("kantusTrackKind", "audio", nullptr);
+        ProjectController::seedTrackInput(*vocalTrack, { 0, false });
 
         auto* eq = vocalTrack->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
         if (eq == nullptr) {
@@ -1304,8 +1305,19 @@ bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::Stri
     }
 
     hostedAudioRunning = true;
-    if (projectController != nullptr)
+    if (projectController != nullptr) {
+        projectController->normaliseInputLayout();
+        dm.dispatchPendingUpdates();
+        if (auto* track0 = audioTrackAt(*edit, 0);
+            track0 != nullptr && ! ProjectController::isMidiTrack(*track0)
+            && ! ProjectController::isAuxBusTrack(*track0)
+            && ! ProjectController::hasExplicitTrackInput(*track0))
+        {
+            ProjectController::seedTrackInput(*track0, { 0, false });
+        }
         projectController->setLiveHardwareOpen(true);
+        projectController->reapplyTrackInputs();
+    }
 
     edit->dispatchPendingUpdatesSynchronously();
     edit->getTransport().ensureContextAllocated(true);
@@ -1317,6 +1329,7 @@ void AudioSession::processHostedBlock(juce::AudioBuffer<float>& buffer, juce::Mi
     if (! hostedAudioRunning || engine == nullptr)
         return;
 
+    recordInputMeterPeaks(buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples());
     engine->getDeviceManager().getHostedAudioDeviceInterface().processBlock(buffer, midi);
 }
 
@@ -2264,9 +2277,59 @@ juce::String AudioSession::getTrackName(int trackIndex) const
     return {};
 }
 
+void AudioSession::consumeHardwareInputPeaks(std::array<float, kMaxInputMeterChannels>& peaksOut,
+                                             std::array<bool, kMaxInputMeterChannels>& clippedOut) const noexcept
+{
+    for (int ch = 0; ch < kMaxInputMeterChannels; ++ch) {
+        const auto idx = static_cast<std::size_t>(ch);
+        peaksOut[idx] = inputChannelPeaks[idx].exchange(0.0f, std::memory_order_acq_rel);
+        clippedOut[idx] = inputChannelClipped[idx].exchange(false, std::memory_order_acq_rel);
+    }
+}
+
+AudioSession::InputChannelReading AudioSession::readTrackInputLevel(
+    const te::AudioTrack& track,
+    const std::array<float, kMaxInputMeterChannels>& peaks,
+    const std::array<bool, kMaxInputMeterChannels>& clipped) const noexcept
+{
+    InputChannelReading reading;
+    if (projectController == nullptr)
+        return reading;
+
+    if (ProjectController::isAuxBusTrack(track) || ProjectController::isMidiTrack(track))
+        return reading;
+
+    if (! projectController->isTrackArmed(track) && ! projectController->isTrackMonitoring(track))
+        return reading;
+
+    const auto input = projectController->getTrackInput(track);
+    if (input.isNone() || input.channel < 0 || input.channel >= kMaxInputMeterChannels)
+        return reading;
+
+    const auto idx = static_cast<std::size_t>(input.channel);
+    reading.active = true;
+    reading.stereo = input.stereo;
+    if (input.stereo) {
+        reading.peakL = peaks[idx];
+        reading.peakR = (input.channel + 1 < kMaxInputMeterChannels) ? peaks[idx + 1] : 0.0f;
+        reading.clipped = clipped[idx]
+                          || (input.channel + 1 < kMaxInputMeterChannels && clipped[idx + 1]);
+    } else {
+        reading.peakL = peaks[idx];
+        reading.peakR = peaks[idx];
+        reading.clipped = clipped[idx];
+    }
+    return reading;
+}
+
 float AudioSession::consumeInputPeak() const noexcept
 {
-    return inputLevelMeter != nullptr ? static_cast<float>(inputLevelMeter->getCurrentLevel()) : 0.0f;
+    if (inputLevelMeter != nullptr)
+        return static_cast<float>(inputLevelMeter->getCurrentLevel());
+    float peak = 0.0f;
+    for (const auto& p : inputChannelPeaks)
+        peak = std::max(peak, p.load(std::memory_order_relaxed));
+    return peak;
 }
 
 float AudioSession::getMasterPeakL() const noexcept
@@ -2613,6 +2676,45 @@ void AudioSession::audioDeviceStopped()
     quickPunchCaptureActive.store(false, std::memory_order_release);
     quickPunchRollingArmed.store(false, std::memory_order_release);
     quickPunchPlaybackActive.store(false, std::memory_order_release);
+    for (auto& peak : inputChannelPeaks)
+        peak.store(0.0f, std::memory_order_release);
+    for (auto& clipped : inputChannelClipped)
+        clipped.store(false, std::memory_order_release);
+}
+
+void AudioSession::recordInputMeterPeaks(
+    const float* const* inputChannelData,
+    int numInputChannels,
+    int numSamples) noexcept
+{
+    if (inputChannelData == nullptr || numSamples <= 0)
+        return;
+
+    const int meterChannels = std::min(numInputChannels, kMaxInputMeterChannels);
+    for (int ch = 0; ch < meterChannels; ++ch) {
+        const float* src = inputChannelData[ch];
+        if (src == nullptr)
+            continue;
+        float blockPeak = 0.0f;
+        for (int i = 0; i < numSamples; ++i) {
+            const float s = src[i];
+            if (std::isfinite(s)) {
+                const float a = std::abs(s);
+                if (a > blockPeak)
+                    blockPeak = a;
+            }
+        }
+        if (blockPeak > 0.0f) {
+            const auto idx = static_cast<std::size_t>(ch);
+            float prev = inputChannelPeaks[idx].load(std::memory_order_relaxed);
+            while (blockPeak > prev
+                   && ! inputChannelPeaks[idx].compare_exchange_weak(
+                       prev, blockPeak, std::memory_order_acq_rel, std::memory_order_relaxed))
+            {}
+            if (blockPeak >= 0.9999f)
+                inputChannelClipped[idx].store(true, std::memory_order_release);
+        }
+    }
 }
 
 void AudioSession::audioDeviceIOCallbackWithContext(
@@ -2631,6 +2733,11 @@ void AudioSession::audioDeviceIOCallbackWithContext(
 
     if (inputChannelData == nullptr)
         return;
+
+    // On HostedAudioDevice the input and output share the same buffer in place, so Tracktion's
+    // callback overwrites the input before this callback runs; processHostedBlock captures it first.
+    if (! hostedAudioRunning)
+        recordInputMeterPeaks(inputChannelData, numInputChannels, numSamples);
 
     // The retrospective ring runs whenever the device delivers input, even
     // with the transport stopped, so Record > Capture Last Take can recover

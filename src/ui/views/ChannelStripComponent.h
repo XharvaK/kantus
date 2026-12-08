@@ -69,6 +69,8 @@ public:
     bool isMaster() const noexcept { return masterStrip; }
 
     void setMeterLevels(float peakL, float peakR, float gainReductionDb = 0.0f);
+    void setInputMeterLevels(float linearPeakL, float linearPeakR, bool clippedNow,
+                             bool active, bool stereo);
     void resetMeterClip();
     void refreshFromTrack();
 
@@ -138,6 +140,16 @@ public:
     juce::PopupMenu buildSidechainMenuForTests();
     void selectSidechainSourceForTest(const juce::String& idOrName, bool preFader);
     void clearSidechainSourceForTest();
+    /** Test hooks for Wave S1.5 Mono/Stereo input format button & live input meter. */
+    juce::Rectangle<int> getInputFormatBoundsForTest() const noexcept { return layout.inputFormatRect; }
+    juce::Rectangle<int> getInputSlotBoundsForTest() const noexcept { return layout.inputRect; }
+    void toggleInputMonoStereoForTest();
+    void applyInputFormatChoiceForTest(int choice);
+    bool isClipLatchedForTest() const noexcept { return clipLatched; }
+    float getMeterPeakLForTest() const noexcept { return meterPeakL; }
+    float getMeterPeakRForTest() const noexcept { return meterPeakR; }
+    bool isInputMeterActiveForTest() const noexcept { return inputMeterActive; }
+    bool isInputMeterStereoForTest() const noexcept { return inputMeterStereo; }
     // Callbacks wired by Inspector / MixerViewComponent
     std::function<void(te::AudioTrack*)> onSelectTrack;
     std::function<void(te::Plugin&)> onOpenPluginEditor;
@@ -169,6 +181,7 @@ private:
     enum class HoverZone {
         none,
         eqThumb,
+        inputFormat,
         inputSlot,
         fxSlot0,
         fxSlot1,
@@ -198,6 +211,7 @@ private:
 
         juce::Rectangle<int> titleRect;
         juce::Rectangle<int> eqRect;
+        juce::Rectangle<int> inputFormatRect;
         juce::Rectangle<int> inputRect;
         std::array<juce::Rectangle<int>, kMaxVisibleFxSlots> fxRects {};
         juce::Rectangle<int> addFxRect;
@@ -332,6 +346,30 @@ private:
     int peakHoldTicksR = 0;
     bool clipLatched = false;
     float meterGainReductionDb = 0.0f;
+    float lastExternalPeakL = 0.0f;
+    float lastExternalPeakR = 0.0f;
+    float lastExternalGrDb = 0.0f;
+    float inputMeterLinearL = 0.0f;
+    float inputMeterLinearR = 0.0f;
+    bool inputMeterActive = false;
+    bool inputMeterStereo = false;
+    bool inputMeterClippedNow = false;
+
+    void updateMeterLevelsInternal(float peakL, float peakR, float gainReductionDb);
+    void toggleInputMonoStereo();
+    void showInputFormatMenu();
+    void applyInputFormatChoice(int choice);
+
+    class InputFormatTimer final : public juce::Timer {
+    public:
+        explicit InputFormatTimer(ChannelStripComponent& ownerIn) : owner(ownerIn) {}
+        void timerCallback() override;
+    private:
+        ChannelStripComponent& owner;
+    };
+    InputFormatTimer inputFormatTimer { *this };
+    bool inputFormatPressActive = false;
+    bool inputFormatMenuShown = false;
 
     juce::WeakReference<te::LevelMeasurer> attachedMeasurer;
     te::LevelMeasurer::Client measurerClient;

@@ -261,6 +261,27 @@ public:
     void setTrackVolumeNormalized(int trackIndex, float normalized);
     juce::String getTrackName(int trackIndex) const;
 
+    /** Per-channel lock-free input metering (P1 X1-05 RT-safe design, S1.5). */
+    static constexpr int kMaxInputMeterChannels = 32;
+
+    struct InputChannelReading {
+        float peakL = 0.0f;
+        float peakR = 0.0f;
+        bool clipped = false;
+        bool stereo = false;
+        bool active = false;
+    };
+
+    /** Atomically drains per-channel hardware input peaks and clip flags since the last UI tick. */
+    void consumeHardwareInputPeaks(std::array<float, kMaxInputMeterChannels>& peaksOut,
+                                   std::array<bool, kMaxInputMeterChannels>& clippedOut) const noexcept;
+
+    /** Maps hardware input peaks/clips to a track's input intent when R or I is enabled. */
+    InputChannelReading readTrackInputLevel(
+        const te::AudioTrack& track,
+        const std::array<float, kMaxInputMeterChannels>& peaks,
+        const std::array<bool, kMaxInputMeterChannels>& clipped) const noexcept;
+
     /** Reads the live input level (0.0 .. 1.0+). */
     float consumeInputPeak() const noexcept;
 
@@ -568,6 +589,9 @@ private:
     juce::String lastRecordStartError;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
+    mutable std::array<std::atomic<float>, kMaxInputMeterChannels> inputChannelPeaks {};
+    mutable std::array<std::atomic<bool>, kMaxInputMeterChannels> inputChannelClipped {};
+    void recordInputMeterPeaks(const float* const* inputChannelData, int numInputChannels, int numSamples) noexcept;
 
     mutable te::LevelMeasurer::Client masterLevelClient;
     juce::WeakReference<te::LevelMeasurer> attachedMasterLevels;
