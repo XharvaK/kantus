@@ -118,7 +118,9 @@ void runPhraseBankSelfTests (const CheckFn& check)
                                       phraseJson ("b_hold", "bass", "jazz", "groove", "played", 4, 0.10, 0.5,
                                                   simpleEvents (4), {}, true),
                                       phraseJson ("b_low", "bass", "jazz", "groove", "played", 4, 0.20, 0.5,
-                                                  simpleEvents (4)) });
+                                                  simpleEvents (4))
+                                          .replace ("\"source_bpm\": 120.0, \"swing_ratio\": null",
+                                                    "\"source_bpm\": 96.0, \"swing_ratio\": 0.62") });
 
         const bool parsed = bank.addFromJson (json);
         const auto& list = bank.phrases ("jazz", "bass");
@@ -135,8 +137,13 @@ void runPhraseBankSelfTests (const CheckFn& check)
             if (phrase.id == "b_hold")
                 holdoutGone = false;
 
-        check ("K3a loader reads two bass phrases, skips a holdout and sorts by energy",
-               parsed && list.size() == 2 && sortedByEnergy && holdoutGone);
+        // The bank writes source_bpm and swing_ratio; the defaults (120, none) must not hide a missed key.
+        const bool tempoAndSwingRead = ! list.empty() && list.front().id == "b_low"
+                                       && std::abs (list.front().sourceBpm - 96.0) < 1.0e-9
+                                       && std::abs (list.front().swingRatio - 0.62) < 1.0e-9;
+
+        check ("K3a loader reads two bass phrases, skips a holdout, sorts by energy and reads tempo and swing",
+               parsed && list.size() == 2 && sortedByEnergy && holdoutGone && tempoAndSwingRead);
     }
 
     // 2. parseStyleId splits a played id and rejects anything else.

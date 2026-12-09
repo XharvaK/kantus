@@ -98,12 +98,12 @@ bool parsePhrase (const juce::var& value, const juce::String& fileGenre, const j
     out.tier = stringOf (value, "tier");
     out.source = stringOf (value, "source");
     out.bars = juce::jmax (1, intOf (value, "bars", 4));
-    out.sourceBpm = juce::jmax (1.0, numberOf (value, "sourceBpm", 120.0));
+    out.sourceBpm = juce::jmax (1.0, numberOf (value, "source_bpm", 120.0));
 
-    const auto swing = value.getProperty (juce::Identifier ("swingRatio"), juce::var());
+    const auto swing = value.getProperty (juce::Identifier ("swing_ratio"), juce::var());
     out.swingRatio = (swing.isVoid() || swing.isUndefined() || swing.isString())
                          ? -1.0
-                         : numberOf (value, "swingRatio", -1.0);
+                         : numberOf (value, "swing_ratio", -1.0);
 
     out.energy = juce::jlimit (0.0, 1.0, numberOf (value, "energy", 0.5));
     out.complexity = juce::jlimit (0.0, 1.0, numberOf (value, "complexity", 0.5));
