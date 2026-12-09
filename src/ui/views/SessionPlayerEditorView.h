@@ -119,6 +119,18 @@ public:
     /** True when the main knobs suppress floating value popups (they already render bottom value labels). */
     bool mainKnobsSuppressValuePopupForTest() const;
 
+    /** UX wave: true when the XY pad shows (synth-bass styles) instead of the two sliders. */
+    bool usesPadForTest() const noexcept { return padVisible; }
+    bool usesSlidersForTest() const noexcept { return slidersVisible; }
+    /** UX wave: the LinearHorizontal sliders that replaced the pad, by recipe key. */
+    juce::Slider* getComplexitySliderForTest() noexcept { return complexitySlider.get(); }
+    juce::Slider* getIntensitySliderForTest() noexcept { return intensitySlider.get(); }
+    /** UX wave: the pattern strip's 16 dot states for the bar it shows. */
+    enum class PatternDotState { empty, dim, bright };
+    std::array<PatternDotState, 16> getPatternStripForTest() const;
+    /** UX wave: the bar of the region the strip shows (0 based), or -1 without a region. */
+    int getPatternStripBarForTest() const;
+
 private:
     enum class Kind { slider, integer, toggle, combo };
 
@@ -193,6 +205,15 @@ private:
     juce::String lastStyleGenreFilter { "All Genres" };
     void toggleStyleGalaxy(bool open);
 
+    /** UX wave: the pad stays for the synth-bass styles; every other style gets two sliders. */
+    bool styleUsesPad() const;
+    void syncPadOrSliders(const juce::var& recipe);
+    void pushSliderPair();
+    /** The 16 dot states of one bar of the region: bright at or above the bar's 70th percentile. */
+    std::array<PatternDotState, 16> patternDotsForBar(int bar) const;
+    int patternStripBar() const;
+    void paintPatternStrip(juce::Graphics& g, juce::Rectangle<int> bounds) const;
+
     /** W5b: one engine action from the style menu (chord source and reset). It drops a debounced
         control change that is still waiting, runs the action on the region and refreshes the view. */
     void runRegionAction(const std::function<bool(te::MidiClip&, juce::String&)>& action);
@@ -254,6 +275,15 @@ private:
     juce::Label description;
 
     std::unique_ptr<PadComponent> pad;
+    std::unique_ptr<juce::Slider> complexitySlider;
+    std::unique_ptr<juce::Slider> intensitySlider;
+    juce::Label complexityLabel;
+    juce::Label intensityLabel;
+    juce::Label complexityValueLabel;
+    juce::Label intensityValueLabel;
+    bool padVisible = true;
+    bool slidersVisible = false;
+    juce::Rectangle<int> patternStripBounds;
     std::unique_ptr<StyleGalaxyComponent> galaxyView;
     std::unique_ptr<PreviewComponent> preview;
     std::unique_ptr<PatternsPanel> patternsPanel;

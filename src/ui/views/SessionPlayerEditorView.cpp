@@ -1557,7 +1557,41 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     detailsSection = {};
 
     pad = std::make_unique<PadComponent>(laf, [this](double x, double y) { pushXY(x, y); });
-    addAndMakeVisible(*pad);
+    addChildComponent(*pad);
+
+    // UX wave: the two sliders that replace the pad for every style but the synth basses.
+    // They write exactly the recipe values the pad wrote: complexity and intensity, 0 to 1.
+    auto setupPairSlider = [this](std::unique_ptr<juce::Slider>& slider, juce::Label& label,
+                                  juce::Label& valueLabel, const juce::String& title) {
+        slider = std::make_unique<juce::Slider>(juce::Slider::LinearHorizontal, juce::Slider::NoTextBox);
+        slider->setRange(0.0, 1.0, 0.01);
+        slider->setWantsKeyboardFocus(true);
+        slider->setTitle(title);
+        auto* rawSlider = slider.get();
+        auto* rawValue = &valueLabel;
+        rawSlider->onValueChange = [this, rawSlider, rawValue] {
+            rawValue->setText(juce::String(juce::roundToInt(rawSlider->getValue() * 100.0)) + "%",
+                              juce::dontSendNotification);
+            if (! rawSlider->isMouseButtonDown())
+                pushSliderPair();
+        };
+        rawSlider->onDragEnd = [this] { pushSliderPair(); };
+        addChildComponent(*slider);
+
+        label.setText(title, juce::dontSendNotification);
+        label.setFont(laf.makeFont(norma::core::text::meta));
+        label.setMinimumHorizontalScale(1.0f);
+        addChildComponent(label);
+
+        valueLabel.setText("50%", juce::dontSendNotification);
+        valueLabel.setFont(laf.makeFont(norma::core::text::meta));
+        valueLabel.setJustificationType(juce::Justification::centredRight);
+        valueLabel.setMinimumHorizontalScale(1.0f);
+        addChildComponent(valueLabel);
+    };
+    setupPairSlider(complexitySlider, complexityLabel, complexityValueLabel, "Complexity");
+    setupPairSlider(intensitySlider, intensityLabel, intensityValueLabel, "Intensity");
+
 
     galaxyView = std::make_unique<StyleGalaxyComponent>(laf, styles, [this](const juce::String& chosenId) {
         activeStyleId = chosenId;
@@ -2455,6 +2489,166 @@ bool SessionPlayerEditorView::scrollDrumPreviewForTest (int deltaBars)
     return scrollDrumPreviewByBar (deltaBars);
 }
 
+int SessionPlayerEditorView::patternStripBar() const
+{
+    auto* clip = resolveClip();
+    if (clip == nullptr)
+        return -1;
+
+    const int barCount = drumPreviewBarCount();
+    if (barCount <= 0)
+        return -1;
+
+    // The bar under the playhead when it is inside the region, else the first bar.
+    auto& edit = clip->edit;
+    const double playheadBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+    const double startBeat = edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+    const double endBeat = edit.tempoSequence.toBeats(clip->getPosition().getEnd()).inBeats();
+    const int stepsPerBar = drumPreviewStepsPerBar(*clip);
+
+    if (playheadBeat >= startBeat && playheadBeat < endBeat) {
+        const int bar = static_cast<int>((playheadBeat - startBeat) * 4.0) / juce::jmax(1, stepsPerBar);
+        return juce::jlimit(0, barCount - 1, bar);
+    }
+
+    return 0;
+}
+
+std::array<SessionPlayerEditorView::PatternDotState, 16>
+SessionPlayerEditorView::patternDotsForBar(int bar) const
+{
+    std::array<PatternDotState, 16> dots {};
+    dots.fill(PatternDotState::empty);
+
+    auto* clip = resolveClip();
+    if (clip == nullptr || bar < 0)
+        return dots;
+
+    const int stepsPerBar = juce::jmax(1, drumPreviewStepsPerBar(*clip));
+    const int firstStep = bar * stepsPerBar;
+    const bool drummer = playerType == "drummer" || playerType == "percussion";
+
+    // The loudest note that starts on each sixteenth of the bar, and whether a note starts there.
+    std::array<int, 16> loudest {};
+    std::array<bool, 16> starts {};
+    loudest.fill(0);
+    starts.fill(false);
+
+    const auto drumMap = drummer ? PlayerController::drumMapFor(*clip) : DrumMap::byId("gm");
+
+    auto& notes = clip->getSequence();
+    const double lengthBeats = juce::jmax(1.0, clip->getLengthInBeats().inBeats());
+
+    for (int i = 0; i < notes.getNumNotes(); ++i) {
+        auto* note = notes.getNote(i);
+        if (note == nullptr)
+            continue;
+
+        const double beat = note->getStartBeat().inBeats();
+        if (beat < 0.0 || beat >= lengthBeats - 1.0e-9)
+            continue;
+
+        const int step = juce::roundToInt(beat * 4.0);
+        const int local = step - firstStep;
+        if (local < 0 || local >= stepsPerBar || local >= 16)
+            continue;
+
+        // A drummer's strip shows the kick and the snare only.
+        if (drummer) {
+            const auto piece = drumMap.pieceFor(note->getNoteNumber());
+            if (drumPreviewRowFor(piece) > 1)
+                continue;
+        }
+
+        starts[static_cast<std::size_t>(local)] = true;
+        loudest[static_cast<std::size_t>(local)] =
+            juce::jmax(loudest[static_cast<std::size_t>(local)], static_cast<int>(note->getVelocity()));
+    }
+
+    // The bar's 70th percentile of the velocities on sixteenths where a note starts.
+    std::vector<int> velocities;
+    for (const auto v : loudest)
+        if (v > 0)
+            velocities.push_back(v);
+
+    if (velocities.empty())
+        return dots;
+
+    std::sort(velocities.begin(), velocities.end());
+    const std::size_t index = static_cast<std::size_t>(
+        std::min<double>(static_cast<double>(velocities.size()) - 1.0,
+                         0.7 * static_cast<double>(velocities.size() - 1)));
+    const int percentile = velocities[index];
+
+    for (int s = 0; s < 16; ++s) {
+        const auto i = static_cast<std::size_t>(s);
+        if (! starts[i])
+            dots[i] = PatternDotState::empty;
+        else
+            dots[i] = loudest[i] >= percentile ? PatternDotState::bright : PatternDotState::dim;
+    }
+
+    return dots;
+}
+
+std::array<SessionPlayerEditorView::PatternDotState, 16>
+SessionPlayerEditorView::getPatternStripForTest() const
+{
+    return patternDotsForBar(patternStripBar());
+}
+
+int SessionPlayerEditorView::getPatternStripBarForTest() const
+{
+    return patternStripBar();
+}
+
+void SessionPlayerEditorView::paintPatternStrip(juce::Graphics& g, juce::Rectangle<int> bounds) const
+{
+    if (bounds.isEmpty())
+        return;
+
+    const auto& t = laf.theme();
+    auto inner = bounds.reduced(px(norma::core::space::s8), px(norma::core::space::s6));
+    if (inner.isEmpty())
+        return;
+
+    auto headerRow = inner.removeFromTop(px(norma::core::font::lineHeight::xs));
+    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.drawText("PATTERN", headerRow, juce::Justification::centredLeft, false);
+
+    const int bar = patternStripBar();
+    if (bar >= 0) {
+        const int barCount = juce::jmax(1, drumPreviewBarCount());
+        g.drawText("BAR " + juce::String(bar + 1) + "/" + juce::String(barCount),
+                   headerRow, juce::Justification::centredRight, false);
+    }
+
+    const auto dots = patternDotsForBar(bar);
+    const float dotD = static_cast<float>(px(norma::core::space::s8));
+    const float gap = norma::core::space::s4;
+    const float rowW = 16.0f * dotD + 15.0f * gap;
+    const float x0 = static_cast<float>(inner.getX())
+                     + juce::jmax(0.0f, (static_cast<float>(inner.getWidth()) - rowW) * 0.5f);
+    const float y = static_cast<float>(inner.getCentreY()) - dotD * 0.5f;
+
+    for (int s = 0; s < 16; ++s) {
+        const float x = x0 + static_cast<float>(s) * (dotD + gap);
+        const auto state = dots[static_cast<std::size_t>(s)];
+
+        if (state == PatternDotState::empty) {
+            g.setColour(NormaLookAndFeel::colour(t.line_divider));
+            g.fillEllipse(x, y, dotD, dotD);
+        } else if (state == PatternDotState::dim) {
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.fillEllipse(x, y, dotD, dotD);
+        } else {
+            g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+            g.fillEllipse(x, y, dotD, dotD);
+        }
+    }
+}
+
 void SessionPlayerEditorView::applyParams(const juce::var& params)
 {
     auto* clip = resolveClip();
@@ -2496,6 +2690,47 @@ void SessionPlayerEditorView::pushXY(double complexity, double intensity)
     auto params = makeParams("complexity", juce::var(complexity), true);
     params.getDynamicObject()->setProperty(juce::Identifier("intensity"), intensity);
     requestParams(params);
+}
+
+bool SessionPlayerEditorView::styleUsesPad() const
+{
+    // UX wave: the XY pad is the synth bass control (Pump and Sequenced, and the 808), as Logic
+    // keeps it. Every other style reads better as two plain sliders.
+    const juce::StringArray padStyles { "pump", "sequenced", "synth808" };
+
+    if (padStyles.contains(activeStyleId))
+        return true;
+
+    return activeStyleId.containsIgnoreCase("808");
+}
+
+void SessionPlayerEditorView::pushSliderPair()
+{
+    if (complexitySlider == nullptr || intensitySlider == nullptr)
+        return;
+
+    pushXY(complexitySlider->getValue(), intensitySlider->getValue());
+}
+
+void SessionPlayerEditorView::syncPadOrSliders(const juce::var& recipe)
+{
+    const double complexity = propertyOf(recipe, "complexity").isVoid()
+                                  ? 0.5
+                                  : static_cast<double>(propertyOf(recipe, "complexity"));
+    const double intensity = propertyOf(recipe, "intensity").isVoid()
+                                 ? 0.5
+                                 : static_cast<double>(propertyOf(recipe, "intensity"));
+
+    padVisible = styleUsesPad();
+    slidersVisible = ! padVisible;
+
+    if (pad != nullptr)
+        pad->setValues(complexity, intensity);
+
+    if (complexitySlider != nullptr)
+        complexitySlider->setValue(juce::jlimit(0.0, 1.0, complexity), juce::dontSendNotification);
+    if (intensitySlider != nullptr)
+        intensitySlider->setValue(juce::jlimit(0.0, 1.0, intensity), juce::dontSendNotification);
 }
 
 void SessionPlayerEditorView::pushSeed()
@@ -2865,6 +3100,10 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
     topFollowBox.setEnabled(enabled);
     if (pad != nullptr)
         pad->setEnabled(enabled);
+    if (complexitySlider != nullptr)
+        complexitySlider->setEnabled(enabled);
+    if (intensitySlider != nullptr)
+        intensitySlider->setEnabled(enabled);
     if (galaxyView != nullptr)
         galaxyView->setEnabled(enabled);
     galaxyToggle.setEnabled(enabled);
@@ -3049,7 +3288,14 @@ void SessionPlayerEditorView::updateComponentVisibility()
     const bool isDetails = (activeTab == 1);
 
     if (pad != nullptr)
-        pad->setVisible(isMain && ! galaxyOpen);
+        pad->setVisible(isMain && ! galaxyOpen && padVisible);
+    const bool showSliders = isMain && ! galaxyOpen && slidersVisible;
+    if (complexitySlider != nullptr) complexitySlider->setVisible(showSliders);
+    if (intensitySlider != nullptr) intensitySlider->setVisible(showSliders);
+    complexityLabel.setVisible(showSliders);
+    intensityLabel.setVisible(showSliders);
+    complexityValueLabel.setVisible(showSliders);
+    intensityValueLabel.setVisible(showSliders);
     if (galaxyView != nullptr)
         galaxyView->setVisible(isMain && galaxyOpen);
     facetFilterBox.setVisible(isMain && galaxyOpen);
@@ -3211,6 +3457,15 @@ void SessionPlayerEditorView::refreshFromClip()
     const double intensity = static_cast<double>(propertyOf(recipe, "intensity"));
     if (pad != nullptr)
         pad->setValues(complexity, intensity);
+
+    const bool wasPad = padVisible;
+    syncPadOrSliders(recipe);
+    // A style change moved the pair between the pad and the sliders: lay out again. Not while the
+    // constructor runs (it calls this before the galaxy and preview exist, and lays out at its end).
+    if (wasPad != padVisible && galaxyView != nullptr && preview != nullptr) {
+        updateComponentVisibility();
+        resized();
+    }
 
     for (auto& control : controls) {
         const auto value = propertyOf(recipe, control->key);
@@ -3395,6 +3650,18 @@ void SessionPlayerEditorView::applyThemeColours()
 
     stylePillButton(galaxyToggle, laf, galaxyOpen);
 
+    for (auto* label : { &complexityLabel, &intensityLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+    for (auto* label : { &complexityValueLabel, &intensityValueLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
+    for (auto* slider : { complexitySlider.get(), intensitySlider.get() }) {
+        if (slider == nullptr)
+            continue;
+        slider->setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(t.accent_fill));
+        slider->setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(t.surface_sunken));
+        slider->setColour(juce::Slider::thumbColourId, NormaLookAndFeel::colour(t.solid_fill));
+    }
+
     for (auto* btn : { &newSeed, &convert, &editChordsBtn, &patternsButton,
                        &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton }) {
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
@@ -3515,107 +3782,20 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
                                norma::core::radius::sm, norma::core::border::width);
     };
 
+    // UX wave: under the Complexity and Intensity sliders, the pattern strip of one bar. A drummer's
+    // strip stands in the groove preview's place below instead.
+    if (playerType != "drummer" && slidersVisible && activeTab == 0 && ! galaxyOpen
+        && ! patternStripBounds.isEmpty()) {
+        paintSunken(patternStripBounds);
+        paintPatternStrip(g, patternStripBounds);
+    }
+
     if (playerType == "drummer" && !drumStepsBounds.isEmpty()) {
         paintSunken(drumStepsBounds);
-        auto inner = drumStepsBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s6));
 
-        constexpr int rowCount = 6;
-        const std::array<const char*, rowCount> rowNames { "Kick", "Snare", "Hats", "Toms", "Cymb", "Perc" };
-        const std::array<std::uint32_t, rowCount> rowColours {
-            t.accent_fill, d.monitor, d.track_midi, d.track_player, d.track_bus, d.track_stack
-        };
-
-        auto* clip = resolveClip();
-        std::vector<DrumPreviewCell> cells;
-        int stepsPerBar = 16;
-        int totalSteps = 0;
-
-        if (clip != nullptr) {
-            stepsPerBar = drumPreviewStepsPerBar (*clip);
-            totalSteps = drumPreviewTotalSteps (*clip);
-            cells = buildDrumPreview (*clip);
-        }
-
-        const int barCount = totalSteps > 0 ? (totalSteps + stepsPerBar - 1) / stepsPerBar : 0;
-        drumPreviewFirstBar = std::clamp (drumPreviewFirstBar, 0, std::max (0, barCount - 1));
-        const int firstStep = drumPreviewFirstBar * stepsPerBar;
-
-        auto headerRow = inner.removeFromTop(px(norma::core::font::lineHeight::xs));
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText("GROOVE PREVIEW", headerRow, juce::Justification::centredLeft);
-
-        if (barCount > 1) {
-            g.drawText("BAR " + juce::String(drumPreviewFirstBar + 1) + "/" + juce::String(barCount),
-                       headerRow, juce::Justification::centredRight);
-            inner.removeFromBottom(px(norma::core::space::s4));
-        }
-
-        auto scrollbar = barCount > 1 ? inner.removeFromBottom(px(norma::core::space::s2))
-                                      : juce::Rectangle<int>();
-        if (barCount > 1)
-            inner.removeFromBottom(px(norma::core::space::s2));
-
-        auto labelCol = inner.removeFromLeft(px(norma::core::space::s48 * 1.25f));
-        inner.removeFromLeft(px(norma::core::space::s4));
-
-        const int rowH = std::max(2, inner.getHeight() / rowCount);
-        const int colW = std::max(2, inner.getWidth() / juce::jmax(1, stepsPerBar));
-        const int inset = px(norma::core::border::width);
-        const int cellGap = px(norma::core::space::s2);
-        const int cellH = std::max(cellGap, rowH - cellGap);
-
-        for (int row = 0; row < rowCount; ++row) {
-            const int y = inner.getY() + row * rowH;
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
-            g.drawText(rowNames[static_cast<std::size_t>(row)], labelCol.getX(), y,
-                       labelCol.getWidth(), rowH, juce::Justification::centredRight, false);
-
-            for (int s = 0; s < stepsPerBar; ++s) {
-                const int step = firstStep + s;
-                int velocity = 0;
-
-                for (const auto& cell : cells)
-                    if (cell.step == step && drumPreviewRowFor(cell.piece) == row)
-                        velocity = std::max(velocity, cell.velocity);
-
-                const int x = inner.getX() + s * colW + inset;
-                const int w = std::max(cellGap, colW - cellGap);
-                const float yf = static_cast<float>(y + inset);
-                const float wf = static_cast<float>(w);
-                const float hf = static_cast<float>(cellH);
-
-                if (velocity <= 0) {
-                    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-                    g.fillRoundedRectangle(static_cast<float>(x), yf, wf, hf, norma::core::radius::xs * 0.5f);
-                } else {
-                    // A-09: the shade follows the loudest note on the step, so velocity
-                    // reads across the grid without a legend.
-                    const float shade = 0.30f + 0.70f * (static_cast<float>(velocity) / 127.0f);
-                    g.setColour(NormaLookAndFeel::colour(rowColours[static_cast<std::size_t>(row)])
-                                    .withMultipliedAlpha(shade));
-                    g.fillRoundedRectangle(static_cast<float>(x), yf, wf, hf, norma::core::radius::xs * 0.5f);
-                }
-            }
-        }
-
-        if (barCount > 1 && !scrollbar.isEmpty()) {
-            const float trackH = static_cast<float>(scrollbar.getHeight());
-            const float thumbW = std::max(static_cast<float>(px(norma::core::space::s12)),
-                                          static_cast<float>(scrollbar.getWidth())
-                                              / static_cast<float>(barCount));
-            const float travel = static_cast<float>(scrollbar.getWidth()) - thumbW;
-            const float thumbX = static_cast<float>(scrollbar.getX())
-                                 + travel * static_cast<float>(drumPreviewFirstBar)
-                                       / static_cast<float>(std::max(1, barCount - 1));
-
-            g.setColour(NormaLookAndFeel::colour(t.line_divider));
-            g.fillRoundedRectangle(scrollbar.toFloat(), trackH * 0.5f);
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.fillRoundedRectangle(thumbX, static_cast<float>(scrollbar.getY()), thumbW, trackH,
-                                   trackH * 0.5f);
-        }
+        // UX wave: the read-only groove preview is replaced by the pattern strip, which shows
+        // kick and snare as 16 dots. The kit pads above it stay.
+        paintPatternStrip(g, drumStepsBounds);
     } else if (playerType != "drummer" && !keysVisualBounds.isEmpty()) {
         paintSunken(keysVisualBounds);
 
@@ -3868,14 +4048,51 @@ void SessionPlayerEditorView::resized()
     }
     const int padSide = std::max(0, std::min(leftPane.getWidth(), leftPane.getHeight()));
     const auto padArea = juce::Rectangle<int>(leftPane.getX(), leftPane.getY(), padSide, padSide);
-    pad->setBounds(padArea);
+
+    // UX wave: the sliders and the pattern strip stand where the pad stood. The pad keeps its
+    // square for the synth basses.
+    const int labelH = px(norma::core::font::lineHeight::xs);
+    auto sliderArea = leftPane;
+    patternStripBounds = {};
+
+    if (padVisible) {
+        if (pad != nullptr)
+            pad->setBounds(padArea);
+        if (complexitySlider != nullptr) complexitySlider->setBounds({});
+        if (intensitySlider != nullptr) intensitySlider->setBounds({});
+        complexityLabel.setBounds({});
+        intensityLabel.setBounds({});
+        complexityValueLabel.setBounds({});
+        intensityValueLabel.setBounds({});
+    } else {
+        if (pad != nullptr)
+            pad->setBounds({});
+
+        auto pair = [&](std::unique_ptr<juce::Slider>& slider, juce::Label& label,
+                        juce::Label& valueLabel) {
+            if (slider == nullptr)
+                return;
+            auto row = sliderArea.removeFromTop(labelH);
+            label.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.15f)));
+            valueLabel.setBounds(row.removeFromRight(px(norma::core::space::s48 * 0.55f)));
+            row.removeFromLeft(px(norma::core::space::s4));
+            slider->setBounds(row);
+            sliderArea.removeFromTop(gap6);
+        };
+        pair(complexitySlider, complexityLabel, complexityValueLabel);
+        pair(intensitySlider, intensityLabel, intensityValueLabel);
+        sliderArea.removeFromTop(gap6);
+
+        if (playerType != "drummer" && sliderArea.getHeight() >= labelH * 2)
+            patternStripBounds = sliderArea.removeFromTop(std::min(sliderArea.getHeight(), labelH * 3));
+    }
+
     auto galaxyArea = leftPane;
     facetFilterBox.setBounds(galaxyArea.removeFromTop(ctrlSm));
     galaxyArea.removeFromTop(gap6);
     if (galaxyView != nullptr)
         galaxyView->setBounds(galaxyArea);
 
-    const int labelH = px(norma::core::font::lineHeight::xs);
     auto layoutFourKnobs = [&](juce::Rectangle<int> strip) {
         const int cellW = std::max(1, (strip.getWidth() - gap6 * 3) / 4);
         for (int i = 0; i < 4; ++i) {

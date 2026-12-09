@@ -560,6 +560,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/AudioToMidiNotesSelfTests.cpp
     src/tests/PhraseBankSelfTests.h
     src/tests/PhraseBankSelfTests.cpp
+    src/tests/UxWaveSelfTests.h
+    src/tests/UxWaveSelfTests.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h
@@ -936,4 +938,10 @@ if(KANTUS_BUILD_TESTS)
     )
     target_compile_definitions(KantusTests PRIVATE KANTUS_BUILD_TESTS=1 KANTUS_DSP_OP_COUNTERS=1)
     _kantus_configure_app_target(KantusTests)
+    # Suites keep whole editor views as locals: the Session Player editor suite's frame is about
+    # 1 MB, the Windows default reserve. 16 MB of reserve (address space, not memory) keeps
+    # it clear of the main thread's limit.
+    if(MSVC)
+        target_link_options(KantusTests PRIVATE /STACK:16777216)
+    endif()
 endif()
