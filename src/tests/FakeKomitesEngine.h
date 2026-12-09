@@ -40,6 +40,11 @@ public:
     juce::Array<juce::var> controlsApplied (int voice) const;
     bool sawQuit() const;
 
+    /** Test seam: true when it stopped through crashAfterFrames instead of "quit". */
+    bool crashedForTesting() const;
+    /** Test seam: "set" lines received from the pipe and queued, applied or not. */
+    int controlsReceivedForTesting (int voice) const;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;

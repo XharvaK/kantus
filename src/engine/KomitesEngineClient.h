@@ -51,6 +51,8 @@ public:
         virtual bool isRunning() const = 0;
         /** Hard stop. */
         virtual void terminate() = 0;
+        /** Test seam: the OS process id of the child, 0 when there is none. */
+        virtual unsigned long processIdForTesting() const { return 0; }
     };
 
     /** The real launcher: CreateProcessW with CREATE_NO_WINDOW | CREATE_SUSPENDED, assigned to a
@@ -120,6 +122,9 @@ public:
 
     /** The mapped block, for tests. Null before start/openChannelsOnly. */
     SharedBlock* getSharedBlockForTesting() noexcept;
+
+    /** Test seam: the last JSON line received with this op, or void when none arrived yet. */
+    juce::var lastMessageForTesting (const juce::String& op) const;
 
 private:
     struct Impl;
