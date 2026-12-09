@@ -1069,6 +1069,16 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
 
         const bool hasTrack = edit != nullptr && static_cast<int>(laneIndex) < tracks.size();
 
+        if (hasTrack) {
+            juce::StringArray sources;
+            for (auto* clip : tracks.getUnchecked(static_cast<int>(laneIndex))->getClips())
+                if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                    if (PlayerController::isPlayerRegion(*midi))
+                        sources.addIfNotAlreadyThere(
+                            PlayerController::getRecipe(*midi).getProperty("lastSource", "rules").toString());
+            result.source = sources.joinIntoString("+");
+        }
+
         for (const auto& part : lane.spans) {
             for (int bar = part.fromBar; bar <= part.toBar; ++bar) {
                 ++result.barsChecked;
@@ -1251,7 +1261,9 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         for (const auto& lane : coverage(edit.get(), song)) {
             const bool ok = lane.firstEmptyBar == 0;
             const juce::String laid = lane.layOutBars > 0 ? " (" + juce::String(lane.layOutBars) + " bars laid out by the band)" : juce::String();
-            say("  " + lane.label + (ok ? ": every bar sounds" : ": first empty bar " + juce::String(lane.firstEmptyBar)) + laid);
+            // A played style that fell back to the rules says so here, where a missing bank would show.
+            const juce::String from = lane.source.isNotEmpty() ? ", from " + lane.source : juce::String();
+            say("  " + lane.label + (ok ? ": every bar sounds" : ": first empty bar " + juce::String(lane.firstEmptyBar)) + laid + from);
             if (! ok)
                 ++failures;
         }

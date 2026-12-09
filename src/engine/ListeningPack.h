@@ -77,6 +77,7 @@ public:
         int firstEmptyBar = 0;           // first bar with no sounding note and no band layout, 0 when none
         int barsChecked = 0;
         int layOutBars = 0;              // silent bars the band lays out on purpose (intro bar 1, breakdowns)
+        juce::String source;             // what generated the lane's regions ("phrase-bank", "bass", ...)
     };
 
     static const std::vector<Song>& songs();

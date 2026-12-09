@@ -179,7 +179,18 @@ juce::File PhraseBank::defaultRoot()
         overrideRoot.isNotEmpty())
         return juce::File (overrideRoot);
 
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+    // The shell's Documents folder can be redirected (to OneDrive, say) while the bank tools write
+    // under the home folder's Documents, as the content library allows (PatchLibrary).
+    const auto documents = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                               .getChildFile ("Kantus")
+                               .getChildFile ("Phrasebank")
+                               .getChildFile ("bank");
+
+    if (documents.isDirectory())
+        return documents;
+
+    return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+        .getChildFile ("Documents")
         .getChildFile ("Kantus")
         .getChildFile ("Phrasebank")
         .getChildFile ("bank");

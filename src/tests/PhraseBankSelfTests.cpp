@@ -646,6 +646,67 @@ void runPhraseBankSelfTests (const CheckFn& check)
         check ("K3a a played style with no bank falls back to the existing generator",
                hadClip && noBankEntry && fellBack);
     }
+
+    // 12. A played style survives insertion for every pitched role. The generators' normalisers know
+    //     only their own styles, and once turned a played id into their default, so the bank never
+    //     played. Where the bank is installed, the region must also be generated from it.
+    {
+        te::Engine engine (juce::String ("KantusPhraseBankPlayedStyleSelfTest"), nullptr,
+                           std::make_unique<PhraseBankHeadlessBehaviour>());
+
+        const auto edit = te::Edit::createSingleTrackEdit (engine);
+        edit->getUndoManager().clearUndoHistory();
+        edit->ensureNumberOfAudioTracks (3);
+
+        const auto tracks = te::getAudioTracks (*edit);
+        const juce::StringArray roles { "bass", "keys", "guitar" };
+        bool stylesKept = tracks.size() >= roles.size();
+        bool playedWhereInstalled = true;
+        juce::String detail;
+
+        for (int i = 0; i < roles.size() && i < tracks.size(); ++i)
+        {
+            const auto style = PhraseBank::styleId (roles[i], "pop");
+            auto params = juce::var (new juce::DynamicObject());
+            params.getDynamicObject()->setProperty ("style", style);
+            params.getDynamicObject()->setProperty ("seed", 7 + i);
+
+            PlayerController::InsertOptions options;
+            options.type = roles[i];
+            options.bars = 4;
+            options.params = params;
+
+            juce::String error;
+            auto* clip = PlayerController::insertRegion (*tracks.getUnchecked (i), options, &error);
+
+            if (clip == nullptr)
+            {
+                stylesKept = false;
+                detail << roles[i] << ": " << error << "; ";
+                continue;
+            }
+
+            const auto recipe = PlayerController::getRecipe (*clip);
+            const auto kept = recipe.getProperty ("style", juce::var()).toString();
+
+            if (kept != style)
+            {
+                stylesKept = false;
+                detail << roles[i] << " style became " << kept << "; ";
+            }
+
+            if (PhraseBank::shared().has ("pop", roles[i])
+                && recipe.getProperty ("lastSource", juce::var()).toString() != "phrase-bank")
+            {
+                playedWhereInstalled = false;
+                detail << roles[i] << " source " << recipe.getProperty ("lastSource", juce::var()).toString() << "; ";
+            }
+        }
+
+        check ("K3a a played style survives insertion and plays from the bank where it is installed"
+                   + (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()),
+               stylesKept && playedWhereInstalled);
+    }
 }
 
 } // namespace kantus::tests

@@ -503,6 +503,15 @@ juce::var normaliseRecipe(const juce::String& type, const juce::var& recipe)
         for (const auto& p : o->getProperties())
             result.getDynamicObject()->setProperty(p.name, p.value);
 
+    // K3a: the generators' own normalisers know only their built-in styles and turn anything else
+    // into their default, which would turn a played (phrase bank) style back into a rule style.
+    {
+        const auto given = getKey(recipe, "style").toString();
+        juce::String playedPart, playedGenre;
+        if (PhraseBank::parseStyleId(given, playedPart, playedGenre))
+            setKey(result, "style", given);
+    }
+
     setKey(result, "bars", juce::jlimit(1, kMaxPlayerBars,
                                         static_cast<int>(std::lround(number(getKey(result, "bars"), 4.0)))));
     setKey(result, "lengthBeats", juce::jlimit(0.0, 1024.0, number(getKey(result, "lengthBeats"), 0.0)));
