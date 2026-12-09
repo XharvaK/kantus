@@ -1236,7 +1236,10 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
 
         juce::String error;
         std::vector<PlayerPatchResult> lanePatches;
-        auto edit = buildSong(engine, song, &error, true, &lanePatches);
+        // KANTUS_PACK_MIDI_ONLY=1 writes the MIDI and plan only, with no instrument loaded and no WAV:
+        // the same notes in seconds, for tuning against the MIDI measures of the audit.
+        const bool midiOnly = juce::SystemStats::getEnvironmentVariable("KANTUS_PACK_MIDI_ONLY", {}).isNotEmpty();
+        auto edit = buildSong(engine, song, &error, ! midiOnly, &lanePatches);
         if (edit == nullptr) {
             say("  build failed: " + error);
             ++failures;
@@ -1278,31 +1281,35 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         }
 
         const auto wav = outDir.getChildFile(base + ".wav");
-        const double started = juce::Time::getMillisecondCounterHiRes();
-        ListeningRenderThread worker(*edit, wav);
-        worker.startThread(juce::Thread::Priority::normal);
-
         auto* messageManager = juce::MessageManager::getInstance();
-        const double deadline = started + kRenderLimitMs;
-        while (! worker.finished.load(std::memory_order_acquire) && juce::Time::getMillisecondCounterHiRes() < deadline)
-            messageManager->runDispatchLoopUntil(20);
+        bool wavOk = false;
 
-        if (! worker.finished.load(std::memory_order_acquire))
-            worker.signalThreadShouldExit();
+        if (! midiOnly) {
+            const double started = juce::Time::getMillisecondCounterHiRes();
+            ListeningRenderThread worker(*edit, wav);
+            worker.startThread(juce::Thread::Priority::normal);
 
-        worker.waitForThreadToExit(-1);
-        MessageThreadRenderStatus::releaseOrphans();
+            const double deadline = started + kRenderLimitMs;
+            while (! worker.finished.load(std::memory_order_acquire) && juce::Time::getMillisecondCounterHiRes() < deadline)
+                messageManager->runDispatchLoopUntil(20);
 
-        const double wallSeconds = (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0;
-        const bool wavOk = worker.outcome.success && wav.existsAsFile();
-        const double seconds = wavOk ? wavSeconds(wav) : -1.0;
+            if (! worker.finished.load(std::memory_order_acquire))
+                worker.signalThreadShouldExit();
 
-        if (! wavOk) {
-            say("  WAV render failed: " + (worker.outcome.error.isNotEmpty() ? worker.outcome.error : juce::String("timed out")));
-            ++failures;
-        } else {
-            say("  wrote " + wav.getFileName() + " (" + juce::String(wav.getSize()) + " bytes, "
-                + juce::String(seconds, 1) + " s of audio, rendered in " + juce::String(wallSeconds, 1) + " s)");
+            worker.waitForThreadToExit(-1);
+            MessageThreadRenderStatus::releaseOrphans();
+
+            const double wallSeconds = (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0;
+            wavOk = worker.outcome.success && wav.existsAsFile();
+            const double seconds = wavOk ? wavSeconds(wav) : -1.0;
+
+            if (! wavOk) {
+                say("  WAV render failed: " + (worker.outcome.error.isNotEmpty() ? worker.outcome.error : juce::String("timed out")));
+                ++failures;
+            } else {
+                say("  wrote " + wav.getFileName() + " (" + juce::String(wav.getSize()) + " bytes, "
+                    + juce::String(seconds, 1) + " s of audio, rendered in " + juce::String(wallSeconds, 1) + " s)");
+            }
         }
 
         if (midiOk)

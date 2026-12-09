@@ -50,8 +50,10 @@ public:
         int bars = 0;
     };
 
+    /** partners, for a drummer, are the genre's bass phrases: in the genres where the bass locks to
+        the kick, a section groove is chosen with a kick pattern those basses can lock to. */
     static std::vector<Placed> plan (const std::vector<Phrase>& pool, const PhraseRequest&,
-                                     const BandContext&);
+                                     const BandContext&, const std::vector<Phrase>* partners = nullptr);
 };
 
 } // namespace kantus

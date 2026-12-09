@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <numeric>
 #include <set>
 #include <utility>
 
@@ -15,6 +16,7 @@ using players::normal;
 using players::unit;
 
 constexpr double kGridEpsilon = 1.0e-6;
+
 constexpr double kMaxFeelCorrectionBeats = 0.12;
 
 double barLengthOf (const BandContext& context)
@@ -89,6 +91,112 @@ double baseScore (const Phrase& phrase, const PhraseRequest& request, const Band
 }
 
 /** Bass only: the more the phrase locks to the followed kicks, the lower its cost. */
+/** How steady a drum groove is: the mean Jaccard of its consecutive bars' (piece, 1/16) sets, the
+    audit's groove similarity measured on the phrase itself. A loop scores 1, a fill-like take near 0. */
+double grooveSteadiness (const Phrase& phrase)
+{
+    const int bars = juce::jmax (1, phrase.bars);
+    std::vector<std::set<std::pair<int, int>>> sets (static_cast<std::size_t> (bars));
+
+    for (const auto& event : phrase.events)
+    {
+        const int bar = static_cast<int> (std::floor (event.gridBeat / 4.0 + kGridEpsilon));
+
+        if (bar >= 0 && bar < bars)
+            sets[static_cast<std::size_t> (bar)].insert (
+                { event.midi, static_cast<int> (std::lround (event.gridBeat * 4.0)) % 16 });
+    }
+
+    double sum = 0.0;
+    int pairs = 0;
+
+    for (std::size_t i = 1; i < sets.size(); ++i)
+    {
+        std::size_t shared = 0;
+
+        for (const auto& item : sets[i])
+            shared += sets[i - 1].count (item);
+
+        const auto joined = sets[i].size() + sets[i - 1].size() - shared;
+
+        if (joined > 0)
+        {
+            sum += static_cast<double> (shared) / static_cast<double> (joined);
+            ++pairs;
+        }
+    }
+
+    return pairs > 0 ? sum / pairs : 1.0;
+}
+
+/** A drummer keeps a groove a listener can hold on to, but not a loop (report 58 Q12, report 60
+    section 4.9: 0.45 to 0.78). A section groove is chosen from the steady takes, with some margin. */
+double steadinessCost (const Phrase& phrase, const PhraseRequest& request)
+{
+    if (request.role != "drums")
+        return 0.0;
+
+    const double steadiness = grooveSteadiness (phrase);
+    return 4.0 * (juce::jmax (0.0, 0.50 - steadiness) + juce::jmax (0.0, steadiness - 0.75));
+}
+
+/** Pop, rock and funk basses lock to the kick: most of their notes land with one (K3a gate, report 60). */
+bool genreLocksToKick (const juce::String& genre)
+{
+    return genre == "pop" || genre == "rock" || genre == "funk_soul";
+}
+
+bool locksToKick (const PhraseRequest& request)
+{
+    return request.role == "bass" && genreLocksToKick (request.genre);
+}
+
+/** How well a genre's basses can lock to a drum groove: the groove's regular kicks (a 1/16 of the bar
+    with a kick in at least half its bars), and for each bass phrase the share of its onsets on them;
+    the mean of the three best. */
+double bassFitForKicks (const Phrase& drums, const std::vector<Phrase>& basses)
+{
+    const int bars = juce::jmax (1, drums.bars);
+    std::map<int, int> kickBars;
+
+    for (const auto& event : drums.events)
+        if (event.midi == 35 || event.midi == 36)
+            ++kickBars[static_cast<int> (std::lround (event.gridBeat * 4.0)) % 16];
+
+    std::set<int> regular;
+
+    for (const auto& [slot, count] : kickBars)
+        if (count * 2 >= bars)
+            regular.insert (slot);
+
+    if (regular.empty())
+        return 0.0;
+
+    std::vector<double> shares;
+
+    for (const auto& bass : basses)
+    {
+        if (! bass.isGroove() || bass.events.empty())
+            continue;
+
+        int onKick = 0;
+
+        for (const auto& event : bass.events)
+            if (regular.count (static_cast<int> (std::lround (event.gridBeat * 4.0)) % 16) > 0)
+                ++onKick;
+
+        shares.push_back (static_cast<double> (onKick) / static_cast<double> (bass.events.size()));
+    }
+
+    if (shares.empty())
+        return 0.0;
+
+    std::sort (shares.begin(), shares.end(), std::greater<double>());
+    const auto top = juce::jmin<std::size_t> (3, shares.size());
+    return std::accumulate (shares.begin(), shares.begin() + static_cast<std::ptrdiff_t> (top), 0.0)
+           / static_cast<double> (top);
+}
+
 double kickLockBonus (const Phrase& phrase, const PhraseRequest& request, const BandContext& context,
                       double unitStartBeat, int unitBars)
 {
@@ -106,7 +214,22 @@ double kickLockBonus (const Phrase& phrase, const PhraseRequest& request, const 
     if (kicks.empty())
         return 0.0;
 
-    return -0.6 * jaccardOf (onsetSlots (phrase, span), kicks);
+    const auto slots = onsetSlots (phrase, span);
+
+    if (locksToKick (request) && ! slots.empty())
+    {
+        // The share of the bass's onsets that land on a kick, the measure the gate reads. Its weight
+        // outranks an energy mismatch, so a sparser line on the kicks wins over a busy one beside them.
+        int onKick = 0;
+
+        for (const int slot : slots)
+            if (kicks.count (slot) > 0)
+                ++onKick;
+
+        return -4.0 * static_cast<double> (onKick) / static_cast<double> (slots.size());
+    }
+
+    return -0.6 * jaccardOf (slots, kicks);
 }
 
 const Phrase* pickAmongBest (std::vector<std::pair<double, const Phrase*>> scored, int count,
@@ -188,6 +311,8 @@ int fitToRange (int pitch, int low, int high)
     return juce::jlimit (low, high, pitch);
 }
 
+/** Every combination of one pitch per voice, in order, up to cap. Two voices may share a pitch: the
+    keys drop the second when they write (a unison is one key), which leaves the beam free to thin. */
 std::vector<std::vector<int>> cartesian (const std::vector<std::vector<int>>& options, std::size_t cap)
 {
     std::vector<std::vector<int>> result;
@@ -236,12 +361,12 @@ struct SourcedNote
 double offsetMsForEvent (const SourcedNote& note, const PhraseRequest& request,
                          const BandContext& context)
 {
-    // Rule 5: Lucerne timing offsets are never changed.
-    if (note.phrase->tier.equalsIgnoreCase ("timing"))
-        return note.event->offsetMs;
+    // Rule 3a: a bass note that lands with a kick (within a 1/32) plays with it, at the kick's offset.
+    // It comes before rule 5: a bass player locks to the kick where the two meet, whatever the
+    // timing of the take, and the take's own timing stays on every other note.
+    const bool followsDrums = request.role == "bass" && ! context.followRhythm.empty();
 
-    // Rule 3: the bass rides the followed drummer.
-    if (request.role == "bass" && ! context.followRhythm.empty())
+    if (followsDrums)
     {
         const RhythmOnset* nearestKick = nullptr;
         double kickDistance = 0.0;
@@ -262,6 +387,15 @@ double offsetMsForEvent (const SourcedNote& note, const PhraseRequest& request,
 
         if (nearestKick != nullptr)
             return nearestKick->offsetMs;
+    }
+
+    // Rule 5: Lucerne timing offsets are otherwise never changed.
+    if (note.phrase->tier.equalsIgnoreCase ("timing"))
+        return note.event->offsetMs;
+
+    // Rule 3b: away from the kicks, the bass rides the followed drummer's pocket.
+    if (followsDrums)
+    {
 
         const RhythmOnset* before = nullptr;
         const RhythmOnset* after = nullptr;
@@ -589,7 +723,11 @@ double keysMotionCost (const std::vector<int>& previousIn, const std::vector<int
 
     double cost = 0.0;
 
+    // Voices pair from the top down: a left-hand stab after a full chord moves the top voices, and the
+    // ear follows the top. Keep only the top `count` of each chord for every term below.
     const auto count = juce::jmin (previous.size(), current.size());
+    previous.erase (previous.begin(), previous.end() - static_cast<std::ptrdiff_t> (count));
+    current.erase (current.begin(), current.end() - static_cast<std::ptrdiff_t> (count));
 
     for (std::size_t i = 0; i < count; ++i)
         cost += std::abs (current[i] - previous[i]);
@@ -651,30 +789,149 @@ bool handsWithinTwelve (const std::vector<int>& pitches, const std::vector<bool>
     return true;
 }
 
+/** The chord tone nearest a source pitch at or above a floor: where a note could not be voiced, it
+    still sounds inside the chord and above the bass, never at its raw source pitch. */
+int nearestChordTone (int source, const ChordSpan& chord, int floor)
+{
+    std::vector<int> chordPcs;
+
+    for (const int interval : chord.intervals)
+        chordPcs.push_back (wrapPc (chord.rootPc + interval));
+
+    if (chordPcs.empty())
+        chordPcs.push_back (wrapPc (chord.rootPc));
+
+    const int from = juce::jmax (floor, source - 6);
+    int best = juce::jmax (source, floor);
+    int bestDistance = 1000;
+
+    for (int pitch = from; pitch <= from + 18; ++pitch)
+    {
+        if (std::find (chordPcs.begin(), chordPcs.end(), wrapPc (pitch)) == chordPcs.end())
+            continue;
+
+        if (std::abs (pitch - source) < bestDistance)
+        {
+            bestDistance = std::abs (pitch - source);
+            best = pitch;
+        }
+    }
+
+    return best;
+}
+
+/** Marks a note that a voicing leaves out (a big two-handed group thinned for the band). */
+constexpr int kDroppedPitch = -2;
+
 void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>& pitches,
                          const BandContext& context)
 {
     pitches.assign (notes.size(), -1);
 
-    const auto ordered = groupsByUnit (notes, context, true);
+    // Groups that start together (the hands, or a chord split across source groups) sound as one
+    // chord, so they are voiced as one: one hand rule, one voice limit, one motion to the next chord.
+    std::vector<NoteGroup> ordered;
+
+    for (auto& group : groupsByUnit (notes, context, true))
+    {
+        if (! ordered.empty() && group.onset - ordered.back().onset <= 0.06)
+            ordered.back().noteIndices.insert (ordered.back().noteIndices.end(),
+                                               group.noteIndices.begin(), group.noteIndices.end());
+        else
+            ordered.push_back (std::move (group));
+    }
 
     struct BeamState
     {
         double cost = 0.0;
         std::vector<int> pitches;
+        std::vector<int> lastStack;     // the last voicing of two or more notes
         std::vector<std::vector<int>> history;
     };
 
     std::vector<BeamState> beam;
     constexpr std::size_t beamWidth = 16;
+    constexpr std::size_t maxVoices = 5;
 
-    for (const auto& group : ordered)
+    // With a bass in the band, the keys stay above its register (it tops out at E3).
+    const int keysFloor = context.bandHasBass ? 53 : 0;
+
+    // Every group adds exactly one history entry, so history[g] always belongs to ordered[g]. A group
+    // with no voicing adds an empty one, and its notes fall back to the nearest chord tone below.
+    const auto skipGroup = [&beam] {
+        if (beam.empty())
+            beam.emplace_back();
+
+        for (auto& state : beam)
+            state.history.emplace_back();
+    };
+
+    std::vector<std::vector<std::size_t>> voiced (ordered.size());
+
+    // The right hand's middle register: the median right-hand source pitch (of every note, when the
+    // phrase marks no right hand). The left hand comps just under it.
+    int rightHandCentre = 67;
     {
-        const auto& chord = *group.chord;
-        const auto count = group.noteIndices.size();
+        std::vector<int> right, all;
 
-        if (count == 0 || count > 6)
+        for (const auto& note : notes)
+        {
+            all.push_back (note.event->midi);
+            if (! note.event->leftHand)
+                right.push_back (note.event->midi);
+        }
+
+        auto& source = right.empty() ? all : right;
+
+        if (! source.empty())
+        {
+            std::nth_element (source.begin(), source.begin() + static_cast<std::ptrdiff_t> (source.size() / 2), source.end());
+            rightHandCentre = juce::jlimit (60, 79, source[source.size() / 2]);
+        }
+    }
+
+    for (std::size_t g = 0; g < ordered.size(); ++g)
+    {
+        const auto& group = ordered[g];
+        const auto& chord = *group.chord;
+
+        // A chord of more than five notes keeps its top five, doubled pitch classes left out first:
+        // the bass carries the bottom, and five voices are as many as a band part needs.
+        auto& kept = voiced[g];
+        kept = group.noteIndices;
+
+        if (kept.size() > maxVoices)
+        {
+            std::stable_sort (kept.begin(), kept.end(), [&notes] (std::size_t a, std::size_t b) {
+                return notes[a].event->midi > notes[b].event->midi;
+            });
+
+            std::vector<std::size_t> distinct, doubled;
+            std::set<int> seenPcs;
+
+            for (const auto index : kept)
+            {
+                if (seenPcs.insert (wrapPc (notes[index].event->midi)).second)
+                    distinct.push_back (index);
+                else
+                    doubled.push_back (index);
+            }
+
+            distinct.insert (distinct.end(), doubled.begin(), doubled.end());
+            kept.assign (distinct.begin(), distinct.begin() + static_cast<std::ptrdiff_t> (maxVoices));
+
+            for (const auto index : group.noteIndices)
+                if (std::find (kept.begin(), kept.end(), index) == kept.end())
+                    pitches[index] = kDroppedPitch;
+        }
+
+        const auto count = kept.size();
+
+        if (count == 0)
+        {
+            skipGroup();
             continue;
+        }
 
         std::vector<int> chordPcs;
 
@@ -683,6 +940,16 @@ void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>
 
         if (chordPcs.empty())
             chordPcs.push_back (wrapPc (chord.rootPc));
+
+        int thirdPc = -1, seventhPc = -1;
+
+        for (const int interval : chord.intervals)
+        {
+            if (thirdPc < 0 && (interval == 3 || interval == 4))
+                thirdPc = wrapPc (chord.rootPc + interval);
+            if (seventhPc < 0 && (interval == 10 || interval == 11))
+                seventhPc = wrapPc (chord.rootPc + interval);
+        }
 
         static const int majorScale[7] = { 0, 2, 4, 5, 7, 9, 11 };
         static const int minorScale[7] = { 0, 2, 3, 5, 7, 8, 10 };
@@ -699,39 +966,73 @@ void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>
         std::vector<bool> leftHand;
         int sourceLow = 1000, sourceHigh = -1000;
 
-        for (const auto noteIndex : group.noteIndices)
+        // Each note folds by octaves into the band keys register: above the floor, under the ceiling
+        // (C6 for a chord, G6 for a single note) and, with a bass in the band, a left-hand note within
+        // about fifteen semitones of the right hand, so the hands comp in one register instead of
+        // leaping between a low stab and a high chord. Then its candidates come from around the fold.
+        const int ceiling = count >= 2 ? 84 : 91;
+
+        for (const auto noteIndex : kept)
         {
-            const int source = notes[noteIndex].event->midi;
+            const bool left = notes[noteIndex].event->leftHand;
+            const int floor = juce::jmin (ceiling - 12, left && context.bandHasBass
+                                                            ? juce::jmax (keysFloor, rightHandCentre - 15)
+                                                            : keysFloor);
+            const int written = notes[noteIndex].event->midi;
+            int folded = written;
+
+            while (folded < floor)
+                folded += 12;
+            while (folded > ceiling)
+                folded -= 12;
+
             const int window = count == 1 ? 7 : 4;
 
-            sourceLow = juce::jmin (sourceLow, source);
-            sourceHigh = juce::jmax (sourceHigh, source);
+            sourceLow = juce::jmin (sourceLow, folded);
+            sourceHigh = juce::jmax (sourceHigh, folded);
 
             std::vector<int> candidates;
 
-            for (int pitch = source - window; pitch <= source + window; ++pitch)
+            for (const int shift : { 0, 12, -12 })
             {
-                const int pc = wrapPc (pitch);
-                const bool chordTone = std::find (chordPcs.begin(), chordPcs.end(), pc) != chordPcs.end();
+                const int source = folded + shift;
 
-                if (chordTone || (count == 1 && inKey (pc)))
-                    candidates.push_back (pitch);
+                for (int pitch = source - window; pitch <= source + window; ++pitch)
+                {
+                    const int pc = wrapPc (pitch);
+                    const bool chordTone = std::find (chordPcs.begin(), chordPcs.end(), pc) != chordPcs.end();
+
+                    if (pitch >= floor && pitch <= ceiling && (chordTone || (count == 1 && inKey (pc))))
+                        candidates.push_back (pitch);
+                }
+
+                if (! candidates.empty())
+                    break;
             }
 
-            if (candidates.empty())
-                for (int pitch = source - 4; pitch <= source + 4; ++pitch)
-                    if (std::find (chordPcs.begin(), chordPcs.end(), wrapPc (pitch)) != chordPcs.end())
+            // A chord over a seventh chord can always reach its guide tones: the third and the seventh
+            // within a fifth of the note join its candidates, even outside its own window.
+            if (count >= 2 && seventhPc >= 0)
+                for (int pitch = folded - 7; pitch <= folded + 7; ++pitch)
+                    if (pitch >= floor && pitch <= ceiling
+                        && (wrapPc (pitch) == seventhPc || wrapPc (pitch) == thirdPc)
+                        && std::find (candidates.begin(), candidates.end(), pitch) == candidates.end())
                         candidates.push_back (pitch);
 
             if (candidates.empty())
-                candidates.push_back (source);
+                candidates.push_back (nearestChordTone (folded, chord, floor));
+
+            // Nearest first, so a capped product keeps the voicings closest to the source.
+            std::stable_sort (candidates.begin(), candidates.end(), [folded] (int a, int b) {
+                return std::abs (a - folded) < std::abs (b - folded);
+            });
 
             options.push_back (std::move (candidates));
             leftHand.push_back (notes[noteIndex].event->leftHand);
         }
 
         const bool onWholeBeat = std::abs (group.onset - std::round (group.onset)) < 1.0e-4;
-        const auto voicings = cartesian (options, 256);
+        const auto voicings = cartesian (options, 512);
         std::vector<BeamState> next;
 
         for (const auto& voicing : voicings)
@@ -762,6 +1063,23 @@ void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>
 
             double stateCost = chordStateCost (sorted, chord, sourceLow, sourceHigh);
 
+            // A band keys chord stays within about an octave and a fifth, top to bottom.
+            if (sorted.size() >= 3)
+                stateCost += juce::jmax (0, sorted.back() - sorted.front() - 19);
+
+            // Over a seventh chord, a chord holds its third and its seventh: they carry its colour.
+            if (sorted.size() >= 2 && seventhPc >= 0)
+            {
+                const auto holds = [&sorted] (int pc) {
+                    return std::any_of (sorted.begin(), sorted.end(), [pc] (int p) { return wrapPc (p) == pc; });
+                };
+
+                if (thirdPc >= 0 && ! holds (thirdPc))
+                    stateCost += 12.0;
+                if (! holds (seventhPc))
+                    stateCost += 12.0;
+            }
+
             if (count == 1)
             {
                 const int pc = wrapPc (sorted.front());
@@ -770,11 +1088,14 @@ void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>
                     stateCost += 4.0;
             }
 
+            const bool isStack = sorted.size() >= 2;
+
             if (beam.empty())
             {
                 BeamState state;
                 state.cost = stateCost;
                 state.pitches = sorted;
+                state.lastStack = isStack ? sorted : std::vector<int>();
                 state.history.push_back (sorted);
                 next.push_back (std::move (state));
                 continue;
@@ -782,9 +1103,15 @@ void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>
 
             for (const auto& previous : beam)
             {
+                // A chord moves from the last chord, as the ear follows it over single notes between.
+                const auto& from = isStack && ! previous.lastStack.empty() ? previous.lastStack : previous.pitches;
+                const double motion = isStack ? 2.5 * keysMotionCost (from, sorted)
+                                              : 0.5 * keysMotionCost (previous.pitches, sorted);
+
                 BeamState state;
-                state.cost = previous.cost + stateCost + keysMotionCost (previous.pitches, sorted);
+                state.cost = previous.cost + stateCost + motion;
                 state.pitches = sorted;
+                state.lastStack = isStack ? sorted : previous.lastStack;
                 state.history = previous.history;
                 state.history.push_back (sorted);
                 next.push_back (std::move (state));
@@ -792,7 +1119,10 @@ void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>
         }
 
         if (next.empty())
+        {
+            skipGroup();
             continue;
+        }
 
         std::stable_sort (next.begin(), next.end(),
                           [] (const BeamState& a, const BeamState& b) { return a.cost < b.cost; });
@@ -807,19 +1137,29 @@ void resolveKeysPitches (const std::vector<SourcedNote>& notes, std::vector<int>
         return;
 
     const auto& history = beam.front().history;
+    jassert (history.size() == ordered.size());
 
-    for (std::size_t g = 0; g < ordered.size() && g < history.size(); ++g)
+    for (std::size_t g = 0; g < ordered.size(); ++g)
     {
-        auto indices = ordered[g].noteIndices;
+        auto indices = voiced[g];
         std::stable_sort (indices.begin(), indices.end(), [&notes] (std::size_t a, std::size_t b) {
             return notes[a].event->midi < notes[b].event->midi;
         });
 
-        const auto& voicing = history[g];
+        const auto* voicing = g < history.size() ? &history[g] : nullptr;
+        std::set<int> struck;
 
-        for (std::size_t v = 0; v < indices.size() && v < voicing.size(); ++v)
-            pitches[indices[v]] = voicing[v];
+        for (std::size_t v = 0; v < indices.size(); ++v)
+        {
+            const int pitch = voicing != nullptr && v < voicing->size()
+                                  ? (*voicing)[v]
+                                  : nearestChordTone (notes[indices[v]].event->midi, *ordered[g].chord, keysFloor);
+
+            // Two voices on one pitch are one key: the second is left out, not struck twice.
+            pitches[indices[v]] = struck.insert (pitch).second ? pitch : kDroppedPitch;
+        }
     }
+
 }
 
 //==============================================================================
@@ -838,18 +1178,39 @@ void resolveGuitarPitches (const std::vector<SourcedNote>& notes, std::vector<in
         double cost = 0.0;
         std::vector<int> pitches;
         double meanFret = 0.0;
+        std::vector<int> lastStack;     // the last voicing of two or more notes
         std::vector<std::vector<int>> history;
     };
 
     std::vector<BeamState> beam;
     constexpr std::size_t beamWidth = 16;
 
+    // One history entry per group, as in the keys: a group with no shape adds an empty one.
+    const auto skipGroup = [&beam] {
+        if (beam.empty())
+            beam.emplace_back();
+
+        for (auto& state : beam)
+            state.history.emplace_back();
+    };
+
+    // A group's notes in string order, the order its shapes are built and read back in.
+    const auto byString = [&notes] (std::vector<std::size_t> indices) {
+        std::stable_sort (indices.begin(), indices.end(), [&notes] (std::size_t a, std::size_t b) {
+            return notes[a].event->string < notes[b].event->string;
+        });
+        return indices;
+    };
+
     for (const auto& group : ordered)
     {
         const auto& chord = *group.chord;
 
         if (group.noteIndices.empty() || group.noteIndices.size() > 6)
+        {
+            skipGroup();
             continue;
+        }
 
         std::vector<int> chordPcs;
 
@@ -864,12 +1225,7 @@ void resolveGuitarPitches (const std::vector<SourcedNote>& notes, std::vector<in
         double sourceFretSum = 0.0;
         int sourceFretCount = 0;
 
-        auto indices = group.noteIndices;
-        std::stable_sort (indices.begin(), indices.end(), [&notes] (std::size_t a, std::size_t b) {
-            const int stringA = notes[a].event->string;
-            const int stringB = notes[b].event->string;
-            return stringA < stringB;
-        });
+        const auto indices = byString (group.noteIndices);
 
         for (const auto noteIndex : indices)
         {
@@ -959,12 +1315,15 @@ void resolveGuitarPitches (const std::vector<SourcedNote>& notes, std::vector<in
 
             stateCost += 0.4 * std::abs (meanFret - sourceMeanFret);
 
+            const bool isStack = voicing.size() >= 2;
+
             if (beam.empty())
             {
                 BeamState state;
                 state.cost = stateCost;
                 state.pitches = voicing;
                 state.meanFret = meanFret;
+                state.lastStack = isStack ? voicing : std::vector<int>();
                 state.history.push_back (voicing);
                 next.push_back (std::move (state));
                 continue;
@@ -972,12 +1331,17 @@ void resolveGuitarPitches (const std::vector<SourcedNote>& notes, std::vector<in
 
             for (const auto& previous : beam)
             {
+                // A chord moves from the last chord, over the single notes between.
+                const auto& from = isStack && ! previous.lastStack.empty() ? previous.lastStack : previous.pitches;
+                const double motion = keysMotionCost (from, voicing);
+
                 BeamState state;
                 state.cost = previous.cost + stateCost
                              + 0.4 * std::abs (meanFret - previous.meanFret)
-                             + keysMotionCost (previous.pitches, voicing);
+                             + motion;
                 state.pitches = voicing;
                 state.meanFret = meanFret;
+                state.lastStack = isStack ? voicing : previous.lastStack;
                 state.history = previous.history;
                 state.history.push_back (voicing);
                 next.push_back (std::move (state));
@@ -985,7 +1349,10 @@ void resolveGuitarPitches (const std::vector<SourcedNote>& notes, std::vector<in
         }
 
         if (next.empty())
+        {
+            skipGroup();
             continue;
+        }
 
         std::stable_sort (next.begin(), next.end(),
                           [] (const BeamState& a, const BeamState& b) { return a.cost < b.cost; });
@@ -1001,21 +1368,88 @@ void resolveGuitarPitches (const std::vector<SourcedNote>& notes, std::vector<in
 
     const auto& history = beam.front().history;
 
-    for (std::size_t g = 0; g < ordered.size() && g < history.size(); ++g)
+    jassert (history.size() == ordered.size());
+
+    for (std::size_t g = 0; g < ordered.size(); ++g)
     {
-        auto indices = ordered[g].noteIndices;
-        std::stable_sort (indices.begin(), indices.end(), [&notes] (std::size_t a, std::size_t b) {
-            return notes[a].event->midi < notes[b].event->midi;
-        });
+        const auto indices = byString (ordered[g].noteIndices);
+        const auto* voicing = g < history.size() ? &history[g] : nullptr;
 
-        const auto& voicing = history[g];
-
-        for (std::size_t v = 0; v < indices.size() && v < voicing.size(); ++v)
-            pitches[indices[v]] = voicing[v];
+        for (std::size_t v = 0; v < indices.size(); ++v)
+            pitches[indices[v]] = voicing != nullptr && v < voicing->size()
+                                      ? (*voicing)[v]
+                                      : nearestChordTone (notes[indices[v]].event->midi, *ordered[g].chord, 40);
     }
 }
 
 //==============================================================================
+/** Report 58 Q12: below E3, two notes of one chord under a fifth apart (other than a unison or an
+    octave) turn to mud. In each chord (onsets within 0.06 beat, the audit's window) the higher note of
+    such a pair is dropped until none is left; the lower one usually carries the root. */
+void dropLowIntervalMud (std::vector<PlayerEvent>& events)
+{
+    constexpr int kLowLimit = 52;
+    constexpr double kChordWindow = 0.06;
+
+    std::vector<std::size_t> order;
+
+    for (std::size_t i = 0; i < events.size(); ++i)
+        if (events[i].kind == PlayerEvent::Kind::note)
+            order.push_back (i);
+
+    std::stable_sort (order.begin(), order.end(), [&events] (std::size_t a, std::size_t b) {
+        return events[a].startBeats < events[b].startBeats;
+    });
+
+    std::vector<bool> drop (events.size(), false);
+
+    for (std::size_t first = 0; first < order.size();)
+    {
+        std::size_t end = first + 1;
+
+        while (end < order.size()
+               && events[order[end]].startBeats - events[order[first]].startBeats <= kChordWindow)
+            ++end;
+
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            std::vector<std::size_t> low;
+
+            for (std::size_t k = first; k < end; ++k)
+                if (! drop[order[k]] && events[order[k]].pitch < kLowLimit)
+                    low.push_back (order[k]);
+
+            std::sort (low.begin(), low.end(), [&events] (std::size_t a, std::size_t b) {
+                return events[a].pitch < events[b].pitch;
+            });
+
+            for (std::size_t a = 0; a < low.size() && ! changed; ++a)
+                for (std::size_t b = a + 1; b < low.size() && ! changed; ++b)
+                {
+                    const int gap = events[low[b]].pitch - events[low[a]].pitch;
+
+                    if (gap > 0 && gap < 7)
+                    {
+                        drop[low[b]] = true;
+                        changed = true;
+                    }
+                }
+        }
+
+        first = end;
+    }
+
+    std::vector<PlayerEvent> kept;
+    kept.reserve (events.size());
+
+    for (std::size_t i = 0; i < events.size(); ++i)
+        if (! drop[i])
+            kept.push_back (std::move (events[i]));
+
+    events = std::move (kept);
+}
+
 int gmPitchForBankNote (int midi) noexcept
 {
     switch (midi)
@@ -1090,12 +1524,20 @@ PhraseRequest PhrasePlayer::requestFromVar (const juce::String& role, const juce
 //==============================================================================
 std::vector<PhrasePlayer::Placed> PhrasePlayer::plan (const std::vector<Phrase>& pool,
                                                       const PhraseRequest& request,
-                                                      const BandContext& context)
+                                                      const BandContext& context,
+                                                      const std::vector<Phrase>* partners)
 {
     std::vector<Placed> placed;
 
     if (pool.empty())
         return placed;
+
+    // A drummer in a kick-locked genre leans to the grooves the genre's basses can lock to.
+    std::map<const Phrase*, double> partnerFit;
+
+    if (request.role == "drums" && partners != nullptr && ! partners->empty() && genreLocksToKick (request.genre))
+        for (const auto& phrase : pool)
+            partnerFit[&phrase] = bassFitForKicks (phrase, *partners);
 
     const double barLength = barLengthOf (context);
     const int unitBars = unitBarsFor (request.role);
@@ -1136,13 +1578,19 @@ std::vector<PhrasePlayer::Placed> PhrasePlayer::plan (const std::vector<Phrase>&
             sectionA = sectionAprime = sectionB = nullptr;
         }
 
-        const int letterIndex = unitInSection % 4;
+        // Bass, keys and guitar run A A' B A. A drummer keeps the section's groove: A A A' A, with the
+        // contrast left to the fills.
+        const int letterIndex = drums ? (unitInSection % 4 == 2 ? 1 : 0) : unitInSection % 4;
         const auto seed = request.seed;
         const auto sectionKey = static_cast<std::uint32_t> (section + 1);
 
         const auto scoreGroove = [&] (const Phrase& phrase) {
+            const auto fit = partnerFit.find (&phrase);
+
             return baseScore (phrase, request, context)
-                   + kickLockBonus (phrase, request, context, unitStart, barsHere);
+                   + kickLockBonus (phrase, request, context, unitStart, barsHere)
+                   + steadinessCost (phrase, request)
+                   - (fit != partnerFit.end() ? 2.0 * fit->second : 0.0);
         };
 
         if (letterIndex == 0 || letterIndex == 3)
@@ -1154,10 +1602,14 @@ std::vector<PhrasePlayer::Placed> PhrasePlayer::plan (const std::vector<Phrase>&
                 for (const auto* phrase : grooves)
                     scored.emplace_back (scoreGroove (*phrase), phrase);
 
-                sectionA = pickAmongBest (std::move (scored), 4, seed, sectionKey, 0xA0u);
+                const bool kickGenre = genreLocksToKick (request.genre) && (request.role == "bass" || request.role == "drums");
+                sectionA = pickAmongBest (std::move (scored),
+                                          kickGenre ? 2 : 4,
+                                          seed, sectionKey, 0xA0u);
             }
 
             placed.push_back ({ sectionA, unitStart, bar, barsHere });
+
         }
         else if (letterIndex == 1)
         {
@@ -1371,6 +1823,9 @@ std::vector<PlayerEvent> PhrasePlayer::generate (const PhraseRequest& request, c
                 continue;
         }
 
+        if (! pitches.empty() && pitches[i] == kDroppedPitch)
+            continue;
+
         PlayerEvent event;
         event.kind = PlayerEvent::Kind::note;
         event.startBeats = note.played;
@@ -1391,6 +1846,8 @@ std::vector<PlayerEvent> PhrasePlayer::generate (const PhraseRequest& request, c
 
         output.push_back (event);
     }
+
+    dropLowIntervalMud (output);
 
     if (request.role == "keys")
     {
@@ -1445,7 +1902,7 @@ std::vector<DrumNote> PhrasePlayer::generateDrums (const PhraseRequest& request,
     if (pool.empty())
         return output;
 
-    const auto plan = PhrasePlayer::plan (pool, drumRequest, context);
+    const auto plan = PhrasePlayer::plan (pool, drumRequest, context, &bank.phrases (drumRequest.genre, "bass"));
     const auto accentPool = playedVelocities (bank, drumRequest.genre, drumRequest.role);
 
     for (const auto& placed : plan)
