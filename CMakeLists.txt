@@ -562,6 +562,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/PhraseBankSelfTests.cpp
     src/tests/UxWaveSelfTests.h
     src/tests/UxWaveSelfTests.cpp
+    src/tests/UxArrangeSelfTests.h
+    src/tests/UxArrangeSelfTests.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h

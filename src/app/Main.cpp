@@ -78,6 +78,7 @@
 #include "tests/AudioToMidiNotesSelfTests.h"
 #include "tests/PhraseBankSelfTests.h"
 #include "tests/UxWaveSelfTests.h"
+#include "tests/UxArrangeSelfTests.h"
 #include "tests/KomitesTruthSelfTests.h"
 #include "tests/DspContractSelfTests.h"
 #include "tests/GoldenTripwireSelfTests.h"
@@ -1399,6 +1400,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("a2m-notes")) kantus::tests::runAudioToMidiNotesSelfTests(session, check);
     if (shouldRun("phrase-bank")) kantus::tests::runPhraseBankSelfTests(check);
     if (shouldRun("ux-wave")) kantus::tests::runUxWaveSelfTests(session, check);
+    if (shouldRun("ux-arrange")) kantus::tests::runUxArrangeSelfTests(session, check);
     if (shouldRun("komites-k1")) kantus::tests::runKomitesTruthSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("golden-tripwire")) kantus::tests::runGoldenTripwireSelfTests(session, check);
