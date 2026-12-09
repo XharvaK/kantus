@@ -1,0 +1,172 @@
+{
+ "gpu": "NVIDIA GeForce RTX 2080 SUPER",
+ "capability": [
+  7,
+  5
+ ],
+ "triton": "3.7.1",
+ "configs": [
+  {
+   "kernel": "q8gemv",
+   "key": [
+    3072,
+    768,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 128,
+    "BLOCK_K": 64,
+    "SPLIT_K": 2
+   },
+   "num_warps": 4,
+   "num_stages": 3
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    3072,
+    3072,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 128,
+    "BLOCK_K": 64,
+    "SPLIT_K": 4
+   },
+   "num_warps": 4,
+   "num_stages": 3
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    8192,
+    3072,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 128,
+    "BLOCK_K": 64,
+    "SPLIT_K": 1
+   },
+   "num_warps": 4,
+   "num_stages": 3
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    3072,
+    8192,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 128,
+    "BLOCK_K": 64,
+    "SPLIT_K": 4
+   },
+   "num_warps": 4,
+   "num_stages": 2
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    1024,
+    3072,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 128,
+    "BLOCK_K": 64,
+    "SPLIT_K": 8
+   },
+   "num_warps": 4,
+   "num_stages": 3
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    1024,
+    1024,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 64,
+    "BLOCK_K": 64,
+    "SPLIT_K": 4
+   },
+   "num_warps": 4,
+   "num_stages": 3
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    4096,
+    1024,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 128,
+    "BLOCK_K": 64,
+    "SPLIT_K": 2
+   },
+   "num_warps": 4,
+   "num_stages": 2
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    1024,
+    4096,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 128,
+    "BLOCK_K": 64,
+    "SPLIT_K": 8
+   },
+   "num_warps": 4,
+   "num_stages": 3
+  },
+  {
+   "kernel": "q8gemv",
+   "key": [
+    12294,
+    1024,
+    "torch.float16",
+    "torch.int8",
+    "torch.float32",
+    "torch.float32"
+   ],
+   "kwargs": {
+    "BLOCK_N": 64,
+    "BLOCK_K": 32,
+    "SPLIT_K": 1
+   },
+   "num_warps": 4,
+   "num_stages": 2
+  }
+ ]
+}
