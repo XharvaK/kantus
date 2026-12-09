@@ -271,6 +271,9 @@ add_library(kantus_core STATIC
     src/engine/FlexController.cpp
     src/engine/StemSeparation.h
     src/engine/StemSeparation.cpp
+    src/engine/KomitesShm.h
+    src/engine/KomitesEngineClient.h
+    src/engine/KomitesEngineClient.cpp
     src/engine/Mp3Encoder.h
     src/engine/Mp3Encoder.cpp
     src/engine/AudioDeviceSettings.h
@@ -564,6 +567,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/UxWaveSelfTests.cpp
     src/tests/UxArrangeSelfTests.h
     src/tests/UxArrangeSelfTests.cpp
+    src/tests/FakeKomitesEngine.h
+    src/tests/FakeKomitesEngine.cpp
+    src/tests/LiveProtocolSelfTests.h
+    src/tests/LiveProtocolSelfTests.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h

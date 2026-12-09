@@ -1,0 +1,72 @@
+# Komites Live engine protocol, v1
+
+Kantus runs Magenta RealTime 3 in a separate headless process, the Komites Live engine (`engine/komites_live/server.py`). They share audio through a named file mapping and talk through a duplex named pipe of JSON lines. Kantus's side is `src/engine/KomitesEngineClient`; the layout is `src/engine/KomitesShm.h`, and the Python side mirrors it in `engine/komites_live/shm.py`.
+
+## Names and start-up
+
+Kantus picks three names per engine, unique per process and instance:
+
+| | Name | Created by |
+|---|---|---|
+| Mapping | `Local\KantusKomites-<pid>-<n>` | Kantus (`CreateFileMappingW`, size `sizeof(SharedBlock)`, initialised with `magic`, `version`, `voices`) |
+| Input event | `Local\KantusKomites-<pid>-<n>-in` | Kantus (auto-reset) |
+| Pipe | `\\.\pipe\kantus-komites-<pid>-<n>` | Kantus (`PIPE_ACCESS_DUPLEX`, byte mode, one instance) |
+
+Then Kantus starts the engine:
+
+```
+"<python.exe>" -u "<server.py>" --shm <mapping> --event <event> --pipe <pipe> --voices <n>
+    --port-dir <dir> --model-dir <dir> --musiccoca-dir <dir> --cache-dir <dir>
+```
+
+- **How it starts:** `CREATE_NO_WINDOW | CREATE_SUSPENDED`, assigned to a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, `HIGH_PRIORITY_CLASS`, then resumed. The engine dies with Kantus, even after a crash.
+- **What the engine does at start:** it opens the mapping, the event and the pipe. It checks `magic` and `version`, sets `engineState = loading`, and says so on the pipe.
+- **When it's ready:** after loading the model and capturing its CUDA graphs it sets `engineState = ready`.
+- **Heartbeat:** the engine bumps `heartbeat` at least every 100 ms. Kantus treats 2 s without a bump as a stall.
+
+## Audio
+
+Each voice has an input ring and an output ring of 32 frames. A frame is 1920 samples of interleaved stereo float32 (40 ms at 48 kHz), plus a 64-byte `FrameHeader`.
+
+**Kantus → engine (input):**
+- **Writing:** for stream frame *c* the audio thread writes the audio and the header (`streamFrame = c`, `timelineSample`, `lap`, `epoch`, `flags`), then advances `in.write`. After a block's pushes it calls `SetEvent`.
+- **Ring full:** Kantus drops the frame and counts `stats.inDropped`.
+- **Reset:** `kFlagReset` on a frame tells the engine to reset that voice's model state first. Kantus sets it after a seek and on play from stop, and bumps `epoch` with it.
+
+**Engine → Kantus (output):**
+- **One answer per input frame:** for each input frame the engine writes one output frame. The header echoes `streamFrame`, `timelineSample`, `lap` and `epoch`, and adds `engineMs`. The first output after a reset carries `kFlagReset`.
+- **Where it belongs:** the audio answering input frame *c* belongs at stream frame **c + 6** (`kOutputLeadFrames`): the model's 8-frame look-ahead minus the codec's 2 frames.
+- **Mapping it:** Kantus keeps the map from stream frames to timeline samples, laps and epochs, and places each frame. It drops frames from an old epoch.
+- **Ring full:** the engine drops the frame and counts `stats.outOverrun`.
+
+**Control timing:** a control applied before the engine processes input frame *c* is first heard at stream frame **c + 7** (`kControlLeadFrames`, 280 ms). For a style change on a bar line at stream frame *b*, Kantus sends `"at": b − 7`.
+
+## Control pipe
+
+One JSON object per line, UTF-8, ending in `\n`.
+
+**Kantus → engine:**
+
+| Message | Meaning |
+|---|---|
+| `{"op":"hello","protocol":1}` | First line. The engine answers `{"op":"hello","protocol":1,"engine":"..."}`. |
+| `{"op":"set","voice":0,"at":-1, ...fields}` | Change controls. `at` is the input stream frame to apply them before (−1 = now). Fields, all optional: `role` (`"bass"`, `"drums"`, `"other"`, `"bass+drums"`, `"bass+other"`, `"drums+other"`, `"bass+drums+other"`, or `null` for none), `style` (`{"text": "..."}`, `{"tokens": [12 ints]}`, or `{"wav": "path"}`), `styleLevels` (1–12, default 6), `cfgStyle` (default 1.4), `cfgAudio` (0.6), `cfgRole` (3.6), `temperature` (1.0), `topK` (30), `logitGuidance` (bool), `mirror` (bool), `tacet` (bool), `seed` (int). |
+| `{"op":"voice","voice":0,"active":true}` | Starts or stops a voice. |
+| `{"op":"embed","id":"...","text":"..."}` or `{"op":"embed","id":"...","wav":"path"}` | Embed a style. The answer is `{"op":"embedded","id":"...","tokens":[12 ints]}`. |
+| `{"op":"stats"}` | Asks for a stats line now. |
+| `{"op":"quit"}` | Finish and exit. The answer is `{"op":"status","state":"stopped"}`. |
+
+**Engine → Kantus:**
+
+| Message | Meaning |
+|---|---|
+| `{"op":"status","state":"loading","progress":0.4,"message":"compiling the model"}` | While loading. |
+| `{"op":"status","state":"ready","frameMs":29.4,"vramMb":2900,"startSeconds":18.2}` | Ready. |
+| `{"op":"stats","frameMs":..,"p95FrameMs":..,"voices":[{"in":..,"out":..}]}` | About every 2 s, and on request. |
+| `{"op":"error","message":"...","fatal":true}` | A fatal error also sets `engineState = failed`. |
+
+## Rules
+
+- **Audio stays out of the pipe.** The pipe never carries audio, and the audio thread never touches the pipe.
+- **Rendering never runs the engine.** Export, bounce and freeze play kept takes.
+- **Paths come from settings:** the venv, port, weights and caches are configured, never in the repo.
