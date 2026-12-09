@@ -4,6 +4,7 @@
 #include "engine/CycleController.h"
 #include "engine/PlayerController.h"
 #include "engine/SessionSafety.h"
+#include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -50,6 +51,25 @@ std::vector<te::MarkerClip*> collectMarkerClips(const te::Edit& edit)
         return aPos < bPos;
     });
     return result;
+}
+
+constexpr int kDefaultSectionBars = 8;
+
+/** Eight bars from a section start, following the meter at that point. Engine beats. */
+double defaultSectionLength(const te::Edit& edit, double startBeat)
+{
+    const int bar = tempoGrid::barNumberForBeat(edit.tempoSequence, startBeat);
+    return tempoGrid::beatForBarNumber(edit.tempoSequence, bar + kDefaultSectionBars) - startBeat;
+}
+
+juce::String sectionNameFor(int index)
+{
+    static const char* names[] = { "Intro", "Verse", "Chorus", "Bridge", "Outro" };
+
+    if (index >= 0 && index < 5)
+        return names[index];
+
+    return "Verse";
 }
 
 te::MarkerClip* resolveMarker(const te::Edit& edit, const juce::var& args)
@@ -337,6 +357,95 @@ MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, 
     marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);
     regenerateAroundMarker(edit, startBeat);
     return Result::success("kantus.marker.resize", "Resize Marker", markerId, startBeat);
+}
+
+MarkerController::Result MarkerController::appendSection(te::Edit& edit)
+{
+    const auto markers = getMarkers(edit);
+    double startBeat = 0.0;
+
+    if (! markers.empty()) {
+        const auto& last = markers.back();
+        const double length = last.lengthBeats > 0.0 ? last.lengthBeats
+                                                     : defaultSectionLength(edit, last.startBeat);
+        startBeat = last.startBeat + length;
+    }
+
+    const double lengthBeats = defaultSectionLength(edit, startBeat);
+    const auto name = sectionNameFor(static_cast<int>(markers.size()));
+
+    edit.ensureMarkerTrack();
+    auto* track = edit.getMarkerTrack();
+    if (track == nullptr)
+        return Result::failure("kantus.marker.appendSection", "noMarkerTrack",
+                               "Could not create the marker track.");
+
+    const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto length = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + lengthBeats)) - start;
+
+    PlayerController::beginScheduledEditTransaction(edit, "Add Arrangement Section");
+
+    const int nextId = edit.getMarkerManager().getNextUniqueID();
+    auto markerPtr = edit.getMarkerManager().createMarker(nextId, start, length, te::Clip::syncBarsBeats, nullptr);
+    auto* marker = dynamic_cast<te::MarkerClip*>(markerPtr.get());
+    if (marker == nullptr)
+        return Result::failure("kantus.marker.appendSection", "createFailed",
+                               "Could not create the marker clip.");
+
+    marker->setName(name);
+    regenerateAroundMarker(edit, startBeat);
+    return Result::success("kantus.marker.appendSection", "Add Arrangement Section",
+                           marker->getMarkerID(), startBeat);
+}
+
+MarkerController::Result MarkerController::moveBoundary(te::Edit& edit, int rightMarkerId, double newStartBeat)
+{
+    const auto markers = getMarkers(edit);
+    int index = -1;
+
+    for (int i = 0; i < static_cast<int>(markers.size()); ++i)
+        if (markers[static_cast<std::size_t>(i)].markerId == rightMarkerId)
+            index = i;
+
+    if (index < 0)
+        return Result::failure("kantus.marker.moveBoundary", "unknownMarker",
+                               "No marker with id " + juce::String(rightMarkerId));
+    if (index == 0)
+        return Result::failure("kantus.marker.moveBoundary", "noPreviousMarker",
+                               "The first section has no boundary before it.");
+    if (! std::isfinite(newStartBeat))
+        return Result::failure("kantus.marker.moveBoundary", "badBeat", "Boundary position must be finite.");
+
+    const auto& left = markers[static_cast<std::size_t>(index - 1)];
+    const auto& right = markers[static_cast<std::size_t>(index)];
+    const double rightEnd = right.startBeat
+                            + (right.lengthBeats > 0.0 ? right.lengthBeats
+                                                       : defaultSectionLength(edit, right.startBeat));
+    const double snapped = tempoGrid::snapToBar(edit.tempoSequence, newStartBeat);
+
+    const double leftMinEnd = tempoGrid::beatForBarNumber(
+        edit.tempoSequence, tempoGrid::barNumberForBeat(edit.tempoSequence, left.startBeat) + 1);
+    const int rightEndBar = tempoGrid::barNumberForBeat(edit.tempoSequence,
+                                                        juce::jmax(right.startBeat, rightEnd - 0.001));
+    const double rightMinStart = tempoGrid::beatForBarNumber(edit.tempoSequence, rightEndBar);
+
+    if (snapped < leftMinEnd - 1.0e-6 || snapped > rightMinStart + 1.0e-6)
+        return Result::failure("kantus.marker.moveBoundary", "tooShort",
+                               "Each section must keep at least one bar.");
+
+    auto* leftMarker = findMarker(edit, left.markerId);
+    auto* rightMarker = findMarker(edit, right.markerId);
+    if (leftMarker == nullptr || rightMarker == nullptr)
+        return Result::failure("kantus.marker.moveBoundary", "unknownMarker", "The boundary markers are gone.");
+
+    const auto boundaryTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(snapped));
+    PlayerController::beginScheduledEditTransaction(edit, "Move Arrangement Boundary");
+    leftMarker->setEnd(boundaryTime, true);
+    rightMarker->setStart(boundaryTime, true, false);
+    regenerateAroundMarker(edit, juce::jmin(left.startBeat, snapped));
+
+    return Result::success("kantus.marker.moveBoundary", "Move Arrangement Boundary",
+                           right.markerId, snapped);
 }
 
 MarkerController::Result MarkerController::remove(te::Edit& edit, int markerId)

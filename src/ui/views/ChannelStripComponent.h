@@ -99,6 +99,8 @@ public:
     void insertQuickAddFxForTest(const juce::String& query) { insertQuickAddFx(query); }
     juce::Rectangle<int> getMeterWellBoundsForTest() const noexcept { return layout.stereoMeterRect; }
     juce::Rectangle<int> getFaderBoundsForTest() const noexcept { return layout.faderRect; }
+    /** UX wave: the input/instrument slot text, so a test can assert the patch display name. */
+    juce::String getInputOrInstrumentLabelForTest() const { return getInputOrInstrumentLabel(); }
     /** Runs the strip layout for a hypothetical size without resizing the component. */
     auto computeLayoutForTest(juce::Rectangle<int> area) const { return computeLayout(area); }
     juce::Rectangle<int> getAutomationPillBoundsForTest() const noexcept { return layout.automationPillRect; }
@@ -311,6 +313,9 @@ private:
     bool isTrackArmed() const;
     bool isTrackMonitoring() const;
     juce::String getInputOrInstrumentLabel() const;
+    /** The library patch name whose preferred SFZ is this file, or the file stem when none matches. */
+    juce::String patchDisplayNameForSfz(const juce::File& sfzFile) const;
+    mutable juce::HashMap<juce::String, juce::String> sfzDisplayNameCache;
     juce::String getOutputLabel() const;
     juce::String getAuxSendLabel() const;
     int getPreFaderInsertIndex() const;

@@ -1584,6 +1584,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addChildComponent(label);
 
         valueLabel.setText("50%", juce::dontSendNotification);
+        valueLabel.setBorderSize(juce::BorderSize<int>(0));
         valueLabel.setFont(laf.makeFont(norma::core::text::meta));
         valueLabel.setJustificationType(juce::Justification::centredRight);
         valueLabel.setMinimumHorizontalScale(1.0f);
@@ -1608,7 +1609,15 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     galaxyToggle.setComponentID("styleGalaxyToggle");
     galaxyToggle.setWantsKeyboardFocus(true);
     galaxyToggle.setTooltip("Toggle 2D Exempla Style Galaxy");
-    galaxyToggle.onClick = [this] { toggleStyleGalaxy(! galaxyOpen); };
+    // The Galaxy button sits on Details, but the galaxy itself opens on Main: go there to show it.
+    galaxyToggle.onClick = [this] {
+        if (activeTab != 0) {
+            setActiveTab(0);
+            toggleStyleGalaxy(true);
+            return;
+        }
+        toggleStyleGalaxy(! galaxyOpen);
+    };
     addAndMakeVisible(galaxyToggle);
 
     preview = std::make_unique<PreviewComponent>([this] { return resolveClip(); }, laf);
@@ -1616,7 +1625,13 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
     newSeed.setWantsKeyboardFocus(true);
     newSeed.onClick = [this] { pushSeed(); };
-    addAndMakeVisible(newSeed);
+    addChildComponent(newSeed);
+
+    regenerateButton.setComponentID("regenerate");
+    regenerateButton.setWantsKeyboardFocus(true);
+    regenerateButton.setTooltip("Regenerate the region");
+    regenerateButton.onClick = [this] { showRegenerateMenu(); };
+    addAndMakeVisible(regenerateButton);
 
     convert.setWantsKeyboardFocus(true);
     convert.onClick = [this] { convertNow(); };
@@ -1701,7 +1716,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
         button->setWantsKeyboardFocus(true);
     for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton })
-        addAndMakeVisible(button);
+        addChildComponent(button);
 
     newFillButton.onClick = [this] {
         auto* clip = resolveClip();
@@ -2602,6 +2617,21 @@ int SessionPlayerEditorView::getPatternStripBarForTest() const
     return patternStripBar();
 }
 
+int SessionPlayerEditorView::patternDotSize(int innerWidth) const
+{
+    // Sixteen dots and fifteen gaps fill the width, between the s8 and s16 steps.
+    const int gap = px(norma::core::space::s4);
+    const int fit = (innerWidth - 15 * gap) / 16;
+    return juce::jlimit(px(norma::core::space::s8), px(norma::core::space::s16), fit);
+}
+
+int SessionPlayerEditorView::patternStripHeightFor(int width) const
+{
+    const int inner = width - 2 * px(norma::core::space::s8);
+    return 2 * px(norma::core::space::s6) + px(norma::core::font::lineHeight::xs)
+           + px(norma::core::space::s4) + patternDotSize(inner);
+}
+
 void SessionPlayerEditorView::paintPatternStrip(juce::Graphics& g, juce::Rectangle<int> bounds) const
 {
     if (bounds.isEmpty())
@@ -2625,12 +2655,13 @@ void SessionPlayerEditorView::paintPatternStrip(juce::Graphics& g, juce::Rectang
     }
 
     const auto dots = patternDotsForBar(bar);
-    const float dotD = static_cast<float>(px(norma::core::space::s8));
-    const float gap = norma::core::space::s4;
+    const float dotD = static_cast<float>(patternDotSize(inner.getWidth()));
+    const float gap = static_cast<float>(px(norma::core::space::s4));
     const float rowW = 16.0f * dotD + 15.0f * gap;
     const float x0 = static_cast<float>(inner.getX())
                      + juce::jmax(0.0f, (static_cast<float>(inner.getWidth()) - rowW) * 0.5f);
-    const float y = static_cast<float>(inner.getCentreY()) - dotD * 0.5f;
+    inner.removeFromTop(px(norma::core::space::s4));
+    const float y = static_cast<float>(inner.getY());
 
     for (int s = 0; s < 16; ++s) {
         const float x = x0 + static_cast<float>(s) * (dotD + gap);
@@ -2640,7 +2671,8 @@ void SessionPlayerEditorView::paintPatternStrip(juce::Graphics& g, juce::Rectang
             g.setColour(NormaLookAndFeel::colour(t.line_divider));
             g.fillEllipse(x, y, dotD, dotD);
         } else if (state == PatternDotState::dim) {
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            // The same hue as a bright dot at lower opacity: a probable accent, not a second colour.
+            g.setColour(NormaLookAndFeel::colour(t.accent_fill).withMultipliedAlpha(0.4f));
             g.fillEllipse(x, y, dotD, dotD);
         } else {
             g.setColour(NormaLookAndFeel::colour(t.accent_fill));
@@ -2737,6 +2769,25 @@ void SessionPlayerEditorView::pushSeed()
 {
     const auto seed = static_cast<juce::int64>(juce::Random::getSystemRandom().nextInt(0x7ffffffe) + 1);
     applyParams(makeParams("seed", juce::var(seed), true));
+}
+
+void SessionPlayerEditorView::showRegenerateMenu()
+{
+    juce::PopupMenu menu;
+    const auto items = regenerateMenuItemsForTest();
+
+    for (int i = 0; i < items.size(); ++i)
+        menu.addItem(i + 1, items[i]);
+
+    juce::Component::SafePointer<SessionPlayerEditorView> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&regenerateButton),
+                       [safeThis](int result) {
+                           if (safeThis == nullptr || result <= 0)
+                               return;
+                           const auto texts = safeThis->regenerateMenuItemsForTest();
+                           if (result <= texts.size())
+                               safeThis->runRegenerateItemForTest(texts[result - 1]);
+                       });
 }
 
 void SessionPlayerEditorView::runRegionAction(const std::function<bool(te::MidiClip&, juce::String&)>& action)
@@ -3056,21 +3107,9 @@ void SessionPlayerEditorView::syncTakeStrip(const juce::var& recipe)
 void SessionPlayerEditorView::layoutTakeStrip(juce::Rectangle<int> row)
 {
     const int gap = px(norma::core::space::s4);
-    const int small = px(norma::core::space::s48 * 0.7f);
 
-    takeA.setBounds(row.removeFromLeft(small));
-    row.removeFromLeft(gap);
-    takeB.setBounds(row.removeFromLeft(small));
-    row.removeFromLeft(gap);
-    newTakeButton.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.7f)));
-    row.removeFromLeft(gap);
-    takePinButton.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.0f)));
-    row.removeFromLeft(gap);
-
-    if (playerType == "drummer") {
-        newFillButton.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.4f)));
-        row.removeFromLeft(gap);
-    }
+    // Take A/B and Pin now sit on the Details tab; New Take, New Fill and New Seed are reached
+    // through the Regenerate menu and keep zero-size bounds for their component-id tests.
 
     int visible = 0;
     for (const auto& button : takeSeedButtons)
@@ -3109,6 +3148,7 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
     galaxyToggle.setEnabled(enabled);
     drummerBox.setEnabled(enabled);
     newSeed.setEnabled(enabled);
+    regenerateButton.setEnabled(enabled);
     convert.setEnabled(enabled);
     auditionToggle.setEnabled(enabled && resolveClip() != nullptr);
     for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton })
@@ -3301,7 +3341,11 @@ void SessionPlayerEditorView::updateComponentVisibility()
     facetFilterBox.setVisible(isMain && galaxyOpen);
     if (preview != nullptr)
         preview->setVisible(false);
-    galaxyToggle.setVisible(isMain);
+    galaxyToggle.setVisible(isDetails);
+    regenerateButton.setVisible(isMain);
+    newSeed.setVisible(false);
+    newTakeButton.setVisible(false);
+    newFillButton.setVisible(false);
     patternsButton.setVisible(isMain && playerType == "drummer");
     drummerLabel.setVisible(isMain && playerType == "drummer");
     drummerBox.setVisible(isMain && playerType == "drummer");
@@ -3315,14 +3359,13 @@ void SessionPlayerEditorView::updateComponentVisibility()
     mainToggleB.setVisible(isMain && playerType != "drummer");
     keysVoicingBox.setVisible(isMain && playerType == "keys");
     editChordsBtn.setVisible(isMain && playerType != "drummer" && playerType != "percussion");
-    extractChordsBtn.setVisible(isMain);
+    extractChordsBtn.setVisible(isMain && playerType != "drummer" && playerType != "percussion");
     auditionToggle.setVisible(isMain);
     whyLabel.setVisible(isMain);
     followStatusLabel.setVisible(isMain);
 
-    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
-        button->setVisible(isMain);
-    newFillButton.setVisible(isMain && playerType == "drummer");
+    for (auto* button : { &takeA, &takeB, &takePinButton })
+        button->setVisible(isDetails);
     for (auto& button : takeSeedButtons)
         button->setVisible(isMain && button->getComponentID().isNotEmpty());
 
@@ -3662,7 +3705,7 @@ void SessionPlayerEditorView::applyThemeColours()
         slider->setColour(juce::Slider::thumbColourId, NormaLookAndFeel::colour(t.solid_fill));
     }
 
-    for (auto* btn : { &newSeed, &convert, &editChordsBtn, &patternsButton,
+    for (auto* btn : { &newSeed, &regenerateButton, &convert, &editChordsBtn, &patternsButton,
                        &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton }) {
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
         btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
@@ -3962,7 +4005,7 @@ void SessionPlayerEditorView::resized()
 
     convert.setBounds(hdr.removeFromRight(convertW).withSizeKeepingCentre(convertW, ctrlSm));
     hdr.removeFromRight(hdrGap);
-    newSeed.setBounds(hdr.removeFromRight(seedW).withSizeKeepingCentre(seedW, ctrlSm));
+    regenerateButton.setBounds(hdr.removeFromRight(seedW).withSizeKeepingCentre(seedW, ctrlSm));
     hdr.removeFromRight(hdrGap);
 
     auto tabArea = hdr.removeFromRight(tabsW).withSizeKeepingCentre(tabsW, ctrlSm);
@@ -4025,6 +4068,9 @@ void SessionPlayerEditorView::resized()
     takeStripBounds = mainBodyBounds.removeFromBottom(ctrlSm);
     mainBodyBounds.removeFromBottom(gap6);
     layoutTakeStrip(takeStripBounds);
+    newSeed.setBounds({});
+    newTakeButton.setBounds({});
+    newFillButton.setBounds({});
 
     //==========================================================================
     // Main tab layout
@@ -4037,13 +4083,7 @@ void SessionPlayerEditorView::resized()
         drummerLabel.setBounds(dRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
         drummerBox.setBounds(dRow);
         leftPane.removeFromBottom(gap6);
-        auto pRow = leftPane.removeFromBottom(ctrlSm);
-        galaxyToggle.setBounds(pRow.removeFromRight(px(norma::core::space::s48 * 1.4f)));
-        pRow.removeFromRight(gap6);
-        patternsButton.setBounds(pRow);
-        leftPane.removeFromBottom(gap6);
-    } else {
-        galaxyToggle.setBounds(leftPane.removeFromBottom(ctrlSm));
+        patternsButton.setBounds(leftPane.removeFromBottom(ctrlSm));
         leftPane.removeFromBottom(gap6);
     }
     const int padSide = std::max(0, std::min(leftPane.getWidth(), leftPane.getHeight()));
@@ -4068,13 +4108,21 @@ void SessionPlayerEditorView::resized()
         if (pad != nullptr)
             pad->setBounds({});
 
+        // The label column fits the longer title, and the value column fits "100%", in the font the
+        // look and feel draws labels with.
+        const auto metaFont = laf.getLabelFont(complexityLabel);
+        const int titleW = juce::roundToInt(std::ceil(juce::jmax(text_fit::widthOf(metaFont, "Complexity"),
+                                                                 text_fit::widthOf(metaFont, "Intensity"))))
+                           + complexityLabel.getBorderSize().getLeftAndRight() + px(norma::core::space::s4);
+        const int valueW = juce::roundToInt(std::ceil(text_fit::widthOf(metaFont, "100%")))
+                           + px(norma::core::space::s4);
         auto pair = [&](std::unique_ptr<juce::Slider>& slider, juce::Label& label,
                         juce::Label& valueLabel) {
             if (slider == nullptr)
                 return;
             auto row = sliderArea.removeFromTop(labelH);
-            label.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.15f)));
-            valueLabel.setBounds(row.removeFromRight(px(norma::core::space::s48 * 0.55f)));
+            label.setBounds(row.removeFromLeft(titleW));
+            valueLabel.setBounds(row.removeFromRight(valueW));
             row.removeFromLeft(px(norma::core::space::s4));
             slider->setBounds(row);
             sliderArea.removeFromTop(gap6);
@@ -4083,8 +4131,9 @@ void SessionPlayerEditorView::resized()
         pair(intensitySlider, intensityLabel, intensityValueLabel);
         sliderArea.removeFromTop(gap6);
 
-        if (playerType != "drummer" && sliderArea.getHeight() >= labelH * 2)
-            patternStripBounds = sliderArea.removeFromTop(std::min(sliderArea.getHeight(), labelH * 3));
+        const int stripH = patternStripHeightFor(sliderArea.getWidth());
+        if (playerType != "drummer" && sliderArea.getHeight() >= stripH)
+            patternStripBounds = sliderArea.removeFromTop(stripH);
     }
 
     auto galaxyArea = leftPane;
@@ -4126,20 +4175,22 @@ void SessionPlayerEditorView::resized()
 
         auditionToggle.setBounds(feelRow.removeFromRight(px(norma::core::space::s48 * 1.7f))
                                      .withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));
-        feelRow.removeFromRight(gap6);
-        extractChordsBtn.setBounds(feelRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
 
         rightPane.removeFromTop(gap6);
         auto knobsCol = rightPane.removeFromRight(px(norma::core::space::s48 * 7.2f));
         rightPane.removeFromRight(gap8);
-        drumStepsBounds = rightPane;
+        drumStepsBounds = rightPane.removeFromTop(juce::jmin(rightPane.getHeight(), patternStripHeightFor(rightPane.getWidth())));
         layoutFourKnobs(knobsCol);
     } else {
         auto bottomChordRow = rightPane.removeFromBottom(ctrlSm);
         editChordsBtn.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
         bottomChordRow.removeFromRight(gap6);
-        extractChordsBtn.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
-        bottomChordRow.removeFromRight(gap6);
+        if (playerType != "percussion") {
+            extractChordsBtn.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+            bottomChordRow.removeFromRight(gap6);
+        } else {
+            extractChordsBtn.setBounds({});
+        }
         auditionToggle.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 1.7f))
                                      .withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));
         bottomChordRow.removeFromRight(gap6);
@@ -4180,6 +4231,19 @@ void SessionPlayerEditorView::resized()
     detailsSectionBounds.clear();
 
     auto det = detailsBodyBounds;
+
+    // Galaxy and the take A/B/Pin controls moved here from the Main tab.
+    auto detailActions = det.removeFromBottom(ctrlSm);
+    det.removeFromBottom(gap6);
+    const int actionGap = px(norma::core::space::s4);
+    galaxyToggle.setBounds(detailActions.removeFromLeft(px(norma::core::space::s48 * 1.8f)));
+    detailActions.removeFromLeft(actionGap);
+    takeA.setBounds(detailActions.removeFromLeft(px(norma::core::space::s48 * 0.7f)));
+    detailActions.removeFromLeft(actionGap);
+    takeB.setBounds(detailActions.removeFromLeft(px(norma::core::space::s48 * 0.7f)));
+    detailActions.removeFromLeft(actionGap);
+    takePinButton.setBounds(detailActions.removeFromLeft(px(norma::core::space::s48 * 1.0f)));
+
     const int colGap = px(norma::core::space::s16);
     const int colW = std::max(260, (det.getWidth() - colGap) / 2);
     auto col0 = det.removeFromLeft(colW);
@@ -4353,6 +4417,39 @@ double SessionPlayerEditorView::mainKnobValueForTest(const juce::String& key) co
 
 void SessionPlayerEditorView::newSeedForTest() { pushSeed(); }
 void SessionPlayerEditorView::convertForTest() { convertNow(); }
+
+juce::StringArray SessionPlayerEditorView::regenerateMenuItemsForTest() const
+{
+    juce::StringArray items { "New Seed", "New Take" };
+
+    if (playerType == "drummer")
+        items.add("New Fill");
+
+    return items;
+}
+
+bool SessionPlayerEditorView::runRegenerateItemForTest(const juce::String& text)
+{
+    if (text == "New Seed") {
+        if (newSeed.onClick != nullptr)
+            newSeed.onClick();
+        return true;
+    }
+
+    if (text == "New Take") {
+        if (newTakeButton.onClick != nullptr)
+            newTakeButton.onClick();
+        return true;
+    }
+
+    if (text == "New Fill" && playerType == "drummer") {
+        if (newFillButton.onClick != nullptr)
+            newFillButton.onClick();
+        return true;
+    }
+
+    return false;
+}
 bool SessionPlayerEditorView::xyAxisLabelsClearForTest() const { return pad != nullptr && pad->axisLabelsClear(); }
 int SessionPlayerEditorView::xyAxisLabelCountForTest() const { return pad != nullptr ? pad->axisLabelCount() : 0; }
 void SessionPlayerEditorView::setPadSideForTest(int side)

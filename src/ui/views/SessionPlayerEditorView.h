@@ -130,6 +130,10 @@ public:
     std::array<PatternDotState, 16> getPatternStripForTest() const;
     /** UX wave: the bar of the region the strip shows (0 based), or -1 without a region. */
     int getPatternStripBarForTest() const;
+    /** UX wave: the Regenerate menu's item texts for this player, in order. */
+    juce::StringArray regenerateMenuItemsForTest() const;
+    /** UX wave: runs the Regenerate item with this exact text; false when it is not in the menu. */
+    bool runRegenerateItemForTest (const juce::String& text);
 
 private:
     enum class Kind { slider, integer, toggle, combo };
@@ -170,6 +174,7 @@ private:
     int keepSettingsForTest = -1;   // -1 reads the preference; 0 or 1 set by setKeepSettingsForTest
     void pushXY(double complexity, double intensity);
     void pushSeed();
+    void showRegenerateMenu();
     void convertNow();
 
     /** U-02 and U-04: edits are debounced 150 ms on the message thread, so a drag or a run
@@ -213,6 +218,8 @@ private:
     std::array<PatternDotState, 16> patternDotsForBar(int bar) const;
     int patternStripBar() const;
     void paintPatternStrip(juce::Graphics& g, juce::Rectangle<int> bounds) const;
+    int patternDotSize(int innerWidth) const;
+    int patternStripHeightFor(int width) const;
 
     /** W5b: one engine action from the style menu (chord source and reset). It drops a debounced
         control change that is still waiting, runs the action on the region and refreshes the view. */
@@ -318,6 +325,7 @@ private:
     int currentBassHi = 55;
     juce::String currentChordSummary;
 
+    juce::TextButton regenerateButton { "Regenerate" };
     juce::TextButton newSeed { "New Seed" };
     juce::TextButton convert { "Convert to MIDI" };
     juce::TextButton patternsButton { "Patterns..." };

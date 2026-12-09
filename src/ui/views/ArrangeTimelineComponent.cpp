@@ -138,6 +138,7 @@ constexpr float kMaxTrackH = kSpace48 * 4.0f;
 constexpr float kFolderTrackH = kTrackHeaderRowsH;
 constexpr float kTakeLaneH = kSpace32 + kSpace8;
 constexpr float kMarkerLaneH = kSpace32;
+constexpr float kArrangementLaneH = kSpace32;
 constexpr float kChordLaneH = kSpace32;
 constexpr float kScrollbarW = kSpace12;
 constexpr float kClipHeaderH = kIconLg;
@@ -2581,6 +2582,105 @@ juce::Rectangle<int> ArrangeTimelineComponent::getMarkerChipRect(const te::Marke
     return { x, y, width, labelH };
 }
 
+juce::Rectangle<int> ArrangeTimelineComponent::getArrangementLaneBounds() const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::arrangementLane)
+            continue;
+        return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                 timelineBounds.getWidth(), row.height };
+    }
+    return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getArrangementHeaderBounds() const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::arrangementLane)
+            continue;
+        return { 0, timelineBounds.getY() + row.yTop - scrollY, timelineBounds.getX(), row.height };
+    }
+    return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getArrangementAddBounds() const noexcept
+{
+    auto header = getArrangementHeaderBounds();
+    if (header.isEmpty())
+        return {};
+    const int ctrl = px(norma::core::size::controlSm);
+    header.removeFromRight(px(norma::core::space::s8));
+    return header.removeFromRight(ctrl).withSizeKeepingCentre(ctrl, ctrl);
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getArrangementSectionRect(double startBeat, double endBeat) const
+{
+    const auto lane = getArrangementLaneBounds();
+    if (lane.isEmpty())
+        return {};
+
+    const int x1 = px(beatToX(startBeat));
+    const int x2 = px(beatToX(endBeat));
+    if (x2 <= x1)
+        return {};
+
+    const int y = lane.getY() + px(kSpace2);
+    const int height = lane.getHeight() - px(kSpace4);
+    return { x1, y, x2 - x1, height };
+}
+
+int ArrangeTimelineComponent::findArrangementSectionAt(juce::Point<int> pos) const
+{
+    if (edit == nullptr)
+        return 0;
+
+    const auto* row = findRowAtTimelineY(pos.y);
+    if (row == nullptr || row->kind != RowKind::arrangementLane)
+        return 0;
+
+    const auto markers = MarkerController::getMarkers(*edit);
+
+    for (std::size_t i = 0; i < markers.size(); ++i) {
+        const auto& marker = markers[i];
+        const double endBeat = i + 1 < markers.size()
+                                   ? markers[i + 1].startBeat
+                                   : marker.startBeat
+                                         + (marker.lengthBeats > 0.0
+                                                ? marker.lengthBeats
+                                                : tempoGrid::beatForBarNumber(
+                                                      edit->tempoSequence,
+                                                      tempoGrid::barNumberForBeat(edit->tempoSequence,
+                                                                                  marker.startBeat) + 8)
+                                                      - marker.startBeat);
+
+        if (getArrangementSectionRect(marker.startBeat, endBeat).contains(pos))
+            return marker.markerId;
+    }
+
+    return 0;
+}
+
+int ArrangeTimelineComponent::findArrangementBoundaryNear(juce::Point<int> pos) const
+{
+    if (edit == nullptr)
+        return 0;
+
+    const auto* row = findRowAtTimelineY(pos.y);
+    if (row == nullptr || row->kind != RowKind::arrangementLane)
+        return 0;
+
+    const auto markers = MarkerController::getMarkers(*edit);
+    const int hitWidth = px(kSpace4);
+
+    for (std::size_t i = 1; i < markers.size(); ++i)
+        if (std::abs(pos.x - px(beatToX(markers[i].startBeat))) <= hitWidth)
+            return markers[i].markerId;
+
+    return 0;
+}
+
 void ArrangeTimelineComponent::refreshComments()
 {
     commentPins.clear();
@@ -3093,6 +3193,17 @@ void ArrangeTimelineComponent::rebuildRows()
 
     // Logic-style global lanes above the audio tracks; all of them hidden until G shows them.
     if (globalTracks) {
+        {
+            DisplayRow row;
+            row.kind = RowKind::arrangementLane;
+            if (auto* markerTrack = edit->getMarkerTrack())
+                row.trackId = markerTrack->itemID;
+            row.yTop = cursorY;
+            row.height = px(kArrangementLaneH);
+            displayRows.push_back(row);
+            cursorY += row.height;
+        }
+
         if (auto* markerTrack = edit->getMarkerTrack()) {
             if (MarkerController::isLaneVisible(*edit)) {
                 DisplayRow row;
@@ -3219,7 +3330,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
 
     for (const auto& row : displayRows) {
         if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane
-            || row.kind == RowKind::chordLane)
+            || row.kind == RowKind::arrangementLane || row.kind == RowKind::chordLane)
             continue;
 
         auto* track = te::findTrackForID(*edit, row.trackId);
@@ -3448,7 +3559,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
     int widgetIdx = 0;
     for (const auto& row : displayRows) {
         if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane
-            || row.kind == RowKind::chordLane)
+            || row.kind == RowKind::arrangementLane || row.kind == RowKind::chordLane)
             continue;
         if (widgetIdx >= headerWidgets.size())
             break;
@@ -4161,6 +4272,21 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     const bool isMidi = (dynamic_cast<te::MidiClip*>(&clip) != nullptr);
     const bool isLooping = clip.isLooping();
     const bool isMuted = clip.isMuted();
+    const bool isPlayerRegion = isMidi && PlayerController::isPlayerRegion(static_cast<te::MidiClip&>(clip));
+
+    int clickedBarInClip = 0;
+
+    if (isPlayerRegion) {
+        const auto localPos = getLocalPoint(nullptr, screenPos);
+        const double clickBeat = juce::jmax(0.0, xToBeat(static_cast<float>(localPos.x)));
+        const auto& sequence = edit->tempoSequence;
+        const double clipStart = sequence.toBeats(clip.getPosition().getStart()).inBeats();
+        const double clipEnd = sequence.toBeats(clip.getPosition().getEnd()).inBeats();
+        const int startBar = tempoGrid::barNumberForBeat(sequence, clipStart);
+        const int lastBar = tempoGrid::barNumberForBeat(sequence, juce::jmax(clipStart, clipEnd - 0.001));
+        clickedBarInClip = juce::jlimit(0, juce::jmax(0, lastBar - startBar),
+                                       tempoGrid::barNumberForBeat(sequence, clickBeat) - startBar);
+    }
 
     auto* waveClip = dynamic_cast<te::WaveAudioClip*>(&clip);
     const auto flexMode = waveClip != nullptr ? FlexController::getMode(*waveClip)
@@ -4198,6 +4324,13 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
             menu.addItem(14, "Convert Alias to Real Copy");
     }
 
+    if (isPlayerRegion) {
+        juce::PopupMenu convertMenu;
+        convertMenu.addItem(40, "Convert to MIDI Region");
+        convertMenu.addItem(41, "Convert This Bar to MIDI");
+        menu.addSubMenu("Convert", convertMenu);
+    }
+
     juce::PopupMenu flexMenu;
     flexMenu.addItem(20, "Off", waveClip != nullptr, flexMode == FlexController::Mode::off);
     flexMenu.addItem(21, "Monophonic", waveClip != nullptr,
@@ -4226,7 +4359,7 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
-                       [safeThis, cid](int result) {
+                       [safeThis, cid, clickedBarInClip](int result) {
         if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
             return;
 
@@ -4264,6 +4397,34 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                 if (auto* targetClip = dynamic_cast<te::MidiClip*>(te::findClipForID(*self.edit, cid))) {
                     self.controller->convertAliasToReal(*targetClip);
                     self.refreshFromEdit();
+                    self.repaint();
+                }
+                break;
+            }
+            case 40:
+            case 41: {
+                auto* targetClip = dynamic_cast<te::MidiClip*>(te::findClipForID(*self.edit, cid));
+                if (targetClip == nullptr || ! PlayerController::isPlayerRegion(*targetClip))
+                    break;
+
+                bool ok = false;
+
+                if (result == 40) {
+                    ok = PlayerController::convertToMidi(*targetClip);
+                } else {
+                    juce::String error;
+                    ok = PlayerController::convertBarToMidi(*targetClip, clickedBarInClip, &error);
+
+                    if (! ok && error.isNotEmpty() && self.onNotice)
+                        self.onNotice(error);
+                }
+
+                if (ok) {
+                    self.refreshFromEdit();
+
+                    if (self.onEditChanged)
+                        self.onEditChanged();
+
                     self.repaint();
                 }
                 break;
@@ -4547,13 +4708,25 @@ void ArrangeTimelineComponent::beginMarkerRenameForTest(int markerId)
     if (marker == nullptr)
         return;
 
+    beginMarkerRenameAt(markerId, getMarkerChipRect(*marker));
+}
+
+void ArrangeTimelineComponent::beginMarkerRenameAt(int markerId, juce::Rectangle<int> bounds)
+{
+    if (edit == nullptr)
+        return;
+
+    auto* marker = MarkerController::findMarker(*edit, markerId);
+    if (marker == nullptr)
+        return;
+
     commitMarkerRenameForTest({});
     renamingMarkerId = markerId;
     markerRenameEditor = std::make_unique<juce::TextEditor>();
     markerRenameEditor->setFont(laf.makeFont(norma::core::text::strong));
     markerRenameEditor->setText(marker->getName(), juce::dontSendNotification);
     markerRenameEditor->selectAll();
-    markerRenameEditor->setBounds(getMarkerChipRect(*marker).expanded(px(kSpace2)));
+    markerRenameEditor->setBounds(bounds.expanded(px(kSpace2)));
     markerRenameEditor->onReturnKey = [this] {
         commitMarkerRenameForTest(markerRenameEditor != nullptr ? markerRenameEditor->getText()
                                                                 : juce::String());
@@ -5218,6 +5391,27 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         if (yLocal + row.height < 0 || yLocal > headerHost.getHeight())
             continue;
 
+        const int indent = row.depth * gap8;
+        auto rowRect = juce::Rectangle<int>(0, yLocal, headerHost.getWidth(), row.height);
+
+        if (row.kind == RowKind::arrangementLane) {
+            g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+            g.fillRect(rowRect);
+            g.setColour(NormaLookAndFeel::colour(d.track_midi));
+            g.fillRect(rowRect.getX(), rowRect.getY(), gap4, rowRect.getHeight());
+
+            auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
+            paintGlobalLaneLabel(g, laf, "Arrangement", inner.withTrimmedRight(ctrlSm + gap8));
+
+            const auto addRect = getArrangementAddBounds().translated(0, -timelineBounds.getY());
+            g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+            g.fillRoundedRectangle(addRect.toFloat(), kRadiusXs);
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.setFont(laf.makeFont(norma::core::text::strong));
+            g.drawFittedText("+", addRect, juce::Justification::centred, 1);
+            continue;
+        }
+
         auto* track = te::findTrackForID(*edit, row.trackId);
         if (track == nullptr)
             continue;
@@ -5225,9 +5419,6 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         const bool nextIsSelected = (idx + 1 < rowCount
                                      && displayRows[idx + 1].kind == RowKind::audioTrack
                                      && displayRows[idx + 1].audioTrackIndex == selectedTrackIndex);
-
-        const int indent = row.depth * gap8;
-        auto rowRect = juce::Rectangle<int>(0, yLocal, headerHost.getWidth(), row.height);
 
         if (row.kind == RowKind::markerLane) {
             g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
@@ -5547,6 +5738,13 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
             continue;
 
         const auto laneRect = laneRectForRow(row);
+
+        if (row.kind == RowKind::arrangementLane) {
+            paintTrackLaneDivider(g, laneRect);
+            paintArrangementLane(g, laneRect);
+            continue;
+        }
+
         auto* track = te::findTrackForID(*edit, row.trackId);
         if (track == nullptr)
             continue;
@@ -6916,6 +7114,62 @@ void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
     g.fillRect(laneRect.getX(), laneRect.getBottom() - px(kBorderW), laneRect.getWidth(), px(kBorderW));
 }
 
+void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
+                                                    juce::Rectangle<int> laneRect)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const auto defaultCol = NormaLookAndFeel::colour(d.track_midi);
+    const auto markers = MarkerController::getMarkers(*edit);
+    const auto font = laf.makeFont(norma::core::text::meta);
+
+    for (std::size_t i = 0; i < markers.size(); ++i) {
+        const auto& marker = markers[i];
+        const double endBeat = i + 1 < markers.size()
+                                   ? markers[i + 1].startBeat
+                                   : marker.startBeat
+                                         + (marker.lengthBeats > 0.0
+                                                ? marker.lengthBeats
+                                                : tempoGrid::beatForBarNumber(
+                                                      edit->tempoSequence,
+                                                      tempoGrid::barNumberForBeat(edit->tempoSequence,
+                                                                                  marker.startBeat) + 8)
+                                                      - marker.startBeat);
+        const auto rect = getArrangementSectionRect(marker.startBeat, endBeat);
+        const auto block = rect.getIntersection(laneRect.reduced(0, px(kSpace2)));
+
+        if (block.isEmpty() || !block.intersects(timelineBounds))
+            continue;
+
+        // Each section in its marker's colour, as the marker lane draws it, so neighbours read apart.
+        const auto sectionCol = marker.colorArgb != 0 ? juce::Colour(marker.colorArgb) : defaultCol;
+        g.setColour(sectionCol.withAlpha(kAlphaMarkerChip));
+        g.fillRoundedRectangle(block.toFloat(), kRadiusXs);
+        g.setColour(sectionCol);
+        g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
+
+        g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
+        g.setFont(font);
+        const auto textArea = block.reduced(px(kSpace4), 0);
+        g.drawText(text_fit::endEllipsis(marker.name, font, static_cast<float>(textArea.getWidth())),
+                   textArea, juce::Justification::centredLeft, false);
+    }
+
+    if (dragMode == DragMode::arrangementBoundary && activeArrangementBoundaryId > 0) {
+        const float x = beatToX(dragCurrentBeat);
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.fillRect(x - kBorderW * 0.5f, static_cast<float>(laneRect.getY()),
+                   kBorderW, static_cast<float>(laneRect.getHeight()));
+    }
+
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(laneRect.getX(), laneRect.getBottom() - px(kBorderW),
+               laneRect.getWidth(), px(kBorderW));
+}
+
 void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
                                               juce::Rectangle<int> laneRect)
 {
@@ -7990,6 +8244,20 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
     if (row == nullptr)
         return;
 
+    if (row->kind == RowKind::arrangementLane) {
+        const auto addRect = getArrangementAddBounds().translated(0, -timelineBounds.getY());
+
+        if (addRect.contains(event.getPosition()) && MarkerController::appendSection(*edit).ok) {
+            if (onEditChanged)
+                onEditChanged();
+
+            headerHost.repaint();
+            repaint();
+        }
+
+        return;
+    }
+
     if (row->kind == RowKind::markerLane) {
         const auto addRect = getMarkerAddBounds().translated(0, -timelineBounds.getY());
         const auto hideRect = getMarkerHideBounds().translated(0, -timelineBounds.getY());
@@ -8077,7 +8345,8 @@ void ArrangeTimelineComponent::handleHeaderMouseDoubleClick(const juce::MouseEve
         return;
 
     const auto* row = findRowAtHeaderY(event.getPosition().y);
-    if (row == nullptr || row->kind == RowKind::takeLane || row->kind == RowKind::markerLane)
+    if (row == nullptr || row->kind == RowKind::takeLane || row->kind == RowKind::markerLane
+        || row->kind == RowKind::arrangementLane)
         return;
 
     if (row->kind == RowKind::chordLane) {
@@ -8199,6 +8468,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     initialClipStates.clear();
     activeClipId = {};
     activeTrackId = {};
+    activeArrangementBoundaryId = -1;
     activeTakeIndex = -1;
     activeAutomationPointIndex = -1;
     activeFlexClipId = {};
@@ -8240,6 +8510,9 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             }
             return;
         }
+
+        if (row != nullptr && row->kind == RowKind::arrangementLane)
+            return;
 
         if (row != nullptr && row->kind == RowKind::markerLane) {
             const double clickBeat = juce::jmax(0.0, snapBeat(xToBeat(static_cast<float>(pos.x)), false));
@@ -8370,6 +8643,19 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     onEditChanged();
                 repaint();
             }
+        }
+
+        return;
+    }
+
+    // 0a1. Arrangement sections: drag a boundary between two sections; double-click renames.
+    if (const auto* arrangementRow = findRowAtTimelineY(pos.y);
+        arrangementRow != nullptr && arrangementRow->kind == RowKind::arrangementLane) {
+        if (const int boundaryId = findArrangementBoundaryNear(pos); boundaryId > 0) {
+            activeArrangementBoundaryId = boundaryId;
+            dragCurrentBeat = juce::jmax(0.0, xToBeat(static_cast<float>(pos.x)));
+            dragMode = DragMode::arrangementBoundary;
+            repaint(getArrangementLaneBounds());
         }
 
         return;
@@ -9343,6 +9629,10 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             repaint();
             break;
         }
+        case DragMode::arrangementBoundary:
+            dragCurrentBeat = tempoGrid::snapToBar(edit->tempoSequence, rawBeat);
+            repaint(getArrangementLaneBounds());
+            break;
         case DragMode::markerMove:
         case DragMode::markerResize:
             dragCurrentBeat = snappedBeat;
@@ -9411,6 +9701,25 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
         || finishedMode == DragMode::punchResizeLeft
         || finishedMode == DragMode::punchResizeRight) {
         finishPunchDrag();
+        return;
+    }
+
+    if (finishedMode == DragMode::arrangementBoundary) {
+        const int boundaryId = activeArrangementBoundaryId;
+        activeArrangementBoundaryId = -1;
+
+        if (boundaryId > 0 && didMove) {
+            const auto result = MarkerController::moveBoundary(*edit, boundaryId, dragCurrentBeat);
+
+            if (! result.ok) {
+                if (onNotice)
+                    onNotice(result.message);
+            } else if (onEditChanged) {
+                onEditChanged();
+            }
+        }
+
+        repaint();
         return;
     }
 
@@ -9520,6 +9829,36 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     if (row == nullptr)
         return;
 
+    if (row->kind == RowKind::arrangementLane) {
+        const int sectionId = findArrangementSectionAt(pos);
+
+        if (sectionId > 0) {
+            const auto markers = MarkerController::getMarkers(*edit);
+
+            for (std::size_t i = 0; i < markers.size(); ++i) {
+                const auto& marker = markers[i];
+
+                if (marker.markerId != sectionId)
+                    continue;
+
+                const double endBeat = i + 1 < markers.size()
+                                           ? markers[i + 1].startBeat
+                                           : marker.startBeat
+                                                 + (marker.lengthBeats > 0.0
+                                                        ? marker.lengthBeats
+                                                        : tempoGrid::beatForBarNumber(
+                                                              edit->tempoSequence,
+                                                              tempoGrid::barNumberForBeat(edit->tempoSequence,
+                                                                                          marker.startBeat) + 8)
+                                                              - marker.startBeat);
+                beginMarkerRenameAt(sectionId, getArrangementSectionRect(marker.startBeat, endBeat));
+                break;
+            }
+        }
+
+        return;
+    }
+
     if (row->kind == RowKind::chordLane) {
         if (onChordLaneDoubleClicked)
             onChordLaneDoubleClicked();
@@ -9607,6 +9946,14 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
 
     if (findCommentPinAt(pos).isNotEmpty()) {
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        return;
+    }
+
+    if (const auto* arrangementRow = findRowAtTimelineY(pos.y);
+        arrangementRow != nullptr && arrangementRow->kind == RowKind::arrangementLane) {
+        setMouseCursor(findArrangementBoundaryNear(pos) > 0
+                           ? juce::MouseCursor::LeftRightResizeCursor
+                           : juce::MouseCursor::NormalCursor);
         return;
     }
 

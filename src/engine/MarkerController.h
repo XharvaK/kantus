@@ -65,6 +65,12 @@ public:
     static Result move(te::Edit& edit, int markerId, double startBeat);
     /** Sets the marker span. Zero gives the one-bar default the marker track uses. */
     static Result resize(te::Edit& edit, int markerId, double lengthBeats);
+    /** Appends an 8 bar arrangement section after the last marker, named in turn Intro, Verse,
+        Chorus, Bridge, Outro, then Verse. One undo step. */
+    static Result appendSection(te::Edit& edit);
+    /** Moves the boundary before rightMarkerId, snapped to bars: both sections resize and each
+        keeps at least one bar. One undo step. */
+    static Result moveBoundary(te::Edit& edit, int rightMarkerId, double newStartBeat);
     static Result remove(te::Edit& edit, int markerId);
     static Result gotoNext(te::Edit& edit, double fromBeat);
     static Result gotoPrevious(te::Edit& edit, double fromBeat);

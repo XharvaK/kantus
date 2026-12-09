@@ -312,6 +312,33 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
     return writeResult("player.convertToMidi", readback);
 }
 
+// Splits one 0-based bar out of the region as plain MIDI and leaves the pieces before and after live,
+// corrected to their own bars. One undo step.
+CommandResult handlePlayerConvertBarToMidi(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
+
+    if (! commands::hasArg(args, "bar"))
+        return commands::badArgsResult("bar is required", "bar");
+
+    const int bar = static_cast<int>(commands::argValue(args, "bar"));
+    juce::String error;
+
+    if (! PlayerController::convertBarToMidi(*clip, bar, &error, labelFor(args, "Convert Bar to MIDI")))
+        return commands::badArgsResult(error.isNotEmpty() ? error : "Could not convert that bar", "bar");
+
+    auto readback = commands::makeObject();
+    commands::setProp(readback, "clipId", clip->itemID.toString());
+    commands::setProp(readback, "bar", bar);
+    commands::setProp(readback, "isPlayerRegion", PlayerController::isPlayerRegion(*clip));
+    commands::setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+    return writeResult("player.convertBarToMidi", readback);
+}
+
 // W0-3: copies the region's baked notes and controllers to a plain MIDI clip on a new track directly
 // below the region's track. The new track keeps the instrument and effects of the source. The region
 // stays live. One undo step.
@@ -755,6 +782,16 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                         {
                             return handlePlayerConvertToMidi(service, args);
                         } });
+
+    list.push_back({ "player.convertBarToMidi", "Convert One Bar to MIDI", "reversible", "document",
+                     objectSchema({ { "clipId", stringSchema(1) },
+                                    { "bar", integerSchema(0) },
+                                    { "actor", stringSchema() } },
+                                  { "clipId", "bar" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerConvertBarToMidi(service, args);
+                     } });
 
     list.push_back({ "player.copyToNewMidiTrack", "Copy Komites to New MIDI Track", "reversible", "document",
                      objectSchema({ { "clipId", stringSchema(1) }, { "actor", stringSchema() } },

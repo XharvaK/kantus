@@ -147,6 +147,9 @@ public:
     enum class MarkerHeaderControl { none, add, hide };
     MarkerHeaderControl hitTestMarkerHeaderControl(juce::Point<int> pos) const;
     juce::Rectangle<int> getMarkerChipRect(const te::MarkerClip& marker) const;
+    juce::Rectangle<int> getArrangementLaneBounds() const noexcept;
+    juce::Rectangle<int> getArrangementHeaderBounds() const noexcept;
+    juce::Rectangle<int> getArrangementAddBounds() const noexcept;
     juce::Rectangle<int> getChordLaneBounds() const noexcept;
     juce::Rectangle<int> getTrackLaneBounds(int audioTrackIndex) const noexcept;
 
@@ -434,7 +437,7 @@ public:
     void modifierKeysChanged(const juce::ModifierKeys& modifiers) override;
 
 private:
-    enum class RowKind { audioTrack, folderStack, midiConductor, takeLane, markerLane, chordLane };
+    enum class RowKind { audioTrack, folderStack, midiConductor, takeLane, arrangementLane, markerLane, chordLane };
 
     struct DisplayRow {
         RowKind kind = RowKind::audioTrack;
@@ -513,6 +516,7 @@ private:
         flexMarker,
         tempoLaneMove,
         signatureLaneMove,
+        arrangementBoundary,
         markerMove,
         markerResize,
         punchCreate,
@@ -656,6 +660,11 @@ private:
     void paintMarkerLane(juce::Graphics& g,
                          te::MarkerTrack& track,
                          juce::Rectangle<int> laneRect);
+    void paintArrangementLane(juce::Graphics& g, juce::Rectangle<int> laneRect);
+    juce::Rectangle<int> getArrangementSectionRect(double startBeat, double endBeat) const;
+    int findArrangementSectionAt(juce::Point<int> pos) const;
+    int findArrangementBoundaryNear(juce::Point<int> pos) const;
+    void beginMarkerRenameAt(int markerId, juce::Rectangle<int> bounds);
     void paintCommentPins(juce::Graphics& g);
     void paintChordLane(juce::Graphics& g, juce::Rectangle<int> laneRect);
     void paintMidiSequenceBars(juce::Graphics& g,
@@ -966,6 +975,7 @@ private:
     juce::Rectangle<int> flexMarkerDragRect;
     int selectedMarkerId = -1;
     int activeMarkerId = -1;
+    int activeArrangementBoundaryId = -1;
     double markerDragInitialStart = 0.0;
     double markerDragInitialLength = 0.0;
     std::unique_ptr<juce::TextEditor> markerRenameEditor;

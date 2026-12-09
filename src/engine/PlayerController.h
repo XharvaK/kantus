@@ -294,6 +294,11 @@ public:
     /** Removes the PLAYER block and keeps every baked note. */
     static bool convertToMidi(te::MidiClip& clip, const juce::String& label = {});
 
+    /** Splits one 0-based bar of a Session Player region out as plain MIDI and keeps the pieces
+        before and after live, corrected to their own bars. One undo step. */
+    static bool convertBarToMidi(te::MidiClip& clip, int barIndexInClip, juce::String* error = nullptr,
+                                 const juce::String& label = {});
+
     /** W0-3: notes in a Session Player region are generated, so hand edits are refused. Every
         note-mutating midi command and the piano roll ask this one question. False for a region. */
     static bool isNoteEditable(const te::MidiClip& clip);

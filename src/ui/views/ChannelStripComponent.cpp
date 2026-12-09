@@ -22,6 +22,7 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/AutomationController.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/RecordController.h"
@@ -4562,6 +4563,32 @@ void ChannelStripComponent::toggleSolo()
     notifyValueChanged();
 }
 
+juce::String ChannelStripComponent::patchDisplayNameForSfz(const juce::File& sfzFile) const
+{
+    const auto key = sfzFile.getFullPathName();
+    if (sfzDisplayNameCache.contains (key))
+        return sfzDisplayNameCache[key];
+
+    juce::String displayName = sfzFile.getFileNameWithoutExtension();
+    auto& library = PatchLibrary::shared();
+    library.refresh();
+
+    for (const auto& patch : library.allPatches()) {
+        if (patch.preferredKind != "sfz" || patch.preferredRelPath.isEmpty())
+            continue;
+
+        // Through the alias table, as loading does: a kit can sit at a legacy path.
+        const auto preferred = PatchLibrary::resolvePreferredInstrument(patch);
+        if (preferred == sfzFile) {
+            displayName = patch.name;
+            break;
+        }
+    }
+
+    sfzDisplayNameCache.set (key, displayName);
+    return displayName;
+}
+
 juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
 {
     if (masterStrip)
@@ -4585,7 +4612,7 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
         if (auto* inst = findTrackInstrument()) {
             if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(inst)) {
                 if (starter->isSfzLoaded())
-                    return starter->getLoadedSfzFile().getFileNameWithoutExtension();
+                    return patchDisplayNameForSfz(starter->getLoadedSfzFile());
                 if (starter->isSfzMissing()) {
                     const juce::File missing(starter->getSfzPath());
                     return "Missing: " + missing.getFileName();

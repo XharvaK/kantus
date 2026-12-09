@@ -18,6 +18,7 @@
 #include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
 #include "engine/MidiSequenceBatch.h"
+#include "engine/TempoGrid.h"
 #include "engine/PercussionGenerator.h"
 #include "engine/PhraseBank.h"
 #include "engine/PhrasePlayer.h"
@@ -4017,6 +4018,166 @@ bool PlayerController::convertToMidi(te::MidiClip& clip, const juce::String& lab
     return true;
 }
 
+bool PlayerController::convertBarToMidi(te::MidiClip& clip, int barIndexInClip, juce::String* error,
+                                        const juce::String& label)
+{
+    auto fail = [error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+        return false;
+    };
+
+    if (! isPlayerRegion(clip))
+        return fail("not a Session Player region");
+
+    auto& edit = clip.edit;
+    auto* clipTrack = clip.getClipTrack();
+
+    if (clipTrack == nullptr)
+        return fail("the region is not on a clip track that can be split");
+
+    const double originalStart = clipStartBeat(clip);
+    const double originalEnd = clipEndBeat(clip);
+    const int firstBar = tempoGrid::barNumberForBeat(edit.tempoSequence, clipStartEngineBeat(clip));
+    int bars = 0;
+
+    while (bars < 4096
+           && tempoGrid::beatForBarNumber(edit.tempoSequence, firstBar + bars) < clipEndEngineBeat(clip) - 1.0e-6)
+        ++bars;
+
+    bars = juce::jmax(1, bars);
+
+    if (barIndexInClip < 0 || barIndexInClip >= bars)
+        return fail("bar " + juce::String(barIndexInClip) + " is outside the region, which has "
+                    + juce::String(bars) + (bars == 1 ? " bar" : " bars"));
+
+    const auto txLabel = label.isNotEmpty() ? label
+                                            : ("Convert " + displayName(playerType(clip)) + " Bar to MIDI");
+    undo::beginTransaction(edit, txLabel);
+    auto* um = &edit.getUndoManager();
+
+    if (bars == 1) {
+        if (auto node = findPlayerNode(clip); node.isValid())
+            clip.state.removeChild(node, um);
+
+        if (auto* track = clip.getTrack())
+            regenerateFollowersInQuarters(edit, *track, originalStart, originalEnd);
+
+        return true;
+    }
+
+    const auto timeForEngineBeat = [&edit](double beat) {
+        return edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat));
+    };
+
+    const bool hasLeft = barIndexInClip > 0;
+    const bool hasRight = barIndexInClip < bars - 1;
+    const double barStartEngine = tempoGrid::beatForBarNumber(edit.tempoSequence, firstBar + barIndexInClip);
+    const double barEndEngine = tempoGrid::beatForBarNumber(edit.tempoSequence, firstBar + barIndexInClip + 1);
+
+    te::MidiClip* before = nullptr;
+    te::MidiClip* target = nullptr;
+    te::MidiClip* after = nullptr;
+
+    if (! hasLeft) {
+        target = &clip;
+        after = dynamic_cast<te::MidiClip*>(clipTrack->splitClip(clip, timeForEngineBeat(barEndEngine)));
+    } else if (! hasRight) {
+        before = &clip;
+        target = dynamic_cast<te::MidiClip*>(clipTrack->splitClip(clip, timeForEngineBeat(barStartEngine)));
+    } else {
+        before = &clip;
+        auto* remainder = dynamic_cast<te::MidiClip*>(clipTrack->splitClip(clip, timeForEngineBeat(barStartEngine)));
+        target = remainder;
+
+        if (remainder != nullptr)
+            after = dynamic_cast<te::MidiClip*>(clipTrack->splitClip(*remainder, timeForEngineBeat(barEndEngine)));
+    }
+
+    if (target == nullptr)
+        return fail("the engine could not split the region");
+
+    // Keeps only the notes that begin inside the piece, in piece-relative beats. A note that crosses
+    // a split boundary stays in the piece it started in, so no new note appears at the boundary.
+    auto trimPiece = [&edit, um](te::MidiClip& piece) {
+        auto& sequence = piece.getSequence();
+        auto& sequenceMap = edit.tempoSequence;
+        const double contentStart = sequenceMap.toBeats(piece.getPosition().getStartOfSource()).inBeats();
+        const double startEngine = sequenceMap.toBeats(piece.getPosition().getStart()).inBeats();
+        const double endEngine = sequenceMap.toBeats(piece.getPosition().getEnd()).inBeats();
+        const double shift = startEngine - contentStart;
+        const double spanBeats = endEngine - startEngine;
+        juce::Array<juce::ValueTree> toRemove;
+
+        // Remove in absolute beats, before the shift: Tracktion clamps a negative note start
+        // to zero, which would turn every earlier note into a duplicate at the boundary.
+        for (auto* note : sequence.getNotes()) {
+            const double absolute = contentStart + note->getStartBeat().inBeats();
+
+            if (absolute < startEngine - 1.0e-4 || absolute >= endEngine - 1.0e-4)
+                toRemove.add(note->state);
+        }
+
+        for (auto* event : sequence.getControllerEvents()) {
+            const double absolute = contentStart + event->getBeatPosition().inBeats();
+
+            if (absolute < startEngine - 1.0e-4 || absolute >= endEngine - 1.0e-4)
+                toRemove.add(event->state);
+        }
+
+        for (auto* event : sequence.getSysexEvents()) {
+            const double absolute = contentStart + event->getBeatPosition().inBeats();
+
+            if (absolute < startEngine - 1.0e-4 || absolute >= endEngine - 1.0e-4)
+                toRemove.add(event->state);
+        }
+
+        for (auto& state : toRemove)
+            sequence.state.removeChild(state, um);
+
+        if (shift > 1.0e-9) {
+            sequence.moveAllBeatPositions(te::BeatDuration::fromBeats(-shift), um);
+            piece.setOffset(te::TimeDuration());
+        }
+
+        sequence.trimOutside(te::BeatPosition::fromBeats(0.0),
+                             te::BeatPosition::fromBeats(spanBeats), um);
+    };
+
+    auto correctLivePiece = [&edit, um, &trimPiece](te::MidiClip& piece) {
+        auto node = findPlayerNode(piece);
+        if (! node.isValid())
+            return;
+
+        trimPiece(piece);
+
+        const double length = clipEndBeat(piece) - clipStartBeat(piece);
+        const double bpb = beatsPerBarAtQuarter(edit, clipStartBeat(piece));
+        const int pieceBars = juce::jlimit(1, kMaxPlayerBars,
+                                           static_cast<int>(std::ceil(length / bpb - 1.0e-6)));
+        node.setProperty("bars", pieceBars, um);
+        node.setProperty("lengthBeats", length, um);
+        node.setProperty("lastClipHash", clipContentHashOf(piece), um);
+        // The piece keeps its notes: store its own inputs hash, so a later edit that touches it
+        // regenerates it only when its inputs really change (W0-4).
+        node.setProperty("lastInputsHash", regenerationInputsHashOf(piece), um);
+    };
+
+    if (auto node = findPlayerNode(*target); node.isValid())
+        target->state.removeChild(node, um);
+    trimPiece(*target);
+
+    if (before != nullptr)
+        correctLivePiece(*before);
+    if (after != nullptr)
+        correctLivePiece(*after);
+
+    if (auto* track = clip.getTrack())
+        regenerateFollowersInQuarters(edit, *track, originalStart, originalEnd);
+
+    return true;
+}
+
 //==============================================================================
 // Legacy Drummer API.
 
@@ -4741,6 +4902,8 @@ juce::var PlayerController::describeCommands()
     add("kantus.player.regenerate", "Regenerate with a new seed", "clipId, seed");
     add("kantus.player.setParameter", "Change one Komites key", "clipId, name, value");
     add("kantus.player.convertToMidi", "Remove the PLAYER block and keep the notes", "clipId");
+    add("kantus.player.convertBarToMidi", "Convert one bar to plain MIDI and keep the rest live",
+        "clipId, bar (0 based)");
     add("kantus.player.copyToNewMidiTrack", "Copy the notes to a new MIDI track and keep the region live", "clipId");
     add("kantus.player.insertPerMarker", "Create one region per arrangement marker", "type, style");
     add("kantus.player.upgradeAll", "Upgrade out of date Komites regions", "dryRun");
