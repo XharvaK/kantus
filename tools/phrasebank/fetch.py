@@ -26,7 +26,9 @@ import sys
 import urllib.request
 import zipfile
 
-DATASETS = r"C:\Users\Xharv\Documents\Kantus\Datasets"
+import paths
+
+DATASETS = paths.DATASETS
 GIGAMIDI = os.path.join(DATASETS, "GigaMIDI")
 GIGAMIDI_ZIP = os.path.join(GIGAMIDI, "Final_GigaMIDI_V2.0_Final.zip")
 GIGAMIDI_CSV = os.path.join(GIGAMIDI, "Final-Metadata-Extended-GigaMIDI-Dataset-updated.csv")
@@ -67,7 +69,7 @@ GENRE_TOKENS = {
 }
 
 BASS_PROGRAMS = tuple(range(32, 40))
-KEYS_PROGRAMS = tuple(range(0, 8)) + tuple(range(16, 21))
+KEYS_PROGRAMS = tuple(range(0, 8)) + tuple(range(16, 24))
 
 CAP_PER_GENRE_ROLE = 300
 
@@ -225,7 +227,7 @@ def scan_metadata():
                 for genre in genres:
                     if role == "bass" and genre != "bossa":
                         continue
-                    if role == "keys" and genre not in ("rock", "funk_soul", "bossa"):
+                    if role == "keys" and genre not in ("rock", "funk_soul", "jazz", "bossa"):
                         continue
                     bucket = picks.setdefault((genre, role), [])
                     if len(bucket) >= CAP_PER_GENRE_ROLE:

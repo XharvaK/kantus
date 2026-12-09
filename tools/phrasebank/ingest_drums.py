@@ -23,10 +23,11 @@ import os
 import sys
 
 import common
+import paths
 
-GMD_ROOT = r"C:\Users\Xharv\Documents\Kantus\Content\Groove\groove"
+GMD_ROOT = paths.GROOVE
 GMD_INFO = os.path.join(GMD_ROOT, "info.csv")
-OUT_ROOT = r"C:\Users\Xharv\Documents\Kantus\Phrasebank"
+OUT_ROOT = paths.PHRASEBANK
 SOURCE = "gmd"
 LICENCE = "CC BY 4.0"
 

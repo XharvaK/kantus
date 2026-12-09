@@ -1,19 +1,22 @@
-"""Bass phrases from Lucerne, FiloBass, Gilmore/Brown and GigaMIDI.
+"""Bass phrases from Lucerne, FiloBass and GigaMIDI.
 
 Sources and tiers:
     lucerne    pop, rock, funk_soul (funk/RnB), jazz      timing
-    filobass   jazz                                       played
-    gilmore    jazz                                       played
-    brown      jazz                                       played
+    filobass   jazz (score grid + played timing)          played
     gigamidi   bossa (bass programs 32-39, expressive)     played
     guitarset  bossa thumb bass (strings 0/1)              played  [in ingest_guitarset.py]
+
+Gilmore and Brown stay in the code (`--source gilmore|brown`) but are not run
+by default: their MIDI is audio-aligned at a nominal tempo, so it has no beat
+grid.  PiJAMA's keys ingestion is off for the same reason.
 
 Lucerne is the only timing-tier source.  Its MIDI is aligned to audio, so the
 ticks are audio positions rather than a musical grid; the corpus' own
 events.csv carries a `position` column on the beat grid and an `accent`
-column per note, and both are used here.  Chord labels are not provided by
-Lucerne, FiloBass, Gilmore or Brown, so their chords are estimated; the
-GigaMIDI files have no chord labels either.
+column per note, and both are used here.  FiloBass's aligned MIDI is also
+audio timing, so its notes are regridded onto the score MIDI's beat grid.
+Chord labels are not provided by Lucerne or FiloBass, so their chords are
+estimated; the GigaMIDI files have no chord labels either.
 
     py -3 tools/phrasebank/ingest_bass.py [--limit N] [--source NAME]
 """
@@ -21,26 +24,27 @@ GigaMIDI files have no chord labels either.
 from __future__ import annotations
 
 import argparse
+import bisect
 import csv
 import glob
 import os
 import sys
 
 import common
+import paths
 
-DATASETS = r"C:\Users\Xharv\Documents\Kantus\Datasets"
-LUCERNE = r"C:\Users\Xharv\Documents\KantusCorpora\lucerne"
+DATASETS = paths.DATASETS
+LUCERNE = os.path.join(paths.CORPORA, "lucerne")
 LUCERNE_MIDI = os.path.join(LUCERNE, "midi")
 LUCERNE_EVENTS = os.path.join(LUCERNE, "events.csv")
 LUCERNE_STIMULI = os.path.join(LUCERNE, "stimuli.csv")
-FILOBASS = os.path.join(r"C:\Users\Xharv\Documents\KantusCorpora\filobass\x",
-                        "FiloBass ISMIR Publication")
+FILOBASS = os.path.join(paths.CORPORA, "filobass", "x", "FiloBass ISMIR Publication")
 FILOBASS_MIDI = os.path.join(FILOBASS, "midi_fully_aligned")
 GILMORE = os.path.join(DATASETS, "SteveGilmoreAlignedBasslines")
 BROWN = os.path.join(DATASETS, "RayBrownAlignedBasslines")
 GIGAMIDI_SELECTED = os.path.join(DATASETS, "GigaMIDI", "selected")
 GIGAMIDI_SELECTION = os.path.join(DATASETS, "GigaMIDI", "selection.json")
-OUT_ROOT = r"C:\Users\Xharv\Documents\Kantus\Phrasebank"
+OUT_ROOT = paths.PHRASEBANK
 
 BASS_PROGRAMS = set(range(32, 40))
 
@@ -351,6 +355,125 @@ def ingest_midi_folder(source, folder, genre, limit=0):
 
 
 # --------------------------------------------------------------------------
+# FiloBass on its score grid
+# --------------------------------------------------------------------------
+#
+# FiloBass's aligned MIDI holds the played seconds at a nominal 120 bpm, so its
+# ticks are not beats. The score MIDI holds the same notes, in the same order, on
+# the score's grid. A note's played beat is its score beat plus its residual
+# against a tempo fitted locally through the on-beat notes around it.
+
+FILOBASS_SCORE = os.path.join(FILOBASS, "midi_from_score")
+FIT_HALF_WIDTH = 8.0  # beats either side of the note
+
+
+def _notes_by(path, key):
+    midi = common.load_midi(path)
+    notes = []
+    for track in midi.tracks:
+        notes.extend(track.notes)
+    notes.sort(key=key)
+    return notes
+
+
+def _local_fit(anchor_beats, anchor_secs, centre, half_width):
+    """Least-squares seconds = intercept + slope * beat over the anchors near centre."""
+    lo = bisect.bisect_left(anchor_beats, centre - half_width)
+    hi = bisect.bisect_right(anchor_beats, centre + half_width)
+    if hi - lo < 4:
+        return None
+    beats = anchor_beats[lo:hi]
+    secs = anchor_secs[lo:hi]
+    mean_b = sum(beats) / len(beats)
+    mean_s = sum(secs) / len(secs)
+    var = sum((b - mean_b) ** 2 for b in beats)
+    if var <= 0:
+        return None
+    slope = sum((b - mean_b) * (s - mean_s) for b, s in zip(beats, secs)) / var
+    if slope <= 0:
+        return None
+    return mean_s - slope * mean_b, slope
+
+
+def regrid_filobass(score_notes, aligned_notes):
+    """Pairs score and aligned notes by index; returns notes whose beat is the played
+    position on the score's grid, or None when the two files do not pair up."""
+    if not score_notes or len(score_notes) != len(aligned_notes):
+        return None
+    same = sum(1 for s, a in zip(score_notes, aligned_notes) if s.midi == a.midi)
+    if same < 0.9 * len(score_notes):
+        return None
+    anchors = sorted((s.beat, a.sec) for s, a in zip(score_notes, aligned_notes)
+                     if abs(s.beat - round(s.beat)) < 1e-6)
+    anchor_beats = [b for b, _ in anchors]
+    anchor_secs = [t for _, t in anchors]
+    out = []
+    for s, a in zip(score_notes, aligned_notes):
+        fit = (_local_fit(anchor_beats, anchor_secs, s.beat, FIT_HALF_WIDTH)
+               or _local_fit(anchor_beats, anchor_secs, s.beat, 2 * FIT_HALF_WIDTH))
+        if fit is None:
+            continue
+        intercept, slope = fit
+        played = s.beat + (a.sec - (intercept + slope * s.beat)) / slope
+        out.append(common.Note(a.sec, a.dur_sec, played, a.dur_sec / slope, a.midi, a.vel, 0))
+    out.sort(key=lambda n: (n.beat, n.midi))
+    return out, anchor_beats, anchor_secs
+
+
+def ingest_filobass(limit=0):
+    stats = {"files_read": 0, "skipped_pairing": 0, "skipped_short": 0,
+             "holdout_files": 0, "candidates": 0, "holdout": 0}
+    out_path = os.path.join(OUT_ROOT, "candidates", "filobass", "jazz_bass.jsonl")
+    buffer = common.JsonlBuffer()
+    used = 0
+    for score_path in sorted(glob.glob(os.path.join(FILOBASS_SCORE, "*.mid"))):
+        if limit and used >= limit:
+            break
+        source_file = os.path.basename(score_path)
+        aligned_path = os.path.join(FILOBASS_MIDI, source_file)
+        if not os.path.exists(aligned_path):
+            stats["skipped_pairing"] += 1
+            continue
+        if source_file in common.existing_source_files(out_path):
+            continue
+        result = regrid_filobass(_notes_by(score_path, lambda n: (n.beat, n.midi)),
+                                 _notes_by(aligned_path, lambda n: (n.sec, n.midi)))
+        if result is None:
+            stats["skipped_pairing"] += 1
+            log("skip   %s (score and aligned notes do not pair)" % source_file)
+            continue
+        notes, anchor_beats, anchor_secs = result
+        if len(notes) < 8:
+            stats["skipped_short"] += 1
+            continue
+        stats["files_read"] += 1
+        holdout = common.is_holdout(source_file)
+        if holdout:
+            stats["holdout_files"] += 1
+        written = 0
+        for start_bar in windows_for(notes, 4, 4):
+            window = notes_in_window(notes, start_bar, 4)
+            if not common.window_is_usable(window, 4):
+                continue
+            centre = (start_bar + 2) * common.BEATS_PER_BAR
+            fit = _local_fit(anchor_beats, anchor_secs, centre, 2 * FIT_HALF_WIDTH)
+            if fit is None:
+                continue
+            phrase = build_phrase("filobass", "jazz", "played", source_file, start_bar, window,
+                                  None, bpm=60.0 / fit[1])
+            buffer.add(out_path, phrase)
+            written += 1
+        if written:
+            buffer.flush()
+        if holdout:
+            stats["holdout"] += written
+        else:
+            stats["candidates"] += written
+        used += 1
+    return stats
+
+
+# --------------------------------------------------------------------------
 # GigaMIDI bossa bass
 # --------------------------------------------------------------------------
 
@@ -466,10 +589,10 @@ def main(argv=None):
     if not wanted or wanted == "lucerne":
         report["lucerne"] = ingest_lucerne(args.limit)
     if not wanted or wanted == "filobass":
-        report["filobass"] = ingest_midi_folder("filobass", FILOBASS_MIDI, "jazz", args.limit)
-    if not wanted or wanted == "gilmore":
+        report["filobass"] = ingest_filobass(args.limit)
+    if wanted == "gilmore":
         report["gilmore"] = ingest_midi_folder("gilmore", GILMORE, "jazz", args.limit)
-    if not wanted or wanted == "brown":
+    if wanted == "brown":
         report["brown"] = ingest_midi_folder("brown", BROWN, "jazz", args.limit)
     if not wanted or wanted == "gigamidi":
         report["gigamidi"] = ingest_gigamidi(args.limit)

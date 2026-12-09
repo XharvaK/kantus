@@ -264,6 +264,33 @@ def grid_fraction(notes):
     return hits / len(notes)
 
 
+PHASE_BINS = 12
+
+
+def phase_entropy(fractions):
+    """Entropy of the beat-phase histogram, divided by log2(12).
+
+    Each fraction is binned into one of 12 positions through the beat. 1.0
+    means the onsets spread evenly (no beat grid); a played part on a grid
+    scores well below 1.
+    """
+    if not fractions:
+        return 0.0
+    counts = [0] * PHASE_BINS
+    for fraction in fractions:
+        index = int((fraction - math.floor(fraction)) * PHASE_BINS)
+        if index >= PHASE_BINS:
+            index = PHASE_BINS - 1
+        counts[index] += 1
+    total = float(len(fractions))
+    entropy = 0.0
+    for count in counts:
+        if count:
+            share = count / total
+            entropy -= share * math.log(share, 2)
+    return entropy / math.log(PHASE_BINS, 2)
+
+
 def is_holdout(source_file):
     return int(hashlib.sha1(source_file.encode("utf-8")).hexdigest(), 16) % 100 < 15
 
@@ -364,6 +391,51 @@ def median_pitch(notes):
     if not notes:
         return 60
     return statistics.median([n.midi for n in notes])
+
+
+def part_stats(phrases):
+    """Median onsets per bar, chord share and pitch over a part's phrases.
+
+    A phrase is any dict with `bars` and its `events` (each with `grid_beat`
+    and `midi`). `poly_share` is the share of events that share their
+    grid_beat with another event; onsets per bar counts distinct grid_beats.
+    """
+    onsets_per_bar = []
+    poly_shares = []
+    pitches = []
+    for phrase in phrases:
+        bars = max(1, int(phrase.get("bars") or 1))
+        counts = {}
+        for event in phrase.get("events") or []:
+            counts[event["grid_beat"]] = counts.get(event["grid_beat"], 0) + 1
+            pitches.append(event["midi"])
+        onsets_per_bar.append(len(counts) / float(bars))
+        events = sum(counts.values())
+        shared = sum(count for count in counts.values() if count > 1)
+        poly_shares.append(shared / float(events) if events else 0.0)
+    return {
+        "onsets_per_bar": statistics.median(onsets_per_bar) if onsets_per_bar else 0.0,
+        "poly_share": statistics.median(poly_shares) if poly_shares else 0.0,
+        "median_pitch": statistics.median(pitches) if pitches else 60.0,
+    }
+
+
+def bass_part_rejection(phrases):
+    """Reason a part cannot be a bass line, or None when it can."""
+    stats = part_stats(phrases)
+    if (stats["onsets_per_bar"] > 10
+            or stats["poly_share"] > 0.10
+            or stats["median_pitch"] > 52):
+        return "not_bass"
+    return None
+
+
+def keys_part_rejection(phrases):
+    """Reason a part cannot be a keys part, or None when it can."""
+    stats = part_stats(phrases)
+    if stats["onsets_per_bar"] > 12 or not (50 <= stats["median_pitch"] <= 74):
+        return "not_keys"
+    return None
 
 
 # --------------------------------------------------------------------------

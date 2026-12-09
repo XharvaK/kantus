@@ -25,9 +25,10 @@ import os
 import sys
 
 import common
+import paths
 
-GUITARSET_ROOT = r"C:\Users\Xharv\Documents\Kantus\Datasets\GuitarSet"
-OUT_ROOT = r"C:\Users\Xharv\Documents\Kantus\Phrasebank"
+GUITARSET_ROOT = os.path.join(paths.DATASETS, "GuitarSet")
+OUT_ROOT = paths.PHRASEBANK
 SOURCE = "guitarset"
 LICENCE = "CC BY 4.0"
 FIXED_VELOCITY = 90

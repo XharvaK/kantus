@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import common
+import ingest_bass
 
 
 def check(condition, message):
@@ -164,6 +165,48 @@ def test_group_and_hands():
     check(groups == [0, 0, 1, 2], "15 ms grouping, got %r" % (groups,))
     check(common.hand_of(55, 62) == "LH", "below C4 and below the median is LH")
     check(common.hand_of(64, 62) == "RH", "above C4 is RH")
+
+
+def test_regrid_filobass():
+    score = [common.Note(b * 0.5, 0.5, float(b), 1.0, 40, 90, 0) for b in range(16)]
+    aligned = [common.Note(b * 0.5, 0.5, float(b), 1.0, 40, 90, 0) for b in range(16)]
+    aligned[5] = common.Note(2.51, 0.5, 5.0, 1.0, 40, 90, 0)
+    result = ingest_bass.regrid_filobass(score, aligned)
+    check(result is not None, "the synthetic pair regrids")
+    notes, _anchor_beats, _anchor_secs = result
+    check(abs(notes[5].beat - 5.02) < 0.002,
+          "beat 5 played 10 ms late is 5.02, got %r" % (notes[5].beat,))
+    check(abs(notes[4].beat - 4.0) < 0.002,
+          "beat 4 stays 4.0, got %r" % (notes[4].beat,))
+
+
+def test_phase_entropy():
+    even = [i / 1200.0 for i in range(1200)]
+    check(common.phase_entropy(even) > 0.98,
+          "evenly spread phases score near 1, got %r" % (common.phase_entropy(even),))
+    two = [0.0] * 600 + [0.5] * 600
+    check(common.phase_entropy(two) < 0.35,
+          "two phases score low, got %r" % (common.phase_entropy(two),))
+
+
+def make_part(pairs, bars=1):
+    return [{"bars": bars,
+             "events": [{"grid_beat": grid_beat, "midi": midi}
+                        for grid_beat, midi in pairs]}]
+
+
+def test_part_checks():
+    chords = []
+    for beat in range(4):
+        chords.append((float(beat), 40))
+        chords.append((float(beat), 52))
+    check(common.bass_part_rejection(make_part(chords)) == "not_bass",
+          "a chord on every onset is not a bass line")
+    line = [(float(beat), 40) for beat in range(4)]
+    check(common.bass_part_rejection(make_part(line)) is None,
+          "one note per beat at pitch 40 is a bass line")
+    check(common.keys_part_rejection(make_part(line)) == "not_keys",
+          "a part at median pitch 40 is not keys")
 
 
 if __name__ == "__main__":

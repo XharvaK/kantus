@@ -1,15 +1,23 @@
 """Curate the phrase bank from the candidates.
 
+Every (candidate file, source file) pair is judged over all its phrases before
+ranking: a near-uniform onset-phase histogram means the source has no beat
+grid (drop `grid`), and the bass/keys part checks drop parts that are too
+chordal, dense or high for the role (`not_bass`, `not_keys`). Holdout phrases
+follow the same rules.
+
 For each genre and role: rank energy and complexity inside that genre/role
 pool (candidates and holdout together), write the holdout split, then pick up
 to 32 grooves (and up to 8 fills for drums).  Selection balances energy
 quartiles, round-robins over sources and then over source files, caps each
-source file at 3 phrases, and drops near-duplicate phrases (Jaccard >= 0.9 on
-(grid_beat, midi) for drums, (grid_beat) for everyone else).
+source file at 3 phrases (or ceil(32 / files) when the cell has fewer than 4
+source files, which also sends no phrase to the holdout), and drops
+near-duplicate phrases (Jaccard >= 0.9 on (grid_beat, midi) for drums,
+(grid_beat) for everyone else).
 
-Phrases are referenced by (file, byte offset) and only loaded when a phrase is
-actually needed, so a large corpus (PiJAMA) never has to be held in memory as
-a whole.
+Phrases are referenced by (file, byte offset): a candidate file is read once
+to judge its source files, and its phrases are loaded again only when one is
+actually picked.
 
     py -3 tools/phrasebank/curate.py
 """
@@ -20,18 +28,23 @@ import argparse
 import bisect
 import datetime
 import json
+import math
 import os
 import sys
 
 import common
+import paths
 
-OUT_ROOT = r"C:\Users\Xharv\Documents\Kantus\Phrasebank"
+OUT_ROOT = paths.PHRASEBANK
 BANK = os.path.join(OUT_ROOT, "bank")
 GROOVES_PER_BANK = 32
 FILLS_PER_BANK = 8
 MAX_PER_SOURCE_FILE = 3
+THIN_CELL_FILES = 4
 JACCARD_LIMIT = 0.9
 QUARTILES = 4
+GRID_MIN_EVENTS = 100
+GRID_ENTROPY_LIMIT = 0.95
 
 
 class Ref:
@@ -85,25 +98,59 @@ def cell_of(path):
     return genre, role
 
 
+def played_fraction(phrase, event):
+    """Beat-phase of one event: grid_beat plus its offset, mod one beat."""
+    played = event["grid_beat"] + event["offset_ms"] * phrase["source_bpm"] / 60000.0
+    return played - math.floor(played)
+
+
+def pair_rejection(phrases):
+    """Reason to drop a whole (candidate file, source file) pair, or None."""
+    events = sum(len(phrase["events"]) for phrase in phrases)
+    if events >= GRID_MIN_EVENTS:
+        fractions = [played_fraction(phrase, event)
+                     for phrase in phrases for event in phrase["events"]]
+        if common.phase_entropy(fractions) >= GRID_ENTROPY_LIMIT:
+            return "grid"
+    role = phrases[0]["role"]
+    if role == "bass":
+        return common.bass_part_rejection(phrases)
+    if role == "keys":
+        return common.keys_part_rejection(phrases)
+    return None
+
+
 def scan(files):
-    """Read every candidate once: per-cell metric arrays plus compact refs."""
+    """Read every candidate once: judge each (file, source_file) pair over all
+    its phrases, then build per-cell metric arrays and compact refs from the
+    pairs that pass."""
     refs = {}
     metrics = {}
-    for _source, path in files:
+    dropped = {}
+    for source, path in files:
+        pairs = {}
         with open(path, "rb") as handle:
             offset = 0
             for line in handle:
                 phrase = json.loads(line)
-                cell = (phrase["genre"], phrase["role"])
-                bucket = metrics.setdefault(cell, {"energy": [], "complexity": []})
+                pairs.setdefault(phrase["source_file"], []).append((offset, phrase))
+                offset += len(line)
+        for rows in pairs.values():
+            phrases = [phrase for _offset, phrase in rows]
+            reason = pair_rejection(phrases)
+            if reason is not None:
+                dropped[(source, reason)] = dropped.get((source, reason), 0) + 1
+                continue
+            cell = (phrases[0]["genre"], phrases[0]["role"])
+            bucket = metrics.setdefault(cell, {"energy": [], "complexity": []})
+            for offset, phrase in rows:
                 bucket["energy"].append(phrase["energy"])
                 bucket["complexity"].append(phrase["complexity"])
                 refs.setdefault(cell, []).append(Ref(path, offset, phrase))
-                offset += len(line)
     for bucket in metrics.values():
         bucket["energy"].sort()
         bucket["complexity"].sort()
-    return refs, metrics
+    return refs, metrics, dropped
 
 
 def rank(value, ordered):
@@ -156,7 +203,7 @@ def round_robin_order(refs):
     return ordered
 
 
-def pick(refs, wanted):
+def pick(refs, wanted, per_file_cap):
     """Balanced, round-robin, non-duplicate selection from one genre/role pool."""
     buckets = {}
     for ref in refs:
@@ -172,7 +219,7 @@ def pick(refs, wanted):
         if ref.phrase_id in chosen_ids:
             return False
         key = (ref.source, ref.source_file)
-        if per_file.get(key, 0) >= MAX_PER_SOURCE_FILE:
+        if per_file.get(key, 0) >= per_file_cap:
             return False
         phrase = load_ref(ref)
         sig = signature(phrase)
@@ -212,20 +259,22 @@ SKIP_LABELS = {
     "skipped_style": "style out of scope",
     "skipped_notime": "no usable timing",
     "skipped_json": "unreadable JAMS",
+    "skipped_nokeys": "no keys program",
 }
 
 SOURCE_NOTES = {
     "lucerne": "timing tier; its MIDI is audio-aligned, so `events.csv` `position` "
                "supplies the beat grid and `accent` the level",
-    "gilmore": "aligned-to-audio MIDI, but its onsets still pass the 1/12-beat grid check",
-    "brown": "aligned-to-audio MIDI, but its onsets still pass the 1/12-beat grid check",
+    "filobass": "regridded onto `midi_from_score`: a played note keeps its score beat "
+                "plus its residual against a tempo fitted locally through on-beat notes",
+    "gigamidi": "expressive files; bass keeps a lowest-track fallback, keys only by "
+                "piano/organ program",
     "guitarset": "JAMS beat annotation is the grid; JAMS carries no velocity, so vel is 90",
-    "pijama": "two MIDI dumps (hawthorne and kong); chords estimated",
     "pop909": "PIANO track with chord_midi.txt labels",
 }
 
 
-def write_report(bank_totals, stats, pools, derived):
+def write_report(bank_totals, stats, pools, derived, dropped):
     lines = ["# Phrase bank report", ""]
     lines.append("Built %s from local corpora. 4/4 only; 4-bar phrases for bass, keys and "
                  "guitar, 2-bar drum grooves, 1-bar drum fills." % datetime.date.today().isoformat())
@@ -258,6 +307,26 @@ def write_report(bank_totals, stats, pools, derived):
     lines.append("Phrase and holdout counts are read from the files on disk; the skip "
                  "counters come from each ingest run (`candidates/<source>/_stats.json`).")
     lines.append("")
+    lines.append("Pairs dropped whole before ranking (counted per candidate file and "
+                 "source file together):")
+    lines.append("")
+    lines.append("| source | grid | not_bass | not_keys |")
+    lines.append("|---|---|---|---|")
+    dropped_sources = sorted({source for source, _reason in dropped})
+    if not dropped_sources:
+        lines.append("| - | 0 | 0 | 0 |")
+    for source in dropped_sources:
+        lines.append("| %s | %d | %d | %d |"
+                     % (source,
+                        dropped.get((source, "grid"), 0),
+                        dropped.get((source, "not_bass"), 0),
+                        dropped.get((source, "not_keys"), 0)))
+    lines.append("")
+    lines.append("`grid` means the played onsets spread evenly through the beat "
+                 "(phase entropy >= %.2f over 12 bins, at least %d events); "
+                 "`not_bass` and `not_keys` are the role part checks."
+                 % (GRID_ENTROPY_LIMIT, GRID_MIN_EVENTS))
+    lines.append("")
     for source in sorted(SOURCE_NOTES):
         if source in stats:
             lines.append("- **%s**: %s" % (source, SOURCE_NOTES[source]))
@@ -274,7 +343,9 @@ def write_report(bank_totals, stats, pools, derived):
             if entry is None:
                 cells.append("-")
             else:
-                cells.append("%d (%s)" % (entry["grooves"], ", ".join(entry["sources"]) or "-"))
+                marker = "; no holdout" if entry.get("no_holdout") else ""
+                cells.append("%d (%s%s)"
+                             % (entry["grooves"], ", ".join(entry["sources"]) or "-", marker))
         lines.append("| %s | %s |" % (genre, " | ".join(cells)))
     lines.append("")
     lines.append("Drum cells show grooves only; fills are listed in `bank/index.json`.")
@@ -304,17 +375,21 @@ def write_report(bank_totals, stats, pools, derived):
         else:
             reason.append("%d candidates from %d source files survive the holdout split"
                           % (total, n_files))
-            if n_files * MAX_PER_SOURCE_FILE < 12:
+            if pool.get("no_holdout"):
+                reason.append("the cell has fewer than %d source files, so no phrase goes "
+                              "to the holdout and the per-file cap is ceil(32/files)"
+                              % THIN_CELL_FILES)
+            cap = pool.get("cap", MAX_PER_SOURCE_FILE)
+            if n_files * cap < 12:
                 reason.append("%d files x the %d-per-file cap is below 12"
-                              % (n_files, MAX_PER_SOURCE_FILE))
+                              % (n_files, cap))
             reason.append("sources: %s" % ", ".join(sources))
         lines.append("- **%s / %s**: %d grooves. %s." % (genre, role, count, "; ".join(reason)))
     lines.append("")
 
     lines.append("## GigaMIDI expressive filter")
     lines.append("")
-    selection_path = os.path.join(r"C:\Users\Xharv\Documents\Kantus\Datasets\GigaMIDI",
-                                  "selection.json")
+    selection_path = os.path.join(paths.DATASETS, "GigaMIDI", "selection.json")
     if os.path.exists(selection_path):
         with open(selection_path, encoding="utf-8") as handle:
             selection = json.load(handle)
@@ -330,19 +405,16 @@ def write_report(bank_totals, stats, pools, derived):
     lines.append("")
     lines.append("## Caps on phrase volume")
     lines.append("")
-    lines.append("- **PiJAMA**: at most 300 files, chosen deterministically by sorting the "
-                 "file names on their sha1 hex digest and taking the first 300; at most 20 "
-                 "phrases per file, spread evenly through the performance.")
     lines.append("- **POP909**: every song, at most 12 phrases per song, spread evenly.")
-    lines.append("- **GigaMIDI**: at most 300 files per genre (metadata selection cap), "
-                 "all 4-bar windows kept.")
+    lines.append("- **GigaMIDI**: at most 300 files per genre and role (the metadata "
+                 "selection cap), all 4-bar windows kept; keys tracks only by program.")
     lines.append("- Drums, guitar and bass keep every window: their files are short.")
     lines.append("")
-    lines.append("## Sources skipped")
+    lines.append("## Sources not used")
     lines.append("")
-    lines.append("None were skipped wholesale: every source the brief lists produced at "
-                 "least one usable file. Individual files dropped by the grid check are "
-                 "counted in the table above.")
+    lines.append("- **Gilmore**, **Brown**: audio-aligned bass MIDI at a nominal tempo; "
+                 "their ticks are not beats, so no beat grid can be recovered.")
+    lines.append("- **PiJAMA**: transcribed solo piano with no beat grid.")
     lines.append("")
     report = "\n".join(lines)
     os.makedirs(BANK, exist_ok=True)
@@ -365,7 +437,7 @@ def main(argv=None):
     if not files:
         print("no candidate files under %s" % OUT_ROOT)
         return 1
-    refs, metrics = scan(files)
+    refs, metrics, dropped = scan(files)
 
     # clear stale holdout files; every cell writes its own below
     holdout_root = os.path.join(OUT_ROOT, "holdout")
@@ -391,23 +463,27 @@ def main(argv=None):
             for ref in cell_refs:
                 ref.energy = rank(ref.raw_energy, energy_sorted)
                 ref.complexity = rank(ref.raw_complexity, complexity_sorted)
+            files_in_cell = {(ref.source, ref.source_file) for ref in cell_refs}
+            thin = 0 < len(files_in_cell) < THIN_CELL_FILES
             for ref in cell_refs:
                 row = derived.setdefault((ref.source, role),
                                          {"files": set(), "holdout_files": set(),
                                           "phrases": 0})
                 row["files"].add(ref.source_file)
-                if ref.holdout:
+                if ref.holdout and not thin:
                     row["holdout_files"].add(ref.source_file)
                 row["phrases"] += 1
             if not cell_refs:
-                bank_totals[cell] = {"grooves": 0, "fills": 0, "sources": []}
-                pools[cell] = {"count": 0, "files": 0, "sources": [], "holdout": 0}
+                bank_totals[cell] = {"grooves": 0, "fills": 0, "sources": [],
+                                     "no_holdout": False}
+                pools[cell] = {"count": 0, "files": 0, "sources": [], "holdout": 0,
+                               "no_holdout": False, "cap": MAX_PER_SOURCE_FILE}
                 continue
 
             holdout_rows = {}
             kept = []
             for ref in cell_refs:
-                if ref.holdout:
+                if ref.holdout and not thin:
                     holdout_rows.setdefault(ref.source, []).append(ref)
                 else:
                     kept.append(ref)
@@ -421,11 +497,16 @@ def main(argv=None):
                         handle.write(json.dumps(load_ref(ref), ensure_ascii=False) + "\n")
                 holdout_total += len(rows)
 
+            per_file_cap = MAX_PER_SOURCE_FILE
+            if thin:
+                per_file_cap = int(math.ceil(GROOVES_PER_BANK / float(len(files_in_cell))))
             grooves = [r for r in kept if r.kind == "groove"]
             fills = [r for r in kept if r.kind == "fill"] if role == "drums" else []
-            picked_grooves = pick(grooves, GROOVES_PER_BANK)
-            picked_fills = pick(fills, FILLS_PER_BANK)
+            picked_grooves = pick(grooves, GROOVES_PER_BANK, per_file_cap)
+            picked_fills = pick(fills, FILLS_PER_BANK, per_file_cap)
             picked = picked_grooves + picked_fills
+            for phrase in picked:
+                phrase["holdout"] = False
             picked.sort(key=lambda p: (p["energy"], p["id"]))
 
             path = os.path.join(BANK, "%s_%s.json" % (genre, role))
@@ -439,12 +520,15 @@ def main(argv=None):
                 "grooves": len(picked_grooves),
                 "fills": len(picked_fills),
                 "sources": sorted({p["source"] for p in picked_grooves}),
+                "no_holdout": thin,
             }
             pools[cell] = {
                 "count": len(kept),
-                "files": len({(r.source, r.source_file) for r in kept}),
+                "files": len(files_in_cell),
                 "sources": sorted({r.source for r in kept}),
                 "holdout": sum(len(rows) for rows in holdout_rows.values()),
+                "no_holdout": thin,
+                "cap": per_file_cap,
             }
             print("%-10s %-6s %2d grooves %d fills (from %d candidates)"
                   % (genre, role, len(picked_grooves), len(picked_fills), len(kept)))
@@ -460,7 +544,7 @@ def main(argv=None):
     for key in derived:
         derived[key]["files"] = len(derived[key]["files"])
         derived[key]["holdout_files"] = len(derived[key]["holdout_files"])
-    print(write_report(bank_totals, common.read_stats(OUT_ROOT), pools, derived))
+    print(write_report(bank_totals, common.read_stats(OUT_ROOT), pools, derived, dropped))
     return 0
 
 

@@ -1,6 +1,6 @@
 """Validate the phrase bank and the holdout.
 
-    py -3 tools/phrasebank/validate.py C:/Users/Xharv/Documents/Kantus/Phrasebank
+    py -3 tools/phrasebank/validate.py <phrasebank root>
 
 Exits non-zero and prints why on the first problem it finds.  On success it
 prints one line per bank file:

@@ -1,10 +1,12 @@
-"""Keys phrases from POP909, PiJAMA and GigaMIDI.
+"""Keys phrases from POP909 and GigaMIDI.
 
     POP909   pop    the PIANO track, chord labels from chord_midi.txt
-    PiJAMA    jazz   both MIDI dumps (hawthorne, kong), estimated chords
-    GigaMIDI rock / funk_soul / bossa
-             piano, electric piano, clavinet and organ programs (0-7, 16-20),
+    GigaMIDI rock / funk_soul / jazz / bossa
+             piano, electric piano, clavinet and organ programs (0-7, 16-23),
              expressive files only; chords estimated
+
+PiJAMA stays in the code (`--source pijama`) but is not run by default: it is
+transcribed solo piano with no beat grid.
 
 POP909's beat_midi.txt is not used: the tempo is read from the MIDI's own
 tempo map, which carries the same performance timing.
@@ -22,15 +24,16 @@ import os
 import sys
 
 import common
+import paths
 
-DATASETS = r"C:\Users\Xharv\Documents\Kantus\Datasets"
+DATASETS = paths.DATASETS
 POP909 = os.path.join(DATASETS, "POP909-Dataset", "POP909-Dataset-master", "POP909")
 PIJAMA = os.path.join(DATASETS, "PiJAMA")
 GIGAMIDI_SELECTED = os.path.join(DATASETS, "GigaMIDI", "selected")
 GIGAMIDI_SELECTION = os.path.join(DATASETS, "GigaMIDI", "selection.json")
-OUT_ROOT = r"C:\Users\Xharv\Documents\Kantus\Phrasebank"
+OUT_ROOT = paths.PHRASEBANK
 
-KEYS_PROGRAMS = set(range(0, 8)) | set(range(16, 21))
+KEYS_PROGRAMS = set(range(0, 8)) | set(range(16, 24))
 
 # PiJAMA is 5,554 full-length performances (~170 bars each); POP909 songs are
 # 3-5 minutes.  Cutting every 4-bar window would write gigabytes of candidates
@@ -378,7 +381,7 @@ def ingest_pijama(limit=0):
 
 def ingest_gigamidi(limit=0):
     stats = {"files_read": 0, "skipped_grid": 0, "skipped_short": 0, "skipped_meter": 0,
-             "holdout_files": 0, "candidates": 0, "holdout": 0}
+             "skipped_nokeys": 0, "holdout_files": 0, "candidates": 0, "holdout": 0}
     if not os.path.exists(GIGAMIDI_SELECTION):
         log("gigamidi: selection.json missing, run fetch.py first")
         return stats
@@ -388,6 +391,7 @@ def ingest_gigamidi(limit=0):
     buffer = common.JsonlBuffer()
     used = 0
     per_genre = {}
+    seen = {}
     for entry in entries:
         if limit and used >= limit:
             break
@@ -398,7 +402,9 @@ def ingest_gigamidi(limit=0):
         if not os.path.exists(path):
             continue
         genre = entry["genre"]
-        if member in rows_seen("gigamidi", genre):
+        if genre not in seen:
+            seen[genre] = rows_seen("gigamidi", genre)
+        if member in seen[genre]:
             continue
         try:
             midi = common.load_midi(path)
@@ -413,13 +419,10 @@ def ingest_gigamidi(limit=0):
                 if not programs or program in programs:
                     tracks.append(track)
         if not tracks:
-            # single-track files: the metadata's expressive program list is
-            # the only hint, so take the track with the most notes
-            pitched = [t for t in midi.tracks if t.notes]
-            if not pitched:
-                stats["skipped_short"] += 1
-                continue
-            tracks = [max(pitched, key=lambda t: len(t.notes))]
+            # a keys part is only ever selected by program; files whose tracks
+            # carry no piano/organ program are not keys files
+            stats["skipped_nokeys"] += 1
+            continue
         notes = []
         for track in tracks:
             notes.extend(track.notes)
@@ -464,6 +467,7 @@ def ingest_gigamidi(limit=0):
             written += 1
         if written:
             buffer.flush()
+            seen[genre].add(member)
         if holdout:
             stats["holdout"] += written
         else:
@@ -492,7 +496,7 @@ def main(argv=None):
     report = {}
     if not args.source or args.source == "pop909":
         report["pop909"] = ingest_pop909(args.limit)
-    if not args.source or args.source == "pijama":
+    if args.source == "pijama":
         report["pijama"] = ingest_pijama(args.limit)
     if not args.source or args.source == "gigamidi":
         report["gigamidi"] = ingest_gigamidi(args.limit)
