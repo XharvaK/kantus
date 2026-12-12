@@ -340,6 +340,7 @@ struct KomitesPlayerCore::Impl
     std::atomic<std::int64_t> rtSamples { 0 };
     std::atomic<bool> autoLevelOn { false };
     std::atomic<std::uint32_t> engineEpoch { 0 };
+    std::atomic<bool> freshStartPending { false };
 
     std::array<Selection, 2> selections;
     std::atomic<int> activeSelection { 0 };
@@ -712,6 +713,12 @@ bool KomitesPlayerCore::isLive() const noexcept
     return impl->live.load (std::memory_order_acquire);
 }
 
+void KomitesPlayerCore::requestFreshStart() noexcept
+{
+    if (impl->live.load (std::memory_order_acquire))
+        impl->freshStartPending.store (true, std::memory_order_release);
+}
+
 void KomitesPlayerCore::setSources (const Selection& selection) noexcept
 {
     const auto current = impl->activeSelection.load (std::memory_order_acquire);
@@ -800,13 +807,15 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
         return;
     }
 
+    const bool freshStart = impl->freshStartPending.exchange (false, std::memory_order_acq_rel);
+
     if (! impl->liveArmed)
     {
         impl->resetEpoch (stamp.stream, stamp.timelineSample, false);
         impl->liveMix = 0.0;
         impl->liveArmed = true;
     }
-    else if (stamp.reset)
+    else if (stamp.reset || freshStart)
     {
         impl->resetEpoch (stamp.stream, stamp.timelineSample, true);
     }

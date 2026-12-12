@@ -215,6 +215,11 @@ public:
     void setLive (bool live) noexcept;
     bool isLive() const noexcept;
 
+    /** "Fresh start": the next live, playing block starts a new engine epoch (kFlagReset on
+        frame 0, the old output crossfaded out over 10 ms), as a seek would. Ignored when not
+        live. */
+    void requestFreshStart() noexcept;
+
     void setSources (const Selection& selection) noexcept; ///< double-buffered, no lock on the audio side
     void setRtSamples (std::int64_t inputPlusOutputLatency) noexcept;
     void setAutoLevel (bool on) noexcept;

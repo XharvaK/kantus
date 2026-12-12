@@ -655,6 +655,43 @@ void testSeekWhilePlaying (const CheckFn& check)
            rig.sampleAt (seekStamp.stream + expectedOffset) == 1.0);
 }
 
+void testFreshStart (const CheckFn& check)
+{
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "fresh start", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.play (0, 96000, 512, {}, {}, {});
+    rig.waitForEngine();
+
+    const auto hubEpochBefore = rig.hub->lastStampForTesting().epoch;
+    const auto coreEpochBefore = rig.core->getEngineEpoch();
+    const auto resetsBefore = rig.fake.resetsSeen (0);
+
+    rig.core->requestFreshStart();
+    rig.play (96000, 96000 + 48000, 512, {}, {}, {});
+    rig.waitForEngine();
+
+    check ("live-timing: fresh start: the core starts one new engine epoch",
+           rig.core->getEngineEpoch() == coreEpochBefore + 1u);
+    check ("live-timing: fresh start: the engine sees one reset",
+           rig.fake.resetsSeen (0) == resetsBefore + 1);
+    check ("live-timing: fresh start: the transport is not touched (no hub epoch)",
+           rig.hub->lastStampForTesting().epoch == hubEpochBefore);
+
+    rig.core->setLive (false);
+    rig.core->requestFreshStart();
+    const auto epochNotLive = rig.core->getEngineEpoch();
+    rig.play (96000 + 48000, 96000 + 48000 + 512, 512, {}, {}, {}); // one block not live
+    rig.core->setLive (true);
+    rig.play (96000 + 48000 + 512, 96000 + 48000 + 4096, 512, {}, {}, {});
+    check ("live-timing: fresh start: a request while not live is ignored",
+           rig.core->getEngineEpoch() == epochNotLive + 1u); // the one epoch is from going live
+}
+
 void testCycleWrap (const CheckFn& check)
 {
     constexpr std::int64_t loopStart = 48000;
@@ -1281,6 +1318,7 @@ void runLiveTimingSelfTests (const CheckFn& check)
     testNoAllocation (check);
     testLateFrame (check);
     testSeekWhilePlaying (check);
+    testFreshStart (check);
     testCycleWrap (check);
     testStopThenPlay (check);
     testRenderGuard (check);

@@ -116,8 +116,9 @@ public:
     // Players
 
     /** Adds a player track (named after the preset unless `name` is set) with the plugin first
-        and the state from the preset, one undo step "New Komites Player". Starts the engine
-        (KomitesEngineService::ensureStarted) and syncs the taps. Returns null on failure. */
+        and the state from the preset, one undo step "New Komites Player", and syncs the taps.
+        It never starts the engine itself: the service does, once a player is in the project and
+        only in the real app (KomitesEngineService::allowAutoStart). Returns null on failure. */
     te::AudioTrack* createPlayer (const juce::String& presetId, const juce::String& name = {});
 
     static bool isPlayerTrack (const te::Track& track);

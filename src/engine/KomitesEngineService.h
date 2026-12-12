@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 
 /** Komites Live L1: one per Kantus session (owned by AudioSession). Starts and restarts the
     engine, owns the listen hub and every player's core, hands out voice slots, forwards each
@@ -191,6 +192,15 @@ public:
     /** Sends the player's whole control set (KomitesController::buildSetMessage) when it holds a
         voice. Returns false when it holds none or the pipe is down. */
     bool sendControls (const juce::String& trackId, const juce::var& setMessage);
+
+    /** "Fresh start" for one live player: its next playing block starts a new engine epoch, as
+        stop and play would. Returns false when the player is not live. */
+    bool freshStart (const juce::String& trackId);
+
+    /** Screenshots run no engine: these make getStatus() and getLiveState() report what a
+        scenario needs. Never used by the app itself. */
+    void setStatusOverrideForScreenshot (std::optional<Status> status);
+    void setLiveStateOverrideForScreenshot (const juce::String& trackId, PlayerLiveState state);
 
     /** Embeds `text` for a player; `onTokens` runs on the message thread with the 12 tokens (or
         an empty array on error). */

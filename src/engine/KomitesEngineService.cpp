@@ -214,6 +214,9 @@ struct KomitesEngineService::Impl
 
     juce::var lastSentControl;
 
+    std::optional<Status> statusOverride;
+    std::map<juce::String, PlayerLiveState> liveStateOverrides;
+
     bool autoStartAllowed = false;
     bool autoStartedForEdit = false; ///< once per project; a user stop also sets it
 
@@ -1070,6 +1073,9 @@ void KomitesEngineService::stopEngine()
 
 KomitesEngineService::Status KomitesEngineService::getStatus() const
 {
+    if (impl->statusOverride.has_value())
+        return *impl->statusOverride;
+
     Status status;
     status.state = impl->state;
     status.restartsUsed = impl->restartsMade;
@@ -1117,6 +1123,9 @@ void KomitesEngineService::setWantsLive (const juce::String& trackId, bool wants
 
 KomitesEngineService::PlayerLiveState KomitesEngineService::getLiveState (const juce::String& trackId) const
 {
+    if (auto forced = impl->liveStateOverrides.find (trackId); forced != impl->liveStateOverrides.end())
+        return forced->second;
+
     auto it = impl->players.find (trackId);
     return it != impl->players.end() ? it->second.state : PlayerLiveState::off;
 }
@@ -1137,6 +1146,27 @@ bool KomitesEngineService::sendControls (const juce::String& trackId, const juce
         return false;
 
     return impl->sendSet (setMessage, player.voice);
+}
+
+bool KomitesEngineService::freshStart (const juce::String& trackId)
+{
+    auto it = impl->players.find (trackId);
+
+    if (it == impl->players.end() || it->second.core == nullptr || it->second.state != PlayerLiveState::live)
+        return false;
+
+    it->second.core->requestFreshStart();
+    return true;
+}
+
+void KomitesEngineService::setStatusOverrideForScreenshot (std::optional<Status> status)
+{
+    impl->statusOverride = std::move (status);
+}
+
+void KomitesEngineService::setLiveStateOverrideForScreenshot (const juce::String& trackId, PlayerLiveState state)
+{
+    impl->liveStateOverrides[trackId] = state;
 }
 
 void KomitesEngineService::embedText (const juce::String& text,
