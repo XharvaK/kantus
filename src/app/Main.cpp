@@ -82,6 +82,8 @@
 #include "tests/LiveProtocolSelfTests.h"
 #include "tests/LiveTimingSelfTests.h"
 #include "tests/LiveCaptureSelfTests.h"
+#include "tests/LiveServiceSelfTests.h"
+#include "tests/LiveGpuCheck.h"
 #include "tests/KomitesTruthSelfTests.h"
 #include "tests/DspContractSelfTests.h"
 #include "tests/GoldenTripwireSelfTests.h"
@@ -1407,6 +1409,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
     if (shouldRun("live-capture")) kantus::tests::runLiveCaptureSelfTests(session, check);
+    if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);
     if (shouldRun("komites-k1")) kantus::tests::runKomitesTruthSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("golden-tripwire")) kantus::tests::runGoldenTripwireSelfTests(session, check);
@@ -1473,6 +1476,7 @@ public:
                || args.contains("--self-test-dmd")
                || args.contains("--self-test-players")
                || args.contains("--self-test-renderhash")
+               || args.contains("--live-gpu-check")
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--audio-to-midi")
@@ -1551,6 +1555,15 @@ public:
             quit();
             return;
         }
+
+#if KANTUS_BUILD_TESTS
+        if (args.contains("--live-gpu-check")) {
+            const int code = kantus::tests::runLiveGpuCheck(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+#endif
 
         if (args.contains("--flex-probe")) {
             const int code = runFlexProbe();

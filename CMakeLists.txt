@@ -587,6 +587,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveTimingSelfTests.cpp
     src/tests/LiveCaptureSelfTests.h
     src/tests/LiveCaptureSelfTests.cpp
+    src/tests/LiveServiceSelfTests.h
+    src/tests/LiveServiceSelfTests.cpp
+    src/tests/LiveGpuCheck.h
+    src/tests/LiveGpuCheck.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h
