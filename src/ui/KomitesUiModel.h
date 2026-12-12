@@ -197,7 +197,7 @@ juce::String headroomLine (float p95FrameMs, double blockMs, double liveRoundTri
 /** Style suggestion chips for the role's first part ("" = Auto uses bass's):
       bass   Motown, Synth bass, Upright jazz, 808, Reggae
       drums  Funk kit, Boom bap, Brushes, Afrobeat, Breakbeat
-      other  Rhodes, Clav, Nylon guitar, Strings, Oud
+      other  Rhodes, Clav, Funk guitar, Synth pad, Oud (none of the roster sounds Doc found weak)
     Each chip's prompt is a full MusicCoCa style ("motown bass guitar, round, melodic"). */
 struct StyleChip { juce::String label; juce::String prompt; };
 juce::Array<StyleChip> styleChips (const juce::String& role);
