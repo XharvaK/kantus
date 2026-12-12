@@ -60,8 +60,6 @@ bool KomitesController::keepLast (te::AudioTrack&, juce::String& error, juce::St
 }
 
 void KomitesController::pumpCapture() {}
-juce::StringArray KomitesController::getCommandIds() { return {}; }
-juce::var KomitesController::describeCommands() { return juce::var (juce::Array<juce::var>()); }
 juce::var KomitesController::applyCommand (const juce::String&, const juce::var&) { return {}; }
 void KomitesController::timerCallback() {}
 

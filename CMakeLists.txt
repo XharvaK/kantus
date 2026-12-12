@@ -362,6 +362,8 @@ add_library(kantus_core STATIC
     src/ui/ControlBarModel.cpp
     src/ui/KantusKnob.h
     src/ui/KantusKnob.cpp
+    src/ui/KomitesUiModel.h
+    src/ui/KomitesUiModel.cpp
     src/ui/MainMenuModel.h
     src/ui/MainMenuModel.cpp
     src/ui/NormaLookAndFeel.h
@@ -415,6 +417,8 @@ add_library(kantus_core STATIC
     src/ui/views/QuickSamplerView.cpp
     src/ui/views/SessionPlayerEditorView.h
     src/ui/views/SessionPlayerEditorView.cpp
+    src/ui/views/KomitesPlayerEditorView.h
+    src/ui/views/KomitesPlayerEditorView.cpp
     src/ui/views/ChannelStripComponent.h
     src/ui/views/ChannelStripComponent.cpp
     src/ui/views/MixerViewComponent.h
@@ -591,6 +595,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveServiceSelfTests.cpp
     src/tests/LiveGpuCheck.h
     src/tests/LiveGpuCheck.cpp
+    src/tests/LiveUiSelfTests.h
+    src/tests/LiveUiSelfTests.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h

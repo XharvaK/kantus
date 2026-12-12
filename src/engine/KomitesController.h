@@ -10,7 +10,7 @@
 #include <optional>
 
 /** Komites Live L1: the message-thread side of Komites players. Creates players, holds their
-    state on the track, answers the kantus.live.* commands, and turns captured passes into takes.
+    state on the track, answers the live.* commands, and turns captured passes into takes.
     Owned by AudioSession beside KomitesEngineService.
 
     The player track
@@ -23,8 +23,10 @@
     -----------------
     Every live pass is captured, R or not (Keep last pass needs it):
       - A message-thread timer (about 100 ms) drains each core's KomitesCaptureRing into a
-        temporary WAV of the current pass (48 kHz or the device rate, 32-bit float, stereo) in
-        the project's recording folder, with each block's timeline position, lap and epoch.
+        temporary WAV of the current pass (the device rate, 32-bit float, stereo) in the
+        project's recording folder (the file name from
+        edit.engine.getEngineBehaviour().getFileForNewAudioRecording(track, ".wav"), the same
+        rule as ordinary recordings), with each block's timeline position, lap and epoch.
         A pass ends at a new epoch (stop, seek) or when the player stops being live.
       - If the track was armed and the transport recording, then on stop the pass becomes takes
         through ProjectController::addTakeToRegionFolder in one undo transaction: one take per
@@ -37,13 +39,16 @@
         style levels, the guidance values and seed, for reference only.
       - Temporary pass files that never became takes are deleted when the project closes.
 
-    Commands (the catalogue, for tests and Auris)
+    Commands (CommandService specs in src/engine/commands/KomitesLiveCommands.cpp, and the
+    MCP tool "kantus.live", for tests and Auris)
     ---------------------------------------------
-      kantus.live.create   {preset | role, style?, name?}       -> {trackId}
-      kantus.live.set      {trackId, role?, style?, styleLevels?, follow?, styleAmount?,
-                            variation?, roleStrength?, range?, seed?, tacet?, tighterStyle?}
-      kantus.live.keepLast {trackId}                             -> {folderId, takeIndex}
-      kantus.live.status   {}                                    -> engine status and players
+      live.create   {preset | role, style?, name?}       -> {trackId}
+      live.set      {trackId, role?, style?, styleLevels?, follow?, styleAmount?, variation?,
+                     roleStrength?, range?, seed?, tacet?, tighterStyle?, mirror?,
+                     mirrorMode?, coarseStyle?, fineStyle?, styleLink?, cutoff?, memory?,
+                     nudge? [3], wander?, listenFirstFrames?, listensTo? [trackIds]}
+      live.keepLast {trackId}                             -> {folderId, takeIndex}
+      live.status   {}                                    -> engine status and players
 
     Every write is one undo step. Players and Auris only ever add takes; nothing overwrites. */
 namespace kantus {
@@ -79,6 +84,20 @@ public:
         bool tighterStyle = false;       ///< two conditioning rows (Doc's default: off)
         juce::StringArray listensTo;     ///< track ids; empty = every non-Komites track
 
+        // HelloA2A-derived controls (docs/komites-live-protocol.md, "L1 control fields").
+        float mirror = 0.0f;             ///< -1..1; 0 = the preset alone. Guided mode turns two rows on
+        juce::String mirrorMode = "guided"; ///< "guided" or "classic"
+        bool mirrorObeysRole = false;
+        float coarseStyle = -0.7f;       ///< Tightness, -1..1 (with Tighter style on)
+        float fineStyle = -0.7f;         ///< -1..1; equals coarseStyle while styleLink is on
+        bool styleLink = false;
+        int cutoff = 3;                  ///< 0..12, the RVQ level where coarse becomes fine
+        float memory = 1.0f;             ///< 0.5..1.0 (dad_alpha)
+        int nudge[3] { 0, 0, 0 };        ///< Nudge style broad, medium, fine; 0..1023 each
+        float wanderSeconds = 0.0f;      ///< 0 = off; HelloA2A's auto-increment interval
+        int listenFirstFrames = 0;       ///< frames of forced silence after a reset (2 bars at the tempo)
+        int timingOffsetMs = 0;          ///< Details -> Timing, -60..60, added to the placement
+
         juce::ValueTree toValueTree() const;
         static PlayerState fromValueTree (const juce::ValueTree&);
         static PlayerState fromPreset (const KomitesPreset&);
@@ -109,8 +128,12 @@ public:
         text changed, and sends the controls when the player holds a voice. */
     bool setState (te::AudioTrack& track, const PlayerState& state);
 
-    /** The "set" message for a voice: {"op":"set","voice":n,"at":-1, role, style, styleLevels,
-        cfgStyle, cfgAudio, cfgRole, temperature, topK, seed, tacet, tighterStyle}. */
+    /** The "set" message for a voice: {"op":"set","voice":n,"at":-1, role (null when empty =
+        Auto), style {tokens} or {text}, styleLevels, cfgStyle, cfgAudio, cfgRole, temperature,
+        topK, seed (only when non-zero), tacet, tighterStyle, mirror, mirrorMode,
+        mirrorObeysRole, coarseStyle, fineStyle, styleLink, cutoff, memory, styleNudge [3],
+        wander (seconds, only when > 0), listenFirstFrames}. timingOffsetMs is Kantus-side
+        only (the core adds it to the placement) and is never sent. */
     static juce::var buildSetMessage (const PlayerState& state, int voice);
 
     //==============================================================================================
@@ -128,10 +151,9 @@ public:
     //==============================================================================================
     // Commands
 
-    static juce::StringArray getCommandIds();
-    static juce::var describeCommands();
-    /** Runs one kantus.live.* command. The result is an object with "ok" and, on failure,
-        "error" and "message". */
+    /** Runs one live.* command (the CommandService handlers call it). The result is an object
+        with "ok" and the command's readback fields, or "ok": false with "error" (a short code)
+        and "message". */
     juce::var applyCommand (const juce::String& commandId, const juce::var& args);
 
 private:

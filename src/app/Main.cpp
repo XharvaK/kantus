@@ -83,6 +83,7 @@
 #include "tests/LiveTimingSelfTests.h"
 #include "tests/LiveCaptureSelfTests.h"
 #include "tests/LiveServiceSelfTests.h"
+#include "tests/LiveUiSelfTests.h"
 #include "tests/LiveGpuCheck.h"
 #include "tests/KomitesTruthSelfTests.h"
 #include "tests/DspContractSelfTests.h"
@@ -1410,6 +1411,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
     if (shouldRun("live-capture")) kantus::tests::runLiveCaptureSelfTests(session, check);
     if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);
+    if (shouldRun("live-ui")) kantus::tests::runLiveUiSelfTests(session, check);
     if (shouldRun("komites-k1")) kantus::tests::runKomitesTruthSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("golden-tripwire")) kantus::tests::runGoldenTripwireSelfTests(session, check);
