@@ -364,6 +364,8 @@ add_library(kantus_core STATIC
     src/ui/KantusKnob.cpp
     src/ui/KomitesUiModel.h
     src/ui/KomitesUiModel.cpp
+    src/ui/KomitesSettingsPanel.h
+    src/ui/KomitesSettingsPanel.cpp
     src/ui/MainMenuModel.h
     src/ui/MainMenuModel.cpp
     src/ui/NormaLookAndFeel.h
@@ -597,6 +599,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveGpuCheck.cpp
     src/tests/LiveUiSelfTests.h
     src/tests/LiveUiSelfTests.cpp
+    src/tests/LiveUiMainSelfTests.h
+    src/tests/LiveUiMainSelfTests.cpp
+    src/tests/LiveUiArrangeSelfTests.h
+    src/tests/LiveUiArrangeSelfTests.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h
