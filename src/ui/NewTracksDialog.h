@@ -21,7 +21,8 @@ struct NewTracksRequest {
         sessionPlayer,
         instrument,
         audio,
-        bus
+        bus,
+        komitesPlayer
     };
 
     Kind kind = Kind::instrument;
@@ -32,6 +33,11 @@ struct NewTracksRequest {
     int regionBars = 8;           // 4 or 8
     bool loopWithCycle = true;
     bool openSessionPlayerEditor = true;
+
+    // Komites player (Komites Live L2): a KomitesPresets id; the main window creates it with
+    // KomitesController::createPlayer, selects it and opens its dock tab.
+    juce::String komitesPresetId;
+    bool openKomitesEditor = true;
 
     // Software Instrument
     juce::String patchId;         // library patch id, may be empty

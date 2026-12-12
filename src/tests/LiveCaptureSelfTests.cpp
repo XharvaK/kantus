@@ -1,18 +1,1009 @@
 #include "tests/LiveCaptureSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/CommandService.h"
 #include "engine/KomitesController.h"
+#include "engine/KomitesEngineClient.h"
+#include "engine/KomitesEngineService.h"
+#include "engine/KomitesListenHub.h"
+#include "engine/KomitesPlayerCore.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/KomitesPresets.h"
+#include "engine/McpToolCatalog.h"
+#include "engine/ProjectController.h"
+#include "tests/FakeKomitesEngine.h"
 
-// L1 contract: worker job B writes the numbered tests (report 85, L1 "live-capture" 1-5).
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
 
 namespace kantus::tests {
 
-void runLiveCaptureSelfTests (AudioSession&, const CheckFn& check)
+namespace {
+
+using namespace kantus::komites;
+
+namespace te = tracktion;
+
+using Signal = std::function<void (std::int64_t, float*, float*, int)>;
+
+bool waitFor (const std::function<bool()>& predicate, int timeoutMs)
+{
+    const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+
+    for (;;)
+    {
+        if (predicate())
+            return true;
+
+        if (juce::Time::getMillisecondCounter() >= deadline)
+            return false;
+
+        juce::Thread::sleep (2);
+    }
+}
+
+Signal sineAt (double rate, double frequency, float amplitude)
+{
+    return [rate, frequency, amplitude] (std::int64_t timeline, float* left, float* right,
+                                         int numSamples)
+    {
+        const auto twoPi = juce::MathConstants<double>::twoPi;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const auto value = (float) (amplitude * std::sin (twoPi * frequency
+                                                              * (double) (timeline + i) / rate));
+            left[i] = value;
+            right[i] = value;
+        }
+    };
+}
+
+bool sameState (const KomitesController::PlayerState& a, const KomitesController::PlayerState& b)
+{
+    if (a.styleTokens.size() != b.styleTokens.size())
+        return false;
+
+    for (int i = 0; i < a.styleTokens.size(); ++i)
+        if (a.styleTokens[i] != b.styleTokens[i])
+            return false;
+
+    return a.presetId == b.presetId
+           && a.role == b.role
+           && a.styleText == b.styleText
+           && a.styleLevels == b.styleLevels
+           && a.follow == b.follow
+           && a.styleAmount == b.styleAmount
+           && a.roleStrength == b.roleStrength
+           && a.variation == b.variation
+           && a.range == b.range
+           && a.seed == b.seed
+           && a.tacet == b.tacet
+           && a.tighterStyle == b.tighterStyle
+           && a.listensTo == b.listensTo
+           && a.mirror == b.mirror
+           && a.mirrorMode == b.mirrorMode
+           && a.mirrorObeysRole == b.mirrorObeysRole
+           && a.coarseStyle == b.coarseStyle
+           && a.fineStyle == b.fineStyle
+           && a.styleLink == b.styleLink
+           && a.cutoff == b.cutoff
+           && a.memory == b.memory
+           && a.nudge[0] == b.nudge[0] && a.nudge[1] == b.nudge[1] && a.nudge[2] == b.nudge[2]
+           && a.wanderSeconds == b.wanderSeconds
+           && a.listenFirstFrames == b.listenFirstFrames
+           && a.timingOffsetMs == b.timingOffsetMs;
+}
+
+bool readWav (const juce::File& file, juce::AudioBuffer<float>& buffer, double& sampleRate)
+{
+    juce::AudioFormatManager manager;
+    manager.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (manager.createReaderFor (file));
+
+    if (reader == nullptr)
+        return false;
+
+    sampleRate = reader->sampleRate;
+
+    if (reader->lengthInSamples <= 0 || reader->lengthInSamples > 200000000)
+        return false;
+
+    buffer.setSize ((int) reader->numChannels, (int) reader->lengthInSamples);
+    return reader->read (&buffer, 0, (int) reader->lengthInSamples, 0, true, true);
+}
+
+double beatFor (te::Edit& edit, double seconds)
+{
+    return edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (seconds)).inBeats();
+}
+
+te::AudioTrack* findTrack (te::Edit& edit, const juce::String& trackId)
+{
+    for (auto* track : te::getAudioTracks (edit))
+        if (track != nullptr && track->itemID.toString() == trackId)
+            return track;
+
+    return nullptr;
+}
+
+bool startChannelsAndFake (KomitesEngineService& service, FakeKomitesEngine& fake,
+                           const CheckFn& check, const juce::String& label)
+{
+    juce::String error;
+    const bool opened = service.startWithChannelsOnlyForTesting (error);
+    check (label + ": the channels open", opened);
+
+    if (! opened)
+        return false;
+
+    auto* client = service.getClient();
+
+    if (client == nullptr)
+        return false;
+
+    FakeKomitesEngine::Options options;
+    const bool started = fake.start (client->getMappingName(), client->getEventName(),
+                                     client->getPipeName(), options, error);
+    check (label + ": the fake engine starts", started);
+
+    if (! started)
+        return false;
+
+    const bool ready = waitFor ([&service]
+    {
+        service.tickForTesting();
+        return service.getStatus().state == KomitesEngineService::State::ready;
+    }, 3000);
+
+    check (label + ": ready within 3 s", ready);
+    return ready;
+}
+
+struct Rig
+{
+    Rig (AudioSession& s, KomitesController& c, FakeKomitesEngine& engine,
+         const juce::String& player)
+        : session (s),
+          service (*s.getKomitesService()),
+          controller (c),
+          project (s.getProjectController()),
+          edit (s.getEdit()),
+          fake (engine),
+          playerId (player)
+    {
+    }
+
+    ~Rig()
+    {
+        if (sourceTrackId.isNotEmpty())
+            if (auto* track = findTrack (edit, sourceTrackId))
+                project.deleteTrack (*track);
+    }
+
+    AudioSession& session;
+    KomitesEngineService& service;
+    KomitesController& controller;
+    ProjectController& project;
+    te::Edit& edit;
+    FakeKomitesEngine& fake;
+    juce::String playerId;
+
+    double rate = 48000.0;
+    int blockSize = 512;
+    KomitesListenHub::SourceId source = -1;
+    std::shared_ptr<KomitesPlayerCore> core;
+
+    std::vector<float> outL;
+    std::vector<float> outR;
+    std::int64_t origin = -1;
+    std::int64_t recordedEnd = 0;
+
+    juce::String sourceTrackId;
+    std::vector<float> sourceL;
+    std::vector<float> sourceR;
+    std::vector<float> clipL;
+    std::vector<float> clipR;
+
+    int fakeStart = 0;
+    std::uint64_t pushedStart = 0;
+
+    bool waitForEngine (int timeoutMs = 5000)
+    {
+        return waitFor ([this]
+        {
+            const auto processed = (std::uint64_t) (fake.framesProcessed (0) - fakeStart);
+            const auto pushed = core->getCounters().framesIn.load (std::memory_order_acquire)
+                                - pushedStart;
+            return processed >= pushed;
+        }, timeoutMs);
+    }
+
+    bool start (const CheckFn& check)
+    {
+        service.setDeviceFormat (rate, blockSize);
+        core = service.coreForTrack (playerId);
+
+        if (core == nullptr)
+        {
+            check ("live-capture rig: the player has a core", false);
+            return false;
+        }
+
+        auto* sourceTrack = project.addAudioTrack ("LC Source");
+
+        if (sourceTrack == nullptr)
+        {
+            check ("live-capture rig: the source track is created", false);
+            return false;
+        }
+
+        sourceTrackId = sourceTrack->itemID.toString();
+        service.tickForTesting();
+        source = service.getHub()->findSource (sourceTrackId);
+
+        if (source < 0)
+            source = service.sourceForTrack (sourceTrackId);
+
+        check ("live-capture rig: the source registers in the hub", source >= 0);
+
+        fakeStart = fake.framesProcessed (0);
+        pushedStart = core->getCounters().framesIn.load (std::memory_order_acquire);
+
+        sourceL.assign ((std::size_t) blockSize, 0.0f);
+        sourceR.assign ((std::size_t) blockSize, 0.0f);
+        clipL.assign ((std::size_t) blockSize, 0.0f);
+        clipR.assign ((std::size_t) blockSize, 0.0f);
+        return source >= 0;
+    }
+
+    void block (std::int64_t timeline, int numSamples, bool playing, const Signal& signal)
+    {
+        std::fill (sourceL.begin(), sourceL.begin() + numSamples, 0.0f);
+        std::fill (sourceR.begin(), sourceR.begin() + numSamples, 0.0f);
+        std::fill (clipL.begin(), clipL.begin() + numSamples, 0.0f);
+        std::fill (clipR.begin(), clipR.begin() + numSamples, 0.0f);
+
+        if (signal)
+            signal (timeline, sourceL.data(), sourceR.data(), numSamples);
+
+        const auto stamp = service.getHub()->stamp (timeline, numSamples, playing);
+
+        if (playing && source >= 0)
+        {
+            float* sourceChannels[2] = { sourceL.data(), sourceR.data() };
+            service.getHub()->write (source, stamp.stream, sourceChannels, 2, numSamples);
+        }
+
+        float* channels[2] = { clipL.data(), clipR.data() };
+        core->process (channels, 2, KomitesPlayerCore::Block { timeline, numSamples, playing, false });
+
+        if (playing)
+        {
+            if (origin < 0)
+                origin = stamp.stream;
+
+            const auto required = (std::size_t) (stamp.stream + numSamples);
+
+            if (outL.size() < required)
+            {
+                outL.resize (required, 0.0f);
+                outR.resize (required, 0.0f);
+            }
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                outL[(std::size_t) (stamp.stream + i)] = clipL[(std::size_t) i];
+                outR[(std::size_t) (stamp.stream + i)] = clipR[(std::size_t) i];
+            }
+
+            recordedEnd = std::max (recordedEnd, stamp.stream + numSamples);
+        }
+    }
+
+    void play (std::int64_t from, std::int64_t length, const Signal& signal,
+               std::int64_t loopStart = -1, std::int64_t loopEnd = -1)
+    {
+        auto timeline = from;
+        auto remaining = length;
+
+        while (remaining > 0)
+        {
+            auto numSamples = (int) juce::jmin<std::int64_t> (blockSize, remaining);
+
+            if (loopStart >= 0 && loopEnd > loopStart && timeline + numSamples > loopEnd)
+                numSamples = (int) (loopEnd - timeline);
+
+            block (timeline, numSamples, true, signal);
+            controller.pumpCapture();
+            waitForEngine();
+
+            timeline += numSamples;
+            remaining -= numSamples;
+
+            if (loopStart >= 0 && loopEnd > loopStart && timeline >= loopEnd)
+                timeline = loopStart;
+        }
+    }
+
+    void stopAndFinalise()
+    {
+        controller.setTransportForTesting (false, false);
+        controller.pumpCapture();
+        controller.forgetTestOverridesForTesting();
+    }
+
+    std::vector<ProjectController::TakeFolderInfo> folders (te::AudioTrack& track) const
+    {
+        return project.getTakeFolders (track);
+    }
+};
+
+} // namespace
+
+void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
 {
     using namespace kantus::komites;
-    check ("live-capture: contract builds (presets present)", KomitesPresets::count() > 20
-                                                               && KomitesPresets::find ("bass_slap") != nullptr);
+
+    const auto* preset = KomitesPresets::find ("bass_slap");
+    check ("live-capture setup: the bass preset exists", preset != nullptr);
+
+    auto* service = session.getKomitesService();
+    auto* controller = session.getKomitesController();
+
+    check ("live-capture setup: the session has a service and a controller",
+           service != nullptr && controller != nullptr);
+
+    if (preset == nullptr || service == nullptr || controller == nullptr)
+        return;
+
+    auto& project = session.getProjectController();
+    auto& edit = session.getEdit();
+    auto& undoManager = edit.getUndoManager();
+
+    FakeKomitesEngine fake;
+
+    if (! startChannelsAndFake (*service, fake, check, "live-capture"))
+        return;
+
+    // 1. createPlayer.
+    {
+        const auto tracksBefore = te::getAudioTracks (edit).size();
+        auto* player = controller->createPlayer ("bass_slap");
+        check ("live-capture: createPlayer adds one player track",
+               player != nullptr && te::getAudioTracks (edit).size() == tracksBefore + 1);
+
+        if (player != nullptr)
+        {
+            check ("live-capture: the track carries kantusKomitesPlayer",
+                   KomitesController::isPlayerTrack (*player)
+                       && (bool) player->state.getProperty (KomitesController::kPlayerProp, false));
+
+            auto plugins = player->pluginList.getPlugins();
+            check ("live-capture: KomitesPlayerPlugin sits first",
+                   ! plugins.isEmpty()
+                       && dynamic_cast<KomitesPlayerPlugin*> (plugins.getFirst().get()) != nullptr);
+
+            auto state = controller->getState (*player);
+            check ("live-capture: the state comes from the preset",
+                   state.has_value() && state->role == "bass"
+                       && state->styleText == preset->prompt && state->styleLevels == 6);
+
+            check ("live-capture: the undo step is named New Komites Player",
+                   undoManager.getUndoDescription() == "New Komites Player");
+
+            const auto undoneId = player->itemID.toString();
+            check ("live-capture: undo removes the whole player", undoManager.undo());
+            check ("live-capture: the track list is back where it was",
+                   te::getAudioTracks (edit).size() == tracksBefore
+                       && findTrack (edit, undoneId) == nullptr);
+        }
+
+        const auto tracksNow = te::getAudioTracks (edit).size();
+        auto* unknown = controller->createPlayer ("no_such_preset");
+        check ("live-capture: an unknown preset returns null and adds nothing",
+               unknown == nullptr && te::getAudioTracks (edit).size() == tracksNow);
+    }
+
+    // 2. State round trip.
+    auto* player = controller->createPlayer ("bass_slap");
+    check ("live-capture state: a player exists", player != nullptr);
+
+    if (player == nullptr)
+        return;
+
+    const auto playerId = player->itemID.toString();
+
+    {
+        KomitesController::PlayerState state;
+        state.presetId = "custom";
+        state.role = "drums";
+        state.styleText = "a deep pocket groove";
+        state.styleTokens = { 11, 22, 33, 44, 55, 66, 77, 88, 99, 111, 222, 333 };
+        state.styleLevels = 9;
+        state.follow = 1.5f;
+        state.styleAmount = 2.25f;
+        state.roleStrength = 1.75f;
+        state.variation = 0.8f;
+        state.range = 44;
+        state.seed = 1234;
+        state.tacet = true;
+        state.tighterStyle = true;
+        state.listensTo = { "listened-one", "listened-two" };
+        state.mirror = -0.5f;
+        state.mirrorMode = "classic";
+        state.mirrorObeysRole = true;
+        state.coarseStyle = 0.25f;
+        state.fineStyle = -0.25f;
+        state.styleLink = true;
+        state.cutoff = 7;
+        state.memory = 0.75f;
+        state.nudge[0] = 1;
+        state.nudge[1] = 2;
+        state.nudge[2] = 3;
+        state.wanderSeconds = 2.5f;
+        state.listenFirstFrames = 9;
+        state.timingOffsetMs = -12;
+
+        check ("live-capture state: setState succeeds", controller->setState (*player, state));
+        auto readBack = controller->getState (*player);
+        check ("live-capture state: every field round-trips",
+               readBack.has_value() && sameState (*readBack, state));
+
+        auto message = KomitesController::buildSetMessage (state, 2);
+        auto* object = message.getDynamicObject();
+        auto style = object != nullptr ? object->getProperty ("style") : juce::var();
+        auto* styleObject = style.getDynamicObject();
+        auto* tokens = styleObject != nullptr ? styleObject->getProperty ("tokens").getArray() : nullptr;
+        auto* nudges = object != nullptr ? object->getProperty ("styleNudge").getArray() : nullptr;
+
+        check ("live-capture state: the set message carries every field",
+               object != nullptr
+                   && object->getProperty ("op").toString() == "set"
+                   && (int) object->getProperty ("voice") == 2
+                   && (int) object->getProperty ("at") == -1
+                   && object->getProperty ("role").toString() == "drums"
+                   && tokens != nullptr && tokens->size() == 12
+                   && (int) object->getProperty ("styleLevels") == 9
+                   && std::abs ((double) object->getProperty ("cfgStyle") - 2.25) < 1.0e-6
+                   && std::abs ((double) object->getProperty ("cfgAudio") - 1.5) < 1.0e-6
+                   && std::abs ((double) object->getProperty ("cfgRole") - 1.75) < 1.0e-6
+                   && std::abs ((double) object->getProperty ("temperature") - 0.8) < 1.0e-6
+                   && (int) object->getProperty ("topK") == 44
+                   && (int) object->getProperty ("seed") == 1234
+                   && (bool) object->getProperty ("tacet")
+                   && (bool) object->getProperty ("tighterStyle")
+                   && std::abs ((double) object->getProperty ("mirror") + 0.5) < 1.0e-6
+                   && object->getProperty ("mirrorMode").toString() == "classic"
+                   && (bool) object->getProperty ("mirrorObeysRole")
+                   && std::abs ((double) object->getProperty ("coarseStyle") - 0.25) < 1.0e-6
+                   && std::abs ((double) object->getProperty ("fineStyle") + 0.25) < 1.0e-6
+                   && (bool) object->getProperty ("styleLink")
+                   && (int) object->getProperty ("cutoff") == 7
+                   && std::abs ((double) object->getProperty ("memory") - 0.75) < 1.0e-6
+                   && nudges != nullptr && nudges->size() == 3
+                   && (int) nudges->getUnchecked (0) == 1
+                   && (int) nudges->getUnchecked (1) == 2
+                   && (int) nudges->getUnchecked (2) == 3
+                   && std::abs ((double) object->getProperty ("wander") - 2.5) < 1.0e-6
+                   && (int) object->getProperty ("listenFirstFrames") == 9
+                   && ! object->hasProperty ("timingOffsetMs"));
+
+        auto withoutTokens = state;
+        withoutTokens.styleTokens.clear();
+        auto textMessage = KomitesController::buildSetMessage (withoutTokens, 0);
+        auto* textObject = textMessage.getDynamicObject();
+        auto textStyle = textObject != nullptr ? textObject->getProperty ("style") : juce::var();
+        auto* textStyleObject = textStyle.getDynamicObject();
+        check ("live-capture state: no tokens sends the style as text",
+               textStyleObject != nullptr
+                   && textStyleObject->getProperty ("text").toString() == "a deep pocket groove"
+                   && ! textStyleObject->hasProperty ("tokens"));
+
+        auto withoutSeed = state;
+        withoutSeed.seed = 0;
+        auto seedless = KomitesController::buildSetMessage (withoutSeed, 0);
+        auto* seedObject = seedless.getDynamicObject();
+        check ("live-capture state: seed 0 leaves the field out",
+               seedObject != nullptr && ! seedObject->hasProperty ("seed"));
+    }
+
+    {
+        juce::ValueTree tree (KomitesController::kStateNode);
+        tree.setProperty ("presetId", "saved-before", nullptr);
+        tree.setProperty ("role", "drums", nullptr);
+
+        KomitesController::PlayerState expected;
+        expected.presetId = "saved-before";
+        expected.role = "drums";
+
+        check ("live-capture state: a tree with two fields reads back with defaults",
+               sameState (KomitesController::PlayerState::fromValueTree (tree), expected));
+    }
+
+    // 3. One take with R, and 6. its metadata.
+    {
+        auto state = controller->getState (*player);
+        check ("live-capture take: the player state is readable", state.has_value());
+
+        if (state.has_value())
+        {
+            state->role = "bass";
+            state->styleText = "bass groove";
+            state->styleTokens.clear();
+            state->seed = 4242;
+            state->listensTo.clear();
+            controller->setState (*player, *state);
+        }
+
+        project.setTrackArmed (*player, true);
+        controller->setTransportForTesting (true, true);
+        service->tickForTesting();
+
+        check ("live-capture take: the player is live",
+               service->getLiveState (playerId)
+                   == KomitesEngineService::PlayerLiveState::live);
+
+        Rig rig (session, *controller, fake, playerId);
+
+        if (rig.start (check))
+        {
+            const auto start = (std::int64_t) std::llround (2.0 * rig.rate);
+            const auto length = (std::int64_t) std::llround (8.0 * rig.rate);
+            rig.play (start, length, sineAt (rig.rate, 330.0, 0.5f));
+            rig.stopAndFinalise();
+
+            const auto& counters = rig.core->getCounters();
+            check ("live-capture take: the core pushed frames",
+                   counters.framesIn.load() > 0);
+            check ("live-capture take: the core placed answers",
+                   counters.framesOut.load() > 0);
+            check ("live-capture take: no late or stale frames",
+                   counters.lateFrames.load() == 0 && counters.staleDropped.load() == 0);
+
+            const auto selected = service->selectedSourcesForTesting (playerId);
+            check ("live-capture take: the player has at least one source",
+                   ! selected.empty());
+            check ("live-capture take: the player listens to the source",
+                   std::find (selected.begin(), selected.end(), rig.source) != selected.end());
+            check ("live-capture take: the source ring saw the signal",
+                   service->getHub()->getPeak (rig.source) > 0.01f);
+
+            auto folders = rig.folders (*player);
+            check ("live-capture take: one folder with one take",
+                   folders.size() == 1 && folders[0].takes.size() == 1);
+
+            if (folders.size() == 1 && folders[0].takes.size() == 1)
+            {
+                const auto& take = folders[0].takes[0];
+                check ("live-capture take: the take starts at the beat of timeline 2 s",
+                       std::abs (take.startBeat - beatFor (edit, 2.0)) < 1.0e-6);
+
+                juce::AudioBuffer<float> audio;
+                double sampleRate = 0.0;
+                const bool read = readWav (take.audioFile, audio, sampleRate);
+                check ("live-capture take: the take WAV reads back", read);
+
+                if (read)
+                {
+                    check ("live-capture take: the WAV holds the 8 s pass",
+                           audio.getNumChannels() == 2
+                               && std::abs (audio.getNumSamples() - (int) length) <= 1
+                               && sampleRate == rig.rate);
+
+                    bool equal = rig.origin >= 0;
+
+                    if (equal)
+                        for (int i = 0; i < audio.getNumSamples(); ++i)
+                        {
+                            const auto expected = rig.outL[(std::size_t) (rig.origin + i)];
+
+                            if (std::abs (audio.getSample (0, i) - expected) > 1.0e-7f)
+                            {
+                                equal = false;
+                                break;
+                            }
+                        }
+
+                    check ("live-capture take: the WAV equals the player's output", equal);
+
+                    const auto lead = 6 * (int) std::llround (rig.rate / 25.0);
+                    bool quietLead = true;
+
+                    for (int i = 0; i < lead && i < audio.getNumSamples(); ++i)
+                        if (std::abs (audio.getSample (0, i)) > 1.0e-7f)
+                            quietLead = false;
+
+                    bool echoLater = false;
+
+                    for (int i = lead; i < audio.getNumSamples(); ++i)
+                        if (std::abs (audio.getSample (0, i)) > 1.0e-4f)
+                            echoLater = true;
+
+                    check ("live-capture take: the first six frames are silent", quietLead);
+                    check ("live-capture take: the echo is audible later", echoLater);
+                }
+
+                auto metadata = juce::JSON::parse (take.metadataJson);
+                auto* metadataObject = metadata.getDynamicObject();
+                check ("live-capture metadata: role, style text and seed are on the take",
+                       metadataObject != nullptr
+                           && metadataObject->getProperty ("role").toString() == "bass"
+                           && metadataObject->getProperty ("styleText").toString() == "bass groove"
+                           && (int) metadataObject->getProperty ("seed") == 4242);
+            }
+        }
+
+        project.setTrackArmed (*player, false);
+        project.deleteTrack (*player);
+        controller->pumpCapture();
+        player = nullptr;
+    }
+
+    // 4. Three laps.
+    {
+        auto* loopPlayer = controller->createPlayer ("drums_funk");
+        check ("live-capture laps: a loop player exists", loopPlayer != nullptr);
+
+        if (loopPlayer != nullptr)
+        {
+            const auto oldRange = edit.getTransport().getLoopRange();
+            const auto oldLooping = edit.getTransport().looping.get();
+
+            const auto loopStart = (std::int64_t) std::llround (4.0 * 48000.0);
+            const auto loopEnd = (std::int64_t) std::llround (8.0 * 48000.0);
+
+            edit.getTransport().setLoopRange ({ te::TimePosition::fromSeconds (4.0),
+                                                te::TimePosition::fromSeconds (8.0) });
+            edit.getTransport().looping = true;
+
+            project.setTrackArmed (*loopPlayer, true);
+            controller->setTransportForTesting (true, true);
+            service->tickForTesting();
+
+            Rig rig (session, *controller, fake, loopPlayer->itemID.toString());
+
+            if (rig.start (check))
+            {
+                check ("live-capture laps: the hub holds the 4 s .. 8 s loop",
+                       service->getHub()->getLoop().looping
+                           && service->getHub()->getLoop().start == loopStart
+                           && service->getHub()->getLoop().end == loopEnd);
+
+                // 1.5 laps, then the capturing pass is the current lap: 4 s .. 6 s, take 1.
+                const auto firstPart = (std::int64_t) std::llround (6.0 * rig.rate);
+                const auto signal = sineAt (rig.rate, 220.0, 0.4f);
+                rig.play (loopStart, firstPart, signal, loopStart, loopEnd);
+                controller->pumpCapture();
+                const auto capturing = controller->getCapturingPass (*loopPlayer);
+                check ("live-capture laps: the capturing pass is the current lap so far",
+                       capturing.has_value() && std::abs (capturing->startSeconds - 4.0) < 1.0e-6
+                           && std::abs (capturing->endSeconds - 6.0) < 0.02
+                           && capturing->takeNumber == 1);
+
+                const auto total = (std::int64_t) std::llround (12.5 * rig.rate);
+                rig.play (loopStart + (firstPart - (loopEnd - loopStart)), total - firstPart, signal,
+                          loopStart, loopEnd);
+                rig.stopAndFinalise();
+                check ("live-capture laps: no capturing pass once stopped",
+                       ! controller->getCapturingPass (*loopPlayer).has_value());
+
+                auto folders = rig.folders (*loopPlayer);
+                check ("live-capture laps: three full laps give three takes in one folder",
+                       folders.size() == 1 && folders[0].takes.size() == 3);
+
+                bool rangesOk = folders.size() == 1 && folders[0].takes.size() == 3;
+                const auto expectedStart = beatFor (edit, 4.0);
+                const auto expectedLength = beatFor (edit, 8.0) - expectedStart;
+
+                if (folders.size() == 1)
+                    for (const auto& take : folders[0].takes)
+                    {
+                        if (std::abs (take.startBeat - expectedStart) > 1.0e-6
+                            || std::abs (take.lengthBeats - expectedLength) > 1.0e-6)
+                            rangesOk = false;
+
+                        juce::AudioBuffer<float> audio;
+                        double sampleRate = 0.0;
+
+                        if (! readWav (take.audioFile, audio, sampleRate)
+                            || std::abs (audio.getNumSamples() - (int) (loopEnd - loopStart)) > 1)
+                            rangesOk = false;
+                    }
+
+                check ("live-capture laps: every take covers the loop range", rangesOk);
+            }
+
+            edit.getTransport().setLoopRange (oldRange);
+            edit.getTransport().looping = oldLooping;
+            project.setTrackArmed (*loopPlayer, false);
+            project.deleteTrack (*loopPlayer);
+            controller->pumpCapture();
+        }
+    }
+
+    // 5. Keep last pass without R, and 7. undo.
+    {
+        auto* keptPlayer = controller->createPlayer ("bass_slap");
+        check ("live-capture keep: a player exists", keptPlayer != nullptr);
+
+        if (keptPlayer != nullptr)
+        {
+            controller->setTransportForTesting (true, false);
+            project.setTrackMonitoring (*keptPlayer, true);
+            service->tickForTesting();
+
+            Rig rig (session, *controller, fake, keptPlayer->itemID.toString());
+
+            if (rig.start (check))
+            {
+                check ("live-capture keep: monitoring alone makes the player live",
+                       service->getLiveState (keptPlayer->itemID.toString())
+                           == KomitesEngineService::PlayerLiveState::live);
+                rig.play (0, (std::int64_t) std::llround (5.0 * rig.rate),
+                          sineAt (rig.rate, 180.0, 0.3f));
+                rig.stopAndFinalise();
+
+                check ("live-capture keep: no take is written without R",
+                       project.getTakeFolders (*keptPlayer).empty());
+
+                juce::String error;
+                juce::String folderId;
+                int takeIndex = -1;
+                const bool kept = controller->keepLast (*keptPlayer, error, &folderId, &takeIndex);
+
+                check ("live-capture keep: keepLast writes one take",
+                       kept && error.isEmpty() && folderId.isNotEmpty() && takeIndex == 0);
+
+                auto folders = project.getTakeFolders (*keptPlayer);
+                check ("live-capture keep: the kept take is in a new folder",
+                       folders.size() == 1 && folders[0].takes.size() == 1);
+
+                if (folders.size() == 1 && folders[0].takes.size() == 1 && rig.origin >= 0)
+                {
+                    juce::AudioBuffer<float> audio;
+                    double sampleRate = 0.0;
+                    const bool read = readWav (folders[0].takes[0].audioFile, audio, sampleRate);
+
+                    bool equal = read && audio.getNumSamples() == (int) (5 * rig.rate);
+
+                    if (equal)
+                        for (int i = 0; i < audio.getNumSamples(); ++i)
+                        {
+                            const auto expected = rig.outL[(std::size_t) (rig.origin + i)];
+
+                            if (std::abs (audio.getSample (0, i) - expected) > 1.0e-7f)
+                            {
+                                equal = false;
+                                break;
+                            }
+                        }
+
+                    check ("live-capture keep: the kept audio equals what played", equal);
+                }
+
+                const auto takeCountBeforeUndo = project.getTakeFolders (*keptPlayer).size();
+                check ("live-capture undo: one undo removes the kept take and its folder",
+                       takeCountBeforeUndo == 1 && undoManager.undo()
+                           && project.getTakeFolders (*keptPlayer).empty());
+            }
+
+            project.setTrackMonitoring (*keptPlayer, false);
+            project.deleteTrack (*keptPlayer);
+            controller->pumpCapture();
+        }
+    }
+
+    // 5c. Keep last pass while cycling (no R): the newest complete lap, over the cycle range.
+    {
+        auto* cyclePlayer = controller->createPlayer ("bass_slap");
+        check ("live-capture keep cycle: a player exists", cyclePlayer != nullptr);
+
+        if (cyclePlayer != nullptr)
+        {
+            const auto oldRange = edit.getTransport().getLoopRange();
+            const auto oldLooping = edit.getTransport().looping.get();
+            edit.getTransport().setLoopRange ({ te::TimePosition::fromSeconds (4.0),
+                                                te::TimePosition::fromSeconds (8.0) });
+            edit.getTransport().looping = true;
+
+            controller->setTransportForTesting (true, false);
+            project.setTrackMonitoring (*cyclePlayer, true);
+            service->tickForTesting();
+
+            Rig rig (session, *controller, fake, cyclePlayer->itemID.toString());
+
+            if (rig.start (check))
+            {
+                const auto loopStart = (std::int64_t) std::llround (4.0 * rig.rate);
+                const auto loopEnd = (std::int64_t) std::llround (8.0 * rig.rate);
+                const auto loopLength = loopEnd - loopStart;
+
+                // Two full laps and 1.5 s of a third: the kept take is lap 1, complete.
+                rig.play (loopStart, 2 * loopLength + (std::int64_t) std::llround (1.5 * rig.rate),
+                          sineAt (rig.rate, 150.0, 0.3f), loopStart, loopEnd);
+                rig.stopAndFinalise();
+
+                juce::String error;
+                const bool kept = controller->keepLast (*cyclePlayer, error);
+                auto folders = project.getTakeFolders (*cyclePlayer);
+                check ("live-capture keep cycle: one take over the cycle range",
+                       kept && folders.size() == 1 && folders[0].takes.size() == 1
+                           && std::abs (folders[0].takes[0].startBeat - beatFor (edit, 4.0)) < 1.0e-6);
+
+                if (kept && folders.size() == 1 && folders[0].takes.size() == 1 && rig.origin >= 0)
+                {
+                    juce::AudioBuffer<float> audio;
+                    double sampleRate = 0.0;
+                    bool equal = readWav (folders[0].takes[0].audioFile, audio, sampleRate)
+                                 && audio.getNumSamples() == (int) loopLength;
+
+                    for (int i = 0; equal && i < audio.getNumSamples(); ++i)
+                        if (std::abs (audio.getSample (0, i)
+                                      - rig.outL[(std::size_t) (rig.origin + loopLength + i)]) > 1.0e-7f)
+                            equal = false;
+
+                    check ("live-capture keep cycle: the take is the second lap, sample for sample", equal);
+                }
+            }
+
+            edit.getTransport().setLoopRange (oldRange);
+            edit.getTransport().looping = oldLooping;
+            project.setTrackMonitoring (*cyclePlayer, false);
+            project.deleteTrack (*cyclePlayer);
+            controller->pumpCapture();
+        }
+    }
+
+    // 5d. A slider gesture is one undo step.
+    {
+        auto* gesturePlayer = controller->createPlayer ("bass_slap");
+
+        if (gesturePlayer != nullptr)
+        {
+            auto before = controller->getState (*gesturePlayer);
+            auto state = *before;
+            state.follow = 1.0f;
+            controller->setState (*gesturePlayer, state, KomitesController::Undo::gestureStart);
+            state.follow = 1.5f;
+            controller->setState (*gesturePlayer, state, KomitesController::Undo::gestureContinue);
+            state.follow = 2.0f;
+            controller->setState (*gesturePlayer, state, KomitesController::Undo::gestureEnd);
+
+            const bool changed = std::abs (controller->getState (*gesturePlayer)->follow - 2.0f) < 1.0e-6f;
+            undoManager.undo();
+            const auto after = controller->getState (*gesturePlayer);
+            check ("live-capture gesture: three changes in one gesture undo in one step",
+                   changed && after.has_value() && std::abs (after->follow - before->follow) < 1.0e-6f);
+
+            project.deleteTrack (*gesturePlayer);
+            controller->pumpCapture();
+        }
+        else
+        {
+            check ("live-capture gesture: a player exists", false);
+        }
+    }
+
+    // 5b. live.keepLast on a player that never played.
+    {
+        auto* idlePlayer = controller->createPlayer ("bass_slap");
+        check ("live-capture keep: an idle player exists", idlePlayer != nullptr);
+
+        if (idlePlayer != nullptr)
+        {
+            auto args = juce::var (new juce::DynamicObject());
+            args.getDynamicObject()->setProperty ("trackId", idlePlayer->itemID.toString());
+            auto reply = controller->applyCommand ("live.keepLast", args);
+            auto* object = reply.getDynamicObject();
+
+            check ("live-capture keep: nothing_played for a player that never played",
+                   object != nullptr && ! (bool) object->getProperty ("ok")
+                       && object->getProperty ("error").toString() == "nothing_played");
+
+            project.deleteTrack (*idlePlayer);
+            controller->pumpCapture();
+        }
+    }
+
+    // 8. Commands.
+    {
+        CommandService commands (session);
+
+        auto createArgs = juce::var (new juce::DynamicObject());
+        createArgs.getDynamicObject()->setProperty ("preset", "drums_funk");
+
+        auto created = commands.execute ("live.create", createArgs);
+        const auto trackId = created.readback.getDynamicObject() != nullptr
+                                 ? created.readback.getDynamicObject()->getProperty ("trackId").toString()
+                                 : juce::String();
+
+        check ("live-capture commands: live.create makes a player and returns its trackId",
+               created.status == "applied" && trackId.isNotEmpty()
+                   && findTrack (edit, trackId) != nullptr);
+
+        auto* commandPlayer = findTrack (edit, trackId);
+
+        if (commandPlayer != nullptr)
+        {
+            auto setArgs = juce::var (new juce::DynamicObject());
+            setArgs.getDynamicObject()->setProperty ("trackId", trackId);
+            setArgs.getDynamicObject()->setProperty ("variation", 1.2);
+            setArgs.getDynamicObject()->setProperty ("tighterStyle", true);
+
+            auto set = commands.execute ("live.set", setArgs);
+            auto state = controller->getState (*commandPlayer);
+
+            check ("live-capture commands: live.set changes the state",
+                   set.status == "applied" && state.has_value()
+                       && std::abs (state->variation - 1.2f) < 1.0e-6f && state->tighterStyle);
+
+            auto missingArgs = juce::var (new juce::DynamicObject());
+            missingArgs.getDynamicObject()->setProperty ("trackId", "no-such-track");
+
+            auto missing = commands.execute ("live.set", missingArgs);
+            check ("live-capture commands: an unknown track is rejected",
+                   missing.status == "rejected" && missing.errorCode == "unknown_track");
+
+            auto status = commands.execute ("live.status", juce::var (new juce::DynamicObject()));
+            juce::var readback = status.readback;
+            auto* statusObject = readback.getDynamicObject();
+            auto* engineObject = statusObject != nullptr
+                                     ? statusObject->getProperty ("engine").getDynamicObject()
+                                     : nullptr;
+            auto* players = statusObject != nullptr
+                                ? statusObject->getProperty ("players").getArray()
+                                : nullptr;
+
+            bool listed = false;
+
+            if (players != nullptr)
+                for (const auto& entry : *players)
+                {
+                    auto* playerObject = entry.getDynamicObject();
+
+                    if (playerObject != nullptr
+                        && playerObject->getProperty ("trackId").toString() == trackId)
+                        listed = playerObject->getProperty ("liveState").toString() == "off"
+                                 && (int) playerObject->getProperty ("voice") == -1
+                                 && playerObject->hasProperty ("name")
+                                 && playerObject->hasProperty ("presetId")
+                                 && playerObject->hasProperty ("role");
+                }
+
+            check ("live-capture commands: live.status reports the engine and the players",
+                   status.status == "applied" && engineObject != nullptr
+                       && engineObject->getProperty ("state").toString() == "ready" && listed);
+
+            project.deleteTrack (*commandPlayer);
+            controller->pumpCapture();
+        }
+
+        const auto* tool = mcp::findTool ("kantus.live");
+        check ("live-capture commands: the MCP catalogue lists kantus.live with four ops",
+               tool != nullptr && tool->ops.size() == 4
+                   && tool->ops.contains ("live.create") && tool->ops.contains ("live.set")
+                   && tool->ops.contains ("live.keepLast") && tool->ops.contains ("live.status"));
+    }
+
+    // 9. No temporary pass files are left.
+    {
+        controller->pumpCapture();
+        const auto paths = controller->getTemporaryFilePathsForTesting();
+        bool clean = true;
+
+        for (const auto& path : paths)
+            if (juce::File (path).existsAsFile())
+                clean = false;
+
+        check ("live-capture cleanup: no temporary pass file is left", clean);
+    }
 }
 
 } // namespace kantus::tests

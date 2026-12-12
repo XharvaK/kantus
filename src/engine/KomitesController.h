@@ -125,9 +125,28 @@ public:
     juce::Array<te::AudioTrack*> getPlayerTracks() const;
 
     std::optional<PlayerState> getState (const te::AudioTrack& track) const;
-    /** Writes the state (one undo step "Change Komites Player"), re-embeds the style when its
-        text changed, and sends the controls when the player holds a voice. */
-    bool setState (te::AudioTrack& track, const PlayerState& state);
+
+    /** How a setState call joins the undo history. A slider drag or a knob turn is one undo
+        step: gestureStart on its first change, gestureContinue for the rest, gestureEnd (or
+        endGesture()) when it is over. Anything else is a newStep. */
+    enum class Undo { newStep, gestureStart, gestureContinue, gestureEnd };
+
+    /** Writes the state ("Change Komites Player"), re-embeds the style when its text changed,
+        and sends the controls when the player holds a voice. */
+    bool setState (te::AudioTrack& track, const PlayerState& state, Undo undo = Undo::newStep);
+
+    /** Closes a gesture's undo step (for gestures that end without a last change). */
+    void endGesture();
+
+    /** The pass being recorded on a player (R on, the transport recording, the player live),
+        for the arrange view: from its start (the current lap's, when cycling) to the newest
+        captured sample, and the number the take will get in its folder. */
+    struct CapturingPass {
+        double startSeconds = 0.0;
+        double endSeconds = 0.0;
+        int takeNumber = 1;
+    };
+    std::optional<CapturingPass> getCapturingPass (const te::AudioTrack& track) const;
 
     /** The "set" message for a voice: {"op":"set","voice":n,"at":-1, role (null when empty =
         Auto), style {tokens} or {text}, styleLevels, cfgStyle, cfgAudio, cfgRole, temperature,
@@ -140,14 +159,24 @@ public:
     //==============================================================================================
     // Takes
 
-    /** Makes a take of the last 2 minutes of the newest pass. Returns false (with `error`) when
-        nothing was played. One undo step "Keep Last Pass". */
+    /** Makes a take of the last 2 minutes of the newest pass. When the pass cycled, the take is
+        its newest complete lap (90 % of the cycle), else its newest lap with at least a second
+        of playing, over the cycle range. Returns false (with `error`) when nothing was played.
+        One undo step "Keep Last Pass". */
     bool keepLast (te::AudioTrack& track, juce::String& error, juce::String* folderIdOut = nullptr,
                    int* takeIndexOut = nullptr);
 
     /** Drains the capture rings now, and finalises takes if the transport has stopped. The timer
         runs it; public for tests. */
     void pumpCapture();
+
+    /** Test seam: overrides what the controller reads from the transport. Passing `false, false`
+        acts as a transport that has stopped, which closes the current pass. */
+    void setTransportForTesting (bool playing, bool recording);
+    void forgetTestOverridesForTesting();
+
+    /** Test seam: the temporary pass files the controller still holds (existing or not). */
+    juce::StringArray getTemporaryFilePathsForTesting() const;
 
     //==============================================================================================
     // Commands

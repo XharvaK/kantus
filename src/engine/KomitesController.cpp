@@ -2,17 +2,227 @@
 
 #include "engine/AudioSession.h"
 #include "engine/KomitesEngineService.h"
+#include "engine/KomitesPlayerCore.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 
-// L1 contract stub: worker job B fills this in (see the header).
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <algorithm>
+#include <functional>
+#include <limits>
+#include <map>
+#include <memory>
+#include <set>
+#include <vector>
 
 namespace kantus::komites {
+
+namespace {
+
+constexpr const char* kRoleNames[] = { "bass", "drums", "other", "bass+drums",
+                                       "bass+other", "drums+other", "bass+drums+other" };
+
+bool isValidRole (const juce::String& role)
+{
+    if (role.isEmpty())
+        return true;
+
+    for (const auto* name : kRoleNames)
+        if (role == name)
+            return true;
+
+    return false;
+}
+
+juce::String joinInts (const juce::Array<int>& values)
+{
+    juce::String text;
+
+    for (int i = 0; i < values.size(); ++i)
+        text << (i > 0 ? "," : "") << values[i];
+
+    return text;
+}
+
+juce::Array<int> parseInts (const juce::String& text)
+{
+    juce::Array<int> values;
+    juce::StringArray tokens;
+    tokens.addTokens (text, ",", {});
+    tokens.trim();
+    tokens.removeEmptyStrings();
+
+    for (const auto& token : tokens)
+        values.add (token.getIntValue());
+
+    return values;
+}
+
+juce::var errorObject (const juce::String& code, const juce::String& message = {})
+{
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("ok", false);
+    object->setProperty ("error", code);
+
+    if (message.isNotEmpty())
+        object->setProperty ("message", message);
+
+    return juce::var (object);
+}
+
+juce::var makeObject()
+{
+    return juce::var (new juce::DynamicObject());
+}
+
+bool varIsNumber (const juce::var& value)
+{
+    return value.isInt() || value.isDouble();
+}
+
+void setStyleTokens (juce::ValueTree& tree, const juce::Array<int>& tokens)
+{
+    tree.setProperty ("styleTokens", joinInts (tokens), nullptr);
+}
+
+std::unique_ptr<juce::AudioFormatWriter> createFloatWriter (const juce::File& file, double sampleRate)
+{
+    file.getParentDirectory().createDirectory();
+
+    auto fileStream = std::make_unique<juce::FileOutputStream> (file);
+
+    if (! fileStream->openedOk())
+        return {};
+
+    std::unique_ptr<juce::OutputStream> stream = std::move (fileStream);
+
+    juce::WavAudioFormat wav;
+    const auto options = juce::AudioFormatWriterOptions{}
+                             .withSampleRate (sampleRate)
+                             .withNumChannels (2)
+                             .withBitsPerSample (32)
+                             .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+
+    return wav.createWriterFor (stream, options);
+}
+
+std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file)
+{
+    juce::WavAudioFormat wav;
+    auto* stream = new juce::FileInputStream (file);
+    return std::unique_ptr<juce::AudioFormatReader> (wav.createReaderFor (stream, true));
+}
+
+} // namespace
 
 const juce::Identifier KomitesController::kPlayerProp { "kantusKomitesPlayer" };
 const juce::Identifier KomitesController::kStateNode { "KOMITES_PLAYER" };
 
-juce::ValueTree KomitesController::PlayerState::toValueTree() const { return juce::ValueTree (kStateNode); }
-KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (const juce::ValueTree&) { return {}; }
+//==============================================================================
+juce::ValueTree KomitesController::PlayerState::toValueTree() const
+{
+    juce::ValueTree tree (kStateNode);
+    tree.setProperty ("presetId", presetId, nullptr);
+    tree.setProperty ("role", role, nullptr);
+    tree.setProperty ("styleText", styleText, nullptr);
+    tree.setProperty ("styleTokens", joinInts (styleTokens), nullptr);
+    tree.setProperty ("styleLevels", styleLevels, nullptr);
+    tree.setProperty ("follow", follow, nullptr);
+    tree.setProperty ("styleAmount", styleAmount, nullptr);
+    tree.setProperty ("roleStrength", roleStrength, nullptr);
+    tree.setProperty ("variation", variation, nullptr);
+    tree.setProperty ("range", range, nullptr);
+    tree.setProperty ("seed", seed, nullptr);
+    tree.setProperty ("tacet", tacet, nullptr);
+    tree.setProperty ("tighterStyle", tighterStyle, nullptr);
+    tree.setProperty ("listensTo", listensTo.joinIntoString (","), nullptr);
+    tree.setProperty ("mirror", mirror, nullptr);
+    tree.setProperty ("mirrorMode", mirrorMode, nullptr);
+    tree.setProperty ("mirrorObeysRole", mirrorObeysRole, nullptr);
+    tree.setProperty ("coarseStyle", coarseStyle, nullptr);
+    tree.setProperty ("fineStyle", fineStyle, nullptr);
+    tree.setProperty ("styleLink", styleLink, nullptr);
+    tree.setProperty ("cutoff", cutoff, nullptr);
+    tree.setProperty ("memory", memory, nullptr);
+    tree.setProperty ("nudge", juce::String (nudge[0]) + "," + juce::String (nudge[1]) + ","
+                                   + juce::String (nudge[2]), nullptr);
+    tree.setProperty ("wanderSeconds", wanderSeconds, nullptr);
+    tree.setProperty ("listenFirstFrames", listenFirstFrames, nullptr);
+    tree.setProperty ("timingOffsetMs", timingOffsetMs, nullptr);
+    return tree;
+}
+
+KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (const juce::ValueTree& tree)
+{
+    PlayerState state;
+
+    if (! tree.isValid())
+        return state;
+
+    auto readString = [&tree] (const char* name, juce::String& target)
+    {
+        if (tree.hasProperty (name))
+            target = tree.getProperty (name).toString();
+    };
+
+    auto readInt = [&tree] (const char* name, int& target)
+    {
+        if (tree.hasProperty (name))
+            target = (int) tree.getProperty (name);
+    };
+
+    auto readFloat = [&tree] (const char* name, float& target)
+    {
+        if (tree.hasProperty (name))
+            target = (float) (double) tree.getProperty (name);
+    };
+
+    auto readBool = [&tree] (const char* name, bool& target)
+    {
+        if (tree.hasProperty (name))
+            target = (bool) tree.getProperty (name);
+    };
+
+    readString ("presetId", state.presetId);
+    readString ("role", state.role);
+    readString ("styleText", state.styleText);
+    state.styleTokens = parseInts (tree.getProperty ("styleTokens", "").toString());
+    readInt ("styleLevels", state.styleLevels);
+    readFloat ("follow", state.follow);
+    readFloat ("styleAmount", state.styleAmount);
+    readFloat ("roleStrength", state.roleStrength);
+    readFloat ("variation", state.variation);
+    readInt ("range", state.range);
+    readInt ("seed", state.seed);
+    readBool ("tacet", state.tacet);
+    readBool ("tighterStyle", state.tighterStyle);
+    state.listensTo = juce::StringArray::fromTokens (tree.getProperty ("listensTo", "").toString(), ",", {});
+    state.listensTo.trim();
+    state.listensTo.removeEmptyStrings();
+    readFloat ("mirror", state.mirror);
+    readString ("mirrorMode", state.mirrorMode);
+    readBool ("mirrorObeysRole", state.mirrorObeysRole);
+    readFloat ("coarseStyle", state.coarseStyle);
+    readFloat ("fineStyle", state.fineStyle);
+    readBool ("styleLink", state.styleLink);
+    readInt ("cutoff", state.cutoff);
+    readFloat ("memory", state.memory);
+
+    if (tree.hasProperty ("nudge"))
+    {
+        auto nudges = parseInts (tree.getProperty ("nudge").toString());
+
+        for (int i = 0; i < 3 && i < nudges.size(); ++i)
+            state.nudge[i] = nudges[i];
+    }
+
+    readFloat ("wanderSeconds", state.wanderSeconds);
+    readInt ("listenFirstFrames", state.listenFirstFrames);
+    readInt ("timingOffsetMs", state.timingOffsetMs);
+    return state;
+}
 
 KomitesController::PlayerState KomitesController::PlayerState::fromPreset (const KomitesPreset& p)
 {
@@ -27,40 +237,1380 @@ KomitesController::PlayerState KomitesController::PlayerState::fromPreset (const
     return s;
 }
 
-struct KomitesController::Impl {
+namespace {
+
+bool stateMatches (const KomitesController::PlayerState& a, const KomitesController::PlayerState& b)
+{
+    if (a.styleTokens.size() != b.styleTokens.size())
+        return false;
+
+    for (int i = 0; i < a.styleTokens.size(); ++i)
+        if (a.styleTokens[i] != b.styleTokens[i])
+            return false;
+
+    return a.presetId == b.presetId
+           && a.role == b.role
+           && a.styleText == b.styleText
+           && a.styleLevels == b.styleLevels
+           && a.follow == b.follow
+           && a.styleAmount == b.styleAmount
+           && a.roleStrength == b.roleStrength
+           && a.variation == b.variation
+           && a.range == b.range
+           && a.seed == b.seed
+           && a.tacet == b.tacet
+           && a.tighterStyle == b.tighterStyle
+           && a.listensTo == b.listensTo
+           && a.mirror == b.mirror
+           && a.mirrorMode == b.mirrorMode
+           && a.mirrorObeysRole == b.mirrorObeysRole
+           && a.coarseStyle == b.coarseStyle
+           && a.fineStyle == b.fineStyle
+           && a.styleLink == b.styleLink
+           && a.cutoff == b.cutoff
+           && a.memory == b.memory
+           && a.nudge[0] == b.nudge[0] && a.nudge[1] == b.nudge[1] && a.nudge[2] == b.nudge[2]
+           && a.wanderSeconds == b.wanderSeconds
+           && a.listenFirstFrames == b.listenFirstFrames
+           && a.timingOffsetMs == b.timingOffsetMs;
+}
+
+} // namespace
+
+//==============================================================================
+struct KomitesController::Impl
+{
     Impl (AudioSession& s, KomitesEngineService& v) : session (s), service (v) {}
+
+    ~Impl() { deleteAllTemporaryFiles(); }
+
+    struct Run
+    {
+        std::int64_t timelineSample = 0;
+        std::uint32_t lap = 0;
+        int numSamples = 0;
+        std::int64_t fileOffset = 0;
+    };
+
+    struct Pass
+    {
+        juce::String trackId;
+        std::uint32_t epoch = 0;
+        double rate = 48000.0;
+        juce::File file;
+        std::unique_ptr<juce::AudioFormatWriter> writer;
+        std::vector<Run> runs;
+        std::int64_t totalSamples = 0;
+        bool recordedArmed = false;
+        PlayerState state;
+    };
+
+    static constexpr int kDrainCapacity = 16384;
+
     AudioSession& session;
     KomitesEngineService& service;
+    te::Edit* edit = nullptr;
+    ProjectController* project = nullptr;
+
+    std::map<juce::String, std::unique_ptr<Pass>> passes;
+    std::map<juce::String, std::unique_ptr<Pass>> keptPasses;
+
+    std::vector<float> drainL;
+    std::vector<float> drainR;
+    juce::AudioBuffer<float> chunkBuffer;
+    juce::AudioBuffer<float> silenceBuffer;
+
+    bool hasTransportOverride = false;
+    bool overridePlaying = false;
+    bool overrideRecording = false;
+
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    std::weak_ptr<bool> aliveWeak = alive;
+
+    //==========================================================================
+    te::AudioTrack* findTrack (const juce::String& trackId) const
+    {
+        if (edit == nullptr)
+            return nullptr;
+
+        for (auto* track : te::getAudioTracks (*edit))
+            if (track != nullptr && track->itemID.toString() == trackId)
+                return track;
+
+        return nullptr;
+    }
+
+    juce::Array<te::AudioTrack*> playerTracks() const
+    {
+        juce::Array<te::AudioTrack*> players;
+
+        if (edit != nullptr)
+            for (auto* track : te::getAudioTracks (*edit))
+                if (track != nullptr && KomitesController::isPlayerTrack (*track))
+                    players.add (track);
+
+        return players;
+    }
+
+    bool transportPlaying() const
+    {
+        if (hasTransportOverride)
+            return overridePlaying;
+
+        return edit != nullptr && edit->getTransport().isPlaying();
+    }
+
+    bool transportRecording() const
+    {
+        if (hasTransportOverride)
+            return overrideRecording;
+
+        return edit != nullptr && edit->getTransport().isRecording();
+    }
+
+    double beatAt (std::int64_t timelineSample, double rate) const
+    {
+        if (edit == nullptr || rate <= 0.0)
+            return 0.0;
+
+        return edit->tempoSequence
+            .toBeats (te::TimePosition::fromSeconds ((double) timelineSample / rate))
+            .inBeats();
+    }
+
+    void closeWriter (Pass& pass)
+    {
+        if (pass.writer != nullptr)
+        {
+            pass.writer->flush();
+            pass.writer.reset();
+        }
+    }
+
+    void deletePassFile (Pass& pass)
+    {
+        closeWriter (pass);
+
+        if (pass.file != juce::File{})
+            pass.file.deleteFile();
+    }
+
+    void deleteAllTemporaryFiles()
+    {
+        for (auto& entry : passes)
+            deletePassFile (*entry.second);
+
+        for (auto& entry : keptPasses)
+            deletePassFile (*entry.second);
+
+        passes.clear();
+        keptPasses.clear();
+    }
+
+    bool appendBlock (Pass& pass, const KomitesCaptureRing::BlockInfo& info)
+    {
+        if (pass.writer == nullptr)
+        {
+            auto* track = findTrack (pass.trackId);
+
+            if (track == nullptr || edit == nullptr)
+                return false;
+
+            pass.file = edit->engine.getEngineBehaviour().getFileForNewAudioRecording (*track, ".wav");
+            pass.writer = createFloatWriter (pass.file, pass.rate);
+
+            if (pass.writer == nullptr)
+            {
+                pass.file = juce::File{};
+                return false;
+            }
+        }
+
+        const int numSamples = juce::jmin (info.numSamples, kDrainCapacity);
+
+        if (numSamples <= 0)
+            return false;
+
+        float* channels[2] = { drainL.data(), drainR.data() };
+
+        if (! pass.writer->writeFromFloatArrays (channels, 2, numSamples))
+            return false;
+
+        Run run;
+        run.timelineSample = info.timelineSample;
+        run.lap = info.lap;
+        run.numSamples = numSamples;
+        run.fileOffset = pass.totalSamples;
+        pass.runs.push_back (run);
+        pass.totalSamples += numSamples;
+        return true;
+    }
+
+    bool writeTakeAudio (Pass& pass, std::int64_t rangeStart, std::int64_t rangeLength,
+                         const std::function<bool (const Run&)>& include, const juce::File& target)
+    {
+        if (rangeLength <= 0 || ! pass.file.existsAsFile())
+            return false;
+
+        auto reader = createReader (pass.file);
+
+        if (reader == nullptr)
+            return false;
+
+        auto writer = createFloatWriter (target, pass.rate);
+
+        if (writer == nullptr)
+            return false;
+
+        if (chunkBuffer.getNumSamples() < 2048)
+        {
+            chunkBuffer.setSize (2, 2048, false, true, true);
+            silenceBuffer.setSize (2, 2048, false, true, true);
+        }
+
+        silenceBuffer.clear();
+
+        auto writeSilence = [this, &writer] (std::int64_t count)
+        {
+            while (count > 0)
+            {
+                const auto n = (int) juce::jmin<std::int64_t> (count, 2048);
+
+                if (! writer->writeFromAudioSampleBuffer (silenceBuffer, 0, n))
+                    return false;
+
+                count -= n;
+            }
+
+            return true;
+        };
+
+        const auto rangeEnd = rangeStart + rangeLength;
+        std::int64_t cursor = rangeStart;
+        bool ok = true;
+
+        for (const auto& run : pass.runs)
+        {
+            if (! include (run))
+                continue;
+
+            const auto runStart = run.timelineSample;
+            const auto runEnd = run.timelineSample + run.numSamples;
+            // Never write a timeline position twice (overlapping runs would lengthen the take
+            // and shift everything after them).
+            const auto from = juce::jmax (juce::jmax (runStart, rangeStart), cursor);
+            const auto to = juce::jmin (runEnd, rangeEnd);
+
+            if (to <= from)
+                continue;
+
+            if (from > cursor)
+                ok = ok && writeSilence (from - cursor);
+
+            auto position = from;
+
+            while (ok && position < to)
+            {
+                const auto n = (int) juce::jmin<std::int64_t> (to - position, 2048);
+                chunkBuffer.clear();
+                reader->read (&chunkBuffer, 0, n,
+                              run.fileOffset + (position - run.timelineSample), true, true);
+                ok = writer->writeFromAudioSampleBuffer (chunkBuffer, 0, n);
+                position += n;
+            }
+
+            cursor = to;
+        }
+
+        if (ok && cursor < rangeEnd)
+            ok = writeSilence (rangeEnd - cursor);
+
+        writer->flush();
+        return ok;
+    }
+
+    juce::var metadataFor (const PlayerState& state, int lap) const
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("preset", state.presetId);
+        object->setProperty ("role", state.role);
+        object->setProperty ("styleText", state.styleText);
+        juce::Array<juce::var> tokens;
+
+        for (const auto token : state.styleTokens)
+            tokens.add (token);
+
+        object->setProperty ("styleTokens", juce::var (tokens));
+        object->setProperty ("styleLevels", state.styleLevels);
+        object->setProperty ("cfgStyle", (double) state.styleAmount);
+        object->setProperty ("cfgAudio", (double) state.follow);
+        object->setProperty ("cfgRole", (double) state.roleStrength);
+        object->setProperty ("temperature", (double) state.variation);
+        object->setProperty ("topK", state.range);
+        object->setProperty ("seed", state.seed);
+        object->setProperty ("tighterStyle", state.tighterStyle);
+        object->setProperty ("lap", lap);
+        return juce::var (object);
+    }
+
+    bool makeTake (Pass& pass, te::AudioTrack& track, std::int64_t rangeStart,
+                   std::int64_t rangeLength, const std::function<bool (const Run&)>& include,
+                   int lap, juce::String& folderId, int& indexInFolder)
+    {
+        if (edit == nullptr || project == nullptr)
+            return false;
+
+        const auto file = edit->engine.getEngineBehaviour().getFileForNewAudioRecording (track, ".wav");
+
+        if (! writeTakeAudio (pass, rangeStart, rangeLength, include, file))
+        {
+            file.deleteFile();
+            return false;
+        }
+
+        const auto startBeat = beatAt (rangeStart, pass.rate);
+        const auto endBeat = beatAt (rangeStart + rangeLength, pass.rate);
+
+        ProjectController::TakeInfo info;
+        info.name = "Komites Take " + juce::String (indexInFolder + 1);
+        info.audioFile = file;
+        info.startBeat = startBeat;
+        info.lengthBeats = juce::jmax (endBeat - startBeat, 1.0e-6);
+        info.metadataJson = juce::JSON::toString (metadataFor (pass.state, lap), true);
+
+        juce::String resolved = folderId;
+
+        if (resolved.isEmpty())
+            resolved = project->addTakeToRegionFolder (track, {}, info,
+                                                       ProjectController::TakeFolderKind::audio,
+                                                       false, true);
+        else
+            project->addTakeToRegionFolder (track, resolved, info,
+                                            ProjectController::TakeFolderKind::audio,
+                                            false, true);
+
+        if (resolved.isEmpty())
+            return false;
+
+        folderId = resolved;
+        ++indexInFolder;
+        return true;
+    }
+
+    bool writeTakes (Pass& pass, te::AudioTrack& track)
+    {
+        if (edit == nullptr || pass.runs.empty())
+            return false;
+
+        const auto rate = pass.rate;
+        auto loop = service.getHub() != nullptr ? service.getHub()->getLoop()
+                                                : KomitesListenHub::LoopRange{};
+        bool anyWrap = false;
+
+        for (const auto& run : pass.runs)
+            if (run.lap > 0)
+                anyWrap = true;
+
+        const bool lapMode = anyWrap && loop.looping && loop.end > loop.start;
+
+        undo::beginTransaction (*edit, "Record Komites Take(s)");
+
+        juce::String folderId;
+        int indexInFolder = 0;
+        int takesWritten = 0;
+
+        if (lapMode)
+        {
+            std::set<std::uint32_t> laps;
+
+            for (const auto& run : pass.runs)
+                laps.insert (run.lap);
+
+            const auto minimumCovered = (std::int64_t) std::llround (rate);
+
+            for (const auto lap : laps)
+            {
+                std::int64_t covered = 0;
+
+                for (const auto& run : pass.runs)
+                {
+                    if (run.lap != lap)
+                        continue;
+
+                    const auto from = juce::jmax (run.timelineSample, loop.start);
+                    const auto to = juce::jmin (run.timelineSample + run.numSamples, loop.end);
+
+                    if (to > from)
+                        covered += to - from;
+                }
+
+                if (covered < minimumCovered)
+                    continue;
+
+                const auto lapValue = (int) lap;
+
+                if (makeTake (pass, track, loop.start, loop.end - loop.start,
+                              [lap] (const Run& run) { return run.lap == lap; },
+                              lapValue, folderId, indexInFolder))
+                    ++takesWritten;
+            }
+        }
+        else
+        {
+            std::int64_t start = pass.runs.front().timelineSample;
+            std::int64_t end = start;
+
+            for (const auto& run : pass.runs)
+            {
+                start = juce::jmin (start, run.timelineSample);
+                end = juce::jmax (end, run.timelineSample + run.numSamples);
+            }
+
+            if (end > start
+                && makeTake (pass, track, start, end - start,
+                             [] (const Run&) { return true; },
+                             (int) pass.runs.front().lap, folderId, indexInFolder))
+                ++takesWritten;
+        }
+
+        undo::sealOpenTransaction (*edit);
+        return takesWritten > 0;
+    }
+
+    void finishPass (const juce::String& trackId, Pass& pass, bool keepFileIfNoTakes)
+    {
+        closeWriter (pass);
+
+        auto* track = findTrack (trackId);
+        bool wroteTakes = false;
+
+        if (track != nullptr && pass.recordedArmed && ! pass.runs.empty())
+            wroteTakes = writeTakes (pass, *track);
+
+        if (! wroteTakes && keepFileIfNoTakes && ! pass.runs.empty()
+            && pass.file.existsAsFile())
+        {
+            if (auto existing = keptPasses.find (trackId); existing != keptPasses.end())
+                deletePassFile (*existing->second);
+
+            keptPasses[trackId] = std::make_unique<Pass> (std::move (pass));
+            return;
+        }
+
+        deletePassFile (pass);
+    }
+
+    void dropStalePasses()
+    {
+        for (auto it = passes.begin(); it != passes.end();)
+        {
+            if (findTrack (it->first) == nullptr)
+            {
+                deletePassFile (*it->second);
+                it = passes.erase (it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+
+        for (auto it = keptPasses.begin(); it != keptPasses.end();)
+        {
+            if (findTrack (it->first) == nullptr)
+            {
+                deletePassFile (*it->second);
+                it = keptPasses.erase (it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+    }
+
+    void pump()
+    {
+        if (edit == nullptr)
+            return;
+
+        dropStalePasses();
+
+        auto hub = service.getHub();
+        const double rate = hub != nullptr ? hub->getSampleRate() : 48000.0;
+        const bool playing = transportPlaying();
+        const bool recording = transportRecording();
+
+        if ((int) drainL.size() < kDrainCapacity)
+        {
+            drainL.assign ((std::size_t) kDrainCapacity, 0.0f);
+            drainR.assign ((std::size_t) kDrainCapacity, 0.0f);
+        }
+
+        for (auto* track : playerTracks())
+        {
+            if (track == nullptr)
+                continue;
+
+            const auto trackId = track->itemID.toString();
+            auto core = service.coreForTrack (trackId);
+
+            if (core == nullptr)
+                continue;
+
+            auto& ring = core->getCaptureRing();
+            KomitesCaptureRing::BlockInfo info;
+
+            while (ring.read (info, drainL.data(), drainR.data(), kDrainCapacity))
+            {
+                auto found = passes.find (trackId);
+
+                if (found == passes.end())
+                {
+                    if (auto kept = keptPasses.find (trackId); kept != keptPasses.end())
+                    {
+                        deletePassFile (*kept->second);
+                        keptPasses.erase (kept);
+                    }
+
+                    auto pass = std::make_unique<Pass>();
+                    pass->trackId = trackId;
+                    pass->epoch = info.epoch;
+                    pass->rate = rate;
+
+                    if (auto state = getStateOf (*track))
+                        pass->state = *state;
+
+                    found = passes.emplace (trackId, std::move (pass)).first;
+                }
+                else if (found->second->epoch != info.epoch)
+                {
+                    auto previous = std::move (found->second);
+                    passes.erase (found);
+                    finishPass (trackId, *previous, false);
+
+                    auto pass = std::make_unique<Pass>();
+                    pass->trackId = trackId;
+                    pass->epoch = info.epoch;
+                    pass->rate = rate;
+
+                    if (auto state = getStateOf (*track))
+                        pass->state = *state;
+
+                    found = passes.emplace (trackId, std::move (pass)).first;
+                }
+
+                appendBlock (*found->second, info);
+            }
+
+            auto current = passes.find (trackId);
+
+            if (current == passes.end())
+                continue;
+
+            if (playing && recording && project != nullptr && project->isTrackArmed (*track))
+                current->second->recordedArmed = true;
+
+            const bool live = service.getLiveState (trackId)
+                              == KomitesEngineService::PlayerLiveState::live;
+
+            if (! playing || ! live)
+            {
+                auto pass = std::move (current->second);
+                passes.erase (current);
+                finishPass (trackId, *pass, true);
+            }
+        }
+    }
+
+    std::optional<PlayerState> getStateOf (const te::AudioTrack& track) const
+    {
+        auto tree = track.state.getChildWithName (KomitesController::kStateNode);
+
+        if (! tree.isValid())
+            return std::nullopt;
+
+        return PlayerState::fromValueTree (tree);
+    }
+
+    void storeTokens (const juce::String& trackId, const juce::String& styleText,
+                      const juce::Array<int>& tokens)
+    {
+        auto* track = findTrack (trackId);
+
+        if (track == nullptr)
+            return;
+
+        auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+        if (! tree.isValid())
+            return;
+
+        if (tree.getProperty ("styleText").toString() != styleText)
+            return;
+
+        if (tokens.size() == 12)
+            setStyleTokens (tree, tokens);
+        else
+            tree.setProperty ("styleTokens", "", nullptr);
+
+        if (auto state = getStateOf (*track))
+            service.sendControls (trackId, KomitesController::buildSetMessage (
+                                               *state, service.getVoiceOf (trackId)));
+    }
+
+    void embed (const juce::String& trackId, const juce::String& styleText)
+    {
+        auto weak = aliveWeak;
+        auto* self = this;
+
+        service.embedText (styleText, [weak, self, trackId, styleText] (juce::Array<int> tokens)
+        {
+            if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
+                self->storeTokens (trackId, styleText, tokens);
+        });
+    }
 };
 
+//==============================================================================
 KomitesController::KomitesController (AudioSession& session, KomitesEngineService& service)
     : impl (std::make_unique<Impl> (session, service))
 {
 }
 
-KomitesController::~KomitesController() { stopTimer(); }
+KomitesController::~KomitesController()
+{
+    stopTimer();
 
-void KomitesController::setEdit (te::Edit&, ProjectController&) {}
-te::AudioTrack* KomitesController::createPlayer (const juce::String&, const juce::String&) { return nullptr; }
+    if (impl != nullptr)
+        *impl->alive = false;
+
+    impl.reset();
+}
+
+void KomitesController::setEdit (te::Edit& edit, ProjectController& project)
+{
+    impl->deleteAllTemporaryFiles();
+    impl->edit = &edit;
+    impl->project = &project;
+    startTimer (100);
+}
+
+te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
+                                                 const juce::String& name)
+{
+    if (impl->edit == nullptr || impl->project == nullptr)
+        return nullptr;
+
+    const auto* preset = KomitesPresets::find (presetId);
+
+    if (preset == nullptr)
+        return nullptr;
+
+    auto& edit = *impl->edit;
+    auto& undoManager = edit.getUndoManager();
+
+    undo::beginTransaction (edit, "New Komites Player");
+
+    auto* track = impl->project->addAudioTrack (name.trim().isNotEmpty() ? name.trim()
+                                                                        : juce::String (preset->label));
+
+    if (track == nullptr)
+    {
+        undo::sealOpenTransaction (edit);
+        return nullptr;
+    }
+
+    track->state.setProperty (kPlayerProp, 1, &undoManager);
+
+    auto state = PlayerState::fromPreset (*preset);
+    track->state.addChild (state.toValueTree(), -1, &undoManager);
+
+    auto pluginState = te::createValueTree (te::IDs::PLUGIN, te::IDs::type,
+                                            KomitesPlayerPlugin::xmlTypeName);
+    pluginState.setProperty (te::IDs::enabled, true, nullptr);
+    pluginState.setProperty (te::IDs::remapOnTempoChange, true, nullptr);
+
+    if (auto plugin = edit.getPluginCache().createNewPlugin (pluginState))
+        track->pluginList.insertPlugin (plugin, 0, nullptr);
+
+    undoManager.setCurrentTransactionName ("New Komites Player");
+    undo::sealOpenTransaction (edit);
+
+    impl->service.syncEditPlugins();
+    impl->embed (track->itemID.toString(), state.styleText);
+    impl->service.sendControls (track->itemID.toString(), buildSetMessage (state, -1));
+    return track;
+}
 
 bool KomitesController::isPlayerTrack (const te::Track& track)
 {
     return (bool) track.state.getProperty (kPlayerProp, false);
 }
 
-juce::Array<te::AudioTrack*> KomitesController::getPlayerTracks() const { return {}; }
-std::optional<KomitesController::PlayerState> KomitesController::getState (const te::AudioTrack&) const { return std::nullopt; }
-bool KomitesController::setState (te::AudioTrack&, const PlayerState&) { return false; }
-juce::var KomitesController::buildSetMessage (const PlayerState&, int) { return {}; }
-
-bool KomitesController::keepLast (te::AudioTrack&, juce::String& error, juce::String*, int*)
+juce::Array<te::AudioTrack*> KomitesController::getPlayerTracks() const
 {
-    error = "not implemented";
-    return false;
+    return impl->playerTracks();
 }
 
-void KomitesController::pumpCapture() {}
-juce::var KomitesController::applyCommand (const juce::String&, const juce::var&) { return {}; }
-void KomitesController::timerCallback() {}
+std::optional<KomitesController::PlayerState>
+KomitesController::getState (const te::AudioTrack& track) const
+{
+    return impl->getStateOf (track);
+}
+
+bool KomitesController::setState (te::AudioTrack& track, const PlayerState& state, Undo undo)
+{
+    if (impl->edit == nullptr || ! isPlayerTrack (track))
+        return false;
+
+    auto& edit = *impl->edit;
+    auto& undoManager = edit.getUndoManager();
+    const auto trackId = track.itemID.toString();
+    const auto previous = impl->getStateOf (track);
+
+    auto updated = state;
+
+    if (previous.has_value() && previous->styleText != updated.styleText
+        && updated.styleTokens == previous->styleTokens)
+        updated.styleTokens.clear();
+
+    const bool begins = undo == Undo::newStep || undo == Undo::gestureStart;
+    const bool seals = undo == Undo::newStep || undo == Undo::gestureEnd;
+
+    if (begins)
+        undo::beginTransaction (edit, "Change Komites Player");
+
+    auto tree = track.state.getChildWithName (kStateNode);
+
+    if (tree.isValid())
+        track.state.removeChild (tree, &undoManager);
+
+    track.state.addChild (updated.toValueTree(), -1, &undoManager);
+    undoManager.setCurrentTransactionName ("Change Komites Player");
+
+    if (seals)
+        undo::sealOpenTransaction (edit);
+
+    impl->service.sendControls (trackId, buildSetMessage (updated, impl->service.getVoiceOf (trackId)));
+
+    if (! previous.has_value() || previous->styleText != updated.styleText)
+        impl->embed (trackId, updated.styleText);
+
+    return true;
+}
+
+juce::var KomitesController::buildSetMessage (const PlayerState& state, int voice)
+{
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("op", "set");
+    object->setProperty ("voice", voice);
+    object->setProperty ("at", -1);
+    object->setProperty ("role", state.role.isEmpty() ? juce::var() : juce::var (state.role));
+
+    auto* style = new juce::DynamicObject();
+
+    if (state.styleTokens.size() == 12)
+    {
+        juce::Array<juce::var> tokens;
+
+        for (const auto token : state.styleTokens)
+            tokens.add (token);
+
+        style->setProperty ("tokens", juce::var (tokens));
+    }
+    else
+    {
+        style->setProperty ("text", state.styleText);
+    }
+
+    object->setProperty ("style", juce::var (style));
+    object->setProperty ("styleLevels", state.styleLevels);
+    object->setProperty ("cfgStyle", state.styleAmount);
+    object->setProperty ("cfgAudio", state.follow);
+    object->setProperty ("cfgRole", state.roleStrength);
+    object->setProperty ("temperature", state.variation);
+    object->setProperty ("topK", state.range);
+    object->setProperty ("tacet", state.tacet);
+    object->setProperty ("tighterStyle", state.tighterStyle);
+    object->setProperty ("mirror", state.mirror);
+    object->setProperty ("mirrorMode", state.mirrorMode);
+    object->setProperty ("mirrorObeysRole", state.mirrorObeysRole);
+    object->setProperty ("coarseStyle", state.coarseStyle);
+    object->setProperty ("fineStyle", state.fineStyle);
+    object->setProperty ("styleLink", state.styleLink);
+    object->setProperty ("cutoff", state.cutoff);
+    object->setProperty ("memory", state.memory);
+
+    juce::Array<juce::var> nudges;
+
+    for (const auto value : state.nudge)
+        nudges.add (value);
+
+    object->setProperty ("styleNudge", juce::var (nudges));
+    object->setProperty ("listenFirstFrames", state.listenFirstFrames);
+
+    if (state.seed != 0)
+        object->setProperty ("seed", state.seed);
+
+    if (state.wanderSeconds > 0.0f)
+        object->setProperty ("wander", state.wanderSeconds);
+
+    return juce::var (object);
+}
+
+bool KomitesController::keepLast (te::AudioTrack& track, juce::String& error,
+                                  juce::String* folderIdOut, int* takeIndexOut)
+{
+    error.clear();
+
+    std::unique_ptr<Impl::Pass> pass;
+    const auto trackId = track.itemID.toString();
+
+    if (auto current = impl->passes.find (trackId); current != impl->passes.end())
+    {
+        pass = std::move (current->second);
+        impl->passes.erase (current);
+    }
+    else if (auto kept = impl->keptPasses.find (trackId); kept != impl->keptPasses.end())
+    {
+        pass = std::move (kept->second);
+        impl->keptPasses.erase (kept);
+    }
+
+    if (pass == nullptr || pass->runs.empty() || ! pass->file.existsAsFile())
+    {
+        error = "nothing_played";
+        return false;
+    }
+
+    impl->closeWriter (*pass);
+
+    const auto rate = pass->rate;
+    std::int64_t start = pass->runs.front().timelineSample;
+    std::int64_t end = start;
+
+    for (const auto& run : pass->runs)
+    {
+        start = juce::jmin (start, run.timelineSample);
+        end = juce::jmax (end, run.timelineSample + run.numSamples);
+    }
+
+    if (end <= start)
+    {
+        impl->deletePassFile (*pass);
+        error = "nothing_played";
+        return false;
+    }
+
+    // A pass that cycled holds every lap over the same timeline range: keep its newest lap
+    // that covers at least a second, over the cycle range (as a cycle take would be).
+    std::function<bool (const Impl::Run&)> include = [] (const Impl::Run&) { return true; };
+    std::uint32_t keptLap = pass->runs.front().lap;
+    auto loop = impl->service.getHub() != nullptr ? impl->service.getHub()->getLoop()
+                                                  : KomitesListenHub::LoopRange {};
+    const bool cycled = std::any_of (pass->runs.begin(), pass->runs.end(),
+                                     [] (const Impl::Run& run) { return run.lap > 0; });
+
+    if (cycled && loop.looping && loop.end > loop.start)
+    {
+        std::map<std::uint32_t, std::int64_t> covered;
+
+        for (const auto& run : pass->runs)
+        {
+            const auto from = juce::jmax (run.timelineSample, loop.start);
+            const auto to = juce::jmin (run.timelineSample + run.numSamples, loop.end);
+
+            if (to > from)
+                covered[run.lap] += to - from;
+        }
+
+        // The newest complete lap (90 % of the cycle) if there is one, else the newest lap
+        // with at least a second of playing.
+        const auto complete = (std::int64_t) ((double) (loop.end - loop.start) * 0.9);
+        const auto minimum = (std::int64_t) std::llround (rate);
+        bool found = false;
+
+        for (const auto threshold : { complete, minimum })
+        {
+            for (auto it = covered.rbegin(); it != covered.rend() && ! found; ++it)
+            {
+                if (it->second >= threshold)
+                {
+                    keptLap = it->first;
+                    found = true;
+                }
+            }
+
+            if (found)
+                break;
+        }
+
+        if (! found)
+        {
+            impl->deletePassFile (*pass);
+            error = "nothing_played";
+            return false;
+        }
+
+        start = loop.start;
+        end = loop.end;
+        include = [keptLap] (const Impl::Run& run) { return run.lap == keptLap; };
+    }
+    else
+    {
+        const auto twoMinutes = (std::int64_t) std::llround (120.0 * rate);
+        start = juce::jmax (start, end - twoMinutes);
+    }
+
+    undo::beginTransaction (*impl->edit, "Keep Last Pass");
+
+    juce::String folderId;
+    int indexInFolder = 0;
+    const bool written = impl->makeTake (*pass, track, start, end - start, include,
+                                         (int) keptLap, folderId, indexInFolder);
+
+    undo::sealOpenTransaction (*impl->edit);
+    impl->deletePassFile (*pass);
+
+    if (! written)
+    {
+        error = "could_not_write";
+        return false;
+    }
+
+    if (folderIdOut != nullptr)
+        *folderIdOut = folderId;
+
+    if (takeIndexOut != nullptr)
+        *takeIndexOut = 0;
+
+    return true;
+}
+
+void KomitesController::pumpCapture() { impl->pump(); }
+
+void KomitesController::endGesture()
+{
+    if (impl->edit != nullptr)
+        undo::sealOpenTransaction (*impl->edit);
+}
+
+std::optional<KomitesController::CapturingPass>
+KomitesController::getCapturingPass (const te::AudioTrack& track) const
+{
+    const auto trackId = track.itemID.toString();
+    auto found = impl->passes.find (trackId);
+
+    if (found == impl->passes.end() || found->second->runs.empty() || impl->project == nullptr)
+        return std::nullopt;
+
+    const auto& pass = *found->second;
+    const bool recording = impl->transportPlaying() && impl->transportRecording()
+                           && impl->project->isTrackArmed (track);
+
+    if (! recording || pass.rate <= 0.0)
+        return std::nullopt;
+
+    const auto newestLap = pass.runs.back().lap;
+    std::int64_t start = std::numeric_limits<std::int64_t>::max();
+    std::int64_t end = std::numeric_limits<std::int64_t>::min();
+
+    for (const auto& run : pass.runs)
+    {
+        if (run.lap != newestLap)
+            continue;
+
+        start = juce::jmin (start, run.timelineSample);
+        end = juce::jmax (end, run.timelineSample + run.numSamples);
+    }
+
+    if (end <= start)
+        return std::nullopt;
+
+    CapturingPass result;
+    result.startSeconds = (double) start / pass.rate;
+    result.endSeconds = (double) end / pass.rate;
+
+    const auto startBeat = impl->beatAt (start, pass.rate);
+    const auto endBeat = impl->beatAt (end, pass.rate);
+    const auto folderId = impl->project->findOverlappingTakeFolderId (
+        track, startBeat, endBeat, ProjectController::TakeFolderKind::audio);
+
+    if (folderId.isNotEmpty())
+        if (auto folder = impl->project->getTakeFolder (track, folderId))
+            result.takeNumber = (int) folder->takes.size() + 1;
+
+    return result;
+}
+
+void KomitesController::setTransportForTesting (bool playing, bool recording)
+{
+    impl->hasTransportOverride = true;
+    impl->overridePlaying = playing;
+    impl->overrideRecording = recording;
+}
+
+void KomitesController::forgetTestOverridesForTesting() { impl->hasTransportOverride = false; }
+
+juce::StringArray KomitesController::getTemporaryFilePathsForTesting() const
+{
+    juce::StringArray paths;
+
+    for (const auto& entry : impl->passes)
+        if (entry.second->file != juce::File{})
+            paths.add (entry.second->file.getFullPathName());
+
+    for (const auto& entry : impl->keptPasses)
+        if (entry.second->file != juce::File{})
+            paths.add (entry.second->file.getFullPathName());
+
+    return paths;
+}
+
+//==============================================================================
+juce::var KomitesController::applyCommand (const juce::String& commandId, const juce::var& args)
+{
+    auto* object = args.getDynamicObject();
+
+    auto get = [object] (const char* name) -> juce::var
+    {
+        return object != nullptr ? object->getProperty (name) : juce::var();
+    };
+
+    auto has = [object] (const char* name)
+    {
+        return object != nullptr && object->hasProperty (name);
+    };
+
+    if (commandId == "live.create")
+    {
+        if (impl->edit == nullptr)
+            return errorObject ("not_ready", "No edit is open.");
+
+        const auto presetId = get ("preset").toString().trim();
+        const auto role = get ("role").toString().trim();
+        const auto style = get ("style").toString();
+        const auto name = get ("name").toString();
+
+        if (! isValidRole (role))
+            return errorObject ("bad_value", "Unknown role '" + role + "'.");
+
+        juce::String resolvedPreset = presetId;
+        bool styleSet = ! style.isEmpty();
+
+        if (resolvedPreset.isEmpty())
+        {
+            if (role.isEmpty())
+                return errorObject ("bad_value", "preset or role is required.");
+
+            const auto* preset = KomitesPresets::firstForRole (role);
+
+            if (preset == nullptr)
+                return errorObject ("bad_value", "No preset for role '" + role + "'.");
+
+            resolvedPreset = preset->id;
+        }
+
+        auto* track = createPlayer (resolvedPreset, name);
+
+        if (track == nullptr)
+            return errorObject ("bad_value", "Unknown preset '" + resolvedPreset + "'.");
+
+        auto state = getState (*track);
+
+        if (state.has_value() && (role.isNotEmpty() || styleSet))
+        {
+            if (role.isNotEmpty())
+                state->role = role;
+
+            if (styleSet)
+            {
+                state->styleText = style;
+                state->styleTokens.clear();
+            }
+
+            setState (*track, *state);
+        }
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("trackId", track->itemID.toString());
+        return result;
+    }
+
+    if (commandId == "live.set")
+    {
+        if (impl->edit == nullptr)
+            return errorObject ("not_ready", "No edit is open.");
+
+        const auto trackId = get ("trackId").toString().trim();
+
+        if (trackId.isEmpty())
+            return errorObject ("bad_value", "trackId is required.");
+
+        auto* track = impl->findTrack (trackId);
+
+        if (track == nullptr)
+            return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
+
+        auto state = getState (*track);
+
+        if (! state.has_value())
+            return errorObject ("unknown_track", "The track is not a Komites player.");
+
+        bool bad = false;
+
+        auto readFloat = [&] (const char* name, float& target, float minimum, float maximum)
+        {
+            if (! has (name))
+                return;
+
+            const auto value = get (name);
+
+            if (! varIsNumber (value))
+            {
+                bad = true;
+                return;
+            }
+
+            target = juce::jlimit (minimum, maximum, (float) (double) value);
+        };
+
+        auto readInt = [&] (const char* name, int& target, int minimum, int maximum)
+        {
+            if (! has (name))
+                return;
+
+            const auto value = get (name);
+
+            if (! varIsNumber (value))
+            {
+                bad = true;
+                return;
+            }
+
+            target = juce::jlimit (minimum, maximum, (int) value);
+        };
+
+        auto readBool = [&] (const char* name, bool& target)
+        {
+            if (! has (name))
+                return;
+
+            const auto value = get (name);
+
+            if (! value.isBool())
+            {
+                bad = true;
+                return;
+            }
+
+            target = (bool) value;
+        };
+
+        readFloat ("follow", state->follow, 0.0f, 3.0f);
+        readFloat ("styleAmount", state->styleAmount, 0.0f, 4.0f);
+        readFloat ("variation", state->variation, 0.6f, 1.4f);
+        readFloat ("roleStrength", state->roleStrength, 0.0f, 6.0f);
+        readInt ("range", state->range, 5, 100);
+        readInt ("styleLevels", state->styleLevels, 1, 12);
+        readInt ("seed", state->seed, -2147483647 - 1, 2147483647);
+        readBool ("tacet", state->tacet);
+        readBool ("tighterStyle", state->tighterStyle);
+        readFloat ("mirror", state->mirror, -1.0f, 1.0f);
+        readBool ("mirrorObeysRole", state->mirrorObeysRole);
+        readFloat ("coarseStyle", state->coarseStyle, -1.0f, 1.0f);
+        readFloat ("fineStyle", state->fineStyle, -1.0f, 1.0f);
+        readBool ("styleLink", state->styleLink);
+        readInt ("cutoff", state->cutoff, 0, 12);
+        readFloat ("memory", state->memory, 0.5f, 1.0f);
+        readFloat ("wander", state->wanderSeconds, 0.0f, 1.0e9f);
+        readInt ("listenFirstFrames", state->listenFirstFrames, 0, 2147483647);
+
+        if (has ("role"))
+        {
+            const auto value = get ("role");
+
+            if (value.isVoid() || value.isUndefined() || (value.isString() && value.toString().isEmpty()))
+            {
+                state->role = {};
+            }
+            else if (! value.isString() || ! isValidRole (value.toString()))
+            {
+                bad = true;
+            }
+            else
+            {
+                state->role = value.toString();
+            }
+        }
+
+        if (has ("mirrorMode"))
+        {
+            const auto value = get ("mirrorMode");
+
+            if (! value.isString()
+                || (value.toString() != "guided" && value.toString() != "classic"))
+                bad = true;
+            else
+                state->mirrorMode = value.toString();
+        }
+
+        if (has ("style"))
+        {
+            const auto value = get ("style");
+
+            if (! value.isString())
+                bad = true;
+            else
+                state->styleText = value.toString();
+        }
+
+        if (has ("nudge"))
+        {
+            const auto value = get ("nudge");
+            auto* array = value.getArray();
+
+            if (array == nullptr || array->size() < 3)
+            {
+                bad = true;
+            }
+            else
+            {
+                for (int i = 0; i < 3; ++i)
+                {
+                    const auto element = array->getUnchecked (i);
+
+                    if (! varIsNumber (element))
+                        bad = true;
+                    else
+                        state->nudge[i] = juce::jlimit (0, 1023, (int) element);
+                }
+            }
+        }
+
+        if (has ("listensTo"))
+        {
+            const auto value = get ("listensTo");
+
+            if (auto* array = value.getArray())
+            {
+                juce::StringArray listened;
+
+                for (const auto& element : *array)
+                    if (element.isString())
+                        listened.addIfNotAlreadyThere (element.toString());
+
+                state->listensTo = listened;
+            }
+            else if (! (value.isString() && value.toString().isEmpty()))
+            {
+                bad = true;
+            }
+            else
+            {
+                state->listensTo.clear();
+            }
+        }
+
+        if (bad)
+            return errorObject ("bad_value", "A live.set value is outside its range or wrong-typed.");
+
+        setState (*track, *state);
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("trackId", trackId);
+        return result;
+    }
+
+    if (commandId == "live.keepLast")
+    {
+        const auto trackId = get ("trackId").toString().trim();
+        auto* track = impl->findTrack (trackId);
+
+        if (track == nullptr)
+            return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
+
+        juce::String error;
+        juce::String folderId;
+        int takeIndex = 0;
+
+        if (! keepLast (*track, error, &folderId, &takeIndex))
+            return errorObject (error.isNotEmpty() ? error : "nothing_played");
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("folderId", folderId);
+        result.getDynamicObject()->setProperty ("takeIndex", takeIndex);
+        return result;
+    }
+
+    if (commandId == "live.status")
+    {
+        const auto status = impl->service.getStatus();
+
+        auto engine = makeObject();
+        const char* stateName = "stopped";
+
+        switch (status.state)
+        {
+            case KomitesEngineService::State::notSetUp: stateName = "notSetUp"; break;
+            case KomitesEngineService::State::stopped: stateName = "stopped"; break;
+            case KomitesEngineService::State::starting: stateName = "starting"; break;
+            case KomitesEngineService::State::ready: stateName = "ready"; break;
+            case KomitesEngineService::State::restarting: stateName = "restarting"; break;
+        }
+
+        engine.getDynamicObject()->setProperty ("state", stateName);
+        engine.getDynamicObject()->setProperty ("progress", status.progress);
+        engine.getDynamicObject()->setProperty ("frameMs", status.frameMs);
+        engine.getDynamicObject()->setProperty ("p95FrameMs", status.p95FrameMs);
+        engine.getDynamicObject()->setProperty ("lateFrames", (double) status.lateFrames);
+        engine.getDynamicObject()->setProperty ("message", status.message);
+
+        juce::Array<juce::var> players;
+
+        for (auto* track : impl->playerTracks())
+        {
+            if (track == nullptr)
+                continue;
+
+            const auto trackId = track->itemID.toString();
+            auto player = makeObject();
+            auto* playerObject = player.getDynamicObject();
+            playerObject->setProperty ("trackId", trackId);
+            playerObject->setProperty ("name", track->getName());
+
+            const auto state = getState (*track);
+            playerObject->setProperty ("presetId", state.has_value() ? state->presetId : juce::String());
+            playerObject->setProperty ("role", state.has_value() ? state->role : juce::String());
+
+            const char* liveName = "off";
+
+            switch (impl->service.getLiveState (trackId))
+            {
+                case KomitesEngineService::PlayerLiveState::off: liveName = "off"; break;
+                case KomitesEngineService::PlayerLiveState::waiting: liveName = "waiting"; break;
+                case KomitesEngineService::PlayerLiveState::live: liveName = "live"; break;
+            }
+
+            playerObject->setProperty ("liveState", liveName);
+            playerObject->setProperty ("voice", impl->service.getVoiceOf (trackId));
+            players.add (player);
+        }
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("engine", engine);
+        result.getDynamicObject()->setProperty ("players", juce::var (players));
+        return result;
+    }
+
+    return errorObject ("unknown_command", "Unknown live command '" + commandId + "'.");
+}
+
+void KomitesController::timerCallback() { impl->pump(); }
 
 } // namespace kantus::komites

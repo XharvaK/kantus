@@ -19,7 +19,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
     static const std::vector<ToolDefinition> tools = [makeTool] {
         std::vector<ToolDefinition> list;
-        list.reserve(21);
+        list.reserve(22);
 
         list.push_back(makeTool("kantus.state", "Session State",
                                 "Read state, command schemas, sheets and summary, undo and redo, or check out and commit Edit XML.",
@@ -148,6 +148,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "kantus.smart.list", "kantus.smart.map", "kantus.smart.set",
                                   "kantus.midiLearn.arm", "kantus.midiLearn.bind",
                                   "kantus.midiLearn.clear", "kantus.midiLearn.list" }));
+
+        list.push_back(makeTool("kantus.live", "Komites Live",
+                                "Create Komites players, change what and how they play, keep the last pass as a take, and read the engine's status.",
+                                { "live.create", "live.set", "live.keepLast", "live.status" }));
 
         list.push_back(makeTool("kantus.pattern", "Patterns",
                                 "Create and edit 16 row step pattern regions and convert them to MIDI regions.",

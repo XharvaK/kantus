@@ -22,5 +22,6 @@ void appendChordIdSpecs(std::vector<CommandSpec>& list);
 void appendAudioToMidiSpecs(std::vector<CommandSpec>& list);
 void appendWorkflowSpecs(std::vector<CommandSpec>& list);
 void appendSmartControlSpecs(std::vector<CommandSpec>& list);
+void appendKomitesLiveSpecs(std::vector<CommandSpec>& list);
 
 } // namespace kantus

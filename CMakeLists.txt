@@ -199,6 +199,7 @@ add_library(kantus_core STATIC
     src/engine/commands/AudioToMidiCommands.cpp
     src/engine/commands/WorkflowCommands.cpp
     src/engine/commands/SmartControlCommands.cpp
+    src/engine/commands/KomitesLiveCommands.cpp
     src/engine/GrooveStats.h
     src/engine/GrooveStats.cpp
     src/engine/BankCache.h

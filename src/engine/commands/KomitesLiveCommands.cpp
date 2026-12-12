@@ -1,0 +1,119 @@
+#include "engine/commands/CommandModules.h"
+
+#include "engine/AudioSession.h"
+#include "engine/KomitesController.h"
+#include "engine/commands/CommandSchemaHelpers.h"
+
+namespace kantus {
+
+namespace {
+
+juce::var runLiveCommand (CommandService& service, const char* id, const juce::var& args)
+{
+    auto* controller = service.getSession().getKomitesController();
+
+    if (controller == nullptr) {
+        auto object = commands::makeObject();
+        commands::setProp(object, "ok", false);
+        commands::setProp(object, "error", "not_ready");
+        commands::setProp(object, "message", "The Komites controller is not available.");
+        return object;
+    }
+
+    return controller->applyCommand(id, args);
+}
+
+CommandResult handleLiveCommand (CommandService& service, const char* id, const juce::var& args)
+{
+    const auto reply = runLiveCommand(service, id, args);
+    auto* object = reply.getDynamicObject();
+    const bool ok = object != nullptr && (bool) object->getProperty("ok");
+
+    CommandResult result;
+    result.readback = reply;
+
+    if (ok) {
+        result.status = "applied";
+    } else {
+        result.status = "rejected";
+        result.errorCode = object != nullptr ? object->getProperty("error").toString()
+                                             : juce::String("rejected.runtime");
+        result.errorMessage = object != nullptr ? object->getProperty("message").toString() : juce::String();
+    }
+
+    return result;
+}
+
+juce::var roleSchema()
+{
+    return commands::enumSchema("string", { "bass", "drums", "other", "bass+drums", "bass+other",
+                                            "drums+other", "bass+drums+other" });
+}
+
+} // namespace
+
+void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
+{
+    using namespace commands;
+
+    list.push_back({ "live.create", "Create Komites Player", "reversible", "document",
+                     withAnyOf(
+                         objectSchema({ { "preset", stringSchema(1) },
+                                        { "role", roleSchema() },
+                                        { "style", stringSchema() },
+                                        { "name", stringSchema() } },
+                                      {}),
+                         { requiredBranch({ "preset" }), requiredBranch({ "role" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.create", args);
+                     } });
+
+    list.push_back({ "live.set", "Change Komites Player", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "role", roleSchema() },
+                                    { "style", stringSchema() },
+                                    { "styleLevels", integerSchema(1, 12) },
+                                    { "follow", numberSchema(0.0, 3.0) },
+                                    { "styleAmount", numberSchema(0.0, 4.0) },
+                                    { "variation", numberSchema(0.6, 1.4) },
+                                    { "roleStrength", numberSchema(0.0, 6.0) },
+                                    { "range", integerSchema(5, 100) },
+                                    { "seed", integerSchema() },
+                                    { "tacet", booleanSchema() },
+                                    { "tighterStyle", booleanSchema() },
+                                    { "mirror", numberSchema(-1.0, 1.0) },
+                                    { "mirrorMode", enumSchema("string", { "guided", "classic" }) },
+                                    { "coarseStyle", numberSchema(-1.0, 1.0) },
+                                    { "fineStyle", numberSchema(-1.0, 1.0) },
+                                    { "styleLink", booleanSchema() },
+                                    { "cutoff", integerSchema(0, 12) },
+                                    { "memory", numberSchema(0.5, 1.0) },
+                                    { "nudge", arraySchema(integerSchema(0, 1023), 3) },
+                                    { "wander", numberSchema(0.0) },
+                                    { "listenFirstFrames", integerSchema(0) },
+                                    { "listensTo", arraySchema(stringSchema(1)) } },
+                                  { "trackId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.set", args);
+                     } });
+
+    list.push_back({ "live.keepLast", "Keep Last Komites Pass", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) } }, { "trackId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.keepLast", args);
+                     } });
+
+    list.push_back({ "live.status", "Komites Live Status", "read", "runtime",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.status", args);
+                     },
+                     false,
+                     false });
+}
+
+} // namespace kantus

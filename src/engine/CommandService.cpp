@@ -8477,6 +8477,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     appendAudioToMidiSpecs(list);
     appendWorkflowSpecs(list);
     appendSmartControlSpecs(list);
+    appendKomitesLiveSpecs(list);
 
     return list;
 }
