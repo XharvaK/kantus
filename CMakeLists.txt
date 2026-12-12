@@ -274,6 +274,18 @@ add_library(kantus_core STATIC
     src/engine/KomitesShm.h
     src/engine/KomitesEngineClient.h
     src/engine/KomitesEngineClient.cpp
+    src/engine/KomitesListenHub.h
+    src/engine/KomitesListenHub.cpp
+    src/engine/KomitesPlayerCore.h
+    src/engine/KomitesPlayerCore.cpp
+    src/engine/KomitesPlugins.h
+    src/engine/KomitesPlugins.cpp
+    src/engine/KomitesPresets.h
+    src/engine/KomitesPresets.cpp
+    src/engine/KomitesEngineService.h
+    src/engine/KomitesEngineService.cpp
+    src/engine/KomitesController.h
+    src/engine/KomitesController.cpp
     src/engine/Mp3Encoder.h
     src/engine/Mp3Encoder.cpp
     src/engine/AudioDeviceSettings.h
@@ -571,6 +583,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/FakeKomitesEngine.cpp
     src/tests/LiveProtocolSelfTests.h
     src/tests/LiveProtocolSelfTests.cpp
+    src/tests/LiveTimingSelfTests.h
+    src/tests/LiveTimingSelfTests.cpp
+    src/tests/LiveCaptureSelfTests.h
+    src/tests/LiveCaptureSelfTests.cpp
     src/tests/KomitesTruthSelfTests.h
     src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h

@@ -1,0 +1,238 @@
+#pragma once
+
+#include "engine/KomitesListenHub.h"
+#include "engine/KomitesShm.h"
+
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_core/juce_core.h>
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+
+/** Komites Live L1: the audio-thread heart of a Komites player, free of Tracktion so the
+    live-timing suite can drive it block by block against the fake engine.
+
+    KomitesPlayerPlugin (a Tracktion plugin, first on the player's track) owns one and calls
+    process() from applyToBuffer. KomitesEngineService sets its client, voice and live state from
+    the message thread.
+
+    Placement (the one rule everything else serves)
+    -----------------------------------------------
+    Positions are **stream positions** from KomitesListenHub::stamp() (device samples that only
+    grow; a cycle wrap continues the stream, a seek or play-from-stop starts a new epoch).
+
+      Fdev    = deviceRate / 25        (one 40 ms frame in device samples: 1920 at 48 kHz, 1764 at
+                                        44.1 kHz, 3840 at 96 kHz; device rates must be multiples
+                                        of 25 Hz, which every standard rate is)
+      origin  = the stream position of the epoch's first block
+      frame c = recorded sources over stream [origin + c*Fdev, origin + (c+1)*Fdev), plus live
+                sources over the same range shifted rt later (see "Live sources")
+      answer to frame c plays at stream [origin + (c+6)*Fdev, origin + (c+7)*Fdev)   (kOutputLeadFrames)
+
+    So with the fake engine's echo, an impulse a listened track plays at stream position s comes
+    out of the player at exactly s + 6*Fdev: in timeline terms T + 6*1920 at 48 kHz when no wrap
+    lies between. Zero error at 48 kHz; within one sample at 44.1 kHz (the resamplers' delay is
+    compensated). Stream frames 0..5 of an epoch have no answer and play silence without counting
+    as late.
+
+    Building input frames
+    ---------------------
+    - The sources are the player's selection (setSources), summed through
+      KomitesListenHub::readAdd with each source's gain, then the auto-leveller (when on).
+    - Frame c is pushed in the first block where every selected source's writtenUpTo() has reached
+      the frame's end (its live-shifted end for a live source). A source that is still behind once
+      the player's own stream position has passed that end by one block (the current block's
+      length) counts as silence for its missing part, and the frame goes anyway. Several frames
+      may go in one block. signalInput() is called once per block after the pushes.
+    - At a device rate other than 48 kHz the frame's Fdev samples are resampled to 1920 (stateful
+      resampler per direction; its delay is compensated so placement stays exact).
+    - Header: streamFrame c, timelineSample = the timeline position of the frame's first sample
+      (from the stamps; used only for capture and logs), lap and epoch at the frame's start,
+      kFlagReset on frame 0 of an epoch, kFlagSilentInput when the summed frame is all zeros.
+
+    Live sources
+    ------------
+    A source marked live (a track monitoring its input) carries what Doc plays now. What he plays
+    at stream s answers what he heard rt earlier, rt = the device's input plus output latency.
+    So when any selected source is live, live sources are read at [start + rt, end + rt) for a
+    frame over [start, end): the mic lines up with the stems as he played them, and the answer is
+    placed against the stems' time by the rule above. With no live source selected, rt is unused.
+
+    Output
+    ------
+    - Answers are popped every block. An answer from an older epoch is dropped and counted.
+    - Each answer is resampled to the device rate if needed and written into a 2 s output ring
+      keyed by stream position, with a per-frame stamp {epoch, frame index} so a stale slot is
+      never played.
+    - Playback (live and playing): each block reads its stream range from the ring and replaces
+      the track audio in place (as input monitoring replaces playback).
+    - A missing frame (index >= 6, no answer by the time it must play) plays silence and counts
+      one late frame (once per frame, however many blocks it spans). The sample before it fades
+      out over 5 ms when the gap is known in time; the first present frame after a gap fades in
+      over 5 ms.
+
+    Transport events
+    ----------------
+    - Play from stop, and a seek while playing: a new epoch from the hub. The core bumps its own
+      engine epoch, restarts c at 0 with origin at the block's stream position, sets kFlagReset on
+      frame 0, and on a seek crossfades the old output to silence over 10 ms.
+    - Becoming live while playing (I or R turned on, a voice granted, the engine ready) starts a
+      new engine epoch the same way, with origin at that block.
+    - Cycle wrap: the lap goes up; no reset, c continues, placement stays exact across the wrap.
+    - Tempo change: nothing.
+    - Stopped: pass-through; nothing is pushed. (Jam, with the transport stopped, is L3.)
+
+    Not live, rendering
+    -------------------
+    - Not live (I off and R off, no voice, or the engine not ready): the input (the track's clip
+      audio, its takes) passes through bit-exact, and the core calls nothing on the client.
+    - Rendering (Tracktion's offline render): the same. The core never touches the client or the
+      hub while rendering. Switching between live and not live crossfades over 10 ms.
+
+    Capture
+    -------
+    While live and playing, the core copies every block it plays (the replaced audio) with its
+    stream position, timeline position, lap and epoch into the capture ring. The ring is always
+    filled while live (Keep last pass needs it without R); KomitesController drains it on the
+    message thread.
+
+    Threads
+    -------
+    process(): the audio thread only. Push, pop, copy and atomics: no locks, no allocation, no
+    system calls besides signalInput's SetEvent. prepare(), setClient(), setSources() and the
+    other setters: the message thread. Counters are atomics any thread may read. */
+namespace kantus::komites {
+
+class KomitesEngineClient;
+
+/** One direction of sample-rate conversion (device <-> 48 kHz), stateful across calls. A
+    windowed-sinc design is enough. Audio thread; no allocation after prepare(). */
+class KomitesResampler final {
+public:
+    KomitesResampler();
+    ~KomitesResampler();
+
+    void prepare (double inputRate, double outputRate, int maxInputBlock);
+    void reset() noexcept;
+    bool isPassThrough() const noexcept; ///< true when the rates are equal (copy only)
+    /** The resampler's delay, in output samples, that callers compensate. */
+    double getLatencyOutputSamples() const noexcept;
+
+    /** Converts `numInput` stereo samples; writes the produced samples to outL/outR (at most
+        maxOutput) and returns how many. */
+    int process (const float* inL, const float* inR, int numInput, float* outL, float* outR,
+                 int maxOutput) noexcept;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+/** SPSC ring of what a live player played, for KomitesController. The audio thread writes
+    blocks; the message thread reads them. Preallocated in prepare(); never allocates after. */
+class KomitesCaptureRing final {
+public:
+    static constexpr double kSeconds = 60.0;
+
+    struct BlockInfo {
+        std::int64_t stream = 0;
+        std::int64_t timelineSample = 0;
+        std::uint32_t lap = 0;
+        std::uint32_t epoch = 0;
+        int numSamples = 0;
+    };
+
+    KomitesCaptureRing();
+    ~KomitesCaptureRing();
+
+    void prepare (double deviceRate, int maxBlock);
+
+    /** Audio thread. Returns false (and counts an overrun) when the reader is too far behind. */
+    bool write (const BlockInfo& info, const float* left, const float* right) noexcept;
+
+    /** Message thread. Reads the oldest block: fills `info`, and copies its audio into
+        left/right (each at least info.numSamples long; `capacity` is their length). Returns
+        false when nothing is waiting. */
+    bool read (BlockInfo& info, float* left, float* right, int capacity) noexcept;
+
+    int getOverruns() const noexcept;
+    void clear() noexcept; ///< message thread, while no write is in flight
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+class KomitesPlayerCore final {
+public:
+    static constexpr int kMaxSelectedSources = KomitesListenHub::kMaxSources;
+
+    struct Block {
+        std::int64_t timelineStart = 0; ///< device samples
+        int numSamples = 0;
+        bool playing = false;
+        bool rendering = false; ///< Tracktion's offline render: never touch the client or the hub
+    };
+
+    struct Selection {
+        int count = 0;
+        std::array<KomitesListenHub::SourceId, kMaxSelectedSources> ids {};
+        std::array<float, kMaxSelectedSources> gains {};
+    };
+
+    /** Atomic counters for the UI timer and the tests. */
+    struct Counters {
+        std::atomic<std::uint64_t> framesIn { 0 };       ///< frames pushed
+        std::atomic<std::uint64_t> framesOut { 0 };      ///< answers placed
+        std::atomic<std::uint64_t> lateFrames { 0 };     ///< frames that played silence (index >= 6)
+        std::atomic<std::uint64_t> staleDropped { 0 };   ///< answers from an older epoch
+        std::atomic<std::uint64_t> pushRefused { 0 };    ///< pushInput returned false (ring full)
+        std::atomic<std::uint64_t> sourceTimeouts { 0 }; ///< frames sent with a source still behind
+    };
+
+    explicit KomitesPlayerCore (KomitesListenHub& hub);
+    ~KomitesPlayerCore();
+
+    KomitesPlayerCore (const KomitesPlayerCore&) = delete;
+    KomitesPlayerCore& operator= (const KomitesPlayerCore&) = delete;
+
+    //==============================================================================================
+    // Message thread
+
+    /** Allocates every buffer (resamplers, frame assembly, output ring, capture ring). Call
+        before process() and again when the rate or block size changes. */
+    void prepare (double deviceRate, int maxBlockSize);
+
+    /** The engine client and the voice slot this player feeds; nullptr / -1 to detach.
+        Detaching waits until a process() call in flight has finished (spin with yield, bounded),
+        so the caller may stop or destroy the client afterwards. */
+    void setClient (KomitesEngineClient* client, int voice);
+    int getVoice() const noexcept;
+
+    /** Live: I on or R armed, a voice assigned, and the engine ready. Set by the service. */
+    void setLive (bool live) noexcept;
+    bool isLive() const noexcept;
+
+    void setSources (const Selection& selection) noexcept; ///< double-buffered, no lock on the audio side
+    void setRtSamples (std::int64_t inputPlusOutputLatency) noexcept;
+    void setAutoLevel (bool on) noexcept;
+
+    KomitesCaptureRing& getCaptureRing() noexcept;
+    const Counters& getCounters() const noexcept;
+    std::uint32_t getEngineEpoch() const noexcept;
+
+    //==============================================================================================
+    // Audio thread
+
+    /** One block. `channels` holds the track's audio (its clip playback): left untouched when
+        not live or rendering, replaced when live. Mono or stereo. */
+    void process (float* const* channels, int numChannels, const Block& block) noexcept;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+} // namespace kantus::komites

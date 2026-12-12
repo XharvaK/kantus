@@ -17,10 +17,29 @@ namespace kantus::tests {
 
 class FakeKomitesEngine final {
 public:
+    /** What an answer frame carries. */
+    enum class Answer {
+        echo,   ///< the input frame's audio (the default)
+        marker, ///< every sample of both channels = Options::markerValue (proves the answer replaced the input)
+    };
+
     struct Options {
         float frameDelayMs = 1.0f; ///< sleep per frame, to act like compute time
         int crashAfterFrames = -1; ///< >= 0: after this many frames (all voices), stop dead without "quit"
         bool sendReady = true;     ///< false: stay in loading
+
+        // L1 (live-timing, live-capture)
+        Answer answer = Answer::echo;
+        float markerValue = 0.25f;
+        /** Every answer is held until this many further input frames of its voice have arrived
+            (answers stay in order). 0 = answer at once. */
+        int extraAnswerDelayFrames = 0;
+        /** >= 0: the answer to this stream frame (every voice) is never written. */
+        std::int64_t skipAnswerOfFrame = -1;
+        /** >= 0: the answer to this stream frame is held until lateByFrames further input frames
+            have arrived, then written (after later answers: out of order on purpose). */
+        std::int64_t lateAnswerOfFrame = -1;
+        int lateByFrames = 0;
     };
 
     FakeKomitesEngine();

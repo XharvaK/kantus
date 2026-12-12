@@ -17,7 +17,11 @@ Then Kantus starts the engine:
 ```
 "<python.exe>" -u "<server.py>" --shm <mapping> --event <event> --pipe <pipe> --voices <n>
     --port-dir <dir> --model-dir <dir> --musiccoca-dir <dir> --cache-dir <dir>
+    [--rows 1|2] [--log <file>]
 ```
+
+- `--rows`: the conditioning rows a voice starts with (1 by default). Since L1 the engine captures both the one-row and the two-row graph for every voice, so `tighterStyle` can switch live; `--rows` only sets where each voice starts.
+- `--log`: the engine appends its own log lines (start-up phases, errors with tracebacks, stats) to this file, so a failed start can be read without the pipe.
 
 - **How it starts:** `CREATE_NO_WINDOW | CREATE_SUSPENDED`, assigned to a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, `HIGH_PRIORITY_CLASS`, then resumed. The engine dies with Kantus, even after a crash.
 - **What the engine does at start:** it opens the mapping, the event and the pipe. It checks `magic` and `version`, sets `engineState = loading`, and says so on the pipe.
@@ -52,6 +56,7 @@ One JSON object per line, UTF-8, ending in `\n`.
 | `{"op":"hello","protocol":1}` | First line. The engine answers `{"op":"hello","protocol":1,"engine":"..."}`. |
 | `{"op":"set","voice":0,"at":-1, ...fields}` | Change controls. `at` is the input stream frame to apply them before (−1 = now). Fields, all optional: `role` (`"bass"`, `"drums"`, `"other"`, `"bass+drums"`, `"bass+other"`, `"drums+other"`, `"bass+drums+other"`, or `null` for none), `style` (`{"text": "..."}`, `{"tokens": [12 ints]}`, or `{"wav": "path"}`), `styleLevels` (1–12, default 6), `cfgStyle` (default 1.4), `cfgAudio` (0.6), `cfgRole` (3.6), `temperature` (1.0), `topK` (30), `logitGuidance` (bool), `mirror` (bool), `tacet` (bool), `seed` (int). |
 | `{"op":"voice","voice":0,"active":true}` | Starts or stops a voice. |
+| `{"op":"set", ...L1 fields}` | Added in L1 (all optional, all in the same `set`): see "L1 control fields" below. |
 | `{"op":"embed","id":"...","text":"..."}` or `{"op":"embed","id":"...","wav":"path"}` | Embed a style. The answer is `{"op":"embedded","id":"...","tokens":[12 ints]}`. |
 | `{"op":"stats"}` | Asks for a stats line now. |
 | `{"op":"quit"}` | Finish and exit. The answer is `{"op":"status","state":"stopped"}`. |
@@ -64,6 +69,27 @@ One JSON object per line, UTF-8, ending in `\n`.
 | `{"op":"status","state":"ready","frameMs":29.4,"vramMb":2900,"startSeconds":18.2}` | Ready. |
 | `{"op":"stats","frameMs":..,"p95FrameMs":..,"voices":[{"in":..,"out":..}]}` | About every 2 s, and on request. |
 | `{"op":"error","message":"...","fatal":true}` | A fatal error also sets `engineState = failed`. |
+
+## L1 control fields
+
+All of them go in `set`, take effect before the input frame `at` names (or the next one), and never reset the voice.
+
+| Field | Meaning | Range, default |
+|---|---|---|
+| `tighterStyle` | Two conditioning rows (logit guidance) instead of one. Switching moves the voice's state (encoder window, decoder state, KV row 0) into the other graph on the next frame. | bool, false |
+| `coarseStyle`, `fineStyle` | Guidance strength below and above `cutoff` RVQ levels (coarse: rhythm and note choice; fine: timbre). Used with two rows. | −1.5..0, −0.7 / −0.7 |
+| `cutoff` | The RVQ level where coarse ends and fine begins. | 0..12, 3 |
+| `styleLink` | Coarse and fine move together. | bool, true |
+| `memory` | Temporal dropout of the model's own recent playing (`dad_alpha`): 1 leans on it fully, lower is fresher. | 0.5..1.0, 1.0 |
+| `mirror` | The second row is conditioned on the live input's own style (embedded from the voice's last ~10 s of input every 2 s): −1 leans away from what it hears, 0 is the preset alone, +1 copies it. Any value other than 0 needs two rows, so the engine turns `tighterStyle` on. Before L1 this field was a bool; a bool is read as 0 or 1. | −1..1, 0 |
+| `mirrorMode` | `"guided"` (the second row, as above) or `"classic"` (no guidance: above 0.5 the style tokens are replaced by the live style's; one row). | `"guided"` |
+| `mirrorObeysRole` | The live-style row also carries the role. | bool, true |
+| `styleNudge` | Offsets added to the style tokens at levels 1, 2 and 3 ("broad", "medium", "fine"): neighbours of the preset. | three ints 0..1023, [0,0,0] |
+| `wander` | Seconds between automatic nudges at the finest level (the style drifts while it plays); 0 is off. | ≥ 0, 0 |
+| `listenFirstFrames` | After the next reset the voice stays silent (`force_silence`) for this many frames while it listens. | ≥ 0, 0 |
+| `role: null` | Auto role: the model picks what is missing. | |
+
+The engine reports the live style it hears in `stats`: `"voices":[{..., "liveStyleAge": seconds, "liveStyleTokens": [12 ints]}]`.
 
 ## Rules
 

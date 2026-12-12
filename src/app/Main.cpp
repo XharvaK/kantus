@@ -80,6 +80,8 @@
 #include "tests/UxWaveSelfTests.h"
 #include "tests/UxArrangeSelfTests.h"
 #include "tests/LiveProtocolSelfTests.h"
+#include "tests/LiveTimingSelfTests.h"
+#include "tests/LiveCaptureSelfTests.h"
 #include "tests/KomitesTruthSelfTests.h"
 #include "tests/DspContractSelfTests.h"
 #include "tests/GoldenTripwireSelfTests.h"
@@ -1403,6 +1405,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("ux-wave")) kantus::tests::runUxWaveSelfTests(session, check);
     if (shouldRun("ux-arrange")) kantus::tests::runUxArrangeSelfTests(session, check);
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
+    if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
+    if (shouldRun("live-capture")) kantus::tests::runLiveCaptureSelfTests(session, check);
     if (shouldRun("komites-k1")) kantus::tests::runKomitesTruthSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("golden-tripwire")) kantus::tests::runGoldenTripwireSelfTests(session, check);

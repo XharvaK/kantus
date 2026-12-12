@@ -54,6 +54,9 @@ public:
         int midiNoteCount = 0;
         double startBeat = 0.0;
         double lengthBeats = 4.0;
+        /** Free-form JSON kept with the take, for reference only (Komites players store role,
+            style, guidance and seed here). Empty for ordinary recordings. */
+        juce::String metadataJson;
     };
 
     struct TakeFolderInfo {
@@ -506,6 +509,7 @@ private:
     static const juce::Identifier kTakeNameProp;
     static const juce::Identifier kTakeFileProp;
     static const juce::Identifier kMidiNoteCountProp;
+    static const juce::Identifier kTakeMetadataProp;
     static const juce::Identifier kStartBeatProp;
     static const juce::Identifier kLengthBeatsProp;
     static const juce::Identifier kEndBeatProp;

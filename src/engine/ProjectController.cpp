@@ -52,6 +52,7 @@ const juce::Identifier ProjectController::kExpandedProp { "expanded" };
 const juce::Identifier ProjectController::kTakeNameProp { "name" };
 const juce::Identifier ProjectController::kTakeFileProp { "file" };
 const juce::Identifier ProjectController::kMidiNoteCountProp { "midiNoteCount" };
+const juce::Identifier ProjectController::kTakeMetadataProp { "metadata" };
 const juce::Identifier ProjectController::kStartBeatProp { "startBeat" };
 const juce::Identifier ProjectController::kLengthBeatsProp { "lengthBeats" };
 const juce::Identifier ProjectController::kEndBeatProp { "endBeat" };
@@ -4841,6 +4842,7 @@ std::vector<ProjectController::TakeInfo> ProjectController::readTakesFromFolderT
                                  : static_cast<int>(node.getProperty(kMidiNoteCountProp, 0));
         info.startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
         info.lengthBeats = static_cast<double>(node.getProperty(kLengthBeatsProp, 4.0));
+        info.metadataJson = node.getProperty(kTakeMetadataProp).toString();
         result.push_back(std::move(info));
     }
 
@@ -5081,6 +5083,8 @@ juce::String ProjectController::addTakeToRegionFolder(te::AudioTrack& track,
     takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(take.audioFile, baseDir), nullptr);
     takeNode.setProperty(kStartBeatProp, clampedStart, nullptr);
     takeNode.setProperty(kLengthBeatsProp, resolvedLength, nullptr);
+    if (take.metadataJson.isNotEmpty())
+        takeNode.setProperty(kTakeMetadataProp, take.metadataJson, nullptr);
 
     if (take.midiSequence.isValid()) {
         takeNode.addChild(take.midiSequence.createCopy(), -1, nullptr);

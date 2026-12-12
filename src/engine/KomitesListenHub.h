@@ -1,0 +1,155 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+/** Komites Live L1: what a Komites player hears.
+
+    Every listened track carries a KomitesTapPlugin, last in its plugin list (post-fader). Each
+    audio block the tap writes its audio into its own ring here. A KomitesPlayerCore reads the sum
+    of the sources it listens to for a range of the transport stream, builds 40 ms frames from it
+    and sends them to the engine.
+
+    The transport stream
+    --------------------
+    Timeline positions repeat in a cycle and jump on a seek, so the hub keys everything by one
+    global **stream position**: a device-rate sample counter that only grows. The TransportClock
+    turns each block's timeline position into a stream position. Every tap and every player calls
+    stamp() at the start of each process call, with the block's timeline start and length; all of
+    them see the same block in one audio callback (Tracktion splits a block at a loop wrap, so a
+    block's timeline range is always contiguous), and all of them get the same answer:
+
+      - contiguous (start == previous end): stream continues.
+      - cycle wrap (looping, previous end == loop end and start == loop start, each within one
+        sample): stream continues, lap + 1. Never a reset.
+      - anything else while playing (a seek), or the first block after stopped: stream continues
+        (it never goes back), epoch + 1, lap = 0, `reset` true for that block.
+
+    The first caller for a new block computes the stamp; later callers for the same block get the
+    stored one. Lock-free: a CAS on the block key plus a sequence counter (seqlock) around the
+    stored stamp. Callers may sit on different Tracktion worker threads; nothing blocks for longer
+    than the winner's few arithmetic operations.
+
+    Threads
+    -------
+    - stamp, write (taps), read and writtenUpTo (players): the audio thread(s). Wait-free in the
+      sense above, no allocation, no locks, no system calls.
+    - addSource, removeSource, setLoop, setSampleRate: the message thread. addSource allocates
+      the ring up front; removeSource retires it without freeing while the audio thread may still
+      touch it (keep retired sources until the hub is destroyed or the device stops).
+
+    Sizes: each source ring holds kRingSeconds of stereo audio at the device rate. */
+namespace kantus::komites {
+
+class KomitesListenHub final {
+public:
+    static constexpr double kRingSeconds = 2.0;
+    static constexpr int kMaxSources = 64;
+    /** Written runs remembered per source (a run is a contiguous stretch of stream it wrote). */
+    static constexpr int kRunsPerSource = 32;
+
+    using SourceId = int; ///< 0..kMaxSources-1; -1 = none
+
+    struct Stamp {
+        std::int64_t stream = 0;         ///< stream position of the block's first sample
+        std::int64_t timelineSample = 0; ///< the block's timeline start, as given
+        std::uint32_t epoch = 0;         ///< bumps on every seek and on play from stop
+        std::uint32_t lap = 0;           ///< cycle laps since the epoch began
+        bool reset = false;              ///< true for the first block of an epoch
+        bool wrapped = false;            ///< true for the first block after a cycle wrap
+    };
+
+    /** The cycle as the transport has it, in device samples. Set from the message thread
+        (KomitesEngineService polls the transport) and read by stamp(). */
+    struct LoopRange {
+        bool looping = false;
+        std::int64_t start = 0;
+        std::int64_t end = 0;
+    };
+
+    KomitesListenHub();
+    ~KomitesListenHub();
+
+    KomitesListenHub (const KomitesListenHub&) = delete;
+    KomitesListenHub& operator= (const KomitesListenHub&) = delete;
+
+    //==============================================================================================
+    // Message thread
+
+    /** The device rate. Clears every ring and the clock (the next block is a reset). */
+    void setSampleRate (double deviceRate);
+    double getSampleRate() const noexcept;
+
+    void setLoop (LoopRange loop) noexcept;
+    LoopRange getLoop() const noexcept;
+
+    /** Registers a listened track and allocates its ring. `live` marks a source that carries a
+        live input (a track monitoring its input): players read it rt later, see
+        KomitesPlayerCore. Returns -1 when kMaxSources are in use. */
+    SourceId addSource (const juce::String& trackId, bool live);
+    void removeSource (SourceId id);
+    void setSourceLive (SourceId id, bool live) noexcept;
+    bool isSourceLive (SourceId id) const noexcept;
+    /** -1 when no source has that track id. */
+    SourceId findSource (const juce::String& trackId) const;
+    juce::StringArray getSourceTrackIds() const;
+
+    //==============================================================================================
+    // Audio thread
+
+    /** See the class comment. `playing` false returns a stamp with the stream unchanged and
+        marks the clock stopped, so the next playing block is a reset. */
+    Stamp stamp (std::int64_t timelineStart, int numSamples, bool playing) noexcept;
+
+    /** The tap of `id` writes one block: `numSamples` of `channels[0..numChannels-1]` (mono is
+        written to both sides) at stream position `stream` (from stamp()). Extends the source's
+        newest run when `stream` equals its end, otherwise starts a new run. Updates the peak
+        meter. */
+    void write (SourceId id, std::int64_t stream, const float* const* channels, int numChannels,
+                int numSamples) noexcept;
+
+    /** Adds (+=) the audio `id` wrote for stream range [stream, stream + numSamples) into
+        left/right, scaled by `gain`. Parts it never wrote, or that the ring has overwritten,
+        add nothing. Returns the number of samples that were covered. */
+    int readAdd (SourceId id, std::int64_t stream, int numSamples, float gain, float* left,
+                 float* right) const noexcept;
+
+    /** The end of the newest run `id` wrote, or -1 before its first write. A player waits for
+        this to pass a frame's end before it sends the frame (see KomitesPlayerCore). */
+    std::int64_t writtenUpTo (SourceId id) const noexcept;
+
+    /** Peak of the source's last block, 0..1+ (for "Listens to" meters in L2). Any thread. */
+    float getPeak (SourceId id) const noexcept;
+
+    /** Test seam: the stored stamp of the current block. */
+    Stamp lastStampForTesting() const noexcept;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+/** A slow automatic level on the summed listen feed so the model always hears a healthy level:
+    target -18 dBFS RMS, 3 s time constant, gain clamped to +/-12 dB. One per player. Audio
+    thread; no allocation. */
+class KomitesAutoLeveller final {
+public:
+    void prepare (double sampleRate) noexcept;
+    void reset() noexcept;
+    /** Measures and applies the gain in place. */
+    void process (float* left, float* right, int numSamples) noexcept;
+    float currentGainDb() const noexcept;
+
+private:
+    double sampleRate = 48000.0;
+    double meanSquare = 0.0;
+    double coeff = 0.0;
+    float gainDb = 0.0f;
+};
+
+} // namespace kantus::komites

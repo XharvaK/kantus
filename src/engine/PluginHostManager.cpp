@@ -6,6 +6,7 @@
 #include "dsp/MidiFxPlugins.h"
 #include "dsp/KitPadFilterPlugin.h"
 #include "dsp/KitPadSourcePlugin.h"
+#include "engine/KomitesPlugins.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StudioDrivePlugin.h"
 #include "dsp/StudioFilterPlugin.h"
@@ -473,6 +474,8 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<KitPadFilterPlugin>();
     pm.createBuiltInType<KitPadSourcePlugin>();
     pm.createBuiltInType<TrimPlugin>();
+    pm.createBuiltInType<komites::KomitesTapPlugin>();
+    pm.createBuiltInType<komites::KomitesPlayerPlugin>();
 
     // Studio DSP suite: reverb, tape delay, modulation, filter, drive, meter,
     // safe oscillator and MIDI effects. Presets live in BuiltInPluginPresets.
