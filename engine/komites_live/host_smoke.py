@@ -150,6 +150,10 @@ def main():
     ap.add_argument("--seconds", type=float, default=30)
     ap.add_argument("--voices", type=int, default=1)
     ap.add_argument("--rows", type=int, default=1)
+    ap.add_argument("--toggle-tighter", type=float, default=0.0,
+                    help="send tighterStyle true/false alternately every N seconds (voice 0)")
+    ap.add_argument("--mirror", type=float, default=None, help="set voice 0's mirror once at start")
+    ap.add_argument("--log", default=None, help="passed to the server as --log")
     ap.add_argument("--fast", action="store_true", help="feed as fast as the engine answers, not in real time")
     ap.add_argument("--port-dir", required=True)
     ap.add_argument("--model-dir", required=True)
@@ -164,6 +168,8 @@ def main():
     cmd = [a.python, "-u", server, "--shm", host.map_name, "--event", host.event_name, "--pipe", host.pipe_name,
            "--voices", str(a.voices), "--rows", str(a.rows), "--port-dir", a.port_dir, "--model-dir", a.model_dir,
            "--musiccoca-dir", a.musiccoca_dir, "--cache-dir", a.cache_dir]
+    if a.log:
+        cmd += ["--log", a.log]
     log = open(os.path.join(a.out, "server.log"), "w", encoding="utf-8")
     t0 = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
@@ -187,6 +193,8 @@ def main():
         host.send({"op": "set", "voice": v, "at": -1, "role": role, "style": {"text": prompt},
                    "styleLevels": a.levels, "seed": 7 + v})
         host.send({"op": "voice", "voice": v, "active": True})
+    if a.mirror is not None:
+        host.send({"op": "set", "voice": 0, "at": -1, "mirror": a.mirror})
     time.sleep(1.0)  # let the text embed land before frame 0
 
     x = read48(a.input)[:int(a.seconds * 48000)]
@@ -198,6 +206,16 @@ def main():
     ms, got = [], [0] * a.voices
     late = 0
     tstart = time.perf_counter()
+    timeline = []
+
+    def observe(m):
+        if m.get("op") == "stats":
+            timeline.append({"t": round(time.perf_counter() - tstart, 1),
+                             "rows": [v.get("rows") for v in m.get("voices", [])],
+                             "liveStyleAge": [v.get("liveStyleAge") for v in m.get("voices", [])]})
+
+    toggle_on = not (a.rows == 2)
+    next_toggle = tstart + a.toggle_tighter if a.toggle_tighter > 0 else None
     c = 0
     while min(got) < n:
         if c < n:
@@ -227,11 +245,20 @@ def main():
                     if not a.fast and time.perf_counter() > tstart + (fc + 6) * 0.04 - 0.02:
                         late += 1
                 got[v] += 1
-        host.poll()
+        for m in host.poll() or []:
+            observe(m)
+        if next_toggle is not None and time.perf_counter() >= next_toggle:
+            host.send({"op": "set", "voice": 0, "at": -1, "tighterStyle": toggle_on})
+            toggle_on = not toggle_on
+            next_toggle += a.toggle_tighter
+            if next_toggle <= time.perf_counter():
+                next_toggle = time.perf_counter() + a.toggle_tighter
         time.sleep(0.001)
     wall = time.perf_counter() - tstart
     host.send({"op": "stats"})
     stats = host.wait_for(lambda m: m.get("op") == "stats", 5)
+    if stats is not None:
+        observe(stats)
     host.send({"op": "quit"})
     stopped = host.wait_for(lambda m: m.get("op") == "status" and m.get("state") == "stopped", 10)
     try:
@@ -251,7 +278,7 @@ def main():
            "p95": round(float(np.percentile(msa, 95)), 2), "p99": round(float(np.percentile(msa, 99)), 2),
            "max": round(float(msa.max()), 2), "late_frames": late,
            "part_rms_db": [round(20 * np.log10(np.sqrt((parts[v] ** 2).mean()) + 1e-12), 1) for v in range(a.voices)],
-           "stats": stats, "stopped": bool(stopped), "exit": proc.returncode,
+           "stats": stats, "stats_timeline": timeline, "stopped": bool(stopped), "exit": proc.returncode,
            "errors": [m for m in host.lines if m.get("op") == "error"],
            "progress": [(t, m.get("message"), m.get("progress")) for t, m in progress if m.get("op") == "status"]}
     json.dump(res, open(os.path.join(a.out, "result.json"), "w"), indent=1, default=str)

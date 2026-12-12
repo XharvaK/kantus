@@ -19,8 +19,6 @@ import time
 import traceback
 from ctypes import wintypes
 
-ROLE_NAMES = ("bass", "drums", "other", "bass+drums", "bass+other", "drums+other", "bass+drums+other")
-
 _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 _k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
                              wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
@@ -34,6 +32,45 @@ _k32.CloseHandle.argtypes = [wintypes.HANDLE]
 _k32.GetCurrentThread.restype = wintypes.HANDLE
 _k32.SetThreadPriority.argtypes = [wintypes.HANDLE, ctypes.c_int]
 INVALID_HANDLE = wintypes.HANDLE(-1).value
+_k32.GetStdHandle.argtypes = [wintypes.DWORD]
+_k32.GetStdHandle.restype = wintypes.HANDLE
+_k32.SetStdHandle.argtypes = [wintypes.DWORD, wintypes.HANDLE]
+_k32.GetFileType.argtypes = [wintypes.HANDLE]
+_k32.GetFileType.restype = wintypes.DWORD
+_LOG_LOCK = threading.Lock()
+
+
+def ensure_std_handles():
+    """Points any invalid standard handle at NUL before torch starts. Triton runs ptxas through
+    subprocess, which needs inheritable standard handles; a parent that left an invalid one (a
+    detached or background launcher) made a cold compile fail with "Cannot find ptxas.exe"."""
+    nul = None
+    for std in (wintypes.DWORD(-10 & 0xFFFFFFFF), wintypes.DWORD(-11 & 0xFFFFFFFF), wintypes.DWORD(-12 & 0xFFFFFFFF)):
+        h = _k32.GetStdHandle(std)
+        if h and h != INVALID_HANDLE:
+            ctypes.set_last_error(0)
+            if _k32.GetFileType(h) != 0 or ctypes.get_last_error() == 0:
+                continue
+        if nul is None:
+            nul = _k32.CreateFileW("NUL", 0xC0000000, 0x3, None, 3, 0, None)  # read/write, shared, open existing
+            if not nul or nul == INVALID_HANDLE:
+                return
+        _k32.SetStdHandle(std, nul)
+
+
+def log_line(path, text):
+    """Appends one timestamped line and flushes it. No path, no file."""
+    if not path:
+        return
+    now = time.time()
+    stamp = "%s.%03d" % (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)), int((now % 1.0) * 1000))
+    with _LOG_LOCK:
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("%s %s\n" % (stamp, text))
+                f.flush()
+        except OSError:
+            pass
 
 
 class Pipe:
@@ -104,6 +141,7 @@ def parse_args(argv=None):
     ap.add_argument("--model-dir", required=True)
     ap.add_argument("--musiccoca-dir", required=True)
     ap.add_argument("--cache-dir", required=True)
+    ap.add_argument("--log", default=None, help="append engine log lines to this file")
     ap.add_argument("--no-compile", action="store_true")
     return ap.parse_args(argv)
 
@@ -119,16 +157,34 @@ def set_cache_env(cache_dir):
 
 class Engine:
     def __init__(self, args, pipe, block):
+        from komites_live.controls import VoiceControls
+
         self.a, self.pipe, self.block = args, pipe, block
         self.quit = threading.Event()
         self.pending = [[] for _ in range(args.voices)]  # resolved "set" messages per voice
         self.pending_lock = threading.Lock()
-        self.style_full = [None] * args.voices
-        self.levels = [6] * args.voices
+        self.controls = [VoiceControls() for _ in range(args.voices)]
+        for c in self.controls:
+            c.tighterStyle = (args.rows == 2)
+        self.lives = [None] * args.voices
+        self.live_gen = [0] * args.voices
         self.frame_ms = []
         self.t_start = time.perf_counter()
         self.styles = None
         self.embed_q = queue.Queue()
+        self.log_path = getattr(args, "log", None)
+
+    def log(self, text):
+        log_line(self.log_path, text)
+
+    def send_error(self, message, fatal=False, trace=None, include_trace=False):
+        self.log("error: %s" % message)
+        if trace:
+            self.log(trace.rstrip())
+        msg = {"op": "error", "message": message, "fatal": fatal}
+        if include_trace and trace:
+            msg["trace"] = trace[-2000:]
+        self.pipe.send(msg)
 
     # ------------------------------------------------------------------ status
     def status(self, state, **kw):
@@ -145,6 +201,7 @@ class Engine:
     def load(self):
         import torch
         from komites_live import q8
+        from komites_live.live_style import LiveStyle
         from komites_live.style import Styles
         from komites_live.voice import Voice
 
@@ -157,6 +214,7 @@ class Engine:
             now = time.perf_counter()
             times[name] = round(now - last[0], 2)
             last[0] = now
+            self.log("phase %s: %.2fs" % (name, times[name]))
             if progress is not None:
                 self.status("loading", progress=progress, message=name)
 
@@ -180,6 +238,8 @@ class Engine:
             phase("capture voice %d" % v, 0.45 + 0.5 * (v + 1) / a.voices)
         torch.cuda.synchronize()
         self.styles = Styles(a.musiccoca_dir)
+        self.lives = [LiveStyle(self.embed_style_audio, self.tokenize_embedding)
+                      for _ in range(a.voices)]
         self.times = times
         self.start_seconds = round(time.perf_counter() - self.t_start, 1)
         self.block.vram[0] = int(torch.cuda.memory_reserved())
@@ -193,6 +253,24 @@ class Engine:
         if "wav" in style:
             return self.styles.audio(str(style["wav"]))
         raise ValueError("style needs tokens, text or wav")
+
+    def embed_style_audio(self, mono):
+        """LiveStyle's embedder: 48 kHz mono -> 16 kHz Waveform -> MusicCoCa embedding, as
+        Styles.audio does. Runs on the embed thread only."""
+        import numpy as np
+        from scipy.signal import resample_poly
+        from magenta_rt import audio as A
+
+        g = np.gcd(48000, 16000)
+        x = resample_poly(mono, 16000 // g, 48000 // g).astype(np.float32)
+        mc = self.styles._model()
+        with self.styles._lock:
+            return mc.embed(A.Waveform(x[:, None], 16000), True, False, 0)
+
+    def tokenize_embedding(self, emb):
+        mc = self.styles._model()
+        with self.styles._lock:
+            return [int(t) for t in mc.tokenize(emb)]
 
     def handle(self, msg):
         op = msg.get("op")
@@ -229,51 +307,73 @@ class Engine:
                 try:
                     self.handle(json.loads(line))
                 except Exception as e:  # a bad message is reported, never fatal
-                    self.pipe.send({"op": "error", "message": "%s: %s" % (type(e).__name__, e), "fatal": False})
+                    self.send_error("%s: %s" % (type(e).__name__, e), trace=traceback.format_exc())
             time.sleep(0.005)
 
     def embed_loop(self):
         while not self.quit.is_set():
             try:
-                msg = self.embed_q.get(timeout=0.1)
+                item = self.embed_q.get(timeout=0.1)
             except queue.Empty:
                 continue
+            is_live = isinstance(item, tuple) and item and item[0] == "live"
             try:
-                style = {k: msg[k] for k in ("text", "wav") if k in msg}
-                self.pipe.send({"op": "embedded", "id": msg.get("id"), "tokens": self.resolve_style(style)})
+                if is_live:
+                    _, v, gen, window = item
+                    tokens = self.lives[v].compute(window)
+                    if tokens is not None and gen == self.live_gen[v]:
+                        with self.pending_lock:
+                            self.pending[v].append({"op": "set", "voice": v, "at": -1,
+                                                    "_live": tokens, "_gen": gen})
+                else:
+                    msg = item
+                    style = {k: msg[k] for k in ("text", "wav") if k in msg}
+                    self.pipe.send({"op": "embedded", "id": msg.get("id"),
+                                    "tokens": self.resolve_style(style)})
             except Exception as e:
-                self.pipe.send({"op": "error", "id": msg.get("id"), "message": "embed: %s" % e, "fatal": False})
+                label = "live style" if is_live else "embed"
+                self.send_error("%s: %s" % (label, e), trace=traceback.format_exc())
 
     def apply(self, v, m):
-        from komites_live.style import at_levels
+        c = self.controls[v]
+        gen = m.get("_gen")
+        if gen is not None and gen != self.live_gen[v]:
+            return
+        if "_live" in m:
+            c.set_live_tokens(m["_live"])
+        c.apply(m)
         voice = self.voices[v]
-        kw = {}
-        if "role" in m:
-            r = m["role"]
-            kw["role"] = None if r is None else ROLE_NAMES.index(r)
-        if "styleTokens" in m:
-            self.style_full[v] = m["styleTokens"]
-        if "styleLevels" in m:
-            self.levels[v] = int(m["styleLevels"])
-        if "styleTokens" in m or "styleLevels" in m:
-            kw["style"] = None if self.style_full[v] is None else at_levels(self.style_full[v], self.levels[v])
-        for src, dst in (("cfgStyle", "cfg_musiccoca"), ("cfgAudio", "cfg_audio"), ("cfgRole", "cfg_role"),
-                         ("temperature", "temperature"), ("topK", "top_k"), ("logitGuidance", "logit_guidance"),
-                         ("tacet", "force_silence"), ("seed", "seed")):
-            if src in m:
-                kw[dst] = m[src]
+        rows = c.rows()
+        if rows != voice.rows:
+            self.log("voice %d rows %d -> %d" % (v, voice.rows, rows))
+            voice.set_rows(rows)
+        kw = c.port_controls()
+        seed = c.take_seed()
+        if seed is not None:
+            kw["seed"] = seed
         voice.set_controls(**kw)
 
-    def send_stats(self):
+    def stats_message(self):
         import numpy as np
         ms = self.frame_ms[-250:]
-        msg = {"op": "stats",
-               "frameMs": round(ms[-1], 2) if ms else 0.0,
-               "p95FrameMs": round(float(np.percentile(ms, 95)), 2) if ms else 0.0,
-               "voices": [{"in": int(b.in_read[0]), "out": int(b.out_write[0]),
-                           "inDropped": int(b.in_dropped[0]), "outOverrun": int(b.out_overrun[0])}
-                          for b in self.block.voices[:self.a.voices]]}
-        self.pipe.send(msg)
+        now = time.monotonic()
+        voices = []
+        for i, b in enumerate(self.block.voices[:self.a.voices]):
+            live = self.lives[i] if i < len(self.lives) else None
+            toks = self.controls[i].live_tokens
+            age = round(live.age_seconds(now), 1) if live is not None and toks is not None else -1.0
+            voices.append({"in": int(b.in_read[0]), "out": int(b.out_write[0]),
+                           "inDropped": int(b.in_dropped[0]), "outOverrun": int(b.out_overrun[0]),
+                           "rows": self.voices[i].rows,
+                           "liveStyleAge": age,
+                           "liveStyleTokens": toks})
+        return {"op": "stats",
+                "frameMs": round(ms[-1], 2) if ms else 0.0,
+                "p95FrameMs": round(float(np.percentile(ms, 95)), 2) if ms else 0.0,
+                "voices": voices}
+
+    def send_stats(self):
+        self.pipe.send(self.stats_message())
 
     # ------------------------------------------------------------------ frames
     def frame_loop(self):
@@ -287,6 +387,7 @@ class Engine:
         outs = [np.zeros((FRAME, 2), np.float32) for _ in range(nv)]
         reset_echo = [False] * nv
         last_stats = time.monotonic()
+        last_log = time.monotonic()
         idle_since = time.monotonic()
         keep = torch.zeros(512, 512, device="cuda", dtype=torch.float16)
         while not self.quit.is_set():
@@ -302,7 +403,12 @@ class Engine:
                     voice = self.voices[v]
                     if int(header["flags"]) & FLAG_RESET:
                         voice.reset_voice()
+                        self.lives[v].reset()
+                        self.live_gen[v] += 1
+                        self.controls[v].set_live_tokens(None)
+                        voice.set_controls(**self.controls[v].port_controls())
                         reset_echo[v] = True
+                        self.log("voice %d reset at frame %d" % (v, c))
                     with self.pending_lock:
                         due = [m for m in self.pending[v] if int(m.get("at", -1)) < 0 or int(m["at"]) <= c]
                         self.pending[v] = [m for m in self.pending[v] if m not in due]
@@ -310,7 +416,13 @@ class Engine:
                         try:
                             self.apply(v, m)
                         except Exception as e:
-                            self.pipe.send({"op": "error", "message": "set: %s" % e, "fatal": False})
+                            self.send_error("set: %s" % e, trace=traceback.format_exc())
+                    if self.controls[v].tick(0.04):
+                        voice.set_controls(**self.controls[v].port_controls())
+                    if self.controls[v].needs_live_style():
+                        live = self.lives[v]
+                        if live.push(ins[v]):
+                            self.embed_q.put(("live", v, self.live_gen[v], live.snapshot()))
                     voice.submit(ins[v])
                     batch.append((v, header))
                 if not batch:
@@ -337,6 +449,9 @@ class Engine:
                     self.block.p95_ms[0] = float(np.percentile(self.frame_ms[-250:], 95))
                 self.block.vram[0] = int(torch.cuda.memory_reserved())
                 self.send_stats()
+            if now - last_log > 10.0:
+                last_log = now
+                self.log("stats " + json.dumps(self.stats_message(), separators=(",", ":")))
             if now - idle_since > 0.2:  # keep the GPU's clocks up between frames
                 torch.mm(keep, keep)
                 idle_since = now - 0.1
@@ -345,24 +460,26 @@ class Engine:
         from komites_live.shm import STATE_FAILED, STATE_LOADING, STATE_READY, STATE_STOPPED
         threading.Thread(target=self.heartbeat_loop, daemon=True).start()
         self.block.state[0] = STATE_LOADING
+        self.log("start voices=%d rows=%d" % (self.a.voices, self.a.rows))
         try:
             self.load()
         except Exception as e:
             self.block.state[0] = STATE_FAILED
-            self.pipe.send({"op": "error", "message": "load failed: %s" % e, "fatal": True,
-                            "trace": traceback.format_exc()[-2000:]})
+            self.send_error("load failed: %s" % e, fatal=True, trace=traceback.format_exc(),
+                            include_trace=True)
             return 1
         threading.Thread(target=self.control_loop, daemon=True).start()
         threading.Thread(target=self.embed_loop, daemon=True).start()
         self.block.state[0] = STATE_READY
         self.status("ready", frameMs=0.0, vramMb=int(self.block.vram[0]) // 2**20,
                     startSeconds=self.start_seconds, phases=self.times)
+        self.log("ready startSeconds=%.1f vramMb=%d" % (self.start_seconds, int(self.block.vram[0]) // 2**20))
         try:
             self.frame_loop()
         except Exception as e:
             self.block.state[0] = STATE_FAILED
-            self.pipe.send({"op": "error", "message": "engine failed: %s" % e, "fatal": True,
-                            "trace": traceback.format_exc()[-2000:]})
+            self.send_error("engine failed: %s" % e, fatal=True, trace=traceback.format_exc(),
+                            include_trace=True)
             return 1
         self.block.state[0] = STATE_STOPPED
         self.status("stopped")
@@ -371,6 +488,7 @@ class Engine:
 
 def main(argv=None):
     a = parse_args(argv)
+    ensure_std_handles()
     set_cache_env(a.cache_dir)
     sys.path.insert(0, a.port_dir)
     from komites_live.shm import SharedBlock
@@ -378,6 +496,7 @@ def main(argv=None):
     try:
         block = SharedBlock(a.shm, a.event)
     except OSError as e:
+        log_line(a.log, "error: %s" % e)
         pipe.send({"op": "error", "message": str(e), "fatal": True})
         return 1
     try:

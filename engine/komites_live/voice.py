@@ -5,8 +5,9 @@ Timeline (same as the port's A2AEngine.process()): the first call only fills the
 and the second returns the decoder's warm-up, so the audio answering input frame c belongs at
 stream frame c + 6 (protocol: kOutputLeadFrames).
 
-rows=1 runs the model on one conditioning row (style + role). rows=2 adds the second row the port
-uses for logit guidance (live style, role only if mirror_obeys_role) at about twice the step cost."""
+Every voice captures both conditioning shapes: one row (style + role) and two rows (the port's
+logit guidance: live style, role only if mirror_obeys_role). set_rows() moves the state between
+them without a reset, so tighterStyle can switch live. The two graphs share one memory pool."""
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -62,20 +63,29 @@ class Voice(A2AEngine):
         self.device = model.embedding.device
         self.dtype = model.embedding.dtype
         self.use_graph = True
-        self.rows = rows
-        d, B, q = self.device, rows, self.cfg.num_codebooks
-        self.s_cond = torch.zeros(B, 1, self.cfg.cond_channels, dtype=torch.long, device=d)
+        d, q = self.device, self.cfg.num_codebooks
         self.s_temp = torch.ones(1, device=d)
         self.s_topk = torch.full((1,), 30, dtype=torch.long, device=d)
         self.s_alpha = torch.ones(1, device=d)
-        self.s_guidance = torch.tensor([-0.7, -0.7, 3.0], device=d)
-        self.s_forced = torch.full((B, q), -1, dtype=torch.long, device=d)
-        self.s_frame = torch.zeros(B, 1, q, dtype=torch.long, device=d)
-        self.state = model.init_state(B, d, self.dtype)
-        self.silence = (torch.tensor(SILENT_SPECTROSTREAM_TOKENS[:q], device=d)
-                        + torch.arange(q, device=d) * self.cfg.codebook_size
-                        + self.cfg.num_reserved_tokens).reshape(1, q).expand(B, q)
-        self.graph = None
+        self.sets = {}
+        for n in (1, 2):
+            silence = (torch.tensor(SILENT_SPECTROSTREAM_TOKENS[:q], device=d)
+                       + torch.arange(q, device=d) * self.cfg.codebook_size
+                       + self.cfg.num_reserved_tokens).reshape(1, q).expand(n, q)
+            entry = {
+                "s_cond": torch.zeros(n, 1, self.cfg.cond_channels, dtype=torch.long, device=d),
+                "s_forced": torch.full((n, q), -1, dtype=torch.long, device=d),
+                "s_frame": torch.zeros(n, 1, q, dtype=torch.long, device=d),
+                "state": model.init_state(n, d, self.dtype),
+                "s_base": torch.zeros(n, 1, self.cfg.cond_channels, dtype=torch.long, device=d),
+                "silence": silence,
+                "graph": None,
+            }
+            if n == 2:
+                entry["s_guidance"] = torch.tensor([-0.7, -0.7, 3.0], device=d)
+            self.sets[n] = entry
+        self.rows = rows
+        self._use(rows)
         start = self.cfg.musiccoca_levels
         for spec in self.cfg.regular:
             if spec.key == "input_soundstream_tokens":
@@ -84,11 +94,21 @@ class Voice(A2AEngine):
                 self.audio_channels = spec.channels
                 break
             start += spec.channels
-        self.s_base = torch.zeros_like(self.s_cond)
         self.dirty = True
         self.controls = dict(DEFAULT_CONTROLS)
-        self.fgraph = None
         self.reset()
+
+    def _use(self, n):
+        s = self.sets[n]
+        self.rows = n
+        self.s_cond = s["s_cond"]
+        self.s_forced = s["s_forced"]
+        self.s_frame = s["s_frame"]
+        self.state = s["state"]
+        self.s_base = s["s_base"]
+        self.silence = s["silence"]
+        self.s_guidance = s.get("s_guidance")
+        self.fgraph = s["graph"]
 
     @torch.no_grad()
     def _refresh(self):
@@ -104,11 +124,12 @@ class Voice(A2AEngine):
         self.s_temp.fill_(float(c["temperature"]))
         self.s_topk.fill_(int(c["top_k"]))
         self.s_alpha.fill_(float(c["dad_alpha"]))
-        if c["logit_guidance"] and self.rows == 2:
-            g = [float(c["coarse_style"]), float(c["fine_style"]), float(c["cutoff"])]
-        else:
-            g = [0.0, 0.0, 0.0]
-        self.s_guidance.copy_(torch.tensor(g))
+        if self.rows == 2:
+            if c["logit_guidance"]:
+                g = [float(c["coarse_style"]), float(c["fine_style"]), float(c["cutoff"])]
+            else:
+                g = [0.0, 0.0, 0.0]
+            self.s_guidance.copy_(torch.tensor(g))
         self.dirty = False
 
     def _body(self):
@@ -135,9 +156,10 @@ class Voice(A2AEngine):
 
     @torch.no_grad()
     def capture(self, pool=None):
-        """Warms up and captures the frame graph. `pool` shares another voice's graph memory
+        """Warms up and captures both row counts. `pool` shares another voice's graph memory
         (voices replay one after another, never at once)."""
         d = self.device
+        active = self.rows
         prelay_conv_kernels(self.enc)
         prelay_conv_kernels(self.dec)
         native_ct.use_native_conv_transpose(True)
@@ -151,24 +173,57 @@ class Voice(A2AEngine):
         for _ in range(3):
             self.dec.decode_streaming(codes_to_embeddings(z, self.quant), st)
         self.dstate = {k: (v.clone() if torch.is_tensor(v) else v) for k, v in st.items()}
-        self._refresh()
-        s = torch.cuda.Stream()
-        s.wait_stream(torch.cuda.current_stream())
-        with torch.cuda.stream(s):
-            for _ in range(2):
+        for n in (1, 2):
+            self._use(n)
+            self._refresh()
+            s = torch.cuda.Stream()
+            s.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(s):
+                for _ in range(2):
+                    self._frame_body()
+            torch.cuda.current_stream().wait_stream(s)
+            graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(graph, pool=pool):
                 self._frame_body()
-        torch.cuda.current_stream().wait_stream(s)
-        self.fgraph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(self.fgraph, pool=pool):
-            self._frame_body()
+            self.sets[n]["graph"] = graph
+            pool = graph.pool()
+        self._use(active)
         self.reset_voice()
 
     def pool(self):
-        return self.fgraph.pool()
+        g = self.sets[2]["graph"]
+        return g.pool() if g is not None else None
+
+    @torch.no_grad()
+    def set_rows(self, n):
+        """Switches the active graph on the next submit without a reset: one-row state into both
+        rows going up, row 0 out going down (the decoder reads row 0 either way)."""
+        assert n in (1, 2)
+        if n == self.rows:
+            return
+        src = self.sets[self.rows]["state"]
+        dst = self.sets[n]["state"]
+        for k in ("enc_kv", "self_kv", "cross_kv"):
+            if n == 2:
+                dst[k][:, :, 0].copy_(src[k][:, :, 0])
+                dst[k][:, :, 1].copy_(src[k][:, :, 0])
+            else:
+                dst[k].copy_(src[k][:, :, 0:1])
+        if n == 2:
+            dst["prev"][0].copy_(src["prev"][0])
+            dst["prev"][1].copy_(src["prev"][0])
+        else:
+            dst["prev"].copy_(src["prev"][0:1])
+        dst["step"].copy_(src["step"])
+        self._use(n)
+        self.dirty = True
 
     @torch.no_grad()
     def reset_voice(self):
         self.reset()
+        for n in (1, 2):
+            for v in self.sets[n]["state"].values():
+                v.zero_()
         self.win.zero_()
         for v in self.dstate.values():
             if torch.is_tensor(v):
