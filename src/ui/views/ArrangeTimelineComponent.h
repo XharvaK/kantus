@@ -6,6 +6,7 @@
 #include "engine/ProjectController.h"
 #include "engine/ToolSettings.h"
 #include "ui/KantusIcons.h"
+#include "ui/KomitesUiModel.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -119,10 +120,17 @@ public:
     std::function<void()> onNewTracksRequested;
     std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
     std::function<void(te::WaveAudioClip*)> onHumToBandRequested;
+    /** Double-click on a Komites player's header (outside its name): open its dock tab. */
+    std::function<void(te::AudioTrack&)> onKomitesPlayerHeaderDoubleClicked;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
+
+    /** Komites Live: the controller that knows each player's live pass. The host sets it after
+        construction; while it is null a player is drawn from its saved state alone (no pass,
+        no voice). The engine service is found through the edit. */
+    void setKomitesController(komites::KomitesController* newController);
     /** Scrolls the arrange canvas so the lane for this audio track is visible. */
     void scrollToTrack(int audioTrackIndex);
     juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
@@ -276,6 +284,15 @@ public:
     juce::String getPrimaryToolTooltipForTest() { return primaryToolBtn != nullptr ? primaryToolBtn->getTooltip() : juce::String(); }
     juce::String getTrackMuteTooltipForTest(te::EditItemID trackId);
     juce::String getTrackTypeBadgeForTest(const te::Track& track) const;
+    /** Komites Live seams: the accent stripe colour, the role glyphs and style line the header
+        meta row draws, the state word for a track, and whether a capturing pass would draw. */
+    std::uint32_t getTrackAccentColorForTest(const te::Track& track) const;
+    juce::StringArray getTrackRoleGlyphsForTest(const te::Track& track);
+    juce::String getTrackStyleLineForTest(const te::Track& track);
+    komites::ui::Badge getTrackStateBadgeForTest(const te::Track& track);
+    bool wouldDrawCapturingPassForTest(const te::Track& track);
+    /** Re-reads every player's facts now, as the timer does about four times a second. */
+    void refreshKomitesFactsForTest();
     juce::String getAutomationModePillTextForTest(te::Track& track) const;
     juce::String getAutomationModeTooltipForTest(te::Track& track) const;
     juce::String getAutomationScopePillTextForTest() const;
@@ -848,6 +865,33 @@ private:
     juce::OwnedArray<HeaderWidgets> headerWidgets;
     std::unique_ptr<juce::TextEditor> renameEditor;
     te::EditItemID renamingTrackId;
+
+    /** What a Komites player's header and lane need, read on the message thread at about 4 Hz so
+        paint never scans take folders or parses player state. */
+    struct KomitesHeaderFacts {
+        komites::ui::TrackFacts facts;
+        komites::ui::Badge badge;
+        juce::StringArray roleGlyphs;
+        juce::String styleLine;
+        bool hasCapturingPass = false;
+        double capturingStartSeconds = 0.0;
+        std::uint64_t lastLateFrames = 0;
+        double lastLateFrameSeconds = -1000.0;
+        double lastRefreshSeconds = -1000.0;
+        juce::Rectangle<int> badgeBounds; ///< header-host coordinates, for the tooltip
+    };
+
+    komites::KomitesController* komitesController = nullptr;
+    std::unordered_map<std::uint64_t, KomitesHeaderFacts> komitesFacts;
+
+    /** Recomputes each player's facts; true when a badge's text or tone changed. */
+    bool refreshKomitesFacts(bool force);
+    KomitesHeaderFacts* findKomitesFacts(const te::Track& track);
+    const KomitesHeaderFacts* findKomitesFacts(const te::Track& track) const;
+    komites::KomitesEngineService* findKomitesService() const;
+    juce::Colour komitesToneColour(komites::ui::Tone tone) const;
+    void paintKomitesCapturingPass(juce::Graphics& g, te::AudioTrack& track,
+                                   juce::Rectangle<int> laneRect);
 
     // Live per-track stereo meters
     std::vector<TrackMeterBinding> meterBindings;

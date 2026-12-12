@@ -89,6 +89,10 @@ struct NewTracksOptions {
     juce::StringArray inputNames;        // e.g. "Input 1 (Mono)"
     juce::StringArray busEffectNames;    // "Empty", "Studio Room Reverb", ...
     juce::StringArray busEffectIds;      // "", "room", "plate", "delay"
+
+    /** Plays a Komites preset's preview file. The session has no sample preview player yet, so
+        the sheet leaves this empty and the Play preview button only checks the file. */
+    std::function<void(const juce::File&)> playPreviewFile;
 };
 
 /**
@@ -127,13 +131,21 @@ public:
     /** Test seam: selects a Session Player role by id. False when the role is not offered. */
     bool selectPlayerRoleForTest(const juce::String& roleId);
 
+    /** Test seams for the Komites card and its preset picker. */
+    NewTracksRequest::Kind getKindCardKindForTest(int cardIndex) const;
+    void selectKindCardForTest(int cardIndex);
+    juce::StringArray getKomitesFamilyHeadersForTest() const;
+    bool selectKomitesPresetForTest(const juce::String& presetId);
+
 private:
     class KindCard;
     class SegmentControl;
     class PrimaryButton;
+    class PresetPicker;
 
     void buildKindCards();
     void buildSessionPlayerPage();
+    void buildKomitesPage();
     void buildInstrumentPage();
     void buildAudioPage();
     void buildBusPage();
@@ -151,14 +163,21 @@ private:
     bool createEnabled() const;
     void setTrackCount(int count);
     void syncSessionPlayerPage();
+    void syncKomitesPage();
     void syncInstrumentPage();
     void syncAudioPage();
     void syncBusPage();
 
     void layoutSessionPlayerPage(juce::Rectangle<int> area);
+    void layoutKomitesPage(juce::Rectangle<int> area);
     void layoutInstrumentPage(juce::Rectangle<int> area);
     void layoutAudioPage(juce::Rectangle<int> area);
     void layoutBusPage(juce::Rectangle<int> area);
+
+    /** Selects a preset in the picker and the request; false when the id is not in the list. */
+    bool selectKomitesPreset(const juce::String& presetId, bool updateList);
+    /** <the Kantus data folder>/komites/previews, where the preview WAVs live. */
+    static juce::File komitesPreviewDir();
 
     NormaLookAndFeel& laf;
     NewTracksOptions options;
@@ -166,7 +185,14 @@ private:
     std::function<void(const NewTracksRequest&)> onAccept;
 
     std::array<std::unique_ptr<KindCard>, 4> kindCards;
+    std::array<NewTracksRequest::Kind, 4> kindCardKinds {};
     int hoveredCard = -1;
+
+    // Komites player page
+    std::unique_ptr<PresetPicker> komitesPicker;
+    juce::Label komitesAuditionLabel;
+    juce::TextButton komitesPreviewBtn { "Play preview" };
+    juce::ToggleButton komitesOpenToggle { "Open the player after creating" };
 
     // Session Player page
     juce::Label roleLabel;

@@ -1079,6 +1079,9 @@ bool MidiLearnController::bind(const MidiLearnBinding& binding, juce::String* er
 void MidiLearnController::processEvent(AudioSession& session,
                                        const AudioSession::MidiLearnEvent& event)
 {
+    if (const auto& overrideFn = session.getKnobOverride(); overrideFn && overrideFn(event))
+        return;
+
     if (armed) {
         if (event.isNote && event.value == 0)
             return;

@@ -432,6 +432,9 @@ void runJ03Checks(AudioSession& session, const CheckFn& check)
     check("J03 the learn queue is preallocated at 4096 events",
           session.getMidiLearnQueueCapacityForTest() == AudioSession::kMidiLearnQueueCapacity);
 
+    // Earlier suites in the same run can leave events queued; start J03 from an empty queue.
+    session.processMidiLearnQueueForTest();
+
     std::uint64_t allocations = 0;
     {
         ScopedAllocationCounter counter;

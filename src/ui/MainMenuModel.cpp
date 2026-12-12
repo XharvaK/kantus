@@ -319,6 +319,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.window.pianoRollPopOut"),
         separator(),
         command("kantus.window.audioMidiSettings"),
+        command("kantus.komites.settings"),
         separator(),
         command("kantus.plugin.manager")
     } });

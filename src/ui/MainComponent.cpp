@@ -24,6 +24,9 @@
 #include "engine/MarkerController.h"
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/KomitesController.h"
+#include "engine/KomitesEngineService.h"
+#include "engine/KomitesPresets.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
 #include "engine/BandContextBuilder.h"
@@ -64,7 +67,10 @@
 #include "engine/TempoMapController.h"
 #include "ui/KantusIcons.h"
 #include "ui/KeyCommandsWindow.h"
+#include "ui/KomitesSettingsPanel.h"
+#include "ui/KomitesUiModel.h"
 #include "ui/TextFit.h"
+#include "ui/views/KomitesPlayerEditorView.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -1438,6 +1444,8 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     controlBarConfig = ControlBarModel::StateStore::read(session.getEdit().state);
     if (!ControlBarModel::StateStore::readIfPresent(session.getEdit().state).has_value())
         controlBarConfig = ControlBarModel::StateStore::readUserDefault();
+    // Komites Live is part of every bar; the headless default set keeps the Logic defaults.
+    controlBarConfig.setEnabled("komitesLive", true);
     syncFromSession();
     setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
     lastSafetyTickMs = juce::Time::currentTimeMillis();
@@ -1449,6 +1457,9 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     });
     MidiLearnController::instance().load();
     MidiLearnController::install(session);
+    session.setKnobOverride([this](const AudioSession::MidiLearnEvent& event) {
+        return handleKomitesKnobEvent(event);
+    });
     noticeBanner = std::make_unique<NoticeBanner>(laf);
     addChildComponent(*noticeBanner);
     juce::Desktop::getInstance().addFocusChangeListener(this);
@@ -1483,6 +1494,7 @@ MainComponent::~MainComponent()
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     juce::Desktop::getInstance().removeDarkModeSettingListener(this);
     juce::Desktop::getInstance().removeFocusChangeListener(this);
+    session.setKnobOverride({});
     session.setScreenshotProvider({});
     stopTimer();
     session.removeListener(this);
@@ -1492,6 +1504,7 @@ MainComponent::~MainComponent()
     humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedPlayerView.reset();
+    dockedKomitesPlayerView.reset();
     dockedAudioView.reset();
     stemSeparationWindow.reset();
     humToBandWindow.reset();
@@ -1504,6 +1517,7 @@ MainComponent::~MainComponent()
     shortcutsWindow.reset();
     aboutWindow.reset();
     settingsWindow.reset();
+    komitesSettingsWindow.reset();
     settingsPreview.reset();
     screenshotOverlay.reset();
     inlineEqOverlayView.reset();
@@ -1535,6 +1549,12 @@ void MainComponent::applyThemeColours()
 
     agentPillBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
     agentPillBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+
+    komitesPillBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    komitesPillBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+    lastKomitesPillText.clear();
+    lastKomitesPillTone = -1;
+    updateKomitesPill();
 
     snapshotBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
     snapshotBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
@@ -1686,6 +1706,157 @@ void MainComponent::updateAgentPill()
     agentPillBtn.setColour(juce::TextButton::textColourOffId,
                            NormaLookAndFeel::colour(attached ? theme.accent_text
                                                              : theme.text_secondary));
+}
+
+void MainComponent::updateKomitesPill()
+{
+    auto* service = session.getKomitesService();
+
+    if (service == nullptr)
+        return;
+
+    const auto status = service->getStatus();
+    const auto now = juce::Time::currentTimeMillis();
+
+    if (lastKomitesLateSampleMs == 0 || now - lastKomitesLateSampleMs >= 10000
+        || status.lateFrames < lastKomitesLateFrames) {
+        lastKomitesLateFrames = status.lateFrames;
+        lastKomitesLateSampleMs = now;
+    }
+
+    recentKomitesLateFrames = status.lateFrames > lastKomitesLateFrames
+                                  ? status.lateFrames - lastKomitesLateFrames
+                                  : 0;
+
+    const auto pill = komites::ui::pillFor(status, recentKomitesLateFrames);
+    const int tone = static_cast<int>(pill.badge.tone);
+
+    if (pill.badge.full() == lastKomitesPillText && tone == lastKomitesPillTone)
+        return;
+
+    lastKomitesPillText = pill.badge.full();
+    lastKomitesPillTone = tone;
+    komitesPillBtn.setButtonText(lastKomitesPillText);
+    komitesPillBtn.setTooltip(pill.badge.tooltip.isNotEmpty() ? pill.badge.tooltip : lastKomitesPillText);
+    komitesPillBtn.setColour(juce::TextButton::buttonColourId,
+                             NormaLookAndFeel::colour(laf.theme().surface_raised));
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    juce::Colour textColour = NormaLookAndFeel::colour(t.text_secondary);
+
+    switch (pill.badge.tone) {
+        case komites::ui::Tone::live: textColour = NormaLookAndFeel::colour(t.status_done); break;
+        case komites::ui::Tone::waiting: textColour = NormaLookAndFeel::colour(t.status_working); break;
+        case komites::ui::Tone::warning: textColour = NormaLookAndFeel::colour(t.status_blocked); break;
+        case komites::ui::Tone::failed: textColour = NormaLookAndFeel::colour(t.status_failed); break;
+        case komites::ui::Tone::recording: textColour = NormaLookAndFeel::colour(d.record); break;
+        case komites::ui::Tone::neutral: break;
+    }
+
+    komitesPillBtn.setColour(juce::TextButton::textColourOffId, textColour);
+}
+
+void MainComponent::showKomitesPillMenu()
+{
+    auto* service = session.getKomitesService();
+
+    if (service == nullptr)
+        return;
+
+    const auto pill = komites::ui::pillFor(service->getStatus(), recentKomitesLateFrames);
+    auto* selected = getSelectedTrack();
+    const bool playerSelected = selected != nullptr && komites::KomitesController::isPlayerTrack(*selected);
+    const auto selectedTrackId = playerSelected ? selected->itemID.toString() : juce::String();
+    const bool selectedLive = playerSelected
+                              && service->getLiveState(selectedTrackId)
+                                     == komites::KomitesEngineService::PlayerLiveState::live;
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader(pill.badge.full());
+    menu.addItem(1, "Stop engine");
+    menu.addItem(2, "Fresh start on the selected player", selectedLive);
+    menu.addSeparator();
+    menu.addItem(3, "Komites Live Settings...");
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&komitesPillBtn),
+                       [safeThis, selectedTrackId](int result) {
+                           if (safeThis == nullptr || result == 0)
+                               return;
+
+                           auto* komitesService = safeThis->session.getKomitesService();
+
+                           if (komitesService == nullptr)
+                               return;
+
+                           if (result == 1)
+                               komitesService->stopEngine();
+                           else if (result == 2 && selectedTrackId.isNotEmpty())
+                               komitesService->freshStart(selectedTrackId);
+                           else if (result == 3)
+                               safeThis->openKomitesSettings();
+
+                           safeThis->updateKomitesPill();
+                       });
+}
+
+bool MainComponent::handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& event)
+{
+    if (event.isNote)
+        return false;
+
+    const auto knob = komites::ui::knobForController(event.number);
+
+    if (!knob.has_value())
+        return false;
+
+    auto* track = getSelectedTrack();
+    auto* controller = session.getKomitesController();
+
+    if (track == nullptr || controller == nullptr || !komites::KomitesController::isPlayerTrack(*track))
+        return false;
+
+    const auto now = juce::Time::currentTimeMillis();
+    const bool newGesture = lastKnobTrackId != track->itemID.toString() || now - lastKnobEventMs > 600;
+    lastKnobTrackId = track->itemID.toString();
+    lastKnobEventMs = now;
+
+    auto state = controller->getState(*track);
+
+    if (!state.has_value())
+        return false;
+
+    if (komites::ui::applyKnob(*state, *knob, event.value)) {
+        controller->setState(*track, *state,
+                             newGesture ? komites::KomitesController::Undo::gestureStart
+                                        : komites::KomitesController::Undo::gestureContinue);
+    } else {
+        const auto normalized = static_cast<float>(juce::jlimit(0, 127, event.value)) / 127.0f;
+
+        if (newGesture)
+            session.getEdit().getUndoManager().beginNewTransaction("Komites Knob");
+
+        switch (*knob) {
+            case komites::ui::Knob::blend:
+                break;
+
+            case komites::ui::Knob::volume:
+                session.getProjectController().setTrackVolumeNormalized(*track, normalized);
+                break;
+
+            case komites::ui::Knob::send:
+                if (auto* send = track->pluginList.findFirstPluginOfType<te::AuxSendPlugin>())
+                    session.getProjectController().setAuxSendGainDb(
+                        *send, juce::jmap(normalized, 0.0f, 1.0f, -100.0f, 6.0f));
+                break;
+        }
+    }
+
+    if (arrangeView != nullptr)
+        arrangeView->refreshFromEdit();
+
+    return true;
 }
 
 void MainComponent::showAgentPillMenu()
@@ -2608,6 +2779,27 @@ void MainComponent::setupCommands()
          [this] { return session.isRecording(); });
     bind("kantus.record.captureLastTake",
          [this] {
+             if (auto* komitesController = session.getKomitesController()) {
+                 if (auto* track = getSelectedTrack();
+                     track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
+                     juce::String error;
+                     juce::String folderId;
+
+                     if (komitesController->keepLast(*track, error, &folderId)) {
+                         if (arrangeView != nullptr) {
+                             arrangeView->refreshFromEdit();
+                             if (folderId.isNotEmpty())
+                                 arrangeView->setSelectedTakeFolderId(track->itemID, folderId);
+                         }
+                         syncFromSession();
+                     } else if (error.isNotEmpty()) {
+                         showNotice(error);
+                     }
+
+                     return;
+                 }
+             }
+
              CommandService service(session);
              const auto result = service.execute("record.captureLastTake", juce::var());
              if (result.status == "rejected")
@@ -3301,6 +3493,7 @@ void MainComponent::setupCommands()
     bind("kantus.window.mixerPopOut", [this] { popOutMixerWindow(); });
     bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); });
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
+    bind("kantus.komites.settings", [this] { openKomitesSettings(); });
     bind("kantus.audio.setDevice", [this] { openAudioMidiSettings(); });
     bind("kantus.audio.setSampleRate", [this] { openAudioMidiSettings(); });
     bind("kantus.audio.setBufferSize", [this] { openAudioMidiSettings(); });
@@ -3564,6 +3757,37 @@ void MainComponent::setupControls()
     agentPillBtn.onClick = [this] { showAgentPillMenu(); };
     addAndMakeVisible(agentPillBtn);
 
+    komitesPillBtn.setComponentID("kantus.komitesLive");
+    komitesPillBtn.setTooltip("Komites Live");
+    komitesPillBtn.onClick = [this] {
+        auto* service = session.getKomitesService();
+
+        if (service == nullptr)
+            return;
+
+        const auto pill = komites::ui::pillFor(service->getStatus(), recentKomitesLateFrames);
+
+        switch (pill.action) {
+            case komites::ui::PillAction::start:
+                service->ensureStarted();
+                break;
+            case komites::ui::PillAction::retry:
+                service->retry();
+                break;
+            case komites::ui::PillAction::openSettings:
+                openKomitesSettings();
+                break;
+            case komites::ui::PillAction::showStatus:
+                showKomitesPillMenu();
+                break;
+            case komites::ui::PillAction::none:
+                break;
+        }
+
+        updateKomitesPill();
+    };
+    addAndMakeVisible(komitesPillBtn);
+
     snapshotBtn.setComponentID("kantus.mixSnapshots");
     snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching.");
     snapshotBtn.onClick = [this] { showSnapshotMenu(); };
@@ -3809,6 +4033,12 @@ void MainComponent::setupControls()
         repaint();
     };
     bottomPlayerTabBtn.onClick = [this] {
+        if (auto* track = getSelectedTrack();
+            track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
+            openKomitesPlayerEditor(*track);
+            return;
+        }
+
         if (dockedPlayerView == nullptr || !dockedPlayerView->hasClip())
             openPlayerEditorForClip(nullptr);
         activeBottomTab = BottomTab::sessionPlayer;
@@ -3851,6 +4081,10 @@ void MainComponent::setupSubViews()
     arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     arrangeView->onNotice = [this](const juce::String& message) { showNotice(message); };
     arrangeView->onNewTracksRequested = [this] { openNewTracksSheet(); };
+    arrangeView->setKomitesController(session.getKomitesController());
+    arrangeView->onKomitesPlayerHeaderDoubleClicked = [this](te::AudioTrack& track) {
+        openKomitesPlayerEditor(track);
+    };
     arrangeView->onTrackSelected = [this](int trackIdx) {
         selectTrack(trackIdx);
     };
@@ -4302,15 +4536,23 @@ void MainComponent::selectTrack(int trackIndex)
             pianoRollView->setTargetTrack(track);
     }
 
-    if (!headlessDialogMode && activeBottomTab == BottomTab::sessionPlayer && track != nullptr) {
-        auto* targetTrack = DrumMachineKitController::resolveDrummerTarget(*track);
-        if (targetTrack == nullptr)
-            targetTrack = track;
-        for (auto* clip : targetTrack->getClips()) {
-            if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
-                if (PlayerController::isPlayerRegion(*midi)) {
-                    openPlayerEditorForClip(midi);
-                    break;
+    if (!headlessDialogMode && showBottomPane && activeBottomTab == BottomTab::sessionPlayer
+        && track != nullptr) {
+        if (auto* komitesController = session.getKomitesController();
+            komitesController != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
+            if (dockedKomitesPlayerView == nullptr
+                || dockedKomitesPlayerView->getTrackId() != track->itemID)
+                openKomitesPlayerEditorImpl(*track);
+        } else {
+            auto* targetTrack = DrumMachineKitController::resolveDrummerTarget(*track);
+            if (targetTrack == nullptr)
+                targetTrack = track;
+            for (auto* clip : targetTrack->getClips()) {
+                if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                    if (PlayerController::isPlayerRegion(*midi)) {
+                        openPlayerEditorForClip(midi);
+                        break;
+                    }
                 }
             }
         }
@@ -5634,6 +5876,21 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
             break;
         }
 
+        case NewTracksRequest::Kind::komitesPlayer: {
+            auto* komitesController = session.getKomitesController();
+            auto* track = komitesController != nullptr
+                              ? komitesController->createPlayer(request.komitesPresetId)
+                              : nullptr;
+
+            if (track != nullptr) {
+                selectTrack(te::getAudioTracks(edit).indexOf(track));
+
+                if (request.openKomitesEditor)
+                    openKomitesPlayerEditor(*track);
+            }
+            break;
+        }
+
         case NewTracksRequest::Kind::bus: {
             const int bus = controller.allocateNextAuxBusNumber();
             auto* track = controller.addAuxBusTrack("Bus " + juce::String(bus + 1), bus);
@@ -5853,6 +6110,7 @@ void MainComponent::openPlayerEditorForClip(te::MidiClip* explicitClip)
 
     playerEditorWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
+    dockedKomitesPlayerView.reset();
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     dockedPlayerView = std::make_unique<SessionPlayerEditorView>(session, *playerClip, laf, [safeThis] {
@@ -5874,6 +6132,76 @@ void MainComponent::openPlayerEditorForClip(te::MidiClip* explicitClip)
     updatePaneButtonStates();
     resized();
     repaint();
+}
+
+void MainComponent::openKomitesPlayerEditor(te::AudioTrack& track)
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("komitesPlayerEditor");
+        return;
+    }
+
+    openKomitesPlayerEditorImpl(track);
+}
+
+void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
+{
+    playerEditorWindow.reset();
+    dockedPlayerViewport.setViewedComponent(nullptr, false);
+    dockedPlayerView.reset();
+    dockedKomitesPlayerView.reset();
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    dockedKomitesPlayerView = std::make_unique<komites::KomitesPlayerEditorView>(session, track, laf);
+    dockedKomitesPlayerView->onPlayerChanged = [safeThis] {
+        if (safeThis == nullptr)
+            return;
+
+        if (safeThis->arrangeView != nullptr)
+            safeThis->arrangeView->refreshFromEdit();
+
+        safeThis->repaint();
+    };
+    dockedKomitesPlayerView->onTakeKept = [safeThis](const juce::String&, int) {
+        if (safeThis == nullptr)
+            return;
+
+        if (safeThis->arrangeView != nullptr)
+            safeThis->arrangeView->refreshFromEdit();
+
+        safeThis->repaint();
+    };
+    dockedKomitesPlayerView->setLookAndFeel(&laf);
+    dockedPlayerViewport.setViewedComponent(dockedKomitesPlayerView.get(), false);
+
+    showBottomPane = true;
+    activeBottomTab = BottomTab::sessionPlayer;
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+bool MainComponent::hasKomitesPlayerEditorForTest() const noexcept
+{
+    return dockedKomitesPlayerView != nullptr;
+}
+
+te::EditItemID MainComponent::getKomitesPlayerEditorTrackIdForTest() const noexcept
+{
+    return dockedKomitesPlayerView != nullptr ? dockedKomitesPlayerView->getTrackId() : te::EditItemID();
+}
+
+void MainComponent::openKomitesPlayerEditorForTest(te::AudioTrack& track)
+{
+    openKomitesPlayerEditorImpl(track);
+}
+
+bool MainComponent::handleKomitesKnobForTest(int controllerNumber, int value)
+{
+    AudioSession::MidiLearnEvent event;
+    event.number = controllerNumber;
+    event.value = value;
+    return handleKomitesKnobEvent(event);
 }
 
 void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
@@ -6322,6 +6650,7 @@ void MainComponent::newProject()
         safeThis->session.getSessionSafety().setProjectFile({});
         safeThis->session.getSessionSafety().markClean();
         safeThis->controlBarConfig = ControlBarModel::StateStore::readUserDefault();
+        safeThis->controlBarConfig.setEnabled("komitesLive", true);
         ControlBarModel::StateStore::write(safeThis->session.getEdit().state,
                                            safeThis->controlBarConfig);
         safeThis->refreshViewsAfterDocumentChange(true);
@@ -6635,6 +6964,7 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
         rightPane->setEdit(newEdit);
 
     controlBarConfig = ControlBarModel::StateStore::read(newEdit.state);
+    controlBarConfig.setEnabled("komitesLive", true);
     resized();
 
     if (selectFirstTrack)
@@ -6838,7 +7168,8 @@ void MainComponent::updatePaneButtonStates()
         mixerView->setVisible(showBottomPane && activeBottomTab == BottomTab::mixer);
     if (pianoRollView != nullptr && pianoRollPopOutWindow == nullptr)
         pianoRollView->setVisible(showBottomPane && activeBottomTab == BottomTab::editor);
-    dockedPlayerViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::sessionPlayer && dockedPlayerView != nullptr);
+    dockedPlayerViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::sessionPlayer
+                                    && (dockedPlayerView != nullptr || dockedKomitesPlayerView != nullptr));
     if (dockedAudioView != nullptr)
         dockedAudioView->setVisible(showBottomPane && activeBottomTab == BottomTab::audioTrack);
 }
@@ -6955,6 +7286,7 @@ void MainComponent::cancelAndWaitForEditWork()
     humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedPlayerView.reset();
+    dockedKomitesPlayerView.reset();
     dockedAudioView.reset();
 
     // The stem panel's client holds the outgoing Edit and may post an import after the swap.
@@ -6977,6 +7309,7 @@ void MainComponent::onEditReplaced(te::Edit&)
     humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedPlayerView.reset();
+    dockedKomitesPlayerView.reset();
     dockedAudioView.reset();
     freezeController.reset();
 
@@ -7094,6 +7427,45 @@ void MainComponent::toggleRightPane()
     updatePaneButtonStates();
     resized();
     repaint();
+}
+
+void MainComponent::openKomitesSettings()
+{
+    if (komitesSettingsWindow != nullptr) {
+        komitesSettingsWindow->toFront(true);
+        return;
+    }
+
+    auto* service = session.getKomitesService();
+
+    if (service == nullptr)
+        return;
+
+    auto* panel = new komites::KomitesSettingsPanel(*service, laf);
+    panel->setLookAndFeel(&laf);
+
+    komitesSettingsWindow = std::make_unique<SettingsDialogWindow>(
+        "Komites Live Settings",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] {
+            komitesSettingsWindow.reset();
+            updateKomitesPill();
+        });
+
+    panel->onDone = [safeThis = juce::Component::SafePointer<MainComponent>(this)] {
+        juce::MessageManager::callAsync([safeThis] {
+            if (safeThis != nullptr && safeThis->komitesSettingsWindow != nullptr)
+                safeThis->komitesSettingsWindow->closeButtonPressed();
+        });
+    };
+
+    komitesSettingsWindow->setLookAndFeel(&laf);
+    komitesSettingsWindow->setContentOwned(panel, true);
+    komitesSettingsWindow->centreAroundComponent(this, panel->getWidth(), panel->getHeight());
+    komitesSettingsWindow->setResizable(true, true);
+    komitesSettingsWindow->setVisible(true);
+    if (laf.isDark())
+        window_chrome::setTitleBarDark(*komitesSettingsWindow, laf.isDark());
 }
 
 void MainComponent::openAudioMidiSettings()
@@ -7365,6 +7737,31 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
         if (menuIndex >= 0) {
             menuBar.showMenu(menuIndex);
             return true;
+        }
+    }
+
+    // Shift+R keeps the last pass on a selected Komites player; ordinary tracks keep the
+    // capture command's own path below.
+    if (!textEditing && komites::ui::isKeepLastPassKey(key)) {
+        if (auto* komitesController = session.getKomitesController()) {
+            if (auto* track = getSelectedTrack();
+                track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
+                juce::String error;
+                juce::String folderId;
+
+                if (komitesController->keepLast(*track, error, &folderId)) {
+                    if (arrangeView != nullptr) {
+                        arrangeView->refreshFromEdit();
+                        if (folderId.isNotEmpty())
+                            arrangeView->setSelectedTakeFolderId(track->itemID, folderId);
+                    }
+                    syncFromSession();
+                } else if (error.isNotEmpty()) {
+                    showNotice(error);
+                }
+
+                return true;
+            }
         }
     }
 
@@ -7719,6 +8116,7 @@ void MainComponent::resized()
         masterVolumeSlider.setVisible(false);
 
     placeButton(listEditorsBtn, "listEditors");
+    placeButton(komitesPillBtn, "komitesLive");
     placeButton(agentPillBtn, "agentPresence");
     placeButton(snapshotBtn, "snapshots");
     placeButton(moreControlsBtn, "more");
@@ -7943,11 +8341,14 @@ void MainComponent::resized()
         }
         if (pianoRollView != nullptr && pianoRollPopOutWindow == nullptr)
             pianoRollView->setBounds(dockContent);
-        if (dockedPlayerView != nullptr) {
+        if (dockedPlayerView != nullptr || dockedKomitesPlayerView != nullptr) {
             dockedPlayerViewport.setBounds(dockContent);
             const int vpW = std::max(dockContent.getWidth() - dockedPlayerViewport.getScrollBarThickness(), 680);
             const int vpH = std::max(dockContent.getHeight(), 260);
-            dockedPlayerView->setBounds(0, 0, vpW, vpH);
+            if (dockedPlayerView != nullptr)
+                dockedPlayerView->setBounds(0, 0, vpW, vpH);
+            if (dockedKomitesPlayerView != nullptr)
+                dockedKomitesPlayerView->setBounds(0, 0, vpW, vpH);
         } else {
             dockedPlayerViewport.setBounds({});
         }
@@ -7977,7 +8378,7 @@ void MainComponent::resized()
         pianoRollView->setVisible(dockShown && activeBottomTab == BottomTab::editor
                                   && pianoRollPopOutWindow == nullptr);
     dockedPlayerViewport.setVisible(dockShown && activeBottomTab == BottomTab::sessionPlayer
-                                    && dockedPlayerView != nullptr);
+                                    && (dockedPlayerView != nullptr || dockedKomitesPlayerView != nullptr));
     if (dockedAudioView != nullptr)
         dockedAudioView->setVisible(dockShown && activeBottomTab == BottomTab::audioTrack);
 
@@ -8037,7 +8438,7 @@ void MainComponent::resized()
              &libraryBtn, &inspectorBtn, &editorBtn, &mixerBtn,
              &rewindBtn, &forwardBtn, &stopBtn, &playBtn, &recordBtn, &cycleBtn,
              &replaceBtn, &punchBtn, &lowLatencyBtn, &countInBtn, &clickBtn, &tunerBtn,
-             &masterVolumeSlider, &listEditorsBtn, &agentPillBtn, &snapshotBtn, &moreControlsBtn })
+             &masterVolumeSlider, &listEditorsBtn, &komitesPillBtn, &agentPillBtn, &snapshotBtn, &moreControlsBtn })
         btn->setExplicitFocusOrder(focusOrder++);
 
     for (auto* c : std::initializer_list<juce::Component*> {
@@ -8434,6 +8835,7 @@ juce::Button* MainComponent::controlBarButtonFor(const juce::String& id)
     if (id == "metronome") return &clickBtn;
     if (id == "tuner") return &tunerBtn;
     if (id == "listEditors") return &listEditorsBtn;
+    if (id == "komitesLive") return &komitesPillBtn;
     if (id == "agentPresence") return &agentPillBtn;
     if (id == "snapshots") return &snapshotBtn;
     return nullptr;
@@ -8617,7 +9019,7 @@ void MainComponent::applyControlBarSegments()
         { "metronome", &clickBtn }, { "tuner", &tunerBtn },
         { "masterVolume", &masterVolumeSlider },
         { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn },
-        { "agentPresence", &agentPillBtn }, { "snapshots", &snapshotBtn }
+        { "komitesLive", &komitesPillBtn }, { "agentPresence", &agentPillBtn }, { "snapshots", &snapshotBtn }
     };
 
     auto componentFor = [&items](const juce::String& id) -> juce::Component* {
@@ -9290,7 +9692,8 @@ void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area
     g.fillRect(bar.getX(), bar.getBottom() - px(norma::core::border::width),
                bar.getWidth(), px(norma::core::border::width));
 
-    if (activeBottomTab == BottomTab::sessionPlayer && dockedPlayerView == nullptr) {
+    if (activeBottomTab == BottomTab::sessionPlayer && dockedPlayerView == nullptr
+        && dockedKomitesPlayerView == nullptr) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
         g.drawText("Double-click a Komites region in Arrange to edit its pattern here.",
@@ -9527,6 +9930,10 @@ void MainComponent::timerCallback(){
 
     // Autosave and the dirty title marker run once per second; the meters run at 30 Hz.
     const auto nowMs = juce::Time::currentTimeMillis();
+    if (nowMs - lastKomitesPillTickMs >= 250) {
+        lastKomitesPillTickMs = nowMs;
+        updateKomitesPill();
+    }
     if (nowMs - lastSafetyTickMs >= 1000) {
         lastSafetyTickMs = nowMs;
         session.getSessionSafety().requestAutosave(nowMs);
@@ -9659,6 +10066,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
     inlineEqOverlayView.reset();
     settingsPreview.reset();
     screenshotOverlay.reset();
+    komitesScreenshotService.reset();
     screenshotOverlaySize = { 0, 0 };
     debugFocusRing = false;
     debugTooltip = false;
@@ -10483,6 +10891,196 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 }
             }
         }
+    } else if (mode == "komites" || mode == "komites-details") {
+        // Screenshot demo: three ordinary tracks with short regions, two players, the bass
+        // player's dock tab open and the pill reporting a ready engine.
+        auto& edit = session.getEdit();
+        auto& pc = session.getProjectController();
+        auto* service = session.getKomitesService();
+        auto* controller = session.getKomitesController();
+
+        if (service != nullptr) {
+            komites::KomitesEngineService::Status status;
+            status.state = komites::KomitesEngineService::State::ready;
+            status.p95FrameMs = 29.0f;
+            service->setStatusOverrideForScreenshot(status);
+        }
+
+        const auto starterTracks = te::getAudioTracks(edit);
+
+        for (auto* track : starterTracks)
+            if (track != nullptr)
+                pc.deleteTrack(*track);
+
+        const auto audioDir = makeScreenshotTempDir("komites-audio");
+        const char* names[] { "Drums", "Keys", "Vocal" };
+        const float freqs[] { 82.0f, 293.0f, 440.0f };
+
+        for (int i = 0; i < 3; ++i) {
+            if (auto* track = pc.addAudioTrack(names[i])) {
+                const auto wav = audioDir.getChildFile(juce::String(names[i]) + " "
+                                                       + audioDir.getParentDirectory().getFileName()
+                                                       + ".wav");
+                if (writeScreenshotSineWav(wav, freqs[i], 3.0))
+                    if (auto* clip = pc.importAudioFile(*track, wav, 0.0))
+                        clip->setName(names[i]);
+            }
+        }
+
+        te::AudioTrack* bass = controller != nullptr ? controller->createPlayer("bass_slap") : nullptr;
+
+        if (controller != nullptr)
+            if (auto* preset = komites::KomitesPresets::firstForRole("other"))
+                controller->createPlayer(preset->id);
+
+        if (bass != nullptr) {
+            pc.setTrackMonitoring(*bass, true);
+
+            if (service != nullptr)
+                service->setLiveStateOverrideForScreenshot(
+                    bass->itemID.toString(),
+                    komites::KomitesEngineService::PlayerLiveState::live);
+
+            selectTrack(te::getAudioTracks(edit).indexOf(bass));
+            openKomitesPlayerEditorImpl(*bass);
+
+            if (dockedKomitesPlayerView != nullptr) {
+                dockedKomitesPlayerView->setDetailsOpenForTesting(mode == "komites-details");
+                dockedKomitesPlayerView->refreshForTesting();
+            }
+        }
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        lastKomitesPillText.clear();
+        lastKomitesPillTone = -1;
+        updateKomitesPill();
+    } else if (mode == "komites-states") {
+        // Screenshot demo: one player per header state, plus the late-frame pill.
+        auto& edit = session.getEdit();
+        auto& pc = session.getProjectController();
+        auto* service = session.getKomitesService();
+        auto* controller = session.getKomitesController();
+
+        if (service != nullptr) {
+            komites::KomitesEngineService::Status status;
+            status.state = komites::KomitesEngineService::State::ready;
+            status.p95FrameMs = 29.0f;
+            status.lateFrames = 3;
+            service->setStatusOverrideForScreenshot(status);
+        }
+
+        const auto starterTracks = te::getAudioTracks(edit);
+
+        for (auto* track : starterTracks)
+            if (track != nullptr)
+                pc.deleteTrack(*track);
+
+        auto* waiting = controller != nullptr ? controller->createPlayer("bass_slap") : nullptr;
+        auto* falling = controller != nullptr ? controller->createPlayer("keys_rhodes") : nullptr;
+        auto* capturing = controller != nullptr ? controller->createPlayer("drums_funk") : nullptr;
+        auto* playsTakes = controller != nullptr ? controller->createPlayer("gtr_funk") : nullptr;
+
+        if (service != nullptr) {
+            if (waiting != nullptr)
+                service->setLiveStateOverrideForScreenshot(
+                    waiting->itemID.toString(),
+                    komites::KomitesEngineService::PlayerLiveState::waiting);
+            if (falling != nullptr)
+                service->setLiveStateOverrideForScreenshot(
+                    falling->itemID.toString(),
+                    komites::KomitesEngineService::PlayerLiveState::live);
+            if (capturing != nullptr)
+                service->setLiveStateOverrideForScreenshot(
+                    capturing->itemID.toString(),
+                    komites::KomitesEngineService::PlayerLiveState::live);
+            if (playsTakes != nullptr)
+                service->setLiveStateOverrideForScreenshot(
+                    playsTakes->itemID.toString(),
+                    komites::KomitesEngineService::PlayerLiveState::off);
+        }
+
+        if (capturing != nullptr)
+            pc.setTrackArmed(*capturing, true);
+
+        if (playsTakes != nullptr) {
+            const auto takesDir = makeScreenshotTempDir("komites-takes");
+            const auto w1 = takesDir.getChildFile("Kept 1 " + takesDir.getParentDirectory().getFileName() + ".wav");
+            const auto w2 = takesDir.getChildFile("Kept 2 " + takesDir.getParentDirectory().getFileName() + ".wav");
+
+            if (writeScreenshotSineWav(w1, 196.0f, 4.0) && writeScreenshotSineWav(w2, 247.0f, 4.0)) {
+                const auto folder = pc.addTakeToRegionFolder(*playsTakes, {},
+                                                            { "Take 1", w1, {}, 0, 0.0, 8.0 },
+                                                            ProjectController::TakeFolderKind::audio);
+                pc.addTakeToRegionFolder(*playsTakes, folder,
+                                         { "Take 2", w2, {}, 0, 0.0, 8.0 },
+                                         ProjectController::TakeFolderKind::audio);
+            }
+        }
+
+        if (waiting != nullptr)
+            selectTrack(te::getAudioTracks(edit).indexOf(waiting));
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        lastKomitesLateFrames = 0;
+        lastKomitesLateSampleMs = juce::Time::currentTimeMillis();
+        lastKomitesPillText.clear();
+        lastKomitesPillTone = -1;
+        updateKomitesPill();
+    } else if (mode == "komites-settings") {
+        // Screenshot demo: the settings page with three paths set to existing temp folders.
+        const auto settingsDir = makeScreenshotTempDir("komites-settings");
+        const auto settingsFile = settingsDir.getChildFile("KomitesLive.xml");
+        komitesScreenshotService = std::make_unique<komites::KomitesEngineService>(
+            session.getEngine(), settingsFile);
+
+        auto settings = komitesScreenshotService->getSettings();
+        settings.portDir = settingsDir.getChildFile("MagentaRealtime");
+        settings.modelDir = settingsDir.getChildFile("Model");
+        settings.musicCocaDir = settingsDir.getChildFile("MusicCoCa");
+        settings.pythonExe = {};
+        settings.serverScript = {};
+        settings.cacheDir = {};
+
+        for (const auto& folder : { settings.portDir, settings.modelDir, settings.musicCocaDir })
+            folder.createDirectory();
+
+        komitesScreenshotService->setSettings(settings);
+
+        auto panel = std::make_unique<komites::KomitesSettingsPanel>(*komitesScreenshotService, laf);
+        screenshotOverlaySize = { panel->getWidth(), panel->getHeight() };
+        screenshotOverlay = std::move(panel);
+        addAndMakeVisible(*screenshotOverlay);
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+    } else if (mode == "komites-pill") {
+        // Screenshot demo: just the control bar with the pill starting at 40%.
+        if (auto* service = session.getKomitesService()) {
+            komites::KomitesEngineService::Status status;
+            status.state = komites::KomitesEngineService::State::starting;
+            status.progress = 0.4f;
+            service->setStatusOverrideForScreenshot(status);
+        }
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        lastKomitesPillText.clear();
+        lastKomitesPillTone = -1;
+        updateKomitesPill();
     } else if (mode == "synth-editor") {
         showLibrary = false;
         showInspector = true;

@@ -73,6 +73,9 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         // View, right. Logic: List Editors, Note Pad, Project Files. Kantus adds
         // the loopback agent presence pill.
         { "listEditors", "List Editors", G::viewRight, ctrl, 1, true, false },
+        // MainComponent adds the Komites pill to every project's bar (see setup), so the
+        // headless default set stays the Logic defaults the control-bar checks pin down.
+        { "komitesLive", "Komites Live", G::viewRight, unscaled(s48 * 3.5f), 2, false, true },
         { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 3.0f), 2, true, true },
         { "snapshots", "Mix Snapshots", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
     };

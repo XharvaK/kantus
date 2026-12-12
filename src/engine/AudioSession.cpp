@@ -3362,6 +3362,11 @@ void AudioSession::setMidiLearnEventSink(MidiLearnSink sink)
     midiLearnSink = std::move(sink);
 }
 
+void AudioSession::setKnobOverride(KnobOverride overrideFn)
+{
+    knobOverride = std::move(overrideFn);
+}
+
 std::size_t AudioSession::getMidiLearnQueuePendingForTest() const noexcept
 {
     const auto tail = midiLearnTail.load(std::memory_order_acquire);

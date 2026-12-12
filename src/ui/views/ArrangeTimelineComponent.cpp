@@ -262,6 +262,8 @@ std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawC
     if (const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track)) {
         if (ProjectController::isAuxBusTrack(*audioTrack))
             return daw.track_bus;
+        if (komites::KomitesController::isPlayerTrack(*audioTrack))
+            return daw.track_player;
         if (trackHasPlayerRegion(*audioTrack))
             return daw.track_player;
         if (ProjectController::isMidiTrack(*audioTrack))
@@ -288,6 +290,8 @@ juce::String trackTypeBadge(const te::Track& track)
     if (const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track)) {
         if (ProjectController::isAuxBusTrack(*audioTrack))
             return "Aux";
+        if (komites::KomitesController::isPlayerTrack(*audioTrack))
+            return "Komites";
         if (trackHasPlayerRegion(*audioTrack))
             return "Player";
         if (ProjectController::isMidiTrack(*audioTrack))
@@ -314,6 +318,8 @@ juce::String trackTypeBadgeTooltip(const te::Track& track)
         return "MIDI summing stack: a conductor carries the MIDI for its child instruments.";
     if (badge == "Aux")
         return "Aux channel strip: receives audio from a bus.";
+    if (badge == "Komites")
+        return "Komites player: its sound comes live from the engine, and what it plays becomes takes.";
     if (badge == "MIDI")
         return "MIDI track.";
     if (badge == "Chords")
@@ -1802,6 +1808,7 @@ void ArrangeTimelineComponent::refreshFromEdit()
     if (hasMarqueeRange && getMarqueeTracks().empty())
         clearMarqueeRange();
 
+    refreshKomitesFacts(true);
     rebuildRows();
     rebuildHeaderWidgets();
     rebuildTrackMeterBindings();
@@ -3568,6 +3575,9 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
         const int yLocal = row.yTop - scrollY;
         const int indent = row.depth * gap8;
         auto rowRect = juce::Rectangle<int>(indent, yLocal, std::max(0, hostW - indent), row.height);
+        auto* rowAudioTrack = te::findAudioTrackForID(*edit, row.trackId);
+        const bool rowIsKomitesPlayer = rowAudioTrack != nullptr
+                                        && komites::KomitesController::isPlayerTrack(*rowAudioTrack);
 
         // Row 1: name line, with R I M S right-aligned. Row 2: the volume fader with its
         // built-in meter. A row shorter than the two-row height keeps only row 1.
@@ -3623,7 +3633,12 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
                 faderLine.removeFromRight(gap4);
                 w->flattenBtn.setBounds(faderLine.removeFromRight(px(kFlattenBtnW)));
             }
-            w->volumeSlider.setBounds(faderLine);
+            // A Komites player's second line carries its roles and style, so the fader
+            // gives that line up; every other audio track keeps it.
+            if (rowIsKomitesPlayer)
+                w->volumeSlider.setBounds({});
+            else
+                w->volumeSlider.setBounds(faderLine);
         } else {
             w->volumeSlider.setBounds({});
         }
@@ -5485,7 +5500,9 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
             const std::uint32_t laneAccent = (folderOpt.has_value() && folderOpt->kind == ProjectController::TakeFolderKind::midi)
                                                  ? d.track_midi
-                                                 : d.track_audio;
+                                                 : (komites::KomitesController::isPlayerTrack(*audioTrack)
+                                                        ? d.track_player
+                                                        : d.track_audio);
             g.setColour(NormaLookAndFeel::colour(isActiveInComp ? laneAccent : t.line_edge));
             g.fillRect(indent, yLocal, gap2, row.height);
 
@@ -5543,6 +5560,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         // The automation pills sit on the fader row when there is one; on a one-row header
         // they share the name line.
         const bool twoRows = row.height >= px(kTrackHeaderRowsH);
+        auto* audioTrackForRow = dynamic_cast<te::AudioTrack*>(track);
+        const bool playerTrack = audioTrackForRow != nullptr
+                                 && komites::KomitesController::isPlayerTrack(*audioTrackForRow);
+        auto* komitesHeader = playerTrack ? findKomitesFacts(*track) : nullptr;
         if (!twoRows && automationVisible && row.kind != RowKind::folderStack)
             topLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
 
@@ -5581,6 +5602,27 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         }
 
         // Clean track naming without redundant "1 � Audio 1" double-numbers.
+        // The state word sits before the type badge and the R I M S buttons; on a narrow
+        // header it moves to the meta row instead of crowding the name.
+        juce::Rectangle<int> komitesBadgeArea;
+        bool komitesBadgeOnMetaRow = false;
+        juce::String komitesBadgeLabel;
+        const auto komitesBadgeFont = laf.makeFont(norma::core::text::meta, true);
+
+        if (komitesHeader != nullptr) {
+            komitesBadgeLabel = headerHost.getWidth() >= px(kSpace48 * 4.5f)
+                                    ? komitesHeader->badge.full()
+                                    : komitesHeader->badge.glyph;
+            const int badgeW = static_cast<int>(std::ceil(
+                                   text_fit::widthOf(komitesBadgeFont, komitesBadgeLabel))) + gap4;
+            if (topLine.getWidth() >= badgeW + px(kSpace24)) {
+                topLine.removeFromRight(gap2);
+                komitesBadgeArea = topLine.removeFromRight(badgeW);
+            } else if (twoRows) {
+                komitesBadgeOnMetaRow = true;
+            }
+        }
+
         g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::strong));
 
@@ -5589,6 +5631,62 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         else
             text_fit::drawSingleLine(g, track->getName(), topLine.withTrimmedRight(gap4),
                                      juce::Justification::centredLeft, true);
+
+        if (komitesHeader != nullptr && twoRows) {
+            inner.removeFromTop(gap2);
+            auto metaLine = inner.removeFromTop(ctrlSm);
+
+            if (automationVisible)
+                metaLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
+
+            const bool rowHasTakes = controller != nullptr && audioTrackForRow != nullptr
+                                     && controller->hasTakeFolders(*audioTrackForRow);
+            if (rowHasTakes)
+                metaLine.removeFromRight(gap4 + ctrlSm + gap4 + px(kFlattenBtnW));
+
+            if (komitesBadgeOnMetaRow) {
+                const int badgeW = static_cast<int>(std::ceil(
+                                       text_fit::widthOf(komitesBadgeFont, komitesBadgeLabel))) + gap4;
+                komitesBadgeArea = metaLine.removeFromRight(juce::jmin(badgeW, metaLine.getWidth()));
+                metaLine.removeFromRight(gap4);
+            }
+
+            const auto glyphs = komitesHeader->roleGlyphs;
+            const int roleBox = px(kControlSm * 0.75f);
+            const auto glyphFont = laf.makeFont(norma::core::text::meta);
+            bool drewGlyph = false;
+
+            for (int i = 0; i < glyphs.size(); ++i) {
+                if (metaLine.getWidth() < roleBox)
+                    break;
+
+                if (drewGlyph)
+                    metaLine.removeFromLeft(gap2);
+
+                drewGlyph = true;
+                auto box = metaLine.removeFromLeft(roleBox).withSizeKeepingCentre(roleBox, roleBox);
+                g.setColour(NormaLookAndFeel::colour(t.line_edge));
+                g.drawRoundedRectangle(box.toFloat(), kRadiusSm, kBorderW);
+                g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+                g.setFont(glyphFont);
+                g.drawFittedText(glyphs[i], box, juce::Justification::centred, 1);
+            }
+
+            if (drewGlyph)
+                metaLine.removeFromLeft(px(kSpace6));
+
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            text_fit::drawSingleLine(g, komitesHeader->styleLine, metaLine,
+                                     juce::Justification::centredLeft, true);
+        }
+
+        if (komitesHeader != nullptr && !komitesBadgeArea.isEmpty()) {
+            g.setColour(komitesToneColour(komitesHeader->badge.tone));
+            g.setFont(komitesBadgeFont);
+            g.drawFittedText(komitesBadgeLabel, komitesBadgeArea, juce::Justification::centredRight, 1);
+            komitesHeader->badgeBounds = komitesBadgeArea;
+        }
 
         if (row.kind == RowKind::audioTrack) {
             // The level now rides inside the volume fader, so a stopped transport shows
@@ -5797,6 +5895,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
                 paintTakeFolderComposite(g, *audioTrack, laneRect);
 
             paintLiveRecordingClip(g, *audioTrack, laneRect);
+            paintKomitesCapturingPass(g, *audioTrack, laneRect);
 
             if (automationVisible)
                 paintAutomationOverlay(g, *audioTrack, laneRect);
@@ -6811,8 +6910,11 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
         if (folderRect.getRight() < timelineBounds.getX() || folderRect.getX() > timelineBounds.getRight())
             continue;
 
+        // A Komites player's folders wear the player amber; every other track keeps its accent.
+        const auto audioAccent = komites::KomitesController::isPlayerTrack(track) ? d.track_player
+                                                                                  : d.track_audio;
         const auto col = NormaLookAndFeel::colour(
-            folder.kind == ProjectController::TakeFolderKind::midi ? d.track_midi : d.track_audio);
+            folder.kind == ProjectController::TakeFolderKind::midi ? d.track_midi : audioAccent);
         const auto folderF = folderRect.toFloat();
 
         g.setColour(col.withAlpha(kAlphaClipFill));
@@ -7259,6 +7361,271 @@ void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
     text_fit::drawSingleLine(g, "REC" + middotSep() + track.getName(),
                              headerF.toNearestInt().reduced(px(kSpace6), 0),
                              juce::Justification::centredLeft, true);
+}
+
+//==============================================================================
+void ArrangeTimelineComponent::setKomitesController(komites::KomitesController* newController)
+{
+    komitesController = newController;
+    komitesFacts.clear();
+    refreshKomitesFacts(true);
+    headerHost.repaint();
+    repaint();
+}
+
+komites::KomitesEngineService* ArrangeTimelineComponent::findKomitesService() const
+{
+    return edit != nullptr ? komites::KomitesEngineService::forEngine(edit->engine) : nullptr;
+}
+
+ArrangeTimelineComponent::KomitesHeaderFacts* ArrangeTimelineComponent::findKomitesFacts(
+    const te::Track& track)
+{
+    const auto it = komitesFacts.find(track.itemID.getRawID());
+    return it != komitesFacts.end() ? &it->second : nullptr;
+}
+
+const ArrangeTimelineComponent::KomitesHeaderFacts* ArrangeTimelineComponent::findKomitesFacts(
+    const te::Track& track) const
+{
+    const auto it = komitesFacts.find(track.itemID.getRawID());
+    return it != komitesFacts.end() ? &it->second : nullptr;
+}
+
+juce::Colour ArrangeTimelineComponent::komitesToneColour(komites::ui::Tone tone) const
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    switch (tone) {
+        case komites::ui::Tone::live:      return NormaLookAndFeel::colour(t.status_done);
+        case komites::ui::Tone::waiting:   return NormaLookAndFeel::colour(t.status_working);
+        case komites::ui::Tone::warning:   return NormaLookAndFeel::colour(t.status_blocked);
+        case komites::ui::Tone::failed:    return NormaLookAndFeel::colour(t.status_failed);
+        case komites::ui::Tone::recording: return NormaLookAndFeel::colour(d.record);
+        case komites::ui::Tone::neutral:   break;
+    }
+
+    return NormaLookAndFeel::colour(t.text_secondary);
+}
+
+bool ArrangeTimelineComponent::refreshKomitesFacts(bool force)
+{
+    if (edit == nullptr) {
+        komitesFacts.clear();
+        return false;
+    }
+
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    bool badgeChanged = false;
+    std::unordered_set<std::uint64_t> present;
+    auto* service = findKomitesService();
+
+    for (auto* audioTrack : te::getAudioTracks(*edit)) {
+        if (audioTrack == nullptr || ! komites::KomitesController::isPlayerTrack(*audioTrack))
+            continue;
+
+        const auto key = audioTrack->itemID.getRawID();
+        present.insert(key);
+
+        auto& cached = komitesFacts[key];
+
+        // The header word changes at human speed; four reads a second keep paint cheap.
+        if (! force && cached.lastRefreshSeconds > 0.0 && now - cached.lastRefreshSeconds < 0.25)
+            continue;
+
+        cached.lastRefreshSeconds = now;
+
+        komites::ui::TrackFacts facts;
+
+        if (service != nullptr) {
+            const auto trackId = audioTrack->itemID.toString();
+            facts.live = service->getLiveState(trackId);
+
+            // The service makes a core on first ask; players are the only tracks it should
+            // ever make one for.
+            if (auto core = service->coreForTrack(trackId)) {
+                const auto late = core->getCounters().lateFrames.load(std::memory_order_relaxed);
+
+                if (late > cached.lastLateFrames) {
+                    cached.lastLateFrames = late;
+                    cached.lastLateFrameSeconds = now;
+                }
+
+                facts.fallingBehind = now - cached.lastLateFrameSeconds <= 3.0;
+            }
+        }
+
+        if (controller != nullptr) {
+            int takeCount = 0;
+            bool comped = false;
+
+            for (const auto& folder : controller->getTakeFolders(*audioTrack)) {
+                takeCount += static_cast<int>(folder.takes.size());
+
+                std::vector<int> compTakes;
+
+                for (const auto& segment : folder.compSegments)
+                    if (std::find(compTakes.begin(), compTakes.end(), segment.takeIndex) == compTakes.end())
+                        compTakes.push_back(segment.takeIndex);
+
+                if (compTakes.size() > 1)
+                    comped = true;
+            }
+
+            facts.takeCount = takeCount;
+            facts.comped = comped;
+        }
+
+        cached.hasCapturingPass = false;
+
+        if (komitesController != nullptr) {
+            if (auto pass = komitesController->getCapturingPass(*audioTrack)) {
+                facts.capturing = true;
+                facts.capturingTake = pass->takeNumber;
+                cached.hasCapturingPass = true;
+                cached.capturingStartSeconds = pass->startSeconds;
+            }
+        }
+
+        const auto state = komites::KomitesController::PlayerState::fromValueTree(
+            audioTrack->state.getChildWithName(komites::KomitesController::kStateNode));
+        facts.listensToNothing = state.listensTo.size() == 1
+                                 && state.listensTo[0] == komites::ui::kListenNothing;
+
+        cached.roleGlyphs = komites::ui::roleGlyphs(state.role);
+
+        auto styleLine = komites::ui::styleLine(state);
+        const auto komitesPrefix = juce::String("Komites") + middotSep();
+        if (styleLine.startsWith(komitesPrefix))
+            styleLine = styleLine.substring(komitesPrefix.length());
+        cached.styleLine = styleLine;
+
+        const auto badge = komites::ui::trackStateFor(facts);
+
+        if (badge.glyph != cached.badge.glyph || badge.text != cached.badge.text
+            || badge.tone != cached.badge.tone)
+            badgeChanged = true;
+
+        cached.facts = facts;
+        cached.badge = badge;
+    }
+
+    for (auto it = komitesFacts.begin(); it != komitesFacts.end();) {
+        if (present.count(it->first) == 0)
+            it = komitesFacts.erase(it);
+        else
+            ++it;
+    }
+
+    return badgeChanged;
+}
+
+void ArrangeTimelineComponent::paintKomitesCapturingPass(juce::Graphics& g,
+                                                         te::AudioTrack& track,
+                                                         juce::Rectangle<int> laneRect)
+{
+    auto* facts = findKomitesFacts(track);
+    if (edit == nullptr || facts == nullptr || ! facts->hasCapturingPass)
+        return;
+
+    const double startBeat = edit->tempoSequence
+                                 .toBeats(te::TimePosition::fromSeconds(facts->capturingStartSeconds))
+                                 .inBeats();
+    const double nowBeat = edit->tempoSequence
+                               .toBeats(edit->getTransport().getPosition())
+                               .inBeats();
+    const float x1 = beatToX(std::min(startBeat, nowBeat));
+    const float x2 = std::max(x1 + kSpace12, beatToX(nowBeat));
+
+    if (x2 < static_cast<float>(timelineBounds.getX())
+        || x1 > static_cast<float>(timelineBounds.getRight()))
+        return;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const auto fillCol = NormaLookAndFeel::colour(d.track_player);
+    const auto rect = juce::Rectangle<float>(x1,
+                                             static_cast<float>(laneRect.getY()) + kSpace4,
+                                             x2 - x1,
+                                             std::max(kSpace24, static_cast<float>(laneRect.getHeight()) - kSpace8));
+
+    juce::ColourGradient fill(fillCol.withAlpha(kAlphaClipFillTop), rect.getX(), rect.getY(),
+                              fillCol.withAlpha(kAlphaClipFillBottom), rect.getX(), rect.getBottom(),
+                              false);
+    g.setGradientFill(fill);
+    g.fillRoundedRectangle(rect, kRadiusSm);
+    g.setColour(NormaLookAndFeel::colour(d.record));
+    g.drawRoundedRectangle(rect.reduced(kBorderW * 0.5f), kRadiusSm, kFocusW);
+
+    const int take = facts->facts.capturingTake > 0 ? facts->facts.capturingTake
+                                                    : facts->facts.takeCount + 1;
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::meta));
+    text_fit::drawSingleLine(g, "Take " + juce::String(take),
+                             rect.toNearestInt().reduced(px(kSpace6), 0),
+                             juce::Justification::centredLeft, true);
+}
+
+std::uint32_t ArrangeTimelineComponent::getTrackAccentColorForTest(const te::Track& track) const
+{
+    return trackAccentColor(track, laf.daw());
+}
+
+juce::StringArray ArrangeTimelineComponent::getTrackRoleGlyphsForTest(const te::Track& track)
+{
+    refreshKomitesFacts(true);
+
+    if (const auto* facts = findKomitesFacts(track))
+        return facts->roleGlyphs;
+
+    const auto state = komites::KomitesController::PlayerState::fromValueTree(
+        track.state.getChildWithName(komites::KomitesController::kStateNode));
+    return komites::ui::roleGlyphs(state.role);
+}
+
+juce::String ArrangeTimelineComponent::getTrackStyleLineForTest(const te::Track& track)
+{
+    refreshKomitesFacts(true);
+
+    if (const auto* facts = findKomitesFacts(track))
+        return facts->styleLine;
+
+    const auto state = komites::KomitesController::PlayerState::fromValueTree(
+        track.state.getChildWithName(komites::KomitesController::kStateNode));
+    auto line = komites::ui::styleLine(state);
+    const auto prefix = juce::String("Komites") + middotSep();
+
+    if (line.startsWith(prefix))
+        line = line.substring(prefix.length());
+
+    return line;
+}
+
+komites::ui::Badge ArrangeTimelineComponent::getTrackStateBadgeForTest(const te::Track& track)
+{
+    refreshKomitesFacts(true);
+
+    if (auto* facts = findKomitesFacts(track))
+        return facts->badge;
+
+    return komites::ui::trackStateFor({});
+}
+
+bool ArrangeTimelineComponent::wouldDrawCapturingPassForTest(const te::Track& track)
+{
+    refreshKomitesFacts(true);
+
+    if (auto* facts = findKomitesFacts(track))
+        return facts->hasCapturingPass;
+
+    return false;
+}
+
+void ArrangeTimelineComponent::refreshKomitesFactsForTest()
+{
+    refreshKomitesFacts(true);
+    headerHost.repaint();
 }
 
 void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
@@ -7871,6 +8238,17 @@ juce::String ArrangeTimelineComponent::headerTooltipAt(juce::Point<int> pos)
     const int scrollY = px(static_cast<float>(verticalScrollPx));
     const auto rowRect = juce::Rectangle<int>(0, row->yTop - scrollY, headerHost.getWidth(), row->height);
 
+    // A Komites player's state word carries its own tooltip.
+    if (auto* track = te::findTrackForID(*edit, row->trackId)) {
+        if (komites::KomitesController::isPlayerTrack(*track)) {
+            if (auto* facts = findKomitesFacts(*track)) {
+                if (!facts->badgeBounds.isEmpty() && facts->badgeBounds.contains(pos)
+                    && facts->badge.tooltip.isNotEmpty())
+                    return facts->badge.tooltip;
+            }
+        }
+    }
+
     if (row->kind == RowKind::audioTrack && automationVisible) {
         auto* track = te::findTrackForID(*edit, row->trackId);
         if (track == nullptr)
@@ -8360,8 +8738,15 @@ void ArrangeTimelineComponent::handleHeaderMouseDoubleClick(const juce::MouseEve
         return;
 
     const auto titleRect = getTrackTitleRect(*row);
-    if (titleRect.contains(event.getPosition()))
+    if (titleRect.contains(event.getPosition())) {
         beginInlineRename(*tr, titleRect);
+        return;
+    }
+
+    if (auto* audio = dynamic_cast<te::AudioTrack*>(tr);
+        audio != nullptr && komites::KomitesController::isPlayerTrack(*audio)
+        && onKomitesPlayerHeaderDoubleClicked)
+        onKomitesPlayerHeaderDoubleClicked(*audio);
 }
 
 //==============================================================================
@@ -10410,6 +10795,10 @@ void ArrangeTimelineComponent::timerCallback()
     // Sync header controls only during playback/recording or at low cadence when idle (mutates only on diff)
     if (playingNow || recordingNow || (++idleSyncCounter % 8u) == 0u)
         syncHeaderControlStates(false);
+
+    // A Komites player's state word is read at about 4 Hz; only a changed word repaints.
+    if (refreshKomitesFacts(false))
+        needsHeaderRepaint = true;
 
     if (needsHeaderRepaint)
         headerHost.repaint();

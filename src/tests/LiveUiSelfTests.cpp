@@ -1,9 +1,20 @@
 #include "tests/LiveUiSelfTests.h"
 
+#include "engine/AudioSession.h"
+#include "engine/KomitesController.h"
+#include "engine/KomitesEngineService.h"
 #include "engine/KomitesPresets.h"
+#include "engine/ProjectController.h"
 #include "ui/KomitesUiModel.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/KomitesPlayerEditorView.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <tracktion_engine/tracktion_engine.h>
 
 #include <cmath>
+#include <memory>
 
 namespace kantus::tests {
 
@@ -61,9 +72,448 @@ kantus::komites::ui::ListenSource makeSource (const char* id, const char* name, 
     return source;
 }
 
+bool writeToneWav (const juce::File& file, double seconds)
+{
+    constexpr double sampleRate = 44100.0;
+
+    file.deleteFile();
+    auto output = file.createOutputStream();
+
+    if (output == nullptr || ! output->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream (std::move (output));
+    juce::WavAudioFormat wav;
+    const auto options = juce::AudioFormatWriterOptions()
+                             .withSampleRate (sampleRate)
+                             .withNumChannels (1)
+                             .withBitsPerSample (16);
+    auto writer = wav.createWriterFor (stream, options);
+
+    if (writer == nullptr)
+        return false;
+
+    const int numSamples = static_cast<int> (seconds * sampleRate);
+    juce::AudioBuffer<float> buffer (1, numSamples);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const double phase = 2.0 * juce::MathConstants<double>::pi * 440.0
+                             * static_cast<double> (i) / sampleRate;
+        buffer.setSample (0, i, static_cast<float> (0.5 * std::sin (phase)));
+    }
+
+    return writer->writeFromAudioSampleBuffer (buffer, 0, numSamples);
+}
+
+void runDockViewChecks (AudioSession& session,
+                        const std::function<void (const juce::String&, bool)>& check)
+{
+    using namespace kantus::komites;
+
+    auto* controller = session.getKomitesController();
+    auto* service = session.getKomitesService();
+    auto& project = session.getProjectController();
+    auto& edit = session.getEdit();
+    auto& undoManager = edit.getUndoManager();
+
+    check ("live-ui: dock setup has a controller and a service",
+           controller != nullptr && service != nullptr);
+
+    if (controller == nullptr || service == nullptr)
+        return;
+
+    NormaLookAndFeel laf;
+    juce::StringArray addedIds;
+
+    auto createPlayer = [&] () -> te::AudioTrack*
+    {
+        auto* player = controller->createPlayer ("bass_slap");
+
+        if (player != nullptr)
+            addedIds.add (player->itemID.toString());
+
+        return player;
+    };
+
+    // 1. Header.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock header player exists", false);
+        }
+        else
+        {
+            const auto playerId = player->itemID.toString();
+
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                ui::TrackFacts facts;
+                facts.live = KomitesEngineService::PlayerLiveState::off;
+                const auto expected = ui::trackStateFor (facts);
+
+                check ("live-ui: dock header shows the model state for a new player",
+                       view.getHeaderStateTextForTesting() == expected.full()
+                           && view.getHeaderStateTextForTesting().contains ("No takes yet"));
+
+                service->setLiveStateOverrideForScreenshot (playerId,
+                                                            KomitesEngineService::PlayerLiveState::live);
+                project.setTrackMonitoring (*player, true);
+                view.refreshForTesting();
+
+                ui::TrackFacts liveFacts;
+                liveFacts.live = KomitesEngineService::PlayerLiveState::live;
+                const auto liveBadge = ui::trackStateFor (liveFacts);
+
+                check ("live-ui: dock header shows the live state and glyph",
+                       view.getHeaderStateTextForTesting() == liveBadge.full()
+                           && view.getHeaderStateTextForTesting().contains ("Live"));
+
+                const auto status = service->getStatus();
+                const double blockMs = edit.engine.getDeviceManager().getBlockSizeMs();
+
+                check ("live-ui: dock headroom text is the model's line",
+                       view.getHeadroomTextForTesting()
+                           == ui::headroomLine (status.p95FrameMs, blockMs, 0.0, status.lateFrames));
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 2. Roles.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock role player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                view.pressRoleForTesting (ui::RoleToggle::drums);
+                auto state = controller->getState (*player);
+                check ("live-ui: dock drums joins the bass role",
+                       state.has_value() && state->role == "bass+drums");
+
+                const bool undone = undoManager.undo();
+                auto back = controller->getState (*player);
+                check ("live-ui: dock role change is one undo step",
+                       undone && back.has_value() && back->role == "bass");
+
+                view.refreshForTesting();
+                view.pressRoleForTesting (ui::RoleToggle::autoRole);
+                auto autoState = controller->getState (*player);
+                check ("live-ui: dock Auto clears the role",
+                       autoState.has_value() && autoState->role.isEmpty());
+
+                const bool autoUndone = undoManager.undo();
+                auto autoBack = controller->getState (*player);
+                check ("live-ui: dock Auto change is one undo step",
+                       autoUndone && autoBack.has_value() && autoBack->role == "bass");
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 3. Controls.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock control player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                const auto before = controller->getState (*player);
+                check ("live-ui: dock control player has a state", before.has_value());
+
+                view.setControlPercentForTesting (ui::Control::follow, 75.0f);
+                auto after = controller->getState (*player);
+                check ("live-ui: dock control percent applies fromPercent",
+                       after.has_value()
+                           && std::abs (after->follow - ui::fromPercent (ui::Control::follow, 75.0f))
+                                  < 1.0e-5f);
+
+                const bool undone = undoManager.undo();
+                auto back = controller->getState (*player);
+                check ("live-ui: dock control gesture is one undo step",
+                       undone && before.has_value() && back.has_value()
+                           && std::abs (back->follow - before->follow) < 1.0e-5f);
+
+                view.refreshForTesting();
+                view.setControlPercentForTesting (ui::Control::mirror, 0.0f);
+                auto mirrorState = controller->getState (*player);
+                check ("live-ui: dock mirror at 0% is -1",
+                       mirrorState.has_value() && std::abs (mirrorState->mirror + 1.0f) < 1.0e-5f);
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 4. Style text.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock style player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                view.setStyleTextForTesting ("motown bass guitar, round");
+                auto state = controller->getState (*player);
+                check ("live-ui: dock style text commits to the state",
+                       state.has_value() && state->styleText == "motown bass guitar, round");
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 5. Listens to.
+    {
+        auto* player = createPlayer();
+        auto* first = project.addAudioTrack ("Dock Listen One");
+        auto* second = project.addAudioTrack ("Dock Listen Two");
+        auto* bus = project.addAuxBusTrack ("Dock Listen Bus", project.allocateNextAuxBusNumber());
+
+        if (first != nullptr)
+            addedIds.add (first->itemID.toString());
+
+        if (second != nullptr)
+            addedIds.add (second->itemID.toString());
+
+        if (bus != nullptr)
+            addedIds.add (bus->itemID.toString());
+
+        if (player == nullptr || first == nullptr || second == nullptr || bus == nullptr)
+        {
+            check ("live-ui: dock listen tracks exist", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                juce::StringArray expectedNames;
+
+                for (auto* other : te::getAudioTracks (edit))
+                    if (other != nullptr && other->itemID != player->itemID
+                        && ! ProjectController::isAuxBusTrack (*other))
+                        expectedNames.add (other->getName());
+
+                const auto names = view.getListenRowNamesForTesting();
+                check ("live-ui: dock listen rows list ordinary tracks only",
+                       names == expectedNames && names.contains ("Dock Listen One")
+                           && names.contains ("Dock Listen Two")
+                           && ! names.contains ("Dock Listen Bus")
+                           && ! names.contains (player->getName()));
+
+                view.toggleListenForTesting (first->itemID.toString());
+                auto state = controller->getState (*player);
+
+                juce::StringArray otherIds;
+
+                for (auto* other : te::getAudioTracks (edit))
+                    if (other != nullptr && other->itemID != player->itemID
+                        && other->itemID != first->itemID
+                        && ! ProjectController::isAuxBusTrack (*other))
+                        otherIds.add (other->itemID.toString());
+
+                check ("live-ui: dock unticking the first track leaves exactly the other tracks",
+                       state.has_value() && state->listensTo == otherIds
+                           && state->listensTo.contains (second->itemID.toString())
+                           && ! state->listensTo.contains (first->itemID.toString()));
+
+                view.toggleListenForTesting (first->itemID.toString());
+                auto restored = controller->getState (*player);
+                check ("live-ui: dock ticking the first track back listens to everything else",
+                       restored.has_value() && restored->listensTo.isEmpty());
+            }
+        }
+    }
+
+    // 6. Details.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock details player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                check ("live-ui: dock details start closed", ! view.isDetailsOpenForTesting());
+                view.setDetailsOpenForTesting (true);
+                check ("live-ui: dock details open", view.isDetailsOpenForTesting());
+
+                view.setSize (1400, 340);
+                const auto wide = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
+                view.setSize (1000, 340);
+                const auto narrow = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
+
+                check ("live-ui: dock details paint at both widths",
+                       wide.isValid() && narrow.isValid()
+                           && wide.getWidth() == 1400 && narrow.getWidth() == 1000);
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 7. Takes.
+    {
+        auto* player = createPlayer();
+
+        const auto tempDir = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                 .getChildFile ("kantus-live-ui-dock-" + juce::Uuid().toString());
+        const bool madeDir = tempDir.createDirectory().wasOk();
+        const auto firstWav = tempDir.getChildFile ("Take 1.wav");
+        const auto secondWav = tempDir.getChildFile ("Take 2.wav");
+        const bool madeWavs = writeToneWav (firstWav, 0.25) && writeToneWav (secondWav, 0.25);
+
+        if (player == nullptr || ! madeDir || ! madeWavs)
+        {
+            check ("live-ui: dock take files exist", false);
+        }
+        else
+        {
+            ProjectController::TakeInfo first { "Take 1", firstWav, {}, 0, 0.0, 4.0 };
+            ProjectController::TakeInfo second { "Take 2", secondWav, {}, 0, 0.0, 4.0 };
+            const auto folderId = project.addTakeToRegionFolder (
+                *player, {}, first, ProjectController::TakeFolderKind::audio);
+            project.addTakeToRegionFolder (
+                *player, folderId, second, ProjectController::TakeFolderKind::audio);
+
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                check ("live-ui: dock take rows show newest first",
+                       view.getTakeRowTitlesForTesting()
+                           == juce::StringArray { "Take 2", "Take 1" });
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+
+        tempDir.deleteRecursively();
+    }
+
+    // 8. Keep last pass.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock keep-last player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                const auto takeCountBefore = view.getTakeRowTitlesForTesting().size();
+                juce::String error;
+                const bool kept = view.clickKeepLastForTesting (error);
+
+                check ("live-ui: dock keep last on an idle player fails with a reason",
+                       ! kept && error.isNotEmpty()
+                           && view.getTakeRowTitlesForTesting().size() == takeCountBefore);
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 9. Removed track.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock removed player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                project.deleteTrack (*player);
+                view.refreshForTesting();
+
+                const auto snapshot = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
+
+                check ("live-ui: dock removed player says so",
+                       view.getHeaderStateTextForTesting() == "This player was removed.");
+                check ("live-ui: dock removed player paints", snapshot.isValid());
+            }
+
+            controller->pumpCapture();
+        }
+    }
+
+    // Clean up every track this function added and leave the undo history usable.
+    for (const auto& id : addedIds)
+        if (auto* track = te::findTrackForID (edit, te::EditItemID::fromString (id)))
+            project.deleteTrack (*track);
+
+    controller->pumpCapture();
+
+    const auto tracksBefore = te::getAudioTracks (edit).size();
+    const bool undone = undoManager.undo();
+    const bool redone = undoManager.redo();
+
+    check ("live-ui: dock cleanup leaves the undo history usable",
+           undone && redone && te::getAudioTracks (edit).size() == tracksBefore);
+}
+
 } // namespace
 
-void runLiveUiSelfTests (AudioSession&, const std::function<void (const juce::String&, bool)>& check)
+void runLiveUiSelfTests (AudioSession& session, const std::function<void (const juce::String&, bool)>& check)
 {
     using namespace kantus::komites;
 
@@ -1066,6 +1516,11 @@ void runLiveUiSelfTests (AudioSession&, const std::function<void (const juce::St
                == juce::String ("Started in 31.2 s") + dot() + "28 ms a frame" + dot() + "2.9 GB"
                && ui::checkResultLine (false, 0.0, 0.0f, 0, "no GPU")
                == "Could not start: no GPU");
+
+    //==============================================================================================
+    // 23. The Komites player's dock view
+    //==============================================================================================
+    runDockViewChecks (session, check);
 }
 
 } // namespace kantus::tests

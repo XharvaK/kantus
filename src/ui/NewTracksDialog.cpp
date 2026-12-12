@@ -1,6 +1,7 @@
 #include "ui/NewTracksDialog.h"
 
 #include "ui/KantusIcons.h"
+#include "ui/KomitesUiModel.h"
 #include "ui/TextFit.h"
 
 #include <cmath>
@@ -24,6 +25,8 @@ constexpr int kCardHeight = static_cast<int>(norma::core::space::s48 * 2.0f);   
 constexpr int kKindCardCount = 4;
 constexpr int kMinTrackCount = 1;
 constexpr int kMaxTrackCount = 16;
+// Komites preset picker: a 28 px preset row, with a small-caps family header above the first.
+constexpr int kPresetRowHeight = static_cast<int>(norma::core::space::s24 + norma::core::space::s4);
 
 /** The three audio input patches the sheet offers. The request carries the id. */
 struct AudioPatchSpec {
@@ -222,6 +225,196 @@ private:
     std::uint32_t norma::kantus::DawColors::* colourToken;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KindCard)
+};
+
+//==============================================================================
+/** The Komites preset list: families as small-caps headers, then one 28 px row per preset.
+    Arrow keys move between presets and skip the headers; the whole list is one Tab stop. */
+class NewTracksDialog::PresetPicker final : public juce::Component {
+public:
+    explicit PresetPicker(NewTracksDialog& dialogRef) : dialog(dialogRef)
+    {
+        setWantsKeyboardFocus(true);
+
+        for (const auto& group : komites::ui::presetGroups()) {
+            familyHeaders.add(group.family);
+
+            Row header;
+            header.family = group.family;
+            header.familyHeader = true;
+            rows.add(header);
+
+            for (auto* preset : group.presets) {
+                Row row;
+                row.family = group.family;
+                row.preset = preset;
+                rows.add(row);
+            }
+        }
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = dialog.laf.theme();
+        g.fillAll(NormaLookAndFeel::colour(t.surface_sunken));
+
+        const int firstRow = scrollPixels / kPresetRowHeight;
+        const int lastRow = juce::jmin(rows.size() - 1,
+                                       (scrollPixels + getHeight()) / kPresetRowHeight);
+
+        for (int i = juce::jmax(0, firstRow); i <= lastRow; ++i) {
+            const auto& row = rows.getReference(i);
+            auto rect = juce::Rectangle<int>(0, i * kPresetRowHeight - scrollPixels,
+                                             getWidth(), kPresetRowHeight);
+
+            if (row.familyHeader) {
+                g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+                g.setFont(dialog.laf.makeFont(norma::core::text::meta));
+                text_fit::drawSingleLine(g, row.family.toUpperCase(),
+                                         rect.reduced(px(norma::core::space::s8), 0),
+                                         juce::Justification::centredLeft);
+                continue;
+            }
+
+            if (i == selectedRow) {
+                g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+                g.fillRect(rect);
+                g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+                g.fillRect(rect.getX(), rect.getY(), px(norma::core::border::width), rect.getHeight());
+            }
+
+            g.setColour(NormaLookAndFeel::colour(i == selectedRow ? t.text_primary : t.text_secondary));
+            g.setFont(dialog.laf.makeFont(norma::core::text::label));
+            text_fit::drawSingleLine(g, juce::String(row.preset->label),
+                                     rect.reduced(px(norma::core::space::s8), 0),
+                                     juce::Justification::centredLeft, true);
+        }
+
+        if (hasKeyboardFocus(true)) {
+            g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+            g.drawRect(getLocalBounds(), px(norma::core::focus::width));
+        }
+    }
+
+    void resized() override
+    {
+        scrollPixels = juce::jlimit(0, maxScroll(), scrollPixels);
+        ensureSelectionVisible();
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey) {
+            moveSelection(key == juce::KeyPress::upKey ? -1 : 1);
+            return true;
+        }
+
+        return false;
+    }
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        grabKeyboardFocus();
+        const int row = rowAtY(event.y);
+
+        if (juce::isPositiveAndBelow(row, rows.size()) && rows[row].preset != nullptr)
+            setSelectedRow(row, true);
+    }
+
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
+    {
+        const int step = juce::roundToInt(-wheel.deltaY * static_cast<float>(kPresetRowHeight * 2));
+        scrollBy(step);
+    }
+
+    int getRowForPreset(const juce::String& presetId) const
+    {
+        for (int i = 0; i < rows.size(); ++i)
+            if (rows[i].preset != nullptr && presetId == rows[i].preset->id)
+                return i;
+
+        return -1;
+    }
+
+    bool selectPreset(const juce::String& presetId)
+    {
+        const int row = getRowForPreset(presetId);
+
+        if (row < 0)
+            return false;
+
+        setSelectedRow(row, false);
+        return true;
+    }
+
+    juce::StringArray familyHeaders;
+
+private:
+    struct Row {
+        juce::String family;
+        const komites::KomitesPreset* preset = nullptr;
+        bool familyHeader = false;
+    };
+
+    int contentHeight() const noexcept { return rows.size() * kPresetRowHeight; }
+    int maxScroll() const noexcept { return juce::jmax(0, contentHeight() - getHeight()); }
+
+    int rowAtY(int y) const noexcept
+    {
+        const int row = (y + scrollPixels) / kPresetRowHeight;
+        return juce::isPositiveAndBelow(row, rows.size()) ? row : -1;
+    }
+
+    void scrollBy(int delta)
+    {
+        const int next = juce::jlimit(0, maxScroll(), scrollPixels + delta);
+
+        if (next != scrollPixels) {
+            scrollPixels = next;
+            repaint();
+        }
+    }
+
+    void ensureSelectionVisible()
+    {
+        if (selectedRow < 0 || getHeight() <= 0)
+            return;
+
+        const int top = selectedRow * kPresetRowHeight;
+
+        if (top < scrollPixels)
+            scrollBy(top - scrollPixels);
+        else if (top + kPresetRowHeight > scrollPixels + getHeight())
+            scrollBy(top + kPresetRowHeight - scrollPixels - getHeight());
+    }
+
+    void setSelectedRow(int row, bool notify)
+    {
+        selectedRow = row;
+        ensureSelectionVisible();
+        repaint();
+
+        if (notify && juce::isPositiveAndBelow(row, rows.size()))
+            if (const auto* preset = rows[row].preset)
+                dialog.selectKomitesPreset(preset->id, false);
+    }
+
+    void moveSelection(int delta)
+    {
+        int row = selectedRow < 0 ? (delta > 0 ? 0 : rows.size() - 1) : selectedRow;
+
+        for (row += delta; row >= 0 && row < rows.size(); row += delta) {
+            if (rows[row].preset != nullptr) {
+                setSelectedRow(row, true);
+                return;
+            }
+        }
+    }
+
+    juce::Array<Row> rows;
+    int selectedRow = -1;
+    int scrollPixels = 0;
+    NewTracksDialog& dialog;
 };
 
 //==============================================================================
@@ -472,6 +665,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     request.regionBars = 8;
     request.loopWithCycle = true;
     request.openSessionPlayerEditor = true;
+    request.openKomitesEditor = true;
     request.trackCount = kMinTrackCount;
     request.inputChannel = 1;
     request.stereoInput = false;
@@ -480,6 +674,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
 
     buildKindCards();
     buildSessionPlayerPage();
+    buildKomitesPage();
     buildInstrumentPage();
     buildAudioPage();
     buildBusPage();
@@ -505,6 +700,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     request.busEffect = idAt(options.busEffectIds, 0);
 
     syncSessionPlayerPage();
+    syncKomitesPage();
     syncInstrumentPage();
     syncAudioPage();
     syncBusPage();
@@ -545,24 +741,27 @@ void NewTracksDialog::buildKindCards()
         const char* subtitle;
         KantusIcon icon;
         std::uint32_t norma::kantus::DawColors::* dawToken;
+        NewTracksRequest::Kind kind;
     };
 
     const CardSpec specs[kKindCardCount] = {
-        { "Komites", "8 players or full band", KantusIcon::play,
-          &norma::kantus::DawColors::track_player },
+        { "Komites", "Plays live with you", KantusIcon::play,
+          &norma::kantus::DawColors::track_player, NewTracksRequest::Kind::komitesPlayer },
         { "Software Instrument", "Play a patch", KantusIcon::pianoRoll,
-          &norma::kantus::DawColors::track_midi },
+          &norma::kantus::DawColors::track_midi, NewTracksRequest::Kind::instrument },
         { "Audio", "Record an input", KantusIcon::record,
-          &norma::kantus::DawColors::track_audio },
+          &norma::kantus::DawColors::track_audio, NewTracksRequest::Kind::audio },
         { "Aux / Bus", "Send and return", KantusIcon::mixer,
-          &norma::kantus::DawColors::track_bus },
+          &norma::kantus::DawColors::track_bus, NewTracksRequest::Kind::bus },
     };
 
     for (int i = 0; i < kKindCardCount; ++i) {
         const auto& spec = specs[i];
         auto card = std::make_unique<KindCard>(laf, spec.title, spec.subtitle, spec.icon, spec.dawToken);
-        card->onClick = [this, i] { setKind(static_cast<NewTracksRequest::Kind>(i)); };
+        const auto kind = spec.kind;
+        card->onClick = [this, kind] { setKind(kind); };
         addAndMakeVisible(*card);
+        kindCardKinds[static_cast<std::size_t>(i)] = kind;
         kindCards[static_cast<std::size_t>(i)] = std::move(card);
     }
 }
@@ -663,6 +862,92 @@ void NewTracksDialog::buildSessionPlayerPage()
         request.openSessionPlayerEditor = openEditorToggle.getToggleState();
     };
     addAndMakeVisible(openEditorToggle);
+}
+
+juce::File NewTracksDialog::komitesPreviewDir()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+        .getChildFile("Kantus").getChildFile("komites").getChildFile("previews");
+}
+
+void NewTracksDialog::buildKomitesPage()
+{
+    komitesPicker = std::make_unique<PresetPicker>(*this);
+    addAndMakeVisible(*komitesPicker);
+
+    komitesAuditionLabel.setJustificationType(juce::Justification::centredLeft);
+    komitesAuditionLabel.setMinimumHorizontalScale(1.0f);
+    addAndMakeVisible(komitesAuditionLabel);
+
+    komitesPreviewBtn.setWantsKeyboardFocus(true);
+    komitesPreviewBtn.onClick = [this] {
+        const auto* preset = komites::KomitesPresets::find(request.komitesPresetId);
+        if (preset == nullptr)
+            return;
+
+        if (auto preview = komites::ui::previewFile(komitesPreviewDir(), *preset))
+            if (options.playPreviewFile)
+                options.playPreviewFile(*preview);
+    };
+    addAndMakeVisible(komitesPreviewBtn);
+
+    komitesOpenToggle.setWantsKeyboardFocus(true);
+    komitesOpenToggle.onClick = [this] {
+        request.openKomitesEditor = komitesOpenToggle.getToggleState();
+    };
+    addAndMakeVisible(komitesOpenToggle);
+
+    // Default: the first Bass preset.
+    juce::String defaultId;
+
+    for (const auto& group : komites::ui::presetGroups()) {
+        if (group.family == "Bass" && ! group.presets.isEmpty()) {
+            defaultId = group.presets.getFirst()->id;
+            break;
+        }
+    }
+
+    if (defaultId.isEmpty() && komites::KomitesPresets::count() > 0)
+        defaultId = komites::KomitesPresets::all()[0].id;
+
+    request.komitesPresetId = defaultId;
+    selectKomitesPreset(defaultId, true);
+}
+
+bool NewTracksDialog::selectKomitesPreset(const juce::String& presetId, bool updateList)
+{
+    if (komitesPicker == nullptr || komitesPicker->getRowForPreset(presetId) < 0)
+        return false;
+
+    request.komitesPresetId = presetId;
+
+    if (updateList)
+        komitesPicker->selectPreset(presetId);
+
+    syncKomitesPage();
+    updateCreateState();
+    return true;
+}
+
+void NewTracksDialog::syncKomitesPage()
+{
+    const auto* preset = komites::KomitesPresets::find(request.komitesPresetId);
+
+    if (preset == nullptr) {
+        komitesAuditionLabel.setText({}, juce::dontSendNotification);
+        komitesPreviewBtn.setEnabled(false);
+        komitesPreviewBtn.setTooltip("No preview yet");
+        komitesOpenToggle.setToggleState(request.openKomitesEditor, juce::dontSendNotification);
+        return;
+    }
+
+    komitesAuditionLabel.setText(komites::ui::auditionLine(*preset), juce::dontSendNotification);
+
+    const auto preview = komites::ui::previewFile(komitesPreviewDir(), *preset);
+    komitesPreviewBtn.setEnabled(preview.has_value());
+    komitesPreviewBtn.setTooltip(preview.has_value() ? "Play the preset's preview"
+                                                     : "No preview yet");
+    komitesOpenToggle.setToggleState(request.openKomitesEditor, juce::dontSendNotification);
 }
 
 void NewTracksDialog::buildInstrumentPage()
@@ -776,7 +1061,7 @@ void NewTracksDialog::setKind(NewTracksRequest::Kind kind)
     request.kind = kind;
 
     for (int i = 0; i < kKindCardCount; ++i)
-        kindCards[static_cast<std::size_t>(i)]->setCardSelected(static_cast<int>(kind) == i);
+        kindCards[static_cast<std::size_t>(i)]->setCardSelected(kindCardKinds[static_cast<std::size_t>(i)] == kind);
 
     updatePageVisibility();
     updateCreateState();
@@ -788,6 +1073,7 @@ void NewTracksDialog::updatePageVisibility()
 {
     const auto kind = request.kind;
     const bool sessionPlayer = kind == NewTracksRequest::Kind::sessionPlayer;
+    const bool komitesPlayer = kind == NewTracksRequest::Kind::komitesPlayer;
     const bool instrument = kind == NewTracksRequest::Kind::instrument;
     const bool audio = kind == NewTracksRequest::Kind::audio;
     const bool bus = kind == NewTracksRequest::Kind::bus;
@@ -802,6 +1088,11 @@ void NewTracksDialog::updatePageVisibility()
     playerPatchBox.setVisible(sessionPlayer);
     loopToggle.setVisible(sessionPlayer);
     openEditorToggle.setVisible(sessionPlayer);
+
+    komitesPicker->setVisible(komitesPlayer);
+    komitesAuditionLabel.setVisible(komitesPlayer);
+    komitesPreviewBtn.setVisible(komitesPlayer);
+    komitesOpenToggle.setVisible(komitesPlayer);
 
     instrumentPatchLabel.setVisible(instrument);
     instrumentPatchBox.setVisible(instrument);
@@ -838,6 +1129,10 @@ bool NewTracksDialog::createEnabled() const
         case NewTracksRequest::Kind::sessionPlayer:
             // A Session Player needs the role that writes it and the style to write.
             return request.playerRole.isNotEmpty() && request.styleId.isNotEmpty();
+
+        case NewTracksRequest::Kind::komitesPlayer:
+            // A Komites player needs one of the offered presets.
+            return komites::KomitesPresets::find(request.komitesPresetId) != nullptr;
 
         case NewTracksRequest::Kind::audio:
             // An audio track needs a hardware input; when the host offered no list, channel 1 is
@@ -973,6 +1268,34 @@ bool NewTracksDialog::selectPlayerRoleForTest(const juce::String& roleId)
     return true;
 }
 
+NewTracksRequest::Kind NewTracksDialog::getKindCardKindForTest(int cardIndex) const
+{
+    if (! juce::isPositiveAndBelow(cardIndex, kKindCardCount))
+        return request.kind;
+
+    return kindCardKinds[static_cast<std::size_t>(cardIndex)];
+}
+
+void NewTracksDialog::selectKindCardForTest(int cardIndex)
+{
+    if (! juce::isPositiveAndBelow(cardIndex, kKindCardCount))
+        return;
+
+    if (auto* card = kindCards[static_cast<std::size_t>(cardIndex)].get())
+        if (card->onClick)
+            card->onClick();
+}
+
+juce::StringArray NewTracksDialog::getKomitesFamilyHeadersForTest() const
+{
+    return komitesPicker != nullptr ? komitesPicker->familyHeaders : juce::StringArray{};
+}
+
+bool NewTracksDialog::selectKomitesPresetForTest(const juce::String& presetId)
+{
+    return selectKomitesPreset(presetId, true);
+}
+
 //==============================================================================
 void NewTracksDialog::lookAndFeelChanged()
 {
@@ -986,7 +1309,8 @@ void NewTracksDialog::applyThemeColours()
 
     for (auto* label : { &roleLabel, &styleLabel, &lengthLabel, &playerPatchLabel,
                          &instrumentPatchLabel, &trackCountLabel, &inputLabel, &inputModeLabel,
-                         &audioPatchLabel, &busSourceLabel, &busEffectLabel }) {
+                         &audioPatchLabel, &busSourceLabel, &busEffectLabel,
+                         &komitesAuditionLabel }) {
         label->setFont(laf.makeFont(norma::core::text::meta));
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     }
@@ -994,7 +1318,8 @@ void NewTracksDialog::applyThemeColours()
     trackCountValue.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
     trackCountValue.setFont(laf.makeFont(norma::core::text::label));
 
-    for (auto* toggle : { &loopToggle, &openEditorToggle, &libraryToggle, &monitorToggle, &recordToggle }) {
+    for (auto* toggle : { &loopToggle, &openEditorToggle, &libraryToggle, &monitorToggle,
+                          &recordToggle, &komitesOpenToggle }) {
         toggle->setColour(juce::ToggleButton::textColourId,
                           NormaLookAndFeel::colour(t.text_secondary));
     }
@@ -1007,7 +1332,7 @@ void NewTracksDialog::applyThemeColours()
         box->setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
     }
 
-    for (auto* button : { &trackCountDown, &trackCountUp, &cancelButton }) {
+    for (auto* button : { &trackCountDown, &trackCountUp, &cancelButton, &komitesPreviewBtn }) {
         button->setColour(juce::TextButton::buttonColourId,
                           NormaLookAndFeel::colour(t.surface_raised));
         button->setColour(juce::TextButton::textColourOffId,
@@ -1059,6 +1384,7 @@ void NewTracksDialog::paint(juce::Graphics& g)
 
     switch (request.kind) {
         case NewTracksRequest::Kind::sessionPlayer: caption = "Komites Settings"; break;
+        case NewTracksRequest::Kind::komitesPlayer: caption = "Komites Settings"; break;
         case NewTracksRequest::Kind::instrument: caption = "Software Instrument Settings"; break;
         case NewTracksRequest::Kind::audio: caption = "Audio Settings"; break;
         case NewTracksRequest::Kind::bus: caption = "Aux / Bus Settings"; break;
@@ -1148,6 +1474,7 @@ void NewTracksDialog::resized()
 
     const auto settingsArea = area;
     layoutSessionPlayerPage(settingsArea);
+    layoutKomitesPage(settingsArea);
     layoutInstrumentPage(settingsArea);
     layoutAudioPage(settingsArea);
     layoutBusPage(settingsArea);
@@ -1202,6 +1529,25 @@ void NewTracksDialog::layoutSessionPlayerPage(juce::Rectangle<int> area)
     playerPatchBox.setBounds(patchControls.removeFromLeft(narrowControlWidth));
     patchControls.removeFromLeft(px(norma::core::space::s16));
     openEditorToggle.setBounds(patchControls);
+}
+
+void NewTracksDialog::layoutKomitesPage(juce::Rectangle<int> area)
+{
+    if (komitesPicker == nullptr)
+        return;
+
+    auto toggleRow = area.removeFromBottom(px(norma::core::size::controlSm));
+    komitesOpenToggle.setBounds(toggleRow);
+
+    area.removeFromBottom(px(norma::core::space::s4));
+
+    auto lineRow = area.removeFromBottom(px(norma::core::size::controlSm));
+    komitesPreviewBtn.setBounds(lineRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+    lineRow.removeFromRight(px(norma::core::space::s8));
+    komitesAuditionLabel.setBounds(lineRow);
+
+    area.removeFromBottom(px(norma::core::space::s4));
+    komitesPicker->setBounds(area);
 }
 
 void NewTracksDialog::layoutInstrumentPage(juce::Rectangle<int> area)

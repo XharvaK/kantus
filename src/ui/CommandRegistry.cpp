@@ -812,6 +812,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Detach the Piano Roll into its own window.", { ctrlKey('4') }));
     add(makeCommand("kantus.window.audioMidiSettings", "Audio & MIDI Settings", "Window",
                     "Open the audio device and MIDI input settings.", { ctrlKey(',') }));
+    add(makeCommand("kantus.komites.settings", "Komites Live Settings...", "Komites Live",
+                    "Open the Komites Live engine, voice and log settings."));
 
     // Audio device. Argument bearing commands also run headless through
     // AudioSession::applyAudioCommand.

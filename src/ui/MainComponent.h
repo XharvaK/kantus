@@ -31,6 +31,11 @@
 
 namespace kantus {
 
+namespace komites {
+class KomitesPlayerEditorView;
+class KomitesSettingsPanel;
+}
+
 class FreezeController;
 class AgentBridgeClient;
 class AudioTrackEditorView;
@@ -129,9 +134,13 @@ public:
     /** Switches to a choice at once. persist saves it to the settings file. */
     void setAppearanceChoice(AppearanceChoice choice, bool persist);
     void openAudioMidiSettings();
+    /** Opens the Komites Live settings page in its own window, like Audio & MIDI Settings. */
+    void openKomitesSettings();
     void toggleTuner();
     void openPlayerEditor();
     void openPlayerEditorForClip(te::MidiClip* explicitClip);
+    /** Hosts the Komites player's dock tab for this track (the Player tab). */
+    void openKomitesPlayerEditor(te::AudioTrack& track);
     void openAudioEditor(te::WaveAudioClip* audioClip);
     void openChordEditor();
     /** Opens the Logic-style New Tracks sheet and applies what Doc chooses. */
@@ -179,6 +188,7 @@ public:
     /** Builds a fresh shortcut sheet and returns how many command rows it lists. */
     int getShortcutSheetRowCountForTest();
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
+    int getSelectedTrackIndexForTest() const noexcept { return selectedTrackIndex; }
     /** Test hook: runs the Save As path to a known file and waits for background completion. */
     void waitForPendingSaveForTest();
     void saveToFileForTest(const juce::File& target, bool markSaved)
@@ -216,6 +226,17 @@ public:
         stemSeparationWindow = std::move(window);
     }
     bool hasStemSeparationWindowForTest() const { return stemSeparationWindow != nullptr; }
+    /** Komites Live: the dock tab, the pill and the Launchkey knobs. */
+    bool hasKomitesPlayerEditorForTest() const noexcept;
+    te::EditItemID getKomitesPlayerEditorTrackIdForTest() const noexcept;
+    /** Builds the dock view without opening a window or noting a dialog request. */
+    void openKomitesPlayerEditorForTest(te::AudioTrack& track);
+    juce::String getKomitesPillTextForTest() const { return komitesPillBtn.getButtonText(); }
+    juce::String getKomitesPillTooltipForTest() { return komitesPillBtn.getTooltip(); }
+    void refreshKomitesPillForTest() { updateKomitesPill(); }
+    /** Runs the knob override as a MIDI Learn event would; true when consumed. */
+    bool handleKomitesKnobForTest(int controllerNumber, int value);
+    bool hasKomitesSettingsWindowForTest() const noexcept { return komitesSettingsWindow != nullptr; }
 
     void saveProjectInteractive();
     void saveProjectAsInteractive();
@@ -379,6 +400,10 @@ private:
     void updatePaneButtonStates();
     void updateAgentPill();
     void showAgentPillMenu();
+    void updateKomitesPill();
+    void showKomitesPillMenu();
+    bool handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& event);
+    void openKomitesPlayerEditorImpl(te::AudioTrack& track);
     void showSnapshotMenu();
     void updateSnapshotPill();
     void selectTrack(int trackIndex);
@@ -538,6 +563,13 @@ private:
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     juce::TextButton agentPillBtn { "Agent: Off" };
+    juce::TextButton komitesPillBtn { "Komites Live" };
+    std::uint64_t lastKomitesLateFrames = 0;
+    juce::int64 lastKomitesLateSampleMs = 0;
+    std::uint64_t recentKomitesLateFrames = 0;
+    juce::String lastKomitesPillText;
+    int lastKomitesPillTone = -1;
+    juce::int64 lastKomitesPillTickMs = 0;
     juce::TextButton snapshotBtn { "A/B" };
     VectorIconButton moreControlsBtn { "More Controls", KantusIcon::chevronDown, laf };
     juce::StringArray hiddenControlBarItems;
@@ -564,7 +596,10 @@ private:
     juce::TextButton bottomAudioTabBtn { "Audio Track" };
     juce::Viewport dockedPlayerViewport;
     std::unique_ptr<SessionPlayerEditorView> dockedPlayerView;
+    std::unique_ptr<komites::KomitesPlayerEditorView> dockedKomitesPlayerView;
     std::unique_ptr<AudioTrackEditorView> dockedAudioView;
+    juce::String lastKnobTrackId;
+    juce::int64 lastKnobEventMs = 0;
 
     // Real Wave 1 views
     std::unique_ptr<ArrangeTimelineComponent> arrangeView;
@@ -583,7 +618,9 @@ private:
     float smoothedMasterPeak = 0.0f;
 
     std::unique_ptr<juce::DialogWindow> settingsWindow;
+    std::unique_ptr<juce::DialogWindow> komitesSettingsWindow;
     std::unique_ptr<juce::Component> settingsPreview;
+    std::unique_ptr<komites::KomitesEngineService> komitesScreenshotService;
     /** Screenshot-only overlay (Session Player editor, alert): a child so the capture sees it. */
     std::unique_ptr<juce::Component> screenshotOverlay;
     juce::Point<int> screenshotOverlaySize { 0, 0 };

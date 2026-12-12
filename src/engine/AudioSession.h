@@ -451,6 +451,11 @@ public:
     using MidiLearnSink = std::function<void(const MidiLearnEvent&)>;
     void setMidiLearnEventSink(MidiLearnSink sink);
 
+    /** Komites Live: runs before MIDI Learn for every event; true consumes it (message thread). */
+    using KnobOverride = std::function<bool(const MidiLearnEvent&)>;
+    void setKnobOverride(KnobOverride overrideFn);
+    const KnobOverride& getKnobOverride() const noexcept { return knobOverride; }
+
     /** Test hooks: events written but not drained, and the queue capacity. */
     std::size_t getMidiLearnQueuePendingForTest() const noexcept;
     std::size_t getMidiLearnQueueCapacityForTest() const noexcept;
@@ -586,6 +591,7 @@ private:
     alignas(64) std::atomic<std::uint64_t> midiLearnTail { 0 };
     alignas(64) std::atomic<std::uint64_t> midiLearnHead { 0 };
     MidiLearnSink midiLearnSink;
+    KnobOverride knobOverride;
     std::array<std::vector<float>, 2> retrospectiveRing;
     std::atomic<std::int64_t> retrospectiveReservedSamples { 0 };
     std::atomic<std::int64_t> retrospectiveTotalSamples { 0 };
