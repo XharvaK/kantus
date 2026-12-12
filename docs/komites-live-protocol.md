@@ -77,15 +77,15 @@ All of them go in `set`, take effect before the input frame `at` names (or the n
 | Field | Meaning | Range, default |
 |---|---|---|
 | `tighterStyle` | Two conditioning rows (logit guidance) instead of one. Switching moves the voice's state (encoder window, decoder state, KV row 0) into the other graph on the next frame. | bool, false |
-| `coarseStyle`, `fineStyle` | Guidance strength below and above `cutoff` RVQ levels (coarse: rhythm and note choice; fine: timbre). Used with two rows. | −1.5..0, −0.7 / −0.7 |
+| `coarseStyle`, `fineStyle` | Guidance strength below and above `cutoff` RVQ levels (coarse: rhythm and note choice; fine: timbre). Negative leans away from the second row's style (the live input's, or none before it is known), so toward the preset. Used with two rows in guided mode. | −1..1, −0.7 / −0.7 |
 | `cutoff` | The RVQ level where coarse ends and fine begins. | 0..12, 3 |
-| `styleLink` | Coarse and fine move together. | bool, true |
+| `styleLink` | Coarse and fine move together: a `set` carrying only one of them sets both. | bool, false |
 | `memory` | Temporal dropout of the model's own recent playing (`dad_alpha`): 1 leans on it fully, lower is fresher. | 0.5..1.0, 1.0 |
-| `mirror` | The second row is conditioned on the live input's own style (embedded from the voice's last ~10 s of input every 2 s): −1 leans away from what it hears, 0 is the preset alone, +1 copies it. Any value other than 0 needs two rows, so the engine turns `tighterStyle` on. Before L1 this field was a bool; a bool is read as 0 or 1. | −1..1, 0 |
-| `mirrorMode` | `"guided"` (the second row, as above) or `"classic"` (no guidance: above 0.5 the style tokens are replaced by the live style's; one row). | `"guided"` |
-| `mirrorObeysRole` | The live-style row also carries the role. | bool, true |
+| `mirror` | Guided mode: sets `coarseStyle` and `fineStyle` both to this value, against a second row conditioned on the live input's own style (embedded from the voice's last 10 s of input about every second, once 8 s have been heard). −1 leans away from what it hears, 0 is the preset alone, +1 copies it; HelloA2A's default −0.7 is the same as Tighter style. Any value other than 0 needs two rows, so the engine turns `tighterStyle` on. Classic mode: at 0.5 or more the style tokens are replaced by the live style's. Before L1 this field was a bool; a bool is read as 0 or 1. | −1..1, 0 |
+| `mirrorMode` | `"guided"` (the second row, as above) or `"classic"` (no guidance, one row: at 0.5 or more the style tokens are replaced by the live style's). | `"guided"` |
+| `mirrorObeysRole` | The live-style row also carries the role. | bool, false |
 | `styleNudge` | Offsets added to the style tokens at levels 1, 2 and 3 ("broad", "medium", "fine"): neighbours of the preset. | three ints 0..1023, [0,0,0] |
-| `wander` | Seconds between automatic nudges at the finest level (the style drifts while it plays); 0 is off. | ≥ 0, 0 |
+| `wander` | Seconds between automatic +1 steps of the finest nudge (the style drifts while it plays); 0 is off. HelloA2A's interval is 1 s. | ≥ 0, 0 |
 | `listenFirstFrames` | After the next reset the voice stays silent (`force_silence`) for this many frames while it listens. | ≥ 0, 0 |
 | `role: null` | Auto role: the model picks what is missing. | |
 
