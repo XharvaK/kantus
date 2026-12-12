@@ -3,13 +3,1069 @@
 #include "engine/KomitesPresets.h"
 #include "ui/KomitesUiModel.h"
 
+#include <cmath>
+
 namespace kantus::tests {
+
+namespace {
+
+juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
+
+juce::String dot()      { return utf8 (" \xc2\xb7 "); }
+juce::String enDash()   { return utf8 ("\xe2\x80\x93"); }
+juce::String live()     { return utf8 ("\xe2\x97\x8f"); }
+juce::String waiting()  { return utf8 ("\xe2\x97\x90"); }
+juce::String late()     { return utf8 ("\xe2\x96\xb2"); }
+juce::String stopped()  { return utf8 ("\xe2\x9c\x95"); }
+juce::String off()      { return utf8 ("\xe2\x97\x8b"); }
+juce::String comped()   { return utf8 ("\xe2\x9c\x93"); }
+juce::String takes()    { return utf8 ("\xe2\x96\xb6"); }
+juce::String nothing()  { return utf8 ("\xe2\x97\x87"); }
+juce::String inComp()   { return utf8 ("\xe2\x98\x85"); }
+
+bool nearly (float a, float b, float tolerance = 1.0e-4f)
+{
+    return std::abs (a - b) <= tolerance;
+}
+
+juce::StringArray roleNames()
+{
+    juce::StringArray names;
+    names.add ("bass");
+    names.add ("drums");
+    names.add ("other");
+    names.add ("bass+drums");
+    names.add ("bass+other");
+    names.add ("drums+other");
+    names.add ("bass+drums+other");
+    return names;
+}
+
+juce::StringArray listenIds (const juce::Array<kantus::komites::ui::ListenRow>& rows)
+{
+    juce::StringArray ids;
+
+    for (const auto& row : rows)
+        ids.add (row.trackId);
+
+    return ids;
+}
+
+kantus::komites::ui::ListenSource makeSource (const char* id, const char* name, bool player, bool live)
+{
+    kantus::komites::ui::ListenSource source;
+    source.trackId = id;
+    source.name = name;
+    source.isPlayer = player;
+    source.isLive = live;
+    return source;
+}
+
+} // namespace
 
 void runLiveUiSelfTests (AudioSession&, const std::function<void (const juce::String&, bool)>& check)
 {
     using namespace kantus::komites;
-    check ("live-ui: the control table lists nine controls in order",
-           ui::allControls().size() == 9 && ui::specFor (ui::Control::styleDetail).id == "styleDetail");
+
+    //==============================================================================================
+    // 1. The Control Bar pill
+    //==============================================================================================
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::notSetUp;
+        const auto pill = ui::pillFor (status, 0);
+
+        check ("live-ui: pill not set up",
+               pill.badge.full() == off() + " Komites Live" + dot() + "not set up"
+                   && pill.badge.glyph == off()
+                   && pill.badge.tone == ui::Tone::neutral
+                   && pill.action == ui::PillAction::openSettings
+                   && pill.badge.tooltip.isEmpty());
+    }
+
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::stopped;
+        const auto pill = ui::pillFor (status, 0);
+
+        check ("live-ui: pill stopped without a message",
+               pill.badge.full() == off() + " Komites Live" + dot() + "off"
+                   && pill.badge.tone == ui::Tone::neutral
+                   && pill.action == ui::PillAction::start);
+    }
+
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::stopped;
+        status.message = "CUDA out of memory. Close another app and retry.";
+        const auto pill = ui::pillFor (status, 0);
+
+        check ("live-ui: pill stopped with a message",
+               pill.badge.full() == stopped() + " Komites Live" + dot() + "stopped" + dot() + "GPU memory"
+                   && pill.badge.tone == ui::Tone::failed
+                   && pill.action == ui::PillAction::retry
+                   && pill.badge.tooltip == status.message);
+    }
+
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::starting;
+        status.progress = 0.4f;
+        const auto pill = ui::pillFor (status, 0);
+
+        check ("live-ui: pill starting",
+               pill.badge.full() == waiting() + " Komites Live" + dot() + "starting" + dot() + "40%"
+                   && pill.badge.tone == ui::Tone::waiting
+                   && pill.action == ui::PillAction::showStatus);
+    }
+
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::restarting;
+        status.retryInSeconds = 10.0;
+        const auto pill = ui::pillFor (status, 0);
+
+        check ("live-ui: pill restarting",
+               pill.badge.full() == waiting() + " Komites Live" + dot() + "restarting in 10 s"
+                   && pill.badge.tone == ui::Tone::waiting
+                   && pill.action == ui::PillAction::showStatus);
+    }
+
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::ready;
+        status.frameMs = 29.0f;
+        status.p95FrameMs = 0.0f;
+        const auto pill = ui::pillFor (status, 0);
+
+        check ("live-ui: pill ready falls back to frameMs",
+               pill.badge.full() == live() + " Komites Live" + dot() + "ready" + dot() + "29 ms"
+                   && pill.badge.tone == ui::Tone::live
+                   && pill.action == ui::PillAction::showStatus
+                   && pill.badge.tooltip.isEmpty());
+    }
+
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::ready;
+        status.frameMs = 5.0f;
+        status.p95FrameMs = 31.6f;
+        const auto pill = ui::pillFor (status, 0);
+
+        check ("live-ui: pill ready rounds the p95 frame time",
+               pill.badge.full() == live() + " Komites Live" + dot() + "ready" + dot() + "32 ms");
+    }
+
+    {
+        KomitesEngineService::Status status;
+        status.state = KomitesEngineService::State::ready;
+        const auto many = ui::pillFor (status, 3);
+        const auto one = ui::pillFor (status, 1);
+
+        check ("live-ui: pill late frames",
+               many.badge.full() == late() + " Komites Live" + dot() + "3 late frames"
+                   && many.badge.tone == ui::Tone::warning
+                   && many.action == ui::PillAction::showStatus
+                   && one.badge.full() == late() + " Komites Live" + dot() + "1 late frame");
+    }
+
+    //==============================================================================================
+    // 2. Short stopped reason
+    //==============================================================================================
+    check ("live-ui: short reason names GPU memory",
+           ui::shortReason ("CUDA out of memory. Try a smaller model.") == "GPU memory"
+               && ui::shortReason ("OUT OF MEMORY") == "GPU memory");
+    check ("live-ui: short reason counts three tries",
+           ui::shortReason ("The engine stopped three times. Retry to start it again.") == "after 3 tries");
+    check ("live-ui: short reason falls back to engine error",
+           ui::shortReason ("socket closed") == "engine error");
+
+    //==============================================================================================
+    // 3. Track state word
+    //==============================================================================================
+    {
+        ui::TrackFacts facts;
+        facts.live = KomitesEngineService::PlayerLiveState::waiting;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state waiting",
+               badge.full() == waiting() + " Waiting"
+                   && badge.tone == ui::Tone::waiting
+                   && badge.tooltip == "Plays its takes until the engine is free");
+    }
+
+    {
+        ui::TrackFacts facts;
+        facts.live = KomitesEngineService::PlayerLiveState::live;
+        facts.fallingBehind = true;
+        facts.capturing = true;
+        facts.capturingTake = 2;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state falling behind wins over capturing",
+               badge.full() == late() + " Falling behind"
+                   && badge.tone == ui::Tone::warning
+                   && badge.tooltip == "Another app may be using the GPU");
+    }
+
+    {
+        ui::TrackFacts facts;
+        facts.live = KomitesEngineService::PlayerLiveState::live;
+        facts.capturing = true;
+        facts.capturingTake = 4;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state capturing uses capturingTake",
+               badge.full() == live() + " Live" + dot() + "take 4"
+                   && badge.tone == ui::Tone::live
+                   && badge.tooltip == "R on: every pass is a take");
+    }
+
+    {
+        ui::TrackFacts facts;
+        facts.live = KomitesEngineService::PlayerLiveState::live;
+        facts.capturing = true;
+        facts.takeCount = 3;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state capturing falls back to takeCount + 1",
+               badge.full() == live() + " Live" + dot() + "take 4");
+    }
+
+    {
+        ui::TrackFacts facts;
+        facts.live = KomitesEngineService::PlayerLiveState::live;
+        facts.listensToNothing = true;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state listening to nothing",
+               badge.full() == nothing() + " Listening to nothing"
+                   && badge.tone == ui::Tone::neutral
+                   && badge.tooltip == "Plays from the style alone");
+    }
+
+    {
+        ui::TrackFacts facts;
+        facts.live = KomitesEngineService::PlayerLiveState::live;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state live",
+               badge.full() == live() + " Live"
+                   && badge.tone == ui::Tone::live
+                   && badge.tooltip == "I on: you hear it play now");
+    }
+
+    {
+        ui::TrackFacts facts;
+        facts.comped = true;
+        facts.takeCount = 3;
+        const auto three = ui::trackStateFor (facts);
+        facts.takeCount = 1;
+        const auto one = ui::trackStateFor (facts);
+
+        check ("live-ui: track state comped",
+               three.full() == comped() + " Comped" + dot() + "3 takes"
+                   && three.tone == ui::Tone::neutral
+                   && one.full() == comped() + " Comped" + dot() + "1 take");
+    }
+
+    {
+        ui::TrackFacts facts;
+        facts.takeCount = 2;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state plays takes",
+               badge.full() == takes() + " Plays takes"
+                   && badge.tone == ui::Tone::neutral
+                   && badge.tooltip == "I off: plays what you kept");
+    }
+
+    {
+        const auto badge = ui::trackStateFor ({});
+
+        check ("live-ui: track state no takes yet",
+               badge.full() == off() + " No takes yet"
+                   && badge.tone == ui::Tone::neutral
+                   && badge.tooltip == "Turn on I to hear it play");
+    }
+
+    //==============================================================================================
+    // 4. Role glyphs
+    //==============================================================================================
+    {
+        struct Case { const char* role; const char* glyphs; };
+        const Case cases[] {
+            { "bass", "B" },
+            { "drums", "D" },
+            { "other", "O" },
+            { "bass+drums", "BD" },
+            { "bass+other", "BO" },
+            { "drums+other", "DO" },
+            { "bass+drums+other", "BDO" },
+            { "", "A" },
+        };
+
+        bool ok = true;
+
+        for (const auto& item : cases)
+            ok = ok && ui::roleGlyphs (item.role).joinIntoString ("") == item.glyphs;
+
+        check ("live-ui: role glyphs for every role and Auto", ok);
+    }
+
+    //==============================================================================================
+    // 5. toggleRole and roleHas
+    //==============================================================================================
+    check ("live-ui: toggleRole worked cases",
+           ui::toggleRole ("bass", ui::RoleToggle::drums) == "bass+drums"
+               && ui::toggleRole ("bass+drums", ui::RoleToggle::bass) == "drums"
+               && ui::toggleRole ("bass", ui::RoleToggle::bass).isEmpty()
+               && ui::toggleRole ("bass+other", ui::RoleToggle::autoRole).isEmpty()
+               && ui::toggleRole ("", ui::RoleToggle::other) == "other");
+
+    {
+        const auto known = roleNames();
+
+        juce::StringArray roles;
+        roles.add ("");
+        roles.addArray (known);
+
+        const ui::RoleToggle toggles[] {
+            ui::RoleToggle::bass,
+            ui::RoleToggle::drums,
+            ui::RoleToggle::other,
+            ui::RoleToggle::autoRole,
+        };
+
+        bool ok = true;
+
+        for (const auto& role : roles)
+            for (const auto toggle : toggles)
+            {
+                const auto result = ui::toggleRole (role, toggle);
+                ok = ok && (result.isEmpty() || known.contains (result));
+            }
+
+        check ("live-ui: toggleRole always yields a role name or Auto", ok);
+    }
+
+    {
+        const auto known = roleNames();
+        const ui::RoleToggle toggles[] {
+            ui::RoleToggle::bass,
+            ui::RoleToggle::drums,
+            ui::RoleToggle::other,
+            ui::RoleToggle::autoRole,
+        };
+
+        bool ok = true;
+
+        for (const auto& role : known)
+            for (const auto toggle : toggles)
+                if (! ui::roleHas (role, toggle))
+                {
+                    const auto after = ui::toggleRole (role, toggle);
+                    ok = ok && ui::roleHas (after, toggle);
+                }
+
+        check ("live-ui: roleHas agrees with toggleRole", ok);
+    }
+
+    check ("live-ui: roleHas reads the set",
+           ui::roleHas ("bass+other", ui::RoleToggle::bass)
+               && ! ui::roleHas ("bass+other", ui::RoleToggle::drums)
+               && ui::roleHas ("bass+other", ui::RoleToggle::other)
+               && ! ui::roleHas ("bass+other", ui::RoleToggle::autoRole)
+               && ui::roleHas ("", ui::RoleToggle::autoRole)
+               && ! ui::roleHas ("", ui::RoleToggle::bass)
+               && ui::roleHas ("bass+drums+other", ui::RoleToggle::drums));
+
+    //==============================================================================================
+    // 6. Style line
+    //==============================================================================================
+    {
+        KomitesController::PlayerState state;
+        state.presetId = "bass_slap";
+        state.styleText = "slap bass guitar, funky";
+        const auto fromPreset = ui::styleLine (state);
+
+        state.presetId = {};
+        state.styleText = "a style of my own";
+        const auto fromText = ui::styleLine (state);
+
+        state.styleText = {};
+        const auto neither = ui::styleLine (state);
+
+        check ("live-ui: style line names the preset, the text or the player",
+               fromPreset == juce::String ("Komites") + dot() + "Slap Bass"
+                   && fromText == juce::String ("Komites") + dot() + "a style of my own"
+                   && neither == "Komites player");
+    }
+
+    //==============================================================================================
+    // 7. Control table
+    //==============================================================================================
+    {
+        const auto& specs = ui::allControls();
+
+        check ("live-ui: the control table lists nine controls in order",
+               specs.size() == 9 && ui::specFor (ui::Control::styleDetail).id == "styleDetail");
+
+        const juce::StringArray ids {
+            "follow", "style", "variation", "mirror", "roleStrength",
+            "range", "tightness", "memory", "styleDetail",
+        };
+        const juce::StringArray labels {
+            "Follow", "Style", "Variation", "Mirror", "Role strength",
+            "Range", "Tightness", "Memory", "Style detail",
+        };
+        const juce::StringArray descriptions {
+            "How closely it plays off what it hears",
+            "How firmly it keeps to the style",
+            "How far each pass strays",
+            "Leans toward the style it hears, or away from it",
+            "How strictly it keeps to its part",
+            "How many choices it weighs for each note",
+            "How hard Tighter style pulls toward the preset",
+            "How much it leans on its own recent playing",
+            "Loose to exact: how much of the style it uses",
+        };
+
+        bool tableOk = true;
+
+        for (int i = 0; i < 9; ++i)
+            tableOk = tableOk && static_cast<int> (specs[static_cast<size_t> (i)].control) == i
+                    && specs[static_cast<size_t> (i)].id == ids[i]
+                    && specs[static_cast<size_t> (i)].label == labels[i]
+                    && specs[static_cast<size_t> (i)].description == descriptions[i];
+
+        check ("live-ui: control ids, labels and description lines", tableOk);
+
+        const KomitesController::PlayerState defaults;
+
+        check ("live-ui: control defaults match PlayerState",
+               specs[0].defaultValue == defaults.follow
+                   && specs[1].defaultValue == defaults.styleAmount
+                   && specs[2].defaultValue == defaults.variation
+                   && specs[3].defaultValue == defaults.mirror
+                   && specs[4].defaultValue == defaults.roleStrength
+                   && specs[5].defaultValue == static_cast<float> (defaults.range)
+                   && specs[6].defaultValue == defaults.coarseStyle
+                   && specs[7].defaultValue == defaults.memory
+                   && specs[8].defaultValue == static_cast<float> (defaults.styleLevels));
+    }
+
+    //==============================================================================================
+    // 8. Percent mapping
+    //==============================================================================================
+    check ("live-ui: percent mapping anchors the defaults at 50",
+           nearly (ui::toPercent (ui::Control::follow, 0.6f), 50.0f)
+               && nearly (ui::toPercent (ui::Control::style, 1.4f), 50.0f)
+               && nearly (ui::toPercent (ui::Control::roleStrength, 3.6f), 50.0f)
+               && nearly (ui::toPercent (ui::Control::range, 30.0f), 50.0f)
+               && nearly (ui::toPercent (ui::Control::mirror, 0.0f), 50.0f)
+               && nearly (ui::toPercent (ui::Control::variation, 1.0f), 50.0f));
+
+    check ("live-ui: percent mapping known values",
+           nearly (ui::toPercent (ui::Control::tightness, -0.7f), 15.0f)
+               && nearly (ui::toPercent (ui::Control::memory, 1.0f), 100.0f)
+               && std::abs (ui::toPercent (ui::Control::styleDetail, 6.0f) - 45.45f) <= 0.01f);
+
+    {
+        bool ok = true;
+
+        for (const auto& spec : ui::allControls())
+        {
+            for (int i = 0; i < 20; ++i)
+            {
+                auto value = spec.minValue
+                           + (spec.maxValue - spec.minValue) * static_cast<float> (i) / 19.0f;
+
+                const auto integerControl = spec.control == ui::Control::range
+                                         || spec.control == ui::Control::styleDetail;
+
+                if (integerControl)
+                    value = static_cast<float> (std::round (value));
+
+                const auto back = ui::fromPercent (spec.control, ui::toPercent (spec.control, value));
+
+                if (integerControl)
+                    ok = ok && back == value;
+                else
+                    ok = ok && std::abs (back - value) <= 1.0e-4f;
+            }
+        }
+
+        check ("live-ui: percent mapping round-trips every control", ok);
+    }
+
+    check ("live-ui: percent mapping clamps",
+           ui::toPercent (ui::Control::follow, -1.0f) == 0.0f
+               && ui::toPercent (ui::Control::follow, 99.0f) == 100.0f
+               && ui::toPercent (ui::Control::tightness, -9.0f) == 0.0f
+               && ui::toPercent (ui::Control::tightness, 9.0f) == 100.0f
+               && nearly (ui::fromPercent (ui::Control::follow, -5.0f), 0.0f)
+               && nearly (ui::fromPercent (ui::Control::follow, 105.0f), 3.0f));
+
+    //==============================================================================================
+    // 9. formatValue
+    //==============================================================================================
+    check ("live-ui: formatValue percents",
+           ui::formatValue (ui::Control::follow, 0.6f) == "50%"
+               && ui::formatValue (ui::Control::follow, 0.3f) == "25%"
+               && ui::formatValue (ui::Control::style, 1.4f) == "50%"
+               && ui::formatValue (ui::Control::variation, 1.0f) == "50%"
+               && ui::formatValue (ui::Control::roleStrength, 3.6f) == "50%"
+               && ui::formatValue (ui::Control::tightness, -0.7f) == "15%"
+               && ui::formatValue (ui::Control::memory, 1.0f) == "100%");
+
+    check ("live-ui: formatValue mirror",
+           ui::formatValue (ui::Control::mirror, 0.0f) == "Off"
+               && ui::formatValue (ui::Control::mirror, -0.4f) == "Away 40%"
+               && ui::formatValue (ui::Control::mirror, 0.4f) == "Toward 40%");
+
+    check ("live-ui: formatValue style detail and range",
+           ui::formatValue (ui::Control::styleDetail, 6.0f) == "6 of 12"
+               && ui::formatValue (ui::Control::range, 30.0f) == "30");
+
+    //==============================================================================================
+    // 10. getValue and setValue
+    //==============================================================================================
+    {
+        KomitesController::PlayerState state;
+        bool defaultsOk = true;
+
+        for (const auto& spec : ui::allControls())
+            defaultsOk = defaultsOk && ui::getValue (state, spec.control) == spec.defaultValue;
+
+        check ("live-ui: getValue reads the PlayerState defaults", defaultsOk);
+    }
+
+    {
+        KomitesController::PlayerState state;
+        const float targets[] { 2.0f, 3.0f, 1.2f, -0.5f, 5.0f, 42.0f, 0.3f, 0.8f, 9.0f };
+
+        bool ok = true;
+        int index = 0;
+
+        for (const auto& spec : ui::allControls())
+        {
+            ui::setValue (state, spec.control, targets[index]);
+            ok = ok && ui::getValue (state, spec.control) == targets[index];
+            ++index;
+        }
+
+        check ("live-ui: setValue and getValue round-trip every control", ok);
+    }
+
+    {
+        KomitesController::PlayerState state;
+
+        ui::setValue (state, ui::Control::follow, 99.0f);
+        const auto highFollow = state.follow;
+        ui::setValue (state, ui::Control::follow, -2.0f);
+        const auto lowFollow = state.follow;
+        ui::setValue (state, ui::Control::range, 0.0f);
+        const auto lowRange = state.range;
+        ui::setValue (state, ui::Control::range, 500.0f);
+        const auto highRange = state.range;
+        ui::setValue (state, ui::Control::styleDetail, 0.0f);
+        const auto lowDetail = state.styleLevels;
+        ui::setValue (state, ui::Control::styleDetail, 99.0f);
+        const auto highDetail = state.styleLevels;
+        ui::setValue (state, ui::Control::mirror, -5.0f);
+        const auto lowMirror = state.mirror;
+
+        check ("live-ui: setValue clamps to the spec range",
+               highFollow == 3.0f && lowFollow == 0.0f
+                   && lowRange == 5 && highRange == 100
+                   && lowDetail == 1 && highDetail == 12
+                   && lowMirror == -1.0f);
+    }
+
+    {
+        KomitesController::PlayerState state;
+
+        state.styleLink = true;
+        ui::setValue (state, ui::Control::tightness, -0.25f);
+        const auto linked = state.coarseStyle == -0.25f && state.fineStyle == -0.25f;
+
+        state.styleLink = false;
+        state.fineStyle = 0.5f;
+        ui::setValue (state, ui::Control::tightness, 0.1f);
+        const auto unlinked = state.coarseStyle == 0.1f && state.fineStyle == 0.5f;
+
+        check ("live-ui: tightness sets fineStyle only while styleLink is on", linked && unlinked);
+    }
+
+    //==============================================================================================
+    // 11. Wander and Listen first
+    //==============================================================================================
+    check ("live-ui: wander seconds",
+           ui::wanderSeconds (ui::Wander::off) == 0.0f
+               && ui::wanderSeconds (ui::Wander::slow) == 4.0f
+               && ui::wanderSeconds (ui::Wander::fast) == 1.0f);
+
+    check ("live-ui: wanderFor maps seconds back",
+           ui::wanderFor (0.0f) == ui::Wander::off
+               && ui::wanderFor (4.0f) == ui::Wander::slow
+               && ui::wanderFor (2.5f) == ui::Wander::slow
+               && ui::wanderFor (1.0f) == ui::Wander::fast);
+
+    check ("live-ui: listen first frames",
+           ui::listenFirstFrames (2, 120.0, 4) == 100
+               && ui::listenFirstFrames (1, 98.0, 4) == 61
+               && ui::listenFirstFrames (0, 120.0, 4) == 0);
+
+    check ("live-ui: listen first bars",
+           ui::listenFirstBars (100, 120.0, 4) == 2
+               && ui::listenFirstBars (61, 98.0, 4) == 1
+               && ui::listenFirstBars (0, 120.0, 4) == 0
+               && ui::listenFirstBars (200, 120.0, 4) == 4);
+
+    //==============================================================================================
+    // 12. Nudge and the style strip
+    //==============================================================================================
+    {
+        juce::Random first (0x51ab);
+        juce::Random second (0x51ab);
+        const auto a = ui::rollNudge (first);
+        const auto b = ui::rollNudge (second);
+
+        bool ok = true;
+
+        for (size_t i = 0; i < a.size(); ++i)
+            ok = ok && a[i] >= 0 && a[i] <= 1023 && a[i] == b[i];
+
+        check ("live-ui: rollNudge keeps 0..1023 and follows the seed", ok);
+    }
+
+    {
+        juce::Array<int> tokens;
+
+        for (int i = 0; i < 12; ++i)
+            tokens.add (1000 + i);
+
+        const auto strip = ui::styleStrip (tokens, 6);
+        bool ok = true;
+
+        for (int i = 0; i < 12; ++i)
+        {
+            const auto& cell = strip[static_cast<size_t> (i)];
+            ok = ok && cell.token == tokens[i] && cell.active == (i < 6);
+        }
+
+        const juce::Array<int> noTokens;
+        const auto emptyStrip = ui::styleStrip (noTokens, 6);
+
+        for (const auto& cell : emptyStrip)
+            ok = ok && cell.token == -1;
+
+        check ("live-ui: style strip marks the embedded levels", ok);
+    }
+
+    //==============================================================================================
+    // 13. Headroom line
+    //==============================================================================================
+    check ("live-ui: headroom line",
+           ui::headroomLine (30.0f, 2.67, 0.0, 0)
+               == juce::String ("200 ms ahead of the beat") + dot() + "0 late frames"
+               && ui::headroomLine (30.0f, 2.67, 11.0, 1)
+               == juce::String ("190 ms ahead of the beat") + dot() + "1 late frame"
+               && ui::headroomLine (250.0f, 10.0, 0.0, 3)
+               == juce::String ("0 ms ahead of the beat") + dot() + "3 late frames");
+
+    //==============================================================================================
+    // 14. Style chips
+    //==============================================================================================
+    {
+        bool promptsOk = true;
+
+        for (const auto* role : { "bass", "drums", "other" })
+        {
+            const auto chips = ui::styleChips (role);
+            promptsOk = promptsOk && chips.size() == 5;
+
+            for (const auto& chip : chips)
+                promptsOk = promptsOk && chip.prompt.isNotEmpty()
+                                      && chip.prompt == chip.prompt.toLowerCase();
+        }
+
+        check ("live-ui: style chips are five lower-case prompts per role", promptsOk);
+    }
+
+    {
+        const auto labelsOf = [] (const juce::Array<ui::StyleChip>& chips)
+        {
+            juce::StringArray labels;
+
+            for (const auto& chip : chips)
+                labels.add (chip.label);
+
+            return labels;
+        };
+
+        const juce::StringArray bassLabels {
+            "Motown", "Synth bass", "Upright jazz", "808", "Reggae",
+        };
+        const juce::StringArray drumLabels {
+            "Funk kit", "Boom bap", "Brushes", "Afrobeat", "Breakbeat",
+        };
+        const juce::StringArray otherLabels {
+            "Rhodes", "Clav", "Funk guitar", "Synth pad", "Oud",
+        };
+
+        check ("live-ui: style chips follow the header order",
+               labelsOf (ui::styleChips ("bass")) == bassLabels
+                   && labelsOf (ui::styleChips ("drums")) == drumLabels
+                   && labelsOf (ui::styleChips ("other")) == otherLabels);
+    }
+
+    {
+        const auto bass = ui::styleChips ("bass");
+        const auto autoChips = ui::styleChips ("");
+        const auto firstPart = ui::styleChips ("drums+other");
+
+        bool ok = bass.size() == autoChips.size() && firstPart.size() == 5;
+
+        for (int i = 0; i < bass.size() && i < autoChips.size(); ++i)
+            ok = ok && bass[i].label == autoChips[i].label && bass[i].prompt == autoChips[i].prompt;
+
+        check ("live-ui: Auto chips are bass chips", ok);
+    }
+
+    //==============================================================================================
+    // 15. Listens to
+    //==============================================================================================
+    const juce::Array<ui::ListenSource> sources {
+        makeSource ("drums", "Drums", false, false),
+        makeSource ("vocal", "Vocal", false, true),
+        makeSource ("keys", "Keys", false, false),
+        makeSource ("hum", "Hum", false, false),
+        makeSource ("player", "Bass player", true, false),
+    };
+
+    {
+        const juce::StringArray everyNonPlayer;
+        const auto rows = ui::listenRows (sources, everyNonPlayer);
+
+        const juce::StringArray ids { "drums", "vocal", "keys", "hum", "player" };
+        const juce::StringArray names { "Drums", "Vocal", "Keys", "Hum", "Bass player" };
+        const juce::StringArray notes { "", "live mic", "", "", "player" };
+        const bool on[] { true, true, true, true, false };
+
+        bool ok = rows.size() == 5;
+
+        for (int i = 0; i < rows.size() && i < 5; ++i)
+            ok = ok && rows[i].trackId == ids[i] && rows[i].name == names[i]
+                    && rows[i].note == notes[i] && rows[i].on == on[i];
+
+        check ("live-ui: listen rows under everything else", ok && listenIds (rows) == ids);
+    }
+
+    {
+        const juce::StringArray everything;
+        juce::StringArray expected { "drums", "vocal", "hum" };
+        const auto withoutKeys = ui::toggleListen (sources, everything, "keys");
+
+        check ("live-ui: unticking a row lists the others", withoutKeys == expected);
+        check ("live-ui: ticking every non-player collapses to everything else",
+               ui::toggleListen (sources, withoutKeys, "keys").isEmpty());
+    }
+
+    {
+        juce::StringArray current;
+        current = ui::toggleListen (sources, current, "drums");
+        current = ui::toggleListen (sources, current, "vocal");
+        current = ui::toggleListen (sources, current, "keys");
+        current = ui::toggleListen (sources, current, "hum");
+
+        juce::StringArray none;
+        none.add (ui::kListenNothing);
+
+        check ("live-ui: unticking every non-player leaves nothing", current == none);
+    }
+
+    {
+        juce::StringArray all { "drums", "vocal", "keys", "hum", "player" };
+        const auto withPlayer = ui::toggleListen (sources, juce::StringArray(), "player");
+
+        check ("live-ui: ticking the player lists every source", withPlayer == all);
+    }
+
+    {
+        const juce::StringArray everything;
+        const auto recorded = ui::listensToFor (ui::ListenPreset::recordedOnly, sources);
+        const auto liveOnly = ui::listensToFor (ui::ListenPreset::liveOnly, sources);
+        const auto nothing = ui::listensToFor (ui::ListenPreset::nothing, sources);
+
+        juce::StringArray expectedRecorded { "drums", "keys", "hum" };
+        juce::StringArray expectedLive { "vocal" };
+        juce::StringArray expectedNothing;
+        expectedNothing.add (ui::kListenNothing);
+
+        check ("live-ui: listen presets choose sources",
+               ui::listensToFor (ui::ListenPreset::everythingElse, sources).isEmpty()
+                   && recorded == expectedRecorded
+                   && liveOnly == expectedLive
+                   && nothing == expectedNothing);
+
+        juce::StringArray custom { "drums", "hum" };
+
+        check ("live-ui: listen preset labels",
+               ui::listenPresetLabel (sources, everything) == "Everything else"
+                   && ui::listenPresetLabel (sources, recorded) == "Recorded tracks"
+                   && ui::listenPresetLabel (sources, liveOnly) == "Live inputs"
+                   && ui::listenPresetLabel (sources, nothing) == "Nothing"
+                   && ui::listenPresetLabel (sources, custom) == "Custom");
+    }
+
+    //==============================================================================================
+    // 16. Listen footnote
+    //==============================================================================================
+    check ("live-ui: listen footnote",
+           ui::listenFootnote (true, 11.0)
+               == "Live mic round trip 11 ms, compensated. Level into the model is set for you."
+               && ui::listenFootnote (false, 11.0) == "Level into the model is set for you.");
+
+    //==============================================================================================
+    // 17. Takes
+    //==============================================================================================
+    {
+        ui::TakeFacts take1;
+        take1.number = 1;
+
+        ui::TakeFacts take2;
+        take2.number = 2;
+        take2.sectionName = "Verse";
+
+        ui::TakeFacts take3;
+        take3.number = 3;
+        take3.inComp = true;
+
+        ui::TakeFacts take4;
+        take4.number = 4;
+        take4.capturing = true;
+
+        juce::Array<ui::TakeFacts> takes { take1, take2, take3, take4 };
+        const auto rows = ui::takeRows (takes);
+
+        bool ok = rows.size() == 4;
+
+        if (ok)
+        {
+            ok = rows[0].glyph == live() && rows[0].title == "Take 4"
+                 && rows[0].note == "capturing" && rows[0].tone == ui::Tone::recording
+                 && rows[1].glyph == inComp() && rows[1].title == "Take 3"
+                 && rows[1].note == "in the comp" && rows[1].tone == ui::Tone::neutral
+                 && rows[2].glyph == off() && rows[2].title == "Take 2"
+                 && rows[2].note == "kept, verse" && rows[2].tone == ui::Tone::neutral
+                 && rows[3].glyph == off() && rows[3].title == "Take 1"
+                 && rows[3].note.isEmpty() && rows[3].tone == ui::Tone::neutral;
+        }
+
+        check ("live-ui: take rows come out newest first", ok);
+    }
+
+    check ("live-ui: takes title",
+           ui::takesTitle (true, "Chorus", 17, 25)
+               == juce::String ("Takes") + dot() + "chorus cycle, bars 17" + enDash() + "25"
+               && ui::takesTitle (true, "", 17, 25)
+               == juce::String ("Takes") + dot() + "cycle, bars 17" + enDash() + "25"
+               && ui::takesTitle (false, "Chorus", 17, 25) == "Takes");
+
+    //==============================================================================================
+    // 18. Preset groups
+    //==============================================================================================
+    {
+        const auto groups = ui::presetGroups();
+        const juce::StringArray families {
+            "Bass", "Drums", "Percussion", "Keys", "Guitar",
+            "Horns", "Synth", "Mallets", "World",
+        };
+
+        bool ok = groups.size() == families.size();
+        int total = 0;
+        int flatIndex = 0;
+        const auto* presets = KomitesPresets::all();
+
+        for (int i = 0; i < groups.size(); ++i)
+        {
+            if (i < families.size())
+                ok = ok && groups[i].family == families[i];
+
+            ok = ok && ! groups[i].presets.isEmpty();
+            total += groups[i].presets.size();
+
+            for (const auto* preset : groups[i].presets)
+            {
+                ok = ok && flatIndex < KomitesPresets::count() && preset == &presets[flatIndex]
+                        && juce::String (preset->family) == groups[i].family;
+                ++flatIndex;
+            }
+        }
+
+        ok = ok && total == KomitesPresets::count() && flatIndex == KomitesPresets::count();
+
+        check ("live-ui: preset groups cover every preset in table order", ok);
+    }
+
+    {
+        const auto* slap = KomitesPresets::find ("bass_slap");
+
+        check ("live-ui: audition line",
+               slap != nullptr
+                   && ui::auditionLine (*slap)
+                       == juce::String ("Slap Bass") + dot() + "slap bass guitar, funky");
+    }
+
+    {
+        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                .getChildFile ("kantus-live-ui-preview-" + juce::Uuid().toString());
+        const auto madeFolder = folder.createDirectory().wasOk();
+        const auto wav = folder.getChildFile ("bass_slap.wav");
+        const auto madeFile = wav.replaceWithText ("preview");
+
+        const auto* slap = KomitesPresets::find ("bass_slap");
+        const auto* electric = KomitesPresets::find ("bass_electric");
+
+        bool ok = madeFolder && madeFile && slap != nullptr && electric != nullptr;
+
+        if (ok)
+        {
+            const auto found = ui::previewFile (folder, *slap);
+            ok = ok && found.has_value() && found->getFullPathName() == wav.getFullPathName()
+                    && ! ui::previewFile (folder, *electric).has_value();
+        }
+
+        folder.deleteRecursively();
+        check ("live-ui: preview file finds <id>.wav", ok);
+    }
+
+    //==============================================================================================
+    // 19. Launchkey knobs
+    //==============================================================================================
+    {
+        bool mappingOk = true;
+
+        for (int i = 0; i < 8; ++i)
+        {
+            const auto knob = ui::knobForController (21 + i);
+            mappingOk = mappingOk && knob.has_value() && static_cast<int> (*knob) == i;
+        }
+
+        check ("live-ui: knob map covers CC 21..28 only",
+               mappingOk && ! ui::knobForController (20).has_value()
+                   && ! ui::knobForController (29).has_value());
+    }
+
+    {
+        KomitesController::PlayerState state;
+
+        const auto followHigh = ui::applyKnob (state, ui::Knob::follow, 127);
+        const auto followHighValue = state.follow;
+        const auto followLow = ui::applyKnob (state, ui::Knob::follow, 0);
+        const auto followLowValue = state.follow;
+
+        const auto mirrorLow = ui::applyKnob (state, ui::Knob::mirror, 0);
+        const auto mirrorLowValue = state.mirror;
+        const auto mirrorHigh = ui::applyKnob (state, ui::Knob::mirror, 127);
+        const auto mirrorHighValue = state.mirror;
+
+        check ("live-ui: follow and mirror knobs map through percent",
+               followHigh && followLow && followHighValue == 3.0f && followLowValue == 0.0f
+                   && mirrorLow && mirrorHigh && mirrorLowValue == -1.0f && mirrorHighValue == 1.0f);
+    }
+
+    {
+        KomitesController::PlayerState state;
+        state.follow = 1.25f;
+        state.styleAmount = 2.0f;
+        state.variation = 0.9f;
+        state.roleStrength = 2.0f;
+        state.mirror = 0.25f;
+        state.coarseStyle = 0.1f;
+        state.fineStyle = 0.2f;
+
+        const auto blend = ui::applyKnob (state, ui::Knob::blend, 64);
+        const auto volume = ui::applyKnob (state, ui::Knob::volume, 64);
+        const auto send = ui::applyKnob (state, ui::Knob::send, 64);
+
+        check ("live-ui: blend, volume and send knobs leave the state alone",
+               ! blend && ! volume && ! send
+                   && state.follow == 1.25f && state.styleAmount == 2.0f
+                   && state.variation == 0.9f && state.roleStrength == 2.0f
+                   && state.mirror == 0.25f && state.coarseStyle == 0.1f
+                   && state.fineStyle == 0.2f);
+    }
+
+    //==============================================================================================
+    // 20. Shift+R
+    //==============================================================================================
+    {
+        const auto shift = juce::ModifierKeys::shiftModifier;
+
+        check ("live-ui: Shift+R is Keep last pass",
+               ui::isKeepLastPassKey (juce::KeyPress ('R', shift, 'R'))
+                   && ui::isKeepLastPassKey (juce::KeyPress ('r', shift, 'r'))
+                   && ! ui::isKeepLastPassKey (juce::KeyPress ('R', 0, 'R'))
+                   && ! ui::isKeepLastPassKey (juce::KeyPress ('R', shift | juce::ModifierKeys::ctrlModifier, 'R'))
+                   && ! ui::isKeepLastPassKey (juce::KeyPress ('R', shift | juce::ModifierKeys::altModifier, 'R')));
+    }
+
+    //==============================================================================================
+    // 21. Settings fields
+    //==============================================================================================
+    {
+        const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile ("kantus-live-ui-settings-" + juce::Uuid().toString());
+        const auto madeRoot = root.createDirectory().wasOk();
+        const auto file = root.getChildFile ("python.exe");
+        const auto madeFile = file.replaceWithText ("python");
+        const auto folder = root.getChildFile ("engine");
+        const auto madeFolder = folder.createDirectory().wasOk();
+        const auto missing = root.getChildFile ("missing");
+
+        KomitesEngineService::Settings settings;
+        settings.pythonExe = file;
+        settings.serverScript = missing;
+        settings.portDir = folder;
+        settings.modelDir = missing;
+
+        const auto fields = ui::settingsFields (settings);
+        const auto pathOk = madeRoot && madeFile && madeFolder;
+
+        const bool orderOk = fields[0].id == "pythonExe" && fields[0].label == "Python program"
+                          && fields[1].id == "serverScript" && fields[1].label == "Engine script"
+                          && fields[2].id == "portDir" && fields[2].label == "Magenta RealTime folder"
+                          && fields[3].id == "modelDir" && fields[3].label == "Model folder"
+                          && fields[4].id == "musicCocaDir" && fields[4].label == "MusicCoCa folder"
+                          && fields[5].id == "cacheDir" && fields[5].label == "Cache folder";
+
+        const bool okOk = fields[0].ok && ! fields[1].ok && fields[2].ok
+                       && ! fields[3].ok && ! fields[4].ok && ! fields[5].ok;
+
+        const bool folderOk = ! fields[0].isFolder && ! fields[1].isFolder
+                           && fields[2].isFolder && fields[3].isFolder
+                           && fields[4].isFolder && fields[5].isFolder;
+
+        const bool valuesOk = fields[0].value == file.getFullPathName()
+                           && fields[1].value == missing.getFullPathName()
+                           && fields[4].value.isEmpty();
+
+        root.deleteRecursively();
+        check ("live-ui: settings fields in header order", pathOk && orderOk);
+        check ("live-ui: settings fields check paths", pathOk && okOk && folderOk && valuesOk);
+    }
+
+    //==============================================================================================
+    // 22. Check line
+    //==============================================================================================
+    check ("live-ui: check result line",
+           ui::checkResultLine (true, 31.24, 28.4f, 3113851290ULL, {})
+               == juce::String ("Started in 31.2 s") + dot() + "28 ms a frame" + dot() + "2.9 GB"
+               && ui::checkResultLine (false, 0.0, 0.0f, 0, "no GPU")
+               == "Could not start: no GPU");
 }
 
 } // namespace kantus::tests
