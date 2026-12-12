@@ -238,6 +238,11 @@ class Engine:
             phase("capture voice %d" % v, 0.45 + 0.5 * (v + 1) / a.voices)
         torch.cuda.synchronize()
         self.styles = Styles(a.musiccoca_dir)
+        # Load and warm MusicCoCa now, before ready: loading it on the first style embed while
+        # the frame loop runs held the GIL for about 3.5 s and lost 87 frames (L1 GPU check).
+        self.status("loading", progress=0.96, message="style model")
+        self.styles.text("warm up")
+        phase("style model", 0.98)
         self.lives = [LiveStyle(self.embed_style_audio, self.tokenize_embedding)
                       for _ in range(a.voices)]
         self.times = times
