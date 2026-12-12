@@ -7,6 +7,8 @@
 #include "engine/AutomationController.h"
 #include "engine/CycleController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/KomitesController.h"
+#include "engine/KomitesEngineService.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -431,6 +433,17 @@ AudioSession::AudioSession(bool openHardwareDevices)
         attachMasterLevelClient();
     }
 
+    komitesService = std::make_unique<komites::KomitesEngineService>(*engine,
+                                                                    UserSettingsStore::getDefaultFile());
+    komitesController = std::make_unique<komites::KomitesController>(*this, *komitesService);
+    komitesService->setEdit(*edit, *projectController);
+    komitesController->setEdit(*edit, *projectController);
+    {
+        auto* device = getJuceDeviceManager().getCurrentAudioDevice();
+        komitesService->setDeviceFormat(device != nullptr ? device->getCurrentSampleRate() : 48000.0,
+                                        device != nullptr ? device->getCurrentBufferSizeSamples() : 512);
+    }
+
     // Session safety is created last so the seed and device setup do not count as
     // unsaved work. It also applies the 100 action undo history limit.
     edit->getUndoManager().clearUndoHistory();
@@ -500,6 +513,8 @@ void AudioSession::prepareForShutdown()
         edit->getTransport().stop(false, false);
     }
 
+    komitesController.reset();
+    komitesService.reset();
     sessionSafety.reset();
     projectController.reset();
     edit.reset();
@@ -681,6 +696,12 @@ void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
     if (source != nullptr && engine != nullptr && source == &getJuceDeviceManager()) {
         persistAudioDeviceSetup();
+
+        if (komitesService != nullptr) {
+            auto* device = getJuceDeviceManager().getCurrentAudioDevice();
+            komitesService->setDeviceFormat(device != nullptr ? device->getCurrentSampleRate() : 48000.0,
+                                            device != nullptr ? device->getCurrentBufferSizeSamples() : 512);
+        }
         return;
     }
 
@@ -1029,6 +1050,11 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     lowLatencyBypassedPluginIds.clear();
     legacyLowLatencyNotice = LowLatencyMigration::scan(*edit);
     attachUndoRevisionListener();
+
+    if (komitesService != nullptr)
+        komitesService->setEdit(*edit, *projectController);
+    if (komitesController != nullptr)
+        komitesController->setEdit(*edit, *projectController);
 
     if (hardwareDevicesOpened) {
         auto& dm = engine->getDeviceManager();

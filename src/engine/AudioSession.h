@@ -26,6 +26,11 @@ class PluginHostManager;
 class ProjectController;
 class SessionSafety;
 
+namespace komites {
+class KomitesEngineService;
+class KomitesController;
+}
+
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
 class AudioSession final : private juce::MidiInputCallback,
                            private te::TransportControl::Listener,
@@ -125,6 +130,10 @@ public:
 
     ProjectController& getProjectController() noexcept { return *projectController; }
     const ProjectController& getProjectController() const noexcept { return *projectController; }
+
+    /** Komites Live: the session's engine service (may be null before construction ends). */
+    komites::KomitesEngineService* getKomitesService() noexcept { return komitesService.get(); }
+    komites::KomitesController* getKomitesController() noexcept { return komitesController.get(); }
 
     SessionSafety& getSessionSafety() noexcept { return *sessionSafety; }
     const SessionSafety& getSessionSafety() const noexcept { return *sessionSafety; }
@@ -500,6 +509,10 @@ private:
     std::unique_ptr<PluginHostManager> pluginHost;
     std::unique_ptr<ProjectController> projectController;
     std::unique_ptr<SessionSafety> sessionSafety;
+    // Created after the edit (so they can bind to it) and declared after it, so they are
+    // destroyed before it; the controller before the service.
+    std::unique_ptr<komites::KomitesEngineService> komitesService;
+    std::unique_ptr<komites::KomitesController> komitesController;
 
     juce::ListenerList<Listener> listeners;
     juce::CriticalSection backgroundWorkLock;

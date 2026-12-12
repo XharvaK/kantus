@@ -22,7 +22,9 @@
     --------
     UserSettingsStore section <KomitesLive pythonExe=".." serverScript=".." portDir=".."
     modelDir=".." musicCocaDir=".." cacheDir=".." logFile=".." voices="1" rows="1"
-    startAtLaunch="0"/>. Paths come only from here: the repo is public.
+    startAtLaunch="1"/>. Paths come only from here: the repo is public. startAtLaunch defaults on
+    (Doc, 2026-12-12: "if I open Kantus, I'm 90% going to use players"); the app's normal launch
+    calls ensureStarted(), never a self-test or screenshot session.
     serverScript defaults to the first engine/komites_live/server.py found walking up from the
     executable's folder (the dev build sits inside the repo). A missing or wrong path gives the
     state notSetUp, with the missing item named in the status message. No licence wording.
@@ -87,7 +89,7 @@ public:
         juce::File logFile;       ///< optional: the engine writes its log here (--log)
         int voices = 1;           ///< 1..kMaxVoices
         int rows = 1;             ///< 1 or 2 conditioning rows at start (Tighter style's start value)
-        bool startAtLaunch = false;
+        bool startAtLaunch = true;
 
         static constexpr const char* kTag = "KomitesLive";
 
@@ -159,6 +161,12 @@ public:
     void ensureStarted();
     void retry();
     void stopEngine();
+
+    /** The app's normal launch calls this once; self-tests and screenshots never do, so they
+        never start Python. It starts the engine now if startAtLaunch, and from then on starts
+        it once per project when a Komites player is there (opened or created). stopEngine()
+        holds that off until another project opens. */
+    void allowAutoStart();
     Status getStatus() const;
 
     /** Null while not started. */
@@ -197,6 +205,15 @@ public:
     bool startWithChannelsOnlyForTesting (juce::String& error);
     /** Test seam: run one timer tick now. */
     void tickForTesting();
+
+    /** Test seam: how the next child process is launched (null: the client's Win32 launcher). */
+    void setLauncherFactoryForTesting (std::function<std::unique_ptr<KomitesEngineClient::Launcher>()> factory);
+    /** Test seam: the delays before the first, second and third restart. */
+    void setRestartDelaysForTesting (int firstMs, int secondMs, int thirdMs);
+    /** Test seam: the last control message the service wrote to the pipe. */
+    juce::var lastSentControlForTesting() const;
+    /** The source ids last sent to this player's core (its listensTo resolved). */
+    std::vector<KomitesListenHub::SourceId> selectedSourcesForTesting (const juce::String& trackId) const;
 
 private:
     void timerCallback() override;

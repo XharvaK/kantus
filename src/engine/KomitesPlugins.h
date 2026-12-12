@@ -57,6 +57,7 @@ public:
 
 private:
     std::shared_ptr<KomitesListenHub> hub;
+    std::shared_ptr<KomitesListenHub> previousHub; ///< kept until the next initialise: the old graph may still run
     std::atomic<KomitesListenHub*> hubForAudio { nullptr };
     std::atomic<int> sourceId { -1 };
     double sampleRate = 48000.0;
@@ -107,6 +108,7 @@ public:
 
 private:
     std::shared_ptr<KomitesPlayerCore> core;
+    std::shared_ptr<KomitesPlayerCore> previousCore; ///< kept until the next initialise: the old graph may still run
     std::atomic<KomitesPlayerCore*> coreForAudio { nullptr };
     double sampleRate = 48000.0;
 

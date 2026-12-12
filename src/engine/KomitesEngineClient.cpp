@@ -462,7 +462,7 @@ bool KomitesEngineClient::start (const Paths& paths, juce::String& error, std::u
     if (! openChannelsOnly (error))
         return false;
 
-    const juce::String commandLine =
+    juce::String commandLine =
         quotedPath (paths.pythonExe) + " -u " + quotedPath (paths.serverScript)
         + " --shm " + impl->mappingName
         + " --event " + impl->eventName
@@ -471,7 +471,11 @@ bool KomitesEngineClient::start (const Paths& paths, juce::String& error, std::u
         + " --port-dir " + quotedPath (paths.portDir)
         + " --model-dir " + quotedPath (paths.modelDir)
         + " --musiccoca-dir " + quotedPath (paths.musicCocaDir)
-        + " --cache-dir " + quotedPath (paths.cacheDir);
+        + " --cache-dir " + quotedPath (paths.cacheDir)
+        + " --rows " + juce::String (juce::jlimit (1, 2, paths.rows));
+
+    if (paths.logFile.getFullPathName().isNotEmpty())
+        commandLine += " --log " + quotedPath (paths.logFile);
 
     auto processLauncher = launcher != nullptr ? std::move (launcher) : createWin32Launcher();
 

@@ -136,6 +136,10 @@ void KomitesListenHub::setSampleRate (double deviceRate)
     if (deviceRate <= 0.0)
         return;
 
+    // Re-preparing reallocates every ring; never do it for a report that changed nothing.
+    if (std::abs (deviceRate - impl->sampleRate) < 1.0e-6)
+        return;
+
     impl->sampleRate = deviceRate;
 
     for (auto& source : impl->owned)

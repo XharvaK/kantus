@@ -1,29 +1,146 @@
 #include "engine/KomitesEngineService.h"
 
+#include "engine/KomitesController.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/ProjectController.h"
+#include "engine/UserSettingsStore.h"
 
-// L1 contract stub: worker job B fills this in (see the header).
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+#include <set>
+#include <vector>
 
 namespace kantus::komites {
 
-struct KomitesEngineService::Impl {
-    Impl (te::Engine& e, juce::File f) : engine (e), settingsFile (std::move (f)) {}
-    te::Engine& engine;
-    juce::File settingsFile;
-    Settings settings;
-    std::shared_ptr<KomitesListenHub> hub = std::make_shared<KomitesListenHub>();
-};
+namespace {
 
-KomitesEngineService::Settings KomitesEngineService::Settings::load (const juce::File&) { return {}; }
-bool KomitesEngineService::Settings::save (const juce::File&) const { return false; }
+juce::CriticalSection& registryLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
+
+/** One entry per engine, a stack: a test service shadows the session's service until it dies. */
+std::map<te::Engine*, std::vector<KomitesEngineService*>>& registry()
+{
+    static auto* map = new std::map<te::Engine*, std::vector<KomitesEngineService*>>();
+    return *map;
+}
+
+juce::int64 nowMs() noexcept
+{
+    return (juce::int64) juce::Time::getMillisecondCounter();
+}
+
+juce::File executableFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
+}
+
+bool samePaths (const KomitesEngineClient::Paths& a, const KomitesEngineClient::Paths& b)
+{
+    return a.pythonExe == b.pythonExe
+        && a.serverScript == b.serverScript
+        && a.portDir == b.portDir
+        && a.modelDir == b.modelDir
+        && a.musicCocaDir == b.musicCocaDir
+        && a.cacheDir == b.cacheDir
+        && a.rows == b.rows
+        && a.logFile == b.logFile;
+}
+
+/** Creates a Komites plugin through the edit's cache without leaving an undo step. Two values
+    are written through the edit's undo manager while a plugin is created: the base Plugin
+    constructor writes `enabled` when it is missing, and PluginCache::createNewPlugin sets
+    `remapOnTempoChange`. Seeding both means neither write changes the state. */
+te::Plugin::Ptr createPluginWithoutUndo (te::Edit& edit, const juce::String& type)
+{
+    auto state = te::createValueTree (te::IDs::PLUGIN, te::IDs::type, type);
+    state.setProperty (te::IDs::enabled, true, nullptr);
+    state.setProperty (te::IDs::remapOnTempoChange, true, nullptr);
+    return edit.getPluginCache().createNewPlugin (state);
+}
+
+} // namespace
+
+//==============================================================================
+KomitesEngineService::Settings KomitesEngineService::Settings::load (const juce::File& settingsFile)
+{
+    Settings s;
+
+    if (auto xml = UserSettingsStore::readChildCopy (settingsFile, kTag))
+    {
+        s.pythonExe = juce::File (xml->getStringAttribute ("pythonExe"));
+        s.serverScript = juce::File (xml->getStringAttribute ("serverScript"));
+        s.portDir = juce::File (xml->getStringAttribute ("portDir"));
+        s.modelDir = juce::File (xml->getStringAttribute ("modelDir"));
+        s.musicCocaDir = juce::File (xml->getStringAttribute ("musicCocaDir"));
+        s.cacheDir = juce::File (xml->getStringAttribute ("cacheDir"));
+        s.logFile = juce::File (xml->getStringAttribute ("logFile"));
+        s.voices = juce::jlimit (1, (int) kMaxVoices, xml->getIntAttribute ("voices", 1));
+        s.rows = juce::jlimit (1, 2, xml->getIntAttribute ("rows", 1));
+        s.startAtLaunch = xml->getBoolAttribute ("startAtLaunch", true);
+    }
+
+    if (s.serverScript.getFullPathName().isEmpty())
+        s.serverScript = findDefaultServerScript (executableFolder());
+
+    return s;
+}
+
+bool KomitesEngineService::Settings::save (const juce::File& settingsFile) const
+{
+    return UserSettingsStore::updateChild (settingsFile, kTag, [this] (juce::XmlElement& child)
+    {
+        child.setAttribute ("pythonExe", pythonExe.getFullPathName());
+        child.setAttribute ("serverScript", serverScript.getFullPathName());
+        child.setAttribute ("portDir", portDir.getFullPathName());
+        child.setAttribute ("modelDir", modelDir.getFullPathName());
+        child.setAttribute ("musicCocaDir", musicCocaDir.getFullPathName());
+        child.setAttribute ("cacheDir", cacheDir.getFullPathName());
+        child.setAttribute ("logFile", logFile.getFullPathName());
+        child.setAttribute ("voices", juce::jlimit (1, (int) kMaxVoices, voices));
+        child.setAttribute ("rows", juce::jlimit (1, 2, rows));
+        child.setAttribute ("startAtLaunch", startAtLaunch ? 1 : 0);
+    });
+}
 
 bool KomitesEngineService::Settings::isComplete (juce::String& missing) const
 {
-    missing = "the Python program";
-    return false;
+    if (! pythonExe.existsAsFile())           { missing = "the Python program"; return false; }
+    if (! serverScript.existsAsFile())        { missing = "the engine script"; return false; }
+    if (! portDir.isDirectory())              { missing = "the Magenta RealTime folder"; return false; }
+    if (! modelDir.isDirectory())             { missing = "the model folder"; return false; }
+    if (! musicCocaDir.isDirectory())         { missing = "the MusicCoCa folder"; return false; }
+    if (cacheDir.getFullPathName().isEmpty()) { missing = "the cache folder"; return false; }
+
+    missing.clear();
+    return true;
 }
 
-juce::File KomitesEngineService::Settings::findDefaultServerScript (const juce::File&) { return {}; }
+juce::File KomitesEngineService::Settings::findDefaultServerScript (const juce::File& startDir)
+{
+    auto dir = startDir;
+
+    for (;;)
+    {
+        const auto candidate = dir.getChildFile ("engine")
+                                  .getChildFile ("komites_live")
+                                  .getChildFile ("server.py");
+
+        if (candidate.existsAsFile())
+            return candidate;
+
+        const auto parent = dir.getParentDirectory();
+
+        if (parent == dir || parent.getFullPathName().isEmpty())
+            return {};
+
+        dir = parent;
+    }
+}
 
 KomitesEngineClient::Paths KomitesEngineService::Settings::toPaths() const
 {
@@ -34,55 +151,1053 @@ KomitesEngineClient::Paths KomitesEngineService::Settings::toPaths() const
     p.modelDir = modelDir;
     p.musicCocaDir = musicCocaDir;
     p.cacheDir = cacheDir;
+    p.rows = juce::jlimit (1, 2, rows);
+    p.logFile = logFile;
     return p;
 }
 
-KomitesEngineService::KomitesEngineService (te::Engine& engine, juce::File settingsFile)
-    : impl (std::make_unique<Impl> (engine, std::move (settingsFile)))
+//==============================================================================
+struct KomitesEngineService::Impl
 {
+    struct Player
+    {
+        juce::String trackId;
+        std::shared_ptr<KomitesPlayerCore> core;
+        bool wants = false;
+        PlayerLiveState state = PlayerLiveState::off;
+        int voice = -1;
+        bool hasControls = false;
+        juce::var lastControls;
+        std::uint64_t waitSeq = 0;
+    };
+
+    Impl (KomitesEngineService& o, te::Engine& e, juce::File f)
+        : owner (&o), engine (e), settingsFile (std::move (f))
+    {
+        settings = Settings::load (settingsFile);
+    }
+
+    KomitesEngineService* owner;
+
+    te::Engine& engine;
+    juce::File settingsFile;
+    Settings settings;
+    std::shared_ptr<KomitesListenHub> hub = std::make_shared<KomitesListenHub>();
+
+    te::Edit* edit = nullptr;
+    ProjectController* project = nullptr;
+
+    State state = State::stopped;
+    juce::String message;
+    float progress = 0.0f;
+
+    std::unique_ptr<KomitesEngineClient> client;
+    KomitesEngineClient::Launcher* launcher = nullptr; ///< owned by `client`; watched for crashes
+    std::function<std::unique_ptr<KomitesEngineClient::Launcher>()> launcherFactory;
+    std::array<int, 3> restartDelays { 2000, 10000, 30000 };
+
+    int restartsMade = 0;
+    juce::int64 restartDueMs = 0;
+    juce::int64 lastHeartbeatMs = 0;
+    std::uint64_t lastHeartbeat = 0;
+    bool everConnected = false;
+
+    double deviceRate = 48000.0;
+    int blockSize = 512;
+
+    std::map<juce::String, Player> players;
+    std::map<juce::String, KomitesListenHub::SourceId> sources;
+    std::uint64_t waitCounter = 0;
+
+    std::map<juce::String, std::function<void (juce::Array<int>)>> pendingEmbeds;
+    int embedCounter = 0;
+
+    juce::var lastSentControl;
+
+    bool autoStartAllowed = false;
+    bool autoStartedForEdit = false; ///< once per project; a user stop also sets it
+
+    //==========================================================================================
+    /** Cores are prepared for blocks up to kCoreBlockCapacity (or the device's, if larger), so a
+        buffer-size change never reallocates a core the audio thread is using. */
+    static constexpr int kCoreBlockCapacity = 4096;
+    int preparedRate = 0;
+    int preparedBlock = 0;
+
+    std::shared_ptr<KomitesPlayerCore> makeCore()
+    {
+        auto core = std::make_shared<KomitesPlayerCore> (*hub);
+        core->prepare (deviceRate, juce::jmax (blockSize, kCoreBlockCapacity));
+        core->setAutoLevel (true);
+        return core;
+    }
+
+    struct SelectionKey
+    {
+        std::vector<KomitesListenHub::SourceId> ids;
+        bool operator== (const SelectionKey&) const = default;
+    };
+
+    std::map<juce::String, SelectionKey> selections;
+
+    /** Which sources a player hears, from its saved listensTo: empty = every track that is not a
+        player and not an aux bus (a bus would double what its tracks already carry); "none" =
+        nothing; else exactly the listed tracks that have a source. */
+    SelectionKey selectionFor (te::AudioTrack& playerTrack, const juce::Array<te::AudioTrack*>& tracks)
+    {
+        const auto stateTree = playerTrack.state.getChildWithName (KomitesController::kStateNode);
+        juce::StringArray listed;
+        listed.addTokens (stateTree.getProperty ("listensTo").toString(), ",", {});
+        listed.trim();
+        listed.removeEmptyStrings();
+
+        SelectionKey key;
+
+        if (listed.size() == 1 && listed[0] == "none")
+            return key;
+
+        for (auto* track : tracks)
+        {
+            if (track == nullptr || track == &playerTrack)
+                continue;
+
+            const auto id = track->itemID.toString();
+            const bool wanted = listed.isEmpty()
+                                    ? (! KomitesController::isPlayerTrack (*track)
+                                       && ! ProjectController::isAuxBusTrack (*track))
+                                    : listed.contains (id);
+
+            if (! wanted)
+                continue;
+
+            auto found = sources.find (id);
+
+            if (found != sources.end() && found->second >= 0
+                && (int) key.ids.size() < KomitesPlayerCore::kMaxSelectedSources)
+                key.ids.push_back (found->second);
+        }
+
+        return key;
+    }
+
+    Player& playerFor (const juce::String& trackId)
+    {
+        auto it = players.find (trackId);
+
+        if (it != players.end())
+            return it->second;
+
+        Player p;
+        p.trackId = trackId;
+        p.core = makeCore();
+        return players.emplace (trackId, std::move (p)).first->second;
+    }
+
+    KomitesListenHub::SourceId sourceFor (const juce::String& trackId)
+    {
+        auto it = sources.find (trackId);
+
+        if (it != sources.end())
+            return it->second;
+
+        const auto id = hub->addSource (trackId, false);
+        sources[trackId] = id;
+        return id;
+    }
+
+    //==========================================================================================
+    void sendVoice (int slot, bool active)
+    {
+        juce::DynamicObject::Ptr object = new juce::DynamicObject();
+        object->setProperty ("op", "voice");
+        object->setProperty ("voice", slot);
+        object->setProperty ("active", active);
+        lastSentControl = juce::var (object.get());
+
+        if (client != nullptr)
+            client->sendControl (lastSentControl);
+    }
+
+    juce::var withVoice (const juce::var& setMessage, int slot) const
+    {
+        if (auto* object = setMessage.getDynamicObject())
+        {
+            juce::DynamicObject::Ptr copy = new juce::DynamicObject();
+
+            for (const auto& property : object->getProperties())
+                copy->setProperty (property.name, property.value);
+
+            copy->setProperty ("voice", slot);
+            return juce::var (copy.get());
+        }
+
+        return setMessage;
+    }
+
+    bool sendSet (const juce::var& setMessage, int slot)
+    {
+        lastSentControl = withVoice (setMessage, slot);
+
+        if (client == nullptr)
+            return false;
+
+        return client->sendControl (lastSentControl);
+    }
+
+    //==========================================================================================
+    void releaseVoice (Player& p)
+    {
+        const int slot = p.voice;
+
+        if (p.core != nullptr)
+            p.core->setLive (false);
+
+        if (p.core != nullptr)
+            p.core->setClient (nullptr, -1);
+
+        if (slot >= 0)
+            sendVoice (slot, false);
+
+        p.voice = -1;
+        p.state = p.wants ? PlayerLiveState::waiting : PlayerLiveState::off;
+    }
+
+    void grantVoice (Player& p, int slot)
+    {
+        p.voice = slot;
+        p.state = PlayerLiveState::live;
+
+        if (p.core != nullptr)
+            p.core->setClient (client.get(), slot);
+
+        sendVoice (slot, true);
+
+        if (p.hasControls)
+            sendSet (p.lastControls, slot);
+
+        if (p.core != nullptr)
+            p.core->setLive (true);
+    }
+
+    void detachAll()
+    {
+        for (auto& entry : players)
+        {
+            auto& p = entry.second;
+
+            if (p.voice >= 0 || p.state == PlayerLiveState::live)
+            {
+                if (p.core != nullptr)
+                {
+                    p.core->setLive (false);
+                    p.core->setClient (nullptr, -1);
+                }
+            }
+
+            p.voice = -1;
+            p.state = p.wants ? PlayerLiveState::waiting : PlayerLiveState::off;
+        }
+    }
+
+    void updateVoices()
+    {
+        for (auto& entry : players)
+        {
+            auto& p = entry.second;
+
+            if (p.voice >= 0 && (! p.wants || state != State::ready || client == nullptr))
+                releaseVoice (p);
+
+            if (p.voice >= 0)
+            {
+                p.state = PlayerLiveState::live;
+                continue;
+            }
+
+            p.state = p.wants ? PlayerLiveState::waiting : PlayerLiveState::off;
+        }
+
+        if (state != State::ready || client == nullptr)
+            return;
+
+        std::array<bool, (std::size_t) kMaxVoices> used {};
+        used.fill (false);
+
+        for (const auto& entry : players)
+            if (entry.second.voice >= 0 && entry.second.voice < (int) kMaxVoices)
+                used[(std::size_t) entry.second.voice] = true;
+
+        std::vector<Player*> waiting;
+
+        for (auto& entry : players)
+            if (entry.second.voice < 0 && entry.second.wants)
+                waiting.push_back (&entry.second);
+
+        std::stable_sort (waiting.begin(), waiting.end(),
+                          [] (const Player* a, const Player* b) { return a->waitSeq < b->waitSeq; });
+
+        const int numVoices = juce::jlimit (1, (int) kMaxVoices, client->getVoices());
+
+        for (auto* p : waiting)
+        {
+            int slot = -1;
+
+            for (int voice = 0; voice < numVoices; ++voice)
+            {
+                if (! used[(std::size_t) voice])
+                {
+                    slot = voice;
+                    break;
+                }
+            }
+
+            if (slot < 0)
+                break;
+
+            used[(std::size_t) slot] = true;
+            grantVoice (*p, slot);
+        }
+    }
+
+    void setWants (const juce::String& trackId, bool wants)
+    {
+        auto& p = playerFor (trackId);
+
+        if (wants && ! p.wants && p.waitSeq == 0)
+            p.waitSeq = ++waitCounter;
+
+        if (! wants)
+            p.waitSeq = 0;
+
+        p.wants = wants;
+        updateVoices();
+    }
+
+    //==========================================================================================
+    void handleMessage (const juce::var& reply)
+    {
+        auto* object = reply.getDynamicObject();
+
+        if (object == nullptr)
+            return;
+
+        const auto op = object->getProperty ("op").toString();
+
+        if (op != "embedded" && op != "error")
+            return;
+
+        const auto id = object->getProperty ("id").toString();
+        auto it = pendingEmbeds.find (id);
+
+        if (it == pendingEmbeds.end())
+            return;
+
+        auto callback = std::move (it->second);
+        pendingEmbeds.erase (it);
+
+        juce::Array<int> tokens;
+
+        if (op == "embedded")
+        {
+            auto tokensVar = object->getProperty ("tokens");
+
+            if (auto* array = tokensVar.getArray())
+                for (const auto& token : *array)
+                    tokens.add ((int) token);
+        }
+
+        if (callback)
+            callback (tokens);
+    }
+
+    void requestEmbed (const juce::String& text, std::function<void (juce::Array<int>)> onTokens)
+    {
+        if (client == nullptr || ! client->isPipeConnected())
+        {
+            if (onTokens)
+                onTokens ({});
+            return;
+        }
+
+        const auto id = "embed-" + juce::String (++embedCounter);
+        pendingEmbeds[id] = std::move (onTokens);
+
+        if (! client->requestEmbedText (id, text))
+        {
+            auto it = pendingEmbeds.find (id);
+
+            if (it != pendingEmbeds.end())
+            {
+                auto callback = std::move (it->second);
+                pendingEmbeds.erase (it);
+
+                if (callback)
+                    callback ({});
+            }
+        }
+    }
+
+    //==========================================================================================
+    void stopClient()
+    {
+        launcher = nullptr;
+
+        if (client != nullptr)
+        {
+            client->onMessage = {};
+            client->stop();
+            client.reset();
+        }
+    }
+
+    void startNow()
+    {
+        auto newClient = std::make_unique<KomitesEngineClient> (juce::jlimit (1, (int) kMaxVoices, settings.voices));
+        newClient->onMessage = [this] (const juce::var& message) { handleMessage (message); };
+
+        std::unique_ptr<KomitesEngineClient::Launcher> newLauncher;
+
+        if (launcherFactory)
+            newLauncher = launcherFactory();
+
+        launcher = newLauncher.get();
+
+        juce::String error;
+
+        if (! newClient->start (settings.toPaths(), error, std::move (newLauncher)))
+        {
+            launcher = nullptr;
+            state = State::stopped;
+            message = "The engine did not start: " + error;
+            return;
+        }
+
+        client = std::move (newClient);
+        state = State::starting;
+        message.clear();
+        progress = 0.0f;
+        everConnected = false;
+        lastHeartbeat = 0;
+        lastHeartbeatMs = nowMs();
+
+        if (auto* block = client->getSharedBlockForTesting())
+            lastHeartbeat = block->header.heartbeat.load (std::memory_order_acquire);
+    }
+
+    void handleCrash()
+    {
+        detachAll();
+        stopClient();
+        everConnected = false;
+
+        if (restartsMade >= 3)
+        {
+            restartsMade = 3;
+            restartDueMs = 0;
+            state = State::stopped;
+            message = "The engine stopped three times. Retry to start it again.";
+            return;
+        }
+
+        ++restartsMade;
+        state = State::restarting;
+        restartDueMs = nowMs() + (juce::int64) restartDelays[(std::size_t) restartsMade - 1];
+        message = "The engine stopped; restarting.";
+    }
+
+    //==========================================================================================
+    void syncPlugins()
+    {
+        if (edit == nullptr)
+            return;
+
+        const auto tracks = te::getAudioTracks (*edit);
+        bool anyPlayer = false;
+
+        for (auto* track : tracks)
+            if (track != nullptr && KomitesController::isPlayerTrack (*track))
+                anyPlayer = true;
+
+        for (auto* track : tracks)
+        {
+            if (track == nullptr)
+                continue;
+
+            auto& list = track->pluginList;
+            const bool isPlayer = KomitesController::isPlayerTrack (*track);
+
+            // Exactly one tap, last, on every other audio track while a player exists.
+            auto taps = list.getPluginsOfType<KomitesTapPlugin>();
+
+            for (int i = taps.size(); --i >= 1;)
+                list.state.removeChild (taps[i]->state, nullptr);
+
+            if (! isPlayer && anyPlayer)
+            {
+                if (taps.isEmpty())
+                {
+                    if (auto created = createPluginWithoutUndo (*edit, KomitesTapPlugin::xmlTypeName))
+                        if (auto* plugin = dynamic_cast<KomitesTapPlugin*> (created.get()))
+                            list.state.addChild (plugin->state, -1, nullptr);
+                }
+
+                taps = list.getPluginsOfType<KomitesTapPlugin>();
+
+                if (! taps.isEmpty())
+                {
+                    const int index = list.state.indexOf (taps.getFirst()->state);
+                    const int last = list.state.getNumChildren() - 1;
+
+                    if (index >= 0 && index != last)
+                        list.state.moveChild (index, last, nullptr);
+                }
+            }
+            else
+            {
+                taps = list.getPluginsOfType<KomitesTapPlugin>();
+
+                for (auto* tap : taps)
+                    list.state.removeChild (tap->state, nullptr);
+            }
+
+            if (! isPlayer)
+                continue;
+
+            auto* playerPlugin = list.findFirstPluginOfType<KomitesPlayerPlugin>();
+
+            if (playerPlugin == nullptr)
+            {
+                if (auto created = createPluginWithoutUndo (*edit, KomitesPlayerPlugin::xmlTypeName))
+                    if (auto* plugin = dynamic_cast<KomitesPlayerPlugin*> (created.get()))
+                        list.state.addChild (plugin->state, 0, nullptr);
+            }
+            else
+            {
+                const int index = list.state.indexOf (playerPlugin->state);
+
+                if (index > 0)
+                    list.state.moveChild (index, 0, nullptr);
+            }
+        }
+    }
+
+    void updateFromEdit()
+    {
+        if (edit == nullptr || project == nullptr)
+            return;
+
+        syncPlugins();
+
+        const auto& transport = edit->getTransport();
+        KomitesListenHub::LoopRange loop;
+        loop.looping = transport.looping.get();
+
+        const auto range = transport.getLoopRange();
+        loop.start = (std::int64_t) std::llround (range.getStart().inSeconds() * deviceRate);
+        loop.end = (std::int64_t) std::llround (range.getEnd().inSeconds() * deviceRate);
+        hub->setLoop (loop);
+
+        std::int64_t rtSamples = 0;
+
+        if (auto* device = engine.getDeviceManager().deviceManager.getCurrentAudioDevice())
+            rtSamples = (std::int64_t) device->getInputLatencyInSamples()
+                      + (std::int64_t) device->getOutputLatencyInSamples();
+
+        for (auto& entry : players)
+            if (entry.second.core != nullptr)
+                entry.second.core->setRtSamples (rtSamples);
+
+        const auto tracks = te::getAudioTracks (*edit);
+        std::set<juce::String> trackIds;
+        bool anyPlayer = false;
+
+        for (auto* track : tracks)
+        {
+            if (track == nullptr)
+                continue;
+
+            trackIds.insert (track->itemID.toString());
+
+            if (KomitesController::isPlayerTrack (*track))
+                anyPlayer = true;
+        }
+
+        if (anyPlayer && autoStartAllowed && ! autoStartedForEdit)
+        {
+            autoStartedForEdit = true;
+
+            if (client == nullptr && state == State::stopped)
+                owner->ensureStarted();
+        }
+
+        for (auto it = players.begin(); it != players.end();)
+        {
+            if (trackIds.find (it->first) == trackIds.end())
+            {
+                releaseVoice (it->second);
+                it = players.erase (it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+
+        for (auto it = sources.begin(); it != sources.end();)
+        {
+            if (trackIds.find (it->first) == trackIds.end())
+            {
+                hub->removeSource (it->second);
+                it = sources.erase (it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+
+        for (auto* track : tracks)
+        {
+            if (track == nullptr)
+                continue;
+
+            const auto trackId = track->itemID.toString();
+
+            if (KomitesController::isPlayerTrack (*track))
+            {
+                setWants (trackId, project->isTrackArmed (*track) || project->isTrackMonitoring (*track));
+            }
+            else if (anyPlayer)
+            {
+                const auto sourceId = sourceFor (trackId);
+                hub->setSourceLive (sourceId, project->isTrackMonitoring (*track));
+            }
+        }
+
+        // Each player's selection, sent to its core only when it changed: setSources double-
+        // buffers, so calling it every tick would rewrite the buffer the audio thread is reading.
+        juce::Array<te::AudioTrack*> trackArray;
+
+        for (auto* track : tracks)
+            trackArray.add (track);
+
+        for (auto* track : tracks)
+        {
+            if (track == nullptr || ! KomitesController::isPlayerTrack (*track))
+                continue;
+
+            const auto trackId = track->itemID.toString();
+            auto& player = playerFor (trackId);
+            auto key = selectionFor (*track, trackArray);
+            auto known = selections.find (trackId);
+
+            if (known != selections.end() && known->second == key)
+                continue;
+
+            KomitesPlayerCore::Selection selection;
+            selection.count = (int) key.ids.size();
+
+            for (int i = 0; i < selection.count; ++i)
+            {
+                selection.ids[(std::size_t) i] = key.ids[(std::size_t) i];
+                selection.gains[(std::size_t) i] = 1.0f;
+            }
+
+            if (player.core != nullptr)
+                player.core->setSources (selection);
+
+            selections[trackId] = std::move (key);
+        }
+
+        for (auto it = selections.begin(); it != selections.end();)
+            it = players.count (it->first) == 0 ? selections.erase (it) : std::next (it);
+
+        updateVoices();
+    }
+
+    //==========================================================================================
+    void tick()
+    {
+        const auto now = nowMs();
+
+        if (client != nullptr)
+        {
+            const auto status = client->getStatus();
+            progress = status.progress;
+
+            if (state == State::starting && status.state == kStateReady)
+            {
+                state = State::ready;
+                message.clear();
+                restartsMade = 0;
+                updateVoices();
+            }
+
+            std::uint64_t heartbeat = lastHeartbeat;
+            std::uint32_t engineState = kStateStarting;
+
+            if (auto* block = client->getSharedBlockForTesting())
+            {
+                heartbeat = block->header.heartbeat.load (std::memory_order_acquire);
+                engineState = block->header.engineState.load (std::memory_order_acquire);
+            }
+
+            if (heartbeat != lastHeartbeat)
+            {
+                lastHeartbeat = heartbeat;
+                lastHeartbeatMs = now;
+            }
+
+            const bool connected = client->isPipeConnected();
+
+            if (connected)
+                everConnected = true;
+
+            bool crashed = false;
+
+            if (launcher != nullptr && ! launcher->isRunning())
+                crashed = true;
+
+            if (status.state == kStateFailed || engineState == kStateFailed)
+                crashed = true;
+
+            if (everConnected && ! connected)
+                crashed = true;
+
+            if (! crashed && (state == State::starting || state == State::ready)
+                && now - lastHeartbeatMs > 2000)
+                crashed = true;
+
+            if (crashed)
+                handleCrash();
+        }
+
+        if (state == State::restarting && restartDueMs != 0 && now >= restartDueMs)
+        {
+            restartDueMs = 0;
+            startNow();
+        }
+
+        updateFromEdit();
+    }
+};
+
+//==============================================================================
+KomitesEngineService::KomitesEngineService (te::Engine& engine, juce::File settingsFile)
+    : impl (std::make_unique<Impl> (*this, engine, std::move (settingsFile)))
+{
+    {
+        const juce::ScopedLock lock (registryLock());
+        registry()[&engine].push_back (this);
+    }
+
+    startTimer (50);
 }
 
-KomitesEngineService::~KomitesEngineService() { stopTimer(); }
+KomitesEngineService::~KomitesEngineService()
+{
+    stopTimer();
 
-KomitesEngineService* KomitesEngineService::forEngine (te::Engine&) { return nullptr; }
+    {
+        const juce::ScopedLock lock (registryLock());
+        auto& map = registry();
+        auto it = map.find (&impl->engine);
 
-void KomitesEngineService::setEdit (te::Edit&, ProjectController&) {}
-void KomitesEngineService::setDeviceFormat (double, int) {}
-const KomitesEngineService::Settings& KomitesEngineService::getSettings() const noexcept { return impl->settings; }
-void KomitesEngineService::setSettings (const Settings& s) { impl->settings = s; }
-void KomitesEngineService::ensureStarted() {}
-void KomitesEngineService::retry() {}
-void KomitesEngineService::stopEngine() {}
+        if (it != map.end())
+        {
+            auto& services = it->second;
+            services.erase (std::remove (services.begin(), services.end(), this), services.end());
+
+            if (services.empty())
+                map.erase (it);
+        }
+    }
+
+    impl->detachAll();
+    impl->stopClient();
+}
+
+KomitesEngineService* KomitesEngineService::forEngine (te::Engine& engine)
+{
+    const juce::ScopedLock lock (registryLock());
+    auto& map = registry();
+    auto it = map.find (&engine);
+
+    if (it == map.end() || it->second.empty())
+        return nullptr;
+
+    return it->second.back();
+}
+
+void KomitesEngineService::setEdit (te::Edit& newEdit, ProjectController& project)
+{
+    if (impl->edit != &newEdit)
+    {
+        for (auto& entry : impl->players)
+            if (entry.second.voice >= 0)
+                impl->releaseVoice (entry.second);
+
+        for (auto& entry : impl->sources)
+            impl->hub->removeSource (entry.second);
+
+        impl->sources.clear();
+        impl->players.clear();
+        impl->selections.clear();
+    }
+
+    if (impl->edit != &newEdit)
+        impl->autoStartedForEdit = false;
+
+    impl->edit = &newEdit;
+    impl->project = &project;
+}
+
+void KomitesEngineService::allowAutoStart()
+{
+    impl->autoStartAllowed = true;
+
+    if (impl->settings.startAtLaunch)
+        ensureStarted();
+}
+
+void KomitesEngineService::setDeviceFormat (double sampleRate, int maxBlockSize)
+{
+    // The device manager reports every change (buffer size too) while audio may be running, so
+    // nothing the audio thread uses is reallocated in place: block sizes within the cores'
+    // capacity need nothing, and a new rate builds fresh cores that the plugins pick up when
+    // Tracktion re-initialises them (they keep the old core alive until then).
+    const double rate = sampleRate > 0.0 ? sampleRate : 48000.0;
+    const int block = maxBlockSize > 0 ? maxBlockSize : 512;
+    const bool rateChanged = (int) std::llround (rate) != impl->preparedRate;
+    const bool blockTooBig = block > juce::jmax (impl->preparedBlock, Impl::kCoreBlockCapacity);
+
+    impl->deviceRate = rate;
+    impl->blockSize = block;
+
+    if (! rateChanged && ! blockTooBig && impl->preparedRate != 0)
+        return;
+
+    impl->preparedRate = (int) std::llround (rate);
+    impl->preparedBlock = juce::jmax (block, Impl::kCoreBlockCapacity);
+
+    if (rateChanged)
+        impl->hub->setSampleRate (rate);
+
+    for (auto& entry : impl->players)
+    {
+        auto& player = entry.second;
+
+        if (player.voice >= 0)
+            impl->releaseVoice (player);
+
+        player.core = impl->makeCore();
+    }
+
+    impl->selections.clear(); // the fresh cores need their selections again
+    impl->updateVoices();
+}
+
+const KomitesEngineService::Settings& KomitesEngineService::getSettings() const noexcept
+{
+    return impl->settings;
+}
+
+void KomitesEngineService::setSettings (const Settings& newSettings)
+{
+    const auto oldPaths = impl->settings.toPaths();
+    const int oldVoices = juce::jlimit (1, (int) kMaxVoices, impl->settings.voices);
+
+    impl->settings = newSettings;
+    impl->settings.voices = juce::jlimit (1, (int) kMaxVoices, impl->settings.voices);
+    impl->settings.rows = juce::jlimit (1, 2, impl->settings.rows);
+    impl->settings.save (impl->settingsFile);
+
+    const bool changed = oldVoices != impl->settings.voices
+                      || ! samePaths (oldPaths, impl->settings.toPaths());
+
+    if (changed && impl->client != nullptr
+        && impl->state != State::stopped && impl->state != State::notSetUp)
+    {
+        impl->detachAll();
+        impl->stopClient();
+        impl->state = State::stopped;
+        impl->restartDueMs = 0;
+        ensureStarted();
+    }
+}
+
+void KomitesEngineService::ensureStarted()
+{
+    if (impl->client != nullptr
+        && (impl->state == State::starting
+            || impl->state == State::ready
+            || impl->state == State::restarting))
+        return;
+
+    juce::String missing;
+
+    if (! impl->settings.isComplete (missing))
+    {
+        impl->state = State::notSetUp;
+        impl->message = "Not set up: " + missing + " is missing.";
+        return;
+    }
+
+    impl->startNow();
+}
+
+void KomitesEngineService::retry()
+{
+    impl->restartsMade = 0;
+    impl->restartDueMs = 0;
+    impl->detachAll();
+    impl->stopClient();
+    impl->state = State::stopped;
+    impl->message.clear();
+    ensureStarted();
+}
+
+void KomitesEngineService::stopEngine()
+{
+    impl->autoStartedForEdit = true; // a user stop holds auto start off until another project
+    impl->restartDueMs = 0;
+    impl->restartsMade = 0;
+    impl->detachAll();
+    impl->stopClient();
+    impl->state = State::stopped;
+    impl->message.clear();
+}
 
 KomitesEngineService::Status KomitesEngineService::getStatus() const
 {
-    Status s;
-    s.state = State::notSetUp;
-    return s;
+    Status status;
+    status.state = impl->state;
+    status.restartsUsed = impl->restartsMade;
+    status.message = impl->message;
+
+    if (impl->client != nullptr)
+    {
+        const auto clientStatus = impl->client->getStatus();
+        status.progress = clientStatus.progress;
+        status.frameMs = clientStatus.frameMs;
+        status.p95FrameMs = clientStatus.p95FrameMs;
+        status.vramBytes = clientStatus.vramBytes;
+
+        if (status.message.isEmpty())
+            status.message = clientStatus.message;
+    }
+
+    for (const auto& entry : impl->players)
+        if (entry.second.core != nullptr)
+            status.lateFrames += entry.second.core->getCounters().lateFrames.load();
+
+    if (impl->state == State::restarting && impl->restartDueMs != 0)
+        status.retryInSeconds = juce::jmax (0.0, (double) (impl->restartDueMs - nowMs()) / 1000.0);
+
+    return status;
 }
 
-KomitesEngineClient* KomitesEngineService::getClient() noexcept { return nullptr; }
+KomitesEngineClient* KomitesEngineService::getClient() noexcept { return impl->client.get(); }
 std::shared_ptr<KomitesListenHub> KomitesEngineService::getHub() const { return impl->hub; }
-std::shared_ptr<KomitesPlayerCore> KomitesEngineService::coreForTrack (const juce::String&) { return {}; }
-KomitesListenHub::SourceId KomitesEngineService::sourceForTrack (const juce::String&) { return -1; }
-void KomitesEngineService::setWantsLive (const juce::String&, bool) {}
-KomitesEngineService::PlayerLiveState KomitesEngineService::getLiveState (const juce::String&) const { return PlayerLiveState::off; }
-int KomitesEngineService::getVoiceOf (const juce::String&) const { return -1; }
-bool KomitesEngineService::sendControls (const juce::String&, const juce::var&) { return false; }
-void KomitesEngineService::embedText (const juce::String&, std::function<void (juce::Array<int>)> onTokens)
+
+std::shared_ptr<KomitesPlayerCore> KomitesEngineService::coreForTrack (const juce::String& trackId)
 {
-    if (onTokens)
-        onTokens ({});
+    return impl->playerFor (trackId).core;
 }
-void KomitesEngineService::syncEditPlugins() {}
+
+KomitesListenHub::SourceId KomitesEngineService::sourceForTrack (const juce::String& trackId)
+{
+    return impl->sourceFor (trackId);
+}
+
+void KomitesEngineService::setWantsLive (const juce::String& trackId, bool wants)
+{
+    impl->setWants (trackId, wants);
+}
+
+KomitesEngineService::PlayerLiveState KomitesEngineService::getLiveState (const juce::String& trackId) const
+{
+    auto it = impl->players.find (trackId);
+    return it != impl->players.end() ? it->second.state : PlayerLiveState::off;
+}
+
+int KomitesEngineService::getVoiceOf (const juce::String& trackId) const
+{
+    auto it = impl->players.find (trackId);
+    return it != impl->players.end() ? it->second.voice : -1;
+}
+
+bool KomitesEngineService::sendControls (const juce::String& trackId, const juce::var& setMessage)
+{
+    auto& player = impl->playerFor (trackId);
+    player.lastControls = setMessage;
+    player.hasControls = true;
+
+    if (player.voice < 0 || impl->client == nullptr)
+        return false;
+
+    return impl->sendSet (setMessage, player.voice);
+}
+
+void KomitesEngineService::embedText (const juce::String& text,
+                                      std::function<void (juce::Array<int>)> onTokens)
+{
+    impl->requestEmbed (text, std::move (onTokens));
+}
+
+void KomitesEngineService::syncEditPlugins() { impl->syncPlugins(); }
 
 bool KomitesEngineService::startWithChannelsOnlyForTesting (juce::String& error)
 {
-    error = "not implemented";
-    return false;
+    impl->detachAll();
+    impl->stopClient();
+
+    auto newClient = std::make_unique<KomitesEngineClient> (juce::jlimit (1, (int) kMaxVoices, impl->settings.voices));
+    newClient->onMessage = [this] (const juce::var& message) { impl->handleMessage (message); };
+
+    if (! newClient->openChannelsOnly (error))
+    {
+        impl->state = State::stopped;
+        impl->message = "The engine channels did not open: " + error;
+        return false;
+    }
+
+    impl->client = std::move (newClient);
+    impl->launcher = nullptr;
+    impl->state = State::starting;
+    impl->message.clear();
+    impl->progress = 0.0f;
+    impl->everConnected = false;
+    impl->lastHeartbeat = 0;
+    impl->lastHeartbeatMs = nowMs();
+
+    if (auto* block = impl->client->getSharedBlockForTesting())
+        impl->lastHeartbeat = block->header.heartbeat.load (std::memory_order_acquire);
+
+    return true;
 }
 
-void KomitesEngineService::tickForTesting() {}
-void KomitesEngineService::timerCallback() {}
+void KomitesEngineService::tickForTesting() { impl->tick(); }
+
+void KomitesEngineService::setLauncherFactoryForTesting (
+    std::function<std::unique_ptr<KomitesEngineClient::Launcher>()> factory)
+{
+    impl->launcherFactory = std::move (factory);
+}
+
+void KomitesEngineService::setRestartDelaysForTesting (int firstMs, int secondMs, int thirdMs)
+{
+    impl->restartDelays = { juce::jmax (0, firstMs), juce::jmax (0, secondMs), juce::jmax (0, thirdMs) };
+}
+
+juce::var KomitesEngineService::lastSentControlForTesting() const { return impl->lastSentControl; }
+
+std::vector<KomitesListenHub::SourceId> KomitesEngineService::selectedSourcesForTesting (const juce::String& trackId) const
+{
+    auto it = impl->selections.find (trackId);
+    return it != impl->selections.end() ? it->second.ids : std::vector<KomitesListenHub::SourceId> {};
+}
+
+void KomitesEngineService::timerCallback() { impl->tick(); }
 
 } // namespace kantus::komites

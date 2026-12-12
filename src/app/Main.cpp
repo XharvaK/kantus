@@ -10,6 +10,7 @@
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/KomitesEngineService.h"
 #include "engine/CapabilityExporter.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/GrooveLibrary.h"
@@ -1801,6 +1802,11 @@ public:
 
         if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent()))
             content->setLoopbackServer(loopbackServer.get());
+
+        // Komites Live starts with the app (Settings > startAtLaunch, on by default); only this
+        // normal launch allows it, so self-tests and screenshots never start Python.
+        if (auto* komites = session->getKomitesService())
+            komites->allowAutoStart();
 
         // Prewarm heavy read-only Komites catalogs off the message thread after window startup so
         // creating the first Drummer/Bass player never hitches the UI thread.

@@ -30,6 +30,8 @@ public:
         juce::File modelDir;     ///< folder with mrt3_base.safetensors and spectrostream.safetensors
         juce::File musicCocaDir; ///< folder with MusicCoCa's TFLite files
         juce::File cacheDir;     ///< compile caches (short path)
+        int rows = 1;            ///< conditioning rows per voice at start (1 or 2)
+        juce::File logFile;      ///< optional: the engine appends its log here (--log)
     };
 
     struct Status {
