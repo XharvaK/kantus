@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstring>
+#include <deque>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -19,8 +21,20 @@ namespace kantus::tests {
 
 using namespace kantus::komites;
 
+#if JUCE_MSVC
+ #pragma warning(push)
+ #pragma warning(disable : 4324)
+#endif
+
 struct FakeKomitesEngine::Impl
 {
+    struct PendingAnswer
+    {
+        std::int64_t releaseAt = 0;
+        FrameHeader header;
+        std::vector<float> audio;
+    };
+
     HANDLE mapping = nullptr;
     SharedBlock* block = nullptr;
     HANDLE event = nullptr;
@@ -46,6 +60,10 @@ struct FakeKomitesEngine::Impl
     std::vector<juce::var> pendingSets[kMaxVoices];
     juce::Array<juce::var> applied[kMaxVoices];
     int controlsReceived[kMaxVoices] {};
+
+    std::deque<PendingAnswer> extraPending[kMaxVoices];
+    std::optional<PendingAnswer> latePending[kMaxVoices];
+    std::int64_t inputIndex[kMaxVoices] {};
 
     void closeAllHandles()
     {
@@ -296,9 +314,58 @@ struct FakeKomitesEngine::Impl
         CloseHandle (readEvent);
     }
 
+    void writeAnswer (int voice, FrameHeader header, const float* audio)
+    {
+        auto& voiceBlock = block->voices[voice];
+
+        const auto outWrite = voiceBlock.out.write.load (std::memory_order_acquire);
+        const auto outRead = voiceBlock.out.read.load (std::memory_order_acquire);
+
+        if (outWrite - outRead >= kRingFrames)
+        {
+            voiceBlock.stats.outOverrun.fetch_add (1, std::memory_order_relaxed);
+            return;
+        }
+
+        const auto outSlot = (std::size_t) (outWrite % kRingFrames);
+        std::memcpy (voiceBlock.outAudio[outSlot], audio,
+                     sizeof (float) * kFrameSamples * kChannels);
+
+        header.engineMs = options.frameDelayMs;
+
+        if (resetPending[voice].exchange (false, std::memory_order_acq_rel))
+            header.flags |= kFlagReset;
+
+        voiceBlock.outHeaders[outSlot] = header;
+        voiceBlock.out.write.store (outWrite + 1, std::memory_order_release);
+    }
+
+    void flushDelayedAnswers (int voice, std::int64_t index)
+    {
+        auto& extra = extraPending[voice];
+
+        while (! extra.empty() && extra.front().releaseAt <= index)
+        {
+            writeAnswer (voice, extra.front().header, extra.front().audio.data());
+            extra.pop_front();
+        }
+    }
+
+    void flushLateAnswer (int voice, std::int64_t index)
+    {
+        auto& late = latePending[voice];
+
+        if (late.has_value() && late->releaseAt <= index)
+        {
+            writeAnswer (voice, late->header, late->audio.data());
+            late.reset();
+        }
+    }
+
     void frameThreadMain()
     {
         std::vector<float> audio ((std::size_t) kFrameSamples * kChannels);
+        std::vector<float> answerAudio ((std::size_t) kFrameSamples * kChannels);
 
         while (! stopping.load (std::memory_order_acquire))
         {
@@ -334,6 +401,50 @@ struct FakeKomitesEngine::Impl
                     if (options.frameDelayMs > 0.0f)
                         juce::Thread::sleep ((int) std::lround (options.frameDelayMs));
 
+                    ++inputIndex[voice];
+
+                    for (std::size_t i = 0; i < (std::size_t) kFrameSamples * kChannels; ++i)
+                        answerAudio[i] = options.answer == Answer::marker
+                                           ? options.markerValue
+                                           : audio[i];
+
+                    FrameHeader outputHeader = inputHeader;
+
+                    flushDelayedAnswers (voice, inputIndex[voice]);
+
+                    const bool skip = options.skipAnswerOfFrame >= 0
+                                      && frame == options.skipAnswerOfFrame;
+                    const bool late = options.lateAnswerOfFrame >= 0
+                                      && frame == options.lateAnswerOfFrame;
+
+                    if (! skip)
+                    {
+                        if (late)
+                        {
+                            PendingAnswer pending;
+                            pending.releaseAt = inputIndex[voice]
+                                                + (std::int64_t) options.lateByFrames;
+                            pending.header = outputHeader;
+                            pending.audio = answerAudio;
+                            latePending[voice] = std::move (pending);
+                        }
+                        else if (options.extraAnswerDelayFrames > 0)
+                        {
+                            PendingAnswer pending;
+                            pending.releaseAt = inputIndex[voice]
+                                                + (std::int64_t) options.extraAnswerDelayFrames;
+                            pending.header = outputHeader;
+                            pending.audio = answerAudio;
+                            extraPending[voice].push_back (std::move (pending));
+                        }
+                        else
+                        {
+                            writeAnswer (voice, outputHeader, answerAudio.data());
+                        }
+                    }
+
+                    flushLateAnswer (voice, inputIndex[voice]);
+
                     const int processed = totalFrames.fetch_add (1, std::memory_order_relaxed) + 1;
                     frames[voice].fetch_add (1, std::memory_order_relaxed);
                     bumpHeartbeat();
@@ -345,33 +456,15 @@ struct FakeKomitesEngine::Impl
                         closeAllHandles();
                         return;
                     }
-
-                    const auto outWrite = voiceBlock.out.write.load (std::memory_order_acquire);
-                    const auto outRead = voiceBlock.out.read.load (std::memory_order_acquire);
-
-                    if (outWrite - outRead >= kRingFrames)
-                    {
-                        voiceBlock.stats.outOverrun.fetch_add (1, std::memory_order_relaxed);
-                        continue;
-                    }
-
-                    const auto outSlot = (std::size_t) (outWrite % kRingFrames);
-                    std::memcpy (voiceBlock.outAudio[outSlot], audio.data(),
-                                 sizeof (float) * kFrameSamples * kChannels);
-
-                    FrameHeader outputHeader = inputHeader;
-                    outputHeader.engineMs = options.frameDelayMs;
-
-                    if (resetPending[voice].exchange (false, std::memory_order_acq_rel))
-                        outputHeader.flags |= kFlagReset;
-
-                    voiceBlock.outHeaders[outSlot] = outputHeader;
-                    voiceBlock.out.write.store (outWrite + 1, std::memory_order_release);
                 }
             }
         }
     }
 };
+
+#if JUCE_MSVC
+ #pragma warning(pop)
+#endif
 
 FakeKomitesEngine::FakeKomitesEngine() : impl (std::make_unique<Impl>()) {}
 
@@ -405,6 +498,9 @@ bool FakeKomitesEngine::start (const juce::String& mappingName, const juce::Stri
             impl->pendingSets[i].clear();
             impl->applied[i].clearQuick();
             impl->controlsReceived[i] = 0;
+            impl->extraPending[i].clear();
+            impl->latePending[i].reset();
+            impl->inputIndex[i] = 0;
         }
     }
 

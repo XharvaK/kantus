@@ -50,6 +50,7 @@ class KomitesListenHub final {
 public:
     static constexpr double kRingSeconds = 2.0;
     static constexpr int kMaxSources = 64;
+    static constexpr std::uint32_t kReuseAfterMs = 2000; ///< a retired slot is recycled after this
     /** Written runs remembered per source (a run is a contiguous stretch of stream it wrote). */
     static constexpr int kRunsPerSource = 32;
 
@@ -90,7 +91,9 @@ public:
 
     /** Registers a listened track and allocates its ring. `live` marks a source that carries a
         live input (a track monitoring its input): players read it rt later, see
-        KomitesPlayerCore. Returns -1 when kMaxSources are in use. */
+        KomitesPlayerCore. A track that already has a source gets it back (un-retired if it was
+        retired); otherwise a free slot, else a slot retired at least kReuseAfterMs ago (its tap
+        is long gone), else -1. */
     SourceId addSource (const juce::String& trackId, bool live);
     void removeSource (SourceId id);
     void setSourceLive (SourceId id, bool live) noexcept;
@@ -149,6 +152,7 @@ private:
     double sampleRate = 48000.0;
     double meanSquare = 0.0;
     double coeff = 0.0;
+    double gainSmoothCoeff = 0.0;
     float gainDb = 0.0f;
 };
 

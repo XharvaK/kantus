@@ -1,11 +1,1272 @@
 #include "tests/LiveTimingSelfTests.h"
 
+#include "engine/KomitesEngineClient.h"
 #include "engine/KomitesListenHub.h"
 #include "engine/KomitesPlayerCore.h"
+#include "engine/KomitesShm.h"
+#include "tests/FakeKomitesEngine.h"
+#include "tests/RtAllocationProbe.h"
 
-// L1 contract: worker job A writes the numbered tests (report 85, L1 "live-timing" 1-9).
+#include <algorithm>
+#include <barrier>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <random>
+#include <thread>
+#include <vector>
 
 namespace kantus::tests {
+
+namespace {
+
+using namespace kantus::komites;
+
+bool waitFor (const std::function<bool()>& predicate, int timeoutMs)
+{
+    const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+
+    for (;;)
+    {
+        if (predicate())
+            return true;
+
+        if (juce::Time::getMillisecondCounter() >= deadline)
+            return false;
+
+        juce::Thread::sleep (2);
+    }
+}
+
+using Signal = std::function<void (std::int64_t, float*, float*, int)>;
+
+Signal constant (float value)
+{
+    return [value] (std::int64_t, float* left, float* right, int numSamples)
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            left[i] = value;
+            right[i] = value;
+        }
+    };
+}
+
+Signal impulseAt (std::int64_t position, float value = 1.0f)
+{
+    return [position, value] (std::int64_t timeline, float* left, float* right, int numSamples)
+    {
+        const auto local = position - timeline;
+
+        if (local >= 0 && local < numSamples)
+        {
+            left[local] = value;
+            right[local] = value;
+        }
+    };
+}
+
+Signal sineAt (double rate, double frequency, float amplitude)
+{
+    return [rate, frequency, amplitude] (std::int64_t timeline, float* left, float* right,
+                                         int numSamples)
+    {
+        const auto twoPi = juce::MathConstants<double>::twoPi;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const auto value = (float) (amplitude * std::sin (twoPi * frequency
+                                                              * (double) (timeline + i) / rate));
+            left[i] = value;
+            right[i] = value;
+        }
+    };
+}
+
+double rmsOf (const std::vector<float>& samples, std::size_t from, std::size_t to)
+{
+    if (to <= from)
+        return 0.0;
+
+    double sum = 0.0;
+
+    for (std::size_t i = from; i < to; ++i)
+        sum += (double) samples[i] * samples[i];
+
+    return std::sqrt (sum / (double) (to - from));
+}
+
+struct Rig
+{
+    KomitesEngineClient client { 1 };
+    FakeKomitesEngine fake;
+    std::unique_ptr<KomitesListenHub> hub;
+    std::unique_ptr<KomitesPlayerCore> core;
+
+    KomitesListenHub::SourceId src = -1;
+    KomitesListenHub::SourceId mic = -1;
+
+    double rate = 48000.0;
+    int maxBlock = 512;
+    int fdev = (int) kFrameSamples;
+
+    std::vector<float> outL;
+    std::vector<float> outR;
+    std::int64_t recordedEnd = 0;
+
+    std::vector<float> srcL;
+    std::vector<float> srcR;
+    std::vector<float> micL;
+    std::vector<float> micR;
+    std::vector<float> clipL;
+    std::vector<float> clipR;
+
+    bool start (const CheckFn& check, const char* label, double deviceRate, int blockSize,
+                FakeKomitesEngine::Options options, bool withMic, bool live = true)
+    {
+        rate = deviceRate;
+        fdev = (int) std::llround (rate / 25.0);
+        maxBlock = blockSize;
+
+        juce::String error;
+        const bool opened = client.openChannelsOnly (error);
+        check (juce::String ("live-timing: ") + label + ": the client opens its channels", opened);
+
+        if (! opened)
+            return false;
+
+        const bool started = fake.start (client.getMappingName(), client.getEventName(),
+                                          client.getPipeName(), options, error);
+        check (juce::String ("live-timing: ") + label + ": the fake engine starts", started);
+
+        if (! started)
+            return false;
+
+        const bool ready = waitFor ([this]() { return client.getStatus().state == kStateReady; },
+                                    3000);
+        check (juce::String ("live-timing: ") + label + ": ready within 3 s", ready);
+
+        if (! ready)
+            return false;
+
+        hub = std::make_unique<KomitesListenHub>();
+        hub->setSampleRate (rate);
+
+        src = hub->addSource ("src", false);
+        check (juce::String ("live-timing: ") + label + ": the recorded source registers",
+               src >= 0);
+
+        if (withMic)
+        {
+            mic = hub->addSource ("mic", true);
+            check (juce::String ("live-timing: ") + label + ": the live source registers",
+                   mic >= 0);
+        }
+
+        core = std::make_unique<KomitesPlayerCore> (*hub);
+        core->prepare (rate, blockSize);
+        core->setClient (&client, 0);
+        core->setLive (live);
+        core->setAutoLevel (false);
+
+        KomitesPlayerCore::Selection selection;
+        selection.count = withMic ? 2 : 1;
+        selection.ids[0] = src;
+        selection.gains[0] = 1.0f;
+
+        if (withMic)
+        {
+            selection.ids[1] = mic;
+            selection.gains[1] = 1.0f;
+        }
+
+        core->setSources (selection);
+
+        srcL.assign ((std::size_t) blockSize, 0.0f);
+        srcR.assign ((std::size_t) blockSize, 0.0f);
+        micL.assign ((std::size_t) blockSize, 0.0f);
+        micR.assign ((std::size_t) blockSize, 0.0f);
+        clipL.assign ((std::size_t) blockSize, 0.0f);
+        clipR.assign ((std::size_t) blockSize, 0.0f);
+        return true;
+    }
+
+    void block (std::int64_t timeline, int numSamples, bool playing, bool rendering,
+                const Signal& sourceSignal, const Signal& micSignal, const Signal& clipSignal,
+                bool tap = true, bool coreFirst = false)
+    {
+        std::fill (srcL.begin(), srcL.begin() + numSamples, 0.0f);
+        std::fill (srcR.begin(), srcR.begin() + numSamples, 0.0f);
+        std::fill (micL.begin(), micL.begin() + numSamples, 0.0f);
+        std::fill (micR.begin(), micR.begin() + numSamples, 0.0f);
+        std::fill (clipL.begin(), clipL.begin() + numSamples, 0.0f);
+        std::fill (clipR.begin(), clipR.begin() + numSamples, 0.0f);
+
+        if (sourceSignal)
+            sourceSignal (timeline, srcL.data(), srcR.data(), numSamples);
+
+        if (micSignal)
+            micSignal (timeline, micL.data(), micR.data(), numSamples);
+
+        if (clipSignal)
+            clipSignal (timeline, clipL.data(), clipR.data(), numSamples);
+
+        float* channels[2] = { clipL.data(), clipR.data() };
+        const KomitesPlayerCore::Block blockInfo { timeline, numSamples, playing, rendering };
+
+        auto runCore = [&]() { core->process (channels, 2, blockInfo); };
+
+        auto runTap = [&]()
+        {
+            const auto stamp = hub->stamp (timeline, numSamples, playing);
+
+            if (! playing)
+                return;
+
+            float* sourceChannels[2] = { srcL.data(), srcR.data() };
+            float* micChannels[2] = { micL.data(), micR.data() };
+
+            if (src >= 0)
+                hub->write (src, stamp.stream, sourceChannels, 2, numSamples);
+
+            if (mic >= 0)
+                hub->write (mic, stamp.stream, micChannels, 2, numSamples);
+        };
+
+        if (! rendering && tap)
+        {
+            if (coreFirst)
+            {
+                runCore();
+                runTap();
+            }
+            else
+            {
+                runTap();
+                runCore();
+            }
+        }
+        else
+        {
+            runCore();
+        }
+
+        if (playing && ! rendering)
+        {
+            const auto stamp = hub->lastStampForTesting();
+            const auto required = stamp.stream + numSamples;
+
+            if ((std::int64_t) outL.size() < required)
+            {
+                outL.resize ((std::size_t) required, 0.0f);
+                outR.resize ((std::size_t) required, 0.0f);
+            }
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                outL[(std::size_t) (stamp.stream + i)] = clipL[(std::size_t) i];
+                outR[(std::size_t) (stamp.stream + i)] = clipR[(std::size_t) i];
+            }
+
+            recordedEnd = std::max (recordedEnd, required);
+        }
+    }
+
+    bool waitForEngine (int timeoutMs = 5000)
+    {
+        const auto pushed = core->getCounters().framesIn.load (std::memory_order_acquire);
+        return waitFor ([this, pushed]()
+                        {
+                            return (std::uint64_t) fake.framesProcessed (0) >= pushed;
+                        }, timeoutMs);
+    }
+
+    void play (std::int64_t from, std::int64_t to, int blockSize, const Signal& sourceSignal,
+               const Signal& micSignal, const Signal& clipSignal, bool coreFirst = false)
+    {
+        for (auto timeline = from; timeline < to;)
+        {
+            const auto count = (int) std::min<std::int64_t> (blockSize, to - timeline);
+            block (timeline, count, true, false, sourceSignal, micSignal, clipSignal, true,
+                   coreFirst);
+            waitForEngine();
+            timeline += count;
+        }
+    }
+
+    double sampleAt (std::int64_t position) const
+    {
+        return (std::int64_t) outL.size() > position ? (double) outL[(std::size_t) position] : 0.0;
+    }
+};
+
+std::vector<float> valuesInFrame (const Rig& rig, std::int64_t frame)
+{
+    std::vector<float> values;
+    const auto from = frame * rig.fdev;
+    const auto to = from + rig.fdev;
+
+    if (from < 0 || (std::int64_t) rig.outL.size() < to)
+        return values;
+
+    values.assign (rig.outL.begin() + (std::ptrdiff_t) from,
+                   rig.outL.begin() + (std::ptrdiff_t) to);
+    return values;
+}
+
+bool allNear (const std::vector<float>& values, float expected, float tolerance)
+{
+    for (const auto value : values)
+        if (std::abs (value - expected) > tolerance)
+            return false;
+
+    return true;
+}
+
+//==================================================================================================
+
+void testPlacement48 (const CheckFn& check)
+{
+    constexpr std::int64_t impulse = 48000 + 123;
+    constexpr std::int64_t expected = impulse + 6 * 1920;
+
+    {
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        const bool started = rig.start (check, "placement 48 kHz", 48000.0, 512, options, false);
+
+        if (started)
+        {
+            rig.play (0, 144000, 512, impulseAt (impulse), {}, {});
+            int nonZero = 0;
+            std::int64_t position = -1;
+
+            for (std::int64_t i = 0; i < (std::int64_t) rig.outL.size(); ++i)
+                if (std::abs (rig.outL[(std::size_t) i]) > 1.0e-9f)
+                {
+                    ++nonZero;
+                    position = i;
+                }
+
+            check ("live-timing: placement 48 kHz: one impulse lands at T + 6 * 1920",
+                   nonZero == 1 && position == expected
+                   && rig.outL[(std::size_t) expected] == 1.0f
+                   && rig.outR[(std::size_t) expected] == 1.0f);
+            check ("live-timing: placement 48 kHz: everything else is silent",
+                   std::count_if (rig.outR.begin(), rig.outR.end(),
+                                  [] (float v) { return std::abs (v) > 1.0e-9f; }) == 1
+                   && rig.outR[(std::size_t) expected] == 1.0f);
+            check ("live-timing: placement 48 kHz: no late frames",
+                   rig.core->getCounters().lateFrames.load() == 0);
+        }
+    }
+
+    {
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        const bool started = rig.start (check, "placement varying blocks", 48000.0, 1000,
+                                         options, false);
+
+        if (started)
+        {
+            const std::array<int, 4> sizes { 64, 480, 1000, 333 };
+            int sizeIndex = 0;
+
+            for (std::int64_t timeline = 0; timeline < 144000;)
+            {
+                const auto count = (int) std::min<std::int64_t> (sizes[(std::size_t) sizeIndex],
+                                                                 144000 - timeline);
+                rig.block (timeline, count, true, false, impulseAt (impulse), {}, {});
+                rig.waitForEngine();
+                timeline += count;
+                sizeIndex = (sizeIndex + 1) % (int) sizes.size();
+            }
+
+            std::int64_t found = -1;
+            int nonZero = 0;
+
+            for (std::int64_t i = 0; i < (std::int64_t) rig.outL.size(); ++i)
+                if (std::abs (rig.outL[(std::size_t) i]) > 1.0e-9f)
+                {
+                    ++nonZero;
+                    found = i;
+                }
+
+            check ("live-timing: placement with 64/480/1000/333 blocks: exact too",
+                   nonZero == 1 && found == expected
+                   && rig.outL[(std::size_t) expected] == 1.0f);
+        }
+    }
+}
+
+void testPlacement44k (const CheckFn& check)
+{
+    constexpr std::int64_t impulse = 44100 + 77;
+    constexpr std::int64_t fdev = 1764;
+    constexpr std::int64_t expected = impulse + 6 * fdev;
+
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "placement 44.1 kHz", 44100.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.play (0, 132300, 512, impulseAt (impulse), {}, {});
+
+    double totalEnergy = 0.0;
+    double windowEnergy = 0.0;
+    std::int64_t peak = -1;
+    double peakValue = 0.0;
+
+    for (std::int64_t i = 0; i < (std::int64_t) rig.outL.size(); ++i)
+    {
+        const auto value = (double) rig.outL[(std::size_t) i];
+        const auto energy = value * value;
+        totalEnergy += energy;
+
+        if (std::abs (value) > peakValue)
+        {
+            peakValue = std::abs (value);
+            peak = i;
+        }
+
+        if (std::abs (i - expected) <= 16)
+            windowEnergy += energy;
+    }
+
+    check ("live-timing: placement 44.1 kHz: the peak is at T + 6 * 1764 within a sample",
+           peak >= expected - 1 && peak <= expected + 1);
+    check ("live-timing: placement 44.1 kHz: 90% of the energy is within 16 samples",
+           totalEnergy > 0.0 && windowEnergy >= 0.9 * totalEnergy);
+    check ("live-timing: placement 44.1 kHz: no late frames",
+           rig.core->getCounters().lateFrames.load() == 0);
+}
+
+void testTapAfterPlayer (const CheckFn& check)
+{
+    constexpr std::int64_t impulse = 48000 + 321;
+    constexpr std::int64_t expected = impulse + 6 * 1920;
+
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "tap after the player", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.play (0, 144000, 512, impulseAt (impulse), {}, {}, true);
+
+    int nonZero = 0;
+    std::int64_t found = -1;
+
+    for (std::int64_t i = 0; i < (std::int64_t) rig.outL.size(); ++i)
+        if (std::abs (rig.outL[(std::size_t) i]) > 1.0e-9f)
+        {
+            ++nonZero;
+            found = i;
+        }
+
+    check ("live-timing: tap after the player: placement stays exact",
+           nonZero == 1 && found == expected
+           && rig.outL[(std::size_t) expected] == 1.0f);
+    check ("live-timing: tap after the player: no source timeouts",
+           rig.core->getCounters().sourceTimeouts.load() == 0);
+}
+
+void testNoAllocation (const CheckFn& check)
+{
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "no allocation", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    float* channels[2] = { rig.clipL.data(), rig.clipR.data() };
+    float* sourceChannels[2] = { rig.srcL.data(), rig.srcR.data() };
+
+    std::uint64_t liveAllocations = 0;
+
+    for (int i = 0; i < 1000; ++i)
+    {
+        const auto timeline = (std::int64_t) i * 512;
+        ScopedAllocationCounter counter;
+        const auto stamp = rig.hub->stamp (timeline, 512, true);
+        rig.hub->write (rig.src, stamp.stream, sourceChannels, 2, 512);
+        rig.core->process (channels, 2, { timeline, 512, true, false });
+        liveAllocations += counter.getCount();
+        rig.waitForEngine();
+    }
+
+    check ("live-timing: no allocation: 1000 live blocks allocate nothing",
+           liveAllocations == 0);
+
+    rig.core->setLive (false);
+    std::uint64_t idleAllocations = 0;
+
+    for (int i = 0; i < 100; ++i)
+    {
+        const auto timeline = 512000 + (std::int64_t) i * 512;
+        ScopedAllocationCounter counter;
+        rig.core->process (channels, 2, { timeline, 512, true, false });
+        idleAllocations += counter.getCount();
+    }
+
+    check ("live-timing: no allocation: 100 blocks while not live allocate nothing",
+           idleAllocations == 0);
+
+    rig.core->setLive (true);
+    std::uint64_t renderAllocations = 0;
+
+    for (int i = 0; i < 100; ++i)
+    {
+        const auto timeline = 563200 + (std::int64_t) i * 512;
+        ScopedAllocationCounter counter;
+        rig.core->process (channels, 2, { timeline, 512, true, true });
+        renderAllocations += counter.getCount();
+    }
+
+    check ("live-timing: no allocation: 100 rendering blocks allocate nothing",
+           renderAllocations == 0);
+}
+
+void testLateFrame (const CheckFn& check)
+{
+    {
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        options.skipAnswerOfFrame = 20;
+        const bool started = rig.start (check, "late frame (skipped)", 48000.0, 512, options,
+                                         false);
+
+        if (started)
+        {
+            rig.play (0, 144000, 512, constant (0.5f), {}, {});
+            check ("live-timing: late frame: exactly one frame is late",
+                   rig.core->getCounters().lateFrames.load() == 1);
+
+            const auto frame6 = valuesInFrame (rig, 6);
+            const auto frame24 = valuesInFrame (rig, 24);
+            const auto frame25 = valuesInFrame (rig, 25);
+            const auto frame26 = valuesInFrame (rig, 26);
+            const auto frame27 = valuesInFrame (rig, 27);
+            const auto frame28 = valuesInFrame (rig, 28);
+
+            bool earlyFramesOk = ! frame6.empty() && ! frame24.empty();
+
+            for (std::int64_t f = 6; f <= 24; ++f)
+                earlyFramesOk = earlyFramesOk && allNear (valuesInFrame (rig, f), 0.5f, 1.0e-6f);
+
+            bool lateFramesOk = ! frame28.empty();
+
+            for (std::int64_t f = 28; f < 75; ++f)
+                lateFramesOk = lateFramesOk && allNear (valuesInFrame (rig, f), 0.5f, 1.0e-6f);
+
+            check ("live-timing: late frame: frames 6..24 carry the echo", earlyFramesOk);
+
+            std::vector<float> frame25Head (frame25.begin(), frame25.end() - 240);
+            check ("live-timing: late frame: frame 25 fades out over its last 5 ms",
+                   allNear (frame25Head, 0.5f, 1.0e-6f)
+                   && std::abs (frame25.back()) < 0.01f
+                   && frame25[(std::size_t) (frame25.size() - 240)] > 0.49f);
+            check ("live-timing: late frame: frame 26 is silence",
+                   allNear (frame26, 0.0f, 1.0e-9f));
+            check ("live-timing: late frame: frame 27 fades in",
+                   ! frame27.empty() && std::abs (frame27.front()) < 0.01f
+                   && std::abs (frame27[239]) > 0.49f
+                   && allNear (std::vector<float> (frame27.begin() + 240, frame27.end()),
+                               0.5f, 1.0e-6f));
+            check ("live-timing: late frame: frame 28 onwards carry the echo", lateFramesOk);
+        }
+    }
+
+    {
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        options.lateAnswerOfFrame = 30;
+        options.lateByFrames = 12;
+        const bool started = rig.start (check, "late answer (after playback)", 48000.0, 512,
+                                         options, false);
+
+        if (started)
+        {
+            rig.play (0, 144000, 512, constant (0.5f), {}, {});
+            check ("live-timing: late answer: exactly one frame is late",
+                   rig.core->getCounters().lateFrames.load() == 1);
+
+            const auto frame35 = valuesInFrame (rig, 35);
+            const auto frame36 = valuesInFrame (rig, 36);
+            const auto frame37 = valuesInFrame (rig, 37);
+
+            std::vector<float> frame35Head (frame35.begin(), frame35.end() - 240);
+            bool tailOk = ! frame37.empty();
+
+            for (std::int64_t f = 38; f < 75; ++f)
+                tailOk = tailOk && allNear (valuesInFrame (rig, f), 0.5f, 1.0e-6f);
+
+            check ("live-timing: late answer: the late answer is never played",
+                   allNear (frame36, 0.0f, 1.0e-9f)
+                   && allNear (frame35Head, 0.5f, 1.0e-6f)
+                   && ! frame37.empty() && std::abs (frame37.front()) < 0.01f
+                   && tailOk);
+        }
+    }
+}
+
+void testSeekWhilePlaying (const CheckFn& check)
+{
+    constexpr std::int64_t seekTimeline = 480000;
+    constexpr std::int64_t impulse = seekTimeline + 5000;
+    constexpr std::int64_t expectedOffset = 5000 + 6 * 1920;
+
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    options.extraAnswerDelayFrames = 3;
+    const bool started = rig.start (check, "seek while playing", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.play (0, 96000, 512, {}, {}, {});
+
+    const auto hubEpochBefore = rig.hub->lastStampForTesting().epoch;
+    const auto coreEpochBefore = rig.core->getEngineEpoch();
+    const auto resetsBefore = rig.fake.resetsSeen (0);
+
+    rig.block (seekTimeline, 512, true, false, {}, {}, {});
+    rig.waitForEngine();
+    const auto seekStamp = rig.hub->lastStampForTesting();
+
+    check ("live-timing: seek: the hub stamp resets with a new epoch",
+           seekStamp.reset && seekStamp.epoch == hubEpochBefore + 1u);
+    check ("live-timing: seek: the core engine epoch goes up by one",
+           rig.core->getEngineEpoch() == coreEpochBefore + 1u);
+
+    rig.play (seekTimeline + 512, seekTimeline + 44100, 512, impulseAt (impulse), {}, {});
+    rig.waitForEngine();
+
+    check ("live-timing: seek: frame 0 of the new epoch carries kFlagReset",
+           rig.fake.resetsSeen (0) == resetsBefore + 1);
+    check ("live-timing: seek: answers from the old epoch are dropped",
+           rig.core->getCounters().staleDropped.load() > 0);
+    check ("live-timing: seek: the impulse lands exactly 6 frames after the seek",
+           rig.sampleAt (seekStamp.stream + expectedOffset) == 1.0);
+}
+
+void testCycleWrap (const CheckFn& check)
+{
+    constexpr std::int64_t loopStart = 48000;
+    constexpr std::int64_t loopEnd = 148000;
+    constexpr std::int64_t impulse = loopEnd - 1000;
+    constexpr int laps = 4;
+
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "cycle wrap", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.hub->setLoop ({ true, loopStart, loopEnd });
+
+    int resetsBefore = rig.fake.resetsSeen (0);
+    std::array<bool, 4> lapSeen { false, false, false, false };
+    int wrapsSeen = 0;
+    int lap = 0;
+    std::int64_t timeline = loopStart;
+
+    auto playPiece = [&] (std::int64_t start, int count)
+    {
+        rig.block (start, count, true, false, impulseAt (impulse), {}, {});
+        rig.waitForEngine();
+
+        const auto stamp = rig.hub->lastStampForTesting();
+
+        if (stamp.lap < lapSeen.size())
+            lapSeen[(std::size_t) stamp.lap] = true;
+
+        if (stamp.wrapped)
+            ++wrapsSeen;
+    };
+
+    while (lap < laps)
+    {
+        constexpr int requested = 512;
+        const bool lastLap = lap == laps - 1;
+
+        if (timeline + requested <= loopEnd)
+        {
+            playPiece (timeline, requested);
+            timeline += requested;
+
+            if (timeline == loopEnd)
+            {
+                timeline = loopStart;
+                ++lap;
+            }
+        }
+        else
+        {
+            const auto first = (int) (loopEnd - timeline);
+            playPiece (timeline, first);
+
+            if (lastLap)
+            {
+                ++lap;
+                break;
+            }
+
+            const auto second = requested - first;
+            playPiece (loopStart, second);
+            timeline = loopStart + second;
+            ++lap;
+        }
+    }
+
+    for (std::int64_t tail = 0; tail < 12288;)
+    {
+        const auto count = (int) std::min<std::int64_t> (512, 12288 - tail);
+        rig.block (loopStart + tail, count, true, false, impulseAt (impulse), {}, {});
+        rig.waitForEngine();
+        tail += count;
+    }
+
+    check ("live-timing: cycle wrap: the lap goes 0,1,2,3",
+           lapSeen[0] && lapSeen[1] && lapSeen[2] && lapSeen[3]);
+    check ("live-timing: cycle wrap: the three wraps are reported",
+           wrapsSeen == laps - 1);
+    check ("live-timing: cycle wrap: no reset is sent at a wrap",
+           resetsBefore == 0 && rig.fake.resetsSeen (0) == 1);
+
+    bool placementOk = true;
+    juce::String lapErrors;
+
+    for (int i = 0; i < laps; ++i)
+    {
+        const auto inputStream = (std::int64_t) i * (loopEnd - loopStart) + (impulse - loopStart);
+
+        if (rig.sampleAt (inputStream + 6 * 1920) != 1.0)
+        {
+            placementOk = false;
+            lapErrors << i << "=" << rig.sampleAt (inputStream + 6 * 1920) << " ";
+        }
+    }
+
+    check (juce::String ("live-timing: cycle wrap: every lap's impulse lands exactly 6 frames later ")
+               + lapErrors,
+           placementOk);
+}
+
+void testStopThenPlay (const CheckFn& check)
+{
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "stop then play", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.play (0, 48000, 512, {}, {}, {});
+    const auto resetsBefore = rig.fake.resetsSeen (0);
+
+    rig.block (48000, 512, false, false, {}, {}, {});
+    check ("live-timing: stop then play: a stopped block does not move the stream",
+           rig.hub->lastStampForTesting().stream == 48000);
+    check ("live-timing: stop then play: the stopped block is not a reset",
+           ! rig.hub->lastStampForTesting().reset);
+
+    rig.block (48000, 512, true, false, {}, {}, {});
+    const auto resumeStamp = rig.hub->lastStampForTesting();
+    check ("live-timing: stop then play: resuming carries reset and a new epoch",
+           resumeStamp.reset && resumeStamp.epoch == 2u);
+
+    rig.play (48512, 96000, 512, {}, {}, {});
+    rig.waitForEngine();
+    check ("live-timing: stop then play: the fake sees one more reset",
+           rig.fake.resetsSeen (0) == resetsBefore + 1);
+}
+
+void testRenderGuard (const CheckFn& check)
+{
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "render guard", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.hub->stamp (0, 512, true);
+    const auto before = rig.hub->lastStampForTesting();
+    const auto fakeBefore = rig.fake.framesProcessed (0);
+    const auto clipSignal = sineAt (48000.0, 220.0, 0.9f);
+    std::vector<float> expectedL (512);
+    std::vector<float> expectedR (512);
+    bool equal = true;
+
+    for (std::int64_t timeline = 0; timeline < 96000; timeline += 512)
+    {
+        std::fill (expectedL.begin(), expectedL.end(), 0.0f);
+        std::fill (expectedR.begin(), expectedR.end(), 0.0f);
+        clipSignal (timeline, expectedL.data(), expectedR.data(), 512);
+        rig.block (timeline, 512, true, true, {}, {}, clipSignal, false);
+
+        for (int i = 0; i < 512; ++i)
+            equal = equal && rig.clipL[(std::size_t) i] == expectedL[(std::size_t) i]
+                           && rig.clipR[(std::size_t) i] == expectedR[(std::size_t) i];
+    }
+
+    const auto after = rig.hub->lastStampForTesting();
+
+    check ("live-timing: render guard: rendering passes the clip through bit for bit", equal);
+    check ("live-timing: render guard: nothing is pushed while rendering",
+           rig.core->getCounters().framesIn.load() == 0
+           && rig.fake.framesProcessed (0) == fakeBefore);
+    check ("live-timing: render guard: the hub's last stamp is unchanged",
+           after.stream == before.stream && after.timelineSample == before.timelineSample
+           && after.epoch == before.epoch && after.lap == before.lap
+           && after.reset == before.reset && after.wrapped == before.wrapped);
+}
+
+void testLiveSource (const CheckFn& check)
+{
+    constexpr std::int64_t impulse = 48000 + 100;
+    constexpr std::int64_t rt = 480;
+
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "live source", 48000.0, 512, options, true);
+
+    if (! started)
+        return;
+
+    rig.core->setRtSamples (rt);
+    rig.play (0, 144000, 512, impulseAt (impulse), impulseAt (impulse + rt), {});
+
+    std::int64_t found = -1;
+    int nonZero = 0;
+
+    for (std::int64_t i = 0; i < (std::int64_t) rig.outL.size(); ++i)
+        if (std::abs (rig.outL[(std::size_t) i]) > 1.0e-9f)
+        {
+            ++nonZero;
+            found = i;
+        }
+
+    check ("live-timing: live source: the mic is aligned with the stems",
+           nonZero == 1 && found == impulse + 6 * 1920
+           && rig.outL[(std::size_t) (impulse + 6 * 1920)] == 2.0f);
+}
+
+void testNotLive (const CheckFn& check)
+{
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "not live", 48000.0, 64, options, false, false);
+
+    if (! started)
+        return;
+
+    const auto clipSignal = constant (0.5f);
+    bool exact = true;
+
+    for (std::int64_t timeline = 0; timeline < 48000; timeline += 64)
+    {
+        rig.block (timeline, 64, true, false, {}, {}, clipSignal);
+
+        for (int i = 0; i < 64; ++i)
+            exact = exact && rig.clipL[(std::size_t) i] == 0.5f
+                           && rig.clipR[(std::size_t) i] == 0.5f;
+    }
+
+    check ("live-timing: not live: the clip passes through bit for bit", exact);
+    check ("live-timing: not live: nothing is pushed",
+           rig.core->getCounters().framesIn.load() == 0);
+
+    const auto resetsBefore = rig.fake.resetsSeen (0);
+
+    rig.core->setLive (true);
+
+    for (std::int64_t timeline = 48000; timeline < 96000; timeline += 64)
+    {
+        rig.block (timeline, 64, true, false, {}, {}, clipSignal);
+        rig.waitForEngine();
+    }
+
+    check ("live-timing: not live: going live starts a new engine epoch",
+           rig.fake.resetsSeen (0) == resetsBefore + 1
+           && rig.core->getEngineEpoch() >= 1u);
+
+    double maxStep = 0.0;
+
+    for (std::size_t i = 48001; i < 49000 && i < rig.outL.size(); ++i)
+        maxStep = std::max (maxStep, std::abs ((double) rig.outL[i] - (double) rig.outL[i - 1]));
+
+    const auto allowed = 0.5 / 480.0 * 1.25 + 1.0e-6;
+    check ("live-timing: not live: the switch crossfades over 10 ms without jumps",
+           rig.outL.size() > 49000 && maxStep <= allowed);
+
+    check ("live-timing: not live: after the crossfade the wet path is silence",
+           std::abs (rig.outL[48000 + 480 + 128]) < 0.01);
+}
+
+void testHubOnItsOwn (const CheckFn& check)
+{
+    KomitesListenHub hub;
+    hub.setSampleRate (48000.0);
+
+    bool contiguous = true;
+    std::int64_t expectedStream = 0;
+
+    for (int i = 0; i < 100; ++i)
+    {
+        const auto stamp = hub.stamp ((std::int64_t) i * 64, 64, true);
+        contiguous = contiguous && stamp.stream == expectedStream
+                     && stamp.timelineSample == (std::int64_t) i * 64;
+        expectedStream += 64;
+    }
+
+    check ("live-timing: hub: contiguous blocks keep the stream contiguous", contiguous);
+
+    const auto source = hub.addSource ("hub-only", false);
+    std::vector<float> left (512, 0.0f);
+    std::vector<float> right (512, 0.0f);
+
+    const auto untouched = hub.readAdd (source, 0, 512, 1.0f, left.data(), right.data());
+    check ("live-timing: hub: reading a range never written covers nothing",
+           untouched == 0 && allNear (left, 0.0f, 0.0f));
+
+    hub.setSampleRate (1000.0);
+    const auto slow = hub.addSource ("slow", false);
+    float monoA[100];
+    float monoB[100];
+
+    for (int i = 0; i < 100; ++i)
+    {
+        monoA[i] = 1.0f;
+        monoB[i] = 1.0f;
+    }
+
+    const float* const channels[2] = { monoA, monoB };
+    hub.write (slow, 0, channels, 2, 100);
+    hub.write (slow, 10000, channels, 2, 100);
+
+    std::fill (left.begin(), left.end(), 0.0f);
+    std::fill (right.begin(), right.end(), 0.0f);
+    const auto oldRange = hub.readAdd (slow, 0, 100, 1.0f, left.data(), right.data());
+    check ("live-timing: hub: a range older than the ring covers nothing", oldRange == 0);
+
+    std::fill (left.begin(), left.end(), 0.0f);
+    std::fill (right.begin(), right.end(), 0.0f);
+    const auto freshRange = hub.readAdd (slow, 10000, 100, 1.0f, left.data(), right.data());
+    check ("live-timing: hub: a fresh range is covered",
+           freshRange == 100 && allNear (std::vector<float> (left.begin(), left.begin() + 100),
+                                          1.0f, 1.0e-6f));
+
+    KomitesListenHub threaded;
+    threaded.setSampleRate (48000.0);
+    constexpr int iterations = 10000;
+    std::vector<KomitesListenHub::Stamp> first ((std::size_t) iterations);
+    std::vector<KomitesListenHub::Stamp> second ((std::size_t) iterations);
+    std::barrier<> sync (2);
+
+    auto worker = [&] (std::vector<KomitesListenHub::Stamp>& destination)
+    {
+        for (int i = 0; i < iterations; ++i)
+        {
+            sync.arrive_and_wait();
+            destination[(std::size_t) i] = threaded.stamp ((std::int64_t) i * 64, 64, true);
+            sync.arrive_and_wait();
+        }
+    };
+
+    std::thread a (worker, std::ref (first));
+    std::thread b (worker, std::ref (second));
+    a.join();
+    b.join();
+
+    bool identical = true;
+
+    for (int i = 0; i < iterations && identical; ++i)
+    {
+        const auto& x = first[(std::size_t) i];
+        const auto& y = second[(std::size_t) i];
+        identical = x.stream == y.stream && x.timelineSample == y.timelineSample
+                    && x.epoch == y.epoch && x.lap == y.lap && x.reset == y.reset
+                    && x.wrapped == y.wrapped;
+    }
+
+    check ("live-timing: hub: two threads stamping the same block agree", identical);
+
+    // Slots: a returning track gets its own slot back; a full hub refuses a new track until a
+    // retired slot is old enough to recycle (kReuseAfterMs, not waited for here).
+    KomitesListenHub slots;
+    slots.setSampleRate (48000.0);
+    const auto firstId = slots.addSource ("track-a", false);
+    slots.removeSource (firstId);
+    const auto againId = slots.addSource ("track-a", true);
+    check ("live-timing: hub: a removed track gets its slot back on return",
+           againId == firstId && slots.findSource ("track-a") == firstId && slots.isSourceLive (againId));
+    check ("live-timing: hub: adding the same track twice returns one slot",
+           slots.addSource ("track-a", true) == firstId);
+
+    for (int i = 1; i < KomitesListenHub::kMaxSources; ++i)
+        slots.addSource ("track-" + juce::String (i), false);
+
+    const bool fullRefuses = slots.addSource ("one-too-many", false) == -1;
+    slots.removeSource (slots.findSource ("track-5"));
+    const bool freshRetiredRefuses = slots.addSource ("one-too-many", false) == -1;
+    check ("live-timing: hub: a full hub refuses a new track, even right after a removal",
+           fullRefuses && freshRetiredRefuses);
+}
+
+void testResampler (const CheckFn& check)
+{
+    constexpr int samples = 48000;
+    constexpr double frequency = 1000.0;
+
+    std::vector<float> inputL ((std::size_t) samples);
+    std::vector<float> inputR ((std::size_t) samples);
+
+    for (int i = 0; i < samples; ++i)
+    {
+        const auto value = (float) (0.5 * std::sin (juce::MathConstants<double>::twoPi * frequency
+                                                   * (double) i / 48000.0));
+        inputL[(std::size_t) i] = value;
+        inputR[(std::size_t) i] = value;
+    }
+
+    KomitesResampler down;
+    KomitesResampler up;
+    down.prepare (48000.0, 44100.0, 4096);
+    up.prepare (44100.0, 48000.0, 4096);
+
+    const auto latencyDown = (int) std::llround (down.getLatencyOutputSamples());
+    const auto latencyUp = (int) std::llround (up.getLatencyOutputSamples());
+
+    constexpr int chunk = 4096;
+    std::vector<float> tempL (8192);
+    std::vector<float> tempR (8192);
+    std::vector<float> midL;
+    std::vector<float> midR;
+    std::vector<float> zeros (512, 0.0f);
+
+    auto convert = [&] (KomitesResampler& resampler, const std::vector<float>& sourceL,
+                        const std::vector<float>& sourceR, std::vector<float>& destinationL,
+                        std::vector<float>& destinationR)
+    {
+        for (std::size_t offset = 0; offset < sourceL.size(); offset += (std::size_t) chunk)
+        {
+            const auto count = (int) std::min<std::size_t> ((std::size_t) chunk,
+                                                            sourceL.size() - offset);
+            const auto produced = resampler.process (sourceL.data() + offset,
+                                                     sourceR.data() + offset, count,
+                                                     tempL.data(), tempR.data(),
+                                                     (int) tempL.size());
+
+            destinationL.insert (destinationL.end(), tempL.begin(),
+                                 tempL.begin() + produced);
+            destinationR.insert (destinationR.end(), tempR.begin(),
+                                 tempR.begin() + produced);
+        }
+
+        for (int flush = 0; flush < 4; ++flush)
+        {
+            const auto produced = resampler.process (zeros.data(), zeros.data(),
+                                                     (int) zeros.size(), tempL.data(),
+                                                     tempR.data(), (int) tempL.size());
+            destinationL.insert (destinationL.end(), tempL.begin(),
+                                 tempL.begin() + produced);
+            destinationR.insert (destinationR.end(), tempR.begin(),
+                                 tempR.begin() + produced);
+        }
+    };
+
+    convert (down, inputL, inputR, midL, midR);
+
+    const auto midSamples = (std::size_t) std::llround ((double) samples * 44100.0 / 48000.0);
+    check ("live-timing: resampler: the first direction produced its samples",
+           midL.size() >= (std::size_t) latencyDown + midSamples);
+
+    std::vector<float> secondL (midL.begin() + latencyDown,
+                                midL.begin() + latencyDown + (std::ptrdiff_t) midSamples);
+    std::vector<float> secondR (midR.begin() + latencyDown,
+                                midR.begin() + latencyDown + (std::ptrdiff_t) midSamples);
+
+    std::vector<float> roundL;
+    std::vector<float> roundR;
+    convert (up, secondL, secondR, roundL, roundR);
+
+    check ("live-timing: resampler: the round trip produced its samples",
+           roundL.size() >= (std::size_t) latencyUp + (std::size_t) samples);
+
+    double error = 0.0;
+    double signal = 0.0;
+    int compared = 0;
+
+    for (int i = 1000; i < samples - 1000; ++i)
+    {
+        const auto value = (double) roundL[(std::size_t) (latencyUp + i)];
+        const auto expected = (double) inputL[(std::size_t) i];
+        error += (value - expected) * (value - expected);
+        signal += expected * expected;
+        ++compared;
+    }
+
+    const auto errorDb = 10.0 * std::log10 ((error + 1.0e-30) / (signal + 1.0e-30));
+    check ("live-timing: resampler: the round trip matches within -60 dB",
+           compared > 0 && errorDb <= -60.0);
+}
+
+double noiseRmsDb (const std::vector<float>& left, const std::vector<float>& right,
+                   std::size_t from)
+{
+    double sum = 0.0;
+
+    for (std::size_t i = from; i < left.size(); ++i)
+        sum += 0.5 * ((double) left[i] * left[i] + (double) right[i] * right[i]);
+
+    const auto count = (double) (left.size() - from);
+
+    if (count <= 0.0 || sum <= 0.0)
+        return -200.0;
+
+    return 10.0 * std::log10 (sum / count);
+}
+
+void testAutoLeveller (const CheckFn& check)
+{
+    KomitesAutoLeveller leveller;
+    leveller.prepare (48000.0);
+
+    constexpr int block = 512;
+    std::vector<float> left ((std::size_t) block);
+    std::vector<float> right ((std::size_t) block);
+    std::vector<float> historyL;
+    std::vector<float> historyR;
+    std::mt19937 rng (1234567u);
+    std::uniform_real_distribution<float> uniform (-1.0f, 1.0f);
+
+    auto runNoise = [&] (double targetRmsDb, int seconds)
+    {
+        const auto scale = (float) (std::pow (10.0, targetRmsDb / 20.0) * std::sqrt (3.0));
+        historyL.clear();
+        historyR.clear();
+
+        for (int i = 0; i < 48000 * seconds / block; ++i)
+        {
+            for (int j = 0; j < block; ++j)
+            {
+                left[(std::size_t) j] = uniform (rng) * scale;
+                right[(std::size_t) j] = uniform (rng) * scale;
+            }
+
+            leveller.process (left.data(), right.data(), block);
+            historyL.insert (historyL.end(), left.begin(), left.end());
+            historyR.insert (historyR.end(), right.begin(), right.end());
+        }
+    };
+
+    runNoise (-30.0, 15);
+    const auto measured = noiseRmsDb (historyL, historyR, historyL.size() - 48000);
+    check ("live-timing: auto-leveller: -30 dBFS settles within 1 dB of -18 dBFS",
+           std::abs (measured - (-18.0)) <= 1.0);
+
+    leveller.reset();
+    runNoise (-50.0, 10);
+    const auto limited = noiseRmsDb (historyL, historyR, historyL.size() - 48000);
+    check ("live-timing: auto-leveller: -50 dBFS is limited to +12 dB",
+           leveller.currentGainDb() <= 12.001f && leveller.currentGainDb() >= 11.5f
+           && std::abs (limited - (-38.0)) <= 1.0);
+
+    const auto held = leveller.currentGainDb();
+
+    for (int i = 0; i < 48000 / block; ++i)
+    {
+        std::fill (left.begin(), left.end(), 0.0f);
+        std::fill (right.begin(), right.end(), 0.0f);
+        leveller.process (left.data(), right.data(), block);
+    }
+
+    check ("live-timing: auto-leveller: silence holds the gain",
+           std::abs (leveller.currentGainDb() - held) < 1.0e-4f);
+}
+
+void testCaptureRing (const CheckFn& check)
+{
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    const bool started = rig.start (check, "capture ring", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    const auto source = sineAt (48000.0, 330.0, 0.4f);
+    rig.play (0, 96000, 512, source, {}, {});
+
+    std::vector<KomitesCaptureRing::BlockInfo> blocks;
+    std::vector<float> capturedL (512);
+    std::vector<float> capturedR (512);
+    KomitesCaptureRing::BlockInfo info;
+    bool contiguous = true;
+    bool metadata = true;
+    bool audio = true;
+    std::int64_t expectedStream = 0;
+
+    while (rig.core->getCaptureRing().read (info, capturedL.data(), capturedR.data(), 512))
+    {
+        contiguous = contiguous && info.stream == expectedStream;
+        metadata = metadata && info.timelineSample == (std::int64_t) info.stream
+                   && info.lap == 0u && info.epoch == rig.core->getEngineEpoch();
+
+        if (info.stream + info.numSamples <= (std::int64_t) rig.outL.size())
+        {
+            for (int i = 0; i < info.numSamples; ++i)
+                audio = audio
+                        && capturedL[(std::size_t) i] == rig.outL[(std::size_t) (info.stream + i)]
+                        && capturedR[(std::size_t) i] == rig.outR[(std::size_t) (info.stream + i)];
+        }
+        else
+        {
+            audio = false;
+        }
+
+        expectedStream += info.numSamples;
+        blocks.push_back (info);
+    }
+
+    check ("live-timing: capture ring: the played stream is covered contiguously",
+           contiguous && expectedStream == 96000 && ! blocks.empty());
+    check ("live-timing: capture ring: timeline, lap and epoch are right", metadata);
+    check ("live-timing: capture ring: the captured audio matches what was played", audio);
+    check ("live-timing: capture ring: nothing overran",
+           rig.core->getCaptureRing().getOverruns() == 0);
+}
+
+void testMarkerAnswer (const CheckFn& check)
+{
+    Rig rig;
+    FakeKomitesEngine::Options options;
+    options.answer = FakeKomitesEngine::Answer::marker;
+    options.markerValue = 0.25f;
+    const bool started = rig.start (check, "marker answer", 48000.0, 512, options, false);
+
+    if (! started)
+        return;
+
+    rig.play (0, 96000, 512, constant (0.5f), {}, constant (0.9f));
+
+    bool replaced = true;
+
+    for (std::int64_t i = 6 * 1920; i < (std::int64_t) rig.outL.size(); ++i)
+        replaced = replaced && rig.outL[(std::size_t) i] == 0.25f
+                              && rig.outR[(std::size_t) i] == 0.25f;
+
+    check ("live-timing: marker answer: the answer replaces the clip audio", replaced);
+}
+
+} // namespace
 
 void runLiveTimingSelfTests (const CheckFn& check)
 {
@@ -13,6 +1274,23 @@ void runLiveTimingSelfTests (const CheckFn& check)
     KomitesListenHub hub;
     KomitesPlayerCore core (hub);
     check ("live-timing: contract builds (core starts not live)", ! core.isLive());
+
+    testPlacement48 (check);
+    testPlacement44k (check);
+    testTapAfterPlayer (check);
+    testNoAllocation (check);
+    testLateFrame (check);
+    testSeekWhilePlaying (check);
+    testCycleWrap (check);
+    testStopThenPlay (check);
+    testRenderGuard (check);
+    testLiveSource (check);
+    testNotLive (check);
+    testHubOnItsOwn (check);
+    testResampler (check);
+    testAutoLeveller (check);
+    testCaptureRing (check);
+    testMarkerAnswer (check);
 }
 
 } // namespace kantus::tests

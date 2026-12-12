@@ -2,52 +2,1225 @@
 
 #include "engine/KomitesEngineClient.h"
 
-// L1 contract stub: worker job A fills this in (see the header). Until then the core passes
-// everything through and never touches the client.
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <thread>
 
 namespace kantus::komites {
 
-struct KomitesResampler::Impl {};
+namespace {
+
+constexpr std::uint64_t nextPowerOfTwo (std::uint64_t value) noexcept
+{
+    std::uint64_t result = 1;
+
+    while (result < value)
+        result <<= 1;
+
+    return result;
+}
+
+} // namespace
+
+//==================================================================================================
+// Resampler
+
+struct KomitesResampler::Impl
+{
+    double inputRate = 0.0;
+    double outputRate = 0.0;
+    bool passThrough = true;
+    int maxInputBlock = 0;
+
+    int taps = 33;
+    int half = 16;
+    int latencyOutput = 0;
+    double delayInput = 0.0;
+    double cutoff = 1.0;
+
+    std::vector<float> window;
+    std::vector<float> historyL;
+    std::vector<float> historyR;
+    std::uint32_t historyMask = 0;
+    std::int64_t inputReceived = 0;
+    std::int64_t nextOutput = 0;
+
+    void buildWindow()
+    {
+        window.resize ((std::size_t) taps);
+
+        const double denominator = (double) (taps - 1);
+
+        for (int k = 0; k < taps; ++k)
+        {
+            const double x = 2.0 * juce::MathConstants<double>::pi * (double) k / denominator;
+            window[(std::size_t) k] = (float) (0.42 - 0.5 * std::cos (x) + 0.08 * std::cos (2.0 * x));
+        }
+    }
+};
+
 KomitesResampler::KomitesResampler() : impl (std::make_unique<Impl>()) {}
 KomitesResampler::~KomitesResampler() = default;
-void KomitesResampler::prepare (double, double, int) {}
-void KomitesResampler::reset() noexcept {}
-bool KomitesResampler::isPassThrough() const noexcept { return true; }
-double KomitesResampler::getLatencyOutputSamples() const noexcept { return 0.0; }
-int KomitesResampler::process (const float*, const float*, int, float*, float*, int) noexcept { return 0; }
 
-struct KomitesCaptureRing::Impl { int overruns = 0; };
+void KomitesResampler::prepare (double inputRate, double outputRate, int maxInputBlock)
+{
+    impl->inputRate = inputRate;
+    impl->outputRate = outputRate;
+    impl->maxInputBlock = std::max (1, maxInputBlock);
+    impl->passThrough = inputRate <= 0.0 || outputRate <= 0.0
+                        || std::abs (inputRate - outputRate) < 1.0e-9;
+
+    if (impl->passThrough)
+    {
+        impl->latencyOutput = 0;
+        impl->delayInput = 0.0;
+        impl->inputReceived = 0;
+        impl->nextOutput = 0;
+        return;
+    }
+
+    impl->taps = 33;
+    impl->half = (impl->taps - 1) / 2;
+    impl->latencyOutput = std::max (1, (int) std::ceil ((double) impl->half * outputRate / inputRate));
+    impl->delayInput = (double) impl->latencyOutput * inputRate / outputRate;
+    impl->cutoff = outputRate < inputRate ? outputRate / inputRate : 1.0;
+    impl->buildWindow();
+
+    const auto historySize = nextPowerOfTwo ((std::uint64_t) (impl->maxInputBlock + 2 * impl->half + 16));
+    impl->historyL.assign ((std::size_t) historySize, 0.0f);
+    impl->historyR.assign ((std::size_t) historySize, 0.0f);
+    impl->historyMask = (std::uint32_t) (historySize - 1u);
+
+    reset();
+}
+
+void KomitesResampler::reset() noexcept
+{
+    impl->inputReceived = 0;
+    impl->nextOutput = 0;
+}
+
+bool KomitesResampler::isPassThrough() const noexcept
+{
+    return impl->passThrough;
+}
+
+double KomitesResampler::getLatencyOutputSamples() const noexcept
+{
+    return (double) impl->latencyOutput;
+}
+
+int KomitesResampler::process (const float* inL, const float* inR, int numInput, float* outL,
+                               float* outR, int maxOutput) noexcept
+{
+    if (inL == nullptr || inR == nullptr || outL == nullptr || outR == nullptr
+         || numInput <= 0 || maxOutput <= 0)
+        return 0;
+
+    if (impl->passThrough)
+    {
+        const auto count = std::min (numInput, maxOutput);
+
+        for (int i = 0; i < count; ++i)
+        {
+            outL[i] = inL[i];
+            outR[i] = inR[i];
+        }
+
+        return count;
+    }
+
+    const auto mask = impl->historyMask;
+    auto* historyL = impl->historyL.data();
+    auto* historyR = impl->historyR.data();
+
+    for (int i = 0; i < numInput; ++i)
+    {
+        const auto slot = (std::uint64_t) (impl->inputReceived + i) & mask;
+        historyL[slot] = inL[i];
+        historyR[slot] = inR[i];
+    }
+
+    impl->inputReceived += numInput;
+
+    const auto ratio = impl->inputRate / impl->outputRate;
+    const auto pi = juce::MathConstants<double>::pi;
+    int produced = 0;
+
+    while (produced < maxOutput)
+    {
+        const auto idealInputTime = (double) impl->nextOutput * ratio;
+        const auto center = idealInputTime - impl->delayInput;
+        const auto base = (std::int64_t) std::floor (center);
+
+        if (base + impl->half >= impl->inputReceived)
+            break;
+
+        double weightSum = 0.0;
+        double accumulatedL = 0.0;
+        double accumulatedR = 0.0;
+
+        for (int k = 0; k < impl->taps; ++k)
+        {
+            const auto index = base - impl->half + k;
+            const auto distance = center - (double) index;
+            const auto scaled = impl->cutoff * distance;
+            double sincValue = 1.0;
+
+            if (std::abs (scaled) > 1.0e-12)
+                sincValue = std::sin (pi * scaled) / (pi * scaled);
+
+            const auto weight = (double) impl->window[(std::size_t) k] * impl->cutoff * sincValue;
+            weightSum += weight;
+
+            if (index >= 0 && index < impl->inputReceived)
+            {
+                const auto slot = (std::uint64_t) index & mask;
+                accumulatedL += weight * (double) historyL[slot];
+                accumulatedR += weight * (double) historyR[slot];
+            }
+        }
+
+        if (std::abs (weightSum) > 1.0e-12)
+        {
+            outL[produced] = (float) (accumulatedL / weightSum);
+            outR[produced] = (float) (accumulatedR / weightSum);
+        }
+        else
+        {
+            outL[produced] = 0.0f;
+            outR[produced] = 0.0f;
+        }
+
+        ++produced;
+        ++impl->nextOutput;
+    }
+
+    return produced;
+}
+
+//==================================================================================================
+// Capture ring
+
+struct KomitesCaptureRing::Impl
+{
+    std::vector<float> left;
+    std::vector<float> right;
+    std::uint32_t audioMask = 0;
+    std::uint32_t infoMask = 0;
+    std::vector<BlockInfo> info;
+    std::atomic<std::uint64_t> writeCount { 0 };
+    std::atomic<std::uint64_t> readCount { 0 };
+    std::atomic<int> overruns { 0 };
+    std::int64_t ringSamples = 0;
+    int maxBlock = 0;
+};
+
 KomitesCaptureRing::KomitesCaptureRing() : impl (std::make_unique<Impl>()) {}
 KomitesCaptureRing::~KomitesCaptureRing() = default;
-void KomitesCaptureRing::prepare (double, int) {}
-bool KomitesCaptureRing::write (const BlockInfo&, const float*, const float*) noexcept { return false; }
-bool KomitesCaptureRing::read (BlockInfo&, float*, float*, int) noexcept { return false; }
-int KomitesCaptureRing::getOverruns() const noexcept { return impl->overruns; }
-void KomitesCaptureRing::clear() noexcept {}
 
-struct KomitesPlayerCore::Impl {
+void KomitesCaptureRing::prepare (double deviceRate, int maxBlock)
+{
+    const auto rate = std::max (1.0, deviceRate);
+    const auto wantedSamples = (std::uint64_t) std::ceil (kSeconds * rate);
+    const auto samples = nextPowerOfTwo (std::max<std::uint64_t> (1024u, wantedSamples));
+    const auto infoCount = nextPowerOfTwo (8192u);
+
+    impl->left.assign ((std::size_t) samples, 0.0f);
+    impl->right.assign ((std::size_t) samples, 0.0f);
+    impl->audioMask = (std::uint32_t) (samples - 1u);
+    impl->info.assign ((std::size_t) infoCount, BlockInfo {});
+    impl->infoMask = (std::uint32_t) (infoCount - 1u);
+    impl->ringSamples = (std::int64_t) samples;
+    impl->maxBlock = std::max (1, maxBlock);
+    impl->writeCount.store (0, std::memory_order_relaxed);
+    impl->readCount.store (0, std::memory_order_relaxed);
+    impl->overruns.store (0, std::memory_order_relaxed);
+}
+
+bool KomitesCaptureRing::write (const BlockInfo& info, const float* left, const float* right) noexcept
+{
+    if (left == nullptr || info.numSamples <= 0 || impl->left.empty())
+        return false;
+
+    const auto write = impl->writeCount.load (std::memory_order_relaxed);
+    const auto read = impl->readCount.load (std::memory_order_acquire);
+
+    if (write - read >= (std::uint64_t) impl->info.size())
+    {
+        impl->overruns.fetch_add (1, std::memory_order_relaxed);
+        return false;
+    }
+
+    if (write > read)
+    {
+        const auto& oldest = impl->info[(std::size_t) (read & impl->infoMask)];
+
+        if (info.stream + info.numSamples > oldest.stream + impl->ringSamples)
+        {
+            impl->overruns.fetch_add (1, std::memory_order_relaxed);
+            return false;
+        }
+    }
+
+    auto* destinationL = impl->left.data();
+    auto* destinationR = impl->right.data();
+
+    for (int i = 0; i < info.numSamples; ++i)
+    {
+        const auto slot = (std::uint64_t) (info.stream + i) & impl->audioMask;
+        destinationL[slot] = left[i];
+        destinationR[slot] = right != nullptr ? right[i] : left[i];
+    }
+
+    impl->info[(std::size_t) (write & impl->infoMask)] = info;
+    impl->writeCount.store (write + 1u, std::memory_order_release);
+    return true;
+}
+
+bool KomitesCaptureRing::read (BlockInfo& info, float* left, float* right, int capacity) noexcept
+{
+    if (left == nullptr || impl->left.empty())
+        return false;
+
+    const auto write = impl->writeCount.load (std::memory_order_acquire);
+    const auto read = impl->readCount.load (std::memory_order_relaxed);
+
+    if (read >= write)
+        return false;
+
+    info = impl->info[(std::size_t) (read & impl->infoMask)];
+
+    if (info.numSamples > capacity)
+        return false;
+
+    auto* sourceL = impl->left.data();
+    auto* sourceR = impl->right.data();
+
+    for (int i = 0; i < info.numSamples; ++i)
+    {
+        const auto slot = (std::uint64_t) (info.stream + i) & impl->audioMask;
+        left[i] = sourceL[slot];
+        right[i] = right != nullptr ? sourceR[slot] : sourceL[slot];
+    }
+
+    impl->readCount.store (read + 1u, std::memory_order_release);
+    return true;
+}
+
+int KomitesCaptureRing::getOverruns() const noexcept
+{
+    return impl->overruns.load (std::memory_order_relaxed);
+}
+
+void KomitesCaptureRing::clear() noexcept
+{
+    impl->readCount.store (impl->writeCount.load (std::memory_order_acquire),
+                            std::memory_order_release);
+}
+
+//==================================================================================================
+// Player core
+
+struct KomitesPlayerCore::Impl
+{
     explicit Impl (KomitesListenHub& h) : hub (h) {}
+
     KomitesListenHub& hub;
     Counters counters;
     KomitesCaptureRing capture;
+
     std::atomic<bool> live { false };
     std::atomic<int> voice { -1 };
+    std::atomic<KomitesEngineClient*> client { nullptr };
+    std::atomic<bool> detachPending { false };
+    std::atomic<bool> inProcess { false };
+    std::atomic<std::int64_t> rtSamples { 0 };
+    std::atomic<bool> autoLevelOn { false };
+    std::atomic<std::uint32_t> engineEpoch { 0 };
+
+    std::array<Selection, 2> selections;
+    std::atomic<int> activeSelection { 0 };
+
+    double deviceRate = (double) kSampleRate;
+    int maxBlock = 0;
+    int fdev = (int) kFrameSamples;
+    int fadeSamples = 0;
+    int crossfadeSamples = 0;
+
+    bool liveArmed = false;
+    bool hasPlayed = false;
+    double liveMix = 1.0;
+    std::uint32_t audioEpoch = 0;
+    std::int64_t origin = 0;
+    std::int64_t originTimeline = 0;
+    std::int64_t nextInputFrame = 0;
+    std::int64_t fedInputFrame = 0;
+    int fedSamplesInFrame = 0;
+    int feedLookahead = 0;
+    int inputWarmupRemaining = 0;
+    std::int64_t lastLateFrame = -1;
+    std::int64_t fadeInFrame = -1;
+    bool gapActive = false;
+    std::int64_t playedUpTo = 0;
+
+    struct WrapInfo
+    {
+        std::int64_t stream = 0;
+        std::int64_t timeline = 0;
+        std::uint32_t lap = 0;
+    };
+
+    std::array<WrapInfo, 8> wraps;
+    int wrapCount = 0;
+
+    std::vector<float> frameL;
+    std::vector<float> frameR;
+    std::vector<float> feedL;
+    std::vector<float> feedR;
+    std::vector<float> pushInterleaved;
+    std::vector<float> popInterleaved;
+    std::vector<float> answerL;
+    std::vector<float> answerR;
+    std::vector<float> resampledL;
+    std::vector<float> resampledR;
+    std::vector<float> outputL;
+    std::vector<float> outputR;
+    std::vector<float> dryL;
+    std::vector<float> dryR;
+    std::vector<float> lastWetL;
+    std::vector<float> lastWetR;
+    int lastWetCount = 0;
+    std::vector<float> seekFadeL;
+    std::vector<float> seekFadeR;
+    int seekFadeCount = 0;
+    int seekFadeRemaining = 0;
+
+    std::vector<float> carryL;
+    std::vector<float> carryR;
+    std::uint32_t carryMask = 0;
+    std::int64_t carryRead = 0;
+    std::int64_t carryWrite = 0;
+
+    std::vector<float> outputAudio;
+    std::vector<std::atomic<std::uint32_t>> slotSeq;
+    std::vector<std::atomic<std::uint32_t>> slotEpoch;
+    std::vector<std::atomic<std::uint32_t>> slotFrame;
+    std::uint32_t slotMask = 0;
+    int slotCount = 0;
+
+    KomitesResampler inputResampler;
+    KomitesResampler outputResampler;
+    KomitesAutoLeveller leveller;
+    std::vector<float> zeros;
+
+    std::int64_t carryCount() const noexcept { return carryWrite - carryRead; }
+
+    void appendCarry (const float* left, const float* right, int count)
+    {
+        auto warmup = std::min (inputWarmupRemaining, count);
+        inputWarmupRemaining -= warmup;
+
+        for (int i = 0; i < count; ++i)
+        {
+            if (i < warmup)
+                continue;
+
+            const auto slot = (std::uint64_t) carryWrite & carryMask;
+            carryL[(std::size_t) slot] = left[i];
+            carryR[(std::size_t) slot] = right[i];
+            ++carryWrite;
+        }
+    }
+
+    void takeCarry (float* left, float* right, int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            const auto slot = (std::uint64_t) carryRead & carryMask;
+            left[i] = carryL[(std::size_t) slot];
+            right[i] = carryR[(std::size_t) slot];
+            ++carryRead;
+        }
+    }
+
+    void resetEpoch (std::int64_t stream, std::int64_t timeline, bool seekFade)
+    {
+        ++audioEpoch;
+        engineEpoch.store (audioEpoch, std::memory_order_release);
+
+        if (seekFade && hasPlayed && seekFadeL.size() > 0)
+        {
+            seekFadeCount = std::min (lastWetCount, (int) seekFadeL.size());
+            seekFadeRemaining = seekFadeCount;
+
+            for (int i = 0; i < seekFadeCount; ++i)
+            {
+                seekFadeL[(std::size_t) i] = lastWetL[(std::size_t) i];
+                seekFadeR[(std::size_t) i] = lastWetR[(std::size_t) i];
+            }
+        }
+
+        origin = stream;
+        originTimeline = timeline;
+        nextInputFrame = 0;
+        fedInputFrame = 0;
+        fedSamplesInFrame = 0;
+        inputWarmupRemaining = (int) std::ceil (inputResampler.getLatencyOutputSamples());
+        carryRead = 0;
+        carryWrite = 0;
+        inputResampler.reset();
+        outputResampler.reset();
+        lastLateFrame = -1;
+        fadeInFrame = -1;
+        gapActive = false;
+        playedUpTo = stream;
+        wrapCount = 0;
+        hasPlayed = false;
+    }
+
+    void recordWrap (const KomitesListenHub::Stamp& stamp)
+    {
+        if (wrapCount >= (int) wraps.size())
+        {
+            for (std::size_t i = 1; i < wraps.size(); ++i)
+                wraps[i - 1] = wraps[i];
+
+            --wrapCount;
+        }
+
+        wraps[(std::size_t) wrapCount] = WrapInfo { stamp.stream, stamp.timelineSample, stamp.lap };
+        ++wrapCount;
+    }
+
+    void mapFrame (std::int64_t frameStart, std::int64_t& timeline, std::uint32_t& lap) const
+    {
+        for (int i = wrapCount - 1; i >= 0; --i)
+        {
+            if (wraps[(std::size_t) i].stream <= frameStart)
+            {
+                timeline = wraps[(std::size_t) i].timeline + (frameStart - wraps[(std::size_t) i].stream);
+                lap = wraps[(std::size_t) i].lap;
+                return;
+            }
+        }
+
+        timeline = originTimeline + (frameStart - origin);
+        lap = 0;
+    }
+
+    bool framePresent (std::int64_t frame) const noexcept
+    {
+        if (frame < 0)
+            return false;
+
+        const auto slot = (std::uint32_t) frame & slotMask;
+        const auto seq = slotSeq[(std::size_t) slot].load (std::memory_order_acquire);
+
+        if ((seq & 1u) != 0u)
+            return false;
+
+        const bool matches = slotEpoch[(std::size_t) slot].load (std::memory_order_relaxed)
+                                 == audioEpoch
+                             && slotFrame[(std::size_t) slot].load (std::memory_order_relaxed)
+                                    == (std::uint32_t) frame;
+
+        if (! matches || slotSeq[(std::size_t) slot].load (std::memory_order_acquire) != seq)
+            return false;
+
+        return true;
+    }
+
+    void writeOutputFrame (std::int64_t frame, const float* left, const float* right)
+    {
+        const auto slot = (std::uint32_t) frame & slotMask;
+        const auto seq = slotSeq[(std::size_t) slot].load (std::memory_order_relaxed);
+        slotSeq[(std::size_t) slot].store (seq + 1u, std::memory_order_release);
+
+        auto* destination = outputAudio.data();
+
+        for (int i = 0; i < fdev; ++i)
+        {
+            const auto index = ((std::size_t) slot * (std::size_t) fdev + (std::size_t) i) * 2u;
+            destination[index] = left[i];
+            destination[index + 1u] = right[i];
+        }
+
+        slotEpoch[(std::size_t) slot].store (audioEpoch, std::memory_order_relaxed);
+        slotFrame[(std::size_t) slot].store ((std::uint32_t) frame, std::memory_order_relaxed);
+        slotSeq[(std::size_t) slot].store (seq + 2u, std::memory_order_release);
+    }
+
+    void readOutputFrame (std::int64_t frame, float* left, float* right) const
+    {
+        const auto slot = (std::uint32_t) frame & slotMask;
+        const auto* source = outputAudio.data();
+
+        for (int i = 0; i < fdev; ++i)
+        {
+            const auto index = ((std::size_t) slot * (std::size_t) fdev + (std::size_t) i) * 2u;
+            left[i] = source[index];
+            right[i] = source[index + 1u];
+        }
+    }
 };
+
+namespace {
+
+struct InProcessScope
+{
+    // seq_cst on both sides: setClient stores detachPending then loads inProcess, and process
+    // stores inProcess then loads detachPending. Release/acquire would let x86 reorder each
+    // store after its load, and both threads could miss the other (Dekker).
+    explicit InProcessScope (std::atomic<bool>& flag) : inProcess (flag)
+    {
+        inProcess.store (true, std::memory_order_seq_cst);
+    }
+
+    ~InProcessScope()
+    {
+        inProcess.store (false, std::memory_order_release);
+    }
+
+    std::atomic<bool>& inProcess;
+};
+
+} // namespace
 
 KomitesPlayerCore::KomitesPlayerCore (KomitesListenHub& hub) : impl (std::make_unique<Impl> (hub)) {}
 KomitesPlayerCore::~KomitesPlayerCore() = default;
 
-void KomitesPlayerCore::prepare (double, int) {}
-void KomitesPlayerCore::setClient (KomitesEngineClient*, int voice) { impl->voice.store (voice); }
-int KomitesPlayerCore::getVoice() const noexcept { return impl->voice.load(); }
-void KomitesPlayerCore::setLive (bool live) noexcept { impl->live.store (live); }
-bool KomitesPlayerCore::isLive() const noexcept { return impl->live.load(); }
-void KomitesPlayerCore::setSources (const Selection&) noexcept {}
-void KomitesPlayerCore::setRtSamples (std::int64_t) noexcept {}
-void KomitesPlayerCore::setAutoLevel (bool) noexcept {}
-KomitesCaptureRing& KomitesPlayerCore::getCaptureRing() noexcept { return impl->capture; }
-const KomitesPlayerCore::Counters& KomitesPlayerCore::getCounters() const noexcept { return impl->counters; }
-std::uint32_t KomitesPlayerCore::getEngineEpoch() const noexcept { return 0; }
-void KomitesPlayerCore::process (float* const*, int, const Block&) noexcept {}
+void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
+{
+    if (deviceRate <= 0.0 || maxBlockSize <= 0)
+        return;
+
+    impl->deviceRate = deviceRate;
+    impl->maxBlock = maxBlockSize;
+
+    const auto framesPerSecond = deviceRate / 25.0;
+    jassert (std::abs (framesPerSecond - std::round (framesPerSecond)) < 1.0e-6);
+    impl->fdev = std::max (1, (int) std::llround (framesPerSecond));
+    impl->fadeSamples = std::max (1, (int) std::llround (deviceRate * 0.005));
+    impl->crossfadeSamples = std::max (1, (int) std::llround (deviceRate * 0.010));
+
+    const auto frameSamples = (int) kFrameSamples;
+    const auto frameCapacity = std::max<std::size_t> ((std::size_t) impl->fdev,
+                                                     (std::size_t) frameSamples);
+    impl->frameL.assign (frameCapacity, 0.0f);
+    impl->frameR.assign (frameCapacity, 0.0f);
+
+    impl->feedLookahead = 8;
+    impl->inputResampler.prepare (deviceRate, (double) kSampleRate,
+                                   impl->fdev + impl->feedLookahead + 16);
+    impl->feedLookahead = (int) std::ceil (impl->inputResampler.getLatencyOutputSamples()
+                                            * deviceRate / (double) kSampleRate)
+                          + 4;
+    impl->feedL.assign ((std::size_t) (impl->fdev + impl->feedLookahead), 0.0f);
+    impl->feedR.assign ((std::size_t) (impl->fdev + impl->feedLookahead), 0.0f);
+
+    impl->pushInterleaved.assign ((std::size_t) frameSamples * 2u, 0.0f);
+    impl->popInterleaved.assign ((std::size_t) frameSamples * 2u, 0.0f);
+    impl->answerL.assign ((std::size_t) frameSamples, 0.0f);
+    impl->answerR.assign ((std::size_t) frameSamples, 0.0f);
+
+    const auto resampleCapacity = (std::size_t) std::ceil ((double) frameSamples * deviceRate
+                                                           / (double) kSampleRate)
+                                  + 512u;
+    impl->resampledL.assign (resampleCapacity, 0.0f);
+    impl->resampledR.assign (resampleCapacity, 0.0f);
+    impl->outputL.assign ((std::size_t) impl->fdev, 0.0f);
+    impl->outputR.assign ((std::size_t) impl->fdev, 0.0f);
+
+    impl->dryL.assign ((std::size_t) maxBlockSize, 0.0f);
+    impl->dryR.assign ((std::size_t) maxBlockSize, 0.0f);
+    impl->lastWetL.assign ((std::size_t) maxBlockSize, 0.0f);
+    impl->lastWetR.assign ((std::size_t) maxBlockSize, 0.0f);
+    impl->lastWetCount = 0;
+    impl->seekFadeL.assign ((std::size_t) impl->crossfadeSamples, 0.0f);
+    impl->seekFadeR.assign ((std::size_t) impl->crossfadeSamples, 0.0f);
+    impl->seekFadeCount = 0;
+    impl->seekFadeRemaining = 0;
+
+    impl->carryL.assign ((std::size_t) nextPowerOfTwo ((std::uint64_t) (frameSamples * 2 + 128)),
+                         0.0f);
+    impl->carryR.assign (impl->carryL.size(), 0.0f);
+    impl->carryMask = (std::uint32_t) (impl->carryL.size() - 1u);
+    impl->carryRead = 0;
+    impl->carryWrite = 0;
+
+    const auto slotCount = nextPowerOfTwo ((std::uint64_t) std::ceil (2.0 * deviceRate
+                                                                     / (double) impl->fdev) + 2u);
+    impl->slotCount = (int) slotCount;
+    impl->slotMask = (std::uint32_t) (slotCount - 1u);
+    impl->outputAudio.assign ((std::size_t) slotCount * (std::size_t) impl->fdev * 2u, 0.0f);
+    impl->slotSeq = std::vector<std::atomic<std::uint32_t>> ((std::size_t) slotCount);
+    impl->slotEpoch = std::vector<std::atomic<std::uint32_t>> ((std::size_t) slotCount);
+    impl->slotFrame = std::vector<std::atomic<std::uint32_t>> ((std::size_t) slotCount);
+
+    impl->outputResampler.prepare ((double) kSampleRate, deviceRate, frameSamples + 128);
+    impl->leveller.prepare (deviceRate);
+    impl->capture.prepare (deviceRate, maxBlockSize);
+
+    impl->zeros.assign (128u, 0.0f);
+
+    impl->liveArmed = false;
+    impl->hasPlayed = false;
+    impl->liveMix = 0.0;
+    impl->audioEpoch = 0;
+    impl->engineEpoch.store (0, std::memory_order_release);
+    impl->lastLateFrame = -1;
+    impl->fadeInFrame = -1;
+    impl->gapActive = false;
+    impl->wrapCount = 0;
+    impl->inputWarmupRemaining = (int) std::ceil (impl->inputResampler.getLatencyOutputSamples());
+}
+
+void KomitesPlayerCore::setClient (KomitesEngineClient* client, int voice)
+{
+    impl->detachPending.store (true, std::memory_order_seq_cst);
+
+    const auto deadline = juce::Time::getMillisecondCounter() + 200u;
+
+    while (impl->inProcess.load (std::memory_order_seq_cst))
+    {
+        if (juce::Time::getMillisecondCounter() >= deadline)
+            break;
+
+        std::this_thread::yield();
+    }
+
+    impl->client.store (client, std::memory_order_release);
+    impl->voice.store (voice, std::memory_order_relaxed);
+    impl->detachPending.store (false, std::memory_order_release);
+}
+
+int KomitesPlayerCore::getVoice() const noexcept
+{
+    return impl->voice.load (std::memory_order_relaxed);
+}
+
+void KomitesPlayerCore::setLive (bool live) noexcept
+{
+    impl->live.store (live, std::memory_order_release);
+}
+
+bool KomitesPlayerCore::isLive() const noexcept
+{
+    return impl->live.load (std::memory_order_acquire);
+}
+
+void KomitesPlayerCore::setSources (const Selection& selection) noexcept
+{
+    const auto current = impl->activeSelection.load (std::memory_order_acquire);
+    const auto next = current == 0 ? 1 : 0;
+    impl->selections[(std::size_t) next] = selection;
+    impl->activeSelection.store (next, std::memory_order_release);
+}
+
+void KomitesPlayerCore::setRtSamples (std::int64_t inputPlusOutputLatency) noexcept
+{
+    impl->rtSamples.store (std::max<std::int64_t> (0, inputPlusOutputLatency),
+                            std::memory_order_release);
+}
+
+void KomitesPlayerCore::setAutoLevel (bool on) noexcept
+{
+    impl->autoLevelOn.store (on, std::memory_order_release);
+}
+
+KomitesCaptureRing& KomitesPlayerCore::getCaptureRing() noexcept
+{
+    return impl->capture;
+}
+
+const KomitesPlayerCore::Counters& KomitesPlayerCore::getCounters() const noexcept
+{
+    return impl->counters;
+}
+
+std::uint32_t KomitesPlayerCore::getEngineEpoch() const noexcept
+{
+    return impl->engineEpoch.load (std::memory_order_acquire);
+}
+
+void KomitesPlayerCore::process (float* const* channels, int numChannels, const Block& block) noexcept
+{
+    const InProcessScope scope (impl->inProcess);
+
+    if (channels == nullptr || numChannels <= 0 || block.numSamples <= 0)
+        return;
+
+    auto* client = impl->detachPending.load (std::memory_order_seq_cst)
+                     ? nullptr
+                     : impl->client.load (std::memory_order_acquire);
+    const bool live = client != nullptr && impl->live.load (std::memory_order_acquire);
+
+    if (block.rendering)
+        return;
+
+    if (! live)
+    {
+        impl->liveArmed = false;
+
+        if (impl->liveMix > 0.0)
+        {
+            const auto step = 1.0 / (double) impl->crossfadeSamples;
+            double mix = impl->liveMix;
+
+            for (int i = 0; i < block.numSamples; ++i)
+            {
+                mix = std::max (0.0, mix - step);
+                const auto wetIndex = std::min (i, std::max (0, impl->lastWetCount - 1));
+                const auto wetL = impl->lastWetCount > 0 ? impl->lastWetL[(std::size_t) wetIndex] : 0.0f;
+                const auto wetR = impl->lastWetCount > 0 ? impl->lastWetR[(std::size_t) wetIndex] : 0.0f;
+
+                channels[0][i] = (float) ((double) channels[0][i] * (1.0 - mix)
+                                          + (double) wetL * mix);
+
+                if (numChannels > 1)
+                    channels[1][i] = (float) ((double) channels[1][i] * (1.0 - mix)
+                                              + (double) wetR * mix);
+            }
+
+            impl->liveMix = mix;
+        }
+
+        return;
+    }
+
+    const auto stamp = impl->hub.stamp (block.timelineStart, block.numSamples, block.playing);
+
+    if (! block.playing)
+    {
+        impl->hasPlayed = false;
+        impl->liveArmed = true;
+        return;
+    }
+
+    if (! impl->liveArmed)
+    {
+        impl->resetEpoch (stamp.stream, stamp.timelineSample, false);
+        impl->liveMix = 0.0;
+        impl->liveArmed = true;
+    }
+    else if (stamp.reset)
+    {
+        impl->resetEpoch (stamp.stream, stamp.timelineSample, true);
+    }
+    else if (stamp.wrapped)
+    {
+        impl->recordWrap (stamp);
+    }
+
+    const auto blockStart = stamp.stream;
+    const auto blockEnd = stamp.stream + block.numSamples;
+    const auto selectionIndex = impl->activeSelection.load (std::memory_order_acquire);
+    const auto& selection = impl->selections[(std::size_t) selectionIndex];
+    const bool anyLive = [&selection, this]()
+    {
+        for (int i = 0; i < selection.count; ++i)
+            if (impl->hub.isSourceLive (selection.ids[(std::size_t) i]))
+                return true;
+
+        return false;
+    }();
+
+    const auto rt = anyLive ? impl->rtSamples.load (std::memory_order_acquire) : 0;
+    const bool passThroughInput = impl->inputResampler.isPassThrough();
+    const bool leveled = impl->autoLevelOn.load (std::memory_order_acquire);
+    const auto voice = impl->voice.load (std::memory_order_relaxed);
+
+    const auto readSources = [&] (std::int64_t start, int count, float* left, float* right)
+    {
+        std::fill (left, left + count, 0.0f);
+        std::fill (right, right + count, 0.0f);
+
+        for (int i = 0; i < selection.count; ++i)
+        {
+            const auto id = selection.ids[(std::size_t) i];
+            const auto shifted = start + (impl->hub.isSourceLive (id) ? rt : 0);
+            impl->hub.readAdd (id, shifted, count, selection.gains[(std::size_t) i], left, right);
+        }
+    };
+
+    for (;;)
+    {
+        const auto frameStart = impl->origin + impl->nextInputFrame * impl->fdev;
+        const auto frameEnd = frameStart + impl->fdev;
+
+        if (frameStart >= blockEnd)
+            break;
+
+        bool ready = true;
+
+        for (int i = 0; i < selection.count; ++i)
+        {
+            const auto id = selection.ids[(std::size_t) i];
+            const auto required = frameEnd + (impl->hub.isSourceLive (id) ? rt : 0);
+
+            if (impl->hub.writtenUpTo (id) < required)
+            {
+                ready = false;
+                break;
+            }
+        }
+
+        if (! ready)
+        {
+            if (blockStart < frameEnd + (std::int64_t) block.numSamples)
+                break;
+
+            impl->counters.sourceTimeouts.fetch_add (1, std::memory_order_relaxed);
+        }
+
+        if (passThroughInput)
+        {
+            if (impl->nextInputFrame < impl->fedInputFrame)
+                break;
+
+            readSources (frameStart, impl->fdev, impl->frameL.data(), impl->frameR.data());
+
+            if (leveled)
+                impl->leveller.process (impl->frameL.data(), impl->frameR.data(), impl->fdev);
+
+            bool silent = true;
+
+            for (int i = 0; i < impl->fdev && silent; ++i)
+                silent = impl->frameL[(std::size_t) i] == 0.0f
+                         && impl->frameR[(std::size_t) i] == 0.0f;
+
+            for (int i = 0; i < impl->fdev; ++i)
+            {
+                impl->pushInterleaved[(std::size_t) (i * 2)] = impl->frameL[(std::size_t) i];
+                impl->pushInterleaved[(std::size_t) (i * 2 + 1)] = impl->frameR[(std::size_t) i];
+            }
+
+            std::int64_t timeline = 0;
+            std::uint32_t lap = 0;
+            impl->mapFrame (frameStart, timeline, lap);
+
+            FrameHeader header;
+            header.streamFrame = impl->nextInputFrame;
+            header.timelineSample = timeline;
+            header.lap = lap;
+            header.epoch = impl->audioEpoch;
+            header.flags = (impl->nextInputFrame == 0 ? (std::uint32_t) kFlagReset : 0u)
+                           | (silent ? (std::uint32_t) kFlagSilentInput : 0u);
+
+            if (client->pushInput (voice, impl->pushInterleaved.data(), header))
+                impl->counters.framesIn.fetch_add (1, std::memory_order_relaxed);
+            else
+                impl->counters.pushRefused.fetch_add (1, std::memory_order_relaxed);
+
+            ++impl->nextInputFrame;
+            impl->fedInputFrame = impl->nextInputFrame;
+            impl->fedSamplesInFrame = 0;
+            continue;
+        }
+
+        if (impl->fedInputFrame <= impl->nextInputFrame)
+        {
+            const auto offset = impl->fedSamplesInFrame;
+            const auto remaining = impl->fdev - offset;
+            const auto count = remaining + impl->feedLookahead;
+
+            readSources (frameStart + offset, count, impl->feedL.data(), impl->feedR.data());
+
+            if (leveled)
+                impl->leveller.process (impl->feedL.data(), impl->feedR.data(), count);
+
+            const auto produced = impl->inputResampler.process (impl->feedL.data(),
+                                                               impl->feedR.data(), count,
+                                                               impl->resampledL.data(),
+                                                               impl->resampledR.data(),
+                                                               (int) impl->resampledL.size());
+
+            impl->appendCarry (impl->resampledL.data(), impl->resampledR.data(), produced);
+
+            impl->fedInputFrame = impl->nextInputFrame + 1;
+            impl->fedSamplesInFrame = impl->feedLookahead;
+        }
+
+        if (impl->carryCount() < (std::int64_t) kFrameSamples)
+            break;
+
+        impl->takeCarry (impl->frameL.data(), impl->frameR.data(), (int) kFrameSamples);
+
+        bool silent = true;
+
+        for (int i = 0; i < (int) kFrameSamples && silent; ++i)
+            silent = impl->frameL[(std::size_t) i] == 0.0f
+                     && impl->frameR[(std::size_t) i] == 0.0f;
+
+        for (int i = 0; i < (int) kFrameSamples; ++i)
+        {
+            impl->pushInterleaved[(std::size_t) (i * 2)] = impl->frameL[(std::size_t) i];
+            impl->pushInterleaved[(std::size_t) (i * 2 + 1)] = impl->frameR[(std::size_t) i];
+        }
+
+        std::int64_t timeline = 0;
+        std::uint32_t lap = 0;
+        impl->mapFrame (frameStart, timeline, lap);
+
+        FrameHeader header;
+        header.streamFrame = impl->nextInputFrame;
+        header.timelineSample = timeline;
+        header.lap = lap;
+        header.epoch = impl->audioEpoch;
+        header.flags = (impl->nextInputFrame == 0 ? (std::uint32_t) kFlagReset : 0u)
+                       | (silent ? (std::uint32_t) kFlagSilentInput : 0u);
+
+        if (client->pushInput (voice, impl->pushInterleaved.data(), header))
+            impl->counters.framesIn.fetch_add (1, std::memory_order_relaxed);
+        else
+            impl->counters.pushRefused.fetch_add (1, std::memory_order_relaxed);
+
+        ++impl->nextInputFrame;
+        impl->fedInputFrame = std::max (impl->fedInputFrame, impl->nextInputFrame);
+    }
+
+    client->signalInput();
+
+    const auto warmup = (int) std::ceil (impl->outputResampler.getLatencyOutputSamples());
+    int popped = 0;
+
+    while (popped < (int) kRingFrames * 2)
+    {
+        FrameHeader header;
+
+        if (! client->popOutput (voice, impl->popInterleaved.data(), header))
+            break;
+
+        ++popped;
+
+        if (header.epoch != impl->audioEpoch)
+        {
+            impl->counters.staleDropped.fetch_add (1, std::memory_order_relaxed);
+            continue;
+        }
+
+        const auto targetFrame = header.streamFrame + kOutputLeadFrames;
+        const auto targetStart = impl->origin + targetFrame * impl->fdev;
+
+        if (targetFrame < 0 || targetStart < impl->playedUpTo)
+            continue;
+
+        if (impl->outputResampler.isPassThrough())
+        {
+            for (int i = 0; i < (int) kFrameSamples; ++i)
+            {
+                impl->outputL[(std::size_t) i] = impl->popInterleaved[(std::size_t) (i * 2)];
+                impl->outputR[(std::size_t) i] = impl->popInterleaved[(std::size_t) (i * 2 + 1)];
+            }
+        }
+        else
+        {
+            for (int i = 0; i < (int) kFrameSamples; ++i)
+            {
+                impl->answerL[(std::size_t) i] = impl->popInterleaved[(std::size_t) (i * 2)];
+                impl->answerR[(std::size_t) i] = impl->popInterleaved[(std::size_t) (i * 2 + 1)];
+            }
+
+            impl->outputResampler.reset();
+
+            int produced = impl->outputResampler.process (impl->answerL.data(),
+                                                          impl->answerR.data(),
+                                                          (int) kFrameSamples,
+                                                          impl->resampledL.data(),
+                                                          impl->resampledR.data(),
+                                                          (int) impl->resampledL.size());
+
+            while (produced < warmup + impl->fdev)
+            {
+                const auto before = produced;
+                produced += impl->outputResampler.process (impl->zeros.data(), impl->zeros.data(),
+                                                          (int) impl->zeros.size(),
+                                                          impl->resampledL.data() + produced,
+                                                          impl->resampledR.data() + produced,
+                                                          (int) impl->resampledL.size() - produced);
+
+                if (produced == before)
+                    break;
+            }
+
+            if (produced >= warmup + impl->fdev)
+            {
+                for (int i = 0; i < impl->fdev; ++i)
+                {
+                    impl->outputL[(std::size_t) i] = impl->resampledL[(std::size_t) (warmup + i)];
+                    impl->outputR[(std::size_t) i] = impl->resampledR[(std::size_t) (warmup + i)];
+                }
+            }
+            else
+            {
+                std::fill (impl->outputL.begin(), impl->outputL.end(), 0.0f);
+                std::fill (impl->outputR.begin(), impl->outputR.end(), 0.0f);
+            }
+        }
+
+        impl->writeOutputFrame (targetFrame, impl->outputL.data(), impl->outputR.data());
+        impl->counters.framesOut.fetch_add (1, std::memory_order_relaxed);
+    }
+
+    const bool stereo = numChannels > 1;
+    const bool mixLive = impl->liveMix < 1.0;
+
+    if (mixLive)
+    {
+        for (int i = 0; i < block.numSamples; ++i)
+        {
+            impl->dryL[(std::size_t) i] = channels[0][i];
+            impl->dryR[(std::size_t) i] = stereo ? channels[1][i] : channels[0][i];
+        }
+    }
+
+    std::int64_t position = blockStart;
+
+    while (position < blockEnd)
+    {
+        const auto relative = position - impl->origin;
+        const auto frame = relative >= 0 ? relative / impl->fdev : -1;
+        const auto frameStart = impl->origin + frame * impl->fdev;
+        const auto frameEnd = frameStart + impl->fdev;
+        const auto segmentEnd = std::min (blockEnd, frameEnd);
+        const auto offset = (int) (position - frameStart);
+
+        bool present = frame >= kOutputLeadFrames && frame != impl->lastLateFrame
+                       && impl->framePresent (frame);
+
+        if (! present)
+        {
+            if (frame >= kOutputLeadFrames)
+            {
+                impl->gapActive = true;
+
+                if (offset == 0 && frame != impl->lastLateFrame)
+                {
+                    impl->lastLateFrame = frame;
+                    impl->counters.lateFrames.fetch_add (1, std::memory_order_relaxed);
+                }
+            }
+
+            for (std::int64_t i = position; i < segmentEnd; ++i)
+            {
+                const auto index = (std::size_t) (i - blockStart);
+                channels[0][index] = 0.0f;
+
+                if (stereo)
+                    channels[1][index] = 0.0f;
+            }
+
+            position = segmentEnd;
+            continue;
+        }
+
+        if (impl->gapActive)
+        {
+            impl->fadeInFrame = frame;
+            impl->gapActive = false;
+        }
+
+        const auto fadeRegionStart = frameEnd - impl->fadeSamples;
+        const bool fadingIn = impl->fadeInFrame == frame;
+
+        auto writeRange = [&] (std::int64_t from, std::int64_t to, bool fadeOut)
+        {
+            const auto slot = (std::uint32_t) frame & impl->slotMask;
+            auto* source = impl->outputAudio.data();
+            const auto base = (std::size_t) slot * (std::size_t) impl->fdev;
+
+            for (std::int64_t i = from; i < to; ++i)
+            {
+                const auto local = (int) (i - frameStart);
+                const auto sourceIndex = (base + (std::size_t) local) * 2u;
+                double gain = 1.0;
+
+                if (fadingIn)
+                    gain = std::min (1.0, (double) local / (double) impl->fadeSamples);
+
+                if (fadeOut)
+                    gain *= std::clamp ((double) (frameEnd - i) / (double) impl->fadeSamples,
+                                        0.0, 1.0);
+
+                const auto index = (std::size_t) (i - blockStart);
+                channels[0][index] = (float) ((double) source[sourceIndex] * gain);
+
+                if (stereo)
+                    channels[1][index] = (float) ((double) source[sourceIndex + 1u] * gain);
+            }
+        };
+
+        if (offset < (int) (frameEnd - fadeRegionStart))
+        {
+            writeRange (position, std::min (segmentEnd, fadeRegionStart), false);
+            position = std::min (segmentEnd, fadeRegionStart);
+        }
+
+        if (position < segmentEnd)
+        {
+            const bool nextPresent = impl->framePresent (frame + 1)
+                                     && frame + 1 != impl->lastLateFrame;
+            writeRange (position, segmentEnd, ! nextPresent);
+            position = segmentEnd;
+        }
+    }
+
+    if (impl->seekFadeRemaining > 0 && impl->seekFadeCount > 0)
+    {
+        for (int i = 0; i < block.numSamples && impl->seekFadeRemaining > 0; ++i)
+        {
+            const auto progress = impl->seekFadeCount - impl->seekFadeRemaining;
+            const auto gain = (float) ((double) impl->seekFadeRemaining
+                                       / (double) impl->seekFadeCount);
+
+            channels[0][i] += impl->seekFadeL[(std::size_t) progress] * gain;
+
+            if (stereo)
+                channels[1][i] += impl->seekFadeR[(std::size_t) progress] * gain;
+
+            --impl->seekFadeRemaining;
+        }
+    }
+
+    if (mixLive)
+    {
+        const auto step = 1.0 / (double) impl->crossfadeSamples;
+
+        for (int i = 0; i < block.numSamples; ++i)
+        {
+            const auto mix = std::min (1.0, impl->liveMix + step * (double) (i + 1));
+            channels[0][i] = (float) ((double) impl->dryL[(std::size_t) i] * (1.0 - mix)
+                                      + (double) channels[0][i] * mix);
+
+            if (stereo)
+                channels[1][i] = (float) ((double) impl->dryR[(std::size_t) i] * (1.0 - mix)
+                                          + (double) channels[1][i] * mix);
+        }
+
+        impl->liveMix = std::min (1.0, impl->liveMix + step * (double) block.numSamples);
+    }
+
+    impl->lastWetCount = std::min (block.numSamples, impl->maxBlock);
+
+    for (int i = 0; i < impl->lastWetCount; ++i)
+    {
+        impl->lastWetL[(std::size_t) i] = channels[0][i];
+        impl->lastWetR[(std::size_t) i] = stereo ? channels[1][i] : channels[0][i];
+    }
+
+    KomitesCaptureRing::BlockInfo captureInfo;
+    captureInfo.stream = blockStart;
+    captureInfo.timelineSample = block.timelineStart;
+    captureInfo.lap = stamp.lap;
+    captureInfo.epoch = impl->audioEpoch;
+    captureInfo.numSamples = block.numSamples;
+    impl->capture.write (captureInfo, channels[0], stereo ? channels[1] : channels[0]);
+
+    impl->playedUpTo = std::max (impl->playedUpTo, blockEnd);
+    impl->hasPlayed = true;
+}
 
 } // namespace kantus::komites

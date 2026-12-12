@@ -1,45 +1,583 @@
 #include "engine/KomitesListenHub.h"
 
-// L1 contract stub: worker job A fills this in (see the header).
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <thread>
 
 namespace kantus::komites {
 
-struct KomitesListenHub::Impl {
+namespace {
+
+constexpr std::uint64_t nextPowerOfTwo (std::uint64_t value) noexcept
+{
+    std::uint64_t result = 1;
+
+    while (result < value)
+        result <<= 1;
+
+    return result;
+}
+
+constexpr std::uint32_t kRunMask = (std::uint32_t) KomitesListenHub::kRunsPerSource - 1u;
+static_assert ((KomitesListenHub::kRunsPerSource & kRunMask) == 0,
+               "kRunsPerSource must be a power of two");
+
+inline float peakOf (const float* samples, int numSamples) noexcept
+{
+    float peak = 0.0f;
+
+    for (int i = 0; i < numSamples; ++i)
+        peak = std::max (peak, std::abs (samples[i]));
+
+    return peak;
+}
+
+} // namespace
+
+struct KomitesListenHub::Impl
+{
+    struct Run
+    {
+        std::int64_t start = 0;
+        std::int64_t end = 0;
+    };
+
+    struct Source
+    {
+        juce::String trackId;
+        std::vector<float> audio; // interleaved stereo, power-of-two sample count
+        std::uint32_t mask = 0;
+        std::atomic<bool> live { false };
+        std::atomic<bool> retired { false };
+        std::uint32_t retiredAtMs = 0; // message thread only
+        std::atomic<std::int64_t> newestEnd { -1 };
+        std::atomic<std::uint64_t> runsWritten { 0 };
+        std::atomic<float> peak { 0.0f };
+        std::array<Run, kRunsPerSource> runs {};
+    };
+
+    struct ClockState
+    {
+        std::int64_t key = 0;
+        std::int64_t timelineStart = 0;
+        std::int64_t stream = 0;
+        std::int64_t endStream = 0;
+        std::int64_t prevEnd = 0;
+        std::uint32_t epoch = 0;
+        std::uint32_t lap = 0;
+        bool reset = false;
+        bool wrapped = false;
+        bool stopped = true;
+        bool hasHistory = false;
+        bool keyValid = false;
+    };
+
     double sampleRate = 48000.0;
-    LoopRange loop;
+
+    std::array<std::unique_ptr<Source>, kMaxSources> owned;
+    std::array<std::atomic<Source*>, kMaxSources> lookup {};
+
+    std::atomic<bool> loopEnabled { false };
+    std::atomic<std::int64_t> loopStart { 0 };
+    std::atomic<std::int64_t> loopEnd { 0 };
+
+    std::atomic<std::uint64_t> clockSeq { 0 };
+    ClockState clock;
+
+    static void prepareSource (Source& source, double rate)
+    {
+        const auto wanted = (std::uint64_t) std::ceil (std::max (0.0, kRingSeconds * rate));
+        const auto samples = nextPowerOfTwo (std::max<std::uint64_t> (64u, wanted));
+
+        source.audio.assign ((std::size_t) samples * 2u, 0.0f);
+        source.mask = (std::uint32_t) (samples - 1u);
+        source.newestEnd.store (-1, std::memory_order_relaxed);
+        source.runsWritten.store (0, std::memory_order_relaxed);
+        source.peak.store (0.0f, std::memory_order_relaxed);
+    }
+
+    void resetClock()
+    {
+        auto seq = clockSeq.load (std::memory_order_acquire);
+
+        for (;;)
+        {
+            if ((seq & 1u) == 0u && clockSeq.compare_exchange_strong (seq, seq + 1,
+                                                                    std::memory_order_acq_rel,
+                                                                    std::memory_order_acquire))
+                break;
+
+            std::this_thread::yield();
+        }
+
+        clock = ClockState {};
+        clockSeq.store (seq + 2, std::memory_order_release);
+    }
+
+    KomitesListenHub::Stamp makeStamp (const ClockState& state) const noexcept
+    {
+        KomitesListenHub::Stamp result;
+        result.stream = state.stream;
+        result.timelineSample = state.timelineStart;
+        result.epoch = state.epoch;
+        result.lap = state.lap;
+        result.reset = state.reset;
+        result.wrapped = state.wrapped;
+        return result;
+    }
 };
 
 KomitesListenHub::KomitesListenHub() : impl (std::make_unique<Impl>()) {}
 KomitesListenHub::~KomitesListenHub() = default;
 
-void KomitesListenHub::setSampleRate (double deviceRate) { impl->sampleRate = deviceRate; }
-double KomitesListenHub::getSampleRate() const noexcept { return impl->sampleRate; }
-void KomitesListenHub::setLoop (LoopRange loop) noexcept { impl->loop = loop; }
-KomitesListenHub::LoopRange KomitesListenHub::getLoop() const noexcept { return impl->loop; }
-
-KomitesListenHub::SourceId KomitesListenHub::addSource (const juce::String&, bool) { return -1; }
-void KomitesListenHub::removeSource (SourceId) {}
-void KomitesListenHub::setSourceLive (SourceId, bool) noexcept {}
-bool KomitesListenHub::isSourceLive (SourceId) const noexcept { return false; }
-KomitesListenHub::SourceId KomitesListenHub::findSource (const juce::String&) const { return -1; }
-juce::StringArray KomitesListenHub::getSourceTrackIds() const { return {}; }
-
-KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int, bool) noexcept
+void KomitesListenHub::setSampleRate (double deviceRate)
 {
-    Stamp s;
-    s.timelineSample = timelineStart;
-    return s;
+    if (deviceRate <= 0.0)
+        return;
+
+    impl->sampleRate = deviceRate;
+
+    for (auto& source : impl->owned)
+        if (source != nullptr)
+            Impl::prepareSource (*source, deviceRate);
+
+    impl->resetClock();
 }
 
-void KomitesListenHub::write (SourceId, std::int64_t, const float* const*, int, int) noexcept {}
-int KomitesListenHub::readAdd (SourceId, std::int64_t, int, float, float*, float*) const noexcept { return 0; }
-std::int64_t KomitesListenHub::writtenUpTo (SourceId) const noexcept { return -1; }
-float KomitesListenHub::getPeak (SourceId) const noexcept { return 0.0f; }
-KomitesListenHub::Stamp KomitesListenHub::lastStampForTesting() const noexcept { return {}; }
+double KomitesListenHub::getSampleRate() const noexcept
+{
+    return impl->sampleRate;
+}
 
-void KomitesAutoLeveller::prepare (double rate) noexcept { sampleRate = rate; }
-void KomitesAutoLeveller::reset() noexcept { meanSquare = 0.0; gainDb = 0.0f; }
-void KomitesAutoLeveller::process (float*, float*, int) noexcept {}
-float KomitesAutoLeveller::currentGainDb() const noexcept { return gainDb; }
+void KomitesListenHub::setLoop (LoopRange loop) noexcept
+{
+    impl->loopStart.store (loop.start, std::memory_order_relaxed);
+    impl->loopEnd.store (loop.end, std::memory_order_relaxed);
+    impl->loopEnabled.store (loop.looping, std::memory_order_release);
+}
+
+KomitesListenHub::LoopRange KomitesListenHub::getLoop() const noexcept
+{
+    LoopRange result;
+    result.looping = impl->loopEnabled.load (std::memory_order_acquire);
+    result.start = impl->loopStart.load (std::memory_order_relaxed);
+    result.end = impl->loopEnd.load (std::memory_order_relaxed);
+    return result;
+}
+
+KomitesListenHub::SourceId KomitesListenHub::addSource (const juce::String& trackId, bool live)
+{
+    // The same track keeps its slot: its tap is the only writer, and the stream only moves
+    // forward, so old runs in the ring never overlap new reads.
+    for (int i = 0; i < kMaxSources; ++i)
+    {
+        auto* source = impl->lookup[(std::size_t) i].load (std::memory_order_acquire);
+
+        if (source != nullptr && source->trackId == trackId)
+        {
+            source->live.store (live, std::memory_order_relaxed);
+            source->retired.store (false, std::memory_order_release);
+            return i;
+        }
+    }
+
+    // A slot retired long ago: its tap was removed with it, so nothing writes to it any more.
+    const auto now = juce::Time::getMillisecondCounter();
+
+    for (int i = 0; i < kMaxSources; ++i)
+    {
+        auto* source = impl->lookup[(std::size_t) i].load (std::memory_order_acquire);
+
+        if (source == nullptr || ! source->retired.load (std::memory_order_acquire)
+             || now - source->retiredAtMs < kReuseAfterMs)
+            continue;
+
+        bool freeSlotExists = false;
+
+        for (int j = 0; j < kMaxSources && ! freeSlotExists; ++j)
+            freeSlotExists = impl->lookup[(std::size_t) j].load (std::memory_order_acquire) == nullptr;
+
+        if (freeSlotExists)
+            break; // prefer a never-used slot
+
+        source->trackId = trackId;
+        source->live.store (live, std::memory_order_relaxed);
+        source->runsWritten.store (0, std::memory_order_relaxed);
+        source->newestEnd.store (-1, std::memory_order_relaxed);
+        source->peak.store (0.0f, std::memory_order_relaxed);
+        source->retired.store (false, std::memory_order_release);
+        return i;
+    }
+
+    for (int i = 0; i < kMaxSources; ++i)
+    {
+        if (impl->lookup[(std::size_t) i].load (std::memory_order_acquire) != nullptr)
+            continue;
+
+        auto source = std::make_unique<Impl::Source>();
+        source->trackId = trackId;
+        source->live.store (live, std::memory_order_relaxed);
+        Impl::prepareSource (*source, impl->sampleRate);
+
+        auto* raw = source.get();
+        impl->owned[(std::size_t) i] = std::move (source);
+        impl->lookup[(std::size_t) i].store (raw, std::memory_order_release);
+        return i;
+    }
+
+    return -1;
+}
+
+void KomitesListenHub::removeSource (SourceId id)
+{
+    if (id < 0 || id >= kMaxSources)
+        return;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+
+    if (source != nullptr)
+    {
+        source->retiredAtMs = juce::Time::getMillisecondCounter();
+        source->retired.store (true, std::memory_order_release);
+    }
+}
+
+void KomitesListenHub::setSourceLive (SourceId id, bool live) noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+
+    if (source != nullptr)
+        source->live.store (live, std::memory_order_release);
+}
+
+bool KomitesListenHub::isSourceLive (SourceId id) const noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return false;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+    return source != nullptr && source->live.load (std::memory_order_acquire);
+}
+
+KomitesListenHub::SourceId KomitesListenHub::findSource (const juce::String& trackId) const
+{
+    for (int i = 0; i < kMaxSources; ++i)
+    {
+        auto* source = impl->lookup[(std::size_t) i].load (std::memory_order_acquire);
+
+        if (source != nullptr && ! source->retired.load (std::memory_order_acquire)
+             && source->trackId == trackId)
+            return i;
+    }
+
+    return -1;
+}
+
+juce::StringArray KomitesListenHub::getSourceTrackIds() const
+{
+    juce::StringArray ids;
+
+    for (const auto& source : impl->owned)
+        if (source != nullptr && ! source->retired.load (std::memory_order_acquire))
+            ids.add (source->trackId);
+
+    return ids;
+}
+
+KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int numSamples,
+                                                bool playing) noexcept
+{
+    const int samples = std::max (0, numSamples);
+    auto& clock = impl->clock;
+
+    for (;;)
+    {
+        const auto seq = impl->clockSeq.load (std::memory_order_acquire);
+
+        if ((seq & 1u) != 0u)
+        {
+            continue;
+        }
+
+        if (clock.keyValid && clock.key == timelineStart && ! (clock.stopped && playing))
+        {
+            const auto result = impl->makeStamp (clock);
+
+            if (impl->clockSeq.load (std::memory_order_acquire) == seq)
+                return result;
+
+            continue;
+        }
+
+        auto expected = seq;
+
+        if (! impl->clockSeq.compare_exchange_strong (expected, seq + 1,
+                                                     std::memory_order_acq_rel,
+                                                     std::memory_order_acquire))
+            continue;
+
+        Impl::ClockState next = clock;
+        next.key = timelineStart;
+        next.keyValid = true;
+        next.timelineStart = timelineStart;
+
+        const auto loopStart = impl->loopStart.load (std::memory_order_relaxed);
+        const auto loopEnd = impl->loopEnd.load (std::memory_order_relaxed);
+        const bool looping = impl->loopEnabled.load (std::memory_order_acquire);
+
+        if (! playing)
+        {
+            next.stream = clock.endStream;
+            next.endStream = clock.endStream;
+            next.prevEnd = timelineStart + samples;
+            next.reset = false;
+            next.wrapped = false;
+            next.stopped = true;
+        }
+        else if (clock.stopped)
+        {
+            next.stream = clock.endStream;
+            next.endStream = clock.endStream + samples;
+            next.prevEnd = timelineStart + samples;
+            next.epoch = clock.epoch + 1u;
+            next.lap = 0;
+            next.reset = true;
+            next.wrapped = false;
+            next.stopped = false;
+        }
+        else if (clock.hasHistory && timelineStart == clock.prevEnd)
+        {
+            next.stream = clock.endStream;
+            next.endStream = clock.endStream + samples;
+            next.prevEnd = timelineStart + samples;
+            next.reset = false;
+            next.wrapped = false;
+        }
+        else if (clock.hasHistory && looping
+                 && std::abs (clock.prevEnd - loopEnd) <= 1
+                 && std::abs (timelineStart - loopStart) <= 1)
+        {
+            next.stream = clock.endStream;
+            next.endStream = clock.endStream + samples;
+            next.prevEnd = timelineStart + samples;
+            next.lap = clock.lap + 1u;
+            next.reset = false;
+            next.wrapped = true;
+        }
+        else
+        {
+            next.stream = clock.endStream;
+            next.endStream = clock.endStream + samples;
+            next.prevEnd = timelineStart + samples;
+            next.epoch = clock.epoch + 1u;
+            next.lap = 0;
+            next.reset = true;
+            next.wrapped = false;
+            next.stopped = false;
+        }
+
+        next.hasHistory = true;
+        clock = next;
+        impl->clockSeq.store (seq + 2, std::memory_order_release);
+        return impl->makeStamp (clock);
+    }
+}
+
+void KomitesListenHub::write (SourceId id, std::int64_t stream, const float* const* channels,
+                              int numChannels, int numSamples) noexcept
+{
+    if (id < 0 || id >= kMaxSources || channels == nullptr || numChannels <= 0 || numSamples <= 0)
+        return;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+
+    if (source == nullptr || source->audio.empty())
+        return;
+
+    const float* left = channels[0];
+    const float* right = numChannels > 1 ? channels[1] : left;
+
+    if (left == nullptr)
+        return;
+
+    if (right == nullptr)
+        right = left;
+
+    const auto mask = source->mask;
+    auto* destination = source->audio.data();
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const auto slot = ((std::uint64_t) (stream + i) & mask) * 2u;
+        destination[slot] = left[i];
+        destination[slot + 1u] = right[i];
+    }
+
+    source->peak.store (std::max (peakOf (left, numSamples), peakOf (right, numSamples)),
+                        std::memory_order_relaxed);
+
+    const auto previousEnd = source->newestEnd.load (std::memory_order_relaxed);
+    const auto runsWritten = source->runsWritten.load (std::memory_order_relaxed);
+
+    if (previousEnd >= 0 && stream == previousEnd && runsWritten > 0)
+    {
+        source->runs[(std::size_t) ((runsWritten - 1u) & kRunMask)].end = stream + numSamples;
+    }
+    else
+    {
+        auto& run = source->runs[(std::size_t) (runsWritten & kRunMask)];
+        run.start = stream;
+        run.end = stream + numSamples;
+        source->runsWritten.store (runsWritten + 1u, std::memory_order_release);
+    }
+
+    source->newestEnd.store (stream + numSamples, std::memory_order_release);
+}
+
+int KomitesListenHub::readAdd (SourceId id, std::int64_t stream, int numSamples, float gain,
+                               float* left, float* right) const noexcept
+{
+    if (id < 0 || id >= kMaxSources || numSamples <= 0 || left == nullptr || right == nullptr)
+        return 0;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+
+    if (source == nullptr || source->audio.empty())
+        return 0;
+
+    const auto newest = source->newestEnd.load (std::memory_order_acquire);
+
+    if (newest < 0)
+        return 0;
+
+    const auto ringSamples = (std::int64_t) (source->audio.size() / 2u);
+    const auto oldest = newest - ringSamples;
+
+    auto requestStart = std::max (stream, oldest);
+    const auto requestEnd = std::min (stream + numSamples, newest);
+
+    if (requestStart >= requestEnd)
+        return 0;
+
+    const auto mask = source->mask;
+    const auto* audio = source->audio.data();
+    const auto runsWritten = source->runsWritten.load (std::memory_order_acquire);
+    const auto runCount = std::min<std::uint64_t> (runsWritten, (std::uint64_t) kRunsPerSource);
+
+    int covered = 0;
+
+    for (std::uint64_t i = 0; i < runCount; ++i)
+    {
+        const auto& run = source->runs[(std::size_t) ((runsWritten - 1u - i) & kRunMask)];
+        const auto from = std::max (requestStart, run.start);
+        const auto to = std::min (requestEnd, run.end);
+
+        if (from >= to)
+            continue;
+
+        auto offset = (int) (from - stream);
+
+        for (std::int64_t position = from; position < to; ++position)
+        {
+            const auto slot = ((std::uint64_t) position & mask) * 2u;
+            left[offset] += audio[slot] * gain;
+            right[offset] += audio[slot + 1u] * gain;
+            ++offset;
+        }
+
+        covered += (int) (to - from);
+    }
+
+    return covered;
+}
+
+std::int64_t KomitesListenHub::writtenUpTo (SourceId id) const noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return -1;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+    return source != nullptr ? source->newestEnd.load (std::memory_order_acquire) : -1;
+}
+
+float KomitesListenHub::getPeak (SourceId id) const noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return 0.0f;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+    return source != nullptr ? source->peak.load (std::memory_order_relaxed) : 0.0f;
+}
+
+KomitesListenHub::Stamp KomitesListenHub::lastStampForTesting() const noexcept
+{
+    for (;;)
+    {
+        const auto seq = impl->clockSeq.load (std::memory_order_acquire);
+
+        if ((seq & 1u) != 0u)
+        {
+            continue;
+        }
+
+        if (! impl->clock.keyValid)
+            return {};
+
+        const auto result = impl->makeStamp (impl->clock);
+
+        if (impl->clockSeq.load (std::memory_order_acquire) == seq)
+            return result;
+    }
+}
+
+void KomitesAutoLeveller::prepare (double rate) noexcept
+{
+    sampleRate = std::max (1.0, rate);
+    coeff = 1.0 - std::exp (-1.0 / (3.0 * sampleRate));
+    gainSmoothCoeff = 1.0 - std::exp (-1.0 / (0.05 * sampleRate));
+    reset();
+}
+
+void KomitesAutoLeveller::reset() noexcept
+{
+    meanSquare = 0.0;
+    gainDb = 0.0f;
+}
+
+void KomitesAutoLeveller::process (float* left, float* right, int numSamples) noexcept
+{
+    if (left == nullptr || right == nullptr || numSamples <= 0)
+        return;
+
+    constexpr double silenceMeanSquare = 1.0e-8;
+    constexpr double targetDb = -18.0;
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const auto sample = 0.5 * ((double) left[i] * left[i] + (double) right[i] * right[i]);
+        meanSquare += coeff * (sample - meanSquare);
+
+        if (meanSquare > silenceMeanSquare)
+        {
+            const auto measuredDb = 10.0 * std::log10 (meanSquare);
+            const auto desiredDb = std::clamp (targetDb - measuredDb, -12.0, 12.0);
+            const auto smoothed = (double) gainDb + gainSmoothCoeff * (desiredDb - (double) gainDb);
+            gainDb = (float) smoothed;
+        }
+
+        const auto gain = (float) std::pow (10.0, (double) gainDb / 20.0);
+        left[i] *= gain;
+        right[i] *= gain;
+    }
+}
+
+float KomitesAutoLeveller::currentGainDb() const noexcept
+{
+    return gainDb;
+}
 
 } // namespace kantus::komites
