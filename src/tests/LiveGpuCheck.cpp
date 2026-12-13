@@ -156,6 +156,13 @@ int runLiveGpuCheck (const juce::StringArray& args)
     const auto seconds = argAfter (args, "--seconds").isNotEmpty()
                              ? argAfter (args, "--seconds").getDoubleValue()
                              : 20.0;
+
+    // L4: --tacet-from/--tacet-to send the two timed Tacet sets a section would (at the
+    // frame minus the control lead, with the engine epoch), and the check measures that the
+    // real model's output is silent between them and plays around them.
+    const auto tacetFrom = argAfter (args, "--tacet-from").getDoubleValue();
+    const auto tacetTo = argAfter (args, "--tacet-to").getDoubleValue();
+    const bool checkTacet = tacetTo > tacetFrom && tacetFrom > 1.0;
     const auto outFolder = argAfter (args, "--out").isNotEmpty()
                                ? juce::File::getCurrentWorkingDirectory().getChildFile (argAfter (args, "--out"))
                                : juce::File::getCurrentWorkingDirectory();
@@ -258,6 +265,7 @@ int runLiveGpuCheck (const juce::StringArray& args)
     std::vector<float> frameTimes;
 
     const auto startedAt = juce::Time::getMillisecondCounterHiRes();
+    bool tacetSent = false;
     std::int64_t position = 0;
     std::int64_t backingPosition = 0;
 
@@ -313,6 +321,24 @@ int runLiveGpuCheck (const juce::StringArray& args)
         frameTimes.push_back (client.getStatus().frameMs);
         position += numSamples;
         backingPosition += numSamples;
+
+        // Once the first block has set the epoch, schedule the section's two sets.
+        if (checkTacet && ! tacetSent && position >= kBlock) {
+            const auto clock = core.getFrameClock();
+            const int frameRate = 25; // 40 ms frames
+            auto sendTacet = [&] (double atSeconds, bool on) {
+                auto* set = new juce::DynamicObject();
+                set->setProperty ("op", "set");
+                set->setProperty ("voice", 0);
+                set->setProperty ("at", (int) std::llround (atSeconds * frameRate) - 7);
+                set->setProperty ("epoch", (int) clock.epoch);
+                set->setProperty ("tacet", on);
+                client.sendControl (juce::var (set));
+            };
+            sendTacet (tacetFrom, true);
+            sendTacet (tacetTo, false);
+            tacetSent = true;
+        }
     }
 
     const auto status = client.getStatus();
@@ -347,6 +373,35 @@ int runLiveGpuCheck (const juce::StringArray& args)
     result->setProperty ("vramMb", (double) status.vramBytes / (1024.0 * 1024.0));
     result->setProperty ("seconds", seconds);
 
+    bool tacetOk = true;
+
+    if (checkTacet) {
+        // RMS (dBFS) of the player over [from, to) seconds, both channels.
+        auto rmsDb = [&] (double from, double to) {
+            const auto a0 = (int) juce::jlimit<std::int64_t> (0, totalSamples, (std::int64_t) (from * sampleRate));
+            const auto a1 = (int) juce::jlimit<std::int64_t> (0, totalSamples, (std::int64_t) (to * sampleRate));
+            double sum = 0.0;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = a0; i < a1; ++i)
+                    sum += (double) playerOutput.getSample (ch, i) * playerOutput.getSample (ch, i);
+            const auto n = std::max (1, 2 * (a1 - a0));
+            return 10.0 * std::log10 (std::max (1.0e-12, sum / n));
+        };
+
+        // A 100 ms margin each side for the core's fades.
+        const auto inside = rmsDb (tacetFrom + 0.1, tacetTo - 0.1);
+        const auto before = rmsDb (tacetFrom - 2.0, tacetFrom - 0.1);
+        const auto after = rmsDb (tacetTo + 0.5, std::min (seconds, tacetTo + 2.5));
+        tacetOk = inside < -70.0 && before > -50.0 && after > -50.0;
+        result->setProperty ("tacetRmsDb", inside);
+        result->setProperty ("beforeTacetRmsDb", before);
+        result->setProperty ("afterTacetRmsDb", after);
+        result->setProperty ("tacetOk", tacetOk);
+        std::cout << "tacet " << tacetFrom << "-" << tacetTo << " s: inside " << inside
+                  << " dB, before " << before << " dB, after " << after << " dB: "
+                  << (tacetOk ? "ok" : "FAILED") << std::endl;
+    }
+
     const auto jsonFile = outFolder.getChildFile ("live-gpu-check.json");
     jsonFile.replaceWithText (juce::JSON::toString (juce::var (result), false));
 
@@ -364,7 +419,7 @@ int runLiveGpuCheck (const juce::StringArray& args)
 
     // One voice must stay under 35 ms at p95; a pair ships only under 38 ms at p99 (L6).
     const bool fits = numVoices > 1 ? percentile (frameTimes, 0.99) < 38.0 : frameP95 < 35.0;
-    return counters.lateFrames.load() == 0 && late2 == 0 && fits ? 0 : 1;
+    return counters.lateFrames.load() == 0 && late2 == 0 && fits && tacetOk ? 0 : 1;
 }
 
 } // namespace kantus::tests
