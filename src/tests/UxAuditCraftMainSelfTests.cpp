@@ -107,12 +107,31 @@ int runUxAuditCraftMainSelfTests(AudioSession& session,
               view.buildOverflowMenuForTest().getNumItems() == hidden.size());
         check("More button shows when items are hidden",
               !view.getControlBarItemBounds("more").isEmpty());
-        view.setSize(1920, 1080);
-        check("More menu is empty at 1920 wide",
+        // Every item fitted at 1920 until the Komites pill and the Jam button joined the bar;
+        // with all 25 on, the full set now needs a QHD-wide window.
+        view.setSize(2560, 1440);
+        check("More menu is empty at 2560 wide",
               view.getHiddenControlBarItemsForTest().isEmpty()
                   && view.buildOverflowMenuForTest().getNumItems() == 0
                   && view.getControlBarItemBounds("more").isEmpty());
         view.setControlBarConfig(ControlBarModel::Config::defaults());
+    }
+
+    // 4b. The bar a project starts with (the defaults plus the Komites pill and Jam) hides
+    //     nothing from 1600 wide. Below that, Master Volume goes to More first (the LCD stays
+    //     centred, as in Logic).
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1600, 900);
+        const auto config = view.getControlBarConfig();
+        check("the starting bar shows the Komites pill and Jam",
+              config.isEnabled("komitesLive") && config.isEnabled("komitesJam"));
+        check("the starting bar hides nothing at 1600 wide",
+              view.getHiddenControlBarItemsForTest().isEmpty()
+                  && view.getControlBarItemBounds("more").isEmpty()
+                  && !view.getControlBarItemBounds("komitesLive").isEmpty()
+                  && !view.getControlBarItemBounds("komitesJam").isEmpty());
     }
 
     // 5. The LCD menu hit zone is at least 24 px in both directions.
