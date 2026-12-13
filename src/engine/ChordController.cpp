@@ -1,12 +1,22 @@
 #include "engine/ChordController.h"
 #include "engine/ChordDetector.h"
-#include "engine/PlayerController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/UndoScope.h"
 
 #include <cmath>
 #include <limits>
 
 namespace kantus {
+
+namespace {
+
+bool isDrumClip(const te::MidiClip& clip)
+{
+    auto* track = clip.getTrack();
+    return track != nullptr && DrumMachineKitController::findKitForTrack(*track) != nullptr;
+}
+
+} // namespace
 
 te::ChordTrack* ChordController::ensureChordTrack(te::Edit& edit, bool beginTransaction)
 {
@@ -185,10 +195,8 @@ bool ChordController::replaceChordsInRange(te::Edit& edit,
             added = true;
     }
 
-    if (added || ! existing.empty()) {
-        PlayerController::regenerateChordFollowers(edit, rangeStartBeat, rangeEndBeat, {}, false);
+    if (added || ! existing.empty())
         return true;
-    }
 
     return false;
 }
@@ -208,7 +216,7 @@ int ChordController::extractChordsFromTrack(te::Edit& edit,
 
         for (auto* clip : track.getClips()) {
             auto* midi = dynamic_cast<te::MidiClip*>(clip);
-            if (midi == nullptr || midi->isMuted() || PlayerController::isDrummerRegion(*midi))
+            if (midi == nullptr || midi->isMuted() || isDrumClip(*midi))
                 continue;
 
             const auto pos = midi->getPosition();
@@ -231,7 +239,7 @@ int ChordController::extractChordsFromTrack(te::Edit& edit,
 
     for (auto* clip : track.getClips()) {
         auto* midi = dynamic_cast<te::MidiClip*>(clip);
-        if (midi == nullptr || midi->isMuted() || PlayerController::isDrummerRegion(*midi))
+        if (midi == nullptr || midi->isMuted() || isDrumClip(*midi))
             continue;
         if (midi->getMidiChannel().getChannelNumber() == 10)
             continue;

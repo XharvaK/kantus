@@ -25,8 +25,8 @@ struct AudioToMidiApplyOptions
     bool rubatoTempoMap = false;
     bool applyChords = false;
     bool buildBackingBand = false;
-    juce::String bandGenre = "pop";
-    juce::StringArray bandInstruments; // empty defaults to drummer, bass, keys
+    juce::String bandGenre = "pop"; // kept for the audio.toMidi command's option; no longer used
+    juce::StringArray bandInstruments; // roles or instrument names; empty defaults to bass, drums, other
     juce::String targetTrackId;
     juce::String overrideChordProgression; // optional pipe-delimited chords e.g. "C | Am | F | G"
     bool asyncInstrumentLoad = true;
@@ -44,7 +44,6 @@ struct AudioToMidiApplyReceipt
     int tempoPointsWritten = 0;
     int chordsWritten = 0;
     juce::StringArray bandTrackIds;
-    juce::StringArray bandClipIds;
     juce::String summary;
 
     juce::var toVar() const;
@@ -73,10 +72,6 @@ public:
                                                te::WaveAudioClip* sourceClip,
                                                const AudioToMidiResult& result,
                                                const AudioToMidiApplyOptions& options);
-
-    /** Resolves a verified style ID for the given player type and genre keyword. */
-    static juce::String resolveBandStyleForGenre(const juce::String& playerType,
-                                                 const juce::String& genre);
 };
 
 } // namespace kantus

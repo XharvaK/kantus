@@ -14,7 +14,6 @@ namespace kantus {
     service except the single call that is already wired at the end of buildSpecs.
 */
 
-void appendPlayerExtraSpecs(std::vector<CommandSpec>& list);
 void appendLibrarySpecs(std::vector<CommandSpec>& list);
 void appendPluginHostingSpecs(std::vector<CommandSpec>& list);
 void appendEngineMaintenanceSpecs(std::vector<CommandSpec>& list);

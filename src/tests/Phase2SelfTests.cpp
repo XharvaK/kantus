@@ -938,7 +938,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase2_2B_TempoCycleMarkerDomains", tempoOk && cycleOk && markerOk);
     }
 
-    // 2B. Chord track and the Drummer player domain.
+    // 2B. Chord track domain.
     {
         auto chordAdd = makeObject();
         setProp(chordAdd, "name", "Cmaj7");
@@ -956,44 +956,6 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         const auto list = service.execute("chord.list", juce::var());
 
-        auto playerArgs = makeObject();
-        setProp(playerArgs, "name", uniqueName("Domain Drummer"));
-        setProp(playerArgs, "kind", "audio");
-        const auto playerTrackId = property(service.execute("track.create", playerArgs).readback,
-                                            "trackId").toString();
-
-        auto drummerArgs = makeObject();
-        setProp(drummerArgs, "trackId", playerTrackId);
-        auto drummerStart = makeObject();
-        setProp(drummerStart, "bar", 1);
-        setProp(drummerArgs, "start", drummerStart);
-        setProp(drummerArgs, "bars", 2);
-        setProp(drummerArgs, "style", "rock");
-        setProp(drummerArgs, "seed", 42);
-        const auto drummer = service.execute("player.insertDrummer", drummerArgs);
-        const auto drummerClipId = property(drummer.readback, "clipId").toString();
-
-        auto paramArgs = makeObject();
-        setProp(paramArgs, "clipId", drummerClipId);
-        setProp(paramArgs, "name", "complexity");
-        setProp(paramArgs, "value", 0.7);
-        const auto param = service.execute("player.setParam", paramArgs);
-
-        auto regenerateArgs = makeObject();
-        setProp(regenerateArgs, "clipId", drummerClipId);
-        const auto regenerated = service.execute("player.regenerate", regenerateArgs);
-
-        const auto notesBeforeConvert = listedNotes(service, drummerClipId);
-
-        auto unconfirmedArgs = makeObject();
-        setProp(unconfirmedArgs, "clipId", drummerClipId);
-        const auto refused = service.execute("player.convertToMidi", unconfirmedArgs);
-
-        auto convertArgs = makeObject();
-        setProp(convertArgs, "clipId", drummerClipId);
-        setProp(convertArgs, "confirm", true);
-        const auto converted = service.execute("player.convertToMidi", convertArgs);
-
         auto chordRemove = makeObject();
         setProp(chordRemove, "chordId", chordId);
         const auto removed = service.execute("chord.remove", chordRemove);
@@ -1004,16 +966,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                              && list.status == "applied"
                              && property(list.readback, "chords").getArray() != nullptr
                              && removed.status == "applied_verified";
-        const bool playerOk = drummer.status == "applied_verified"
-                              && drummerClipId.isNotEmpty()
-                              && param.status == "applied_verified"
-                              && regenerated.status == "applied_verified"
-                              && ! notesBeforeConvert.empty()
-                              && converted.status == "applied_verified";
-
-        check("Phase2_2B_ChordAndPlayerDomains", chordOk && playerOk);
-        check("4M-01 an unconfirmed player.convertToMidi is refused",
-              refused.status == "needs_confirmation");
+        check("Phase2_2B_ChordDomain", chordOk);
     }
 
     // 2B. Mixer mute, solo, arm, monitor and send controls.

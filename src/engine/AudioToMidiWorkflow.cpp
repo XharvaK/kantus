@@ -4,9 +4,8 @@
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/ComposeEngine.h"
+#include "engine/KomitesController.h"
 #include "engine/MidiSequenceBatch.h"
-#include "engine/PlayerController.h"
-#include "engine/SessionPlayerPatch.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
@@ -71,69 +70,41 @@ te::AudioTrack* findAudioTrackById(te::Edit& edit, const juce::String& trackIdTe
     return nullptr;
 }
 
-juce::String modePatchType(AudioToMidiMode mode)
+/** Maps an instrument name or role to the Komites role it plays. */
+juce::String komitesRoleForInstrument(const juce::String& instrument)
 {
-    switch (mode) {
-        case AudioToMidiMode::drumsPercussion: return "drummer";
-        case AudioToMidiMode::bassMonophonic: return "bass";
-        default: return "keys";
-    }
+    const auto name = instrument.trim().toLowerCase();
+
+    if (name == "drummer" || name == "drums" || name == "drum"
+        || name == "percussion" || name == "perc")
+        return "drums";
+
+    if (name == "bass")
+        return "bass";
+
+    return "other";
 }
 
-juce::String pickValidStyle(const juce::String& type, const std::initializer_list<const char*>& candidates)
-{
-    const auto known = PlayerController::knownStyleIds(type);
-    for (const char* candidate : candidates) {
-        const juce::String cand(candidate);
-        for (const auto& id : known)
-            if (id.equalsIgnoreCase(cand))
-                return id;
-    }
-    const auto fallback = SessionPlayerPatch::defaultStyle(type);
-    if (fallback.isNotEmpty() && known.contains(fallback))
-        return fallback;
-    return known.isEmpty() ? juce::String("rock") : known[0];
-}
-
-juce::String bandTrackDisplayName(const juce::String& type)
-{
-    if (type == "drummer") return "Hum Drummer";
-    if (type == "percussion") return "Hum Percussion";
-    if (type == "bass") return "Hum Bass";
-    if (type == "keys") return "Hum Keys";
-    if (type == "guitar") return "Hum Guitar";
-    if (type == "synth") return "Hum Synth";
-    if (type == "strings") return "Hum Strings";
-    if (type == "horns") return "Hum Horns";
-    return SessionPlayerPatch::shortName(type);
-}
-
-juce::StringArray orderedBandTypes(const juce::StringArray& requested)
+/** The checked roles, in bass, drums, other order, without repeats. Empty means all three. */
+juce::StringArray orderedKomitesRoles(const juce::StringArray& requested)
 {
     juce::StringArray source = requested;
+
     if (source.isEmpty()) {
-        source.add("drummer");
         source.add("bass");
-        source.add("keys");
+        source.add("drums");
+        source.add("other");
     }
 
-    const std::array<const char*, 8> canonicalOrder {
-        "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns"
-    };
-
-    juce::StringArray normalized;
+    juce::StringArray roles;
     for (const auto& raw : source) {
-        const auto norm = SessionPlayerPatch::normaliseType(raw);
-        if (norm.isNotEmpty() && PlayerController::isKnownType(norm) && ! normalized.contains(norm))
-            normalized.add(norm);
+        const auto role = komitesRoleForInstrument(raw);
+
+        if (role.isNotEmpty() && ! roles.contains(role))
+            roles.add(role);
     }
 
-    juce::StringArray ordered;
-    for (const char* t : canonicalOrder)
-        if (normalized.contains(t))
-            ordered.add(t);
-
-    return ordered;
+    return roles;
 }
 
 } // namespace
@@ -151,7 +122,6 @@ juce::var AudioToMidiApplyReceipt::toVar() const
     setProp(obj, "tempoPointsWritten", tempoPointsWritten);
     setProp(obj, "chordsWritten", chordsWritten);
     setProp(obj, "bandTrackIds", makeStrArr(bandTrackIds));
-    setProp(obj, "bandClipIds", makeStrArr(bandClipIds));
     setProp(obj, "summary", summary);
     return obj;
 }
@@ -300,53 +270,6 @@ std::vector<DetectedChord> AudioToMidiWorkflow::parseChordStripOverride(const ju
     return out;
 }
 
-juce::String AudioToMidiWorkflow::resolveBandStyleForGenre(const juce::String& rawType,
-                                                           const juce::String& rawGenre)
-{
-    const auto type = SessionPlayerPatch::normaliseType(rawType);
-    const auto g = rawGenre.trim().toLowerCase();
-
-    if (type == "drummer") {
-        if (g.contains("jazz")) return pickValidStyle(type, { "jazz", "swing", "funk" });
-        if (g.contains("funk")) return pickValidStyle(type, { "funk", "neosoul", "rock" });
-        if (g.contains("lofi") || g.contains("lo-fi")) return pickValidStyle(type, { "lofi", "boombap", "neosoul", "pop" });
-        if (g.contains("metal")) return pickValidStyle(type, { "metal", "hardrock", "rock" });
-        if (g.contains("electr") || g.contains("edm")) return pickValidStyle(type, { "edm", "trap", "house", "pop" });
-        if (g.contains("balkan") || g.contains("turk")) return pickValidStyle(type, { "rock", "pop", "funk" });
-        if (g.contains("rock")) return pickValidStyle(type, { "rock", "indierock", "pop" });
-        return pickValidStyle(type, { "pop", "rock" });
-    }
-
-    if (type == "bass") {
-        if (g.contains("jazz")) return pickValidStyle(type, { "jazzWalking", "jazz", "soulFinger" });
-        if (g.contains("funk")) return pickValidStyle(type, { "funkSlap", "funk", "soulFinger" });
-        if (g.contains("lofi") || g.contains("lo-fi")) return pickValidStyle(type, { "soulFinger", "popFinger", "pop" });
-        if (g.contains("metal")) return pickValidStyle(type, { "metalPick", "rockPick", "rockFinger" });
-        if (g.contains("electr") || g.contains("edm")) return pickValidStyle(type, { "synthSub", "edm", "popFinger" });
-        if (g.contains("rock")) return pickValidStyle(type, { "rockFinger", "rockPick", "popFinger" });
-        return pickValidStyle(type, { "popFinger", "rockFinger" });
-    }
-
-    if (type == "keys") {
-        if (g.contains("jazz")) return pickValidStyle(type, { "jazzVoicings", "jazz", "neosoul" });
-        if (g.contains("funk")) return pickValidStyle(type, { "funkClav", "rhodesPop", "pop" });
-        if (g.contains("lofi") || g.contains("lo-fi")) return pickValidStyle(type, { "lofiPiano", "rhodesPop", "pop" });
-        if (g.contains("rock")) return pickValidStyle(type, { "rockPiano", "popBallad", "pop" });
-        if (g.contains("electr") || g.contains("edm")) return pickValidStyle(type, { "synthPad", "rhodesPop", "pop" });
-        return pickValidStyle(type, { "popBallad", "rhodesPop", "rockPiano" });
-    }
-
-    if (type == "guitar") {
-        if (g.contains("jazz")) return pickValidStyle(type, { "jazzComp", "cleanArp", "acousticStrum" });
-        if (g.contains("funk")) return pickValidStyle(type, { "funkMute", "cleanArp", "acousticStrum" });
-        if (g.contains("metal")) return pickValidStyle(type, { "powerChords", "rockStrum", "acousticStrum" });
-        if (g.contains("rock")) return pickValidStyle(type, { "rockStrum", "cleanArp", "acousticStrum" });
-        return pickValidStyle(type, { "acousticStrum", "cleanArp" });
-    }
-
-    return pickValidStyle(type, {});
-}
-
 AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                                                          te::WaveAudioClip* sourceClip,
                                                          const AudioToMidiResult& result,
@@ -436,9 +359,6 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                    .inBeats()
                - clipStartBeat;
     };
-    const auto& projectSig = edit.tempoSequence.getTimeSigAt(clipStartTime);
-    const double projectBpb = static_cast<double>(std::max(1, projectSig.numerator.get()))
-                              * (4.0 / static_cast<double>(std::max(1, projectSig.denominator.get())));
     const double approxDurationBeats = std::max(1.0, toProjectBeat(result.audioDurationSeconds));
     const double detectedDurationBeats = std::max(
         bpb,
@@ -466,10 +386,6 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                                               ? sourceClip->getName() + " MIDI"
                                               : juce::String("Transcribed MIDI");
             targetTrack->setName(baseName);
-
-            const auto patchType = modePatchType(result.resolvedMode);
-            const auto patchStyle = resolveBandStyleForGenre(patchType, options.bandGenre);
-            SessionPlayerPatch::apply(session, *targetTrack, patchType, patchStyle, options.asyncInstrumentLoad);
         }
 
         double maxEndRelBeat = approxDurationBeats;
@@ -593,52 +509,39 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         }
     }
 
-    // 4. Build 1-Click Hum-to-Band Komites Backing Band if requested.
+    // 4. Hum to Band: one Komites player per checked role, listening to the hum's own track.
     if (options.buildBackingBand) {
-        const auto types = orderedBandTypes(options.bandInstruments);
-        const int bars = std::clamp(static_cast<int>(std::ceil(approxDurationBeats / std::max(1.0, projectBpb))), 1, 64);
+        auto* controller = session.getKomitesController();
+        // The players listen to the hum's own track. A hum from a file has none, so they listen
+        // to the MIDI track that now plays the melody back.
+        te::Track* humTrack = sourceClip != nullptr ? sourceClip->getTrack() : nullptr;
 
-        juce::String drummerTrackId;
-        for (const auto& type : types) {
-            auto trackPtr = edit.insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(edit), nullptr, true);
-            auto* track = trackPtr.get();
-            if (track == nullptr)
-                continue;
+        if (humTrack == nullptr && receipt.midiTrackId.isNotEmpty())
+            humTrack = findAudioTrackById(edit, receipt.midiTrackId);
 
-            const auto style = resolveBandStyleForGenre(type, options.bandGenre);
-            track->setName(bandTrackDisplayName(type));
-            SessionPlayerPatch::apply(session, *track, type, style, options.asyncInstrumentLoad);
+        if (controller != nullptr && humTrack != nullptr) {
+            const auto humTrackId = humTrack->itemID.toString();
+            const auto roles = orderedKomitesRoles(options.bandInstruments);
 
-            auto params = makeObj();
-            setProp(params, "style", style);
-            setProp(params, "followChords", true);
-            setProp(params, "chordSource", "global");
-            if (type == "drummer") {
-                if (receipt.midiTrackId.isNotEmpty())
-                    setProp(params, "followTrackId", receipt.midiTrackId);
-            } else if (drummerTrackId.isNotEmpty()) {
-                setProp(params, "followTrackId", drummerTrackId);
-            } else if (receipt.midiTrackId.isNotEmpty()) {
-                setProp(params, "followTrackId", receipt.midiTrackId);
-            }
+            for (const auto& role : roles) {
+                const auto* preset = komites::KomitesPresets::firstForRole(role);
+                if (preset == nullptr)
+                    continue;
 
-            PlayerController::InsertOptions insertOpts;
-            insertOpts.type = type;
-            insertOpts.startBeat = clipStartBeat;
-            insertOpts.bars = bars;
-            insertOpts.params = params;
-            insertOpts.name = bandTrackDisplayName(type);
-            insertOpts.beginTransaction = false;
+                auto* track = controller->createPlayer(preset->id);
+                if (track == nullptr)
+                    continue;
 
-            juce::String err;
-            if (auto* playerClip = PlayerController::insertRegion(*track, insertOpts, &err)) {
+                auto state = controller->getState(*track);
+                if (! state.has_value())
+                    continue;
+
+                state->listensTo.add(humTrackId);
+                controller->setState(*track, *state);
                 receipt.bandTrackIds.add(track->itemID.toString());
-                receipt.bandClipIds.add(playerClip->itemID.toString());
-                if (type == "drummer")
-                    drummerTrackId = track->itemID.toString();
-            } else {
-                edit.deleteTrack(track);
             }
+
+            edit.getUndoManager().setCurrentTransactionName("Hum to Band");
         }
     }
 
@@ -651,7 +554,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     if (receipt.chordsWritten > 0)
         parts.add(juce::String(receipt.chordsWritten) + " chord(s)");
     if (! receipt.bandTrackIds.isEmpty())
-        parts.add(juce::String(receipt.bandTrackIds.size()) + " backing track(s)");
+        parts.add(juce::String(receipt.bandTrackIds.size()) + " Komites player(s)");
     receipt.summary = parts.isEmpty() ? juce::String("Nothing written.")
                                       : juce::String("Applied ") + parts.joinIntoString(", ") + ".";
     return receipt;

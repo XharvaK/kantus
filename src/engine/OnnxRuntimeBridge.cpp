@@ -452,7 +452,7 @@ juce::File OnnxRuntimeBridge::locateModelsDirectory()
     if (userModels.isDirectory() && userModels.getChildFile("swift_f0.onnx").existsAsFile())
         return userModels;
 
-    // Same rule as patches and Exempla: KANTUS_RESOURCES, then next to the exe and its parents,
+    // Same rule as patches and other content catalogs: KANTUS_RESOURCES, then next to the exe and its parents,
     // and the working directory last (PatchLibrary::resourcesRoot).
     const auto sharedModels = PatchLibrary::resourcesRoot().getChildFile("models");
     if (sharedModels.isDirectory())

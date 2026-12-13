@@ -14,9 +14,7 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/CommandService.h"
-#include "engine/DrummerGenerator.h"
 #include "engine/PatchLibrary.h"
-#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "tests/RtAllocationProbe.h"
@@ -2095,86 +2093,6 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
             ok = ok && auditionSound;
         }
         check("Pass3_KantusSynthTransformPadAndAudition", ok);
-    }
-
-    // Session Player Follow Track & Curated Presets for Drummer / Bass / Keys
-    {
-        auto& ctrl = session.getProjectController();
-        auto* drummerTrack = ctrl.addMidiTrack("Pass3 Drummer");
-        auto* bassTrack = ctrl.addMidiTrack("Pass3 Bass");
-        auto* keysTrack = ctrl.addMidiTrack("Pass3 Keys");
-
-        const auto dp = PlayerController::describePresets("drummer");
-        const auto bp = PlayerController::describePresets("bass");
-        const auto kp = PlayerController::describePresets("keyboard");
-        const bool hasPresets = dp.isArray() && dp.size() >= 3
-                                && bp.isArray() && bp.size() >= 3
-                                && kp.isArray() && kp.size() >= 3;
-
-        PlayerController::InsertOptions dOpts;
-        dOpts.type = "drummer";
-        dOpts.bars = 4;
-        auto* dClip = drummerTrack != nullptr ? PlayerController::insertRegion(*drummerTrack, dOpts) : nullptr;
-        bool presetApplied = false;
-        if (dClip != nullptr) {
-            const auto firstId = dp[0].getProperty("id", {}).toString();
-            presetApplied = firstId.isNotEmpty() && PlayerController::applyPreset(*dClip, firstId);
-        }
-
-        // Drummer Follow Track shifts/aligns kicks toward explicit BandContext::followRhythm. With no role
-        // read, only strong beats and pushes can take a Follow kick (strongbeats::followKickSlot), so the
-        // onsets sit on sixteenth pushes: 1.75 before the half-bar strong beat at 2.0, and 3.75 before the
-        // next downbeat.
-        DrummerRequest req;
-        req.style = "rock";
-        req.bars = 4;
-        req.seed = 42;
-        BandContext noFollow;
-        BandContext withFollow;
-        for (double b : { 1.75, 3.75, 5.75 }) {
-            RhythmOnset onset;
-            onset.beat = b;
-            onset.gridBeat = b;
-            onset.kick = 1.0f;
-            withFollow.followRhythm.push_back(onset);
-        }
-        const auto rawNotes = DrummerGenerator::generate(req, noFollow);
-        const auto followNotes = DrummerGenerator::generate(req, withFollow);
-        const bool followDiffers = !followNotes.empty()
-                                   && (rawNotes.size() != followNotes.size()
-                                       || DrummerGenerator::goldenHash(rawNotes) != DrummerGenerator::goldenHash(followNotes));
-        juce::ignoreUnused(bassTrack, keysTrack);
-
-        check("Pass3_SessionPlayerPresetsAndDrummerFollow",
-              hasPresets && presetApplied && followDiffers);
-    }
-
-    // NewTracksDialog proportional Full Rhythm Section & per-role styles
-    {
-        NormaLookAndFeel laf;
-        NewTracksOptions opts;
-        opts.playerRoleNames = { "Drummer", "Bass Player", "Keyboard Player", "Full Rhythm Section" };
-        opts.playerRoleIds = { "drummer", "bass", "keyboard", "section" };
-        opts.drummerGenreNames = { "Rock Driving", "Pop Four-on-Floor" };
-        opts.drummerGenreIds = { "rock", "pop" };
-        opts.bassGenreNames = { "Root Groove" };
-        opts.bassGenreIds = { "rock_root" };
-        opts.keysGenreNames = { "Pop Triad Pads" };
-        opts.keysGenreIds = { "pop_triads" };
-        opts.sectionGenreNames = { "Modern Rock Trio" };
-        opts.sectionGenreIds = { "rock" };
-        opts.patchNames = { "Auto (Style Match)", "Studio Grand" };
-        opts.patchIds = { "__auto__", "ap.studio_grand" };
-
-        NewTracksDialog dlg(std::move(opts), laf, [](const NewTracksRequest&) {});
-        dlg.setSize(680, 520);
-        dlg.resized();
-        dlg.selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
-        const bool selectedSection = dlg.selectPlayerRoleForTest("section");
-        const auto req = dlg.getRequestForTest();
-        check("Pass3_NewTracksFullRhythmSectionAndRoleStyles",
-              selectedSection && req.playerRole == "section" && req.styleId == "rock"
-                  && dlg.isCreateEnabledForTest());
     }
 
     // Migrated 86 .kpatch files: zero legacy 4bandEq/compressor/lowpass/non-DeBess airwindows,

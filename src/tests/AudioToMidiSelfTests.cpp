@@ -6,7 +6,6 @@
 #include "engine/ChordController.h"
 #include "engine/CommandService.h"
 #include "engine/OnnxRuntimeBridge.h"
-#include "engine/PlayerController.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
@@ -530,69 +529,6 @@ void runAudioToMidiSelfTests(AudioSession& session, const CheckFn& check)
               rubatoOk && undone);
     }
 
-    // 13. Workflow Hum-to-Band inserts Drummer, Bass, Keys Komites regions aligned to chords
-    {
-        um.clearUndoHistory();
-        const int tracksBefore = te::getAudioTracks(edit).size();
-
-        AudioToMidiResult synthRes;
-        synthRes.ok = true;
-        synthRes.resolvedMode = AudioToMidiMode::melodyMonophonic;
-        synthRes.audioDurationSeconds = 8.0;
-        synthRes.beatGrid.ok = true;
-        synthRes.beatGrid.bpm = 120.0;
-        synthRes.beatGrid.numerator = 4;
-        synthRes.beatGrid.denominator = 4;
-
-        for (int i = 0; i < 8; ++i) {
-            TranscribedNote n;
-            n.startSeconds = static_cast<double>(i) * 0.5;
-            n.durationSeconds = 0.45;
-            n.startBeat = static_cast<double>(i);
-            n.lengthBeats = 0.9;
-            n.pitch = (i % 2 == 0) ? 60 : 64;
-            n.velocity = 90;
-            synthRes.notes.push_back(n);
-        }
-
-        DetectedChord c1; c1.startBeat = 0.0; c1.endBeat = 4.0; c1.name = "C"; c1.rootPc = 0;
-        DetectedChord c2; c2.startBeat = 4.0; c2.endBeat = 8.0; c2.name = "F"; c2.rootPc = 5;
-        DetectedChord c3; c3.startBeat = 8.0; c3.endBeat = 12.0; c3.name = "G"; c3.rootPc = 7;
-        DetectedChord c4; c4.startBeat = 12.0; c4.endBeat = 16.0; c4.name = "C"; c4.rootPc = 0;
-        synthRes.inferredChords = { c1, c2, c3, c4 };
-
-        AudioToMidiApplyOptions applyOpts;
-        applyOpts.writeMidi = true;
-        applyOpts.applyTempo = true;
-        applyOpts.applyChords = true;
-        applyOpts.buildBackingBand = true;
-        applyOpts.bandGenre = "pop";
-        applyOpts.bandInstruments = { "drummer", "bass", "keys" };
-        applyOpts.asyncInstrumentLoad = false;
-        applyOpts.undoLabel = "Wave A3 Hum to Band";
-
-        const auto receipt = AudioToMidiWorkflow::applyToEdit(session, nullptr, synthRes, applyOpts);
-        undo::sealOpenTransaction(edit);
-        session.flushPendingDocumentChanges();
-
-        int bandClipsWithNotes = 0;
-        for (const auto& cidText : receipt.bandClipIds) {
-            if (auto* mc = dynamic_cast<te::MidiClip*>(te::findClipForID(edit, te::EditItemID::fromString(cidText))))
-                if (PlayerController::isPlayerRegion(*mc) && mc->getSequence().getNumNotes() > 0)
-                    ++bandClipsWithNotes;
-        }
-
-        um.undo();
-        session.flushPendingDocumentChanges();
-        const int tracksAfterUndo = te::getAudioTracks(edit).size();
-
-        check("AudioToMidi_Workflow_HumToBandKomites (bandTracks="
-                  + juce::String(receipt.bandTrackIds.size())
-                  + ", playableClips=" + juce::String(bandClipsWithNotes) + ")",
-              receipt.ok && receipt.bandTrackIds.size() == 3 && bandClipsWithNotes == 3
-                  && tracksAfterUndo == tracksBefore);
-    }
-
     // 14. Auris commands audio.toMidi, audio.extractTempoAndChords, audio.humToBand execute cleanly
     {
         um.clearUndoHistory();
@@ -645,7 +581,10 @@ void runAudioToMidiSelfTests(AudioSession& session, const CheckFn& check)
         }
         tempDir.deleteRecursively();
 
-        check("AudioToMidi_Commands_ToMidiTempoChordsAndHumToBand",
+        check("AudioToMidi_Commands_ToMidiTempoChordsAndHumToBand (dry " + juce::String((int) dryOk)
+                  + ", midi " + juce::String((int) midiCmdOk) + ", tempo " + juce::String((int) tcOk)
+                  + ", band " + juce::String((int) bandCmdOk) + " " + bandRes.status + " "
+                  + juce::String(bandArr != nullptr ? bandArr->size() : -1) + " " + bandRes.errorCode + " " + bandRes.errorMessage + ")",
               dryOk && midiCmdOk && tcOk && bandCmdOk
                   && te::getAudioTracks(edit).size() == tracksBefore);
     }

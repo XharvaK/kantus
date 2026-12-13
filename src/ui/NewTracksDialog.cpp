@@ -662,9 +662,6 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
 
-    request.regionBars = 8;
-    request.loopWithCycle = true;
-    request.openSessionPlayerEditor = true;
     request.openKomitesEditor = true;
     request.trackCount = kMinTrackCount;
     request.inputChannel = 1;
@@ -673,7 +670,6 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     request.recordEnable = false;
 
     buildKindCards();
-    buildSessionPlayerPage();
     buildKomitesPage();
     buildInstrumentPage();
     buildAudioPage();
@@ -689,17 +685,14 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     cancelButton.addShortcut(juce::KeyPress(juce::KeyPress::escapeKey));
     addAndMakeVisible(cancelButton);
 
-    // Defaults: the first offered role and style, no patch, dry input, the selected tracks as a
-    // bus source, and no bus effect. Empty option lists leave the ids empty, which only disables
-    // the kinds that cannot work without them.
-    request.playerRole = idAt(options.playerRoleIds, 0);
-    request.styleId = idAt(options.genreIds, 0);
+    // Defaults: no patch, dry input, the selected tracks as a bus source, and no bus effect.
+    // Empty option lists leave the ids empty, which only disables the kinds that cannot work
+    // without them.
     request.patchId = idAt(options.patchIds, 0);
     request.audioPatchId = kAudioPatches[0].id;
     request.busSource = kBusSources[0].id;
     request.busEffect = idAt(options.busEffectIds, 0);
 
-    syncSessionPlayerPage();
     syncKomitesPage();
     syncInstrumentPage();
     syncAudioPage();
@@ -774,94 +767,6 @@ void NewTracksDialog::addCaption(juce::Label& label, const juce::String& text)
     label.setJustificationType(juce::Justification::centredLeft);
     label.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(label);
-}
-
-namespace {
-
-const juce::StringArray& roleGenreNames(const NewTracksOptions& o, const juce::String& role)
-{
-    if (role == "percussion" && ! o.percussionGenreNames.isEmpty()) return o.percussionGenreNames;
-    if (role == "bass" && ! o.bassGenreNames.isEmpty())             return o.bassGenreNames;
-    if (role == "keys" && ! o.keysGenreNames.isEmpty())             return o.keysGenreNames;
-    if (role == "guitar" && ! o.guitarGenreNames.isEmpty())         return o.guitarGenreNames;
-    if (role == "synth" && ! o.synthGenreNames.isEmpty())           return o.synthGenreNames;
-    if (role == "strings" && ! o.stringsGenreNames.isEmpty())       return o.stringsGenreNames;
-    if (role == "horns" && ! o.hornsGenreNames.isEmpty())           return o.hornsGenreNames;
-    if (role == "section" && ! o.sectionGenreNames.isEmpty())       return o.sectionGenreNames;
-    if (role == "drummer" && ! o.drummerGenreNames.isEmpty())       return o.drummerGenreNames;
-    return o.genreNames;
-}
-
-const juce::StringArray& roleGenreIds(const NewTracksOptions& o, const juce::String& role)
-{
-    if (role == "percussion" && ! o.percussionGenreIds.isEmpty()) return o.percussionGenreIds;
-    if (role == "bass" && ! o.bassGenreIds.isEmpty())             return o.bassGenreIds;
-    if (role == "keys" && ! o.keysGenreIds.isEmpty())             return o.keysGenreIds;
-    if (role == "guitar" && ! o.guitarGenreIds.isEmpty())         return o.guitarGenreIds;
-    if (role == "synth" && ! o.synthGenreIds.isEmpty())           return o.synthGenreIds;
-    if (role == "strings" && ! o.stringsGenreIds.isEmpty())       return o.stringsGenreIds;
-    if (role == "horns" && ! o.hornsGenreIds.isEmpty())           return o.hornsGenreIds;
-    if (role == "section" && ! o.sectionGenreIds.isEmpty())       return o.sectionGenreIds;
-    if (role == "drummer" && ! o.drummerGenreIds.isEmpty())       return o.drummerGenreIds;
-    return o.genreIds;
-}
-
-} // namespace
-
-void NewTracksDialog::buildSessionPlayerPage()
-{
-    addCaption(roleLabel, "Player");
-    addCaption(styleLabel, "Style");
-    addCaption(lengthLabel, "Length");
-    addCaption(playerPatchLabel, "Patch");
-
-    roleSegments = std::make_unique<SegmentControl>(laf, options.playerRoleNames, nextRadioGroupId());
-    roleSegments->onChange = [this](int index) {
-        request.playerRole = idAt(options.playerRoleIds, index);
-        const auto& names = roleGenreNames(options, request.playerRole);
-        const auto& ids = roleGenreIds(options, request.playerRole);
-        request.styleId = idAt(ids, 0);
-        fillCombo(styleBox, names, ids, request.styleId, "No styles");
-        syncSessionPlayerPage();
-        updateCreateState();
-    };
-    addAndMakeVisible(*roleSegments);
-
-    fillCombo(styleBox,
-              roleGenreNames(options, request.playerRole),
-              roleGenreIds(options, request.playerRole),
-              request.styleId,
-              "No styles");
-    styleBox.onChange = [this] {
-        const auto& ids = roleGenreIds(options, request.playerRole);
-        request.styleId = idAt(ids, styleBox.getSelectedId() - 1);
-        updateCreateState();
-    };
-    addAndMakeVisible(styleBox);
-
-    lengthSegments = std::make_unique<SegmentControl>(laf,
-                                                      juce::StringArray { "4 Bars", "8 Bars" },
-                                                      nextRadioGroupId());
-    lengthSegments->onChange = [this](int index) {
-        request.regionBars = index == 0 ? 4 : 8;
-    };
-    addAndMakeVisible(*lengthSegments);
-
-    fillCombo(playerPatchBox, options.patchNames, options.patchIds, request.patchId, "No patches");
-    playerPatchBox.onChange = [this] {
-        request.patchId = idAt(options.patchIds, playerPatchBox.getSelectedId() - 1);
-    };
-    addAndMakeVisible(playerPatchBox);
-
-    loopToggle.setWantsKeyboardFocus(true);
-    loopToggle.onClick = [this] { request.loopWithCycle = loopToggle.getToggleState(); };
-    addAndMakeVisible(loopToggle);
-
-    openEditorToggle.setWantsKeyboardFocus(true);
-    openEditorToggle.onClick = [this] {
-        request.openSessionPlayerEditor = openEditorToggle.getToggleState();
-    };
-    addAndMakeVisible(openEditorToggle);
 }
 
 juce::File NewTracksDialog::komitesPreviewDir()
@@ -1072,22 +977,10 @@ void NewTracksDialog::setKind(NewTracksRequest::Kind kind)
 void NewTracksDialog::updatePageVisibility()
 {
     const auto kind = request.kind;
-    const bool sessionPlayer = kind == NewTracksRequest::Kind::sessionPlayer;
     const bool komitesPlayer = kind == NewTracksRequest::Kind::komitesPlayer;
     const bool instrument = kind == NewTracksRequest::Kind::instrument;
     const bool audio = kind == NewTracksRequest::Kind::audio;
     const bool bus = kind == NewTracksRequest::Kind::bus;
-
-    roleLabel.setVisible(sessionPlayer);
-    roleSegments->setVisible(sessionPlayer);
-    styleLabel.setVisible(sessionPlayer);
-    styleBox.setVisible(sessionPlayer);
-    lengthLabel.setVisible(sessionPlayer);
-    lengthSegments->setVisible(sessionPlayer);
-    playerPatchLabel.setVisible(sessionPlayer);
-    playerPatchBox.setVisible(sessionPlayer);
-    loopToggle.setVisible(sessionPlayer);
-    openEditorToggle.setVisible(sessionPlayer);
 
     komitesPicker->setVisible(komitesPlayer);
     komitesAuditionLabel.setVisible(komitesPlayer);
@@ -1126,10 +1019,6 @@ void NewTracksDialog::updateCreateState()
 bool NewTracksDialog::createEnabled() const
 {
     switch (request.kind) {
-        case NewTracksRequest::Kind::sessionPlayer:
-            // A Session Player needs the role that writes it and the style to write.
-            return request.playerRole.isNotEmpty() && request.styleId.isNotEmpty();
-
         case NewTracksRequest::Kind::komitesPlayer:
             // A Komites player needs one of the offered presets.
             return komites::KomitesPresets::find(request.komitesPresetId) != nullptr;
@@ -1155,25 +1044,6 @@ void NewTracksDialog::setTrackCount(int count)
     trackCountValue.setText(juce::String(request.trackCount), juce::dontSendNotification);
     trackCountDown.setEnabled(request.trackCount > kMinTrackCount);
     trackCountUp.setEnabled(request.trackCount < kMaxTrackCount);
-}
-
-//==============================================================================
-void NewTracksDialog::syncSessionPlayerPage()
-{
-    const int roleIndex = indexOfId(options.playerRoleIds, request.playerRole);
-    roleSegments->select(roleIndex >= 0 ? roleIndex : 0, false);
-
-    const int styleIndex = indexOfId(roleGenreIds(options, request.playerRole), request.styleId);
-    styleBox.setSelectedId(styleIndex >= 0 ? styleIndex + 1 : 1, juce::dontSendNotification);
-
-    lengthSegments->select(request.regionBars == 4 ? 0 : 1, false);
-
-    const int patchIndex = indexOfId(options.patchIds, request.patchId);
-    playerPatchBox.setSelectedId(patchIndex >= 0 ? patchIndex + 1 : 1, juce::dontSendNotification);
-    playerPatchBox.setEnabled(request.playerRole != "section" && options.patchNames.size() > 0);
-
-    loopToggle.setToggleState(request.loopWithCycle, juce::dontSendNotification);
-    openEditorToggle.setToggleState(request.openSessionPlayerEditor, juce::dontSendNotification);
 }
 
 void NewTracksDialog::syncInstrumentPage()
@@ -1250,24 +1120,6 @@ bool NewTracksDialog::isCreateEnabledForTest() const
     return createEnabled();
 }
 
-bool NewTracksDialog::selectPlayerRoleForTest(const juce::String& roleId)
-{
-    const int index = indexOfId(options.playerRoleIds, roleId);
-
-    if (index < 0)
-        return false;
-
-    request.playerRole = roleId;
-    const auto& names = roleGenreNames(options, roleId);
-    const auto& ids = roleGenreIds(options, roleId);
-    request.styleId = idAt(ids, 0);
-    fillCombo(styleBox, names, ids, request.styleId, "No styles");
-    roleSegments->select(index, false);
-    syncSessionPlayerPage();
-    updateCreateState();
-    return true;
-}
-
 NewTracksRequest::Kind NewTracksDialog::getKindCardKindForTest(int cardIndex) const
 {
     if (! juce::isPositiveAndBelow(cardIndex, kKindCardCount))
@@ -1307,8 +1159,7 @@ void NewTracksDialog::applyThemeColours()
 {
     const auto& t = laf.theme();
 
-    for (auto* label : { &roleLabel, &styleLabel, &lengthLabel, &playerPatchLabel,
-                         &instrumentPatchLabel, &trackCountLabel, &inputLabel, &inputModeLabel,
+    for (auto* label : { &instrumentPatchLabel, &trackCountLabel, &inputLabel, &inputModeLabel,
                          &audioPatchLabel, &busSourceLabel, &busEffectLabel,
                          &komitesAuditionLabel }) {
         label->setFont(laf.makeFont(norma::core::text::meta));
@@ -1318,14 +1169,12 @@ void NewTracksDialog::applyThemeColours()
     trackCountValue.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
     trackCountValue.setFont(laf.makeFont(norma::core::text::label));
 
-    for (auto* toggle : { &loopToggle, &openEditorToggle, &libraryToggle, &monitorToggle,
-                          &recordToggle, &komitesOpenToggle }) {
+    for (auto* toggle : { &libraryToggle, &monitorToggle, &recordToggle, &komitesOpenToggle }) {
         toggle->setColour(juce::ToggleButton::textColourId,
                           NormaLookAndFeel::colour(t.text_secondary));
     }
 
-    for (auto* box : { &styleBox, &playerPatchBox, &instrumentPatchBox, &inputBox,
-                       &audioPatchBox, &busEffectBox }) {
+    for (auto* box : { &instrumentPatchBox, &inputBox, &audioPatchBox, &busEffectBox }) {
         box->setColour(juce::ComboBox::textColourId, NormaLookAndFeel::colour(t.text_primary));
         box->setColour(juce::ComboBox::backgroundColourId,
                        NormaLookAndFeel::colour(t.surface_raised));
@@ -1346,8 +1195,7 @@ void NewTracksDialog::applyThemeColours()
                                 NormaLookAndFeel::colour(t.solid_onFill));
     }
 
-    for (auto& segment : { roleSegments.get(), lengthSegments.get(), inputModeSegments.get(),
-                           busSourceSegments.get() })
+    for (auto& segment : { inputModeSegments.get(), busSourceSegments.get() })
         if (segment != nullptr)
             segment->applyThemeColours();
 
@@ -1383,7 +1231,6 @@ void NewTracksDialog::paint(juce::Graphics& g)
     juce::String caption;
 
     switch (request.kind) {
-        case NewTracksRequest::Kind::sessionPlayer: caption = "Komites Settings"; break;
         case NewTracksRequest::Kind::komitesPlayer: caption = "Komites Settings"; break;
         case NewTracksRequest::Kind::instrument: caption = "Software Instrument Settings"; break;
         case NewTracksRequest::Kind::audio: caption = "Audio Settings"; break;
@@ -1473,62 +1320,10 @@ void NewTracksDialog::resized()
     area.removeFromTop(px(norma::core::space::s8));
 
     const auto settingsArea = area;
-    layoutSessionPlayerPage(settingsArea);
     layoutKomitesPage(settingsArea);
     layoutInstrumentPage(settingsArea);
     layoutAudioPage(settingsArea);
     layoutBusPage(settingsArea);
-}
-
-void NewTracksDialog::layoutSessionPlayerPage(juce::Rectangle<int> area)
-{
-    const bool twoRowRoles = options.playerRoleNames.size() > 5;
-    const int captionWidth = px(norma::core::space::s48 * 2.6f);
-    const int controlWidth = px(norma::core::space::s48 * 7.0f);
-    const int fullRoleWidth = juce::jmax(controlWidth,
-                                         area.getWidth() - captionWidth - px(norma::core::space::s8));
-    const int narrowControlWidth = px(norma::core::space::s20 * 13.0f);
-    const int gap = px(norma::core::space::s6);
-    const int rowH = px(twoRowRoles ? norma::core::size::controlSm : norma::core::size::controlMd);
-
-    auto takeRow = [&area, gap](int height) {
-        auto r = area.removeFromTop(height);
-        area.removeFromTop(gap);
-        return r;
-    };
-
-    const int roleHeight = twoRowRoles
-                               ? (px(norma::core::size::controlSm) * 2 + px(norma::core::space::s4))
-                               : rowH;
-    const auto roleRow = takeRow(roleHeight);
-    roleLabel.setBounds(roleRow.withWidth(captionWidth).withHeight(px(norma::core::size::controlSm)));
-    auto roleCtrlArea = roleRow;
-    roleCtrlArea.removeFromLeft(captionWidth + px(norma::core::space::s8));
-    roleSegments->setBounds(roleCtrlArea.withWidth(fullRoleWidth));
-
-    const auto styleRow = takeRow(rowH);
-    styleLabel.setBounds(styleRow.withWidth(captionWidth));
-    auto styleCtrlArea = styleRow;
-    styleCtrlArea.removeFromLeft(captionWidth + px(norma::core::space::s8));
-    styleBox.setBounds(styleCtrlArea.withWidth(controlWidth));
-
-    auto lengthRow = takeRow(rowH);
-    lengthLabel.setBounds(lengthRow.withWidth(captionWidth));
-    auto lengthControls = lengthRow;
-    lengthControls.removeFromLeft(captionWidth);
-    lengthControls.removeFromLeft(px(norma::core::space::s8));
-    lengthSegments->setBounds(lengthControls.removeFromLeft(narrowControlWidth));
-    lengthControls.removeFromLeft(px(norma::core::space::s16));
-    loopToggle.setBounds(lengthControls);
-
-    auto patchRow = takeRow(rowH);
-    playerPatchLabel.setBounds(patchRow.withWidth(captionWidth));
-    auto patchControls = patchRow;
-    patchControls.removeFromLeft(captionWidth);
-    patchControls.removeFromLeft(px(norma::core::space::s8));
-    playerPatchBox.setBounds(patchControls.removeFromLeft(narrowControlWidth));
-    patchControls.removeFromLeft(px(norma::core::space::s16));
-    openEditorToggle.setBounds(patchControls);
 }
 
 void NewTracksDialog::layoutKomitesPage(juce::Rectangle<int> area)

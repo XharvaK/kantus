@@ -2,7 +2,6 @@
 
 #include "engine/AutosaveWriter.h"
 #include "engine/MessageStallWatch.h"
-#include "engine/PlayerController.h"
 #include "engine/Profiling.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
@@ -480,9 +479,6 @@ bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread
 
     if (! saveWasPending && ! autosaveDue(nowMs))
         return false;
-
-    // X2-12: flush debounced player regeneration before the signature and snapshot.
-    PlayerController::flushPendingRegeneration(*edit);
 
     const auto target = getAutosaveFile();
     if (target == juce::File{})

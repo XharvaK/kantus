@@ -5,8 +5,6 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/Mp3Encoder.h"
-#include "engine/PlayerBeatMap.h"
-#include "engine/PlayerController.h"
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
 
@@ -40,6 +38,83 @@ bool trackHasInstrument(const te::AudioTrack& track)
             return true;
 
     return false;
+}
+
+/** One time signature span of the edit. Quarter beats at the span start are summed from the
+    signatures before it, so mixed meters add up exactly. */
+struct MeterSegment {
+    double startEngine = 0.0;
+    double startQuarter = 0.0;
+    int denominator = 4;
+};
+
+std::vector<MeterSegment> meterSegmentsOf(const te::TempoSequence& sequence)
+{
+    std::vector<MeterSegment> segments;
+    const int count = sequence.getNumTimeSigs();
+
+    for (int i = 0; i < count; ++i) {
+        const auto* signature = sequence.getTimeSig(i);
+
+        if (signature == nullptr)
+            continue;
+
+        MeterSegment segment;
+        segment.startEngine = signature->getStartBeat().inBeats();
+        segment.denominator = juce::jmax(1, static_cast<int>(signature->denominator.get()));
+
+        if (! segments.empty() && std::abs(segments.back().startEngine - segment.startEngine) < 1.0e-9)
+            segments.back() = segment;
+        else
+            segments.push_back(segment);
+    }
+
+    if (segments.empty())
+        segments.push_back(MeterSegment {});
+
+    if (segments.front().startEngine > 0.0) {
+        MeterSegment origin;
+        origin.denominator = segments.front().denominator;
+        segments.insert(segments.begin(), origin);
+    }
+
+    for (std::size_t i = 1; i < segments.size(); ++i) {
+        const auto& previous = segments[i - 1];
+        const double engineSpan = segments[i].startEngine - previous.startEngine;
+        segments[i].startQuarter = previous.startQuarter
+                                   + engineSpan * 4.0 / static_cast<double>(previous.denominator);
+    }
+
+    return segments;
+}
+
+bool everyMeterIsQuarter(const te::TempoSequence& sequence)
+{
+    const int count = sequence.getNumTimeSigs();
+
+    for (int i = 0; i < count; ++i)
+        if (const auto* signature = sequence.getTimeSig(i))
+            if (signature->denominator.get() != 4)
+                return false;
+
+    return true;
+}
+
+double engineToQuarter(const te::TempoSequence& sequence, double engineBeat)
+{
+    if (! std::isfinite(engineBeat) || everyMeterIsQuarter(sequence))
+        return engineBeat;
+
+    const auto segments = meterSegmentsOf(sequence);
+    std::size_t index = 0;
+
+    for (std::size_t i = 0; i < segments.size(); ++i)
+        if (segments[i].startEngine <= engineBeat + 1.0e-12)
+            index = i;
+
+    const auto& segment = segments[index];
+    return segment.startQuarter
+           + (engineBeat - segment.startEngine) * 4.0 / static_cast<double>(segment.denominator);
 }
 
 bool writeAacM4a(const juce::File& destination,
@@ -967,7 +1042,7 @@ struct MidiTickMap {
 /** Engine beat on the edit timeline to quarter beats from the edit start. */
 double quarterOfEngine(const te::Edit& edit, double engineBeat)
 {
-    return playerbeats::engineToQuarter(edit.tempoSequence, engineBeat);
+    return engineToQuarter(edit.tempoSequence, engineBeat);
 }
 
 /** Quarter beat of an engine beat as the region plays it. A region delay moves the event by the same
@@ -1205,7 +1280,7 @@ bool ExportController::exportMidi(const juce::File& destination,
         for (auto* clip : track->getClips()) {
             if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
                 clips.push_back(midi);
-                if (PlayerController::isDrummerRegion(*midi) || PlayerController::drumKitFor(*midi) != nullptr)
+                if (DrumMachineKitController::findKitForTrack(*track) != nullptr)
                     part.drum = true;
             }
         }

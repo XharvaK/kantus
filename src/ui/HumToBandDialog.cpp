@@ -53,7 +53,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     setSize(px(norma::core::space::s48 * 16.0f),
             px(norma::core::space::s48 * 12.8f));
 
-    titleLabel.setText("Audio to MIDI & Hum to Band", juce::dontSendNotification);
+    titleLabel.setText("Hum to Band", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(titleLabel);
 
@@ -157,36 +157,15 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     }
     rubatoToggle.setEnabled(applyTempoToggle.getToggleState());
 
-    bandHeaderLabel.setText("Backing Band (Komites)", juce::dontSendNotification);
+    bandHeaderLabel.setText("Komites players will play along with your hum.", juce::dontSendNotification);
     bandHeaderLabel.setFont(laf.makeFont(norma::core::text::strong));
     addAndMakeVisible(bandHeaderLabel);
 
-    genreLabel.setText("Genre", juce::dontSendNotification);
-    genreLabel.setFont(laf.makeFont(norma::core::text::label));
-    addAndMakeVisible(genreLabel);
-
-    genreBox.addItem("Pop", 1);
-    genreBox.addItem("Rock", 2);
-    genreBox.addItem("Jazz", 3);
-    genreBox.addItem("Funk", 4);
-    genreBox.addItem("Lo-Fi", 5);
-    genreBox.addItem("Metal", 6);
-    genreBox.addItem("Electronic", 7);
-    genreBox.addItem("Balkan", 8);
-    genreBox.setSelectedId(1, juce::dontSendNotification);
-    genreBox.onChange = [this] { requestResegment(); }; // the genre only changes the harmonisation
-    addAndMakeVisible(genreBox);
-
-    drummerToggle.setToggleState(true, juce::dontSendNotification);
     bassToggle.setToggleState(true, juce::dontSendNotification);
+    drumsToggle.setToggleState(true, juce::dontSendNotification);
     keysToggle.setToggleState(true, juce::dontSendNotification);
-    guitarToggle.setToggleState(false, juce::dontSendNotification);
-    percussionToggle.setToggleState(false, juce::dontSendNotification);
-    stringsToggle.setToggleState(false, juce::dontSendNotification);
-    hornsToggle.setToggleState(false, juce::dontSendNotification);
 
-    for (auto* toggle : { &drummerToggle, &bassToggle, &keysToggle, &guitarToggle,
-                          &percussionToggle, &stringsToggle, &hornsToggle })
+    for (auto* toggle : { &bassToggle, &drumsToggle, &keysToggle })
         addAndMakeVisible(toggle);
 
     statusLabel.setText("Ready", juce::dontSendNotification);
@@ -231,7 +210,7 @@ void HumToBandDialog::applyThemeColours()
 
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     clipNameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
-    for (auto* label : { &modeLabel, &chordsLabel, &sensitivityLabel, &splitLabel, &quantizeLabel, &genreLabel })
+    for (auto* label : { &modeLabel, &chordsLabel, &sensitivityLabel, &splitLabel, &quantizeLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
     bandHeaderLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
@@ -300,9 +279,6 @@ AudioToMidiOptions HumToBandDialog::currentOptions() const
     opts.quantizeStrength = 0.0;
     opts.sensitivity = sensitivitySlider.getValue() / 100.0;
     opts.noteSplit = splitSlider.getValue() / 100.0;
-    opts.harmonyGenre = genreBox.getText().trim().toLowerCase();
-    if (opts.harmonyGenre.isEmpty())
-        opts.harmonyGenre = "pop";
     return opts;
 }
 
@@ -657,18 +633,13 @@ bool HumToBandDialog::executeApply(bool withBand)
     applyOpts.applyChords = applyChordsToggle.getToggleState();
     applyOpts.buildBackingBand = withBand;
     applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
-    applyOpts.bandGenre = genreBox.getText().trim().toLowerCase();
     applyOpts.asyncInstrumentLoad = true;
     applyOpts.undoLabel = withBand ? "Hum to Band" : "Audio to MIDI";
 
     if (withBand) {
-        if (drummerToggle.getToggleState()) applyOpts.bandInstruments.add("drummer");
-        if (percussionToggle.getToggleState()) applyOpts.bandInstruments.add("percussion");
         if (bassToggle.getToggleState()) applyOpts.bandInstruments.add("bass");
-        if (keysToggle.getToggleState()) applyOpts.bandInstruments.add("keys");
-        if (guitarToggle.getToggleState()) applyOpts.bandInstruments.add("guitar");
-        if (stringsToggle.getToggleState()) applyOpts.bandInstruments.add("strings");
-        if (hornsToggle.getToggleState()) applyOpts.bandInstruments.add("horns");
+        if (drumsToggle.getToggleState()) applyOpts.bandInstruments.add("drums");
+        if (keysToggle.getToggleState()) applyOpts.bandInstruments.add("other");
     }
 
     const auto receipt = AudioToMidiWorkflow::applyToEdit(session, waveClip, res, applyOpts);
@@ -934,13 +905,9 @@ void HumToBandDialog::resized()
     applyChordsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
     pitchBendsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
 
-    // Backing band row.
-    genreLabel.setBounds(bandRow.removeFromLeft(px(norma::core::space::s48)));
-    genreBox.setBounds(bandRow.removeFromLeft(px(norma::core::space::s48 * 2.3f)));
-    bandRow.removeFromLeft(gap12);
-    const int instW = std::max(px(norma::core::space::s48 * 1.2f), bandRow.getWidth() / 7);
-    for (auto* toggle : { &drummerToggle, &bassToggle, &keysToggle, &guitarToggle,
-                          &percussionToggle, &stringsToggle, &hornsToggle })
+    // Role row.
+    const int instW = std::max(px(norma::core::space::s48 * 1.4f), bandRow.getWidth() / 3);
+    for (auto* toggle : { &bassToggle, &drumsToggle, &keysToggle })
         toggle->setBounds(bandRow.removeFromLeft(instW));
 
     // Footer action buttons.

@@ -14,7 +14,6 @@
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
 #include "engine/MarkerController.h"
-#include "engine/PlayerController.h"
 #include "engine/PunchController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
@@ -34,43 +33,6 @@ namespace {
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
-}
-
-void syncPlayerOrFollowers(te::Edit& edit, te::Clip* clip, te::Track* oldTrack,
-                           double oldStartBeat, double oldEndBeat)
-{
-    if (clip != nullptr) {
-        if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
-            if (PlayerController::isPlayerRegion(*midi))
-                PlayerController::syncAfterClipGeometryChange(*midi, false);
-
-        if (auto* track = clip->getTrack()) {
-            const auto pos = clip->getPosition();
-            const double newStart = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
-            const double newEnd = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
-            const double s = oldTrack == track ? std::min(oldStartBeat, newStart) : newStart;
-            const double e = oldTrack == track ? std::max(oldEndBeat, newEnd) : newEnd;
-            PlayerController::regenerateFollowers(edit, *track, s, e);
-        }
-    }
-
-    if (oldTrack != nullptr && (clip == nullptr || clip->getTrack() != oldTrack))
-        PlayerController::regenerateFollowers(edit, *oldTrack, oldStartBeat, oldEndBeat);
-}
-
-void syncSplitPlayerPairAndFollowers(te::Edit& edit, te::Clip* leftClip, te::Clip* rightClip,
-                                     te::Track* track, double origStartBeat, double origEndBeat)
-{
-    if (auto* leftMidi = dynamic_cast<te::MidiClip*>(leftClip))
-        if (PlayerController::isPlayerRegion(*leftMidi))
-            PlayerController::syncAfterClipGeometryChange(*leftMidi, false);
-
-    if (auto* rightMidi = dynamic_cast<te::MidiClip*>(rightClip))
-        if (PlayerController::isPlayerRegion(*rightMidi))
-            PlayerController::syncAfterClipGeometryChange(*rightMidi, false);
-
-    if (track != nullptr)
-        PlayerController::regenerateFollowers(edit, *track, origStartBeat, origEndBeat);
 }
 
 KantusIcon iconForArrangeTool(ArrangeTool tool) noexcept
@@ -243,17 +205,6 @@ juce::Path makeTopRoundedRect(juce::Rectangle<float> r, float radius)
     return p;
 }
 
-bool trackHasPlayerRegion(const te::AudioTrack& track)
-{
-    for (auto* clip : track.getClips()) {
-        if (auto* midi = dynamic_cast<const te::MidiClip*>(clip)) {
-            if (PlayerController::isPlayerRegion(*midi))
-                return true;
-        }
-    }
-    return false;
-}
-
 std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawColors& daw)
 {
     if (track.isFolderTrack())
@@ -263,8 +214,6 @@ std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawC
         if (ProjectController::isAuxBusTrack(*audioTrack))
             return daw.track_bus;
         if (komites::KomitesController::isPlayerTrack(*audioTrack))
-            return daw.track_player;
-        if (trackHasPlayerRegion(*audioTrack))
             return daw.track_player;
         if (ProjectController::isMidiTrack(*audioTrack))
             return daw.track_midi;
@@ -292,8 +241,6 @@ juce::String trackTypeBadge(const te::Track& track)
             return "Aux";
         if (komites::KomitesController::isPlayerTrack(*audioTrack))
             return "Komites";
-        if (trackHasPlayerRegion(*audioTrack))
-            return "Player";
         if (ProjectController::isMidiTrack(*audioTrack))
             return "MIDI";
     }
@@ -1016,14 +963,8 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
             if (clip == nullptr)
                 return false;
 
-            const auto pos = clip->getPosition();
-            const double oldS = edit->tempoSequence.toBeats(pos.getStart()).inBeats();
-            const double oldE = edit->tempoSequence.toBeats(pos.getEnd()).inBeats();
-            auto* ownerTrack = clip->getTrack();
-
             edit->getUndoManager().beginNewTransaction("Erase Region");
             clip->removeFromParent();
-            syncPlayerOrFollowers(*edit, nullptr, ownerTrack, oldS, oldE);
 
             if (onEditChanged)
                 onEditChanged();
@@ -1048,14 +989,9 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
             if (splitTime <= clipPos.getStart() + edge || splitTime >= clipPos.getEnd() - edge)
                 return false;
 
-            const double oldS = edit->tempoSequence.toBeats(clipPos.getStart()).inBeats();
-            const double oldE = edit->tempoSequence.toBeats(clipPos.getEnd()).inBeats();
-            auto* ownerTrack = clip->getTrack();
-
             edit->getUndoManager().beginNewTransaction("Scissors Split");
 
-            auto* rightHalf = clipTrack->splitClip(*clip, splitTime);
-            syncSplitPlayerPairAndFollowers(*edit, clip, rightHalf, ownerTrack, oldS, oldE);
+            clipTrack->splitClip(*clip, splitTime);
 
             if (onEditChanged)
                 onEditChanged();
@@ -1111,15 +1047,8 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
             if (clip == nullptr)
                 return false;
 
-            const auto pos = clip->getPosition();
-            const double s = edit->tempoSequence.toBeats(pos.getStart()).inBeats();
-            const double e = edit->tempoSequence.toBeats(pos.getEnd()).inBeats();
-            auto* ownerTrack = clip->getTrack();
-
             edit->getUndoManager().beginNewTransaction("Mute Region");
             clip->setMuted(! clip->isMuted());
-            if (ownerTrack != nullptr)
-                PlayerController::regenerateFollowers(*edit, *ownerTrack, s, e);
 
             if (onEditChanged)
                 onEditChanged();
@@ -1938,13 +1867,6 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
         if (track == nullptr)
             continue;
 
-        const double origS = edit->tempoSequence.toBeats(target->getPosition().getStart()).inBeats();
-        const double origE = edit->tempoSequence.toBeats(target->getPosition().getEnd()).inBeats();
-        const bool wasPlayer = [&] {
-            if (auto* m = dynamic_cast<te::MidiClip*>(target))
-                return PlayerController::isPlayerRegion(*m);
-            return false;
-        }();
         te::Clip* leftClip = target;
         te::Clip* rightClip1 = nullptr;
         te::Clip* rightClip2 = nullptr;
@@ -1961,18 +1883,6 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
         if (t2 > pos2.getStart() + margin && t2 < pos2.getEnd() - margin)
             rightClip2 = track->splitClip(*target, t2);
 
-        if (wasPlayer) {
-            if (auto* m = dynamic_cast<te::MidiClip*>(leftClip))
-                if (PlayerController::isPlayerRegion(*m))
-                    PlayerController::syncAfterClipGeometryChange(*m, false);
-            if (auto* m = dynamic_cast<te::MidiClip*>(rightClip1))
-                if (PlayerController::isPlayerRegion(*m))
-                    PlayerController::syncAfterClipGeometryChange(*m, false);
-            if (auto* m = dynamic_cast<te::MidiClip*>(rightClip2))
-                if (PlayerController::isPlayerRegion(*m))
-                    PlayerController::syncAfterClipGeometryChange(*m, false);
-        }
-        PlayerController::regenerateFollowers(*edit, *track, origS, origE);
 
         result.add(target);
     }
@@ -2093,10 +2003,7 @@ void ArrangeTimelineComponent::duplicateSelection()
             const auto newStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(origStartB + spanBeats));
             dup->setStart(newStartT, false, true);
             newIds.push_back(dup->itemID);
-            const auto dPos = dup->getPosition();
-            syncPlayerOrFollowers(*edit, dup.get(), dup->getTrack(),
-                                  edit->tempoSequence.toBeats(dPos.getStart()).inBeats(),
-                                  edit->tempoSequence.toBeats(dPos.getEnd()).inBeats());
+
         }
     }
 
@@ -2129,10 +2036,6 @@ void ArrangeTimelineComponent::repeatSelection()
             if (auto dup = te::duplicateClip(*c)) {
                 dup->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB)), false, true);
                 newIds.push_back(dup->itemID);
-                const auto dPos = dup->getPosition();
-                syncPlayerOrFollowers(*edit, dup.get(), dup->getTrack(),
-                                      edit->tempoSequence.toBeats(dPos.getStart()).inBeats(),
-                                      edit->tempoSequence.toBeats(dPos.getEnd()).inBeats());
             }
         }
         if (!newIds.empty()) {
@@ -2178,12 +2081,7 @@ void ArrangeTimelineComponent::deleteSelection()
             for (auto* tr : tracks) {
                 if (tr != nullptr) {
                     tr->deleteRegion({ t1, t2 }, nullptr);
-                    for (auto* rem : tr->getClips()) {
-                        if (auto* m = dynamic_cast<te::MidiClip*>(rem))
-                            if (PlayerController::isPlayerRegion(*m))
-                                PlayerController::syncAfterClipGeometryChange(*m, false);
-                    }
-                    PlayerController::regenerateFollowers(*edit, *tr, marqueeStartBeat, marqueeEndBeat);
+
                 }
             }
             clearMarqueeRange();
@@ -2213,12 +2111,7 @@ void ArrangeTimelineComponent::deleteSelection()
                 if (controller != nullptr) {
                     controller->deleteClipByPolicy(*c);
                 } else {
-                    auto* ownerTrack = c->getTrack();
-                    const auto cPos = c->getPosition();
-                    const double oldS = edit->tempoSequence.toBeats(cPos.getStart()).inBeats();
-                    const double oldE = edit->tempoSequence.toBeats(cPos.getEnd()).inBeats();
                     c->removeFromParent();
-                    syncPlayerOrFollowers(*edit, nullptr, ownerTrack, oldS, oldE);
                 }
             }
         }
@@ -4287,21 +4180,7 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     const bool isMidi = (dynamic_cast<te::MidiClip*>(&clip) != nullptr);
     const bool isLooping = clip.isLooping();
     const bool isMuted = clip.isMuted();
-    const bool isPlayerRegion = isMidi && PlayerController::isPlayerRegion(static_cast<te::MidiClip&>(clip));
 
-    int clickedBarInClip = 0;
-
-    if (isPlayerRegion) {
-        const auto localPos = getLocalPoint(nullptr, screenPos);
-        const double clickBeat = juce::jmax(0.0, xToBeat(static_cast<float>(localPos.x)));
-        const auto& sequence = edit->tempoSequence;
-        const double clipStart = sequence.toBeats(clip.getPosition().getStart()).inBeats();
-        const double clipEnd = sequence.toBeats(clip.getPosition().getEnd()).inBeats();
-        const int startBar = tempoGrid::barNumberForBeat(sequence, clipStart);
-        const int lastBar = tempoGrid::barNumberForBeat(sequence, juce::jmax(clipStart, clipEnd - 0.001));
-        clickedBarInClip = juce::jlimit(0, juce::jmax(0, lastBar - startBar),
-                                       tempoGrid::barNumberForBeat(sequence, clickBeat) - startBar);
-    }
 
     auto* waveClip = dynamic_cast<te::WaveAudioClip*>(&clip);
     const auto flexMode = waveClip != nullptr ? FlexController::getMode(*waveClip)
@@ -4339,12 +4218,6 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
             menu.addItem(14, "Convert Alias to Real Copy");
     }
 
-    if (isPlayerRegion) {
-        juce::PopupMenu convertMenu;
-        convertMenu.addItem(40, "Convert to MIDI Region");
-        convertMenu.addItem(41, "Convert This Bar to MIDI");
-        menu.addSubMenu("Convert", convertMenu);
-    }
 
     juce::PopupMenu flexMenu;
     flexMenu.addItem(20, "Off", waveClip != nullptr, flexMode == FlexController::Mode::off);
@@ -4374,7 +4247,7 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
-                       [safeThis, cid, clickedBarInClip](int result) {
+                       [safeThis, cid](int result) {
         if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
             return;
 
@@ -4412,34 +4285,6 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                 if (auto* targetClip = dynamic_cast<te::MidiClip*>(te::findClipForID(*self.edit, cid))) {
                     self.controller->convertAliasToReal(*targetClip);
                     self.refreshFromEdit();
-                    self.repaint();
-                }
-                break;
-            }
-            case 40:
-            case 41: {
-                auto* targetClip = dynamic_cast<te::MidiClip*>(te::findClipForID(*self.edit, cid));
-                if (targetClip == nullptr || ! PlayerController::isPlayerRegion(*targetClip))
-                    break;
-
-                bool ok = false;
-
-                if (result == 40) {
-                    ok = PlayerController::convertToMidi(*targetClip);
-                } else {
-                    juce::String error;
-                    ok = PlayerController::convertBarToMidi(*targetClip, clickedBarInClip, &error);
-
-                    if (! ok && error.isNotEmpty() && self.onNotice)
-                        self.onNotice(error);
-                }
-
-                if (ok) {
-                    self.refreshFromEdit();
-
-                    if (self.onEditChanged)
-                        self.onEditChanged();
-
                     self.repaint();
                 }
                 break;
@@ -6281,8 +6126,7 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
     const auto& d = laf.daw();
     const auto clipF = clipRect.toFloat();
     const bool muted = clip.isMuted();
-    const bool isPlayer = PlayerController::isPlayerRegion(clip);
-    const std::uint32_t effectiveColor = isPlayer ? d.track_player : trackColor;
+    const std::uint32_t effectiveColor = trackColor;
     const auto baseCol = muted ? NormaLookAndFeel::colour(t.surface_raised) : NormaLookAndFeel::colour(effectiveColor);
     const auto noteCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
                                : baseCol.withAlpha(kAlphaWaveform);
@@ -6315,16 +6159,7 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
     g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
     juce::String title = clip.getName();
-    if (isPlayer) {
-        const auto pType = PlayerController::playerType(clip);
-        const juce::String rolePrefix = (pType == "bass") ? "Bass Player"
-                                        : (pType == "keys") ? "Keyboard Player"
-                                                            : "Drummer";
-        if (title.isEmpty())
-            title = rolePrefix;
-        else if (!title.containsIgnoreCase(rolePrefix))
-            title = rolePrefix + middotSep() + title;
-    }
+
     if (clip.isLooping())
         title += middotSep() + "Loop";
     if (muted)
@@ -6402,15 +6237,6 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
                     const float pitchNorm = static_cast<float>(n->getNoteNumber() - minNote) / static_cast<float>(std::max(1, maxNote - minNote));
                     const float ny = static_cast<float>(body.getBottom()) - noteH - pitchNorm * (static_cast<float>(body.getHeight()) - noteH);
                     g.fillRect(nx1, ny, nx2 - nx1, noteH);
-
-                    if (isPlayer) {
-                        const float velNorm = std::clamp(static_cast<float>(n->getVelocity()) / 127.0f, 0.15f, 1.0f);
-                        const float barH = std::max(kSpace2, static_cast<float>(body.getHeight()) * 0.34f * velNorm);
-                        const float barW = std::clamp((nx2 - nx1) * 0.55f, kSpace2, kSpace4);
-                        g.setColour(noteCol.withAlpha(0.32f));
-                        g.fillRect(nx1, static_cast<float>(body.getBottom()) - barH, barW, barH);
-                        g.setColour(noteCol);
-                    }
                 }
             }
         }
@@ -9352,12 +9178,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     const auto cPos = clip->getPosition();
                     if (splitTime > cPos.getStart() + te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)
                         && splitTime < cPos.getEnd() - te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)) {
-                        const double oldS = edit->tempoSequence.toBeats(cPos.getStart()).inBeats();
-                        const double oldE = edit->tempoSequence.toBeats(cPos.getEnd()).inBeats();
-                        auto* ownerTrack = clip->getTrack();
                         edit->getUndoManager().beginNewTransaction("Scissors Split");
-                        auto* rightHalf = ct->splitClip(*clip, splitTime);
-                        syncSplitPlayerPairAndFollowers(*edit, clip, rightHalf, ownerTrack, oldS, oldE);
+                        ct->splitClip(*clip, splitTime);
                         if (onEditChanged)
                             onEditChanged();
                         repaint();
@@ -9419,12 +9241,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 edit->getUndoManager().beginNewTransaction("Split at Marquee");
                 for (auto& cp : targets) {
                     if (auto* ct = cp->getClipTrack()) {
-                        const auto cPos = cp->getPosition();
-                        const double oldS = edit->tempoSequence.toBeats(cPos.getStart()).inBeats();
-                        const double oldE = edit->tempoSequence.toBeats(cPos.getEnd()).inBeats();
-                        auto* ownerTrack = cp->getTrack();
-                        auto* rightHalf = ct->splitClip(*cp, splitTime);
-                        syncSplitPlayerPairAndFollowers(*edit, cp.get(), rightHalf, ownerTrack, oldS, oldE);
+                        ct->splitClip(*cp, splitTime);
                     }
                 }
                 if (onEditChanged)
@@ -9613,22 +9430,17 @@ void ArrangeTimelineComponent::applyClipMoveDrag(juce::Point<int> pos,
         bool multiTrack = false;
         bool sawMidi = false;
         bool sawAudio = false;
-        bool sawPlayer = false;
         for (const auto& st : initialClipStates) {
             if (st.audioTrackIndex != firstIdx)
                 multiTrack = true;
             if (auto* c = te::findClipForID(*edit, st.clipId)) {
-                if (auto* midi = dynamic_cast<te::MidiClip*>(c)) {
-                    if (PlayerController::isPlayerRegion(*midi))
-                        sawPlayer = true;
-                    else
-                        sawMidi = true;
-                } else {
+                if (dynamic_cast<te::MidiClip*>(c) != nullptr)
+                    sawMidi = true;
+                else
                     sawAudio = true;
-                }
             }
         }
-        const int kindsPresent = (sawAudio ? 1 : 0) + (sawMidi ? 1 : 0) + (sawPlayer ? 1 : 0);
+        const int kindsPresent = (sawAudio ? 1 : 0) + (sawMidi ? 1 : 0);
         if (multiTrack && (kindsPresent > 1 || std::abs(pos.y - dragStartPos.y) < px(norma::core::space::s12 + norma::core::space::s2)))
             trackDelta = 0;
     }
@@ -10172,20 +9984,6 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
             applyDragModeAfterMove(initialClipStates.front().clipId, originalTrack);
         }
 
-        if (finishedMode == DragMode::moveClips
-            || finishedMode == DragMode::trimLeft
-            || finishedMode == DragMode::trimRight
-            || finishedMode == DragMode::loopClip) {
-            const auto audioTracks = te::getAudioTracks(*edit);
-            for (const auto& st : initialClipStates) {
-                te::Track* oldTrack = (st.audioTrackIndex >= 0 && st.audioTrackIndex < audioTracks.size())
-                                          ? audioTracks.getUnchecked(st.audioTrackIndex)
-                                          : nullptr;
-                auto* movedClip = te::findClipForID(*edit, st.clipId);
-                syncPlayerOrFollowers(*edit, movedClip, oldTrack,
-                                      st.startBeat, st.startBeat + st.lengthBeats);
-            }
-        }
 
         if (onEditChanged)
             onEditChanged();

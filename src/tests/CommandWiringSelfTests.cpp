@@ -131,7 +131,7 @@ void runCommandWiringSelfTests(AudioSession& session,
     // 1b. Phase 1 merge wiring (M1-01): the new engine commands are in the schema and
     // the new UI entries resolve in the registry.
     {
-        const char* engineIds[] = { "player.upgradeAll", "library.health",
+        const char* engineIds[] = { "library.health",
                                     "plugin.list", "plugin.enable", "plugin.rescan",
                                     "plugin.hide", "plugin.outputs.add",
                                     "plugin.outputs.remove", "plugin.ir.load" };
@@ -537,8 +537,7 @@ void runCommandWiringSelfTests(AudioSession& session,
             "kantus.tempo.analyze",
             "kantus.smart.list", "kantus.smart.map", "kantus.smart.set",
             "kantus.midiLearn.arm", "kantus.midiLearn.bind",
-            "kantus.midiLearn.clear", "kantus.midiLearn.list",
-            "player.insertSynth"
+            "kantus.midiLearn.clear", "kantus.midiLearn.list"
         };
 
         juce::StringArray missing;
@@ -553,44 +552,8 @@ void runCommandWiringSelfTests(AudioSession& session,
 
         const bool uiBound = ! registry.isPlaceholder("kantus.view.smartControls")
                              && ! registry.isPlaceholder("kantus.help.keyCommands")
-                             && ! registry.isPlaceholder("kantus.pattern.edit")
-                             && ! registry.isPlaceholder("kantus.player.insertSynth");
+                             && ! registry.isPlaceholder("kantus.pattern.edit");
         check("3M-02 the Phase 3 UI commands are registered and bound", uiBound);
-    }
-
-    // 4M-01: every Phase 4 command is an MCP op, and the Auris confirmation rule is in
-    // the command catalog so an agent cannot convert a region by accident.
-    {
-        juce::StringArray mcpOps;
-
-        for (const auto& tool : mcp::toolDefinitions())
-            for (const auto& op : tool.ops)
-                mcpOps.addIfNotAlreadyThere(op);
-
-        const juce::StringArray phase4 {
-            "player.newTake", "player.takes.list", "player.takes.pin",
-            "player.setPattern",
-            "player.preset.save", "player.preset.list", "player.preset.apply",
-            "band.inspect", "player.explain"
-        };
-
-        juce::StringArray missing;
-        for (const auto& id : phase4)
-            if (! mcpOps.contains(id))
-                missing.add(id);
-
-        check("4M-01 every Phase 4 command is an MCP op"
-                  + (missing.isEmpty() ? juce::String()
-                                       : " (missing " + missing.joinIntoString(", ") + ")"),
-              missing.isEmpty());
-
-        const auto convert = std::find_if(CommandService::specs().begin(), CommandService::specs().end(),
-                                          [](const auto& spec) { return spec.id == "player.convertToMidi"; });
-        const bool confirmInCatalog = convert != CommandService::specs().end()
-                                      && juce::JSON::toString(convert->argumentSchema, true)
-                                             .containsIgnoreCase("confirm");
-
-        check("4M-01 player.convertToMidi documents the confirm argument", confirmInCatalog);
     }
 }
 

@@ -2,7 +2,6 @@
 
 #include "engine/AudioSession.h"
 #include "engine/ComposeEngine.h"
-#include "engine/PlayerController.h"
 
 #include <cmath>
 
@@ -173,10 +172,6 @@ bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, dou
         return false;
     }
 
-    const double spanStart = juce::jmax(0.0, startBeat);
-    const double spanEnd = spanStart + juce::jmax(0.25, lengthBeats);
-    PlayerController::regenerateChordFollowers(edit, spanStart, spanEnd, {}, false);
-
     // refreshList() writes its own count line, so the result text comes after it.
     refreshList();
     status.setText("Added " + chord + ".", juce::dontSendNotification);
@@ -224,11 +219,6 @@ bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double sta
                                 false, true);
     }
 
-    const double appliedLength = lengthBeats > 0.0 ? lengthBeats : info.lengthBeats;
-    const double unionStart = juce::jmin(info.startBeat, newStart);
-    const double unionEnd = juce::jmax(info.startBeat + info.lengthBeats, newStart + appliedLength);
-    PlayerController::regenerateChordFollowers(edit, unionStart, unionEnd, {}, false);
-
     // refreshList() writes its own count line, so the result text comes after it.
     refreshList();
     status.setText("Updated " + chord + ".", juce::dontSendNotification);
@@ -249,7 +239,6 @@ bool ChordEditorWindow::removeChordAt(int index)
     const bool removed = ChordController::removeChord(edit, info.clipId);
 
     if (removed) {
-        PlayerController::regenerateChordFollowers(edit, info.startBeat, info.startBeat + info.lengthBeats, {}, false);
         refreshList();
         status.setText("Chord removed.", juce::dontSendNotification);
 

@@ -636,7 +636,7 @@ int findAuxBusForRole (te::Edit& edit, const juce::String& busRole)
     return nameMatch;
 }
 
-/** Documents/Kantus/Content, matching SessionPlayerPatch::contentRoot(). */
+/** Documents/Kantus/Content. */
 juce::File documentContentRoot()
 {
     const auto documents = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)

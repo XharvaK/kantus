@@ -1,4 +1,4 @@
-﻿#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/SoundFontLoader.h"
@@ -12,12 +12,8 @@
 #include "engine/AudioSession.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/CapabilityExporter.h"
-#include "engine/ExemplaLibrary.h"
-#include "engine/GrooveLibrary.h"
-#include "engine/ListeningPack.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MelodyneSupport.h"
-#include "engine/PlayerMetricsReport.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #if KANTUS_BUILD_TESTS
@@ -34,11 +30,8 @@
 #include "tests/Pass1DefectSelfTests.h"
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
-#include "tests/PlayerMetricsSelfTests.h"
-#include "tests/ListeningPackSelfTests.h"
-#include "tests/PlayerBeatMapSelfTests.h"
 #include "tests/MidiExportSelfTests.h"
-#include "tests/DrummerSelfTests.h"
+#include "tests/RetireLoadSelfTests.h"
 #include "tests/EssentialsSelfTests.h"
 #include "tests/LibrarySelfTests.h"
 #include "tests/QuickSamplerSelfTests.h"
@@ -51,15 +44,9 @@
 #include "tests/ContentLayoutSelfTests.h"
 #include "tests/HostingSelfTests.h"
 #include "tests/FreezeSelfTests.h"
-#include "tests/BandInterplaySelfTests.h"
-#include "tests/SynthPlayerSelfTests.h"
 #include "tests/ChordIdSelfTests.h"
 #include "tests/WorkflowSelfTests.h"
-#include "tests/BandQaSelfTests.h"
 #include "tests/SmartControlsSelfTests.h"
-#include "tests/OddMeterSelfTests.h"
-#include "tests/N7FillSelfTests.h"
-#include "tests/ExemplaSelfTests.h"
 #include "tests/Phase2SelfTests.h"
 #include "tests/Phase3SelfTests.h"
 #include "tests/Phase4SelfTests.h"
@@ -77,8 +64,6 @@
 #include "tests/AuditPunchSelfTests.h"
 #include "tests/StudioBasicsSelfTests.h"
 #include "tests/AudioToMidiNotesSelfTests.h"
-#include "tests/PhraseBankSelfTests.h"
-#include "tests/UxWaveSelfTests.h"
 #include "tests/UxArrangeSelfTests.h"
 #include "tests/LiveProtocolSelfTests.h"
 #include "tests/LiveTimingSelfTests.h"
@@ -89,9 +74,7 @@
 #include "tests/LiveUiMainSelfTests.h"
 #include "tests/LiveUiArrangeSelfTests.h"
 #include "tests/LiveGpuCheck.h"
-#include "tests/KomitesTruthSelfTests.h"
 #include "tests/DspContractSelfTests.h"
-#include "tests/GoldenTripwireSelfTests.h"
 #include "tests/PatchRulesSelfTests.h"
 #endif
 #include "engine/AudioToMidiBenchmark.h"
@@ -136,14 +119,7 @@
 #if KANTUS_BUILD_TESTS
 #include "tests/SoundFontSelfTests.h"
 #include "tests/InstrumentSoundSelfTests.h"
-#include "tests/BassGeneratorSelfTests.h"
-#include "tests/DrumGrooveEngineSelfTests.h"
-#include "tests/DrummerV2aSelfTests.h"
 #include "tests/CapabilityDriftSelfTests.h"
-#include "tests/GrooveLibrarySelfTests.h"
-#include "tests/KeysGeneratorSelfTests.h"
-#include "tests/PlayerCommandSelfTests.h"
-#include "tests/SessionPlayerEditorSelfTests.h"
 #include "tests/AudioToMidiSelfTests.h"
 #endif
 #include "ui/MainComponent.h"
@@ -755,84 +731,6 @@ juce::String gitShortHash(const juce::File& repo)
     return hash.isNotEmpty() ? hash : juce::String("unknown");
 }
 
-// W1-5: Kantus.exe --render-player-pack --out <folder> [--wave <name>]
-int runRenderPlayerPackCommand(const juce::StringArray& args)
-{
-    const int waveIndex = args.indexOf("--wave");
-    const juce::String wave = (waveIndex >= 0 && waveIndex + 1 < args.size()) ? args[waveIndex + 1].trim()
-                                                                             : juce::String("W1");
-    const auto repo = findRepoRoot();
-
-    juce::File outDir;
-    const int outIndex = args.indexOf("--out");
-    if (outIndex >= 0 && outIndex + 1 < args.size()) {
-        outDir = resolveCliFile(args[outIndex + 1]);
-    } else {
-        // Default: Kantus_Reports/listening/<wave> beside the repo, only when Kantus_Reports exists.
-        const auto reports = repo.isDirectory() ? repo.getSiblingFile("Kantus_Reports") : juce::File();
-        if (! reports.isDirectory()) {
-            writeConsoleLine("Usage: Kantus --render-player-pack --out <folder> [--wave <name>]");
-            writeConsoleLine("Without --out the pack goes to Kantus_Reports/listening/<wave>, which needs an existing Kantus_Reports folder beside the repo.");
-            return 2;
-        }
-        outDir = reports.getChildFile("listening").getChildFile(wave);
-    }
-
-    writeConsoleLine("Listening pack " + wave + " to " + outDir.getFullPathName());
-    kantus::AudioSession session(false);
-    return kantus::ListeningPack::renderPack(session.getEngine(), outDir, wave, gitShortHash(repo),
-                                             [](const juce::String& line) { writeConsoleLine(line); });
-}
-
-// W1-4: Kantus.exe --player-metrics [--style <id>] [--type drummer|bass|keys|synth] [--json <path>]
-// Report only: the exit code is 0 whatever the scores. 2 is a usage error or a missing bands file.
-int runPlayerMetricsCommand(const juce::StringArray& args)
-{
-    kantus::PlayerMetricsOptions options;
-
-    const int styleIndex = args.indexOf("--style");
-    const int typeIndex = args.indexOf("--type");
-    const int jsonIndex = args.indexOf("--json");
-    if ((styleIndex >= 0 && styleIndex + 1 >= args.size()) || (typeIndex >= 0 && typeIndex + 1 >= args.size())
-        || (jsonIndex >= 0 && jsonIndex + 1 >= args.size())) {
-        writeConsoleLine("Usage: Kantus --player-metrics [--style <id>] [--type drummer|bass|keys|synth] [--json <path>]");
-        return 2;
-    }
-
-    if (styleIndex >= 0)
-        options.styleFilter = args[styleIndex + 1].trim();
-    if (typeIndex >= 0)
-        options.typeFilter = args[typeIndex + 1].trim();
-
-    const auto repo = findRepoRoot();
-    options.commit = gitShortHash(repo);
-    options.bandsFile = kantus::defaultPlayerBandsFile();
-    if (! options.bandsFile.existsAsFile()) {
-        writeConsoleLine("Missing resources/players/bands.json, searched from the executable and the working directory");
-        return 2;
-    }
-
-    kantus::AudioSession session(false);
-    const auto report = kantus::runPlayerMetricsReport(session.getEngine(), options);
-    if (! report.ok) {
-        writeConsoleLine(report.error);
-        return report.usageError ? 2 : 1;
-    }
-
-    writeConsoleLine(report.text);
-
-    if (jsonIndex >= 0) {
-        const auto file = resolveCliFile(args[jsonIndex + 1]);
-        if (! file.getParentDirectory().createDirectory() || ! file.replaceWithText(juce::JSON::toString(report.json, false))) {
-            writeConsoleLine("Could not write " + file.getFullPathName());
-            return 1;
-        }
-        writeConsoleLine("JSON: " + file.getFullPathName());
-    }
-
-    return 0;
-}
-
 int runEvaluateCommand(const juce::StringArray& args)
 {
     const int index = args.indexOf("--evaluate");
@@ -999,33 +897,6 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     if (args.contains("--self-test-renderhash")) {
         kantus::tests::runRenderHashSelfTests(session, check);
-        writeConsoleLine("---------------------------------------------------------------");
-        writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
-                          + juce::String(failed) + " failed.");
-        return (failed == 0) ? 0 : 1;
-    }
-
-    if (args.contains("--self-test-players")) {
-        kantus::tests::runPlayerMetricsSelfTests(check);
-        kantus::tests::runListeningPackSelfTests(check);
-        kantus::tests::runGrooveLibrarySelfTests(check);
-        kantus::tests::runDrummerSelfTests(check);
-        kantus::tests::runDrummerV2aSelfTests(check);
-        kantus::tests::runDrumGrooveEngineSelfTests(check);
-        kantus::tests::runBassGeneratorSelfTests(check);
-        kantus::tests::runKeysGeneratorSelfTests(check);
-        kantus::tests::runPlayerCommandSelfTests(session, check);
-        kantus::tests::runSessionPlayerEditorSelfTests(session, check);
-        kantus::tests::runBandInterplaySelfTests(check);
-        kantus::tests::runSynthPlayerSelfTests(check);
-        kantus::tests::runChordIdSelfTests(session, check);
-        kantus::tests::runOddMeterSelfTests(check);
-        kantus::tests::runPlayerBeatMapSelfTests(check);
-        kantus::tests::runN7FillSelfTests(check);
-        kantus::tests::runExemplaSelfTests(session, check);
-        kantus::tests::runMidiExportSelfTests(check);
-        kantus::tests::runCapabilityDriftSelfTests(check);
-        kantus::tests::runKomitesTruthSelfTests(check);
         writeConsoleLine("---------------------------------------------------------------");
         writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
                           + juce::String(failed) + " failed.");
@@ -1278,19 +1149,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("scanner")) kantus::tests::runScannerSelfTests(check);
     if (shouldRun("library")) kantus::tests::runLibrarySelfTests(check);
 
-    // 15. M3 Drummer generator and drum map suite
-    if (shouldRun("drummer")) kantus::tests::runDrummerSelfTests(check);
 
-    // 15b. Session Players: groove library, Drummer v2a, human groove engine, Bass, Keys
-    if (shouldRun("groove-library")) kantus::tests::runGrooveLibrarySelfTests(check);
-    if (shouldRun("drummer-v2a")) kantus::tests::runDrummerV2aSelfTests(check);
-    if (shouldRun("drum-groove-engine")) kantus::tests::runDrumGrooveEngineSelfTests(check);
-    if (shouldRun("bass-generator")) kantus::tests::runBassGeneratorSelfTests(check);
-    if (shouldRun("keys-generator")) kantus::tests::runKeysGeneratorSelfTests(check);
-    if (shouldRun("player-metrics")) kantus::tests::runPlayerMetricsSelfTests(check);
-    if (shouldRun("listening-pack")) kantus::tests::runListeningPackSelfTests(check);
-    if (shouldRun("player-command")) kantus::tests::runPlayerCommandSelfTests(session, check);
-    if (shouldRun("session-player-editor")) kantus::tests::runSessionPlayerEditorSelfTests(session, check);
 
     // 16. Kantus Essentials: pack list, detection, page and installer dry run
     if (shouldRun("essentials")) kantus::tests::runEssentialsSelfTests(check);
@@ -1395,21 +1254,13 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("content-layout")) kantus::tests::runContentLayoutSelfTests(session, check);
     if (shouldRun("hosting")) kantus::tests::runHostingSelfTests(session, check);
     if (shouldRun("freeze")) kantus::tests::runFreezeSelfTests(session, check);
-    if (shouldRun("band-interplay")) kantus::tests::runBandInterplaySelfTests(check);
-    if (shouldRun("synth-player")) kantus::tests::runSynthPlayerSelfTests(check);
     if (shouldRun("chord-id")) kantus::tests::runChordIdSelfTests(session, check);
     if (shouldRun("workflow")) kantus::tests::runWorkflowSelfTests(session, check);
-    if (shouldRun("band-qa")) kantus::tests::runBandQaSelfTests(session, check);
     if (shouldRun("smart-controls")) kantus::tests::runSmartControlsSelfTests(session, check);
-    if (shouldRun("odd-meter")) kantus::tests::runOddMeterSelfTests(check);
-    if (shouldRun("player-beat-map")) kantus::tests::runPlayerBeatMapSelfTests(check);
     if (shouldRun("midi-export")) kantus::tests::runMidiExportSelfTests(check);
-    if (shouldRun("n7-fills")) kantus::tests::runN7FillSelfTests(check);
-    if (shouldRun("exempla")) kantus::tests::runExemplaSelfTests(session, check);
+    if (shouldRun("retire-load")) kantus::tests::runRetireLoadSelfTests(session, check);
     if (shouldRun("audio-to-midi")) kantus::tests::runAudioToMidiSelfTests(session, check);
     if (shouldRun("a2m-notes")) kantus::tests::runAudioToMidiNotesSelfTests(session, check);
-    if (shouldRun("phrase-bank")) kantus::tests::runPhraseBankSelfTests(check);
-    if (shouldRun("ux-wave")) kantus::tests::runUxWaveSelfTests(session, check);
     if (shouldRun("ux-arrange")) kantus::tests::runUxArrangeSelfTests(session, check);
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
@@ -1421,9 +1272,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::tests::runLiveUiMainSelfTests(session, check);
         kantus::tests::runLiveUiArrangeSelfTests(session, check);
     }
-    if (shouldRun("komites-k1")) kantus::tests::runKomitesTruthSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
-    if (shouldRun("golden-tripwire")) kantus::tests::runGoldenTripwireSelfTests(session, check);
     if (shouldRun("dsp-contract")) kantus::tests::runDspContractSelfTests(session, check);
 
     // Auris capability files name only commands and parameters that exist
@@ -1485,15 +1334,12 @@ public:
                || args.contains("--self-test-phase6")
                || args.contains("--self-test-instruments")
                || args.contains("--self-test-dmd")
-               || args.contains("--self-test-players")
                || args.contains("--self-test-renderhash")
                || args.contains("--live-gpu-check")
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--audio-to-midi")
-               || args.contains("--render-player-pack")
                || args.contains("--perf-bench")
-               || args.contains("--player-metrics")
                || args.contains("--evaluate")
                || args.contains("--craft-check")
                || args.contains("--craft-diff")
@@ -1559,7 +1405,6 @@ public:
         if (args.contains("--self-test") || args.contains("--self-test-phase5")
             || args.contains("--self-test-phase6") || args.contains("--self-test-instruments")
             || args.contains("--self-test-dmd")
-            || args.contains("--self-test-players")
             || args.contains("--self-test-renderhash")) {
             const int code = runHeadlessSelfTest(args);
             setApplicationReturnValue(code);
@@ -1650,20 +1495,6 @@ public:
             // P0: the audio, message-thread and UI baseline. Headless; opens no window.
             const int code = kantus::runPerfBench(args, [](const juce::String& line) { writeConsoleLine(line); },
                                                   gitShortHash(findRepoRoot()));
-            setApplicationReturnValue(code);
-            quit();
-            return;
-        }
-
-        if (args.contains("--render-player-pack")) {
-            const int code = runRenderPlayerPackCommand(args);
-            setApplicationReturnValue(code);
-            quit();
-            return;
-        }
-
-        if (args.contains("--player-metrics")) {
-            const int code = runPlayerMetricsCommand(args);
             setApplicationReturnValue(code);
             quit();
             return;
@@ -1816,19 +1647,10 @@ public:
         if (auto* komites = session->getKomitesService())
             komites->allowAutoStart();
 
-        // Prewarm heavy read-only Komites catalogs off the message thread after window startup so
-        // creating the first Drummer/Bass player never hitches the UI thread.
-        prewarmThread = std::thread([] {
-            (void) kantus::ExemplaLibrary::shared();
-            (void) kantus::GrooveLibrary::shared();
-        });
     }
 
     void shutdown() override
     {
-        if (prewarmThread.joinable())
-            prewarmThread.join();
-
         if (loopbackServer != nullptr)
             loopbackServer->stop();
 
@@ -1908,7 +1730,6 @@ public:
     };
 
 private:
-    std::thread prewarmThread;
     std::unique_ptr<kantus::AudioSession> session;
     std::unique_ptr<kantus::LoopbackServer> loopbackServer;
     std::unique_ptr<MainWindow> mainWindow;

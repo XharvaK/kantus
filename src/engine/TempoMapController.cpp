@@ -1,6 +1,5 @@
 #include "engine/TempoMapController.h"
 #include "engine/AutomationController.h"
-#include "engine/PlayerController.h"
 
 #include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
@@ -16,23 +15,6 @@ namespace {
 using BeatPosition = te::BeatPosition;
 using TimePosition = te::TimePosition;
 using BeatDuration = te::BeatDuration;
-
-/** W0-4: the beat where the tempo segment that starts after `beat` ends: the next tempo change, or
-    the end of the Edit. A tempo point sets the bpm of its own segment only, so a tempo edit can only
-    change the regions that start or run inside that span. */
-double tempoSegmentEndAfter(te::Edit& edit, double beat)
-{
-    double end = 1.0e9;
-
-    for (int i = 0; i < edit.tempoSequence.getNumTempos(); ++i) {
-        const double start = edit.tempoSequence.getTempo(i)->getStartBeat().inBeats();
-
-        if (start > beat + TempoMapController::kBeatEpsilon)
-            end = juce::jmin(end, start);
-    }
-
-    return end;
-}
 
 BeatPosition toBeat(double beats) noexcept
 {
@@ -480,20 +462,19 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
         const float appliedCurve = curve.has_value() ? std::clamp(*curve, -1.0f, 1.0f)
                                                      : tempo->getCurve();
 
-        PlayerController::beginScheduledEditTransaction(edit, tempoLabel(true));
+        undo::beginTransaction(edit, tempoLabel(true));
         // A value edit keeps the existing position exactly.
         tempo->set(tempo->getStartBeat(), clampedBpm, appliedCurve, false);
     } else {
         const float appliedCurve = curve.has_value() ? std::clamp(*curve, -1.0f, 1.0f)
                                                      : kStepCurve;
 
-        PlayerController::beginScheduledEditTransaction(edit, tempoLabel(false));
+        undo::beginTransaction(edit, tempoLabel(false));
         edit.tempoSequence.insertTempo(toBeat(beat), clampedBpm, appliedCurve);
     }
 
     normaliseOrder();
     restoreMusicalPositions(snapshot);
-    PlayerController::regenerateRange(edit, beat, tempoSegmentEndAfter(edit, beat));
 
     const int index = findTempoIndexAtBeatInternal(beat);
     juce::String message = (merged ? "Tempo updated at beat " : "Tempo change added at beat ")
@@ -527,10 +508,9 @@ TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double
 
     const auto snapshot = captureMusicalPositions();
     const double pointBeat = tempo->getStartBeat().inBeats();
-    PlayerController::beginScheduledEditTransaction(edit, "Edit Tempo");
+    undo::beginTransaction(edit, "Edit Tempo");
     tempo->set(tempo->getStartBeat(), clampedBpm, appliedCurve, false);
     restoreMusicalPositions(snapshot);
-    PlayerController::regenerateRange(edit, pointBeat, tempoSegmentEndAfter(edit, pointBeat));
 
     juce::String message = "Tempo point " + juce::String(index) + " set to "
                           + juce::String(clampedBpm, 2) + " BPM.";
@@ -576,13 +556,12 @@ TempoMapController::Result TempoMapController::moveTempoPoint(int index, double 
 
     const auto snapshot = captureMusicalPositions();
     const double oldBeat = tempo->getStartBeat().inBeats();
-    PlayerController::beginScheduledEditTransaction(edit, "Move Tempo Change");
+    undo::beginTransaction(edit, "Move Tempo Change");
     tempo->set(toBeat(newStartBeat), tempo->getBpm(), tempo->getCurve(), false);
     normaliseOrder();
     restoreMusicalPositions(snapshot);
     const double low = juce::jmin(oldBeat, newStartBeat);
     const double high = juce::jmax(oldBeat, newStartBeat);
-    PlayerController::regenerateRange(edit, low, tempoSegmentEndAfter(edit, high));
 
     return Result::success(id,
                            "Tempo change moved to beat " + juce::String(newStartBeat, 3) + ".",
@@ -607,10 +586,9 @@ TempoMapController::Result TempoMapController::removeTempoPoint(int index)
 
     const double removedBeat = tempo->getStartBeat().inBeats();
     const auto snapshot = captureMusicalPositions();
-    PlayerController::beginScheduledEditTransaction(edit, "Delete Tempo Change");
+    undo::beginTransaction(edit, "Delete Tempo Change");
     edit.tempoSequence.removeTempo(index, false);
     restoreMusicalPositions(snapshot);
-    PlayerController::regenerateRange(edit, removedBeat, tempoSegmentEndAfter(edit, removedBeat));
 
     return Result::success(id,
                            "Tempo change at beat " + juce::String(removedBeat, 3) + " deleted.",
@@ -658,7 +636,7 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
         if (sig == nullptr)
             return Result::failure(id, "pointMissing", "Time signature point no longer exists.");
 
-        PlayerController::beginScheduledEditTransaction(edit, signatureLabel(true));
+        undo::beginTransaction(edit, signatureLabel(true));
         sig->numerator = clampedNumerator;
         sig->denominator = denominator;
     } else {
@@ -681,7 +659,6 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
 
     normaliseOrder();
     restoreMusicalPositions(snapshot);
-    PlayerController::regenerateRange(edit, snappedBeat, 1.0e9);
 
     juce::String message = (merged ? "Time signature updated to " : "Time signature change added: ")
                           + juce::String(clampedNumerator) + "/" + juce::String(denominator)
@@ -714,11 +691,10 @@ TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, in
 
     const auto snapshot = captureMusicalPositions();
     const double signatureBeat = sig->getStartBeat().inBeats();
-    PlayerController::beginScheduledEditTransaction(edit, "Edit Time Signature");
+    undo::beginTransaction(edit, "Edit Time Signature");
     sig->numerator = clampedNumerator;
     sig->denominator = denominator;
     restoreMusicalPositions(snapshot);
-    PlayerController::regenerateRange(edit, signatureBeat, 1.0e9);
 
     juce::String message = "Time signature point " + juce::String(index) + " set to "
                           + juce::String(clampedNumerator) + "/" + juce::String(denominator) + ".";
@@ -765,11 +741,10 @@ TempoMapController::Result TempoMapController::moveSignaturePoint(int index, dou
 
     const auto snapshot = captureMusicalPositions();
     const double oldBeat = sig->getStartBeat().inBeats();
-    PlayerController::beginScheduledEditTransaction(edit, "Move Time Signature Change");
+    undo::beginTransaction(edit, "Move Time Signature Change");
     sig->startBeatNumber = toBeat(target);
     normaliseOrder();
     restoreMusicalPositions(snapshot);
-    PlayerController::regenerateRange(edit, juce::jmin(oldBeat, target), 1.0e9);
 
     return Result::success(id,
                            "Time signature change moved to beat " + juce::String(target, 0) + ".",
@@ -794,10 +769,9 @@ TempoMapController::Result TempoMapController::removeSignaturePoint(int index)
 
     const double removedBeat = sig->getStartBeat().inBeats();
     const auto snapshot = captureMusicalPositions();
-    PlayerController::beginScheduledEditTransaction(edit, "Delete Time Signature Change");
+    undo::beginTransaction(edit, "Delete Time Signature Change");
     edit.tempoSequence.removeTimeSig(index);
     restoreMusicalPositions(snapshot);
-    PlayerController::regenerateRange(edit, removedBeat, 1.0e9);
 
     return Result::success(id,
                            "Time signature change at beat " + juce::String(removedBeat, 3) + " deleted.",

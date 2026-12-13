@@ -191,7 +191,6 @@ add_library(kantus_core STATIC
     src/engine/commands/CommandModules.h
     src/engine/commands/CommandSchemaHelpers.h
     src/engine/commands/CommandSchemaHelpers.cpp
-    src/engine/commands/PlayerExtraCommands.cpp
     src/engine/commands/LibraryCommands.cpp
     src/engine/commands/PluginHostingCommands.cpp
     src/engine/commands/EngineMaintenanceCommands.cpp
@@ -200,8 +199,6 @@ add_library(kantus_core STATIC
     src/engine/commands/WorkflowCommands.cpp
     src/engine/commands/SmartControlCommands.cpp
     src/engine/commands/KomitesLiveCommands.cpp
-    src/engine/GrooveStats.h
-    src/engine/GrooveStats.cpp
     src/engine/BankCache.h
     src/engine/BankCache.cpp
     src/engine/AirwindowsCatalog.h
@@ -214,8 +211,6 @@ add_library(kantus_core STATIC
     src/ui/PluginManagerWindow.cpp
     src/engine/AutosaveWriter.h
     src/engine/AutosaveWriter.cpp
-    src/engine/SynthPlayerGenerator.h
-    src/engine/SynthPlayerGenerator.cpp
     src/engine/ChordDetector.h
     src/engine/ChordDetector.cpp
     src/engine/ProjectTemplates.h
@@ -305,18 +300,10 @@ add_library(kantus_core STATIC
     src/engine/MarkerController.cpp
     src/engine/RegionController.h
     src/engine/RegionController.cpp
-    src/engine/PlayerController.h
-    src/engine/PlayerController.cpp
-    src/engine/PlayerMetrics.h
-    src/engine/PlayerMetrics.cpp
-    src/engine/PlayerMetricsReport.h
-    src/engine/PlayerMetricsReport.cpp
-    src/engine/ListeningPack.h
-    src/engine/ListeningPack.cpp
+    src/engine/LegacyPlayerRegions.h
+    src/engine/LegacyPlayerRegions.cpp
     src/engine/MessageStallWatch.h
     src/engine/MessageStallWatch.cpp
-    src/engine/PlayerBeatMap.h
-    src/engine/PlayerBeatMap.cpp
     src/engine/SessionPlayerPatch.h
     src/engine/SessionPlayerPatch.cpp
     src/engine/PluginHostManager.h
@@ -418,8 +405,6 @@ add_library(kantus_core STATIC
     src/ui/views/KantusSynthEditorView.cpp
     src/ui/views/QuickSamplerView.h
     src/ui/views/QuickSamplerView.cpp
-    src/ui/views/SessionPlayerEditorView.h
-    src/ui/views/SessionPlayerEditorView.cpp
     src/ui/views/KomitesPlayerEditorView.h
     src/ui/views/KomitesPlayerEditorView.cpp
     src/ui/views/ChannelStripComponent.h
@@ -446,14 +431,6 @@ add_library(kantus_core STATIC
     src/engine/DrumMap.cpp
     src/engine/DrumMachineKitController.h
     src/engine/DrumMachineKitController.cpp
-    src/engine/DrummerGenerator.h
-    src/engine/DrummerGenerator.cpp
-    src/engine/ExemplaLibrary.h
-    src/engine/ExemplaLibrary.cpp
-    src/engine/PhraseBank.h
-    src/engine/PhraseBank.cpp
-    src/engine/PhrasePlayer.h
-    src/engine/PhrasePlayer.cpp
     src/engine/OnnxRuntimeBridge.h
     src/engine/OnnxRuntimeBridge.cpp
     src/engine/AudioToMidiEngine.h
@@ -464,36 +441,6 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiBenchmark.cpp
     src/engine/HumHarmonizer.h
     src/engine/HumHarmonizer.cpp
-    src/engine/ExemplaMelodicRenderer.h
-    src/engine/ExemplaMelodicRenderer.cpp
-    src/engine/PhaseWarp.h
-    src/engine/PhaseWarp.cpp
-    src/engine/PercussionGenerator.h
-    src/engine/PercussionGenerator.cpp
-    src/engine/GuitarGenerator.h
-    src/engine/GuitarGenerator.cpp
-    src/engine/StringsGenerator.h
-    src/engine/StringsGenerator.cpp
-    src/engine/HornsGenerator.h
-    src/engine/HornsGenerator.cpp
-    src/engine/BandContext.h
-    src/engine/BandContext.cpp
-    src/engine/PlayerLfo.h
-    src/engine/PlayerLfo.cpp
-    src/engine/BandContextBuilder.h
-    src/engine/BandContextBuilder.cpp
-    src/engine/SongEnding.h
-    src/engine/SongEnding.cpp
-    src/engine/BassGenerator.h
-    src/engine/BassGenerator.cpp
-    src/engine/KeysGenerator.h
-    src/engine/KeysGenerator.cpp
-    src/engine/GrooveLibrary.h
-    src/engine/GrooveLibrary.cpp
-    src/engine/DrumGrooveEngine.h
-    src/engine/DrumGrooveEngine.cpp
-    src/engine/DrumFillPlan.h
-    src/engine/DrumFillPlan.cpp
 )
 
 # Instrumented DSP sources compiled with KANTUS_DSP_OP_COUNTERS=0 in Kantus and 1 in KantusTests (P1 D-04).
@@ -526,24 +473,12 @@ set(KANTUS_TEST_SOURCES
     src/tests/HostingSelfTests.cpp
     src/tests/FreezeSelfTests.h
     src/tests/FreezeSelfTests.cpp
-    src/tests/BandInterplaySelfTests.h
-    src/tests/BandInterplaySelfTests.cpp
-    src/tests/SynthPlayerSelfTests.h
-    src/tests/SynthPlayerSelfTests.cpp
     src/tests/ChordIdSelfTests.h
     src/tests/ChordIdSelfTests.cpp
     src/tests/WorkflowSelfTests.h
     src/tests/WorkflowSelfTests.cpp
-    src/tests/BandQaSelfTests.h
-    src/tests/BandQaSelfTests.cpp
     src/tests/SmartControlsSelfTests.h
     src/tests/SmartControlsSelfTests.cpp
-    src/tests/OddMeterSelfTests.h
-    src/tests/OddMeterSelfTests.cpp
-    src/tests/N7FillSelfTests.h
-    src/tests/N7FillSelfTests.cpp
-    src/tests/ExemplaSelfTests.h
-    src/tests/ExemplaSelfTests.cpp
     src/tests/TempoSelfTests.h
     src/tests/TempoSelfTests.cpp
     src/tests/SessionSafetySelfTests.h
@@ -580,10 +515,6 @@ set(KANTUS_TEST_SOURCES
     src/tests/AudioToMidiSelfTests.cpp
     src/tests/AudioToMidiNotesSelfTests.h
     src/tests/AudioToMidiNotesSelfTests.cpp
-    src/tests/PhraseBankSelfTests.h
-    src/tests/PhraseBankSelfTests.cpp
-    src/tests/UxWaveSelfTests.h
-    src/tests/UxWaveSelfTests.cpp
     src/tests/UxArrangeSelfTests.h
     src/tests/UxArrangeSelfTests.cpp
     src/tests/FakeKomitesEngine.h
@@ -606,40 +537,16 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveUiMainSelfTests.cpp
     src/tests/LiveUiArrangeSelfTests.h
     src/tests/LiveUiArrangeSelfTests.cpp
-    src/tests/KomitesTruthSelfTests.h
-    src/tests/KomitesTruthSelfTests.cpp
     src/tests/DspContractSelfTests.h
     src/tests/DspContractSelfTests.cpp
-    src/tests/GoldenTripwireSelfTests.h
-    src/tests/GoldenTripwireSelfTests.cpp
     src/tests/PatchRulesSelfTests.h
     src/tests/PatchRulesSelfTests.cpp
-    src/tests/DrummerSelfTests.h
-    src/tests/DrummerSelfTests.cpp
-    src/tests/DrummerV2aSelfTests.h
-    src/tests/DrummerV2aSelfTests.cpp
     src/tests/CapabilityDriftSelfTests.h
     src/tests/CapabilityDriftSelfTests.cpp
-    src/tests/DrumGrooveEngineSelfTests.h
-    src/tests/DrumGrooveEngineSelfTests.cpp
-    src/tests/GrooveLibrarySelfTests.h
-    src/tests/GrooveLibrarySelfTests.cpp
-    src/tests/BassGeneratorSelfTests.h
-    src/tests/BassGeneratorSelfTests.cpp
-    src/tests/KeysGeneratorSelfTests.h
-    src/tests/KeysGeneratorSelfTests.cpp
-    src/tests/PlayerCommandSelfTests.h
-    src/tests/PlayerCommandSelfTests.cpp
-    src/tests/PlayerMetricsSelfTests.h
-    src/tests/PlayerMetricsSelfTests.cpp
-    src/tests/ListeningPackSelfTests.h
-    src/tests/ListeningPackSelfTests.cpp
-    src/tests/PlayerBeatMapSelfTests.h
-    src/tests/PlayerBeatMapSelfTests.cpp
     src/tests/MidiExportSelfTests.h
     src/tests/MidiExportSelfTests.cpp
-    src/tests/SessionPlayerEditorSelfTests.h
-    src/tests/SessionPlayerEditorSelfTests.cpp
+    src/tests/RetireLoadSelfTests.h
+    src/tests/RetireLoadSelfTests.cpp
     src/tests/StemSelfTests.h
     src/tests/StemSelfTests.cpp
     src/tests/QuickSamplerSelfTests.h
@@ -925,16 +832,7 @@ function(_kantus_configure_app_target target_name)
                     "$<TARGET_FILE_DIR:${target_name}>/onnxruntime.dll"
             VERBATIM)
     endif()
-    # The Drummer's human groove library (Magenta Groove MIDI, CC BY 4.0) ships next to the app,
-    # where GrooveLibrary::locateLibraryFile looks first.
-    add_custom_command(TARGET ${target_name} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${target_name}>/resources/drummer"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/groove_library.bin"
-                "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/patterns.json"
-                "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/ATTRIBUTION.md"
-                "$<TARGET_FILE_DIR:${target_name}>/resources/drummer/"
-        VERBATIM)
+
     # The built-in .kantustemplate folders ship next to the app for installed builds.
     add_custom_command(TARGET ${target_name} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory

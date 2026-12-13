@@ -9,7 +9,6 @@
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/PatchLibrary.h"
-#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "tests/RtAllocationProbe.h"
@@ -458,30 +457,6 @@ void runStudioPolishSelfTests(AudioSession& session,
             ok = ok && !timeline.hasMarqueeSelectionForTest();
         }
         check("Polish_MultiTrackMarqueeCopyDeleteRepeatAndAltLock", ok);
-    }
-
-    // 12. Session Player styling + unified Bottom Dock single-bar chrome.
-    {
-        SectionFixture fixture(session.getEngine());
-        auto& controller = fixture.getController();
-        auto* playerTrack = controller.addMidiTrack("Player Styling");
-        PlayerController::InsertOptions opts;
-        opts.type = "drummer";
-        opts.startBeat = 0.0;
-        opts.bars = 2;
-        auto* pClip = playerTrack != nullptr ? PlayerController::insertRegion(*playerTrack, opts) : nullptr;
-
-        MainComponent mainView(session);
-        mainView.setHeadlessDialogMode(true);
-        mainView.setSize(1280, 800);
-        mainView.toggleMixerPane();
-        mainView.resized();
-
-        const auto dockBounds = mainView.getBottomPaneBoundsForTest();
-        const auto mixerBounds = mainView.getMixerDockBoundsForTest();
-        const bool ok = pClip != nullptr && PlayerController::isPlayerRegion(*pClip)
-                        && !dockBounds.isEmpty() && mixerBounds == dockBounds;
-        check("Polish_SessionPlayerTrackUsesPlayerTokenAndDockedEditor", ok);
     }
 
     // 13. EssentialsWindow catalogs sound packs and user-space VST3 path.

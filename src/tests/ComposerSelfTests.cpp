@@ -301,7 +301,6 @@ int runComposerSelfTests (AudioSession& session,
     verify ("Composer_ReadOnlyPolicyMatchesCommandSpecSafetyClass",
             AgentBridgeClient::isReadOnlyBridgeOp ("state.get")
                 && AgentBridgeClient::isReadOnlyBridgeOp ("command.list")
-                && AgentBridgeClient::isReadOnlyBridgeOp ("band.inspect")
                 && ! AgentBridgeClient::isReadOnlyBridgeOp ("session.commit")
                 && ! AgentBridgeClient::isReadOnlyBridgeOp ("track.create")
                 && ! AgentBridgeClient::isReadOnlyBridgeOp ("unknown.mutating"));

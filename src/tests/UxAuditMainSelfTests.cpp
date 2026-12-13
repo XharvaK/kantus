@@ -182,20 +182,6 @@ int runUxAuditMainSelfTests(AudioSession& session,
         wavFile.deleteFile();
     }
 
-    // 7. Drummer commands need a player region on the selected track.
-    {
-        auto& controller = session.getProjectController();
-        auto* plain = controller.addAudioTrack("UX Audit Plain");
-        if (plain != nullptr) {
-            view.selectTrackForTest(te::getAudioTracks(session.getEdit()).indexOf(plain));
-            report("UX audit main: Drummer commands are disabled on a track with no player region",
-                   !registry.isEnabled("kantus.player.regenerate")
-                       && !registry.isEnabled("kantus.player.convertToMidi")
-                       && !registry.isEnabled("kantus.player.editDrummer"));
-            controller.deleteTrack(*plain);
-        }
-    }
-
     return failures;
 }
 

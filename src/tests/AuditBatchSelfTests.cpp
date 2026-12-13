@@ -13,7 +13,6 @@
 #include "engine/MarkerController.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/PatternRegion.h"
-#include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "engine/ScoreLinter.h"
 #include "engine/SessionSafety.h"
@@ -771,65 +770,6 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
               written > 0 && undoPat == beforePat && redoPat == afterPat);
     }
 
-    // 4. E3-01, E3-03, E3-04: Player batched write + undo/redo, insertRegionsPerMarker once, pinTake no-regen.
-    {
-        AudioSession p2(false);
-        auto& e = p2.getEdit();
-        auto& um = e.getUndoManager();
-        auto& ctrl = p2.getProjectController();
-        MarkerController::add(e, "Verse", 0.0, 16.0);
-        MarkerController::add(e, "Chorus", 16.0, 16.0);
-        MarkerController::add(e, "Bridge", 32.0, 16.0);
-        auto* drums = ctrl.addMidiTrack("P2 Drums");
-        juce::Array<te::MidiClip*> markerClips;
-        PlayerController::resetRegenerationCountsForTests();
-        const int inserted = PlayerController::insertRegionsPerMarker(e, *drums, "drummer", juce::var(new juce::DynamicObject()), &markerClips, nullptr);
-        const int totalAfterMarkerInsert = PlayerController::totalRegenerationCountForTests();
-        bool perMarkerOk = (inserted == 3 && markerClips.size() == 3 && totalAfterMarkerInsert == 3);
-
-        auto* c0 = markerClips.isEmpty() ? nullptr : markerClips[0];
-        if (c0 != nullptr) {
-            const auto node = c0->state.getChildWithName("PLAYER");
-            const bool batchedFlag = node.getProperty("lastWriteMode").toString() == "batched";
-
-            // E3-04: pinTake does NOT trigger any regeneration.
-            PlayerController::newTake(*c0, nullptr);
-            const auto takesInfo = PlayerController::listTakes(*c0);
-            const int activeSeed = static_cast<int>(property(takesInfo, "active"));
-            const int countBeforePin = PlayerController::regenerationCountForTests(*c0);
-            const auto sigBeforePin = clipSig(*c0);
-            const bool pinned = PlayerController::pinTake(*c0, activeSeed, nullptr, true);
-            const int countAfterPin = PlayerController::regenerationCountForTests(*c0);
-            const auto sigAfterPin = clipSig(*c0);
-
-            // E3-01: regenerate undo/redo round-trip, and control keys keep lastInputsHash consistent
-            // with scheduled tempo-range regeneration (0 extra regens).
-            const auto beforeRegen = clipSig(*c0);
-            um.clearUndoHistory();
-            auto pObj = makeObject();
-            setProp(pObj, "complexity", 0.9);
-            setProp(pObj, "changePatch", false);
-            PlayerController::setParams(*c0, pObj, nullptr, "Tweak Drums", true);
-            const auto afterRegen = clipSig(*c0);
-            const int countAfterSetParams = PlayerController::regenerationCountForTests(*c0);
-            PlayerController::regenerateRange(e, 0.0, 4.0);
-            PlayerController::flushPendingRegeneration(e);
-            const int countAfterRangeFlush = PlayerController::regenerationCountForTests(*c0);
-            um.undo();
-            const auto undoRegen = clipSig(*c0);
-            um.redo();
-            const auto redoRegen = clipSig(*c0);
-
-            check("P2 E3-01/E3-03/E3-04 batched regen undo/redo, 1-pass marker insert & pinTake no-regen",
-                  perMarkerOk && batchedFlag && pinned
-                      && countBeforePin == countAfterPin && sigBeforePin == sigAfterPin
-                      && countAfterRangeFlush == countAfterSetParams
-                      && undoRegen == beforeRegen && redoRegen == afterRegen);
-        } else {
-            check("P2 E3-01/E3-03/E3-04 batched regen undo/redo, 1-pass marker insert & pinTake no-regen", false);
-        }
-    }
-
     // 5. E4-04: joinMidiClips & syncAliasGroup undo/redo preserving muted notes & CCs.
     {
         AudioSession p2(false);
@@ -860,7 +800,7 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
                   && redoneJoined != nullptr && clipSig(*redoneJoined) == joinedSig);
     }
 
-    // 6. A-34 (ScoreLinter ascending bar sort + PlayerExtraCommands tight chord RH leap) & E2-04 (CommentStore moved anchor).
+    // 6. A-34 (ScoreLinter ascending bar sort) & E2-04 (CommentStore moved anchor).
     {
         AudioSession p2(false);
         auto& e = p2.getEdit();
@@ -913,7 +853,7 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
 
     // Wave P3 regression tests
     {
-        // X2-07 & X2-12: saving during LLM preserves LLM state, and autosave flushes pending regen
+        // X2-07: saving during Low Latency Monitoring preserves its state without toggling bypass.
         {
             AudioSession s(false);
             auto& ctrl = s.getProjectController();
@@ -932,40 +872,6 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
             ctrl.setRuntimeBypassHooks({}, {});
             check("P3 X2-07 saveProjectBundle preserves Low Latency Monitoring without toggling bypass",
                   saved && stillLlm && suspendCalls == 0 && resumeCalls == 0);
-        }
-
-        // X2-12: autosave flushes pending PlayerController regeneration before snapshotting
-        {
-            AudioSession s(false);
-            auto& e = s.getEdit();
-            auto& ctrl = s.getProjectController();
-            auto* tr = ctrl.addMidiTrack("P3 Pending Regen");
-            if (tr != nullptr) {
-                PlayerController::InsertOptions ins;
-                ins.type = "keys";
-                ins.startBeat = 0.0;
-                ins.bars = 4;
-                ins.deferRegenerate = true;
-                PlayerController::insertRegion(*tr, ins, nullptr);
-                PlayerController::regenerateRange(e, 0.0, 16.0);
-            }
-            SessionSafety safety(ctrl, e);
-            const auto bundle = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                    .getChildFile("p3_x2_12_" + juce::String(juce::Time::currentTimeMillis()) + ".kantus");
-            bundle.deleteRecursively();
-            safety.setProjectFile(bundle);
-            safety.markEdited();
-            safety.noteStateChanged();
-            const bool queued = safety.runAutosave(juce::Time::currentTimeMillis() + 600000);
-            bool hasGeneratedNotes = false;
-            if (tr != nullptr)
-                for (auto* c : tr->getClips())
-                    if (auto* mc = dynamic_cast<te::MidiClip*>(c))
-                        if (mc->getSequence().getNumNotes() > 0)
-                            hasGeneratedNotes = true;
-            safety.deleteAutosave();
-            bundle.deleteRecursively();
-            check("P3 X2-12 autosave flushes pending PlayerController regeneration", queued && hasGeneratedNotes);
         }
 
         // X2-13: PianoRollComponent coalesces multiple ValueTree sequence updates into one async update

@@ -2,7 +2,6 @@
 
 #include "engine/CommandService.h"
 #include "engine/McpToolCatalog.h"
-#include "engine/PlayerController.h"
 
 #include <algorithm>
 #include <vector>
@@ -119,38 +118,11 @@ juce::StringArray knownCommandIds()
     return ids;
 }
 
-/** Recipe keys any Session Player type accepts, plus the fields player.jam reads from its request. */
+/** Recipe keys the catalog documents for player writes. None remain. */
 juce::StringArray knownParamKeys()
 {
-    juce::StringArray keys;
-
-    for (const auto& type : PlayerController::playerTypes()) {
-        const auto described = PlayerController::describeParams(type);
-        auto* object = described.getDynamicObject();
-        auto* list = object != nullptr ? object->getProperty("params").getArray() : nullptr;
-        if (list == nullptr)
-            continue;
-
-        for (const auto& entry : *list)
-            if (auto* entryObject = entry.getDynamicObject())
-                keys.addIfNotAlreadyThere(entryObject->getProperty("name").toString());
-    }
-
-    for (const auto& spec : CommandService::specs()) {
-        if (spec.id != "player.jam")
-            continue;
-
-        if (auto* schema = spec.argumentSchema.getDynamicObject())
-            if (auto* properties = schema->getProperty("properties").getDynamicObject())
-                for (const auto& p : properties->getProperties())
-                    keys.addIfNotAlreadyThere(p.name.toString());
-    }
-
-    // SessionPlayerJam reads startBeat, which the player.jam schema does not list.
-    keys.addIfNotAlreadyThere("startBeat");
-    return keys;
+    return {};
 }
-
 /** Text of a list item without its marker. Returns the input when it is not a list item. */
 juce::String stripListMarker(const juce::String& trimmed)
 {

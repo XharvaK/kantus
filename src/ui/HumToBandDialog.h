@@ -120,20 +120,14 @@ private:
     juce::ToggleButton pitchBendsToggle { "Pitch Bends" };
 
     juce::Label bandHeaderLabel;
-    juce::Label genreLabel;
-    juce::ComboBox genreBox;
-    juce::ToggleButton drummerToggle { "Drummer" };
     juce::ToggleButton bassToggle { "Bass" };
+    juce::ToggleButton drumsToggle { "Drums" };
     juce::ToggleButton keysToggle { "Keys" };
-    juce::ToggleButton guitarToggle { "Guitar" };
-    juce::ToggleButton percussionToggle { "Perc" };
-    juce::ToggleButton stringsToggle { "Strings" };
-    juce::ToggleButton hornsToggle { "Horns" };
 
     juce::Label statusLabel;
     juce::TextButton cancelButton { "Cancel" };
     juce::TextButton applyMidiButton { "Apply MIDI Only" };
-    juce::TextButton buildBandButton { "Build Backing Band" };
+    juce::TextButton buildBandButton { "Create" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HumToBandDialog)
 };

@@ -1,9 +1,8 @@
 #include "tests/MidiExportSelfTests.h"
 
 #include "engine/AudioSession.h"
-#include "engine/BandContextBuilder.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
-#include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 
@@ -22,22 +21,63 @@ namespace te = tracktion;
 constexpr int kTicksPerQuarter = 960;
 constexpr double kLengthToleranceSeconds = 0.05;
 
-juce::var seededParams (int seed)
-{
-    auto params = juce::var (new juce::DynamicObject());
-    params.getDynamicObject()->setProperty ("seed", seed);
-    return params;
-}
-
 void resetProject (AudioSession& session)
 {
     session.getProjectController().resetToEmptyProject (session.getPluginHostManager());
-    BandContextBuilder::setBandSeed (session.getEdit(), 5150u);
 }
 
 te::AudioTrack* addTrack (AudioSession& session, const juce::String& name)
 {
     return session.getProjectController().addMidiTrack (name);
+}
+
+/** A drum machine kit conductor named `name`: its clips export as drums. */
+te::AudioTrack* addDrumConductor (te::Edit& edit, const juce::String& name)
+{
+    const std::vector<KitPad> pads {
+        { 36, "Kick", 0, DrumPiece::kick },
+        { 38, "Snare", 0, DrumPiece::snare },
+        { 42, "Hat", 0, DrumPiece::hatClosed }
+    };
+
+    auto* kit = DrumMachineKitController::createKit (edit, name + " Kit", pads);
+    auto* conductor = kit != nullptr ? DrumMachineKitController::findConductor (*kit) : nullptr;
+
+    if (conductor != nullptr)
+        conductor->setName (name);
+
+    return conductor;
+}
+
+struct PlainNote {
+    int pitch = 60;
+    double start = 0.0;
+    double length = 0.5;
+    int velocity = 100;
+};
+
+te::MidiClip* addNoteClip (te::AudioTrack& track, const juce::String& name,
+                           double startBeat, double lengthBeats,
+                           const std::vector<PlainNote>& notes)
+{
+    auto& edit = track.edit;
+    auto clipPtr = track.insertMIDIClip (
+        name,
+        { edit.tempoSequence.toTime (te::BeatPosition::fromBeats (startBeat)),
+          edit.tempoSequence.toTime (te::BeatPosition::fromBeats (startBeat + lengthBeats)) },
+        nullptr);
+    auto* clip = clipPtr.get();
+
+    if (clip == nullptr)
+        return nullptr;
+
+    for (const auto& note : notes)
+        clip->getSequence().addNote (note.pitch,
+                                     te::BeatPosition::fromBeats (note.start),
+                                     te::BeatDuration::fromBeats (note.length),
+                                     note.velocity, 0, nullptr);
+
+    return clip;
 }
 
 /** Exports the edit with ExportController and reads the file back with juce::MidiFile. */
@@ -105,25 +145,29 @@ void testSixEightConductorAndTracks (AudioSession& session, const CheckFn& check
     session.setTimeSignature (6, 8);
     auto& edit = session.getEdit();
 
-    juce::String error;
+    auto* drumTrack = addDrumConductor (edit, "MIDI Export Drums");
+    std::vector<PlainNote> drumPattern;
 
-    PlayerController::InsertOptions drums;
-    drums.type = "drummer";
-    drums.startBeat = 0.0;
-    drums.bars = 8;
-    drums.params = seededParams (4242);
-    auto* drumTrack = addTrack (session, "MIDI Export Drums");
-    auto* drumClip = drumTrack != nullptr ? PlayerController::insertRegion (*drumTrack, drums, &error) : nullptr;
-    check ("MIDI export 6/8: the drummer region is created (" + error + ")", drumClip != nullptr);
+    // Eight 6/8 bars are 48 engine beats (24 quarter beats).
+    for (int beat = 0; beat < 48; ++beat)
+        drumPattern.push_back ({ beat % 6 == 0 ? 36 : (beat % 6 == 3 ? 38 : 42),
+                                 static_cast<double> (beat), 0.25, beat % 6 == 0 ? 110 : 90 });
 
-    PlayerController::InsertOptions bass;
-    bass.type = "bass";
-    bass.startBeat = 0.0;
-    bass.bars = 8;
-    bass.params = seededParams (4243);
+    auto* drumClip = drumTrack != nullptr ? addNoteClip (*drumTrack, "Drums", 0.0, 48.0, drumPattern)
+                                          : nullptr;
+    check ("MIDI export 6/8: the drum clip is created", drumClip != nullptr);
+
     auto* bassTrack = addTrack (session, "MIDI Export Bass");
-    auto* bassClip = bassTrack != nullptr ? PlayerController::insertRegion (*bassTrack, bass, &error) : nullptr;
-    check ("MIDI export 6/8: the bass region is created (" + error + ")", bassClip != nullptr);
+    std::vector<PlainNote> bassPattern;
+
+    for (int bar = 0; bar < 8; ++bar) {
+        bassPattern.push_back ({ 36, 6.0 * bar, 1.0, 100 });
+        bassPattern.push_back ({ 43, 6.0 * bar + 3.0, 1.0, 90 });
+    }
+
+    auto* bassClip = bassTrack != nullptr ? addNoteClip (*bassTrack, "Bass", 0.0, 48.0, bassPattern)
+                                          : nullptr;
+    check ("MIDI export 6/8: the bass clip is created", bassClip != nullptr);
 
     if (drumClip == nullptr || bassClip == nullptr)
         return;
@@ -238,24 +282,24 @@ void testMeterChangeInTheFile (AudioSession& session, const CheckFn& check)
     if (! change.ok)
         return;
 
-    PlayerController::InsertOptions drums;
-    drums.type = "drummer";
-    drums.startBeat = 0.0;
-    drums.bars = 2;
-    drums.params = seededParams (4244);
-    juce::String error;
-    auto* track = addTrack (session, "MIDI Export Meter Drums");
-    check ("MIDI export meter change: the drummer region in 4/4 is created (" + error + ")",
-           track != nullptr && PlayerController::insertRegion (*track, drums, &error) != nullptr);
+    auto* drumTrack = addDrumConductor (edit, "MIDI Export Meter Drums");
+    std::vector<PlainNote> drumPattern;
 
-    // A region after the change keeps the edit running past bar 3, so the second meter sits inside the file.
-    PlayerController::InsertOptions bass;
-    bass.type = "bass";
-    bass.startBeat = 8.0;
-    bass.bars = 2;
-    bass.params = seededParams (4245);
-    check ("MIDI export meter change: the bass region in 7/8 after bar 3 is created (" + error + ")",
-           track != nullptr && PlayerController::insertRegion (*track, bass, &error) != nullptr);
+    for (int beat = 0; beat < 8; ++beat)
+        drumPattern.push_back ({ beat % 4 == 0 ? 36 : (beat % 4 == 2 ? 38 : 42),
+                                 static_cast<double> (beat), 0.25, 100 });
+
+    check ("MIDI export meter change: the drum clip in 4/4 is created",
+           drumTrack != nullptr && addNoteClip (*drumTrack, "Drums", 0.0, 8.0, drumPattern) != nullptr);
+
+    // A clip after the change keeps the edit running past bar 3, so the second meter sits inside the file.
+    auto* bassTrack = addTrack (session, "MIDI Export Meter Bass");
+    const std::vector<PlainNote> bassNotes {
+        { 36, 0.0, 1.0, 100 }, { 43, 1.5, 1.0, 90 },
+        { 36, 3.5, 1.0, 100 }, { 43, 5.0, 1.0, 90 }
+    };
+    check ("MIDI export meter change: the bass clip in 7/8 after bar 3 is created",
+           bassTrack != nullptr && addNoteClip (*bassTrack, "Bass", 8.0, 7.0, bassNotes) != nullptr);
 
     juce::MidiFile midi;
     juce::String exportError;

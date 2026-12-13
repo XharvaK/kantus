@@ -14,8 +14,8 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AutomationController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/LegacyPlayerRegions.h"
 #include "engine/MidiSequenceBatch.h"
-#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
@@ -2292,7 +2292,6 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
     if (edit == nullptr || target == juce::File{})
         return false;
 
-    PlayerController::flushPendingRegeneration(*edit);
     if (pendingAutosaveWaiter)
         pendingAutosaveWaiter();
 
@@ -2466,10 +2465,6 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
 {
     if (edit == nullptr || bundleDir == juce::File{})
         return false;
-
-    // W0-4: a regeneration still waiting for its debounce is written first, so the saved notes
-    // match the saved tempo and markers.
-    PlayerController::flushPendingRegeneration(*edit);
 
     // A manual save never races a queued background autosave copy.
     if (pendingAutosaveWaiter)
@@ -2673,9 +2668,6 @@ bool ProjectController::writeEditFile(const juce::File& editFile, bool markSaved
     if (edit == nullptr || editFile == juce::File{} || editFile.isDirectory())
         return false;
 
-    // W0-4: the same flush as a bundle save, so a plain edit file holds the regenerated notes too.
-    PlayerController::flushPendingRegeneration(*edit);
-
     // A manual save never races a queued background autosave copy.
     if (pendingAutosaveWaiter)
         pendingAutosaveWaiter();
@@ -2747,23 +2739,14 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     const int storedVersion = static_cast<int>(loaded->state.getProperty(kFormatVersionProp, 0));
     migrateProject(*loaded, storedVersion);
 
-    // W0-3: a region whose notes were edited outside the guard becomes plain MIDI before any
-    // upgrade, so the upgrade cannot regenerate the edits away. The notice says what happened.
-    juce::StringArray convertedIds;
-    const int convertedEdits = PlayerController::convertHandEditedRegions(*loaded, &convertedIds);
+    // Old Session Player regions open as plain MIDI: their notes are kept and the player
+    // state is removed. This runs on load, so it takes no undo step.
+    const int convertedPlayers = LegacyPlayerRegions::convertToPlainMidi(*loaded);
+    if (convertedPlayers != 0)
+        juce::Logger::writeToLog("Converted " + juce::String(convertedPlayers)
+                                 + " old player region(s) to plain MIDI");
 
-    // Session Players written by an older generator are regenerated once, in one undo step,
-    // so an old project opens with current behaviour. Regions converted to MIDI have no
-    // PLAYER node and are not touched.
     loadedFormatState = loaded->state;
-    loadedPlayerUpgrades = PlayerController::upgradeAll(*loaded);
-    loadedPlayerConversionNotice = convertedEdits == 0
-        ? juce::String()
-        : (convertedEdits == 1
-               ? juce::String("Converted 1 hand edited Komites region to MIDI. Its notes are kept.")
-               : "Converted " + juce::String(convertedEdits)
-                     + " hand edited Komites regions to MIDI. Their notes are kept.");
-
     loadedFormatVersion = storedVersion;
     loadedFormatWarning = storedVersion > kProjectFormatVersion
                               ? juce::String("This project was saved by a newer Kantus (format ")
@@ -2780,22 +2763,6 @@ int ProjectController::getLoadedFormatVersion() const
         return kProjectFormatVersion;
 
     return loadedFormatVersion;
-}
-
-int ProjectController::getLoadedPlayerUpgrades() const
-{
-    if (edit == nullptr || !(edit->state == loadedFormatState))
-        return 0;
-
-    return loadedPlayerUpgrades;
-}
-
-juce::String ProjectController::getLoadedPlayerConversionNotice() const
-{
-    if (edit == nullptr || !(edit->state == loadedFormatState))
-        return {};
-
-    return loadedPlayerConversionNotice;
 }
 
 juce::String ProjectController::getLoadedFormatWarning() const
@@ -3273,27 +3240,6 @@ double clipBeatEnd(const te::Edit& edit, const te::Clip& clip)
     return edit.tempoSequence.toBeats(clip.getPosition().getEnd()).inBeats();
 }
 
-void syncAfterMutatedClip(te::Edit& edit, te::Clip* clip, te::Track* prevTrack,
-                          double prevStartBeat, double prevEndBeat)
-{
-    if (clip != nullptr) {
-        if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
-            if (PlayerController::isPlayerRegion(*midi))
-                PlayerController::syncAfterClipGeometryChange(*midi, false);
-
-        if (auto* track = clip->getTrack()) {
-            const double curStart = clipBeatStart(edit, *clip);
-            const double curEnd = clipBeatEnd(edit, *clip);
-            const double s = prevTrack == track ? std::min(prevStartBeat, curStart) : curStart;
-            const double e = prevTrack == track ? std::max(prevEndBeat, curEnd) : curEnd;
-            PlayerController::regenerateFollowers(edit, *track, s, e);
-        }
-    }
-
-    if (prevTrack != nullptr && (clip == nullptr || clip->getTrack() != prevTrack))
-        PlayerController::regenerateFollowers(edit, *prevTrack, prevStartBeat, prevEndBeat);
-}
-
 } // namespace
 
 void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips)
@@ -3334,17 +3280,8 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
         if (entry.clip == nullptr)
             continue;
         // Region automation is clip-local and Tracktion copies it on split.
-        if (auto* track = entry.clip->getClipTrack()) {
-            auto* rightHalf = track->splitClip(*entry.clip, playhead);
-            if (auto* leftMidi = dynamic_cast<te::MidiClip*>(entry.clip.get()))
-                if (PlayerController::isPlayerRegion(*leftMidi))
-                    PlayerController::syncAfterClipGeometryChange(*leftMidi, false);
-            if (auto* rightMidi = dynamic_cast<te::MidiClip*>(rightHalf))
-                if (PlayerController::isPlayerRegion(*rightMidi))
-                    PlayerController::syncAfterClipGeometryChange(*rightMidi, false);
-            if (entry.track != nullptr)
-                PlayerController::regenerateFollowers(*edit, *entry.track, entry.startBeat, entry.endBeat);
-        }
+        if (auto* track = entry.clip->getClipTrack())
+            track->splitClip(*entry.clip, playhead);
     }
 }
 
@@ -3391,8 +3328,6 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
     // te::duplicateClip copies the clip's automation curves with it, so region
     // automation needs no extra work here.
     dup->setStart(originalEnd, false, true);
-    syncAfterMutatedClip(*edit, dup.get(), dup->getTrack(),
-                         clipBeatStart(*edit, *dup), clipBeatEnd(*edit, *dup));
     return dup.get();
 }
 
@@ -3528,21 +3463,10 @@ bool ProjectController::cutClips(const juce::Array<te::Clip*>& clips)
     if (edit == nullptr || !copyClips(clips))
         return false;
 
-    struct RemovedSpan {
-        te::Track* track = nullptr;
-        double startBeat = 0.0;
-        double endBeat = 0.0;
-    };
-    std::vector<RemovedSpan> spans;
-    spans.reserve(static_cast<std::size_t>(clips.size()));
-
     juce::Array<te::Clip::Ptr> toRemove;
-    for (auto* clip : clips) {
-        if (clip != nullptr && &clip->edit == edit) {
-            spans.push_back({ clip->getTrack(), clipBeatStart(*edit, *clip), clipBeatEnd(*edit, *clip) });
+    for (auto* clip : clips)
+        if (clip != nullptr && &clip->edit == edit)
             toRemove.add(te::Clip::Ptr(clip));
-        }
-    }
 
     if (toRemove.isEmpty())
         return false;
@@ -3551,10 +3475,6 @@ bool ProjectController::cutClips(const juce::Array<te::Clip*>& clips)
     for (auto& clipPtr : toRemove) {
         if (clipPtr != nullptr)
             clipPtr->removeFromParent();
-    }
-    for (const auto& sp : spans) {
-        if (sp.track != nullptr)
-            PlayerController::regenerateFollowers(*edit, *sp.track, sp.startBeat, sp.endBeat);
     }
 
     return true;
@@ -3638,8 +3558,6 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
         if (auto* pasted = te::insertClipCopy(*destTrack, copy)) {
             pasted->setStart(pasteTime, false, true);
             pastedIds.push_back(pasted->itemID);
-            syncAfterMutatedClip(*edit, pasted, pasted->getTrack(),
-                                 clipBeatStart(*edit, *pasted), clipBeatEnd(*edit, *pasted));
         }
     }
 
@@ -3693,8 +3611,6 @@ std::vector<te::EditItemID> ProjectController::repeatClips(const juce::Array<te:
         if (auto* created = te::insertClipCopy(*src.track, copy)) {
             created->setStart(newStartTime, false, true);
             createdIds.push_back(created->itemID);
-            syncAfterMutatedClip(*edit, created, created->getTrack(),
-                                 clipBeatStart(*edit, *created), clipBeatEnd(*edit, *created));
         }
     }
 
@@ -3731,7 +3647,6 @@ void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
 
         if (!anyUnlooped) {
             clipPtr->disableLooping();
-            syncAfterMutatedClip(*edit, clipPtr.get(), ownerTrack, oldS, oldE);
             continue;
         }
 
@@ -3758,7 +3673,6 @@ void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
                 }
             }
         }
-        syncAfterMutatedClip(*edit, clipPtr.get(), ownerTrack, oldS, oldE);
     }
 }
 
@@ -3782,13 +3696,8 @@ void ProjectController::toggleClipMute(const juce::Array<te::Clip*>& clips)
 
     undo::beginTransaction(*edit, "Mute/Unmute Clips");
     for (auto& clipPtr : targets) {
-        if (clipPtr != nullptr) {
+        if (clipPtr != nullptr)
             clipPtr->setMuted(anyUnmuted);
-            if (auto* ownerTrack = clipPtr->getTrack())
-                PlayerController::regenerateFollowers(*edit, *ownerTrack,
-                                                      clipBeatStart(*edit, *clipPtr),
-                                                      clipBeatEnd(*edit, *clipPtr));
-        }
     }
 }
 
@@ -3952,10 +3861,6 @@ te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& cli
             oldClip->removeFromParent();
     }
 
-    PlayerController::regenerateFollowers(*edit, *ownerTrack,
-                                          clipBeatStart(*edit, *merged),
-                                          clipBeatEnd(*edit, *merged));
-
     return merged.get();
 }
 
@@ -3983,7 +3888,6 @@ void ProjectController::nudgeClips(const juce::Array<te::Clip*>& clips, double b
         const double nextBeat = std::max(0.0, oldS + beatDelta);
         const auto nextTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(nextBeat));
         clipPtr->setStart(nextTime, false, true);
-        syncAfterMutatedClip(*edit, clipPtr.get(), ownerTrack, oldS, oldE);
     }
 }
 
@@ -5700,33 +5604,18 @@ bool ProjectController::deleteClipByPolicy(te::Clip& clip)
     const auto removedEnd = clip.getPosition().getEnd();
     const auto removedLength = removedEnd - clip.getPosition().getStart();
 
-    auto* ownerTrack = clip.getTrack();
-    const double oldS = clipBeatStart(*edit, clip);
-    const double oldE = clipBeatEnd(*edit, clip);
-
     undo::beginTransaction(*edit, "Delete Clip");
     clip.removeFromParent();
 
-    double maxNotifiedEnd = oldE;
     if (policy == DragModePolicy::shuffleLeft) {
         for (auto* other : track->getClips()) {
             if (other == nullptr)
                 continue;
 
-            if (other->getPosition().getStart() >= removedEnd) {
-                maxNotifiedEnd = std::max(maxNotifiedEnd, clipBeatEnd(*edit, *other));
+            if (other->getPosition().getStart() >= removedEnd)
                 other->setStart(other->getPosition().getStart() - removedLength, false, true);
-            }
-        }
-        for (auto* other : track->getClips()) {
-            if (auto* midi = dynamic_cast<te::MidiClip*>(other))
-                if (PlayerController::isPlayerRegion(*midi))
-                    PlayerController::syncAfterClipGeometryChange(*midi, false);
         }
     }
-
-    if (ownerTrack != nullptr)
-        PlayerController::regenerateFollowers(*edit, *ownerTrack, oldS, maxNotifiedEnd);
 
     return true;
 }

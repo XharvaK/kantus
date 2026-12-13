@@ -3,7 +3,6 @@
 #include "engine/MessageStallWatch.h"
 #include "engine/PerfUiCounters.h"
 #include "engine/AutomationController.h"
-#include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "ui/NoteNames.h"
 
@@ -542,9 +541,7 @@ te::MidiClip* PianoRollComponent::getTargetClip() const noexcept
 
 bool PianoRollComponent::isReadOnly() const
 {
-    // W0-3: the notes of a Session Player region are generated. The same rule the midi commands use.
-    const auto* clip = targetClip.get();
-    return clip != nullptr && !PlayerController::isNoteEditable(*clip);
+    return false;
 }
 
 void PianoRollComponent::setPopOutCallback(std::function<void()> cb)

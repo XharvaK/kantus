@@ -20,16 +20,10 @@ namespace te = tracktion;
 
 constexpr int kDefaultMidiNoteC3 = 60;
 
-/** Options shaped as the app fills them, with the "section" role and one style. */
+/** Options shaped as the app fills them. */
 NewTracksOptions makePopulatedOptions()
 {
     NewTracksOptions options;
-
-    options.playerRoleNames = { "Drummer", "Bass", "Keys", "Section" };
-    options.playerRoleIds = { "drummer", "bass", "keys", "section" };
-
-    options.genreNames = { "Rock \xc2\xb7 Driving", "Pop \xc2\xb7 Warm" };
-    options.genreIds = { "rock.driving", "pop.warm" };
 
     options.patchNames = { "None", "Studio Grand" };
     options.patchIds = { "", "studio.grand" };
@@ -121,8 +115,7 @@ void runPhase2UiSelfTests(AudioSession& session,
 
         bool built = dialog.getWidth() == 640 && dialog.getHeight() == 420;
 
-        for (const auto kind : { NewTracksRequest::Kind::sessionPlayer,
-                                 NewTracksRequest::Kind::instrument,
+        for (const auto kind : { NewTracksRequest::Kind::instrument,
                                  NewTracksRequest::Kind::audio,
                                  NewTracksRequest::Kind::bus }) {
             dialog.selectKindForTest(kind);
@@ -139,9 +132,6 @@ void runPhase2UiSelfTests(AudioSession& session,
         NewTracksOptions emptyOptions;
         NewTracksDialog emptyDialog(emptyOptions, laf, nullptr);
 
-        emptyDialog.selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
-        const bool emptySessionPlayerOff = ! emptyDialog.isCreateEnabledForTest();
-
         emptyDialog.selectKindForTest(NewTracksRequest::Kind::instrument);
         const bool emptyInstrumentOn = emptyDialog.isCreateEnabledForTest();
 
@@ -151,42 +141,8 @@ void runPhase2UiSelfTests(AudioSession& session,
         emptyDialog.selectKindForTest(NewTracksRequest::Kind::bus);
         const bool emptyBusOn = emptyDialog.isCreateEnabledForTest();
 
-        NewTracksDialog filledDialog(makePopulatedOptions(), laf, nullptr);
-        filledDialog.selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
-        const bool filledSessionPlayerOn = filledDialog.isCreateEnabledForTest();
-
         check("Phase2Ui_NewTracksCreateEnablement",
-              emptySessionPlayerOff && emptyInstrumentOn && emptyAudioOn && emptyBusOn
-                  && filledSessionPlayerOn);
-    }
-
-    // Session Player with the section role: eight bars, both toggles on, and Create hands the
-    // request back once.
-    {
-        int acceptCount = 0;
-        NewTracksRequest accepted;
-        NewTracksDialog dialog(makePopulatedOptions(), laf,
-                               [&acceptCount, &accepted](const NewTracksRequest& request) {
-                                   ++acceptCount;
-                                   accepted = request;
-                               });
-
-        dialog.selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
-        const bool roleSelected = dialog.selectPlayerRoleForTest("section");
-        const auto request = dialog.getRequestForTest();
-
-        dialog.acceptForTest();
-
-        check("Phase2Ui_NewTracksSessionPlayerDefaults",
-              roleSelected
-                  && request.kind == NewTracksRequest::Kind::sessionPlayer
-                  && request.playerRole == "section"
-                  && request.styleId == "rock.driving"
-                  && request.regionBars == 8
-                  && request.loopWithCycle
-                  && request.openSessionPlayerEditor
-                  && acceptCount == 1
-                  && accepted.playerRole == "section");
+              emptyInstrumentOn && emptyAudioOn && emptyBusOn);
     }
 
     // A pressed and released key makes exactly one note-on and one note-off for the same note.
@@ -320,28 +276,6 @@ void runPhase2UiSelfTests(AudioSession& session,
         tempFile.deleteFile();
     }
 
-    // All 8 Komites players + Full Band select cleanly inside 640x420 NewTracksDialog.
-    {
-        NewTracksOptions opts = makePopulatedOptions();
-        opts.playerRoleNames = { "Drummer", "Percussion", "Bass", "Keys", "Guitar", "Synth", "Strings", "Horns", "Full Band" };
-        opts.playerRoleIds = { "drummer", "percussion", "bass", "keys", "guitar", "synth", "strings", "horns", "section" };
-
-        NewTracksDialog dlg(opts, laf, nullptr);
-        dlg.selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
-        dlg.setSize(640, 420);
-        dlg.resized();
-
-        bool allRolesOk = dlg.getWidth() == 640 && dlg.getHeight() == 420;
-        for (const auto& roleId : opts.playerRoleIds) {
-            allRolesOk = allRolesOk && dlg.selectPlayerRoleForTest(roleId);
-            dlg.resized();
-            const auto req = dlg.getRequestForTest();
-            allRolesOk = allRolesOk && req.playerRole == roleId
-                         && req.styleId.isNotEmpty()
-                         && dlg.isCreateEnabledForTest();
-        }
-        check("Phase2Ui_NewTracksSupportsAll8KomitesPlayersAndSection", allRolesOk);
-    }
 }
 
 } // namespace kantus::tests

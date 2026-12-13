@@ -45,7 +45,6 @@ class BounceDialog;
 class CommandPaletteOverlay;
 class LoopbackServer;
 class RegionInspectorComponent;
-class SessionPlayerEditorView;
 class NoticeBanner;
 class DockSplitter;
 struct ExportSettings;
@@ -137,8 +136,6 @@ public:
     /** Opens the Komites Live settings page in its own window, like Audio & MIDI Settings. */
     void openKomitesSettings();
     void toggleTuner();
-    void openPlayerEditor();
-    void openPlayerEditorForClip(te::MidiClip* explicitClip);
     /** Hosts the Komites player's dock tab for this track (the Player tab). */
     void openKomitesPlayerEditor(te::AudioTrack& track);
     void openAudioEditor(te::WaveAudioClip* audioClip);
@@ -213,12 +210,6 @@ public:
     void revokeAgentForTest() { revokeAgentAndStop(); }
     /** Runs the drag enter path for these files and reports whether the drop hint would show. */
     bool isFileDropHintForTest(const juce::StringArray& files);
-    /** Test hook: installs a stand-in player editor window, and reports whether one exists. */
-    void setPlayerEditorWindowForTest(std::unique_ptr<juce::DialogWindow> window)
-    {
-        playerEditorWindow = std::move(window);
-    }
-    bool hasPlayerEditorWindowForTest() const { return playerEditorWindow != nullptr; }
     void cancelAndWaitForEditWorkForTest() { cancelAndWaitForEditWork(); }
     /** Test hook: installs a stand-in stem separation window, and reports whether one exists. */
     void setStemSeparationWindowForTest(std::unique_ptr<juce::DialogWindow> window)
@@ -304,7 +295,7 @@ public:
     }
     bool isMixerVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::mixer; }
     bool isPianoRollVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::editor; }
-    bool isDockedPlayerVisibleForTest() const noexcept { return showBottomPane && activeBottomTab == BottomTab::sessionPlayer && dockedPlayerView != nullptr; }
+    bool isDockedPlayerVisibleForTest() const noexcept { return showBottomPane && activeBottomTab == BottomTab::sessionPlayer && dockedKomitesPlayerView != nullptr; }
     bool isDockedAudioVisibleForTest() const noexcept { return showBottomPane && activeBottomTab == BottomTab::audioTrack && dockedAudioView != nullptr; }
     juce::Rectangle<int> getBottomPaneBoundsForTest() const noexcept { return bottomPaneBounds; }
     juce::Rectangle<int> getMixerDockBoundsForTest() const noexcept { return mixerView != nullptr ? mixerView->getBounds() : juce::Rectangle<int>(); }
@@ -595,7 +586,6 @@ private:
     juce::TextButton bottomPlayerTabBtn { "Komites" };
     juce::TextButton bottomAudioTabBtn { "Audio Track" };
     juce::Viewport dockedPlayerViewport;
-    std::unique_ptr<SessionPlayerEditorView> dockedPlayerView;
     std::unique_ptr<komites::KomitesPlayerEditorView> dockedKomitesPlayerView;
     std::unique_ptr<AudioTrackEditorView> dockedAudioView;
     juce::String lastKnobTrackId;
@@ -633,7 +623,6 @@ private:
     std::unique_ptr<juce::DialogWindow> aboutWindow;
     std::unique_ptr<juce::DialogWindow> customizeWindow;
     std::unique_ptr<juce::DialogWindow> essentialsWindow;
-    std::unique_ptr<juce::DialogWindow> playerEditorWindow;
     std::unique_ptr<juce::DialogWindow> audioEditorWindow;
     std::unique_ptr<juce::DialogWindow> chordEditorWindow;
     std::unique_ptr<juce::DialogWindow> stemSeparationWindow;

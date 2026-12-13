@@ -1,19 +1,17 @@
 # Kantus
 
-An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x64, built on [Tracktion Engine](https://github.com/Tracktion/tracktion_engine) and [JUCE 9](https://juce.com/) (Direct2D backend) with ASIO support, procedural session musicians (**Komites**), a multi-genre reference databank (**Exempla**), and an integrated AI studio assistant (**Auris**).
+An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x64, built on [Tracktion Engine](https://github.com/Tracktion/tracktion_engine) and [JUCE 9](https://juce.com/) (Direct2D backend) with ASIO support, live model-driven session players (**Komites Live**), and an integrated AI studio assistant (**Auris**).
 
 ## Architecture Overview
 
 - **DAW & Audio Engine (`src/engine/`):** C++20 engine built around Tracktion Engine, JUCE 9.0.5 Direct2D, and the Steinberg ASIO SDK. Supports ASIO and WASAPI audio hardware, VST3 plugin hosting, SFZ/SF2 sample playback, clip editing, chord/marker tracks, and offline rendering (`MIDI C3 = 60`).
-- **Komites (Procedural Session Players):** Offline, coordinate-keyed deterministic virtual players (`Drummer`, `Bass Player`, `Keyboard Player`, `Synth Player`) controlled via `DrummerGenerator`, `BassGenerator`, `KeysGenerator`, `SynthPlayerGenerator`, `BandContext`, `PlayerController`, and `SessionPlayerPatch`.
-  - Editing a region at bar 12 never mutates bar 4: every note, fill, and groove offset derives deterministically from clip coordinates, chord/meter context, and explicit seeds.
-  - Across core styles and the Exempla catalog, Komites currently wires **832 styles**: 227 Drums, 227 Bass, 227 Keys, and 151 Synth cards.
-- **Exempla (`resources/exempla/`):** Structured musicological reference databank spanning **26 genres**, **227 styles**, and **10 instrument families**.
-  - Wired into Komites today: Drums, Bass, Keys, Synth.
-  - Indexed in Exempla for upcoming waves: Guitar (179), Percussion (177), Lead (227), Voices (165), Horns (121), Strings (112).
-  - Includes empirical dataset registries in `resources/exempla/_datasets/`.
-- **Curated Soundbank (`resources/patches/`):** 88 curated `.kpatch` instrument strips paired automatically with Komites styles via `SessionPlayerPatch`, backed by 23 locally fetched open SFZ/SF2 sample libraries and free VST3 instruments (`Surge XT`, `OB-Xf`, `Dexed`, `Shortcircuit XT`).
-- **Auris Studio Assistant (`resources/capabilities/`):** Built-in command and MCP control surface (`CommandService`, `McpToolCatalog`) that inspects project state, steers Komites parameters, builds chord progressions, and arranges full multi-section songs (`player.insertPerMarker`).
+- **Komites Live (`src/engine/Komites*`, `engine/komites_live/`):** session players that play audio live. Each player is an audio track with a role (bass, drums or other) and a style (a preset or free text). A headless engine runs Magenta RealTime 3 on the GPU and answers what the player hears about 240 ms ahead of the beat, through shared-memory audio rings and a JSON control pipe (`docs/komites-live-protocol.md`).
+  - Players hear the rest of the song (or named tracks), and with the transport stopped they jam with live input.
+  - Every pass can become a take: arm and record for one take per pass or per cycle lap, or keep the last pass afterwards. A jam's last minutes can be kept as an input track and a take.
+  - Up to two players live at once, run together as one batched step.
+  - The engine and its model are installed separately; Kantus finds them through its Komites Live settings page.
+- **Curated Soundbank (`resources/patches/`):** 88 curated `.kpatch` instrument strips, backed by 23 locally fetched open SFZ/SF2 sample libraries and free VST3 instruments (`Surge XT`, `OB-Xf`, `Dexed`, `Shortcircuit XT`).
+- **Auris Studio Assistant (`resources/capabilities/`):** Built-in command and MCP control surface (`CommandService`, `McpToolCatalog`) that inspects project state, creates and steers Komites players (`live.*`), builds chord progressions, and arranges songs.
 - **UI & Design System (`src/ui/`):** JUCE Direct2D interface driven by tokens synced from `Norma` (`src/ui/tokens/norma_core.hpp`, `src/ui/tokens/kantus.hpp`).
 
 ## Repository Layout
@@ -21,11 +19,10 @@ An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x6
 ```text
 Kantus/
 |- src/
-|  |- engine/                 # DAW session, Komites generators, Exempla loader, patch/DSP layer
-|  |- ui/                     # JUCE 9 Direct2D views, Komites editor, Inspector, Norma tokens
-|  |- tests/                  # Automated self-test suites (--self-test-players, etc.)
+|  |- engine/                 # DAW session, Komites Live host, patch/DSP layer
+|  |- ui/                     # JUCE 9 Direct2D views, Komites player tab, Inspector, Norma tokens
+|  |- tests/                  # Automated self-test suites (--self-test --self-test-suite=<names>)
 |- resources/
-|  |- exempla/                # 26-genre musicological databank (playbook.json, figures.md, sources.md)
 |  |- patches/                # 88 curated .kpatch mixer + instrument strips
 |  |- capabilities/           # Auris assistant skills, personas, and command workflows
 |- scripts/                   # Dependency fetchers, token sync, content fetchers, build & QA scripts
@@ -70,20 +67,20 @@ After building, run hardware, UI, and self-test checks from the repository root:
 # Scan installed VST3 plugins
 .\build\Kantus_artefacts\RelWithDebInfo\Kantus.exe --scan-vst3
 
-# Run the Komites, Exempla, Odd-Meter, and Capability self-test suite
-.\build\Kantus_artefacts\RelWithDebInfo\Kantus.exe --self-test-players
+# Run the Komites Live self-test suites
+.\build\KantusTests_artefacts\RelWithDebInfo\KantusTests.exe --self-test --self-test-suite=live-protocol,live-timing,live-service,live-capture,live-jam,live-ui
+
+# Play a backing through the real engine for a minute and report frame times (needs the GPU)
+.\build\KantusTests_artefacts\RelWithDebInfo\KantusTests.exe --live-gpu-check --input backing.wav --preset bass_slap --seconds 60
 
 # Render a deterministic headless UI screenshot for visual inspection
 .\build\Kantus_artefacts\RelWithDebInfo\Kantus.exe --screenshot build\verify.png
-
-# Render the multi-genre audio showcase WAV pack (requires fetched SFZ content)
-.\build\Kantus_artefacts\RelWithDebInfo\Kantus.exe --render-listening-pack
 ```
 
 ## Roadmap Focus
 
-- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, Komites (`Drummer`, `Bass`, `Keys`, `Synth`), Exempla 832-style integration, multi-section Auris song workflows, and open SFZ/SF2 + VST3 soundbank wiring.
-- **Up Next:** Exempla v2 empirical groove/articulation upgrades, additional Komites players (Guitar, Percussion, Strings, Horns), and **Audio-to-MIDI / Hum-to-MIDI** (recording or humming a melody or rhythm and generating a locked full-band arrangement).
+- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, open SFZ/SF2 + VST3 soundbank, audio to MIDI, and Komites Live: live players with takes, Jam, and two players at once.
+- **Up Next:** Komites Live section styles and Auris steering, converting a player's takes to MIDI, and hum-to-band with live players.
 
 ## Licensing
 

@@ -560,28 +560,6 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add a MIDI track with the built-in Quick Sampler."));
     add(makeCommand("kantus.track.newAuxBus", "New Aux Channel Strip", "Track",
                     "Add an aux channel strip that receives a new bus."));
-    add(makeCommand("kantus.player.insertDrummer", "Insert Drummer Region", "Track",
-                    "Insert a four bar Drummer region at the playhead."));
-    add(makeCommand("kantus.player.insertBass", "Insert Bass Player Region", "Track",
-                    "Insert a four bar Bass Player region at the playhead."));
-    add(makeCommand("kantus.player.insertKeys", "Insert Keyboard Player Region", "Track",
-                    "Insert a four bar Keyboard Player region at the playhead."));
-    add(makeCommand("kantus.player.insertSynth", "Insert Synth Player Region", "Track",
-                    "Insert a four bar Synth Player region at the playhead."));
-    add(makeCommand("kantus.player.jam", "Jam (Drums, Bass, Keys)", "Track",
-                    "Add a drummer, bass and keyboard player for eight bars at the playhead."));
-    add(makeCommand("kantus.player.insertDrummerPerMarker", "Drummer at Markers", "Track",
-                    "Insert one Drummer region per marker on the selected MIDI track."));
-    add(makeCommand("kantus.player.regenerate", "Regenerate Komites", "Track",
-                    "Generate a new performance with the same settings."));
-    add(makeCommand("kantus.player.convertToMidi", "Convert Komites to MIDI", "Track",
-                    "Delete the player block and keep every note."));
-    add(makeCommand("kantus.player.copyToNewMidiTrack", "Copy Komites to New MIDI Track", "Track",
-                    "Copy the region's notes to a new MIDI track with the same instrument. The region stays live."));
-    add(makeCommand("kantus.player.edit", "Edit Komites...", "Track",
-                    "Open the Komites controls for the player region on the selected track."));
-    add(makeCommand("kantus.player.editDrummer", "Edit Drummer Region...", "Track",
-                    "Open the Drummer controls for the first player region on the selected track."));
     add(makeCommand("kantus.track.chordEditor", "Chord Track...", "Track",
                     "Add, edit and remove the chords that the Drummer and players follow."));
     add(makeCommand("kantus.track.freeze", "Freeze Track", "Track",
