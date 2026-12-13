@@ -71,6 +71,7 @@
 #include "tests/LiveProtocolSelfTests.h"
 #include "tests/LiveTimingSelfTests.h"
 #include "tests/LiveCaptureSelfTests.h"
+#include "tests/LiveConvertSelfTests.h"
 #include "tests/LiveJamSelfTests.h"
 #include "tests/LiveServiceSelfTests.h"
 #include "tests/LiveUiSelfTests.h"
@@ -1273,6 +1274,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
     if (shouldRun("live-sections")) kantus::tests::runLiveSectionsSelfTests(check);
     if (shouldRun("live-capture")) kantus::tests::runLiveCaptureSelfTests(session, check);
+    if (shouldRun("live-convert")) kantus::tests::runLiveConvertSelfTests(session, check);
     if (shouldRun("live-jam")) kantus::tests::runLiveJamSelfTests(session, check);
     if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);
     if (shouldRun("live-ui")) {

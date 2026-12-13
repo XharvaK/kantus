@@ -220,6 +220,7 @@ public:
     bool hasStemSeparationWindowForTest() const { return stemSeparationWindow != nullptr; }
     /** Komites Live: the dock tab, the pill and the Launchkey knobs. */
     bool hasKomitesPlayerEditorForTest() const noexcept;
+    komites::KomitesPlayerEditorView* getKomitesPlayerEditorForTest() const noexcept { return dockedKomitesPlayerView.get(); }
     te::EditItemID getKomitesPlayerEditorTrackIdForTest() const noexcept;
     /** Builds the dock view without opening a window or noting a dialog request. */
     void openKomitesPlayerEditorForTest(te::AudioTrack& track);
@@ -405,6 +406,9 @@ private:
     void pushAgentStateToKomitesView();
     /** Opens the composer and sends a player's Ask Auris request, with the player as context. */
     void askAurisFromPlayer(const juce::String& text, const juce::String& trackId);
+    /** Freezes a track on a background thread (the menu's Freeze and the Komites tab's). A
+        Komites player is taken off live first. Refuses while another freeze runs. */
+    void freezeTrackInBackground(te::AudioTrack& track);
     void showAgentPillMenu();
     void updateKomitesPill();
     void showKomitesPillMenu();

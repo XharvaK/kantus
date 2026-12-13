@@ -13,6 +13,7 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
+#include "engine/FreezeController.h"
 #include "engine/MarkerController.h"
 #include "engine/PunchController.h"
 #include "engine/TempoGrid.h"
@@ -7446,6 +7447,7 @@ bool ArrangeTimelineComponent::refreshKomitesFacts(bool force)
             audioTrack->state.getChildWithName(komites::KomitesController::kStateNode));
         facts.listensToNothing = state.listensTo.size() == 1
                                  && state.listensTo[0] == komites::ui::kListenNothing;
+        facts.frozen = FreezeController::isFrozen(*audioTrack);
 
         cached.roleGlyphs = komites::ui::roleGlyphs(state.role);
 

@@ -1,6 +1,7 @@
 #include "ui/views/KomitesPlayerEditorView.h"
 
 #include "engine/AudioSession.h"
+#include "engine/FreezeController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesListenHub.h"
@@ -275,6 +276,11 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void applySectionTacet (int markerId, bool tacet);
     void showListenPresetMenu();
     void keepLastNow (juce::String* errorOut);
+    void convertToMidiNow (juce::String* errorOut);
+    static juce::String convertErrorText (const juce::String& error);
+    void freezeNow();
+    te::WaveAudioClip* selectedTakeClip (int& takeNumber) const;
+    int countMidiNotes (const juce::String& midiTrackId) const;
     int beatsPerBar() const;
     double currentBpm() const;
     int listenFirstFramesForBars (int bars) const;
@@ -339,6 +345,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
         std::vector<TakeHit> takeHits;
         bool monitoring = false;
         bool liveSourceOn = false;
+        bool frozen = false;
         bool cycling = false;
         int cycleFirstBar = 1;
         int cycleLastBar = 1;
@@ -445,9 +452,10 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     // Takes
     juce::TextButton keepLastButton { "Keep last pass" };
     juce::TextButton convertButton { "Convert to MIDI" };
+    juce::TextButton freezeButton { "Freeze" };
     juce::Rectangle<int> takesLabelBounds, takesTitleBounds, takeRowsBounds;
     std::vector<juce::Rectangle<int>> takeRowBounds;
-    juce::Rectangle<int> keepLastBounds, convertBounds;
+    juce::Rectangle<int> keepLastBounds, convertBounds, freezeBounds;
 
     // Regions in body coordinates
     juce::Rectangle<int> playsRegion, listensRegion, feelRegion, takesRegion;
@@ -457,7 +465,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
                  lastFeelSignature, lastTakesSignature;
     juce::Array<float> lastPeaks;
     std::vector<std::pair<double, std::uint64_t>> lateHistory;
-    bool lastEnabled = true;
+    int lastEnabledSignature = -1;
     bool coloursDirty = true;
     bool wasActive = false;
     bool refreshing = false;
@@ -699,8 +707,21 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     body.addAndMakeVisible (keepLastButton);
 
     convertButton.setEnabled (false);
-    convertButton.setTooltip ("Comes with L5");
+    convertButton.setTooltip ("Keep a take first");
+    convertButton.onClick = [this]
+    {
+        juce::String error;
+        convertToMidiNow (&error);
+
+        if (error.isNotEmpty() && view.onNotice != nullptr)
+            view.onNotice (convertErrorText (error));
+    };
     body.addAndMakeVisible (convertButton);
+
+    freezeButton.setClickingTogglesState (false);
+    freezeButton.setTooltip ("Render this player to audio and stop it going live");
+    freezeButton.onClick = [this] { freezeNow(); };
+    body.addAndMakeVisible (freezeButton);
 
     session.getEdit().getUndoManager().addChangeListener (this);
     refreshNow();
@@ -1586,6 +1607,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
 
     current.facts.listensToNothing = state->listensTo.contains (ui::kListenNothing);
     current.facts.fallingBehind = false;
+    current.frozen = FreezeController::isFrozen (*track);
 
     if (current.facts.live == KomitesEngineService::PlayerLiveState::live)
     {
@@ -1603,7 +1625,9 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
         lateHistory.clear();
     }
 
+    current.facts.frozen = current.frozen;
     current.badge = ui::trackStateFor (current.facts);
+
     current.styleLine = ui::styleLine (*state);
     current.presetLabel = ui::listenPresetLabel (current.sources, state->listensTo) + " " + glyphChevronDown();
     current.footnote = ui::listenFootnote (current.liveSourceOn, roundTripMs);
@@ -1723,7 +1747,8 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
 
     headerSignature = current.name + "|" + current.styleLine + "|" + current.badge.full() + "|"
                       + current.badge.tooltip + "|" + current.headroom + "|"
-                      + (current.monitoring ? "1" : "0") + "|" + (current.active ? "1" : "0");
+                      + (current.monitoring ? "1" : "0") + "|" + (current.active ? "1" : "0")
+                      + "|" + (current.frozen ? "1" : "0");
 
     sectionsSignature.clear();
 
@@ -1886,6 +1911,8 @@ void KomitesPlayerEditorView::Impl::updateComponents()
 
     for (size_t i = 0; i < roleButtons.size(); ++i)
         styleSegment (roleButtons[i], ui::roleHas (current.state.role, static_cast<ui::RoleToggle> (i)));
+
+    styleSegment (freezeButton, current.frozen);
 
     if (! styleEditor.hasKeyboardFocus (true) && styleEditor.getText() != current.state.styleText)
         styleEditor.setText (current.state.styleText, false);
@@ -2141,17 +2168,36 @@ void KomitesPlayerEditorView::Impl::updateClipWidgets()
 void KomitesPlayerEditorView::Impl::updateEnabled()
 {
     const bool active = current.active;
+    const bool hasTakes = current.facts.takeCount > 0;
+    const int enabledSignature = (active ? 1 : 0) | (current.frozen ? 2 : 0) | (hasTakes ? 4 : 0);
 
-    if (active == lastEnabled)
+    // refreshNow runs at 15 Hz: touch the buttons only when one of the three inputs changed.
+    if (enabledSignature == lastEnabledSignature)
         return;
 
-    lastEnabled = active;
+    lastEnabledSignature = enabledSignature;
     body.setEnabled (active);
-    liveToggle.setEnabled (active);
+    liveToggle.setEnabled (active && ! current.frozen);
     freshButton.setEnabled (active);
     savePresetButton.setEnabled (false);
-    convertButton.setEnabled (false);
+
+    convertButton.setEnabled (active && hasTakes);
+    freezeButton.setEnabled (active);
     clipDrop.setEnabled (active);
+
+    if (! active)
+    {
+        liveToggle.setTooltip ("This player was removed.");
+        convertButton.setTooltip ("This player was removed.");
+        freezeButton.setTooltip ("This player was removed.");
+        return;
+    }
+
+    liveToggle.setTooltip (current.frozen ? "Frozen: unfreeze to play live" : juce::String());
+    convertButton.setTooltip (hasTakes ? "Make a MIDI track from the selected take"
+                                       : "Keep a take first");
+    freezeButton.setTooltip (current.frozen ? "Unfreeze this player and let it play live"
+                                            : "Render this player to audio and stop it going live");
 }
 
 //==================================================================================================
@@ -2230,6 +2276,159 @@ bool KomitesPlayerEditorView::Impl::clickKeepLast (juce::String& error)
 
     error.clear();
     return true;
+}
+
+//==================================================================================================
+juce::String KomitesPlayerEditorView::Impl::convertErrorText (const juce::String& error)
+{
+    if (error == "no_takes")
+        return "Keep a take first.";
+
+    if (error == "not_a_player")
+        return "This track is not a Komites player.";
+
+    if (error == "not_ready")
+        return "Open a project first.";
+
+    if (error.isNotEmpty() && ! error.containsChar ('_') && ! error.startsWith ("This player"))
+        return "The take could not be turned into MIDI: " + error;
+
+    return error.startsWith ("This player") ? error : juce::String ("The take could not be turned into MIDI.");
+}
+
+te::WaveAudioClip* KomitesPlayerEditorView::Impl::selectedTakeClip (int& takeNumber) const
+{
+    takeNumber = 0;
+
+    auto* track = findTrack();
+
+    if (track == nullptr)
+        return nullptr;
+
+    auto& project = session.getProjectController();
+
+    for (const auto& hit : current.takeHits)
+    {
+        if (! hit.inComp || hit.takeIndex < 0)
+            continue;
+
+        takeNumber = hit.number;
+
+        if (const auto folder = project.getTakeFolder (*track, hit.folderId))
+        {
+            if (hit.takeIndex < static_cast<int> (folder->takes.size()))
+            {
+                const auto& file = folder->takes[static_cast<std::size_t> (hit.takeIndex)].audioFile;
+
+                for (auto* candidate : track->getClips())
+                    if (auto* wave = dynamic_cast<te::WaveAudioClip*> (candidate))
+                        if (wave->getOriginalFile() == file)
+                            return wave;
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Nothing comped: the default is the newest take.
+    if (! current.takeHits.empty())
+        takeNumber = current.takeHits.front().number;
+
+    return nullptr;
+}
+
+int KomitesPlayerEditorView::Impl::countMidiNotes (const juce::String& midiTrackId) const
+{
+    int notes = 0;
+
+    auto* midiTrack = dynamic_cast<te::AudioTrack*> (
+        te::findTrackForID (session.getEdit(), te::EditItemID::fromString (midiTrackId)));
+
+    if (midiTrack != nullptr)
+        for (auto* clip : midiTrack->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+                notes += midi->getSequence().getNotes().size();
+
+    return notes;
+}
+
+void KomitesPlayerEditorView::Impl::convertToMidiNow (juce::String* errorOut)
+{
+    juce::String error;
+
+    auto* track = findTrack();
+    auto* controller = session.getKomitesController();
+
+    if (track == nullptr || controller == nullptr || ! current.active)
+    {
+        error = "This player was removed.";
+
+        if (errorOut != nullptr)
+            *errorOut = error;
+
+        return;
+    }
+
+    int takeNumber = 0;
+    auto* clip = selectedTakeClip (takeNumber);
+    juce::String midiTrackId;
+
+    if (! controller->takeToMidi (*track, clip, error, &midiTrackId))
+    {
+        if (errorOut != nullptr)
+            *errorOut = error.isNotEmpty() ? error : "The take could not be turned into MIDI.";
+
+        return;
+    }
+
+    const auto count = countMidiNotes (midiTrackId);
+    const auto notice = "Made " + current.name + " MIDI from take " + juce::String (takeNumber > 0 ? takeNumber : 1)
+                        + ": " + juce::String (count) + (count == 1 ? " note" : " notes");
+
+    refreshNow();
+    notifyChanged();
+
+    if (view.onNotice != nullptr)
+        view.onNotice (notice);
+
+    if (errorOut != nullptr)
+        errorOut->clear();
+}
+
+void KomitesPlayerEditorView::Impl::freezeNow()
+{
+    auto* track = findTrack();
+    auto* controller = session.getKomitesController();
+
+    if (track == nullptr || controller == nullptr || ! current.active)
+        return;
+
+    // The main window renders in the background; freezing here would hold the message thread
+    // for the whole render. Unfreezing is quick, and tests without a window freeze in place.
+    if (! current.frozen && view.onFreezeRequested != nullptr)
+    {
+        view.onFreezeRequested (trackId.toString());
+        refreshNow();
+        return;
+    }
+
+    auto args = juce::var (new juce::DynamicObject());
+    args.getDynamicObject()->setProperty ("trackId", trackId.toString());
+    args.getDynamicObject()->setProperty ("on", ! current.frozen);
+
+    const auto reply = controller->applyCommand ("live.freeze", args);
+    auto* object = reply.getDynamicObject();
+
+    if (object == nullptr || ! (bool) object->getProperty ("ok"))
+    {
+        if (view.onNotice != nullptr)
+            view.onNotice (object != nullptr && object->getProperty ("message").toString().isNotEmpty()
+                               ? object->getProperty ("message").toString()
+                               : juce::String ("The player could not be frozen."));
+    }
+
+    refreshNow();
+    notifyChanged();
 }
 
 //==================================================================================================
@@ -2772,12 +2971,26 @@ void KomitesPlayerEditorView::Impl::layoutTakes()
 
     y += px (norma::core::space::s8);
 
-    keepLastBounds = { x, y, juce::jmin (width, px (norma::core::space::s16 * 10)), px (norma::core::size::controlMd) };
+    keepLastBounds = { x, y, juce::jmin (width, px (norma::core::space::s16 * 9)), px (norma::core::size::controlMd) };
     keepLastButton.setBounds (keepLastBounds);
     y += keepLastBounds.getHeight() + px (norma::core::space::s8);
 
-    convertBounds = { x, y, juce::jmin (width, px (norma::core::space::s16 * 9)), px (norma::core::size::controlMd) };
+    const int actionGap = px (norma::core::space::s8);
+    // Fixed widths beside each other, like Keep last pass above; a narrow column splits them.
+    int convertWidth = px (norma::core::space::s16 * 9);
+    int freezeWidth = px (norma::core::space::s16 * 5);
+
+    if (convertWidth + actionGap + freezeWidth > width)
+    {
+        convertWidth = juce::jmax (1, (width - actionGap) * 9 / 14);
+        freezeWidth = juce::jmax (1, width - actionGap - convertWidth);
+    }
+
+    convertBounds = { x, y, convertWidth, px (norma::core::size::controlMd) };
     convertButton.setBounds (convertBounds);
+
+    freezeBounds = { x + convertWidth + actionGap, y, freezeWidth, px (norma::core::size::controlMd) };
+    freezeButton.setBounds (freezeBounds);
     y += convertBounds.getHeight();
 
     takesRegion.setBottom (y);
@@ -3394,6 +3607,47 @@ void KomitesPlayerEditorView::setClipWeightForTesting (float weight)
 void KomitesPlayerEditorView::removeClipForTesting()
 {
     impl->removeClip();
+}
+
+bool KomitesPlayerEditorView::isConvertEnabledForTesting() const
+{
+    return impl->convertButton.isEnabled();
+}
+
+juce::String KomitesPlayerEditorView::getConvertTooltipForTesting() const
+{
+    return impl->convertButton.getTooltip();
+}
+
+bool KomitesPlayerEditorView::clickConvertForTesting (juce::String& error)
+{
+    impl->convertToMidiNow (&error);
+    return error.isEmpty();
+}
+
+bool KomitesPlayerEditorView::isFreezeOnForTesting() const
+{
+    if (auto* track = impl->findTrack())
+        return FreezeController::isFrozen (*track);
+
+    return false;
+}
+
+bool KomitesPlayerEditorView::clickFreezeForTesting()
+{
+    const auto before = isFreezeOnForTesting();
+    impl->freezeNow();
+    return isFreezeOnForTesting() != before;
+}
+
+bool KomitesPlayerEditorView::isLiveEnabledForTesting() const
+{
+    return impl->liveToggle.isEnabled();
+}
+
+juce::String KomitesPlayerEditorView::getLiveTooltipForTesting() const
+{
+    return impl->liveToggle.getTooltip();
 }
 
 } // namespace kantus::komites

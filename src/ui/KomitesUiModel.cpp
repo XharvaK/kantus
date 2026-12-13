@@ -24,6 +24,7 @@ juce::String offGlyph()      { return utf8 ("\xe2\x97\x8b"); } // ○
 juce::String compedGlyph()   { return utf8 ("\xe2\x9c\x93"); } // ✓
 juce::String takesGlyph()    { return utf8 ("\xe2\x96\xb6"); } // ▶
 juce::String nothingGlyph()  { return utf8 ("\xe2\x97\x87"); } // ◇
+juce::String frozenGlyph()   { return utf8 ("\xe2\x96\xa0"); } // ■
 juce::String inCompGlyph()   { return utf8 ("\xe2\x98\x85"); } // ★
 juce::String enDash()        { return utf8 ("\xe2\x80\x93"); } // –
 
@@ -135,6 +136,9 @@ juce::String shortReason (const juce::String& message)
 Badge trackStateFor (const TrackFacts& facts)
 {
     using LiveState = KomitesEngineService::PlayerLiveState;
+
+    if (facts.frozen)
+        return makeBadge (frozenGlyph(), "Frozen", Tone::neutral, "Unfreeze to play live");
 
     if (facts.live == LiveState::waiting)
         return makeBadge (waitingGlyph(), "Waiting", Tone::waiting,

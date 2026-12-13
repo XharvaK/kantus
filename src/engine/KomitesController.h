@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/AudioToMidiEngine.h"
 #include "engine/KomitesPresets.h"
 #include "engine/MarkerController.h"
 
@@ -51,10 +52,12 @@
                      roleStrength?, range?, seed?, tacet?, tighterStyle?, mirror?,
                      mirrorMode?, coarseStyle?, fineStyle?, styleLink?, cutoff?, memory?,
                      nudge? [3], wander?, listenFirstFrames?, listensTo? [trackIds],
-                     lapStyles? [0..4 styles]}
+                     lapStyles? [0..4 styles], live?}
       live.sectionStyle {trackId, section, style?, tacet?, clear?}
                                                                   -> {section, style, tacet}
       live.keepLast {trackId}                             -> {folderId, takeIndex}
+      live.toMidi   {trackId, clipId?}                    -> {midiTrackId, noteCount, mode}
+      live.freeze   {trackId, on}                         -> {ok, frozen}
       live.jam      {on}                                  -> {jam}
       live.jamKeep  {trackId, seconds}                    -> {ok}
       live.status   {}                                    -> engine status, jam and players
@@ -202,6 +205,26 @@ public:
 
     //==============================================================================================
     // Takes
+
+    /** The Audio to MIDI mode a player's role transcribes with: bass is monophonic bass, a role
+        with drums or percussion is drums (the kit map), and keys, guitar, strings, pads, brass,
+        other and mixed pitched roles are polyphonic. Melody, lead, vocal-like roles and Auto
+        (empty) are monophonic melody. */
+    static AudioToMidiMode modeForRole (const juce::String& role);
+
+    /** Turns a player's take into a MIDI track right below it, named "{player name} MIDI".
+        `clip` is the take's playable clip; null picks the take the comp plays at the playhead,
+        else the player's newest take. Runs the audio.toMidi perception and apply path with the
+        mode modeForRole gives the player's role, keeps the played timing (no quantising), turns
+        pitch bends on for monophonic modes, and leaves the tempo and chords untouched. One undo
+        step "Take to MIDI". Errors: "not_a_player", "no_takes". */
+    bool takeToMidi (te::AudioTrack& player, te::WaveAudioClip* clip, juce::String& error,
+                     juce::String* midiTrackIdOut = nullptr);
+
+    /** Takes a player off live before it is frozen: no voice, monitoring and arm off. A frozen
+        player stays off live (the service refuses it a voice). live.freeze calls this, and so
+        does the main window before its background freeze. */
+    void takeOffLiveForFreeze (te::AudioTrack& player);
 
     /** Makes a take of the last 2 minutes of the newest pass. When the pass cycled, the take is
         its newest complete lap (90 % of the cycle), else its newest lap with at least a second

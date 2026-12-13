@@ -1,6 +1,8 @@
 #include "engine/KomitesController.h"
 
 #include "engine/AudioSession.h"
+#include "engine/AudioToMidiWorkflow.h"
+#include "engine/FreezeController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPlugins.h"
@@ -60,6 +62,17 @@ juce::Array<int> parseInts (const juce::String& text)
         values.add (token.getIntValue());
 
     return values;
+}
+
+juce::String midiModeName (AudioToMidiMode mode)
+{
+    switch (mode)
+    {
+        case AudioToMidiMode::bassMonophonic: return "bass";
+        case AudioToMidiMode::polyphonic: return "polyphonic";
+        case AudioToMidiMode::drumsPercussion: return "drums";
+        default: return "melody";
+    }
 }
 
 juce::var errorObject (const juce::String& code, const juce::String& message = {})
@@ -1715,6 +1728,200 @@ bool KomitesController::keepLast (te::AudioTrack& track, juce::String& error,
     return true;
 }
 
+AudioToMidiMode KomitesController::modeForRole (const juce::String& role)
+{
+    const auto name = role.trim().toLowerCase();
+
+    if (name.isEmpty())
+        return AudioToMidiMode::melodyMonophonic;
+
+    if (name.contains ("percussion") || name.contains ("drums"))
+        return AudioToMidiMode::drumsPercussion;
+
+    if (name == "bass")
+        return AudioToMidiMode::bassMonophonic;
+
+    if (name.contains ("keys") || name.contains ("guitar") || name.contains ("strings")
+        || name.contains ("pads") || name.contains ("brass") || name.contains ("chord")
+        || name.contains ("harmony") || name == "other")
+        return AudioToMidiMode::polyphonic;
+
+    if (name.contains ("melody") || name.contains ("lead") || name.contains ("vocal")
+        || name.contains ("voice") || name.contains ("hum"))
+        return AudioToMidiMode::melodyMonophonic;
+
+    // Mixed pitched roles (bass+other) and anything unnamed: polyphonic catches the most.
+    return AudioToMidiMode::polyphonic;
+}
+
+bool KomitesController::takeToMidi (te::AudioTrack& player, te::WaveAudioClip* clip,
+                                    juce::String& error, juce::String* midiTrackIdOut)
+{
+    error.clear();
+
+    if (impl->edit == nullptr || impl->project == nullptr)
+    {
+        error = "not_ready";
+        return false;
+    }
+
+    const auto state = getState (player);
+
+    if (! isPlayerTrack (player) || ! state.has_value())
+    {
+        error = "not_a_player";
+        return false;
+    }
+
+    auto& edit = *impl->edit;
+    const juce::Identifier compClipProp ("kantusTakeCompClip");
+
+    auto clipForFile = [&player] (const juce::File& file) -> te::WaveAudioClip*
+    {
+        for (auto* candidate : player.getClips())
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (candidate))
+                if (wave->getOriginalFile() == file)
+                    return wave;
+
+        return nullptr;
+    };
+
+    te::WaveAudioClip* takeClip = clip;
+
+    if (takeClip == nullptr)
+    {
+        // The comp's playable clip at the playhead is the active take there.
+        const auto playhead = edit.getTransport().getPosition();
+
+        for (auto* candidate : player.getClips())
+        {
+            if (candidate == nullptr
+                || ! static_cast<bool> (candidate->state.getProperty (compClipProp, false)))
+                continue;
+
+            auto* wave = dynamic_cast<te::WaveAudioClip*> (candidate);
+
+            if (wave == nullptr)
+                continue;
+
+            const auto position = wave->getPosition();
+
+            if (position.getStart() <= playhead && playhead < position.getEnd())
+            {
+                takeClip = wave;
+                break;
+            }
+        }
+
+        // Else the player's newest take.
+        if (takeClip == nullptr)
+        {
+            const auto folders = impl->project->getTakeFolders (player);
+
+            if (! folders.empty() && ! folders.back().takes.empty())
+                takeClip = clipForFile (folders.back().takes.back().audioFile);
+        }
+    }
+
+    if (takeClip == nullptr)
+    {
+        error = "no_takes";
+        return false;
+    }
+
+    juce::AudioBuffer<float> buffer;
+    double sampleRate = 0.0;
+    juce::String extractError;
+
+    if (! AudioToMidiWorkflow::extractClipAudio (edit, *takeClip, buffer, sampleRate, extractError))
+    {
+        error = extractError.isNotEmpty() ? extractError : "could_not_read";
+        return false;
+    }
+
+    const auto mode = modeForRole (state->role);
+    const bool monophonic = AudioToMidiEngine::isMonophonicMode (mode);
+
+    AudioToMidiOptions options;
+    options.mode = mode;
+    options.quantizeStrength = 0.0;
+    options.snapToBeatGrid = false;
+    options.extractPitchBends = monophonic;
+    options.inferChords = false;
+
+    const auto result = AudioToMidiEngine::transcribeBuffer (buffer, sampleRate, options);
+
+    if (! result.ok)
+    {
+        error = result.error.isNotEmpty() ? result.error : "transcribe_failed";
+        return false;
+    }
+
+    undo::beginTransaction (edit, "Take to MIDI");
+
+    AudioToMidiApplyReceipt receipt;
+    juce::String applyError;
+
+    {
+        undo::BatchScope scope;
+
+        auto inserted = edit.insertNewAudioTrack (te::TrackInsertPoint (player, false), nullptr, true);
+
+        if (inserted == nullptr)
+        {
+            error = "could_not_create_track";
+            return false;
+        }
+
+        inserted->setName (player.getName() + " MIDI");
+        inserted->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio",
+                                     &edit.getUndoManager());
+
+        AudioToMidiApplyOptions apply;
+        apply.writeMidi = true;
+        apply.writePitchBends = monophonic;
+        apply.quantizeStrength = 0.0;
+        apply.applyTempo = false;
+        apply.applyChords = false;
+        apply.targetTrackId = inserted->itemID.toString();
+        apply.asyncInstrumentLoad = false;
+        apply.undoLabel = "Take to MIDI";
+
+        receipt = AudioToMidiWorkflow::applyToEdit (impl->session, takeClip, result, apply);
+
+        if (! receipt.ok)
+            applyError = receipt.error.isNotEmpty() ? receipt.error : "transcribe_failed";
+    }
+
+    if (! receipt.ok)
+    {
+        // Take the new track back out so a failed call leaves nothing behind.
+        undo::sealOpenTransaction (edit);
+        edit.getUndoManager().undo();
+        error = applyError;
+        return false;
+    }
+
+    if (midiTrackIdOut != nullptr)
+        *midiTrackIdOut = receipt.midiTrackId;
+
+    return true;
+}
+
+void KomitesController::takeOffLiveForFreeze (te::AudioTrack& player)
+{
+    impl->service.setWantsLive (player.itemID.toString(), false);
+
+    if (impl->project == nullptr)
+        return;
+
+    if (impl->project->isTrackMonitoring (player))
+        impl->project->setTrackMonitoring (player, false);
+
+    if (impl->project->isTrackArmed (player))
+        impl->project->setTrackArmed (player, false);
+}
+
 KomitesController::JamOverview KomitesController::getJamOverview (const te::AudioTrack& player,
                                                                   int bins) const
 {
@@ -2406,6 +2613,32 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         if (bad)
             return errorObject ("bad_value", "A live.set value is outside its range or wrong-typed.");
 
+        if (has ("live"))
+        {
+            const auto value = get ("live");
+
+            if (! value.isBool())
+                return errorObject ("bad_value", "live must be true or false.");
+
+            if ((bool) value)
+            {
+                if (FreezeController::isFrozen (*track))
+                    return errorObject ("frozen", "This player is frozen; unfreeze it to play live.");
+
+                if (impl->project != nullptr)
+                    impl->project->setTrackMonitoring (*track, true);
+
+                impl->service.setWantsLive (trackId, true);
+            }
+            else
+            {
+                if (impl->project != nullptr)
+                    impl->project->setTrackMonitoring (*track, false);
+
+                impl->service.setWantsLive (trackId, false);
+            }
+        }
+
         setState (*track, *state);
 
         auto result = makeObject();
@@ -2557,6 +2790,121 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         return result;
     }
 
+    if (commandId == "live.toMidi")
+    {
+        if (impl->edit == nullptr)
+            return errorObject ("not_ready", "No edit is open.");
+
+        const auto trackId = get ("trackId").toString().trim();
+        auto* track = impl->findTrack (trackId);
+
+        if (track == nullptr)
+            return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
+
+        if (! isPlayerTrack (*track))
+            return errorObject ("not_a_player", "The track is not a Komites player.");
+
+        te::WaveAudioClip* clip = nullptr;
+        const auto clipId = get ("clipId").toString().trim();
+
+        if (clipId.isNotEmpty())
+        {
+            const auto id = te::EditItemID::fromString (clipId);
+            auto* found = id.isInvalid() ? nullptr : te::findClipForID (*impl->edit, id);
+            clip = dynamic_cast<te::WaveAudioClip*> (found);
+
+            if (clip == nullptr)
+                return errorObject ("not_found",
+                                    "No audio clip matches clipId '" + clipId + "'.");
+        }
+
+        juce::String error;
+        juce::String midiTrackId;
+
+        if (! takeToMidi (*track, clip, error, &midiTrackId))
+            return errorObject (error.isNotEmpty() ? error : "no_takes");
+
+        int noteCount = 0;
+
+        if (auto* midiTrack = impl->findTrack (midiTrackId))
+        {
+            for (auto* midiClip : midiTrack->getClips())
+                if (auto* midi = dynamic_cast<te::MidiClip*> (midiClip))
+                    noteCount += midi->getSequence().getNotes().size();
+        }
+
+        const auto state = getState (*track);
+        const auto mode = modeForRole (state.has_value() ? state->role : juce::String());
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("trackId", trackId);
+        result.getDynamicObject()->setProperty ("midiTrackId", midiTrackId);
+        result.getDynamicObject()->setProperty ("noteCount", noteCount);
+        result.getDynamicObject()->setProperty ("mode", midiModeName (mode));
+        return result;
+    }
+
+    if (commandId == "live.freeze")
+    {
+        if (impl->edit == nullptr)
+            return errorObject ("not_ready", "No edit is open.");
+
+        const auto trackId = get ("trackId").toString().trim();
+        auto* track = impl->findTrack (trackId);
+
+        if (track == nullptr)
+            return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
+
+        if (! isPlayerTrack (*track))
+            return errorObject ("not_a_player", "The track is not a Komites player.");
+
+        const auto value = get ("on");
+
+        if (! value.isBool())
+            return errorObject ("bad_value", "live.freeze needs true or false for 'on'.");
+
+        const bool on = (bool) value;
+        FreezeController freeze (*impl->edit);
+
+        if (on)
+        {
+            if (! FreezeController::isFrozen (*track))
+            {
+                bool frozen = false;
+                juce::String freezeError;
+
+                {
+                    undo::beginTransaction (*impl->edit, "Komites Freeze");
+                    undo::BatchScope scope;
+
+                    // A frozen player cannot be live: take it off live first.
+                    takeOffLiveForFreeze (*track);
+
+                    frozen = freeze.freezeTrack (*track, true, false, &freezeError);
+                }
+
+                if (! frozen)
+                {
+                    impl->edit->getUndoManager().undo();
+                    return errorObject ("freeze_failed",
+                                        freezeError.isNotEmpty() ? freezeError : "The player could not be frozen.");
+                }
+            }
+        }
+        else if (FreezeController::isFrozen (*track))
+        {
+            if (! freeze.unfreezeTrack (*track))
+                return errorObject ("freeze_failed", "The player could not be unfrozen.");
+        }
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("trackId", trackId);
+        result.getDynamicObject()->setProperty ("frozen", FreezeController::isFrozen (*track));
+        return result;
+    }
+
     if (commandId == "live.jam")
     {
         const auto value = get ("on");
@@ -2646,6 +2994,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
             playerObject->setProperty ("liveState", liveName);
             playerObject->setProperty ("voice", impl->service.getVoiceOf (trackId));
+            playerObject->setProperty ("frozen", FreezeController::isFrozen (*track));
 
             juce::String sectionName;
             std::uint64_t lateSectionChanges = 0;

@@ -2,6 +2,7 @@
 
 #include "engine/KomitesController.h"
 #include "engine/KomitesPlugins.h"
+#include "engine/FreezeController.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/UserSettingsStore.h"
@@ -519,6 +520,21 @@ struct KomitesEngineService::Impl
 
     void setWants (const juce::String& trackId, bool wants)
     {
+        // A frozen player cannot go live: its render is what everyone hears, and it takes no
+        // voice slot. Its tap stays registered, so other players still hear it.
+        if (wants && edit != nullptr)
+        {
+            for (auto* track : te::getAudioTracks (*edit))
+            {
+                if (track != nullptr && track->itemID.toString() == trackId
+                    && FreezeController::isFrozen (*track))
+                {
+                    wants = false;
+                    break;
+                }
+            }
+        }
+
         auto& p = playerFor (trackId);
 
         if (wants && ! p.wants && p.waitSeq == 0)

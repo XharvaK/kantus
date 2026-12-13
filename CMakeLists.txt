@@ -527,6 +527,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveTimingSelfTests.cpp
     src/tests/LiveCaptureSelfTests.h
     src/tests/LiveCaptureSelfTests.cpp
+    src/tests/LiveConvertSelfTests.h
+    src/tests/LiveConvertSelfTests.cpp
     src/tests/LiveJamSelfTests.h
     src/tests/LiveJamSelfTests.cpp
     src/tests/LiveServiceSelfTests.h

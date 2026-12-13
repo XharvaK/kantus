@@ -77,7 +77,11 @@ namespace te = tracktion;
         in the track's take folder.
       - "Keep last pass" is the one filled button (accent_fill / accent_onFill), Shift+R
         anywhere in the main window does the same on the selected player. "Convert to MIDI"
-        (disabled until L5, tooltip "Comes with L5").
+        (enabled once the player has a take, else disabled with "Keep a take first") turns the
+        selected take into a MIDI track below the player and reports "Made <name> MIDI from take
+        <n>: <count> notes". Beside it, "Freeze" renders the player and takes it off live; while
+        frozen the header's Live toggle is disabled ("Frozen: unfreeze to play live") and the
+        badge reads "Frozen".
 
     Behaviour
     ---------
@@ -105,6 +109,14 @@ public:
 
     /** Called when "Keep last pass" made a take, with the folder and take index. */
     std::function<void (const juce::String& folderId, int takeIndex)> onTakeKept;
+
+    /** Called with a line for the main window's notice (a take turned into MIDI, a failure). */
+    std::function<void (const juce::String& message)> onNotice;
+
+    /** Called when Freeze is clicked on a player that is not frozen, with its track id: the main
+        window takes it off live and renders in the background. Unset (tests), the tab freezes
+        on the spot through live.freeze. Unfreezing always happens on the spot. */
+    std::function<void (const juce::String& trackId)> onFreezeRequested;
 
     /** Called when "Ask Auris for 2 takes" is clicked, with the message and the player's track
         id (the main window turns it into a composer context chip). */
@@ -145,6 +157,14 @@ public:
     float getClipWeightForTesting() const;
     void setClipWeightForTesting (float weight); ///< one gesture
     void removeClipForTesting();
+
+    bool isConvertEnabledForTesting() const;
+    juce::String getConvertTooltipForTesting() const;
+    bool clickConvertForTesting (juce::String& error);
+    bool isFreezeOnForTesting() const;
+    bool clickFreezeForTesting();
+    bool isLiveEnabledForTesting() const;
+    juce::String getLiveTooltipForTesting() const;
 
 private:
     void timerCallback() override;

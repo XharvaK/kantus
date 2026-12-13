@@ -82,9 +82,11 @@ struct TrackFacts {
     bool comped = false;             ///< a folder with more than one take has a comp
     bool fallingBehind = false;      ///< late frames rose in the last 2 s while live
     bool listensToNothing = false;   ///< the player's selection is empty of sources
+    bool frozen = false;             ///< frozen: it plays its render and is never live
 };
 
 /** The state word, first match wins:
+      frozen                        ■ "Frozen"               neutral   "Unfreeze to play live"
       waiting                       ◐ "Waiting"              waiting   "Plays its takes until the engine is free"
       live, fallingBehind           ▲ "Falling behind"       warning   "Another app may be using the GPU"
       live, capturing               ● "Live · take 4"        live      "R on: every pass is a take"

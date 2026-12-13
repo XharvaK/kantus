@@ -3238,30 +3238,8 @@ void MainComponent::setupCommands()
     }, bothSnapshotsExist);
     bind("kantus.track.chordEditor", [this] { openChordEditor(); });
     bind("kantus.track.freeze", [this] {
-        if (auto* track = getSelectedTrack()) {
-            // A running freeze owns the controller. Replacing it would stop that worker.
-            if (freezeController != nullptr && freezeController->isRunning()) {
-                if (!headlessDialogMode)
-                    juce::AlertWindow::showAsync(
-                        juce::MessageBoxOptions()
-                            .withIconType(juce::MessageBoxIconType::InfoIcon)
-                            .withTitle("Freeze in progress")
-                            .withMessage("Wait for the current freeze to finish, or cancel it first.")
-                            .withButton("OK", 1),
-                        nullptr);
-                return;
-            }
-
-            if (freezeController == nullptr)
-                freezeController = std::make_unique<FreezeController>(session.getEdit());
-
-            juce::Component::SafePointer<MainComponent> safeThis(this);
-            freezeController->freezeAsync(*track, true, false,
-                                          [safeThis](bool, juce::String) {
-                                              if (safeThis != nullptr)
-                                                  safeThis->refreshAfterCommand();
-                                          });
-        }
+        if (auto* track = getSelectedTrack())
+            freezeTrackInBackground(*track);
     }, unfrozenTrackSelected);
     bind("kantus.track.unfreeze", [this] {
         if (auto* track = getSelectedTrack()) {
@@ -5881,6 +5859,18 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
         if (safeThis != nullptr)
             safeThis->askAurisFromPlayer(text, trackId);
     };
+    dockedKomitesPlayerView->onNotice = [safeThis](const juce::String& message) {
+        if (safeThis != nullptr)
+            safeThis->showNotice(message);
+    };
+    dockedKomitesPlayerView->onFreezeRequested = [safeThis](const juce::String& trackId) {
+        if (safeThis == nullptr)
+            return;
+
+        if (auto* player = dynamic_cast<te::AudioTrack*>(
+                te::findTrackForID(safeThis->session.getEdit(), te::EditItemID::fromString(trackId))))
+            safeThis->freezeTrackInBackground(*player);
+    };
     pushAgentStateToKomitesView();
     dockedKomitesPlayerView->setLookAndFeel(&laf);
     dockedPlayerViewport.setViewedComponent(dockedKomitesPlayerView.get(), false);
@@ -5890,6 +5880,48 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
     updatePaneButtonStates();
     resized();
     repaint();
+}
+
+void MainComponent::freezeTrackInBackground(te::AudioTrack& track)
+{
+    // A running freeze owns the controller. Replacing it would stop that worker.
+    if (freezeController != nullptr && freezeController->isRunning()) {
+        if (!headlessDialogMode)
+            juce::AlertWindow::showAsync(
+                juce::MessageBoxOptions()
+                    .withIconType(juce::MessageBoxIconType::InfoIcon)
+                    .withTitle("Freeze in progress")
+                    .withMessage("Wait for the current freeze to finish, or cancel it first.")
+                    .withButton("OK", 1),
+                nullptr);
+        return;
+    }
+
+    // A frozen player can't be live: take it off live before its audio is rendered.
+    const bool isPlayer = komites::KomitesController::isPlayerTrack(track);
+    if (isPlayer) {
+        if (auto* controller = session.getKomitesController())
+            controller->takeOffLiveForFreeze(track);
+        showNotice("Freezing " + track.getName() + "...");
+    }
+
+    if (freezeController == nullptr)
+        freezeController = std::make_unique<FreezeController>(session.getEdit());
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    const auto name = track.getName();
+    freezeController->freezeAsync(track, true, false,
+                                  [safeThis, isPlayer, name](bool ok, juce::String error) {
+                                      if (safeThis == nullptr)
+                                          return;
+
+                                      safeThis->refreshAfterCommand();
+
+                                      if (isPlayer)
+                                          safeThis->showNotice(ok ? "Froze " + name
+                                                                  : (error.isNotEmpty() ? error
+                                                                                        : "Could not freeze " + name + "."));
+                                  });
 }
 
 te::AudioTrack* MainComponent::resolveJamPlayer() const
@@ -10830,7 +10862,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         lastKomitesPillTone = -1;
         updateKomitesPill();
         updateJamButton();
-    } else if (mode == "komites" || mode == "komites-details" || mode == "komites-sections") {
+    } else if (mode == "komites" || mode == "komites-details" || mode == "komites-sections"
+               || mode == "komites-frozen") {
         // Screenshot demo: three ordinary tracks with short regions, two players, the bass
         // player's dock tab open and the pill reporting a ready engine.
         auto& edit = session.getEdit();
@@ -10912,6 +10945,14 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             }
 
             session.setPositionBeats(4.0 * 10.0);
+
+            // L5: the bass frozen, so the badge reads Frozen and Live is off.
+            if (mode == "komites-frozen") {
+                auto args = juce::var(new juce::DynamicObject());
+                args.getDynamicObject()->setProperty("trackId", bass->itemID.toString());
+                args.getDynamicObject()->setProperty("on", true);
+                controller->applyCommand("live.freeze", args);
+            }
 
             if (service != nullptr)
                 service->setLiveStateOverrideForScreenshot(

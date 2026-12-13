@@ -901,6 +901,20 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
     //==============================================================================================
     {
         ui::TrackFacts facts;
+        facts.live = KomitesEngineService::PlayerLiveState::live;
+        facts.capturing = true;
+        facts.takeCount = 2;
+        facts.frozen = true;
+        const auto badge = ui::trackStateFor (facts);
+
+        check ("live-ui: track state frozen wins over live and capturing",
+               badge.full() == juce::String::fromUTF8 ("\xe2\x96\xa0") + " Frozen"
+                   && badge.tone == ui::Tone::neutral
+                   && badge.tooltip == "Unfreeze to play live");
+    }
+
+    {
+        ui::TrackFacts facts;
         facts.live = KomitesEngineService::PlayerLiveState::waiting;
         const auto badge = ui::trackStateFor (facts);
 

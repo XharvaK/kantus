@@ -112,7 +112,8 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                                     { "wander", numberSchema(0.0) },
                                     { "listenFirstFrames", integerSchema(0) },
                                     { "listensTo", arraySchema(stringSchema(1)) },
-                                    { "lapStyles", arraySchema(stringSchema(0)) } },
+                                    { "lapStyles", arraySchema(stringSchema(0)) },
+                                    { "live", booleanSchema() } },
                                   { "trackId" }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -136,6 +137,24 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleLiveCommand(service, "live.keepLast", args);
+                     } });
+
+    list.push_back({ "live.toMidi", "Komites Take to MIDI", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "clipId", stringSchema(1) } },
+                                  { "trackId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.toMidi", args);
+                     } });
+
+    list.push_back({ "live.freeze", "Komites Freeze", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "on", booleanSchema() } },
+                                  { "trackId", "on" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.freeze", args);
                      } });
 
     list.push_back({ "live.jam", "Komites Live Jam", "reversible", "document",
