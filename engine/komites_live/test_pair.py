@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from komites_live.server import PAIR_WAIT_MS, Engine, gather_pair  # noqa: E402
-from komites_live.shm import FLAG_RESET, FRAME  # noqa: E402
+from komites_live.shm import FLAG_RESET, FRAME, FRAME_HEADER  # noqa: E402
 
 
 class Clock:
@@ -144,7 +144,10 @@ class FakePair:
 
 
 def header(frame, flags=0):
-    return {"streamFrame": frame, "flags": flags}
+    h = np.zeros(1, FRAME_HEADER)[0].copy()  # as the ring hands it over: a numpy record
+    h["streamFrame"] = frame
+    h["flags"] = flags
+    return h
 
 
 class GatherPairTest(unittest.TestCase):

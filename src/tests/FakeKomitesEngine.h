@@ -57,6 +57,8 @@ public:
     /** Every "set" it applied, in order, each with "appliedBeforeFrame" (the input frame it was
         applied before) added. */
     juce::Array<juce::var> controlsApplied (int voice) const;
+    /** Timed sets whose epoch the voice had already left. */
+    int droppedTimedSets (int voice) const;
     bool sawQuit() const;
 
     /** Test seam: true when it stopped through crashAfterFrames instead of "quit". */

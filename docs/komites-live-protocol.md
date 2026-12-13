@@ -45,6 +45,8 @@ Each voice has an input ring and an output ring of 32 frames. A frame is 1920 sa
 
 **Control timing:** a control applied before the engine processes input frame *c* is first heard at stream frame **c + 7** (`kControlLeadFrames`, 280 ms). For a style change on a bar line at stream frame *b*, Kantus sends `"at": b − 7`.
 
+A set sent for a section or lap boundary also carries the engine `epoch` it was computed for. Such a set (with `at >= 0`) is held until that voice processes an input frame whose header `epoch` equals it and whose `streamFrame >= at`. If the voice's frames carry a later epoch first (the player seeked), the set is dropped, never applied, and counted in `stats.voices[].droppedTimedSets`. Sets without `epoch` keep the plain behaviour: held until `at`, then applied.
+
 ## Control pipe
 
 One JSON object per line, UTF-8, ending in `\n`.
@@ -54,7 +56,7 @@ One JSON object per line, UTF-8, ending in `\n`.
 | Message | Meaning |
 |---|---|
 | `{"op":"hello","protocol":1}` | First line. The engine answers `{"op":"hello","protocol":1,"engine":"..."}`. |
-| `{"op":"set","voice":0,"at":-1, ...fields}` | Change controls. `at` is the input stream frame to apply them before (−1 = now). Fields, all optional: `role` (`"bass"`, `"drums"`, `"other"`, `"bass+drums"`, `"bass+other"`, `"drums+other"`, `"bass+drums+other"`, or `null` for none), `style` (`{"text": "..."}`, `{"tokens": [12 ints]}`, or `{"wav": "path"}`), `styleLevels` (1–12, default 6), `cfgStyle` (default 1.4), `cfgAudio` (0.6), `cfgRole` (3.6), `temperature` (1.0), `topK` (30), `logitGuidance` (bool), `mirror` (bool), `tacet` (bool), `seed` (int). |
+| `{"op":"set","voice":0,"at":-1, ...fields}` | Change controls. `at` is the input stream frame to apply them before (−1 = now). Fields, all optional: `role` (`"bass"`, `"drums"`, `"other"`, `"bass+drums"`, `"bass+other"`, `"drums+other"`, `"bass+drums+other"`, or `null` for none), `style` (`{"text": "..."}`, `{"tokens": [12 ints]}`, or `{"wav": "path"}`), `tokens` (12 ints, a shortcut for `style:{"tokens":…}` on scheduled sets), `epoch` (see control timing: with `at >= 0`, the set waits for a frame of this epoch and is dropped after a later one), `styleLevels` (1–12, default 6), `cfgStyle` (default 1.4), `cfgAudio` (0.6), `cfgRole` (3.6), `temperature` (1.0), `topK` (30), `logitGuidance` (bool), `mirror` (bool), `tacet` (bool), `seed` (int). |
 | `{"op":"voice","voice":0,"active":true}` | Starts or stops a voice. |
 | `{"op":"set", ...L1 fields}` | Added in L1 (all optional, all in the same `set`): see "L1 control fields" below. |
 | `{"op":"embed","id":"...","text":"..."}` or `{"op":"embed","id":"...","wav":"path"}` | Embed a style. The answer is `{"op":"embedded","id":"...","tokens":[12 ints]}`. |
@@ -67,7 +69,7 @@ One JSON object per line, UTF-8, ending in `\n`.
 |---|---|
 | `{"op":"status","state":"loading","progress":0.4,"message":"compiling the model"}` | While loading. |
 | `{"op":"status","state":"ready","frameMs":29.4,"vramMb":2900,"startSeconds":18.2}` | Ready. |
-| `{"op":"stats","frameMs":..,"p95FrameMs":..,"voices":[{"in":..,"out":..}]}` | About every 2 s, and on request. |
+| `{"op":"stats","frameMs":..,"p95FrameMs":..,"voices":[{"in":..,"out":..,"droppedTimedSets":..}]}` | About every 2 s, and on request. |
 | `{"op":"error","message":"...","fatal":true}` | A fatal error also sets `engineState = failed`. |
 
 ## L1 control fields

@@ -50,6 +50,20 @@ juce::var roleSchema()
                                             "drums+other", "bass+drums+other" });
 }
 
+/** An arrangement section, named (case-insensitive) or numbered as marker.list gives it. */
+juce::var sectionSchema()
+{
+    using namespace commands;
+
+    juce::Array<juce::var> forms;
+    forms.add (stringSchema (1));
+    forms.add (integerSchema (1));
+
+    auto schema = makeObject();
+    setProp (schema, "anyOf", juce::var (forms));
+    return schema;
+}
+
 } // namespace
 
 void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
@@ -61,7 +75,12 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          objectSchema({ { "preset", stringSchema(1) },
                                         { "role", roleSchema() },
                                         { "style", stringSchema() },
-                                        { "name", stringSchema() } },
+                                        { "name", stringSchema() },
+                                        { "sections",
+                                          arraySchema (objectSchema ({ { "section", sectionSchema() },
+                                                                       { "style", stringSchema() },
+                                                                       { "tacet", booleanSchema() } },
+                                                                     { "section" })) } },
                                       {}),
                          { requiredBranch({ "preset" }), requiredBranch({ "role" }) }),
                      [](CommandService& service, const juce::var& args)
@@ -92,11 +111,24 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                                     { "nudge", arraySchema(integerSchema(0, 1023), 3) },
                                     { "wander", numberSchema(0.0) },
                                     { "listenFirstFrames", integerSchema(0) },
-                                    { "listensTo", arraySchema(stringSchema(1)) } },
+                                    { "listensTo", arraySchema(stringSchema(1)) },
+                                    { "lapStyles", arraySchema(stringSchema(0)) } },
                                   { "trackId" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleLiveCommand(service, "live.set", args);
+                     } });
+
+    list.push_back({ "live.sectionStyle", "Komites Section Style", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "section", sectionSchema() },
+                                    { "style", stringSchema() },
+                                    { "tacet", booleanSchema() },
+                                    { "clear", booleanSchema() } },
+                                  { "trackId", "section" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.sectionStyle", args);
                      } });
 
     list.push_back({ "live.keepLast", "Keep Last Komites Pass", "reversible", "document",

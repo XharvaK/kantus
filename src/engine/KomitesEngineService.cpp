@@ -2,12 +2,14 @@
 
 #include "engine/KomitesController.h"
 #include "engine/KomitesPlugins.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/UserSettingsStore.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <set>
 #include <vector>
@@ -32,6 +34,35 @@ std::map<te::Engine*, std::vector<KomitesEngineService*>>& registry()
 juce::int64 nowMs() noexcept
 {
     return (juce::int64) juce::Time::getMillisecondCounter();
+}
+
+juce::String sectionsFingerprint (const KomitesController::PlayerState& state)
+{
+    juce::String text;
+
+    for (const auto& section : state.sections)
+        text << section.markerId << ':' << section.styleText << ':' << (int) section.tacet << ':'
+             << section.styleTokens.size() << ';';
+
+    // The player's own style and Tacet too: sets already scheduled carry them, so a change
+    // must schedule the boundaries again (a later set for the same frame wins).
+    text << '|' << (int) state.tacet << ':';
+
+    for (const auto token : state.styleTokens)
+        text << token << ',';
+
+    text << '|';
+
+    for (const auto& lapStyle : state.lapStyles)
+        text << lapStyle.styleText << ':' << lapStyle.styleTokens.size() << ';';
+
+    return text;
+}
+
+bool sameEffectiveStyle (const KomitesController::EffectiveStyle& a,
+                         const KomitesController::EffectiveStyle& b)
+{
+    return a.tacet == b.tacet && a.tokens == b.tokens;
 }
 
 juce::File executableFolder()
@@ -208,6 +239,16 @@ struct KomitesEngineService::Impl
     std::map<juce::String, Player> players;
     std::map<juce::String, KomitesListenHub::SourceId> sources;
     std::uint64_t waitCounter = 0;
+
+    struct SectionSendState
+    {
+        std::uint32_t epoch = 0;
+        bool sawCurrent = false;
+        juce::String fingerprint;
+        std::set<std::int64_t> frames; ///< stream frames already given a scheduled set this epoch
+    };
+
+    std::map<int, SectionSendState> sectionSends; ///< by voice
 
     std::map<juce::String, std::function<void (juce::Array<int>)>> pendingEmbeds;
     int embedCounter = 0;
@@ -824,6 +865,266 @@ struct KomitesEngineService::Impl
     }
 
     //==========================================================================================
+    /** An untimed set carries the player's own style and Tacet. While the playhead is in a
+        section or lap with its own style or Tacet, send that instead, so turning a knob there
+        doesn't undo the section until its next boundary. */
+    juce::var withEffectiveStyle (const juce::String& trackId, const juce::var& message)
+    {
+        auto* source = message.getDynamicObject();
+        auto it = players.find (trackId);
+
+        if (edit == nullptr || source == nullptr || it == players.end() || it->second.core == nullptr)
+            return message;
+
+        te::AudioTrack* track = nullptr;
+
+        for (auto* candidate : te::getAudioTracks (*edit))
+            if (candidate->itemID.toString() == trackId)
+                track = candidate;
+
+        if (track == nullptr)
+            return message;
+
+        const auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+        if (! tree.isValid())
+            return message;
+
+        const auto state = KomitesController::PlayerState::fromValueTree (tree);
+
+        if (state.sections.isEmpty() && state.lapStyles.isEmpty())
+            return message;
+
+        const auto clock = it->second.core->getFrameClock();
+
+        if (! clock.playing || clock.blockTimeline == KomitesListenHub::kNoTimeline)
+            return message;
+
+        const auto rate = clock.deviceRate > 0.0 ? clock.deviceRate : deviceRate;
+        const auto beat = te::toBeats (te::TimePosition::fromSeconds ((double) clock.blockTimeline / rate),
+                                       edit->tempoSequence).inBeats();
+        const auto effective = KomitesController::effectiveStyleAt (
+            state, MarkerController::getMarkers (*edit), beat, hub->getLoop().looping, clock.lap);
+
+        if (effective.from == KomitesController::EffectiveStyle::From::player)
+            return message;
+
+        juce::DynamicObject::Ptr copy = source->clone().release();
+
+        if (effective.tokens.size() == 12)
+        {
+            juce::Array<juce::var> tokens;
+
+            for (const auto token : effective.tokens)
+                tokens.add (token);
+
+            juce::DynamicObject::Ptr style = new juce::DynamicObject();
+            style->setProperty ("tokens", juce::var (tokens));
+            copy->setProperty ("style", juce::var (style.get()));
+        }
+
+        copy->setProperty ("tacet", effective.tacet);
+        return juce::var (copy.get());
+    }
+
+    void sendSectionSet (Player& p, const KomitesPlayerCore::FrameClock& clock,
+                         std::int64_t frame, const KomitesController::EffectiveStyle& style,
+                         SectionSendState& sent)
+    {
+        if (style.tokens.size() != 12)
+            return; // not embedded yet; the next tick sees the tokens
+
+        if (frame < 0)
+            frame = 0;
+
+        if (! sent.frames.insert (frame).second)
+            return;
+
+        const auto at = frame - (std::int64_t) kControlLeadFrames;
+        const bool late = at <= clock.newestFrame;
+
+        juce::DynamicObject::Ptr object = new juce::DynamicObject();
+        object->setProperty ("op", "set");
+        object->setProperty ("at", late ? -1 : (int) at);
+        object->setProperty ("epoch", (int) clock.epoch);
+
+        juce::Array<juce::var> tokens;
+
+        for (const auto token : style.tokens)
+            tokens.add (token);
+
+        object->setProperty ("tokens", juce::var (tokens));
+        object->setProperty ("tacet", style.tacet);
+
+        if (! sendSet (juce::var (object.get()), p.voice))
+        {
+            sent.frames.erase (frame);
+            return;
+        }
+
+        if (late && p.core != nullptr)
+            p.core->noteLateSectionChange();
+    }
+
+    /** Walks the next 3 s of playback from every live player's newest block and sends the style
+        (or silence) of each section start and end, of every cycle start, and of the current
+        position when it is already inside a section. */
+    void scheduleSections (const juce::Array<te::AudioTrack*>& tracks)
+    {
+        if (edit == nullptr)
+            return;
+
+        const auto loop = hub->getLoop();
+
+        for (auto& entry : players)
+        {
+            auto& p = entry.second;
+
+            if (p.voice < 0 || p.state != PlayerLiveState::live || p.core == nullptr)
+                continue;
+
+            te::AudioTrack* track = nullptr;
+
+            for (auto* candidate : tracks)
+            {
+                if (candidate != nullptr && candidate->itemID.toString() == entry.first)
+                {
+                    track = candidate;
+                    break;
+                }
+            }
+
+            if (track == nullptr)
+                continue;
+
+            const auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+            if (! tree.isValid())
+                continue;
+
+            const auto state = KomitesController::PlayerState::fromValueTree (tree);
+
+            if (state.sections.isEmpty() && state.lapStyles.isEmpty())
+            {
+                sectionSends.erase (p.voice);
+                continue;
+            }
+
+            const auto clock = p.core->getFrameClock();
+            auto& sent = sectionSends[p.voice];
+            const auto fingerprint = sectionsFingerprint (state);
+
+            if (sent.epoch != clock.epoch || sent.fingerprint != fingerprint)
+            {
+                sent.epoch = clock.epoch;
+                sent.fingerprint = fingerprint;
+                sent.sawCurrent = false;
+                sent.frames.clear();
+            }
+
+            if (! clock.playing || clock.blockTimeline == KomitesListenHub::kNoTimeline)
+                continue;
+
+            const auto rate = clock.deviceRate > 0.0 ? clock.deviceRate : deviceRate;
+            const auto frameSamples = std::max (1, (int) std::llround (rate / 25.0));
+            const auto markers = MarkerController::getMarkers (*edit);
+            const auto cycling = loop.looping;
+
+            auto beatAtSample = [this, rate] (std::int64_t sample)
+            {
+                return te::toBeats (te::TimePosition::fromSeconds ((double) sample / rate),
+                                     edit->tempoSequence).inBeats();
+            };
+
+            auto sampleAtBeat = [this, rate] (double beat)
+            {
+                return (std::int64_t) std::llround (
+                    edit->tempoSequence.toTime (te::BeatPosition::fromBeats (beat)).inSeconds() * rate);
+            };
+
+            auto frameOf = [&clock, frameSamples] (std::int64_t sample)
+            {
+                return (sample - clock.origin) / frameSamples;
+            };
+
+            const auto currentBeat = beatAtSample (clock.blockTimeline);
+            auto previous = KomitesController::effectiveStyleAt (state, markers, currentBeat,
+                                                                 cycling, clock.lap);
+
+            if (! sent.sawCurrent)
+            {
+                sent.sawCurrent = true;
+
+                if (previous.from != KomitesController::EffectiveStyle::From::player)
+                    sendSectionSet (p, clock, frameOf (clock.blockStream), previous, sent);
+            }
+
+            const auto windowEnd = clock.blockStream + (std::int64_t) std::llround (rate * 3.0);
+            auto stream = clock.blockStream;
+            auto timeline = clock.blockTimeline;
+            auto lap = clock.lap;
+
+            while (stream < windowEnd)
+            {
+                const bool reachesLoopEnd = loop.looping && loop.end > loop.start
+                                            && timeline < loop.end;
+                const auto segmentEnd = reachesLoopEnd ? loop.end
+                                                      : std::numeric_limits<std::int64_t>::max();
+
+                std::vector<std::int64_t> boundaries;
+
+                for (const auto& marker : markers)
+                {
+                    const auto start = sampleAtBeat (marker.startBeat);
+                    const auto end = sampleAtBeat (marker.startBeat + marker.lengthBeats);
+
+                    for (const auto boundary : { start, end })
+                        if (boundary > timeline && boundary <= segmentEnd
+                            && stream + (boundary - timeline) < windowEnd)
+                            boundaries.push_back (boundary);
+                }
+
+                std::sort (boundaries.begin(), boundaries.end());
+                boundaries.erase (std::unique (boundaries.begin(), boundaries.end()),
+                                  boundaries.end());
+
+                for (const auto boundary : boundaries)
+                {
+                    const auto boundaryStream = stream + (boundary - timeline);
+                    auto style = KomitesController::effectiveStyleAt (state, markers,
+                                                                     beatAtSample (boundary),
+                                                                     cycling, lap);
+
+                    if (! sameEffectiveStyle (previous, style))
+                        sendSectionSet (p, clock, frameOf (boundaryStream), style, sent);
+
+                    previous = style;
+                }
+
+                if (! reachesLoopEnd)
+                    break;
+
+                stream += loop.end - timeline;
+
+                if (stream >= windowEnd)
+                    break;
+
+                timeline = loop.start;
+                ++lap;
+
+                auto style = KomitesController::effectiveStyleAt (state, markers,
+                                                                 beatAtSample (loop.start),
+                                                                 cycling, lap);
+
+                if (! sameEffectiveStyle (previous, style))
+                    sendSectionSet (p, clock, frameOf (stream), style, sent);
+
+                previous = style;
+            }
+        }
+    }
+
+    //==========================================================================================
     void tick()
     {
         const auto now = nowMs();
@@ -887,6 +1188,9 @@ struct KomitesEngineService::Impl
         }
 
         updateFromEdit();
+
+        if (edit != nullptr && state == State::ready)
+            scheduleSections (te::getAudioTracks (*edit));
     }
 };
 
@@ -1161,7 +1465,7 @@ bool KomitesEngineService::sendControls (const juce::String& trackId, const juce
     if (player.voice < 0 || impl->client == nullptr)
         return false;
 
-    return impl->sendSet (setMessage, player.voice);
+    return impl->sendSet (impl->withEffectiveStyle (trackId, setMessage), player.voice);
 }
 
 bool KomitesEngineService::freshStart (const juce::String& trackId)

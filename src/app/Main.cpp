@@ -1264,6 +1264,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("ux-arrange")) kantus::tests::runUxArrangeSelfTests(session, check);
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
+    if (shouldRun("live-sections")) kantus::tests::runLiveSectionsSelfTests(check);
     if (shouldRun("live-capture")) kantus::tests::runLiveCaptureSelfTests(session, check);
     if (shouldRun("live-jam")) kantus::tests::runLiveJamSelfTests(session, check);
     if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);

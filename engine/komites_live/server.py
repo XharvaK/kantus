@@ -192,6 +192,7 @@ class Engine:
         self.quit = threading.Event()
         self.pending = [[] for _ in range(args.voices)]  # resolved "set" messages per voice
         self.pending_lock = threading.Lock()
+        self.dropped_timed_sets = [0] * args.voices  # timed sets whose epoch the voice had left
         self.controls = [VoiceControls() for _ in range(args.voices)]
         for c in self.controls:
             c.tighterStyle = (args.rows == 2)
@@ -337,6 +338,8 @@ class Engine:
             m = dict(msg)
             if isinstance(m.get("style"), dict):
                 m["styleTokens"] = self.resolve_style(m["style"])
+            elif "tokens" in m and "styleTokens" not in m:
+                m["styleTokens"] = [int(t) for t in m["tokens"]][:12]
             with self.pending_lock:
                 self.pending[v].append(m)
         elif op == "voice":
@@ -428,6 +431,7 @@ class Engine:
             age = round(live.age_seconds(now), 1) if live is not None and toks is not None else -1.0
             voices.append({"in": int(b.in_read[0]), "out": int(b.out_write[0]),
                            "inDropped": int(b.in_dropped[0]), "outOverrun": int(b.out_overrun[0]),
+                           "droppedTimedSets": self.dropped_timed_sets[i],
                            "rows": self.voice_rows(i),
                            "liveStyleAge": age,
                            "liveStyleTokens": toks})
@@ -501,6 +505,7 @@ class Engine:
         from komites_live.shm import FLAG_RESET
 
         c = int(header["streamFrame"])
+        epoch = int(header["epoch"])
         if int(header["flags"]) & FLAG_RESET:
             if self.pair is not None and self.pair_mode:
                 self.pair.reset_row(v)
@@ -514,9 +519,24 @@ class Engine:
             self._set_controls(v, self.controls[v].port_controls())
             reset_echo[v] = True
             self.log("voice %d reset at frame %d" % (v, c))
+        due = []
+        kept = []
         with self.pending_lock:
-            due = [m for m in self.pending[v] if int(m.get("at", -1)) < 0 or int(m["at"]) <= c]
-            self.pending[v] = [m for m in self.pending[v] if m not in due]
+            for m in self.pending[v]:
+                at = int(m.get("at", -1))
+                if at < 0:
+                    due.append(m)
+                    continue
+                if "epoch" in m:
+                    set_epoch = int(m["epoch"])
+                    if epoch > set_epoch:
+                        self.dropped_timed_sets[v] += 1
+                        continue
+                    if epoch < set_epoch:
+                        kept.append(m)
+                        continue
+                (due if at <= c else kept).append(m)
+            self.pending[v] = kept
         for m in due:
             try:
                 self.apply(v, m)

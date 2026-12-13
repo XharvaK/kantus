@@ -117,6 +117,15 @@ std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file)
 
 } // namespace
 
+namespace {
+
+const juce::Identifier kSectionsNode { "SECTIONS" };
+const juce::Identifier kSectionNode { "SECTION" };
+const juce::Identifier kLapStylesNode { "LAP_STYLES" };
+const juce::Identifier kLapStyleNode { "LAP_STYLE" };
+
+} // namespace
+
 const juce::Identifier KomitesController::kPlayerProp { "kantusKomitesPlayer" };
 const juce::Identifier KomitesController::kStateNode { "KOMITES_PLAYER" };
 
@@ -151,6 +160,39 @@ juce::ValueTree KomitesController::PlayerState::toValueTree() const
     tree.setProperty ("wanderSeconds", wanderSeconds, nullptr);
     tree.setProperty ("listenFirstFrames", listenFirstFrames, nullptr);
     tree.setProperty ("timingOffsetMs", timingOffsetMs, nullptr);
+
+    if (! sections.isEmpty())
+    {
+        juce::ValueTree sectionList (kSectionsNode);
+
+        for (const auto& section : sections)
+        {
+            juce::ValueTree node (kSectionNode);
+            node.setProperty ("markerId", section.markerId, nullptr);
+            node.setProperty ("styleText", section.styleText, nullptr);
+            setStyleTokens (node, section.styleTokens);
+            node.setProperty ("tacet", section.tacet, nullptr);
+            sectionList.addChild (node, -1, nullptr);
+        }
+
+        tree.addChild (sectionList, -1, nullptr);
+    }
+
+    if (! lapStyles.isEmpty())
+    {
+        juce::ValueTree lapList (kLapStylesNode);
+
+        for (const auto& lapStyle : lapStyles)
+        {
+            juce::ValueTree node (kLapStyleNode);
+            node.setProperty ("styleText", lapStyle.styleText, nullptr);
+            setStyleTokens (node, lapStyle.styleTokens);
+            lapList.addChild (node, -1, nullptr);
+        }
+
+        tree.addChild (lapList, -1, nullptr);
+    }
+
     return tree;
 }
 
@@ -221,6 +263,41 @@ KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (co
     readFloat ("wanderSeconds", state.wanderSeconds);
     readInt ("listenFirstFrames", state.listenFirstFrames);
     readInt ("timingOffsetMs", state.timingOffsetMs);
+
+    if (auto sectionList = tree.getChildWithName (kSectionsNode); sectionList.isValid())
+    {
+        for (int i = 0; i < sectionList.getNumChildren(); ++i)
+        {
+            auto node = sectionList.getChild (i);
+
+            if (! node.hasType (kSectionNode))
+                continue;
+
+            SectionStyle section;
+            section.markerId = (int) node.getProperty ("markerId", 0);
+            section.styleText = node.getProperty ("styleText", "").toString();
+            section.styleTokens = parseInts (node.getProperty ("styleTokens", "").toString());
+            section.tacet = (bool) node.getProperty ("tacet", false);
+            state.sections.add (section);
+        }
+    }
+
+    if (auto lapList = tree.getChildWithName (kLapStylesNode); lapList.isValid())
+    {
+        for (int i = 0; i < lapList.getNumChildren(); ++i)
+        {
+            auto node = lapList.getChild (i);
+
+            if (! node.hasType (kLapStyleNode))
+                continue;
+
+            LapStyle lapStyle;
+            lapStyle.styleText = node.getProperty ("styleText", "").toString();
+            lapStyle.styleTokens = parseInts (node.getProperty ("styleTokens", "").toString());
+            state.lapStyles.add (lapStyle);
+        }
+    }
+
     return state;
 }
 
@@ -235,6 +312,54 @@ KomitesController::PlayerState KomitesController::PlayerState::fromPreset (const
     s.styleAmount = p.styleAmount;
     s.variation = p.variation;
     return s;
+}
+
+KomitesController::EffectiveStyle KomitesController::effectiveStyleAt (
+    const PlayerState& state, const std::vector<MarkerController::MarkerInfo>& sections,
+    double beat, bool cycling, std::uint32_t lap)
+{
+    EffectiveStyle result;
+
+    if (cycling && ! state.lapStyles.isEmpty())
+    {
+        const auto index = (int) (lap % (std::uint32_t) state.lapStyles.size());
+        const auto& lapStyle = state.lapStyles[index];
+        result.tokens = lapStyle.styleTokens;
+        result.tacet = state.tacet; // the player's own Tacet holds over every lap
+        result.from = EffectiveStyle::From::lap;
+        result.lapIndex = index;
+        return result;
+    }
+
+    for (const auto& marker : sections)
+    {
+        if (beat < marker.startBeat || beat >= marker.startBeat + marker.lengthBeats)
+            continue;
+
+        auto found = std::find_if (state.sections.begin(), state.sections.end(),
+                                   [&marker] (const SectionStyle& section)
+                                   {
+                                       return section.markerId == marker.markerId;
+                                   });
+
+        if (found == state.sections.end())
+            break;
+
+        const bool hasStyle = found->styleTokens.size() == 12 || found->styleText.isNotEmpty();
+
+        if (! hasStyle && ! found->tacet)
+            break;
+
+        result.from = EffectiveStyle::From::section;
+        result.markerId = marker.markerId;
+        result.tacet = found->tacet || state.tacet; // a section never undoes the player's Tacet
+        result.tokens = hasStyle ? found->styleTokens : state.styleTokens;
+        return result;
+    }
+
+    result.tokens = state.styleTokens;
+    result.tacet = state.tacet;
+    return result;
 }
 
 namespace {
@@ -980,6 +1105,96 @@ struct KomitesController::Impl
                 self->storeTokens (trackId, styleText, tokens);
         });
     }
+
+    void storeSectionTokens (const juce::String& trackId, int markerId,
+                             const juce::String& styleText, const juce::Array<int>& tokens)
+    {
+        auto* track = findTrack (trackId);
+
+        if (track == nullptr)
+            return;
+
+        auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+        if (! tree.isValid())
+            return;
+
+        auto list = tree.getChildWithName (kSectionsNode);
+
+        if (! list.isValid())
+            return;
+
+        for (int i = 0; i < list.getNumChildren(); ++i)
+        {
+            auto node = list.getChild (i);
+
+            if (! node.hasType (kSectionNode) || (int) node.getProperty ("markerId", 0) != markerId)
+                continue;
+
+            if (node.getProperty ("styleText", "").toString() != styleText)
+                return;
+
+            if (tokens.size() == 12)
+                setStyleTokens (node, tokens);
+            else
+                node.setProperty ("styleTokens", "", nullptr);
+
+            return;
+        }
+    }
+
+    void storeLapTokens (const juce::String& trackId, int lapIndex,
+                         const juce::String& styleText, const juce::Array<int>& tokens)
+    {
+        auto* track = findTrack (trackId);
+
+        if (track == nullptr)
+            return;
+
+        auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+        if (! tree.isValid())
+            return;
+
+        auto list = tree.getChildWithName (kLapStylesNode);
+
+        if (! list.isValid() || lapIndex < 0 || lapIndex >= list.getNumChildren())
+            return;
+
+        auto node = list.getChild (lapIndex);
+
+        if (! node.hasType (kLapStyleNode) || node.getProperty ("styleText", "").toString() != styleText)
+            return;
+
+        if (tokens.size() == 12)
+            setStyleTokens (node, tokens);
+        else
+            node.setProperty ("styleTokens", "", nullptr);
+    }
+
+    void embedSection (const juce::String& trackId, int markerId, const juce::String& styleText)
+    {
+        auto weak = aliveWeak;
+        auto* self = this;
+
+        service.embedText (styleText, [weak, self, trackId, markerId, styleText] (juce::Array<int> tokens)
+        {
+            if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
+                self->storeSectionTokens (trackId, markerId, styleText, tokens);
+        });
+    }
+
+    void embedLap (const juce::String& trackId, int lapIndex, const juce::String& styleText)
+    {
+        auto weak = aliveWeak;
+        auto* self = this;
+
+        service.embedText (styleText, [weak, self, trackId, lapIndex, styleText] (juce::Array<int> tokens)
+        {
+            if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
+                self->storeLapTokens (trackId, lapIndex, styleText, tokens);
+        });
+    }
 };
 
 //==============================================================================
@@ -1007,7 +1222,8 @@ void KomitesController::setEdit (te::Edit& edit, ProjectController& project)
 }
 
 te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
-                                                 const juce::String& name)
+                                                 const juce::String& name,
+                                                 const std::function<void (PlayerState&)>& prepareState)
 {
     if (impl->edit == nullptr || impl->project == nullptr)
         return nullptr;
@@ -1034,6 +1250,10 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     track->state.setProperty (kPlayerProp, 1, &undoManager);
 
     auto state = PlayerState::fromPreset (*preset);
+
+    if (prepareState)
+        prepareState (state);
+
     track->state.addChild (state.toValueTree(), -1, &undoManager);
 
     auto pluginState = te::createValueTree (te::IDs::PLUGIN, te::IDs::type,
@@ -1048,8 +1268,19 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     undo::sealOpenTransaction (edit);
 
     impl->service.syncEditPlugins();
-    impl->embed (track->itemID.toString(), state.styleText);
-    impl->service.sendControls (track->itemID.toString(), buildSetMessage (state, -1));
+
+    const auto trackId = track->itemID.toString();
+    impl->embed (trackId, state.styleText);
+
+    for (const auto& section : state.sections)
+        if (section.styleText.isNotEmpty())
+            impl->embedSection (trackId, section.markerId, section.styleText);
+
+    for (int i = 0; i < state.lapStyles.size(); ++i)
+        if (state.lapStyles[i].styleText.isNotEmpty())
+            impl->embedLap (trackId, i, state.lapStyles[i].styleText);
+
+    impl->service.sendControls (trackId, buildSetMessage (state, -1));
     return track;
 }
 
@@ -1069,7 +1300,8 @@ KomitesController::getState (const te::AudioTrack& track) const
     return impl->getStateOf (track);
 }
 
-bool KomitesController::setState (te::AudioTrack& track, const PlayerState& state, Undo undo)
+bool KomitesController::setState (te::AudioTrack& track, const PlayerState& state, Undo undo,
+                                   const juce::String& transactionName)
 {
     if (impl->edit == nullptr || ! isPlayerTrack (track))
         return false;
@@ -1085,11 +1317,59 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
         && updated.styleTokens == previous->styleTokens)
         updated.styleTokens.clear();
 
+    std::vector<int> sectionsToEmbed;
+    std::vector<int> lapsToEmbed;
+
+    for (int i = 0; i < updated.sections.size(); ++i)
+    {
+        auto& section = updated.sections.getReference (i);
+
+        if (previous.has_value())
+        {
+            auto old = std::find_if (previous->sections.begin(), previous->sections.end(),
+                                     [&section] (const SectionStyle& candidate)
+                                     {
+                                         return candidate.markerId == section.markerId;
+                                     });
+
+            if (old != previous->sections.end())
+            {
+                if (old->styleText != section.styleText && section.styleTokens == old->styleTokens)
+                    section.styleTokens.clear();
+
+                if (old->styleText == section.styleText)
+                    continue;
+            }
+        }
+
+        if (section.styleText.isNotEmpty())
+            sectionsToEmbed.push_back (i);
+    }
+
+    for (int i = 0; i < updated.lapStyles.size(); ++i)
+    {
+        auto& lapStyle = updated.lapStyles.getReference (i);
+
+        if (previous.has_value() && i < previous->lapStyles.size())
+        {
+            const auto& old = previous->lapStyles[i];
+
+            if (old.styleText != lapStyle.styleText && lapStyle.styleTokens == old.styleTokens)
+                lapStyle.styleTokens.clear();
+
+            if (old.styleText == lapStyle.styleText)
+                continue;
+        }
+
+        if (lapStyle.styleText.isNotEmpty())
+            lapsToEmbed.push_back (i);
+    }
+
     const bool begins = undo == Undo::newStep || undo == Undo::gestureStart;
     const bool seals = undo == Undo::newStep || undo == Undo::gestureEnd;
 
     if (begins)
-        undo::beginTransaction (edit, "Change Komites Player");
+        undo::beginTransaction (edit, transactionName);
 
     auto tree = track.state.getChildWithName (kStateNode);
 
@@ -1097,7 +1377,7 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
         track.state.removeChild (tree, &undoManager);
 
     track.state.addChild (updated.toValueTree(), -1, &undoManager);
-    undoManager.setCurrentTransactionName ("Change Komites Player");
+    undoManager.setCurrentTransactionName (transactionName);
 
     if (seals)
         undo::sealOpenTransaction (edit);
@@ -1106,6 +1386,13 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
 
     if (! previous.has_value() || previous->styleText != updated.styleText)
         impl->embed (trackId, updated.styleText);
+
+    for (const auto index : sectionsToEmbed)
+        impl->embedSection (trackId, updated.sections[index].markerId,
+                            updated.sections[index].styleText);
+
+    for (const auto index : lapsToEmbed)
+        impl->embedLap (trackId, index, updated.lapStyles[index].styleText);
 
     return true;
 }
@@ -1545,6 +1832,56 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         return object != nullptr && object->hasProperty (name);
     };
 
+    auto resolveSection = [] (const te::Edit& edit, const juce::String& key,
+                              int& markerId, juce::String& name)
+    {
+        const auto trimmed = key.trim();
+
+        if (trimmed.isEmpty())
+            return false;
+
+        const auto markers = MarkerController::getMarkers (edit);
+
+        if (trimmed.containsOnly ("0123456789"))
+        {
+            const auto index = trimmed.getIntValue();
+
+            if (index < 1 || index > (int) markers.size())
+                return false;
+
+            const auto& marker = markers[(std::size_t) (index - 1)];
+            markerId = marker.markerId;
+            name = marker.name;
+            return true;
+        }
+
+        for (const auto& marker : markers)
+        {
+            if (marker.name.equalsIgnoreCase (trimmed))
+            {
+                markerId = marker.markerId;
+                name = marker.name;
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    auto upsertSection = [] (PlayerState& state, const SectionStyle& value)
+    {
+        for (auto& section : state.sections)
+        {
+            if (section.markerId == value.markerId)
+            {
+                section = value;
+                return;
+            }
+        }
+
+        state.sections.add (value);
+    };
+
     if (commandId == "live.create")
     {
         if (impl->edit == nullptr)
@@ -1557,6 +1894,66 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
         if (! isValidRole (role))
             return errorObject ("bad_value", "Unknown role '" + role + "'.");
+
+        if (has ("sections") && get ("sections").getArray() == nullptr)
+            return errorObject ("bad_value", "sections must be an array.");
+
+        std::vector<SectionStyle> sectionStyles;
+
+        if (has ("sections"))
+        {
+            for (const auto& element : *get ("sections").getArray())
+            {
+                auto* entry = element.getDynamicObject();
+
+                if (entry == nullptr)
+                    return errorObject ("bad_value", "Every sections entry must be an object.");
+
+                const auto key = entry->getProperty ("section");
+
+                if (! key.isString() && ! key.isInt())
+                    return errorObject ("bad_value", "Every sections entry needs a section name or number.");
+
+                SectionStyle sectionStyle;
+                juce::String sectionName;
+
+                if (! resolveSection (*impl->edit, key.toString(), sectionStyle.markerId, sectionName))
+                    return errorObject ("no_such_section",
+                                        "No arrangement section matches '" + key.toString() + "'.");
+
+                if (entry->hasProperty ("style"))
+                {
+                    const auto value = entry->getProperty ("style");
+
+                    if (! value.isString())
+                        return errorObject ("bad_value", "A section style must be a string.");
+
+                    sectionStyle.styleText = value.toString();
+                }
+
+                if (entry->hasProperty ("tacet"))
+                {
+                    const auto value = entry->getProperty ("tacet");
+
+                    if (! value.isBool())
+                        return errorObject ("bad_value", "A section tacet must be true or false.");
+
+                    sectionStyle.tacet = (bool) value;
+                }
+
+                const auto duplicate = std::find_if (sectionStyles.begin(), sectionStyles.end(),
+                                                     [&sectionStyle] (const SectionStyle& candidate)
+                                                     {
+                                                         return candidate.markerId
+                                                                == sectionStyle.markerId;
+                                                     });
+
+                if (duplicate != sectionStyles.end())
+                    *duplicate = sectionStyle;
+                else
+                    sectionStyles.push_back (sectionStyle);
+            }
+        }
 
         juce::String resolvedPreset = presetId;
         bool styleSet = ! style.isEmpty();
@@ -1574,26 +1971,23 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             resolvedPreset = preset->id;
         }
 
-        auto* track = createPlayer (resolvedPreset, name);
-
-        if (track == nullptr)
-            return errorObject ("bad_value", "Unknown preset '" + resolvedPreset + "'.");
-
-        auto state = getState (*track);
-
-        if (state.has_value() && (role.isNotEmpty() || styleSet))
+        auto* track = createPlayer (resolvedPreset, name, [&] (PlayerState& state)
         {
             if (role.isNotEmpty())
-                state->role = role;
+                state.role = role;
 
             if (styleSet)
             {
-                state->styleText = style;
-                state->styleTokens.clear();
+                state.styleText = style;
+                state.styleTokens.clear();
             }
 
-            setState (*track, *state);
-        }
+            for (const auto& sectionStyle : sectionStyles)
+                upsertSection (state, sectionStyle);
+        });
+
+        if (track == nullptr)
+            return errorObject ("bad_value", "Unknown preset '" + resolvedPreset + "'.");
 
         auto result = makeObject();
         result.getDynamicObject()->setProperty ("ok", true);
@@ -1776,6 +2170,43 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             }
         }
 
+        if (has ("lapStyles"))
+        {
+            const auto value = get ("lapStyles");
+
+            if (auto* array = value.getArray())
+            {
+                if (array->size() > 4)
+                {
+                    bad = true;
+                }
+                else
+                {
+                    juce::Array<LapStyle> lapStyles;
+
+                    for (const auto& element : *array)
+                    {
+                        if (! element.isString())
+                        {
+                            bad = true;
+                            break;
+                        }
+
+                        LapStyle lapStyle;
+                        lapStyle.styleText = element.toString();
+                        lapStyles.add (lapStyle);
+                    }
+
+                    if (! bad)
+                        state->lapStyles = lapStyles;
+                }
+            }
+            else
+            {
+                bad = true;
+            }
+        }
+
         if (bad)
             return errorObject ("bad_value", "A live.set value is outside its range or wrong-typed.");
 
@@ -1784,6 +2215,127 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         auto result = makeObject();
         result.getDynamicObject()->setProperty ("ok", true);
         result.getDynamicObject()->setProperty ("trackId", trackId);
+        return result;
+    }
+
+    if (commandId == "live.sectionStyle")
+    {
+        if (impl->edit == nullptr)
+            return errorObject ("not_ready", "No edit is open.");
+
+        const auto trackId = get ("trackId").toString().trim();
+        auto* track = impl->findTrack (trackId);
+        auto state = track != nullptr ? getState (*track) : std::nullopt;
+
+        if (! state.has_value())
+            return errorObject ("not_a_player", "No Komites player matches trackId '" + trackId + "'.");
+
+        const auto sectionKey = get ("section");
+
+        if (! sectionKey.isString() && ! sectionKey.isInt())
+            return errorObject ("bad_value", "section is required: a marker's name or number.");
+
+        int markerId = 0;
+        juce::String sectionName;
+
+        if (! resolveSection (*impl->edit, sectionKey.toString(), markerId, sectionName))
+            return errorObject ("no_such_section",
+                                "No arrangement section matches '" + sectionKey.toString() + "'.");
+
+        const bool clear = has ("clear") && get ("clear").isBool() && (bool) get ("clear");
+
+        if (has ("clear") && ! get ("clear").isBool())
+            return errorObject ("bad_value", "clear must be true or false.");
+
+        if (has ("style") && ! get ("style").isString())
+            return errorObject ("bad_value", "style must be a string.");
+
+        if (has ("tacet") && ! get ("tacet").isBool())
+            return errorObject ("bad_value", "tacet must be true or false.");
+
+        int foundIndex = -1;
+
+        for (int i = 0; i < state->sections.size(); ++i)
+        {
+            if (state->sections[i].markerId == markerId)
+            {
+                foundIndex = i;
+                break;
+            }
+        }
+
+        bool changed = false;
+
+        if (clear)
+        {
+            if (foundIndex >= 0)
+            {
+                state->sections.remove (foundIndex);
+                changed = true;
+            }
+        }
+        else
+        {
+            if (foundIndex < 0)
+            {
+                SectionStyle section;
+                section.markerId = markerId;
+                state->sections.add (section);
+                foundIndex = state->sections.size() - 1;
+                changed = true;
+            }
+
+            if (has ("style"))
+            {
+                auto& section = state->sections.getReference (foundIndex);
+                const auto value = get ("style").toString();
+
+                if (section.styleText != value)
+                {
+                    section.styleText = value;
+                    section.styleTokens.clear();
+                    changed = true;
+                }
+            }
+
+            if (has ("tacet"))
+            {
+                auto& section = state->sections.getReference (foundIndex);
+                const bool value = (bool) get ("tacet");
+
+                if (section.tacet != value)
+                {
+                    section.tacet = value;
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+            setState (*track, *state, Undo::newStep, "Komites Section Style");
+
+        int appliedIndex = -1;
+
+        for (int i = 0; i < state->sections.size(); ++i)
+        {
+            if (state->sections[i].markerId == markerId)
+            {
+                appliedIndex = i;
+                break;
+            }
+        }
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("trackId", trackId);
+        result.getDynamicObject()->setProperty ("section", sectionName);
+        result.getDynamicObject()->setProperty ("markerId", markerId);
+        result.getDynamicObject()->setProperty ("style",
+                                                appliedIndex >= 0
+                                                    ? state->sections[appliedIndex].styleText
+                                                    : juce::String());
+        result.getDynamicObject()->setProperty ("tacet",
+                                                appliedIndex >= 0 && state->sections[appliedIndex].tacet);
         return result;
     }
 
@@ -1898,6 +2450,42 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
             playerObject->setProperty ("liveState", liveName);
             playerObject->setProperty ("voice", impl->service.getVoiceOf (trackId));
+
+            juce::String sectionName;
+            std::uint64_t lateSectionChanges = 0;
+
+            if (state.has_value() && impl->edit != nullptr)
+            {
+                if (auto core = impl->service.coreForTrack (trackId))
+                {
+                    const auto clock = core->getFrameClock();
+                    lateSectionChanges = core->getCounters().lateSectionChanges.load();
+
+                    if (clock.playing && clock.blockTimeline != KomitesListenHub::kNoTimeline)
+                    {
+                        const auto beat = te::toBeats (
+                            te::TimePosition::fromSeconds ((double) clock.blockTimeline
+                                                           / clock.deviceRate),
+                            impl->edit->tempoSequence).inBeats();
+                        const auto markers = MarkerController::getMarkers (*impl->edit);
+                        const auto effective = effectiveStyleAt (
+                            *state, markers, beat, impl->edit->getTransport().looping.get(),
+                            clock.lap);
+
+                        for (const auto& marker : markers)
+                        {
+                            if (marker.markerId == effective.markerId)
+                            {
+                                sectionName = marker.name;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            playerObject->setProperty ("section", sectionName);
+            playerObject->setProperty ("lateSectionChanges", (double) lateSectionChanges);
             players.add (player);
         }
 

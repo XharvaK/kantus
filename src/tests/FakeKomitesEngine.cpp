@@ -60,6 +60,9 @@ struct FakeKomitesEngine::Impl
     std::vector<juce::var> pendingSets[kMaxVoices];
     juce::Array<juce::var> applied[kMaxVoices];
     int controlsReceived[kMaxVoices] {};
+    int droppedTimedSets[kMaxVoices] {};
+    bool tacetCurrent[kMaxVoices] {};
+    std::optional<bool> tacetNext[kMaxVoices];
 
     std::deque<PendingAnswer> extraPending[kMaxVoices];
     std::optional<PendingAnswer> latePending[kMaxVoices];
@@ -141,7 +144,7 @@ struct FakeKomitesEngine::Impl
             block->header.heartbeat.fetch_add (1, std::memory_order_relaxed);
     }
 
-    void applyControls (int voice, juce::int64 frame)
+    void applyControls (int voice, juce::int64 frame, std::uint32_t frameEpoch)
     {
         const juce::ScopedLock sl (lock);
         auto& queue = pendingSets[voice];
@@ -154,10 +157,33 @@ struct FakeKomitesEngine::Impl
                               ? (juce::int64) (int) object->getProperty ("at")
                               : (juce::int64) -1;
 
+            if (at >= 0 && object != nullptr && object->hasProperty ("epoch"))
+            {
+                const auto setEpoch = (std::uint32_t) (int) object->getProperty ("epoch");
+
+                if (frameEpoch > setEpoch)
+                {
+                    ++droppedTimedSets[voice];
+                    queue.erase (queue.begin() + i);
+                    continue;
+                }
+
+                if (frameEpoch < setEpoch)
+                {
+                    ++i;
+                    continue;
+                }
+            }
+
             if (at == -1 || at <= frame)
             {
                 if (object != nullptr)
+                {
                     object->setProperty ("appliedBeforeFrame", (int) frame);
+
+                    if (object->hasProperty ("tacet"))
+                        tacetNext[voice] = (bool) object->getProperty ("tacet");
+                }
 
                 applied[voice].add (message);
                 queue.erase (queue.begin() + i);
@@ -389,6 +415,7 @@ struct FakeKomitesEngine::Impl
                     ++read;
 
                     const auto frame = inputHeader.streamFrame;
+                    const bool silenced = tacetCurrent[voice];
 
                     if ((inputHeader.flags & kFlagReset) != 0)
                     {
@@ -396,7 +423,13 @@ struct FakeKomitesEngine::Impl
                         resetPending[voice].store (true, std::memory_order_release);
                     }
 
-                    applyControls (voice, frame);
+                    applyControls (voice, frame, inputHeader.epoch);
+
+                    if (tacetNext[voice].has_value())
+                    {
+                        tacetCurrent[voice] = *tacetNext[voice];
+                        tacetNext[voice].reset();
+                    }
 
                     if (options.frameDelayMs > 0.0f)
                         juce::Thread::sleep ((int) std::lround (options.frameDelayMs));
@@ -404,9 +437,10 @@ struct FakeKomitesEngine::Impl
                     ++inputIndex[voice];
 
                     for (std::size_t i = 0; i < (std::size_t) kFrameSamples * kChannels; ++i)
-                        answerAudio[i] = options.answer == Answer::marker
-                                           ? options.markerValue
-                                           : audio[i];
+                        answerAudio[i] = silenced ? 0.0f
+                                          : (options.answer == Answer::marker
+                                                 ? options.markerValue
+                                                 : audio[i]);
 
                     FrameHeader outputHeader = inputHeader;
 
@@ -498,6 +532,9 @@ bool FakeKomitesEngine::start (const juce::String& mappingName, const juce::Stri
             impl->pendingSets[i].clear();
             impl->applied[i].clearQuick();
             impl->controlsReceived[i] = 0;
+            impl->droppedTimedSets[i] = 0;
+            impl->tacetCurrent[i] = false;
+            impl->tacetNext[i].reset();
             impl->extraPending[i].clear();
             impl->latePending[i].reset();
             impl->inputIndex[i] = 0;
@@ -621,6 +658,16 @@ juce::Array<juce::var> FakeKomitesEngine::controlsApplied (int voice) const
         return {};
 
     return impl->applied[voice];
+}
+
+int FakeKomitesEngine::droppedTimedSets (int voice) const
+{
+    const juce::ScopedLock sl (impl->lock);
+
+    if (voice < 0 || voice >= (int) kMaxVoices)
+        return 0;
+
+    return impl->droppedTimedSets[voice];
 }
 
 bool FakeKomitesEngine::sawQuit() const

@@ -343,6 +343,9 @@ struct KomitesPlayerCore::Impl
     std::atomic<std::uint32_t> engineEpoch { 0 };
     std::atomic<bool> freshStartPending { false };
 
+    std::atomic<std::uint32_t> clockSeq { 0 };
+    FrameClock clockData;
+
     std::array<Selection, 2> selections;
     std::atomic<int> activeSelection { 0 };
 
@@ -497,6 +500,49 @@ struct KomitesPlayerCore::Impl
 
         wraps[(std::size_t) wrapCount] = WrapInfo { stamp.stream, stamp.timelineSample, stamp.lap };
         ++wrapCount;
+    }
+
+    FrameClock makeClock (const KomitesListenHub::Stamp& stamp, bool playing) const
+    {
+        FrameClock clock;
+        clock.epoch = audioEpoch;
+        clock.origin = origin;
+        clock.blockStream = stamp.stream;
+        clock.blockTimeline = stamp.timelineSample;
+        clock.lap = stamp.lap;
+        clock.newestFrame = nextInputFrame - 1;
+        clock.playing = playing;
+        clock.deviceRate = deviceRate;
+        return clock;
+    }
+
+    void writeClock (const FrameClock& clock) noexcept
+    {
+        const auto seq = clockSeq.load (std::memory_order_relaxed);
+        clockSeq.store (seq + 1u, std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_release);
+        clockData = clock;
+        clockSeq.store (seq + 2u, std::memory_order_release);
+    }
+
+    FrameClock readClock() const noexcept
+    {
+        for (;;)
+        {
+            const auto seq = clockSeq.load (std::memory_order_acquire);
+
+            if ((seq & 1u) != 0u)
+            {
+                std::this_thread::yield();
+                continue;
+            }
+
+            const auto copy = clockData;
+            std::atomic_thread_fence (std::memory_order_acquire);
+
+            if (clockSeq.load (std::memory_order_relaxed) == seq)
+                return copy;
+        }
     }
 
     void mapFrame (std::int64_t frameStart, std::int64_t& timeline, std::uint32_t& lap) const
@@ -771,6 +817,16 @@ std::uint32_t KomitesPlayerCore::getEngineEpoch() const noexcept
     return impl->engineEpoch.load (std::memory_order_acquire);
 }
 
+KomitesPlayerCore::FrameClock KomitesPlayerCore::getFrameClock() const noexcept
+{
+    return impl->readClock();
+}
+
+void KomitesPlayerCore::noteLateSectionChange() noexcept
+{
+    impl->counters.lateSectionChanges.fetch_add (1, std::memory_order_relaxed);
+}
+
 void KomitesPlayerCore::process (float* const* channels, int numChannels, const Block& block) noexcept
 {
     const InProcessScope scope (impl->inProcess);
@@ -813,6 +869,14 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
             impl->liveMix = mix;
         }
 
+        FrameClock clock;
+        clock.epoch = impl->audioEpoch;
+        clock.origin = impl->origin;
+        clock.blockStream = impl->origin;
+        clock.blockTimeline = impl->originTimeline;
+        clock.newestFrame = impl->nextInputFrame - 1;
+        clock.deviceRate = impl->deviceRate;
+        impl->writeClock (clock);
         return;
     }
 
@@ -826,6 +890,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     {
         impl->hasPlayed = false;
         impl->liveArmed = true;
+        impl->writeClock (impl->makeClock (stamp, false));
         return;
     }
 
@@ -845,6 +910,9 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     {
         impl->recordWrap (stamp);
     }
+
+    const bool clockPlaying = block.playing || jam;
+    impl->writeClock (impl->makeClock (stamp, clockPlaying));
 
     const auto blockStart = stamp.stream;
     const auto blockEnd = stamp.stream + block.numSamples;
@@ -1268,6 +1336,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
     impl->playedUpTo = std::max (impl->playedUpTo, blockEnd);
     impl->hasPlayed = true;
+    impl->writeClock (impl->makeClock (stamp, clockPlaying));
 }
 
 } // namespace kantus::komites

@@ -199,6 +199,21 @@ public:
         std::atomic<std::uint64_t> staleDropped { 0 };   ///< answers from an older epoch
         std::atomic<std::uint64_t> pushRefused { 0 };    ///< pushInput returned false (ring full)
         std::atomic<std::uint64_t> sourceTimeouts { 0 }; ///< frames sent with a source still behind
+        std::atomic<std::uint64_t> lateSectionChanges { 0 }; ///< section sets that had to go at -1
+    };
+
+    /** Where the player is now: the engine epoch, its origin stream position, the newest block's
+        stream and timeline positions, the lap, the newest input frame pushed, and whether it is
+        playing. Written on the audio thread (seqlock), read on the message thread. */
+    struct FrameClock {
+        std::uint32_t epoch = 0;
+        std::int64_t origin = 0;
+        std::int64_t blockStream = 0;
+        std::int64_t blockTimeline = 0;
+        std::uint32_t lap = 0;
+        std::int64_t newestFrame = -1;
+        bool playing = false;
+        double deviceRate = 48000.0;
     };
 
     explicit KomitesPlayerCore (KomitesListenHub& hub);
@@ -239,6 +254,9 @@ public:
     KomitesCaptureRing& getInputCaptureRing() noexcept;
     const Counters& getCounters() const noexcept;
     std::uint32_t getEngineEpoch() const noexcept;
+    FrameClock getFrameClock() const noexcept;
+    /** Message thread: one section set had to be sent at -1 because its frame had already gone. */
+    void noteLateSectionChange() noexcept;
 
     //==============================================================================================
     // Audio thread

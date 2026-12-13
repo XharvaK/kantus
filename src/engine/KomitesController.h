@@ -1,13 +1,16 @@
 #pragma once
 
 #include "engine/KomitesPresets.h"
+#include "engine/MarkerController.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 /** Komites Live L1: the message-thread side of Komites players. Creates players, holds their
     state on the track, answers the live.* commands, and turns captured passes into takes.
@@ -42,11 +45,15 @@
     Commands (CommandService specs in src/engine/commands/KomitesLiveCommands.cpp, and the
     MCP tool "kantus.live", for tests and Auris)
     ---------------------------------------------
-      live.create   {preset | role, style?, name?}       -> {trackId}
+      live.create   {preset | role, style?, name?, sections? [{section, style?, tacet?}]}
+                                                                  -> {trackId}
       live.set      {trackId, role?, style?, styleLevels?, follow?, styleAmount?, variation?,
                      roleStrength?, range?, seed?, tacet?, tighterStyle?, mirror?,
                      mirrorMode?, coarseStyle?, fineStyle?, styleLink?, cutoff?, memory?,
-                     nudge? [3], wander?, listenFirstFrames?, listensTo? [trackIds]}
+                     nudge? [3], wander?, listenFirstFrames?, listensTo? [trackIds],
+                     lapStyles? [0..4 styles]}
+      live.sectionStyle {trackId, section, style?, tacet?, clear?}
+                                                                  -> {section, style, tacet}
       live.keepLast {trackId}                             -> {folderId, takeIndex}
       live.jam      {on}                                  -> {jam}
       live.jamKeep  {trackId, seconds}                    -> {ok}
@@ -68,6 +75,20 @@ class KomitesController final : private juce::Timer {
 public:
     static const juce::Identifier kPlayerProp; ///< "kantusKomitesPlayer" on the track state
     static const juce::Identifier kStateNode;  ///< "KOMITES_PLAYER" child of the track state
+
+    /** A style (or silence) inside one arrangement section (a marker). */
+    struct SectionStyle {
+        int markerId = 0;
+        juce::String styleText;
+        juce::Array<int> styleTokens;
+        bool tacet = false;
+    };
+
+    /** A style for every k-th lap while cycling; lap k plays lapStyles[k % size]. */
+    struct LapStyle {
+        juce::String styleText;
+        juce::Array<int> styleTokens;
+    };
 
     /** What a player plays and how. Saved on the track; sent to the engine as one "set". */
     struct PlayerState {
@@ -99,11 +120,28 @@ public:
         float wanderSeconds = 0.0f;      ///< 0 = off; HelloA2A's auto-increment interval
         int listenFirstFrames = 0;       ///< frames of forced silence after a reset (2 bars at the tempo)
         int timingOffsetMs = 0;          ///< Details -> Timing, -60..60, added to the placement
+        juce::Array<SectionStyle> sections; ///< per arrangement section; empty = the player's own style
+        juce::Array<LapStyle> lapStyles;    ///< 0..4; while cycling, lap k plays lapStyles[k % size]
 
         juce::ValueTree toValueTree() const;
         static PlayerState fromValueTree (const juce::ValueTree&);
         static PlayerState fromPreset (const KomitesPreset&);
     };
+
+    /** What a player should play at one point: a lap style, a section's style or its own.
+        A section with tacet and no style is the player's style, silent. */
+    struct EffectiveStyle {
+        juce::Array<int> tokens;
+        bool tacet = false;
+        enum class From { player, section, lap };
+        From from = From::player;
+        int markerId = 0;
+        int lapIndex = -1;
+    };
+
+    static EffectiveStyle effectiveStyleAt (const PlayerState& state,
+                                            const std::vector<MarkerController::MarkerInfo>& sections,
+                                            double beat, bool cycling, std::uint32_t lap);
 
     KomitesController (AudioSession& session, KomitesEngineService& service);
     ~KomitesController() override;
@@ -121,7 +159,8 @@ public:
         and the state from the preset, one undo step "New Komites Player", and syncs the taps.
         It never starts the engine itself: the service does, once a player is in the project and
         only in the real app (KomitesEngineService::allowAutoStart). Returns null on failure. */
-    te::AudioTrack* createPlayer (const juce::String& presetId, const juce::String& name = {});
+    te::AudioTrack* createPlayer (const juce::String& presetId, const juce::String& name = {},
+                                   const std::function<void (PlayerState&)>& prepareState = {});
 
     static bool isPlayerTrack (const te::Track& track);
     juce::Array<te::AudioTrack*> getPlayerTracks() const;
@@ -135,7 +174,8 @@ public:
 
     /** Writes the state ("Change Komites Player"), re-embeds the style when its text changed,
         and sends the controls when the player holds a voice. */
-    bool setState (te::AudioTrack& track, const PlayerState& state, Undo undo = Undo::newStep);
+    bool setState (te::AudioTrack& track, const PlayerState& state, Undo undo = Undo::newStep,
+                    const juce::String& transactionName = "Change Komites Player");
 
     /** Closes a gesture's undo step (for gestures that end without a last change). */
     void endGesture();

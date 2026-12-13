@@ -1,9 +1,14 @@
 #include "tests/LiveTimingSelfTests.h"
 
+#include "engine/AudioSession.h"
+#include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
+#include "engine/KomitesEngineService.h"
 #include "engine/KomitesListenHub.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesShm.h"
+#include "engine/MarkerController.h"
+#include "engine/ProjectController.h"
 #include "tests/FakeKomitesEngine.h"
 #include "tests/RtAllocationProbe.h"
 
@@ -1423,6 +1428,964 @@ void testTwoVoices (const CheckFn& check)
            onlyAt (outB, expectedB));
     check ("live-timing: two voices: no late frames on either player",
            a.getCounters().lateFrames.load() == 0 && b.getCounters().lateFrames.load() == 0);
+}
+
+//==================================================================================================
+// L4: section styles, lap styles and Tacet
+
+namespace {
+
+namespace te = tracktion;
+
+bool pumpUntil (const std::function<bool()>& predicate, int timeoutMs)
+{
+    const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+
+    for (;;)
+    {
+        if (predicate())
+            return true;
+
+        if (juce::Time::getMillisecondCounter() >= deadline)
+            return false;
+
+        if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+            mm->runDispatchLoopUntil (2);
+        else
+            juce::Thread::sleep (2);
+    }
+}
+
+bool waitForEnginePackets (const KomitesPlayerCore& core, const FakeKomitesEngine& fake,
+                           int timeoutMs = 5000)
+{
+    const auto pushed = core.getCounters().framesIn.load (std::memory_order_acquire);
+    return pumpUntil ([&]
+                      {
+                          return (std::uint64_t) fake.framesProcessed (0) >= pushed;
+                      }, timeoutMs);
+}
+
+void serviceTick (AudioSession& session)
+{
+    if (auto* service = session.getKomitesService())
+        service->tickForTesting();
+}
+
+juce::Array<int> tokenSet (int base)
+{
+    juce::Array<int> tokens;
+
+    for (int i = 0; i < 12; ++i)
+        tokens.add (base + i);
+
+    return tokens;
+}
+
+te::AudioTrack* findTrackById (te::Edit& edit, const juce::String& trackId)
+{
+    for (auto* track : te::getAudioTracks (edit))
+        if (track != nullptr && track->itemID.toString() == trackId)
+            return track;
+
+    return nullptr;
+}
+
+struct AppliedSectionSet
+{
+    int at = 0;
+    int epoch = 0;
+    juce::Array<int> tokens;
+    bool tacet = false;
+};
+
+std::vector<AppliedSectionSet> scheduledSets (const FakeKomitesEngine& fake, int voice = 0)
+{
+    std::vector<AppliedSectionSet> result;
+
+    for (const auto& message : fake.controlsApplied (voice))
+    {
+        auto* object = message.getDynamicObject();
+
+        if (object == nullptr || ! object->hasProperty ("tokens"))
+            continue;
+
+        auto* tokens = object->getProperty ("tokens").getArray();
+
+        if (tokens == nullptr)
+            continue;
+
+        AppliedSectionSet set;
+        set.at = (int) object->getProperty ("appliedBeforeFrame");
+        set.epoch = (int) object->getProperty ("epoch");
+        set.tacet = (bool) object->getProperty ("tacet");
+
+        for (const auto& token : *tokens)
+            set.tokens.add ((int) token);
+
+        result.push_back (std::move (set));
+    }
+
+    return result;
+}
+
+struct SectionsRig
+{
+    SectionsRig (AudioSession& s, FakeKomitesEngine& f)
+        : session (s),
+          service (*s.getKomitesService()),
+          controller (*s.getKomitesController()),
+          project (s.getProjectController()),
+          edit (s.getEdit()),
+          fake (f)
+    {
+    }
+
+    AudioSession& session;
+    KomitesEngineService& service;
+    KomitesController& controller;
+    ProjectController& project;
+    te::Edit& edit;
+    FakeKomitesEngine& fake;
+    te::AudioTrack* player = nullptr;
+    juce::String playerId;
+
+    std::shared_ptr<KomitesPlayerCore> core;
+    KomitesListenHub::SourceId source = -1;
+    juce::String sourceTrackId;
+
+    int blockSize = 512;
+    std::int64_t fdev = (std::int64_t) kFrameSamples;
+
+    std::vector<float> srcL, srcR, clipL, clipR;
+    std::vector<float> outL, outR;
+
+    bool startEngine (const CheckFn& check)
+    {
+        service.setDeviceFormat (48000.0, blockSize);
+
+        juce::String error;
+        const bool opened = service.startWithChannelsOnlyForTesting (error);
+        check ("live-sections: rig: the channels open", opened);
+
+        auto* client = service.getClient();
+
+        if (! opened || client == nullptr)
+            return false;
+
+        FakeKomitesEngine::Options options;
+        options.frameDelayMs = 0.0f;
+        const bool started = fake.start (client->getMappingName(), client->getEventName(),
+                                          client->getPipeName(), options, error);
+        check ("live-sections: rig: the fake engine starts", started);
+
+        if (! started)
+            return false;
+
+        const bool ready = pumpUntil ([this]
+        {
+            service.tickForTesting();
+            return service.getStatus().state == KomitesEngineService::State::ready;
+        }, 3000);
+        check ("live-sections: rig: ready within 3 s", ready);
+        return ready;
+    }
+
+    bool bindPlayer (te::AudioTrack& p, const CheckFn& check)
+    {
+        player = &p;
+        playerId = p.itemID.toString();
+        core = service.coreForTrack (playerId);
+
+        if (core == nullptr)
+        {
+            check ("live-sections: rig: the player has a core", false);
+            return false;
+        }
+
+        auto* sourceTrack = project.addAudioTrack ("LS Source");
+
+        if (sourceTrack == nullptr)
+        {
+            check ("live-sections: rig: the source track is created", false);
+            return false;
+        }
+
+        sourceTrackId = sourceTrack->itemID.toString();
+        project.setTrackArmed (p, true);
+        service.tickForTesting();
+
+        source = service.getHub()->findSource (sourceTrackId);
+
+        if (source < 0)
+            source = service.sourceForTrack (sourceTrackId);
+
+        check ("live-sections: rig: the source registers in the hub", source >= 0);
+
+        const bool live = pumpUntil ([this]
+        {
+            service.tickForTesting();
+            return service.getLiveState (playerId) == KomitesEngineService::PlayerLiveState::live;
+        }, 3000);
+        check ("live-sections: rig: the player is live", live);
+
+        srcL.assign ((std::size_t) blockSize, 0.0f);
+        srcR.assign ((std::size_t) blockSize, 0.0f);
+        clipL.assign ((std::size_t) blockSize, 0.0f);
+        clipR.assign ((std::size_t) blockSize, 0.0f);
+        return live;
+    }
+
+    void block (std::int64_t timeline, int numSamples, float value)
+    {
+        std::fill (srcL.begin(), srcL.begin() + numSamples, value);
+        std::fill (srcR.begin(), srcR.begin() + numSamples, value);
+        std::fill (clipL.begin(), clipL.begin() + numSamples, 0.0f);
+        std::fill (clipR.begin(), clipR.begin() + numSamples, 0.0f);
+
+        const auto stamp = service.getHub()->stamp (timeline, numSamples, true);
+
+        if (source >= 0)
+        {
+            float* sourceChannels[2] = { srcL.data(), srcR.data() };
+            service.getHub()->write (source, stamp.stream, sourceChannels, 2, numSamples);
+        }
+
+        float* channels[2] = { clipL.data(), clipR.data() };
+        core->process (channels, 2, KomitesPlayerCore::Block { timeline, numSamples, true, false });
+
+        const auto required = stamp.stream + numSamples;
+
+        if ((std::int64_t) outL.size() < required)
+        {
+            outL.resize ((std::size_t) required, 0.0f);
+            outR.resize ((std::size_t) required, 0.0f);
+        }
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            outL[(std::size_t) (stamp.stream + i)] = clipL[(std::size_t) i];
+            outR[(std::size_t) (stamp.stream + i)] = clipR[(std::size_t) i];
+        }
+    }
+
+    void play (std::int64_t from, std::int64_t to, float value)
+    {
+        for (auto timeline = from; timeline < to;)
+        {
+            const auto count = (int) std::min<std::int64_t> (blockSize, to - timeline);
+            block (timeline, count, value);
+
+            if (! waitForEnginePackets (*core, fake, 2000))
+                return;
+
+            service.tickForTesting();
+            timeline += count;
+        }
+    }
+
+    /** A fresh epoch whose origin is bar 1, so the tests' frame numbers start there. Two seeks:
+        the first lands away from any loop boundary, so a player that stopped exactly at a loop
+        end does not turn the second block into a cycle wrap. */
+    void resetOrigin (float value = 0.25f)
+    {
+        block (3 * 96000, blockSize, value);
+        waitForEnginePackets (*core, fake, 2000);
+        service.tickForTesting();
+        block (0, blockSize, value);
+        waitForEnginePackets (*core, fake, 2000);
+        service.tickForTesting();
+    }
+
+    double sampleAt (std::int64_t position) const
+    {
+        return (std::int64_t) outL.size() > position ? (double) outL[(std::size_t) position] : 0.0;
+    }
+};
+
+int addMarker (te::Edit& edit, const juce::String& name, double startBeat, double lengthBeats)
+{
+    const auto result = MarkerController::add (edit, name, startBeat, lengthBeats);
+    return result.ok ? result.markerId : 0;
+}
+
+int findMarker (te::Edit& edit, const juce::String& name, double startBeat)
+{
+    for (const auto& marker : MarkerController::getMarkers (edit))
+        if (marker.name == name && std::abs (marker.startBeat - startBeat) < 1.0e-6)
+            return marker.markerId;
+
+    return 0;
+}
+
+bool waitForEmbeds (KomitesController& controller, te::AudioTrack& player)
+{
+    return pumpUntil ([&]
+    {
+        auto state = controller.getState (player);
+
+        if (! state.has_value() || state->styleTokens.size() != 12)
+            return false;
+
+        for (const auto& section : state->sections)
+            if (section.styleText.isNotEmpty() && section.styleTokens.size() != 12)
+                return false;
+
+        for (const auto& lapStyle : state->lapStyles)
+            if (lapStyle.styleText.isNotEmpty() && lapStyle.styleTokens.size() != 12)
+                return false;
+
+        return true;
+    }, 5000);
+}
+
+juce::var makeArgs (std::initializer_list<std::pair<const char*, juce::var>> properties)
+{
+    auto* object = new juce::DynamicObject();
+
+    for (const auto& [name, value] : properties)
+        object->setProperty (name, value);
+
+    return juce::var (object);
+}
+
+void testEffectiveStyle (const CheckFn& check)
+{
+    KomitesController::PlayerState state;
+    state.styleTokens = tokenSet (100);
+
+    KomitesController::SectionStyle section;
+    section.markerId = 71;
+    section.styleText = "section style";
+    section.styleTokens = tokenSet (300);
+
+    MarkerController::MarkerInfo marker;
+    marker.markerId = 71;
+    marker.name = "Verse";
+    marker.startBeat = 16.0;
+    marker.lengthBeats = 16.0;
+    const std::vector<MarkerController::MarkerInfo> markers { marker };
+
+    const auto outside = KomitesController::effectiveStyleAt (state, markers, 4.0, false, 0);
+    check ("live-sections: effective style: the player's own outside sections",
+           outside.from == KomitesController::EffectiveStyle::From::player
+               && outside.tokens == state.styleTokens && ! outside.tacet);
+
+    state.sections.add (section);
+
+    const auto inside = KomitesController::effectiveStyleAt (state, markers, 20.0, false, 0);
+    check ("live-sections: effective style: the section's inside it",
+           inside.from == KomitesController::EffectiveStyle::From::section
+               && inside.markerId == 71 && inside.tokens == section.styleTokens
+               && ! inside.tacet);
+
+    section.styleText.clear();
+    section.styleTokens.clear();
+    section.tacet = true;
+    state.sections.clear();
+    state.sections.add (section);
+
+    const auto silenced = KomitesController::effectiveStyleAt (state, markers, 20.0, false, 0);
+    check ("live-sections: effective style: a tacet section without a style is the player's, silent",
+           silenced.from == KomitesController::EffectiveStyle::From::section
+               && silenced.tokens == state.styleTokens && silenced.tacet);
+
+    state.sections.clear();
+    state.sections.add (KomitesController::SectionStyle { 71, "section style", tokenSet (300), false });
+    state.lapStyles.add ({ "lap A", tokenSet (500) });
+    state.lapStyles.add ({ "lap B", tokenSet (700) });
+
+    const auto lap0 = KomitesController::effectiveStyleAt (state, markers, 4.0, true, 0);
+    const auto lap1 = KomitesController::effectiveStyleAt (state, markers, 4.0, true, 1);
+    const auto lap2 = KomitesController::effectiveStyleAt (state, markers, 4.0, true, 2);
+
+    check ("live-sections: effective style: lap styles play in turn while cycling",
+           lap0.from == KomitesController::EffectiveStyle::From::lap && lap0.lapIndex == 0
+               && lap0.tokens == tokenSet (500)
+               && lap1.from == KomitesController::EffectiveStyle::From::lap && lap1.lapIndex == 1
+               && lap1.tokens == tokenSet (700)
+               && lap2.from == KomitesController::EffectiveStyle::From::lap && lap2.lapIndex == 0
+               && lap2.tokens == tokenSet (500));
+
+    check ("live-sections: effective style: a lap style wins over a section",
+           KomitesController::effectiveStyleAt (state, markers, 20.0, true, 1).tokens
+               == tokenSet (700));
+
+    check ("live-sections: effective style: no lap styles when not cycling",
+           KomitesController::effectiveStyleAt (state, markers, 20.0, false, 1).tokens
+               == tokenSet (300));
+
+    // The player's own Tacet holds: a section style or a lap never makes it play.
+    state.tacet = true;
+    check ("live-sections: effective style: the player's Tacet holds over a section style",
+           KomitesController::effectiveStyleAt (state, markers, 20.0, false, 0).tacet);
+    check ("live-sections: effective style: and over a lap style",
+           KomitesController::effectiveStyleAt (state, markers, 4.0, true, 0).tacet);
+}
+
+void testSectionBoundaries (SectionsRig& rig, const CheckFn& check)
+{
+    auto& edit = rig.edit;
+    auto& controller = rig.controller;
+    auto& fake = rig.fake;
+    auto& player = *rig.player;
+
+    const auto markerId = addMarker (edit, "Verse", 16.0, 16.0);
+    check ("live-sections: boundaries: the section marker exists", markerId != 0);
+
+    auto state = controller.getState (player);
+    check ("live-sections: boundaries: the player's state loads", state.has_value());
+
+    if (! state.has_value())
+        return;
+
+    state->sections.clear();
+    state->sections.add ({ markerId, "verse style", {}, false });
+    controller.setState (player, *state);
+
+    check ("live-sections: boundaries: both styles embed", waitForEmbeds (controller, player));
+
+    state = controller.getState (player);
+    const auto playerTokens = state->styleTokens;
+    const auto sectionTokens = state->sections[0].styleTokens;
+
+    rig.resetOrigin();
+    rig.play (rig.blockSize, 6 * 96000, 0.25f);
+
+    {
+        const auto status = controller.applyCommand ("live.status", juce::var());
+        juce::String sectionName;
+
+        if (auto* array = status.getDynamicObject() != nullptr
+                              ? status.getDynamicObject()->getProperty ("players").getArray()
+                              : nullptr)
+            for (const auto& entry : *array)
+                if (auto* object = entry.getDynamicObject())
+                    if (object->getProperty ("trackId").toString() == player.itemID.toString())
+                        sectionName = object->getProperty ("section").toString();
+
+        check ("live-sections: boundaries: live.status names the current section",
+               sectionName == "Verse");
+    }
+
+    // A knob turned inside the section sends the section's style, not the player's own, so it
+    // doesn't undo the section until the next boundary.
+    {
+        auto turned = controller.getState (player);
+        turned->follow = 0.9f;
+        controller.setState (player, *turned);
+        rig.play (6 * 96000, 6 * 96000 + 4 * 1920, 0.25f);
+
+        juce::Array<int> lastStyle;
+        bool lastTacet = true;
+
+        for (const auto& message : fake.controlsApplied (0))
+            if (auto* object = message.getDynamicObject())
+                if (auto* style = object->getProperty ("style").getDynamicObject())
+                    if (auto* tokens = style->getProperty ("tokens").getArray())
+                    {
+                        lastStyle.clear();
+
+                        for (const auto& token : *tokens)
+                            lastStyle.add ((int) token);
+
+                        lastTacet = (bool) object->getProperty ("tacet");
+                    }
+
+        check ("live-sections: boundaries: a knob turned inside the section keeps its style",
+               lastStyle == sectionTokens && ! lastTacet);
+    }
+
+    rig.play (6 * 96000 + 4 * 1920, 10 * 96000, 0.25f);
+
+    const auto sets = scheduledSets (fake);
+    const auto epoch = (int) rig.core->getFrameClock().epoch;
+    int sectionAt = -1;
+    int playerAt = -1;
+
+    for (const auto& set : sets)
+    {
+        if (set.epoch != epoch)
+            continue;
+
+        if (set.tokens == sectionTokens)
+            sectionAt = set.at;
+
+        if (set.tokens == playerTokens && set.at > 0)
+            playerAt = set.at;
+    }
+
+    check ("live-sections: boundaries: the section style applies at frame(bar 5) - 7 = 193",
+           sectionAt == 193);
+    check ("live-sections: boundaries: the player's style returns at frame(bar 9) - 7 = 393",
+           playerAt == 393);
+}
+
+void testTacetBoundaries (SectionsRig& rig, const CheckFn& check)
+{
+    auto& edit = rig.edit;
+    auto& controller = rig.controller;
+    auto& fake = rig.fake;
+    auto& player = *rig.player;
+
+    const auto markerId = addMarker (edit, "Tacet Section", 8.0, 4.0);
+    check ("live-sections: tacet: the section marker exists", markerId != 0);
+
+    auto state = controller.getState (player);
+    check ("live-sections: tacet: the player's state loads", state.has_value());
+
+    if (! state.has_value())
+        return;
+
+    state->sections.clear();
+    state->sections.add ({ markerId, {}, {}, true });
+    controller.setState (player, *state);
+
+    check ("live-sections: tacet: the player's style embeds", waitForEmbeds (controller, player));
+
+    rig.resetOrigin();
+    rig.play (rig.blockSize, 6 * 96000, 0.25f);
+
+    const auto sets = scheduledSets (fake);
+    const auto epoch = (int) rig.core->getFrameClock().epoch;
+    int tacetAt = -1;
+    int resumeAt = -1;
+
+    for (const auto& set : sets)
+    {
+        if (set.epoch != epoch)
+            continue;
+
+        if (set.tacet)
+            tacetAt = set.at;
+        else if (set.at > 0)
+            resumeAt = set.at;
+    }
+
+    check ("live-sections: tacet: Tacet arrives at frame(bar 3) - 7 = 93", tacetAt == 93);
+    check ("live-sections: tacet: it leaves at frame(bar 4) - 7 = 143", resumeAt == 143);
+
+    const auto clock = rig.core->getFrameClock();
+    bool silent = true;
+    bool neighboursSound = true;
+
+    for (std::int64_t frame = 100; frame < 150; ++frame)
+        for (std::int64_t i = 0; i < rig.fdev; ++i)
+            if (std::abs (rig.sampleAt (clock.origin + frame * rig.fdev + i)) > 1.0e-9)
+                silent = false;
+
+    for (std::int64_t frame = 99; frame <= 150; ++frame)
+    {
+        if (frame >= 100 && frame < 150)
+            continue;
+
+        bool any = false;
+
+        for (std::int64_t i = 0; i < rig.fdev; ++i)
+            if (std::abs (rig.sampleAt (clock.origin + frame * rig.fdev + i)) > 1.0e-9)
+                any = true;
+
+        if (! any)
+            neighboursSound = false;
+    }
+
+    check ("live-sections: tacet: the output is silent for frames 100-149 only",
+           silent && neighboursSound);
+}
+
+void testLapStyles (SectionsRig& rig, const CheckFn& check)
+{
+    auto& edit = rig.edit;
+    auto& controller = rig.controller;
+    auto& fake = rig.fake;
+    auto& player = *rig.player;
+
+    auto state = controller.getState (player);
+    check ("live-sections: laps: the player's state loads", state.has_value());
+
+    if (! state.has_value())
+        return;
+
+    state->sections.clear();
+    state->lapStyles.clear();
+    state->lapStyles.add ({ "lap A", {} });
+    state->lapStyles.add ({ "lap B", {} });
+    controller.setState (player, *state);
+
+    check ("live-sections: laps: both lap styles embed", waitForEmbeds (controller, player));
+
+    state = controller.getState (player);
+    const auto tokensA = state->lapStyles[0].styleTokens;
+    const auto tokensB = state->lapStyles[1].styleTokens;
+
+    auto& transport = edit.getTransport();
+    transport.setLoopRange (te::TimeRange (te::TimePosition::fromSeconds (0.0),
+                                           te::TimePosition::fromSeconds (8.0)));
+    transport.looping = true;
+    serviceTick (rig.session);
+    rig.resetOrigin();
+
+    const std::int64_t loopEnd = 4 * 96000;
+
+    for (int lap = 0; lap < 3; ++lap)
+    {
+        auto timeline = lap == 0 ? (std::int64_t) rig.blockSize : 0;
+
+        while (timeline < loopEnd)
+        {
+            const auto count = (int) std::min<std::int64_t> (rig.blockSize, loopEnd - timeline);
+            rig.block (timeline, count, 0.25f);
+            waitForEnginePackets (*rig.core, fake);
+            serviceTick (rig.session);
+            timeline += count;
+        }
+    }
+
+    transport.looping = false;
+
+    const auto sets = scheduledSets (fake);
+    const auto epoch = (int) rig.core->getFrameClock().epoch;
+    std::vector<AppliedSectionSet> lapSets;
+
+    for (const auto& set : sets)
+        if (set.epoch == epoch && (set.tokens == tokensA || set.tokens == tokensB))
+            lapSets.push_back (set);
+
+    check ("live-sections: laps: lap 0 plays A, lap 1 B, lap 2 A",
+           lapSets.size() >= 3
+               && lapSets[0].tokens == tokensA
+               && lapSets[1].tokens == tokensB
+               && lapSets[2].tokens == tokensA);
+    check ("live-sections: laps: each set goes out 7 frames before its lap",
+           lapSets.size() >= 3 && lapSets[0].at == 0 && lapSets[1].at == 193
+               && lapSets[2].at == 393);
+}
+
+void testSeekDropsTimedSets (SectionsRig& rig, const CheckFn& check)
+{
+    auto& edit = rig.edit;
+    auto& controller = rig.controller;
+    auto& fake = rig.fake;
+    auto& player = *rig.player;
+
+    const auto markerId = findMarker (edit, "Verse", 16.0);
+    check ("live-sections: seek: the section marker exists", markerId != 0);
+
+    auto state = controller.getState (player);
+    check ("live-sections: seek: the player's state loads", state.has_value());
+
+    if (! state.has_value())
+        return;
+
+    state->sections.clear();
+    state->sections.add ({ markerId, "verse style", {}, false });
+    controller.setState (player, *state);
+
+    check ("live-sections: seek: the section style embeds", waitForEmbeds (controller, player));
+
+    state = controller.getState (player);
+    const auto sectionTokens = state->sections[0].styleTokens;
+    const auto droppedBefore = fake.droppedTimedSets (0);
+
+    rig.resetOrigin();
+    rig.play (rig.blockSize, 260000, 0.25f);
+
+    const auto oldEpoch = rig.core->getFrameClock().epoch;
+
+    // Mid bar 6: 5.5 bars at 120 BPM 4/4.
+    rig.block (528000, rig.blockSize, 0.25f);
+    waitForEnginePackets (*rig.core, fake);
+    serviceTick (rig.session);
+
+    for (int i = 0; i < 8; ++i)
+    {
+        rig.block (528000 + (i + 1) * rig.blockSize, rig.blockSize, 0.25f);
+        waitForEnginePackets (*rig.core, fake);
+        serviceTick (rig.session);
+    }
+
+    const auto newEpoch = rig.core->getFrameClock().epoch;
+
+    check ("live-sections: seek: the seek starts a new epoch", newEpoch > oldEpoch);
+    check ("live-sections: seek: the old epoch's timed set is dropped, never applied",
+           fake.droppedTimedSets (0) > droppedBefore);
+
+    bool newEpochSet = false;
+
+    for (const auto& set : scheduledSets (fake))
+        if (set.epoch == (int) newEpoch && set.tokens == sectionTokens && set.at <= 1)
+            newEpochSet = true;
+
+    check ("live-sections: seek: the new epoch gets its own section set", newEpochSet);
+}
+
+void testLateSectionChange (SectionsRig& rig, const CheckFn& check)
+{
+    auto& edit = rig.edit;
+    auto& controller = rig.controller;
+    auto& fake = rig.fake;
+    auto& player = *rig.player;
+
+    auto state = controller.getState (player);
+    check ("live-sections: late: the player's state loads", state.has_value());
+
+    if (! state.has_value())
+        return;
+
+    state->sections.clear();
+    controller.setState (player, *state);
+
+    const auto markerId = addMarker (edit, "Late Section", 4.0, 4.0);
+    check ("live-sections: late: the section marker exists", markerId != 0);
+
+    rig.resetOrigin();
+    rig.play (rig.blockSize, 46 * 1920, 0.25f);
+
+    const auto lateBefore = rig.core->getCounters().lateSectionChanges.load();
+
+    state = controller.getState (player);
+    state->sections.add ({ markerId, "late style", {}, false });
+    controller.setState (player, *state);
+
+    check ("live-sections: late: the style embeds", waitForEmbeds (controller, player));
+
+    const auto sectionTokens = controller.getState (player)->sections[0].styleTokens;
+    const auto epoch = rig.core->getFrameClock().epoch;
+
+    serviceTick (rig.session);
+
+    const auto lateAfter = rig.core->getCounters().lateSectionChanges.load();
+
+    check ("live-sections: late: a change less than 7 frames ahead counts as late",
+           lateAfter == lateBefore + 1);
+
+    rig.play (46 * 1920, 46 * 1920 + 5 * 512, 0.25f);
+
+    int appliedAt = -1;
+
+    for (const auto& set : scheduledSets (fake))
+        if (set.epoch == (int) epoch && set.tokens == sectionTokens && appliedAt < 0)
+            appliedAt = set.at;
+
+    check ("live-sections: late: it went out at -1, before the next frame",
+           appliedAt == 45 || appliedAt == 46);
+}
+
+void testSaveAndLoad (const CheckFn& check)
+{
+    KomitesController::PlayerState state;
+    state.styleText = "main style";
+    state.styleTokens = tokenSet (100);
+    state.sections.add ({ 11, "intro style", tokenSet (200), false });
+    state.sections.add ({ 12, {}, tokenSet (300), true });
+    state.lapStyles.add ({ "lap A", tokenSet (400) });
+    state.lapStyles.add ({ "lap B", tokenSet (500) });
+
+    const auto tree = state.toValueTree();
+    const auto loaded = KomitesController::PlayerState::fromValueTree (tree);
+
+    check ("live-sections: save: sections round-trip through the player's ValueTree",
+           loaded.sections.size() == 2
+               && loaded.sections[0].markerId == 11
+               && loaded.sections[0].styleText == "intro style"
+               && loaded.sections[0].styleTokens == tokenSet (200)
+               && loaded.sections[1].markerId == 12
+               && loaded.sections[1].styleTokens == tokenSet (300)
+               && loaded.sections[1].tacet);
+
+    check ("live-sections: save: lap styles round-trip too",
+           loaded.lapStyles.size() == 2
+               && loaded.lapStyles[0].styleText == "lap A"
+               && loaded.lapStyles[0].styleTokens == tokenSet (400)
+               && loaded.lapStyles[1].styleText == "lap B"
+               && loaded.lapStyles[1].styleTokens == tokenSet (500));
+
+    juce::ValueTree bare (KomitesController::kStateNode);
+    const auto empty = KomitesController::PlayerState::fromValueTree (bare);
+    check ("live-sections: save: an old project without them loads both empty",
+           empty.sections.isEmpty() && empty.lapStyles.isEmpty());
+}
+
+void testSectionCommands (AudioSession& session, KomitesController& controller,
+                          const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    auto& undoManager = edit.getUndoManager();
+
+    auto* player = controller.createPlayer ("bass_slap");
+    check ("live-sections: commands: a player exists", player != nullptr);
+
+    if (player == nullptr)
+        return;
+
+    const auto playerId = player->itemID.toString();
+    const auto markerId = addMarker (edit, "Command Section", 40.0, 8.0);
+    check ("live-sections: commands: the section marker exists", markerId != 0);
+
+    {
+        const auto reply = controller.applyCommand ("live.sectionStyle",
+                                                    makeArgs ({ { "trackId", playerId },
+                                                                { "section", "command section" },
+                                                                { "style", "command style" } }));
+        auto* object = reply.getDynamicObject();
+        check ("live-sections: commands: live.sectionStyle by name applies",
+               object != nullptr && (bool) object->getProperty ("ok")
+                   && object->getProperty ("style").toString() == "command style");
+
+        auto state = controller.getState (*player);
+        check ("live-sections: commands: the section is saved on the track",
+               state.has_value() && state->sections.size() == 1
+                   && state->sections[0].markerId == markerId
+                   && state->sections[0].styleText == "command style");
+
+        check ("live-sections: commands: one undo step named Komites Section Style",
+               undoManager.getUndoDescription() == "Komites Section Style");
+
+        check ("live-sections: commands: undo removes the section entry", undoManager.undo());
+        state = controller.getState (*player);
+        check ("live-sections: commands: the section entry is gone",
+               state.has_value() && state->sections.isEmpty());
+        check ("live-sections: commands: redo brings it back", undoManager.redo());
+    }
+
+    {
+        const auto markers = MarkerController::getMarkers (edit);
+        int number = 0;
+
+        for (int i = 0; i < (int) markers.size(); ++i)
+            if (markers[(std::size_t) i].markerId == markerId)
+                number = i + 1;
+
+        const auto reply = controller.applyCommand ("live.sectionStyle",
+                                                    makeArgs ({ { "trackId", playerId },
+                                                                { "section", number },
+                                                                { "tacet", true } }));
+        auto* object = reply.getDynamicObject();
+        auto state = controller.getState (*player);
+        check ("live-sections: commands: live.sectionStyle by number applies",
+               object != nullptr && (bool) object->getProperty ("ok")
+                   && state.has_value() && state->sections.size() == 1
+                   && state->sections[0].tacet);
+    }
+
+    {
+        const auto reply = controller.applyCommand ("live.sectionStyle",
+                                                    makeArgs ({ { "trackId", playerId },
+                                                                { "section", "No Such Section" } }));
+        auto* object = reply.getDynamicObject();
+        check ("live-sections: commands: an unknown section is no_such_section",
+               object != nullptr && ! (bool) object->getProperty ("ok")
+                   && object->getProperty ("error").toString() == "no_such_section");
+    }
+
+    {
+        const auto reply = controller.applyCommand ("live.sectionStyle",
+                                                    makeArgs ({ { "trackId", "no-such-track" },
+                                                                { "section", "Command Section" } }));
+        auto* object = reply.getDynamicObject();
+        check ("live-sections: commands: a non-player is not_a_player",
+               object != nullptr && ! (bool) object->getProperty ("ok")
+                   && object->getProperty ("error").toString() == "not_a_player");
+    }
+
+    {
+        juce::Array<juce::var> laps;
+        laps.add ("one");
+        laps.add ("two");
+        const auto reply = controller.applyCommand ("live.set",
+                                                    makeArgs ({ { "trackId", playerId },
+                                                                { "lapStyles", juce::var (laps) } }));
+        auto* object = reply.getDynamicObject();
+        auto state = controller.getState (*player);
+        check ("live-sections: commands: live.set lapStyles applies",
+               object != nullptr && (bool) object->getProperty ("ok")
+                   && state.has_value() && state->lapStyles.size() == 2
+                   && state->lapStyles[0].styleText == "one"
+                   && state->lapStyles[1].styleText == "two");
+
+        controller.applyCommand ("live.set",
+                                 makeArgs ({ { "trackId", playerId },
+                                             { "lapStyles", juce::var (juce::Array<juce::var>()) } }));
+        state = controller.getState (*player);
+        check ("live-sections: commands: an empty lapStyles clears them",
+               state.has_value() && state->lapStyles.isEmpty());
+    }
+
+    {
+        juce::Array<juce::var> sections;
+        auto* entry = new juce::DynamicObject();
+        entry->setProperty ("section", "Command Section");
+        entry->setProperty ("style", "created with the player");
+        entry->setProperty ("tacet", false);
+        sections.add (juce::var (entry));
+
+        const auto before = te::getAudioTracks (edit).size();
+        const auto reply = controller.applyCommand ("live.create",
+                                                    makeArgs ({ { "preset", "bass_slap" },
+                                                                { "sections", juce::var (sections) } }));
+        auto* object = reply.getDynamicObject();
+        const auto createdId = object != nullptr ? object->getProperty ("trackId").toString()
+                                                 : juce::String();
+        auto* created = findTrackById (edit, createdId);
+        auto state = created != nullptr ? controller.getState (*created) : std::nullopt;
+
+        check ("live-sections: commands: live.create applies its sections",
+               object != nullptr && (bool) object->getProperty ("ok")
+                   && created != nullptr && te::getAudioTracks (edit).size() == before + 1
+                   && state.has_value() && state->sections.size() == 1
+                   && state->sections[0].markerId == markerId
+                   && state->sections[0].styleText == "created with the player");
+
+        check ("live-sections: commands: live.create sections is one undo step",
+               undoManager.getUndoDescription() == "New Komites Player");
+
+        check ("live-sections: commands: undo removes the created player", undoManager.undo());
+        check ("live-sections: commands: the created track is gone",
+               findTrackById (edit, createdId) == nullptr);
+    }
+}
+
+} // namespace
+
+void runLiveSectionsSelfTests (const CheckFn& check)
+{
+    testEffectiveStyle (check);
+    testSaveAndLoad (check);
+
+    AudioSession session (false);
+    session.setBpm (120.0);
+
+    auto* controller = session.getKomitesController();
+    auto* service = session.getKomitesService();
+
+    check ("live-sections: setup: the session has a service and a controller",
+           service != nullptr && controller != nullptr);
+
+    if (service == nullptr || controller == nullptr)
+        return;
+
+    session.getEdit().getTransport().looping = false;
+
+    FakeKomitesEngine fake;
+    SectionsRig rig (session, fake);
+
+    if (! rig.startEngine (check))
+        return;
+
+    auto* player = controller->createPlayer ("bass_slap");
+    check ("live-sections: setup: the player exists", player != nullptr);
+
+    if (player == nullptr || ! rig.bindPlayer (*player, check))
+        return;
+
+    check ("live-sections: setup: the player's own style embeds", waitForEmbeds (*controller, *player));
+
+    testSectionBoundaries (rig, check);
+    testTacetBoundaries (rig, check);
+    testLapStyles (rig, check);
+    testSeekDropsTimedSets (rig, check);
+    testLateSectionChange (rig, check);
+    testSectionCommands (session, *controller, check);
 }
 
 void runLiveTimingSelfTests (const CheckFn& check)
