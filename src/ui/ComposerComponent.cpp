@@ -89,6 +89,12 @@ bool eventMutatedEdit (const juce::var& raw)
 
 } // namespace
 
+ComposerTranscriptCounters& composerTranscriptCounters()
+{
+    static ComposerTranscriptCounters counters;
+    return counters;
+}
+
 //==============================================================================
 // RO / RW / STOP segment
 //==============================================================================
@@ -571,6 +577,7 @@ void ComposerComponent::lookAndFeelChanged()
 {
     applyTheme();
     updatePlaceholder();
+    itemLayoutCaches.clear();
     repaint();
 }
 
@@ -705,6 +712,8 @@ void ComposerComponent::notifyWriteBlockedInReadOnly (const juce::String& op)
 void ComposerComponent::clearConversation()
 {
     items.clear();
+    itemLayoutCaches.clear();
+    transcriptDirty = false;
     transcriptHits.clear();
     streamingAgentIndex = -1;
     lastToolGroupIndex = -1;
@@ -840,6 +849,8 @@ void ComposerComponent::resized()
 
 void ComposerComponent::layoutEverything()
 {
+    ++composerTranscriptCounters().layoutEverythingCalls;
+
     if (getWidth() <= 0 || getHeight() <= 0)
         return;
 
@@ -1153,6 +1164,8 @@ void ComposerComponent::layoutChipRects()
 
 void ComposerComponent::computeTranscriptSize()
 {
+    ++composerTranscriptCounters().transcriptLayouts;
+
     if (transcript == nullptr || viewport.getWidth() <= 0)
         return;
 
@@ -1173,6 +1186,7 @@ void ComposerComponent::computeTranscriptSize()
     }
 
     transcript->setSize (width, juce::jmax (height, viewport.getHeight()));
+    transcriptDirty = false;
 }
 
 void ComposerComponent::scrollToBottom()
@@ -1195,6 +1209,8 @@ void ComposerComponent::timerCallback()
 {
     if (transcript == nullptr)
         return;
+
+    drainTranscriptDeltas();
 
     const int maxY = juce::jmax (0, transcript->getHeight() - viewport.getHeight());
     const int viewY = viewport.getViewPositionY();
@@ -1456,6 +1472,8 @@ void ComposerComponent::tokenize (const juce::String& text, std::vector<Token>& 
 
 std::vector<ComposerComponent::Block> ComposerComponent::parseBlocks (const juce::String& markdown) const
 {
+    ++composerTranscriptCounters().parseBlocksCalls;
+
     std::vector<Block> blocks;
 
     juce::StringArray lines;
@@ -1573,17 +1591,26 @@ void ComposerComponent::paintTranscript (juce::Graphics& g)
 
 int ComposerComponent::renderTranscript (juce::Graphics* g, int width)
 {
+    ++composerTranscriptCounters().renderTranscriptPasses;
+
     int y = px (norma::core::space::s12);
 
     if (items.empty() && ! askOpen && ! turnRunning)
         return renderEmptyState (g, width, y);
 
+    ensureItemLayoutCaches();
+
     const int gap = px (norma::core::space::s12);
 
     for (int i = 0; i < static_cast<int> (items.size()); ++i)
     {
-        y += renderItem (g, items[static_cast<std::size_t> (i)], i, y, width);
-        y += gap;
+        const auto& item = items[static_cast<std::size_t> (i)];
+        const int height = measureItemHeight (item, i, width);
+
+        if (g != nullptr)
+            renderItem (g, item, i, y, width);
+
+        y += height + gap;
     }
 
     if (turnRunning && streamingAgentIndex < 0)
@@ -1593,6 +1620,74 @@ int ComposerComponent::renderTranscript (juce::Graphics* g, int width)
     }
 
     return y;
+}
+
+void ComposerComponent::ensureItemLayoutCaches()
+{
+    if (itemLayoutCaches.size() < items.size())
+        itemLayoutCaches.resize (items.size());
+}
+
+const std::vector<ComposerComponent::Block>& ComposerComponent::blocksForItem (int index, const Item& item)
+{
+    ensureItemLayoutCaches();
+    auto& cache = itemLayoutCaches[static_cast<std::size_t> (index)];
+
+    if (! cache.blocksValid
+        || cache.blocksRevision != item.revision
+        || cache.blocksTextLength != item.text.length())
+    {
+        cache.blocks = parseBlocks (item.text);
+        cache.blocksRevision = item.revision;
+        cache.blocksTextLength = item.text.length();
+        cache.blocksValid = true;
+    }
+
+    return cache.blocks;
+}
+
+int ComposerComponent::measureItemHeight (const Item& item, int index, int width)
+{
+    ensureItemLayoutCaches();
+    auto& cache = itemLayoutCaches[static_cast<std::size_t> (index)];
+    const int textLength = item.text.length();
+
+    for (const auto& entry : cache.heights)
+        if (entry.valid && entry.width == width && entry.revision == item.revision
+            && entry.textLength == textLength)
+            return entry.height;
+
+    ++composerTranscriptCounters().itemMeasurements;
+    composerTranscriptCounters().lastMeasuredItemIndex = index;
+
+    const int height = renderItem (nullptr, item, index, 0, width);
+
+    int slot = -1;
+
+    for (int i = 0; i < 2; ++i)
+        if (cache.heights[i].valid && cache.heights[i].width == width)
+            slot = i;
+
+    if (slot < 0)
+    {
+        slot = cache.nextHeightSlot;
+        cache.nextHeightSlot = (cache.nextHeightSlot + 1) % 2;
+    }
+
+    cache.heights[slot] = { true, width, item.revision, textLength, height };
+    return height;
+}
+
+void ComposerComponent::drainTranscriptDeltas()
+{
+    if (! transcriptDirty)
+        return;
+
+    transcriptDirty = false;
+    ++composerTranscriptCounters().deltaDrains;
+    computeTranscriptSize();
+    scrollIfPinned();
+    repaint();
 }
 
 int ComposerComponent::renderWorkingCard (juce::Graphics* g, int y, int width)
@@ -1781,8 +1876,10 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
             const int stripePad = px (norma::core::space::s4);
             const int bodyX = pagePad + cardPad + stripePad;
             const int bodyWidth = juce::jmax (40, contentWidth - 2 * cardPad - stripePad);
+            const auto& blocks = blocksForItem (index, item);
             const int mdHeight = renderMarkdown (nullptr, item.text, bodyX, 0, bodyWidth, index,
-                                                 token (item.proactive ? t.text_secondary : t.text_primary));
+                                                 token (item.proactive ? t.text_secondary : t.text_primary),
+                                                 &blocks);
             const int actionsHeight = item.showActions ? (px (norma::core::space::s6) + px (norma::core::size::controlSm)) : 0;
             const int cardHeight = cardPad + headerHeight + px (norma::core::space::s6) + mdHeight + actionsHeight + cardPad;
 
@@ -1861,7 +1958,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
 
                 const int bodyY = headerY + headerHeight + px (norma::core::space::s6);
                 renderMarkdown (g, item.text, bodyX, bodyY, bodyWidth, index,
-                                token (item.proactive ? t.text_secondary : t.text_primary));
+                                token (item.proactive ? t.text_secondary : t.text_primary), &blocks);
 
                 if (item.showActions)
                     renderActionStrip (g, item, index, bodyX, bodyY + mdHeight + px (norma::core::space::s6), bodyWidth);
@@ -1870,7 +1967,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
             {
                 const int bodyY = y + cardPad + headerHeight + px (norma::core::space::s6);
                 renderMarkdown (nullptr, item.text, bodyX, bodyY, bodyWidth, index,
-                                token (item.proactive ? t.text_secondary : t.text_primary));
+                                token (item.proactive ? t.text_secondary : t.text_primary), &blocks);
             }
 
             return cardHeight;
@@ -2069,10 +2166,19 @@ int ComposerComponent::renderActionStrip (juce::Graphics* g, const Item& item, i
 }
 
 int ComposerComponent::renderMarkdown (juce::Graphics* g, const juce::String& markdown, int x, int y, int width,
-                                       int itemIndex, juce::Colour bodyColour)
+                                       int itemIndex, juce::Colour bodyColour,
+                                       const std::vector<Block>* cachedBlocks)
 {
     const auto& t = laf.theme();
-    const auto blocks = parseBlocks (markdown);
+    std::vector<Block> parsed;
+
+    if (cachedBlocks == nullptr)
+    {
+        parsed = parseBlocks (markdown);
+        cachedBlocks = &parsed;
+    }
+
+    const auto& blocks = *cachedBlocks;
     int dy = 0;
 
     for (std::size_t bi = 0; bi < blocks.size(); ++bi)
@@ -2684,6 +2790,7 @@ void ComposerComponent::handleTranscriptClick (juce::Point<float> position)
             if (index >= 0 && index < static_cast<int> (items.size()))
             {
                 items[static_cast<std::size_t> (index)].expanded = ! items[static_cast<std::size_t> (index)].expanded;
+                ++items[static_cast<std::size_t> (index)].revision;
                 layoutEverything();
             }
 
@@ -2883,6 +2990,7 @@ void ComposerComponent::appendToolEvent (const AgentBridgeEvent& event)
     group.toolBlocked.add (event.blocked);
     group.expanded = true;
     group.running = true;
+    ++group.revision;
 
     if (event.blocked && mode == Mode::readOnly)
         notifyWriteBlockedInReadOnly (name);
@@ -2900,6 +3008,7 @@ void ComposerComponent::endToolGroup()
         {
             group.expanded = false;
             group.running = false;
+            ++group.revision;
         }
     }
 
@@ -2914,6 +3023,7 @@ void ComposerComponent::foldToolGroups()
         {
             item.expanded = false;
             item.running = false;
+            ++item.revision;
         }
     }
 
@@ -2929,11 +3039,17 @@ void ComposerComponent::finishTurn (bool mutated)
                                                 : static_cast<int> (items.size()) - 1;
 
     if (streamingAgentIndex >= 0 && streamingAgentIndex < static_cast<int> (items.size()))
+    {
         items[static_cast<std::size_t> (streamingAgentIndex)].streaming = false;
+        ++items[static_cast<std::size_t> (streamingAgentIndex)].revision;
+    }
 
     if (mutated && target >= 0 && target < static_cast<int> (items.size())
         && items[static_cast<std::size_t> (target)].kind == ItemKind::agent)
+    {
         items[static_cast<std::size_t> (target)].showActions = true;
+        ++items[static_cast<std::size_t> (target)].revision;
+    }
 
     streamingAgentIndex = -1;
     refreshSendButton();
@@ -2994,6 +3110,7 @@ void ComposerComponent::handleBridgeEvent (const AgentBridgeEvent& event)
             && items[static_cast<std::size_t> (streamingAgentIndex)].streaming)
         {
             items[static_cast<std::size_t> (streamingAgentIndex)].text = event.text;
+            ++items[static_cast<std::size_t> (streamingAgentIndex)].revision;
         }
         else
         {
@@ -3022,9 +3139,10 @@ void ComposerComponent::handleBridgeEvent (const AgentBridgeEvent& event)
         }
 
         items[static_cast<std::size_t> (streamingAgentIndex)].text += event.text;
+        ++items[static_cast<std::size_t> (streamingAgentIndex)].revision;
         turnRunning = true;
         refreshSendButton();
-        layoutEverything();
+        transcriptDirty = true;
         return;
     }
 
@@ -3133,7 +3251,10 @@ void ComposerComponent::stopTurn()
     bridge.cancelTurn();
 
     if (streamingAgentIndex >= 0 && streamingAgentIndex < static_cast<int> (items.size()))
+    {
         items[static_cast<std::size_t> (streamingAgentIndex)].streaming = false;
+        ++items[static_cast<std::size_t> (streamingAgentIndex)].revision;
+    }
 
     turnRunning = false;
     foldToolGroups();
@@ -3500,6 +3621,47 @@ bool ComposerComponent::isToolGroupExpandedForTest() const
             return it->expanded;
 
     return false;
+}
+
+void ComposerComponent::handleBridgeEventForTest (const AgentBridgeEvent& event)
+{
+    handleBridgeEvent (event);
+}
+
+void ComposerComponent::runTimerTickForTest()
+{
+    timerCallback();
+}
+
+void ComposerComponent::cancelTurnForTest()
+{
+    stopTurn();
+}
+
+juce::String ComposerComponent::getMessageTextForTest (int index) const
+{
+    if (index < 0 || index >= static_cast<int> (items.size()))
+        return {};
+
+    return items[static_cast<std::size_t> (index)].text;
+}
+
+int ComposerComponent::getTranscriptWidthForTest() const
+{
+    return transcript != nullptr ? transcript->getWidth() : 0;
+}
+
+int ComposerComponent::getTranscriptHeightForTest() const
+{
+    return transcript != nullptr ? transcript->getHeight() : 0;
+}
+
+int ComposerComponent::getItemHeightForTest (int index, int width)
+{
+    if (index < 0 || index >= static_cast<int> (items.size()) || width <= 0)
+        return -1;
+
+    return measureItemHeight (items[static_cast<std::size_t> (index)], index, width);
 }
 
 } // namespace kantus

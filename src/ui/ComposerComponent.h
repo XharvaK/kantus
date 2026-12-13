@@ -11,6 +11,20 @@
 
 namespace kantus {
 
+/** P4: always-compiled counters for the Composer transcript's markdown and height caches.
+    They only count; nothing in the UI reads them. */
+struct ComposerTranscriptCounters {
+    int parseBlocksCalls = 0;
+    int renderTranscriptPasses = 0;
+    int transcriptLayouts = 0;
+    int itemMeasurements = 0;
+    int layoutEverythingCalls = 0;
+    int deltaDrains = 0;
+    int lastMeasuredItemIndex = -1;
+};
+
+ComposerTranscriptCounters& composerTranscriptCounters();
+
 /**
     The Composer: one pane that talks to the agent.
 
@@ -70,6 +84,15 @@ public:
     int getMessageCountForTest() const;
     juce::String getModePillTextForTest() const;
     bool isToolGroupExpandedForTest() const;
+    /** P4: drive one bridge event, one 30 Hz tick and the cancel path without a bridge. */
+    void handleBridgeEventForTest (const AgentBridgeEvent& event);
+    void runTimerTickForTest();
+    void cancelTurnForTest();
+    juce::String getMessageTextForTest (int index) const;
+    int getTranscriptWidthForTest() const;
+    int getTranscriptHeightForTest() const;
+    /** Height this item lays out to at `width`, read from the cache when it is already measured. */
+    int getItemHeightForTest (int index, int width);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -116,6 +139,27 @@ private:
         bool failed = false;
         bool proactive = false;
         bool retryable = false;
+        /** Bumped on every change that can alter this item's painted height. */
+        int revision = 0;
+    };
+
+    /** P4: cached markdown blocks and measured heights for one item. */
+    struct ItemLayoutCache {
+        struct HeightEntry {
+            bool valid = false;
+            int width = -1;
+            int revision = -1;
+            int textLength = -1;
+            int height = 0;
+        };
+
+        HeightEntry heights[2];
+        int nextHeightSlot = 0;
+
+        bool blocksValid = false;
+        int blocksRevision = -1;
+        int blocksTextLength = -1;
+        std::vector<Block> blocks;
     };
 
     struct HitTarget {
@@ -180,8 +224,13 @@ private:
                        juce::Colour colour, int x, int y, int width, int* widestLine = nullptr,
                        int customLineHeight = 0);
     int renderMarkdown (juce::Graphics* g, const juce::String& markdown, int x, int y, int width,
-                        int itemIndex, juce::Colour bodyColour);
+                        int itemIndex, juce::Colour bodyColour,
+                        const std::vector<Block>* blocks = nullptr);
     std::vector<Block> parseBlocks (const juce::String& markdown) const;
+    void ensureItemLayoutCaches();
+    const std::vector<Block>& blocksForItem (int index, const Item&);
+    int measureItemHeight (const Item&, int index, int width);
+    void drainTranscriptDeltas();
     void tokenize (const juce::String& text, std::vector<Token>& tokens) const;
     juce::String matchRegionChip (const juce::String& text, int& consumed) const;
     juce::Font fontFor (const Token&) const;
@@ -239,6 +288,8 @@ private:
     int lastToolGroupIndex = -1;
 
     std::vector<Item> items;
+    std::vector<ItemLayoutCache> itemLayoutCaches;
+    bool transcriptDirty = false;
     std::vector<HitTarget> transcriptHits;
     juce::StringArray contextChips;
     juce::StringArray contextPayloads;
