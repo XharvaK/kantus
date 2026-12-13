@@ -10101,6 +10101,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 
         if (composerView != nullptr) {
             composerView->setMode(ComposerComponent::Mode::readWrite, false);
+            // A fixed time, so two renders of this mode match pixel for pixel.
+            ComposerComponent::setTimestampOverrideForScreenshot("12:30");
             composerView->appendProactiveNoteForTest(
                 "Autosave check: session revision 2 is open with 2 tracks; electric piano comp sits across Bars 1-5.");
             composerView->appendUserMessageForTest(
@@ -10117,6 +10119,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 "1. Audition against the electric piano comp on Bars 1-5.\n"
                 "2. Loop Bars 5-8 if you want a walking turnaround fill.\n\n"
                 "```\nC2 . G2 . | A1 . E2 . | F1 . C2 . | G1 . D2 .\n```");
+            ComposerComponent::setTimestampOverrideForScreenshot({});
         }
 
         resized();

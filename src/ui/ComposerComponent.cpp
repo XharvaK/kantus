@@ -648,8 +648,25 @@ juce::String ComposerComponent::entityLabel() const
     return name.isEmpty() ? juce::String ("Agent") : name;
 }
 
+namespace
+{
+juce::String& timestampOverride()
+{
+    static juce::String text;
+    return text;
+}
+} // namespace
+
+void ComposerComponent::setTimestampOverrideForScreenshot (const juce::String& hhmm)
+{
+    timestampOverride() = hhmm;
+}
+
 juce::String ComposerComponent::currentTimestampText()
 {
+    if (timestampOverride().isNotEmpty())
+        return timestampOverride();
+
     return juce::Time::getCurrentTime().formatted ("%H:%M");
 }
 

@@ -56,6 +56,9 @@ public:
     std::function<ResolvedContext (const juce::String& kind)> onResolveContext;
 
     // Test seams
+    /** Screenshots: stamps new items with this "HH:MM" instead of the clock, so two renders
+        match. Empty goes back to the clock. */
+    static void setTimestampOverrideForScreenshot (const juce::String& hhmm);
     void appendUserMessageForTest (const juce::String& text);
     void appendAgentMessageForTest (const juce::String& markdown);
     void appendProactiveNoteForTest (const juce::String& markdown);
