@@ -13,7 +13,20 @@ namespace {
 // draws the needle green. One constant keeps the text and the colour in step.
 constexpr float kInTuneCents = 2.0f;
 
+// While the reading moves the poll runs at 15 Hz; after a second without a change it drops
+// to 4 Hz, so an idle window wakes the message thread far less often (P4 finding U3-09).
+constexpr int kActiveTimerIntervalMs = 66;
+constexpr int kIdleTimerIntervalMs = 250;
+constexpr int kIdleTicksBeforeSlow = 15;
+constexpr float kFrequencyEpsilonHz = 0.005f;
+
 } // namespace
+
+TunerComponent::PaintCounters& TunerComponent::paintCountersForTest() noexcept
+{
+    static PaintCounters counters;
+    return counters;
+}
 
 TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lookAndFeel)
     : plugin(&tunerIn),
@@ -37,7 +50,7 @@ TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lo
     addAndMakeVisible(referenceSlider);
 
     tuner->acquireTunerReader();
-    startTimerHz(15);
+    startTimer(kActiveTimerIntervalMs);
 }
 
 TunerComponent::~TunerComponent()
@@ -54,25 +67,67 @@ void TunerComponent::setReferenceHz(double hz)
     updateNoteFromFrequency();
 }
 
+void TunerComponent::setTunerReadingForTest(bool valid, float freqHz)
+{
+    simulatedReadingActive = true;
+    simulatedReadingValid = valid;
+    simulatedFrequencyHz = freqHz;
+}
+
+void TunerComponent::requestRepaint()
+{
+    ++paintCountersForTest().repaintRequests;
+    repaint();
+}
+
 void TunerComponent::timerCallback()
 {
+    ++paintCountersForTest().timerTicks;
+
     // Removing the plugin detaches its state from the track. The ref-counted pointer keeps the
     // object itself alive, so check the owner list before reading it.
     if (plugin == nullptr || tuner == nullptr || ! plugin->state.getParent().isValid())
     {
         stopTimer();
-        readingValid = false;
-        frequencyHz = 0.0f;
-        updateNoteFromFrequency();
-        repaint();
+        if (readingValid)
+        {
+            readingValid = false;
+            frequencyHz = 0.0f;
+            updateNoteFromFrequency();
+            requestRepaint();
+        }
         return;
     }
 
-    const auto reading = tuner->getTunerReading();
-    readingValid = reading.valid;
-    frequencyHz = reading.freqHz;
-    updateNoteFromFrequency();
-    repaint();
+    const auto reading = simulatedReadingActive
+                             ? UtilityTunerPlugin::TunerReading { simulatedReadingValid,
+                                                                  simulatedFrequencyHz, 69, 0.0f }
+                             : tuner->getTunerReading();
+
+    // The dial and readout only change with a new validity or a frequency that moves the
+    // displayed 0.01 Hz text (P4 finding U3-09).
+    const bool validChanged = (reading.valid != readingValid);
+    const bool frequencyChanged = reading.valid && readingValid
+                                  && std::abs(reading.freqHz - frequencyHz) > kFrequencyEpsilonHz;
+
+    if (validChanged || frequencyChanged)
+    {
+        readingValid = reading.valid;
+        frequencyHz = reading.valid ? reading.freqHz : 0.0f;
+        updateNoteFromFrequency();
+        requestRepaint();
+        idleTicks = 0;
+
+        if (getTimerInterval() != kActiveTimerIntervalMs)
+            startTimer(kActiveTimerIntervalMs);
+        return;
+    }
+
+    if (getTimerInterval() != kIdleTimerIntervalMs && ++idleTicks >= kIdleTicksBeforeSlow)
+    {
+        idleTicks = 0;
+        startTimer(kIdleTimerIntervalMs);
+    }
 }
 
 void TunerComponent::updateNoteFromFrequency()
@@ -105,6 +160,8 @@ juce::String TunerComponent::noteNameForReading(int note, float cents) const
 
 void TunerComponent::paint(juce::Graphics& g)
 {
+    ++paintCountersForTest().paints;
+
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
@@ -177,6 +234,17 @@ void TunerComponent::resized()
     area.removeFromTop(juce::roundToInt(norma::core::space::s24 + norma::core::space::s48 * 3.2f
                                         + norma::core::space::s8));
     referenceSlider.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s24)));
+}
+
+void TunerComponent::visibilityChanged()
+{
+    // A hidden tuner has no pixels to update; poll again when it is shown (P4 finding U3-09).
+    if (isVisible()) {
+        if (!isTimerRunning())
+            startTimer(kActiveTimerIntervalMs);
+    } else {
+        stopTimer();
+    }
 }
 
 } // namespace kantus

@@ -36,6 +36,24 @@ public:
     juce::String getStatusText() const { return status.getText(); }
     bool isRunning() const;
 
+    /** Test hooks for the progress timer (P4 finding U3-15). */
+    void setSimulatedJobForTests(bool running, double progressValue);
+    void runTimerForTest() { timerCallback(); }
+    bool isTimerRunningForTest() const { return isTimerRunning(); }
+
+    /** Message-thread counters for the progress repaint gate (P4 finding U3-15). */
+    struct PaintCounters {
+        int timerTicks = 0;
+        int progressRepaints = 0;
+
+        void reset() noexcept
+        {
+            timerTicks = 0;
+            progressRepaints = 0;
+        }
+    };
+    static PaintCounters& paintCountersForTest() noexcept;
+
 private:
     void applyThemeColours();
     void timerCallback() override;
@@ -43,6 +61,7 @@ private:
     void chooseOutputFolder();
     void refreshPathLabels();
     void setStatus(const juce::String& text);
+    void requestProgressRepaint();
 
     AudioSession& session;
     NormaLookAndFeel& laf;
@@ -70,6 +89,10 @@ private:
     juce::ProgressBar progressBar { progress };
 
     std::unique_ptr<juce::FileChooser> chooser;
+    /** Simulated job for the headless timer test; a real client always wins (P4 U3-15). */
+    bool simulatedJob = false;
+    bool simulatedRunning = false;
+    double simulatedProgress = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StemSeparationWindow)
 };

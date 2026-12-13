@@ -6,6 +6,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -47,6 +48,19 @@ public:
     juce::String getMacroValueTextForTest(int index) const;
     void setMacroValueForTest(int index, float value);
 
+    /** Message-thread counters for the timer repaint gate (P4 finding U-14). */
+    struct PaintCounters {
+        int paints = 0;
+        int repaintRequests = 0;
+
+        void reset() noexcept
+        {
+            paints = 0;
+            repaintRequests = 0;
+        }
+    };
+    static PaintCounters& paintCountersForTest() noexcept;
+
     /** One sentence for the host, such as a mapping that was refused. */
     std::function<void(const juce::String&)> onStatus;
 
@@ -81,6 +95,9 @@ private:
     int renamingMacroIndex = -1;
     bool gestureActive = false;
     bool updating = false;
+    /** The refresh state hash that last asked for a panel repaint (P4 finding U-14). */
+    std::uint64_t refreshSignature = 0;
+    bool hasRefreshSignature = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SmartControlsPanel)
 };

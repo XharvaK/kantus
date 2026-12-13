@@ -16,6 +16,7 @@ namespace kantus {
 
 namespace te = tracktion;
 
+class AudioSession;
 class PluginHostManager;
 class ProjectController;
 class ChannelEqPlugin;
@@ -108,6 +109,55 @@ public:
     juce::Rectangle<int> getSendRingHitBoundsForTest() const noexcept { return layout.sendRingHitRect; }
     juce::Rectangle<int> getFxPowerHitBoundsForTest(int slotIdx) const;
     juce::Rectangle<int> getFxChevronHitBoundsForTest(int slotIdx) const;
+    /** Bounds of one insert slot, for hover-repaint checks. */
+    juce::Rectangle<int> getFxSlotBoundsForTest(int slotIdx) const noexcept
+    {
+        return slotIdx >= 0 && slotIdx < kMaxVisibleFxSlots
+                   ? layout.fxRects[static_cast<std::size_t>(slotIdx)]
+                   : juce::Rectangle<int>{};
+    }
+
+    /** Message-thread counters for the paint caches, hover repaints, send drag and input
+        meter probe. Compiled in always; a self-test resets them, runs the view twice and
+        reads them again (P4 findings U3-23, U3-25, U4-04, U4-05, U3-05, U4-06). */
+    struct PaintCounters {
+        int paints = 0;
+        int labelRebuilds = 0;
+        int panLabelBuilds = 0;
+        int faderLabelBuilds = 0;
+        int insertListRebuilds = 0;
+        int iconPathBuilds = 0;
+        int sendArcBuilds = 0;
+        int hoverRepaints = 0;
+        std::int64_t hoverRepaintAreaPx = 0;
+        int sendDragModelWrites = 0;
+        int sendDragUndoSteps = 0;
+        int inputMeterReads = 0;
+
+        void reset() noexcept
+        {
+            paints = 0;
+            labelRebuilds = 0;
+            panLabelBuilds = 0;
+            faderLabelBuilds = 0;
+            insertListRebuilds = 0;
+            iconPathBuilds = 0;
+            sendArcBuilds = 0;
+            hoverRepaints = 0;
+            hoverRepaintAreaPx = 0;
+            sendDragModelWrites = 0;
+            sendDragUndoSteps = 0;
+            inputMeterReads = 0;
+        }
+    };
+    static PaintCounters& paintCountersForTest() noexcept;
+
+    /** Reads the live input meter through the session, unless the last reading was inactive
+        and every meter value has settled; returns true when the session was read. */
+    bool updateInputMeterFromSession(const AudioSession& session,
+                                     const std::array<float, 32>& hwInPeaks,
+                                     const std::array<bool, 32>& hwInClipped);
+    bool isInputMeterProbeSettledForTest() const noexcept { return inputMeterProbeSettled; }
     /** The strip name as it is drawn, middle-cut to fit the name area. */
     juce::String getStripTitleDrawnForTest() const;
     /** True when the strip name (or an FX slot) can take keyboard focus and is shown. */
@@ -373,6 +423,16 @@ private:
         ChannelStripComponent& owner;
     };
     InputFormatTimer inputFormatTimer { *this };
+
+    /** Writes a held send drag: the pointer stopped moving before the write interval passed. */
+    class SendDragFlushTimer final : public juce::Timer {
+    public:
+        explicit SendDragFlushTimer(ChannelStripComponent& ownerIn) : owner(ownerIn) {}
+        void timerCallback() override;
+    private:
+        ChannelStripComponent& owner;
+    };
+    SendDragFlushTimer sendDragFlushTimer { *this };
     bool inputFormatPressActive = false;
     bool inputFormatMenuShown = false;
 
@@ -400,6 +460,88 @@ private:
     EqThumbnailCache eqThumbnailCache;
     static std::uint64_t eqThumbnailSignature(const ChannelEqPlugin& eq);
     void buildEqThumbnailPaths(const ChannelEqPlugin& eq, bool active);
+
+    /** Collected strip labels, built when the model changes rather than on every paint
+        (P4 findings U3-25 and U4-05). */
+    struct LabelCache {
+        bool valid = false;
+        juce::String title;
+        juce::String automation;
+        juce::String inputOrInstrument;
+        juce::String output;
+        juce::String auxSend;
+        juce::String sidechain;
+        juce::String fxSummary;
+        juce::String extraFxSummary;
+        bool hasInstrument = false;
+        bool sidechainKeyed = false;
+    };
+    mutable LabelCache labelCache;
+    /** The automation mode the label cache was built with; -1 when not applicable. */
+    mutable int automationModeValue = -1;
+    mutable bool labelPlayContextActive = false;
+    /** Cheap primitives behind the aux send readout; automation can move them without a refresh. */
+    mutable bool hasAuxSendLabelKey = false;
+    mutable int auxSendLabelBus = 0;
+    mutable bool auxSendLabelMuted = false;
+    mutable float auxSendLabelGain = 0.0f;
+    const LabelCache& labels() const;
+    void rebuildLabels() const;
+    void invalidateLabels() noexcept { labelCache.valid = false; }
+
+    /** The insert effects of the active plugin list, rebuilt only when the list changes
+        (P4 finding U4-05). The snapshot validates the cache against the live list without
+        allocating, so an undo that reorders or removes plugins is caught before use. */
+    struct InsertEffectsCache {
+        bool valid = false;
+        std::vector<te::Plugin*> snapshot;
+        std::vector<te::Plugin*> effects;
+        std::vector<juce::String> names;
+    };
+    mutable InsertEffectsCache insertEffectsCache;
+    const std::vector<te::Plugin*>& insertEffects() const;
+    void invalidateInsertEffects() noexcept { insertEffectsCache.valid = false; }
+
+    /** Icon and send-ring background paths rebuilt in resized() (P4 finding U3-23). */
+    std::array<juce::Path, kMaxVisibleFxSlots> fxPowerIconPaths;
+    std::array<juce::Path, kMaxVisibleFxSlots> fxChevronIconPaths;
+    juce::Path sendRingBackgroundArc;
+    juce::Rectangle<int> sendRingBackgroundArcRect;
+    bool sendRingBackgroundArcValid = false;
+    juce::Path sendRingValueArc;
+    void rebuildPaintPaths();
+
+    /** Pan and fader readouts, rebuilt only when the slider value changes (U3-25). */
+    struct ReadoutCache {
+        bool valid = false;
+        float value = 0.0f;
+        juce::String text;
+    };
+    mutable ReadoutCache panReadoutCache;
+    mutable ReadoutCache faderReadoutCache;
+    const juce::String& panReadoutText() const;
+    const juce::String& faderReadoutText() const;
+
+    /** Hover repaint area: only the old and new zone rectangles (P4 finding U4-04). */
+    juce::Rectangle<int> hoverZoneBounds(HoverZone zone) const noexcept;
+    void repaintHoverZones(HoverZone oldZone, HoverZone newZone);
+
+    /** Aux send drag: a local preview and at most one model write per 66 ms, plus the
+        final value on mouse-up, inside the gesture's one undo transaction (U3-05). */
+    double lastSendDragWriteMs = 0.0;
+    float sendDragPreviewPos = 0.0f;
+    float lastSendDragWrittenPos = -1.0f;
+    const juce::String& auxSendReadout() const;
+    mutable ReadoutCache sendPreviewLabelCache;
+    void writeSendDragValue(te::AuxSendPlugin& send, float pos);
+
+    /** True once an inactive reading has left every meter value at rest, so the mixer probes
+        this strip only every kSettledProbeEvery ticks until refreshFromTrack runs again (P4
+        finding U4-06). Arming from the arrange header, the Launchkey or Auris does not always
+        refresh the strip, so a settled strip still looks now and then. */
+    bool inputMeterProbeSettled = false;
+    int inputMeterSettledTicks = 0;
+    bool isInputMeterIdle() const noexcept;
 
     std::unique_ptr<SemanticToggleButton> recordBtn;
     std::unique_ptr<SemanticToggleButton> monitorBtn;

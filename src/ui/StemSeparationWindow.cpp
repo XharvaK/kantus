@@ -13,6 +13,18 @@ int px(float value) noexcept
     return static_cast<int>(std::lround(value));
 }
 
+constexpr int kJobTimerHz = 5;
+
+} // namespace
+
+StemSeparationWindow::PaintCounters& StemSeparationWindow::paintCountersForTest() noexcept
+{
+    static PaintCounters counters;
+    return counters;
+}
+
+namespace {
+
 juce::File findSidecarScript()
 {
     const auto relative = juce::File::getCurrentWorkingDirectory()
@@ -115,7 +127,6 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
 
     applyThemeColours();
     refreshPathLabels();
-    startTimerHz(5);
 }
 
 void StemSeparationWindow::lookAndFeelChanged()
@@ -197,16 +208,55 @@ void StemSeparationWindow::resized()
 
 void StemSeparationWindow::timerCallback()
 {
-    if (client == nullptr)
+    ++paintCountersForTest().timerTicks;
+
+    if (! simulatedJob && client == nullptr) {
+        stopTimer();
         return;
+    }
 
-    progress = static_cast<double>(client->getProgress());
-    progressBar.repaint();
+    // A real client always wins over the simulated test job.
+    const bool running = (client != nullptr) ? client->isRunning() : simulatedRunning;
+    const double newProgress = (client != nullptr) ? static_cast<double>(client->getProgress())
+                                                   : simulatedProgress;
 
-    if (client->isRunning())
-        startButton.setEnabled(false);
-    else
+    if (newProgress != progress) {
+        progress = newProgress;
+        requestProgressRepaint();
+    }
+
+    if (running) {
+        if (startButton.isEnabled())
+            startButton.setEnabled(false);
+        if (! cancelButton.isEnabled())
+            cancelButton.setEnabled(true);
+        return;
+    }
+
+    // The job ended: restore the controls once and stop the poll (P4 finding U3-15).
+    if (! startButton.isEnabled())
         startButton.setEnabled(true);
+    if (cancelButton.isEnabled())
+        cancelButton.setEnabled(false);
+    stopTimer();
+}
+
+void StemSeparationWindow::requestProgressRepaint()
+{
+    ++paintCountersForTest().progressRepaints;
+    progressBar.repaint();
+}
+
+void StemSeparationWindow::setSimulatedJobForTests(bool running, double progressValue)
+{
+    simulatedJob = true;
+    simulatedRunning = running;
+    simulatedProgress = progressValue;
+
+    if (running) {
+        if (! isTimerRunning())
+            startTimerHz(kJobTimerHz);
+    }
 }
 
 bool StemSeparationWindow::isRunning() const
@@ -260,6 +310,7 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
         safeThis->cancelButton.setEnabled(false);
         safeThis->progress = result.success ? 1.0 : 0.0;
         safeThis->progressBar.repaint();
+        safeThis->stopTimer();
         safeThis->setStatus(result.success
                                 ? "Imported " + juce::String(result.files.size())
                                       + " stem track(s)."
@@ -282,6 +333,7 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
     startButton.setEnabled(false);
     cancelButton.setEnabled(true);
     setStatus("Separating. The model stays loaded for five minutes after the job.");
+    startTimerHz(kJobTimerHz);
     return true;
 }
 

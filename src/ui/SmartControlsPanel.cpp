@@ -17,9 +17,26 @@ int panePx(float value)
     return static_cast<int>(std::lround(value));
 }
 
+void mixTextSignature(std::uint64_t& hash, const juce::String& text)
+{
+    hash ^= static_cast<std::uint64_t>(text.length());
+    hash *= 1099511628211ull;
+
+    for (const char* utf8 = text.toRawUTF8(); *utf8 != '\0'; ++utf8) {
+        hash ^= static_cast<std::uint64_t>(static_cast<unsigned char>(*utf8));
+        hash *= 1099511628211ull;
+    }
+}
+
 constexpr const char* kNoTrackText = "Select a track to edit its Smart Controls.";
 
 } // namespace
+
+SmartControlsPanel::PaintCounters& SmartControlsPanel::paintCountersForTest() noexcept
+{
+    static PaintCounters counters;
+    return counters;
+}
 
 SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
                                        ProjectController& controller,
@@ -125,6 +142,8 @@ void SmartControlsPanel::setEdit(te::Edit& editToUse)
 
 void SmartControlsPanel::paint(juce::Graphics& g)
 {
+    ++paintCountersForTest().paints;
+
     const auto& theme = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(laf.daw().pane_inspector));
 
@@ -241,7 +260,22 @@ void SmartControlsPanel::refresh()
         updateRow(*row);
     }
 
-    repaint();
+    // The panel itself only paints its background and the no-track message; its rows are
+    // child components that repaint themselves when their text changes. So a timer tick
+    // whose state hash is unchanged asks for nothing (P4 finding U-14).
+    std::uint64_t signature = 1469598103934665603ull;
+    mixTextSignature(signature, selectedTrackId);
+    for (const auto& row : rows) {
+        mixTextSignature(signature, row->name.getText());
+        mixTextSignature(signature, row->value.getText());
+    }
+
+    if (!hasRefreshSignature || signature != refreshSignature) {
+        refreshSignature = signature;
+        hasRefreshSignature = true;
+        ++paintCountersForTest().repaintRequests;
+        repaint();
+    }
 }
 
 te::Track* SmartControlsPanel::getSelectedTrack() const

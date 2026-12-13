@@ -748,11 +748,12 @@ void MixerViewComponent::updateMeters(const AudioSession& session,
             continue;
         }
 
-        const auto reading = session.readTrackInputLevel(*track, hwInPeaks, hwInClipped);
-        strip->setInputMeterLevels(reading.peakL, reading.peakR, reading.clipped,
-                                   reading.active, reading.stereo);
-        if (perf.enabled)
-            ++perf.meterStripUpdates;
+        // The strip probes the session only while its last reading was active or its meter
+        // has not settled yet; a silent strip costs nothing per tick (P4 finding U4-06).
+        if (strip->updateInputMeterFromSession(session, hwInPeaks, hwInClipped)) {
+            if (perf.enabled)
+                ++perf.meterStripUpdates;
+        }
     }
 }
 

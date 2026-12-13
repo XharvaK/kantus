@@ -22,6 +22,7 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/AutomationController.h"
+#include "engine/AudioSession.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -57,6 +58,10 @@ constexpr int kSidechainPreMenuId = 702;
 constexpr int kSidechainSourceMenuBaseId = 710;
 constexpr int kPeakHoldFrames = 24;
 constexpr float kPeakDecayPerFrame = 0.014f;
+// A send-level drag writes the model at most 15 times a second; mouse-up writes the final
+// value into the same undo transaction (P4 finding U3-05).
+constexpr double kSendDragWriteIntervalMs = 1000.0 / 15.0;
+constexpr int kSettledProbeEvery = 8; // about 4 Hz from the 30 Hz meter tick
 
 // Meter well scale: linear in dB from the floor at the bottom to the ceiling at the top.
 constexpr float kMeterFloorDb = -60.0f;
@@ -629,6 +634,8 @@ void ChannelStripComponent::commitRename(bool apply)
     repaint(layout.titleRect);
     if (renamed) {
         projectController.renameTrack(*track, newName);
+        invalidateLabels();
+        repaint(layout.titleRect);
         notifyListChanged();
     }
 }
@@ -965,8 +972,339 @@ void ChannelStripComponent::updateMeterLevelsInternal(float peakL, float peakR, 
     }
 }
 
+ChannelStripComponent::PaintCounters& ChannelStripComponent::paintCountersForTest() noexcept
+{
+    static PaintCounters counters;
+    return counters;
+}
+
+const ChannelStripComponent::LabelCache& ChannelStripComponent::labels() const
+{
+    // The automation mode is a single track property that can change from the arrange
+    // header without refreshing this strip; checking it per paint is cheap and keeps the
+    // pill exact, while the label strings stay cached.
+    int modeValue = -1;
+    if (! masterStrip && edit != nullptr) {
+        if (auto* track = audioTrack.get())
+            modeValue = static_cast<int>(AutomationController(*edit).getTrackMode(*track));
+    }
+
+    if (modeValue != automationModeValue) {
+        automationModeValue = modeValue;
+        labelCache.valid = false;
+    }
+
+    // The input label gains an "(n/a)" suffix once the transport has a playback context;
+    // that flag flips with play/stop, so keep the cached text in step with it.
+    const bool playContextActive = (edit != nullptr)
+                                   && edit->getTransport().isPlayContextActive();
+    if (playContextActive != labelPlayContextActive) {
+        labelPlayContextActive = playContextActive;
+        labelCache.valid = false;
+    }
+
+    // The send readout follows the send's own gain, mute and bus, which automation can move
+    // without refreshing the strip; compare those cheap primitives.
+    if (! masterStrip) {
+        if (auto* send = findPrimaryAuxSend()) {
+            const float gain = (send->gain != nullptr) ? send->gain->getCurrentValue() : 0.0f;
+            const bool muted = send->isMute();
+            const int bus = send->getBusNumber();
+
+            if (! hasAuxSendLabelKey || bus != auxSendLabelBus || muted != auxSendLabelMuted
+                || std::abs(gain - auxSendLabelGain) > 1e-6f) {
+                hasAuxSendLabelKey = true;
+                auxSendLabelBus = bus;
+                auxSendLabelMuted = muted;
+                auxSendLabelGain = gain;
+                labelCache.valid = false;
+            }
+        } else if (hasAuxSendLabelKey) {
+            hasAuxSendLabelKey = false;
+            labelCache.valid = false;
+        }
+    }
+
+    if (!labelCache.valid)
+        rebuildLabels();
+
+    return labelCache;
+}
+
+void ChannelStripComponent::rebuildLabels() const
+{
+    labelCache.title = getStripTitle();
+    labelCache.automation = automationModeLabel();
+    labelCache.inputOrInstrument = getInputOrInstrumentLabel();
+    labelCache.output = getOutputLabel();
+    labelCache.auxSend = getAuxSendLabel();
+    labelCache.hasInstrument = findTrackInstrument() != nullptr;
+
+    if (auto* target = findSidechainTarget()) {
+        const auto sourceName = PluginHostManager::getPluginSidechainSourceName(*target);
+        labelCache.sidechainKeyed = sourceName.isNotEmpty();
+        labelCache.sidechain = sourceName.isEmpty()
+                                   ? juce::String("Key: None")
+                                   : "Key: " + sourceName
+                                         + (PluginHostManager::isPluginSidechainPreFader(*target) ? " (pre)"
+                                                                                                  : "");
+    } else {
+        labelCache.sidechainKeyed = false;
+        labelCache.sidechain = {};
+    }
+
+    const int effectCount = static_cast<int>(insertEffects().size());
+    labelCache.fxSummary = "FX (" + juce::String(effectCount) + ") +";
+    const int extraCount = std::max(0, effectCount - layout.visibleFxSlots);
+    labelCache.extraFxSummary = juce::String(extraCount) + " more";
+
+    labelCache.valid = true;
+    ++paintCountersForTest().labelRebuilds;
+}
+
+const std::vector<te::Plugin*>& ChannelStripComponent::insertEffects() const
+{
+    auto* list = getActivePluginList();
+    bool matches = insertEffectsCache.valid;
+
+    if (matches) {
+        if (list == nullptr) {
+            matches = insertEffectsCache.snapshot.empty();
+        } else if (insertEffectsCache.snapshot.size() != static_cast<std::size_t>(list->size())) {
+            matches = false;
+        } else {
+            std::size_t index = 0;
+            for (auto* plugin : *list) {
+                if (insertEffectsCache.snapshot[index++] != plugin) {
+                    matches = false;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!matches) {
+        auto& cache = insertEffectsCache;
+        cache.snapshot.clear();
+        cache.effects.clear();
+        cache.names.clear();
+
+        if (list != nullptr) {
+            for (auto* plugin : *list) {
+                cache.snapshot.push_back(plugin);
+                if (plugin == nullptr || isInternalUtilityPlugin(plugin) || plugin->isSynth())
+                    continue;
+
+                cache.effects.push_back(plugin);
+                cache.names.push_back(plugin->getShortName(14));
+            }
+        }
+
+        cache.valid = true;
+        // The FX summary mirrors this list, so a list change also invalidates the labels.
+        labelCache.valid = false;
+        ++paintCountersForTest().insertListRebuilds;
+    }
+
+    return insertEffectsCache.effects;
+}
+
+const juce::String& ChannelStripComponent::panReadoutText() const
+{
+    const float value = static_cast<float>(panSlider.getValue());
+
+    if (!panReadoutCache.valid || panReadoutCache.value != value) {
+        panReadoutCache.value = value;
+        panReadoutCache.text = formatPanValue(value);
+        panReadoutCache.valid = true;
+        ++paintCountersForTest().panLabelBuilds;
+    }
+
+    return panReadoutCache.text;
+}
+
+const juce::String& ChannelStripComponent::faderReadoutText() const
+{
+    const float value = static_cast<float>(volumeSlider.getValue());
+
+    if (!faderReadoutCache.valid || faderReadoutCache.value != value) {
+        faderReadoutCache.value = value;
+        faderReadoutCache.text = formatFaderDb(value);
+        faderReadoutCache.valid = true;
+        ++paintCountersForTest().faderLabelBuilds;
+    }
+
+    return faderReadoutCache.text;
+}
+
+const juce::String& ChannelStripComponent::auxSendReadout() const
+{
+    if (!draggingSendLevel)
+        return labels().auxSend;
+
+    if (!sendPreviewLabelCache.valid || sendPreviewLabelCache.value != sendDragPreviewPos) {
+        auto* send = findPrimaryAuxSend();
+        juce::String text;
+
+        if (send == nullptr) {
+            text = "+ Send";
+        } else {
+            const juce::String busLabel = "Bus " + juce::String(send->getBusNumber() + 1);
+            text = send->isMute() ? busLabel + juce::String::fromUTF8(" \xc2\xb7 Mute")
+                                  : busLabel + juce::String::fromUTF8(" \xc2\xb7 ")
+                                        + formatSendLevelDb(te::volumeFaderPositionToDB(sendDragPreviewPos));
+        }
+
+        sendPreviewLabelCache.value = sendDragPreviewPos;
+        sendPreviewLabelCache.text = text;
+        sendPreviewLabelCache.valid = true;
+        ++paintCountersForTest().labelRebuilds;
+    }
+
+    return sendPreviewLabelCache.text;
+}
+
+bool ChannelStripComponent::isInputMeterIdle() const noexcept
+{
+    return !inputMeterActive && !inputMeterClippedNow
+           && inputMeterLinearL <= 0.0f && inputMeterLinearR <= 0.0f
+           && meterPeakL <= 0.0f && meterPeakR <= 0.0f
+           && peakHoldL <= 0.0f && peakHoldR <= 0.0f
+           && meterGainReductionDb <= 0.0f;
+}
+
+bool ChannelStripComponent::updateInputMeterFromSession(const AudioSession& session,
+                                                        const std::array<float, 32>& hwInPeaks,
+                                                        const std::array<bool, 32>& hwInClipped)
+{
+    // The meter also shows the track's own level through the attached measurer, so a
+    // settled strip must resume as soon as the transport runs or live input returns.
+    const bool transportRunning = edit != nullptr
+                                  && (edit->getTransport().isPlaying()
+                                      || edit->getTransport().isRecording());
+
+    if (transportRunning)
+        inputMeterProbeSettled = false;
+
+    if (inputMeterProbeSettled) {
+        if (isInputMeterIdle() && ++inputMeterSettledTicks < kSettledProbeEvery)
+            return false;
+
+        inputMeterProbeSettled = false;
+    }
+
+    inputMeterSettledTicks = 0;
+
+    auto* track = audioTrack.get();
+    if (track == nullptr)
+        return false;
+
+    ++paintCountersForTest().inputMeterReads;
+    const auto reading = session.readTrackInputLevel(*track, hwInPeaks, hwInClipped);
+    setInputMeterLevels(reading.peakL, reading.peakR, reading.clipped, reading.active, reading.stereo);
+
+    // An inactive reading that leaves every meter value at rest cannot change again until
+    // the track, its input, its arm state or the transport changes.
+    if (! reading.active && ! transportRunning && isInputMeterIdle())
+        inputMeterProbeSettled = true;
+
+    return true;
+}
+
+void ChannelStripComponent::rebuildPaintPaths()
+{
+    auto& counters = paintCountersForTest();
+
+    for (std::size_t i = 0; i < fxPowerIconPaths.size(); ++i) {
+        fxPowerIconPaths[i].clear();
+        fxChevronIconPaths[i].clear();
+
+        const auto& slot = layout.fxRects[i];
+        if (slot.isEmpty())
+            continue;
+
+        const int powerZoneW = px(norma::core::space::s20);
+        const auto powerBox = slot.withWidth(powerZoneW);
+        const float powerSz = norma::core::space::s12;
+        fxPowerIconPaths[i] = makeKantusIconPath(KantusIcon::power,
+                                                 powerBox.toFloat().withSizeKeepingCentre(powerSz, powerSz));
+        ++counters.iconPathBuilds;
+
+        const int chevronZoneW = px(norma::core::space::s16);
+        const auto chevronBox = slot.withLeft(slot.getRight() - chevronZoneW);
+        const float chevronSz = norma::core::space::s8;
+        fxChevronIconPaths[i] = makeKantusIconPath(KantusIcon::chevronDown,
+                                                   chevronBox.toFloat().withSizeKeepingCentre(chevronSz,
+                                                                                              chevronSz));
+        ++counters.iconPathBuilds;
+    }
+
+    sendRingBackgroundArc.clear();
+    sendRingBackgroundArcRect = layout.sendRingRect;
+    sendRingBackgroundArcValid = false;
+
+    if (! layout.sendRingRect.isEmpty()) {
+        const auto ringF = layout.sendRingRect.toFloat().reduced(norma::core::space::s2);
+        const float radius = std::max(norma::core::space::s4, ringF.getWidth() * 0.5f);
+        sendRingBackgroundArc.addCentredArc(ringF.getCentreX(), ringF.getCentreY(),
+                                            radius, radius, 0.0f,
+                                            juce::MathConstants<float>::pi * 1.25f,
+                                            juce::MathConstants<float>::pi * 2.75f, true);
+        sendRingBackgroundArcValid = true;
+        ++counters.sendArcBuilds;
+    }
+}
+
+juce::Rectangle<int> ChannelStripComponent::hoverZoneBounds(HoverZone zone) const noexcept
+{
+    switch (zone) {
+        case HoverZone::eqThumb:      return layout.eqRect;
+        case HoverZone::inputFormat:  return layout.inputFormatRect;
+        case HoverZone::inputSlot:    return layout.inputRect;
+        case HoverZone::fxSlot0:      return layout.fxRects[0];
+        case HoverZone::fxSlot1:      return layout.fxRects[1];
+        case HoverZone::fxSlot2:      return layout.fxRects[2];
+        case HoverZone::fxSlot3:      return layout.fxRects[3];
+        case HoverZone::addFx:        return layout.addFxRect;
+        case HoverZone::sendSlot:
+        case HoverZone::sendRing:     return layout.sendRect;
+        case HoverZone::sendPrePost:  return layout.sendPrePostRect;
+        case HoverZone::outputSlot:   return layout.outputRect;
+        case HoverZone::meterWell:    return layout.stereoMeterRect.getUnion(layout.grBarRect);
+        case HoverZone::sidechainSlot: return layout.keyRect;
+        case HoverZone::none:         break;
+    }
+
+    return {};
+}
+
+void ChannelStripComponent::repaintHoverZones(HoverZone oldZone, HoverZone newZone)
+{
+    const auto dirty = hoverZoneBounds(oldZone).getUnion(hoverZoneBounds(newZone));
+    if (dirty.isEmpty())
+        return;
+
+    auto& counters = paintCountersForTest();
+    ++counters.hoverRepaints;
+    counters.hoverRepaintAreaPx += static_cast<std::int64_t>(dirty.getWidth()) * dirty.getHeight();
+    repaint(dirty);
+}
+
+void ChannelStripComponent::writeSendDragValue(te::AuxSendPlugin& send, float pos)
+{
+    projectController.setAuxSendGainDb(send, te::volumeFaderPositionToDB(pos));
+    lastSendDragWrittenPos = pos;
+    ++paintCountersForTest().sendDragModelWrites;
+}
+
 void ChannelStripComponent::refreshFromTrack()
 {
+    // Every model input behind the painted labels and insert slots passes through here.
+    invalidateLabels();
+    invalidateInsertEffects();
+    sendPreviewLabelCache.valid = false;
+    inputMeterProbeSettled = false;
+
     updatingControls = true;
 
     const bool draggingVol = volumeSlider.isMouseButtonDown();
@@ -1279,7 +1617,7 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     // slot limit. Both `capacitySlots` and `rimsSectionH` stay fixed for a given strip geometry
     // so Pan knobs and Volume faders stay horizontally aligned between adjacent strips
     // (including Selected Track vs Stereo Out in the Inspector) regardless of FX count.
-    const int fxCount = static_cast<int>(collectInsertEffects().size());
+    const int fxCount = static_cast<int>(insertEffects().size());
     int maxFxSlots = 1;
     bool separateSlots = false;
     bool showOutput = false;
@@ -1495,6 +1833,8 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 void ChannelStripComponent::resized()
 {
     layout = computeLayout(getLocalBounds());
+    rebuildPaintPaths();
+    invalidateLabels();
 
     if (renameEditor != nullptr)
         renameEditor->setBounds(getNameEditorBounds());
@@ -1641,7 +1981,7 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
 
     if (nextZone >= HoverZone::fxSlot0 && nextZone <= HoverZone::fxSlot3) {
         const int slotIdx = static_cast<int>(nextZone) - static_cast<int>(HoverZone::fxSlot0);
-        const auto fx = collectInsertEffects();
+        const auto& fx = insertEffects();
         const bool isPopulatedSingle = (layout.showSeparateAddFx && slotIdx < static_cast<int>(fx.size()))
                                        || (!layout.showSeparateAddFx && slotIdx == 0 && fx.size() == 1);
         if (isPopulatedSingle)
@@ -1649,6 +1989,7 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
     }
 
     if (nextZone != hoverZone || nextSub != hoveredFxSubZone) {
+        const auto oldZone = hoverZone;
         hoverZone = nextZone;
         hoveredFxSubZone = nextSub;
 
@@ -1663,9 +2004,12 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
                                                           || hoverZone == HoverZone::outputSlot));
             setMouseCursor(isClickable ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
         }
-        repaint();
+
+        // Only the zones whose pixels belong to the old and new hover state are dirty.
+        repaintHoverZones(oldZone, nextZone);
         // The meter well's border follows the hover state, so its child repaints too.
-        if (meterWellChild != nullptr)
+        if (meterWellChild != nullptr
+            && (oldZone == HoverZone::meterWell || nextZone == HoverZone::meterWell))
             meterWellChild->repaint();
     }
 }
@@ -1676,6 +2020,15 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     auto& perf = perf_ui::channelStripCounters();
     if (perf.enabled)
         ++perf.paintCalls;
+
+    auto& paintCounters = paintCountersForTest();
+    ++paintCounters.paints;
+
+    // The labels and insert list are reused across paints and rebuilt only after a model
+    // change (P4 findings U3-25 and U4-05). The insert list is fetched first: a list change
+    // invalidates the labels, and the labels' own validation cannot reallocate it.
+    const auto& fxPlugins = insertEffects();
+    const auto& stripLabels = labels();
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
@@ -1733,10 +2086,10 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         titleTextRect.setRight(layout.automationPillRect.getX());
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    text_fit::drawSingleLine(g, getStripTitle(), titleTextRect, juce::Justification::centred, true);
+    text_fit::drawSingleLine(g, stripLabels.title, titleTextRect, juce::Justification::centred, true);
 
     // Track automation mode as a small pill; nothing is drawn when the mode is Off
-    const auto automationText = automationModeLabel();
+    const auto& automationText = stripLabels.automation;
     if (automationText.isNotEmpty()) {
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
         g.fillRoundedRectangle(layout.automationPillRect.toFloat(), norma::core::radius::xs);
@@ -1885,7 +2238,9 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     };
 
     // Logic-style populated FX pill with 3-zone hover (Power | Name | Chevron)
-    auto paintFxPill = [&](juce::Rectangle<int> rect, te::Plugin& plugin, bool isHovered, bool focused) {
+    auto paintFxPill = [&](juce::Rectangle<int> rect, te::Plugin& plugin,
+                           const juce::String& displayName, int slotIdx,
+                           bool isHovered, bool focused) {
         if (rect.isEmpty())
             return;
         const bool bypassed = !plugin.isEnabled();
@@ -1919,7 +2274,15 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             }
             const float iconSz = norma::core::space::s12;
             const auto iconBounds = powerBox.toFloat().withSizeKeepingCentre(iconSz, iconSz);
-            const auto powerPath = makeKantusIconPath(KantusIcon::power, iconBounds);
+            // The icon path depends only on the slot rectangle, so resized() built it once
+            // (P4 finding U3-23).
+            if (fxPowerIconPaths[static_cast<std::size_t>(slotIdx)].isEmpty())
+            {
+                fxPowerIconPaths[static_cast<std::size_t>(slotIdx)]
+                    = makeKantusIconPath(KantusIcon::power, iconBounds);
+                ++paintCountersForTest().iconPathBuilds;
+            }
+            const auto& powerPath = fxPowerIconPaths[static_cast<std::size_t>(slotIdx)];
             const std::uint32_t powerCol = powerHot
                                                ? t.text_primary
                                                : (bypassed ? t.text_tertiary : d.meterSafe);
@@ -1956,7 +2319,13 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             }
             const float chevSz = norma::core::space::s8;
             const auto chevBounds = chevBox.toFloat().withSizeKeepingCentre(chevSz, chevSz);
-            const auto chevPath = makeKantusIconPath(KantusIcon::chevronDown, chevBounds);
+            if (fxChevronIconPaths[static_cast<std::size_t>(slotIdx)].isEmpty())
+            {
+                fxChevronIconPaths[static_cast<std::size_t>(slotIdx)]
+                    = makeKantusIconPath(KantusIcon::chevronDown, chevBounds);
+                ++paintCountersForTest().iconPathBuilds;
+            }
+            const auto& chevPath = fxChevronIconPaths[static_cast<std::size_t>(slotIdx)];
             g.setColour(NormaLookAndFeel::colour(chevHot ? t.text_primary : t.text_secondary));
             g.strokePath(chevPath, juce::PathStrokeType(norma::core::border::width,
                                                         juce::PathStrokeType::curved,
@@ -1967,13 +2336,13 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         // Center sub-zone: plugin name
         g.setColour(NormaLookAndFeel::colour(bypassed ? t.text_tertiary : t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        text_fit::drawSingleLine(g, plugin.getShortName(14), textRect, juce::Justification::centredLeft, true);
+        text_fit::drawSingleLine(g, displayName, textRect, juce::Justification::centredLeft, true);
     };
 
     // Input / Instrument slot
-    const bool hasInst = (kind == TrackKind::midi && findTrackInstrument() != nullptr);
+    const bool hasInst = stripLabels.hasInstrument;
     if (masterStrip) {
-        paintPlainSlot(layout.inputRect, getInputOrInstrumentLabel());
+        paintPlainSlot(layout.inputRect, stripLabels.inputOrInstrument);
     } else {
         if (!layout.inputFormatRect.isEmpty() && kind == TrackKind::audio && audioTrack != nullptr) {
             const auto inputIntent = projectController.getTrackInput(*audioTrack);
@@ -2009,7 +2378,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         }
 
         paintSlot(layout.inputRect,
-                  getInputOrInstrumentLabel(),
+                  stripLabels.inputOrInstrument,
                   hasInst || (kind == TrackKind::bus),
                   hoverZone == HoverZone::inputSlot,
                   kind == TrackKind::midi,
@@ -2018,8 +2387,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                   false);
     }
 
-    // Interactive FX Insert slots
-    const auto fxPlugins = collectInsertEffects();
+    // Interactive FX Insert slots (the validated cached list from the top of paint)
     auto slotHasFocus = [this](int slotIdx) {
         return slotIdx >= 0 && slotIdx < static_cast<int>(fxFocusStops.size())
                && fxFocusStops[static_cast<std::size_t>(slotIdx)] != nullptr
@@ -2037,7 +2405,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             if (fxPlugins.empty()) {
                 paintSlot(rect, "+", false, isHovered, false, 0, false, focused);
             } else if (fxPlugins.size() == 1) {
-                paintFxPill(rect, *fxPlugins[0], isHovered, focused);
+                paintFxPill(rect, *fxPlugins[0], insertEffectsCache.names[0], 0, isHovered, focused);
             } else {
                 const auto rf = rect.toFloat();
                 g.setColour(NormaLookAndFeel::colour(t.surface_raised));
@@ -2051,17 +2419,19 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                 g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
                                        norma::core::radius::xs,
                                        focused ? norma::core::focus::width : norma::core::border::width);
-                const juce::String summary = "FX (" + juce::String(static_cast<int>(fxPlugins.size())) + ") +";
                 g.setColour(NormaLookAndFeel::colour(t.text_primary));
                 g.setFont(laf.makeFont(norma::core::text::meta));
-                text_fit::drawSingleLine(g, summary, rect.reduced(px(norma::core::space::s4), 0),
+                text_fit::drawSingleLine(g, stripLabels.fxSummary,
+                                         rect.reduced(px(norma::core::space::s4), 0),
                                          juce::Justification::centred, true);
             }
             continue;
         }
 
         if (i < static_cast<int>(fxPlugins.size())) {
-            paintFxPill(rect, *fxPlugins[static_cast<std::size_t>(i)], isHovered, focused);
+            paintFxPill(rect, *fxPlugins[static_cast<std::size_t>(i)],
+                        insertEffectsCache.names[static_cast<std::size_t>(i)],
+                        i, isHovered, focused);
         } else {
             // Exactly one empty slot follows the last insert.
             paintSlot(rect, "+", false, isHovered, false, 0, false, focused);
@@ -2070,9 +2440,8 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
     if (layout.showSeparateAddFx && ! layout.addFxRect.isEmpty()) {
         // Inserts that do not fit collapse into one faint "N more" slot.
-        const int extraCount = std::max(0, static_cast<int>(fxPlugins.size()) - layout.visibleFxSlots);
         paintSlot(layout.addFxRect,
-                  juce::String(extraCount) + " more",
+                  stripLabels.extraFxSummary,
                   false,
                   hoverZone == HoverZone::addFx,
                   false,
@@ -2108,7 +2477,11 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         if (hasSend && send->gain != nullptr && !layout.sendRingRect.isEmpty()) {
             sendTextRect.setRight(layout.sendRingRect.getX() - px(norma::core::space::s2));
 
-            const float normLevel = std::clamp(send->gain->getCurrentValue(), 0.0f, 1.0f);
+            // The drag preview is authoritative while the gesture runs; the model catches up
+            // at most 15 times a second and once on mouse-up (P4 finding U3-05).
+            const float normLevel = std::clamp(draggingSendLevel ? sendDragPreviewPos
+                                                                 : send->gain->getCurrentValue(),
+                                               0.0f, 1.0f);
             const auto ringF = layout.sendRingRect.toFloat().reduced(norma::core::space::s2);
             const float cx = ringF.getCentreX();
             const float cy = ringF.getCentreY();
@@ -2122,22 +2495,23 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
             g.fillEllipse(ringF);
 
-            // Background arc track
-            juce::Path bgArc;
-            bgArc.addCentredArc(cx, cy, rad, rad, 0.0f, startAngle, endAngle, true);
-            g.setColour(NormaLookAndFeel::colour(t.line_edge));
-            g.strokePath(bgArc, juce::PathStrokeType(norma::core::focus::width,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
+            // Background arc track: built once for this ring rectangle (P4 finding U3-23).
+            if (!sendRingBackgroundArcValid || sendRingBackgroundArcRect != layout.sendRingRect)
+                rebuildPaintPaths();
 
-            // Active cyan-teal sweep arc
+            g.setColour(NormaLookAndFeel::colour(t.line_edge));
+            g.strokePath(sendRingBackgroundArc, juce::PathStrokeType(norma::core::focus::width,
+                                                                     juce::PathStrokeType::curved,
+                                                                     juce::PathStrokeType::rounded));
+
+            // Active cyan-teal sweep arc: the path is reused, only its sweep changes.
             if (normLevel > 0.01f) {
-                juce::Path valArc;
-                valArc.addCentredArc(cx, cy, rad, rad, 0.0f, startAngle, valueAngle, true);
+                sendRingValueArc.clear();
+                sendRingValueArc.addCentredArc(cx, cy, rad, rad, 0.0f, startAngle, valueAngle, true);
                 g.setColour(NormaLookAndFeel::colour(send->isMute() ? t.text_disabled : d.send));
-                g.strokePath(valArc, juce::PathStrokeType(norma::core::focus::width,
-                                                          juce::PathStrokeType::curved,
-                                                          juce::PathStrokeType::rounded));
+                g.strokePath(sendRingValueArc, juce::PathStrokeType(norma::core::focus::width,
+                                                                    juce::PathStrokeType::curved,
+                                                                    juce::PathStrokeType::rounded));
             }
 
             // Crisp pointer needle from center toward rim
@@ -2151,7 +2525,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         g.setColour(NormaLookAndFeel::colour(hasSend ? (send->isMute() ? t.text_disabled : t.text_primary) : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        text_fit::drawSingleLine(g, getAuxSendLabel(), sendTextRect, juce::Justification::centred, true);
+        text_fit::drawSingleLine(g, auxSendReadout(), sendTextRect, juce::Justification::centred, true);
 
         // Pre / Post toggle button
         if (!layout.sendPrePostRect.isEmpty()) {
@@ -2189,12 +2563,10 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         g.drawRoundedRectangle(keyF.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs, norma::core::border::width);
 
-        auto* target = findSidechainTarget();
-        const bool keyed = target != nullptr
-                           && PluginHostManager::getPluginSidechainSourceName(*target).isNotEmpty();
+        const bool keyed = stripLabels.sidechainKeyed;
         g.setColour(NormaLookAndFeel::colour(keyed ? t.text_primary : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        text_fit::drawSingleLine(g, getSidechainLabel(),
+        text_fit::drawSingleLine(g, stripLabels.sidechain,
                                  layout.keyRect.reduced(px(norma::core::space::s4), 0),
                                  juce::Justification::centred, true);
     }
@@ -2202,10 +2574,10 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     // Output routing slot
     if (layout.showOutputSlot) {
         if (masterStrip) {
-            paintPlainSlot(layout.outputRect, getOutputLabel());
+            paintPlainSlot(layout.outputRect, stripLabels.output);
         } else {
             paintSlot(layout.outputRect,
-                      getOutputLabel(),
+                      stripLabels.output,
                       true,
                       hoverZone == HoverZone::outputSlot,
                       false,
@@ -2231,12 +2603,13 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     // Pan tabular readout beside rotary knob
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawFittedText(formatPanValue(static_cast<float>(panSlider.getValue())),
+    g.drawFittedText(panReadoutText(),
                      layout.panReadoutRect, juce::Justification::centredLeft, 1);
 
     // Fader dB scale: ticks and tabular labels (+6, 0, -6, -12, -24, -48).
     if (!layout.dbScaleRect.isEmpty() && !layout.faderRect.isEmpty()) {
         static constexpr std::array<float, 6> kScaleDbMarks { 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
+        static const std::array<juce::String, 6> kScaleLabels { "+6", "0", "-6", "-12", "-24", "-48" };
         const float scaleX = static_cast<float>(layout.dbScaleRect.getX());
         const float scaleW = static_cast<float>(layout.dbScaleRect.getWidth());
         const float tickW = norma::core::space::s4;
@@ -2244,7 +2617,8 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         const int labelH = px(norma::core::font::lineHeight::xs);
         float lastLabelY = -1000.0f;
 
-        for (const float db : kScaleDbMarks) {
+        for (std::size_t markIndex = 0; markIndex < kScaleDbMarks.size(); ++markIndex) {
+            const float db = kScaleDbMarks[markIndex];
             const float faderPos = std::clamp(te::decibelsToVolumeFaderPosition(db), 0.0f, 1.0f);
             const float tickY = static_cast<float>(layout.faderRect.getY())
                                 + volumeSlider.getPositionOfValue(static_cast<double>(faderPos));
@@ -2259,7 +2633,6 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             if (std::abs(tickY - lastLabelY) < static_cast<float>(labelH + px(norma::core::space::s2)))
                 continue;
 
-            const juce::String label = (db > 0.0f ? "+" : "") + juce::String(static_cast<int>(db));
             // The scale column reserves 28 px, so the whole label fits without truncation.
             const int labelW = std::max(px(norma::core::space::s12),
                                         static_cast<int>(tickX - scaleX - norma::core::space::s2));
@@ -2270,7 +2643,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                                                         labelH);
             g.setColour(NormaLookAndFeel::colour(isUnity ? t.text_secondary : t.text_tertiary));
             g.setFont(laf.makeFont(norma::core::text::meta, true));
-            g.drawFittedText(label, labelRect, juce::Justification::centredRight, 1);
+            g.drawFittedText(kScaleLabels[markIndex], labelRect, juce::Justification::centredRight, 1);
             lastLabelY = tickY;
         }
     }
@@ -2284,7 +2657,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     // Bottom tabular dB readout
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawFittedText(formatFaderDb(static_cast<float>(volumeSlider.getValue())),
+    g.drawFittedText(faderReadoutText(),
                      layout.dbRect, juce::Justification::centred, 1);
 }
 
@@ -2493,11 +2866,12 @@ void ChannelStripComponent::mouseExit(const juce::MouseEvent&)
         inputFormatPressActive = false;
     }
     if (hoverZone != HoverZone::none || hoveredFxSubZone != FxSubZone::none) {
+        const auto oldZone = hoverZone;
         hoverZone = HoverZone::none;
         hoveredFxSubZone = FxSubZone::none;
         setMouseCursor(juce::MouseCursor::NormalCursor);
-        repaint();
-        if (meterWellChild != nullptr)
+        repaintHoverZones(oldZone, HoverZone::none);
+        if (meterWellChild != nullptr && oldZone == HoverZone::meterWell)
             meterWellChild->repaint();
     }
 }
@@ -2614,8 +2988,14 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
             sendDragStartX = event.x;
             sendDragStartY = event.y;
             sendDragStartPos = (send->gain != nullptr) ? send->gain->getCurrentValue() : 0.75f;
-            if (edit != nullptr)
+            sendDragPreviewPos = sendDragStartPos;
+            lastSendDragWrittenPos = -1.0f;
+            lastSendDragWriteMs = juce::Time::getMillisecondCounterHiRes();
+            sendPreviewLabelCache.valid = false;
+            if (edit != nullptr) {
                 edit->getUndoManager().beginNewTransaction("Adjust Send Level");
+                ++paintCountersForTest().sendDragUndoSteps;
+            }
         }
         return;
     }
@@ -2672,9 +3052,22 @@ void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
         if (auto* send = findPrimaryAuxSend()) {
             const float dragRange = norma::core::space::s48 * 2.0f;
             const float newPos = std::clamp(sendDragStartPos + static_cast<float>(dominantDelta) / dragRange, 0.0f, 1.0f);
-            projectController.setAuxSendGainDb(*send, te::volumeFaderPositionToDB(newPos));
+            sendDragPreviewPos = newPos;
+
+            // The ring previews the pointer at once; the model is written at most 15 times
+            // a second inside the gesture's one transaction (P4 finding U3-05).
+            const double nowMs = juce::Time::getMillisecondCounterHiRes();
+            if (nowMs - lastSendDragWriteMs >= kSendDragWriteIntervalMs) {
+                lastSendDragWriteMs = nowMs;
+                sendDragFlushTimer.stopTimer();
+                writeSendDragValue(*send, newPos);
+                notifyValueChanged();
+            } else if (! sendDragFlushTimer.isTimerRunning()) {
+                const auto waitMs = kSendDragWriteIntervalMs - (nowMs - lastSendDragWriteMs);
+                sendDragFlushTimer.startTimer(juce::jmax(1, static_cast<int>(std::ceil(waitMs))));
+            }
+
             repaint(layout.sendRect);
-            notifyValueChanged();
         }
     }
 }
@@ -2691,13 +3084,24 @@ void ChannelStripComponent::mouseUp(const juce::MouseEvent&)
     }
 
     if (draggingSendLevel) {
+        sendDragFlushTimer.stopTimer();
         const bool wasClick = !sendDidDrag;
+        const float previewPos = sendDragPreviewPos;
         draggingSendLevel = false;
         sendDidDrag = false;
-        if (wasClick)
+        sendPreviewLabelCache.valid = false;
+
+        if (wasClick) {
             showAuxSendMenu();
-        else
+        } else {
+            if (auto* send = findPrimaryAuxSend()) {
+                if (std::abs(previewPos - lastSendDragWrittenPos) > 1e-6f)
+                    writeSendDragValue(*send, previewPos);
+            }
+            invalidateLabels();
             notifyValueChanged();
+            repaint(layout.sendRect);
+        }
     }
 }
 
@@ -3041,6 +3445,20 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                            safeThis->refreshFromTrack();
                            safeThis->notifyListChanged();
                        });
+}
+
+void ChannelStripComponent::SendDragFlushTimer::timerCallback()
+{
+    stopTimer();
+    if (!owner.draggingSendLevel || !owner.sendDidDrag)
+        return;
+    if (std::abs(owner.sendDragPreviewPos - owner.lastSendDragWrittenPos) <= 1e-6f)
+        return;
+    if (auto* send = owner.findPrimaryAuxSend()) {
+        owner.lastSendDragWriteMs = juce::Time::getMillisecondCounterHiRes();
+        owner.writeSendDragValue(*send, owner.sendDragPreviewPos);
+        owner.notifyValueChanged();
+    }
 }
 
 void ChannelStripComponent::InputFormatTimer::timerCallback()
