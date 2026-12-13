@@ -11130,8 +11130,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         options.patchIds = { "__auto__", "ap.studio_grand", "ep.classic_suitcase_rhodes" };
         options.inputNames = { "Input 1 (Mono)" };
         auto dlg = std::make_unique<NewTracksDialog>(std::move(options), laf, [](const NewTracksRequest&) {});
-        dlg->selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
-        dlg->selectPlayerRoleForTest("section");
+        dlg->selectKindForTest(NewTracksRequest::Kind::komitesPlayer);
+        dlg->selectKomitesPresetForTest("bass_slap");
         dlg->setSize(680, 500);
         screenshotOverlaySize = { 680, 500 };
         screenshotOverlay = std::move(dlg);

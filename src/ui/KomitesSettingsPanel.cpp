@@ -1,6 +1,7 @@
 #include "ui/KomitesSettingsPanel.h"
 
 #include "ui/KomitesUiModel.h"
+#include "ui/TextFit.h"
 
 #include "ui/tokens/norma_core.hpp"
 
@@ -28,6 +29,7 @@ int px(float value)
 
 juce::String okGlyph() { return juce::String::fromUTF8("\xe2\x9c\x93"); }
 juce::String failGlyph() { return juce::String::fromUTF8("\xe2\x9c\x95"); }
+juce::String needGlyph() { return "!"; }
 
 } // namespace
 
@@ -95,6 +97,19 @@ struct KomitesSettingsPanel::Impl
         label.setMinimumHorizontalScale(0.55f);
     }
 
+    /** One line, cut in the middle so the drive and the last folder both show. */
+    static void setPathText(juce::Label& label, const juce::String& full)
+    {
+        if (full.isEmpty()) {
+            label.setText("Not set", juce::dontSendNotification);
+            return;
+        }
+
+        const auto width = static_cast<float>(label.getWidth() - label.getBorderSize().getLeftAndRight());
+        label.setText(width > 0.0f ? text_fit::middleEllipsis(full, label.getFont(), width) : full,
+                      juce::dontSendNotification);
+    }
+
     void refreshRows()
     {
         const auto& t = laf.theme();
@@ -106,24 +121,26 @@ struct KomitesSettingsPanel::Impl
 
             row.id = field.id;
             row.label.setText(field.label, juce::dontSendNotification);
-            row.value.setText(field.value.isEmpty() ? "Not set" : field.value,
-                              juce::dontSendNotification);
+            setPathText(row.value, field.value);
             row.value.setColour(juce::Label::textColourId,
                                 NormaLookAndFeel::colour(field.value.isEmpty() ? t.text_tertiary
                                                                                : t.text_secondary));
 
             if (field.value.isEmpty()) {
-                row.glyph.setText({}, juce::dontSendNotification);
-                row.label.setTooltip({});
-                row.value.setTooltip({});
+                // Every engine path is needed to start; an unset one says so.
+                const juce::String need = "Kantus needs this to start the engine";
+                row.glyph.setText(needGlyph(), juce::dontSendNotification);
+                row.glyph.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.status_blocked));
+                row.label.setTooltip(need);
+                row.value.setTooltip(need);
             } else if (field.ok) {
                 row.glyph.setText(okGlyph(), juce::dontSendNotification);
                 row.glyph.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.status_done));
                 row.label.setTooltip({});
-                row.value.setTooltip({});
+                row.value.setTooltip(field.value);
             } else {
-                const juce::String problem = field.isFolder ? "This folder does not exist"
-                                                          : "This file does not exist";
+                const juce::String problem = (field.isFolder ? "This folder does not exist: "
+                                                             : "This file does not exist: ") + field.value;
                 row.glyph.setText(failGlyph(), juce::dontSendNotification);
                 row.glyph.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.status_failed));
                 row.label.setTooltip(problem);
@@ -133,7 +150,8 @@ struct KomitesSettingsPanel::Impl
 
         const auto& settings = service.getSettings();
         const auto logPath = settings.logFile.getFullPathName();
-        logValue.setText(logPath.isEmpty() ? "Not set" : logPath, juce::dontSendNotification);
+        setPathText(logValue, logPath);
+        logValue.setTooltip(logPath);
         logValue.setColour(juce::Label::textColourId,
                             NormaLookAndFeel::colour(logPath.isEmpty() ? t.text_tertiary
                                                                       : t.text_secondary));
@@ -271,6 +289,7 @@ struct KomitesSettingsPanel::Impl
                        norma::core::text::body);
             styleLabel(row.value, {}, NormaLookAndFeel::colour(t.text_tertiary),
                        norma::core::text::body);
+            row.value.setMinimumHorizontalScale(1.0f);
             styleLabel(row.glyph, {}, NormaLookAndFeel::colour(t.text_tertiary),
                        norma::core::text::body);
             row.glyph.setJustificationType(juce::Justification::centred);
@@ -321,6 +340,7 @@ struct KomitesSettingsPanel::Impl
                    norma::core::text::body);
         styleLabel(logValue, {}, NormaLookAndFeel::colour(t.text_tertiary),
                    norma::core::text::body);
+        logValue.setMinimumHorizontalScale(1.0f);
         styleLabel(logGlyph, {}, NormaLookAndFeel::colour(t.text_tertiary),
                    norma::core::text::body);
         logGlyph.setJustificationType(juce::Justification::centred);
@@ -493,6 +513,7 @@ void KomitesSettingsPanel::resized()
     impl->checkBtn.setBounds(footer.removeFromRight(px(s48 * 2.0f)));
     footer.removeFromRight(gap);
     impl->statusLine.setBounds(footer);
+    impl->refreshRows(); // paths are cut to the new widths
 }
 
 void KomitesSettingsPanel::timerCallback()

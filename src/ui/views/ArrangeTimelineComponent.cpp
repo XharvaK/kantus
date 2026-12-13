@@ -5607,7 +5607,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         juce::Rectangle<int> komitesBadgeArea;
         bool komitesBadgeOnMetaRow = false;
         juce::String komitesBadgeLabel;
-        const auto komitesBadgeFont = laf.makeFont(norma::core::text::meta, true);
+        const auto komitesBadgeFont = laf.makeFont(norma::core::text::meta);
 
         if (komitesHeader != nullptr) {
             komitesBadgeLabel = headerHost.getWidth() >= px(kSpace48 * 4.5f)
@@ -5615,7 +5615,14 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                                     : komitesHeader->badge.glyph;
             const int badgeW = static_cast<int>(std::ceil(
                                    text_fit::widthOf(komitesBadgeFont, komitesBadgeLabel))) + gap4;
-            if (topLine.getWidth() >= badgeW + px(kSpace24)) {
+            // The name keeps the top line whole: the state word moves to the meta row
+            // whenever sharing the line would cut the name.
+            const int nameW = static_cast<int>(std::ceil(text_fit::widthOf(
+                                  laf.makeFont(norma::core::text::strong), track->getName()))) + gap4;
+            const bool nameFitsBeside = topLine.getWidth() >= nameW + gap2 + badgeW;
+            if (twoRows && ! nameFitsBeside) {
+                komitesBadgeOnMetaRow = true;
+            } else if (topLine.getWidth() >= badgeW + px(kSpace24)) {
                 topLine.removeFromRight(gap2);
                 komitesBadgeArea = topLine.removeFromRight(badgeW);
             } else if (twoRows) {

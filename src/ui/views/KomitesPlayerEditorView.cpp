@@ -1241,6 +1241,7 @@ void KomitesPlayerEditorView::Impl::refreshNow()
     if (headerSignature != lastHeaderSignature)
     {
         lastHeaderSignature = headerSignature;
+        layoutHeader();
         view.repaint (headerBounds);
     }
 
@@ -1314,15 +1315,16 @@ void KomitesPlayerEditorView::Impl::updateComponents()
         if (button.getToggleState() == on && ! coloursDirty)
             return;
 
+        // Selected segments use the accent fill, as New Tracks and the settings page do.
         button.setToggleState (on, juce::dontSendNotification);
         button.setColour (juce::TextButton::buttonColourId,
-                          NormaLookAndFeel::colour (on ? theme.surface_raised : theme.surface_base));
+                          NormaLookAndFeel::colour (on ? theme.accent_fill : theme.surface_base));
         button.setColour (juce::TextButton::buttonOnColourId,
-                          NormaLookAndFeel::colour (theme.surface_raised));
+                          NormaLookAndFeel::colour (theme.accent_fill));
         button.setColour (juce::TextButton::textColourOffId,
-                          NormaLookAndFeel::colour (on ? theme.text_primary : theme.text_secondary));
+                          NormaLookAndFeel::colour (on ? theme.accent_onFill : theme.text_secondary));
         button.setColour (juce::TextButton::textColourOnId,
-                          NormaLookAndFeel::colour (theme.text_primary));
+                          NormaLookAndFeel::colour (theme.accent_onFill));
     };
 
     for (size_t i = 0; i < roleButtons.size(); ++i)
@@ -1589,12 +1591,22 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
     askButton.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 10.5f))));
     area.removeFromRight (pad);
 
-    nameBounds = place (area.removeFromLeft (juce::jmax (px (norma::core::space::s16 * 8), area.getWidth() / 4)));
-    headerSeparatorBounds[0] = place (area.removeFromLeft (px (norma::core::space::s8)));
-    styleBounds = place (area.removeFromLeft (juce::jmax (px (norma::core::space::s16 * 8), area.getWidth() / 4)));
-    headerSeparatorBounds[1] = place (area.removeFromLeft (px (norma::core::space::s8)));
-    badgeBounds = place (area.removeFromLeft (juce::jmax (px (norma::core::space::s16 * 8), area.getWidth() / 3)));
-    headerSeparatorBounds[2] = place (area.removeFromLeft (px (norma::core::space::s8)));
+    // Each part takes its text's width (the name and style line at most a third each), so the
+    // separators sit between words and the badge hugs its word.
+    auto textWidth = [] (const juce::Font& font, const juce::String& text)
+    {
+        return static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (font, text)));
+    };
+    const int sepW = px (norma::core::space::s16);
+    const int badgePad = px (norma::core::space::s6);
+    const int third = area.getWidth() / 3;
+
+    nameBounds = place (area.removeFromLeft (juce::jmin (third, textWidth (laf.makeFont (norma::core::text::heading), current.name) + 1)));
+    headerSeparatorBounds[0] = place (area.removeFromLeft (sepW));
+    styleBounds = place (area.removeFromLeft (juce::jmin (third, textWidth (laf.makeFont (norma::core::text::label), current.styleLine) + 1)));
+    headerSeparatorBounds[1] = place (area.removeFromLeft (sepW));
+    badgeBounds = place (area.removeFromLeft (juce::jmin (area.getWidth(), textWidth (laf.makeFont (norma::core::text::label), current.badge.full()) + 2 * badgePad + 1)));
+    headerSeparatorBounds[2] = place (area.removeFromLeft (sepW));
     headroomBounds = place (area);
     badgeArea.setBounds (badgeBounds);
 }
@@ -2011,7 +2023,8 @@ void KomitesPlayerEditorView::Impl::layoutTakes()
     takeRowBounds.clear();
     const int rowHeight = px (norma::core::size::controlMd); // 28 px
 
-    for (int i = 0; i < current.takeRows.size(); ++i)
+    // An empty list keeps one row for its "No takes yet" line.
+    for (int i = 0; i < juce::jmax (1, current.takeRows.size()); ++i)
     {
         takeRowBounds.push_back ({ x, y, width, rowHeight });
         y += rowHeight;
@@ -2074,7 +2087,7 @@ void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
     g.drawText (current.badge.full(), badgeBounds.reduced (px (norma::core::space::s6), 0),
                 juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setFont (laf.makeFont (norma::core::text::meta));
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText (current.headroom, headroomBounds, juce::Justification::centredLeft, true);
 }
@@ -2305,9 +2318,32 @@ void KomitesPlayerEditorView::Impl::paintTakes (juce::Graphics& g)
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
 
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (NormaLookAndFeel::colour (theme.text_primary));
-    g.drawText (current.takesTitle, takesTitleBounds, juce::Justification::centredLeft, true);
+    // "TAKES" reads like the other column labels; a cycle's range follows it in quieter text.
+    {
+        const auto sep = separator();
+        const int at = current.takesTitle.indexOf (sep);
+        const auto head = (at < 0 ? current.takesTitle : current.takesTitle.substring (0, at)).toUpperCase();
+        const auto font = laf.makeFont (norma::core::text::meta);
+        paintColumnLabel (g, takesTitleBounds, head);
+
+        if (at >= 0)
+        {
+            auto rest = takesTitleBounds.withTrimmedLeft (static_cast<int> (std::ceil (
+                juce::GlyphArrangement::getStringWidth (font, head + " "))));
+            g.setFont (font);
+            g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
+            g.drawText (current.takesTitle.substring (at).trimStart(), rest,
+                        juce::Justification::centredLeft, true);
+        }
+    }
+
+    if (current.takeRows.isEmpty() && ! takeRowBounds.empty())
+    {
+        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+        g.drawText ("No takes yet",
+                    takeRowBounds.front(), juce::Justification::centredLeft, true);
+    }
 
     for (size_t i = 0; i < takeRowBounds.size() && i < static_cast<size_t> (current.takeRows.size()); ++i)
     {
