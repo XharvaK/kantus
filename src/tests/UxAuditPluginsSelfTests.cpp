@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/BuiltInEffects.h"
 #include "engine/PluginHostManager.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/BuiltInPluginViews.h"
@@ -193,6 +194,48 @@ int runUxAuditPluginsSelfTests(AudioSession& session,
 
             report("UX audit plugins: Detect Slices reports how many slices it found",
                    view.getStatusTextForTests().startsWith("Found "));
+        }
+    }
+
+    // Editor snapshots for before/after pixel comparisons (P4): with KANTUS_SNAPSHOT_DIR set,
+    // every native effect's editor is rendered in its initial state, dark and light, to
+    // <dir>/<type>-<appearance>.png. Nothing is written without the variable.
+    {
+        const auto dirName = juce::SystemStats::getEnvironmentVariable("KANTUS_SNAPSHOT_DIR", {});
+
+        if (dirName.isNotEmpty()) {
+            const juce::File dir(dirName);
+            dir.createDirectory();
+            auto& edit = session.getEdit();
+            int written = 0;
+
+            for (const auto appearance : { Appearance::dark, Appearance::light }) {
+                NormaLookAndFeel laf;
+                laf.setAppearance(appearance);
+
+                for (const auto& info : allNativeEffects()) {
+                    auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, info.xmlTypeName);
+                    auto plugin = edit.getPluginCache().createNewPlugin(state);
+                    auto editor = plugin != nullptr ? createBuiltInEditorComponent(*plugin, laf) : nullptr;
+
+                    if (editor == nullptr)
+                        continue;
+
+                    if (editor->getWidth() <= 0 || editor->getHeight() <= 0)
+                        editor->setSize(640, 420);
+
+                    const auto image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.0f);
+                    const auto file = dir.getChildFile(info.xmlTypeName + "-" + appearanceName(appearance) + ".png");
+                    file.deleteFile();
+                    juce::FileOutputStream out(file);
+                    juce::PNGImageFormat png;
+
+                    if (out.openedOk() && png.writeImageToStream(image, out))
+                        ++written;
+                }
+            }
+
+            report("UX audit plugins: editor snapshots written", written > 0);
         }
     }
 
