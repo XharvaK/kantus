@@ -359,8 +359,13 @@ struct KomitesEngineService::Impl
         if (it != sources.end())
             return it->second;
 
+        // The hub may be full (64 sources), or its free slots may still be cooling down after
+        // a burst of deleted tracks: a refused track is not remembered, so a later tick retries.
         const auto id = hub->addSource (trackId, false);
-        sources[trackId] = id;
+
+        if (id >= 0)
+            sources[trackId] = id;
+
         return id;
     }
 

@@ -13,6 +13,7 @@
 #include "engine/AutomationController.h"
 #include "engine/SmartTempo.h"
 #include "engine/TempoMapController.h"
+#include "engine/MarkerController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "ui/CommandRegistry.h"
@@ -1461,6 +1462,29 @@ void runWaveS3WorkflowTests(const CheckFn& check)
                          && mxEntry.getProperty("kind", "").toString() == "stack";
         }
         check("Workflow S3 SessionStateSerializer includes user stack folders in tracks and mixer", stackSerOk);
+    }
+
+    // 6. New Project keeps nothing of the previous song's tempo map or sections.
+    {
+        controller.resetToEmptyProject(host);
+        TempoMapController map(edit);
+        const bool tempoSet = map.setTempoAtBeat(16.0, 90.0).ok;
+        const bool meterSet = map.setSignatureAtBeat(32.0, 7, 8).ok;
+        const bool sectionSet = MarkerController::add(edit, "Chorus", 8.0, 16.0).ok;
+        const bool seeded = tempoSet && meterSet && sectionSet
+                            && edit.tempoSequence.getNumTempos() > 1
+                            && edit.tempoSequence.getNumTimeSigs() > 1
+                            && ! MarkerController::getMarkers(edit).empty();
+
+        controller.resetToEmptyProject(host);
+        const auto* tempo = edit.tempoSequence.getTempo(0);
+        const auto* sig = edit.tempoSequence.getTimeSig(0);
+        check("Workflow New Project clears tempo changes, meter changes and markers",
+              seeded && edit.tempoSequence.getNumTempos() == 1
+                  && edit.tempoSequence.getNumTimeSigs() == 1
+                  && MarkerController::getMarkers(edit).empty()
+                  && tempo != nullptr && std::abs(tempo->getBpm() - 120.0) < 1.0e-6
+                  && sig != nullptr && sig->numerator.get() == 4 && sig->denominator.get() == 4);
     }
 }
 

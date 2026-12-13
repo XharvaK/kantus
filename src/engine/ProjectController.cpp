@@ -1,4 +1,5 @@
 #include "engine/ProjectController.h"
+#include "engine/MarkerController.h"
 #include "engine/MessageStallWatch.h"
 
 #include "engine/PerfUiCounters.h"
@@ -916,6 +917,15 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
     // Reset master bus FX & unity 0.0 dB gain.
     edit->getMasterPluginList().clear();
     edit->setMasterVolumeSliderPos(te::decibelsToVolumeFaderPosition(0.0f));
+
+    // A new project keeps one tempo and one meter and no markers: nothing of the previous
+    // song's tempo map or arrangement sections carries over.
+    for (int i = edit->tempoSequence.getNumTempos() - 1; i >= 1; --i)
+        edit->tempoSequence.removeTempo(i, false);
+    for (int i = edit->tempoSequence.getNumTimeSigs() - 1; i >= 1; --i)
+        edit->tempoSequence.removeTimeSig(i);
+    for (const auto& marker : MarkerController::getMarkers(*edit))
+        MarkerController::remove(*edit, marker.markerId);
 
     // Tempo 120 BPM, 4/4, 4-bar cycle range.
     if (auto* tempoSetting = edit->tempoSequence.getTempo(0))

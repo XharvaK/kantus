@@ -1747,6 +1747,17 @@ void PluginHostManager::cleanupSidechainForDeletedTrack(te::Edit& edit, te::Edit
     }
 }
 
+std::vector<te::EditItemID> PluginHostManager::getLowLatencyBypassedPluginIds() const
+{
+    std::vector<te::EditItemID> ids;
+    ids.reserve(llmBypassedPlugins.size());
+
+    for (const auto& entry : llmBypassedPlugins)
+        ids.push_back(entry.pluginId);
+
+    return ids;
+}
+
 void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds)
 {
     if (!enabled) {

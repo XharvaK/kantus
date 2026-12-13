@@ -259,6 +259,9 @@ public:
 
     bool isLowLatencyModeEnabled() const noexcept { return lowLatencyModeEnabled.load(std::memory_order_relaxed); }
     int getBypassedPluginCount() const noexcept { return bypassedPluginCount.load(std::memory_order_relaxed); }
+    /** The plugins Low Latency Mode bypassed, however it was switched on. A save patches these
+        ids in its snapshot so the file records the enabled value the project owns. Message thread. */
+    std::vector<te::EditItemID> getLowLatencyBypassedPluginIds() const;
 
     /** Test hooks: how deep the bypass suspension is nested, and how many times the guard
         actually wrote plugin state (a nested suspend or resume must not write again). */

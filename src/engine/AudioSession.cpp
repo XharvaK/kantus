@@ -407,8 +407,10 @@ AudioSession::AudioSession(bool openHardwareDevices)
     projectController->setRenderClaimHooks(
         [this] { return tryClaimRender(); },
         [this] { releaseRenderClaim(); });
+    // The host's own list: right however Low Latency Mode was switched on.
     projectController->setRuntimeBypassedPluginIdsProvider([this] {
-        return lowLatencyBypassedPluginIds;
+        return pluginHost != nullptr ? pluginHost->getLowLatencyBypassedPluginIds()
+                                     : std::vector<te::EditItemID> {};
     });
     projectController->setDurableStateChangeCallback([this] {
         stateRevision.fetch_add(1, std::memory_order_acq_rel);
@@ -1018,7 +1020,6 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 
     if (pluginHost != nullptr && edit != nullptr && lowLatencyEnabled.load(std::memory_order_relaxed)) {
         pluginHost->setLowLatencyMode(*edit, false);
-        lowLatencyBypassedPluginIds.clear();
     }
 
     detachUndoRevisionListener();
@@ -1047,7 +1048,6 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     edit = std::move(newEdit);
     edit->getTransport().addListener(this);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
-    lowLatencyBypassedPluginIds.clear();
     legacyLowLatencyNotice = LowLatencyMigration::scan(*edit);
     attachUndoRevisionListener();
 
@@ -1981,25 +1981,9 @@ void AudioSession::toggleLowLatencyMode()
     lowLatencyEnabled.store(next, std::memory_order_relaxed);
 
     if (pluginHost != nullptr && edit != nullptr) {
-        if (next) {
-            // Record exactly the plugins the host is about to bypass: enabled before the
-            // call and disabled right after it, whatever its latency threshold is. A save
-            // patches these ids in its snapshot instead of toggling the live graph.
-            juce::Array<te::EditItemID> enabledBefore;
-            for (auto* plugin : te::getAllPlugins(*edit, false))
-                if (plugin != nullptr && plugin->isEnabled())
-                    enabledBefore.add(plugin->itemID);
-
-            pluginHost->setLowLatencyMode(*edit, true);
-
-            lowLatencyBypassedPluginIds.clear();
-            for (auto* plugin : te::getAllPlugins(*edit, false))
-                if (plugin != nullptr && ! plugin->isEnabled() && enabledBefore.contains(plugin->itemID))
-                    lowLatencyBypassedPluginIds.push_back(plugin->itemID);
-        } else {
-            pluginHost->setLowLatencyMode(*edit, false);
-            lowLatencyBypassedPluginIds.clear();
-        }
+        // A save patches the plugins the host bypassed (its own list) in its snapshot instead
+        // of toggling the live graph.
+        pluginHost->setLowLatencyMode(*edit, next);
     }
 
     notifySessionMutated();
