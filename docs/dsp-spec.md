@@ -2,7 +2,7 @@
 
 The contract for everything in `src/dsp/`. Claude owns this file. Workers code to it and never edit it. They may make a test stricter, never looser. When a number here can't be met, stop and report the measured numbers.
 
-Reference: "DSP for Vibecoders" (`c:\Users\Xharv\Projects\dsp-for-vibecoders\README.md`, MIT per its author). Adapted code carries `// Adapted from DSP for Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT`.
+Reference: "DSP for Vibecoders" (github.com/georgi/dsp-for-vibecoders, MIT per its author). Adapted code carries `// Adapted from DSP for Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT`.
 
 ## 1. Audio-thread rules (every processor)
 
