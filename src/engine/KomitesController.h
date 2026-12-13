@@ -269,6 +269,12 @@ public:
     void setTransportForTesting (bool playing, bool recording);
     void forgetTestOverridesForTesting();
 
+    /** Test seam: the base length of a pass segment in seconds (600 s in the app: a pass that
+        is not recorded rolls into files of that length, keeping the previous and the current
+        one). While the transport loops the length is at least twice the cycle. 0 restores the
+        rule. */
+    void setPassSegmentSecondsForTesting (double seconds);
+
     /** Test seam: the temporary pass files the controller still holds (existing or not). */
     juce::StringArray getTemporaryFilePathsForTesting() const;
 

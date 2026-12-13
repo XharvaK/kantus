@@ -428,12 +428,20 @@ struct KomitesController::Impl
 
     ~Impl() { deleteAllTemporaryFiles(); }
 
+    struct Segment
+    {
+        juce::File file;
+        std::unique_ptr<juce::AudioFormatWriter> writer;
+        std::int64_t samples = 0;
+    };
+
     struct Run
     {
         std::int64_t timelineSample = 0;
         std::uint32_t lap = 0;
         int numSamples = 0;
-        std::int64_t fileOffset = 0;
+        int segment = 0;
+        std::int64_t fileOffset = 0; // offset inside its segment file
     };
 
     struct Pass
@@ -441,8 +449,7 @@ struct KomitesController::Impl
         juce::String trackId;
         std::uint32_t epoch = 0;
         double rate = 48000.0;
-        juce::File file;
-        std::unique_ptr<juce::AudioFormatWriter> writer;
+        std::vector<Segment> segments;
         std::vector<Run> runs;
         std::int64_t totalSamples = 0;
         bool recordedArmed = false;
@@ -609,6 +616,9 @@ struct KomitesController::Impl
     bool overridePlaying = false;
     bool overrideRecording = false;
 
+    /** The test seam for the base segment length; 0 uses the app's 600 s. */
+    double segmentSecondsForTesting = 0.0;
+
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     std::weak_ptr<bool> aliveWeak = alive;
 
@@ -663,21 +673,42 @@ struct KomitesController::Impl
             .inBeats();
     }
 
+    void closeSegment (Segment& segment)
+    {
+        if (segment.writer != nullptr)
+        {
+            segment.writer->flush();
+            segment.writer.reset();
+        }
+    }
+
     void closeWriter (Pass& pass)
     {
-        if (pass.writer != nullptr)
-        {
-            pass.writer->flush();
-            pass.writer.reset();
-        }
+        for (auto& segment : pass.segments)
+            closeSegment (segment);
+    }
+
+    bool passHasFile (const Pass& pass) const
+    {
+        for (const auto& segment : pass.segments)
+            if (segment.file.existsAsFile())
+                return true;
+
+        return false;
     }
 
     void deletePassFile (Pass& pass)
     {
-        closeWriter (pass);
+        for (auto& segment : pass.segments)
+        {
+            closeSegment (segment);
 
-        if (pass.file != juce::File{})
-            pass.file.deleteFile();
+            if (segment.file != juce::File{})
+                segment.file.deleteFile();
+        }
+
+        pass.segments.clear();
+        pass.runs.clear();
     }
 
     void deleteAllTemporaryFiles()
@@ -693,23 +724,89 @@ struct KomitesController::Impl
         jamHistories.clear();
     }
 
+    /** The length of one segment of a pass, in samples at its rate: the base length (600 s, or
+        the test seam) but at least twice the cycle while the transport loops. */
+    std::int64_t passSegmentLength (const Pass& pass) const
+    {
+        if (pass.rate <= 0.0)
+            return 0;
+
+        double seconds = segmentSecondsForTesting > 0.0 ? segmentSecondsForTesting : 600.0;
+
+        if (auto hub = service.getHub())
+        {
+            const auto loop = hub->getLoop();
+
+            if (loop.looping && loop.end > loop.start)
+                seconds = juce::jmax (seconds,
+                                      2.0 * (double) (loop.end - loop.start) / pass.rate);
+        }
+
+        return (std::int64_t) std::llround (seconds * pass.rate);
+    }
+
+    bool shouldRollSegment (const Pass& pass) const
+    {
+        if (pass.recordedArmed || pass.segments.empty())
+            return false;
+
+        const auto length = passSegmentLength (pass);
+        return length > 0 && pass.segments.back().samples > length;
+    }
+
+    bool startSegment (Pass& pass)
+    {
+        auto* track = findTrack (pass.trackId);
+
+        if (track == nullptr || edit == nullptr)
+            return false;
+
+        Segment segment;
+        segment.file = edit->engine.getEngineBehaviour().getFileForNewAudioRecording (*track, ".wav");
+        segment.writer = createFloatWriter (segment.file, pass.rate);
+
+        if (segment.writer == nullptr)
+            return false;
+
+        pass.segments.push_back (std::move (segment));
+        return true;
+    }
+
+    /** While a pass is not recorded only the previous and the current segment are kept; anything
+        older is dropped, files and runs. A roll just added the current one, so three means the
+        front is older than the previous. */
+    void pruneSegments (Pass& pass)
+    {
+        while (pass.segments.size() > 2)
+        {
+            auto& oldest = pass.segments.front();
+            closeSegment (oldest);
+
+            if (oldest.file != juce::File{})
+                oldest.file.deleteFile();
+
+            pass.segments.erase (pass.segments.begin());
+
+            pass.runs.erase (std::remove_if (pass.runs.begin(), pass.runs.end(),
+                                             [] (const Run& run) { return run.segment <= 0; }),
+                             pass.runs.end());
+
+            for (auto& run : pass.runs)
+                --run.segment;
+        }
+    }
+
     bool appendBlock (Pass& pass, const KomitesCaptureRing::BlockInfo& info)
     {
-        if (pass.writer == nullptr)
+        if (pass.segments.empty() || shouldRollSegment (pass))
         {
-            auto* track = findTrack (pass.trackId);
+            closeWriter (pass);
 
-            if (track == nullptr || edit == nullptr)
+            if (! startSegment (pass))
                 return false;
 
-            pass.file = edit->engine.getEngineBehaviour().getFileForNewAudioRecording (*track, ".wav");
-            pass.writer = createFloatWriter (pass.file, pass.rate);
-
-            if (pass.writer == nullptr)
-            {
-                pass.file = juce::File{};
-                return false;
-            }
+            if (! pass.recordedArmed)
+                pruneSegments (pass);
         }
 
         const int numSamples = juce::jmin (info.numSamples, kDrainCapacity);
@@ -717,17 +814,24 @@ struct KomitesController::Impl
         if (numSamples <= 0)
             return false;
 
+        auto& segment = pass.segments.back();
+
+        if (segment.writer == nullptr)
+            return false;
+
         float* channels[2] = { drainL.data(), drainR.data() };
 
-        if (! pass.writer->writeFromFloatArrays (channels, 2, numSamples))
+        if (! segment.writer->writeFromFloatArrays (channels, 2, numSamples))
             return false;
 
         Run run;
         run.timelineSample = info.timelineSample;
         run.lap = info.lap;
         run.numSamples = numSamples;
-        run.fileOffset = pass.totalSamples;
+        run.segment = (int) pass.segments.size() - 1;
+        run.fileOffset = segment.samples;
         pass.runs.push_back (run);
+        segment.samples += numSamples;
         pass.totalSamples += numSamples;
         return true;
     }
@@ -735,12 +839,7 @@ struct KomitesController::Impl
     bool writeTakeAudio (Pass& pass, std::int64_t rangeStart, std::int64_t rangeLength,
                          const std::function<bool (const Run&)>& include, const juce::File& target)
     {
-        if (rangeLength <= 0 || ! pass.file.existsAsFile())
-            return false;
-
-        auto reader = createReader (pass.file);
-
-        if (reader == nullptr)
+        if (rangeLength <= 0 || ! passHasFile (pass))
             return false;
 
         auto writer = createFloatWriter (target, pass.rate);
@@ -755,6 +854,22 @@ struct KomitesController::Impl
         }
 
         silenceBuffer.clear();
+
+        // A pass is split over its segment files: open each one only when a run needs it.
+        std::vector<std::unique_ptr<juce::AudioFormatReader>> readers (pass.segments.size());
+
+        auto readerFor = [&pass, &readers] (int segment) -> juce::AudioFormatReader*
+        {
+            if (segment < 0 || segment >= (int) readers.size())
+                return nullptr;
+
+            auto& reader = readers[(std::size_t) segment];
+
+            if (reader == nullptr)
+                reader = createReader (pass.segments[(std::size_t) segment].file);
+
+            return reader.get();
+        };
 
         auto writeSilence = [this, &writer] (std::int64_t count)
         {
@@ -792,6 +907,15 @@ struct KomitesController::Impl
 
             if (from > cursor)
                 ok = ok && writeSilence (from - cursor);
+
+            auto* reader = readerFor (run.segment);
+
+            if (reader == nullptr)
+            {
+                ok = ok && writeSilence (to - from);
+                cursor = to;
+                continue;
+            }
 
             auto position = from;
 
@@ -974,7 +1098,7 @@ struct KomitesController::Impl
             wroteTakes = writeTakes (pass, *track);
 
         if (! wroteTakes && keepFileIfNoTakes && ! pass.runs.empty()
-            && pass.file.existsAsFile())
+            && passHasFile (pass))
         {
             if (auto existing = keptPasses.find (trackId); existing != keptPasses.end())
                 deletePassFile (*existing->second);
@@ -1618,7 +1742,7 @@ bool KomitesController::keepLast (te::AudioTrack& track, juce::String& error,
         impl->keptPasses.erase (kept);
     }
 
-    if (pass == nullptr || pass->runs.empty() || ! pass->file.existsAsFile())
+    if (pass == nullptr || pass->runs.empty() || ! impl->passHasFile (*pass))
     {
         error = "nothing_played";
         return false;
@@ -2205,17 +2329,27 @@ void KomitesController::setTransportForTesting (bool playing, bool recording)
 
 void KomitesController::forgetTestOverridesForTesting() { impl->hasTransportOverride = false; }
 
+void KomitesController::setPassSegmentSecondsForTesting (double seconds)
+{
+    impl->segmentSecondsForTesting = seconds > 0.0 ? seconds : 0.0;
+}
+
 juce::StringArray KomitesController::getTemporaryFilePathsForTesting() const
 {
     juce::StringArray paths;
 
+    auto addPass = [&paths] (const Impl::Pass& pass)
+    {
+        for (const auto& segment : pass.segments)
+            if (segment.file != juce::File{})
+                paths.add (segment.file.getFullPathName());
+    };
+
     for (const auto& entry : impl->passes)
-        if (entry.second->file != juce::File{})
-            paths.add (entry.second->file.getFullPathName());
+        addPass (*entry.second);
 
     for (const auto& entry : impl->keptPasses)
-        if (entry.second->file != juce::File{})
-            paths.add (entry.second->file.getFullPathName());
+        addPass (*entry.second);
 
     return paths;
 }

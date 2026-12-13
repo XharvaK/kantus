@@ -1007,6 +1007,336 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
 
         check ("live-capture cleanup: no temporary pass file is left", clean);
     }
+
+    // 10. A long pass that is not recorded rolls into bounded segment files (P5).
+    {
+        controller->setPassSegmentSecondsForTesting (1.0);
+
+        const auto oldRange = edit.getTransport().getLoopRange();
+        const auto oldLooping = edit.getTransport().looping.get();
+        edit.getTransport().looping = false;
+
+        auto countExisting = [controller] (std::int64_t& bytes)
+        {
+            int files = 0;
+            bytes = 0;
+
+            for (const auto& path : controller->getTemporaryFilePathsForTesting())
+            {
+                const juce::File file (path);
+
+                if (file.existsAsFile())
+                {
+                    ++files;
+                    bytes += file.getSize();
+                }
+            }
+
+            return files;
+        };
+
+        // 10a. 5 s unarmed: two segment files at most, under 2.5 s of audio; keepLast then
+        // takes the last two seconds.
+        {
+            auto* rollPlayer = controller->createPlayer ("bass_slap");
+            check ("live-capture roll: a player exists", rollPlayer != nullptr);
+
+            if (rollPlayer != nullptr)
+            {
+                controller->setTransportForTesting (true, false);
+                project.setTrackMonitoring (*rollPlayer, true);
+                service->tickForTesting();
+
+                Rig rig (session, *controller, fake, rollPlayer->itemID.toString());
+
+                if (rig.start (check))
+                {
+                    const auto signal = sineAt (rig.rate, 210.0, 0.35f);
+                    const auto total = (std::int64_t) std::llround (5.0 * rig.rate);
+                    const auto twoAndHalfSeconds = (std::int64_t) std::llround (2.5 * rig.rate);
+                    int maxFiles = 0;
+                    std::int64_t maxBytes = 0;
+                    std::int64_t timeline = 0;
+
+                    while (timeline < total)
+                    {
+                        const auto numSamples = (int) juce::jmin<std::int64_t> (rig.blockSize,
+                                                                                total - timeline);
+                        rig.block (timeline, numSamples, true, signal);
+                        controller->pumpCapture();
+                        rig.waitForEngine();
+
+                        std::int64_t bytes = 0;
+                        maxFiles = std::max (maxFiles, countExisting (bytes));
+                        maxBytes = std::max (maxBytes, bytes);
+
+                        timeline += numSamples;
+                    }
+
+                    check ("live-capture roll: an unarmed pass never holds more than two files",
+                           maxFiles == 2);
+                    check ("live-capture roll: the two files stay under 2.5 s of audio",
+                           maxBytes < twoAndHalfSeconds * 2 * 4);
+
+                    rig.stopAndFinalise();
+
+                    juce::String error;
+                    const bool kept = controller->keepLast (*rollPlayer, error);
+                    auto folders = rig.folders (*rollPlayer);
+                    check ("live-capture roll: keepLast writes one take from the segments",
+                           kept && error.isEmpty() && folders.size() == 1
+                               && folders[0].takes.size() == 1);
+
+                    if (kept && folders.size() == 1 && folders[0].takes.size() == 1
+                        && rig.origin >= 0)
+                    {
+                        juce::AudioBuffer<float> audio;
+                        double sampleRate = 0.0;
+                        const bool read = readWav (folders[0].takes[0].audioFile, audio, sampleRate);
+                        const auto samples = audio.getNumSamples();
+                        const auto twoSeconds = (std::int64_t) std::llround (2.0 * rig.rate);
+                        bool equal = read && sampleRate == rig.rate
+                                     && samples >= (int) twoSeconds - rig.blockSize
+                                     && samples <= (int) twoSeconds + rig.blockSize;
+
+                        if (equal)
+                        {
+                            const auto first = rig.recordedEnd - samples;
+
+                            for (int channel = 0; channel < 2 && equal; ++channel)
+                                for (int i = 0; i < samples && equal; ++i)
+                                {
+                                    const auto expected = channel == 0
+                                                              ? rig.outL[(std::size_t) (first + i)]
+                                                              : rig.outR[(std::size_t) (first + i)];
+
+                                    if (std::abs (audio.getSample (channel, i) - expected) > 1.0e-6f)
+                                        equal = false;
+                                }
+                        }
+
+                        check ("live-capture roll: the kept take is the last two seconds of output",
+                               equal);
+                    }
+
+                    std::int64_t remainingBytes = 0;
+                    check ("live-capture roll: a kept pass leaves no segment file",
+                           countExisting (remainingBytes) == 0);
+                }
+
+                project.setTrackMonitoring (*rollPlayer, false);
+                project.deleteTrack (*rollPlayer);
+                controller->pumpCapture();
+            }
+        }
+
+        // 10b. 5 s armed with the transport recording: nothing rolls, the take covers it all.
+        {
+            auto* armedPlayer = controller->createPlayer ("bass_slap");
+            check ("live-capture roll: an armed player exists", armedPlayer != nullptr);
+
+            if (armedPlayer != nullptr)
+            {
+                project.setTrackArmed (*armedPlayer, true);
+                project.setTrackMonitoring (*armedPlayer, true);
+                controller->setTransportForTesting (true, true);
+                service->tickForTesting();
+
+                Rig rig (session, *controller, fake, armedPlayer->itemID.toString());
+
+                if (rig.start (check))
+                {
+                    const auto total = (std::int64_t) std::llround (5.0 * rig.rate);
+                    rig.play (0, total, sineAt (rig.rate, 240.0, 0.3f));
+                    rig.stopAndFinalise();
+
+                    auto folders = rig.folders (*armedPlayer);
+                    check ("live-capture roll: an armed pass writes one take over the whole pass",
+                           folders.size() == 1 && folders[0].takes.size() == 1);
+
+                    if (folders.size() == 1 && folders[0].takes.size() == 1 && rig.origin >= 0)
+                    {
+                        juce::AudioBuffer<float> audio;
+                        double sampleRate = 0.0;
+                        bool equal = readWav (folders[0].takes[0].audioFile, audio, sampleRate)
+                                     && sampleRate == rig.rate
+                                     && audio.getNumSamples() == (int) total;
+
+                        for (int i = 0; equal && i < audio.getNumSamples(); ++i)
+                            if (std::abs (audio.getSample (0, i)
+                                          - rig.outL[(std::size_t) (rig.origin + i)]) > 1.0e-6f)
+                                equal = false;
+
+                        check ("live-capture roll: the armed take matches the whole output", equal);
+                    }
+
+                    std::int64_t bytes = 0;
+                    check ("live-capture roll: an armed stop leaves no segment file",
+                           countExisting (bytes) == 0);
+                }
+
+                project.setTrackArmed (*armedPlayer, false);
+                project.setTrackMonitoring (*armedPlayer, false);
+                project.deleteTrack (*armedPlayer);
+                controller->pumpCapture();
+            }
+        }
+
+        // 10c. A 1.5 s cycle without R: the segment is twice the cycle (3 s), and keepLast takes
+        // the newest complete lap.
+        {
+            auto* cyclePlayer = controller->createPlayer ("bass_slap");
+            check ("live-capture roll: a cycle player exists", cyclePlayer != nullptr);
+
+            if (cyclePlayer != nullptr)
+            {
+                edit.getTransport().setLoopRange ({ te::TimePosition::fromSeconds (4.0),
+                                                    te::TimePosition::fromSeconds (5.5) });
+                edit.getTransport().looping = true;
+
+                controller->setTransportForTesting (true, false);
+                project.setTrackMonitoring (*cyclePlayer, true);
+                service->tickForTesting();
+
+                Rig rig (session, *controller, fake, cyclePlayer->itemID.toString());
+
+                if (rig.start (check))
+                {
+                    const auto loopStart = (std::int64_t) std::llround (4.0 * rig.rate);
+                    const auto loopEnd = (std::int64_t) std::llround (5.5 * rig.rate);
+                    const auto loopLength = loopEnd - loopStart;
+                    const auto signal = sineAt (rig.rate, 160.0, 0.3f);
+                    const auto cycleTotal = (std::int64_t) std::llround (6.0 * rig.rate);
+                    const auto segmentBytes = (std::int64_t) std::llround (3.2 * rig.rate) * 2 * 4;
+                    const auto shortestSegmentBytes =
+                        (std::int64_t) std::llround (2.9 * rig.rate) * 2 * 4;
+                    int maxFiles = 0;
+                    std::int64_t maxFileBytes = 0;
+                    std::int64_t timeline = loopStart;
+                    std::int64_t remaining = cycleTotal;
+
+                    while (remaining > 0)
+                    {
+                        auto numSamples = (int) juce::jmin<std::int64_t> (rig.blockSize, remaining);
+
+                        if (timeline + numSamples > loopEnd)
+                            numSamples = (int) (loopEnd - timeline);
+
+                        rig.block (timeline, numSamples, true, signal);
+                        controller->pumpCapture();
+                        rig.waitForEngine();
+
+                        std::int64_t bytes = 0;
+                        maxFiles = std::max (maxFiles, countExisting (bytes));
+
+                        for (const auto& path : controller->getTemporaryFilePathsForTesting())
+                        {
+                            const juce::File file (path);
+
+                            if (file.existsAsFile())
+                                maxFileBytes = std::max (maxFileBytes, file.getSize());
+                        }
+
+                        timeline += numSamples;
+                        remaining -= numSamples;
+
+                        if (timeline >= loopEnd)
+                            timeline = loopStart;
+                    }
+
+                    check ("live-capture roll: a cycle rolls on twice its length, two files at most",
+                           maxFiles == 2 && maxFileBytes <= segmentBytes
+                               && maxFileBytes > shortestSegmentBytes);
+
+                    rig.stopAndFinalise();
+
+                    juce::String error;
+                    const bool kept = controller->keepLast (*cyclePlayer, error);
+                    auto folders = rig.folders (*cyclePlayer);
+                    check ("live-capture roll: keepLast takes the newest complete lap",
+                           kept && error.isEmpty() && folders.size() == 1
+                               && folders[0].takes.size() == 1);
+
+                    if (kept && folders.size() == 1 && folders[0].takes.size() == 1
+                        && rig.origin >= 0)
+                    {
+                        juce::AudioBuffer<float> audio;
+                        double sampleRate = 0.0;
+                        bool equal = false;
+
+                        if (readWav (folders[0].takes[0].audioFile, audio, sampleRate)
+                            && audio.getNumSamples() == (int) loopLength)
+                        {
+                            equal = true;
+                            const auto lapStart = rig.origin + 3 * loopLength;
+
+                            for (int i = 0; equal && i < audio.getNumSamples(); ++i)
+                                if (std::abs (audio.getSample (0, i)
+                                              - rig.outL[(std::size_t) (lapStart + i)]) > 1.0e-6f)
+                                    equal = false;
+                        }
+
+                        check ("live-capture roll: the kept lap is the newest lap, sample for sample",
+                               equal);
+                    }
+                }
+
+                project.setTrackMonitoring (*cyclePlayer, false);
+                project.deleteTrack (*cyclePlayer);
+                controller->pumpCapture();
+                edit.getTransport().setLoopRange (oldRange);
+                edit.getTransport().looping = oldLooping;
+            }
+        }
+
+        // 10d. Stop with no take to make: every segment file is deleted.
+        {
+            auto* cleanupPlayer = controller->createPlayer ("bass_slap");
+            check ("live-capture roll: a cleanup player exists", cleanupPlayer != nullptr);
+
+            if (cleanupPlayer != nullptr)
+            {
+                controller->setTransportForTesting (true, false);
+                project.setTrackMonitoring (*cleanupPlayer, true);
+                service->tickForTesting();
+
+                Rig rig (session, *controller, fake, cleanupPlayer->itemID.toString());
+                const bool started = rig.start (check);
+
+                if (started)
+                {
+                    rig.play (0, (std::int64_t) std::llround (2.5 * rig.rate),
+                              sineAt (rig.rate, 190.0, 0.3f));
+                    rig.stopAndFinalise();
+                }
+
+                std::int64_t bytes = 0;
+                const juce::StringArray keptPaths = controller->getTemporaryFilePathsForTesting();
+
+                if (started)
+                    check ("live-capture roll: a stopped pass keeps its segment files for keepLast",
+                           countExisting (bytes) == 2 && keptPaths.size() == 2);
+
+                project.setTrackMonitoring (*cleanupPlayer, false);
+                project.deleteTrack (*cleanupPlayer);
+                controller->pumpCapture();
+
+                bool anyFileLeft = false;
+
+                for (const auto& path : keptPaths)
+                    if (juce::File (path).existsAsFile())
+                        anyFileLeft = true;
+
+                check ("live-capture roll: every segment file is deleted when no take can be made",
+                       ! anyFileLeft && countExisting (bytes) == 0);
+            }
+        }
+
+        edit.getTransport().setLoopRange (oldRange);
+        edit.getTransport().looping = oldLooping;
+        controller->setPassSegmentSecondsForTesting (0.0);
+        controller->pumpCapture();
+    }
 }
 
 } // namespace kantus::tests
