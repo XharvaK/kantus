@@ -71,6 +71,7 @@
 #include "tests/LiveJamSelfTests.h"
 #include "tests/LiveServiceSelfTests.h"
 #include "tests/LiveUiSelfTests.h"
+#include "tests/LiveUiJamSelfTests.h"
 #include "tests/LiveUiMainSelfTests.h"
 #include "tests/LiveUiArrangeSelfTests.h"
 #include "tests/LiveGpuCheck.h"
@@ -1271,6 +1272,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-ui")) {
         kantus::tests::runLiveUiSelfTests(session, check);
         kantus::tests::runLiveUiMainSelfTests(session, check);
+        kantus::tests::runLiveUiJamSelfTests(session, check);
         kantus::tests::runLiveUiArrangeSelfTests(session, check);
     }
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);

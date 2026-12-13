@@ -792,6 +792,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Open the audio device and MIDI input settings.", { ctrlKey(',') }));
     add(makeCommand("kantus.komites.settings", "Komites Live Settings...", "Komites Live",
                     "Open the Komites Live engine, voice and log settings."));
+    add(makeCommand("kantus.komites.jam", "Jam", "Komites Live",
+                    "Jam with the transport stopped."));
 
     // Audio device. Argument bearing commands also run headless through
     // AudioSession::applyAudioCommand.

@@ -407,6 +407,8 @@ add_library(kantus_core STATIC
     src/ui/views/QuickSamplerView.cpp
     src/ui/views/KomitesPlayerEditorView.h
     src/ui/views/KomitesPlayerEditorView.cpp
+    src/ui/views/KomitesJamView.h
+    src/ui/views/KomitesJamView.cpp
     src/ui/views/ChannelStripComponent.h
     src/ui/views/ChannelStripComponent.cpp
     src/ui/views/MixerViewComponent.h
@@ -535,6 +537,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveUiSelfTests.cpp
     src/tests/LiveUiMainSelfTests.h
     src/tests/LiveUiMainSelfTests.cpp
+    src/tests/LiveUiJamSelfTests.h
+    src/tests/LiveUiJamSelfTests.cpp
     src/tests/LiveUiArrangeSelfTests.h
     src/tests/LiveUiArrangeSelfTests.cpp
     src/tests/DspContractSelfTests.h

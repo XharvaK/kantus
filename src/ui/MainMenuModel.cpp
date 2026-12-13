@@ -309,6 +309,7 @@ std::vector<MenuDefinition> buildMainMenu()
         separator(),
         command("kantus.window.audioMidiSettings"),
         command("kantus.komites.settings"),
+        command("kantus.komites.jam"),
         separator(),
         command("kantus.plugin.manager")
     } });

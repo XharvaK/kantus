@@ -66,6 +66,7 @@
 #include "ui/KomitesSettingsPanel.h"
 #include "ui/KomitesUiModel.h"
 #include "ui/TextFit.h"
+#include "ui/views/KomitesJamView.h"
 #include "ui/views/KomitesPlayerEditorView.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1440,7 +1441,8 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     controlBarConfig = ControlBarModel::StateStore::read(session.getEdit().state);
     if (!ControlBarModel::StateStore::readIfPresent(session.getEdit().state).has_value())
         controlBarConfig = ControlBarModel::StateStore::readUserDefault();
-    // Komites Live is part of every bar; the headless default set keeps the Logic defaults.
+    // Komites Live and Jam are part of every bar; the headless default set keeps the Logic defaults.
+    controlBarConfig.setEnabled("komitesJam", true);
     controlBarConfig.setEnabled("komitesLive", true);
     syncFromSession();
     setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
@@ -1499,6 +1501,8 @@ MainComponent::~MainComponent()
     humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
+    dockedJamViewport.setViewedComponent(nullptr, false);
+    dockedJamView.reset();
     dockedAudioView.reset();
     stemSeparationWindow.reset();
     humToBandWindow.reset();
@@ -1573,7 +1577,7 @@ void MainComponent::applyThemeColours()
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
         btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
     }
-    for (auto* btn : { &bottomPlayerTabBtn, &bottomAudioTabBtn }) {
+    for (auto* btn : { &bottomPlayerTabBtn, &bottomJamTabBtn, &bottomAudioTabBtn }) {
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_sunken));
         btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.surface_raised));
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
@@ -1798,7 +1802,7 @@ void MainComponent::showKomitesPillMenu()
 bool MainComponent::handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& event)
 {
     if (event.isNote)
-        return false;
+        return handleKomitesPadEvent(event);
 
     const auto knob = komites::ui::knobForController(event.number);
 
@@ -1851,6 +1855,118 @@ bool MainComponent::handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& e
         arrangeView->refreshFromEdit();
 
     return true;
+}
+
+bool MainComponent::handleKomitesPadEvent(const AudioSession::MidiLearnEvent& event)
+{
+    // The Launchkey Mini MK3's Drum-mode pads, bottom row left to right, on MIDI channel 10.
+    const int note = event.number;
+    const bool isPad = note == 36 || note == 37 || note == 38 || note == 39 || note == 44
+                       || note == 45 || note == 46 || note == 47;
+
+    if (event.channel != 10 || ! isPad)
+        return false;
+
+    auto* controller = session.getKomitesController();
+
+    if (controller == nullptr)
+        return false;
+
+    auto* player = getSelectedTrack();
+
+    if (player == nullptr || !komites::KomitesController::isPlayerTrack(*player)) {
+        auto* service = session.getKomitesService();
+        player = service != nullptr && service->isJam() ? resolveJamPlayer() : nullptr;
+    }
+
+    if (player == nullptr || !komites::KomitesController::isPlayerTrack(*player))
+        return false;
+
+    // Both halves of a pad press are consumed, so MIDI Learn never sees half of one.
+    if (event.value == 0)
+        return true;
+
+    auto& project = session.getProjectController();
+    auto refresh = [this] {
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        syncFromSession();
+        repaint();
+    };
+
+    switch (note) {
+        case 36:
+            project.setTrackMonitoring(*player, !project.isTrackMonitoring(*player));
+            refresh();
+            return true;
+
+        case 37:
+            project.setTrackArmed(*player, !project.isTrackArmed(*player));
+            refresh();
+            return true;
+
+        case 38:
+            if (auto state = controller->getState(*player)) {
+                state->tacet = !state->tacet;
+                controller->setState(*player, *state, komites::KomitesController::Undo::newStep);
+                refresh();
+                return true;
+            }
+            return false;
+
+        case 39:
+            if (auto* service = session.getKomitesService();
+                service != nullptr && service->isJam() && dockedJamView != nullptr) {
+                dockedJamView->keepNow();
+                return true;
+            }
+
+            {
+                juce::String error;
+                juce::String folderId;
+
+                if (controller->keepLast(*player, error, &folderId)) {
+                    if (arrangeView != nullptr && folderId.isNotEmpty())
+                        arrangeView->setSelectedTakeFolderId(player->itemID, folderId);
+
+                    refresh();
+                } else if (error.isNotEmpty()) {
+                    showNotice(error);
+                }
+
+                return true;
+            }
+
+        case 44:
+            if (session.isPlaying())
+                return false;
+
+            toggleJam();
+            return true;
+
+        case 45:
+        case 46:
+            {
+                const auto folders = project.getTakeFolders(*player);
+
+                if (folders.empty())
+                    return false;
+
+                const bool selected = project.selectAdjacentTake(*player, folders.back().id,
+                                                                 note == 45 ? -1 : 1);
+
+                if (selected)
+                    refresh();
+
+                return selected;
+            }
+
+        default:
+            break;
+    }
+
+    return false;
 }
 
 void MainComponent::showAgentPillMenu()
@@ -2025,6 +2141,7 @@ juce::Component* MainComponent::getFocusTargetForTest(const juce::String& name)
     if (name == "libraryPreview") return &libraryPreviewBtn;
     if (name == "bottomMixerTab") return &bottomMixerTabBtn;
     if (name == "bottomPianoRollTab") return &bottomEditorTabBtn;
+    if (name == "bottomJamTab") return &bottomJamTabBtn;
     if (name == "tuner") return &tunerBtn;
     if (name == "more") return &moreControlsBtn;
     return nullptr;
@@ -3258,6 +3375,7 @@ void MainComponent::setupCommands()
     bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); });
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
     bind("kantus.komites.settings", [this] { openKomitesSettings(); });
+    bind("kantus.komites.jam", [this] { toggleJam(); });
     bind("kantus.audio.setDevice", [this] { openAudioMidiSettings(); });
     bind("kantus.audio.setSampleRate", [this] { openAudioMidiSettings(); });
     bind("kantus.audio.setBufferSize", [this] { openAudioMidiSettings(); });
@@ -3552,6 +3670,19 @@ void MainComponent::setupControls()
     };
     addAndMakeVisible(komitesPillBtn);
 
+    jamBtn.setComponentID("kantus.komitesJam");
+    jamBtn.setButtonText("Jam");
+    jamBtn.setClickingTogglesState(false);
+    jamBtn.setWantsKeyboardFocus(true);
+    jamBtn.setTooltip("Jam with the transport stopped");
+    jamBtn.onClick = [this] { toggleJam(); };
+    jamBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(laf.theme().surface_raised));
+    jamBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(laf.theme().accent_fill));
+    jamBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(laf.theme().text_secondary));
+    jamBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(laf.theme().accent_onFill));
+    addChildComponent(jamBtn);
+    updateJamButton();
+
     snapshotBtn.setComponentID("kantus.mixSnapshots");
     snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching.");
     snapshotBtn.onClick = [this] { showSnapshotMenu(); };
@@ -3775,13 +3906,16 @@ void MainComponent::setupControls()
     bottomMixerTabBtn.setWantsKeyboardFocus(true);
     bottomEditorTabBtn.setWantsKeyboardFocus(true);
     bottomEditorTabBtn.setButtonText(labelWithShortcut(commandRegistry, "Piano Roll", "kantus.view.togglePianoRoll"));
-    for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPlayerTabBtn, &bottomAudioTabBtn }) {
+    bottomJamTabBtn.setButtonText("Jam");
+    for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPlayerTabBtn, &bottomJamTabBtn,
+                       &bottomAudioTabBtn }) {
         btn->setWantsKeyboardFocus(true);
         addChildComponent(btn);
     }
     bottomMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     bottomEditorTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
     bottomPlayerTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    bottomJamTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
     bottomAudioTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
 
     bottomMixerTabBtn.onClick = [this] {
@@ -3800,6 +3934,17 @@ void MainComponent::setupControls()
         if (auto* track = getSelectedTrack();
             track != nullptr && komites::KomitesController::isPlayerTrack(*track))
             openKomitesPlayerEditor(*track);
+    };
+    bottomJamTabBtn.onClick = [this] {
+        if (!jamTabActive) {
+            toggleJam();
+            return;
+        }
+
+        activeBottomTab = BottomTab::jam;
+        updatePaneButtonStates();
+        resized();
+        repaint();
     };
     bottomAudioTabBtn.onClick = [this] {
         if (dockedAudioView == nullptr || !dockedAudioView->isAudioRegion()) {
@@ -3823,6 +3968,9 @@ void MainComponent::setupControls()
 
     dockedPlayerViewport.setScrollBarsShown(true, false);
     addChildComponent(dockedPlayerViewport);
+
+    dockedJamViewport.setScrollBarsShown(true, false);
+    addChildComponent(dockedJamViewport);
 }
 
 void MainComponent::setupSubViews()
@@ -4261,6 +4409,10 @@ void MainComponent::selectTrack(int trackIndex)
     // A kit pad is played from the conductor, so the keyboard follows the kit.
     if (track != nullptr)
         session.getProjectController().prepareLiveMidiForTrack(*track);
+
+    // The Jam tab falls back to the most recently selected player this session.
+    if (track != nullptr && komites::KomitesController::isPlayerTrack(*track))
+        lastKomitesPlayerId = track->itemID;
 
     if (inspectorTrackStrip != nullptr) {
         inspectorTrackStrip->setTrack(track);
@@ -5700,6 +5852,180 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
     repaint();
 }
 
+te::AudioTrack* MainComponent::resolveJamPlayer() const
+{
+    auto* controller = session.getKomitesController();
+
+    if (controller == nullptr)
+        return nullptr;
+
+    auto isPlayer = [](te::AudioTrack* track) {
+        return track != nullptr && komites::KomitesController::isPlayerTrack(*track);
+    };
+
+    if (auto* selected = getSelectedTrack(); isPlayer(selected))
+        return selected;
+
+    if (lastKomitesPlayerId.isValid()) {
+        auto* remembered = dynamic_cast<te::AudioTrack*>(
+            te::findTrackForID(session.getEdit(), lastKomitesPlayerId));
+
+        if (isPlayer(remembered))
+            return remembered;
+    }
+
+    const auto players = controller->getPlayerTracks();
+    return players.isEmpty() ? nullptr : players.getUnchecked(0);
+}
+
+void MainComponent::toggleJam()
+{
+    auto* service = session.getKomitesService();
+
+    if (service == nullptr)
+        return;
+
+    if (service->isJam()) {
+        endJam();
+        return;
+    }
+
+    if (session.isPlaying())
+        return;
+
+    service->setJam(true);
+    openJamImpl(resolveJamPlayer());
+    updateJamButton();
+}
+
+void MainComponent::openJamImpl(te::AudioTrack* player)
+{
+    dockedJamViewport.setViewedComponent(nullptr, false);
+    dockedJamView.reset();
+
+    const auto playerId = player != nullptr ? player->itemID : te::EditItemID();
+    dockedJamView = std::make_unique<komites::KomitesJamView>(session, laf, playerId);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    dockedJamView->onJamEnded = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->endJam();
+    };
+    dockedJamView->onNewPlayer = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->openNewTracksSheet();
+    };
+    dockedJamView->onNotice = [safeThis](const juce::String& message) {
+        if (safeThis != nullptr)
+            safeThis->showNotice(message);
+    };
+    dockedJamView->onChanged = [safeThis] {
+        if (safeThis == nullptr)
+            return;
+
+        if (safeThis->arrangeView != nullptr)
+            safeThis->arrangeView->refreshFromEdit();
+
+        safeThis->syncFromSession();
+        safeThis->repaint();
+    };
+    dockedJamView->setLookAndFeel(&laf);
+    dockedJamViewport.setViewedComponent(dockedJamView.get(), false);
+
+    if (player != nullptr) {
+        lastKomitesPlayerId = player->itemID;
+        session.getProjectController().setTrackMonitoring(*player, true);
+    }
+
+    jamTabActive = true;
+    showBottomPane = true;
+    activeBottomTab = BottomTab::jam;
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+void MainComponent::endJam()
+{
+    if (auto* service = session.getKomitesService())
+        service->setJam(false);
+
+    closeJamTab();
+    updateJamButton();
+}
+
+void MainComponent::closeJamTab()
+{
+    if (!jamTabActive && dockedJamView == nullptr && activeBottomTab != BottomTab::jam)
+        return;
+
+    jamTabActive = false;
+    dockedJamViewport.setViewedComponent(nullptr, false);
+    dockedJamView.reset();
+
+    if (activeBottomTab == BottomTab::jam)
+        activeBottomTab = dockedKomitesPlayerView != nullptr ? BottomTab::sessionPlayer
+                                                             : BottomTab::mixer;
+
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+void MainComponent::updateJamButton()
+{
+    auto* service = session.getKomitesService();
+    const bool on = service != nullptr && service->isJam();
+    const bool playing = session.isPlaying();
+    const bool enabled = service != nullptr && !playing;
+    const int state = (on ? 1 : 0) | (playing ? 2 : 0) | (enabled ? 4 : 0);
+
+    if (state == lastJamButtonState)
+        return;
+
+    lastJamButtonState = state;
+    const auto& t = laf.theme();
+    const auto tooltip = playing ? juce::String("Stop the transport to jam")
+                                 : (on ? juce::String("End Jam")
+                                       : juce::String("Jam with the transport stopped"));
+
+    jamBtn.setToggleState(on, juce::dontSendNotification);
+    jamBtn.setEnabled(enabled);
+    jamBtn.setTooltip(tooltip);
+    jamBtn.setColour(juce::TextButton::buttonColourId,
+                     NormaLookAndFeel::colour(on ? t.accent_fill : t.surface_raised));
+    jamBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+    jamBtn.setColour(juce::TextButton::textColourOffId,
+                     NormaLookAndFeel::colour(on ? t.accent_onFill : t.text_secondary));
+    jamBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+}
+
+void MainComponent::followJamState()
+{
+    auto* service = session.getKomitesService();
+
+    if (service == nullptr)
+        return;
+
+    updateJamButton();
+
+    if (!service->isJam()) {
+        if (jamTabActive)
+            closeJamTab();
+
+        return;
+    }
+
+    // Jam started from the command, the MCP tool or a pad: the tab follows it.
+    if (!jamTabActive)
+        openJamImpl(resolveJamPlayer());
+
+    if (session.isPlaying()) {
+        service->setJam(false);
+        closeJamTab();
+    }
+}
+
 bool MainComponent::hasKomitesPlayerEditorForTest() const noexcept
 {
     return dockedKomitesPlayerView != nullptr;
@@ -5721,6 +6047,21 @@ bool MainComponent::handleKomitesKnobForTest(int controllerNumber, int value)
     event.number = controllerNumber;
     event.value = value;
     return handleKomitesKnobEvent(event);
+}
+
+bool MainComponent::handleKomitesNoteForTest(int channel, int note, int velocity)
+{
+    AudioSession::MidiLearnEvent event;
+    event.isNote = true;
+    event.channel = channel;
+    event.number = note;
+    event.value = velocity;
+    return handleKomitesKnobEvent(event);
+}
+
+void MainComponent::runJamFollowTickForTest()
+{
+    followJamState();
 }
 
 void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
@@ -6169,6 +6510,7 @@ void MainComponent::newProject()
         safeThis->session.getSessionSafety().setProjectFile({});
         safeThis->session.getSessionSafety().markClean();
         safeThis->controlBarConfig = ControlBarModel::StateStore::readUserDefault();
+        safeThis->controlBarConfig.setEnabled("komitesJam", true);
         safeThis->controlBarConfig.setEnabled("komitesLive", true);
         ControlBarModel::StateStore::write(safeThis->session.getEdit().state,
                                            safeThis->controlBarConfig);
@@ -6470,7 +6812,9 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
         rightPane->setEdit(newEdit);
 
     controlBarConfig = ControlBarModel::StateStore::read(newEdit.state);
+    controlBarConfig.setEnabled("komitesJam", true);
     controlBarConfig.setEnabled("komitesLive", true);
+    closeJamTab();
     resized();
 
     if (selectFirstTrack)
@@ -6664,10 +7008,12 @@ void MainComponent::updatePaneButtonStates()
     bottomMixerTabBtn.setVisible(showBottomPane);
     bottomEditorTabBtn.setVisible(showBottomPane);
     bottomPlayerTabBtn.setVisible(showBottomPane);
+    bottomJamTabBtn.setVisible(showBottomPane && jamTabActive);
     bottomAudioTabBtn.setVisible(showBottomPane);
     bottomMixerTabBtn.setToggleState(activeBottomTab == BottomTab::mixer, juce::dontSendNotification);
     bottomEditorTabBtn.setToggleState(activeBottomTab == BottomTab::editor, juce::dontSendNotification);
     bottomPlayerTabBtn.setToggleState(activeBottomTab == BottomTab::sessionPlayer, juce::dontSendNotification);
+    bottomJamTabBtn.setToggleState(activeBottomTab == BottomTab::jam, juce::dontSendNotification);
     auto* playerTabTrack = getSelectedTrack();
     const bool hasKomitesSelection = playerTabTrack != nullptr
                                      && komites::KomitesController::isPlayerTrack(*playerTabTrack);
@@ -6682,6 +7028,8 @@ void MainComponent::updatePaneButtonStates()
         pianoRollView->setVisible(showBottomPane && activeBottomTab == BottomTab::editor);
     dockedPlayerViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::sessionPlayer
                                     && dockedKomitesPlayerView != nullptr);
+    dockedJamViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::jam
+                                 && dockedJamView != nullptr);
     if (dockedAudioView != nullptr)
         dockedAudioView->setVisible(showBottomPane && activeBottomTab == BottomTab::audioTrack);
 }
@@ -6791,11 +7139,14 @@ void MainComponent::onUiHighlightChanged()
 
 void MainComponent::cancelAndWaitForEditWork()
 {
-    // The Session Player and Audio editors resolve regions through the outgoing Edit; close them first.
+    // The Session Player, Jam and Audio editors resolve regions through the outgoing Edit; close them first.
     audioEditorWindow.reset();
     humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
+    dockedJamViewport.setViewedComponent(nullptr, false);
+    dockedJamView.reset();
+    jamTabActive = false;
     dockedAudioView.reset();
 
     // The stem panel's client holds the outgoing Edit and may post an import after the swap.
@@ -6817,6 +7168,10 @@ void MainComponent::onEditReplaced(te::Edit&)
     humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
+    dockedJamViewport.setViewedComponent(nullptr, false);
+    dockedJamView.reset();
+    jamTabActive = false;
+    lastKomitesPlayerId = te::EditItemID();
     dockedAudioView.reset();
     freezeController.reset();
 
@@ -7623,6 +7978,7 @@ void MainComponent::resized()
         masterVolumeSlider.setVisible(false);
 
     placeButton(listEditorsBtn, "listEditors");
+    placeButton(jamBtn, "komitesJam");
     placeButton(komitesPillBtn, "komitesLive");
     placeButton(agentPillBtn, "agentPresence");
     placeButton(snapshotBtn, "snapshots");
@@ -7832,10 +8188,13 @@ void MainComponent::resized()
         bottomMixerTabBtn.setVisible(true);
         bottomEditorTabBtn.setVisible(true);
         bottomPlayerTabBtn.setVisible(true);
+        bottomJamTabBtn.setVisible(jamTabActive);
         bottomAudioTabBtn.setVisible(true);
         bottomMixerTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f - norma::core::space::s8)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f - norma::core::space::s8), ctrlSm));
         bottomEditorTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s8)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f + norma::core::space::s8), ctrlSm));
         bottomPlayerTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s12)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f + norma::core::space::s12), ctrlSm));
+        if (jamTabActive)
+            bottomJamTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 1.5f)).withSizeKeepingCentre(px(norma::core::space::s48 * 1.5f), ctrlSm));
         bottomAudioTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f - norma::core::space::s4)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f - norma::core::space::s4), ctrlSm));
         const int tabsRightX = bottomAudioTabBtn.getRight();
 
@@ -7856,10 +8215,19 @@ void MainComponent::resized()
         } else {
             dockedPlayerViewport.setBounds({});
         }
+        if (dockedJamView != nullptr) {
+            dockedJamViewport.setBounds(dockContent);
+            const int vpW = std::max(dockContent.getWidth() - dockedJamViewport.getScrollBarThickness(), 680);
+            const int vpH = std::max(dockContent.getHeight(), px(norma::core::space::s48 * 9.0f));
+            dockedJamView->setBounds(0, 0, vpW, vpH);
+        } else {
+            dockedJamViewport.setBounds({});
+        }
         if (dockedAudioView != nullptr)
             dockedAudioView->setBounds(dockContent);
 
-        for (auto* tabBtn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPlayerTabBtn, &bottomAudioTabBtn })
+        for (auto* tabBtn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPlayerTabBtn,
+                              &bottomJamTabBtn, &bottomAudioTabBtn })
             tabBtn->toFront(false);
     } else {
         bottomPaneBounds = {};
@@ -7867,8 +8235,10 @@ void MainComponent::resized()
         bottomMixerTabBtn.setVisible(false);
         bottomEditorTabBtn.setVisible(false);
         bottomPlayerTabBtn.setVisible(false);
+        bottomJamTabBtn.setVisible(false);
         bottomAudioTabBtn.setVisible(false);
         dockedPlayerViewport.setBounds({});
+        dockedJamViewport.setBounds({});
     }
 
     if (dockSplitter != nullptr) {
@@ -7883,6 +8253,8 @@ void MainComponent::resized()
                                   && pianoRollPopOutWindow == nullptr);
     dockedPlayerViewport.setVisible(dockShown && activeBottomTab == BottomTab::sessionPlayer
                                     && dockedKomitesPlayerView != nullptr);
+    dockedJamViewport.setVisible(dockShown && activeBottomTab == BottomTab::jam
+                                 && dockedJamView != nullptr);
     if (dockedAudioView != nullptr)
         dockedAudioView->setVisible(dockShown && activeBottomTab == BottomTab::audioTrack);
 
@@ -8339,6 +8711,7 @@ juce::Button* MainComponent::controlBarButtonFor(const juce::String& id)
     if (id == "metronome") return &clickBtn;
     if (id == "tuner") return &tunerBtn;
     if (id == "listEditors") return &listEditorsBtn;
+    if (id == "komitesJam") return &jamBtn;
     if (id == "komitesLive") return &komitesPillBtn;
     if (id == "agentPresence") return &agentPillBtn;
     if (id == "snapshots") return &snapshotBtn;
@@ -8523,7 +8896,8 @@ void MainComponent::applyControlBarSegments()
         { "metronome", &clickBtn }, { "tuner", &tunerBtn },
         { "masterVolume", &masterVolumeSlider },
         { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn },
-        { "komitesLive", &komitesPillBtn }, { "agentPresence", &agentPillBtn }, { "snapshots", &snapshotBtn }
+        { "komitesJam", &jamBtn }, { "komitesLive", &komitesPillBtn }, { "agentPresence", &agentPillBtn },
+        { "snapshots", &snapshotBtn }
     };
 
     auto componentFor = [&items](const juce::String& id) -> juce::Component* {
@@ -9437,6 +9811,9 @@ void MainComponent::timerCallback(){
         lastKomitesPillTickMs = nowMs;
         updateKomitesPill();
     }
+
+    // The Jam button and tab follow the service and the transport within one tick.
+    followJamState();
     if (nowMs - lastSafetyTickMs >= 1000) {
         lastSafetyTickMs = nowMs;
         session.getSessionSafety().requestAutosave(nowMs);
@@ -10324,6 +10701,89 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         settingsPreview = std::make_unique<BounceDialog>(
             laf, true, [](const ExportSettings&, bool) {});
         addAndMakeVisible(*settingsPreview);
+    } else if (mode == "komites-jam") {
+        // Screenshot demo: Vocal monitoring Input 1, one bass player, Jam on with 90 s of
+        // synthetic history, and the Jam tab open.
+        auto& edit = session.getEdit();
+        auto& pc = session.getProjectController();
+        auto* service = session.getKomitesService();
+        auto* controller = session.getKomitesController();
+
+        if (service != nullptr) {
+            komites::KomitesEngineService::Status status;
+            status.state = komites::KomitesEngineService::State::ready;
+            status.p95FrameMs = 29.0f;
+            service->setStatusOverrideForScreenshot(status);
+        }
+
+        const auto starterTracks = te::getAudioTracks(edit);
+
+        for (auto* track : starterTracks)
+            if (track != nullptr)
+                pc.deleteTrack(*track);
+
+        if (auto* vocal = pc.addAudioTrack("Vocal")) {
+            ProjectController::seedTrackInput(*vocal, { 0, false });
+            pc.setTrackMonitoring(*vocal, true);
+        }
+
+        te::AudioTrack* player = controller != nullptr ? controller->createPlayer("bass_slap") : nullptr;
+
+        if (player != nullptr && controller != nullptr) {
+            if (service != nullptr)
+                service->setLiveStateOverrideForScreenshot(
+                    player->itemID.toString(),
+                    komites::KomitesEngineService::PlayerLiveState::live);
+
+            constexpr double rate = 48000.0;
+            const int samples = static_cast<int>(std::lround(90.0 * rate));
+            juce::AudioBuffer<float> input(2, samples);
+            juce::AudioBuffer<float> output(2, samples);
+
+            for (int i = 0; i < samples; ++i) {
+                const double t = static_cast<double>(i) / rate;
+                // A jam as it sounds: sung phrases of about 6 s with breaths between them, and
+                // a bass that answers each phrase a beat late and rests when the voice does.
+                const double phrase = std::fmod(t, 8.0);
+                const float singing = phrase < 6.0 ? static_cast<float>(std::sin(juce::MathConstants<double>::pi * phrase / 6.0)) : 0.0f;
+                const float notes = 0.6f + 0.4f * static_cast<float>(std::abs(std::sin(t * 2.3)));
+                const float vocal = 0.35f * singing * notes * static_cast<float>(
+                    std::sin(juce::MathConstants<double>::twoPi * 196.0 * t)
+                    + 0.35 * std::sin(juce::MathConstants<double>::twoPi * 392.0 * t));
+                const double answer = std::fmod(t + 7.5, 8.0);
+                const float playing = answer < 6.5 ? 1.0f : 0.05f;
+                const float pluck = static_cast<float>(std::exp(-3.0 * std::fmod(t, 0.5)));
+                const float bass = 0.32f * playing * (0.35f + 0.65f * pluck)
+                                   * static_cast<float>(std::sin(juce::MathConstants<double>::twoPi * 82.4 * t));
+
+                input.setSample(0, i, 0.55f * vocal);
+                input.setSample(1, i, 0.55f * vocal);
+                output.setSample(0, i, 0.70f * bass);
+                output.setSample(1, i, 0.70f * bass);
+            }
+
+            controller->injectJamHistoryForTesting(*player, input, output, rate);
+
+            if (service != nullptr)
+                service->setJam(true);
+
+            selectTrack(te::getAudioTracks(edit).indexOf(player));
+            openJamImpl(player);
+
+            if (dockedJamView != nullptr)
+                dockedJamView->refreshForTesting();
+        }
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        lastKomitesPillText.clear();
+        lastKomitesPillTone = -1;
+        updateKomitesPill();
+        updateJamButton();
     } else if (mode == "komites" || mode == "komites-details") {
         // Screenshot demo: three ordinary tracks with short regions, two players, the bass
         // player's dock tab open and the pill reporting a ready engine.

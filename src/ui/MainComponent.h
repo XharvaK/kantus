@@ -33,6 +33,7 @@ namespace kantus {
 
 namespace komites {
 class KomitesPlayerEditorView;
+class KomitesJamView;
 class KomitesSettingsPanel;
 }
 
@@ -228,6 +229,16 @@ public:
     /** Runs the knob override as a MIDI Learn event would; true when consumed. */
     bool handleKomitesKnobForTest(int controllerNumber, int value);
     bool hasKomitesSettingsWindowForTest() const noexcept { return komitesSettingsWindow != nullptr; }
+    /** The Jam button, the Jam dock tab and the Launchkey pads. */
+    void clickJamButtonForTest() { toggleJam(); }
+    bool hasJamTabForTest() const noexcept { return dockedJamView != nullptr; }
+    bool isJamButtonEnabledForTest() const noexcept { return jamBtn.isEnabled(); }
+    juce::String getJamButtonTextForTest() const { return jamBtn.getButtonText(); }
+    juce::String getJamButtonTooltipForTest() { return jamBtn.getTooltip(); }
+    /** Runs one note through the knob override as MIDI Learn delivers it; true when consumed. */
+    bool handleKomitesNoteForTest(int channel, int note, int velocity);
+    /** One tick of the Jam follow: transport play ends Jam, the button and tab follow. */
+    void runJamFollowTickForTest();
 
     void saveProjectInteractive();
     void saveProjectAsInteractive();
@@ -334,7 +345,7 @@ public:
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
 
 private:
-    enum class BottomTab { mixer, editor, sessionPlayer, audioTrack };
+    enum class BottomTab { mixer, editor, sessionPlayer, audioTrack, jam };
     enum class LcdEditTarget { none, tempo, signature, position };
     enum class LcdDragTarget { none, tempo, position };
 
@@ -394,7 +405,15 @@ private:
     void updateKomitesPill();
     void showKomitesPillMenu();
     bool handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& event);
+    bool handleKomitesPadEvent(const AudioSession::MidiLearnEvent& event);
     void openKomitesPlayerEditorImpl(te::AudioTrack& track);
+    void toggleJam();
+    void endJam();
+    void openJamImpl(te::AudioTrack* player);
+    void closeJamTab();
+    te::AudioTrack* resolveJamPlayer() const;
+    void updateJamButton();
+    void followJamState();
     void showSnapshotMenu();
     void updateSnapshotPill();
     void selectTrack(int trackIndex);
@@ -555,6 +574,8 @@ private:
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     juce::TextButton agentPillBtn { "Agent: Off" };
     juce::TextButton komitesPillBtn { "Komites Live" };
+    juce::TextButton jamBtn { "Jam" };
+    int lastJamButtonState = -1;
     std::uint64_t lastKomitesLateFrames = 0;
     juce::int64 lastKomitesLateSampleMs = 0;
     std::uint64_t recentKomitesLateFrames = 0;
@@ -584,9 +605,14 @@ private:
     juce::TextButton bottomMixerTabBtn { "Mixer" };
     juce::TextButton bottomEditorTabBtn { "Piano Roll" };
     juce::TextButton bottomPlayerTabBtn { "Komites" };
+    juce::TextButton bottomJamTabBtn { "Jam" };
     juce::TextButton bottomAudioTabBtn { "Audio Track" };
     juce::Viewport dockedPlayerViewport;
+    juce::Viewport dockedJamViewport;
     std::unique_ptr<komites::KomitesPlayerEditorView> dockedKomitesPlayerView;
+    std::unique_ptr<komites::KomitesJamView> dockedJamView;
+    bool jamTabActive = false;
+    te::EditItemID lastKomitesPlayerId;
     std::unique_ptr<AudioTrackEditorView> dockedAudioView;
     juce::String lastKnobTrackId;
     juce::int64 lastKnobEventMs = 0;
