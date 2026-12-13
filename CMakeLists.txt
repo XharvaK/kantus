@@ -559,6 +559,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/P4PluginSelfTests.cpp
     src/tests/P4MixerSelfTests.h
     src/tests/P4MixerSelfTests.cpp
+    src/tests/P4ComposerSelfTests.h
+    src/tests/P4ComposerSelfTests.cpp
+    src/tests/P4DockSelfTests.h
+    src/tests/P4DockSelfTests.cpp
     src/tests/StemSelfTests.h
     src/tests/StemSelfTests.cpp
     src/tests/QuickSamplerSelfTests.h

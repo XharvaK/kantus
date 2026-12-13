@@ -32,6 +32,8 @@
 #include "tests/M2SelfTests.h"
 #include "tests/MidiExportSelfTests.h"
 #include "tests/P4ArrangeSelfTests.h"
+#include "tests/P4ComposerSelfTests.h"
+#include "tests/P4DockSelfTests.h"
 #include "tests/P4MixerSelfTests.h"
 #include "tests/P4PluginSelfTests.h"
 #include "tests/RetireLoadSelfTests.h"
@@ -1270,6 +1272,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("p4-arrange")) kantus::tests::runP4ArrangeSelfTests(session, check);
     if (shouldRun("p4-plugins")) kantus::tests::runP4PluginSelfTests(session, check);
     if (shouldRun("p4-mixer")) kantus::tests::runP4MixerSelfTests(session, check);
+    if (shouldRun("p4-composer")) kantus::tests::runP4ComposerSelfTests(session, check);
+    if (shouldRun("p4-dock")) kantus::tests::runP4DockSelfTests(session, check);
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
     if (shouldRun("live-sections")) kantus::tests::runLiveSectionsSelfTests(check);
