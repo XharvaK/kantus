@@ -64,6 +64,13 @@ option(KANTUS_AVX2 "Enable /arch:AVX2 on MSVC x64" ON)
 option(KANTUS_PCH "Precompile the JUCE and Tracktion headers for Kantus's own sources" ON)
 option(KANTUS_BUILD_TESTS "Build the KantusTests self-test executable" OFF)
 
+# An LTO link of Kantus or KantusTests peaks near 16 GB. Ninja would run both links at once
+# and exhaust a 32 GB machine, so whole-program builds link one executable at a time.
+if(KANTUS_LTO OR CMAKE_BUILD_TYPE STREQUAL "Release")
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS kantus_lto_link=1)
+    set(CMAKE_JOB_POOL_LINK kantus_lto_link)
+endif()
+
 add_subdirectory(third_party/JUCE)
 
 if(KANTUS_ENABLE_ARA)
