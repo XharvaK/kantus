@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,6 +28,43 @@
 namespace kantus {
 
 namespace te = tracktion;
+
+/** Small always-compiled counters for the P4 arrange repaint checks. */
+struct ArrangeP4Counters {
+    bool enabled = false;
+
+    int recordStripPaints = 0;
+    int recordHeaderPathBuilds = 0;
+    int recordLabelBuilds = 0;
+    int komitesBadgeWidthMeasures = 0;
+    int passGradientBuilds = 0;
+    int passFontBuilds = 0;
+    int passLabelBuilds = 0;
+    int takeMidiListBuilds = 0;
+    int takeMidiListCacheHits = 0;
+
+    void enable() noexcept { enabled = true; }
+    void disable() noexcept { enabled = false; }
+
+    void reset() noexcept
+    {
+        recordStripPaints = 0;
+        recordHeaderPathBuilds = 0;
+        recordLabelBuilds = 0;
+        komitesBadgeWidthMeasures = 0;
+        passGradientBuilds = 0;
+        passFontBuilds = 0;
+        passLabelBuilds = 0;
+        takeMidiListBuilds = 0;
+        takeMidiListCacheHits = 0;
+    }
+};
+
+inline ArrangeP4Counters& arrangeP4Counters()
+{
+    static ArrangeP4Counters counters;
+    return counters;
+}
 
 /** Toolbar control that reads as a pull-down menu: its label, a quiet frame and a chevron. */
 class MenuComboButton final : public juce::TextButton {
@@ -293,6 +331,27 @@ public:
     bool wouldDrawCapturingPassForTest(const te::Track& track);
     /** Re-reads every player's facts now, as the timer does about four times a second. */
     void refreshKomitesFactsForTest();
+    /** P4 hooks: draw the live record block and a capturing pass for fixed beats, and stage a
+        pass on a player's facts, so the cached labels and paths can be checked headlessly. */
+    void paintLiveRecordingClipForTest(juce::Graphics& g,
+                                       te::AudioTrack& track,
+                                       juce::Rectangle<int> laneRect,
+                                       double startBeat,
+                                       double nowBeat);
+    void setKomitesCapturingPassForTest(te::AudioTrack& track, bool active,
+                                        double startSeconds, int takeNumber);
+    void paintKomitesCapturingPassForTest(juce::Graphics& g,
+                                          te::AudioTrack& track,
+                                          juce::Rectangle<int> laneRect,
+                                          double startBeat,
+                                          double nowBeat);
+    /** P4: the narrow record strip the last timer tick asked to repaint. */
+    juce::Rectangle<int> getRecordStripRepaintAreaForTest() const noexcept
+    {
+        return lastRecordStripRepaintArea;
+    }
+    /** P4: drives the record-strip timer path without an input device. */
+    void setRecordRepaintStateForTest(bool active, double startBeat);
     juce::String getAutomationModePillTextForTest(te::Track& track) const;
     juce::String getAutomationModeTooltipForTest(te::Track& track) const;
     juce::String getAutomationScopePillTextForTest() const;
@@ -691,6 +750,31 @@ private:
                                double visibleEndBeat,
                                juce::Rectangle<int> body,
                                juce::Colour noteCol) const;
+    /** One take's cached MidiList, rebuilt only when the sequence tree's fingerprint changes. */
+    te::MidiList* takeMidiListForPaint(const te::AudioTrack& track,
+                                       const juce::String& folderId,
+                                       int takeIndex,
+                                       const juce::ValueTree& sequence);
+    static std::uint64_t midiSequenceFingerprint(const juce::ValueTree& sequence);
+    /** Draws the live record block for a start and playhead beat; the label and header path cache. */
+    void paintLiveRecordingClipBlock(juce::Graphics& g,
+                                     te::AudioTrack& track,
+                                     juce::Rectangle<int> laneRect,
+                                     double startBeat,
+                                     double nowBeat);
+    /** Draws a Komites capturing pass for a start and playhead beat, with a cached gradient,
+        font and take label. */
+    void paintKomitesCapturingPassBlock(juce::Graphics& g,
+                                        te::AudioTrack& track,
+                                        juce::Rectangle<int> laneRect,
+                                        double startBeat,
+                                        double nowBeat);
+    /** Trim, fade and automation drags share the clip-drag write throttle. */
+    bool isClipEditDragMode(DragMode mode) const noexcept;
+    void applyClipEditDrag(DragMode mode, juce::Point<int> pos,
+                           const juce::ModifierKeys& mods, bool force);
+    juce::Rectangle<int> laneRectForTrackId(te::EditItemID trackId) const;
+    void repaintActiveClipLane();
     juce::String resolveTargetFolderIdForTrack(const te::AudioTrack& track) const;
     juce::Rectangle<int> getTakeFolderRect(const ProjectController::TakeFolderInfo& folder,
                                            juce::Rectangle<int> laneRect) const;
@@ -879,6 +963,22 @@ private:
         double lastLateFrameSeconds = -1000.0;
         double lastRefreshSeconds = -1000.0;
         juce::Rectangle<int> badgeBounds; ///< header-host coordinates, for the tooltip
+
+        // Cached paint inputs. The generation changes with the look, so paint never rebuilds
+        // these unless the facts or the theme changed.
+        juce::String badgeLabelFull;
+        juce::String badgeLabelCompact;
+        int badgeTextWidthFull = 0;
+        int badgeTextWidthCompact = 0;
+        juce::Font badgeFont;
+        int badgeFontGeneration = -1;
+        juce::ColourGradient passGradient { juce::Colours::transparentBlack, 0.0f, 0.0f,
+                                            juce::Colours::transparentBlack, 0.0f, 1.0f, false };
+        bool passGradientReady = false;
+        juce::Font passFont;
+        int passFontGeneration = -1;
+        juce::String passLabel;
+        int passLabelTake = std::numeric_limits<int>::min();
     };
 
     komites::KomitesController* komitesController = nullptr;
@@ -950,6 +1050,32 @@ private:
     double recordStartBeat = 0.0;
     double lastPlayheadBeat = 0.0;
     std::uint32_t idleSyncCounter = 0;
+
+    // P4: the record timer repaints only the strip the take grew since the last tick.
+    bool hasRecordPaintSpan = false;
+    float lastRecordPaintX = 0.0f;
+    float lastRecordPaintStartX = 0.0f;
+    juce::Rectangle<int> lastRecordStripRepaintArea;
+    bool forceRecordRepaintForTest = false;
+
+    // P4: the live record block's header path and label, rebuilt only on resize or rename.
+    juce::Path liveRecordHeaderPath;
+    juce::Rectangle<float> liveRecordHeaderPathBounds;
+    bool liveRecordHeaderPathValid = false;
+    juce::String liveRecordLabel;
+    te::EditItemID liveRecordLabelTrackId;
+    juce::String liveRecordLabelTrackName;
+    bool liveRecordLabelValid = false;
+
+    // P4: Komites cached paint inputs are rebuilt when this changes (look and feel changes).
+    int komitesStyleGeneration = 0;
+
+    // P4: one MidiList per take, rebuilt only when the sequence tree changes.
+    struct TakeMidiListEntry {
+        std::uint64_t fingerprint = 0;
+        std::unique_ptr<te::MidiList> list;
+    };
+    std::unordered_map<std::string, TakeMidiListEntry> takeMidiLists;
 
     // Playback repaint state (plan 22 item E-02): the x each paint drew the playhead at,
     // and the x the last timer tick asked to repaint, so only the two strips are redrawn.

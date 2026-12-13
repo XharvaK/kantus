@@ -3399,6 +3399,11 @@ juce::Rectangle<int> PianoRollComponent::playheadRepaintSpan() const
     auto span = rulerBounds.getUnion(gridBounds);
     if (showVelocityLane && !velocityLaneBounds.isEmpty())
         span = span.getUnion(velocityLaneBounds);
+    // The CC and automation lanes sit below the velocity lane and both draw the playhead.
+    if (showCcLane && !ccLaneBounds.isEmpty())
+        span = span.getUnion(ccLaneBounds);
+    if (showAutomationLane && !automationLaneBounds.isEmpty())
+        span = span.getUnion(automationLaneBounds);
     // One pixel above and below the band, so the cap's antialiased top edge never sits
     // exactly on the clip boundary (its coverage would differ from a full paint).
     return span.expanded(0, 1).getIntersection(getLocalBounds());

@@ -44,6 +44,12 @@ public:
     juce::Rectangle<int> getStepBoundsForTest(int row, int step) const;
     /** Test hook: runs the same toggle a click performs. */
     void toggleStepForTest(int row, int step);
+    /** P4: the step cell a velocity drag last repainted, and how many such repaints it asked for. */
+    juce::Rectangle<int> getVelocityRepaintAreaForTest() const noexcept
+    {
+        return lastVelocityRepaintArea;
+    }
+    int getVelocityRepaintCountForTest() const noexcept { return velocityRepaintCount; }
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -76,6 +82,9 @@ private:
     int dragStartVelocity = 100;
     int dragRow = 0;
     int dragStep = 0;
+    bool velocityCommitPending = false;
+    juce::Rectangle<int> lastVelocityRepaintArea;
+    int velocityRepaintCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StepSequencerView)
 };

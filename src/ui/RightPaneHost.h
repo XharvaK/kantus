@@ -104,6 +104,8 @@ public:
         rows it rebuilt or repainted (plan 22 item E-10). */
     int runListEditorTimerForTest();
     int getListEditorRowCountForTest() const;
+    /** P4: how many times the List Editors rebuilt their row vector (a cheap guard skips it). */
+    int getListBuildRowsCountForTest() const;
 
 private:
     te::Edit* edit = nullptr;

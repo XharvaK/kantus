@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <limits>
 
@@ -525,6 +526,8 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
+    // paint() fills every pixel with the surface colour.
+    setOpaque(true);
 
     formatManager.registerBasicFormats();
 
@@ -3780,6 +3783,9 @@ void ArrangeTimelineComponent::updateScrollBars()
 
 void ArrangeTimelineComponent::lookAndFeelChanged()
 {
+    // Fonts and gradient colours are cached in the Komites facts; a new look invalidates them.
+    ++komitesStyleGeneration;
+    liveRecordHeaderPathValid = false;
     applyThemeColours();
     repaint();
 }
@@ -5452,14 +5458,37 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         juce::Rectangle<int> komitesBadgeArea;
         bool komitesBadgeOnMetaRow = false;
         juce::String komitesBadgeLabel;
-        const auto komitesBadgeFont = laf.makeFont(norma::core::text::meta);
+        int komitesBadgeTextW = 0;
+
+        // A look change can land between facts refreshes; rebuild once here so the header
+        // never draws the old theme's font or widths.
+        if (komitesHeader != nullptr
+            && komitesHeader->badgeFontGeneration != komitesStyleGeneration) {
+            komitesHeader->badgeFont = laf.makeFont(norma::core::text::meta);
+            komitesHeader->badgeLabelFull = komitesHeader->badge.full();
+            komitesHeader->badgeLabelCompact = komitesHeader->badge.glyph;
+            komitesHeader->badgeTextWidthFull = static_cast<int>(std::ceil(
+                text_fit::widthOf(komitesHeader->badgeFont, komitesHeader->badgeLabelFull)));
+            komitesHeader->badgeTextWidthCompact = static_cast<int>(std::ceil(
+                text_fit::widthOf(komitesHeader->badgeFont, komitesHeader->badgeLabelCompact)));
+            komitesHeader->badgeFontGeneration = komitesStyleGeneration;
+
+            auto& p4 = arrangeP4Counters();
+            if (p4.enabled)
+                p4.komitesBadgeWidthMeasures += 2;
+        }
+
+        const auto komitesBadgeFont = komitesHeader != nullptr
+                                          ? komitesHeader->badgeFont
+                                          : laf.makeFont(norma::core::text::meta);
 
         if (komitesHeader != nullptr) {
-            komitesBadgeLabel = headerHost.getWidth() >= px(kSpace48 * 4.5f)
-                                    ? komitesHeader->badge.full()
-                                    : komitesHeader->badge.glyph;
-            const int badgeW = static_cast<int>(std::ceil(
-                                   text_fit::widthOf(komitesBadgeFont, komitesBadgeLabel))) + gap4;
+            const bool wideBadge = headerHost.getWidth() >= px(kSpace48 * 4.5f);
+            komitesBadgeLabel = wideBadge ? komitesHeader->badgeLabelFull
+                                          : komitesHeader->badgeLabelCompact;
+            komitesBadgeTextW = wideBadge ? komitesHeader->badgeTextWidthFull
+                                          : komitesHeader->badgeTextWidthCompact;
+            const int badgeW = komitesBadgeTextW + gap4;
             // The name keeps the top line whole: the state word moves to the meta row
             // whenever sharing the line would cut the name.
             const int nameW = static_cast<int>(std::ceil(text_fit::widthOf(
@@ -5497,8 +5526,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 metaLine.removeFromRight(gap4 + ctrlSm + gap4 + px(kFlattenBtnW));
 
             if (komitesBadgeOnMetaRow) {
-                const int badgeW = static_cast<int>(std::ceil(
-                                       text_fit::widthOf(komitesBadgeFont, komitesBadgeLabel))) + gap4;
+                const int badgeW = komitesBadgeTextW + gap4;
                 komitesBadgeArea = metaLine.removeFromRight(juce::jmin(badgeW, metaLine.getWidth()));
                 metaLine.removeFromRight(gap4);
             }
@@ -6722,6 +6750,63 @@ void ArrangeTimelineComponent::paintMidiSequenceBars(juce::Graphics& g,
     }
 }
 
+std::uint64_t ArrangeTimelineComponent::midiSequenceFingerprint(const juce::ValueTree& sequence)
+{
+    std::uint64_t hash = 1469598103934665603ull; // FNV-1a 64 offset basis
+    if (! sequence.isValid())
+        return hash;
+
+    auto mix = [&hash](std::uint64_t value) {
+        hash ^= value;
+        hash *= 1099511628211ull;
+    };
+
+    for (int i = 0; i < sequence.getNumChildren(); ++i) {
+        const auto child = sequence.getChild(i);
+        if (! child.hasType(te::IDs::NOTE))
+            continue;
+
+        mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(
+            static_cast<int>(child.getProperty(te::IDs::p, 0)))));
+        mix(std::bit_cast<std::uint64_t>(
+            static_cast<double>(child.getProperty(te::IDs::b, 0.0))));
+        mix(std::bit_cast<std::uint64_t>(
+            static_cast<double>(child.getProperty(te::IDs::l, 0.0))));
+        mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(
+            static_cast<int>(child.getProperty(te::IDs::v, 0)))));
+        mix(static_cast<std::uint64_t>((bool) child.getProperty(te::IDs::m, false) ? 1u : 0u));
+    }
+
+    return hash;
+}
+
+te::MidiList* ArrangeTimelineComponent::takeMidiListForPaint(const te::AudioTrack& track,
+                                                             const juce::String& folderId,
+                                                             int takeIndex,
+                                                             const juce::ValueTree& sequence)
+{
+    if (! sequence.isValid())
+        return nullptr;
+
+    const auto fingerprint = midiSequenceFingerprint(sequence);
+    const auto key = juce::String(static_cast<juce::int64>(track.itemID.getRawID()))
+                         + "|" + folderId + "|" + juce::String(takeIndex);
+    auto& entry = takeMidiLists[key.toStdString()];
+    auto& p4 = arrangeP4Counters();
+
+    if (entry.list == nullptr || entry.fingerprint != fingerprint) {
+        entry.list = std::make_unique<te::MidiList>(sequence, nullptr);
+        entry.fingerprint = fingerprint;
+
+        if (p4.enabled)
+            ++p4.takeMidiListBuilds;
+    } else if (p4.enabled) {
+        ++p4.takeMidiListCacheHits;
+    }
+
+    return entry.list.get();
+}
+
 void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                                                         te::AudioTrack& track,
                                                         juce::Rectangle<int> laneRect)
@@ -6826,11 +6911,9 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                 auto segRect = juce::Rectangle<int>(sx1, body.getY(), std::max(1, sx2 - sx1), body.getHeight());
 
                 if (folder.kind == ProjectController::TakeFolderKind::midi) {
-                    if (take.midiSequence.isValid()) {
-                        const te::MidiList ml(take.midiSequence, nullptr);
-                        paintMidiSequenceBars(g, ml, take.startBeat, seg.startBeat, seg.endBeat,
+                    if (auto* ml = takeMidiListForPaint(track, folder.id, seg.takeIndex, take.midiSequence))
+                        paintMidiSequenceBars(g, *ml, take.startBeat, seg.startBeat, seg.endBeat,
                                               segRect, col.withAlpha(kAlphaWaveform));
-                    }
                 } else if (auto* thumb = getOrCreateThumbnail(take.audioFile);
                            thumb != nullptr && thumb->isFullyLoaded() && thumb->getTotalLength() > 0.0) {
                     const auto originT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
@@ -6932,11 +7015,9 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
 
     auto waveBox = takeRect.reduced(px(kSpace2), px(kSpace4));
     if (folderOpt->kind == ProjectController::TakeFolderKind::midi) {
-        if (take.midiSequence.isValid()) {
-            const te::MidiList ml(take.midiSequence, nullptr);
-            paintMidiSequenceBars(g, ml, take.startBeat, take.startBeat, take.startBeat + take.lengthBeats,
+        if (auto* ml = takeMidiListForPaint(track, folderOpt->id, takeIndex, take.midiSequence))
+            paintMidiSequenceBars(g, *ml, take.startBeat, take.startBeat, take.startBeat + take.lengthBeats,
                                   waveBox, col.withAlpha(kAlphaTakeMidi));
-        }
     } else if (auto* thumb = getOrCreateThumbnail(take.audioFile);
                thumb != nullptr && thumb->isFullyLoaded() && thumb->getTotalLength() > 0.0) {
         const auto startT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
@@ -7170,7 +7251,25 @@ void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
         return;
 
     const double nowBeat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
-    const double startB = std::min(recordStartBeat, nowBeat);
+    paintLiveRecordingClipBlock(g, track, laneRect, recordStartBeat, nowBeat);
+}
+
+void ArrangeTimelineComponent::paintLiveRecordingClipForTest(juce::Graphics& g,
+                                                             te::AudioTrack& track,
+                                                             juce::Rectangle<int> laneRect,
+                                                             double startBeat,
+                                                             double nowBeat)
+{
+    paintLiveRecordingClipBlock(g, track, laneRect, startBeat, nowBeat);
+}
+
+void ArrangeTimelineComponent::paintLiveRecordingClipBlock(juce::Graphics& g,
+                                                           te::AudioTrack& track,
+                                                           juce::Rectangle<int> laneRect,
+                                                           double startBeat,
+                                                           double nowBeat)
+{
+    const double startB = std::min(startBeat, nowBeat);
     const float x1 = beatToX(startB);
     const float x2 = std::max(x1 + kSpace12, beatToX(nowBeat));
 
@@ -7186,12 +7285,34 @@ void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
     g.fillRoundedRectangle(rect, kRadiusSm);
     const auto headerF = rect.withHeight(std::min(kClipHeaderH, rect.getHeight()));
     g.setColour(recCol);
-    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+    if (!liveRecordHeaderPathValid || liveRecordHeaderPathBounds != headerF) {
+        liveRecordHeaderPath = makeTopRoundedRect(headerF, kRadiusSm);
+        liveRecordHeaderPathBounds = headerF;
+        liveRecordHeaderPathValid = true;
+
+        auto& p4 = arrangeP4Counters();
+        if (p4.enabled)
+            ++p4.recordHeaderPathBuilds;
+    }
+    g.fillPath(liveRecordHeaderPath);
     g.drawRoundedRectangle(rect.reduced(kBorderW * 0.5f), kRadiusSm, kFocusW);
+
+    const auto trackName = track.getName();
+    if (!liveRecordLabelValid || liveRecordLabelTrackId != track.itemID
+        || liveRecordLabelTrackName != trackName) {
+        liveRecordLabel = "REC" + middotSep() + trackName;
+        liveRecordLabelTrackId = track.itemID;
+        liveRecordLabelTrackName = trackName;
+        liveRecordLabelValid = true;
+
+        auto& p4 = arrangeP4Counters();
+        if (p4.enabled)
+            ++p4.recordLabelBuilds;
+    }
 
     g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
     g.setFont(laf.makeFont(norma::core::text::meta));
-    text_fit::drawSingleLine(g, "REC" + middotSep() + track.getName(),
+    text_fit::drawSingleLine(g, liveRecordLabel,
                              headerF.toNearestInt().reduced(px(kSpace6), 0),
                              juce::Justification::centredLeft, true);
 }
@@ -7336,9 +7457,30 @@ bool ArrangeTimelineComponent::refreshKomitesFacts(bool force)
 
         const auto badge = komites::ui::trackStateFor(facts);
 
-        if (badge.glyph != cached.badge.glyph || badge.text != cached.badge.text
-            || badge.tone != cached.badge.tone)
+        const bool badgeChangedThis = badge.glyph != cached.badge.glyph
+                                      || badge.text != cached.badge.text
+                                      || badge.tone != cached.badge.tone;
+        if (badgeChangedThis)
             badgeChanged = true;
+
+        // Cache the badge labels and their text widths; paint only picks one and adds the gap.
+        if (badgeChangedThis || cached.badgeFontGeneration != komitesStyleGeneration) {
+            if (cached.badgeFontGeneration != komitesStyleGeneration) {
+                cached.badgeFont = laf.makeFont(norma::core::text::meta);
+                cached.badgeFontGeneration = komitesStyleGeneration;
+            }
+
+            cached.badgeLabelFull = badge.full();
+            cached.badgeLabelCompact = badge.glyph;
+            cached.badgeTextWidthFull = static_cast<int>(
+                std::ceil(text_fit::widthOf(cached.badgeFont, cached.badgeLabelFull)));
+            cached.badgeTextWidthCompact = static_cast<int>(
+                std::ceil(text_fit::widthOf(cached.badgeFont, cached.badgeLabelCompact)));
+
+            auto& p4 = arrangeP4Counters();
+            if (p4.enabled)
+                p4.komitesBadgeWidthMeasures += 2;
+        }
 
         cached.facts = facts;
         cached.badge = badge;
@@ -7368,6 +7510,43 @@ void ArrangeTimelineComponent::paintKomitesCapturingPass(juce::Graphics& g,
     const double nowBeat = edit->tempoSequence
                                .toBeats(edit->getTransport().getPosition())
                                .inBeats();
+    paintKomitesCapturingPassBlock(g, track, laneRect, startBeat, nowBeat);
+}
+
+void ArrangeTimelineComponent::setKomitesCapturingPassForTest(te::AudioTrack& track,
+                                                              bool active,
+                                                              double startSeconds,
+                                                              int takeNumber)
+{
+    refreshKomitesFacts(true);
+
+    if (auto* facts = findKomitesFacts(track)) {
+        facts->hasCapturingPass = active;
+        facts->capturingStartSeconds = startSeconds;
+        facts->facts.capturing = active;
+        facts->facts.capturingTake = takeNumber;
+    }
+}
+
+void ArrangeTimelineComponent::paintKomitesCapturingPassForTest(juce::Graphics& g,
+                                                                te::AudioTrack& track,
+                                                                juce::Rectangle<int> laneRect,
+                                                                double startBeat,
+                                                                double nowBeat)
+{
+    paintKomitesCapturingPassBlock(g, track, laneRect, startBeat, nowBeat);
+}
+
+void ArrangeTimelineComponent::paintKomitesCapturingPassBlock(juce::Graphics& g,
+                                                              te::AudioTrack& track,
+                                                              juce::Rectangle<int> laneRect,
+                                                              double startBeat,
+                                                              double nowBeat)
+{
+    auto* facts = findKomitesFacts(track);
+    if (facts == nullptr || ! facts->hasCapturingPass)
+        return;
+
     const float x1 = beatToX(std::min(startBeat, nowBeat));
     const float x2 = std::max(x1 + kSpace12, beatToX(nowBeat));
 
@@ -7377,25 +7556,52 @@ void ArrangeTimelineComponent::paintKomitesCapturingPass(juce::Graphics& g,
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-    const auto fillCol = NormaLookAndFeel::colour(d.track_player);
     const auto rect = juce::Rectangle<float>(x1,
                                              static_cast<float>(laneRect.getY()) + kSpace4,
                                              x2 - x1,
                                              std::max(kSpace24, static_cast<float>(laneRect.getHeight()) - kSpace8));
 
-    juce::ColourGradient fill(fillCol.withAlpha(kAlphaClipFillTop), rect.getX(), rect.getY(),
-                              fillCol.withAlpha(kAlphaClipFillBottom), rect.getX(), rect.getBottom(),
-                              false);
-    g.setGradientFill(fill);
+    auto& p4 = arrangeP4Counters();
+
+    // The gradient colours and the label font change with the look, not with the pass.
+    if (! facts->passGradientReady || facts->passFontGeneration != komitesStyleGeneration) {
+        const auto fillCol = NormaLookAndFeel::colour(d.track_player);
+        facts->passGradient = juce::ColourGradient(fillCol.withAlpha(kAlphaClipFillTop), 0.0f, 0.0f,
+                                                   fillCol.withAlpha(kAlphaClipFillBottom), 0.0f, 1.0f,
+                                                   false);
+        facts->passGradient.point1 = { rect.getX(), rect.getY() };
+        facts->passGradient.point2 = { rect.getX(), rect.getBottom() };
+        facts->passFont = laf.makeFont(norma::core::text::meta);
+        facts->passGradientReady = true;
+        facts->passFontGeneration = komitesStyleGeneration;
+
+        if (p4.enabled) {
+            ++p4.passGradientBuilds;
+            ++p4.passFontBuilds;
+        }
+    } else {
+        facts->passGradient.point1 = { rect.getX(), rect.getY() };
+        facts->passGradient.point2 = { rect.getX(), rect.getBottom() };
+    }
+
+    g.setGradientFill(facts->passGradient);
     g.fillRoundedRectangle(rect, kRadiusSm);
     g.setColour(NormaLookAndFeel::colour(d.record));
     g.drawRoundedRectangle(rect.reduced(kBorderW * 0.5f), kRadiusSm, kFocusW);
 
     const int take = facts->facts.capturingTake > 0 ? facts->facts.capturingTake
                                                     : facts->facts.takeCount + 1;
+    if (facts->passLabelTake != take) {
+        facts->passLabel = "Take " + juce::String(take);
+        facts->passLabelTake = take;
+
+        if (p4.enabled)
+            ++p4.passLabelBuilds;
+    }
+
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
-    text_fit::drawSingleLine(g, "Take " + juce::String(take),
+    g.setFont(facts->passFont);
+    text_fit::drawSingleLine(g, facts->passLabel,
                              rect.toNearestInt().reduced(px(kSpace6), 0),
                              juce::Justification::centredLeft, true);
 }
@@ -9269,6 +9475,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         }
 
         activeClipId = clip->itemID;
+        activeTrackId = row->trackId;
         const auto* audioClip = dynamic_cast<te::AudioClipBase*>(clip);
         const int edgeZone = clipEdgeZonePx(clipRect.getWidth());
         const bool nearLeft = (pos.x - clipRect.getX()) <= edgeZone;
@@ -9469,6 +9676,177 @@ void ArrangeTimelineComponent::applyClipMoveDrag(juce::Point<int> pos,
 
     repaint();
 }
+
+bool ArrangeTimelineComponent::isClipEditDragMode(DragMode mode) const noexcept
+{
+    return mode == DragMode::trimLeft || mode == DragMode::trimRight
+           || mode == DragMode::fadeIn || mode == DragMode::fadeOut
+           || mode == DragMode::automationPoint;
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::laneRectForTrackId(te::EditItemID trackId) const
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.trackId == trackId && row.kind != RowKind::takeLane)
+            return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                     timelineBounds.getWidth(), row.height };
+    }
+
+    return {};
+}
+
+void ArrangeTimelineComponent::repaintActiveClipLane()
+{
+    const auto lane = laneRectForTrackId(activeTrackId);
+    if (! lane.isEmpty())
+        repaint(lane);
+    else
+        repaint();
+}
+
+void ArrangeTimelineComponent::applyClipEditDrag(DragMode mode, juce::Point<int> pos,
+                                                 const juce::ModifierKeys& mods, bool force)
+{
+    if (edit == nullptr || ! isClipEditDragMode(mode))
+        return;
+
+    // The trim, fade and automation drags write at most every 66 ms, like moveClips, and the
+    // timer or mouse up flushes the last position inside the same undo transaction.
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    if (! force && (nowMs - lastClipDragWriteMs) < kClipDragWriteIntervalMs) {
+        clipDragWritePending = true;
+        pendingClipDragPos = pos;
+        pendingClipDragMods = mods;
+        repaintActiveClipLane();
+        return;
+    }
+
+    const bool ignoreSnap = mods.isShiftDown();
+    const double snappedBeat = snapBeat(xToBeat(static_cast<float>(pos.x)), ignoreSnap);
+    const char* transactionName = mode == DragMode::trimLeft   ? "Trim Region Start"
+                                  : mode == DragMode::trimRight ? "Trim Region End"
+                                  : mode == DragMode::fadeIn    ? "Adjust Fade In"
+                                  : mode == DragMode::fadeOut   ? "Adjust Fade Out"
+                                                                : "Move Automation Point";
+
+    if (! dragTransactionOpened) {
+        edit->getUndoManager().beginNewTransaction(transactionName);
+        dragTransactionOpened = true;
+
+        auto& dragPerf = perf_ui::arrangeCounters();
+        if (dragPerf.enabled)
+            ++dragPerf.dragUndoSteps;
+    }
+
+    lastClipDragWriteMs = nowMs;
+    clipDragWritePending = false;
+
+    bool wrote = false;
+
+    if (mode == DragMode::trimLeft || mode == DragMode::trimRight) {
+        if (! initialClipStates.empty()) {
+            const auto& st = initialClipStates.front();
+            if (auto* clip = te::findClipForID(*edit, st.clipId)) {
+                if (mode == DragMode::trimLeft) {
+                    const double endB = st.startBeat + st.lengthBeats;
+                    const double newStartB = std::clamp(snappedBeat, 0.0,
+                                                        std::max(0.0, endB - kMinClipBeats));
+                    const auto origStartT = edit->tempoSequence.toTime(
+                        te::BeatPosition::fromBeats(st.startBeat));
+                    const auto origEndT = edit->tempoSequence.toTime(
+                        te::BeatPosition::fromBeats(endB));
+                    // Clamp newStartT >= origStartT - offsetSeconds so source content never slips off the grid
+                    const auto minStartT = te::TimePosition::fromSeconds(
+                        std::max(0.0, origStartT.inSeconds() - st.offsetSeconds));
+                    auto newStartT = edit->tempoSequence.toTime(
+                        te::BeatPosition::fromBeats(newStartB));
+                    if (newStartT < minStartT)
+                        newStartT = minStartT;
+                    const double deltaSec = (newStartT - origStartT).inSeconds();
+                    const auto newOffset = te::TimeDuration::fromSeconds(
+                        std::max(0.0, st.offsetSeconds + deltaSec));
+                    clip->setPosition(te::ClipPosition{ { newStartT, origEndT }, newOffset });
+                } else {
+                    const double newEndB = std::max(st.startBeat + kMinClipBeats, snappedBeat);
+                    const auto newEndT = edit->tempoSequence.toTime(
+                        te::BeatPosition::fromBeats(newEndB));
+                    clip->setEnd(newEndT, true);
+                }
+
+                wrote = true;
+            }
+        }
+    } else if (mode == DragMode::fadeIn || mode == DragMode::fadeOut) {
+        if (! initialClipStates.empty()) {
+            const auto& st = initialClipStates.front();
+            if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(
+                    te::findClipForID(*edit, st.clipId))) {
+                const auto startT = audioClip->getPosition().getStart();
+                const auto endT = audioClip->getPosition().getEnd();
+                const auto cursorT = edit->tempoSequence.toTime(
+                    te::BeatPosition::fromBeats(snappedBeat));
+                const double maxLen = std::max(0.0, audioClip->getPosition().getLength().inSeconds());
+                double newIn = mode == DragMode::fadeIn
+                                   ? std::clamp((cursorT - startT).inSeconds(), 0.0, maxLen)
+                                   : std::clamp(st.fadeInSeconds, 0.0, maxLen);
+                double newOut = mode == DragMode::fadeOut
+                                    ? std::clamp((endT - cursorT).inSeconds(), 0.0, maxLen)
+                                    : std::clamp(st.fadeOutSeconds, 0.0, maxLen);
+                if (newIn + newOut > maxLen && (newIn + newOut) > 0.0) {
+                    const double scale = maxLen / (newIn + newOut);
+                    newIn *= scale;
+                    newOut *= scale;
+                }
+                audioClip->setFadeIn(te::TimeDuration::fromSeconds(newIn));
+                audioClip->setFadeOut(te::TimeDuration::fromSeconds(newOut));
+
+                wrote = true;
+            }
+        }
+    } else if (mode == DragMode::automationPoint) {
+        if (activeAutomationPointIndex >= 0) {
+            if (auto* track = te::findTrackForID(*edit, activeTrackId)) {
+                const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
+                if (activeRef.parameter != nullptr) {
+                    auto& curve = activeRef.parameter->getCurve();
+                    if (activeAutomationPointIndex < curve.getNumPoints()) {
+                        const auto laneRect = laneRectForTrackId(activeTrackId);
+                        const float normVal = yToNormalizedAutomation(
+                            static_cast<float>(pos.y), laneRect);
+                        const float curveValue = AutomationController::toParameterValue(
+                            *activeRef.parameter, normVal);
+                        const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
+                                                 ? te::EditPosition(te::BeatPosition::fromBeats(snappedBeat))
+                                                 : te::EditPosition(edit->tempoSequence.toTime(
+                                                       te::BeatPosition::fromBeats(snappedBeat)));
+                        activeAutomationPointIndex = curve.movePoint(
+                            activeAutomationPointIndex,
+                            editPos,
+                            curveValue,
+                            juce::Range<float>(activeRef.parameter->valueRange.start,
+                                               activeRef.parameter->valueRange.end),
+                            false,
+                            &edit->getUndoManager());
+                        activeAutomationValue = normVal;
+                        activeRef.parameter->curveHasChanged();
+
+                        wrote = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (wrote) {
+        auto& dragPerf = perf_ui::arrangeCounters();
+        if (dragPerf.enabled)
+            ++dragPerf.dragModelWrites;
+    }
+
+    repaintActiveClipLane();
+}
+
 void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
 {
     if (edit == nullptr || dragMode == DragMode::none)
@@ -9569,97 +9947,13 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
         }
         case DragMode::moveClips:
             applyClipMoveDrag(pos, event.mods, false);
-            break;        case DragMode::trimLeft: {
-            if (initialClipStates.empty())
-                break;
-            if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Trim Region Start");
-                dragTransactionOpened = true;
-            }
-            const auto& st = initialClipStates.front();
-            if (auto* clip = te::findClipForID(*edit, st.clipId)) {
-                const double endB = st.startBeat + st.lengthBeats;
-                const double newStartB = std::clamp(snappedBeat, 0.0, std::max(0.0, endB - kMinClipBeats));
-                const auto origStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(st.startBeat));
-                const auto origEndT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(endB));
-                // Clamp newStartT >= origStartT - offsetSeconds so source content never slips off the grid
-                const auto minStartT = te::TimePosition::fromSeconds(std::max(0.0, origStartT.inSeconds() - st.offsetSeconds));
-                auto newStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB));
-                if (newStartT < minStartT)
-                    newStartT = minStartT;
-                const double deltaSec = (newStartT - origStartT).inSeconds();
-                const auto newOffset = te::TimeDuration::fromSeconds(std::max(0.0, st.offsetSeconds + deltaSec));
-                clip->setPosition(te::ClipPosition{ { newStartT, origEndT }, newOffset });
-            }
-            repaint();
             break;
-        }
-        case DragMode::trimRight: {
-            if (initialClipStates.empty())
-                break;
-            if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Trim Region End");
-                dragTransactionOpened = true;
-            }
-            const auto& st = initialClipStates.front();
-            if (auto* clip = te::findClipForID(*edit, st.clipId)) {
-                const double newEndB = std::max(st.startBeat + kMinClipBeats, snappedBeat);
-                const auto newEndT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newEndB));
-                clip->setEnd(newEndT, true);
-            }
-            repaint();
+        case DragMode::trimLeft:
+        case DragMode::trimRight:
+        case DragMode::fadeIn:
+        case DragMode::fadeOut:
+            applyClipEditDrag(dragMode, pos, event.mods, false);
             break;
-        }
-        case DragMode::fadeIn: {
-            if (initialClipStates.empty())
-                break;
-            if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Adjust Fade In");
-                dragTransactionOpened = true;
-            }
-            const auto& st = initialClipStates.front();
-            if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(te::findClipForID(*edit, st.clipId))) {
-                const auto startT = audioClip->getPosition().getStart();
-                const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat));
-                const double maxLen = std::max(0.0, audioClip->getPosition().getLength().inSeconds());
-                double newIn = std::clamp((cursorT - startT).inSeconds(), 0.0, maxLen);
-                double newOut = std::clamp(st.fadeOutSeconds, 0.0, maxLen);
-                if (newIn + newOut > maxLen && (newIn + newOut) > 0.0) {
-                    const double scale = maxLen / (newIn + newOut);
-                    newIn *= scale;
-                    newOut *= scale;
-                }
-                audioClip->setFadeIn(te::TimeDuration::fromSeconds(newIn));
-                audioClip->setFadeOut(te::TimeDuration::fromSeconds(newOut));
-            }
-            repaint();
-            break;
-        }
-        case DragMode::fadeOut: {
-            if (initialClipStates.empty())
-                break;
-            if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Adjust Fade Out");
-                dragTransactionOpened = true;
-            }
-            const auto& st = initialClipStates.front();
-            if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(te::findClipForID(*edit, st.clipId))) {
-                const auto endT = audioClip->getPosition().getEnd();
-                const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat));
-                const double maxLen = std::max(0.0, audioClip->getPosition().getLength().inSeconds());
-                double newIn = std::clamp(st.fadeInSeconds, 0.0, maxLen);
-                double newOut = std::clamp((endT - cursorT).inSeconds(), 0.0, maxLen);
-                if (newIn + newOut > maxLen && (newIn + newOut) > 0.0) {
-                    const double scale = maxLen / (newIn + newOut);
-                    newIn *= scale;
-                    newOut *= scale;
-                }
-                audioClip->setFadeIn(te::TimeDuration::fromSeconds(newIn));
-                audioClip->setFadeOut(te::TimeDuration::fromSeconds(newOut));
-            }
-            repaint();
-            break;
-        }
         case DragMode::loopClip: {
             if (initialClipStates.empty())
                 break;
@@ -9768,53 +10062,9 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             repaint();
             break;
         }
-        case DragMode::automationPoint: {
-            if (activeAutomationPointIndex < 0)
-                break;
-            auto* track = te::findTrackForID(*edit, activeTrackId);
-            if (track == nullptr)
-                break;
-            const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
-            if (activeRef.parameter == nullptr)
-                break;
-            auto& curve = activeRef.parameter->getCurve();
-            if (activeAutomationPointIndex >= curve.getNumPoints())
-                break;
-
-            if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Move Automation Point");
-                dragTransactionOpened = true;
-            }
-
-            const int scrollY = px(static_cast<float>(verticalScrollPx));
-            for (const auto& row : displayRows) {
-                if (row.trackId == activeTrackId && row.kind != RowKind::takeLane) {
-                    const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
-                                                               timelineBounds.getY() + row.yTop - scrollY,
-                                                               timelineBounds.getWidth(),
-                                                               row.height);
-                    const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
-                    const float curveValue = AutomationController::toParameterValue(
-                        *activeRef.parameter, normVal);
-                    const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
-                                             ? te::EditPosition(te::BeatPosition::fromBeats(snappedBeat))
-                                             : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat)));
-                    activeAutomationPointIndex = curve.movePoint(
-                        activeAutomationPointIndex,
-                        editPos,
-                        curveValue,
-                        juce::Range<float>(activeRef.parameter->valueRange.start,
-                                           activeRef.parameter->valueRange.end),
-                        false,
-                        &edit->getUndoManager());
-                    activeAutomationValue = normVal;
-                    activeRef.parameter->curveHasChanged();
-                    break;
-                }
-            }
-            repaint();
+        case DragMode::automationPoint:
+            applyClipEditDrag(dragMode, pos, event.mods, false);
             break;
-        }
         case DragMode::flexMarker: {
             if (!dragDidMove || activeFlexMarkerIndex < 0)
                 break;
@@ -9865,6 +10115,8 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
     // same undo transaction (plan 22 item E-09).
     if (dragMode == DragMode::moveClips && dragDidMove)
         applyClipMoveDrag(event.getPosition(), event.mods, true);
+    else if (dragDidMove && isClipEditDragMode(dragMode))
+        applyClipEditDrag(dragMode, event.getPosition(), event.mods, true);
 
     const DragMode finishedMode = dragMode;
     const bool didMove = dragDidMove;
@@ -10492,11 +10744,15 @@ void ArrangeTimelineComponent::timerCallback()
 
     // A live drag that paused between moves writes its pending position once the throttle
     // interval elapsed, even when no further mouse event arrives (plan 22 item 2H-B08).
-    if (clipDragWritePending && dragMode == DragMode::moveClips && dragDidMove
+    if (clipDragWritePending && dragDidMove
         && juce::Time::getMillisecondCounterHiRes() - lastClipDragWriteMs >= kClipDragWriteIntervalMs) {
         clipDragWritePending = false;
         ++clipDragTimerFlushes;
-        applyClipMoveDrag(pendingClipDragPos, pendingClipDragMods, true);
+
+        if (dragMode == DragMode::moveClips)
+            applyClipMoveDrag(pendingClipDragPos, pendingClipDragMods, true);
+        else if (isClipEditDragMode(dragMode))
+            applyClipEditDrag(dragMode, pendingClipDragPos, pendingClipDragMods, true);
     }
 
     bool needsRepaint = false;
@@ -10549,13 +10805,20 @@ void ArrangeTimelineComponent::timerCallback()
         }
     }
 
-    const bool recordingNow = edit->getTransport().isRecording();
+    const bool recordingNow = forceRecordRepaintForTest || edit->getTransport().isRecording();
     const bool playingNow = edit->getTransport().isPlaying();
 
     if (recordingNow && !wasRecording) {
-        recordStartBeat = edit->tempoSequence.toBeats(edit->getTransport().getTimeWhenStarted()).inBeats();
+        if (! forceRecordRepaintForTest)
+            recordStartBeat = edit->tempoSequence.toBeats(edit->getTransport().getTimeWhenStarted()).inBeats();
         needsRepaint = true;
         needsFullRepaint = true;
+
+        // The full repaint covers the start; later ticks grow from this point.
+        const double startPosBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+        hasRecordPaintSpan = true;
+        lastRecordPaintStartX = beatToX(recordStartBeat);
+        lastRecordPaintX = beatToX(std::max(recordStartBeat, startPosBeats));
     } else if (!recordingNow && wasRecording) {
         refreshFromEdit();
         if (onEditChanged)
@@ -10566,15 +10829,38 @@ void ArrangeTimelineComponent::timerCallback()
     wasRecording = recordingNow;
 
     if (recordingNow && ! needsFullRepaint && ! timelineBounds.isEmpty()) {
-        // While the transport records, repaint the growing clip span from the record start
-        // to the playhead, so the drawn take keeps up without a full repaint
-        // (plan 22 item 2H-B08).
+        // While the transport records, repaint only the strip the take grew since the last
+        // tick, even when the transport paused between moves (plan 22 item 2H-B08).
         const double posBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
         const float x0 = beatToX(std::min(recordStartBeat, posBeats));
         const float x1 = beatToX(std::max(recordStartBeat, posBeats));
-        const int widthPx = std::max(1, juce::roundToInt(x1 - x0));
-        requestPlaybackRepaintArea({ juce::roundToInt(x0), timelineBounds.getY(),
-                                     widthPx, timelineBounds.getHeight() });
+        const float recordStartX = beatToX(recordStartBeat);
+
+        // Scroll and zoom move the record start, so the whole span is redrawn once.
+        const bool spanReset = ! hasRecordPaintSpan
+                               || std::abs(recordStartX - lastRecordPaintStartX) > 0.5f;
+        const float stripX0 = spanReset ? x0 : std::min(lastRecordPaintX, x1);
+        const float stripX1 = spanReset ? x1 : std::max(lastRecordPaintX, x1);
+
+        if (spanReset || stripX1 - stripX0 >= 0.5f) {
+            const int margin = std::max(1, juce::roundToInt(kFocusW));
+            lastRecordStripRepaintArea = {
+                juce::roundToInt(stripX0) - margin, timelineBounds.getY(),
+                std::max(1, juce::roundToInt(stripX1 - stripX0) + margin * 2),
+                timelineBounds.getHeight()
+            };
+            requestPlaybackRepaintArea(lastRecordStripRepaintArea);
+
+            auto& p4 = arrangeP4Counters();
+            if (p4.enabled)
+                ++p4.recordStripPaints;
+        }
+
+        hasRecordPaintSpan = true;
+        lastRecordPaintX = x1;
+        lastRecordPaintStartX = recordStartX;
+    } else if (! recordingNow) {
+        hasRecordPaintSpan = false;
     }
 
     if (playingNow || recordingNow) {
@@ -10620,6 +10906,15 @@ void ArrangeTimelineComponent::timerCallback()
 void ArrangeTimelineComponent::runPlaybackTimerTickForTest()
 {
     timerCallback();
+}
+
+void ArrangeTimelineComponent::setRecordRepaintStateForTest(bool active, double startBeat)
+{
+    forceRecordRepaintForTest = active;
+    recordStartBeat = startBeat;
+    wasRecording = false;
+    hasRecordPaintSpan = false;
+    lastRecordStripRepaintArea = {};
 }
 
 juce::StringArray ArrangeTimelineComponent::getHeaderWidgetStatesForTest() const

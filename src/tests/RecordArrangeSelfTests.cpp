@@ -824,6 +824,12 @@ void runRecordArrangeSelfTests(AudioSession& session,
 
         check("Record_ReturnStopsRecordingSafely",
               started && stopped && std::abs(positionBeat) < 1.0e-4);
+
+        // Self-tests open no audio device, so nothing drives the playhead: after a record pass
+        // it stays marked as playing, and the transport's timer starts playback again on the
+        // next message-loop turn, even after a stop. Freeing the playback context gives the
+        // suites that follow a transport that stays stopped (live-ui's Jam check needs one).
+        transport.freePlaybackContext();
     }
 }
 

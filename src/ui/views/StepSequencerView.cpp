@@ -292,16 +292,42 @@ void StepSequencerView::mouseDrag(const juce::MouseEvent& event)
     if (!draggingVelocity)
         return;
 
-    auto next = pattern.rows[static_cast<std::size_t>(dragRow)].steps[static_cast<std::size_t>(dragStep)];
-    next.enabled = true;
-    next.velocity = juce::jlimit(PatternRegion::kMinVelocity, PatternRegion::kMaxVelocity,
-                                 dragStartVelocity + (dragStartY - event.getPosition().y) / 2);
-    setStep(dragRow, dragStep, next);
+    auto& cell = pattern.rows[static_cast<std::size_t>(dragRow)]
+                     .steps[static_cast<std::size_t>(dragStep)];
+    const int velocity = juce::jlimit(PatternRegion::kMinVelocity, PatternRegion::kMaxVelocity,
+                                      dragStartVelocity + (dragStartY - event.getPosition().y) / 2);
+
+    if (cell.velocity == velocity && cell.enabled)
+        return;
+
+    // Preview the value in the cell at once, but send the command only on mouse up so a
+    // drag is one model write and one undo step (U3-01).
+    cell.enabled = true;
+    cell.velocity = velocity;
+    velocityCommitPending = true;
+
+    lastVelocityRepaintArea = getStepBoundsForTest(dragRow, dragStep);
+    ++velocityRepaintCount;
+    if (! lastVelocityRepaintArea.isEmpty())
+        repaint(lastVelocityRepaintArea);
 }
 
 void StepSequencerView::mouseUp(const juce::MouseEvent&)
 {
     draggingVelocity = false;
+
+    if (! velocityCommitPending)
+        return;
+
+    velocityCommitPending = false;
+    const auto& cell = pattern.rows[static_cast<std::size_t>(dragRow)]
+                           .steps[static_cast<std::size_t>(dragStep)];
+
+    if (stepChanged)
+        stepChanged(dragRow, dragStep, cell);
+
+    if (! lastVelocityRepaintArea.isEmpty())
+        repaint(lastVelocityRepaintArea);
 }
 
 void StepSequencerView::showRowMenu(int row, juce::Point<int> screenPos)

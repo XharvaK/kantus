@@ -13,6 +13,7 @@
 #include "ui/tokens/norma_core.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace kantus {
@@ -514,12 +515,73 @@ public:
         setEventLevel(ListEditorModel::EventLevel::regions);
     }
 
+    /** A cheap fingerprint of what the rows are built from: the clip, its sequence children and
+        the undo action being edited. When it matches, the timer skips buildRows entirely. */
+    struct RowsGuard {
+        te::EditItemID clipId;
+        int undoActions = -1;
+        int sequenceChildren = -1;
+        std::uint64_t sequenceHash = 0;
+
+        bool operator== (const RowsGuard& other) const noexcept
+        {
+            return clipId == other.clipId && undoActions == other.undoActions
+                   && sequenceChildren == other.sequenceChildren
+                   && sequenceHash == other.sequenceHash;
+        }
+    };
+
+    /** Allocation-free revision of what the table draws from a sequence tree. */
+    static std::uint64_t sequenceStateHash(const juce::ValueTree& sequence)
+    {
+        std::uint64_t hash = 1469598103934665603ull;
+        if (! sequence.isValid())
+            return hash;
+
+        auto mix = [&hash](std::uint64_t value) {
+            hash ^= value;
+            hash *= 1099511628211ull;
+        };
+
+        for (int i = 0; i < sequence.getNumChildren(); ++i) {
+            const auto child = sequence.getChild(i);
+
+            if (child.hasType(te::IDs::NOTE)) {
+                mix(1);
+                mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(
+                    static_cast<int>(child.getProperty(te::IDs::p, 0)))));
+                mix(std::bit_cast<std::uint64_t>(
+                    static_cast<double>(child.getProperty(te::IDs::b, 0.0))));
+                mix(std::bit_cast<std::uint64_t>(
+                    static_cast<double>(child.getProperty(te::IDs::l, 0.0))));
+                mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(
+                    static_cast<int>(child.getProperty(te::IDs::v, 0)))));
+                mix(static_cast<std::uint64_t>((bool) child.getProperty(te::IDs::m, false) ? 1u : 0u));
+            } else if (child.hasType(te::IDs::CONTROL)) {
+                mix(2);
+                mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(
+                    static_cast<int>(child.getProperty(te::IDs::type, 0)))));
+                mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(
+                    static_cast<int>(child.getProperty(te::IDs::val, 0)))));
+                mix(std::bit_cast<std::uint64_t>(
+                    static_cast<double>(child.getProperty(te::IDs::b, 0.0))));
+                mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(
+                    static_cast<int>(child.getProperty(te::IDs::metadata, 0)))));
+            } else {
+                mix(child.hasType(te::IDs::SYSEX) ? 3u : 4u);
+            }
+        }
+
+        return hash;
+    }
+
     void refresh()
     {
         rebuildColumns();
 
         auto* midiClip = currentMidiClip();
         rows = buildRows();
+        rowsGuard = makeRowsGuard();
 
         lastMidiClipId = midiClip != nullptr ? midiClip->itemID : te::EditItemID{};
         table.updateContent();
@@ -529,8 +591,24 @@ public:
         repaint();
     }
 
-    std::vector<ListEditorRow> buildRows() const
+    RowsGuard makeRowsGuard() const
     {
+        RowsGuard guard;
+        if (edit == nullptr)
+            return guard;
+
+        auto* midi = currentMidiClip();
+        guard.clipId = midi != nullptr ? midi->itemID : te::EditItemID{};
+        guard.undoActions = edit->getUndoManager().getNumActionsInCurrentTransaction();
+        guard.sequenceChildren = midi != nullptr ? midi->getSequence().state.getNumChildren() : 0;
+        guard.sequenceHash = midi != nullptr ? sequenceStateHash(midi->getSequence().state) : 0;
+        return guard;
+    }
+
+    std::vector<ListEditorRow> buildRows()
+    {
+        ++buildRowsCalls;
+
         if (edit == nullptr)
             return {};
 
@@ -1076,9 +1154,25 @@ public:
             return lastTimerRowsTouched;
         }
 
+        // A cheap guard first: when the clip, its sequence and the undo action are unchanged,
+        // the rows cannot have changed, so skip the full build and compare (U3-26).
+        if (rowsGuard == makeRowsGuard()) {
+            auto& perf = perf_ui::rightPaneCounters();
+            if (perf.enabled)
+                ++perf.timerPasses;
+
+            updatePlayheadRow();
+
+            if (cellEditing)
+                cellEditor.setBounds(cellBoundsFor(cellRowNumber, cellColumn));
+
+            return 0;
+        }
+
         // Undo, commands and the other views edit the same objects; follow them.
         auto fresh = buildRows();
         const bool changed = !sameRows(fresh, rows);
+        rowsGuard = makeRowsGuard();
 
         if (changed) {
             // An open cell may point at a row that just changed or went away, so it closes.
@@ -1139,6 +1233,7 @@ public:
     }
 
     int getRowCountForTest() const { return static_cast<int>(rows.size()); }
+    int getBuildRowsCountForTest() const { return buildRowsCalls; }
 
 private:
 
@@ -1746,6 +1841,11 @@ private:
     /** Rows this timer pass replaced or repainted (plan 22 item E-10). */
     int lastTimerRowsTouched = 0;
 
+    /** A cheap fingerprint of what the rows are built from: the clip, its sequence children and
+        the undo action being edited. When it matches, the timer skips buildRows entirely. */
+    RowsGuard rowsGuard;
+    int buildRowsCalls = 0;
+
     // The view's sort: position ascending until a header is clicked. Sorting never touches the edit.
     int sortColumnId = 0;
     bool sortForwards = true;
@@ -2126,6 +2226,11 @@ int RightPaneHost::runListEditorTimerForTest()
 int RightPaneHost::getListEditorRowCountForTest() const
 {
     return listEditors != nullptr ? listEditors->getRowCountForTest() : 0;
+}
+
+int RightPaneHost::getListBuildRowsCountForTest() const
+{
+    return listEditors != nullptr ? listEditors->getBuildRowsCountForTest() : 0;
 }
 
 void RightPaneHost::mouseUp(const juce::MouseEvent&)
