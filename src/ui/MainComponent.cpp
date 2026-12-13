@@ -10936,10 +10936,15 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         komitesScreenshotService = std::make_unique<komites::KomitesEngineService>(
             session.getEngine(), settingsFile);
 
+        // The paths are on screen, so they live under a fixed folder (not the run's unique
+        // one): two renders of this view then compare pixel for pixel.
+        const auto shownDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                  .getChildFile("KantusScreenshotFixtures")
+                                  .getChildFile("komites-settings");
         auto settings = komitesScreenshotService->getSettings();
-        settings.portDir = settingsDir.getChildFile("MagentaRealtime");
-        settings.modelDir = settingsDir.getChildFile("Model");
-        settings.musicCocaDir = settingsDir.getChildFile("MusicCoCa");
+        settings.portDir = shownDir.getChildFile("MagentaRealtime");
+        settings.modelDir = shownDir.getChildFile("Model");
+        settings.musicCocaDir = shownDir.getChildFile("MusicCoCa");
         settings.pythonExe = {};
         settings.serverScript = {};
         settings.cacheDir = {};

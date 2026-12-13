@@ -6,6 +6,9 @@
 # Example:
 #   powershell -ExecutionPolicy Bypass -File scripts/screenshot-matrix.ps1 -OutDir ..\Kantus_Reports\ux_audit\shots
 #   powershell -ExecutionPolicy Bypass -File scripts/screenshot-matrix.ps1 -OutDir shots -Views arrange,mixer -Scale 2
+#   powershell -ExecutionPolicy Bypass -File scripts/screenshot-matrix.ps1 -OutDir shots-dev -Dev
+#
+# Renders are deterministic, so two runs compare pixel for pixel with screenshot-diff.py.
 param(
     [Parameter(Mandatory = $true)]
     [string]$OutDir,
@@ -15,13 +18,15 @@ param(
     [string[]]$Appearances = @("dark", "light"),
     [double]$Scale = 1.0,
     [switch]$SkipMenus,
+    [switch]$Dev,
     [int]$TimeoutSeconds = 90
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 if ($Exe -eq "") {
-    $Exe = Join-Path $Root "build\Kantus_artefacts\RelWithDebInfo\Kantus.exe"
+    $buildDir = if ($Dev) { "build-dev" } else { "build" }
+    $Exe = Join-Path $Root "$buildDir\Kantus_artefacts\RelWithDebInfo\Kantus.exe"
 }
 if (-not (Test-Path $Exe)) {
     throw "Kantus.exe not found at $Exe. Build first with scripts/build.ps1."
@@ -35,7 +40,9 @@ $AllViews = @(
     "library", "library-v2", "library-empty", "smart-controls", "lists", "lists-regions", "lists-marker",
     "lists-tempo", "lists-signature", "palette", "customize", "controlbar-all",
     "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
-    "focus", "tooltip", "alert", "arrange-default"
+    "focus", "tooltip", "alert", "arrange-default", "input-meter", "library-sf2", "composer",
+    "new-tracks", "hum-to-band", "studio-filter", "synth-editor",
+    "komites", "komites-details", "komites-states", "komites-pill", "komites-settings", "komites-jam"
 )
 $Menus = @("File", "Edit", "Track", "Navigate", "Record", "Mix", "View", "Window", "Help")
 
