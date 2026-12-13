@@ -31,6 +31,9 @@
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
 #include "tests/MidiExportSelfTests.h"
+#include "tests/P4ArrangeSelfTests.h"
+#include "tests/P4MixerSelfTests.h"
+#include "tests/P4PluginSelfTests.h"
 #include "tests/RetireLoadSelfTests.h"
 #include "tests/EssentialsSelfTests.h"
 #include "tests/LibrarySelfTests.h"
@@ -1263,6 +1266,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("audio-to-midi")) kantus::tests::runAudioToMidiSelfTests(session, check);
     if (shouldRun("a2m-notes")) kantus::tests::runAudioToMidiNotesSelfTests(session, check);
     if (shouldRun("ux-arrange")) kantus::tests::runUxArrangeSelfTests(session, check);
+    if (shouldRun("p4-arrange")) kantus::tests::runP4ArrangeSelfTests(session, check);
+    if (shouldRun("p4-plugins")) kantus::tests::runP4PluginSelfTests(session, check);
+    if (shouldRun("p4-mixer")) kantus::tests::runP4MixerSelfTests(session, check);
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
     if (shouldRun("live-sections")) kantus::tests::runLiveSectionsSelfTests(check);

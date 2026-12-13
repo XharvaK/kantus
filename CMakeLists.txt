@@ -551,6 +551,12 @@ set(KANTUS_TEST_SOURCES
     src/tests/MidiExportSelfTests.cpp
     src/tests/RetireLoadSelfTests.h
     src/tests/RetireLoadSelfTests.cpp
+    src/tests/P4ArrangeSelfTests.h
+    src/tests/P4ArrangeSelfTests.cpp
+    src/tests/P4PluginSelfTests.h
+    src/tests/P4PluginSelfTests.cpp
+    src/tests/P4MixerSelfTests.h
+    src/tests/P4MixerSelfTests.cpp
     src/tests/StemSelfTests.h
     src/tests/StemSelfTests.cpp
     src/tests/QuickSamplerSelfTests.h
