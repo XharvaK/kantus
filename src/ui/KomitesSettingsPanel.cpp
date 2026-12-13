@@ -77,8 +77,27 @@ struct KomitesSettingsPanel::Impl
     std::unique_ptr<juce::FileChooser> chooser;
     std::array<ui::SettingsField, 6> fields {};
     bool checking = false;
-    double checkStartedMs = 0.0;
     bool showingResult = false;
+    double checkStartedMs = 0.0;
+
+    KomitesSettingsCounters counters;
+    KomitesEngineService::Status lastPolledStatus;
+    bool hasPolledStatus = false;
+    juce::String lastStatusText;
+    ui::Tone lastStatusTone = ui::Tone::neutral;
+    bool hasStatusText = false;
+    int pollHz = 1;
+
+    void applyPollRate()
+    {
+        const int wanted = checking ? 4 : 1;
+
+        if (wanted == pollHz)
+            return;
+
+        pollHz = wanted;
+        owner.startTimerHz (pollHz);
+    }
 
     void styleButton(juce::TextButton& button)
     {
@@ -177,13 +196,42 @@ struct KomitesSettingsPanel::Impl
         startToggle.setToggleState(settings.startAtLaunch, juce::dontSendNotification);
     }
 
-    void refreshStatus()
+    void refreshStatus(bool force = false)
     {
         if (showingResult)
             return;
 
-        const auto pill = ui::pillFor(service.getStatus(), 0);
-        statusLine.setText(pill.badge.full(), juce::dontSendNotification);
+        ++counters.statusQueries;
+        const auto status = service.getStatus();
+
+        // The idle tick polls; when the whole status is unchanged, skip the pill strings.
+        const bool statusSame = hasPolledStatus
+                                && status.state == lastPolledStatus.state
+                                && status.progress == lastPolledStatus.progress
+                                && status.frameMs == lastPolledStatus.frameMs
+                                && status.p95FrameMs == lastPolledStatus.p95FrameMs
+                                && status.lateFrames == lastPolledStatus.lateFrames
+                                && status.retryInSeconds == lastPolledStatus.retryInSeconds
+                                && status.message == lastPolledStatus.message;
+
+        lastPolledStatus = status;
+        hasPolledStatus = true;
+
+        if (statusSame && ! force)
+            return;
+
+        ++counters.pillBuilds;
+        const auto pill = ui::pillFor(status, 0);
+        const auto text = pill.badge.full();
+
+        if (! force && hasStatusText && text == lastStatusText && pill.badge.tone == lastStatusTone)
+            return;
+
+        lastStatusText = text;
+        lastStatusTone = pill.badge.tone;
+        hasStatusText = true;
+        ++counters.statusTextUpdates;
+        statusLine.setText(text, juce::dontSendNotification);
     }
 
     void applyPath(const juce::String& fieldId, const juce::File& file)
@@ -210,7 +258,7 @@ struct KomitesSettingsPanel::Impl
         showingResult = false;
         service.setSettings(settings);
         refreshRows();
-        refreshStatus();
+        refreshStatus(true);
     }
 
     void choosePath(const juce::String& fieldId)
@@ -367,6 +415,7 @@ struct KomitesSettingsPanel::Impl
             checkStartedMs = juce::Time::getMillisecondCounterHiRes();
             checkBtn.setButtonText("Checking...");
             checkBtn.setEnabled(false);
+            applyPollRate();
             service.ensureStarted();
         };
         doneBtn.onClick = [this] {
@@ -402,6 +451,7 @@ struct KomitesSettingsPanel::Impl
                 showingResult = true;
                 checkBtn.setButtonText("Check");
                 checkBtn.setEnabled(true);
+                applyPollRate();
             } else if (status.state == KomitesEngineService::State::stopped
                        && status.message.isNotEmpty()) {
                 statusLine.setText(ui::checkResultLine(false, elapsed, 0.0f, 0, status.message),
@@ -410,6 +460,7 @@ struct KomitesSettingsPanel::Impl
                 showingResult = true;
                 checkBtn.setButtonText("Check");
                 checkBtn.setEnabled(true);
+                applyPollRate();
             } else if (elapsed >= 180.0) {
                 statusLine.setText(ui::checkResultLine(false, elapsed, 0.0f, 0, "timed out"),
                                    juce::dontSendNotification);
@@ -417,10 +468,13 @@ struct KomitesSettingsPanel::Impl
                 showingResult = true;
                 checkBtn.setButtonText("Check");
                 checkBtn.setEnabled(true);
+                applyPollRate();
             }
         } else {
             refreshStatus();
         }
+
+        applyPollRate();
     }
 
     juce::Component& host() { return owner; }
@@ -433,7 +487,7 @@ KomitesSettingsPanel::KomitesSettingsPanel(KomitesEngineService& service, NormaL
     setLookAndFeel(&laf);
     setSize(px(s48 * 13.3f), px(s48 * 10.9f));
     impl->build();
-    startTimerHz(4);
+    startTimerHz(1);
 }
 
 KomitesSettingsPanel::~KomitesSettingsPanel()
@@ -577,6 +631,32 @@ void KomitesSettingsPanel::setStartWithKantusForTesting(bool on)
 juce::String KomitesSettingsPanel::getStatusLineForTesting() const
 {
     return impl->statusLine.getText();
+}
+
+void KomitesSettingsPanel::tickForTesting()
+{
+    impl->tick();
+}
+
+void KomitesSettingsPanel::setCheckingForTesting(bool checking)
+{
+    impl->checking = checking;
+    impl->applyPollRate();
+}
+
+int KomitesSettingsPanel::getPollIntervalMsForTesting() const
+{
+    return getTimerInterval();
+}
+
+const KomitesSettingsCounters& KomitesSettingsPanel::getCountersForTesting() const noexcept
+{
+    return impl->counters;
+}
+
+void KomitesSettingsPanel::resetCountersForTesting() noexcept
+{
+    impl->counters = KomitesSettingsCounters();
 }
 
 } // namespace kantus::komites

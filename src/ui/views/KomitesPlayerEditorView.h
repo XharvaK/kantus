@@ -17,6 +17,22 @@ namespace kantus::komites {
 
 namespace te = tracktion;
 
+/** Always-compiled counters for the P4 dock checks (U4-13 to U4-15). */
+struct KomitesPlayerPaintCounters
+{
+    int headerPaints = 0;
+    int bodyPaints = 0;
+    int playsPaints = 0;
+    int listensPaints = 0;
+    int feelPaints = 0;
+    int takesPaints = 0;
+    int dropPathBuilds = 0;
+    int styleStripBuilds = 0;
+    int headerStringBuilds = 0;
+    int buildCurrentCalls = 0;
+    int layoutBodyCalls = 0;
+};
+
 /** Komites Live L2: the Komites player's dock tab (the bottom pane, like the Session Player
     editor), built from the mockup (Kantus_Reports/82_mockup/Main.dc.html) in Norma's Kantus
     theme. Every word and number comes from ui::KomitesUiModel; colours, fonts, spacing and radii
@@ -141,7 +157,12 @@ public:
     void setStyleTextForTesting (const juce::String& text);                ///< commits
     void toggleListenForTesting (const juce::String& trackId);
     bool clickKeepLastForTesting (juce::String& error);
-    void refreshForTesting(); ///< one timer tick now
+    void refreshForTesting(); ///< one full refresh now
+    void simulateTimerTickForTesting(); ///< one timer tick, with the cheap idle guard
+    juce::String getStyleTextForTesting() const;
+    const KomitesPlayerPaintCounters& getPaintCountersForTesting() const noexcept;
+    void resetPaintCountersForTesting() noexcept;
+    juce::Rectangle<int> getListenMeterBoundsForTesting (int index) const;
 
     juce::StringArray getSectionNamesForTesting() const;
     juce::StringArray getSectionBarRangesForTesting() const;

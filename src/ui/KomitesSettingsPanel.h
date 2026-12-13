@@ -10,6 +10,14 @@
 
 namespace kantus::komites {
 
+/** Always-compiled counters for the P4 settings checks (U3-12, U4-16). */
+struct KomitesSettingsCounters
+{
+    int statusQueries = 0;
+    int pillBuilds = 0;
+    int statusTextUpdates = 0;
+};
+
 /** Komites Live L2: the "Komites Live Settings" page, shown in MainComponent's settings dialog
     window (like Audio & MIDI Settings) from the pill's "not set up" action and from the menu.
     Every label and line comes from ui::KomitesUiModel; Norma tokens only.
@@ -64,6 +72,11 @@ public:
     /** Clicks Voices 1 or 2; false when that button is disabled. */
     bool clickVoicesForTesting (int voices);
     juce::String getStatusLineForTesting() const;
+    void tickForTesting(); ///< one timer tick now
+    void setCheckingForTesting (bool checking);
+    int getPollIntervalMsForTesting() const;
+    const KomitesSettingsCounters& getCountersForTesting() const noexcept;
+    void resetCountersForTesting() noexcept;
 
 private:
     void timerCallback() override;

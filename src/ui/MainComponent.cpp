@@ -1101,10 +1101,36 @@ ControlBarOutputMeter::ControlBarOutputMeter(AudioSession& sessionToUse, NormaLo
       laf(lookAndFeel)
 {
     setInterceptsMouseClicks(false, false);
+    updateShownLevels(session.getMasterPeakL(), session.getMasterPeakR());
+    startTimerHz(30);
+}
+
+void ControlBarOutputMeter::timerCallback()
+{
+    // Only consume the master levels while the meter can be painted, as before (U4-20).
+    if (! isShowing())
+        return;
+
+    updateShownLevels(session.getMasterPeakL(), session.getMasterPeakR());
+}
+
+void ControlBarOutputMeter::updateShownLevels(float left, float right)
+{
+    const float l = juce::jlimit(0.0f, 1.0f, left);
+    const float r = juce::jlimit(0.0f, 1.0f, right);
+
+    if (l == counters.shownL && r == counters.shownR)
+        return;
+
+    counters.shownL = l;
+    counters.shownR = r;
+    ++counters.repaints;
+    repaint();
 }
 
 void ControlBarOutputMeter::paint(juce::Graphics& g)
 {
+    ++counters.paints;
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const auto bounds = getLocalBounds().toFloat();
@@ -1134,8 +1160,8 @@ void ControlBarOutputMeter::paint(juce::Graphics& g)
         g.fillRect(bar.withTop(bar.getBottom() - bar.getHeight() * clamped));
     };
 
-    drawBar(inner.getX(), session.getMasterPeakL());
-    drawBar(inner.getX() + barW + gap, session.getMasterPeakR());
+    drawBar(inner.getX(), counters.shownL);
+    drawBar(inner.getX() + barW + gap, counters.shownR);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
@@ -8657,6 +8683,72 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
         showNotice(sentences.joinIntoString(" "));
 }
 
+juce::Rectangle<int> MainComponent::controlBarReadoutBounds() const
+{
+    auto bounds = lcdFieldBounds("position");
+    const auto timeBounds = lcdFieldBounds("time");
+
+    if (bounds.isEmpty())
+        bounds = timeBounds;
+    else if (! timeBounds.isEmpty())
+        bounds = bounds.getUnion(timeBounds);
+
+    if (bounds.isEmpty())
+        bounds = lcdBounds;
+
+    if (bounds.isEmpty())
+        return {};
+
+    return bounds.expanded(px(norma::core::border::width)).getIntersection(controlBarBounds);
+}
+
+void MainComponent::updateControlBarTimerState()
+{
+    // Play/record changes are rare and can touch any part of the bar; the moving readout
+    // repaints only its own LCD fields and the meter repaints itself (U4-20).
+    const auto transportState = juce::String(session.isPlaying() ? "1" : "0") + "|"
+                                + juce::String(session.isRecording() ? "1" : "0");
+
+    if (transportState != lastControlBarState) {
+        lastControlBarState = transportState;
+        ++controlBarTimerCounters.wholeBarRepaints;
+        repaint(controlBarBounds);
+    }
+
+    const auto readout = session.getBarsBeatsTicksString() + "|"
+                         + ControlBarModel::formatTime(session.getPositionSeconds());
+
+    if (readout != lastControlBarReadout) {
+        lastControlBarReadout = readout;
+
+        const auto bounds = controlBarReadoutBounds();
+
+        if (! bounds.isEmpty()) {
+            ++controlBarTimerCounters.readoutRepaints;
+            controlBarTimerCounters.lastReadoutRepaint = bounds;
+            repaint(bounds);
+        }
+    }
+
+    // The LCD's other fields read the tempo and signature at the playhead and the last MIDI
+    // input: a tempo map, a signature change or a played note repaints the LCD.
+    int num = 4;
+    int den = 4;
+    session.getTimeSignature(num, den);
+    const auto lcdState = juce::String(session.getBpm(), 2) + "|" + juce::String(num) + "/"
+                          + juce::String(den) + "|" + session.getLastMidiActivity();
+
+    if (lcdState != lastControlBarLcdState) {
+        const bool first = lastControlBarLcdState.isEmpty();
+        lastControlBarLcdState = lcdState;
+
+        if (!first && !lcdBounds.isEmpty()) {
+            ++controlBarTimerCounters.lcdRepaints;
+            repaint(lcdBounds);
+        }
+    }
+}
+
 void MainComponent::paintControlBar(juce::Graphics& g, juce::Rectangle<int> area)
 {
     const auto& t = laf.theme();
@@ -9963,13 +10055,7 @@ void MainComponent::timerCallback(){
         }
     }
 
-    const auto barState = juce::String(session.isPlaying() ? "1" : "0") + "|"
-                          + juce::String(session.isRecording() ? "1" : "0") + "|"
-                          + juce::String(session.getEdit().getTransport().getPosition().inSeconds());
-    if (barState != lastControlBarState) {
-        lastControlBarState = barState;
-        repaint(controlBarBounds);
-    }
+    updateControlBarTimerState();
 
     if (showLibrary) {
         if (auto* track = getTrackAt(selectedTrackIndex)) {

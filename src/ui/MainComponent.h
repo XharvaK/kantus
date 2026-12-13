@@ -64,15 +64,42 @@ public:
 };
 
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
-class ControlBarOutputMeter final : public juce::Component {
+class ControlBarOutputMeter final : public juce::Component,
+                                    private juce::Timer {
 public:
     ControlBarOutputMeter(AudioSession& sessionToUse, NormaLookAndFeel& lookAndFeel);
 
     void paint(juce::Graphics& g) override;
 
+    /** Always-compiled counters for the P4 control bar checks (U4-20). */
+    struct Counters {
+        int paints = 0;
+        int repaints = 0;
+        float shownL = 0.0f;
+        float shownR = 0.0f;
+    };
+
+    void pollForTesting() { timerCallback(); }
+    void updateShownLevelsForTesting(float left, float right) { updateShownLevels(left, right); }
+    const Counters& getCountersForTesting() const noexcept { return counters; }
+    void resetCountersForTesting() noexcept { counters = Counters(); }
+
 private:
+    void timerCallback() override;
+    void updateShownLevels(float left, float right);
+
     AudioSession& session;
     NormaLookAndFeel& laf;
+    Counters counters;
+};
+
+/** Always-compiled counters for the P4 control bar checks (U4-20). */
+struct ControlBarTimerCounters
+{
+    int readoutRepaints = 0;
+    int wholeBarRepaints = 0;
+    int lcdRepaints = 0;
+    juce::Rectangle<int> lastReadoutRepaint;
 };
 
 class MainComponent final : public juce::Component,
@@ -335,6 +362,13 @@ public:
     juce::Rectangle<int> getControlBarBounds() const noexcept { return controlBarBounds; }
     juce::Rectangle<int> getControlBarItemBounds(const juce::String& id) const;
     juce::Rectangle<int> getLcdBounds() const noexcept { return lcdBounds; }
+    ControlBarOutputMeter* getOutputMeterForTest() const noexcept { return outputMeter.get(); }
+    void runControlBarTimerForTest() { updateControlBarTimerState(); }
+    const ControlBarTimerCounters& getControlBarTimerCountersForTest() const noexcept
+    {
+        return controlBarTimerCounters;
+    }
+    void resetControlBarTimerCountersForTest() noexcept { controlBarTimerCounters = ControlBarTimerCounters(); }
     const ControlBarModel::Config& getControlBarConfig() const noexcept { return controlBarConfig; }
     /** Applies a control bar configuration live and stores it in the project. */
     void setControlBarConfig(const ControlBarModel::Config& config);
@@ -469,6 +503,8 @@ private:
     void globalFocusChanged(juce::Component* focusedComponent) override;
 
     void paintControlBar(juce::Graphics& g, juce::Rectangle<int> area);
+    void updateControlBarTimerState();
+    juce::Rectangle<int> controlBarReadoutBounds() const;
     void paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area);
     void paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> area);
     void paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> area);
@@ -681,6 +717,9 @@ private:
 
     juce::String lastWindowTitle;
     juce::String lastControlBarState;
+    juce::String lastControlBarReadout;
+    juce::String lastControlBarLcdState;
+    ControlBarTimerCounters controlBarTimerCounters;
     juce::Array<te::EditItemID> lastRegionInspectorClipIds;
     juce::int64 lastSafetyTickMs = 0;
     juce::int64 lastRegionPollMs = 0;

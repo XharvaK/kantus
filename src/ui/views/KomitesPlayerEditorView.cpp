@@ -212,12 +212,14 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
 
     void layoutHeader();
     void paintHeader (juce::Graphics& g);
+    void rebuildFonts();
 
     //==============================================================================
     // Body
 
     void layoutBody();
     void layoutPlays();
+    void rebuildDropDashedPath();
     void layoutListens();
     int layoutFeel();
     void layoutTakes();
@@ -236,7 +238,11 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
                         const juce::String& description);
 
     //==============================================================================
-    void refreshNow();
+    void refreshNow (bool timerTick = false);
+    void refreshListenPeaks();
+    bool inputsUnchangedSinceBuild (const KomitesEngineService::Status& status,
+                                    KomitesEngineService::PlayerLiveState live) const;
+    int currentSectionIndex() const;
     bool buildCurrent();
     void updateComponents();
     void updateEnabled();
@@ -315,6 +321,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     {
         int markerId = 0;
         double startBeat = 0.0;
+        double endBeat = 0.0;
         juce::String name, rangeText, styleText;
         juce::Array<int> tokens;
         bool tacet = false;
@@ -335,6 +342,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
         juce::String name;
         KomitesController::PlayerState state;
         ui::Badge badge;
+        juce::String badgeFull, separatorText;
         juce::String styleLine, headroom, presetLabel, footnote, takesTitle;
         ui::TrackFacts facts;
         juce::Array<ui::ListenSource> sources;
@@ -471,6 +479,28 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     bool refreshing = false;
     juce::Random random;
 
+    // P4 caches and counters (U4-13 to U4-15).
+    KomitesPlayerPaintCounters counters;
+    juce::Font headingFont, labelFont, metaFont;
+    juce::Path dropDashedPath;
+    juce::Rectangle<int> dropDashedPathBounds;
+    std::array<ui::StripCell, 12> stripCells {};
+    juce::Array<int> stripCellTokens;
+    int stripCellLevels = -1;
+    std::uint64_t builtDocumentRevision = 0, builtStateRevision = 0;
+    KomitesEngineService::Status builtStatus;
+    KomitesEngineService::PlayerLiveState builtLiveState = KomitesEngineService::PlayerLiveState::off;
+    bool builtKeyValid = false;
+    bool builtDetailsOpen = false;
+    bool builtAgentConnected = false;
+    bool builtAgentWritable = false;
+    int builtBodyWidth = 0;
+    bool builtCapturing = false;
+    int builtCapturingTake = 0;
+    int builtCurrentSection = -1;
+    int timerTicksSinceBuild = 0;
+    static constexpr int kBackstopTicks = 8;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Impl)
 };
 
@@ -479,6 +509,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
                                      NormaLookAndFeel& lookAndFeel)
     : view (owner), session (audioSession), laf (lookAndFeel), trackId (te::EditItemID())
 {
+    rebuildFonts();
     listenPresetButton.setButtonText ("Everything else");
 
     const std::array<const char*, 4> roleNames { "Bass", "Drums", "Other", "Auto" };
@@ -1486,6 +1517,7 @@ int KomitesPlayerEditorView::Impl::listenFirstFramesForBars (int bars) const
 //==================================================================================================
 bool KomitesPlayerEditorView::Impl::buildCurrent()
 {
+    ++counters.buildCurrentCalls;
     current = Current();
 
     auto* track = findTrack();
@@ -1627,6 +1659,9 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
 
     current.facts.frozen = current.frozen;
     current.badge = ui::trackStateFor (current.facts);
+    current.badgeFull = current.badge.full();
+    current.separatorText = separator().trim();
+    counters.headerStringBuilds += 2;
 
     current.styleLine = ui::styleLine (*state);
     current.presetLabel = ui::listenPresetLabel (current.sources, state->listensTo) + " " + glyphChevronDown();
@@ -1671,6 +1706,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
         SectionInfo info;
         info.markerId = marker.markerId;
         info.startBeat = marker.startBeat;
+        info.endBeat = marker.startBeat + marker.lengthBeats;
         info.name = marker.name;
 
         const int perBar = beatsPerBar();
@@ -1745,7 +1781,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     for (const auto& spec : ui::allControls())
         controls += juce::String (ui::getValue (*state, spec.control)) + ",";
 
-    headerSignature = current.name + "|" + current.styleLine + "|" + current.badge.full() + "|"
+    headerSignature = current.name + "|" + current.styleLine + "|" + current.badgeFull + "|"
                       + current.badge.tooltip + "|" + current.headroom + "|"
                       + (current.monitoring ? "1" : "0") + "|" + (current.active ? "1" : "0")
                       + "|" + (current.frozen ? "1" : "0");
@@ -1775,15 +1811,59 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
                     + juce::String (current.listenFirstBars) + "|" + current.headroom;
     takesSignature = current.takesTitle + "|" + takes;
 
+    // The 12-cell strip changes with its two inputs only (U4-13).
+    if (state->styleLevels != stripCellLevels || state->styleTokens != stripCellTokens)
+    {
+        stripCells = ui::styleStrip (state->styleTokens, state->styleLevels);
+        stripCellTokens = state->styleTokens;
+        stripCellLevels = state->styleLevels;
+        ++counters.styleStripBuilds;
+    }
+
+    // The cheap timer guard compares these; buildCurrent is the one full read (U4-15).
+    builtDocumentRevision = session.getDocumentRevision();
+    builtStateRevision = session.getStateRevision();
+    builtStatus = status;
+    builtLiveState = current.facts.live;
+    builtDetailsOpen = detailsOpen;
+    builtAgentConnected = agentConnected;
+    builtAgentWritable = agentWritable;
+    builtBodyWidth = body.getWidth();
+    builtCapturing = current.facts.capturing;
+    builtCapturingTake = current.facts.capturingTake;
+    builtCurrentSection = currentSectionIndex();
+    builtKeyValid = true;
+
     return true;
 }
 
-void KomitesPlayerEditorView::Impl::refreshNow()
+void KomitesPlayerEditorView::Impl::refreshNow (bool timerTick)
 {
     if (refreshing)
         return;
 
     const juce::ScopedValueSetter<bool> guard (refreshing, true);
+
+    if (timerTick)
+    {
+        ++timerTicksSinceBuild;
+
+        auto* service = session.getKomitesService();
+        const auto status = service != nullptr ? service->getStatus()
+                                               : KomitesEngineService::Status();
+        const auto live = service != nullptr
+                              ? service->getLiveState (trackIdString())
+                              : KomitesEngineService::PlayerLiveState::off;
+
+        if (timerTicksSinceBuild < kBackstopTicks && inputsUnchangedSinceBuild (status, live))
+        {
+            // Nothing the full rebuild reads has changed: only keep the listen meters live.
+            refreshListenPeaks();
+            return;
+        }
+    }
+
+    timerTicksSinceBuild = 0;
 
     const bool active = buildCurrent();
     updateComponents();
@@ -1794,6 +1874,8 @@ void KomitesPlayerEditorView::Impl::refreshNow()
 
     if (! active)
     {
+        builtKeyValid = false;
+
         if (wasActive || ! headerSignature.isEmpty())
         {
             body.repaint();
@@ -1854,6 +1936,104 @@ void KomitesPlayerEditorView::Impl::refreshNow()
     {
         lastTakesSignature = takesSignature;
         body.repaint (takesRegion);
+    }
+}
+
+bool KomitesPlayerEditorView::Impl::inputsUnchangedSinceBuild (
+    const KomitesEngineService::Status& status,
+    KomitesEngineService::PlayerLiveState live) const
+{
+    if (! builtKeyValid)
+        return false;
+
+    if (status.state != builtStatus.state
+        || status.progress != builtStatus.progress
+        || status.frameMs != builtStatus.frameMs
+        || status.p95FrameMs != builtStatus.p95FrameMs
+        || status.lateFrames != builtStatus.lateFrames
+        || status.message != builtStatus.message)
+        return false;
+
+    // The capture pass starts a moment after Record (the first drained block), and the
+    // playhead crosses sections without any revision: both are read here too.
+    if (auto* track = findTrack())
+        if (auto* controller = session.getKomitesController())
+        {
+            const auto pass = controller->getCapturingPass (*track);
+
+            if (pass.has_value() != builtCapturing
+                || (pass.has_value() ? pass->takeNumber : 0) != builtCapturingTake)
+                return false;
+        }
+
+    if (live == KomitesEngineService::PlayerLiveState::live
+        && currentSectionIndex() != builtCurrentSection)
+        return false;
+
+    return live == builtLiveState
+           && session.getDocumentRevision() == builtDocumentRevision
+           && session.getStateRevision() == builtStateRevision
+           && detailsOpen == builtDetailsOpen
+           && agentConnected == builtAgentConnected
+           && agentWritable == builtAgentWritable
+           && body.getWidth() == builtBodyWidth;
+}
+
+int KomitesPlayerEditorView::Impl::currentSectionIndex() const
+{
+    if (sections.empty())
+        return -1;
+
+    auto& edit = session.getEdit();
+    const double playheadBeat =
+        edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats();
+
+    for (size_t i = 0; i < sections.size(); ++i)
+        if (playheadBeat >= sections[i].startBeat && playheadBeat < sections[i].endBeat)
+            return static_cast<int> (i);
+
+    return -1;
+}
+
+void KomitesPlayerEditorView::Impl::refreshListenPeaks()
+{
+    if (! current.active || current.listenRows.size() != current.listenPeaks.size())
+        return;
+
+    auto* service = session.getKomitesService();
+    auto hub = service != nullptr ? service->getHub() : nullptr;
+
+    for (int i = 0; i < current.listenRows.size(); ++i)
+    {
+        float peak = 0.0f;
+
+        if (hub != nullptr)
+        {
+            const auto source = hub->findSource (current.listenRows[i].trackId);
+
+            if (source >= 0)
+                peak = hub->getPeak (source);
+        }
+
+        current.listenPeaks.set (i, peak);
+    }
+
+    if (lastPeaks.size() == current.listenPeaks.size()
+        && listenMeterBounds.size() == static_cast<size_t> (current.listenPeaks.size()))
+    {
+        for (int i = 0; i < current.listenPeaks.size(); ++i)
+        {
+            if (std::abs (current.listenPeaks[i] - lastPeaks[i]) > 0.002f)
+            {
+                body.repaint (listenMeterBounds[static_cast<size_t> (i)].expanded (px (norma::core::border::width)));
+                lastPeaks.set (i, current.listenPeaks[i]);
+            }
+        }
+    }
+    else
+    {
+        lastPeaks = current.listenPeaks;
+        body.repaint (listensRegion);
     }
 }
 
@@ -2023,7 +2203,7 @@ void KomitesPlayerEditorView::Impl::updateComponents()
 
     coloursDirty = false;
 
-    const auto strip = ui::styleStrip (current.state.styleTokens, current.state.styleLevels);
+    const auto& strip = stripCells;
 
     for (size_t i = 0; i < stripAreas.size(); ++i)
     {
@@ -2492,6 +2672,7 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
 
 void KomitesPlayerEditorView::Impl::layoutBody()
 {
+    ++counters.layoutBodyCalls;
     const int pad = px (norma::core::space::s16);
     const int gap = px (norma::core::space::s16);
     const int minWidth = px (norma::core::space::s16 * 71.25f); // 1140 px
@@ -2552,6 +2733,19 @@ void KomitesPlayerEditorView::Impl::layoutControlRow (ControlRow& row, int x, in
     y += labelHeight + px (norma::core::space::s8);
 }
 
+void KomitesPlayerEditorView::Impl::rebuildDropDashedPath()
+{
+    const auto well = dropBounds.toFloat();
+    juce::Path wellPath;
+    wellPath.addRoundedRectangle (well, norma::core::radius::sm);
+    dropDashedPath.clear();
+    const float dashes[] { norma::core::space::s4, norma::core::space::s4 };
+    juce::PathStrokeType (norma::core::border::width)
+        .createDashedStroke (dropDashedPath, wellPath, dashes, 2);
+    dropDashedPathBounds = dropBounds;
+    ++counters.dropPathBuilds;
+}
+
 void KomitesPlayerEditorView::Impl::layoutPlays()
 {
     auto area = playsRegion;
@@ -2596,6 +2790,9 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
 
     dropBounds = { x, y, width, px (norma::core::size::controlMd) };
     clipDrop.setBounds (dropBounds);
+
+    if (dropBounds != dropDashedPathBounds)
+        rebuildDropDashedPath();
     auto wellInner = dropBounds.reduced (px (norma::core::space::s4), 0);
     clipRemoveBounds = wellInner.removeFromRight (px (norma::core::space::s20));
     removeClipButton.setBounds (clipRemoveBounds);
@@ -2999,8 +3196,16 @@ void KomitesPlayerEditorView::Impl::layoutTakes()
 //==================================================================================================
 // Paint
 //==================================================================================================
+void KomitesPlayerEditorView::Impl::rebuildFonts()
+{
+    headingFont = laf.makeFont (norma::core::text::heading);
+    labelFont = laf.makeFont (norma::core::text::label);
+    metaFont = laf.makeFont (norma::core::text::meta);
+}
+
 void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
 {
+    ++counters.headerPaints;
     const auto& theme = laf.theme();
     g.fillAll (NormaLookAndFeel::colour (theme.surface_chrome));
     g.setColour (NormaLookAndFeel::colour (theme.line_edge));
@@ -3008,22 +3213,22 @@ void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
 
     if (! current.active)
     {
-        g.setFont (laf.makeFont (norma::core::text::heading));
+        g.setFont (headingFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
         g.drawText ("This player was removed.", headerBounds.reduced (px (norma::core::space::s16), 0),
                     juce::Justification::centredLeft, true);
         return;
     }
 
-    g.setFont (laf.makeFont (norma::core::text::heading));
+    g.setFont (headingFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (current.name, nameBounds, juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::label));
+    g.setFont (labelFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
 
     for (const auto& separatorBounds : headerSeparatorBounds)
-        g.drawText (separator().trim(), separatorBounds, juce::Justification::centred, false);
+        g.drawText (current.separatorText, separatorBounds, juce::Justification::centred, false);
 
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText (current.styleLine, styleBounds, juce::Justification::centredLeft, true);
@@ -3035,12 +3240,12 @@ void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
     g.fillRoundedRectangle (badge, norma::core::radius::sm);
     g.setColour (NormaLookAndFeel::colour (theme.line_edge));
     g.drawRoundedRectangle (badge, norma::core::radius::sm, norma::core::border::width);
-    g.setFont (laf.makeFont (norma::core::text::label));
+    g.setFont (labelFont);
     g.setColour (tone);
-    g.drawText (current.badge.full(), badgeBounds.reduced (px (norma::core::space::s6), 0),
+    g.drawText (current.badgeFull, badgeBounds.reduced (px (norma::core::space::s6), 0),
                 juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText (current.headroom, headroomBounds, juce::Justification::centredLeft, true);
 }
@@ -3089,6 +3294,7 @@ void KomitesPlayerEditorView::Impl::paintControlRow (juce::Graphics& g, const Co
 
 void KomitesPlayerEditorView::Impl::paintBody (juce::Graphics& g)
 {
+    ++counters.bodyPaints;
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
     g.fillAll (NormaLookAndFeel::colour (daw.pane_dock));
@@ -3103,14 +3309,25 @@ void KomitesPlayerEditorView::Impl::paintBody (juce::Graphics& g)
         return;
     }
 
-    paintPlays (g);
-    paintListens (g);
-    paintFeel (g);
-    paintTakes (g);
+    // A meter or header repaint only touches one column: skip the others (U4-13).
+    const auto clip = g.getClipBounds();
+
+    if (clip.intersects (playsRegion))
+        paintPlays (g);
+
+    if (clip.intersects (listensRegion))
+        paintListens (g);
+
+    if (clip.intersects (feelRegion))
+        paintFeel (g);
+
+    if (clip.intersects (takesRegion))
+        paintTakes (g);
 }
 
 void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
 {
+    ++counters.playsPaints;
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
 
@@ -3124,14 +3341,9 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
     g.setColour (NormaLookAndFeel::colour (theme.surface_sunken));
     g.fillRoundedRectangle (well, norma::core::radius::sm);
 
-    juce::Path wellPath;
-    wellPath.addRoundedRectangle (well, norma::core::radius::sm);
-    juce::Path dashed;
-    const float dashes[] { norma::core::space::s4, norma::core::space::s4 };
-    juce::PathStrokeType (norma::core::border::width)
-        .createDashedStroke (dashed, wellPath, dashes, 2);
+    // The dashed well is rebuilt only when its bounds change (U4-13), in layoutPlays().
     g.setColour (NormaLookAndFeel::colour (theme.line_edge));
-    g.fillPath (dashed);
+    g.fillPath (dropDashedPath);
 
     if (current.state.styleClip.isEmpty())
     {
@@ -3227,7 +3439,7 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText ("Style strip", stripLabelBounds, juce::Justification::centredLeft, true);
 
-    const auto strip = ui::styleStrip (current.state.styleTokens, current.state.styleLevels);
+    const auto& strip = stripCells;
 
     for (size_t i = 0; i < stripCellBounds.size(); ++i)
     {
@@ -3244,6 +3456,7 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
 
 void KomitesPlayerEditorView::Impl::paintListens (juce::Graphics& g)
 {
+    ++counters.listensPaints;
     const auto& theme = laf.theme();
 
     paintColumnLabel (g, listensLabelBounds, "LISTENS TO");
@@ -3278,6 +3491,7 @@ void KomitesPlayerEditorView::Impl::paintListens (juce::Graphics& g)
 
 void KomitesPlayerEditorView::Impl::paintFeel (juce::Graphics& g)
 {
+    ++counters.feelPaints;
     const auto& theme = laf.theme();
 
     paintColumnLabel (g, feelLabelBounds, "FEEL");
@@ -3337,6 +3551,7 @@ void KomitesPlayerEditorView::Impl::paintFeel (juce::Graphics& g)
 
 void KomitesPlayerEditorView::Impl::paintTakes (juce::Graphics& g)
 {
+    ++counters.takesPaints;
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
 
@@ -3440,6 +3655,7 @@ void KomitesPlayerEditorView::lookAndFeelChanged()
         return;
 
     impl->coloursDirty = true;
+    impl->rebuildFonts();
     repaint();
     resized();
     impl->refreshNow();
@@ -3447,12 +3663,13 @@ void KomitesPlayerEditorView::lookAndFeelChanged()
 
 void KomitesPlayerEditorView::timerCallback()
 {
-    impl->refreshNow();
+    impl->refreshNow (true);
 }
 
 juce::String KomitesPlayerEditorView::getHeaderStateTextForTesting() const
 {
-    return impl->current.active ? impl->current.badge.full() : juce::String ("This player was removed.");
+    return impl->current.active ? impl->current.badgeFull
+                                : juce::String ("This player was removed.");
 }
 
 juce::String KomitesPlayerEditorView::getHeadroomTextForTesting() const
@@ -3527,6 +3744,34 @@ bool KomitesPlayerEditorView::clickKeepLastForTesting (juce::String& error)
 void KomitesPlayerEditorView::refreshForTesting()
 {
     impl->refreshNow();
+}
+
+void KomitesPlayerEditorView::simulateTimerTickForTesting()
+{
+    impl->refreshNow (true);
+}
+
+juce::String KomitesPlayerEditorView::getStyleTextForTesting() const
+{
+    return impl->current.state.styleText;
+}
+
+const KomitesPlayerPaintCounters& KomitesPlayerEditorView::getPaintCountersForTesting() const noexcept
+{
+    return impl->counters;
+}
+
+void KomitesPlayerEditorView::resetPaintCountersForTesting() noexcept
+{
+    impl->counters = KomitesPlayerPaintCounters();
+}
+
+juce::Rectangle<int> KomitesPlayerEditorView::getListenMeterBoundsForTesting (int index) const
+{
+    if (index < 0 || static_cast<size_t> (index) >= impl->listenMeterBounds.size())
+        return {};
+
+    return getLocalArea (&impl->body, impl->listenMeterBounds[static_cast<size_t> (index)]);
 }
 
 void KomitesPlayerEditorView::setAgentState (bool connected, bool writable)
