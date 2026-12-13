@@ -23,8 +23,8 @@ namespace kantus::komites {
       chooser for pythonExe and serverScript, a folder chooser for the rest; async, never
       modal on the message loop).
     "Players" group:
-      "Voices" segmented 1 | 2 (2 only with L6; until then 2 is disabled, tooltip
-      "Two live players come with L6") · "Rows" 1 | 2 (Tighter style's second graph; tooltip
+      "Voices" segmented 1 | 2 (2 runs two players live at once as one batched step;
+      changing it restarts the engine) · "Rows" 1 | 2 (Tighter style's second graph; tooltip
       "Two rows make Tighter style switch live; they take more GPU memory") · a "Start with
       Kantus" switch (startAtLaunch) · "Log file" row like the paths (optional; "Not set").
     Footer:
@@ -61,6 +61,8 @@ public:
     /** As if the chooser returned `file` for that field. */
     void choosePathForTesting (const juce::String& fieldId, const juce::File& file);
     void setStartWithKantusForTesting (bool on);
+    /** Clicks Voices 1 or 2; false when that button is disabled. */
+    bool clickVoicesForTesting (int voices);
     juce::String getStatusLineForTesting() const;
 
 private:

@@ -142,6 +142,17 @@ int runLiveGpuCheck (const juce::StringArray& args)
         return 1;
     }
 
+    // L6: a second player on voice 1 (both run as one batched step in the engine).
+    const auto preset2Id = argAfter (args, "--preset2");
+    const auto* preset2 = preset2Id.isNotEmpty() ? KomitesPresets::find (preset2Id) : nullptr;
+
+    if (preset2Id.isNotEmpty() && preset2 == nullptr) {
+        std::cout << "Unknown preset: " << preset2Id << std::endl;
+        return 1;
+    }
+
+    const int numVoices = preset2 != nullptr ? 2 : 1;
+
     const auto seconds = argAfter (args, "--seconds").isNotEmpty()
                              ? argAfter (args, "--seconds").getDoubleValue()
                              : 20.0;
@@ -153,7 +164,8 @@ int runLiveGpuCheck (const juce::StringArray& args)
     auto paths = settings.toPaths();
     paths.rows = 1;
 
-    KomitesEngineClient client (1);
+
+    KomitesEngineClient client (numVoices);
     juce::String error;
     const auto launchedAt = juce::Time::getMillisecondCounterHiRes();
 
@@ -193,37 +205,46 @@ int runLiveGpuCheck (const juce::StringArray& args)
     const auto startSeconds = (juce::Time::getMillisecondCounterHiRes() - launchedAt) / 1000.0;
     std::cout << "Ready after " << startSeconds << " s." << std::endl;
 
-    {
+    for (int v = 0; v < numVoices; ++v) {
         auto* voice = new juce::DynamicObject();
         voice->setProperty ("op", "voice");
-        voice->setProperty ("voice", 0);
+        voice->setProperty ("voice", v);
         voice->setProperty ("active", true);
         client.sendControl (juce::var (voice));
 
-        auto state = KomitesController::PlayerState::fromPreset (*preset);
+        auto state = KomitesController::PlayerState::fromPreset (v == 0 ? *preset : *preset2);
         state.styleTokens.clear();
-        client.sendControl (KomitesController::buildSetMessage (state, 0));
+        client.sendControl (KomitesController::buildSetMessage (state, v));
     }
 
     auto hub = std::make_shared<KomitesListenHub>();
     hub->setSampleRate (sampleRate);
     const auto source = hub->addSource ("backing", false);
 
-    KomitesPlayerCore core (*hub);
     constexpr int kBlock = 512;
-    core.prepare (sampleRate, kBlock);
-    core.setClient (&client, 0);
-    core.setLive (true);
-    core.setAutoLevel (true);
-
     KomitesPlayerCore::Selection selection;
     selection.count = 1;
     selection.ids[0] = source;
     selection.gains[0] = 1.0f;
-    core.setSources (selection);
+
+    std::vector<std::unique_ptr<KomitesPlayerCore>> cores;
+
+    for (int v = 0; v < numVoices; ++v) {
+        auto core = std::make_unique<KomitesPlayerCore> (*hub);
+        core->prepare (sampleRate, kBlock);
+        core->setClient (&client, v);
+        core->setLive (true);
+        core->setAutoLevel (true);
+        core->setSources (selection);
+        cores.push_back (std::move (core));
+    }
+
+    auto& core = *cores.front();
 
     const auto totalSamples = (std::int64_t) std::llround (seconds * sampleRate);
     juce::AudioBuffer<float> playerOutput (2, (int) totalSamples);
+    juce::AudioBuffer<float> player2Output (numVoices > 1 ? 2 : 0, numVoices > 1 ? (int) totalSamples : 0);
+    player2Output.clear();
     juce::AudioBuffer<float> mixOutput (2, (int) totalSamples);
     playerOutput.clear();
     mixOutput.clear();
@@ -232,6 +253,8 @@ int runLiveGpuCheck (const juce::StringArray& args)
     std::vector<float> sourceR ((std::size_t) kBlock, 0.0f);
     std::vector<float> playerL ((std::size_t) kBlock, 0.0f);
     std::vector<float> playerR ((std::size_t) kBlock, 0.0f);
+    std::vector<float> player2L ((std::size_t) kBlock, 0.0f);
+    std::vector<float> player2R ((std::size_t) kBlock, 0.0f);
     std::vector<float> frameTimes;
 
     const auto startedAt = juce::Time::getMillisecondCounterHiRes();
@@ -253,6 +276,8 @@ int runLiveGpuCheck (const juce::StringArray& args)
             sourceR[(std::size_t) i] = backing.getSample (1, index);
             playerL[(std::size_t) i] = 0.0f;
             playerR[(std::size_t) i] = 0.0f;
+            player2L[(std::size_t) i] = 0.0f;
+            player2R[(std::size_t) i] = 0.0f;
         }
 
         const auto stamp = hub->stamp (position, numSamples, true);
@@ -263,13 +288,26 @@ int runLiveGpuCheck (const juce::StringArray& args)
         core.process (playerChannels, 2,
                       KomitesPlayerCore::Block { position, numSamples, true, false });
 
+        if (numVoices > 1) {
+            float* player2Channels[2] = { player2L.data(), player2R.data() };
+            cores[1]->process (player2Channels, 2,
+                               KomitesPlayerCore::Block { position, numSamples, true, false });
+        }
+
         for (int i = 0; i < numSamples; ++i) {
             playerOutput.setSample (0, (int) position + i, playerL[(std::size_t) i]);
             playerOutput.setSample (1, (int) position + i, playerR[(std::size_t) i]);
+            if (numVoices > 1) {
+                player2Output.setSample (0, (int) position + i, player2L[(std::size_t) i]);
+                player2Output.setSample (1, (int) position + i, player2R[(std::size_t) i]);
+            }
+
             mixOutput.setSample (0, (int) position + i,
-                                 sourceL[(std::size_t) i] + playerL[(std::size_t) i]);
+                                 sourceL[(std::size_t) i] + playerL[(std::size_t) i]
+                                     + player2L[(std::size_t) i]);
             mixOutput.setSample (1, (int) position + i,
-                                 sourceR[(std::size_t) i] + playerR[(std::size_t) i]);
+                                 sourceR[(std::size_t) i] + playerR[(std::size_t) i]
+                                     + player2R[(std::size_t) i]);
         }
 
         frameTimes.push_back (client.getStatus().frameMs);
@@ -279,6 +317,12 @@ int runLiveGpuCheck (const juce::StringArray& args)
 
     const auto status = client.getStatus();
     const auto& counters = core.getCounters();
+    std::uint64_t late2 = 0;
+
+    if (numVoices > 1) {
+        late2 = cores[1]->getCounters().lateFrames.load();
+        writeFloatWav (outFolder.getChildFile ("player2.wav"), player2Output, sampleRate);
+    }
 
     const auto playerFile = outFolder.getChildFile ("player.wav");
     const auto mixFile = outFolder.getChildFile ("mix.wav");
@@ -289,6 +333,9 @@ int runLiveGpuCheck (const juce::StringArray& args)
     result->setProperty ("startSeconds", startSeconds);
     result->setProperty ("frameMsP50", percentile (frameTimes, 0.50));
     result->setProperty ("frameMsP95", percentile (frameTimes, 0.95));
+    result->setProperty ("frameMsP99", percentile (frameTimes, 0.99));
+    result->setProperty ("voices", numVoices);
+    result->setProperty ("lateFrames2", (double) late2);
     result->setProperty ("frameMsMax", frameTimes.empty()
                                             ? 0.0
                                             : (double) *std::max_element (frameTimes.begin(),
@@ -309,12 +356,15 @@ int runLiveGpuCheck (const juce::StringArray& args)
     std::cout << "frame ms p50 " << percentile (frameTimes, 0.50)
               << ", p95 " << frameP95
               << ", engine p95 " << status.p95FrameMs
-              << ", late " << counters.lateFrames.load()
+              << ", p99 " << percentile (frameTimes, 0.99)
+              << ", late " << counters.lateFrames.load() << " + " << late2
               << ", vram " << status.vramBytes / (1024.0 * 1024.0) << " MB" << std::endl;
 
     client.stop();
 
-    return counters.lateFrames.load() == 0 ? (frameP95 < 35.0 ? 0 : 1) : 1;
+    // One voice must stay under 35 ms at p95; a pair ships only under 38 ms at p99 (L6).
+    const bool fits = numVoices > 1 ? percentile (frameTimes, 0.99) < 38.0 : frameP95 < 35.0;
+    return counters.lateFrames.load() == 0 && late2 == 0 && fits ? 0 : 1;
 }
 
 } // namespace kantus::tests

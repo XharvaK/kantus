@@ -309,14 +309,16 @@ struct KomitesSettingsPanel::Impl
         styleButton(voiceTwo);
         styleButton(rowsOne);
         styleButton(rowsTwo);
-        voiceTwo.setEnabled(false);
-        voiceTwo.setTooltip("Two live players come with L6");
-        rowsTwo.setTooltip("Two rows make Tighter style switch live; they take more GPU memory");
+        voiceTwo.setTooltip("Two players live at once, run together in one step on the GPU. "
+                            "Restarts the engine.");
+        rowsTwo.setTooltip("Two rows make Tighter style switch live; they take more GPU memory. "
+                           "With two players live at once, Tighter style waits until one stops.");
 
         for (auto* button : { &voiceOne, &voiceTwo, &rowsOne, &rowsTwo })
             button->setClickingTogglesState(false);
 
         voiceOne.onClick = [this] { applyVoices(1); };
+        voiceTwo.onClick = [this] { applyVoices(2); };
         rowsOne.onClick = [this] { applyRows(1); };
         rowsTwo.onClick = [this] { applyRows(2); };
         startToggle.setColour(juce::ToggleButton::textColourId,
@@ -552,6 +554,18 @@ bool KomitesSettingsPanel::isRowOkForTesting(const juce::String& fieldId) const
 void KomitesSettingsPanel::choosePathForTesting(const juce::String& fieldId, const juce::File& file)
 {
     impl->applyPath(fieldId, file);
+}
+
+bool KomitesSettingsPanel::clickVoicesForTesting(int voices)
+{
+    auto& button = voices > 1 ? impl->voiceTwo : impl->voiceOne;
+
+    if (! button.isEnabled())
+        return false;
+
+    button.triggerClick();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+    return true;
 }
 
 void KomitesSettingsPanel::setStartWithKantusForTesting(bool on)

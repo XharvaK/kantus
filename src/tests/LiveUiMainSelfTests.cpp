@@ -244,6 +244,15 @@ void runLiveUiMainSelfTests(AudioSession& session,
         const bool startupOk = ! service.getSettings().startAtLaunch
                                && ! KomitesEngineService::Settings::load(settingsFile).startAtLaunch;
 
+        // L6: Voices 2 is available and writes through; Voices 1 puts it back.
+        const bool twoClicked = panel.clickVoicesForTesting(2);
+        const bool twoOk = twoClicked && service.getSettings().voices == 2
+                           && KomitesEngineService::Settings::load(settingsFile).voices == 2;
+        panel.clickVoicesForTesting(1);
+        const bool oneOk = service.getSettings().voices == 1;
+        check("live-ui main: Voices 2 is enabled and writes through, Voices 1 restores it",
+              twoOk && oneOk);
+
         root.deleteRecursively();
 
         check("live-ui main: the settings page labels, paths and Start with Kantus write through",
