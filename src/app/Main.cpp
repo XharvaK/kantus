@@ -838,6 +838,10 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         currentSuite.clear();
     };
 
+    // Each suite starts with an empty undo history, as it does when run alone: a full run
+    // otherwise fills the Edit's capped history and checks of "one more undo step" see none.
+    kantus::AudioSession* suiteSession = nullptr;
+
     auto shouldRun = [&](const juce::String& suiteName) {
         if (! onlySuites.isEmpty()) {
             if (! focusedPending.contains(suiteName))
@@ -847,6 +851,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
             focusedMatched = true;
         }
 
+        if (suiteSession != nullptr)
+            suiteSession->getEdit().getUndoManager().clearUndoHistory();
+
         closeSuite();
         currentSuite = suiteName;
         currentSuiteStart = juce::Time::getMillisecondCounterHiRes();
@@ -854,6 +861,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     };
 
     kantus::AudioSession session(false);
+    suiteSession = &session;
 
     // Suites that speak MCP leave a CommandService bound to this session in the MCP
     // state map; drop it before the session dies, or the map's exit-time destructor

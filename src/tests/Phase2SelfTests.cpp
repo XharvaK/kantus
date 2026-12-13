@@ -1242,7 +1242,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         const juce::StringArray required {
             "kantus.state", "kantus.transport", "kantus.track", "kantus.clip",
             "kantus.region", "kantus.midi", "kantus.mixer", "kantus.plugin",
-            "kantus.marker", "kantus.player", "kantus.tempo", "kantus.render",
+            "kantus.marker", "kantus.live", "kantus.tempo", "kantus.render",
             "kantus.analysis", "kantus.project", "kantus.batch", "kantus.automation", "kantus.ui",
             "kantus.compose", "kantus.smart"
         };

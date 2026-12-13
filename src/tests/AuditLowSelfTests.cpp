@@ -168,6 +168,10 @@ void testQuickSamplerBundling(AudioSession& session, const juce::File& tempDir, 
             reloaded = findSampler(*track);
     }
 
+    // A persisted sample decodes off the message thread (D-12): let it land before reading.
+    if (reloaded != nullptr)
+        reloaded->waitForPendingLoadForTest();
+
     check("Audit L1 bundled Quick Sampler sample loads from the relative path",
           reloaded != nullptr && reloaded->hasSample() && ! reloaded->isSampleMissing());
 }

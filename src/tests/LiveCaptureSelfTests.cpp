@@ -345,10 +345,24 @@ struct Rig
     }
 };
 
+/** Starts from an empty project, as a run of this suite alone does. Earlier suites in a full
+    run can leave more audio tracks than the listen hub has sources (64); the hub reuses a
+    freed slot only after kReuseAfterMs, so that wait is taken once here. */
+void startFromEmptyProject (AudioSession& session)
+{
+    session.getProjectController().resetToEmptyProject (session.getPluginHostManager());
+
+    if (auto* service = session.getKomitesService())
+        service->tickForTesting();
+
+    juce::Thread::sleep ((int) KomitesListenHub::kReuseAfterMs + 100);
+}
+
 } // namespace
 
 void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
 {
+    startFromEmptyProject (session);
     using namespace kantus::komites;
 
     const auto* preset = KomitesPresets::find ("bass_slap");

@@ -930,6 +930,19 @@ void testCommands (AudioSession& session, KomitesController& controller,
     service.setJam (false);
 }
 
+/** Starts from an empty project, as a run of this suite alone does. Earlier suites in a full
+    run can leave more audio tracks than the listen hub has sources (64); the hub reuses a
+    freed slot only after kReuseAfterMs, so that wait is taken once here. */
+void startFromEmptyProject (AudioSession& session)
+{
+    session.getProjectController().resetToEmptyProject (session.getPluginHostManager());
+
+    if (auto* service = session.getKomitesService())
+        service->tickForTesting();
+
+    juce::Thread::sleep ((int) KomitesListenHub::kReuseAfterMs + 100);
+}
+
 } // namespace
 
 /** The Jam tab's overview: 90 s injected at 48 kHz in 120 one-second bins leaves 30 empty bins,
@@ -987,6 +1000,7 @@ void testOverview (AudioSession& session, KomitesController& controller, const C
 
 void runLiveJamSelfTests (AudioSession& session, const CheckFn& check)
 {
+    startFromEmptyProject (session);
     using namespace kantus::komites;
 
     testJamClock (check);

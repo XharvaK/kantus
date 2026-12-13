@@ -2,6 +2,8 @@
 
 #include "engine/AudioSession.h"
 #include "engine/MarkerController.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
 
 #include <cmath>
 
@@ -9,6 +11,9 @@ namespace kantus::tests {
 
 void runUxArrangeSelfTests(AudioSession& session, const CheckFn& check)
 {
+    // Bars are counted in 4/4 here: start from an empty project, as a run of this suite alone
+    // does, since an earlier suite may leave a meter change in the shared session.
+    session.getProjectController().resetToEmptyProject(session.getPluginHostManager());
     auto& edit = session.getEdit();
 
     // Arrangement sections: two appends, a boundary move, a refusal at the first bar, a rename
