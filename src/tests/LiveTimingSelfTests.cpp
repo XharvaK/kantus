@@ -1305,6 +1305,126 @@ void testMarkerAnswer (const CheckFn& check)
 
 } // namespace
 
+/** L6: two players on two voices of one engine. Player A hears the stems and player B hears
+    player A, so B's answer to A's answer must land exactly six frames after A's: placement is
+    exact for both and a player listening to another does not drift. */
+void testTwoVoices (const CheckFn& check)
+{
+    constexpr double rate = 48000.0;
+    constexpr int blockSize = 512;
+    constexpr std::int64_t impulse = 48000 + 77;
+    constexpr std::int64_t expectedA = impulse + 6 * 1920;
+    constexpr std::int64_t expectedB = expectedA + 6 * 1920;
+    constexpr std::int64_t total = 192000;
+
+    KomitesEngineClient client { 2 };
+    FakeKomitesEngine fake;
+    juce::String error;
+
+    const bool opened = client.openChannelsOnly (error);
+    const bool started = opened
+                         && fake.start (client.getMappingName(), client.getEventName(),
+                                        client.getPipeName(), FakeKomitesEngine::Options {}, error);
+    const bool ready = started
+                       && waitFor ([&client]() { return client.getStatus().state == kStateReady; },
+                                   3000);
+    check ("live-timing: two voices: the two-voice fake engine is ready", ready);
+
+    if (! ready)
+        return;
+
+    KomitesListenHub hub;
+    hub.setSampleRate (rate);
+    const auto stems = hub.addSource ("stems", false);
+    const auto playerA = hub.addSource ("playerA", false);
+
+    KomitesPlayerCore a (hub);
+    KomitesPlayerCore b (hub);
+    KomitesPlayerCore* cores[2] = { &a, &b };
+
+    for (int v = 0; v < 2; ++v)
+    {
+        cores[v]->prepare (rate, blockSize);
+        cores[v]->setClient (&client, v);
+        cores[v]->setLive (true);
+        cores[v]->setAutoLevel (false);
+    }
+
+    KomitesPlayerCore::Selection hearsStems;
+    hearsStems.count = 1;
+    hearsStems.ids[0] = stems;
+    hearsStems.gains[0] = 1.0f;
+    a.setSources (hearsStems);
+
+    KomitesPlayerCore::Selection hearsA = hearsStems;
+    hearsA.ids[0] = playerA;
+    b.setSources (hearsA);
+
+    std::vector<float> stemsL ((std::size_t) blockSize), stemsR ((std::size_t) blockSize);
+    std::vector<float> aL ((std::size_t) blockSize), aR ((std::size_t) blockSize);
+    std::vector<float> bL ((std::size_t) blockSize), bR ((std::size_t) blockSize);
+    std::vector<float> outA ((std::size_t) total, 0.0f), outB ((std::size_t) total, 0.0f);
+    const auto stemSignal = impulseAt (impulse);
+    bool engineKeptUp = true;
+
+    for (std::int64_t timeline = 0; timeline < total; timeline += blockSize)
+    {
+        const auto n = (int) std::min<std::int64_t> (blockSize, total - timeline);
+        std::fill (stemsL.begin(), stemsL.end(), 0.0f);
+        std::fill (stemsR.begin(), stemsR.end(), 0.0f);
+        std::fill (aL.begin(), aL.end(), 0.0f);
+        std::fill (aR.begin(), aR.end(), 0.0f);
+        std::fill (bL.begin(), bL.end(), 0.0f);
+        std::fill (bR.begin(), bR.end(), 0.0f);
+        stemSignal (timeline, stemsL.data(), stemsR.data(), n);
+
+        // The stems' tap, player A, A's own tap (so B can hear it), then player B: the order a
+        // Tracktion graph gives a player that listens to another.
+        const auto stamp = hub.stamp (timeline, n, true);
+        float* stemChannels[2] = { stemsL.data(), stemsR.data() };
+        hub.write (stems, stamp.stream, stemChannels, 2, n);
+
+        float* aChannels[2] = { aL.data(), aR.data() };
+        a.process (aChannels, 2, KomitesPlayerCore::Block { timeline, n, true, false });
+        hub.write (playerA, stamp.stream, aChannels, 2, n);
+
+        float* bChannels[2] = { bL.data(), bR.data() };
+        b.process (bChannels, 2, KomitesPlayerCore::Block { timeline, n, true, false });
+
+        for (int i = 0; i < n; ++i)
+        {
+            outA[(std::size_t) (stamp.stream + i)] = aL[(std::size_t) i];
+            outB[(std::size_t) (stamp.stream + i)] = bL[(std::size_t) i];
+        }
+
+        const auto pushedA = a.getCounters().framesIn.load (std::memory_order_acquire);
+        const auto pushedB = b.getCounters().framesIn.load (std::memory_order_acquire);
+        engineKeptUp = waitFor ([&]()
+                                {
+                                    return (std::uint64_t) fake.framesProcessed (0) >= pushedA
+                                           && (std::uint64_t) fake.framesProcessed (1) >= pushedB;
+                                }, 5000)
+                       && engineKeptUp;
+    }
+
+    auto onlyAt = [] (const std::vector<float>& out, std::int64_t at)
+    {
+        for (std::int64_t i = 0; i < (std::int64_t) out.size(); ++i)
+            if ((std::abs (out[(std::size_t) i]) > 1.0e-9f) != (i == at))
+                return false;
+
+        return out[(std::size_t) at] == 1.0f;
+    };
+
+    check ("live-timing: two voices: the fake answered both voices for every frame", engineKeptUp);
+    check ("live-timing: two voices: player A's impulse lands at T + 6 * 1920",
+           onlyAt (outA, expectedA));
+    check ("live-timing: two voices: player B, hearing A, lands at T + 12 * 1920 (no drift)",
+           onlyAt (outB, expectedB));
+    check ("live-timing: two voices: no late frames on either player",
+           a.getCounters().lateFrames.load() == 0 && b.getCounters().lateFrames.load() == 0);
+}
+
 void runLiveTimingSelfTests (const CheckFn& check)
 {
     using namespace kantus::komites;
@@ -1329,6 +1449,7 @@ void runLiveTimingSelfTests (const CheckFn& check)
     testAutoLeveller (check);
     testCaptureRing (check);
     testMarkerAnswer (check);
+    testTwoVoices (check);
 }
 
 } // namespace kantus::tests

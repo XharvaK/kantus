@@ -235,6 +235,8 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
         settings.rows = 2;
         settings.startAtLaunch = true;
 
+        check ("live-service settings: two voices by default (L6)",
+               KomitesEngineService::Settings {}.voices == 2);
         check ("live-service settings: the section saves", settings.save (file));
         const auto loaded = KomitesEngineService::Settings::load (file);
 
@@ -360,6 +362,12 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
     // 6. Voice slots, one voice.
     {
         const auto file = juce::File::createTempFile (".xml");
+        {
+            // One voice, so the second player waits (two voices are the default since L6).
+            KomitesEngineService::Settings oneVoice;
+            oneVoice.voices = 1;
+            oneVoice.save (file);
+        }
         auto edit = te::Edit::createSingleTrackEdit (session.getEngine());
         ProjectController project (session.getEngine(), *edit);
 
@@ -425,6 +433,12 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
     // 7. Controls.
     {
         const auto file = juce::File::createTempFile (".xml");
+        {
+            // One voice, so the second player waits (two voices are the default since L6).
+            KomitesEngineService::Settings oneVoice;
+            oneVoice.voices = 1;
+            oneVoice.save (file);
+        }
         auto edit = te::Edit::createSingleTrackEdit (session.getEngine());
         ProjectController project (session.getEngine(), *edit);
 

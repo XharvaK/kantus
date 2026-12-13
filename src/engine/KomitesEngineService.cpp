@@ -79,7 +79,7 @@ KomitesEngineService::Settings KomitesEngineService::Settings::load (const juce:
         s.musicCocaDir = juce::File (xml->getStringAttribute ("musicCocaDir"));
         s.cacheDir = juce::File (xml->getStringAttribute ("cacheDir"));
         s.logFile = juce::File (xml->getStringAttribute ("logFile"));
-        s.voices = juce::jlimit (1, (int) kMaxVoices, xml->getIntAttribute ("voices", 1));
+        s.voices = juce::jlimit (1, (int) kMaxVoices, xml->getIntAttribute ("voices", 2));
         s.rows = juce::jlimit (1, 2, xml->getIntAttribute ("rows", 1));
         s.startAtLaunch = xml->getBoolAttribute ("startAtLaunch", true);
     }

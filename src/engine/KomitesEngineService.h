@@ -88,7 +88,7 @@ public:
         juce::File musicCocaDir;
         juce::File cacheDir;
         juce::File logFile;       ///< optional: the engine writes its log here (--log)
-        int voices = 1;           ///< 1..kMaxVoices
+        int voices = 2;           ///< 1..kMaxVoices; two since L6 (a batched pair fits)
         int rows = 1;             ///< 1 or 2 conditioning rows at start (Tighter style's start value)
         bool startAtLaunch = true;
 
