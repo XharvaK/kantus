@@ -12,6 +12,18 @@
 
 namespace kantus {
 
+/** Message-thread counters for the Quick Sampler poll (compiled in always). */
+struct QuickSamplerViewCounters {
+    int paintCalls = 0;
+    int timerTicks = 0;
+    int timerRepaints = 0;
+    int waveformRebuilds = 0;
+
+    void reset() noexcept { *this = QuickSamplerViewCounters {}; }
+};
+
+QuickSamplerViewCounters& quickSamplerViewCounters();
+
 /**
     Quick Sampler editor: sample name, waveform overview with loop and slice
     markers, root note, tune, gain, release, loop mode, slice count and the
@@ -38,6 +50,8 @@ public:
     juce::StringArray getVisibleStringsForTests();
     /** Hit zone of a parameter slider in component coordinates, by control index. */
     juce::Rectangle<int> getParamSliderHitBoundsForTest(int index) const;
+    /** Test seam: runs one poll tick. */
+    void runTimerTickForTests() { timerCallback(); }
     /** Test seam: presses Detect Slices. */
     void pressDetectSlicesForTests()
     {
@@ -70,7 +84,10 @@ private:
 
     void timerCallback() override;
     void configureControls();
-    void syncFromPlugin();
+    /** Pulls the plugin state into the controls; true when anything painted changed. */
+    bool syncFromPlugin();
+    std::uint64_t computeSyncKey() const;
+    void setFastPoll(bool fast);
     void chooseSampleFile();
     void showStatus(const juce::String& text, bool isError);
     void showLoadResult(bool loaded, const juce::File& file);
@@ -125,6 +142,10 @@ private:
     int cachedPeakWidth = 0;
     bool updatingControls = false;
     bool dragHighlight = false;
+    std::uint64_t lastSyncKey = 0;
+    bool hasSyncKey = false;
+    int idleTimerTicks = 0;
+    bool fastPoll = true;
     juce::String statusText;
     bool statusIsError = false;
 

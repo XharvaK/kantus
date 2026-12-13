@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace kantus {
 
@@ -32,6 +33,12 @@ constexpr std::array<const char*, 3> kLoopModeTooltips {
 };
 
 } // namespace
+
+QuickSamplerViewCounters& quickSamplerViewCounters()
+{
+    static QuickSamplerViewCounters counters;
+    return counters;
+}
 
 //==============================================================================
 QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel& lookAndFeel)
@@ -79,7 +86,8 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
         button.onClick = [this, i] {
             if (auto* p = pluginRef.get())
                 p->setPlayMode(i);
-            syncFromPlugin();
+            if (syncFromPlugin())
+                repaint();
         };
         addAndMakeVisible(button);
     }
@@ -95,7 +103,8 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
         button.onClick = [this, i] {
             if (auto* p = pluginRef.get())
                 p->setLoopMode(i);
-            syncFromPlugin();
+            if (syncFromPlugin())
+                repaint();
         };
         addAndMakeVisible(button);
     }
@@ -169,12 +178,62 @@ void QuickSamplerView::configureControls()
     }
 }
 
-void QuickSamplerView::syncFromPlugin()
+std::uint64_t QuickSamplerView::computeSyncKey() const
 {
     auto* p = pluginRef.get();
     if (p == nullptr)
+        return 0;
+
+    std::uint64_t key = 1469598103934665603ull;
+    const auto mix = [&key](std::uint64_t value) {
+        key = (key ^ value) * 1099511628211ull;
+    };
+    const auto mixFloat = [&mix](float value) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &value, sizeof(bits));
+        mix(bits);
+    };
+
+    mix(static_cast<std::uint64_t>(p->getPlayMode()));
+    mix(static_cast<std::uint64_t>(p->getLoopMode()));
+    mix(static_cast<std::uint64_t>(p->getSampleRevision()));
+    mix(p->hasSample() ? 1u : 0u);
+    mix(p->isSampleMissing() ? 1u : 0u);
+    mix(static_cast<std::uint64_t>(p->getLoopStartSample()));
+    mix(static_cast<std::uint64_t>(p->getLoopEndSample()));
+    mix(static_cast<std::uint64_t>(p->getActiveSliceCount()));
+    mix(static_cast<std::uint64_t>(p->getDetectedSliceCount()));
+    mixFloat(static_cast<float>(p->getLoadedSampleRate()));
+
+    if (const auto* buffer = p->getLoadedSampleBuffer())
+        mix(static_cast<std::uint64_t>(buffer->getNumSamples()));
+    else
+        mix(0u);
+
+    for (const auto& control : paramControls) {
+        if (auto* parameter = findParameter(control.paramId))
+            mixFloat(parameter->getCurrentValue());
+    }
+
+    return key;
+}
+
+void QuickSamplerView::setFastPoll(bool fast)
+{
+    if (fastPoll == fast)
         return;
 
+    fastPoll = fast;
+    startTimerHz(fast ? 12 : 3);
+}
+
+bool QuickSamplerView::syncFromPlugin()
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return false;
+
+    const auto key = computeSyncKey();
     updatingControls = true;
 
     const int playMode = p->getPlayMode();
@@ -208,7 +267,17 @@ void QuickSamplerView::syncFromPlugin()
     }
 
     updatingControls = false;
-    repaint();
+
+    const bool changed = !hasSyncKey || key != lastSyncKey;
+    lastSyncKey = key;
+    hasSyncKey = true;
+
+    if (changed) {
+        idleTimerTicks = 0;
+        setFastPoll(true);
+    }
+
+    return changed;
 }
 
 void QuickSamplerView::chooseSampleFile()
@@ -258,15 +327,31 @@ void QuickSamplerView::showLoadResult(bool loaded, const juce::File& file)
 //==============================================================================
 void QuickSamplerView::timerCallback()
 {
+    ++quickSamplerViewCounters().timerTicks;
+
     auto* p = pluginRef.get();
     if (p == nullptr)
         return;
 
+    bool changed = false;
     const auto plot = getWaveformPlotBounds();
-    if (p->getSampleRevision() != cachedRevision || plot.getWidth() != cachedPeakWidth)
+    if (p->getSampleRevision() != cachedRevision || plot.getWidth() != cachedPeakWidth) {
         rebuildWaveformCache();
+        changed = true;
+    }
 
-    syncFromPlugin();
+    if (syncFromPlugin())
+        changed = true;
+
+    if (! changed) {
+        // Idle: back off to a slow poll; the next change (or a control change) speeds it up.
+        if (fastPoll && ++idleTimerTicks >= 16)
+            setFastPoll(false);
+        return;
+    }
+
+    ++quickSamplerViewCounters().timerRepaints;
+    repaint();
 }
 
 void QuickSamplerView::resized()
@@ -375,6 +460,7 @@ juce::Rectangle<int> QuickSamplerView::getWaveformPlotBounds() const
 
 void QuickSamplerView::rebuildWaveformCache()
 {
+    ++quickSamplerViewCounters().waveformRebuilds;
     auto* p = pluginRef.get();
     const auto plot = getWaveformPlotBounds();
     const int width = juce::jmax(0, plot.getWidth());
@@ -434,6 +520,7 @@ float QuickSamplerView::sampleToX(int sample, int numFrames) const
 //==============================================================================
 void QuickSamplerView::paint(juce::Graphics& g)
 {
+    ++quickSamplerViewCounters().paintCalls;
     const auto& theme = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
 

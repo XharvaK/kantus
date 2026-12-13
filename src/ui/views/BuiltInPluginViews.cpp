@@ -495,6 +495,9 @@ constexpr float kInTuneThresholdCents = 5.0f;
 constexpr float kNearTuneThresholdCents = 20.0f;
 constexpr int kUiRefreshHz = 30;
 constexpr double kWheelGestureGapMs = 500.0;
+/** The EQ drag writes its preview band at most this often, mirroring the clip drag
+    throttle, plus once on mouse-up. */
+constexpr double kEqDragWriteIntervalMs = 66.0;
 
 /** Message-thread only: the animated modulation display freezes for screenshot capture. */
 bool& modulationAnimationFrozenForScreenshots()
@@ -671,6 +674,17 @@ private:
 };
 
 } // namespace
+
+void PluginViewCounters::reset() noexcept
+{
+    *this = PluginViewCounters {};
+}
+
+PluginViewCounters& pluginViewCounters()
+{
+    static PluginViewCounters counters;
+    return counters;
+}
 
 //==============================================================================
 // ChannelEqEditorView
@@ -985,11 +999,17 @@ void ChannelEqEditorView::resized()
     auto qCol = paramRow;
     qReadoutBounds = qCol.removeFromRight(px(norma::core::space::s48));
     qSlider.setBounds(qCol);
+
+    // The cached paths and readouts are keyed by the rect; a resize invalidates them.
+    hasCachedSpectrumPath = false;
+    hasCachedResponsePath = false;
+    hasCachedReadouts = false;
 }
 
 void ChannelEqEditorView::paint(juce::Graphics& g)
 {
     noteBuiltInEditorPaint();
+    ++pluginViewCounters().eqPaintCalls;
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
@@ -999,6 +1019,11 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     if (p == nullptr)
         return;
 
+    const auto clip = g.getClipBounds();
+    const auto clipTouches = [&clip](juce::Rectangle<int> area) {
+        return clip.isEmpty() || area.isEmpty() || clip.intersects(area);
+    };
+
     // Graph Surface
     const auto gf = graphBounds.toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
@@ -1007,7 +1032,7 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(gf.reduced(norma::core::border::width * 0.5f),
                            norma::core::radius::md, norma::core::border::width);
 
-    {
+    if (clipTouches(graphBounds)) {
         juce::Graphics::ScopedSaveState clipState(g);
         g.reduceClipRegion(graphBounds.reduced(px(norma::core::border::width)));
 
@@ -1051,94 +1076,135 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
                              dbLbl, juce::Justification::centredLeft, 1);
         }
 
-        // 64-bin FFT spectrum analyzer
+        // 64-bin FFT spectrum analyzer: cached by the bins and the graph rect.
         const float specBottomY = gf.getBottom() - norma::core::space::s16;
         const float specTopY = gf.getY() + norma::core::space::s8;
         const float specH = std::max(norma::core::border::width, specBottomY - specTopY);
 
-        juce::Path specFill;
-        juce::Path specStroke;
-        bool hasVisibleSpectrum = false;
+        const float graphRectValues[] {
+            static_cast<float>(graphBounds.getX()), static_cast<float>(graphBounds.getY()),
+            static_cast<float>(graphBounds.getWidth()), static_cast<float>(graphBounds.getHeight())
+        };
+        std::uint64_t spectrumKey = displayKey(smoothedSpectrumDb.data(), kNumSpectrumBins, 21u);
+        spectrumKey = displayKey(graphRectValues, 4, spectrumKey);
 
-        for (int bin = 0; bin < kNumSpectrumBins; ++bin) {
-            const float frac = static_cast<float>(bin) / static_cast<float>(kNumSpectrumBins - 1);
-            const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
-            const float x = freqToX(hz);
-            const float db = std::clamp(smoothedSpectrumDb[static_cast<std::size_t>(bin)], kMinSpectrumDb, kMaxSpectrumDb);
-            if (db > kMinSpectrumDb + 1.0f)
-                hasVisibleSpectrum = true;
-            const float norm = (db - kMinSpectrumDb) / (kMaxSpectrumDb - kMinSpectrumDb);
-            const float y = specBottomY - norm * specH;
+        if (! hasCachedSpectrumPath || spectrumKey != spectrumPathKey) {
+            spectrumFillPath.clear();
+            spectrumStrokePath.clear();
+            bool hasVisibleSpectrum = false;
 
-            if (bin == 0) {
-                specFill.startNewSubPath(x, specBottomY);
-                specFill.lineTo(x, y);
-                specStroke.startNewSubPath(x, y);
-            } else {
-                specFill.lineTo(x, y);
-                specStroke.lineTo(x, y);
+            for (int bin = 0; bin < kNumSpectrumBins; ++bin) {
+                const float frac = static_cast<float>(bin) / static_cast<float>(kNumSpectrumBins - 1);
+                const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
+                const float x = freqToX(hz);
+                const float db = std::clamp(smoothedSpectrumDb[static_cast<std::size_t>(bin)], kMinSpectrumDb, kMaxSpectrumDb);
+                if (db > kMinSpectrumDb + 1.0f)
+                    hasVisibleSpectrum = true;
+                const float norm = (db - kMinSpectrumDb) / (kMaxSpectrumDb - kMinSpectrumDb);
+                const float y = specBottomY - norm * specH;
+
+                if (bin == 0) {
+                    spectrumFillPath.startNewSubPath(x, specBottomY);
+                    spectrumFillPath.lineTo(x, y);
+                    spectrumStrokePath.startNewSubPath(x, y);
+                } else {
+                    spectrumFillPath.lineTo(x, y);
+                    spectrumStrokePath.lineTo(x, y);
+                }
             }
+
+            if (hasVisibleSpectrum) {
+                spectrumFillPath.lineTo(freqToX(kMaxFreqHz), specBottomY);
+                spectrumFillPath.closeSubPath();
+            }
+
+            spectrumHasVisible = hasVisibleSpectrum;
+            spectrumPathKey = spectrumKey;
+            hasCachedSpectrumPath = true;
+            ++pluginViewCounters().eqSpectrumPathBuilds;
         }
 
-        if (hasVisibleSpectrum) {
-            specFill.lineTo(freqToX(kMaxFreqHz), specBottomY);
-            specFill.closeSubPath();
+        if (spectrumHasVisible) {
             g.setColour(NormaLookAndFeel::colour(t.accent_text).withAlpha(0.14f));
-            g.fillPath(specFill);
+            g.fillPath(spectrumFillPath);
             g.setColour(NormaLookAndFeel::colour(t.accent_text).withAlpha(0.35f));
-            g.strokePath(specStroke, juce::PathStrokeType(norma::core::border::width));
+            g.strokePath(spectrumStrokePath, juce::PathStrokeType(norma::core::border::width));
         }
 
         const bool eqActive = p->isEnabled();
         const float zeroY = dbToY(0.0f);
         const int numSamples = std::max(48, graphBounds.getWidth() / 3);
+        const auto bands = p->getBands();
 
-        // Selected band individual curve highlight
-        if (eqActive && p->getBand(selectedBand).enabled) {
-            juce::Path bandPath;
+        // Band and combined response curves: cached by all band values and the graph rect,
+        // so a spectrum-only tick or an unchanged repaint does not re-evaluate them.
+        const float selectedBandValue[] { static_cast<float>(selectedBand) };
+        std::uint64_t responseKey = displayKey(graphRectValues, 4, 23u);
+        for (const auto& band : bands) {
+            const float bandValues[] {
+                band.enabled ? 1.0f : 0.0f, static_cast<float>(band.type),
+                band.freqHz, band.gainDb, band.q
+            };
+            responseKey = displayKey(bandValues, 5, responseKey);
+        }
+        responseKey = displayKey(selectedBandValue, 1, responseKey);
+
+        if (! hasCachedResponsePath || responseKey != responsePathKey) {
+            bandCurvePath.clear();
+            responseCurvePath.clear();
+            responseFillPath.clear();
+
+            if (eqActive && bands[static_cast<std::size_t>(selectedBand)].enabled) {
+                for (int s = 0; s <= numSamples; ++s) {
+                    const float frac = static_cast<float>(s) / static_cast<float>(numSamples);
+                    const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
+                    const float x = freqToX(hz);
+                    const float y = dbToY(p->evaluateBandMagnitudeDb(selectedBand, hz));
+                    if (s == 0)
+                        bandCurvePath.startNewSubPath(x, y);
+                    else
+                        bandCurvePath.lineTo(x, y);
+                }
+                ++pluginViewCounters().eqBandPathBuilds;
+            }
+
             for (int s = 0; s <= numSamples; ++s) {
                 const float frac = static_cast<float>(s) / static_cast<float>(numSamples);
                 const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
                 const float x = freqToX(hz);
-                const float y = dbToY(p->evaluateBandMagnitudeDb(selectedBand, hz));
-                if (s == 0)
-                    bandPath.startNewSubPath(x, y);
-                else
-                    bandPath.lineTo(x, y);
+                const float magDb = eqActive ? p->evaluateMagnitudeDb(hz) : 0.0f;
+                const float y = dbToY(magDb);
+
+                if (s == 0) {
+                    responseCurvePath.startNewSubPath(x, y);
+                    responseFillPath.startNewSubPath(x, zeroY);
+                    responseFillPath.lineTo(x, y);
+                } else {
+                    responseCurvePath.lineTo(x, y);
+                    responseFillPath.lineTo(x, y);
+                }
             }
+            responseFillPath.lineTo(freqToX(kMaxFreqHz), zeroY);
+            responseFillPath.closeSubPath();
+            ++pluginViewCounters().eqResponsePathBuilds;
+            pluginViewCounters().eqResponseEvaluations += numSamples + 1;
+
+            responsePathKey = responseKey;
+            hasCachedResponsePath = true;
+        }
+
+        if (eqActive && bands[static_cast<std::size_t>(selectedBand)].enabled) {
             g.setColour(NormaLookAndFeel::colour(t.line_ring).withAlpha(0.45f));
-            g.strokePath(bandPath, juce::PathStrokeType(norma::core::border::width));
+            g.strokePath(bandCurvePath, juce::PathStrokeType(norma::core::border::width));
         }
-
-        // Combined EQ response curve
-        juce::Path curvePath;
-        juce::Path curveFill;
-        for (int s = 0; s <= numSamples; ++s) {
-            const float frac = static_cast<float>(s) / static_cast<float>(numSamples);
-            const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
-            const float x = freqToX(hz);
-            const float magDb = eqActive ? p->evaluateMagnitudeDb(hz) : 0.0f;
-            const float y = dbToY(magDb);
-
-            if (s == 0) {
-                curvePath.startNewSubPath(x, y);
-                curveFill.startNewSubPath(x, zeroY);
-                curveFill.lineTo(x, y);
-            } else {
-                curvePath.lineTo(x, y);
-                curveFill.lineTo(x, y);
-            }
-        }
-        curveFill.lineTo(freqToX(kMaxFreqHz), zeroY);
-        curveFill.closeSubPath();
 
         const auto curveCol = NormaLookAndFeel::colour(eqActive ? t.accent_text : t.text_disabled);
         g.setColour(NormaLookAndFeel::colour(eqActive ? t.accent_fill : t.text_disabled).withAlpha(0.20f));
-        g.fillPath(curveFill);
+        g.fillPath(responseFillPath);
         g.setColour(curveCol);
-        g.strokePath(curvePath, juce::PathStrokeType(norma::core::focus::width,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
+        g.strokePath(responseCurvePath, juce::PathStrokeType(norma::core::focus::width,
+                                                             juce::PathStrokeType::curved,
+                                                             juce::PathStrokeType::rounded));
 
         // Draggable 8-band nodes
         const float nodeDia = norma::core::size::iconLg;
@@ -1146,7 +1212,14 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
         g.setFont(laf.makeFont(norma::core::text::meta, true));
 
         for (int i = 0; i < kNumBands; ++i) {
-            const auto band = p->getBand(i);
+            auto band = p->getBand(i);
+            if (dragPreviewBand == i) {
+                band.enabled = dragPreviewEnabled;
+                band.type = dragPreviewType;
+                band.freqHz = dragPreviewFreqHz;
+                band.gainDb = dragPreviewGainDb;
+                band.q = dragPreviewQ;
+            }
             const bool isSel = (i == selectedBand);
             const bool isCut = (band.type == 1 || band.type == 2);
             const float nx = freqToX(band.freqHz);
@@ -1180,7 +1253,10 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
         }
     }
 
-    // Bottom Inspector Card
+    // Bottom Inspector Card: a graph-only tick skips it entirely.
+    if (! clipTouches(inspectorCardBounds))
+        return;
+
     const auto cardF = inspectorCardBounds.toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_base));
     g.fillRoundedRectangle(cardF, norma::core::radius::md);
@@ -1188,20 +1264,121 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(cardF.reduced(norma::core::border::width * 0.5f),
                            norma::core::radius::md, norma::core::border::width);
 
-    // Tabular readouts for selected band
-    const auto band = p->getBand(selectedBand);
+    // Tabular readouts for selected band, cached by the shown values and the rect.
+    const auto readoutArea = freqReadoutBounds.getUnion(gainReadoutBounds).getUnion(qReadoutBounds);
+    if (! clipTouches(readoutArea))
+        return;
+
+    auto band = p->getBand(selectedBand);
+    if (dragPreviewBand == selectedBand) {
+        band.enabled = dragPreviewEnabled;
+        band.type = dragPreviewType;
+        band.freqHz = dragPreviewFreqHz;
+        band.gainDb = dragPreviewGainDb;
+        band.q = dragPreviewQ;
+    }
+
+    const float readoutValues[] {
+        band.enabled ? 1.0f : 0.0f, static_cast<float>(band.type), band.freqHz, band.gainDb, band.q
+    };
+    const auto readoutKeyNow = displayKey(readoutValues, 5, 24u);
+
+    if (! hasCachedReadouts || readoutKeyNow != readoutKey) {
+        freqReadoutText = "F " + formatFrequencyHz(band.freqHz);
+        gainReadoutText = (band.type == 1 || band.type == 2)
+                              ? juce::String("G -")
+                              : "G " + formatSignedDb(band.gainDb);
+        qReadoutText = "Q " + juce::String(band.q, 2);
+        readoutKey = readoutKeyNow;
+        hasCachedReadouts = true;
+        pluginViewCounters().eqReadoutStringBuilds += 3;
+    }
+
     const bool isCut = (band.type == 1 || band.type == 2);
     g.setFont(laf.makeFont(norma::core::text::meta, true));
 
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.drawFittedText("F " + formatFrequencyHz(band.freqHz), freqReadoutBounds, juce::Justification::centredRight, 1);
+    g.drawFittedText(freqReadoutText, freqReadoutBounds, juce::Justification::centredRight, 1);
 
     g.setColour(NormaLookAndFeel::colour(isCut ? t.text_tertiary : t.text_primary));
-    g.drawFittedText(isCut ? juce::String("G -") : "G " + formatSignedDb(band.gainDb),
-                     gainReadoutBounds, juce::Justification::centredRight, 1);
+    g.drawFittedText(gainReadoutText, gainReadoutBounds, juce::Justification::centredRight, 1);
 
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.drawFittedText("Q " + juce::String(band.q, 2), qReadoutBounds, juce::Justification::centredRight, 1);
+    g.drawFittedText(qReadoutText, qReadoutBounds, juce::Justification::centredRight, 1);
+}
+
+juce::Point<float> ChannelEqEditorView::getBandNodePointForTests(int bandIndex) const
+{
+    auto* p = eqPlugin.get();
+    if (p == nullptr || bandIndex < 0 || bandIndex >= kNumBands)
+        return {};
+
+    const auto band = p->getBand(bandIndex);
+    const bool isCut = (band.type == 1 || band.type == 2);
+    return { freqToX(band.freqHz), dbToY(isCut ? 0.0f : band.gainDb) };
+}
+
+float ChannelEqEditorView::getDisplayBandFreqForTests(int bandIndex) const
+{
+    if (dragPreviewBand == bandIndex)
+        return dragPreviewFreqHz;
+
+    if (auto* p = eqPlugin.get(); p != nullptr && bandIndex >= 0 && bandIndex < kNumBands)
+        return p->getBand(bandIndex).freqHz;
+
+    return 0.0f;
+}
+
+float ChannelEqEditorView::getDisplayBandGainForTests(int bandIndex) const
+{
+    if (dragPreviewBand == bandIndex)
+        return dragPreviewGainDb;
+
+    if (auto* p = eqPlugin.get(); p != nullptr && bandIndex >= 0 && bandIndex < kNumBands)
+        return p->getBand(bandIndex).gainDb;
+
+    return 0.0f;
+}
+
+void ChannelEqEditorView::beginDragPreview(int bandIndex)
+{
+    auto* p = eqPlugin.get();
+    if (p == nullptr || bandIndex < 0 || bandIndex >= kNumBands)
+        return;
+
+    const auto band = p->getBand(bandIndex);
+    dragPreviewBand = bandIndex;
+    dragPreviewEnabled = band.enabled;
+    dragPreviewType = band.type;
+    dragPreviewFreqHz = band.freqHz;
+    dragPreviewGainDb = band.gainDb;
+    dragPreviewQ = band.q;
+    lastDragWriteMs = 0.0;
+}
+
+bool ChannelEqEditorView::commitDragPreview()
+{
+    auto* p = eqPlugin.get();
+    if (p == nullptr || dragPreviewBand < 0)
+        return false;
+
+    auto band = p->getBand(dragPreviewBand);
+    const bool same = band.enabled == dragPreviewEnabled
+                      && band.type == dragPreviewType
+                      && band.freqHz == dragPreviewFreqHz
+                      && band.gainDb == dragPreviewGainDb
+                      && band.q == dragPreviewQ;
+    if (same)
+        return false;
+
+    band.enabled = dragPreviewEnabled;
+    band.type = dragPreviewType;
+    band.freqHz = dragPreviewFreqHz;
+    band.gainDb = dragPreviewGainDb;
+    band.q = dragPreviewQ;
+    p->setBand(dragPreviewBand, band);
+    ++pluginViewCounters().eqModelWrites;
+    return true;
 }
 
 void ChannelEqEditorView::mouseDown(const juce::MouseEvent& event)
@@ -1217,11 +1394,13 @@ void ChannelEqEditorView::mouseDown(const juce::MouseEvent& event)
     if (hit >= 0) {
         selectBand(hit);
         draggingBand = hit;
+        beginDragPreview(hit);
         beginGestureTransaction(p, "Adjust EQ Band");
         if (event.mods.isRightButtonDown()) {
             auto band = p->getBand(hit);
             band.enabled = !band.enabled;
             p->setBand(hit, band);
+            dragPreviewBand = -1;
             syncControlsFromSelectedBand();
             draggingBand = -1;
             repaint();
@@ -1231,6 +1410,7 @@ void ChannelEqEditorView::mouseDown(const juce::MouseEvent& event)
 
     // Clicking empty graph area moves currently selected band smoothly
     draggingBand = selectedBand;
+    beginDragPreview(selectedBand);
     beginGestureTransaction(p, "Adjust EQ Band");
     mouseDrag(event);
 }
@@ -1244,19 +1424,35 @@ void ChannelEqEditorView::mouseDrag(const juce::MouseEvent& event)
     if (p == nullptr)
         return;
 
-    auto band = p->getBand(draggingBand);
-    band.enabled = true;
-    band.freqHz = std::clamp(xToFreq(event.position.x), kMinFreqHz, kMaxFreqHz);
-    if (band.type != 1 && band.type != 2)
-        band.gainDb = std::clamp(yToDb(event.position.y), kMinGainDb, kMaxGainDb);
+    if (dragPreviewBand != draggingBand)
+        beginDragPreview(draggingBand);
 
-    p->setBand(draggingBand, band);
-    syncControlsFromSelectedBand();
-    repaint();
+    dragPreviewEnabled = true;
+    dragPreviewFreqHz = std::clamp(xToFreq(event.position.x), kMinFreqHz, kMaxFreqHz);
+    if (dragPreviewType != 1 && dragPreviewType != 2)
+        dragPreviewGainDb = std::clamp(yToDb(event.position.y), kMinGainDb, kMaxGainDb);
+
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    if (nowMs - lastDragWriteMs >= kEqDragWriteIntervalMs) {
+        commitDragPreview();
+        lastDragWriteMs = nowMs;
+        syncControlsFromSelectedBand();
+        const auto readoutArea = freqReadoutBounds.getUnion(gainReadoutBounds).getUnion(qReadoutBounds);
+        requestBuiltInEditorRepaint(*this, readoutArea);
+    }
+
+    requestBuiltInEditorRepaint(*this, graphBounds);
 }
 
 void ChannelEqEditorView::mouseUp(const juce::MouseEvent&)
 {
+    if (draggingBand >= 0) {
+        commitDragPreview();
+        dragPreviewBand = -1;
+        syncControlsFromSelectedBand();
+        repaint();
+    }
+
     draggingBand = -1;
 }
 
@@ -1366,6 +1562,17 @@ void ChannelEqEditorView::timerCallback()
     if (p == nullptr) {
         stopTimer();
         return;
+    }
+
+    // A drag that stops moving still reaches the plugin: once the write interval has passed,
+    // the held preview is written (commitDragPreview skips an unchanged band).
+    if (draggingBand >= 0 && dragPreviewBand == draggingBand) {
+        const double nowMs = juce::Time::getMillisecondCounterHiRes();
+        if (nowMs - lastDragWriteMs >= kEqDragWriteIntervalMs && commitDragPreview()) {
+            lastDragWriteMs = nowMs;
+            syncControlsFromSelectedBand();
+            requestBuiltInEditorRepaint(*this, freqReadoutBounds.getUnion(gainReadoutBounds).getUnion(qReadoutBounds));
+        }
     }
 
     std::array<float, kNumSpectrumBins> fresh {};
@@ -1508,6 +1715,7 @@ void ChannelDynamicsEditorView::configureRow(ParamRow& row,
         if (updatingControls)
             return;
         cb(row.slider.getValue());
+        refreshParamValueTexts();
         repaint();
     };
     addAndMakeVisible(row.slider);
@@ -1557,7 +1765,63 @@ void ChannelDynamicsEditorView::syncFromPlugin()
     limiterCeilingRow.slider.setEnabled(limOn);
 
     updatingControls = false;
+    refreshParamValueTexts();
     repaint();
+}
+
+void ChannelDynamicsEditorView::refreshParamValueTexts()
+{
+    const std::array<ParamRow*, 7> rowsInOrder {
+        &gateThresholdRow, &compThresholdRow, &compRatioRow, &compAttackRow,
+        &compReleaseRow, &compMakeupRow, &limiterCeilingRow
+    };
+
+    for (std::size_t i = 0; i < rowsInOrder.size(); ++i) {
+        const double value = rowsInOrder[i]->slider.getValue();
+        const int decimals = (i == 4) ? 0 : 1;
+        const int key = static_cast<int>(std::lround(value * (decimals == 0 ? 1.0 : 10.0)));
+        if (paramValueValid[i] && paramValueKeys[i] == key)
+            continue;
+
+        juce::String text;
+        switch (i) {
+            case 0:
+            case 1:
+            case 5:
+            case 6:
+                text = formatSignedDb(static_cast<float>(value));
+                break;
+            case 2:
+                text = juce::String(value, 1) + ":1";
+                break;
+            case 3:
+                text = juce::String(value, 1) + " ms";
+                break;
+            case 4:
+            default:
+                text = juce::String(static_cast<int>(std::lround(value))) + " ms";
+                break;
+        }
+
+        paramValueTexts[i] = text;
+        paramValueKeys[i] = key;
+        paramValueValid[i] = true;
+        ++pluginViewCounters().dynamicsParamStringBuilds;
+    }
+}
+
+void ChannelDynamicsEditorView::refreshGrText()
+{
+    const float grMagnitude = std::clamp(std::abs(smoothedGainReductionDb), 0.0f, kMaxGrDb);
+    const int tenths = static_cast<int>(std::lround(grMagnitude * 10.0f));
+    if (grTextValid && tenths == lastGrTenths)
+        return;
+
+    grText = (grMagnitude < 0.05f) ? juce::String("0.0 dB")
+                                   : ("-" + juce::String(grMagnitude, 1) + " dB");
+    lastGrTenths = tenths;
+    grTextValid = true;
+    ++pluginViewCounters().dynamicsGrStringBuilds;
 }
 
 void ChannelDynamicsEditorView::lookAndFeelChanged()
@@ -1654,6 +1918,7 @@ void ChannelDynamicsEditorView::resized()
 void ChannelDynamicsEditorView::paint(juce::Graphics& g)
 {
     noteBuiltInEditorPaint();
+    ++pluginViewCounters().dynamicsPaintCalls;
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
@@ -1663,7 +1928,23 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     if (p == nullptr)
         return;
 
+    const auto clip = g.getClipBounds();
+    const auto clipTouches = [&clip](juce::Rectangle<int> area) {
+        return clip.isEmpty() || area.isEmpty() || clip.intersects(area);
+    };
+
+    const bool gateVisible = clipTouches(gateCardBounds);
+    const bool compVisible = clipTouches(compCardBounds);
+    const bool limiterVisible = clipTouches(limiterCardBounds);
+    const bool meterVisible = clipTouches(meterCardBounds);
+
+    if (gateVisible || compVisible || limiterVisible)
+        refreshParamValueTexts();
+    if (meterVisible)
+        refreshGrText();
+
     auto paintCard = [&](juce::Rectangle<int> bounds, const juce::String& heading) {
+        ++pluginViewCounters().dynamicsCardPaints;
         const auto rf = bounds.toFloat();
         g.setColour(NormaLookAndFeel::colour(t.surface_base));
         g.fillRoundedRectangle(rf, norma::core::radius::md);
@@ -1678,10 +1959,14 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
         g.drawText(heading, hdr, juce::Justification::centredLeft);
     };
 
-    paintCard(gateCardBounds, "Noise Gate");
-    paintCard(limiterCardBounds, "Safety Limiter");
-    paintCard(compCardBounds, "Compressor");
-    paintCard(meterCardBounds, "GR dB");
+    if (gateVisible)
+        paintCard(gateCardBounds, "Noise Gate");
+    if (limiterVisible)
+        paintCard(limiterCardBounds, "Safety Limiter");
+    if (compVisible)
+        paintCard(compCardBounds, "Compressor");
+    if (meterVisible)
+        paintCard(meterCardBounds, "GR dB");
 
     auto paintParamRow = [&](const ParamRow& row, const juce::String& valueText, bool enabled) {
         g.setColour(NormaLookAndFeel::colour(enabled ? t.text_secondary : t.text_disabled));
@@ -1697,13 +1982,20 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     const bool compOn = p->isCompEnabled();
     const bool limOn = p->isLimiterEnabled();
 
-    paintParamRow(gateThresholdRow, formatSignedDb(static_cast<float>(gateThresholdRow.slider.getValue())), gateOn);
-    paintParamRow(compThresholdRow, formatSignedDb(static_cast<float>(compThresholdRow.slider.getValue())), compOn);
-    paintParamRow(compRatioRow, juce::String(compRatioRow.slider.getValue(), 1) + ":1", compOn);
-    paintParamRow(compAttackRow, juce::String(compAttackRow.slider.getValue(), 1) + " ms", compOn);
-    paintParamRow(compReleaseRow, juce::String(static_cast<int>(std::lround(compReleaseRow.slider.getValue()))) + " ms", compOn);
-    paintParamRow(compMakeupRow, formatSignedDb(static_cast<float>(compMakeupRow.slider.getValue())), compOn);
-    paintParamRow(limiterCeilingRow, formatSignedDb(static_cast<float>(limiterCeilingRow.slider.getValue())), limOn);
+    if (gateVisible)
+        paintParamRow(gateThresholdRow, paramValueTexts[0], gateOn);
+    if (compVisible) {
+        paintParamRow(compThresholdRow, paramValueTexts[1], compOn);
+        paintParamRow(compRatioRow, paramValueTexts[2], compOn);
+        paintParamRow(compAttackRow, paramValueTexts[3], compOn);
+        paintParamRow(compReleaseRow, paramValueTexts[4], compOn);
+        paintParamRow(compMakeupRow, paramValueTexts[5], compOn);
+    }
+    if (limiterVisible)
+        paintParamRow(limiterCeilingRow, paramValueTexts[6], limOn);
+
+    if (! meterVisible)
+        return;
 
     // Gain Reduction Meter Well (top-down amber reduction bar)
     const auto wellF = grWellBounds.toFloat();
@@ -1732,9 +2024,6 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     // Tabular GR readout
     g.setColour(NormaLookAndFeel::colour(grMagnitude > 0.1f ? d.meterWarn : t.text_secondary));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
-    const juce::String grText = (grMagnitude < 0.05f)
-                                    ? "0.0 dB"
-                                    : ("-" + juce::String(grMagnitude, 1) + " dB");
     g.drawFittedText(grText, grValueBounds, juce::Justification::centred, 1);
 }
 
@@ -2386,6 +2675,9 @@ struct GenericPluginEditorView::ParameterRow
     juce::Slider slider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     /** True while a drag opened an automation gesture on this parameter. */
     bool automationGestureActive = false;
+    /** The normalised value whose string is already shown, so an idle tick formats nothing. */
+    float lastNormalisedValue = 0.0f;
+    bool lastValueValid = false;
 };
 
 juce::String GenericPluginEditorView::getParameterRowTooltipForTests(int rowIndex) const
@@ -2444,6 +2736,8 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         content.addAndMakeVisible(row->name);
 
         row->value.setText(parameter->getCurrentValueAsString(), juce::dontSendNotification);
+        row->lastNormalisedValue = parameter->getCurrentNormalisedValue();
+        row->lastValueValid = true;
         row->value.setFont(laf.makeFont(norma::core::text::meta));
         row->value.setJustificationType(juce::Justification::centredRight);
         content.addAndMakeVisible(row->value);
@@ -2490,6 +2784,8 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
                                                       juce::sendNotificationSync);
             rowPtr->value.setText(rowPtr->parameter->getCurrentValueAsString(),
                                   juce::dontSendNotification);
+            rowPtr->lastNormalisedValue = rowPtr->parameter->getCurrentNormalisedValue();
+            rowPtr->lastValueValid = true;
 
             // Touch, Latch and Write record every step of a drag, not only its end points.
             if (rowPtr->automationGestureActive) {
@@ -2627,10 +2923,17 @@ void GenericPluginEditorView::refreshValues()
     for (auto& row : rows) {
         if (row == nullptr || row->parameter == nullptr)
             continue;
+
+        const float normalised = row->parameter->getCurrentNormalisedValue();
+        if (row->lastValueValid && normalised == row->lastNormalisedValue)
+            continue;
+
+        row->lastNormalisedValue = normalised;
+        row->lastValueValid = true;
         if (!row->slider.isMouseButtonDown())
-            row->slider.setValue(row->parameter->getCurrentNormalisedValue(),
-                                 juce::dontSendNotification);
+            row->slider.setValue(normalised, juce::dontSendNotification);
         row->value.setText(row->parameter->getCurrentValueAsString(), juce::dontSendNotification);
+        ++pluginViewCounters().genericValueStrings;
     }
 }
 
@@ -2793,53 +3096,71 @@ void StudioReverbEditorView::paint(juce::Graphics& g)
     auto topText = plot.removeFromTop(px(norma::core::font::lineHeight::xs));
 
     const int mode = p->getCurrentMode();
-    const juce::String badge = (mode == StudioReverbPlugin::kIrStudioMode)
-                                   ? (p->hasImpulseResponse() ? "IR Studio Ready" : "IR Fallback (Room)")
-                                   : StudioReverbPlugin::getModeNames()[mode];
-    g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawText(badge, topText, juce::Justification::centredLeft);
 
     const float preDelayMs = knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 12.0f;
     const float decaySec = knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 2.0f;
     const float lowCutHz = knobs[5].parameter != nullptr ? knobs[5].parameter->getCurrentValue() : 60.0f;
     const float highCutHz = knobs[6].parameter != nullptr ? knobs[6].parameter->getCurrentValue() : 12000.0f;
 
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.drawText("Band " + formatFrequencyHz(lowCutHz) + " - " + formatFrequencyHz(highCutHz),
-               topText, juce::Justification::centredRight);
-
     plot.removeFromTop(px(norma::core::space::s4));
     const float x0 = static_cast<float>(plot.getX());
     const float yBase = static_cast<float>(plot.getBottom());
     const float w = static_cast<float>(plot.getWidth());
     const float h = static_cast<float>(plot.getHeight());
-    const float preFrac = std::clamp(preDelayMs / 150.0f, 0.0f, 0.30f) * 0.6f;
-    const float startX = x0 + w * preFrac;
+
+    // The decay path and its strings are rebuilt only when the knobs, mode or rect change.
+    const float decayValues[] {
+        static_cast<float>(mode), p->hasImpulseResponse() ? 1.0f : 0.0f,
+        preDelayMs, decaySec, lowCutHz, highCutHz,
+        x0, yBase, w, h
+    };
+    const auto decayKey = displayKey(decayValues, 10, 25u);
+
+    if (! hasCachedDecayPath || decayKey != decayPathKey) {
+        reverbBadgeText = (mode == StudioReverbPlugin::kIrStudioMode)
+                              ? (p->hasImpulseResponse() ? "IR Studio Ready" : "IR Fallback (Room)")
+                              : StudioReverbPlugin::getModeNames()[mode];
+        reverbBandText = "Band " + formatFrequencyHz(lowCutHz) + " - " + formatFrequencyHz(highCutHz);
+
+        const float preFrac = std::clamp(preDelayMs / 150.0f, 0.0f, 0.30f) * 0.6f;
+        const float startX = x0 + w * preFrac;
+
+        decayPath.clear();
+        decayPath.startNewSubPath(startX, yBase);
+        decayPath.lineTo(startX, yBase - h * 0.88f);
+        const int steps = 40;
+        const float normDecay = std::clamp(decaySec / 10.0f, 0.08f, 1.0f);
+        for (int s = 1; s <= steps; ++s) {
+            const float frac = static_cast<float>(s) / static_cast<float>(steps);
+            const float env = std::exp(-frac * (3.6f / normDecay));
+            const float pxX = startX + frac * std::max(1.0f, (x0 + w) - startX);
+            const float pxY = yBase - h * 0.88f * env;
+            decayPath.lineTo(pxX, pxY);
+        }
+        decayPath.lineTo(x0 + w, yBase);
+        decayPath.closeSubPath();
+
+        decayPathKey = decayKey;
+        hasCachedDecayPath = true;
+        ++pluginViewCounters().reverbPathBuilds;
+        pluginViewCounters().reverbStringBuilds += 2;
+    }
+
+    g.setColour(NormaLookAndFeel::colour(t.accent_text));
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.drawText(reverbBadgeText, topText, juce::Justification::centredLeft);
+
+    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    g.drawText(reverbBandText, topText, juce::Justification::centredRight);
 
     // Pre-delay onset bar + exponential decay tail
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.fillRect(x0, yBase - h * 0.85f, norma::core::focus::width, h * 0.85f);
 
-    juce::Path decayCurve;
-    decayCurve.startNewSubPath(startX, yBase);
-    decayCurve.lineTo(startX, yBase - h * 0.88f);
-    const int steps = 40;
-    const float normDecay = std::clamp(decaySec / 10.0f, 0.08f, 1.0f);
-    for (int s = 1; s <= steps; ++s) {
-        const float frac = static_cast<float>(s) / static_cast<float>(steps);
-        const float env = std::exp(-frac * (3.6f / normDecay));
-        const float pxX = startX + frac * std::max(1.0f, (x0 + w) - startX);
-        const float pxY = yBase - h * 0.88f * env;
-        decayCurve.lineTo(pxX, pxY);
-    }
-    decayCurve.lineTo(x0 + w, yBase);
-    decayCurve.closeSubPath();
-
     g.setColour(NormaLookAndFeel::colour(d.fxPill).withAlpha(0.28f));
-    g.fillPath(decayCurve);
+    g.fillPath(decayPath);
     g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-    g.strokePath(decayCurve, juce::PathStrokeType(norma::core::border::width * 1.5f));
+    g.strokePath(decayPath, juce::PathStrokeType(norma::core::border::width * 1.5f));
 }
 
 //==============================================================================
@@ -3293,28 +3614,38 @@ void StudioModulationEditorView::paint(juce::Graphics& g)
     const float radOffset = juce::degreesToRadians(phaseDeg);
     const float baseAngle = visualPhase * juce::MathConstants<float>::twoPi;
 
-    juce::Path pathL;
-    juce::Path pathR;
-    const int pts = 48;
-    for (int i = 0; i <= pts; ++i) {
-        const float frac = static_cast<float>(i) / static_cast<float>(pts);
-        const float pxX = x0 + frac * w;
-        const float angle = baseAngle + frac * juce::MathConstants<float>::twoPi * 2.0f;
-        const float pyL = midY - std::sin(angle) * amp;
-        const float pyR = midY - std::sin(angle + radOffset) * amp;
-        if (i == 0) {
-            pathL.startNewSubPath(pxX, pyL);
-            pathR.startNewSubPath(pxX, pyR);
-        } else {
-            pathL.lineTo(pxX, pyL);
-            pathR.lineTo(pxX, pyR);
+    // Two reusable LFO paths, rebuilt only when the phase, depth, offset or plot changes.
+    const float lfoValues[] { visualPhase, depth, phaseDeg, x0, w, midY, amp };
+    const auto lfoKey = displayKey(lfoValues, 7, 26u);
+
+    if (! hasCachedLfoPaths || lfoKey != lfoPathKey) {
+        lfoPathL.clear();
+        lfoPathR.clear();
+        const int pts = 48;
+        for (int i = 0; i <= pts; ++i) {
+            const float frac = static_cast<float>(i) / static_cast<float>(pts);
+            const float pxX = x0 + frac * w;
+            const float angle = baseAngle + frac * juce::MathConstants<float>::twoPi * 2.0f;
+            const float pyL = midY - std::sin(angle) * amp;
+            const float pyR = midY - std::sin(angle + radOffset) * amp;
+            if (i == 0) {
+                lfoPathL.startNewSubPath(pxX, pyL);
+                lfoPathR.startNewSubPath(pxX, pyR);
+            } else {
+                lfoPathL.lineTo(pxX, pyL);
+                lfoPathR.lineTo(pxX, pyR);
+            }
         }
+
+        lfoPathKey = lfoKey;
+        hasCachedLfoPaths = true;
+        ++pluginViewCounters().modulationPathBuilds;
     }
 
     g.setColour(NormaLookAndFeel::colour(d.track_midi));
-    g.strokePath(pathR, juce::PathStrokeType(norma::core::border::width * 1.4f));
+    g.strokePath(lfoPathR, juce::PathStrokeType(norma::core::border::width * 1.4f));
     g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-    g.strokePath(pathL, juce::PathStrokeType(norma::core::border::width * 1.8f));
+    g.strokePath(lfoPathL, juce::PathStrokeType(norma::core::border::width * 1.8f));
 }
 
 TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
@@ -3404,6 +3735,8 @@ TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
     applyThemeColours();
     syncFromPlugin();
     resized();
+    lastDisplayKey = computeDisplayKey();
+    hasDisplayKey = true;
     startTimerHz(15);
 }
 
@@ -3477,8 +3810,43 @@ void TracktionFxPanelView::syncFromPlugin()
     }
 }
 
+std::uint64_t TracktionFxPanelView::computeDisplayKey() const
+{
+    auto* plugin = pluginRef.get();
+    if (plugin == nullptr)
+        return 0;
+
+    auto key = foldPluginParamsIntoKey(plugin, 1469598103934665603ull);
+
+    auto mixDouble = [&key](double value) {
+        std::uint64_t bits = 0;
+        static_assert(sizeof(bits) >= sizeof(double), "double must fit the hash word");
+        std::memcpy(&bits, &value, sizeof(double));
+        key = (key ^ bits) * 1099511628211ull;
+    };
+
+    for (const auto& rowPtr : rows) {
+        const auto& row = *rowPtr;
+        mixDouble(row.spec.get ? row.spec.get() : row.slider.getValue());
+    }
+
+    if (withImpulseLoader) {
+        if (auto* ir = dynamic_cast<te::ImpulseResponsePlugin*>(plugin))
+            mixDouble(static_cast<double>(ir->name.get().hashCode()));
+    }
+
+    return key;
+}
+
 void TracktionFxPanelView::timerCallback()
 {
+    const auto key = computeDisplayKey();
+    if (hasDisplayKey && key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
+    hasDisplayKey = true;
+    ++pluginViewCounters().fxPanelSyncCalls;
     syncFromPlugin();
 }
 

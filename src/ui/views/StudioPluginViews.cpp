@@ -306,31 +306,47 @@ void StudioFilterEditorView::paint(juce::Graphics& g)
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.drawHorizontalLine(static_cast<int>(std::lround(zeroY)), x0, x0 + w);
 
-    juce::Path curve;
-    juce::Path fillCurve;
-    const int steps = 80;
-    for (int i = 0; i <= steps; ++i) {
-        const float frac = static_cast<float>(i) / static_cast<float>(steps);
-        const float hz = 20.0f * std::pow(1000.0f, frac);
-        const float db = p->evaluateMagnitudeDb(hz);
-        const float pxX = x0 + frac * w;
-        const float pxY = dbToY(db);
-        if (i == 0) {
-            curve.startNewSubPath(pxX, pxY);
-            fillCurve.startNewSubPath(pxX, zeroY);
-            fillCurve.lineTo(pxX, pxY);
-        } else {
-            curve.lineTo(pxX, pxY);
-            fillCurve.lineTo(pxX, pxY);
+    // The response curve is cached by mode, slope, cutoff, resonance and the plot rect.
+    const float resonance = knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 0.0f;
+    const float curveValues[] {
+        static_cast<float>(p->getCurrentMode()), static_cast<float>(p->getCurrentSlope()),
+        cutoffHz, resonance, x0, y0, w, h
+    };
+    const auto curveKey = displayKey(curveValues, 8, 27u);
+
+    if (! hasCachedFilterCurve || curveKey != filterCurveKey) {
+        filterCurvePath.clear();
+        filterFillPath.clear();
+
+        const int steps = 80;
+        for (int i = 0; i <= steps; ++i) {
+            const float frac = static_cast<float>(i) / static_cast<float>(steps);
+            const float hz = 20.0f * std::pow(1000.0f, frac);
+            const float db = p->evaluateMagnitudeDb(hz);
+            const float pxX = x0 + frac * w;
+            const float pxY = dbToY(db);
+            if (i == 0) {
+                filterCurvePath.startNewSubPath(pxX, pxY);
+                filterFillPath.startNewSubPath(pxX, zeroY);
+                filterFillPath.lineTo(pxX, pxY);
+            } else {
+                filterCurvePath.lineTo(pxX, pxY);
+                filterFillPath.lineTo(pxX, pxY);
+            }
         }
+        filterFillPath.lineTo(x0 + w, zeroY);
+        filterFillPath.closeSubPath();
+
+        filterCurveKey = curveKey;
+        hasCachedFilterCurve = true;
+        ++pluginViewCounters().filterPathBuilds;
+        pluginViewCounters().filterEvaluations += steps + 1;
     }
-    fillCurve.lineTo(x0 + w, zeroY);
-    fillCurve.closeSubPath();
 
     g.setColour(NormaLookAndFeel::colour(d.fxPill).withAlpha(0.28f));
-    g.fillPath(fillCurve);
+    g.fillPath(filterFillPath);
     g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-    g.strokePath(curve, juce::PathStrokeType(norma::core::border::width * 1.6f));
+    g.strokePath(filterCurvePath, juce::PathStrokeType(norma::core::border::width * 1.6f));
 }
 
 //==============================================================================
@@ -435,8 +451,8 @@ void StudioDriveEditorView::timerCallback()
 
     syncFromPlugin();
 
-    const float values[] { smoothedActivity, static_cast<float>(mode) };
-    auto key = displayKey(values, 2, 7u);
+    const float modeValue[] { static_cast<float>(mode) };
+    auto paramKey = displayKey(modeValue, 1, 7u);
     if (auto* p = drivePlugin.get()) {
         for (auto* param : p->getAutomatableParameters()) {
             if (param == nullptr)
@@ -444,15 +460,28 @@ void StudioDriveEditorView::timerCallback()
             std::uint32_t bits = 0;
             const float value = param->getCurrentValue();
             std::memcpy(&bits, &value, sizeof(bits));
-            key = (key ^ bits) * 1099511628211ull;
+            paramKey = (paramKey ^ bits) * 1099511628211ull;
         }
     }
+
+    const auto paramsChanged = ! hasParamKey || paramKey != lastParamKey;
+
+    const float values[] { smoothedActivity };
+    auto key = displayKey(values, 1, 7u);
+    key = (key ^ paramKey) * 1099511628211ull;
 
     if (key == lastDisplayKey)
         return;
 
     lastDisplayKey = key;
-    requestBuiltInEditorRepaint(*this, displayBounds);
+    lastParamKey = paramKey;
+    hasParamKey = true;
+
+    // An activity-only tick repaints the meter bar; a mode or knob change repaints the plot.
+    requestBuiltInEditorRepaint(*this,
+                                paramsChanged || driveMeterBounds.isEmpty()
+                                    ? displayBounds
+                                    : driveMeterBounds);
 }
 
 void StudioDriveEditorView::resized()
@@ -477,6 +506,9 @@ void StudioDriveEditorView::resized()
 
     area.removeFromTop(gap8);
     displayBounds = area.removeFromTop(studio_ui::px(norma::core::space::s48 * 2.2f));
+    auto meterArea = displayBounds.reduced(studio_ui::px(norma::core::space::s12),
+                                           studio_ui::px(norma::core::space::s8));
+    driveMeterBounds = meterArea.removeFromRight(studio_ui::px(norma::core::space::s24));
     area.removeFromTop(gap8);
     controlsCardBounds = area;
     studio_ui::layoutKnobGrid(knobs, controlsCardBounds.reduced(gap8, gap8), 5, 1);
@@ -500,11 +532,22 @@ void StudioDriveEditorView::paint(juce::Graphics& g)
     const int mode = p->getCurrentMode();
     const float drivePct = knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 28.0f;
 
+    // The two labels are formatted only when the mode or the shown percentage changes.
+    const float labelValues[] { static_cast<float>(mode), static_cast<float>(juce::roundToInt(drivePct)) };
+    const auto labelKey = displayKey(labelValues, 2, 28u);
+    if (! hasCachedDriveText || labelKey != driveTextKey) {
+        driveModeText = StudioDrivePlugin::getModeNames()[mode] + " Transfer Curve";
+        drivePercentText = "Drive " + juce::String(juce::roundToInt(drivePct)) + "%";
+        driveTextKey = labelKey;
+        hasCachedDriveText = true;
+        pluginViewCounters().driveStringBuilds += 2;
+    }
+
     g.setColour(NormaLookAndFeel::colour(t.accent_text));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawText(StudioDrivePlugin::getModeNames()[mode] + " Transfer Curve", topText, juce::Justification::centredLeft);
+    g.drawText(driveModeText, topText, juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.drawText("Drive " + juce::String(juce::roundToInt(drivePct)) + "%", topText, juce::Justification::centredRight);
+    g.drawText(drivePercentText, topText, juce::Justification::centredRight);
 
     plot.removeFromTop(studio_ui::px(norma::core::space::s4));
     const float x0 = static_cast<float>(plot.getX());
@@ -517,23 +560,33 @@ void StudioDriveEditorView::paint(juce::Graphics& g)
     g.drawHorizontalLine(static_cast<int>(std::lround(y0 + h * 0.5f)), x0, x0 + w);
     g.drawLine(x0, y0 + h, x0 + w, y0, norma::core::border::width);
 
-    juce::Path shaper;
+    // The shaper curve is cached by mode, drive and the plot rect.
     const float driveNorm = std::clamp(drivePct * 0.01f, 0.0f, 1.0f);
-    const int steps = 64;
-    for (int i = 0; i <= steps; ++i) {
-        const float frac = static_cast<float>(i) / static_cast<float>(steps);
-        const float xIn = frac * 2.0f - 1.0f;
-        const float yOut = std::clamp(StudioDrivePlugin::transferSample(mode, driveNorm, xIn), -1.0f, 1.0f);
-        const float pxX = x0 + frac * w;
-        const float pxY = y0 + (1.0f - (yOut * 0.5f + 0.5f)) * h;
-        if (i == 0)
-            shaper.startNewSubPath(pxX, pxY);
-        else
-            shaper.lineTo(pxX, pxY);
+    const float shaperValues[] { static_cast<float>(mode), driveNorm, x0, y0, w, h };
+    const auto shaperKey = displayKey(shaperValues, 6, 29u);
+
+    if (! hasCachedShaperPath || shaperKey != shaperPathKey) {
+        shaperPath.clear();
+        const int steps = 64;
+        for (int i = 0; i <= steps; ++i) {
+            const float frac = static_cast<float>(i) / static_cast<float>(steps);
+            const float xIn = frac * 2.0f - 1.0f;
+            const float yOut = std::clamp(StudioDrivePlugin::transferSample(mode, driveNorm, xIn), -1.0f, 1.0f);
+            const float pxX = x0 + frac * w;
+            const float pxY = y0 + (1.0f - (yOut * 0.5f + 0.5f)) * h;
+            if (i == 0)
+                shaperPath.startNewSubPath(pxX, pxY);
+            else
+                shaperPath.lineTo(pxX, pxY);
+        }
+
+        shaperPathKey = shaperKey;
+        hasCachedShaperPath = true;
+        ++pluginViewCounters().drivePathBuilds;
     }
 
     g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-    g.strokePath(shaper, juce::PathStrokeType(norma::core::border::width * 1.8f));
+    g.strokePath(shaperPath, juce::PathStrokeType(norma::core::border::width * 1.8f));
 
     // Activity bar on right
     const std::uint32_t actCol = smoothedActivity > 0.8f ? d.meterClip : (smoothedActivity > 0.45f ? d.meterWarn : t.accent_fill);
@@ -762,8 +815,17 @@ void MasterLimiterEditorView::paint(juce::Graphics& g)
         g.fillRoundedRectangle(fill, norma::core::radius::xs * 0.5f);
     }
 
+    // The readout string is formatted only when the displayed tenth changes.
+    const int grTenths = static_cast<int>(std::lround(smoothedGrDb * 10.0f));
+    if (! grTextValid || grTenths != lastGrTenths) {
+        grText = "-" + juce::String(smoothedGrDb, 1) + " dB";
+        lastGrTenths = grTenths;
+        grTextValid = true;
+        ++pluginViewCounters().limiterGrStringBuilds;
+    }
+
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.drawText("-" + juce::String(smoothedGrDb, 1) + " dB", bottomVal, juce::Justification::centred);
+    g.drawText(grText, bottomVal, juce::Justification::centred);
 }
 
 //==============================================================================
@@ -919,24 +981,34 @@ void DeEsserEditorView::paint(juce::Graphics& g)
     const float center = 0.25f + filterPos * 0.65f;
     const float width = 0.24f - sharp * 0.16f;
 
-    juce::Path curve;
-    const int steps = 56;
-    for (int i = 0; i <= steps; ++i) {
-        const float frac = static_cast<float>(i) / static_cast<float>(steps);
-        const float dist = (frac - center) / std::max(0.03f, width);
-        const float dip = intense * std::exp(-dist * dist * 2.5f);
-        const float pxX = x0 + frac * w;
-        const float pxY = yTop + dip * h * 0.85f;
-        if (i == 0)
-            curve.startNewSubPath(pxX, pxY);
-        else
-            curve.lineTo(pxX, pxY);
+    // The sibilance curve is cached by the knob values and the plot rect.
+    const float curveValues[] { intense, sharp, filterPos, x0, yTop, w, h };
+    const auto curveKey = displayKey(curveValues, 7, 30u);
+
+    if (! hasCachedSibilancePath || curveKey != sibilancePathKey) {
+        sibilancePath.clear();
+        const int steps = 56;
+        for (int i = 0; i <= steps; ++i) {
+            const float frac = static_cast<float>(i) / static_cast<float>(steps);
+            const float dist = (frac - center) / std::max(0.03f, width);
+            const float dip = intense * std::exp(-dist * dist * 2.5f);
+            const float pxX = x0 + frac * w;
+            const float pxY = yTop + dip * h * 0.85f;
+            if (i == 0)
+                sibilancePath.startNewSubPath(pxX, pxY);
+            else
+                sibilancePath.lineTo(pxX, pxY);
+        }
+
+        sibilancePathKey = curveKey;
+        hasCachedSibilancePath = true;
+        ++pluginViewCounters().deEsserPathBuilds;
     }
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.drawHorizontalLine(static_cast<int>(std::lround(yTop)), x0, x0 + w);
     g.setColour(NormaLookAndFeel::colour(d.monitor));
-    g.strokePath(curve, juce::PathStrokeType(norma::core::border::width * 1.6f));
+    g.strokePath(sibilancePath, juce::PathStrokeType(norma::core::border::width * 1.6f));
 }
 
 //==============================================================================
@@ -1183,6 +1255,57 @@ void StudioMeterEditorView::syncFromPlugin()
                                    laf.theme().accent_fill, laf.theme().accent_onFill);
 }
 
+bool StudioMeterEditorView::refreshDisplayStrings(float momentaryLufs, float shortTermLufs,
+                                                   float maxPeakDb, float correlation)
+{
+    bool changed = false;
+    const auto formatLufs = [](float v) {
+        return v <= -90.0f ? juce::String("--.- LUFS") : juce::String(v, 1) + " LUFS";
+    };
+
+    const std::array<int, 4> keys {
+        static_cast<int>(std::lround(momentaryLufs * 10.0f)),
+        static_cast<int>(std::lround(shortTermLufs * 10.0f)),
+        maxPeakDb <= -90.0f ? -100000 : static_cast<int>(std::lround(maxPeakDb * 10.0f)),
+        static_cast<int>(std::lround(correlation * 100.0f))
+    };
+
+    if (! meterTextValid[0] || keys[0] != meterTextKeys[0]) {
+        momentaryLufsText = formatLufs(momentaryLufs);
+        meterTextKeys[0] = keys[0];
+        meterTextValid[0] = true;
+        changed = true;
+        ++pluginViewCounters().meterStringBuilds;
+    }
+
+    if (! meterTextValid[1] || keys[1] != meterTextKeys[1]) {
+        shortTermLufsText = formatLufs(shortTermLufs);
+        meterTextKeys[1] = keys[1];
+        meterTextValid[1] = true;
+        changed = true;
+        ++pluginViewCounters().meterStringBuilds;
+    }
+
+    if (! meterTextValid[2] || keys[2] != meterTextKeys[2]) {
+        truePeakText = maxPeakDb <= -90.0f ? juce::String("--.- dBFS")
+                                           : studio_ui::formatSignedDb(maxPeakDb);
+        meterTextKeys[2] = keys[2];
+        meterTextValid[2] = true;
+        changed = true;
+        ++pluginViewCounters().meterStringBuilds;
+    }
+
+    if (! meterTextValid[3] || keys[3] != meterTextKeys[3]) {
+        correlationText = juce::String(correlation, 2);
+        meterTextKeys[3] = keys[3];
+        meterTextValid[3] = true;
+        changed = true;
+        ++pluginViewCounters().meterStringBuilds;
+    }
+
+    return changed;
+}
+
 void StudioMeterEditorView::timerCallback()
 {
     syncFromPlugin();
@@ -1194,6 +1317,8 @@ void StudioMeterEditorView::timerCallback()
     }
 
     const auto snap = p->getSnapshot();
+    const bool textChanged = refreshDisplayStrings(snap.momentaryLufs, snap.shortTermLufs,
+                                                    snap.maxPeakDb, snap.correlation);
     const float values[] {
         snap.peakLeftDb, snap.peakRightDb, snap.rmsLeftDb, snap.rmsRightDb,
         snap.momentaryLufs, snap.shortTermLufs, snap.correlation, snap.maxPeakDb,
@@ -1205,7 +1330,24 @@ void StudioMeterEditorView::timerCallback()
         return;
 
     lastDisplayKey = key;
-    requestBuiltInEditorRepaint(*this, displayBounds);
+
+    const std::array<float, 4> levels {
+        snap.peakLeftDb, snap.peakRightDb, snap.rmsLeftDb, snap.rmsRightDb
+    };
+    bool levelsChanged = ! meterLevelsValid;
+    for (std::size_t i = 0; i < levels.size() && ! levelsChanged; ++i)
+        levelsChanged = levels[i] != lastMeterLevels[i];
+    lastMeterLevels = levels;
+    meterLevelsValid = true;
+
+    if (textChanged || meterCardsBounds.isEmpty())
+        requestBuiltInEditorRepaint(*this,
+                                    meterCardsBounds.isEmpty() ? displayBounds : meterCardsBounds);
+    if (levelsChanged || meterBarsBounds.isEmpty())
+        requestBuiltInEditorRepaint(*this,
+                                    meterBarsBounds.isEmpty() ? displayBounds : meterBarsBounds);
+    if (! textChanged && ! levelsChanged)
+        requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void StudioMeterEditorView::resized()
@@ -1232,6 +1374,11 @@ void StudioMeterEditorView::resized()
 
     area.removeFromTop(gap8);
     displayBounds = area;
+
+    auto inner = displayBounds.reduced(studio_ui::px(norma::core::space::s12));
+    meterBarsBounds = inner.removeFromLeft(inner.getWidth() * 44 / 100);
+    inner.removeFromLeft(studio_ui::px(norma::core::space::s16));
+    meterCardsBounds = inner;
 }
 
 void StudioMeterEditorView::paint(juce::Graphics& g)
@@ -1246,6 +1393,7 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
     const auto& d = laf.daw();
     const auto snap = p->getSnapshot();
     const float targetLufs = p->getTargetLufsDb();
+    refreshDisplayStrings(snap.momentaryLufs, snap.shortTermLufs, snap.maxPeakDb, snap.correlation);
 
     auto inner = displayBounds.reduced(studio_ui::px(norma::core::space::s12));
     auto barsArea = inner.removeFromLeft(inner.getWidth() * 44 / 100);
@@ -1299,21 +1447,16 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
     const int gap8 = studio_ui::px(norma::core::space::s8);
     const int cardH = (inner.getHeight() - gap8 * 3) / 4;
 
-    const auto formatLufs = [](float v) {
-        return v <= -90.0f ? juce::String("--.- LUFS") : juce::String(v, 1) + " LUFS";
-    };
     const auto lufsCol = [&](float v) {
         if (v <= -90.0f) return t.text_tertiary;
         return std::abs(v - targetLufs) <= 2.0f ? d.meterSafe : (v > targetLufs + 2.0f ? d.meterWarn : t.text_primary);
     };
 
-    drawCard(inner.removeFromTop(cardH), "Momentary LUFS", formatLufs(snap.momentaryLufs), lufsCol(snap.momentaryLufs));
+    drawCard(inner.removeFromTop(cardH), "Momentary LUFS", momentaryLufsText, lufsCol(snap.momentaryLufs));
     inner.removeFromTop(gap8);
-    drawCard(inner.removeFromTop(cardH), "Short-Term LUFS", formatLufs(snap.shortTermLufs), lufsCol(snap.shortTermLufs));
+    drawCard(inner.removeFromTop(cardH), "Short-Term LUFS", shortTermLufsText, lufsCol(snap.shortTermLufs));
     inner.removeFromTop(gap8);
-    drawCard(inner.removeFromTop(cardH), "True Peak Hold",
-             snap.maxPeakDb <= -90.0f ? juce::String("--.- dBFS") : studio_ui::formatSignedDb(snap.maxPeakDb),
-             colForDb(snap.maxPeakDb));
+    drawCard(inner.removeFromTop(cardH), "True Peak Hold", truePeakText, colForDb(snap.maxPeakDb));
     inner.removeFromTop(gap8);
 
     // Correlation bar
@@ -1330,7 +1473,7 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::meta));
     g.drawText("Phase Correlation", cTop, juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(snap.correlation < 0.0f ? d.meterClip : t.text_primary));
-    g.drawText(juce::String(snap.correlation, 2), cTop, juce::Justification::centredRight);
+    g.drawText(correlationText, cTop, juce::Justification::centredRight);
 
     auto barRect = ci.withSizeKeepingCentre(ci.getWidth(), studio_ui::px(norma::core::space::s8)).toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));

@@ -30,6 +30,38 @@ class KantusArpeggiatorPlugin;
 class KantusChordTriggerPlugin;
 class KantusMidiTransposerPlugin;
 
+/** Message-thread counters for the plugin-view paint caches. Compiled in always (a few
+    integers) so the P4 self-tests can prove a cached path or string was not rebuilt. */
+struct PluginViewCounters {
+    int eqPaintCalls = 0;
+    int eqSpectrumPathBuilds = 0;
+    int eqBandPathBuilds = 0;
+    int eqResponsePathBuilds = 0;
+    int eqResponseEvaluations = 0;
+    int eqReadoutStringBuilds = 0;
+    int eqModelWrites = 0;
+    int dynamicsPaintCalls = 0;
+    int dynamicsCardPaints = 0;
+    int dynamicsParamStringBuilds = 0;
+    int dynamicsGrStringBuilds = 0;
+    int limiterGrStringBuilds = 0;
+    int reverbPathBuilds = 0;
+    int reverbStringBuilds = 0;
+    int modulationPathBuilds = 0;
+    int filterPathBuilds = 0;
+    int filterEvaluations = 0;
+    int drivePathBuilds = 0;
+    int driveStringBuilds = 0;
+    int deEsserPathBuilds = 0;
+    int meterStringBuilds = 0;
+    int genericValueStrings = 0;
+    int fxPanelSyncCalls = 0;
+
+    void reset() noexcept;
+};
+
+PluginViewCounters& pluginViewCounters();
+
 /** Unified Norma Studio Plugin Header: title + preset picker (< > steppers) + A/B compare + Reset + Active/Bypass. */
 class PluginHeaderBar final : public juce::Component {
 public:
@@ -209,6 +241,7 @@ public:
     int getDelayLengthMsForTests() const;
     juce::String getDelayReadoutTextForTests() const;
     juce::String getParameterRowTooltipForTests(int rowIndex) const;
+    void runTimerTickForTests() { timerCallback(); }
 
 private:
     struct ParameterRow;
@@ -250,6 +283,14 @@ public:
 
     void pressResetForTests() { headerBar.triggerResetForTests(); }
 
+    // Test seams: geometry, the preview band and the shown readouts of the P4 cache checks.
+    juce::Rectangle<int> getGraphBoundsForTests() const noexcept { return graphBounds; }
+    juce::Point<float> getBandNodePointForTests(int bandIndex) const;
+    float getDisplayBandFreqForTests(int bandIndex) const;
+    float getDisplayBandGainForTests(int bandIndex) const;
+    float xToFreqForTests(float x) const noexcept { return xToFreq(x); }
+    float yToDbForTests(float y) const noexcept { return yToDb(y); }
+
 private:
     static constexpr int kNumBands = 8;
     static constexpr int kNumSpectrumBins = 64;
@@ -258,6 +299,8 @@ private:
     void syncControlsFromSelectedBand();
     void applyControlsToSelectedBand();
     void selectBand(int bandIndex);
+    bool commitDragPreview(); ///< true when it wrote the band
+    void beginDragPreview(int bandIndex);
 
     float freqToX(float freqHz) const noexcept;
     float xToFreq(float x) const noexcept;
@@ -276,6 +319,33 @@ private:
 
     std::array<float, kNumSpectrumBins> smoothedSpectrumDb {};
     std::uint64_t lastDisplayKey = 0;
+
+    // Cached paint geometry: rebuilt only when the shown values or the rect change.
+    juce::Path spectrumFillPath;
+    juce::Path spectrumStrokePath;
+    juce::Path bandCurvePath;
+    juce::Path responseCurvePath;
+    juce::Path responseFillPath;
+    std::uint64_t spectrumPathKey = 0;
+    std::uint64_t responsePathKey = 0;
+    bool hasCachedSpectrumPath = false;
+    bool hasCachedResponsePath = false;
+    bool spectrumHasVisible = false;
+
+    // Local drag preview: written to the plugin at most every 66 ms and on mouse-up.
+    int dragPreviewBand = -1;
+    bool dragPreviewEnabled = false;
+    int dragPreviewType = 0;
+    float dragPreviewFreqHz = 1000.0f;
+    float dragPreviewGainDb = 0.0f;
+    float dragPreviewQ = 1.0f;
+    double lastDragWriteMs = 0.0;
+
+    juce::String freqReadoutText;
+    juce::String gainReadoutText;
+    juce::String qReadoutText;
+    std::uint64_t readoutKey = 0;
+    bool hasCachedReadouts = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> graphBounds;
@@ -307,6 +377,8 @@ public:
     void lookAndFeelChanged() override;
 
     void refreshForTests() { syncFromPlugin(); }
+    void runTimerTickForTests() { timerCallback(); }
+    juce::Rectangle<int> getMeterCardBoundsForTests() const noexcept { return meterCardBounds; }
     juce::String getGateToggleTooltipForTests() { return gateEnableButton.getTooltip(); }
     juce::String getRowTooltipForTests(int rowIndex)
     {
@@ -329,6 +401,8 @@ private:
 
     void timerCallback() override;
     void syncFromPlugin();
+    void refreshParamValueTexts();
+    void refreshGrText();
     void configureRow(ParamRow& row,
                       const juce::String& labelText,
                       double minVal,
@@ -364,6 +438,13 @@ private:
     ParamRow compReleaseRow;
     ParamRow compMakeupRow;
     ParamRow limiterCeilingRow;
+
+    std::array<juce::String, 7> paramValueTexts;
+    std::array<int, 7> paramValueKeys {};
+    std::array<bool, 7> paramValueValid {};
+    juce::String grText { "0.0 dB" };
+    int lastGrTenths = 0;
+    bool grTextValid = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChannelDynamicsEditorView)
 };
@@ -431,6 +512,12 @@ private:
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
 
+    juce::Path decayPath;
+    std::uint64_t decayPathKey = 0;
+    bool hasCachedDecayPath = false;
+    juce::String reverbBadgeText;
+    juce::String reverbBandText;
+
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
     juce::Rectangle<int> displayBounds;
@@ -490,6 +577,7 @@ public:
         The display also freezes by itself while the plugin processes no audio. */
     static void setAnimationFrozenForScreenshots(bool frozen);
     static bool isAnimationFrozenForScreenshots();
+    void setVisualPhaseForTests(float phase) { visualPhase = phase; }
 
 private:
     void timerCallback() override;
@@ -502,6 +590,11 @@ private:
     float visualPhase = 0.0f;
     std::uint64_t lastProcessedBlocks = 0;
     std::uint64_t lastDisplayKey = 0;
+
+    juce::Path lfoPathL;
+    juce::Path lfoPathR;
+    std::uint64_t lfoPathKey = 0;
+    bool hasCachedLfoPaths = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
@@ -537,6 +630,11 @@ private:
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
 
+    juce::Path filterCurvePath;
+    juce::Path filterFillPath;
+    std::uint64_t filterCurveKey = 0;
+    bool hasCachedFilterCurve = false;
+
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
     juce::Rectangle<int> displayBounds;
@@ -571,9 +669,20 @@ private:
     float smoothedActivity = 0.0f;
     std::uint64_t lastDisplayKey = 0;
 
+    juce::Path shaperPath;
+    std::uint64_t shaperPathKey = 0;
+    bool hasCachedShaperPath = false;
+    juce::String driveModeText;
+    juce::String drivePercentText;
+    std::uint64_t driveTextKey = 0;
+    bool hasCachedDriveText = false;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
+
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
     juce::Rectangle<int> displayBounds;
+    juce::Rectangle<int> driveMeterBounds;
     juce::Rectangle<int> controlsCardBounds;
 
     std::array<juce::TextButton, 4> modeButtons;
@@ -603,6 +712,10 @@ private:
     bool updatingControls = false;
     float smoothedGrDb = 0.0f;
     std::uint64_t lastDisplayKey = 0;
+
+    juce::String grText { "-0.0 dB" };
+    int lastGrTenths = 0;
+    bool grTextValid = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> meterCardBounds;
@@ -638,6 +751,10 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
+
+    juce::Path sibilancePath;
+    std::uint64_t sibilancePathKey = 0;
+    bool hasCachedSibilancePath = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> displayBounds;
@@ -690,13 +807,28 @@ public:
     void resized() override;
     void lookAndFeelChanged() override;
 
+    void runTimerTickForTests() { timerCallback(); }
+
 private:
     void timerCallback() override;
     void syncFromPlugin();
+    bool refreshDisplayStrings(float momentaryLufs, float shortTermLufs,
+                               float maxPeakDb, float correlation);
 
     te::SafeSelectable<StudioMeterPlugin> meterPlugin;
     NormaLookAndFeel& laf;
     std::uint64_t lastDisplayKey = 0;
+
+    juce::String momentaryLufsText { "--.- LUFS" };
+    juce::String shortTermLufsText { "--.- LUFS" };
+    juce::String truePeakText { "--.- dBFS" };
+    juce::String correlationText { "0.00" };
+    std::array<int, 4> meterTextKeys {};
+    std::array<bool, 4> meterTextValid {};
+    juce::Rectangle<int> meterBarsBounds;
+    juce::Rectangle<int> meterCardsBounds;
+    std::array<float, 4> lastMeterLevels {};
+    bool meterLevelsValid = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> targetRowBounds;
@@ -928,6 +1060,7 @@ class TracktionFxPanelView final : public juce::Component,
     int getControlCountForTests() const noexcept { return static_cast<int>(rows.size()); }
     void setControlValueForTests(int index, double value);
     double getControlValueForTests(int index) const;
+    void runTimerTickForTests() { timerCallback(); }
 
 private:
     struct Row {
@@ -943,6 +1076,7 @@ private:
     void applyThemeColours();
     void chooseImpulseResponse();
     void setImpulseFile(const juce::File& file);
+    std::uint64_t computeDisplayKey() const;
 
     te::SafeSelectable<te::Plugin> pluginRef;
     NormaLookAndFeel& laf;
@@ -951,6 +1085,8 @@ private:
     juce::Rectangle<int> impulseBounds;
     std::vector<std::unique_ptr<Row>> rows;
     bool withImpulseLoader = false;
+    std::uint64_t lastDisplayKey = 0;
+    bool hasDisplayKey = false;
     juce::TextButton loadIrButton { "Load IR" };
     juce::Label impulseName;
     std::unique_ptr<juce::FileChooser> chooser;
