@@ -31,6 +31,8 @@ def main():
     ap.add_argument("--budget-ms", type=float, default=38.0)
     ap.add_argument("--dump-configs", action="store_true", help="write the tuned Triton configs to the pinned file")
     ap.add_argument("--no-compile", action="store_true")
+    ap.add_argument("--check-independence", action="store_true",
+                    help="v2pair: resetting row 1 must leave row 0 sample-identical")
     a = ap.parse_args()
     from komites_live.server import set_cache_env
     set_cache_env(a.cache_dir)
@@ -74,17 +76,28 @@ def main():
     results = {"start_phases": times, "cases": {}}
     first = True
     for case in a.case or ["v1r1"]:
-        nv, rows = int(case[1]), int(case[3])
+        is_pair = case == "v2pair"
+        nv = 2 if is_pair else int(case[1])
+        rows = 1 if is_pair else int(case[3])
         torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats()
         tc = time.perf_counter()
-        voices, pool = [], None
-        for v in range(nv):
-            voice = Voice(model, enc, dec, quant, rows=rows)
-            voice.capture(pool)
-            pool = voice.pool()
-            voice.set_controls(style=toks[v % len(toks)], role=ROLES.index(roles[v % len(roles)]), seed=7 + v)
-            voices.append(voice)
+        voices, pair, pool = [], None, None
+        if is_pair:
+            from komites_live.voice_pair import VoicePair
+            pair = VoicePair(model, enc, dec, quant, compile_step=not a.no_compile)
+            pair.capture(None)
+            pair.set_controls(0, style=toks[0], role=ROLES.index(roles[0]), seed=7)
+            pair.set_controls(1, style=toks[1 % len(toks)],
+                              role=ROLES.index(roles[1 % len(roles)]), seed=8)
+        else:
+            for v in range(nv):
+                voice = Voice(model, enc, dec, quant, rows=rows)
+                voice.capture(pool)
+                pool = voice.pool()
+                voice.set_controls(style=toks[v % len(toks)], role=ROLES.index(roles[v % len(roles)]),
+                                   seed=7 + v)
+                voices.append(voice)
         torch.cuda.synchronize()
         capture_s = time.perf_counter() - tc
         if first:
@@ -99,13 +112,23 @@ def main():
             while time.perf_counter() < due:
                 time.sleep(0.0005)
             t = time.perf_counter()
-            for voice in voices:
-                voice.submit(x[c * FRAME:(c + 1) * FRAME])
+            if is_pair:
+                pair.submit(0, x[c * FRAME:(c + 1) * FRAME])
+                pair.submit(1, x[c * FRAME:(c + 1) * FRAME])
+                pair.run()
+            else:
+                for voice in voices:
+                    voice.submit(x[c * FRAME:(c + 1) * FRAME])
             torch.cuda.current_stream().synchronize()
             ms.append((time.perf_counter() - t) * 1000.0)
-            for v, voice in enumerate(voices):
-                voice.collect(out)
-                parts[v][(c + 6) * FRAME:(c + 7) * FRAME] = out
+            if is_pair:
+                for v in range(2):
+                    pair.collect(v, out)
+                    parts[v][(c + 6) * FRAME:(c + 7) * FRAME] = out
+            else:
+                for v, voice in enumerate(voices):
+                    voice.collect(out)
+                    parts[v][(c + 6) * FRAME:(c + 7) * FRAME] = out
         m = np.array(ms[5:])
         res = {"voices": nv, "rows": rows, "capture_s": round(capture_s, 1),
                "p50": round(float(np.percentile(m, 50)), 2), "p95": round(float(np.percentile(m, 95)), 2),
@@ -113,6 +136,8 @@ def main():
                "mean": round(float(m.mean()), 2), "over_budget": int((m > a.budget_ms).sum()),
                "frames": len(m), "vram_peak_mb": round(torch.cuda.max_memory_allocated() / 2**20),
                "vram_reserved_mb": round(torch.cuda.memory_reserved() / 2**20)}
+        if nv == 2:
+            res["part_max_diff"] = round(float(np.abs(parts[0] - parts[1]).max()), 6)
         mix = x.copy()
         for v in range(nv):
             p = parts[v][:len(x)]
@@ -123,7 +148,50 @@ def main():
         sf.write(os.path.join(a.out, "%s_mix.wav" % case), mix, 48000, subtype="PCM_24")
         results["cases"][case] = res
         print(json.dumps({case: res}, default=float), flush=True)
-        del voices, pool
+        del voices, pair, pool
+    if a.check_independence:
+        # Two identical runs are bit-comparable only on a deterministic path: the q8 split-K
+        # reductions add parenthesized partials atomically, and cuDNN/TF32 reorder too, so a
+        # ~1e-7 logit drift flips a sampled token now and then. Dense fp16 matmuls with
+        # deterministic cuDNN and TF32 off repeat exactly over a whole render.
+        from komites_live.voice_pair import VoicePair
+        torch.cuda.empty_cache()
+        q8.use_q8_kernel(False)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+        torch.backends.cuda.matmul.allow_tf32 = False
+        pair = VoicePair(model, enc, dec, quant, compile_step=not a.no_compile)
+        pair.capture(None)
+        pair.set_controls(0, style=toks[0], role=ROLES.index(roles[0]))
+        pair.set_controls(1, style=toks[0], role=ROLES.index(roles[0]))
+
+        def render(reset_at):
+            pair.reset_pair()
+            torch.manual_seed(11)
+            out0 = np.zeros((n * FRAME, 2), np.float32)
+            o = np.zeros((FRAME, 2), np.float32)
+            for c in range(n):
+                if c == reset_at:
+                    pair.reset_row(1)
+                pair.submit(0, x[c * FRAME:(c + 1) * FRAME])
+                pair.submit(1, x[c * FRAME:(c + 1) * FRAME])
+                pair.run()
+                torch.cuda.current_stream().synchronize()
+                pair.collect(0, o)
+                out0[c * FRAME:(c + 1) * FRAME] = o
+            return out0
+
+        ref = render(None)
+        ref2 = render(None)
+        got = render(n // 2)
+        noise = float(np.abs(ref - ref2).max())
+        diff = float(np.abs(ref - got).max())
+        results["check_independence"] = {
+            "frames": n, "reset_at": n // 2,
+            "identical": bool(np.array_equal(ref, got)),
+            "max_abs_diff": round(diff, 9),
+            "no_reset_noise": round(noise, 9)}
+        print(json.dumps({"check_independence": results["check_independence"]}), flush=True)
     results["start_phases"] = times
     results["total_to_first_ready_s"] = round(sum(v for k, v in times.items() if isinstance(v, float)), 1)
     if a.dump_configs:

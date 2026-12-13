@@ -1,0 +1,314 @@
+"""CPU tests for Komites Live pair mode: the 15 ms frame wait, skipped outputs on a missed
+row, and state moves when voice ops switch between the single voice and the pair.
+
+The GPU engines are fakes, so no torch and no GPU is needed.
+
+  cd engine && python -m unittest komites_live.test_pair -v
+  python -m unittest engine.komites_live.test_pair
+"""
+import os
+import sys
+import unittest
+from types import SimpleNamespace
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from komites_live.server import PAIR_WAIT_MS, Engine, gather_pair  # noqa: E402
+from komites_live.shm import FLAG_RESET, FRAME  # noqa: E402
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def now(self):
+        return self.t
+
+    def sleep(self, ms):
+        self.t += ms / 1000.0
+
+
+class FakeVoiceBlock:
+    def __init__(self):
+        self.in_read = np.zeros(1, np.uint64)
+        self.out_write = np.zeros(1, np.uint64)
+        self.in_dropped = np.zeros(1, np.uint64)
+        self.out_overrun = np.zeros(1, np.uint64)
+        self.active = np.zeros(1, np.uint32)
+        self.pending = []
+        self.outputs = []
+
+    def take_input(self, audio):
+        if not self.pending:
+            return None
+        self.in_read[0] += 1
+        return self.pending.pop(0)
+
+    def put_output(self, audio, header):
+        self.outputs.append(header)
+        self.out_write[0] += 1
+
+
+class FakeBlock:
+    def __init__(self, clock):
+        self.voices = [FakeVoiceBlock(), FakeVoiceBlock()]
+        self.last_ms = np.zeros(1, np.float32)
+        self.p95_ms = np.zeros(1, np.float32)
+        self.vram = np.zeros(1, np.uint64)
+        self.clock = clock
+        self.waits = []
+
+    def wait_input(self, ms):
+        self.waits.append(ms)
+        self.clock.sleep(ms)
+        return False
+
+
+class FakePipe:
+    def __init__(self):
+        self.sent = []
+
+    def send(self, obj):
+        self.sent.append(obj)
+        return True
+
+
+class FakeLive:
+    def __init__(self):
+        self.resets = 0
+
+    def reset(self):
+        self.resets += 1
+
+
+class FakeSingle:
+    def __init__(self):
+        self.rows = 1
+        self.submits = []
+        self.collects = []
+        self.set_rows_calls = []
+        self.control_kw = []
+        self.resets = 0
+
+    def submit(self, frame):
+        self.submits.append(frame.copy())
+
+    def collect(self, out):
+        self.collects.append(True)
+        out[:] = 0.0
+
+    def reset_voice(self):
+        self.resets += 1
+
+    def set_rows(self, rows):
+        self.rows = rows
+        self.set_rows_calls.append(rows)
+
+    def set_controls(self, **kw):
+        self.control_kw.append(kw)
+
+
+class FakePair:
+    def __init__(self):
+        self.loads = []
+        self.stores = []
+        self.submits = []
+        self.collects = []
+        self.resets = []
+        self.control_kw = []
+        self.runs = 0
+
+    def load_row(self, row, voice):
+        self.loads.append(row)
+
+    def store_row(self, row, voice):
+        self.stores.append(row)
+
+    def reset_row(self, row):
+        self.resets.append(row)
+
+    def set_controls(self, row, **kw):
+        self.control_kw.append((row, kw))
+
+    def submit(self, row, frame):
+        self.submits.append(row)
+
+    def run(self):
+        self.runs += 1
+
+    def collect(self, row, out):
+        self.collects.append(row)
+        out[:] = 0.0
+
+
+def header(frame, flags=0):
+    return {"streamFrame": frame, "flags": flags}
+
+
+class GatherPairTest(unittest.TestCase):
+    def test_both_ready_needs_no_wait(self):
+        clock = Clock()
+        frames = [header(0), header(0)]
+        waits = []
+        got = gather_pair(lambda r: frames[r], lambda ms: waits.append(ms), clock.now)
+        self.assertEqual(got, frames)
+        self.assertEqual(waits, [])
+
+    def test_waits_for_the_second(self):
+        clock = Clock()
+        avail = {0}
+        frames = [header(3), header(4)]
+
+        def take(r):
+            return frames[r] if r in avail else None
+
+        def wait(ms):
+            clock.sleep(ms)
+            avail.add(1)
+
+        got = gather_pair(take, wait, clock.now)
+        self.assertIs(got[0], frames[0])
+        self.assertIs(got[1], frames[1])
+        self.assertLessEqual(clock.t, PAIR_WAIT_MS / 1000.0 + 0.001)
+
+    def test_missing_second_times_out(self):
+        clock = Clock()
+        frames = [header(0), None]
+
+        got = gather_pair(lambda r: frames[r], clock.sleep, clock.now)
+        self.assertIs(got[0], frames[0])
+        self.assertIsNone(got[1])
+        self.assertAlmostEqual(clock.t, PAIR_WAIT_MS / 1000.0, places=4)
+
+    def test_nothing_ready(self):
+        clock = Clock()
+        waits = []
+        got = gather_pair(lambda r: None, lambda ms: waits.append(ms), clock.now)
+        self.assertEqual(got, [None, None])
+        self.assertEqual(waits, [])
+
+
+class EnginePairTest(unittest.TestCase):
+    def make(self):
+        clock = Clock()
+        self.clock = clock
+        block = FakeBlock(clock)
+        engine = Engine(SimpleNamespace(voices=2, rows=1, log=None), FakePipe(), block)
+        engine.single = FakeSingle()
+        engine.pair = FakePair()
+        engine.clock = clock.now
+        engine.lives = [FakeLive(), FakeLive()]
+        self.ins = [np.zeros((FRAME, 2), np.float32) for _ in range(2)]
+        self.outs = [np.zeros((FRAME, 2), np.float32) for _ in range(2)]
+        self.reset_echo = [False, False]
+        self.block = block
+        self.engine = engine
+        return engine, block
+
+    def serve(self):
+        return self.engine.serve_once(self.ins, self.outs, self.reset_echo, lambda: None)
+
+    def activate(self, v, on=True):
+        self.engine.handle({"op": "voice", "voice": v, "active": on})
+
+    def test_pair_runs_both_rows(self):
+        engine, block = self.make()
+        self.activate(0)
+        self.activate(1)
+        block.voices[0].pending.append(header(0))
+        block.voices[1].pending.append(header(0))
+        self.assertTrue(self.serve())
+        self.assertEqual(engine.pair.submits, [0, 1])
+        self.assertEqual(engine.pair.runs, 1)
+        self.assertEqual(engine.pair.collects, [0, 1])
+        self.assertEqual(len(block.voices[0].outputs), 1)
+        self.assertEqual(len(block.voices[1].outputs), 1)
+        self.assertEqual(engine.pair_missed, 0)
+        self.assertEqual(block.waits, [])
+
+    def test_missed_row_gets_silence_and_no_output(self):
+        engine, block = self.make()
+        self.activate(0)
+        self.activate(1)
+        block.voices[0].pending.append(header(7))
+        self.assertTrue(self.serve())
+        # The pair is run (row 1 stepped on silence by VoicePair), but only row 0 is submitted
+        # and only row 0 gets an output; row 1's frame stays in its ring.
+        self.assertEqual(engine.pair.submits, [0])
+        self.assertEqual(engine.pair.runs, 1)
+        self.assertEqual(engine.pair.collects, [0])
+        self.assertEqual(len(block.voices[0].outputs), 1)
+        self.assertEqual(block.voices[1].outputs, [])
+        self.assertEqual(engine.pair_missed, 1)
+        self.assertEqual(int(block.voices[1].in_read[0]), 0)
+        self.assertGreaterEqual(self.clock.t, PAIR_WAIT_MS / 1000.0)
+        stats = engine.stats_message()
+        self.assertTrue(stats["pair"])
+        self.assertEqual(stats["pairMissed"], 1)
+
+    def test_switch_single_pair_single(self):
+        engine, block = self.make()
+        self.activate(0)
+        block.voices[0].pending.append(header(0))
+        self.serve()
+        self.assertEqual(engine.pair.stores, [0])  # pair row 0 -> single
+        self.assertFalse(engine.pair_mode)
+        self.assertEqual(engine.single_voice, 0)
+        self.assertEqual(len(engine.single.submits), 1)
+        self.assertEqual(engine.pair.submits, [])
+        self.assertEqual(len(block.voices[0].outputs), 1)
+
+        self.activate(1)
+        block.voices[0].pending.append(header(1))
+        block.voices[1].pending.append(header(0))
+        self.serve()
+        self.assertTrue(engine.pair_mode)
+        self.assertIsNone(engine.single_voice)
+        self.assertEqual(engine.pair.loads, [0])  # single -> pair row 0
+        self.assertEqual(engine.pair.submits, [0, 1])
+        self.assertEqual(len(block.voices[0].outputs), 2)
+        self.assertEqual(len(block.voices[1].outputs), 1)
+
+        self.activate(0, False)
+        block.voices[1].pending.append(header(1))
+        self.serve()
+        self.assertFalse(engine.pair_mode)
+        self.assertEqual(engine.single_voice, 1)
+        self.assertEqual(engine.pair.stores, [0, 1])  # pair row 1 -> single
+        self.assertEqual(len(engine.single.submits), 2)
+
+    def test_reset_targets_its_row(self):
+        engine, block = self.make()
+        self.activate(0)
+        self.activate(1)
+        block.voices[0].pending.append(header(0))
+        block.voices[1].pending.append(header(0, FLAG_RESET))
+        self.serve()
+        self.assertEqual(engine.pair.resets, [1])
+        self.assertEqual(engine.lives[1].resets, 1)
+        self.assertEqual(int(block.voices[1].outputs[0]["flags"]), FLAG_RESET)
+
+    def test_controls_target_the_active_engine(self):
+        engine, block = self.make()
+        self.activate(1)
+        with engine.pending_lock:
+            engine.pending[1].append({"op": "set", "voice": 1, "at": -1, "temperature": 0.5})
+        block.voices[1].pending.append(header(0))
+        self.serve()
+        self.assertTrue(any(kw.get("temperature") == 0.5 for kw in engine.single.control_kw))
+        self.assertEqual(engine.pair.control_kw, [])
+
+        self.activate(0)
+        with engine.pending_lock:
+            engine.pending[0].append({"op": "set", "voice": 0, "at": -1, "temperature": 0.6})
+        block.voices[0].pending.append(header(0))
+        block.voices[1].pending.append(header(1))
+        self.serve()
+        self.assertTrue(any(row == 0 and kw.get("temperature") == 0.6
+                            for row, kw in engine.pair.control_kw))
+
+
+if __name__ == "__main__":
+    unittest.main()

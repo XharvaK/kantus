@@ -155,6 +155,35 @@ def set_cache_env(cache_dir):
     os.environ.setdefault("TORCHINDUCTOR_AUTOGRAD_CACHE", "1")
 
 
+PAIR_WAIT_MS = 15.0
+
+
+def gather_pair(take, wait, now, wait_ms=PAIR_WAIT_MS, rows=2):
+    """Takes one frame per row, waiting on `wait` until `wait_ms` after the first arrived for
+    the rest. Returns a header per row, or None for a row that missed the deadline."""
+    frames = [None] * rows
+    first = None
+    for r in range(rows):
+        header = take(r)
+        if header is not None:
+            frames[r] = header
+            if first is None:
+                first = now()
+    if first is not None and any(f is None for f in frames):
+        deadline = first + wait_ms / 1000.0
+        while any(f is None for f in frames):
+            left = deadline - now()
+            if left <= 0:
+                break
+            wait(max(1, int(left * 1000)))
+            for r in range(rows):
+                if frames[r] is None:
+                    header = take(r)
+                    if header is not None:
+                        frames[r] = header
+    return frames
+
+
 class Engine:
     def __init__(self, args, pipe, block):
         from komites_live.controls import VoiceControls
@@ -173,6 +202,12 @@ class Engine:
         self.styles = None
         self.embed_q = queue.Queue()
         self.log_path = getattr(args, "log", None)
+        self.single = None       # the one-row path; nv == 2 has one of these and one pair
+        self.pair = None
+        self.single_voice = None  # which voice's state is in `single`
+        self.pair_mode = False
+        self.pair_missed = 0
+        self.clock = time.perf_counter
 
     def log(self, text):
         log_line(self.log_path, text)
@@ -230,12 +265,26 @@ class Engine:
         self.status("loading", progress=0.45, message="compiling")
         self.voices = []
         pool = None
-        for v in range(a.voices):
-            voice = Voice(model, enc, dec, quant, rows=a.rows)
-            voice.capture(pool)
-            pool = voice.pool()
-            self.voices.append(voice)
-            phase("capture voice %d" % v, 0.45 + 0.5 * (v + 1) / a.voices)
+        if a.voices == 2:
+            # One single-voice graph for whichever voice is alone (the faster path) and one
+            # two-row graph for both. They share a memory pool, so VRAM stays near one voice's.
+            from komites_live.voice_pair import VoicePair
+
+            single = Voice(model, enc, dec, quant, rows=a.rows)
+            single.capture(None)
+            phase("capture voice", 0.7)
+            pair = VoicePair(model, enc, dec, quant, compile_step=not a.no_compile)
+            pair.capture(single.pool())
+            phase("capture pair", 0.95)
+            self.single, self.pair = single, pair
+            self.single_voice, self.pair_mode = None, False
+        else:
+            for v in range(a.voices):
+                voice = Voice(model, enc, dec, quant, rows=a.rows)
+                voice.capture(pool)
+                pool = voice.pool()
+                self.voices.append(voice)
+                phase("capture voice %d" % v, 0.45 + 0.5 * (v + 1) / a.voices)
         torch.cuda.synchronize()
         self.styles = Styles(a.musiccoca_dir)
         # Load and warm MusicCoCa now, before ready: loading it on the first style embed while
@@ -347,15 +396,25 @@ class Engine:
         if "_live" in m:
             c.set_live_tokens(m["_live"])
         c.apply(m)
+        kw = c.port_controls()
+        seed = c.take_seed()
+        if seed is not None:
+            kw["seed"] = seed
+        if self.pair is not None:
+            if self.pair_mode:
+                self.pair.set_controls(v, **kw)
+            else:
+                rows = c.rows()
+                if rows != self.single.rows:
+                    self.log("voice %d rows %d -> %d" % (v, self.single.rows, rows))
+                    self.single.set_rows(rows)
+                self.single.set_controls(**kw)
+            return
         voice = self.voices[v]
         rows = c.rows()
         if rows != voice.rows:
             self.log("voice %d rows %d -> %d" % (v, voice.rows, rows))
             voice.set_rows(rows)
-        kw = c.port_controls()
-        seed = c.take_seed()
-        if seed is not None:
-            kw["seed"] = seed
         voice.set_controls(**kw)
 
     def stats_message(self):
@@ -369,22 +428,206 @@ class Engine:
             age = round(live.age_seconds(now), 1) if live is not None and toks is not None else -1.0
             voices.append({"in": int(b.in_read[0]), "out": int(b.out_write[0]),
                            "inDropped": int(b.in_dropped[0]), "outOverrun": int(b.out_overrun[0]),
-                           "rows": self.voices[i].rows,
+                           "rows": self.voice_rows(i),
                            "liveStyleAge": age,
                            "liveStyleTokens": toks})
         return {"op": "stats",
                 "frameMs": round(ms[-1], 2) if ms else 0.0,
                 "p95FrameMs": round(float(np.percentile(ms, 95)), 2) if ms else 0.0,
+                "pair": self._both_active(),
+                "pairMissed": self.pair_missed,
                 "voices": voices}
+
+    def voice_rows(self, i):
+        if self.pair is not None:
+            return 1 if self.pair_mode else self.controls[i].rows()
+        return self.voices[i].rows
 
     def send_stats(self):
         self.pipe.send(self.stats_message())
 
     # ------------------------------------------------------------------ frames
+    def _both_active(self):
+        return (self.pair is not None and self.a.voices == 2
+                and int(self.block.voices[0].active[0]) != 0
+                and int(self.block.voices[1].active[0]) != 0)
+
+    def _set_controls(self, v, kw):
+        if self.pair is not None and self.pair_mode:
+            self.pair.set_controls(v, **kw)
+        elif self.pair is not None:
+            self.single.set_controls(**kw)
+        else:
+            self.voices[v].set_controls(**kw)
+
+    def _sync_pair_row(self, v):
+        self.pair.set_controls(v, **self.controls[v].port_controls())
+
+    def _enter_pair(self):
+        """Both voices active: move the single graph's occupant into its pair row and run the
+        pair from now on. The other row keeps whatever state it had."""
+        if self.pair_mode:
+            return
+        self.pair_mode = True
+        if self.single_voice is not None:
+            v = self.single_voice
+            self.pair.load_row(v, self.single)
+            self._sync_pair_row(v)
+            self.single_voice = None
+
+    def _enter_single(self, v):
+        """One voice alone: move the pair row into the single graph (or switch its occupant)
+        and apply that voice's controls."""
+        if not self.pair_mode and self.single_voice == v:
+            return
+        if self.pair_mode:
+            self.pair.store_row(v, self.single)
+            self.pair_mode = False
+            self.single_voice = v
+        elif self.single_voice != v:
+            if self.single_voice is not None:
+                self.pair.load_row(self.single_voice, self.single)
+                self._sync_pair_row(self.single_voice)
+            self.pair.store_row(v, self.single)
+            self.single_voice = v
+        c = self.controls[v]
+        rows = c.rows()
+        if rows != self.single.rows:
+            self.log("voice %d rows %d -> %d" % (v, self.single.rows, rows))
+            self.single.set_rows(rows)
+        self.single.set_controls(**c.port_controls())
+
+    def _prepare_voice(self, v, header, audio, reset_echo):
+        from komites_live.shm import FLAG_RESET
+
+        c = int(header["streamFrame"])
+        if int(header["flags"]) & FLAG_RESET:
+            if self.pair is not None and self.pair_mode:
+                self.pair.reset_row(v)
+            elif self.pair is not None:
+                self.single.reset_voice()
+            else:
+                self.voices[v].reset_voice()
+            self.lives[v].reset()
+            self.live_gen[v] += 1
+            self.controls[v].set_live_tokens(None)
+            self._set_controls(v, self.controls[v].port_controls())
+            reset_echo[v] = True
+            self.log("voice %d reset at frame %d" % (v, c))
+        with self.pending_lock:
+            due = [m for m in self.pending[v] if int(m.get("at", -1)) < 0 or int(m["at"]) <= c]
+            self.pending[v] = [m for m in self.pending[v] if m not in due]
+        for m in due:
+            try:
+                self.apply(v, m)
+            except Exception as e:
+                self.send_error("set: %s" % e, trace=traceback.format_exc())
+        if self.controls[v].tick(0.04):
+            self._set_controls(v, self.controls[v].port_controls())
+        if self.controls[v].needs_live_style():
+            live = self.lives[v]
+            if live.push(audio):
+                self.embed_q.put(("live", v, self.live_gen[v], live.snapshot()))
+
+    def _serve_pair(self, ins, outs, reset_echo, sync):
+        from komites_live.shm import FLAG_RESET
+
+        frames = gather_pair(lambda r: self.block.voices[r].take_input(ins[r]),
+                             self.block.wait_input, self.clock)
+        if frames[0] is None and frames[1] is None:
+            return []
+        self._enter_pair()
+        headers = {}
+        for v in (0, 1):
+            if frames[v] is None:
+                # Silence for this row (VoicePair steps unsubmitted rows on silence). No output:
+                # its input frame stayed in the ring, so its frame numbering does not advance.
+                self.pair_missed += 1
+                other = frames[1 - v]
+                at = int(other["streamFrame"]) if other is not None else -1
+                self.log("pair missed voice %d at frame %d" % (v, at))
+                continue
+            headers[v] = frames[v]
+            self._prepare_voice(v, frames[v], ins[v], reset_echo)
+            self.pair.submit(v, ins[v])
+        t = self.clock()
+        self.pair.run()
+        sync()
+        ms = (self.clock() - t) * 1000.0
+        for v in sorted(headers):
+            self.pair.collect(v, outs[v])
+            out = headers[v].copy()
+            out["engineMs"] = ms
+            out["flags"] = FLAG_RESET if reset_echo[v] else 0
+            reset_echo[v] = False
+            self.block.voices[v].put_output(outs[v], out)
+        return [ms]
+
+    def _serve_single(self, ins, outs, reset_echo, sync):
+        """nv == 2 but not both active: the single Voice serves whichever voice has input."""
+        from komites_live.shm import FLAG_RESET
+
+        frames = []
+        for v in range(self.a.voices):
+            header = self.block.voices[v].take_input(ins[v])
+            if header is not None:
+                frames.append((v, header))
+        if not frames:
+            return []
+        ms_list = []
+        for v, header in frames:
+            self._enter_single(v)
+            self._prepare_voice(v, header, ins[v], reset_echo)
+            t = self.clock()
+            self.single.submit(ins[v])
+            sync()
+            ms = (self.clock() - t) * 1000.0
+            ms_list.append(ms)
+            self.single.collect(outs[v])
+            out = header.copy()
+            out["engineMs"] = ms
+            out["flags"] = FLAG_RESET if reset_echo[v] else 0
+            reset_echo[v] = False
+            self.block.voices[v].put_output(outs[v], out)
+        return ms_list
+
+    def _serve_voices(self, ins, outs, reset_echo, sync):
+        """One Voice per voice, as before pair mode (nv != 2)."""
+        from komites_live.shm import FLAG_RESET
+
+        frames = []
+        for v in range(self.a.voices):
+            header = self.block.voices[v].take_input(ins[v])
+            if header is not None:
+                frames.append((v, header))
+        if not frames:
+            return []
+        for v, header in frames:
+            self._prepare_voice(v, header, ins[v], reset_echo)
+            self.voices[v].submit(ins[v])
+        t = self.clock()
+        sync()
+        ms = (self.clock() - t) * 1000.0
+        for v, header in frames:
+            self.voices[v].collect(outs[v])
+            out = header.copy()
+            out["engineMs"] = ms
+            out["flags"] = FLAG_RESET if reset_echo[v] else 0
+            reset_echo[v] = False
+            self.block.voices[v].put_output(outs[v], out)
+        return [ms]
+
+    def serve_once(self, ins, outs, reset_echo, sync):
+        if self.pair is not None and self._both_active():
+            return self._serve_pair(ins, outs, reset_echo, sync)
+        if self.pair is not None:
+            return self._serve_single(ins, outs, reset_echo, sync)
+        return self._serve_voices(ins, outs, reset_echo, sync)
+
     def frame_loop(self):
         import numpy as np
         import torch
-        from komites_live.shm import FLAG_RESET, FRAME
+        from komites_live.shm import FRAME
 
         _k32.SetThreadPriority(_k32.GetCurrentThread(), 2)  # THREAD_PRIORITY_HIGHEST
         nv = self.a.voices
@@ -395,57 +638,17 @@ class Engine:
         last_log = time.monotonic()
         idle_since = time.monotonic()
         keep = torch.zeros(512, 512, device="cuda", dtype=torch.float16)
+        sync = torch.cuda.current_stream().synchronize
         while not self.quit.is_set():
             self.block.wait_input(5)
             while not self.quit.is_set():
-                batch = []
-                for v in range(nv):
-                    hb = self.block.voices[v]
-                    header = hb.take_input(ins[v])
-                    if header is None:
-                        continue
-                    c = int(header["streamFrame"])
-                    voice = self.voices[v]
-                    if int(header["flags"]) & FLAG_RESET:
-                        voice.reset_voice()
-                        self.lives[v].reset()
-                        self.live_gen[v] += 1
-                        self.controls[v].set_live_tokens(None)
-                        voice.set_controls(**self.controls[v].port_controls())
-                        reset_echo[v] = True
-                        self.log("voice %d reset at frame %d" % (v, c))
-                    with self.pending_lock:
-                        due = [m for m in self.pending[v] if int(m.get("at", -1)) < 0 or int(m["at"]) <= c]
-                        self.pending[v] = [m for m in self.pending[v] if m not in due]
-                    for m in due:
-                        try:
-                            self.apply(v, m)
-                        except Exception as e:
-                            self.send_error("set: %s" % e, trace=traceback.format_exc())
-                    if self.controls[v].tick(0.04):
-                        voice.set_controls(**self.controls[v].port_controls())
-                    if self.controls[v].needs_live_style():
-                        live = self.lives[v]
-                        if live.push(ins[v]):
-                            self.embed_q.put(("live", v, self.live_gen[v], live.snapshot()))
-                    voice.submit(ins[v])
-                    batch.append((v, header))
-                if not batch:
+                ms_list = self.serve_once(ins, outs, reset_echo, sync)
+                if not ms_list:
                     break
-                t = time.perf_counter()
-                torch.cuda.current_stream().synchronize()
-                ms = (time.perf_counter() - t) * 1000.0
-                self.frame_ms.append(ms)
+                self.frame_ms.extend(ms_list)
                 if len(self.frame_ms) > 5000:
                     del self.frame_ms[:2500]
-                for v, header in batch:
-                    self.voices[v].collect(outs[v])
-                    out = header.copy()
-                    out["engineMs"] = ms
-                    out["flags"] = FLAG_RESET if reset_echo[v] else 0
-                    reset_echo[v] = False
-                    self.block.voices[v].put_output(outs[v], out)
-                self.block.last_ms[0] = ms
+                self.block.last_ms[0] = ms_list[-1]
                 idle_since = time.monotonic()
             now = time.monotonic()
             if now - last_stats > 2.0:
