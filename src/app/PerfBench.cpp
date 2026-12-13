@@ -1,18 +1,24 @@
 #include "app/PerfBench.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
+#include "engine/DrumMachineKitController.h"
+#include "engine/KomitesController.h"
 #include "engine/MessageStallWatch.h"
 #include "engine/MidiSequenceBatch.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/PianoRollComponent.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -27,6 +33,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <map>
@@ -51,6 +58,7 @@ struct Options {
     int runs = 5;
     double seconds = 6.0;
     double warmupSeconds = 1.0;
+    bool quick = false;
     bool paced = true;
     bool ui = true;
     bool jobs = true;
@@ -79,6 +87,7 @@ bool parseOptions(const juce::StringArray& args, Options& options, juce::String&
     options.threads = { 1, allCpus };
 
     if (args.contains("--quick")) {
+        options.quick = true;
         options.runs = 1;
         options.seconds = 2.0;
         options.warmupSeconds = 0.5;
@@ -290,6 +299,392 @@ void pump(double ms)
         juce::MessageManager::getInstance()->runDispatchLoopUntil(5);
 }
 
+//==============================================================================
+constexpr int kSongBars = 64;
+constexpr double kSongBeats = 4.0 * static_cast<double>(kSongBars);
+
+struct LaneInfo {
+    te::Track* track = nullptr;
+    juce::String name;
+};
+
+struct SongBuild {
+    std::vector<LaneInfo> lanes;
+    te::AudioTrack* bass = nullptr;
+    te::AudioTrack* drumKey = nullptr;
+    juce::StringArray sessionNotes;
+};
+
+te::VolumeAndPanPlugin* volumeOf(te::Track* track)
+{
+    if (auto* audio = dynamic_cast<te::AudioTrack*>(track))
+        return audio->getVolumePlugin();
+    if (auto* folder = dynamic_cast<te::FolderTrack*>(track))
+        return folder->getVolumePlugin();
+    return nullptr;
+}
+
+void addClipNote(te::MidiClip& clip, int pitch, double startBeat, double lengthBeats, int velocity)
+{
+    clip.getSequence().addNote(pitch, te::BeatPosition::fromBeats(startBeat),
+                               te::BeatDuration::fromBeats(lengthBeats), velocity, 0, nullptr);
+}
+
+/** Kick on 1 and 3, snare on 2 and 4, closed hats on every eighth, for the whole song. */
+void writeDrumPattern(te::MidiClip& clip)
+{
+    for (int bar = 0; bar < kSongBars; ++bar) {
+        const double barBeat = 4.0 * static_cast<double>(bar);
+        addClipNote(clip, 36, barBeat + 0.0, 0.12, 112);
+        addClipNote(clip, 36, barBeat + 2.0, 0.12, 100);
+        addClipNote(clip, 38, barBeat + 1.0, 0.12, 108);
+        addClipNote(clip, 38, barBeat + 3.0, 0.12, 108);
+        for (int eighth = 0; eighth < 8; ++eighth)
+            addClipNote(clip, 42, barBeat + 0.5 * static_cast<double>(eighth), 0.08, 78);
+    }
+}
+
+/** The chord roots C, Am, F, G as eighth notes, one bar each. */
+void writeBassLine(te::MidiClip& clip)
+{
+    static const std::array<int, 4> roots { 36, 33, 29, 31 };
+    for (int bar = 0; bar < kSongBars; ++bar) {
+        const int root = roots[static_cast<std::size_t>(bar % 4)];
+        for (int eighth = 0; eighth < 8; ++eighth)
+            addClipNote(clip, root, 4.0 * static_cast<double>(bar) + 0.5 * static_cast<double>(eighth), 0.45, 96);
+    }
+}
+
+/** Whole-bar C, Am, F, G triads around `base`. */
+void writeChordPart(te::MidiClip& clip, int base)
+{
+    static const std::array<int, 4> roots { 0, 9, 5, 7 };
+    static const std::array<int, 4> thirds { 4, 3, 4, 4 };
+    for (int bar = 0; bar < kSongBars; ++bar) {
+        const auto chord = static_cast<std::size_t>(bar % 4);
+        const int root = base + roots[chord];
+        const double barBeat = 4.0 * static_cast<double>(bar);
+        addClipNote(clip, root, barBeat, 3.9, 86);
+        addClipNote(clip, root + thirds[chord], barBeat, 3.9, 82);
+        addClipNote(clip, root + 7, barBeat, 3.9, 82);
+    }
+}
+
+/** One 16-note phrase per four bars, an arpeggio over that block's four chords. */
+void writeLeadPart(te::MidiClip& clip)
+{
+    static const std::array<int, 4> roots { 0, 9, 5, 7 };
+    static const std::array<int, 4> thirds { 4, 3, 4, 4 };
+    for (int block = 0; block < kSongBars / 4; ++block) {
+        for (int n = 0; n < 16; ++n) {
+            const auto chord = static_cast<std::size_t>(n / 4);
+            const int step = n % 4;
+            const int degree = step == 0 ? 0 : (step == 1 ? thirds[chord] : (step == 2 ? 7 : 12));
+            const int pitch = 72 + roots[chord] + degree;
+            addClipNote(clip, pitch, 16.0 * static_cast<double>(block) + static_cast<double>(n), 0.9, 92);
+        }
+    }
+}
+
+/** A 64-bar sine bass line in the temp folder: the audio lane, and nothing else reads it. */
+bool writeSineBassWav(const juce::File& file)
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double eighthSeconds = 0.25 * 60.0 / 120.0 * 2.0; // an eighth at 120 BPM
+    const int numSamples = static_cast<int>(juce::roundToInt(kSongBeats * 0.5 * sampleRate));
+    static const std::array<double, 4> roots { 65.406, 55.0, 43.654, 49.0 };
+
+    juce::AudioBuffer<float> buffer(1, numSamples);
+    auto* data = buffer.getWritePointer(0);
+    double phase = 0.0;
+    const double phaseStep = juce::MathConstants<double>::twoPi / sampleRate;
+
+    for (int i = 0; i < numSamples; ++i) {
+        const double t = static_cast<double>(i) / sampleRate;
+        const auto eighth = static_cast<int>(t / eighthSeconds);
+        const double intoEighth = t - static_cast<double>(eighth) * eighthSeconds;
+        const double envelope = 1.0 - intoEighth / eighthSeconds;
+        const double hz = roots[static_cast<std::size_t>((eighth / 8) % 4)];
+        data[i] = static_cast<float>(0.25 * envelope * std::sin(phase));
+        phase += phaseStep * hz;
+    }
+
+    file.deleteFile();
+    auto fileStream = file.createOutputStream();
+    if (fileStream == nullptr || ! fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    const auto options = juce::AudioFormatWriterOptions()
+                             .withSampleRate(sampleRate)
+                             .withNumChannels(1)
+                             .withBitsPerSample(16);
+    auto writer = wav.createWriterFor(stream, options);
+    return writer != nullptr && writer->writeFromAudioSampleBuffer(buffer, 0, numSamples);
+}
+
+/** Loads the first factory SFZ patch in `category`; when the category has none, or its content is
+    not installed, the New Tracks dialog's built-in instrument stays and the note says so.
+    `--quick` keeps the patch's synth fallback and FX but skips the sample decode, which is the
+    one part of the build that would push the quick bench past a minute. */
+juce::String applyFactoryPatch(te::Edit& edit, te::AudioTrack& track, PluginHostManager& host,
+                               PatchLibrary& library, const juce::String& category, bool loadSfz)
+{
+    for (const auto* patch : library.listPatches(category, {}, "instrument")) {
+        if (patch == nullptr || patch->preferredKind != "sfz" || patch->preferredRelPath.isEmpty())
+            continue;
+
+        juce::String resolveNote;
+        const auto content = PatchLibrary::resolveContentFile(patch->preferredRelPath, &resolveNote);
+        const bool contentPresent = content.existsAsFile();
+
+        auto patchToLoad = *patch;
+        if (! contentPresent || ! loadSfz) {
+            patchToLoad.preferredKind.clear();
+            patchToLoad.preferredRelPath.clear();
+        }
+
+        juce::String error;
+        if (! library.loadPatchInto(edit, track, patchToLoad, &error, false, true)) {
+            host.insertBuiltInOnTrack(track, StarterInstrumentPlugin::xmlTypeName, 0);
+            return category + ": patch " + patch->id + " failed (" + error + "); built-in instrument";
+        }
+
+        if (! contentPresent)
+            return category + ": patch " + patch->id + ", SFZ content missing; fallback synth";
+        if (! loadSfz)
+            return category + ": patch " + patch->id + " (SFZ; quick: fallback synth, samples not decoded)";
+        return category + ": patch " + patch->id + " (SFZ)";
+    }
+
+    host.insertBuiltInOnTrack(track, StarterInstrumentPlugin::xmlTypeName, 0);
+    return category + ": no SFZ patch, built-in instrument";
+}
+
+bool insertSend(te::Track& track, int busNumber, float gainDb)
+{
+    auto sendPtr = track.edit.getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {});
+    auto* send = dynamic_cast<te::AuxSendPlugin*>(sendPtr.get());
+    if (send == nullptr)
+        return false;
+
+    int insertIndex = track.pluginList.size();
+    if (auto* volume = track.pluginList.findFirstPluginOfType<te::VolumeAndPanPlugin>())
+        if (const int volumeIndex = track.pluginList.indexOf(volume); volumeIndex >= 0)
+            insertIndex = volumeIndex;
+
+    track.pluginList.insertPlugin(sendPtr, insertIndex, nullptr);
+    send->busNumber = busNumber;
+    send->setGainDb(gainDb);
+    return true;
+}
+
+/** A ramp per four bars, the same 0.70 to 0.85 gain range the old dense session used. */
+void addVolumeRamps(te::VolumeAndPanPlugin& volume)
+{
+    constexpr double blockSeconds = 4.0 * 4.0 * 60.0 / 120.0;
+    const double lengthSeconds = kSongBeats * 60.0 / 120.0;
+    auto& curve = volume.volParam->getCurve();
+
+    for (double start = 0.0; start < lengthSeconds; start += blockSeconds) {
+        curve.addPoint(te::TimePosition::fromSeconds(start), 0.70f, 0.0f, nullptr);
+        curve.addPoint(te::TimePosition::fromSeconds(juce::jmin(lengthSeconds, start + blockSeconds - 0.01)),
+                       0.85f, 0.0f, nullptr);
+    }
+}
+
+/** The song: eight lanes of plain tracks, 64 bars at 120 BPM 4/4. `copies` makes the dense
+    session's three passes over the same lanes. */
+bool buildSongSession(AudioSession& session, int copies, bool loadSfz, SongBuild& build, juce::String& error)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+    auto& library = PatchLibrary::shared();
+    library.refresh();
+
+    controller.resetToEmptyProject(host);
+    edit.getUndoManager().clearUndoHistory();
+
+    const auto wav = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                         .getChildFile("kantus_perf_bench_sine_bass.wav");
+    if (! writeSineBassWav(wav)) {
+        error = "could not write the synthetic bass WAV";
+        return false;
+    }
+
+    const auto beatAt = [&edit](double beats) {
+        return edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beats));
+    };
+    const te::TimeRange songRange { beatAt(0.0), beatAt(kSongBeats) };
+
+    const std::vector<KitPad> pads {
+        { 36, "Kick", 0, DrumPiece::kick },
+        { 38, "Snare", 0, DrumPiece::snare },
+        { 42, "Closed Hat", 1, DrumPiece::hatClosed },
+    };
+
+    for (int copy = 0; copy < copies; ++copy) {
+        const auto suffix = copies > 1 ? " " + juce::String(copy + 1) : juce::String();
+
+        auto* kit = DrumMachineKitController::createKit(edit, "Drums" + suffix, pads);
+        auto* conductor = kit != nullptr ? DrumMachineKitController::findConductor(*kit) : nullptr;
+        auto drumClip = conductor != nullptr ? conductor->insertMIDIClip("Drums", songRange, nullptr) : nullptr;
+        if (kit == nullptr || conductor == nullptr || drumClip == nullptr) {
+            error = "could not build the drum kit lane";
+            return false;
+        }
+        writeDrumPattern(*drumClip);
+
+        auto addMidiLane = [&](const juce::String& name, const juce::String& category,
+                               const std::function<void(te::MidiClip&)>& write) -> te::AudioTrack* {
+            auto* track = controller.addMidiTrack(name);
+            auto clip = track != nullptr ? track->insertMIDIClip(name + " Clip", songRange, nullptr) : nullptr;
+            if (clip == nullptr)
+                return nullptr;
+
+            write(*clip);
+            build.sessionNotes.addIfNotAlreadyThere(applyFactoryPatch(edit, *track, host, library, category, loadSfz));
+            return track;
+        };
+
+        auto* bass = addMidiLane("Bass" + suffix, "Bass", [](te::MidiClip& clip) { writeBassLine(clip); });
+        auto* keys = addMidiLane("Keys" + suffix, "Electric Pianos", [](te::MidiClip& clip) { writeChordPart(clip, 60); });
+        auto* pad = addMidiLane("Pad" + suffix, "Synthesizer", [](te::MidiClip& clip) { writeChordPart(clip, 48); });
+        auto* lead = addMidiLane("Lead" + suffix, "Guitars", [](te::MidiClip& clip) { writeLeadPart(clip); });
+        if (bass == nullptr || keys == nullptr || pad == nullptr || lead == nullptr) {
+            error = "could not add an instrument lane";
+            return false;
+        }
+        if (copy == 0)
+            build.bass = bass;
+
+        auto* audio = controller.addAudioTrack("Audio" + suffix);
+        if (audio == nullptr
+            || audio->insertWaveClip("Sine Bass", wav, te::ClipPosition { songRange, {} }, false) == nullptr) {
+            error = "could not add the audio lane";
+            return false;
+        }
+
+        auto* player = session.getKomitesController() != nullptr
+                           ? session.getKomitesController()->createPlayer("bass_slap", "Komites" + suffix)
+                           : nullptr;
+        if (player == nullptr) {
+            player = controller.addAudioTrack("Komites" + suffix);
+            build.sessionNotes.addIfNotAlreadyThere("Komites player unavailable; a plain audio track stands in");
+        }
+        if (player == nullptr) {
+            error = "could not add the Komites lane";
+            return false;
+        }
+
+        auto* bus = controller.addAudioTrack("Bus" + suffix);
+        if (bus == nullptr) {
+            error = "could not add the bus lane";
+            return false;
+        }
+        host.insertBuiltInOnTrack(*bus, StudioReverbPlugin::xmlTypeName);
+
+        build.lanes.push_back({ kit, "Drums" + suffix });
+        build.lanes.push_back({ bass, "Bass" + suffix });
+        build.lanes.push_back({ keys, "Keys" + suffix });
+        build.lanes.push_back({ pad, "Pad" + suffix });
+        build.lanes.push_back({ lead, "Lead" + suffix });
+        build.lanes.push_back({ audio, "Audio" + suffix });
+        build.lanes.push_back({ player, "Komites" + suffix });
+        build.lanes.push_back({ bus, "Bus" + suffix });
+
+        if (copy == 0) {
+            const auto padTracks = DrumMachineKitController::findPadTracks(*kit);
+            build.drumKey = padTracks.empty() ? conductor : padTracks.front();
+        }
+    }
+
+    return true;
+}
+
+/** The dense extras: two send buses, two sends on every lane, six ramped lanes, and the bass
+    keyed from the drums. Fills `note` with what the session holds. */
+bool addDenseExtras(AudioSession& session, SongBuild& build, juce::String& note, juce::String& error)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+
+    auto* reverbBus = controller.addAuxBusTrack("Reverb", 0);
+    auto* delayBus = controller.addAuxBusTrack("Delay", 1);
+    if (reverbBus == nullptr || delayBus == nullptr) {
+        error = "could not add the two send buses";
+        return false;
+    }
+    host.insertBuiltInOnTrack(*reverbBus, StudioReverbPlugin::xmlTypeName);
+    host.insertBuiltInOnTrack(*delayBus, TapeDelayPlugin::xmlTypeName);
+
+    int sends = 0;
+    for (const auto& lane : build.lanes) {
+        if (lane.track == nullptr)
+            continue;
+        sends += insertSend(*lane.track, 0, -12.0f) ? 1 : 0;
+        sends += insertSend(*lane.track, 1, -18.0f) ? 1 : 0;
+    }
+
+    int automated = 0;
+    for (const auto& lane : build.lanes) {
+        if (automated >= 6)
+            break;
+        if (auto* volume = volumeOf(lane.track)) {
+            addVolumeRamps(*volume);
+            ++automated;
+        }
+    }
+
+    juce::String sidechain = "none";
+    if (build.bass != nullptr && build.drumKey != nullptr) {
+        if (auto dynamics = host.insertBuiltInOnTrack(*build.bass, ChannelDynamicsPlugin::xmlTypeName)) {
+            juce::String sideError;
+            sidechain = PluginHostManager::setPluginSidechainSource(edit, *dynamics,
+                                                                    build.drumKey->itemID.toString(), false,
+                                                                    &sideError)
+                            ? "bass keyed from the drums"
+                            : ("not wired: " + sideError);
+        } else {
+            sidechain = "bass dynamics could not be inserted";
+        }
+    }
+
+    note = juce::String(static_cast<int>(build.lanes.size())) + " lanes, " + juce::String(sends)
+           + " sends to 2 buses, volume automation on " + juce::String(automated) + " lanes, sidechain "
+           + sidechain + ", 64 bars at 120 BPM, no multi-out rack (no built-in multi-out instrument)";
+    if (! build.sessionNotes.isEmpty())
+        note += ". " + build.sessionNotes.joinIntoString("; ");
+    return true;
+}
+
+/** Builds the dense session: the song's eight lanes three times over, then the two send buses,
+    volume automation and the sidechain. `loadSfz` lets `--quick` skip the sample decode. */
+bool buildDenseSession(AudioSession& session, bool loadSfz, juce::String& note, juce::String& error)
+{
+    SongBuild build;
+    return buildSongSession(session, 3, loadSfz, build, error)
+           && addDenseExtras(session, build, note, error);
+}
+
+/** The dense session built exactly as the bench has always built it, with its SFZ samples loaded. */
+bool loadDenseSession(AudioSession& session, juce::String& note, juce::String& error)
+{
+    return buildDenseSession(session, true, note, error);
+}
+
+juce::String describeSongBuild(const SongBuild& build)
+{
+    juce::String note = "8 lanes (drums, bass, keys, pad, lead, audio, Komites, bus), 64 bars at 120 BPM, "
+                        "no multi-out rack (no built-in multi-out instrument)";
+    if (! build.sessionNotes.isEmpty())
+        note += ". " + build.sessionNotes.joinIntoString("; ");
+    return note;
+}
+
 void startTransportForRun(AudioSession& session, const juce::String& scenario)
 {
     auto& transport = session.getEdit().getTransport();
@@ -402,6 +797,8 @@ int runPerfBench(const juce::StringArray& args, const std::function<void(const j
     std::vector<JobResult> jobs;
     std::vector<MessageStallWatch::Stall> stalls;
     std::map<juce::String, juce::String> ui;
+    juce::String songNote;
+    juce::String denseNote;
     int savedThreads = -1;
 
     auto runScenarios = [&](AudioSession& session, const juce::StringArray& names) {
@@ -445,6 +842,11 @@ int runPerfBench(const juce::StringArray& args, const std::function<void(const j
                     }
 
                     session.stopHostedAudio();
+                    if (scenario == "song" && songNote.isNotEmpty())
+                        cell.note = songNote;
+                    if (scenario == "dense" && denseNote.isNotEmpty())
+                        cell.note = denseNote;
+
                     say("  " + scenario + ", " + juce::String(threads) + " thread" + (threads == 1 ? "" : "s") + ", "
                         + config.label() + ": p50 " + spreadText(cell.runs, &RunStats::p50) + " ms, p99 "
                         + spreadText(cell.runs, &RunStats::p99) + " ms, max " + spreadText(cell.runs, &RunStats::max)
@@ -460,6 +862,385 @@ int runPerfBench(const juce::StringArray& args, const std::function<void(const j
     {
         AudioSession session(false);
         runScenarios(session, { "starter-stopped", "starter-playing", "starter-recording" });
+        if (savedThreads >= 0)
+            session.setAudioThreadCount(savedThreads);
+    }
+
+    // 2. The song: eight plain lanes on 64 bars, built in code.
+    if (options.scenarios.contains("song")) {
+        AudioSession session(false);
+        SongBuild build;
+        juce::String buildError;
+        if (buildSongSession(session, 1, ! options.quick, build, buildError)) {
+            songNote = describeSongBuild(build);
+            say("  song session built: " + songNote);
+            runScenarios(session, { "song" });
+        } else {
+            say("  song: could not build: " + buildError);
+        }
+        if (savedThreads >= 0)
+            session.setAudioThreadCount(savedThreads);
+    }
+
+    // 3. The dense session, then the message-thread jobs and the UI on it.
+    if (options.scenarios.contains("dense") || options.jobs || options.ui) {
+        AudioSession session(false);
+        const auto buildStart = juce::Time::getHighResolutionTicks();
+        const bool loaded = options.quick ? buildDenseSession(session, false, denseNote, error)
+                                          : loadDenseSession(session, denseNote, error);
+        const double buildMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - buildStart) * 1000.0;
+
+        if (! loaded) {
+            say("  dense: could not build: " + error);
+        } else {
+            say("  dense session built in " + fmt(buildMs / 1000.0, 1) + " s: " + denseNote);
+            runScenarios(session, { "dense" });
+
+            MessageStallWatch watch;
+            if (options.jobs) {
+                jobs.push_back({ "Build the dense session (24 lanes, instruments loaded)", { buildMs }, {} });
+                watch.start();
+                pump(100.0);
+
+                auto timeJob = [&](const juce::String& name, int repeats, const std::function<juce::String()>& job) {
+                    JobResult result;
+                    result.name = name;
+                    for (int i = 0; i < repeats; ++i) {
+                        const ScopedMessageTask task("perf-bench job");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        result.note = job();
+                        result.ms.push_back(juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0);
+                        pump(50.0);
+                    }
+                    jobs.push_back(result);
+                    say("  job: " + name + ": " + fmt(spreadOf(result.ms).median, 1) + " ms");
+                };
+
+                auto& e = session.getEdit();
+                const auto bundle = options.outDir.getChildFile("perf_bench_dense.kantus");
+                timeJob("Save the project bundle", 3, [&session, bundle] {
+                    return session.getProjectController().saveProjectBundle(bundle) ? juce::String("saved") : juce::String("save failed");
+                });
+                bundle.deleteRecursively();
+
+                te::MidiClip* target = nullptr;
+                for (auto* track : te::getAudioTracks(e)) {
+                    for (auto* clip : track->getClips())
+                        if ((target = dynamic_cast<te::MidiClip*>(clip)) != nullptr)
+                            break;
+                    if (target != nullptr)
+                        break;
+                }
+
+                if (target != nullptr) {
+                    auto& um = e.getUndoManager();
+                    timeJob("Add 500 notes as one undo step", 1, [&e, &um, target] {
+                        um.beginNewTransaction("perf-bench notes");
+                        auto& sequence = target->getSequence();
+                        for (int i = 0; i < 500; ++i)
+                            sequence.addNote(48 + (i % 24), te::BeatPosition::fromBeats(0.25 * i),
+                                             te::BeatDuration::fromBeats(0.2), 90, 0, &um);
+                        um.beginNewTransaction();
+                        return juce::String(sequence.getNumNotes()) + " notes in the region";
+                    });
+                    timeJob("Undo the 500 notes", 1, [&um] { return um.undo() ? juce::String("undone") : juce::String("nothing to undo"); });
+                    timeJob("Redo the 500 notes", 1, [&um] { return um.redo() ? juce::String("redone") : juce::String("nothing to redo"); });
+                }
+
+                // Wave P2: 200-bar 4-lane song and batched 500-note undo/redo jobs. The lanes are
+                // plain MIDI now; the old session players are gone.
+                {
+                    AudioSession longSession(false);
+                    auto& le = longSession.getEdit();
+                    auto& ctrl = longSession.getProjectController();
+                    const std::array<const char*, 4> chords { "Cmaj7", "Am7", "Fmaj7", "G7" };
+                    for (int bar = 0; bar < 200; bar += 4)
+                        ChordController::addChord(le, chords[static_cast<std::size_t>((bar / 4) % 4)],
+                                                  bar * 4.0, 16.0, false);
+
+                    const std::array<const char*, 4> names { "Drums 200", "Bass 200", "Keys 200", "Guitar 200" };
+                    for (std::size_t t = 0; t < 4; ++t) {
+                        if (auto* tr = ctrl.addMidiTrack(names[t])) {
+                            auto clip = tr->insertMIDIClip(
+                                "200-bar part",
+                                { le.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                                  le.tempoSequence.toTime(te::BeatPosition::fromBeats(800.0)) },
+                                nullptr);
+                            if (clip != nullptr) {
+                                auto& sequence = clip->getSequence();
+                                for (int bar = 0; bar < 200; ++bar) {
+                                    const int root = 48 + static_cast<int>(t) * 7 + (bar % 12);
+                                    sequence.addNote(root, te::BeatPosition::fromBeats(bar * 4.0),
+                                                     te::BeatDuration::fromBeats(1.0), 90, 0, nullptr);
+                                    sequence.addNote(root + 4, te::BeatPosition::fromBeats(bar * 4.0),
+                                                     te::BeatDuration::fromBeats(1.0), 86, 0, nullptr);
+                                    sequence.addNote(root + 7, te::BeatPosition::fromBeats(bar * 4.0),
+                                                     te::BeatDuration::fromBeats(1.0), 86, 0, nullptr);
+                                }
+                            }
+                        }
+                    }
+                    le.getUndoManager().clearUndoHistory();
+
+                    if (auto* plainTrack = ctrl.addMidiTrack("Batch 500 Track")) {
+                        auto plainClip = plainTrack->insertMIDIClip(
+                            "200-bar Batch Target",
+                            { le.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                              le.tempoSequence.toTime(te::BeatPosition::fromBeats(800.0)) },
+                            nullptr);
+                        if (plainClip != nullptr) {
+                            auto& lum = le.getUndoManager();
+                            std::vector<MidiBatchNote> batchNotes;
+                            batchNotes.reserve(500);
+                            for (int i = 0; i < 500; ++i) {
+                                MidiBatchNote bn;
+                                bn.pitch = 48 + (i % 24);
+                                bn.startBeat = 1.5 * i;
+                                bn.lengthBeats = 0.25;
+                                bn.velocity = 90;
+                                batchNotes.push_back(bn);
+                            }
+                            timeJob("Batch-add 500 notes (200-bar clip)", 1, [&lum, plainClip, &batchNotes] {
+                                lum.beginNewTransaction("perf-bench batch 500 notes");
+                                MidiBatchWriteOptions opts;
+                                opts.replaceNotes = false;
+                                opts.replaceControllers = false;
+                                opts.keepSysex = true;
+                                writeMidiBatchToClip(*plainClip, batchNotes, {}, opts, &lum);
+                                lum.beginNewTransaction();
+                                return juce::String(plainClip->getSequence().getNumNotes()) + " notes in the clip";
+                            });
+                            timeJob("Undo 500 batched notes (200-bar clip)", 1, [&lum] {
+                                return lum.undo() ? juce::String("undone") : juce::String("nothing to undo");
+                            });
+                            timeJob("Redo 500 batched notes (200-bar clip)", 1, [&lum] {
+                                return lum.redo() ? juce::String("redone") : juce::String("nothing to redo");
+                            });
+                        }
+                    }
+                }
+
+                // Wave P3 scripted session: open bundle -> edit 500 notes (PianoRoll attached)
+                // -> async manual save -> async autosave -> undo, asserting max stall <= 50 ms.
+                {
+                    const auto p3Bundle = options.outDir.getChildFile("perf_bench_p3_session.kantus");
+                    p3Bundle.deleteRecursively();
+
+                    {
+                        AudioSession seedSession(false);
+                        auto& se = seedSession.getEdit();
+                        auto& sctrl = seedSession.getProjectController();
+                        const std::array<const char*, 4> names { "P3 Drums", "P3 Bass", "P3 Keys", "P3 Guitar" };
+                        ChordController::addChord(se, "Cmaj7", 0.0, 16.0, false);
+                        for (std::size_t t = 0; t < 4; ++t) {
+                            if (auto* tr = sctrl.addMidiTrack(names[t])) {
+                                auto clip = tr->insertMIDIClip(
+                                    "P3 part",
+                                    { se.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                                      se.tempoSequence.toTime(te::BeatPosition::fromBeats(32.0)) },
+                                    nullptr);
+                                if (clip != nullptr) {
+                                    auto& sequence = clip->getSequence();
+                                    for (int bar = 0; bar < 8; ++bar) {
+                                        const int root = 48 + static_cast<int>(t) * 5 + (bar % 4);
+                                        sequence.addNote(root, te::BeatPosition::fromBeats(bar * 4.0),
+                                                         te::BeatDuration::fromBeats(2.0), 90, 0, nullptr);
+                                        sequence.addNote(root + 4, te::BeatPosition::fromBeats(bar * 4.0),
+                                                         te::BeatDuration::fromBeats(2.0), 86, 0, nullptr);
+                                    }
+                                }
+                            }
+                        }
+                        if (auto* plainTr = sctrl.addMidiTrack("P3 Lead")) {
+                            plainTr->insertMIDIClip("Lead Clip",
+                                                    { se.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                                                      se.tempoSequence.toTime(te::BeatPosition::fromBeats(160.0)) },
+                                                    nullptr);
+                        }
+                        sctrl.saveProjectBundle(p3Bundle);
+                    }
+
+                    AudioSession p3Session(false);
+                    NormaLookAndFeel p3LookAndFeel;
+                    PianoRollComponent p3PianoRoll(p3Session.getEdit(), p3LookAndFeel);
+                    p3PianoRoll.setBounds(0, 0, 1280, 480);
+                    p3PianoRoll.setVisible(true);
+                    SessionSafety p3Safety(p3Session.getProjectController(), p3Session.getEdit());
+
+                    MessageStallWatch p3Watch;
+                    p3Watch.start();
+                    pump(40.0);
+
+                    const auto tScript0 = juce::Time::getHighResolutionTicks();
+
+                    double openMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 open");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Session.getProjectController().loadProjectBundle(p3Bundle);
+                        p3Safety.setEdit(p3Session.getEdit());
+                        p3Safety.setProjectFile(p3Bundle);
+                        p3Safety.markClean();
+                        p3PianoRoll.setEdit(p3Session.getEdit());
+                        openMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    pump(25.0);
+
+                    te::MidiClip* p3Target = nullptr;
+                    for (auto* tr : te::getAudioTracks(p3Session.getEdit())) {
+                        if (tr->getName() == "P3 Lead") {
+                            for (auto* c : tr->getClips())
+                                if ((p3Target = dynamic_cast<te::MidiClip*>(c)) != nullptr)
+                                    break;
+                        }
+                    }
+                    if (p3Target != nullptr)
+                        p3PianoRoll.setTargetClip(p3Target);
+
+                    double editMs = 0.0;
+                    if (p3Target != nullptr) {
+                        const ScopedMessageTask task("p3 edit 500 notes");
+                        auto& um = p3Session.getEdit().getUndoManager();
+                        std::vector<MidiBatchNote> bnList;
+                        bnList.reserve(500);
+                        for (int i = 0; i < 500; ++i) {
+                            MidiBatchNote bn;
+                            bn.pitch = 48 + (i % 24);
+                            bn.startBeat = 0.25 * i;
+                            bn.lengthBeats = 0.2;
+                            bn.velocity = 90;
+                            bnList.push_back(bn);
+                        }
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        um.beginNewTransaction("p3 edit 500 notes");
+                        MidiBatchWriteOptions opts;
+                        opts.replaceNotes = false;
+                        opts.replaceControllers = false;
+                        writeMidiBatchToClip(*p3Target, bnList, {}, opts, &um);
+                        um.beginNewTransaction();
+                        p3Safety.noteStateChanged();
+                        editMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    pump(40.0);
+
+                    double saveTriggerMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 manual save trigger");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Safety.requestManualSave(p3Bundle, false, true, {}, {});
+                        saveTriggerMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    for (int guard = 0; guard < 500 && p3Safety.hasPendingAutosaveWrite(); ++guard)
+                        pump(5.0);
+
+                    if (p3Target != nullptr) {
+                        auto& um = p3Session.getEdit().getUndoManager();
+                        um.beginNewTransaction("p3 autosave edit");
+                        p3Target->getSequence().addNote(72, te::BeatPosition::fromBeats(130.0), te::BeatDuration::fromBeats(0.5), 100, 0, &um);
+                        um.beginNewTransaction();
+                        p3Safety.noteStateChanged();
+                    }
+                    pump(25.0);
+
+                    double autosaveTriggerMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 autosave trigger");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Safety.requestAutosave(juce::Time::currentTimeMillis() + 600000);
+                        autosaveTriggerMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    for (int guard = 0; guard < 500 && p3Safety.hasPendingAutosaveWrite(); ++guard)
+                        pump(5.0);
+
+                    double undoMs = 0.0;
+                    {
+                        const ScopedMessageTask task("p3 undo");
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        p3Session.getEdit().getUndoManager().undo();
+                        p3Session.getEdit().getUndoManager().undo();
+                        undoMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0) * 1000.0;
+                    }
+                    pump(40.0);
+
+                    const double totalScriptMs = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - tScript0) * 1000.0;
+                    p3Watch.stop();
+                    const auto p3Stalls = p3Watch.takeStalls();
+                    double maxP3StallMs = 0.0;
+                    for (const auto& s : p3Stalls)
+                        maxP3StallMs = std::max(maxP3StallMs, s.ms);
+
+                    p3Safety.waitForAutosaveWrite(5000);
+                    p3Safety.deleteAutosave();
+                    p3Bundle.deleteRecursively();
+
+                    JobResult p3Job;
+                    p3Job.name = "P3 scripted session (open -> edit 500 notes -> save -> autosave -> undo)";
+                    p3Job.ms.push_back(totalScriptMs);
+                    p3Job.note = "open=" + fmt(openMs, 1) + " ms, edit=" + fmt(editMs, 1)
+                               + " ms, saveTrigger=" + fmt(saveTriggerMs, 1)
+                               + " ms, autosaveTrigger=" + fmt(autosaveTriggerMs, 1)
+                               + " ms, undo=" + fmt(undoMs, 1)
+                               + " ms, maxStall=" + fmt(maxP3StallMs, 1) + " ms ("
+                               + juce::String(static_cast<int>(p3Stalls.size())) + " stalls > 16 ms)";
+                    jobs.push_back(p3Job);
+                    say("  job: " + p3Job.name + ": " + fmt(totalScriptMs, 1) + " ms [" + p3Job.note + "]");
+                }
+
+                pump(200.0);
+                watch.stop();
+                stalls = watch.takeStalls();
+            }
+
+            if (options.ui) {
+                auto view = std::make_unique<MainComponent>(session, Appearance::dark);
+                view->configureForScreenshotView("arrange");
+                view->setBounds(0, 0, 1920, 1080);
+                pump(300.0);
+
+                // The message thread's own CPU time per second: timers, model refreshes and
+                // repaint requests. With no window on screen nothing is painted here.
+                const double cpu0 = threadCpuMs();
+                const double wall0 = juce::Time::getMillisecondCounterHiRes();
+                pump(5000.0);
+                const double stoppedCpu = (threadCpuMs() - cpu0) / ((juce::Time::getMillisecondCounterHiRes() - wall0) / 1000.0);
+                ui["Message thread CPU, stopped (ms per s)"] = fmt(stoppedCpu, 1);
+
+                const Config uiConfig { 48000.0, 256 };
+                juce::String uiError;
+                if (session.startHostedAudio(uiConfig.sampleRate, uiConfig.blockSize, &uiError)) {
+                    startTransportForRun(session, "dense");
+                    const double cpu1 = threadCpuMs();
+                    const double wall1 = juce::Time::getMillisecondCounterHiRes();
+                    auto times = measureBlocks(session, uiConfig, 5.0, 0.5, true);
+                    const double playingCpu = (threadCpuMs() - cpu1) / ((juce::Time::getMillisecondCounterHiRes() - wall1) / 1000.0);
+                    stopTransportAfterRun(session);
+                    session.stopHostedAudio();
+                    const auto stats = summarise(std::move(times), uiConfig.budgetMs());
+                    ui["Message thread CPU, playing (ms per s)"] = fmt(playingCpu, 1);
+                    ui["Audio p99 with the UI open, 48 kHz / 256 (ms)"] = fmt(stats.p99);
+                } else {
+                    ui["Message thread CPU, playing (ms per s)"] = "hosted audio failed: " + uiError;
+                }
+
+                // Full-frame paint into a software image at 1920 x 1080, ten frames per view.
+                for (const auto* mode : { "arrange", "mixer", "pianoroll" }) {
+                    view->configureForScreenshotView(mode);
+                    std::vector<double> paint;
+                    for (int frame = 0; frame < 10; ++frame) {
+                        double ms = 0.0;
+                        (void) view->renderToImage(1920, 1080, 1.0f, &ms);
+                        paint.push_back(ms);
+                    }
+                    const auto s = spreadOf(paint);
+                    ui["Full-frame paint, " + juce::String(mode) + " (ms, median of 10)"] = fmt(s.median, 1) + " (IQR " + fmt(s.iqr, 1) + ")";
+                }
+
+                view.reset();
+                for (const auto& [key, value] : ui)
+                    say("  ui: " + key + ": " + value);
+            }
+        }
+
         if (savedThreads >= 0)
             session.setAudioThreadCount(savedThreads);
     }
