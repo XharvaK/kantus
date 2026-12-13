@@ -217,6 +217,24 @@ public:
         is held (nothing is added then). */
     bool keepJam (te::AudioTrack& player, double seconds, juce::String& error);
 
+    /** The jam history at a glance, for the Jam tab: the peak (largest absolute sample of either
+        channel) of each side in `bins` equal slices of the last 120 s, oldest first, both sides
+        ending at the same stream position (where keepJam cuts them). Slices with no history are
+        0. `seconds` is how much history there is (the shorter side). Message thread only; reads
+        per-10-ms peaks kept as the audio arrives, so it is cheap at 15 Hz. */
+    struct JamOverview
+    {
+        std::vector<float> input, output;
+        double seconds = 0.0;
+    };
+
+    JamOverview getJamOverview (const te::AudioTrack& player, int bins) const;
+
+    /** Replaces the player's jam history with these buffers (mono is used for both sides),
+        starting at stream 0. For tests and the komites-jam screenshot. */
+    void injectJamHistoryForTesting (const te::AudioTrack& player, const juce::AudioBuffer<float>& input,
+                                     const juce::AudioBuffer<float>& output, double sampleRate);
+
     /** Drains the capture rings now, and finalises takes if the transport has stopped. The timer
         runs it; public for tests. */
     void pumpCapture();

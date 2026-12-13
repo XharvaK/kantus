@@ -440,6 +440,17 @@ struct KomitesController::Impl
         std::vector<float> left;
         std::vector<float> right;
 
+        /** Peak of both channels per kPeakChunk samples, by absolute stream chunk, from
+            peakFirstChunk: the Jam tab's overview reads these, never the samples. */
+        static constexpr std::int64_t kPeakChunk = 480;
+        std::int64_t peakFirstChunk = 0;
+        std::vector<float> peaks;
+
+        static std::int64_t chunkOf (std::int64_t stream) noexcept
+        {
+            return stream >= 0 ? stream / kPeakChunk : -((-stream + kPeakChunk - 1) / kPeakChunk);
+        }
+
         std::int64_t size() const noexcept { return (std::int64_t) left.size(); }
         std::int64_t endStream() const noexcept { return startStream + size(); }
 
@@ -450,6 +461,8 @@ struct KomitesController::Impl
             hasData = true;
             left.clear();
             right.clear();
+            peaks.clear();
+            peakFirstChunk = chunkOf (stream);
         }
 
         void append (std::int64_t stream, const float* l, const float* r, int count,
@@ -478,6 +491,17 @@ struct KomitesController::Impl
             left.insert (left.end(), l + offset, l + count);
             right.insert (right.end(), r + offset, r + count);
 
+            for (auto i = keepFrom; i < keepTo; ++i)
+            {
+                const auto index = (std::size_t) (chunkOf (i) - peakFirstChunk);
+
+                if (index >= peaks.size())
+                    peaks.resize (index + 1, 0.0f);
+
+                const auto at = (int) (i - stream);
+                peaks[index] = std::max ({ peaks[index], std::abs (l[at]), std::abs (r[at]) });
+            }
+
             // Keep the last 2 minutes. Trim in one-second steps so the front erase stays rare
             // while the buffer runs.
             const auto maxSamples = (std::int64_t) std::ceil (120.0 * deviceRate);
@@ -488,6 +512,12 @@ struct KomitesController::Impl
                 left.erase (left.begin(), left.begin() + drop);
                 right.erase (right.begin(), right.begin() + drop);
                 startStream += drop;
+
+                const auto firstChunk = chunkOf (startStream);
+                const auto dropChunks = (std::size_t) std::min<std::int64_t> (
+                    firstChunk - peakFirstChunk, (std::int64_t) peaks.size());
+                peaks.erase (peaks.begin(), peaks.begin() + (std::ptrdiff_t) dropChunks);
+                peakFirstChunk = firstChunk;
             }
         }
 
@@ -495,7 +525,26 @@ struct KomitesController::Impl
         {
             left.clear();
             right.clear();
+            peaks.clear();
             hasData = false;
+        }
+
+        /** The peak over stream [from, to), from the chunk peaks (a chunk counts when it starts
+            in the range). */
+        float peakOver (std::int64_t from, std::int64_t to) const noexcept
+        {
+            if (! hasData || peaks.empty())
+                return 0.0f;
+
+            const auto first = std::max (chunkOf (from + kPeakChunk - 1), peakFirstChunk);
+            const auto last = std::min (chunkOf (to + kPeakChunk - 1),
+                                        peakFirstChunk + (std::int64_t) peaks.size());
+            float peak = 0.0f;
+
+            for (auto c = first; c < last; ++c)
+                peak = std::max (peak, peaks[(std::size_t) (c - peakFirstChunk)]);
+
+            return peak;
         }
     };
 
@@ -1583,6 +1632,72 @@ bool KomitesController::keepLast (te::AudioTrack& track, juce::String& error,
         *takeIndexOut = 0;
 
     return true;
+}
+
+KomitesController::JamOverview KomitesController::getJamOverview (const te::AudioTrack& player,
+                                                                  int bins) const
+{
+    JamOverview overview;
+    bins = std::max (1, bins);
+    overview.input.assign ((std::size_t) bins, 0.0f);
+    overview.output.assign ((std::size_t) bins, 0.0f);
+
+    const auto found = impl->jamHistories.find (player.itemID.toString());
+
+    if (found == impl->jamHistories.end() || found->second.empty())
+        return overview;
+
+    const auto& history = found->second;
+    const auto& in = history.input;
+    const auto& out = history.output;
+    const double rate = in.hasData ? in.rate : out.rate;
+
+    // Both sides end where keepJam cuts them: the shorter side's end.
+    std::int64_t newest = 0;
+
+    if (in.hasData && out.hasData)
+        newest = std::min (in.endStream(), out.endStream());
+    else
+        newest = in.hasData ? in.endStream() : out.endStream();
+
+    const auto span = (std::int64_t) std::llround (120.0 * rate);
+    const auto windowStart = newest - span;
+
+    for (int b = 0; b < bins; ++b)
+    {
+        const auto from = windowStart + span * b / bins;
+        const auto to = windowStart + span * (b + 1) / bins;
+        overview.input[(std::size_t) b] = in.peakOver (from, std::min (to, newest));
+        overview.output[(std::size_t) b] = out.peakOver (from, std::min (to, newest));
+    }
+
+    const auto held = in.hasData && out.hasData ? history.available()
+                                                 : (in.hasData ? in.size() : out.size());
+    overview.seconds = rate > 0.0 ? (double) held / rate : 0.0;
+    return overview;
+}
+
+void KomitesController::injectJamHistoryForTesting (const te::AudioTrack& player,
+                                                    const juce::AudioBuffer<float>& input,
+                                                    const juce::AudioBuffer<float>& output,
+                                                    double sampleRate)
+{
+    auto& history = impl->jamHistories[player.itemID.toString()];
+    history.clear();
+
+    auto fill = [sampleRate] (Impl::JamSeries& series, const juce::AudioBuffer<float>& buffer)
+    {
+        if (buffer.getNumChannels() == 0 || buffer.getNumSamples() == 0)
+            return;
+
+        const auto* l = buffer.getReadPointer (0);
+        const auto* r = buffer.getReadPointer (buffer.getNumChannels() > 1 ? 1 : 0);
+        series.reset (sampleRate, 0);
+        series.append (0, l, r, buffer.getNumSamples(), sampleRate);
+    };
+
+    fill (history.input, input);
+    fill (history.output, output);
 }
 
 bool KomitesController::keepJam (te::AudioTrack& player, double seconds, juce::String& error)

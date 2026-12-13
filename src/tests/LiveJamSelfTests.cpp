@@ -932,6 +932,59 @@ void testCommands (AudioSession& session, KomitesController& controller,
 
 } // namespace
 
+/** The Jam tab's overview: 90 s injected at 48 kHz in 120 one-second bins leaves 30 empty bins,
+    then each bin's peak is the injected maximum of that second (input: 0.2 + 0.005 * second,
+    output: a 0.5 spike in second 60 only). */
+void testOverview (AudioSession& session, KomitesController& controller, const CheckFn& check)
+{
+    auto* player = controller.createPlayer ("bass_slap");
+    check ("live-jam: overview: the player exists", player != nullptr);
+
+    if (player == nullptr)
+        return;
+
+    constexpr double rate = 48000.0;
+    constexpr int seconds = 90;
+    juce::AudioBuffer<float> input (1, seconds * (int) rate);
+    juce::AudioBuffer<float> output (2, seconds * (int) rate);
+    input.clear();
+    output.clear();
+
+    for (int second = 0; second < seconds; ++second)
+    {
+        // One sample at the second's level in its middle, a quieter one elsewhere in it.
+        input.setSample (0, second * (int) rate + 24000, 0.2f + 0.005f * (float) second);
+        input.setSample (0, second * (int) rate + 100, -0.1f);
+    }
+
+    output.setSample (1, 60 * (int) rate + 1000, -0.5f);
+    controller.injectJamHistoryForTesting (*player, input, output, rate);
+
+    const auto overview = controller.getJamOverview (*player, 120);
+    bool leadingZero = overview.input.size() == 120 && overview.output.size() == 120;
+    bool inputPeaks = leadingZero;
+    bool outputPeaks = leadingZero;
+
+    for (int bin = 0; leadingZero && bin < 30; ++bin)
+        leadingZero = overview.input[(std::size_t) bin] == 0.0f && overview.output[(std::size_t) bin] == 0.0f;
+
+    for (int bin = 30; inputPeaks && bin < 120; ++bin)
+        inputPeaks = std::abs (overview.input[(std::size_t) bin] - (0.2f + 0.005f * (float) (bin - 30))) < 1.0e-6f;
+
+    for (int bin = 30; outputPeaks && bin < 120; ++bin)
+        outputPeaks = overview.output[(std::size_t) bin] == (bin == 90 ? 0.5f : 0.0f);
+
+    check ("live-jam: overview: 30 leading empty bins on both sides", leadingZero);
+    check ("live-jam: overview: each input bin holds that second's peak", inputPeaks);
+    check ("live-jam: overview: the output's one spike lands in its bin, either channel", outputPeaks);
+    check ("live-jam: overview: 90 s of history", std::abs (overview.seconds - 90.0) < 1.0e-9);
+
+    const auto empty = controller.getJamOverview (*player, 0);
+    check ("live-jam: overview: at least one bin", empty.input.size() == 1);
+
+    session.getProjectController().deleteTrack (*player);
+}
+
 void runLiveJamSelfTests (AudioSession& session, const CheckFn& check)
 {
     using namespace kantus::komites;
@@ -962,6 +1015,7 @@ void runLiveJamSelfTests (AudioSession& session, const CheckFn& check)
     testTooShort (session, *controller, *service, fake, check);
     testRingsWrap (session, *controller, *service, fake, check);
     testCommands (session, *controller, *service, check);
+    testOverview (session, *controller, check);
 }
 
 } // namespace kantus::tests
