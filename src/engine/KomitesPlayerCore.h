@@ -82,7 +82,8 @@
       new engine epoch the same way, with origin at that block.
     - Cycle wrap: the lap goes up; no reset, c continues, placement stays exact across the wrap.
     - Tempo change: nothing.
-    - Stopped: pass-through; nothing is pushed. (Jam, with the transport stopped, is L3.)
+    - Stopped: pass-through; nothing is pushed, unless Jam is on (then the core runs exactly as
+      while playing, on the hub's free-running jam clock keyed by the block's stream position).
 
     Not live, rendering
     -------------------
@@ -93,10 +94,12 @@
 
     Capture
     -------
-    While live and playing, the core copies every block it plays (the replaced audio) with its
-    stream position, timeline position, lap and epoch into the capture ring. The ring is always
-    filled while live (Keep last pass needs it without R); KomitesController drains it on the
-    message thread.
+    While live and playing (or jamming), the core copies every block it plays (the replaced
+    audio) with its stream position, timeline position, lap and epoch into the capture ring.
+    The ring is always filled while live (Keep last pass needs it without R); KomitesController
+    drains it on the message thread. While jamming it also writes the summed input it fed to the
+    engine (the selection's mix at the device rate, before resampling) into a second ring, with
+    the same stream positions and a kNoTimeline timeline.
 
     Threads
     -------
@@ -134,6 +137,9 @@ private:
     blocks; the message thread reads them. Preallocated in prepare(); never allocates after. */
 class KomitesCaptureRing final {
 public:
+    /** Slack between the audio thread and the controller's drain (every timer tick). The
+        controller keeps the 2-minute jam history and the pass files itself, so the ring only
+        has to outlast a stalled message thread. Sized to the next power of two. */
     static constexpr double kSeconds = 60.0;
 
     struct BlockInfo {
@@ -174,6 +180,9 @@ public:
         int numSamples = 0;
         bool playing = false;
         bool rendering = false; ///< Tracktion's offline render: never touch the client or the hub
+        /** The block's device stream position (the plugins read it from the device manager).
+            Keys jam blocks while the transport is stopped; -1 = unknown. */
+        std::int64_t blockKey = -1;
     };
 
     struct Selection {
@@ -225,6 +234,9 @@ public:
     void setAutoLevel (bool on) noexcept;
 
     KomitesCaptureRing& getCaptureRing() noexcept;
+    /** The jam's summed input (the selection's mix at the device rate, before resampling),
+        written with the same stream positions as the output capture while jamming. */
+    KomitesCaptureRing& getInputCaptureRing() noexcept;
     const Counters& getCounters() const noexcept;
     std::uint32_t getEngineEpoch() const noexcept;
 

@@ -106,6 +106,22 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.keepLast", args);
                      } });
 
+    list.push_back({ "live.jam", "Komites Live Jam", "reversible", "document",
+                     objectSchema({ { "on", booleanSchema() } }, { "on" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.jam", args);
+                     } });
+
+    list.push_back({ "live.jamKeep", "Keep Komites Jam", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "seconds", numberSchema(0.0) } },
+                                  { "trackId", "seconds" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.jamKeep", args);
+                     } });
+
     list.push_back({ "live.status", "Komites Live Status", "read", "runtime",
                      objectSchema({}),
                      [](CommandService& service, const juce::var& args)

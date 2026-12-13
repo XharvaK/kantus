@@ -219,6 +219,7 @@ struct KomitesEngineService::Impl
 
     bool autoStartAllowed = false;
     bool autoStartedForEdit = false; ///< once per project; a user stop also sets it
+    bool jam = false;
 
     //==========================================================================================
     /** Cores are prepared for blocks up to kCoreBlockCapacity (or the device's, if larger), so a
@@ -692,6 +693,10 @@ struct KomitesEngineService::Impl
         syncPlugins();
 
         const auto& transport = edit->getTransport();
+
+        if (jam && transport.isPlaying())
+            owner->setJam (false);
+
         KomitesListenHub::LoopRange loop;
         loop.looping = transport.looping.get();
 
@@ -961,6 +966,17 @@ void KomitesEngineService::allowAutoStart()
 
     if (impl->settings.startAtLaunch)
         ensureStarted();
+}
+
+void KomitesEngineService::setJam (bool on)
+{
+    impl->jam = on;
+    impl->hub->setJam (on);
+}
+
+bool KomitesEngineService::isJam() const
+{
+    return impl->jam;
 }
 
 void KomitesEngineService::setDeviceFormat (double sampleRate, int maxBlockSize)

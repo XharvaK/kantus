@@ -48,7 +48,9 @@
                      mirrorMode?, coarseStyle?, fineStyle?, styleLink?, cutoff?, memory?,
                      nudge? [3], wander?, listenFirstFrames?, listensTo? [trackIds]}
       live.keepLast {trackId}                             -> {folderId, takeIndex}
-      live.status   {}                                    -> engine status and players
+      live.jam      {on}                                  -> {jam}
+      live.jamKeep  {trackId, seconds}                    -> {ok}
+      live.status   {}                                    -> engine status, jam and players
 
     Every write is one undo step. Players and Auris only ever add takes; nothing overwrites. */
 namespace kantus {
@@ -165,6 +167,15 @@ public:
         One undo step "Keep Last Pass". */
     bool keepLast (te::AudioTrack& track, juce::String& error, juce::String* folderIdOut = nullptr,
                    int* takeIndexOut = nullptr);
+
+    /** Keeps the last `seconds` of the jam (30, 60 or 120 as the UI offers): writes the jam's
+        summed input and the player's output as two WAVs in the project's audio folder and, in
+        one undo step "Keep Jam", adds an audio track "Jam input" right above the player with
+        the input as a region at the playhead, plus the player's output as a take on the player
+        track at the playhead. Both regions start at the playhead and have the same length.
+        Errors: "nothing_played" when no jam was captured, "too_short" when less than `seconds`
+        is held (nothing is added then). */
+    bool keepJam (te::AudioTrack& player, double seconds, juce::String& error);
 
     /** Drains the capture rings now, and finalises takes if the transport has stopped. The timer
         runs it; public for tests. */

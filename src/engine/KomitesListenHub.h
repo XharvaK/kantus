@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -49,6 +50,9 @@ namespace kantus::komites {
 class KomitesListenHub final {
 public:
     static constexpr double kRingSeconds = 2.0;
+    /** A jam stamp's `timelineSample`: the transport was stopped, so there is no timeline
+        position for the block. */
+    static constexpr std::int64_t kNoTimeline = std::numeric_limits<std::int64_t>::min();
     static constexpr int kMaxSources = 64;
     static constexpr std::uint32_t kReuseAfterMs = 2000; ///< a retired slot is recycled after this
     /** Written runs remembered per source (a run is a contiguous stretch of stream it wrote). */
@@ -89,6 +93,13 @@ public:
     void setLoop (LoopRange loop) noexcept;
     LoopRange getLoop() const noexcept;
 
+    /** Jam: with the transport stopped, blocks are keyed by their device stream position
+        (stamp's `blockKey`) and the stream keeps advancing, so a live player can play along on
+        a free-running clock. The first jam block starts a new epoch; turning Jam off or
+        starting the transport ends it. Message thread. */
+    void setJam (bool on) noexcept;
+    bool isJam() const noexcept;
+
     /** Registers a listened track and allocates its ring. `live` marks a source that carries a
         live input (a track monitoring its input): players read it rt later, see
         KomitesPlayerCore. A track that already has a source gets it back (un-retired if it was
@@ -106,8 +117,12 @@ public:
     // Audio thread
 
     /** See the class comment. `playing` false returns a stamp with the stream unchanged and
-        marks the clock stopped, so the next playing block is a reset. */
-    Stamp stamp (std::int64_t timelineStart, int numSamples, bool playing) noexcept;
+        marks the clock stopped, so the next playing block is a reset. While stopped and Jam is
+        on, a `blockKey` >= 0 keys the block instead (a new key advances the stream by the
+        block's samples, `timelineSample` is kNoTimeline, lap 0). `blockKey` -1 means "use the
+        timeline start": no jam keying, as for callers that stamp without a stream position. */
+    Stamp stamp (std::int64_t timelineStart, int numSamples, bool playing,
+                 std::int64_t blockKey = -1) noexcept;
 
     /** The tap of `id` writes one block: `numSamples` of `channels[0..numChannels-1]` (mono is
         written to both sides) at stream position `stream` (from stamp()). Extends the source's

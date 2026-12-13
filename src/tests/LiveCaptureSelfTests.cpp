@@ -986,10 +986,11 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
         }
 
         const auto* tool = mcp::findTool ("kantus.live");
-        check ("live-capture commands: the MCP catalogue lists kantus.live with four ops",
-               tool != nullptr && tool->ops.size() == 4
+        check ("live-capture commands: the MCP catalogue lists kantus.live with its ops",
+               tool != nullptr && tool->ops.size() == 6
                    && tool->ops.contains ("live.create") && tool->ops.contains ("live.set")
-                   && tool->ops.contains ("live.keepLast") && tool->ops.contains ("live.status"));
+                   && tool->ops.contains ("live.keepLast") && tool->ops.contains ("live.jam")
+                   && tool->ops.contains ("live.jamKeep") && tool->ops.contains ("live.status"));
     }
 
     // 9. No temporary pass files are left.

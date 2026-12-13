@@ -83,6 +83,7 @@
 #include "tests/LiveProtocolSelfTests.h"
 #include "tests/LiveTimingSelfTests.h"
 #include "tests/LiveCaptureSelfTests.h"
+#include "tests/LiveJamSelfTests.h"
 #include "tests/LiveServiceSelfTests.h"
 #include "tests/LiveUiSelfTests.h"
 #include "tests/LiveUiMainSelfTests.h"
@@ -1413,6 +1414,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
     if (shouldRun("live-capture")) kantus::tests::runLiveCaptureSelfTests(session, check);
+    if (shouldRun("live-jam")) kantus::tests::runLiveJamSelfTests(session, check);
     if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);
     if (shouldRun("live-ui")) {
         kantus::tests::runLiveUiSelfTests(session, check);

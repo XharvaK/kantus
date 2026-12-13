@@ -305,6 +305,97 @@ struct KomitesController::Impl
         PlayerState state;
     };
 
+    /** One side of a player's jam (its input or its output): the newest 2 minutes of blocks,
+        oldest first, at the device rate. */
+    struct JamSeries
+    {
+        double rate = 48000.0;
+        std::int64_t startStream = 0;
+        bool hasData = false;
+        std::vector<float> left;
+        std::vector<float> right;
+
+        std::int64_t size() const noexcept { return (std::int64_t) left.size(); }
+        std::int64_t endStream() const noexcept { return startStream + size(); }
+
+        void reset (double newRate, std::int64_t stream)
+        {
+            rate = newRate;
+            startStream = stream;
+            hasData = true;
+            left.clear();
+            right.clear();
+        }
+
+        void append (std::int64_t stream, const float* l, const float* r, int count,
+                     double deviceRate)
+        {
+            if (count <= 0 || l == nullptr || r == nullptr)
+                return;
+
+            if (! hasData || std::abs (rate - deviceRate) > 1.0e-6)
+            {
+                reset (deviceRate, stream);
+            }
+            else if (stream > endStream() || stream + count <= startStream)
+            {
+                // A new jam epoch or a jump in the device stream: start over, never pad.
+                reset (deviceRate, stream);
+            }
+
+            const auto keepFrom = std::max (stream, startStream);
+            const auto keepTo = stream + count;
+
+            if (keepTo <= keepFrom)
+                return;
+
+            const auto offset = (int) (keepFrom - stream);
+            left.insert (left.end(), l + offset, l + count);
+            right.insert (right.end(), r + offset, r + count);
+
+            // Keep the last 2 minutes. Trim in one-second steps so the front erase stays rare
+            // while the buffer runs.
+            const auto maxSamples = (std::int64_t) std::ceil (120.0 * deviceRate);
+
+            if ((std::int64_t) left.size() > maxSamples + (std::int64_t) std::llround (deviceRate))
+            {
+                const auto drop = (std::int64_t) left.size() - maxSamples;
+                left.erase (left.begin(), left.begin() + drop);
+                right.erase (right.begin(), right.begin() + drop);
+                startStream += drop;
+            }
+        }
+
+        void clear()
+        {
+            left.clear();
+            right.clear();
+            hasData = false;
+        }
+    };
+
+    struct JamHistory
+    {
+        JamSeries input;
+        JamSeries output;
+
+        bool empty() const noexcept { return ! input.hasData && ! output.hasData; }
+
+        std::int64_t available() const noexcept
+        {
+            if (! input.hasData || ! output.hasData)
+                return 0;
+
+            return std::min (input.size(), output.size());
+        }
+
+        void clear()
+        {
+            input.clear();
+            output.clear();
+        }
+    };
+
     static constexpr int kDrainCapacity = 16384;
 
     AudioSession& session;
@@ -314,6 +405,7 @@ struct KomitesController::Impl
 
     std::map<juce::String, std::unique_ptr<Pass>> passes;
     std::map<juce::String, std::unique_ptr<Pass>> keptPasses;
+    std::map<juce::String, JamHistory> jamHistories;
 
     std::vector<float> drainL;
     std::vector<float> drainR;
@@ -405,6 +497,7 @@ struct KomitesController::Impl
 
         passes.clear();
         keptPasses.clear();
+        jamHistories.clear();
     }
 
     bool appendBlock (Pass& pass, const KomitesCaptureRing::BlockInfo& info)
@@ -727,6 +820,9 @@ struct KomitesController::Impl
                 ++it;
             }
         }
+
+        for (auto it = jamHistories.begin(); it != jamHistories.end();)
+            it = findTrack (it->first) == nullptr ? jamHistories.erase (it) : std::next (it);
     }
 
     void pump()
@@ -763,6 +859,14 @@ struct KomitesController::Impl
 
             while (ring.read (info, drainL.data(), drainR.data(), kDrainCapacity))
             {
+                // Jam blocks carry no timeline position: they feed the jam history, not a pass.
+                if (info.timelineSample == KomitesListenHub::kNoTimeline)
+                {
+                    jamHistories[trackId].output.append (info.stream, drainL.data(),
+                                                         drainR.data(), info.numSamples, rate);
+                    continue;
+                }
+
                 auto found = passes.find (trackId);
 
                 if (found == passes.end())
@@ -802,6 +906,12 @@ struct KomitesController::Impl
 
                 appendBlock (*found->second, info);
             }
+
+            auto& inputRing = core->getInputCaptureRing();
+
+            while (inputRing.read (info, drainL.data(), drainR.data(), kDrainCapacity))
+                jamHistories[trackId].input.append (info.stream, drainL.data(), drainR.data(),
+                                                    info.numSamples, rate);
 
             auto current = passes.find (trackId);
 
@@ -1188,6 +1298,158 @@ bool KomitesController::keepLast (te::AudioTrack& track, juce::String& error,
     return true;
 }
 
+bool KomitesController::keepJam (te::AudioTrack& player, double seconds, juce::String& error)
+{
+    error.clear();
+
+    if (impl->edit == nullptr || impl->project == nullptr)
+    {
+        error = "not_ready";
+        return false;
+    }
+
+    // Take what the cores wrote since the last pump, so the newest blocks are in the history.
+    impl->pump();
+
+    const auto trackId = player.itemID.toString();
+    auto found = impl->jamHistories.find (trackId);
+
+    if (found == impl->jamHistories.end() || found->second.empty())
+    {
+        error = "nothing_played";
+        return false;
+    }
+
+    auto& history = found->second;
+    const auto hub = impl->service.getHub();
+    const double rate = hub != nullptr ? hub->getSampleRate() : 48000.0;
+    const auto required = (std::int64_t) std::llround (seconds * rate);
+
+    if (required <= 0)
+    {
+        error = "bad_value";
+        return false;
+    }
+
+    if (history.available() < required)
+    {
+        error = "too_short";
+        return false;
+    }
+
+    // Both regions are cut at the same stream position, so they line up sample for sample.
+    const auto commonEnd = std::min (history.input.endStream(), history.output.endStream());
+    const auto fromStream = commonEnd - required;
+    const auto inputOffset = fromStream - history.input.startStream;
+    const auto outputOffset = fromStream - history.output.startStream;
+
+    if (inputOffset < 0 || outputOffset < 0)
+    {
+        error = "too_short";
+        return false;
+    }
+
+    auto& edit = *impl->edit;
+
+    // Both files go to the project's recording folder (the same folder takes use). The engine
+    // behaviour's name is taken from the track's take counter and is the same for two calls in
+    // a row, so pick two distinct names in that folder instead.
+    const auto folder = edit.engine.getEngineBehaviour()
+                            .getFileForNewAudioRecording (player, ".wav")
+                            .getParentDirectory();
+    const auto inputFile = folder.getChildFile ("Jam input.wav").getNonexistentSibling (false);
+    const auto outputFile = folder.getChildFile ("Jam output.wav").getNonexistentSibling (false);
+
+    auto writeSlice = [] (const juce::File& file, const Impl::JamSeries& series,
+                          std::int64_t offset, std::int64_t count, double sampleRate)
+    {
+        auto writer = createFloatWriter (file, sampleRate);
+
+        if (writer == nullptr)
+            return false;
+
+        bool ok = true;
+        auto at = offset;
+
+        while (ok && at < offset + count)
+        {
+            const auto n = (int) std::min<std::int64_t> (2048, offset + count - at);
+            const float* channels[2] = { series.left.data() + at, series.right.data() + at };
+            ok = writer->writeFromFloatArrays (channels, 2, n);
+            at += n;
+        }
+
+        writer->flush();
+        return ok;
+    };
+
+    if (! writeSlice (inputFile, history.input, inputOffset, required, rate)
+        || ! writeSlice (outputFile, history.output, outputOffset, required, rate))
+    {
+        inputFile.deleteFile();
+        outputFile.deleteFile();
+        error = "could_not_write";
+        return false;
+    }
+
+    const auto playhead = edit.getTransport().getPosition();
+    const auto duration = te::TimeDuration::fromSeconds ((double) required / rate);
+    const auto startBeat = edit.tempoSequence.toBeats (playhead).inBeats();
+    const auto lengthBeats = juce::jmax (edit.tempoSequence.toBeats (playhead + duration).inBeats()
+                                             - startBeat,
+                                         1.0e-6);
+
+    undo::beginTransaction (edit, "Keep Jam");
+
+    auto inserted = edit.insertNewAudioTrack (te::TrackInsertPoint (player, true), nullptr, true);
+    bool ok = inserted != nullptr;
+
+    if (ok)
+    {
+        inserted->setName ("Jam input");
+        inserted->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio",
+                                     &edit.getUndoManager());
+        ok = inserted->insertWaveClip ("Jam input", inputFile,
+                                       te::ClipPosition { { playhead, playhead + duration }, {} },
+                                       false)
+             != nullptr;
+    }
+
+    if (ok)
+    {
+        ProjectController::TakeInfo info;
+        info.name = "Jam";
+        info.audioFile = outputFile;
+        info.startBeat = startBeat;
+        info.lengthBeats = lengthBeats;
+
+        auto* metadata = new juce::DynamicObject();
+        metadata->setProperty ("jam", true);
+        metadata->setProperty ("seconds", seconds);
+        info.metadataJson = juce::JSON::toString (juce::var (metadata), true);
+
+        ok = impl->project->addTakeToRegionFolder (player, {}, info,
+                                                   ProjectController::TakeFolderKind::audio,
+                                                   false, true)
+                 .isNotEmpty();
+    }
+
+    undo::sealOpenTransaction (edit);
+
+    if (! ok)
+    {
+        // Undo whatever half of the pair went in, so nothing points at the files below.
+        edit.getUndoManager().undo();
+        inputFile.deleteFile();
+        outputFile.deleteFile();
+        error = "could_not_write";
+        return false;
+    }
+
+    history.clear();
+    return true;
+}
+
 void KomitesController::pumpCapture() { impl->pump(); }
 
 void KomitesController::endGesture()
@@ -1547,6 +1809,44 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         return result;
     }
 
+    if (commandId == "live.jam")
+    {
+        const auto value = get ("on");
+
+        if (! value.isBool())
+            return errorObject ("bad_value", "live.jam needs true or false for 'on'.");
+
+        impl->service.setJam ((bool) value);
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("jam", impl->service.isJam());
+        return result;
+    }
+
+    if (commandId == "live.jamKeep")
+    {
+        const auto trackId = get ("trackId").toString().trim();
+        auto* track = impl->findTrack (trackId);
+
+        if (track == nullptr)
+            return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
+
+        const auto secondsValue = get ("seconds");
+
+        if (! varIsNumber (secondsValue))
+            return errorObject ("bad_value", "live.jamKeep needs seconds.");
+
+        juce::String error;
+
+        if (! keepJam (*track, (double) secondsValue, error))
+            return errorObject (error.isNotEmpty() ? error : "nothing_played");
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        return result;
+    }
+
     if (commandId == "live.status")
     {
         const auto status = impl->service.getStatus();
@@ -1603,6 +1903,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
         auto result = makeObject();
         result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("jam", impl->service.isJam());
         result.getDynamicObject()->setProperty ("engine", engine);
         result.getDynamicObject()->setProperty ("players", juce::var (players));
         return result;

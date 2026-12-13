@@ -13,6 +13,14 @@ std::int64_t blockTimelineStart (const te::PluginRenderContext& fc, double sampl
     return (std::int64_t) std::llround (fc.editTime.getStart().inSeconds() * sampleRate);
 }
 
+/** The block's device stream position: one atomic load, the same for every plugin in the
+    callback. Keys jam blocks while the transport is stopped. */
+std::int64_t blockStreamKey (te::Engine& engine, double sampleRate) noexcept
+{
+    return (std::int64_t) std::llround (engine.getDeviceManager().getCurrentStreamTime()
+                                        * sampleRate);
+}
+
 } // namespace
 
 const char* KomitesTapPlugin::xmlTypeName = "kantusKomitesTap";
@@ -56,12 +64,16 @@ void KomitesTapPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumSamples() == 0)
         return;
 
-    if (fc.isRendering || ! fc.isPlaying)
+    if (fc.isRendering)
         return;
 
     auto* h = hubForAudio.load (std::memory_order_acquire);
 
     if (h == nullptr)
+        return;
+
+    // Stopped blocks are written too while the hub is in Jam: they carry the monitored inputs.
+    if (! fc.isPlaying && ! h->isJam())
         return;
 
     const int numChannels = juce::jmin (2, fc.destBuffer->getNumChannels());
@@ -75,7 +87,8 @@ void KomitesTapPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     if (numSamples <= 0)
         return;
 
-    const auto stamp = h->stamp (blockTimelineStart (fc, sampleRate), numSamples, true);
+    const auto stamp = h->stamp (blockTimelineStart (fc, sampleRate), numSamples, fc.isPlaying,
+                                 blockStreamKey (edit.engine, sampleRate));
     const float* channels[2] { fc.destBuffer->getReadPointer (0) + start,
                                fc.destBuffer->getReadPointer (numChannels > 1 ? 1 : 0) + start };
 
@@ -151,6 +164,7 @@ void KomitesPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     block.numSamples = numSamples;
     block.playing = fc.isPlaying;
     block.rendering = fc.isRendering;
+    block.blockKey = blockStreamKey (edit.engine, sampleRate);
 
     c->process (channels, numChannels, block);
 }

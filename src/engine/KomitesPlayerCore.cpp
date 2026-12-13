@@ -331,6 +331,7 @@ struct KomitesPlayerCore::Impl
     KomitesListenHub& hub;
     Counters counters;
     KomitesCaptureRing capture;
+    KomitesCaptureRing inputCapture;
 
     std::atomic<bool> live { false };
     std::atomic<int> voice { -1 };
@@ -391,6 +392,8 @@ struct KomitesPlayerCore::Impl
     std::vector<float> outputR;
     std::vector<float> dryL;
     std::vector<float> dryR;
+    std::vector<float> jamInputL;
+    std::vector<float> jamInputR;
     std::vector<float> lastWetL;
     std::vector<float> lastWetR;
     int lastWetCount = 0;
@@ -498,6 +501,13 @@ struct KomitesPlayerCore::Impl
 
     void mapFrame (std::int64_t frameStart, std::int64_t& timeline, std::uint32_t& lap) const
     {
+        if (originTimeline == KomitesListenHub::kNoTimeline)
+        {
+            timeline = KomitesListenHub::kNoTimeline;
+            lap = 0;
+            return;
+        }
+
         for (int i = wrapCount - 1; i >= 0; --i)
         {
             if (wraps[(std::size_t) i].stream <= frameStart)
@@ -637,6 +647,8 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
 
     impl->dryL.assign ((std::size_t) maxBlockSize, 0.0f);
     impl->dryR.assign ((std::size_t) maxBlockSize, 0.0f);
+    impl->jamInputL.assign ((std::size_t) maxBlockSize, 0.0f);
+    impl->jamInputR.assign ((std::size_t) maxBlockSize, 0.0f);
     impl->lastWetL.assign ((std::size_t) maxBlockSize, 0.0f);
     impl->lastWetR.assign ((std::size_t) maxBlockSize, 0.0f);
     impl->lastWetCount = 0;
@@ -664,6 +676,7 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->outputResampler.prepare ((double) kSampleRate, deviceRate, frameSamples + 128);
     impl->leveller.prepare (deviceRate);
     impl->capture.prepare (deviceRate, maxBlockSize);
+    impl->inputCapture.prepare (deviceRate, maxBlockSize);
 
     impl->zeros.assign (128u, 0.0f);
 
@@ -743,6 +756,11 @@ KomitesCaptureRing& KomitesPlayerCore::getCaptureRing() noexcept
     return impl->capture;
 }
 
+KomitesCaptureRing& KomitesPlayerCore::getInputCaptureRing() noexcept
+{
+    return impl->inputCapture;
+}
+
 const KomitesPlayerCore::Counters& KomitesPlayerCore::getCounters() const noexcept
 {
     return impl->counters;
@@ -798,9 +816,13 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
         return;
     }
 
-    const auto stamp = impl->hub.stamp (block.timelineStart, block.numSamples, block.playing);
+    // Jam: with the transport stopped and a device stream position at hand, the live player
+    // runs exactly as while playing, on the hub's free-running jam clock.
+    const bool jam = ! block.playing && block.blockKey >= 0 && impl->hub.isJam();
+    const auto stamp = impl->hub.stamp (block.timelineStart, block.numSamples, block.playing,
+                                        block.blockKey);
 
-    if (! block.playing)
+    if (! block.playing && ! jam)
     {
         impl->hasPlayed = false;
         impl->liveArmed = true;
@@ -854,6 +876,22 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
             impl->hub.readAdd (id, shifted, count, selection.gains[(std::size_t) i], left, right);
         }
     };
+
+    if (jam)
+    {
+        // The jam's input: the same summed selection the frames carry, at the device rate and
+        // before the resampler, keyed by the same stream positions as the output capture.
+        const int inputCount = std::min (block.numSamples, impl->maxBlock);
+        readSources (blockStart, inputCount, impl->jamInputL.data(), impl->jamInputR.data());
+
+        KomitesCaptureRing::BlockInfo inputInfo;
+        inputInfo.stream = blockStart;
+        inputInfo.timelineSample = KomitesListenHub::kNoTimeline;
+        inputInfo.lap = 0;
+        inputInfo.epoch = impl->audioEpoch;
+        inputInfo.numSamples = inputCount;
+        impl->inputCapture.write (inputInfo, impl->jamInputL.data(), impl->jamInputR.data());
+    }
 
     for (;;)
     {
@@ -1222,7 +1260,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
     KomitesCaptureRing::BlockInfo captureInfo;
     captureInfo.stream = blockStart;
-    captureInfo.timelineSample = block.timelineStart;
+    captureInfo.timelineSample = stamp.timelineSample;
     captureInfo.lap = stamp.lap;
     captureInfo.epoch = impl->audioEpoch;
     captureInfo.numSamples = block.numSamples;

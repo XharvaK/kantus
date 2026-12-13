@@ -71,9 +71,14 @@ struct KomitesListenHub::Impl
         bool stopped = true;
         bool hasHistory = false;
         bool keyValid = false;
+        bool jam = false;
+        std::uint32_t jamGeneration = 0;
     };
 
     double sampleRate = 48000.0;
+
+    std::atomic<bool> jamEnabled { false };
+    std::atomic<std::uint32_t> jamGeneration { 0 };
 
     std::array<std::unique_ptr<Source>, kMaxSources> owned;
     std::array<std::atomic<Source*>, kMaxSources> lookup {};
@@ -168,6 +173,23 @@ KomitesListenHub::LoopRange KomitesListenHub::getLoop() const noexcept
     result.start = impl->loopStart.load (std::memory_order_relaxed);
     result.end = impl->loopEnd.load (std::memory_order_relaxed);
     return result;
+}
+
+void KomitesListenHub::setJam (bool on) noexcept
+{
+    if (impl->jamEnabled.load (std::memory_order_acquire) == on)
+        return;
+
+    // Bump the generation before the flag changes, so a first block that sees Jam on also sees
+    // the new generation and starts its epoch. Every toggle is a fresh jam epoch, even if the
+    // next block carries a key the clock has seen before.
+    impl->jamGeneration.fetch_add (1u, std::memory_order_acq_rel);
+    impl->jamEnabled.store (on, std::memory_order_release);
+}
+
+bool KomitesListenHub::isJam() const noexcept
+{
+    return impl->jamEnabled.load (std::memory_order_acquire);
 }
 
 KomitesListenHub::SourceId KomitesListenHub::addSource (const juce::String& trackId, bool live)
@@ -293,10 +315,15 @@ juce::StringArray KomitesListenHub::getSourceTrackIds() const
 }
 
 KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int numSamples,
-                                                bool playing) noexcept
+                                                bool playing, std::int64_t blockKey) noexcept
 {
     const int samples = std::max (0, numSamples);
     auto& clock = impl->clock;
+
+    const bool jam = ! playing && blockKey >= 0
+                     && impl->jamEnabled.load (std::memory_order_acquire);
+    const auto key = jam ? blockKey : timelineStart;
+    const auto jamGeneration = jam ? impl->jamGeneration.load (std::memory_order_acquire) : 0u;
 
     for (;;)
     {
@@ -307,7 +334,9 @@ KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int
             continue;
         }
 
-        if (clock.keyValid && clock.key == timelineStart && ! (clock.stopped && playing))
+        if (clock.keyValid && clock.key == key && clock.jam == jam
+            && (! jam || clock.jamGeneration == jamGeneration)
+            && ! (clock.stopped && playing))
         {
             const auto result = impl->makeStamp (clock);
 
@@ -325,15 +354,39 @@ KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int
             continue;
 
         Impl::ClockState next = clock;
-        next.key = timelineStart;
+        next.key = key;
         next.keyValid = true;
-        next.timelineStart = timelineStart;
+        next.jam = jam;
+        next.jamGeneration = jam ? jamGeneration : clock.jamGeneration;
+        next.timelineStart = jam ? kNoTimeline : timelineStart;
 
         const auto loopStart = impl->loopStart.load (std::memory_order_relaxed);
         const auto loopEnd = impl->loopEnd.load (std::memory_order_relaxed);
         const bool looping = impl->loopEnabled.load (std::memory_order_acquire);
 
-        if (! playing)
+        if (jam)
+        {
+            // While stopped with Jam on the stream advances contiguously, keyed by the device
+            // stream position. The transport stays stopped, so a later playing block starts
+            // its own epoch through the play-from-stop path below.
+            next.stream = clock.endStream;
+            next.endStream = clock.endStream + samples;
+            next.prevEnd = blockKey + samples;
+            next.wrapped = false;
+            next.stopped = true;
+
+            if (clock.jam && clock.jamGeneration == jamGeneration)
+            {
+                next.reset = false;
+            }
+            else
+            {
+                next.epoch = clock.epoch + 1u;
+                next.lap = 0;
+                next.reset = true;
+            }
+        }
+        else if (! playing)
         {
             next.stream = clock.endStream;
             next.endStream = clock.endStream;

@@ -163,6 +163,12 @@ public:
     void retry();
     void stopEngine();
 
+    /** Jam: with the transport stopped, a live player (I on, a voice) plays along with the
+        monitored inputs on a free-running clock. Voice grants are not changed. Starting the
+        transport turns Jam off. Message thread. */
+    void setJam (bool on);
+    bool isJam() const;
+
     /** The app's normal launch calls this once; self-tests and screenshots never do, so they
         never start Python. It starts the engine now if startAtLaunch, and from then on starts
         it once per project when a Komites player is there (opened or created). stopEngine()
