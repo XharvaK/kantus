@@ -96,6 +96,8 @@ public:
         juce::String role = "bass";      ///< a ROLE_NAMES value, or empty for Auto (role null)
         juce::String styleText;
         juce::Array<int> styleTokens;    ///< 12 MusicCoCa tokens once embedded; empty before
+        juce::String styleClip;          ///< an audio clip's path (project-relative inside the folder); empty = words only
+        float clipWeight = 0.5f;         ///< 0 = words only, 1 = clip only
         int styleLevels = 6;             ///< 1..12
         float follow = 0.6f;             ///< cfgAudio 0..3
         float styleAmount = 1.4f;        ///< cfgStyle 0..4

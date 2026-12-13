@@ -4,7 +4,9 @@
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesListenHub.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 
 #include <algorithm>
 #include <array>
@@ -38,10 +40,97 @@ juce::String glyphChevronDown()
     return juce::String::fromUTF8 ("\xe2\x96\xbe");
 }
 
+juce::String glyphCross()
+{
+    return juce::String::fromUTF8 ("\xe2\x9c\x95");
+}
+
+juce::String enDash()
+{
+    return juce::String::fromUTF8 ("\xe2\x80\x93");
+}
+
+juce::String ellipsis()
+{
+    return juce::String::fromUTF8 ("\xe2\x80\xa6");
+}
+
 juce::String separator()
 {
     return juce::String::fromUTF8 (" \xc2\xb7 ");
 }
+
+/** The text cut in the middle with an ellipsis when it does not fit `maxWidth`. */
+juce::String middleTruncate (const juce::Font& font, const juce::String& text, int maxWidth)
+{
+    if (maxWidth <= 0 || text.isEmpty())
+        return {};
+
+    if (juce::GlyphArrangement::getStringWidth (font, text) <= (float) maxWidth)
+        return text;
+
+    for (int keep = text.length() - 1; keep > 2; --keep)
+    {
+        const int head = (keep + 1) / 2;
+        const int tail = keep / 2;
+        const auto candidate = text.substring (0, head) + ellipsis()
+                               + text.substring (text.length() - tail);
+
+        if (juce::GlyphArrangement::getStringWidth (font, candidate) <= (float) maxWidth)
+            return candidate;
+    }
+
+    return ellipsis();
+}
+
+bool isAudioClip (const juce::String& path)
+{
+    return juce::File (path).hasFileExtension ("wav;aiff;aif;flac");
+}
+
+juce::File uniqueClipDestination (const juce::File& folder, const juce::String& fileName)
+{
+    auto candidate = folder.getChildFile (fileName);
+
+    if (! candidate.exists())
+        return candidate;
+
+    const auto base = candidate.getFileNameWithoutExtension();
+    const auto extension = candidate.getFileExtension();
+
+    for (int i = 2; i < 1000; ++i)
+    {
+        auto next = folder.getChildFile (base + " " + juce::String (i) + extension);
+
+        if (! next.exists())
+            return next;
+    }
+
+    return {};
+}
+
+/** Invisible target over the drop well: a wav, aiff or flac dropped anywhere on it. */
+class ClipDropArea final : public juce::Component,
+                           public juce::FileDragAndDropTarget
+{
+public:
+    std::function<void (const juce::StringArray&)> onFiles;
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        for (const auto& file : files)
+            if (isAudioClip (file))
+                return true;
+
+        return false;
+    }
+
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        if (onFiles != nullptr)
+            onFiles (files);
+    }
+};
 
 juce::Colour toneColour (ui::Tone tone, const norma::kantus::ThemeColors& theme,
                          const norma::kantus::DawColors& daw)
@@ -168,7 +257,8 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void fineSliderChanged();
     void fineSliderGestureEnded();
     void applyState (const KomitesController::PlayerState& state,
-                     KomitesController::Undo undo = KomitesController::Undo::newStep);
+                     KomitesController::Undo undo = KomitesController::Undo::newStep,
+                     const juce::String& transactionName = "Change Komites Player");
     void applyNudge (int index, int delta);
     void applyRollNudge();
     void applyTravel (ui::Wander wander);
@@ -181,6 +271,8 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void applyListenFirst (int bars);
     void applyResetFeel();
     void applyDetailsOpen (bool open);
+    void applySectionStyle (int markerId, const juce::String& text);
+    void applySectionTacet (int markerId, bool tacet);
     void showListenPresetMenu();
     void keepLastNow (juce::String* errorOut);
     int beatsPerBar() const;
@@ -193,7 +285,44 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void setStyleText (const juce::String& text);
     bool clickKeepLast (juce::String& error);
 
+    // Sections
+    void updateSectionRows();
+    void setSectionStyle (int index, const juce::String& text);
+    void toggleSectionTacet (int index);
+
+    // Ask Auris
+    juce::String askBlockReason() const;
+    void askAurisNow();
+    void clickAskAuris();
+
+    // Clip styles
+    void updateClipWidgets();
+    bool acceptClipFile (const juce::File& file, juce::String& error);
+    void clipWeightSliderChanged();
+    void clipWeightSliderGestureEnded();
+    void setClipWeight (float weight);
+    void removeClip();
+    float getClipWeight() const;
+
     //==============================================================================
+    struct SectionInfo
+    {
+        int markerId = 0;
+        double startBeat = 0.0;
+        juce::String name, rangeText, styleText;
+        juce::Array<int> tokens;
+        bool tacet = false;
+        bool currentSection = false;
+    };
+
+    struct SectionRow
+    {
+        int markerId = 0;
+        juce::TextEditor editor;
+        juce::TextButton tacetButton { "Tacet" };
+        juce::Rectangle<int> rowBounds, nameBounds, editorBounds, tacetBounds;
+    };
+
     struct Current
     {
         bool active = false;
@@ -210,6 +339,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
         std::vector<TakeHit> takeHits;
         bool monitoring = false;
         bool liveSourceOn = false;
+        bool cycling = false;
+        int cycleFirstBar = 1;
+        int cycleLastBar = 1;
         ui::Wander wander = ui::Wander::off;
         int listenFirstBars = 0;
     } current;
@@ -243,7 +375,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     std::array<juce::TextButton, 5> chipButtons;
     std::array<juce::String, 5> chipPrompts;
     std::array<juce::Rectangle<int>, 5> chipBounds;
-    juce::TextButton dropWell;
     std::array<juce::TextButton, 3> nudgeMinus;
     std::array<juce::TextButton, 3> nudgePlus;
     juce::TextButton nudgeRoll { "Roll" };
@@ -251,6 +382,25 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::TextButton savePresetButton { "Save as preset..." };
     std::array<TooltipArea, 12> stripAreas;
     std::array<juce::Rectangle<int>, 12> stripCellBounds;
+
+    // Sections (under Wander)
+    std::vector<SectionInfo> sections;
+    std::vector<std::unique_ptr<SectionRow>> sectionRows;
+    juce::String sectionsSignature;
+    juce::Rectangle<int> sectionsLabelBounds;
+
+    // Clip styles (the well)
+    ClipDropArea clipDrop;
+    juce::TextButton removeClipButton { glyphCross() };
+    juce::Slider clipWeightSlider;
+    bool clipWeightDragging = false;
+    bool clipWeightGestureActive = false;
+    double clipWeightLastSentMs = 0.0;
+    float clipWeightLastSentValue = 0.0f;
+    juce::Rectangle<int> clipWeightLabelBounds, clipWeightSliderBounds, clipRemoveBounds;
+
+    bool agentConnected = false;
+    bool agentWritable = false;
 
     juce::Rectangle<int> playsLabelBounds, roleRowBounds, styleLabelBounds, styleEditorBounds;
     juce::Rectangle<int> chipsRowBounds, dropBounds, nudgeLabelBounds, nudgeRowBounds;
@@ -357,7 +507,8 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     viewport.setScrollBarThickness (px (norma::core::space::s8));
 
     askButton.setEnabled (false);
-    askButton.setTooltip ("Comes with section styles");
+    askButton.setTooltip ("Auris is not connected");
+    askButton.onClick = [this] { askAurisNow(); };
 
     freshButton.onClick = [this]
     {
@@ -409,14 +560,33 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
         body.addAndMakeVisible (chip);
     }
 
-    dropWell.setButtonText (glyphDown() + "  Clip styles come with L4");
-    dropWell.setEnabled (false);
-    dropWell.setTooltip ("Clip styles come with L4");
-    dropWell.setColour (juce::TextButton::buttonColourId,
-                        NormaLookAndFeel::colour (laf.theme().surface_sunken).withAlpha (0.0f));
-    dropWell.setColour (juce::TextButton::buttonOnColourId,
-                        NormaLookAndFeel::colour (laf.theme().surface_sunken).withAlpha (0.0f));
-    body.addAndMakeVisible (dropWell);
+    clipDrop.onFiles = [this] (const juce::StringArray& files)
+    {
+        for (const auto& path : files)
+        {
+            if (! isAudioClip (path))
+                continue;
+
+            juce::String ignored;
+            acceptClipFile (juce::File (path), ignored);
+            return;
+        }
+    };
+    body.addAndMakeVisible (clipDrop);
+
+    removeClipButton.setTooltip ("Use words only");
+    removeClipButton.onClick = [this] { removeClip(); };
+    removeClipButton.setVisible (false);
+    body.addAndMakeVisible (removeClipButton);
+
+    clipWeightSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    clipWeightSlider.setRange (0.0, 1.0, 0.001);
+    clipWeightSlider.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
+    clipWeightSlider.onValueChange = [this] { clipWeightSliderChanged(); };
+    clipWeightSlider.onDragStart = [this] { clipWeightDragging = true; };
+    clipWeightSlider.onDragEnd = [this] { clipWeightSliderGestureEnded(); };
+    clipWeightSlider.setVisible (false);
+    body.addAndMakeVisible (clipWeightSlider);
 
     for (size_t i = 0; i < 3; ++i)
     {
@@ -569,11 +739,12 @@ void KomitesPlayerEditorView::Impl::notifyChanged()
 }
 
 void KomitesPlayerEditorView::Impl::applyState (const KomitesController::PlayerState& state,
-                                                KomitesController::Undo undo)
+                                                KomitesController::Undo undo,
+                                                const juce::String& transactionName)
 {
     if (auto* track = findTrack())
         if (auto* controller = session.getKomitesController())
-            controller->setState (*track, state, undo);
+            controller->setState (*track, state, undo, transactionName);
 
     refreshNow();
     notifyChanged();
@@ -833,6 +1004,322 @@ void KomitesPlayerEditorView::Impl::setStyleText (const juce::String& text)
 void KomitesPlayerEditorView::Impl::toggleListen (const juce::String& listenedTrackId)
 {
     applyListenToggle (listenedTrackId);
+}
+
+//==================================================================================================
+void KomitesPlayerEditorView::Impl::applySectionStyle (int markerId, const juce::String& text)
+{
+    if (refreshing || destroying)
+        return;
+
+    auto state = currentState();
+
+    if (! state.has_value())
+        return;
+
+    auto& list = state->sections;
+    auto found = std::find_if (list.begin(), list.end(),
+                               [markerId] (const KomitesController::SectionStyle& section)
+                               {
+                                   return section.markerId == markerId;
+                               });
+
+    if (found != list.end())
+    {
+        if (found->styleText == text)
+            return;
+
+        found->styleText = text;
+        found->styleTokens.clear();
+    }
+    else
+    {
+        if (text.isEmpty())
+            return;
+
+        KomitesController::SectionStyle section;
+        section.markerId = markerId;
+        section.styleText = text;
+        list.add (section);
+    }
+
+    applyState (*state, KomitesController::Undo::newStep, "Komites Section Style");
+}
+
+void KomitesPlayerEditorView::Impl::applySectionTacet (int markerId, bool tacet)
+{
+    if (refreshing || destroying)
+        return;
+
+    auto state = currentState();
+
+    if (! state.has_value())
+        return;
+
+    auto& list = state->sections;
+    auto found = std::find_if (list.begin(), list.end(),
+                               [markerId] (const KomitesController::SectionStyle& section)
+                               {
+                                   return section.markerId == markerId;
+                               });
+
+    if (found != list.end())
+    {
+        if (found->tacet == tacet)
+            return;
+
+        found->tacet = tacet;
+    }
+    else
+    {
+        KomitesController::SectionStyle section;
+        section.markerId = markerId;
+        section.tacet = tacet;
+        list.add (section);
+    }
+
+    applyState (*state, KomitesController::Undo::newStep, "Komites Section Style");
+}
+
+void KomitesPlayerEditorView::Impl::setSectionStyle (int index, const juce::String& text)
+{
+    if (index >= 0 && index < static_cast<int> (sections.size()))
+        applySectionStyle (sections[static_cast<size_t> (index)].markerId, text);
+}
+
+void KomitesPlayerEditorView::Impl::toggleSectionTacet (int index)
+{
+    if (index < 0 || index >= static_cast<int> (sections.size()))
+        return;
+
+    const auto& section = sections[static_cast<size_t> (index)];
+    applySectionTacet (section.markerId, ! section.tacet);
+}
+
+//==================================================================================================
+juce::String KomitesPlayerEditorView::Impl::askBlockReason() const
+{
+    if (! current.active)
+        return "This player was removed.";
+
+    if (! agentConnected)
+        return "Auris is not connected";
+
+    if (! agentWritable)
+        return "Auris can only read: switch her to Read and Write";
+
+    if (! current.cycling)
+        return "Turn Cycle on over the bars for the takes";
+
+    if (current.facts.live != KomitesEngineService::PlayerLiveState::live)
+        return "Turn the player live first (I)";
+
+    return {};
+}
+
+void KomitesPlayerEditorView::Impl::askAurisNow()
+{
+    if (! askBlockReason().isEmpty())
+        return;
+
+    if (view.onAskAuris == nullptr)
+        return;
+
+    const auto text = "Play two contrasting takes on " + current.name + " over the cycle (bars "
+                      + juce::String (current.cycleFirstBar) + enDash()
+                      + juce::String (current.cycleLastBar)
+                      + "): pick two styles that differ in feel, set them as lap styles with "
+                        "live.set, arm the player and record two laps, then tell me each style in "
+                        "one sentence.";
+
+    view.onAskAuris (text, trackIdString());
+}
+
+void KomitesPlayerEditorView::Impl::clickAskAuris()
+{
+    askAurisNow();
+}
+
+//==================================================================================================
+float KomitesPlayerEditorView::Impl::getClipWeight() const
+{
+    return current.state.clipWeight;
+}
+
+bool KomitesPlayerEditorView::Impl::acceptClipFile (const juce::File& file, juce::String& error)
+{
+    error.clear();
+
+    if (! current.active)
+    {
+        error = "This player was removed.";
+        return false;
+    }
+
+    if (! file.existsAsFile())
+    {
+        error = "That file is not there";
+        return false;
+    }
+
+    if (! file.hasFileExtension ("wav;aiff;aif;flac"))
+    {
+        error = "Drop a wav, aiff or flac file";
+        return false;
+    }
+
+    auto state = currentState();
+
+    if (! state.has_value())
+    {
+        error = "This player was removed.";
+        return false;
+    }
+
+    auto target = file;
+    const auto projectFile = session.getSessionSafety().getProjectFile();
+
+    if (projectFile != juce::File{})
+    {
+        const auto projectDir = projectFile.getParentDirectory();
+
+        if (! file.isAChildOf (projectDir))
+        {
+            const auto clipsDir = projectDir.getChildFile ("Komites Clips");
+
+            if (clipsDir.createDirectory().failed())
+            {
+                error = "Could not make the Komites Clips folder";
+                return false;
+            }
+
+            target = uniqueClipDestination (clipsDir, file.getFileName());
+
+            if (target == juce::File{} || ! file.copyFileTo (target))
+            {
+                error = "Could not copy the clip into the project";
+                return false;
+            }
+        }
+    }
+
+    state->styleClip =
+        projectFile != juce::File{} && target.isAChildOf (projectFile.getParentDirectory())
+            ? target.getRelativePathFrom (projectFile.getParentDirectory())
+            : target.getFullPathName();
+    state->styleTokens.clear();
+
+    applyState (*state);
+    return true;
+}
+
+void KomitesPlayerEditorView::Impl::removeClip()
+{
+    if (auto state = currentState())
+    {
+        if (state->styleClip.isEmpty())
+            return;
+
+        state->styleClip.clear();
+        state->styleTokens.clear();
+        applyState (*state);
+    }
+}
+
+void KomitesPlayerEditorView::Impl::setClipWeight (float weight)
+{
+    auto* track = findTrack();
+    auto* controller = session.getKomitesController();
+
+    if (track == nullptr || controller == nullptr)
+        return;
+
+    if (auto state = controller->getState (*track))
+    {
+        state->clipWeight = juce::jlimit (0.0f, 1.0f, weight);
+        controller->setState (*track, *state, KomitesController::Undo::gestureStart);
+        controller->endGesture();
+    }
+
+    refreshNow();
+    notifyChanged();
+}
+
+void KomitesPlayerEditorView::Impl::clipWeightSliderChanged()
+{
+    if (refreshing)
+        return;
+
+    auto* track = findTrack();
+    auto* controller = session.getKomitesController();
+
+    if (track == nullptr || controller == nullptr)
+        return;
+
+    auto state = controller->getState (*track);
+
+    if (! state.has_value())
+        return;
+
+    const auto value = static_cast<float> (clipWeightSlider.getValue());
+
+    if (! clipWeightGestureActive)
+    {
+        clipWeightGestureActive = true;
+        clipWeightLastSentMs = juce::Time::getMillisecondCounterHiRes();
+        clipWeightLastSentValue = value;
+        state->clipWeight = value;
+        controller->setState (*track, *state, KomitesController::Undo::gestureStart);
+        refreshNow();
+        notifyChanged();
+        return;
+    }
+
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+
+    if (now - clipWeightLastSentMs < 1000.0 / 15.0 || value == clipWeightLastSentValue)
+        return;
+
+    clipWeightLastSentMs = now;
+    clipWeightLastSentValue = value;
+    state->clipWeight = value;
+    controller->setState (*track, *state, KomitesController::Undo::gestureContinue);
+    refreshNow();
+    notifyChanged();
+}
+
+void KomitesPlayerEditorView::Impl::clipWeightSliderGestureEnded()
+{
+    clipWeightDragging = false;
+
+    auto* track = findTrack();
+    auto* controller = session.getKomitesController();
+
+    if (track == nullptr || controller == nullptr || ! clipWeightGestureActive)
+    {
+        refreshNow();
+        return;
+    }
+
+    clipWeightGestureActive = false;
+
+    if (auto state = controller->getState (*track))
+    {
+        const auto value = static_cast<float> (clipWeightSlider.getValue());
+
+        if (std::abs (value - state->clipWeight) > 1.0e-4f)
+        {
+            state->clipWeight = value;
+            controller->setState (*track, *state, KomitesController::Undo::gestureEnd);
+        }
+        else
+        {
+            controller->endGesture();
+        }
+    }
+
+    refreshNow();
+    notifyChanged();
 }
 
 //==================================================================================================
@@ -1126,6 +1613,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
 
     const auto& transport = edit.getTransport();
     const bool cycling = transport.looping.get();
+    current.cycling = cycling;
     int firstBar = 1;
     int lastBar = 1;
 
@@ -1140,7 +1628,53 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
         lastBar = juce::jmax (firstBar, lastBar);
     }
 
+    current.cycleFirstBar = firstBar;
+    current.cycleLastBar = lastBar;
     current.takesTitle = ui::takesTitle (cycling, {}, firstBar, lastBar);
+
+    // Arrangement sections (markers with a length), in order, with the player's style for each.
+    sections.clear();
+
+    const double playheadBeat =
+        edit.tempoSequence.toBeats (transport.getPosition()).inBeats();
+    const bool live = current.facts.live == KomitesEngineService::PlayerLiveState::live;
+
+    for (const auto& marker : MarkerController::getMarkers (edit))
+    {
+        if (marker.lengthBeats <= 0.0)
+            continue;
+
+        SectionInfo info;
+        info.markerId = marker.markerId;
+        info.startBeat = marker.startBeat;
+        info.name = marker.name;
+
+        const int perBar = beatsPerBar();
+        const int startBar = 1 + static_cast<int> (std::floor (juce::jmax (0.0, marker.startBeat) / perBar));
+        const int endBar = 1 + static_cast<int> (
+                                     std::floor (juce::jmax (0.0, marker.startBeat + marker.lengthBeats - 0.001)
+                                                 / perBar));
+        info.rangeText = "bars " + juce::String (startBar) + enDash()
+                         + juce::String (juce::jmax (startBar, endBar));
+
+        for (const auto& stored : state->sections)
+        {
+            if (stored.markerId != marker.markerId)
+                continue;
+
+            info.styleText = stored.styleText;
+            info.tokens = stored.styleTokens;
+            info.tacet = stored.tacet;
+            break;
+        }
+
+        info.currentSection = live && playheadBeat >= marker.startBeat
+                              && playheadBeat < marker.startBeat + marker.lengthBeats;
+        sections.push_back (std::move (info));
+    }
+
+    std::sort (sections.begin(), sections.end(),
+               [] (const SectionInfo& a, const SectionInfo& b) { return a.startBeat < b.startBeat; });
 
     auto hub = service != nullptr ? service->getHub() : nullptr;
 
@@ -1191,11 +1725,21 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
                       + current.badge.tooltip + "|" + current.headroom + "|"
                       + (current.monitoring ? "1" : "0") + "|" + (current.active ? "1" : "0");
 
+    sectionsSignature.clear();
+
+    for (const auto& section : sections)
+        sectionsSignature += juce::String (section.markerId) + ":" + section.name + ":"
+                             + section.rangeText + ":" + section.styleText + ":"
+                             + (section.tacet ? "1" : "0") + ":"
+                             + (section.currentSection ? "1" : "0") + ":"
+                             + juce::String (section.tokens.size()) + ";";
+
     playsSignature = state->role + "|" + state->styleText + "|" + tokens + "|"
                      + juce::String (state->nudge[0]) + "," + juce::String (state->nudge[1]) + ","
                      + juce::String (state->nudge[2]) + "|" + juce::String (state->wanderSeconds)
                      + "|" + (state->tighterStyle ? "1" : "0") + "|"
-                     + juce::String (state->styleLevels);
+                     + juce::String (state->styleLevels) + "|" + sectionsSignature + "|"
+                     + state->styleClip + "|" + juce::String (state->clipWeight);
 
     listensSignature = current.presetLabel + "|" + current.footnote + "|" + listens;
     feelSignature = controls + "|" + juce::String (state->coarseStyle) + "|"
@@ -1306,7 +1850,20 @@ void KomitesPlayerEditorView::Impl::updateComponents()
         liveToggle.setToggleState (current.monitoring, juce::dontSendNotification);
 
     if (! active)
+    {
+        for (auto& row : sectionRows)
+        {
+            row->editor.setVisible (false);
+            row->tacetButton.setVisible (false);
+        }
+
+        clipDrop.setVisible (false);
+        removeClipButton.setVisible (false);
+        clipWeightSlider.setVisible (false);
+        askButton.setEnabled (false);
+        askButton.setTooltip ("This player was removed.");
         return;
+    }
 
     const auto& theme = laf.theme();
 
@@ -1455,6 +2012,130 @@ void KomitesPlayerEditorView::Impl::updateComponents()
     }
 
     badgeArea.setTip (current.badge.tooltip);
+
+    {
+        const auto reason = askBlockReason();
+
+        if (askButton.isEnabled() != reason.isEmpty())
+            askButton.setEnabled (reason.isEmpty());
+
+        if (askButton.getTooltip() != reason)
+            askButton.setTooltip (reason);
+    }
+
+    updateSectionRows();
+    updateClipWidgets();
+}
+
+void KomitesPlayerEditorView::Impl::updateSectionRows()
+{
+    const auto& theme = laf.theme();
+    bool structureChanged = sectionRows.size() != sections.size();
+
+    if (! structureChanged)
+    {
+        for (size_t i = 0; i < sections.size(); ++i)
+        {
+            if (sectionRows[i]->markerId != sections[i].markerId)
+            {
+                structureChanged = true;
+                break;
+            }
+        }
+    }
+
+    if (structureChanged)
+    {
+        sectionRows.clear();
+
+        for (const auto& info : sections)
+        {
+            auto row = std::make_unique<SectionRow>();
+            row->markerId = info.markerId;
+
+            row->editor.setMultiLine (false);
+            row->editor.setReturnKeyStartsNewLine (false);
+            row->editor.setSelectAllWhenFocused (true);
+            // Rows are compact: the label face, not the large one of the player's own style field.
+            row->editor.setFont (laf.makeFont (norma::core::text::label));
+            row->editor.setJustification (juce::Justification::centredLeft);
+            row->editor.setTextToShowWhenEmpty ("Player's style",
+                                                NormaLookAndFeel::colour (theme.text_tertiary));
+            row->editor.setTooltip ("This section's style");
+            row->editor.onReturnKey = [this, raw = row.get()]
+            {
+                applySectionStyle (raw->markerId, raw->editor.getText().trim());
+            };
+            row->editor.onFocusLost = [this, raw = row.get()]
+            {
+                applySectionStyle (raw->markerId, raw->editor.getText().trim());
+            };
+
+            row->tacetButton.setClickingTogglesState (true);
+            row->tacetButton.setTooltip ("Silent in this section");
+            row->tacetButton.onClick = [this, raw = row.get()]
+            {
+                applySectionTacet (raw->markerId, raw->tacetButton.getToggleState());
+            };
+
+            body.addAndMakeVisible (row->editor);
+            body.addAndMakeVisible (row->tacetButton);
+            sectionRows.push_back (std::move (row));
+        }
+    }
+
+    for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i)
+    {
+        auto& row = *sectionRows[i];
+        const auto& info = sections[i];
+
+        if (row.editor.isVisible() != true)
+            row.editor.setVisible (true);
+
+        if (row.tacetButton.isVisible() != true)
+            row.tacetButton.setVisible (true);
+
+        if (! row.editor.hasKeyboardFocus (true) && row.editor.getText() != info.styleText)
+        {
+            row.editor.setText (info.styleText, false);
+            row.editor.applyFontToAllText (laf.makeFont (norma::core::text::label));
+            row.editor.moveCaretToTop (false);
+        }
+
+        if (row.tacetButton.getToggleState() != info.tacet)
+            row.tacetButton.setToggleState (info.tacet, juce::dontSendNotification);
+
+        const bool on = info.tacet;
+        row.tacetButton.setColour (juce::TextButton::buttonColourId,
+                                   NormaLookAndFeel::colour (on ? theme.accent_fill : theme.surface_base));
+        row.tacetButton.setColour (juce::TextButton::buttonOnColourId,
+                                   NormaLookAndFeel::colour (theme.accent_fill));
+        row.tacetButton.setColour (juce::TextButton::textColourOffId,
+                                   NormaLookAndFeel::colour (on ? theme.accent_onFill : theme.text_secondary));
+        row.tacetButton.setColour (juce::TextButton::textColourOnId,
+                                   NormaLookAndFeel::colour (theme.accent_onFill));
+    }
+}
+
+void KomitesPlayerEditorView::Impl::updateClipWidgets()
+{
+    const bool hasClip = current.state.styleClip.isNotEmpty();
+
+    if (clipDrop.isVisible() != true)
+        clipDrop.setVisible (true);
+
+    if (removeClipButton.isVisible() != hasClip)
+        removeClipButton.setVisible (hasClip);
+
+    if (clipWeightSlider.isVisible() != hasClip)
+        clipWeightSlider.setVisible (hasClip);
+
+    if (! clipWeightDragging
+        && std::abs (static_cast<float> (clipWeightSlider.getValue())
+                     - current.state.clipWeight) > 1.0e-4f)
+    {
+        clipWeightSlider.setValue (current.state.clipWeight, juce::dontSendNotification);
+    }
 }
 
 void KomitesPlayerEditorView::Impl::updateEnabled()
@@ -1468,10 +2149,9 @@ void KomitesPlayerEditorView::Impl::updateEnabled()
     body.setEnabled (active);
     liveToggle.setEnabled (active);
     freshButton.setEnabled (active);
-    askButton.setEnabled (false);
     savePresetButton.setEnabled (false);
-    dropWell.setEnabled (false);
     convertButton.setEnabled (false);
+    clipDrop.setEnabled (active);
 }
 
 //==================================================================================================
@@ -1716,8 +2396,27 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
     y += controlHeight + px (norma::core::space::s8);
 
     dropBounds = { x, y, width, px (norma::core::size::controlMd) };
-    dropWell.setBounds (dropBounds);
-    y += dropBounds.getHeight() + px (norma::core::space::s12);
+    clipDrop.setBounds (dropBounds);
+    auto wellInner = dropBounds.reduced (px (norma::core::space::s4), 0);
+    clipRemoveBounds = wellInner.removeFromRight (px (norma::core::space::s20));
+    removeClipButton.setBounds (clipRemoveBounds);
+    y += dropBounds.getHeight() + px (norma::core::space::s4);
+
+    if (current.state.styleClip.isNotEmpty())
+    {
+        clipWeightLabelBounds = { x, y, width, labelHeight };
+        y += labelHeight + px (norma::core::space::s2);
+        clipWeightSliderBounds = { x, y, width, controlHeight };
+        clipWeightSlider.setBounds (clipWeightSliderBounds);
+        y += clipWeightSliderBounds.getHeight() + px (norma::core::space::s8);
+    }
+    else
+    {
+        clipWeightLabelBounds = {};
+        clipWeightSliderBounds = {};
+        clipWeightSlider.setBounds ({});
+        y += px (norma::core::space::s8);
+    }
 
     nudgeLabelBounds = { x, y, width, labelHeight };
     y += labelHeight + px (norma::core::space::s4);
@@ -1753,6 +2452,47 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
     }
 
     y += controlHeight + px (norma::core::space::s12);
+
+    // Sections, under Wander; the list is absent when the project has none.
+    sectionsLabelBounds = {};
+
+    if (! sections.empty())
+    {
+        sectionsLabelBounds = { x, y, width, labelHeight };
+        y += labelHeight + px (norma::core::space::s4);
+
+        const int rowGap = px (norma::core::space::s4);
+        const int tacetWidth = px (norma::core::space::s16 * 3.5f);
+        // Name and bar range share a fixed column; the style field takes the rest.
+        const int nameColumnWidth = px (norma::core::space::s48 * 2.75f);
+
+        for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i)
+        {
+            auto& row = *sectionRows[i];
+            row.rowBounds = { x, y, width, px (norma::core::size::controlMd) };
+            auto inner = row.rowBounds.reduced (px (norma::core::space::s4), 0);
+            row.tacetBounds = inner.removeFromRight (tacetWidth);
+            row.nameBounds = inner.removeFromLeft (juce::jmin (nameColumnWidth, inner.getWidth() / 2));
+            row.editorBounds = inner.withTrimmedLeft (rowGap * 2).withTrimmedRight (rowGap);
+            row.editor.setBounds (row.editorBounds);
+            row.tacetButton.setBounds (row.tacetBounds);
+            y += row.rowBounds.getHeight() + rowGap;
+        }
+
+        y += px (norma::core::space::s8);
+    }
+    else
+    {
+        for (auto& row : sectionRows)
+        {
+            row->rowBounds = {};
+            row->nameBounds = {};
+            row->editorBounds = {};
+            row->tacetBounds = {};
+            row->editor.setBounds ({});
+            row->tacetButton.setBounds ({});
+        }
+    }
 
     saveBounds = { x, y, px (norma::core::space::s16 * 9), controlHeight };
     savePresetButton.setBounds (saveBounds);
@@ -2180,6 +2920,75 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
     g.setColour (NormaLookAndFeel::colour (theme.line_edge));
     g.fillPath (dashed);
 
+    if (current.state.styleClip.isEmpty())
+    {
+        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+        g.drawText (glyphDown() + "  Drop audio here to sound like it",
+                    dropBounds.reduced (px (norma::core::space::s8), 0),
+                    juce::Justification::centredLeft, true);
+    }
+    else
+    {
+        auto nameArea = dropBounds.reduced (px (norma::core::space::s8), 0);
+
+        if (removeClipButton.isVisible())
+            nameArea.removeFromRight (clipRemoveBounds.getWidth());
+
+        const auto font = laf.makeFont (norma::core::text::body);
+        g.setFont (font);
+        g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
+        g.drawText (middleTruncate (font, juce::File (current.state.styleClip).getFileName(),
+                                    nameArea.getWidth()),
+                    nameArea, juce::Justification::centredLeft, false);
+
+        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+        g.drawText ("Words " + juce::String::fromUTF8 ("\xe2\x86\x94") + " Clip",
+                    clipWeightLabelBounds, juce::Justification::centredLeft, true);
+    }
+
+    if (! sections.empty())
+    {
+        paintColumnLabel (g, sectionsLabelBounds, "SECTIONS");
+
+        const auto nameFont = laf.makeFont (norma::core::text::body);
+        const auto rangeFont = laf.makeFont (norma::core::text::meta);
+
+        for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i)
+        {
+            const auto& row = *sectionRows[i];
+            const auto& info = sections[i];
+
+            if (row.rowBounds.isEmpty())
+                continue;
+
+            if (info.currentSection)
+            {
+                g.setColour (NormaLookAndFeel::colour (theme.accent_fill));
+                g.fillRect (row.rowBounds.getX(), row.rowBounds.getY() + px (norma::core::space::s4),
+                            px (norma::core::focus::width),
+                            row.rowBounds.getHeight() - 2 * px (norma::core::space::s4));
+            }
+
+            auto nameArea = row.nameBounds;
+            const int rangeWidth = static_cast<int> (
+                std::ceil (juce::GlyphArrangement::getStringWidth (rangeFont, info.rangeText))) + 1;
+            auto rangeArea = nameArea.removeFromRight (juce::jmin (rangeWidth, nameArea.getWidth()));
+
+            const auto& display = info.name;
+
+            g.setFont (nameFont);
+            g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
+            g.drawText (middleTruncate (nameFont, display, nameArea.getWidth()), nameArea,
+                        juce::Justification::centredLeft, false);
+
+            g.setFont (rangeFont);
+            g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+            g.drawText (info.rangeText, rangeArea, juce::Justification::centredRight, true);
+        }
+    }
+
     g.setFont (laf.makeFont (norma::core::text::meta));
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText ("Nudge style", nudgeLabelBounds, juce::Justification::centredLeft, true);
@@ -2468,6 +3277,15 @@ void KomitesPlayerEditorView::setDetailsOpenForTesting (bool open)
     impl->setDetailsOpen (open);
 }
 
+void KomitesPlayerEditorView::scrollToSectionsForTesting()
+{
+    resized();
+
+    if (! impl->sectionsLabelBounds.isEmpty())
+        impl->viewport.setViewPosition (0, juce::jmax (0, impl->sectionsLabelBounds.getY()
+                                                              - px (norma::core::space::s48 * 2.0f)));
+}
+
 void KomitesPlayerEditorView::pressRoleForTesting (ui::RoleToggle which)
 {
     impl->applyRole (which);
@@ -2496,6 +3314,86 @@ bool KomitesPlayerEditorView::clickKeepLastForTesting (juce::String& error)
 void KomitesPlayerEditorView::refreshForTesting()
 {
     impl->refreshNow();
+}
+
+void KomitesPlayerEditorView::setAgentState (bool connected, bool writable)
+{
+    if (impl->agentConnected == connected && impl->agentWritable == writable)
+        return;
+
+    impl->agentConnected = connected;
+    impl->agentWritable = writable;
+    impl->refreshNow();
+}
+
+juce::StringArray KomitesPlayerEditorView::getSectionNamesForTesting() const
+{
+    juce::StringArray names;
+
+    for (const auto& section : impl->sections)
+        names.add (section.name);
+
+    return names;
+}
+
+juce::StringArray KomitesPlayerEditorView::getSectionBarRangesForTesting() const
+{
+    juce::StringArray ranges;
+
+    for (const auto& section : impl->sections)
+        ranges.add (section.rangeText);
+
+    return ranges;
+}
+
+bool KomitesPlayerEditorView::hasSectionListForTesting() const
+{
+    return impl->current.active && ! impl->sections.empty();
+}
+
+void KomitesPlayerEditorView::setSectionStyleForTesting (int index, const juce::String& text)
+{
+    impl->setSectionStyle (index, text);
+}
+
+void KomitesPlayerEditorView::toggleSectionTacetForTesting (int index)
+{
+    impl->toggleSectionTacet (index);
+}
+
+bool KomitesPlayerEditorView::isAskAurisEnabledForTesting() const
+{
+    return impl->askButton.isEnabled();
+}
+
+juce::String KomitesPlayerEditorView::getAskAurisTooltipForTesting() const
+{
+    return impl->askButton.getTooltip();
+}
+
+void KomitesPlayerEditorView::clickAskAurisForTesting()
+{
+    impl->clickAskAuris();
+}
+
+bool KomitesPlayerEditorView::dropClipFileForTesting (const juce::File& file, juce::String& error)
+{
+    return impl->acceptClipFile (file, error);
+}
+
+float KomitesPlayerEditorView::getClipWeightForTesting() const
+{
+    return impl->getClipWeight();
+}
+
+void KomitesPlayerEditorView::setClipWeightForTesting (float weight)
+{
+    impl->setClipWeight (weight);
+}
+
+void KomitesPlayerEditorView::removeClipForTesting()
+{
+    impl->removeClip();
 }
 
 } // namespace kantus::komites

@@ -4,7 +4,9 @@
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPresets.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 #include "ui/KomitesUiModel.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/KomitesPlayerEditorView.h"
@@ -494,6 +496,270 @@ void runDockViewChecks (AudioSession& session,
 
             controller->pumpCapture();
         }
+    }
+
+    // 10. Sections in the Plays column.
+    const auto introMarker = MarkerController::add (edit, "Intro", 0.0, 16.0);
+    const auto verseMarker = MarkerController::add (edit, "Verse", 16.0, 16.0);
+
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr || ! introMarker.ok || ! verseMarker.ok)
+        {
+            check ("live-ui: dock section player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                check ("live-ui: dock sections list both with their bar ranges",
+                       view.hasSectionListForTesting()
+                           && view.getSectionNamesForTesting() == juce::StringArray { "Intro", "Verse" }
+                           && view.getSectionBarRangesForTesting()
+                                  == juce::StringArray { "bars 1" + enDash() + "4",
+                                                        "bars 5" + enDash() + "8" });
+
+                const auto markerId = verseMarker.markerId;
+                view.setSectionStyleForTesting (1, "wide strings");
+
+                auto state = controller->getState (*player);
+                bool stored = false;
+
+                if (state.has_value())
+                    for (const auto& section : state->sections)
+                        if (section.markerId == markerId)
+                            stored = section.styleText == "wide strings";
+
+                check ("live-ui: dock section style stores on its section", stored);
+
+                const bool undone = undoManager.undo();
+                auto back = controller->getState (*player);
+                bool gone = back.has_value();
+
+                if (back.has_value())
+                    for (const auto& section : back->sections)
+                        if (section.markerId == markerId && section.styleText.isNotEmpty())
+                            gone = false;
+
+                check ("live-ui: dock section style is one undo step", undone && gone);
+
+                view.refreshForTesting();
+                view.toggleSectionTacetForTesting (1);
+
+                auto tacetState = controller->getState (*player);
+                bool tacet = false;
+
+                if (tacetState.has_value())
+                    for (const auto& section : tacetState->sections)
+                        if (section.markerId == markerId)
+                            tacet = section.tacet;
+
+                check ("live-ui: dock section Tacet toggles the section", tacet);
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    MarkerController::remove (edit, introMarker.markerId);
+    MarkerController::remove (edit, verseMarker.markerId);
+
+    // 11. No sections: the list is absent.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock no-sections player exists", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                check ("live-ui: dock has no section list without sections",
+                       ! view.hasSectionListForTesting()
+                           && view.getSectionNamesForTesting().isEmpty());
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 12. Ask Auris for 2 takes.
+    {
+        auto* player = createPlayer();
+
+        if (player == nullptr)
+        {
+            check ("live-ui: dock ask-auris player exists", false);
+        }
+        else
+        {
+            {
+                auto& transport = edit.getTransport();
+                const auto oldRange = transport.getLoopRange();
+                const bool oldLooping = transport.looping.get();
+                const auto playerId = player->itemID.toString();
+
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                view.setAgentState (false, false);
+                check ("live-ui: Ask Auris needs a connection",
+                       ! view.isAskAurisEnabledForTesting()
+                           && view.getAskAurisTooltipForTesting() == "Auris is not connected");
+
+                view.setAgentState (true, false);
+                check ("live-ui: Ask Auris needs Read and Write",
+                       ! view.isAskAurisEnabledForTesting()
+                           && view.getAskAurisTooltipForTesting()
+                                  == "Auris can only read: switch her to Read and Write");
+
+                view.setAgentState (true, true);
+                transport.looping = false;
+                view.refreshForTesting();
+
+                check ("live-ui: Ask Auris needs Cycle on",
+                       ! view.isAskAurisEnabledForTesting()
+                           && view.getAskAurisTooltipForTesting()
+                                  == "Turn Cycle on over the bars for the takes");
+
+                transport.setLoopRange ({ edit.tempoSequence.toTime (te::BeatPosition::fromBeats (16.0)),
+                                          edit.tempoSequence.toTime (te::BeatPosition::fromBeats (32.0)) });
+                transport.looping = true;
+                view.refreshForTesting();
+
+                check ("live-ui: Ask Auris needs the player live",
+                       ! view.isAskAurisEnabledForTesting()
+                           && view.getAskAurisTooltipForTesting() == "Turn the player live first (I)");
+
+                service->setLiveStateOverrideForScreenshot (
+                    playerId, KomitesEngineService::PlayerLiveState::live);
+                view.refreshForTesting();
+
+                check ("live-ui: Ask Auris is enabled when every condition holds",
+                       view.isAskAurisEnabledForTesting()
+                           && view.getAskAurisTooltipForTesting().isEmpty());
+
+                juce::String sentText, sentTrack;
+                view.onAskAuris = [&sentText, &sentTrack] (const juce::String& text,
+                                                           const juce::String& trackId)
+                {
+                    sentText = text;
+                    sentTrack = trackId;
+                };
+
+                view.clickAskAurisForTesting();
+
+                const auto expected = "Play two contrasting takes on " + player->getName()
+                                      + " over the cycle (bars 5" + enDash() + "8): pick two "
+                                        "styles that differ in feel, set them as lap styles with "
+                                        "live.set, arm the player and record two laps, then tell "
+                                        "me each style in one sentence.";
+
+                check ("live-ui: Ask Auris hands over the message and the track",
+                       sentText == expected && sentTrack == playerId);
+
+                transport.setLoopRange (oldRange);
+                transport.looping = oldLooping;
+                service->setLiveStateOverrideForScreenshot (
+                    playerId, KomitesEngineService::PlayerLiveState::off);
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+    }
+
+    // 13. Clip styles.
+    {
+        auto* player = createPlayer();
+
+        const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile ("kantus-live-ui-clips-" + juce::Uuid().toString());
+        const auto sourceFolder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                      .getChildFile ("kantus-live-ui-clip-source-" + juce::Uuid().toString());
+        const auto madeRoot = root.createDirectory().wasOk()
+                              && sourceFolder.createDirectory().wasOk();
+        const auto sourceWav = sourceFolder.getChildFile ("guitar.wav");
+        const auto madeWav = madeRoot && writeToneWav (sourceWav, 0.25);
+        const auto projectFile = root.getChildFile ("Clip Test.kantus");
+        const auto oldProjectFile = session.getSessionSafety().getProjectFile();
+        session.getSessionSafety().setProjectFile (projectFile);
+
+        if (player == nullptr || ! madeWav)
+        {
+            check ("live-ui: dock clip player and file exist", false);
+        }
+        else
+        {
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                const auto embedsBefore = service->getEmbedRequestCountForTesting();
+                juce::String error;
+                const bool dropped = view.dropClipFileForTesting (sourceWav, error);
+                const auto copied = root.getChildFile ("Komites Clips").getChildFile ("guitar.wav");
+                auto state = controller->getState (*player);
+
+                check ("live-ui: dock clip drop copies the file into the project",
+                       dropped && error.isEmpty() && copied.existsAsFile());
+
+                check ("live-ui: dock clip drop stores the project-relative path",
+                       state.has_value() && state->styleClip.isNotEmpty()
+                           && ! juce::File::isAbsolutePath (state->styleClip)
+                           && root.getChildFile (state->styleClip) == copied);
+
+                const auto requests = service->getEmbedRequestsForTesting();
+                const auto last = requests.isEmpty() ? juce::var() : requests.getLast();
+                const auto* lastObject = last.getDynamicObject();
+
+                check ("live-ui: dock clip drop sends one embed with the wav and its weight",
+                       service->getEmbedRequestCountForTesting() == embedsBefore + 1 && lastObject != nullptr
+                           && lastObject->getProperty ("wav").toString() == copied.getFullPathName()
+                           && std::abs (static_cast<double> (lastObject->getProperty ("clipWeight"))
+                                        - 0.5) < 1.0e-6);
+
+                const float weightBefore = state.has_value() ? state->clipWeight : -1.0f;
+                view.setClipWeightForTesting (0.8f);
+                auto weighted = controller->getState (*player);
+
+                check ("live-ui: dock clip slider sets clipWeight",
+                       weighted.has_value() && nearly (weighted->clipWeight, 0.8f));
+
+                const bool undone = undoManager.undo();
+                auto weightBack = controller->getState (*player);
+
+                check ("live-ui: dock clip slider is one undo step",
+                       undone && weightBack.has_value()
+                           && nearly (weightBack->clipWeight, weightBefore));
+
+                view.removeClipForTesting();
+                auto cleared = controller->getState (*player);
+
+                check ("live-ui: dock clip remove falls back to words",
+                       cleared.has_value() && cleared->styleClip.isEmpty());
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+
+        session.getSessionSafety().setProjectFile (oldProjectFile);
+        root.deleteRecursively();
+        sourceFolder.deleteRecursively();
     }
 
     // Clean up every track this function added and leave the undo history usable.

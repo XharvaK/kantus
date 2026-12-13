@@ -401,6 +401,10 @@ private:
     void syncFromSession();
     void updatePaneButtonStates();
     void updateAgentPill();
+    /** Tells the open Komites tab whether Ask Auris can reach her (bridge connected, Read and Write). */
+    void pushAgentStateToKomitesView();
+    /** Opens the composer and sends a player's Ask Auris request, with the player as context. */
+    void askAurisFromPlayer(const juce::String& text, const juce::String& trackId);
     void showAgentPillMenu();
     void updateKomitesPill();
     void showKomitesPillMenu();

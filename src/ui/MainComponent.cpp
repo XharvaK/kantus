@@ -1662,8 +1662,42 @@ void MainComponent::setLoopbackServer(LoopbackServer* server)
     updateAgentPill();
 }
 
+void MainComponent::pushAgentStateToKomitesView()
+{
+    // Ask Auris talks to the bridged entity through the composer, so it needs the bridge
+    // connected and the composer in Read and Write.
+    if (dockedKomitesPlayerView == nullptr)
+        return;
+
+    const bool connected = agentBridge != nullptr && agentBridge->isConnected();
+    const bool writable = composerView != nullptr
+                          && composerView->getMode() == ComposerComponent::Mode::readWrite;
+    dockedKomitesPlayerView->setAgentState(connected, writable);
+}
+
+void MainComponent::askAurisFromPlayer(const juce::String& text, const juce::String& trackId)
+{
+    if (composerView == nullptr || rightPane == nullptr)
+        return;
+
+    if (rightPane->getActivePane() != RightPaneHost::Pane::composer)
+        toggleComposerPane();
+
+    juce::StringArray payloads;
+
+    for (auto* track : te::getAudioTracks(session.getEdit()))
+        if (track != nullptr && track->itemID.toString() == trackId) {
+            payloads.add("Komites player \"" + track->getName() + "\" (track id " + trackId + ")");
+            break;
+        }
+
+    composerView->sendPromptFromApp(text, payloads);
+}
+
 void MainComponent::updateAgentPill()
 {
+    pushAgentStateToKomitesView();
+
     // The bridge reaches the entity living on mint; the local loopback agent is the fallback.
     const juce::String bridgeName = agentBridge != nullptr ? agentBridge->getEntityName() : juce::String();
     const bool bridgeConnected = agentBridge != nullptr && agentBridge->isConnected();
@@ -4076,6 +4110,7 @@ void MainComponent::setupSubViews()
     composerView->onCloseRequested = [this] { closeComposerPane(); };
     composerView->onModeChanged = [this](ComposerComponent::Mode mode) {
         noteComposerMode(static_cast<int>(mode));
+        pushAgentStateToKomitesView();
     };
     composerView->onEntityPillClicked = [this](const juce::String& target) {
         if (arrangeView != nullptr)
@@ -5842,6 +5877,11 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
 
         safeThis->repaint();
     };
+    dockedKomitesPlayerView->onAskAuris = [safeThis](const juce::String& text, const juce::String& trackId) {
+        if (safeThis != nullptr)
+            safeThis->askAurisFromPlayer(text, trackId);
+    };
+    pushAgentStateToKomitesView();
     dockedKomitesPlayerView->setLookAndFeel(&laf);
     dockedPlayerViewport.setViewedComponent(dockedKomitesPlayerView.get(), false);
 
@@ -9810,6 +9850,9 @@ void MainComponent::timerCallback(){
     if (nowMs - lastKomitesPillTickMs >= 250) {
         lastKomitesPillTickMs = nowMs;
         updateKomitesPill();
+        // The bridge connects and drops on its own thread; Ask Auris follows within 250 ms
+        // (the view ignores an unchanged state).
+        pushAgentStateToKomitesView();
     }
 
     // The Jam button and tab follow the service and the transport within one tick.
@@ -10784,7 +10827,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         lastKomitesPillTone = -1;
         updateKomitesPill();
         updateJamButton();
-    } else if (mode == "komites" || mode == "komites-details") {
+    } else if (mode == "komites" || mode == "komites-details" || mode == "komites-sections") {
         // Screenshot demo: three ordinary tracks with short regions, two players, the bass
         // player's dock tab open and the pill reporting a ready engine.
         auto& edit = session.getEdit();
@@ -10829,6 +10872,44 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         if (bass != nullptr) {
             pc.setTrackMonitoring(*bass, true);
 
+            // L4: three sections, the bass resting in the Intro and walking in the Verse, a clip
+            // it should sound like (under a fixed folder, so the name on screen never changes),
+            // and the playhead inside the Verse.
+            for (int i = 0; i < 3; ++i)
+                MarkerController::appendSection(edit);
+
+            MarkerController::setGlobalTracksVisible(edit, true);
+
+            if (auto state = controller->getState(*bass)) {
+                const auto markers = MarkerController::getMarkers(edit);
+
+                for (const auto& marker : markers) {
+                    komites::KomitesController::SectionStyle section;
+                    section.markerId = marker.markerId;
+                    section.tacet = marker.name == "Intro";
+                    section.styleText = marker.name == "Verse" ? juce::String("walking upright bass, warm")
+                                                               : juce::String();
+
+                    if (section.tacet || section.styleText.isNotEmpty())
+                        state->sections.add(section);
+                }
+
+                const auto clipDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                         .getChildFile("KantusScreenshotFixtures")
+                                         .getChildFile("komites");
+                clipDir.createDirectory();
+                const auto clipWav = clipDir.getChildFile("Funk bass groove.wav");
+
+                if (clipWav.existsAsFile() || writeScreenshotSineWav(clipWav, 110.0f, 4.0)) {
+                    state->styleClip = clipWav.getFullPathName();
+                    state->clipWeight = 0.35f;
+                }
+
+                controller->setState(*bass, *state);
+            }
+
+            session.setPositionBeats(4.0 * 10.0);
+
             if (service != nullptr)
                 service->setLiveStateOverrideForScreenshot(
                     bass->itemID.toString(),
@@ -10840,6 +10921,9 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             if (dockedKomitesPlayerView != nullptr) {
                 dockedKomitesPlayerView->setDetailsOpenForTesting(mode == "komites-details");
                 dockedKomitesPlayerView->refreshForTesting();
+
+                if (mode == "komites-sections")
+                    dockedKomitesPlayerView->scrollToSectionsForTesting();
             }
         }
 

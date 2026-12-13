@@ -3085,6 +3085,32 @@ void ComposerComponent::sendCurrentDraft()
     focusInput();
 }
 
+void ComposerComponent::sendPromptFromApp (const juce::String& text,
+                                            const juce::StringArray& payloads)
+{
+    const auto clean = text.trim();
+
+    if (editor == nullptr || clean.isEmpty())
+        return;
+
+    lastUserPrompt = clean;
+    lastUserContext = payloads;
+
+    appendUserMessage (clean);
+    bridge.sendUserMessage (clean, payloads);
+
+    editor->clear();
+    contextChips.clear();
+    contextPayloads.clear();
+    turnRunning = true;
+    streamingAgentIndex = -1;
+    dismissBanner();
+
+    refreshSendButton();
+    layoutEverything();
+    focusInput();
+}
+
 void ComposerComponent::stopTurn()
 {
     bridge.cancelTurn();

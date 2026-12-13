@@ -5,11 +5,13 @@
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 #include "engine/UndoScope.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <map>
@@ -137,6 +139,8 @@ juce::ValueTree KomitesController::PlayerState::toValueTree() const
     tree.setProperty ("role", role, nullptr);
     tree.setProperty ("styleText", styleText, nullptr);
     tree.setProperty ("styleTokens", joinInts (styleTokens), nullptr);
+    tree.setProperty ("styleClip", styleClip, nullptr);
+    tree.setProperty ("clipWeight", clipWeight, nullptr);
     tree.setProperty ("styleLevels", styleLevels, nullptr);
     tree.setProperty ("follow", follow, nullptr);
     tree.setProperty ("styleAmount", styleAmount, nullptr);
@@ -231,6 +235,8 @@ KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (co
     readString ("role", state.role);
     readString ("styleText", state.styleText);
     state.styleTokens = parseInts (tree.getProperty ("styleTokens", "").toString());
+    readString ("styleClip", state.styleClip);
+    readFloat ("clipWeight", state.clipWeight);
     readInt ("styleLevels", state.styleLevels);
     readFloat ("follow", state.follow);
     readFloat ("styleAmount", state.styleAmount);
@@ -1155,6 +1161,66 @@ struct KomitesController::Impl
         });
     }
 
+    juce::File resolveClipFile (const juce::String& path) const
+    {
+        const auto file = juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File();
+
+        if (file != juce::File{})
+            return file;
+
+        const auto projectFile = session.getSessionSafety().getProjectFile();
+
+        if (projectFile == juce::File{})
+            return juce::File (path);
+
+        return projectFile.getParentDirectory().getChildFile (path);
+    }
+
+    void storeStyleTokens (const juce::String& trackId, const juce::String& styleText,
+                           const juce::String& styleClip, float clipWeight,
+                           const juce::Array<int>& tokens)
+    {
+        auto* track = findTrack (trackId);
+
+        if (track == nullptr)
+            return;
+
+        auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+        if (! tree.isValid())
+            return;
+
+        if (tree.getProperty ("styleText").toString() != styleText
+            || tree.getProperty ("styleClip").toString() != styleClip)
+            return;
+
+        if (std::abs ((float) (double) tree.getProperty ("clipWeight", 0.5) - clipWeight) > 1.0e-4f)
+            return;
+
+        if (tokens.size() == 12)
+            setStyleTokens (tree, tokens);
+        else
+            tree.setProperty ("styleTokens", "", nullptr);
+
+        if (auto state = getStateOf (*track))
+            service.sendControls (trackId, KomitesController::buildSetMessage (
+                                               *state, service.getVoiceOf (trackId)));
+    }
+
+    void embedStyle (const juce::String& trackId, const juce::String& styleText,
+                     const juce::String& styleClip, float clipWeight)
+    {
+        auto weak = aliveWeak;
+        auto* self = this;
+
+        service.embedStyle (styleText, resolveClipFile (styleClip), clipWeight,
+                            [weak, self, trackId, styleText, styleClip, clipWeight] (juce::Array<int> tokens)
+        {
+            if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
+                self->storeStyleTokens (trackId, styleText, styleClip, clipWeight, tokens);
+        });
+    }
+
     void storeSectionTokens (const juce::String& trackId, int markerId,
                              const juce::String& styleText, const juce::Array<int>& tokens)
     {
@@ -1366,6 +1432,12 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
         && updated.styleTokens == previous->styleTokens)
         updated.styleTokens.clear();
 
+    if (previous.has_value()
+        && (previous->styleClip != updated.styleClip
+            || std::abs (previous->clipWeight - updated.clipWeight) > 1.0e-4f)
+        && updated.styleTokens == previous->styleTokens)
+        updated.styleTokens.clear();
+
     std::vector<int> sectionsToEmbed;
     std::vector<int> lapsToEmbed;
 
@@ -1433,8 +1505,17 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
 
     impl->service.sendControls (trackId, buildSetMessage (updated, impl->service.getVoiceOf (trackId)));
 
-    if (! previous.has_value() || previous->styleText != updated.styleText)
-        impl->embed (trackId, updated.styleText);
+    const bool styleChanged = ! previous.has_value() || previous->styleText != updated.styleText;
+    const bool clipChanged = ! previous.has_value() || previous->styleClip != updated.styleClip
+                             || std::abs (previous->clipWeight - updated.clipWeight) > 1.0e-4f;
+
+    if (styleChanged || clipChanged)
+    {
+        if (updated.styleClip.isNotEmpty())
+            impl->embedStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight);
+        else
+            impl->embed (trackId, updated.styleText);
+    }
 
     for (const auto index : sectionsToEmbed)
         impl->embedSection (trackId, updated.sections[index].markerId,

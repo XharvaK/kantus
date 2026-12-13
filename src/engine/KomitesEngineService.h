@@ -212,6 +212,11 @@ public:
         an empty array on error). */
     void embedText (const juce::String& text, std::function<void (juce::Array<int>)> onTokens);
 
+    /** Embeds a style from words and a clip together: clipWeight 0 is words only, 1 the clip
+        only. Sends {"op":"embed","text":...,"wav":<full path>,"clipWeight":...}. */
+    void embedStyle (const juce::String& text, const juce::File& clip, float clipWeight,
+                     std::function<void (juce::Array<int>)> onTokens);
+
     /** Adds or removes taps and player plugins so the edit matches the rules above. Run by the
         timer; public for tests and for KomitesController right after it creates a player. */
     void syncEditPlugins();
@@ -228,6 +233,10 @@ public:
     void setRestartDelaysForTesting (int firstMs, int secondMs, int thirdMs);
     /** Test seam: the last control message the service wrote to the pipe. */
     juce::var lastSentControlForTesting() const;
+    /** Test seam: the embed requests made, in order ({"op":"embed", ...} messages). */
+    juce::Array<juce::var> getEmbedRequestsForTesting() const;
+    /** How many embed requests were sent in all (the list above keeps only the last 32). */
+    int getEmbedRequestCountForTesting() const;
     /** The source ids last sent to this player's core (its listensTo resolved). */
     std::vector<KomitesListenHub::SourceId> selectedSourcesForTesting (const juce::String& trackId) const;
 

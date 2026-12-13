@@ -303,6 +303,9 @@ class Engine:
     def resolve_style(self, style):
         if "tokens" in style:
             return [int(t) for t in style["tokens"]][:12]
+        if "text" in style and "wav" in style:
+            return self.styles.blend(str(style["text"]), str(style["wav"]),
+                                     float(style.get("clipWeight", 0.5)))
         if "text" in style:
             return self.styles.text(str(style["text"]))
         if "wav" in style:
@@ -384,7 +387,7 @@ class Engine:
                                                     "_live": tokens, "_gen": gen})
                 else:
                     msg = item
-                    style = {k: msg[k] for k in ("text", "wav") if k in msg}
+                    style = {k: msg[k] for k in ("text", "wav", "clipWeight") if k in msg}
                     self.pipe.send({"op": "embedded", "id": msg.get("id"),
                                     "tokens": self.resolve_style(style)})
             except Exception as e:

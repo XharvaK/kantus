@@ -251,6 +251,19 @@ struct KomitesEngineService::Impl
     std::map<int, SectionSendState> sectionSends; ///< by voice
 
     std::map<juce::String, std::function<void (juce::Array<int>)>> pendingEmbeds;
+    juce::Array<juce::var> embedRequests;
+
+    /** Keeps the last 32 embed requests, for tests; a long session must not grow it. */
+    int embedRequestCount = 0;
+
+    void recordEmbedRequest (const juce::var& request)
+    {
+        ++embedRequestCount;
+        embedRequests.add (request);
+
+        if (embedRequests.size() > 32)
+            embedRequests.removeRange (0, embedRequests.size() - 32);
+    }
     int embedCounter = 0;
 
     juce::var lastSentControl;
@@ -557,6 +570,11 @@ struct KomitesEngineService::Impl
 
     void requestEmbed (const juce::String& text, std::function<void (juce::Array<int>)> onTokens)
     {
+        juce::DynamicObject::Ptr record = new juce::DynamicObject();
+        record->setProperty ("op", "embed");
+        record->setProperty ("text", text);
+        recordEmbedRequest (juce::var (record.get()));
+
         if (client == nullptr || ! client->isPipeConnected())
         {
             if (onTokens)
@@ -568,6 +586,42 @@ struct KomitesEngineService::Impl
         pendingEmbeds[id] = std::move (onTokens);
 
         if (! client->requestEmbedText (id, text))
+        {
+            auto it = pendingEmbeds.find (id);
+
+            if (it != pendingEmbeds.end())
+            {
+                auto callback = std::move (it->second);
+                pendingEmbeds.erase (it);
+
+                if (callback)
+                    callback ({});
+            }
+        }
+    }
+
+    void requestEmbedStyle (const juce::String& text, const juce::File& clip, float clipWeight,
+                            std::function<void (juce::Array<int>)> onTokens)
+    {
+        juce::DynamicObject::Ptr message = new juce::DynamicObject();
+        message->setProperty ("op", "embed");
+        message->setProperty ("text", text);
+        message->setProperty ("wav", clip.getFullPathName());
+        message->setProperty ("clipWeight", (double) juce::jlimit (0.0f, 1.0f, clipWeight));
+        recordEmbedRequest (juce::var (message.get()));
+
+        if (client == nullptr || ! client->isPipeConnected())
+        {
+            if (onTokens)
+                onTokens ({});
+            return;
+        }
+
+        const auto id = "embed-" + juce::String (++embedCounter);
+        message->setProperty ("id", id);
+        pendingEmbeds[id] = std::move (onTokens);
+
+        if (! client->sendControl (juce::var (message.get())))
         {
             auto it = pendingEmbeds.find (id);
 
@@ -1493,6 +1547,23 @@ void KomitesEngineService::embedText (const juce::String& text,
                                       std::function<void (juce::Array<int>)> onTokens)
 {
     impl->requestEmbed (text, std::move (onTokens));
+}
+
+void KomitesEngineService::embedStyle (const juce::String& text, const juce::File& clip,
+                                       float clipWeight,
+                                       std::function<void (juce::Array<int>)> onTokens)
+{
+    impl->requestEmbedStyle (text, clip, clipWeight, std::move (onTokens));
+}
+
+juce::Array<juce::var> KomitesEngineService::getEmbedRequestsForTesting() const
+{
+    return impl->embedRequests;
+}
+
+int KomitesEngineService::getEmbedRequestCountForTesting() const
+{
+    return impl->embedRequestCount;
 }
 
 void KomitesEngineService::syncEditPlugins() { impl->syncPlugins(); }

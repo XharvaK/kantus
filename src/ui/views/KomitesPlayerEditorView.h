@@ -26,8 +26,9 @@ namespace te = tracktion;
     ------
     Header row, 40 px, a line_edge rule under it:
       name (text::heading) · style line (text_secondary) · state badge (its tone) · headroom line
-      (text_tertiary, tabular figures) · flexible space · "Ask Auris for 2 takes" (disabled until
-      L4, tooltip "Comes with section styles") · "Fresh start" · the Live toggle ("Live on" /
+      (text_tertiary, tabular figures) · flexible space · "Ask Auris for 2 takes" (enabled with
+      the agent connected in Read and Write, Cycle on and the player live; otherwise disabled,
+      the first failing reason as its tooltip) · "Fresh start" · the Live toggle ("Live on" /
       "Live off": it is the track's I button).
     Four columns under it, s16 gaps and s16/s12 padding, each topped by a small caps label
     (text::meta, text_tertiary): Plays 400 px · Listens to 340 px · Feel 320 px · Takes (the rest).
@@ -39,10 +40,17 @@ namespace te = tracktion;
         surface_raised and text_primary, the rest text_secondary).
       - Style: a text field (Enter or focus loss commits; the controller re-embeds), chips from
         styleChips(role) under it (a click puts the chip's prompt in the field and commits).
-      - "Sound like a clip" drop well (dashed line_edge, the ⤓ glyph): accepts an audio region or
-        file and shows "Clip styles come with L4" until then; it stores nothing yet.
+      - "Sound like a clip" drop well (dashed line_edge, the ⤓ glyph): accepts a wav, aiff or flac
+        dropped on it. Empty it says "Drop audio here to sound like it"; set it shows the clip's
+        name, a "Words ↔ Clip" slider for clipWeight and a ✕ that falls back to words. A file
+        from outside the project is copied into `<project>/Komites Clips` first. It stores
+        styleClip (project-relative when inside the folder) and clipWeight (0.5).
       - Nudge style: three small steppers "broad", "medium", "fine" (0..1023, wrapping) and a dice
         (rollNudge). Wander: Off | Slow | Fast. "Save as preset…" (disabled until L4).
+      - SECTIONS, under Wander (absent when the project has no markers with a length): one
+        controlMd row per section in arrangement order: its name and "bars a–b", a single-line
+        style field (placeholder "Player's style", committed as "Komites Section Style"), and a
+        Tacet toggle. The section holding the playhead shows a 2 px accent_fill edge while live.
       - The 12-cell style strip (styleStrip): active cells in the player amber, the rest
         surface_raised; a tooltip per cell with its level and token.
     Listens to
@@ -98,6 +106,14 @@ public:
     /** Called when "Keep last pass" made a take, with the folder and take index. */
     std::function<void (const juce::String& folderId, int takeIndex)> onTakeKept;
 
+    /** Called when "Ask Auris for 2 takes" is clicked, with the message and the player's track
+        id (the main window turns it into a composer context chip). */
+    std::function<void (const juce::String& text, const juce::String& trackId)> onAskAuris;
+
+    /** The agent's state, set by the main window: Ask Auris needs her connected and writable.
+        The view reads no bridge. */
+    void setAgentState (bool connected, bool writable);
+
     //==============================================================================================
     // Test seams (live-ui)
     juce::String getHeaderStateTextForTesting() const;  ///< the badge's full() text
@@ -106,12 +122,29 @@ public:
     juce::StringArray getTakeRowTitlesForTesting() const;
     bool isDetailsOpenForTesting() const;
     void setDetailsOpenForTesting (bool open);
+    /** Scrolls the body so the Sections list is in view (screenshots). */
+    void scrollToSectionsForTesting();
     void pressRoleForTesting (ui::RoleToggle which);
     void setControlPercentForTesting (ui::Control control, float percent); ///< one gesture
     void setStyleTextForTesting (const juce::String& text);                ///< commits
     void toggleListenForTesting (const juce::String& trackId);
     bool clickKeepLastForTesting (juce::String& error);
     void refreshForTesting(); ///< one timer tick now
+
+    juce::StringArray getSectionNamesForTesting() const;
+    juce::StringArray getSectionBarRangesForTesting() const;
+    bool hasSectionListForTesting() const;
+    void setSectionStyleForTesting (int index, const juce::String& text);
+    void toggleSectionTacetForTesting (int index);
+
+    bool isAskAurisEnabledForTesting() const;
+    juce::String getAskAurisTooltipForTesting() const;
+    void clickAskAurisForTesting();
+
+    bool dropClipFileForTesting (const juce::File& file, juce::String& error);
+    float getClipWeightForTesting() const;
+    void setClipWeightForTesting (float weight); ///< one gesture
+    void removeClipForTesting();
 
 private:
     void timerCallback() override;
