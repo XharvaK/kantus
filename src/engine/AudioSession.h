@@ -172,6 +172,17 @@ public:
     /** Requested versus actual buffer and sample rate from the last device open. */
     juce::String getAudioDeviceReport() const { return audioDeviceReport; }
 
+    /** The visible audio device state against the saved setup. Message thread only. */
+    AudioDeviceState getAudioDeviceState() const;
+    /** Tries to open the saved audio device setup again. On failure restores the setup that
+        was open before and returns false. Message thread only, and only while the transport
+        is stopped. */
+    bool tryReconnectSavedDevice(juce::String& error);
+    /** Checks for a reconnect on the 2-second message-thread poll. */
+    void pollAudioDeviceReconnect();
+    /** While Audio Settings is open, device changes are the owner's choice and are saved. */
+    void setAudioSettingsWindowOpen(bool open) noexcept { audioSettingsWindowOpen = open; }
+
     /** A one-time message about the audio driver (the move to ASIO, or why it failed); empty
         once taken. Message thread only. */
     juce::String consumeAudioNotice() { return std::exchange(pendingAudioNotice, {}); }
@@ -505,6 +516,9 @@ public:
 
 private:
     void configurePreferredHardware();
+    void restoreAudioDeviceSetup(const juce::AudioDeviceManager::AudioDeviceSetup& previous,
+                                 const juce::String& previousType);
+    void attemptSavedAudioDeviceReconnect();
     void bindDefaultHardwareInputs();
     void ensureMusicalTypingMidiDevice();
     void attachMusicalTypingVirtualDevice();
@@ -702,6 +716,12 @@ private:
     juce::String audioDeviceReport;
     juce::String pendingAudioNotice;
     std::atomic<bool> audioFallbackNoticePending { false };
+    bool audioReconnectInProgress = false;
+    bool audioSettingsWindowOpen = false;
+    juce::int64 lastAudioReconnectTryMs = 0;
+    static constexpr int kAudioReconnectTries = 3;
+    int audioReconnectTriesLeft = 0;
+    juce::int64 ignoreDeviceChangesUntilMs = 0;
     UiHighlight uiHighlight;
     ScreenshotProvider screenshotProvider;
     std::atomic<int> lastMidiNote { -1 };

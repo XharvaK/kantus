@@ -552,6 +552,9 @@ void ProjectController::setEdit(te::Edit& newEdit)
     ++editStateRevision;
     takeFolderCacheRevision = editStateRevision;
 
+    followedMidiTrack = {};
+    followedMidiTrackAddedByFollow = false;
+    followedMidiMonitorSuppressed = false;
     edit = &newEdit;
     attachEditRevisionListener();
 }
@@ -930,6 +933,9 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
     if (edit == nullptr)
         return;
 
+    followedMidiTrack = {};
+    followedMidiTrackAddedByFollow = false;
+    followedMidiMonitorSuppressed = false;
     edit->getTransport().stop(false, false);
 
     // Ensure all live input monitoring is safely turned off before resetting.
@@ -1067,6 +1073,11 @@ te::InputDeviceInstance* ProjectController::findPreferredInputDeviceForTrack(con
         return nullptr;
 
     const bool wantMidi = isMidiTrack(track);
+    if (wantMidi && preferredMidiInputForTestName.isNotEmpty())
+        for (auto* instance : edit->getAllInputDevices())
+            if (instance != nullptr && instance->getInputDevice().getName() == preferredMidiInputForTestName)
+                return instance;
+
     te::InputDeviceInstance* fallback = nullptr;
 
     for (auto* instance : edit->getAllInputDevices()) {
@@ -1202,6 +1213,60 @@ void ProjectController::applyWaveMonitorMode(te::InputDeviceInstance& instance)
                           : te::InputDevice::MonitorMode::off;
     if (instance.getInputDevice().getMonitorMode() != mode)
         instance.getInputDevice().setMonitorMode(mode);
+}
+
+void ProjectController::applyMidiMonitorMode(te::InputDeviceInstance& instance)
+{
+    if (edit == nullptr)
+        return;
+
+    bool explicitOn = false;
+    bool recordingArmed = false;
+    for (auto* destination : instance.destinations) {
+        if (destination == nullptr)
+            continue;
+
+        if (auto* bound = te::findAudioTrackForID(*edit, destination->targetID);
+            bound != nullptr
+            && static_cast<bool>(bound->state.getProperty(kTrackMonitoringProp, false)))
+            explicitOn = true;
+
+        if (instance.isRecordingEnabled(destination->targetID))
+            recordingArmed = true;
+    }
+
+    // Selecting a MIDI track follows it with the keyboard; its own I button can still
+    // switch its live play off until it is selected again.
+    if (followedMidiTrack.isValid() && ! followedMidiMonitorSuppressed
+        && instance.getTargets().contains(followedMidiTrack))
+        explicitOn = true;
+
+    const auto mode = explicitOn ? te::InputDevice::MonitorMode::on
+                      : (RecordController::isAutoInputMonitoringEnabled(*edit) && recordingArmed)
+                          ? te::InputDevice::MonitorMode::automatic
+                          : te::InputDevice::MonitorMode::off;
+    if (instance.getInputDevice().getMonitorMode() != mode)
+        instance.getInputDevice().setMonitorMode(mode);
+}
+
+te::InputDeviceInstance* ProjectController::findMidiInputCarrying(te::EditItemID trackId) const
+{
+    if (edit == nullptr || ! trackId.isValid())
+        return nullptr;
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance == nullptr || isMusicalTypingDevice(instance->getInputDevice()))
+            continue;
+
+        const auto type = instance->getInputDevice().getDeviceType();
+        if (type != te::InputDevice::physicalMidiDevice && type != te::InputDevice::virtualMidiDevice)
+            continue;
+
+        if (instance->getTargets().contains(trackId))
+            return instance;
+    }
+
+    return nullptr;
 }
 
 void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
@@ -1568,6 +1633,8 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
     te::AudioTrack& target = resolveLiveMidiTarget(track);
 
     target.state.setProperty(kTrackMonitoringProp, monitoring, &edit->getUndoManager());
+    if (target.itemID == followedMidiTrack)
+        followedMidiMonitorSuppressed = ! monitoring;
 
     te::InputDeviceInstance* targetInstance = nullptr;
     for (auto* instance : edit->getAllInputDevices()) {
@@ -1588,12 +1655,7 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
             // Off means off, armed or not (unless another track on this input has its I on).
             applyWaveMonitorMode(*targetInstance);
         } else {
-            const bool autoMonitorArmed = targetInstance->isRecordingActive()
-                                          && RecordController::isAutoInputMonitoringEnabled(*edit);
-            targetInstance->getInputDevice().setMonitorMode(
-                monitoring ? te::InputDevice::MonitorMode::on
-                           : (autoMonitorArmed ? te::InputDevice::MonitorMode::automatic
-                                               : te::InputDevice::MonitorMode::off));
+            applyMidiMonitorMode(*targetInstance);
         }
     }
 
@@ -1628,6 +1690,104 @@ void ProjectController::prepareLiveMidiForTrack(te::AudioTrack& track)
     if (auto* keyboard = findPreferredInputDeviceForTrack(target))
         if (!keyboard->getTargets().contains(target.itemID))
             [[maybe_unused]] auto added = keyboard->setTarget(target.itemID, false, nullptr, 0);
+}
+
+void ProjectController::followSelectedTrackWithKeyboard(te::AudioTrack* selected)
+{
+    if (edit == nullptr)
+        return;
+
+    const bool wantFollow = selected != nullptr
+                            && isMidiTrack(*selected)
+                            && ! komites::KomitesController::isPlayerTrack(*selected)
+                            && ! isAuxBusTrack(*selected);
+
+    if (wantFollow) {
+        ensureLiveInputContext();
+        prepareLiveMidiForTrack(*selected);
+        te::AudioTrack& target = resolveLiveMidiTarget(*selected);
+        auto* keyboard = findPreferredInputDeviceForTrack(target);
+        if (keyboard == nullptr)
+            return;
+
+        if (edit->getTransport().isRecording() || keyboard->isRecording())
+            return;
+
+        const te::EditItemID previous = followedMidiTrack;
+        const bool previousAddedByFollow = followedMidiTrackAddedByFollow;
+        const te::EditItemID targetId = target.itemID;
+        const bool alreadyTarget = keyboard->getTargets().contains(targetId);
+
+        if (previous.isValid() && previous != targetId && previousAddedByFollow) {
+            bool keep = false;
+            if (auto* previousTrack = te::findAudioTrackForID(*edit, previous))
+                keep = isTrackArmed(*previousTrack)
+                       || static_cast<bool>(previousTrack->state.getProperty(kTrackMonitoringProp, false));
+
+            if (! keep)
+                [[maybe_unused]] auto removed = keyboard->removeTarget(previous, nullptr);
+        }
+
+        bool addedByFollow = false;
+        if (! alreadyTarget) {
+            auto added = keyboard->setTarget(targetId, false, nullptr, 0);
+            addedByFollow = added.has_value();
+        }
+
+        // Following turns the keyboard's monitor mode on, and Tracktion's mode is per device:
+        // every destination would play live. A destination left from an earlier arm or monitor
+        // (no R and no I now) did nothing before; drop it so only the selected track and the
+        // tracks with R or I on sound. Arming one again binds the keyboard again.
+        for (auto otherId : keyboard->getTargets()) {
+            if (otherId == targetId)
+                continue;
+
+            auto* other = te::findAudioTrackForID(*edit, otherId);
+            const bool inert = other == nullptr
+                               || (! isTrackArmed(*other)
+                                   && ! static_cast<bool>(other->state.getProperty(kTrackMonitoringProp, false)));
+            if (inert)
+                [[maybe_unused]] auto removed = keyboard->removeTarget(otherId, nullptr);
+        }
+
+        followedMidiTrack = targetId;
+        followedMidiTrackAddedByFollow = addedByFollow;
+        followedMidiMonitorSuppressed = false;
+        applyMidiMonitorMode(*keyboard);
+        recalculatePlayInStopEnabled();
+        return;
+    }
+
+    // Anything else, or the setting is off: release the followed track and give the
+    // keyboard back to the I buttons and Auto Input Monitoring.
+    ensureLiveInputContext();
+    auto* keyboard = findMidiInputCarrying(followedMidiTrack);
+
+    if (keyboard == nullptr) {
+        followedMidiTrack = {};
+        followedMidiTrackAddedByFollow = false;
+        followedMidiMonitorSuppressed = false;
+        return;
+    }
+
+    if (edit->getTransport().isRecording() || keyboard->isRecording())
+        return;
+
+    if (followedMidiTrack.isValid() && followedMidiTrackAddedByFollow) {
+        bool keep = false;
+        if (auto* previousTrack = te::findAudioTrackForID(*edit, followedMidiTrack))
+            keep = isTrackArmed(*previousTrack)
+                   || static_cast<bool>(previousTrack->state.getProperty(kTrackMonitoringProp, false));
+
+        if (! keep)
+            [[maybe_unused]] auto removed = keyboard->removeTarget(followedMidiTrack, nullptr);
+    }
+
+    followedMidiTrack = {};
+    followedMidiTrackAddedByFollow = false;
+    followedMidiMonitorSuppressed = false;
+    applyMidiMonitorMode(*keyboard);
+    recalculatePlayInStopEnabled();
 }
 
 void ProjectController::prepareLiveMidiForStack(te::FolderTrack& stack)

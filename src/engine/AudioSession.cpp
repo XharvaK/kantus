@@ -768,7 +768,20 @@ void AudioSession::detachUndoRevisionListener()
 void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
     if (source != nullptr && engine != nullptr && source == &getJuceDeviceManager()) {
-        persistAudioDeviceSetup();
+        // A change made in Audio & MIDI Settings is the owner's choice; a device that matches
+        // the saved setup is saved as it is. Anything else is a fallback: never save it.
+        if (audioSettingsWindowOpen || getAudioDeviceState() == AudioDeviceState::ok) {
+            persistAudioDeviceSetup();
+        } else {
+            // A device came or went (plugging the MOTU in makes Windows Audio report it). Allow
+            // a few reconnect tries on the 2-second poll, which also gives the driver a moment.
+            // A reconnect try makes JUCE send change messages of its own, after it returns:
+            // those must not start another round, or a missing device is probed forever.
+            const bool echoOfReconnect = audioReconnectInProgress
+                                         || juce::Time::currentTimeMillis() < ignoreDeviceChangesUntilMs;
+            if (! echoOfReconnect)
+                audioReconnectTriesLeft = kAudioReconnectTries;
+        }
 
         if (komitesService != nullptr) {
             auto* device = getJuceDeviceManager().getCurrentAudioDevice();
@@ -1186,6 +1199,7 @@ void AudioSession::configurePreferredHardware()
 
     AudioDeviceSnapshot desired;
     bool usedSavedSetup = false;
+    bool preserveSavedSetup = false;
     AudioDeviceSnapshot saved;
     if (store.load(saved)) {
         const auto reason = AudioDeviceSettings::unavailableReason(saved, inventory);
@@ -1194,6 +1208,7 @@ void AudioSession::configurePreferredHardware()
             usedSavedSetup = true;
         } else {
             audioFallbackNoticePending.store(true, std::memory_order_release);
+            preserveSavedSetup = true;
         }
     } else if (AudioDeviceSettings::hasMotuDevice(inventory)) {
         desired = AudioDeviceSettings::motuQuickPreset(inventory);
@@ -1229,13 +1244,7 @@ void AudioSession::configurePreferredHardware()
                                      + " ASIO driver but could not open it (" + error
                                      + "). It stays on " + saved.deviceType + ".";
             } else {
-                if (previousType.isNotEmpty())
-                    juceDm.setCurrentAudioDeviceType(previousType, true);
-                juceDm.setAudioDeviceSetup(previous, true);
-
-                // If there was nothing to fall back to, open the system default.
-                if (juceDm.getCurrentAudioDevice() == nullptr)
-                    juceDm.initialise(2, 2, nullptr, true);
+                restoreAudioDeviceSetup(previous, previousType);
 
                 if (switchingToAsio)
                     pendingAudioNotice = "Kantus tried the " + desired.inputDevice
@@ -1243,12 +1252,16 @@ void AudioSession::configurePreferredHardware()
                                          + "). It uses " + juceDm.getCurrentAudioDeviceType() + " instead.";
                 else
                     audioFallbackNoticePending.store(true, std::memory_order_release);
+
+                if (saved.isValid())
+                    preserveSavedSetup = true;
             }
             audioDeviceReport = error;
         } else if (switchingToAsio) {
             pendingAudioNotice = "Audio now runs on the " + desired.inputDevice
                                  + " ASIO driver (48 kHz, 128 samples): lower latency and true mono inputs."
                                    " You can change it in Audio Settings.";
+            preserveSavedSetup = false;
         }
     } else {
         // No saved setup and no MOTU preset: open the system default so the
@@ -1258,7 +1271,7 @@ void AudioSession::configurePreferredHardware()
 
     if (juceDm.getCurrentAudioDevice() != nullptr) {
         const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
-        if (actual.isValid())
+        if (actual.isValid() && ! preserveSavedSetup)
             store.save(actual);
         if (!usedSavedSetup)
             audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
@@ -1273,6 +1286,125 @@ void AudioSession::configurePreferredHardware()
     }
     for (const auto& info : midiInputs)
         juceDm.setMidiInputDeviceEnabled(info.identifier, true);
+}
+
+void AudioSession::restoreAudioDeviceSetup(const juce::AudioDeviceManager::AudioDeviceSetup& previous,
+                                           const juce::String& previousType)
+{
+    auto& juceDm = getJuceDeviceManager();
+    if (previousType.isNotEmpty())
+        juceDm.setCurrentAudioDeviceType(previousType, true);
+    juceDm.setAudioDeviceSetup(previous, true);
+
+    // If there was nothing to fall back to, open the system default.
+    if (juceDm.getCurrentAudioDevice() == nullptr)
+        juceDm.initialise(2, 2, nullptr, true);
+}
+
+AudioDeviceState AudioSession::getAudioDeviceState() const
+{
+    if (engine == nullptr)
+        return AudioDeviceState::missing;
+
+    AudioDeviceSnapshot saved;
+    const bool hasSaved = AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).load(saved);
+    auto& juceDm = const_cast<juce::AudioDeviceManager&>(getJuceDeviceManager());
+    const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+    auto* device = juceDm.getCurrentAudioDevice();
+    return describeAudioDeviceState(saved, hasSaved, actual, device != nullptr && device->isPlaying());
+}
+
+bool AudioSession::tryReconnectSavedDevice(juce::String& error)
+{
+    error.clear();
+
+    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+    if (messageManager == nullptr || ! messageManager->isThisTheMessageThread()) {
+        error = "Audio device changes must run on the message thread";
+        return false;
+    }
+
+    if (engine == nullptr || edit == nullptr) {
+        error = "Audio session is not ready";
+        return false;
+    }
+
+    auto& transport = edit->getTransport();
+    if (transport.isPlaying() || transport.isRecording()) {
+        error = "The transport is running";
+        return false;
+    }
+
+    AudioDeviceSnapshot saved;
+    if (! AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).load(saved) || ! saved.isValid()) {
+        error = "No saved audio device setup";
+        return false;
+    }
+
+    auto& juceDm = getJuceDeviceManager();
+    const auto previous = juceDm.getAudioDeviceSetup();
+    const auto previousType = juceDm.getCurrentAudioDeviceType();
+
+    struct ReconnectGuard {
+        bool& flag;
+        explicit ReconnectGuard(bool& f) : flag(f) { flag = true; }
+        ~ReconnectGuard() { flag = false; }
+    } guard(audioReconnectInProgress);
+
+    juce::String applyError;
+    if (! applyAudioDeviceSnapshot(saved, &applyError)) {
+        restoreAudioDeviceSetup(previous, previousType);
+        error = applyError.isNotEmpty() ? applyError : juce::String("Audio device could not be opened");
+        return false;
+    }
+
+    pendingAudioNotice = "Reconnected to " + saved.outputDevice + ".";
+    if (komitesService != nullptr) {
+        auto* device = juceDm.getCurrentAudioDevice();
+        komitesService->setDeviceFormat(device != nullptr ? device->getCurrentSampleRate() : 48000.0,
+                                        device != nullptr ? device->getCurrentBufferSizeSamples() : 512);
+    }
+    return true;
+}
+
+void AudioSession::attemptSavedAudioDeviceReconnect()
+{
+    if (engine == nullptr || edit == nullptr || audioReconnectInProgress)
+        return;
+
+    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+    if (messageManager == nullptr || ! messageManager->isThisTheMessageThread())
+        return;
+
+    AudioDeviceSnapshot saved;
+    const bool hasSaved = AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).load(saved);
+    auto& juceDm = getJuceDeviceManager();
+    const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+    auto* device = juceDm.getCurrentAudioDevice();
+    const auto state = describeAudioDeviceState(saved, hasSaved, actual, device != nullptr && device->isPlaying());
+    auto& transport = edit->getTransport();
+    const bool transportStopped = ! transport.isPlaying() && ! transport.isRecording();
+    const auto nowMs = juce::Time::currentTimeMillis();
+
+    if (! shouldTryReconnect(state, hasSaved, transportStopped, nowMs - lastAudioReconnectTryMs))
+        return;
+
+    lastAudioReconnectTryMs = nowMs;
+    --audioReconnectTriesLeft;
+    juce::String error;
+    if (tryReconnectSavedDevice(error))
+        audioReconnectTriesLeft = 0;
+    ignoreDeviceChangesUntilMs = juce::Time::currentTimeMillis() + 1500;
+}
+
+void AudioSession::pollAudioDeviceReconnect()
+{
+    // Only after a device change: trying to open a missing ASIO driver on a timer would
+    // interrupt the fallback device (and a Jam on it) every few seconds.
+    if (audioSettingsWindowOpen || audioReconnectTriesLeft <= 0)
+        return;
+
+    attemptSavedAudioDeviceReconnect();
 }
 
 bool AudioSession::applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot, juce::String* error)

@@ -685,6 +685,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Enable or disable Auto Input Monitoring. Arguments: enabled."));
     add(makeCommand("kantus.record.settings", "Record Settings...", "Record",
                     "Open the record settings for overlap policy, replace, count-in and monitoring."));
+    add(makeCommand("kantus.record.toggleMidiFollowsSelection", "MIDI Input Follows Selected Track", "Record",
+                    "The keyboard plays the selected MIDI track, as in Logic."));
     add(makeCommand("kantus.punch.toggle", "Autopunch", "Record",
                     "Enable or disable Autopunch. Autopunch is independent of cycle."));
     add(makeCommand("kantus.punch.setRange", "Set Autopunch Range", "Record",

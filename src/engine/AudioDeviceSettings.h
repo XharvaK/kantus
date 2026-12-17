@@ -26,6 +26,19 @@ struct AudioDeviceInventory {
     juce::StringArray outputNames;
 };
 
+enum class AudioDeviceState { ok, fallback, rateChanged, missing };
+
+/** The device state to show the owner: missing when no device is open and running, fallback
+    when the actual type or output differs from the saved setup, rateChanged when the saved
+    device runs at another rate, otherwise ok. */
+AudioDeviceState describeAudioDeviceState(const AudioDeviceSnapshot& saved, bool hasSaved,
+                                          const AudioDeviceSnapshot& actual, bool deviceOpenAndRunning);
+juce::String audioDeviceNoticeText(AudioDeviceState state,
+                                   const AudioDeviceSnapshot& saved,
+                                   const AudioDeviceSnapshot& actual);
+bool shouldTryReconnect(AudioDeviceState state, bool hasSaved, bool transportStopped,
+                        juce::int64 msSinceLastTry);
+
 class AudioDeviceSettings {
 public:
     explicit AudioDeviceSettings(juce::File settingsFile);

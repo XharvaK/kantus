@@ -108,6 +108,26 @@ bool setReopenLastProject(const juce::File& settingsFile, bool enabled)
 
 } // namespace startup_settings
 
+namespace midi_follow {
+
+bool isOn(const juce::File& settingsFile)
+{
+    const auto section = UserSettingsStore::readChildCopy(settingsFile, "LiveMidi");
+    if (section == nullptr)
+        return true;
+
+    return section->getBoolAttribute("followSelection", true);
+}
+
+bool setOn(const juce::File& settingsFile, bool on)
+{
+    return UserSettingsStore::updateChild(settingsFile, "LiveMidi", [on](juce::XmlElement& section) {
+        section.setAttribute("followSelection", on);
+    });
+}
+
+} // namespace midi_follow
+
 namespace review_comments {
 
 bool isShown(const juce::File& settingsFile)
@@ -1023,13 +1043,19 @@ public:
         closeBtn.setButtonText("Close");
         closeBtn.setWantsKeyboardFocus(false);
         closeBtn.setMouseClickGrabsKeyboardFocus(false);
-        closeBtn.onClick = [this] { dismiss(); };
+        closeBtn.onClick = [this] {
+            // The device notice stays closed until its text changes (MainComponent checks this).
+            if (stickyNotice && onStickyClosed)
+                onStickyClosed(message);
+            dismiss();
+        };
         addAndMakeVisible(closeBtn);
         actionBtn.setWantsKeyboardFocus(false);
         actionBtn.setMouseClickGrabsKeyboardFocus(false);
         actionBtn.onClick = [this] {
-            auto action = std::move(pendingAction);
-            dismiss();
+            auto action = pendingAction;
+            if (! stickyNotice)
+                dismiss();
             if (action)
                 action();
         };
@@ -1049,22 +1075,31 @@ public:
               const juce::String& actionLabel,
               std::function<void()> action)
     {
-        message = newMessage;
-        pendingAction = (action != nullptr && actionLabel.isNotEmpty()) ? std::move(action)
-                                                                        : std::function<void()>{};
-        actionBtn.setButtonText(actionLabel);
-        actionBtn.setVisible(pendingAction != nullptr);
-        setSize(preferredWidth(), px(norma::core::size::controlLg));
-        setVisible(true);
-        toFront(false);
-        startTimer(noticeTimeoutMs);
-        resized();
-        repaint();
+        showMessage(newMessage, actionLabel, std::move(action), false);
     }
+
+    /** Shows a notice that stays up until dismiss() is called, without the auto-hide timer. */
+    void showSticky(const juce::String& newMessage,
+                    const juce::String& actionLabel,
+                    std::function<void()> action)
+    {
+        showMessage(newMessage, actionLabel, std::move(action), true);
+    }
+
+    bool isSticky() const noexcept { return stickyNotice; }
+    void clickCloseForTest()
+    {
+        if (closeBtn.onClick)
+            closeBtn.onClick();
+    }
+    /** Called with the text when the owner closes a sticky notice. */
+    std::function<void(const juce::String&)> onStickyClosed;
+    const juce::String& getMessage() const noexcept { return message; }
 
     void dismiss()
     {
         stopTimer();
+        stickyNotice = false;
         pendingAction = {};
         actionBtn.setVisible(false);
         setVisible(false);
@@ -1089,32 +1124,69 @@ public:
     void resized() override
     {
         auto buttons = getLocalBounds().reduced(px(norma::core::space::s4));
-        closeBtn.setBounds(buttons.removeFromRight(buttonWidth()));
+        closeBtn.setBounds(buttons.removeFromRight(closeButtonWidth()));
         if (actionBtn.isVisible()) {
             buttons.removeFromRight(px(norma::core::space::s4));
-            actionBtn.setBounds(buttons.removeFromRight(buttonWidth()));
+            actionBtn.setBounds(buttons.removeFromRight(actionButtonWidth()));
         }
     }
 
-    void mouseUp(const juce::MouseEvent&) override { dismiss(); }
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        if (! stickyNotice)
+            dismiss();
+    }
 
 private:
     static constexpr int noticeTimeoutMs = 6000;
 
-    int buttonWidth() const noexcept { return px(norma::core::space::s48 * 2.0f); }
-
-    int buttonAreaWidth() const noexcept
+    void showMessage(const juce::String& newMessage,
+                     const juce::String& actionLabel,
+                     std::function<void()> action,
+                     bool sticky)
     {
-        int width = buttonWidth();
+        message = newMessage;
+        stickyNotice = sticky;
+        pendingAction = (action != nullptr && actionLabel.isNotEmpty()) ? std::move(action)
+                                                                        : std::function<void()>{};
+        actionBtn.setButtonText(actionLabel);
+        actionBtn.setVisible(pendingAction != nullptr);
+        setSize(preferredWidth(), px(norma::core::size::controlLg));
+        setVisible(true);
+        toFront(false);
+        if (stickyNotice)
+            stopTimer();
+        else
+            startTimer(noticeTimeoutMs);
+        resized();
+        repaint();
+    }
+
+    int closeButtonWidth() const noexcept { return px(norma::core::space::s48 * 2.0f); }
+
+    int actionButtonWidth() const
+    {
+        if (! actionBtn.isVisible())
+            return 0;
+
+        const int textWidth = juce::GlyphArrangement::getStringWidthInt(laf.makeFont(norma::core::text::label),
+                                                                        actionBtn.getButtonText());
+        return juce::jmax(px(norma::core::space::s48 * 2.0f),
+                          textWidth + px(norma::core::space::s16) * 2);
+    }
+
+    int buttonAreaWidth() const
+    {
+        int width = closeButtonWidth();
         if (actionBtn.isVisible())
-            width += buttonWidth() + px(norma::core::space::s4);
+            width += actionButtonWidth() + px(norma::core::space::s4);
         return width;
     }
 
     int preferredWidth() const
     {
         const int pad = px(norma::core::space::s16);
-        const int maxWidth = px(norma::core::space::s48 * 14.0f);
+        const int maxWidth = px(norma::core::space::s48 * 24.0f);
         const int textWidth = juce::GlyphArrangement::getStringWidthInt(laf.makeFont(norma::core::text::body), message);
         return juce::jmin(maxWidth, pad + textWidth + pad + buttonAreaWidth());
     }
@@ -1124,13 +1196,18 @@ private:
         return getLocalBounds().withTrimmedRight(buttonAreaWidth()).reduced(px(norma::core::space::s16), 0);
     }
 
-    void timerCallback() override { dismiss(); }
+    void timerCallback() override
+    {
+        if (! stickyNotice)
+            dismiss();
+    }
 
     NormaLookAndFeel& laf;
     juce::TextButton closeBtn;
     juce::TextButton actionBtn;
     juce::String message;
     std::function<void()> pendingAction;
+    bool stickyNotice = false;
 };
 
 class TunerDialogWindow final : public juce::DocumentWindow {
@@ -1626,6 +1703,7 @@ MainComponent::~MainComponent()
     juce::Desktop::getInstance().removeFocusChangeListener(this);
     session.setKnobOverride({});
     session.setScreenshotProvider({});
+    session.setAudioSettingsWindowOpen(false);
     stopTimer();
     session.removeListener(this);
     session.removeBackgroundWork(this);
@@ -2528,6 +2606,21 @@ void MainComponent::setupCommands()
          },
          {},
          [this] { return startup_settings::reopenLastProject(ui_settings::file()); });
+    bind("kantus.record.toggleMidiFollowsSelection",
+         [this] {
+             const auto file = ui_settings::file();
+             const bool on = ! midi_follow::isOn(file);
+             midi_follow::setOn(file, on);
+             auto& controller = session.getProjectController();
+             if (on)
+                 controller.followSelectedTrackWithKeyboard(getTrackAt(selectedTrackIndex));
+             else
+                 controller.followSelectedTrackWithKeyboard(nullptr);
+             if (menuModel != nullptr)
+                 menuModel->refresh();
+         },
+         {},
+         [this] { return midi_follow::isOn(ui_settings::file()); });
 
     // Edit
     bind("kantus.edit.undo",
@@ -4748,6 +4841,9 @@ void MainComponent::selectTrack(int trackIndex)
     // A kit pad is played from the conductor, so the keyboard follows the kit.
     if (track != nullptr)
         session.getProjectController().prepareLiveMidiForTrack(*track);
+
+    if (midi_follow::isOn(ui_settings::file()))
+        session.getProjectController().followSelectedTrackWithKeyboard(track);
 
     // Musical Typing follows the selected track only while the palette is open.
     if (musicalTyping != nullptr && musicalTyping->isOpen()) {
@@ -7355,6 +7451,89 @@ void MainComponent::showNotice(const juce::String& message,
     placeNoticeBanner();
 }
 
+void MainComponent::updateAudioDeviceNotice()
+{
+    AudioDeviceState state = AudioDeviceState::ok;
+    AudioDeviceSnapshot saved;
+    AudioDeviceSnapshot actual;
+
+    if (forcedAudioDeviceState.has_value()) {
+        state = *forcedAudioDeviceState;
+        saved = forcedSavedAudioDevice;
+        actual = forcedActualAudioDevice;
+    } else if (! session.isHeadlessSession()) {
+        state = session.getAudioDeviceState();
+        if (state != AudioDeviceState::ok) {
+            AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).load(saved);
+            actual = AudioDeviceSettings::snapshotFromManager(session.getJuceDeviceManager());
+        }
+    }
+
+    const auto text = audioDeviceNoticeText(state, saved, actual);
+    const bool shouldShow = state != AudioDeviceState::ok && text.isNotEmpty();
+
+    if (shouldShow && text == audioDeviceNoticeClosedText) {
+        // Closed by the owner: stay closed until the state or the devices change.
+        audioDeviceNoticeActive = false;
+        audioDeviceNoticeShownText.clear();
+    } else if (shouldShow) {
+        audioDeviceNoticeClosedText.clear();
+        if (noticeBanner != nullptr && ! noticeBanner->onStickyClosed) {
+            juce::Component::SafePointer<MainComponent> safeThis(this);
+            noticeBanner->onStickyClosed = [safeThis](const juce::String& closedText) {
+                if (safeThis != nullptr)
+                    safeThis->audioDeviceNoticeClosedText = closedText;
+            };
+        }
+        if (! audioDeviceNoticeActive || audioDeviceNoticeShownText != text
+            || noticeBanner == nullptr || ! noticeBanner->isVisible() || ! noticeBanner->isSticky()) {
+            audioDeviceNoticeActive = true;
+            audioDeviceNoticeShownText = text;
+            lastNoticeText = text;
+
+            if (noticeBanner != nullptr) {
+                juce::Component::SafePointer<MainComponent> safeThis(this);
+                noticeBanner->showSticky(text, "Audio & MIDI Settings", [safeThis] {
+                    if (safeThis != nullptr)
+                        safeThis->commandRegistry.invoke("kantus.window.audioMidiSettings");
+                });
+                placeNoticeBanner();
+            }
+        }
+    } else if (audioDeviceNoticeActive || audioDeviceNoticeClosedText.isNotEmpty()) {
+        audioDeviceNoticeClosedText.clear();
+        audioDeviceNoticeActive = false;
+        audioDeviceNoticeShownText.clear();
+        if (noticeBanner != nullptr && noticeBanner->isSticky())
+            noticeBanner->dismiss();
+    }
+}
+
+void MainComponent::setAudioDeviceStateOverrideForTest(std::optional<AudioDeviceState> state,
+                                                       const AudioDeviceSnapshot& saved,
+                                                       const AudioDeviceSnapshot& actual)
+{
+    forcedAudioDeviceState = state;
+    forcedSavedAudioDevice = saved;
+    forcedActualAudioDevice = actual;
+}
+
+void MainComponent::closeNoticeBannerForTest()
+{
+    if (noticeBanner != nullptr)
+        noticeBanner->clickCloseForTest();
+}
+
+bool MainComponent::isAudioDeviceNoticeShowingForTest() const
+{
+    return noticeBanner != nullptr && noticeBanner->isVisible() && noticeBanner->isSticky();
+}
+
+juce::String MainComponent::getAudioDeviceNoticeTextForTest() const
+{
+    return noticeBanner != nullptr ? noticeBanner->getMessage() : juce::String();
+}
+
 void MainComponent::placeNoticeBanner()
 {
     if (noticeBanner == nullptr)
@@ -8070,11 +8249,13 @@ void MainComponent::openAudioMidiSettings()
 
     auto* panel = new SettingsPanelComponent(session.getJuceDeviceManager(), laf);
     panel->setLookAndFeel(&laf);
+    session.setAudioSettingsWindowOpen(true);
 
     settingsWindow = std::make_unique<SettingsDialogWindow>(
         "Audio & MIDI Settings",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] {
+            session.setAudioSettingsWindowOpen(false);
             settingsWindow.reset();
             syncFromSession();
         });
@@ -8310,6 +8491,7 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
             return true;
         }
         if (settingsWindow != nullptr) {
+            session.setAudioSettingsWindowOpen(false);
             settingsWindow.reset();
             return true;
         }
@@ -10616,15 +10798,24 @@ void MainComponent::commitLcdEdit(bool apply)
 }
 
 void MainComponent::timerCallback(){
-    if (!headlessDialogMode && session.consumeAudioFallbackNotice())
-        showNotice("The saved audio device was unavailable. Kantus fell back to the system default.");
+    const auto nowMs = juce::Time::currentTimeMillis();
+
+    if (!headlessDialogMode && nowMs - lastAudioReconnectPollMs >= 2000) {
+        lastAudioReconnectPollMs = nowMs;
+        session.pollAudioDeviceReconnect();
+    }
+
     if (!headlessDialogMode) {
         if (const auto audioNotice = session.consumeAudioNotice(); audioNotice.isNotEmpty())
             showNotice(audioNotice);
     }
 
+    if (nowMs - lastAudioDeviceNoticeCheckMs >= 1000) {
+        lastAudioDeviceNoticeCheckMs = nowMs;
+        updateAudioDeviceNotice();
+    }
+
     // Autosave and the dirty title marker run once per second; the meters run at 30 Hz.
-    const auto nowMs = juce::Time::currentTimeMillis();
     if (nowMs - lastKomitesPillTickMs >= 250) {
         lastKomitesPillTickMs = nowMs;
         updateKomitesPill();
@@ -10762,6 +10953,13 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
     screenshotOverlay.reset();
     komitesScreenshotService.reset();
     screenshotOverlaySize = { 0, 0 };
+    forcedAudioDeviceState.reset();
+    if (audioDeviceNoticeActive) {
+        audioDeviceNoticeActive = false;
+        audioDeviceNoticeShownText.clear();
+        if (noticeBanner != nullptr && noticeBanner->isSticky())
+            noticeBanner->dismiss();
+    }
     debugFocusRing = false;
     debugTooltip = false;
     menuPreviewIndex = -1;
@@ -11944,6 +12142,29 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         screenshotOverlaySize = { alert->getWidth(), alert->getHeight() };
         screenshotOverlay = std::move(alert);
         addAndMakeVisible(*screenshotOverlay);
+    } else if (mode == "device-notice") {
+        // Screenshot demo: the saved MOTU is missing, so the sticky fallback notice shows.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        AudioDeviceSnapshot saved;
+        saved.deviceType = "ASIO";
+        saved.inputDevice = "MOTU M Series";
+        saved.outputDevice = "MOTU M Series";
+        saved.sampleRate = 48000.0;
+        saved.bufferSize = 128;
+
+        AudioDeviceSnapshot actual;
+        actual.deviceType = "Windows Audio";
+        actual.inputDevice = "Microphone (Realtek(R) Audio)";
+        actual.outputDevice = "Speakers (Realtek(R) Audio)";
+        actual.sampleRate = 48000.0;
+        actual.bufferSize = 480;
+
+        setAudioDeviceStateOverrideForTest(AudioDeviceState::fallback, saved, actual);
+        updateAudioDeviceNotice();
     } else if (mode == "arrange") {
         // The classic arrange demo keeps the global Tempo/Signature/Marker/Chord lanes in view.
         MarkerController::setGlobalTracksVisible(session.getEdit(), true);

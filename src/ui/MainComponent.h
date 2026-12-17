@@ -58,6 +58,12 @@ bool reopenLastProject(const juce::File& settingsFile);
 bool setReopenLastProject(const juce::File& settingsFile, bool enabled);
 }
 
+namespace midi_follow {
+/** MIDI Input Follows Selected Track: on by default, stored in <LiveMidi followSelection="..."/>. */
+bool isOn(const juce::File& settingsFile);
+bool setOn(const juce::File& settingsFile, bool on);
+}
+
 namespace review_comments {
 /** Review comments shown: off by default, stored in <ReviewComments show="..."/>. */
 bool isShown(const juce::File& settingsFile);
@@ -208,6 +214,15 @@ public:
                     const juce::String& actionLabel,
                     std::function<void()> action);
     juce::String getLastNoticeForTest() const { return lastNoticeText; }
+    /** Forces the audio device notice state for a test or the device-notice screenshot. */
+    void setAudioDeviceStateOverrideForTest(std::optional<AudioDeviceState> state,
+                                            const AudioDeviceSnapshot& saved = {},
+                                            const AudioDeviceSnapshot& actual = {});
+    void pollAudioDeviceNoticeForTest() { updateAudioDeviceNotice(); }
+    /** Clicks the notice banner's Close button. */
+    void closeNoticeBannerForTest();
+    bool isAudioDeviceNoticeShowingForTest() const;
+    juce::String getAudioDeviceNoticeTextForTest() const;
     /** Reports a finished bounce, or the reason it did not finish, in the notice strip. */
     void announceBounceOutcome(const ExportOutcome& outcome);
     /** Bottom dock bounds, its splitter and the stored dock height, for layout tests. */
@@ -592,6 +607,7 @@ private:
     void noteDialogRequest(const juce::String& requestId, const juce::String& noticeMessage = {});
     void performApplicationQuit();
     void placeNoticeBanner();
+    void updateAudioDeviceNotice();
     void updateMasterVolumeTooltip();
     bool isPianoRollEditFocused() const;
     void globalFocusChanged(juce::Component* focusedComponent) override;
@@ -835,6 +851,15 @@ private:
     juce::StringArray dialogRequests;
     juce::String lastNoticeText;
     std::unique_ptr<NoticeBanner> noticeBanner;
+    std::optional<AudioDeviceState> forcedAudioDeviceState;
+    AudioDeviceSnapshot forcedSavedAudioDevice;
+    AudioDeviceSnapshot forcedActualAudioDevice;
+    bool audioDeviceNoticeActive = false;
+    juce::String audioDeviceNoticeShownText;
+    /** The device notice text the owner closed; it stays closed until the text changes. */
+    juce::String audioDeviceNoticeClosedText;
+    juce::int64 lastAudioDeviceNoticeCheckMs = 0;
+    juce::int64 lastAudioReconnectPollMs = 0;
     enum class EditorFocus { arrange, pianoRoll };
     EditorFocus lastEditorFocus = EditorFocus::arrange;
     bool masterVolumeGestureOpen = false;

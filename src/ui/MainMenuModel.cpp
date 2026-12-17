@@ -233,6 +233,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.punch.setLocatorsBySelection"),
         command("kantus.record.toggleCountIn"),
         command("kantus.record.settings"),
+        command("kantus.record.toggleMidiFollowsSelection"),
         separator(),
         command("kantus.transport.toggleMetronome"),
         command("kantus.transport.toggleMetronomeEmphasis"),

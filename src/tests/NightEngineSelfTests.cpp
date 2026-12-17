@@ -1,5 +1,6 @@
 #include "tests/NightEngineSelfTests.h"
 
+#include "engine/AudioDeviceSettings.h"
 #include "engine/AudioSession.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
@@ -7,9 +8,12 @@
 #include "engine/KomitesPlugins.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 #include "tests/FakeKomitesEngine.h"
 #include "ui/KomitesSettingsPanel.h"
+#include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/UiSettingsFile.h"
 
 #include <cstring>
 #include <functional>
@@ -34,6 +38,12 @@ using namespace kantus::komites;
 namespace te = tracktion;
 
 constexpr int kFrameSampleCount = (int) kFrameSamples * (int) kChannels;
+
+void pumpMessages (int milliseconds = 20)
+{
+    if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+        mm->runDispatchLoopUntil (milliseconds);
+}
 
 bool waitFor (const std::function<bool()>& predicate, int timeoutMs, bool pumpMessages = false)
 {
@@ -865,6 +875,345 @@ void runNightEngineSelfTests (AudioSession& session,
         }
 
         folder.deleteRecursively();
+    }
+
+    // H1: the keyboard plays the selected MIDI track.
+    {
+        const auto folder = makeTempFolder ("KantusH1MidiFollow");
+        const auto settingsFile = folder.getChildFile ("kantus-settings.xml");
+        const auto previousSettings = ui_settings::file();
+        ui_settings::setFileOverrideForTest (settingsFile);
+
+        check ("H1 MIDI follow setting is on by default", midi_follow::isOn (settingsFile));
+        check ("H1 MIDI follow setting stores off and on",
+               midi_follow::setOn (settingsFile, false) && ! midi_follow::isOn (settingsFile)
+                   && midi_follow::setOn (settingsFile, true) && midi_follow::isOn (settingsFile));
+
+        auto& dm = session.getEngine().getDeviceManager();
+        [[maybe_unused]] const auto created = dm.createVirtualMidiDevice ("Kantus H1 Keyboard");
+        bool deviceReady = false;
+        for (int i = 0; i < 60 && ! deviceReady; ++i)
+        {
+            pumpMessages (10);
+            for (const auto& midiDev : dm.getMidiInDevices())
+                if (midiDev != nullptr && midiDev->getName() == "Kantus H1 Keyboard")
+                    deviceReady = true;
+        }
+        for (const auto& midiDev : dm.getMidiInDevices())
+            if (midiDev != nullptr && midiDev->getName() == "Kantus H1 Keyboard" && ! midiDev->isEnabled())
+                midiDev->setEnabled (true);
+        pumpMessages (30);
+        check ("H1 a test MIDI keyboard device is available", deviceReady);
+
+        struct MidiFixture
+        {
+            explicit MidiFixture (AudioSession& sharedSession)
+                : edit (te::Edit::createSingleTrackEdit (sharedSession.getEngine())),
+                  controller (sharedSession.getEngine(), *edit)
+            {
+                controller.setLiveHardwareOpen (true);
+                edit->getTransport().ensureContextAllocated();
+                keyboard = findKeyboard();
+                controller.setPreferredMidiInputForTest (keyboard);
+                edit->getUndoManager().clearUndoHistory();
+            }
+
+            te::InputDeviceInstance* findKeyboard() const
+            {
+                for (auto* instance : edit->getAllInputDevices())
+                    if (instance != nullptr && instance->getInputDevice().getName() == "Kantus H1 Keyboard")
+                        return instance;
+
+                return nullptr;
+            }
+
+            ~MidiFixture()
+            {
+                controller.setPreferredMidiInputForTest (nullptr);
+            }
+
+            std::unique_ptr<te::Edit> edit;
+            ProjectController controller;
+            te::InputDeviceInstance* keyboard = nullptr;
+        };
+
+        {
+            MidiFixture fixture (session);
+            auto& edit = *fixture.edit;
+            auto& controller = fixture.controller;
+            auto* a = controller.addMidiTrack ("H1 Select A");
+            auto* b = controller.addMidiTrack ("H1 Select B");
+
+            if (fixture.keyboard != nullptr && a != nullptr && b != nullptr)
+            {
+                auto* keyboard = fixture.keyboard;
+                edit.getUndoManager().clearUndoHistory();
+                const int undoBefore = SessionSafety::getUndoTransactionCount (edit);
+
+                controller.followSelectedTrackWithKeyboard (a);
+                const bool aFollowed = keyboard->getTargets().contains (a->itemID)
+                                       && keyboard->isLivePlayEnabled (*a);
+
+                controller.followSelectedTrackWithKeyboard (b);
+                const bool bFollowed = keyboard->getTargets().contains (b->itemID)
+                                       && keyboard->isLivePlayEnabled (*b);
+                const bool aRemoved = ! keyboard->getTargets().contains (a->itemID);
+                const int undoAfter = SessionSafety::getUndoTransactionCount (edit);
+                const bool noUndo = undoAfter == undoBefore && ! edit.getUndoManager().canUndo();
+
+                check ("H1 selecting MIDI A plays A live; selecting B plays B live and removes A",
+                       aFollowed && bFollowed && aRemoved);
+                check ("H1 selecting a track adds no Undo step", noUndo);
+            }
+            else
+            {
+                check ("H1 fixture provides a MIDI keyboard and two MIDI tracks", false);
+            }
+        }
+
+        {
+            MidiFixture fixture (session);
+            auto& edit = *fixture.edit;
+            auto& controller = fixture.controller;
+            auto* a = controller.addMidiTrack ("H1 Armed A");
+            auto* b = controller.addMidiTrack ("H1 Armed B");
+
+            if (fixture.keyboard != nullptr && a != nullptr && b != nullptr)
+            {
+                auto* keyboard = fixture.keyboard;
+                controller.setTrackArmed (*a, true);
+                edit.getUndoManager().clearUndoHistory();
+
+                controller.followSelectedTrackWithKeyboard (a);
+                controller.followSelectedTrackWithKeyboard (b);
+
+                const bool kept = controller.isTrackArmed (*a)
+                                  && keyboard->getTargets().contains (a->itemID)
+                                  && keyboard->getTargets().contains (b->itemID)
+                                  && keyboard->isLivePlayEnabled (*b);
+                check ("H1 an armed track stays a destination when another MIDI track is selected", kept);
+            }
+            else
+            {
+                check ("H1 armed-track fixture provides a MIDI keyboard and two MIDI tracks", false);
+            }
+        }
+
+        {
+            MidiFixture fixture (session);
+            auto& edit = *fixture.edit;
+            auto& controller = fixture.controller;
+            auto* midi = controller.addMidiTrack ("H1 Switch MIDI");
+            auto* audio = controller.addAudioTrack ("H1 Switch Audio");
+
+            if (fixture.keyboard != nullptr && midi != nullptr && audio != nullptr)
+            {
+                auto* keyboard = fixture.keyboard;
+
+                controller.followSelectedTrackWithKeyboard (midi);
+                keyboard = fixture.findKeyboard();
+                const bool followed = keyboard != nullptr
+                                      && keyboard->getTargets().contains (midi->itemID)
+                                      && keyboard->getInputDevice().getMonitorMode() == te::InputDevice::MonitorMode::on;
+
+                controller.followSelectedTrackWithKeyboard (audio);
+                edit.getTransport().ensureContextAllocated();
+                auto* afterAudio = fixture.findKeyboard();
+                const bool removed = afterAudio != nullptr
+                                     && ! afterAudio->getTargets().contains (midi->itemID)
+                                     && afterAudio->getInputDevice().getMonitorMode() == te::InputDevice::MonitorMode::off;
+                check ("H1 selecting an audio track removes the followed track and restores the I-button mode",
+                       followed && removed);
+
+                controller.setTrackMonitoring (*midi, true);
+                edit.getTransport().ensureContextAllocated();
+                keyboard = fixture.findKeyboard();
+                controller.followSelectedTrackWithKeyboard (midi);
+                controller.followSelectedTrackWithKeyboard (nullptr);
+                keyboard = fixture.findKeyboard();
+                const bool iOnKeeps = keyboard != nullptr
+                                      && keyboard->getTargets().contains (midi->itemID)
+                                      && keyboard->getInputDevice().getMonitorMode() == te::InputDevice::MonitorMode::on;
+
+                controller.setTrackMonitoring (*midi, false);
+                edit.getTransport().ensureContextAllocated();
+                keyboard = fixture.findKeyboard();
+                const bool iOffRestores = keyboard != nullptr
+                                          && keyboard->getInputDevice().getMonitorMode() == te::InputDevice::MonitorMode::off;
+                check ("H1 selecting away returns the keyboard to what the I button says", iOnKeeps && iOffRestores);
+
+                controller.followSelectedTrackWithKeyboard (midi);
+                controller.setTrackMonitoring (*midi, false);
+                edit.getTransport().ensureContextAllocated();
+                keyboard = fixture.findKeyboard();
+                const bool followedOff = keyboard != nullptr && ! keyboard->isLivePlayEnabled (*midi);
+                controller.followSelectedTrackWithKeyboard (midi);
+                keyboard = fixture.findKeyboard();
+                const bool reselectedOn = keyboard != nullptr && keyboard->isLivePlayEnabled (*midi);
+                check ("H1 turning I off on the followed track silences it until selected again",
+                       followedOff && reselectedOn);
+            }
+            else
+            {
+                check ("H1 audio-switch fixture provides a MIDI keyboard and tracks", false);
+            }
+        }
+
+        // With the setting off, selecting a MIDI track in MainComponent changes nothing.
+        {
+            midi_follow::setOn (settingsFile, false);
+            auto& edit = session.getEdit();
+            auto& controller = session.getProjectController();
+            auto* midiTrack = controller.addMidiTrack ("H1 Setting Off");
+
+            edit.getTransport().ensureContextAllocated();
+            te::InputDeviceInstance* keyboard = nullptr;
+            for (auto* instance : edit.getAllInputDevices())
+                if (instance != nullptr && instance->getInputDevice().getName() == "Kantus H1 Keyboard")
+                    keyboard = instance;
+
+            if (midiTrack != nullptr && keyboard != nullptr)
+            {
+                controller.setPreferredMidiInputForTest (keyboard);
+
+                {
+                    MainComponent view (session);
+                    view.setHeadlessDialogMode (true);
+
+                    const auto targetsBefore = keyboard->getTargets();
+                    const auto modeBefore = keyboard->getInputDevice().getMonitorMode();
+                    const int index = te::getAudioTracks (edit).indexOf (midiTrack);
+                    view.selectTrackForTest (index);
+
+                    const bool unchanged = keyboard->getTargets() == targetsBefore
+                                           && keyboard->getInputDevice().getMonitorMode() == modeBefore;
+                    check ("H1 with the setting off, selecting a MIDI track changes nothing", unchanged);
+
+                    midi_follow::setOn (settingsFile, true);
+                    view.selectTrackForTest (index);
+                    const bool followedWhenOn = keyboard->getTargets().contains (midiTrack->itemID)
+                                                && keyboard->isLivePlayEnabled (*midiTrack);
+                    check ("H1 with the setting on, selecting a MIDI track follows it", followedWhenOn);
+                }
+
+                controller.followSelectedTrackWithKeyboard (nullptr);
+                controller.setPreferredMidiInputForTest (nullptr);
+                [[maybe_unused]] const bool deleted = controller.deleteTrack (*midiTrack);
+            }
+            else
+            {
+                check ("H1 setting-off fixture provides a MIDI keyboard and track", false);
+            }
+        }
+
+        for (const auto& midiDev : dm.getMidiInDevices())
+            if (auto* virt = dynamic_cast<te::VirtualMidiInputDevice*> (midiDev.get()))
+                if (virt->getName() == "Kantus H1 Keyboard")
+                {
+                    dm.deleteVirtualMidiDevice (*virt);
+                    break;
+                }
+        pumpMessages (20);
+
+        ui_settings::setFileOverrideForTest (previousSettings);
+        folder.deleteRecursively();
+    }
+
+    // H2: audio device state and its sticky notice.
+    {
+        AudioDeviceSnapshot motu;
+        motu.deviceType = "ASIO";
+        motu.inputDevice = "MOTU M Series";
+        motu.outputDevice = "MOTU M Series";
+        motu.sampleRate = 48000.0;
+        motu.bufferSize = 128;
+
+        AudioDeviceSnapshot fallbackDevice;
+        fallbackDevice.deviceType = "Windows Audio";
+        fallbackDevice.inputDevice = "Microphone (Realtek(R) Audio)";
+        fallbackDevice.outputDevice = "Speakers (Realtek(R) Audio)";
+        fallbackDevice.sampleRate = 48000.0;
+        fallbackDevice.bufferSize = 480;
+
+        const auto missingState = describeAudioDeviceState (motu, true, motu, false);
+        const auto missingText = audioDeviceNoticeText (missingState, motu, motu);
+        check ("H2 missing state has the exact reconnect text",
+               missingState == AudioDeviceState::missing
+                   && missingText == "No audio device is open. Kantus reconnects when the device comes back.");
+
+        const auto fallbackState = describeAudioDeviceState (motu, true, fallbackDevice, true);
+        const auto fallbackText = audioDeviceNoticeText (fallbackState, motu, fallbackDevice);
+        AudioDeviceSnapshot otherWindowsDevice = motu;
+        otherWindowsDevice.deviceType = "Windows Audio";
+        otherWindowsDevice.outputDevice = "Speakers (Realtek(R) Audio)";
+        const auto outputFallback = describeAudioDeviceState (motu, true, otherWindowsDevice, true);
+        check ("H2 fallback state names the actual and saved devices",
+               fallbackState == AudioDeviceState::fallback && outputFallback == AudioDeviceState::fallback
+                   && fallbackText == "Kantus is on Speakers (Realtek(R) Audio) because MOTU M Series is not available. It switches back when the device returns.");
+
+        AudioDeviceSnapshot slower = motu;
+        slower.sampleRate = 44100.0;
+        const auto rateState = describeAudioDeviceState (motu, true, slower, true);
+        const auto rateText = audioDeviceNoticeText (rateState, motu, slower);
+        const auto rateUpText = audioDeviceNoticeText (rateState, slower, motu);
+        check ("H2 rateChanged state formats 44.1 and 48 kHz",
+               rateState == AudioDeviceState::rateChanged
+                   && rateText == "MOTU M Series runs at 44.1 kHz instead of 48 kHz."
+                   && rateUpText == "MOTU M Series runs at 48 kHz instead of 44.1 kHz.");
+
+        AudioDeviceSnapshot noRate = motu;
+        noRate.sampleRate = 0.0;
+        const auto okState = describeAudioDeviceState (motu, true, motu, true);
+        const auto okNoSaved = describeAudioDeviceState (motu, false, fallbackDevice, true);
+        const auto okNoSavedRate = describeAudioDeviceState (noRate, true, slower, true);
+        check ("H2 ok state has no notice",
+               okState == AudioDeviceState::ok
+                   && okNoSaved == AudioDeviceState::ok
+                   && okNoSavedRate == AudioDeviceState::ok
+                   && audioDeviceNoticeText (okState, motu, motu).isEmpty());
+
+        check ("H2 shouldTryReconnect is true for missing and fallback when saved, stopped and 3 s passed",
+               shouldTryReconnect (AudioDeviceState::missing, true, true, 3000)
+                   && shouldTryReconnect (AudioDeviceState::fallback, true, true, 5000));
+        check ("H2 shouldTryReconnect is false for ok, rateChanged, no saved setup, running transport and early retry",
+               ! shouldTryReconnect (AudioDeviceState::ok, true, true, 5000)
+                   && ! shouldTryReconnect (AudioDeviceState::rateChanged, true, true, 5000)
+                   && ! shouldTryReconnect (AudioDeviceState::fallback, false, true, 5000)
+                   && ! shouldTryReconnect (AudioDeviceState::fallback, true, false, 5000)
+                   && ! shouldTryReconnect (AudioDeviceState::missing, true, true, 2999));
+
+        {
+            MainComponent view (session);
+            view.setAudioDeviceStateOverrideForTest (AudioDeviceState::fallback, motu, fallbackDevice);
+            view.pollAudioDeviceNoticeForTest();
+            const auto fallbackNotice = audioDeviceNoticeText (AudioDeviceState::fallback, motu, fallbackDevice);
+            const bool shown = view.isAudioDeviceNoticeShowingForTest()
+                               && view.getAudioDeviceNoticeTextForTest() == fallbackNotice
+                               && view.getLastNoticeForTest() == fallbackNotice;
+
+            view.setAudioDeviceStateOverrideForTest (AudioDeviceState::ok, motu, motu);
+            view.pollAudioDeviceNoticeForTest();
+            const bool hidden = ! view.isAudioDeviceNoticeShowingForTest();
+            view.setAudioDeviceStateOverrideForTest (std::nullopt);
+
+            check ("H2 the sticky device notice shows and hides with a forced state", shown && hidden);
+
+            // Close keeps it closed while the text stays the same, and a new state shows again.
+            view.setAudioDeviceStateOverrideForTest (AudioDeviceState::fallback, motu, fallbackDevice);
+            view.pollAudioDeviceNoticeForTest();
+            view.closeNoticeBannerForTest();
+            view.pollAudioDeviceNoticeForTest();
+            const bool staysClosed = ! view.isAudioDeviceNoticeShowingForTest();
+            view.setAudioDeviceStateOverrideForTest (AudioDeviceState::missing, motu, fallbackDevice);
+            view.pollAudioDeviceNoticeForTest();
+            const bool newStateShows = view.isAudioDeviceNoticeShowingForTest();
+            view.setAudioDeviceStateOverrideForTest (AudioDeviceState::ok, motu, motu);
+            view.pollAudioDeviceNoticeForTest();
+            view.setAudioDeviceStateOverrideForTest (std::nullopt);
+
+            check ("H2 closing the device notice keeps it closed until the state changes",
+                   staysClosed && newStateShows);
+        }
     }
 
     // A5-22: the hello handshake checks the shared header's protocol version.

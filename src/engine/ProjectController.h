@@ -136,6 +136,9 @@ public:
     void prepareLiveMidiForTrack(te::AudioTrack& track);
     /** Puts the live MIDI keyboard on a MIDI summing stack's conductor. */
     void prepareLiveMidiForStack(te::FolderTrack& stack);
+    /** Makes the preferred MIDI keyboard play the selected MIDI track live, as Logic does.
+        Pass nullptr when the setting is off or nothing selected is a MIDI track. */
+    void followSelectedTrackWithKeyboard(te::AudioTrack* selected);
 
     void recalculatePlayInStopEnabled();
 
@@ -510,6 +513,13 @@ public:
     {
         return ensureInputDeviceAssigned(track);
     }
+    /** Test hook: makes findPreferredInputDeviceForTrack pick the MIDI input with this
+        instance's device name. Pass nullptr to restore the normal lookup. */
+    void setPreferredMidiInputForTest(te::InputDeviceInstance* instance) noexcept
+    {
+        preferredMidiInputForTestName = instance != nullptr ? instance->getInputDevice().getName()
+                                                            : juce::String{};
+    }
 
 private:
     struct CopiedClipEntry {
@@ -573,7 +583,17 @@ private:
         its I button on; with Auto Input Monitoring on, automatic while one of them is armed;
         otherwise off. */
     void applyWaveMonitorMode(te::InputDeviceInstance& instance);
+    /** A MIDI input's monitor mode is per device in Tracktion: on when a destination has its I
+        button on or is the followed track; automatic while a destination is recording-enabled
+        and Auto Input Monitoring is on; otherwise off. */
+    void applyMidiMonitorMode(te::InputDeviceInstance& instance);
+    /** The input instance that carries a track in its destination list, or nullptr. */
+    te::InputDeviceInstance* findMidiInputCarrying(te::EditItemID trackId) const;
     bool liveHardwareOpen = false;
+    juce::String preferredMidiInputForTestName;
+    te::EditItemID followedMidiTrack;
+    bool followedMidiTrackAddedByFollow = false;
+    bool followedMidiMonitorSuppressed = false;
     juce::File resolveTakeFilePath(const juce::String& storedPath) const;
     juce::String encodeTakeFilePath(const juce::File& file, const juce::File& baseDir) const;
     /** Copies the audio assets of the edit into <bundle>/Audio. The file names are

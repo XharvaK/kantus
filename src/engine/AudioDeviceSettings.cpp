@@ -2,9 +2,25 @@
 
 #include "engine/UserSettingsStore.h"
 
+#include <cmath>
+
 namespace kantus {
 
 namespace {
+
+juce::String formatRateInKHz(double rate)
+{
+    const double khz = rate / 1000.0;
+    if (std::abs(khz - std::round(khz)) < 0.005)
+        return juce::String(static_cast<int>(std::lround(khz)));
+
+    juce::String text(khz, 3);
+    while (text.endsWithChar('0'))
+        text = text.dropLastCharacters(1);
+    if (text.endsWithChar('.'))
+        text = text.dropLastCharacters(1);
+    return text;
+}
 
 const juce::Identifier kRootTag("KANTUS_SETTINGS");
 const juce::Identifier kAudioTag("AUDIO");
@@ -26,6 +42,50 @@ double readDoubleAttribute(const juce::XmlElement& element, const juce::Identifi
 }
 
 } // namespace
+
+AudioDeviceState describeAudioDeviceState(const AudioDeviceSnapshot& saved, bool hasSaved,
+                                          const AudioDeviceSnapshot& actual, bool deviceOpenAndRunning)
+{
+    if (! deviceOpenAndRunning)
+        return AudioDeviceState::missing;
+
+    if (hasSaved && (actual.deviceType != saved.deviceType
+                     || actual.outputDevice != saved.outputDevice))
+        return AudioDeviceState::fallback;
+
+    if (hasSaved && saved.sampleRate > 0.0
+        && std::abs(saved.sampleRate - actual.sampleRate) > 0.5)
+        return AudioDeviceState::rateChanged;
+
+    return AudioDeviceState::ok;
+}
+
+juce::String audioDeviceNoticeText(AudioDeviceState state,
+                                   const AudioDeviceSnapshot& saved,
+                                   const AudioDeviceSnapshot& actual)
+{
+    switch (state) {
+        case AudioDeviceState::missing:
+            return "No audio device is open. Kantus reconnects when the device comes back.";
+        case AudioDeviceState::fallback:
+            return "Kantus is on " + actual.outputDevice + " because " + saved.outputDevice
+                   + " is not available. It switches back when the device returns.";
+        case AudioDeviceState::rateChanged:
+            return saved.outputDevice + " runs at " + formatRateInKHz(actual.sampleRate)
+                   + " kHz instead of " + formatRateInKHz(saved.sampleRate) + " kHz.";
+        case AudioDeviceState::ok:
+            break;
+    }
+
+    return {};
+}
+
+bool shouldTryReconnect(AudioDeviceState state, bool hasSaved, bool transportStopped,
+                        juce::int64 msSinceLastTry)
+{
+    return (state == AudioDeviceState::missing || state == AudioDeviceState::fallback)
+           && hasSaved && transportStopped && msSinceLastTry >= 3000;
+}
 
 AudioDeviceSettings::AudioDeviceSettings(juce::File settingsFile)
     : file(std::move(settingsFile))
