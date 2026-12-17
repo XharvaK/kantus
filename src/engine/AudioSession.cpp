@@ -278,9 +278,11 @@ std::atomic<int> gOfflineRenderDepth { 0 };
 
 class KantusEngineBehaviour final : public te::EngineBehaviour {
 public:
-    KantusEngineBehaviour(const std::atomic<int>& threadOverride, bool openDeviceManager)
+    KantusEngineBehaviour(const std::atomic<int>& threadOverride, bool openDeviceManager,
+                          juce::File unsavedRoot = {})
         : overrideThreads(threadOverride),
-          openDeviceManagerOnStart(openDeviceManager)
+          openDeviceManagerOnStart(openDeviceManager),
+          unsavedRecordingsRoot(std::move(unsavedRoot))
     {
     }
 
@@ -304,7 +306,9 @@ public:
     // Recordings go into the project's Audio folder (the bundle's own media folder). An unsaved
     // session records into Documents/Kantus/Unsaved Recordings, and saving the project copies
     // the files into its bundle. Tracktion's default was the working directory, which put the
-    // takes next to Kantus.exe, where a rebuild could lose them.
+    // takes next to Kantus.exe, where a rebuild could lose them. A headless session (self-tests,
+    // the offline MCP child) records into its own temp folder instead: the self-tests had put
+    // thousands of takes into the owner's Documents, which OneDrive syncs.
     juce::File getFileForNewAudioRecording(te::Track& track, const juce::String& fileExtension) override
     {
         auto& edit = track.edit;
@@ -318,10 +322,12 @@ public:
 
         if (folder == juce::File{}) {
             const auto editName = juce::File::createLegalFileName(edit.getName().trim());
-            folder = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                         .getChildFile("Kantus")
-                         .getChildFile("Unsaved Recordings")
-                         .getChildFile(editName.isNotEmpty() ? editName : juce::String("Untitled"));
+            const auto root = unsavedRecordingsRoot != juce::File{}
+                                  ? unsavedRecordingsRoot
+                                  : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                        .getChildFile("Kantus")
+                                        .getChildFile("Unsaved Recordings");
+            folder = root.getChildFile(editName.isNotEmpty() ? editName : juce::String("Untitled"));
         }
 
         auto trackName = juce::File::createLegalFileName(track.getName().trim());
@@ -340,6 +346,7 @@ public:
 private:
     const std::atomic<int>& overrideThreads;
     bool openDeviceManagerOnStart = true;
+    juce::File unsavedRecordingsRoot;
 };
 
 te::AudioTrack* audioTrackAt(te::Edit& edit, int index)
@@ -400,28 +407,10 @@ AudioSession::AudioSession(bool openHardwareDevices)
         (*midiLearnQueue)[i].sequence.store(static_cast<std::uint64_t>(i), std::memory_order_relaxed);
     growCaptureRings(quickPunchSampleRate);
 
-    if (openHardwareDevices) {
-        engine = std::make_unique<te::Engine>(
-            "Kantus",
-            std::make_unique<te::UIBehaviour>(),
-            std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, true));
-    } else {
-        engine = std::make_unique<te::Engine>(
-            "Kantus",
-            std::make_unique<te::UIBehaviour>(),
-            std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, false));
-    }
-
-    te::EditPlaybackContext::enableNodeMemorySharing(true);
-    engine->getPropertyStorage().setProperty(te::SettingID::retrospectiveRecord, 0);
-    engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
-
-    pluginHost = std::make_unique<PluginHostManager>(*engine);
-    builtInRegistrationCountAtStartup = PluginHostManager::getBuiltInRegistrationCountForTest(*engine);
-
     // Headless sessions (the offline MCP child and self-tests) get a unique per-instance
     // folder under tempDirectory/KantusHeadless so exit never deletes another session's
     // temp files or nests pid- paths inside persisted Tracktion tempDirectory settings.
+    // Their unsaved recordings go there too, never into the owner's Documents.
     if (! openHardwareDevices) {
         static std::atomic<int> headlessSessionCounter { 0 };
         const int seq = headlessSessionCounter.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -431,8 +420,30 @@ AudioSession::AudioSession(bool openHardwareDevices)
         headlessTempDirectory = base.getChildFile("pid-" + juce::String(currentProcessId())
                                                   + "-" + juce::String(seq));
         headlessTempDirectory.createDirectory();
-        engine->getTemporaryFileManager().setTempDirectory(headlessTempDirectory);
     }
+
+    if (openHardwareDevices) {
+        engine = std::make_unique<te::Engine>(
+            "Kantus",
+            std::make_unique<te::UIBehaviour>(),
+            std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, true));
+    } else {
+        engine = std::make_unique<te::Engine>(
+            "Kantus",
+            std::make_unique<te::UIBehaviour>(),
+            std::make_unique<KantusEngineBehaviour>(
+                audioThreadsOverride, false, headlessTempDirectory.getChildFile("Unsaved Recordings")));
+    }
+
+    te::EditPlaybackContext::enableNodeMemorySharing(true);
+    engine->getPropertyStorage().setProperty(te::SettingID::retrospectiveRecord, 0);
+    engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
+
+    pluginHost = std::make_unique<PluginHostManager>(*engine);
+    builtInRegistrationCountAtStartup = PluginHostManager::getBuiltInRegistrationCountForTest(*engine);
+
+    if (headlessTempDirectory != juce::File{})
+        engine->getTemporaryFileManager().setTempDirectory(headlessTempDirectory);
 
     ensureMusicalTypingMidiDevice();
 

@@ -1114,9 +1114,14 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
                     juce::String error;
                     const bool kept = controller->keepLast (*rollPlayer, error);
                     auto folders = rig.folders (*rollPlayer);
-                    check ("live-capture roll: keepLast writes one take from the segments",
-                           kept && error.isEmpty() && folders.size() == 1
-                               && folders[0].takes.size() == 1);
+                    const bool rollKeptOk = kept && error.isEmpty() && folders.size() == 1
+                                            && folders[0].takes.size() == 1;
+                    juce::String rollName ("live-capture roll: keepLast writes one take from the segments");
+
+                    if (! rollKeptOk)
+                        rollName << " (error '" << error << "', " << (int) folders.size() << " folders)";
+
+                    check (rollName, rollKeptOk);
 
                     if (kept && folders.size() == 1 && folders[0].takes.size() == 1
                         && rig.origin >= 0)
