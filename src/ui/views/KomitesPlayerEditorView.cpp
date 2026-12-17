@@ -2710,16 +2710,25 @@ void KomitesPlayerEditorView::Impl::layoutBody()
     ++counters.layoutBodyCalls;
     const int pad = px (norma::core::space::s16);
     const int gap = px (norma::core::space::s16);
-    const int minWidth = px (norma::core::space::s16 * 71.25f); // 1140 px
+    // The three columns shrink to 80% of their width before the pane scrolls sideways, so a
+    // 1280 px window (about 1040 px of pane beside the Inspector) shows Feel whole.
+    const int minWidth = px (norma::core::space::s16 * 59.0f); // 944 px
     int width = juce::jmax (minWidth, viewport.getMaximumVisibleWidth());
     const bool wide = width >= px (norma::core::space::s16 * 80.0f); // 1280 px
 
     if (wide)
         width = juce::jmax (width, px (norma::core::space::s16 * 81.25f)); // 1300 px
 
-    const int playsWidth = px (norma::core::space::s16 * 25.0f);   // 400 px
-    const int listensWidth = px (norma::core::space::s16 * 21.25f); // 340 px
-    const int feelWidth = px (norma::core::space::s16 * 20.0f);     // 320 px
+    const int naturalPlays = px (norma::core::space::s16 * 25.0f);   // 400 px
+    const int naturalListens = px (norma::core::space::s16 * 21.25f); // 340 px
+    const int naturalFeel = px (norma::core::space::s16 * 20.0f);     // 320 px
+    const int columnRoom = width - 2 * pad - 2 * gap;
+    const float columnScale = wide ? 1.0f
+                                   : juce::jlimit (0.8f, 1.0f, (float) columnRoom
+                                                                   / (float) (naturalPlays + naturalListens + naturalFeel));
+    const int playsWidth = juce::roundToInt ((float) naturalPlays * columnScale);
+    const int listensWidth = juce::roundToInt ((float) naturalListens * columnScale);
+    const int feelWidth = juce::roundToInt ((float) naturalFeel * columnScale);
 
     int x = pad;
     const int top = pad;
