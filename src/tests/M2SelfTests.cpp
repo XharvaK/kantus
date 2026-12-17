@@ -268,6 +268,11 @@ void runM2SelfTests(AudioSession& session,
                   && silentResults[0].message.containsIgnoreCase("silent"));
     }
 
+    // The project checks below measure and export the starter project. Start from it, not from
+    // whatever an earlier suite left in the shared session (command-wiring's New Project leaves an
+    // empty, silent one).
+    session.getProjectController().resetToStarterDemo(session.getPluginHostManager());
+
     // A live project measurement returns a master and at least one track bus.
     {
         const auto& edit = session.getEdit();
