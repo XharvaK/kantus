@@ -7490,9 +7490,6 @@ void MainComponent::cancelAndWaitForEditWork()
     jamTabActive = false;
     dockedAudioView.reset();
 
-    // The stem panel's client holds the outgoing Edit and may post an import after the swap.
-    stemSeparationWindow.reset();
-
     // Destroying the controller cancels its freeze worker and waits for it to exit.
     freezeController.reset();
 

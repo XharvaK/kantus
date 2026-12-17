@@ -11,6 +11,7 @@
 #include "engine/AudioAnalysis.h"
 #include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
+#include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/CapabilityExporter.h"
 #include "engine/LoopbackServer.h"
@@ -881,6 +882,11 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     kantus::AppPaths::ScopedTestSandbox testSandbox;
 
+    // Drain async Komites stop threads before JUCE statics/MessageManager begin teardown.
+    struct KomitesClientDrain {
+        ~KomitesClientDrain() { kantus::komites::KomitesEngineClient::drainCleanupForShutdown(); }
+    } komitesClientDrain;
+
     kantus::AudioSession session(false);
     suiteSession = &session;
 
@@ -1729,6 +1735,7 @@ public:
             kantus::resetMcpProtocolState(*session);
 
         session.reset();
+        kantus::komites::KomitesEngineClient::drainCleanupForShutdown();
     }
 
     void systemRequestedQuit() override

@@ -36,6 +36,11 @@ class CleanupTracker final
 public:
     ~CleanupTracker()
     {
+        drainAll();
+    }
+
+    void drainAll()
+    {
         std::vector<Entry> remaining;
 
         {
@@ -531,6 +536,10 @@ void KomitesEngineClient::Impl::handleLine (const juce::String& line)
     auto guard = std::weak_ptr<std::atomic<bool>> (aliveFlag);
     auto* self = owner;
 
+    if (! aliveFlag->load (std::memory_order_acquire)
+        || juce::MessageManager::getInstanceWithoutCreating() == nullptr)
+        return;
+
     juce::MessageManager::callAsync ([self, guard, parsed]() mutable
     {
         auto flag = guard.lock();
@@ -893,6 +902,11 @@ void KomitesEngineClient::stop()
     });
     cleanupTracker().reapFinished();
     cleanupTracker().track (std::move (cleanup), done);
+}
+
+void KomitesEngineClient::drainCleanupForShutdown()
+{
+    cleanupTracker().drainAll();
 }
 
 bool KomitesEngineClient::pushInput (int voice, const float* interleavedStereo, const FrameHeader& header) noexcept

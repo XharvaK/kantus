@@ -81,6 +81,9 @@ public:
         quit, and closes the pipe, event and mapping on a background thread. Safe to call twice. */
     void stop();
 
+    /** Joins any pending asynchronous stop cleanup threads while JUCE statics are still alive. */
+    static void drainCleanupForShutdown();
+
     //==============================================================================================
     // Audio thread
 
