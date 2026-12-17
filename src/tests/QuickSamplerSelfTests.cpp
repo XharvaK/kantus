@@ -3,6 +3,7 @@
 #include "tests/M2SelfTests.h"
 
 #include "dsp/QuickSamplerPlugin.h"
+#include "engine/AppPaths.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -38,7 +39,7 @@ public:
         if (auto* existingEngine = te::Engine::getEngines().getFirst()) {
             edit = te::Edit::createSingleTrackEdit(*existingEngine);
         } else {
-            engine = std::make_unique<te::Engine>(juce::String("KantusQuickSamplerSelfTest"),
+            engine = std::make_unique<te::Engine>(AppPaths::createPropertyStorage("KantusQuickSamplerSelfTest"),
                                                   nullptr,
                                                   std::make_unique<HeadlessEngineBehaviour>());
             edit = te::Edit::createSingleTrackEdit(*engine);

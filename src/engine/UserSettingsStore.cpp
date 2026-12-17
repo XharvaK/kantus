@@ -1,5 +1,6 @@
 #include "engine/UserSettingsStore.h"
 
+#include "engine/AppPaths.h"
 #include "engine/SessionSafety.h"
 
 #include <mutex>
@@ -27,8 +28,7 @@ std::unique_ptr<juce::XmlElement> createEmptyRoot()
 
 juce::File UserSettingsStore::getDefaultFile()
 {
-    const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                            .getChildFile("Kantus");
+    const auto folder = AppPaths::roamingDir();
     const auto file = folder.getChildFile("kantus-settings.xml");
 
     static std::once_flag migrated;

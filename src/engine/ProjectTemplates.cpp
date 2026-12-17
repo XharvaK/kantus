@@ -1,6 +1,7 @@
 #include "engine/ProjectTemplates.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AppPaths.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -237,9 +238,7 @@ bool ProjectTemplates::saveFromEdit(te::Edit& edit,
     auto parent = parentFolder;
 
     if (parent == juce::File())
-        parent = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                     .getChildFile("Kantus")
-                     .getChildFile("Templates");
+        parent = AppPaths::roamingDir().getChildFile("Templates");
 
     if (! parent.exists() && ! parent.createDirectory().wasOk())
         return failWith(error, "The template folder could not be created: "

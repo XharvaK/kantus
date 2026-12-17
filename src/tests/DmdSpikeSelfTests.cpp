@@ -3,6 +3,7 @@
 #include "dsp/KitPadFilterPlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AppPaths.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/DrumMachineKitController.h"
@@ -930,7 +931,7 @@ void testLiveMidiRouting(AudioSession& session, const CheckFn& check)
 // conductor also exercise the single injector per device.
 void testLivePlaybackInjection(const CheckFn& check)
 {
-    te::Engine liveEngine("Kantus DMD Live Test");
+    te::Engine liveEngine(AppPaths::createPropertyStorage("Kantus DMD Live Test"), nullptr, nullptr);
     PluginHostManager::registerBuiltInPluginTypes(liveEngine);
 
     te::test_utilities::EnginePlayer player(

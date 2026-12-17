@@ -1,6 +1,7 @@
 #include "ui/MainComponent.h"
 
 #include "engine/MessageStallWatch.h"
+#include "engine/AppPaths.h"
 #include "engine/Profiling.h"
 #include "ui/RecentProjects.h"
 #include "ui/UiSettingsFile.h"
@@ -4837,9 +4838,7 @@ void MainComponent::rebuildLibraryRows()
         libraryRows.push_back(std::move(row));
     }
 
-    const auto manifestFile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                                  .getChildFile("Kantus")
-                                  .getChildFile("library.json");
+    const auto manifestFile = AppPaths::roamingDir().getChildFile("library.json");
 
     if (!manifestFile.existsAsFile()) {
         libraryManifest.scanContentRoot(contentRoot);

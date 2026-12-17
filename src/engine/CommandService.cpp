@@ -9,6 +9,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AppPaths.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
@@ -148,9 +149,7 @@ bool foldDotSegments(const juce::String& absolutePath, juce::String& folded)
 
 juce::File getAgentOutputRoot()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
-        .getChildFile("agent-output");
+    return AppPaths::roamingDir().getChildFile("agent-output");
 }
 
 bool resolveAgentOutputPath(const juce::String& pathText, juce::File& resolved)

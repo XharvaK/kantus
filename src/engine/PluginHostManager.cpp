@@ -18,6 +18,7 @@
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/AppPaths.h"
 #include "engine/CapabilityExporter.h"
 #include "engine/PluginScanWorker.h"
 #include "engine/ProjectController.h"
@@ -38,8 +39,7 @@ namespace {
 
 juce::File getAppDataKantusDir()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus");
+    return AppPaths::roamingDir();
 }
 
 /** Stable settings key for a plugin path. Windows file paths compare case-insensitively. */
@@ -521,12 +521,7 @@ juce::File PluginHostManager::getCacheFile()
 
 juce::File PluginHostManager::getUserVst3Directory()
 {
-   #if JUCE_WINDOWS
-    const auto base = juce::File::getSpecialLocation(juce::File::windowsLocalAppData);
-   #else
-    const auto base = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-   #endif
-    return base.getChildFile("Kantus").getChildFile("Plugins").getChildFile("VST3");
+    return AppPaths::localDir().getChildFile("Plugins").getChildFile("VST3");
 }
 
 juce::FileSearchPath PluginHostManager::getVst3SearchPaths()
@@ -540,6 +535,11 @@ juce::FileSearchPath PluginHostManager::getVst3SearchPaths()
     paths = vst3Format.getDefaultLocationsToSearch();
    #endif
     paths.addIfNotAlreadyThere(userDir);
+    if (AppPaths::isSandboxed()) {
+        const auto realUserDir = AppPaths::realLocalDir().getChildFile("Plugins").getChildFile("VST3");
+        if (realUserDir.isDirectory())
+            paths.addIfNotAlreadyThere(realUserDir);
+    }
     return paths;
 }
 

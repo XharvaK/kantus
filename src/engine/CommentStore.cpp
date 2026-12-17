@@ -1,5 +1,6 @@
 #include "engine/CommentStore.h"
 
+#include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/SessionSafety.h"
 
@@ -40,8 +41,7 @@ juce::String nowIso()
 
 juce::File defaultCommentsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
+    return AppPaths::roamingDir()
         .getChildFile("comments")
         .getChildFile("unsaved.comments.jsonl");
 }

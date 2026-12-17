@@ -1,5 +1,6 @@
 #include "engine/commands/CommandModules.h"
 
+#include "engine/AppPaths.h"
 #include "engine/PatternRegion.h"
 #include "engine/ProjectTemplates.h"
 #include "engine/SmartTempo.h"
@@ -254,9 +255,7 @@ CommandResult handleProjectSaveAsTemplate(CommandService& service, const juce::v
     if (! ProjectTemplates::isValidTemplateName(name) || ProjectTemplates::slugify(name).isEmpty())
         return badArgsResult("name must be a plain name without folders, colons or dots", "name");
 
-    auto parent = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                      .getChildFile("Kantus")
-                      .getChildFile("Templates");
+    auto parent = AppPaths::roamingDir().getChildFile("Templates");
 
     if (hasArg(args, "path")) {
         const auto pathText = argValue(args, "path").toString().trim();

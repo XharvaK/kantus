@@ -238,6 +238,8 @@ add_library(kantus_core STATIC
     src/ui/KeyCommandsWindow.cpp
     src/engine/UndoScope.h
     src/engine/UndoScope.cpp
+    src/engine/AppPaths.h
+    src/engine/AppPaths.cpp
     src/engine/PositionResolver.h
     src/engine/PositionResolver.cpp
     src/engine/AudioAnalysis.h

@@ -1,13 +1,16 @@
 #include "tests/NightSessionSelfTests.h"
 
+#include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/FreezeController.h"
 #include "engine/KomitesEngineService.h"
+#include "engine/LoopbackServer.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/SessionSafety.h"
+#include "engine/UserSettingsStore.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -679,6 +682,32 @@ void testFreshSessionUndo(const CheckCallback& check)
     check(withReason("GAP-6 a fresh session has nothing to undo and starts clean after its async updates", ok, reason), ok);
 }
 
+void testAppDataSandboxIsolation(AudioSession& session, const CheckCallback& check)
+{
+    const auto roaming = AppPaths::roamingDir();
+    const auto local = AppPaths::localDir();
+    const auto realRoaming = AppPaths::realRoamingDir();
+    const auto realLocal = AppPaths::realLocalDir();
+    const auto prefsFolder = session.getEngine().getPropertyStorage().getAppPrefsFolder();
+    const auto settingsFile = UserSettingsStore::getDefaultFile();
+    const auto komitesChild = UserSettingsStore::readChildCopy(settingsFile, "KomitesLive");
+
+    const bool sandboxedOk = AppPaths::isSandboxed()
+                             && roaming != realRoaming
+                             && local != realLocal
+                             && ! realRoaming.isAChildOf(roaming)
+                             && (prefsFolder == roaming || prefsFolder.isAChildOf(roaming))
+                             && ! prefsFolder.isAChildOf(realRoaming)
+                             && UserSettingsStore::getDefaultFile().isAChildOf(roaming)
+                             && LoopbackServer::getDefaultRunDir().isAChildOf(local)
+                             && komitesChild != nullptr
+                             && komitesChild->getIntAttribute("startAtLaunch", -1) == 0;
+
+    check("Step1.2 test harness redirects app-data, local-data, and Tracktion Settings into sandbox",
+          sandboxedOk);
+}
+
+
 } // namespace
 
 void runNightSessionSelfTests(AudioSession& session,
@@ -696,8 +725,10 @@ void runNightSessionSelfTests(AudioSession& session,
     testTakeLevelOffMessageThread(session, tempDir, check);
     testCapabilityExport(session, tempDir, check);
     testFreshSessionUndo(check);
+    testAppDataSandboxIsolation(session, check);
 
     tempDir.deleteRecursively();
 }
+
 
 } // namespace kantus::tests

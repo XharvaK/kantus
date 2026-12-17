@@ -9,6 +9,7 @@
 #include "app/PerfBench.h"
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
+#include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/CapabilityExporter.h"
@@ -266,7 +267,7 @@ int runFlexProbe()
     writeConsoleLine("Kantus Flex Probe");
     writeConsoleLine("=================");
 
-    te::Engine engine("Kantus Flex Probe");
+    te::Engine engine(kantus::AppPaths::createPropertyStorage("Kantus Flex Probe"), nullptr, nullptr);
     const auto modes = te::TimeStretcher::getPossibleModes(engine, true);
     writeConsoleLine("Available modes: " + juce::String(modes.size()));
     for (const auto& mode : modes)
@@ -877,6 +878,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         currentSuiteStart = juce::Time::getMillisecondCounterHiRes();
         return true;
     };
+
+    kantus::AppPaths::ScopedTestSandbox testSandbox;
 
     kantus::AudioSession session(false);
     suiteSession = &session;

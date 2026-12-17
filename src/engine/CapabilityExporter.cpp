@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AppPaths.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/LibraryCatalog.h"
@@ -676,15 +677,7 @@ std::vector<PluginCapability> CapabilityExporter::flatten(const CapabilityCache&
 
 juce::File CapabilityExporter::defaultRoot()
 {
-   #if JUCE_WINDOWS
-    return juce::File::getSpecialLocation(juce::File::windowsLocalAppData)
-        .getChildFile("Kantus")
-        .getChildFile("Capabilities");
-   #else
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
-        .getChildFile("Capabilities");
-   #endif
+    return AppPaths::localDir().getChildFile("Capabilities");
 }
 
 juce::String CapabilityExporter::sanitizeMarkdown(const juce::String& text)

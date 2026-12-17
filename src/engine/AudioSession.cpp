@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AppPaths.h"
 #include "engine/AutomationController.h"
 #include "engine/CycleController.h"
 #include "engine/DrumMachineKitController.h"
@@ -424,12 +425,12 @@ AudioSession::AudioSession(bool openHardwareDevices)
 
     if (openHardwareDevices) {
         engine = std::make_unique<te::Engine>(
-            "Kantus",
+            AppPaths::createPropertyStorage("Kantus"),
             std::make_unique<te::UIBehaviour>(),
             std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, true));
     } else {
         engine = std::make_unique<te::Engine>(
-            "Kantus",
+            AppPaths::createPropertyStorage("Kantus"),
             std::make_unique<te::UIBehaviour>(),
             std::make_unique<KantusEngineBehaviour>(
                 audioThreadsOverride, false, headlessTempDirectory.getChildFile("Unsaved Recordings")));

@@ -3,6 +3,7 @@
 #include "tests/M2SelfTests.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AppPaths.h"
 #include "engine/LibraryManifest.h"
 #include "engine/PatchLibrary.h"
 
@@ -124,7 +125,7 @@ void testN6dNoteOffsetSurvivesSaveAndReload(const CheckFn& check)
     root.createDirectory();
     PatchLibrary::setUserPatchesRootForTests(root.getChildFile("UserPatches"));
 
-    te::Engine engine(juce::String("KantusLibraryN6dSelfTest"), nullptr,
+    te::Engine engine(AppPaths::createPropertyStorage("KantusLibraryN6dSelfTest"), nullptr,
                       std::make_unique<LibraryHeadlessBehaviour>());
     engine.getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
     auto edit = te::Edit::createSingleTrackEdit(engine);

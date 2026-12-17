@@ -1,6 +1,7 @@
 #include "tests/Pass1DefectSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/AppPaths.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
@@ -330,7 +331,7 @@ void runPass1DefectSelfTests(AudioSession& session,
     // 10. Blacklisted VST3 cached before crash must be filtered out and rejected on insert
     {
         auto engine = std::make_unique<te::Engine>(
-            "KantusBlacklistTest",
+            AppPaths::createPropertyStorage("KantusBlacklistTest"),
             std::make_unique<te::UIBehaviour>(),
             std::make_unique<HeadlessTestEngineBehaviour>());
 

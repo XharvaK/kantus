@@ -1,6 +1,7 @@
 #include "engine/LoopbackServer.h"
 
 #include "app/McpServerMain.h"
+#include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/SessionSafety.h"
@@ -252,16 +253,7 @@ LoopbackServer::~LoopbackServer()
 
 juce::File LoopbackServer::getDefaultRunDir()
 {
-   #if JUCE_WINDOWS
-    const auto localAppData = juce::SystemStats::getEnvironmentVariable("LOCALAPPDATA", {});
-
-    if (localAppData.isNotEmpty())
-        return juce::File(localAppData).getChildFile("Kantus").getChildFile("run");
-   #endif
-
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
-        .getChildFile("run");
+    return AppPaths::localDir().getChildFile("run");
 }
 
 juce::File LoopbackServer::getRunDir() const

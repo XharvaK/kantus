@@ -1,5 +1,6 @@
 #include "engine/SessionSafety.h"
 
+#include "engine/AppPaths.h"
 #include "engine/AutosaveWriter.h"
 #include "engine/MessageStallWatch.h"
 #include "engine/Profiling.h"
@@ -184,9 +185,7 @@ void SessionSafety::setProjectFile(const juce::File& file)
 
 juce::File SessionSafety::getDefaultAutosaveRoot()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
-        .getChildFile(kAutosaveFolderName);
+    return AppPaths::roamingDir().getChildFile(kAutosaveFolderName);
 }
 
 juce::File SessionSafety::getAutosaveFileForProject(const juce::File& projectFile)

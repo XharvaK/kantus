@@ -1,4 +1,5 @@
 #include "engine/AgentBridgeClient.h"
+#include "engine/AppPaths.h"
 #include "engine/CommandService.h"
 
 #include <algorithm>
@@ -41,12 +42,7 @@ juce::String shortMachineName()
 
 juce::File kantusLocalAppDataDir()
 {
-    const auto local = juce::SystemStats::getEnvironmentVariable("LOCALAPPDATA", {});
-
-    if (local.isNotEmpty())
-        return juce::File(local).getChildFile("Kantus");
-
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Kantus");
+    return AppPaths::localDir();
 }
 
 /** Path, size and write time of every capability file, folded to one string. */

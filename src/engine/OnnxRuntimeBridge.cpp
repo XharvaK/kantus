@@ -1,4 +1,5 @@
 #include "engine/OnnxRuntimeBridge.h"
+#include "engine/AppPaths.h"
 #include "engine/PatchLibrary.h"
 
 #if KANTUS_HAS_ONNX
@@ -447,10 +448,16 @@ OnnxRuntimeBridge& OnnxRuntimeBridge::shared()
 
 juce::File OnnxRuntimeBridge::locateModelsDirectory()
 {
-    const auto userModels = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                                .getChildFile("Kantus/Models");
+    const auto userModels = AppPaths::roamingDir().getChildFile("Models");
     if (userModels.isDirectory() && userModels.getChildFile("swift_f0.onnx").existsAsFile())
         return userModels;
+
+    // Sandboxed runs still read preinstalled ONNX models read-only without copying huge binaries.
+    if (AppPaths::isSandboxed()) {
+        const auto realUserModels = AppPaths::realRoamingDir().getChildFile("Models");
+        if (realUserModels.isDirectory() && realUserModels.getChildFile("swift_f0.onnx").existsAsFile())
+            return realUserModels;
+    }
 
     // Same rule as patches and other content catalogs: KANTUS_RESOURCES, then next to the exe and its parents,
     // and the working directory last (PatchLibrary::resourcesRoot).

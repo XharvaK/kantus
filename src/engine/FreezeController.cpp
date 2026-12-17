@@ -1,5 +1,6 @@
 #include "engine/FreezeController.h"
 
+#include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
@@ -215,9 +216,7 @@ FreezeController::~FreezeController()
 
 juce::File FreezeController::getFreezeFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
-        .getChildFile("Freeze");
+    return AppPaths::roamingDir().getChildFile("Freeze");
 }
 
 bool FreezeController::isFrozen(const te::AudioTrack& track)
