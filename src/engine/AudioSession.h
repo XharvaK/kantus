@@ -574,6 +574,7 @@ private:
     std::shared_ptr<std::atomic<int>> pendingAsyncJobs = std::make_shared<std::atomic<int>>(0);
     // Declared before the engine so it outlives the engine behaviour that reads it.
     std::atomic<int> audioThreadsOverride { 0 };
+    std::atomic<bool> lowLatencyGraphRemoval { false };
     std::atomic<int> playbackContextRebuilds { 0 };
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;

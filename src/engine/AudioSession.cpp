@@ -279,15 +279,24 @@ std::atomic<int> gOfflineRenderDepth { 0 };
 
 class KantusEngineBehaviour final : public te::EngineBehaviour {
 public:
-    KantusEngineBehaviour(const std::atomic<int>& threadOverride, bool openDeviceManager,
+    KantusEngineBehaviour(const std::atomic<int>& threadOverride,
+                          const std::atomic<bool>& lowLatencyGraphFlag,
+                          bool openDeviceManager,
                           juce::File unsavedRoot = {})
         : overrideThreads(threadOverride),
+          removeBypassedInGraph(lowLatencyGraphFlag),
           openDeviceManagerOnStart(openDeviceManager),
           unsavedRecordingsRoot(std::move(unsavedRoot))
     {
     }
 
     bool autoInitialiseDeviceManager() override { return openDeviceManagerOnStart; }
+
+    bool shouldBypassedPluginsBeRemovedFromPlaybackGraph() override
+    {
+        return gOfflineRenderDepth.load(std::memory_order_acquire) == 0
+               && removeBypassedInGraph.load(std::memory_order_acquire);
+    }
 
     // H-03 (R21 P21): the node player asks for this count when it builds a playback
     // context. 0 in the setting means every CPU, which is today's behaviour; the thread
@@ -346,6 +355,7 @@ public:
 
 private:
     const std::atomic<int>& overrideThreads;
+    const std::atomic<bool>& removeBypassedInGraph;
     bool openDeviceManagerOnStart = true;
     juce::File unsavedRecordingsRoot;
 };
@@ -427,13 +437,13 @@ AudioSession::AudioSession(bool openHardwareDevices)
         engine = std::make_unique<te::Engine>(
             AppPaths::createPropertyStorage("Kantus"),
             std::make_unique<te::UIBehaviour>(),
-            std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, true));
+            std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, lowLatencyGraphRemoval, true));
     } else {
         engine = std::make_unique<te::Engine>(
             AppPaths::createPropertyStorage("Kantus"),
             std::make_unique<te::UIBehaviour>(),
             std::make_unique<KantusEngineBehaviour>(
-                audioThreadsOverride, false, headlessTempDirectory.getChildFile("Unsaved Recordings")));
+                audioThreadsOverride, lowLatencyGraphRemoval, false, headlessTempDirectory.getChildFile("Unsaved Recordings")));
     }
 
     te::EditPlaybackContext::enableNodeMemorySharing(true);
@@ -441,6 +451,9 @@ AudioSession::AudioSession(bool openHardwareDevices)
     engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
 
     pluginHost = std::make_unique<PluginHostManager>(*engine);
+    pluginHost->setLowLatencyGraphListener([this](bool active) {
+        lowLatencyGraphRemoval.store(active, std::memory_order_release);
+    });
     builtInRegistrationCountAtStartup = PluginHostManager::getBuiltInRegistrationCountForTest(*engine);
 
     if (headlessTempDirectory != juce::File{})

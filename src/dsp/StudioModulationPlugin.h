@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/BypassCrossfade.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
 
@@ -56,6 +58,7 @@ public:
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool shouldSanitiseOutput() const noexcept override { return false; }
+    bool canProcessBypassedInternally() const noexcept override { return true; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -156,6 +159,7 @@ private:
     std::atomic<double> tempoBpm { 120.0 };
     te::tempo::Sequence::Position tempoPosition { te::createPosition (edit.tempoSequence) };
     std::atomic<std::uint64_t> processedBlocks { 0 };
+    BypassCrossfade bypassCrossfade;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioModulationPlugin)
 };

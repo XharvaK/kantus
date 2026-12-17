@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/BypassCrossfade.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <array>
@@ -45,6 +47,7 @@ public:
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool noTail() override { return true; }
     bool shouldSanitiseOutput() const noexcept override { return false; }
+    bool canProcessBypassedInternally() const noexcept override { return true; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -109,6 +112,7 @@ private:
     std::array<bool, 2> adaaValid { false, false };
 
     std::array<std::array<SvfStage, 2>, 2> stages {};
+    BypassCrossfade bypassCrossfade;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioFilterPlugin)
 };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/BypassCrossfade.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <atomic>
@@ -45,6 +47,7 @@ public:
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool shouldSanitiseOutput() const noexcept override { return false; }
+    bool canProcessBypassedInternally() const noexcept override { return true; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -91,6 +94,7 @@ private:
     double audioSampleRate = 48000.0;
     float smoothAlpha = 0.002081f;
     float smoothedGain = 1.0f;
+    BypassCrossfade bypassCrossfade;
 };
 
 } // namespace kantus

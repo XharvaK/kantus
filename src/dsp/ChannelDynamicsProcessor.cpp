@@ -94,6 +94,7 @@ void ChannelDynamicsPlugin::getChannelNames(juce::StringArray* ins, juce::String
 void ChannelDynamicsPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    bypassCrossfade.prepare(audioSampleRate, info.blockSizeSamples);
     reset();
 }
 
@@ -129,6 +130,7 @@ void ChannelDynamicsPlugin::reset()
     gateOpenLinearSmoothed = fastDbToGain(gateOpenDbSmoothed);
     gateCloseLinearSmoothed = fastDbToGain(gateCloseDbSmoothed);
     limiterCeilingSmoothed = fastDbToGain(ceil);
+    bypassCrossfade.reset(isEnabled());
 }
 
 void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
@@ -137,7 +139,8 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (!isEnabled()) {
+    const bool enabled = isEnabled();
+    if (bypassCrossfade.shouldSkip(enabled)) {
         gainReductionDb.store(0.0f, std::memory_order_relaxed);
         return;
     }
@@ -148,6 +151,9 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numChannels = std::min(buffer.getNumChannels(), 2);
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
+
+    if (! bypassCrossfade.isSettledEnabled(enabled))
+        bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
 
     const bool gateOn = gateEnabled.load(std::memory_order_relaxed);
     const float gateOpenThreshDb = gateThresholdDb.load(std::memory_order_relaxed);
@@ -402,7 +408,9 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             blockMaxGrDb = grDb;
     }
 
-    gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 60.0f), std::memory_order_relaxed);
+    gainReductionDb.store(enabled ? std::clamp(blockMaxGrDb, 0.0f, 60.0f) : 0.0f, std::memory_order_relaxed);
+
+    bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
 }
 
 ChannelDynamicsPlugin::Params ChannelDynamicsPlugin::getParams() const noexcept

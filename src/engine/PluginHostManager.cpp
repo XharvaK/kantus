@@ -1759,20 +1759,43 @@ std::vector<te::EditItemID> PluginHostManager::getLowLatencyBypassedPluginIds() 
     return ids;
 }
 
+void PluginHostManager::setLowLatencyGraphListener(std::function<void(bool)> listener)
+{
+    lowLatencyGraphListener = std::move(listener);
+    notifyLowLatencyGraphState();
+}
+
+void PluginHostManager::notifyLowLatencyGraphState()
+{
+    if (lowLatencyGraphListener != nullptr) {
+        const bool removeBypassed = lowLatencyModeEnabled.load(std::memory_order_acquire)
+                                    && ! bypassSuspended.load(std::memory_order_acquire);
+        lowLatencyGraphListener(removeBypassed);
+    }
+}
+
 void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds)
 {
+    const bool wasEnabled = lowLatencyModeEnabled.load(std::memory_order_relaxed);
+    const std::size_t previousCount = llmBypassedPlugins.size();
+
     if (!enabled) {
         restoreLowLatencyBypassedPlugins(edit);
         bypassSuspended.store(false, std::memory_order_relaxed);
         bypassSuspendDepth.store(0, std::memory_order_relaxed);
         lowLatencyModeEnabled.store(false, std::memory_order_relaxed);
         bypassedPluginCount.store(0, std::memory_order_relaxed);
+        notifyLowLatencyGraphState();
+        if ((wasEnabled || previousCount > 0)
+            && edit.getTransport().getCurrentPlaybackContext() != nullptr
+            && isMessageThreadOrNoMessageManager()) {
+            edit.getTransport().ensureContextAllocated(true);
+        }
         return;
     }
 
     // Re-applying LLM starts from a clean restored baseline so threshold changes or new plugins are handled accurately.
-    if (lowLatencyModeEnabled.load(std::memory_order_relaxed)
-        || !llmBypassedPlugins.empty())
+    if (wasEnabled || !llmBypassedPlugins.empty())
         restoreLowLatencyBypassedPlugins(edit);
 
     const double thresholdSeconds = std::max(0.0, maxLatencySeconds);
@@ -1780,7 +1803,7 @@ void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double m
 
     const auto allPlugins = te::getAllPlugins(edit, false);
     for (auto* plugin : allPlugins) {
-        if (plugin == nullptr || !plugin->canBeDisabled())
+        if (plugin == nullptr || !plugin->canBeDisabled() || isSafetyLimiter(*plugin))
             continue;
 
         if (plugin->isEnabled() && plugin->getLatencySeconds() > thresholdSeconds) {
@@ -1796,6 +1819,10 @@ void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double m
     bypassSuspended.store(false, std::memory_order_relaxed);
     lowLatencyModeEnabled.store(true, std::memory_order_relaxed);
     bypassedPluginCount.store(static_cast<int>(llmBypassedPlugins.size()), std::memory_order_relaxed);
+    notifyLowLatencyGraphState();
+
+    if (edit.getTransport().getCurrentPlaybackContext() != nullptr && isMessageThreadOrNoMessageManager())
+        edit.getTransport().ensureContextAllocated(true);
 }
 
 void PluginHostManager::suspendLowLatencyBypass(te::Edit& edit)
@@ -1823,6 +1850,7 @@ void PluginHostManager::suspendLowLatencyBypass(te::Edit& edit)
     }
 
     bypassSuspended.store(true, std::memory_order_relaxed);
+    notifyLowLatencyGraphState();
     bypassStateWriteCount.fetch_add(1, std::memory_order_relaxed);
     lastBypassStateWriteOnMessageThread.store(isMessageThreadOrNoMessageManager(),
                                               std::memory_order_relaxed);
@@ -1853,6 +1881,15 @@ void PluginHostManager::resumeLowLatencyBypass()
     }
 
     bypassSuspended.store(false, std::memory_order_relaxed);
+    notifyLowLatencyGraphState();
+    for (auto& entry : llmBypassedPlugins) {
+        if (auto* targetEdit = entry.editRef.get();
+            targetEdit != nullptr && targetEdit->getTransport().getCurrentPlaybackContext() != nullptr
+            && isMessageThreadOrNoMessageManager()) {
+            targetEdit->getTransport().ensureContextAllocated(true);
+            break;
+        }
+    }
     bypassStateWriteCount.fetch_add(1, std::memory_order_relaxed);
     lastBypassStateWriteOnMessageThread.store(isMessageThreadOrNoMessageManager(),
                                               std::memory_order_relaxed);

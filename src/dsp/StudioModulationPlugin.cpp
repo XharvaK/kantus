@@ -183,12 +183,15 @@ void StudioModulationPlugin::initialise(const te::PluginInitialisationInfo& info
     preparedBlockSize = juce::jmax(32, info.blockSizeSamples);
 
     prepareBuffers();
+    bypassCrossfade.prepare(audioSampleRate, preparedBlockSize);
     resetState();
+    bypassCrossfade.reset(isEnabled());
 }
 
 void StudioModulationPlugin::deinitialise()
 {
     resetState();
+    bypassCrossfade.reset(isEnabled());
 }
 
 void StudioModulationPlugin::prepareBuffers()
@@ -229,6 +232,7 @@ void StudioModulationPlugin::reset()
 {
     if (! modLine[0].empty())
         resetState();
+    bypassCrossfade.reset(isEnabled());
 }
 
 //==============================================================================
@@ -515,7 +519,8 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (! isEnabled())
+    const bool enabled = isEnabled();
+    if (bypassCrossfade.shouldSkip(enabled))
         return;
 
     juce::ScopedNoDenormals noDenormals;
@@ -527,6 +532,9 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numChannels = juce::jmin(2, buffer.getNumChannels());
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
+
+    if (! bypassCrossfade.isSettledEnabled(enabled))
+        bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
 
     const auto value = [](const te::AutomatableParameter::Ptr& parameter, float fallback) {
         return parameter != nullptr ? parameter->getCurrentValue() : fallback;
@@ -566,6 +574,8 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             processChorus(left, right, numSamples, 0, rateHz, targets, stereoPhase, warmthOctave);
             break;
     }
+
+    bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
 }
 
 } // namespace kantus

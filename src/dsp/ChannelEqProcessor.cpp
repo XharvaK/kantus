@@ -250,6 +250,8 @@ void ChannelEqPlugin::initialise(const te::PluginInitialisationInfo& info)
     }
 
     clearSpectrumBuffer();
+    bypassCrossfade.prepare(audioSampleRate, info.blockSizeSamples);
+    bypassCrossfade.reset(isEnabled());
 }
 
 void ChannelEqPlugin::deinitialise()
@@ -278,6 +280,7 @@ void ChannelEqPlugin::reset()
     }
 
     clearSpectrumBuffer();
+    bypassCrossfade.reset(isEnabled());
 }
 
 void ChannelEqPlugin::BandGlide::setTargets(const Band& target) noexcept
@@ -337,7 +340,8 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (!isEnabled())
+    const bool enabled = isEnabled();
+    if (bypassCrossfade.shouldSkip(enabled))
         return;
 
     juce::ScopedNoDenormals noDenormals;
@@ -346,6 +350,9 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numChannels = std::min(buffer.getNumChannels(), maxChannels);
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
+
+    if (! bypassCrossfade.isSettledEnabled(enabled))
+        bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
 
     // Sanitize incoming audio against NaN/Inf before filtering.
     for (int ch = 0; ch < numChannels; ++ch) {
@@ -538,6 +545,8 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     }
 
     coeffPhase = (coeffPhase + numSamples) % kCoefficientInterval;
+
+    bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
 
     // Feed post-EQ mono sum into lock-free ring buffer for UI FFT readout. The
     // ring is a pure UI readout, so it is written only while a view is reading

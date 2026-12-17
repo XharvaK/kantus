@@ -52,6 +52,7 @@ void UtilityTunerPlugin::initialise(const te::PluginInitialisationInfo& info)
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
     activeSampleRate.store(audioSampleRate, std::memory_order_relaxed);
     smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.005 * audioSampleRate)));
+    bypassCrossfade.prepare(audioSampleRate, info.blockSizeSamples);
     reset();
 }
 
@@ -67,6 +68,7 @@ void UtilityTunerPlugin::reset()
     smoothedGainLinear = gLin * sign;
     smoothedWidth = width.load(std::memory_order_relaxed);
     clearPitchBuffer();
+    bypassCrossfade.reset(isEnabled());
 }
 
 void UtilityTunerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
@@ -74,7 +76,8 @@ void UtilityTunerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (!isEnabled())
+    const bool enabled = isEnabled();
+    if (bypassCrossfade.shouldSkip(enabled))
         return;
 
     juce::ScopedNoDenormals noDenormals;
@@ -83,6 +86,9 @@ void UtilityTunerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numChannels = std::min(buffer.getNumChannels(), 2);
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
+
+    if (! bypassCrossfade.isSettledEnabled(enabled))
+        bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
 
     const float targetGainDb = gainDb.load(std::memory_order_relaxed);
     const float targetSign = polarityInvert.load(std::memory_order_relaxed) ? -1.0f : 1.0f;
@@ -133,6 +139,8 @@ void UtilityTunerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     if (capturePitch)
         pitchWritePos.store(writePos, std::memory_order_release);
+
+    bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
 }
 
 void UtilityTunerPlugin::setGainDb(float db)

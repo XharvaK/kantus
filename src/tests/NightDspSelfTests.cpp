@@ -1,14 +1,23 @@
 #include "tests/NightDspSelfTests.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
 #include "dsp/KitPadSourcePlugin.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/MidiFxPlugins.h"
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
+#include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -79,6 +88,94 @@ public:
     const te::PluginInitialisationInfo initInfo {
         te::TimePosition::fromSeconds(0.0), kSampleRate, kBlockSize
     };
+};
+
+struct FixedDelayLatencyPlugin final : public te::Plugin {
+    static constexpr int kDelaySamples = 960; // 20 ms at 48 kHz
+    static constexpr const char* xmlTypeName = "kantusTestFixedDelayLatency";
+
+    explicit FixedDelayLatencyPlugin(te::PluginCreationInfo info) : te::Plugin(info) {}
+    static const char* getPluginName() noexcept { return "Test Fixed Delay"; }
+    static juce::String getPluginTypeName() { return xmlTypeName; }
+    juce::String getName() const override { return "Test Fixed Delay"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "DelayTest"; }
+    juce::String getVendor() override { return "KantusTest"; }
+    juce::String getSelectableDescription() override { return "Test Fixed Delay"; }
+    int getNumOutputChannelsGivenInputs(int n) override { return juce::jlimit(1, 2, n); }
+    BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool canProcessBypassedInternally() const noexcept override { return true; }
+    double getLatencySeconds() override { return static_cast<double>(kDelaySamples) / 48000.0; }
+
+    void initialise(const te::PluginInitialisationInfo&) override
+    {
+        for (auto& ch : delayLine)
+            ch.assign(static_cast<std::size_t>(kDelaySamples), 0.0f);
+        writePos = 0;
+    }
+    void deinitialise() override {}
+    void reset() override
+    {
+        for (auto& ch : delayLine)
+            std::fill(ch.begin(), ch.end(), 0.0f);
+        writePos = 0;
+    }
+    void applyToBuffer(const te::PluginRenderContext& fc) override
+    {
+        if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0)
+            return;
+        const int numCh = std::min(fc.destBuffer->getNumChannels(), 2);
+        for (int i = 0; i < fc.bufferNumSamples; ++i) {
+            const int s = fc.bufferStartSample + i;
+            for (int ch = 0; ch < numCh; ++ch) {
+                const float in = fc.destBuffer->getSample(ch, s);
+                const float delayed = delayLine[static_cast<std::size_t>(ch)][static_cast<std::size_t>(writePos)];
+                delayLine[static_cast<std::size_t>(ch)][static_cast<std::size_t>(writePos)] = in;
+                fc.destBuffer->setSample(ch, s, delayed);
+            }
+            writePos = (writePos + 1) % kDelaySamples;
+        }
+    }
+    void flushPluginStateToValueTree() override {}
+    void restorePluginStateFromValueTree(const juce::ValueTree&) override {}
+
+    std::array<std::vector<float>, 2> delayLine;
+    int writePos = 0;
+};
+
+struct ImpulseSourceTestPlugin final : public te::Plugin {
+    static constexpr const char* xmlTypeName = "kantusTestImpulseSource";
+
+    explicit ImpulseSourceTestPlugin(te::PluginCreationInfo info) : te::Plugin(info) {}
+    static const char* getPluginName() noexcept { return "Test Impulse Source"; }
+    static juce::String getPluginTypeName() { return xmlTypeName; }
+    juce::String getName() const override { return "Test Impulse Source"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "ImpTest"; }
+    juce::String getVendor() override { return "KantusTest"; }
+    juce::String getSelectableDescription() override { return "Test Impulse Source"; }
+    int getNumOutputChannelsGivenInputs(int n) override { return juce::jlimit(1, 2, n); }
+    BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    bool producesAudioWhenNoAudioInput() override { return true; }
+
+    void initialise(const te::PluginInitialisationInfo&) override {}
+    void deinitialise() override {}
+    void reset() override {}
+    void applyToBuffer(const te::PluginRenderContext& fc) override
+    {
+        if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0)
+            return;
+        const juce::int64 startSampleIdx = te::toSamples(fc.editTime.getStart(), 48000.0);
+        constexpr juce::int64 kImpulseSample = 100;
+        const juce::int64 rel = kImpulseSample - startSampleIdx;
+        if (rel >= 0 && rel < fc.bufferNumSamples) {
+            const int numCh = std::min(fc.destBuffer->getNumChannels(), 2);
+            for (int ch = 0; ch < numCh; ++ch)
+                fc.destBuffer->addSample(ch, fc.bufferStartSample + static_cast<int>(rel), 0.9f);
+        }
+    }
+    void flushPluginStateToValueTree() override {}
+    void restorePluginStateFromValueTree(const juce::ValueTree&) override {}
 };
 
 void renderSamplerBlock(QuickSamplerPlugin& plugin,
@@ -493,6 +590,296 @@ void runNightDspSelfTests(AudioSession& session,
         check("A2-22 loop interpolation near the loop end reads the loop start",
               std::abs(output.getSample(0, 7999)) < 1.0e-5f
                   && std::abs(output.getSample(1, 7999)) < 1.0e-5f);
+    }
+
+    //==============================================================================
+    // Step 1.3: Internal bypass crossfades, constant PDC on normal bypass,
+    // Low Latency Mode graph removal + rendered latency drop, and 44.1 kHz limiter exemption.
+    //==============================================================================
+
+    // 1. Mid-render bypass toggle has no step larger than the 10 ms crossfade allows.
+    {
+        auto verifyCrossfadeSmoothness = [](te::Plugin& plugin,
+                                            double sampleRate,
+                                            float freqHz,
+                                            float amplitude) -> bool {
+            constexpr int blockSamples = 512;
+            const te::PluginInitialisationInfo init { te::TimePosition::fromSeconds(0.0), sampleRate, blockSamples };
+            plugin.setEnabled(true);
+            plugin.baseClassInitialise(init);
+
+            std::vector<float> outSamples;
+            std::vector<float> drySamples;
+            outSamples.reserve(blockSamples * 6);
+            drySamples.reserve(blockSamples * 6);
+
+            double phase = 0.0;
+            const double phaseInc = 2.0 * juce::MathConstants<double>::pi * static_cast<double>(freqHz) / sampleRate;
+            const double maxSignalStep = static_cast<double>(amplitude) * phaseInc;
+            int timeSamples = 0;
+
+            auto runBlocks = [&](int numBlocks, bool enabledState) {
+                plugin.setEnabled(enabledState);
+                for (int b = 0; b < numBlocks; ++b) {
+                    juce::AudioBuffer<float> buf(2, blockSamples);
+                    for (int i = 0; i < blockSamples; ++i) {
+                        const float s = amplitude * static_cast<float>(std::sin(phase));
+                        phase += phaseInc;
+                        buf.setSample(0, i, s);
+                        buf.setSample(1, i, s);
+                        drySamples.push_back(s);
+                    }
+                    te::MidiMessageArray midi;
+                    const auto editRange = te::TimeRange(
+                        te::TimePosition::fromSamples(timeSamples, sampleRate),
+                        te::TimePosition::fromSamples(timeSamples + blockSamples, sampleRate));
+                    te::PluginRenderContext rc(&buf, 0, blockSamples, &midi, 0.0, editRange, true, false, false, false);
+                    plugin.applyToBuffer(rc);
+                    for (int i = 0; i < blockSamples; ++i)
+                        outSamples.push_back(buf.getSample(0, i));
+                    timeSamples += blockSamples;
+                }
+            };
+
+            runBlocks(2, true);  // settled active (1024 samples)
+            runBlocks(2, false); // bypass toggle + 21.3 ms fade out
+            runBlocks(2, true);  // re-enable toggle + 21.3 ms fade in
+
+            const int latSamples = std::max(0, juce::roundToInt(plugin.getLatencySeconds() * sampleRate));
+            plugin.baseClassDeinitialise();
+
+            if (! plugin.canProcessBypassedInternally() || outSamples.size() != drySamples.size())
+                return false;
+
+            // Verify there was a clear wet vs dry difference while active, dry parity after bypass fade,
+            // and no click at either toggle boundary (compensated for internal plugin latency).
+            float maxDiffActive = 0.0f;
+            float maxDiffBypassedSettled = 0.0f;
+            float maxBoundaryStep = 0.0f;
+
+            const std::size_t lat = static_cast<std::size_t>(latSamples);
+            for (std::size_t i = std::max<std::size_t>(512, lat + 16); i < 1024; ++i)
+                maxDiffActive = std::max(maxDiffActive, std::abs(outSamples[i] - drySamples[i - lat]));
+
+            for (std::size_t i = std::max<std::size_t>(1600, 1024 + lat + 500); i < 2048; ++i)
+                maxDiffBypassedSettled = std::max(maxDiffBypassedSettled, std::abs(outSamples[i] - drySamples[i - lat]));
+
+            for (const std::size_t boundary : { std::size_t(1024) + lat, std::size_t(2048) + lat }) {
+                for (std::size_t i = boundary - 2; i <= boundary + 8 && i < outSamples.size(); ++i)
+                    maxBoundaryStep = std::max(maxBoundaryStep, std::abs(outSamples[i] - outSamples[i - 1]));
+            }
+
+            // At 48 kHz over 10 ms (480 samples), a linear crossfade changes by at most peak/480 (~0.002)
+            // plus the carrier signal slope; a hard cut would jump by ~maxDiffActive (>0.15).
+            const float stepCeiling = static_cast<float>(maxSignalStep * 2.0 + 0.08);
+            return maxDiffActive > 0.12f
+                   && maxDiffBypassedSettled < 1.0e-5f
+                   && maxBoundaryStep < stepCeiling;
+        };
+
+        bool crossfadeOk = true;
+
+        // Latency-bearing: StudioDrive (+12 dB output, max drive -> strongly different wet/dry)
+        if (auto p = edit->getPluginCache().createNewPlugin(StudioDrivePlugin::xmlTypeName, {})) {
+            if (auto* drive = dynamic_cast<StudioDrivePlugin*>(p.get())) {
+                setParameter(*drive, "drive", 100.0f);
+                setParameter(*drive, "outputDb", 12.0f);
+                setParameter(*drive, "mix", 100.0f);
+                crossfadeOk &= verifyCrossfadeSmoothness(*drive, kSampleRate, 200.0f, 0.5f);
+            } else {
+                crossfadeOk = false;
+            }
+        }
+
+        // Latency-bearing: MasterLimiter (-14 dB ceiling -> strongly compresses 0.85 amplitude)
+        if (auto p = edit->getPluginCache().createNewPlugin(MasterLimiterPlugin::xmlTypeName, {})) {
+            if (auto* lim = dynamic_cast<MasterLimiterPlugin*>(p.get())) {
+                MasterLimiterPlugin::Params params;
+                params.ceilingDb = -14.0f;
+                params.lookaheadMs = 5.0f;
+                params.releaseMs = 80.0f;
+                lim->setParams(params);
+                crossfadeOk &= verifyCrossfadeSmoothness(*lim, kSampleRate, 200.0f, 0.85f);
+            } else {
+                crossfadeOk = false;
+            }
+        }
+
+        // Zero-latency: StudioFilter (LP 150 Hz strongly attenuates 3000 Hz sine)
+        if (auto p = edit->getPluginCache().createNewPlugin(StudioFilterPlugin::xmlTypeName, {})) {
+            if (auto* flt = dynamic_cast<StudioFilterPlugin*>(p.get())) {
+                setParameter(*flt, "mode", 0.0f);
+                setParameter(*flt, "cutoffHz", 150.0f);
+                setParameter(*flt, "mix", 100.0f);
+                crossfadeOk &= verifyCrossfadeSmoothness(*flt, kSampleRate, 3000.0f, 0.5f);
+            } else {
+                crossfadeOk = false;
+            }
+        }
+
+        // Zero-latency: ChannelEq (-24 dB high shelf at 400 Hz attenuates 3000 Hz)
+        if (auto p = edit->getPluginCache().createNewPlugin(ChannelEqPlugin::xmlTypeName, {})) {
+            if (auto* eq = dynamic_cast<ChannelEqPlugin*>(p.get())) {
+                ChannelEqPlugin::Band b = eq->getBand(0);
+                b.enabled = true;
+                b.type = ChannelEqPlugin::LowCut;
+                b.freqHz = 8000.0f;
+                eq->setBand(0, b);
+                crossfadeOk &= verifyCrossfadeSmoothness(*eq, kSampleRate, 150.0f, 0.5f);
+            } else {
+                crossfadeOk = false;
+            }
+        }
+
+        // Zero-latency: ChannelDynamics (comp -30 dB, 20:1, makeup -6 dB -> big attenuation)
+        if (auto p = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {})) {
+            if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(p.get())) {
+                ChannelDynamicsPlugin::Params dp;
+                dp.compEnabled = true;
+                dp.thresholdDb = -36.0f;
+                dp.ratio = 20.0f;
+                dp.attackMs = 0.5f;
+                dp.releaseMs = 200.0f;
+                dp.makeupDb = -6.0f;
+                dyn->setParams(dp);
+                crossfadeOk &= verifyCrossfadeSmoothness(*dyn, kSampleRate, 200.0f, 0.5f);
+            } else {
+                crossfadeOk = false;
+            }
+        }
+
+        check("Step1.3 bypass toggle mid-render has smooth 10ms crossfade with no click", crossfadeOk);
+    }
+
+    // 2 & 3. Constant latency across normal bypass; Low Latency Mode reports AND renders lower latency.
+    {
+        AudioSession llmSession(false);
+        llmSession.getEngine().getPluginManager().createBuiltInType<ImpulseSourceTestPlugin>();
+        llmSession.getEngine().getPluginManager().createBuiltInType<FixedDelayLatencyPlugin>();
+        te::test_utilities::EnginePlayer player(
+            llmSession.getEngine(),
+            { .sampleRate = kSampleRate, .blockSize = kBlockSize, .inputChannels = 1,
+              .outputChannels = 2, .inputNames = {}, .outputNames = {} });
+
+        auto renderFirstPeakSample = [](AudioSession& sess,
+                                        te::test_utilities::EnginePlayer& enginePlayer,
+                                        int totalSamples) -> int {
+            auto* ctx = sess.getEdit().getTransport().getCurrentPlaybackContext();
+            if (ctx == nullptr)
+                return -1;
+            sess.getEdit().getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+            sess.getEdit().getTransport().play(false);
+            const auto out = enginePlayer.process(totalSamples);
+            sess.getEdit().getTransport().stop(false, false);
+
+            int peakSample = -1;
+            float best = 0.1f;
+            for (int i = 0; i < out.getNumSamples(); ++i) {
+                const float v = std::abs(out.getSample(0, i));
+                if (v > best) {
+                    best = v;
+                    peakSample = i;
+                }
+            }
+            return peakSample;
+        };
+
+        auto& llmEdit = llmSession.getEdit();
+        auto& llmPc = llmSession.getProjectController();
+        auto& llmHost = llmSession.getPluginHostManager();
+
+        auto* track = llmPc.addAudioTrack("Latency Probe");
+        if (track != nullptr)
+            llmHost.insertBuiltInOnTrack(*track, ImpulseSourceTestPlugin::xmlTypeName);
+        auto delayPtr = track != nullptr
+                            ? llmHost.insertBuiltInOnTrack(*track, FixedDelayLatencyPlugin::xmlTypeName)
+                            : te::Plugin::Ptr {};
+
+        llmEdit.getTransport().ensureContextAllocated();
+        auto* ctxActive = llmEdit.getTransport().getCurrentPlaybackContext();
+        const int reportedActive = ctxActive != nullptr ? ctxActive->getLatencySamples() : -1;
+        const int peakActive = renderFirstPeakSample(llmSession, player, 4096);
+
+        // Normal bypass (LLM off): reported and rendered latency must stay constant!
+        if (delayPtr != nullptr)
+            delayPtr->setEnabled(false);
+        llmEdit.getTransport().ensureContextAllocated(true);
+        auto* ctxNormalBypass = llmEdit.getTransport().getCurrentPlaybackContext();
+        const int reportedNormalBypass = ctxNormalBypass != nullptr ? ctxNormalBypass->getLatencySamples() : -1;
+        const int peakNormalBypass = renderFirstPeakSample(llmSession, player, 4096);
+
+        const bool normalBypassConstant = reportedActive >= 960
+                                          && reportedNormalBypass == reportedActive
+                                          && peakActive == 1060
+                                          && peakNormalBypass == peakActive;
+        check("Step1.3 latency stays constant across a normal bypass"
+                  + juce::String(" (repActive=") + juce::String(reportedActive)
+                  + " repByp=" + juce::String(reportedNormalBypass)
+                  + " peakActive=" + juce::String(peakActive)
+                  + " peakByp=" + juce::String(peakNormalBypass) + ")",
+              normalBypassConstant);
+
+        // Re-enable, then toggle Low Latency Mode ON: plugin is bypassed AND removed from graph,
+        // dropping both reported and rendered latency!
+        if (delayPtr != nullptr)
+            delayPtr->setEnabled(true);
+        llmHost.setLowLatencyMode(llmEdit, true, 0.005);
+        auto* ctxLlmOn = llmEdit.getTransport().getCurrentPlaybackContext();
+        const int reportedLlmOn = ctxLlmOn != nullptr ? ctxLlmOn->getLatencySamples() : -1;
+        const int peakLlmOn = renderFirstPeakSample(llmSession, player, 4096);
+
+        llmHost.setLowLatencyMode(llmEdit, false);
+        auto* ctxLlmRestored = llmEdit.getTransport().getCurrentPlaybackContext();
+        const int reportedLlmRestored = ctxLlmRestored != nullptr ? ctxLlmRestored->getLatencySamples() : -1;
+
+        const bool llmDropOk = reportedActive >= 960
+                               && reportedLlmOn == 0
+                               && peakLlmOn == 100
+                               && (peakActive - peakLlmOn) >= 900
+                               && reportedLlmRestored == reportedActive;
+        check("Step1.3 Low Latency Mode reports and renders the lower latency"
+                  + juce::String(" (repLlm=") + juce::String(reportedLlmOn)
+                  + " peakLlm=" + juce::String(peakLlmOn)
+                  + " repRestored=" + juce::String(reportedLlmRestored) + ")",
+              llmDropOk);
+    }
+
+    // 4. Safety limiter is explicitly exempt from Low Latency Mode at 44.1 kHz (5.011 ms rounding > 5 ms).
+    {
+        AudioSession rate441Session(false);
+        auto& ed = rate441Session.getEdit();
+        auto& pc = rate441Session.getProjectController();
+        auto& host = rate441Session.getPluginHostManager();
+
+        auto limPtr = ed.getPluginCache().createNewPlugin(MasterLimiterPlugin::xmlTypeName, {});
+        if (limPtr != nullptr) {
+            ed.getMasterPluginList().insertPlugin(limPtr, 0, nullptr);
+            PluginHostManager::tagSafetyLimiter(*limPtr);
+        }
+
+        auto* audioTrack = pc.addAudioTrack("LLM 44.1k Track");
+        auto drivePtr = audioTrack != nullptr
+                            ? host.insertBuiltInOnTrack(*audioTrack, StudioDrivePlugin::xmlTypeName)
+                            : te::Plugin::Ptr {};
+
+        te::test_utilities::EnginePlayer player441(
+            rate441Session.getEngine(),
+            { .sampleRate = 44100.0, .blockSize = 512, .inputChannels = 1,
+              .outputChannels = 2, .inputNames = {}, .outputNames = {} });
+        ed.getTransport().ensureContextAllocated();
+
+        const double limLatency441 = limPtr != nullptr ? limPtr->getLatencySeconds() : 0.0;
+        host.setLowLatencyMode(ed, true, 0.005);
+
+        const bool limiterKept = limPtr != nullptr && limPtr->isEnabled()
+                                 && PluginHostManager::isSafetyLimiter(*limPtr)
+                                 && limLatency441 > 0.005;
+        const bool trackPluginBypassed = drivePtr == nullptr || drivePtr->getLatencySeconds() <= 0.005
+                                         || ! drivePtr->isEnabled();
+
+        host.setLowLatencyMode(ed, false);
+        check("Step1.3 safety limiter stays enabled under Low Latency Mode at 44.1 kHz",
+              limiterKept && trackPluginBypassed);
     }
 }
 

@@ -228,7 +228,9 @@ void StudioReverbPlugin::initialise(const te::PluginInitialisationInfo& info)
     irFileAvailable = irFile.existsAsFile();
 
     prepareBuffers();
+    bypassCrossfade.prepare(audioSampleRate, preparedBlockSize);
     resetState();
+    bypassCrossfade.reset(isEnabled());
 
     if (getCurrentMode() == kIrStudioMode) {
         loadBundledImpulseResponse();
@@ -245,6 +247,7 @@ void StudioReverbPlugin::initialise(const te::PluginInitialisationInfo& info)
 void StudioReverbPlugin::deinitialise()
 {
     resetState();
+    bypassCrossfade.reset(isEnabled());
 }
 
 void StudioReverbPlugin::prepareBuffers()
@@ -405,6 +408,8 @@ void StudioReverbPlugin::reset()
 
     if (! tanks[0].lines[0].buffer.empty())
         resetState();
+
+    bypassCrossfade.reset(isEnabled());
 }
 
 //==============================================================================
@@ -1132,7 +1137,8 @@ void StudioReverbPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (! isEnabled())
+    const bool enabled = isEnabled();
+    if (bypassCrossfade.shouldSkip(enabled))
         return;
 
     juce::ScopedNoDenormals noDenormals;
@@ -1144,6 +1150,9 @@ void StudioReverbPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numChannels = juce::jmin(2, buffer.getNumChannels());
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
+
+    if (! bypassCrossfade.isSettledEnabled(enabled))
+        bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
 
     RuntimeParams params;
     fillRuntimeParams(params);
@@ -1170,6 +1179,7 @@ void StudioReverbPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
     renderBlock(left, right, numSamples, params);
+    bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
 }
 
 } // namespace kantus

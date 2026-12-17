@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/BypassCrossfade.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -46,6 +48,7 @@ public:
     ~StudioReverbPlugin() override;
 
     bool shouldSanitiseOutput() const noexcept override { return false; }
+    bool canProcessBypassedInternally() const noexcept override { return true; }
 
     //==============================================================================
     // te::Plugin overrides
@@ -328,6 +331,7 @@ private:
     std::atomic<int> convolutionLatencySamples { 0 };
     bool irFileAvailable = false;
     juce::File irFile;
+    BypassCrossfade bypassCrossfade;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioReverbPlugin)
 };

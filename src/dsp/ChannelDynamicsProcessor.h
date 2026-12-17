@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/BypassCrossfade.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <atomic>
@@ -95,6 +97,7 @@ public:
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool shouldSanitiseOutput() const noexcept override { return false; }
+    bool canProcessBypassedInternally() const noexcept override { return true; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;
@@ -207,6 +210,7 @@ private:
     std::atomic<bool> legacyMeteringPathForTest { false };
 
     bool updatingValueTree = false;
+    BypassCrossfade bypassCrossfade;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChannelDynamicsPlugin)
 };

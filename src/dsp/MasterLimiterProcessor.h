@@ -40,6 +40,7 @@ public:
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool shouldSanitiseOutput() const noexcept override { return false; }
+    bool canProcessBypassedInternally() const noexcept override { return true; }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;

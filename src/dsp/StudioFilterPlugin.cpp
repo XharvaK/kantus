@@ -132,6 +132,7 @@ void StudioFilterPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
     driveGateStep = 1.0 / (0.010 * audioSampleRate);
+    bypassCrossfade.prepare(audioSampleRate, info.blockSizeSamples);
     reset();
 }
 
@@ -157,6 +158,7 @@ void StudioFilterPlugin::reset()
     adaaValid = { false, false };
     adaaPrevU.fill(0.0);
     adaaPrevF.fill(0.0);
+    bypassCrossfade.reset(isEnabled());
 }
 
 float StudioFilterPlugin::driveSample(int channel, float input, double driveGain) noexcept
@@ -228,7 +230,8 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (! isEnabled())
+    const bool enabled = isEnabled();
+    if (bypassCrossfade.shouldSkip(enabled))
         return;
 
     juce::ScopedNoDenormals noDenormals;
@@ -237,6 +240,9 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numChannels = std::min(buffer.getNumChannels(), 2);
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
+
+    if (! bypassCrossfade.isSettledEnabled(enabled))
+        bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
 
     const int mode = getCurrentMode();
     const bool is24Db = getCurrentSlope() == 1;
@@ -291,6 +297,8 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             ch1[i] = (std::isfinite(out1) && out1 != 0.0f) ? out1 : 0.0f;
         }
     }
+
+    bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
 }
 
 void StudioFilterPlugin::flushPluginStateToValueTree()

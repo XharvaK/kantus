@@ -168,6 +168,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-record-rt-safety.patch"
         Why = "skip Tracktion retrospective capture when disabled and avoid audio-thread recording buffer reallocations"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-internal-bypass.patch"
+        Why = "let self-crossfading built-in plugins process bypassed without a duplicate LatencyProcessor"
     }
 )
 

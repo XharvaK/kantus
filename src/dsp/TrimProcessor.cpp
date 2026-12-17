@@ -57,6 +57,7 @@ void TrimPlugin::initialise(const te::PluginInitialisationInfo& info)
                           ? info.sampleRate
                           : 48000.0;
     smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.010 * audioSampleRate)));
+    bypassCrossfade.prepare(audioSampleRate, info.blockSizeSamples);
     reset();
 }
 
@@ -68,6 +69,7 @@ void TrimPlugin::deinitialise()
 void TrimPlugin::reset()
 {
     smoothedGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
+    bypassCrossfade.reset(isEnabled());
 }
 
 void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
@@ -75,7 +77,8 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 
-    if (! isEnabled())
+    const bool enabled = isEnabled();
+    if (bypassCrossfade.shouldSkip(enabled))
         return;
 
     juce::ScopedNoDenormals noDenormals;
@@ -85,6 +88,9 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
 
+    if (! bypassCrossfade.isSettledEnabled(enabled))
+        bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
+
     const float targetGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
     float* chPtrs[2] {
         buffer.getWritePointer(0, startSample),
@@ -93,14 +99,14 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     // Fast path when settled: unity is an exact no-op; constant gain scales per channel (P1 D-18).
     if (smoothedGain == targetGain) {
-        if (targetGain == 1.0f)
-            return;
-
-        for (int channel = 0; channel < numChannels; ++channel) {
-            float* data = chPtrs[channel];
-            for (int sample = 0; sample < numSamples; ++sample)
-                data[sample] *= targetGain;
+        if (targetGain != 1.0f) {
+            for (int channel = 0; channel < numChannels; ++channel) {
+                float* data = chPtrs[channel];
+                for (int sample = 0; sample < numSamples; ++sample)
+                    data[sample] *= targetGain;
+            }
         }
+        bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
         return;
     }
 
@@ -120,6 +126,7 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         gain = targetGain;
 
     smoothedGain = gain;
+    bypassCrossfade.apply(buffer, startSample, numSamples, numChannels, enabled);
 }
 
 void TrimPlugin::setTrimDb(float db, juce::UndoManager* um)

@@ -1,0 +1,31 @@
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
+index a9153ba..1111111 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
+@@ -139,6 +139,9 @@ void PluginNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationIn
+             latencyProcessor->setLatencyNumSamples (latencyNumSamples);
+             latencyProcessor->prepareToPlay (info.sampleRate, info.blockSize, props.numberOfChannels);
+         }
+     }
++
++    if (plugin->canProcessBypassedInternally())
++        canProcessBypassed = true;
+ 
+     isPrepared = true;
+diff --git a/modules/tracktion_engine/plugins/tracktion_Plugin.h b/modules/tracktion_engine/plugins/tracktion_Plugin.h
+index 14cce5b..2222222 100644
+--- a/modules/tracktion_engine/plugins/tracktion_Plugin.h
++++ b/modules/tracktion_engine/plugins/tracktion_Plugin.h
+@@ -261,6 +261,12 @@ public:
+         from getChannelNames() - never more than this).
+     */
+     virtual void applyToBuffer (const PluginRenderContext&) = 0;
++
++    /** Plugins that implement their own sample-accurate bypass crossfade (and preserve their
++        own internal delay line) can return true so PluginNode still invokes applyToBuffer when
++        bypassed without wrapping them in a duplicate LatencyProcessor.
++    */
++    virtual bool canProcessBypassedInternally() const noexcept { return false; }
+ 
+     /** Called between successive rendering blocks. */
+     virtual void prepareForNextBlock (TimePosition /*editTime*/) {}

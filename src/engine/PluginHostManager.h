@@ -247,6 +247,7 @@ public:
         project is never marked dirty by the mode. Writes, renders, exports and freezes must call
         suspendLowLatencyBypass first and resumeLowLatencyBypass afterwards, on the message thread. */
     void setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds = 0.005);
+    void setLowLatencyGraphListener(std::function<void(bool)> listener);
 
     /** Temporarily re-enables every plugin bypassed by Low Latency Mode before a save or render.
         Calls nest: the outermost suspend writes the plugin state and only the matching outer
@@ -365,6 +366,7 @@ private:
     int resolveInsertIndex(te::AudioTrack& track, int requestedIndex, bool isInstrument) const;
     int resolveMasterInsertIndex(const te::Edit& edit, int requestedIndex) const;
     void restoreLowLatencyBypassedPlugins(te::Edit& edit);
+    void notifyLowLatencyGraphState();
     static void setPluginEnabledWithoutUndo(te::Plugin& plugin, bool enabled);
 
     te::Engine& engine;
@@ -392,6 +394,7 @@ private:
     std::atomic<int> bypassSuspendDepth { 0 };
     std::atomic<int> bypassStateWriteCount { 0 };
     std::atomic<bool> lastBypassStateWriteOnMessageThread { true };
+    std::function<void(bool)> lowLatencyGraphListener;
     std::vector<BypassedPluginEntry> llmBypassedPlugins;
 
     std::atomic<bool> asyncRescanRunning { false };
