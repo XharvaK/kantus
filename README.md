@@ -87,4 +87,4 @@ After building, run hardware, UI, and self-test checks from the repository root:
 - **Tracktion Engine** (`Tracktion/tracktion_engine`): GPLv3+
 - **JUCE 9** (Direct2D UI & host framework): AGPLv3
 - **Steinberg ASIO SDK** (`audiosdk/asio`): GPLv3
-- **Locally fetched SFZ/SF2 packs and VST3 essentials:** Subject to each upstream library or vendor license as documented in `scripts/fetch-content.ps1`, `scripts/install-essentials.ps1`, and `resources/exempla/_datasets/`.
+- **Locally fetched SFZ/SF2 packs and VST3 essentials:** Subject to each upstream library or vendor license as documented in `scripts/fetch-content.ps1` and `scripts/install-essentials.ps1`.
