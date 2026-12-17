@@ -70,6 +70,13 @@ const juce::Identifier ProjectController::kOverlapMidiProp { "overlapMidi" };
 namespace {
 
 const juce::Identifier kLegacyRecordSettingsNode { "KANTUS_RECORD_SETTINGS" };
+constexpr const char* kMusicalTypingDeviceName = "Musical Typing";
+
+bool isMusicalTypingDevice(const te::InputDevice& device)
+{
+    return device.getDeviceType() == te::InputDevice::virtualMidiDevice
+           && device.getName() == kMusicalTypingDeviceName;
+}
 constexpr double kBeatEpsilon = 1.0e-4;
 constexpr double kSplitEdgeMarginSec = 1.0e-3;
 constexpr double kDefaultFallbackSampleRate = 48000.0;
@@ -1086,7 +1093,8 @@ te::InputDeviceInstance* ProjectController::ensureInputDeviceAssigned(te::AudioT
         return nullptr;
 
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
+        if (instance != nullptr && ! isMusicalTypingDevice(instance->getInputDevice())
+            && te::isOnTargetTrack(*instance, track, 0))
             return instance;
     }
 
@@ -1135,7 +1143,8 @@ bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
     const bool resolvesToConductor = &target != &track;
 
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0))
+        if (instance != nullptr && ! isMusicalTypingDevice(instance->getInputDevice())
+            && te::isOnTargetTrack(*instance, target, 0))
             return instance->isRecordingEnabled(target.itemID);
     }
 
@@ -1203,7 +1212,8 @@ void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
 
     te::InputDeviceInstance* assigned = nullptr;
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0)) {
+        if (instance != nullptr && ! isMusicalTypingDevice(instance->getInputDevice())
+            && te::isOnTargetTrack(*instance, target, 0)) {
             assigned = instance;
             break;
         }
@@ -1516,7 +1526,8 @@ bool ProjectController::isTrackMonitoring(const te::AudioTrack& track) const
         return static_cast<bool>(target.state.getProperty(kTrackMonitoringProp, false));
 
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0))
+        if (instance != nullptr && ! isMusicalTypingDevice(instance->getInputDevice())
+            && te::isOnTargetTrack(*instance, target, 0))
             return instance->isLivePlayEnabled(target);
     }
 
@@ -1537,7 +1548,8 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
 
     te::InputDeviceInstance* targetInstance = nullptr;
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0)) {
+        if (instance != nullptr && ! isMusicalTypingDevice(instance->getInputDevice())
+            && te::isOnTargetTrack(*instance, target, 0)) {
             targetInstance = instance;
             break;
         }
@@ -2074,7 +2086,7 @@ void ProjectController::recalculatePlayInStopEnabled()
         if (track == nullptr)
             continue;
         for (auto* instance : edit->getAllInputDevices()) {
-            if (instance != nullptr
+            if (instance != nullptr && ! isMusicalTypingDevice(instance->getInputDevice())
                 && te::isOnTargetTrack(*instance, *track, 0)
                 && instance->isLivePlayEnabled(*track)) {
                 anyMonitoring = true;

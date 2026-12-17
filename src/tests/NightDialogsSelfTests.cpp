@@ -14,6 +14,8 @@
 #include "ui/NormaLookAndFeel.h"
 #include "ui/TextFit.h"
 
+#include <tracktion_engine/testing/tracktion_EnginePlayer.h>
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -55,11 +57,28 @@ struct ScopedTempDir {
     juce::File dir;
 };
 
-struct MidiCaptureConsumer final : public te::InputDeviceInstance::Consumer {
-    void handleIncomingMidiMessage(const juce::MidiMessage& message, te::MPESourceID) override
+struct ScopedTempPropertyStorage final : public te::PropertyStorage {
+    ScopedTempPropertyStorage(const juce::String& appName, juce::File rootFolder)
+        : te::PropertyStorage(appName), root(std::move(rootFolder))
+    {
+    }
+
+    juce::File getAppPrefsFolder() override { return root.getChildFile("prefs"); }
+    juce::File getAppCacheFolder() override { return root.getChildFile("cache"); }
+
+    juce::File root;
+};
+
+struct LiveMidiInjectCapture final : public te::AudioTrack::Listener {
+    void injectLiveMidiMessage(te::AudioTrack&,
+                               const te::MidiMessageWithSource& message,
+                               bool& wasUsed) override
     {
         messages.push_back(message);
+        wasUsed = true;
     }
+
+    void recordedMidiMessageSentToPlugins(te::AudioTrack&, const juce::MidiMessage&) override {}
 
     std::vector<juce::MidiMessage> messages;
 };
@@ -83,98 +102,254 @@ void runNightDialogsSelfTests(AudioSession& session,
 {
     NormaLookAndFeel laf;
 
-    // U4-01: Musical Typing plays through a real Tracktion virtual MIDI input aimed at the
-    // selected MIDI track, and its messages reach that track's live input.
+    // U4-01: Musical Typing skips headless virtual devices, plays live via AudioTrack::injectLiveMidiMessage,
+    // binds nothing while closed, detaches on close, and never shadows physical MIDI inputs.
     {
-        // The device manager applies its MIDI device rescan on a short timer.
-        pumpMessages(80);
+        pumpMessages(30);
 
-        bool listed = false;
-
+        bool hasVirtualDeviceHeadless = false;
         for (const auto& device : session.getEngine().getDeviceManager().getMidiInDevices())
-            if (device != nullptr && device->getName() == "Musical Typing"
-                && dynamic_cast<te::VirtualMidiInputDevice*>(device.get()) != nullptr)
-                listed = true;
+            if (device != nullptr && device->getName() == "Musical Typing")
+                hasVirtualDeviceHeadless = true;
 
-        auto* device = session.getMusicalTypingMidiDevice();
-        check("U4-01 the Musical Typing virtual MIDI device exists after setup",
-              listed && device != nullptr);
+        check("U4-01 headless session creates no Musical Typing virtual MIDI device",
+              ! hasVirtualDeviceHeadless && session.getMusicalTypingMidiDevice() == nullptr);
 
         auto& edit = session.getEdit();
         auto& controller = session.getProjectController();
-        auto* track = controller.addMidiTrack("U4-01 Musical Typing Track");
+        auto* midiTrack = controller.addMidiTrack("U4-01 Musical Typing Track");
 
-        bool targetOk = false;
-        bool noteOk = false;
+        bool closedBindsNothing = false;
+        bool liveInjectOk = false;
+        bool detachOk = false;
 
-        if (track != nullptr) {
-            const bool previousPlayInStop = edit.playInStopEnabled;
-            edit.playInStopEnabled = true;
-            edit.getTransport().ensureContextAllocated();
+        if (midiTrack != nullptr) {
+            const int midiTrackIndex = te::getAudioTracks(edit).indexOf(midiTrack);
 
-            session.setMusicalTypingTargetTrack(track);
+            MainComponent view(session);
+            view.setHeadlessDialogMode(true);
+            view.setSize(1280, 720);
+            view.selectTrackForTest(0);
+            view.selectTrackForTest(midiTrackIndex);
 
-            device = session.getMusicalTypingMidiDevice();
-            te::InputDeviceInstance* instance = nullptr;
-
-            if (device != nullptr)
-                for (auto* candidate : edit.getAllInputDevices())
-                    if (candidate != nullptr && &candidate->getInputDevice() == device) {
-                        instance = candidate;
-                        break;
-                    }
-
-            targetOk = instance != nullptr && te::isOnTargetTrack(*instance, *track, 0)
-                       && device != nullptr
-                       && device->getMonitorMode() == te::InputDevice::MonitorMode::on;
-
-            check("U4-01 selecting a MIDI track makes it the Musical Typing device's target",
-                  targetOk);
-
-            if (instance != nullptr) {
-                session.clearRetrospectiveCapture();
-                MidiCaptureConsumer capture;
-                instance->addConsumer(&capture);
-
-                MusicalTypingWindow typing(session, laf);
-                typing.clearSentMessagesForTest();
-
-                const bool pressed = typing.handleKeyPressForTest(juce::KeyPress('A'));
-                const bool gotNoteOn = std::any_of(capture.messages.begin(), capture.messages.end(),
-                                                   [](const juce::MidiMessage& message) {
-                                                       return message.isNoteOn()
-                                                              && message.getNoteNumber() == 60;
-                                                   });
-
-                typing.handleKeyReleaseForTest(juce::KeyPress('A'));
-                const bool gotNoteOff = std::any_of(capture.messages.begin(), capture.messages.end(),
-                                                    [](const juce::MidiMessage& message) {
-                                                        return message.isNoteOff()
-                                                               && message.getNoteNumber() == 60;
-                                                    });
-
-                instance->removeConsumer(&capture);
-
-                const auto activity = session.getLastMidiActivity();
-                const auto retrospective = session.captureRetrospectiveMidi(60.0);
-                const bool retroHasNote = std::any_of(retrospective.begin(), retrospective.end(),
-                                                      [](const AudioSession::RetrospectiveMidiEvent& event) {
-                                                          return event.pitch == 60 && event.noteOn
-                                                                 && event.velocity == 98;
-                                                      });
-
-                noteOk = pressed && gotNoteOn && gotNoteOff && activity.contains("98")
-                         && retroHasNote;
+            bool anyBoundWhileClosed = false;
+            for (auto* instance : edit.getAllInputDevices()) {
+                if (instance != nullptr && te::isOnTargetTrack(*instance, *midiTrack, 0))
+                    anyBoundWhileClosed = true;
+            }
+            const auto inputDevicesTree = edit.state.getChildWithName(te::IDs::INPUTDEVICES);
+            bool anyMusicalTypingInEdit = false;
+            for (int i = 0; i < inputDevicesTree.getNumChildren(); ++i) {
+                if (inputDevicesTree.getChild(i)[te::IDs::name].toString() == "Musical Typing")
+                    anyMusicalTypingInEdit = true;
             }
 
-            session.setMusicalTypingTargetTrack(nullptr);
-            edit.getTransport().stop(false, false);
-            edit.playInStopEnabled = previousPlayInStop;
-            [[maybe_unused]] const bool deleted = controller.deleteTrack(*track);
+            closedBindsNothing = ! session.isMusicalTypingActive()
+                                 && ! session.getMusicalTypingTargetTrackId().isValid()
+                                 && ! anyBoundWhileClosed
+                                 && ! anyMusicalTypingInEdit;
+
+            LiveMidiInjectCapture capture;
+            midiTrack->addListener(&capture);
+            session.clearRetrospectiveCapture();
+            session.setMusicalTypingActive(true, midiTrack);
+
+            MusicalTypingWindow typing(session, laf);
+            typing.onClosed = [&session] { session.setMusicalTypingActive(false, nullptr); };
+            typing.clearSentMessagesForTest();
+
+            const bool pressed = typing.handleKeyPressForTest(juce::KeyPress('A'));
+            const bool gotNoteOn = std::any_of(capture.messages.begin(), capture.messages.end(),
+                                               [](const juce::MidiMessage& message) {
+                                                   return message.isNoteOn()
+                                                          && message.getNoteNumber() == 60
+                                                          && message.getVelocity() == 98;
+                                               });
+
+            typing.handleKeyReleaseForTest(juce::KeyPress('A'));
+            const bool gotNoteOff = std::any_of(capture.messages.begin(), capture.messages.end(),
+                                                [](const juce::MidiMessage& message) {
+                                                    return message.isNoteOff()
+                                                           && message.getNoteNumber() == 60;
+                                                });
+
+            midiTrack->removeListener(&capture);
+
+            const auto activity = session.getLastMidiActivity();
+            const auto retrospective = session.captureRetrospectiveMidi(60.0);
+            const bool retroHasNote = std::any_of(retrospective.begin(), retrospective.end(),
+                                                  [](const AudioSession::RetrospectiveMidiEvent& event) {
+                                                      return event.pitch == 60 && event.noteOn
+                                                             && event.velocity == 98;
+                                                  });
+
+            liveInjectOk = pressed && gotNoteOn && gotNoteOff
+                           && activity.contains("98") && retroHasNote;
+
+            // Opening and closing via the command toggles active state and detaches target.
+            view.getCommandRegistry().invoke("kantus.view.musicalTyping");
+            const bool openedTarget = session.isMusicalTypingActive()
+                                      && session.getMusicalTypingTargetTrackId() == midiTrack->itemID;
+            view.getCommandRegistry().invoke("kantus.view.musicalTyping");
+            const bool detachedOnClose = ! session.isMusicalTypingActive()
+                                         && ! session.getMusicalTypingTargetTrackId().isValid();
+
+            // Direct MusicalTypingWindow close path also detaches.
+            session.setMusicalTypingActive(true, midiTrack);
+            typing.showOver(&view);
+            typing.close();
+            pumpMessages(20);
+            const bool detachedOnWindowClose = ! session.isMusicalTypingActive()
+                                               && ! session.getMusicalTypingTargetTrackId().isValid();
+
+            detachOk = openedTarget && detachedOnClose && detachedOnWindowClose;
+            [[maybe_unused]] const bool deleted = controller.deleteTrack(*midiTrack);
         }
 
-        check("U4-01 a Musical Typing note reaches the selected track's live input and history",
-              noteOk);
+        check("U4-01 selecting tracks with Musical Typing closed binds nothing", closedBindsNothing);
+        check("U4-01 Musical Typing notes play via injectLiveMidiMessage and feed history", liveInjectOk);
+        check("U4-01 closing Musical Typing detaches its target on every close path", detachOk);
+
+        // Even when the virtual Musical Typing device is open and bound at slot 0, arming or checking
+        // monitoring on a MIDI track must never let Musical Typing shadow hardware or other MIDI inputs.
+        {
+            ScopedTempDir temp("U4-01-launchkey");
+            te::Engine liveEngine(
+                std::make_unique<ScopedTempPropertyStorage>("KantusU401Launchkey", temp.dir),
+                std::make_unique<te::UIBehaviour>(),
+                nullptr);
+            PluginHostManager::registerBuiltInPluginTypes(liveEngine);
+
+            te::test_utilities::EnginePlayer player(
+                liveEngine,
+                { .sampleRate = 48000.0, .blockSize = 512, .inputChannels = 1,
+                  .outputChannels = 2, .inputNames = {}, .outputNames = {} });
+
+            [[maybe_unused]] auto vres = liveEngine.getDeviceManager().createVirtualMidiDevice("Musical Typing");
+            liveEngine.getDeviceManager().rescanMidiDeviceList();
+            pumpMessages(60);
+            for (const auto& midiDev : liveEngine.getDeviceManager().getMidiInDevices())
+                if (midiDev != nullptr && ! midiDev->isEnabled())
+                    midiDev->setEnabled(true);
+            pumpMessages(30);
+
+            auto liveEdit = te::Edit::createSingleTrackEdit(liveEngine);
+            ProjectController livePc(liveEngine, *liveEdit);
+            livePc.setLiveHardwareOpen(true);
+            liveEdit->getTransport().ensureContextAllocated();
+
+            auto* track = livePc.addMidiTrack("U4-01 Hardware Priority");
+            te::InputDeviceInstance* mtInstance = nullptr;
+            te::InputDeviceInstance* hostedInstance = nullptr;
+
+            for (auto* instance : liveEdit->getAllInputDevices()) {
+                if (instance == nullptr)
+                    continue;
+                if (instance->getInputDevice().getName() == "Musical Typing")
+                    mtInstance = instance;
+                else if (auto* midi = dynamic_cast<te::MidiInputDevice*>(&instance->getInputDevice())) {
+                    if (te::HostedAudioDeviceInterface::isHostedMidiInputDevice(*midi)
+                        || midi->getName() == "MIDI Input")
+                        hostedInstance = instance;
+                }
+            }
+
+            bool noShadowOnAssign = false;
+            bool noShadowOnArmOrMonitor = false;
+
+            if (track != nullptr && mtInstance != nullptr && hostedInstance != nullptr) {
+                [[maybe_unused]] auto mtRouted = mtInstance->setTarget(track->itemID, true, nullptr, 0);
+                mtInstance->setRecordingEnabled(track->itemID, true);
+                mtInstance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::on);
+
+                // Even with Musical Typing routed at slot 0, ensureInputDeviceAssigned skips it.
+                auto* assignedBeforeHardware = livePc.ensureInputDeviceAssignedForTest(*track);
+                noShadowOnAssign = (assignedBeforeHardware != mtInstance);
+
+                // With a non-Musical-Typing MIDI input bound on the same track (disarmed, monitor off),
+                // isTrackArmed and isTrackMonitoring read the real input, not Musical Typing, and arming
+                // arms the non-Musical-Typing input.
+                [[maybe_unused]] auto hwRouted = hostedInstance->setTarget(track->itemID, false, nullptr, 0);
+                hostedInstance->setRecordingEnabled(track->itemID, false);
+                hostedInstance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
+
+                const bool armNotShadowed = ! livePc.isTrackArmed(*track);
+                const bool monNotShadowed = ! livePc.isTrackMonitoring(*track);
+                livePc.setTrackArmed(*track, true);
+                const bool armedHosted = livePc.isTrackArmed(*track)
+                                         && hostedInstance->isRecordingEnabled(track->itemID);
+
+                noShadowOnArmOrMonitor = armNotShadowed && monNotShadowed && armedHosted;
+            }
+
+            // If physical MIDI hardware (e.g. Launchkey) is connected on the test machine, verify
+            // ensureInputDeviceAssigned also selects it even when Musical Typing is already targeting the track.
+            bool physicalHardwareOk = true;
+            if (noShadowOnAssign && noShadowOnArmOrMonitor) {
+                ScopedTempDir hwTemp("U4-01-physical-midi");
+                te::Engine hwEngine(
+                    std::make_unique<ScopedTempPropertyStorage>("KantusU401PhysicalMidi", hwTemp.dir),
+                    std::make_unique<te::UIBehaviour>(),
+                    nullptr);
+                PluginHostManager::registerBuiltInPluginTypes(hwEngine);
+
+                te::test_utilities::EnginePlayer hwPlayer(
+                    hwEngine,
+                    { .sampleRate = 48000.0, .blockSize = 512, .useMidiDevices = true,
+                      .inputChannels = 1, .outputChannels = 2, .inputNames = {}, .outputNames = {} });
+
+                [[maybe_unused]] auto hwVres = hwEngine.getDeviceManager().createVirtualMidiDevice("Musical Typing");
+                hwEngine.getDeviceManager().rescanMidiDeviceList();
+                pumpMessages(60);
+                for (const auto& midiDev : hwEngine.getDeviceManager().getMidiInDevices())
+                    if (midiDev != nullptr && ! midiDev->isEnabled())
+                        midiDev->setEnabled(true);
+                pumpMessages(30);
+
+                auto hwEdit = te::Edit::createSingleTrackEdit(hwEngine);
+                ProjectController hwPc(hwEngine, *hwEdit);
+                hwPc.setLiveHardwareOpen(true);
+                hwEdit->getTransport().ensureContextAllocated();
+
+                auto* hwTrack = hwPc.addMidiTrack("U4-01 Physical Priority");
+                te::InputDeviceInstance* hwMtInstance = nullptr;
+                te::InputDeviceInstance* hwPhysical = nullptr;
+                for (auto* instance : hwEdit->getAllInputDevices()) {
+                    if (instance == nullptr)
+                        continue;
+                    if (instance->getInputDevice().getName() == "Musical Typing")
+                        hwMtInstance = instance;
+                    else if (instance->getInputDevice().getDeviceType() == te::InputDevice::physicalMidiDevice) {
+                        const auto devName = instance->getInputDevice().getName();
+                        if (hwPhysical == nullptr || devName.containsIgnoreCase("Launchkey")
+                            || devName.containsIgnoreCase("Novation"))
+                            hwPhysical = instance;
+                    }
+                }
+
+                if (hwTrack != nullptr && hwMtInstance != nullptr && hwPhysical != nullptr) {
+                    [[maybe_unused]] auto routed = hwMtInstance->setTarget(hwTrack->itemID, true, nullptr, 0);
+                    auto* picked = hwPc.ensureInputDeviceAssignedForTest(*hwTrack);
+                    hwPc.setTrackArmed(*hwTrack, true);
+                    physicalHardwareOk = (picked != hwMtInstance)
+                                         && (picked != nullptr)
+                                         && (picked->getInputDevice().getDeviceType()
+                                             == te::InputDevice::physicalMidiDevice)
+                                         && hwPc.isTrackArmed(*hwTrack);
+                }
+
+                hwEdit.reset();
+                hwEngine.prepareForShutdown([] {});
+                pumpMessages(20);
+            }
+
+            check("U4-01 Musical Typing never shadows hardware or non-virtual MIDI inputs on arm/monitor",
+                  noShadowOnAssign && noShadowOnArmOrMonitor && physicalHardwareOk);
+
+            liveEdit.reset();
+            liveEngine.prepareForShutdown([] {});
+            pumpMessages(20);
+        }
     }
 
     // U4-02: an audio track created from the sheet with Input 1 and Stereo gets the stereo

@@ -166,6 +166,8 @@ MusicalTypingWindow::~MusicalTypingWindow()
     releaseAllHeldNotes();
     removeKeyListener(this);
 
+    const bool wasOpen = window != nullptr;
+
     if (window != nullptr) {
         auto* palette = window.release();
         palette->clearContentComponent();
@@ -173,6 +175,9 @@ MusicalTypingWindow::~MusicalTypingWindow()
     }
 
     setLookAndFeel(nullptr);
+
+    if (wasOpen && onClosed)
+        onClosed();
 }
 
 //==============================================================================
@@ -198,16 +203,20 @@ void MusicalTypingWindow::close()
     stopTimer();
     removeKeyListener(this);
 
-    if (window == nullptr)
-        return;
+    const bool wasOpen = window != nullptr;
 
-    // The window owns no part of this component, so detach first and free the window once the
-    // message that asked for the close has returned.
-    auto* palette = window.release();
-    palette->clearContentComponent();
-    palette->setVisible(false);
+    if (window != nullptr) {
+        // The window owns no part of this component, so detach first and free the window once the
+        // message that asked for the close has returned.
+        auto* palette = window.release();
+        palette->clearContentComponent();
+        palette->setVisible(false);
 
-    juce::MessageManager::callAsync([palette] { delete palette; });
+        juce::MessageManager::callAsync([palette] { delete palette; });
+    }
+
+    if (wasOpen && onClosed)
+        onClosed();
 }
 
 bool MusicalTypingWindow::isOpen() const noexcept

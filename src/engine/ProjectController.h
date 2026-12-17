@@ -506,6 +506,11 @@ public:
     /** Removes the takes no comp section uses (Logic's Delete Unused Takes). Returns how many. */
     int deleteUnusedTakes(te::AudioTrack& track, const juce::String& folderId);
 
+    te::InputDeviceInstance* ensureInputDeviceAssignedForTest(te::AudioTrack& track)
+    {
+        return ensureInputDeviceAssigned(track);
+    }
+
 private:
     struct CopiedClipEntry {
         juce::ValueTree state;

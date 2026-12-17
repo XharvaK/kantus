@@ -4598,10 +4598,11 @@ void MainComponent::selectTrack(int trackIndex)
     if (track != nullptr)
         session.getProjectController().prepareLiveMidiForTrack(*track);
 
-    // Musical Typing plays the selected MIDI or instrument track, and the header follows.
-    session.setMusicalTypingTargetTrack(track);
-    if (musicalTyping != nullptr)
+    // Musical Typing follows the selected track only while the palette is open.
+    if (musicalTyping != nullptr && musicalTyping->isOpen()) {
+        session.setMusicalTypingTargetTrack(track);
         musicalTyping->setTargetTrackName(track != nullptr ? track->getName() : juce::String());
+    }
 
     // The Jam tab falls back to the most recently selected player this session.
     if (track != nullptr && komites::KomitesController::isPlayerTrack(*track))
@@ -5958,8 +5959,12 @@ void MainComponent::noteComposerMode(int mode)
 
 void MainComponent::toggleMusicalTyping()
 {
-    if (musicalTyping == nullptr)
+    if (musicalTyping == nullptr) {
         musicalTyping = std::make_unique<MusicalTypingWindow>(session, laf);
+        musicalTyping->onClosed = [this] {
+            session.setMusicalTypingActive(false, nullptr);
+        };
+    }
 
     if (musicalTyping->isOpen()) {
         musicalTyping->close();
@@ -5967,7 +5972,7 @@ void MainComponent::toggleMusicalTyping()
     }
 
     const auto* track = getSelectedTrack();
-    session.setMusicalTypingTargetTrack(track);
+    session.setMusicalTypingActive(true, track);
     musicalTyping->setTargetTrackName(track != nullptr ? track->getName() : juce::String());
     musicalTyping->showOver(this);
 }

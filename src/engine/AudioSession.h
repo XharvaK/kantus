@@ -395,13 +395,18 @@ public:
     /** Headless hook: runs the real MIDI input callback for one message. */
     void simulateMidiMessageForTest(const juce::MidiMessage& message);
 
-    /** The Tracktion virtual MIDI input device the Musical Typing palette plays through. */
+    /** The Tracktion virtual MIDI input device used only for interactive Musical Typing recording. */
     te::MidiInputDevice* getMusicalTypingMidiDevice();
-    /** Sends one Musical Typing message to the live virtual MIDI input, keeping the retrospective
-        capture, MIDI Learn and activity readout fed as the hardware callback does. */
+    /** Sends one Musical Typing message live to the targeted track via injectLiveMidiMessage(),
+        keeping retrospective capture, MIDI Learn and activity readout fed, and forwarding to the
+        interactive virtual MIDI device only while Musical Typing is open. */
     void sendMusicalTypingMidiMessage(const juce::MidiMessage& message);
-    /** Points Musical Typing at a MIDI/instrument track, or clears its target with nullptr. */
+    /** Opens or closes Musical Typing routing on `track` (detaches on close and in headless runs). */
+    void setMusicalTypingActive(bool active, const te::AudioTrack* track);
+    /** Updates the Musical Typing target MIDI/instrument track while preserving current open state. */
     void setMusicalTypingTargetTrack(const te::AudioTrack* track);
+    bool isMusicalTypingActive() const noexcept { return musicalTypingWindowOpen; }
+    te::EditItemID getMusicalTypingTargetTrackId() const noexcept { return musicalTypingTargetTrackId; }
 
     /** Storage of the Quick Punch ring, so the self-tests can prove it is never reallocated. */
     struct RingStorageForTest {
@@ -493,6 +498,8 @@ private:
     void configurePreferredHardware();
     void bindDefaultHardwareInputs();
     void ensureMusicalTypingMidiDevice();
+    void attachMusicalTypingVirtualDevice();
+    void detachMusicalTypingVirtualDevice(bool removePersistedDevice);
     bool applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot, juce::String* error);
     void persistAudioDeviceSetup();
     void seedStarterProject();
@@ -689,6 +696,8 @@ private:
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };
+    bool musicalTypingWindowOpen = false;
+    te::EditItemID musicalTypingTargetTrackId;
 };
 
 } // namespace kantus

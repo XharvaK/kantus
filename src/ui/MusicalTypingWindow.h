@@ -19,7 +19,8 @@ namespace kantus {
     ones), Z and X shift the octave, C and V set the velocity, Tab holds the sustain pedal,
     1 and 2 bend the pitch and 3 to 8 set the mod wheel.
 
-    Every message goes into the session's live Musical Typing virtual MIDI input, so the
+    Every message plays live through the session's Musical Typing router (Tracktion's
+    AudioTrack::injectLiveMidiMessage plus retrospective/MIDI-activity tracking), so the
     target track plays through whatever instrument it hosts. The
     45..60 Hz timer polls the physical keys in addition to keyStateChanged, so a note-off is
     never missed when a key comes up while the palette has no focus.
@@ -38,6 +39,9 @@ public:
     void showOver(juce::Component* anchor);
     void close();
     bool isOpen() const noexcept;
+
+    /** Invoked when the palette closes (button, Escape, toggle, or teardown). */
+    std::function<void()> onClosed;
 
     void setTargetTrackName(const juce::String& name);
     juce::String getTargetTrackName() const;
