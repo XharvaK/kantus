@@ -88,7 +88,7 @@ void runLiveUiMainSelfTests(AudioSession& session,
             service->setStatusOverrideForScreenshot(stopped);
             mainView.refreshKomitesPillForTest();
             const auto offText = mainView.getKomitesPillTextForTest();
-            ok = ok && offText.contains(juce::String("Komites Live") + middleDot() + "off");
+            ok = ok && offText.contains(juce::String("Komites") + middleDot() + "off");
 
             KomitesEngineService::Status ready;
             ready.state = KomitesEngineService::State::ready;
@@ -96,8 +96,7 @@ void runLiveUiMainSelfTests(AudioSession& session,
             service->setStatusOverrideForScreenshot(ready);
             mainView.refreshKomitesPillForTest();
             const auto readyText = mainView.getKomitesPillTextForTest();
-            ok = ok && readyText.contains(juce::String("Komites Live") + middleDot() + "ready"
-                                          + middleDot() + "29 ms");
+            ok = ok && readyText.contains(juce::String("Komites") + middleDot() + "29 ms");
 
             ok = ok && !mainView.getControlBarItemBounds("komitesLive").isEmpty();
 
@@ -105,6 +104,67 @@ void runLiveUiMainSelfTests(AudioSession& session,
         }
 
         check("live-ui main: the pill reads the service status and sits in the control bar", ok);
+    }
+
+    //==============================================================================================
+    // 2b. The Control Bar fits a 1280 px window (Doc, overnight audit 2026-12-17): the starting
+    //     bar shows every item, and the words of the Komites pill, the agent pill and Jam fit
+    //     their slots in the button font, so nothing is squashed or cut.
+    //==============================================================================================
+    {
+        MainComponent mainView(session);
+        mainView.setHeadlessDialogMode(true);
+
+        for (const int windowWidth : { 1280, 1366, 1440, 1600 }) {
+            mainView.setSize(windowWidth, 900);
+            mainView.resized();
+            const bool all = mainView.getHiddenControlBarItemsForTest().isEmpty()
+                             && !mainView.getControlBarItemBounds("masterVolume").isEmpty()
+                             && !mainView.getControlBarItemBounds("komitesJam").isEmpty()
+                             && !mainView.getControlBarItemBounds("komitesLive").isEmpty()
+                             && !mainView.getControlBarItemBounds("agentPresence").isEmpty();
+            check("live-ui main: the starting Control Bar shows every item at " + juce::String(windowWidth) + " px",
+                  all);
+        }
+
+        mainView.setSize(1280, 900);
+        mainView.resized();
+        juce::TextButton probe;
+        auto fits = [&](const juce::String& slotId, const juce::String& text) {
+            const auto slot = mainView.getControlBarItemBounds(slotId);
+            const auto font = mainView.getLookAndFeel().getTextButtonFont(probe, slot.getHeight());
+            const float room = static_cast<float>(slot.getWidth())
+                               - 2.0f * std::round(norma::core::space::s6);
+            return !slot.isEmpty() && juce::GlyphArrangement::getStringWidth(font, text) <= room;
+        };
+
+        KomitesEngineService::Status status;
+        juce::StringArray pillTexts;
+        status.state = KomitesEngineService::State::notSetUp;
+        pillTexts.add(ui::pillFor(status, 0).badge.full());
+        status.state = KomitesEngineService::State::stopped;
+        pillTexts.add(ui::pillFor(status, 0).badge.full());
+        status.message = "CUDA out of memory. Close another app and retry.";
+        pillTexts.add(ui::pillFor(status, 0).badge.full());
+        status.state = KomitesEngineService::State::starting;
+        status.progress = 1.0f;
+        pillTexts.add(ui::pillFor(status, 0).badge.full());
+        status.state = KomitesEngineService::State::restarting;
+        status.retryInSeconds = 30.0;
+        pillTexts.add(ui::pillFor(status, 0).badge.full());
+        status.state = KomitesEngineService::State::ready;
+        status.p95FrameMs = 120.0f;
+        pillTexts.add(ui::pillFor(status, 0).badge.full());
+        pillTexts.add(ui::pillFor(status, 99).badge.full());
+
+        bool pillFits = true;
+        for (const auto& text : pillTexts)
+            pillFits = pillFits && fits("komitesLive", text);
+        check("live-ui main: every Komites pill text fits its slot", pillFits);
+        check("live-ui main: every agent pill text fits its slot",
+              fits("agentPresence", "Agent: Off") && fits("agentPresence", "Agent: Read Only")
+                  && fits("agentPresence", "Agent: Read and Write"));
+        check("live-ui main: the Jam text fits its slot", fits("komitesJam", "Jam"));
     }
 
     //==============================================================================================

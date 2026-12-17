@@ -228,7 +228,8 @@ struct KomitesSettingsPanel::Impl
 
         ++counters.pillBuilds;
         const auto pill = ui::pillFor(status, 0);
-        const auto text = pill.badge.full();
+        // Settings has room for the full words; the Control Bar pill uses the short form.
+        const auto text = pill.badge.glyph.isEmpty() ? pill.words : pill.badge.glyph + " " + pill.words;
 
         if (! force && hasStatusText && text == lastStatusText && pill.badge.tone == lastStatusTone)
             return;

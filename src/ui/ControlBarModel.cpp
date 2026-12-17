@@ -67,7 +67,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         { "countIn", "Count-in", G::modes, unscaled(s32 + s8), 0, true, true },
         { "metronome", "Metronome", G::modes, ctrl, 0, true, false },
         { "tuner", "Tuner", G::modes, ctrl, 2, false, false },
-        { "masterVolume", "Master Volume", G::modes, unscaled(s48 * 2.0f), 5, true, true },
+        { "masterVolume", "Master Volume", G::modes, unscaled(s48 * 1.5f), 5, true, true },
         { "outputMeter", "Output Meter", G::modes, unscaled(s48 * 1.8f), 5, false, true },
 
         // View, right. Logic: List Editors, Note Pad, Project Files. Kantus adds
@@ -76,9 +76,11 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         // MainComponent adds the Komites pill and the Jam button to every project's bar (see
         // setup), so the headless default set stays the Logic defaults the control-bar checks
         // pin down.
-        { "komitesJam", "Jam", G::viewRight, unscaled(s48 * 1.75f), 4, false, true },
-        { "komitesLive", "Komites Live", G::viewRight, unscaled(s48 * 3.5f), 2, false, true },
-        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 3.0f), 2, true, true },
+        // Widths chosen so a project's starting bar shows every item from a 1280 px window
+        // with the LCD centred (control-bar and live-ui main check it).
+        { "komitesJam", "Jam", G::viewRight, unscaled(s48 + s8), 4, false, true },
+        { "komitesLive", "Komites Live", G::viewRight, unscaled(s48 * 2.5f), 2, false, true },
+        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 2.0f + s8), 2, true, true },
         { "snapshots", "Mix Snapshots", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
     };
     return items;

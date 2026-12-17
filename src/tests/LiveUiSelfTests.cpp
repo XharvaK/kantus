@@ -498,7 +498,10 @@ void runDockViewChecks (AudioSession& session,
         }
     }
 
-    // 10. Sections in the Plays column.
+    // 10. Sections in the Plays column. Earlier suites can leave markers in the shared Edit
+    //     (phase2 leaves three), and these checks are about exactly the two added here.
+    for (const auto& leftover : MarkerController::getMarkers (edit))
+        MarkerController::remove (edit, leftover.markerId);
     const auto introMarker = MarkerController::add (edit, "Intro", 0.0, 16.0);
     const auto verseMarker = MarkerController::add (edit, "Verse", 16.0, 16.0);
 
@@ -792,11 +795,12 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill not set up",
-               pill.badge.full() == off() + " Komites Live" + dot() + "not set up"
+               pill.badge.full() == off() + " Komites" + dot() + "not set up"
                    && pill.badge.glyph == off()
                    && pill.badge.tone == ui::Tone::neutral
                    && pill.action == ui::PillAction::openSettings
-                   && pill.badge.tooltip.isEmpty());
+                   && pill.words == juce::String ("Komites Live") + dot() + "not set up"
+                   && pill.badge.tooltip == pill.words);
     }
 
     {
@@ -805,7 +809,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill stopped without a message",
-               pill.badge.full() == off() + " Komites Live" + dot() + "off"
+               pill.badge.full() == off() + " Komites" + dot() + "off"
                    && pill.badge.tone == ui::Tone::neutral
                    && pill.action == ui::PillAction::start);
     }
@@ -817,7 +821,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill stopped with a message",
-               pill.badge.full() == stopped() + " Komites Live" + dot() + "stopped" + dot() + "GPU memory"
+               pill.badge.full() == stopped() + " Komites" + dot() + "stopped"
+                   && pill.words == juce::String ("Komites Live") + dot() + "stopped" + dot() + "GPU memory"
                    && pill.badge.tone == ui::Tone::failed
                    && pill.action == ui::PillAction::retry
                    && pill.badge.tooltip == status.message);
@@ -830,7 +835,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill starting",
-               pill.badge.full() == waiting() + " Komites Live" + dot() + "starting" + dot() + "40%"
+               pill.badge.full() == waiting() + " Komites" + dot() + "starting 40%"
+                   && pill.words == juce::String ("Komites Live") + dot() + "starting" + dot() + "40%"
                    && pill.badge.tone == ui::Tone::waiting
                    && pill.action == ui::PillAction::showStatus);
     }
@@ -842,7 +848,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill restarting",
-               pill.badge.full() == waiting() + " Komites Live" + dot() + "restarting in 10 s"
+               pill.badge.full() == waiting() + " Komites" + dot() + "retry in 10 s"
+                   && pill.words == juce::String ("Komites Live") + dot() + "restarting in 10 s"
                    && pill.badge.tone == ui::Tone::waiting
                    && pill.action == ui::PillAction::showStatus);
     }
@@ -855,10 +862,11 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill ready falls back to frameMs",
-               pill.badge.full() == live() + " Komites Live" + dot() + "ready" + dot() + "29 ms"
+               pill.badge.full() == live() + " Komites" + dot() + "29 ms"
                    && pill.badge.tone == ui::Tone::live
                    && pill.action == ui::PillAction::showStatus
-                   && pill.badge.tooltip.isEmpty());
+                   && pill.words == juce::String ("Komites Live") + dot() + "ready" + dot() + "29 ms"
+                   && pill.badge.tooltip == pill.words);
     }
 
     {
@@ -869,7 +877,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill ready rounds the p95 frame time",
-               pill.badge.full() == live() + " Komites Live" + dot() + "ready" + dot() + "32 ms");
+               pill.badge.full() == live() + " Komites" + dot() + "32 ms");
     }
 
     {
@@ -879,14 +887,14 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto one = ui::pillFor (status, 1);
 
         check ("live-ui: pill late frames",
-               many.badge.full() == late() + " Komites Live" + dot() + "3 late frames"
+               many.badge.full() == late() + " Komites" + dot() + "3 late frames"
                    && many.badge.tone == ui::Tone::warning
                    && many.action == ui::PillAction::showStatus
-                   && one.badge.full() == late() + " Komites Live" + dot() + "1 late frame");
+                   && one.badge.full() == late() + " Komites" + dot() + "1 late frame");
     }
 
     //==============================================================================================
-    // 2. Short stopped reason
+    // 2. Short stopped reason (the full words in Settings)
     //==============================================================================================
     check ("live-ui: short reason names GPU memory",
            ui::shortReason ("CUDA out of memory. Try a smaller model.") == "GPU memory"

@@ -118,8 +118,8 @@ int runUxAuditCraftMainSelfTests(AudioSession& session,
     }
 
     // 4b. The bar a project starts with (the defaults plus the Komites pill and Jam) hides
-    //     nothing from 1600 wide. Below that, Master Volume goes to More first (the LCD stays
-    //     centred, as in Logic).
+    //     nothing at 1600 wide; live-ui main checks it down to 1280. Below that, Master Volume
+    //     goes to More first (the LCD stays centred, as in Logic).
     {
         MainComponent view(session);
         view.setHeadlessDialogMode(true);

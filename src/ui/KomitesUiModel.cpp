@@ -56,26 +56,31 @@ bool isIntegerControl (Control control)
 Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLateFrames)
 {
     Pill pill;
-    const auto prefix = juce::String ("Komites Live") + separator();
+    // "Komites", not "Komites Live": the short words let the whole Control Bar fit 1280 px.
+    // `words` keeps the full form for Settings and the tooltip.
+    const auto prefix = juce::String ("Komites") + separator();
+    const auto longPrefix = juce::String ("Komites Live") + separator();
 
     switch (status.state)
     {
         case KomitesEngineService::State::notSetUp:
             pill.badge = makeBadge (offGlyph(), prefix + "not set up", Tone::neutral, status.message);
+            pill.words = longPrefix + "not set up";
             pill.action = PillAction::openSettings;
             break;
 
         case KomitesEngineService::State::stopped:
             if (status.message.isNotEmpty())
             {
-                pill.badge = makeBadge (stoppedGlyph(),
-                                        prefix + "stopped" + separator() + shortReason (status.message),
-                                        Tone::failed, status.message);
+                // The reason is the tooltip: the whole message, not a two-word summary.
+                pill.badge = makeBadge (stoppedGlyph(), prefix + "stopped", Tone::failed, status.message);
+                pill.words = longPrefix + "stopped" + separator() + shortReason (status.message);
                 pill.action = PillAction::retry;
             }
             else
             {
                 pill.badge = makeBadge (offGlyph(), prefix + "off", Tone::neutral, status.message);
+                pill.words = longPrefix + "off";
                 pill.action = PillAction::start;
             }
             break;
@@ -84,39 +89,44 @@ Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLa
         {
             const auto percent = juce::jlimit (0, 100, juce::roundToInt (status.progress * 100.0f));
             pill.badge = makeBadge (waitingGlyph(),
-                                    prefix + "starting" + separator() + juce::String (percent) + "%",
+                                    prefix + "starting " + juce::String (percent) + "%",
                                     Tone::waiting, status.message);
+            pill.words = longPrefix + "starting" + separator() + juce::String (percent) + "%";
             pill.action = PillAction::showStatus;
             break;
         }
 
         case KomitesEngineService::State::restarting:
             pill.badge = makeBadge (waitingGlyph(),
-                                    prefix + "restarting in "
+                                    prefix + "retry in "
                                         + juce::String (juce::roundToInt (status.retryInSeconds)) + " s",
                                     Tone::waiting, status.message);
+            pill.words = longPrefix + "restarting in "
+                         + juce::String (juce::roundToInt (status.retryInSeconds)) + " s";
             pill.action = PillAction::showStatus;
             break;
 
         case KomitesEngineService::State::ready:
             if (recentLateFrames > 0)
             {
-                pill.badge = makeBadge (lateGlyph(),
-                                        prefix + juce::String (recentLateFrames)
-                                            + (recentLateFrames == 1 ? " late frame" : " late frames"),
-                                        Tone::warning, status.message);
+                const auto late = juce::String (recentLateFrames)
+                                  + (recentLateFrames == 1 ? " late frame" : " late frames");
+                pill.badge = makeBadge (lateGlyph(), prefix + late, Tone::warning, status.message);
+                pill.words = longPrefix + late;
             }
             else
             {
                 const auto frameMs = status.p95FrameMs > 0.0f ? status.p95FrameMs : status.frameMs;
-                pill.badge = makeBadge (liveGlyph(),
-                                        prefix + "ready" + separator()
-                                            + juce::String (juce::roundToInt (frameMs)) + " ms",
-                                        Tone::live, status.message);
+                const auto ms = juce::String (juce::roundToInt (frameMs)) + " ms";
+                pill.badge = makeBadge (liveGlyph(), prefix + ms, Tone::live, status.message);
+                pill.words = longPrefix + "ready" + separator() + ms;
             }
             pill.action = PillAction::showStatus;
             break;
     }
+
+    if (pill.badge.tooltip.isEmpty())
+        pill.badge.tooltip = pill.words;
 
     return pill;
 }
@@ -131,6 +141,7 @@ juce::String shortReason (const juce::String& message)
 
     return "engine error";
 }
+
 
 //==================================================================================================
 Badge trackStateFor (const TrackFacts& facts)

@@ -39,7 +39,7 @@ struct Badge {
 };
 
 //==================================================================================================
-// Control Bar pill ("Komites Live · ready · 29 ms"), beside the agent pill.
+// Control Bar pill ("Komites · 29 ms"), beside the agent pill.
 
 enum class PillAction {
     none,
@@ -50,26 +50,32 @@ enum class PillAction {
 };
 
 struct Pill {
-    Badge badge;
+    Badge badge;                        ///< the Control Bar's short form
     PillAction action = PillAction::none;
+    juce::String words;                 ///< the same status in full words, for Settings
 };
 
 /** The pill for a service status. `recentLateFrames` is the late-frame count of the last
     10 seconds (the view keeps the window); above 0 it replaces "ready".
-      notSetUp                 ○ "Komites Live · not set up"           neutral  openSettings
-      stopped, no message      ○ "Komites Live · off"                  neutral  start
-      stopped, with message    ✕ "Komites Live · stopped · <reason>"   failed   retry
-      starting                 ◐ "Komites Live · starting · 40%"       waiting  showStatus
-      restarting               ◐ "Komites Live · restarting in 10 s"   waiting  showStatus
-      ready                    ● "Komites Live · ready · 29 ms"        live     showStatus
-      ready, late in window    ▲ "Komites Live · 3 late frames"        warning  showStatus
+      notSetUp                 ○ "Komites · not set up"     neutral  openSettings
+      stopped, no message      ○ "Komites · off"            neutral  start
+      stopped, with message    ✕ "Komites · stopped"        failed   retry
+      starting                 ◐ "Komites · starting 40%"   waiting  showStatus
+      restarting               ◐ "Komites · retry in 10 s"  waiting  showStatus
+      ready                    ● "Komites · 29 ms"          live     showStatus
+      ready, late in window    ▲ "Komites · 3 late frames"  warning  showStatus
     "ms" is the engine's p95 frame time rounded to a whole ms (frameMs when p95 is 0).
-    "1 late frame" is singular. The tooltip carries the full message when there is one. */
+    "1 late frame" is singular. Every text fits the pill's Control Bar slot (live-ui main
+    checks it with the real font).
+    `words` is the full form the Settings page shows: "Komites Live · ready · 29 ms",
+    "Komites Live · stopped · GPU memory", "Komites Live · starting · 40%", "Komites Live ·
+    restarting in 10 s". The tooltip is the service's message when there is one, else `words`. */
 Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLateFrames);
 
-/** A short reason for the stopped pill: "GPU memory" when the message mentions out of memory
+/** A short reason for the stopped status: "GPU memory" when the message mentions out of memory
     (any case), "after 3 tries" when it says the engine stopped three times, else "engine error". */
 juce::String shortReason (const juce::String& message);
+
 
 //==================================================================================================
 // Track state word (arrange header and the dock header)
