@@ -15,7 +15,8 @@ namespace kantus {
     Pre-allocates its dry scratch buffer inside prepare(), called from Plugin::initialise().
     When enabled and settled at mix == 1.0f, captureDry() and apply() are no-ops so the
     wet path stays bit-for-bit untouched. When bypassed and settled at mix == 0.0f, shouldSkip()
-    returns true so DSP work is skipped without losing smooth transition capability on re-enable. */
+    returns true so DSP work is skipped without losing smooth transition capability on re-enable;
+    the first block back clears the frozen DSP state (see takeResumeAfterBypass()). */
 class BypassCrossfade final {
 public:
     static constexpr double kFadeSeconds = 0.010;
@@ -35,11 +36,35 @@ public:
     void reset(bool enabled) noexcept
     {
         mix = enabled ? 1.0f : 0.0f;
+        skippedSinceReset = false;
     }
 
-    bool shouldSkip(bool enabled) const noexcept
+    bool shouldSkip(bool enabled) noexcept
     {
-        return ! enabled && mix <= 0.0f;
+        if (! enabled && mix <= 0.0f) {
+            skippedSinceReset = true;
+            return true;
+        }
+        return false;
+    }
+
+    /** True once, on the first enabled block after at least one block was skipped while fully
+        bypassed. The skipped blocks froze the plugin's delay lines, tanks and envelopes on audio
+        from before the bypass, so the plugin must clear them (its own reset(), which is RT-safe)
+        and then call startFadeIn(): switching an effect back on never replays an old tail. A
+        toggle that comes back mid-fade skips nothing, so a still-audible tail carries on. */
+    bool takeResumeAfterBypass(bool enabled) noexcept
+    {
+        if (! enabled || ! skippedSinceReset)
+            return false;
+        skippedSinceReset = false;
+        return true;
+    }
+
+    /** Restarts the crossfade from fully dry (the plugin's reset() settles it at fully wet). */
+    void startFadeIn() noexcept
+    {
+        mix = 0.0f;
     }
 
     bool isSettledEnabled(bool enabled) const noexcept
@@ -106,6 +131,7 @@ private:
     int dryCapacity = 0;
     float mix = 1.0f;
     float step = 1.0f / 480.0f;
+    bool skippedSinceReset = false;
 };
 
 } // namespace kantus

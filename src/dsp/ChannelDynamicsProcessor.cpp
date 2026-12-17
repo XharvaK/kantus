@@ -145,6 +145,12 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         return;
     }
 
+    // Back from a full bypass: the skipped blocks froze this effect on audio from before it, so start clean.
+    if (bypassCrossfade.takeResumeAfterBypass(enabled)) {
+        reset();
+        bypassCrossfade.startFadeIn();
+    }
+
     juce::ScopedNoDenormals noDenormals;
 
     auto& buffer = *fc.destBuffer;

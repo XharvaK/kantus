@@ -81,6 +81,12 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (bypassCrossfade.shouldSkip(enabled))
         return;
 
+    // Back from a full bypass: the skipped blocks froze this effect on audio from before it, so start clean.
+    if (bypassCrossfade.takeResumeAfterBypass(enabled)) {
+        reset();
+        bypassCrossfade.startFadeIn();
+    }
+
     juce::ScopedNoDenormals noDenormals;
 
     auto& buffer = *fc.destBuffer;

@@ -8,6 +8,9 @@
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StudioDrivePlugin.h"
 #include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
 #include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
@@ -749,6 +752,106 @@ void runNightDspSelfTests(AudioSession& session,
         }
 
         check("Step1.3 bypass toggle mid-render has smooth 10ms crossfade with no click", crossfadeOk);
+    }
+
+    // 1b. Switching an effect back on after a full bypass never replays the tail it held when it
+    // was switched off: a loud burst fills the effect, it is bypassed until settled, and it comes
+    // back on with silence going in. The tail must have been there before the bypass.
+    {
+        struct TailResult {
+            float tailBefore = 0.0f;
+            float peakAfterResume = 1.0f;
+        };
+
+        auto measureResumeTail = [](te::Plugin& plugin, double sampleRate) -> TailResult {
+            constexpr int blockSamples = 512;
+            const te::PluginInitialisationInfo init { te::TimePosition::fromSeconds(0.0), sampleRate, blockSamples };
+            plugin.setEnabled(true);
+            plugin.baseClassInitialise(init);
+
+            juce::Random random(0x5eed);
+            int timeSamples = 0;
+            TailResult result;
+
+            auto runBlocks = [&](int numBlocks, bool enabledState, bool burst) {
+                plugin.setEnabled(enabledState);
+                float peak = 0.0f;
+                for (int b = 0; b < numBlocks; ++b) {
+                    juce::AudioBuffer<float> buf(2, blockSamples);
+                    for (int i = 0; i < blockSamples; ++i) {
+                        const float s = burst ? 0.5f * (random.nextFloat() * 2.0f - 1.0f) : 0.0f;
+                        buf.setSample(0, i, s);
+                        buf.setSample(1, i, s);
+                    }
+                    te::MidiMessageArray midi;
+                    const auto editRange = te::TimeRange(
+                        te::TimePosition::fromSamples(timeSamples, sampleRate),
+                        te::TimePosition::fromSamples(timeSamples + blockSamples, sampleRate));
+                    te::PluginRenderContext rc(&buf, 0, blockSamples, &midi, 0.0, editRange, true, false, false, false);
+                    plugin.applyToBuffer(rc);
+                    peak = std::max(peak, buf.getMagnitude(0, blockSamples));
+                    timeSamples += blockSamples;
+                }
+                return peak;
+            };
+
+            runBlocks(6, true, true);                          // loud burst fills the effect
+            result.tailBefore = runBlocks(1, true, false);     // its tail rings into silence
+            runBlocks(4, false, false);                        // 10 ms fade out, then fully bypassed
+            result.peakAfterResume = runBlocks(8, true, false); // back on, silence in
+            plugin.baseClassDeinitialise();
+            return result;
+        };
+
+        bool tailsExisted = true;
+        bool noOldTail = true;
+        juce::String detail;
+
+        auto runCase = [&](const char* name, te::Plugin& plugin) {
+            const auto r = measureResumeTail(plugin, kSampleRate);
+            tailsExisted &= r.tailBefore > 0.01f;
+            noOldTail &= r.peakAfterResume < 1.0e-4f;
+            detail << " " << name << " before=" << juce::String(r.tailBefore, 4)
+                   << " after=" << juce::String(r.peakAfterResume, 6);
+        };
+
+        if (auto p = edit->getPluginCache().createNewPlugin(StudioReverbPlugin::xmlTypeName, {})) {
+            setParameter(*p, "mode", 0.0f);
+            setParameter(*p, "decaySec", 4.0f);
+            setParameter(*p, "preDelayMs", 0.0f);
+            setParameter(*p, "dryPct", 0.0f);
+            setParameter(*p, "wetPct", 100.0f);
+            runCase("reverb", *p);
+        } else {
+            tailsExisted = false;
+        }
+
+        if (auto p = edit->getPluginCache().createNewPlugin(TapeDelayPlugin::xmlTypeName, {})) {
+            setParameter(*p, "syncDivision", 0.0f);
+            setParameter(*p, "timeMs", 4.0f);
+            setParameter(*p, "feedback", 90.0f);
+            setParameter(*p, "ducking", 0.0f);
+            setParameter(*p, "wowFlutter", 0.0f);
+            setParameter(*p, "mix", 100.0f);
+            runCase("delay", *p);
+        } else {
+            tailsExisted = false;
+        }
+
+        if (auto p = edit->getPluginCache().createNewPlugin(StudioModulationPlugin::xmlTypeName, {})) {
+            setParameter(*p, "mode", 1.0f);
+            setParameter(*p, "feedback", 90.0f);
+            setParameter(*p, "mix", 100.0f);
+            runCase("modulation", *p);
+        } else {
+            tailsExisted = false;
+        }
+
+        check(juce::String("Step1.3 effects held a tail before the bypass") + (tailsExisted ? juce::String() : detail),
+              tailsExisted);
+        check(juce::String("Step1.3 switching an effect back on after a full bypass replays no old tail")
+                  + (noOldTail ? juce::String() : detail),
+              noOldTail);
     }
 
     // 2 & 3. Constant latency across normal bypass; Low Latency Mode reports AND renders lower latency.
