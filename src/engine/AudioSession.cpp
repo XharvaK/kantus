@@ -1464,6 +1464,11 @@ void AudioSession::stopHostedAudio()
 
     juceDm.closeAudioDevice();
     engine->getDeviceManager().removeHostedAudioDeviceInterface();
+    engine->getDeviceManager().dispatchPendingUpdates();
+    if (edit != nullptr) {
+        edit->getTransport().freePlaybackContext();
+        edit->dispatchPendingUpdatesSynchronously();
+    }
 }
 
 juce::AudioDeviceManager& AudioSession::getJuceDeviceManager() noexcept

@@ -1373,6 +1373,56 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
         controller->setPassSegmentSecondsForTesting (0.0);
         controller->pumpCapture();
     }
+
+    // 10. Komites player tracks stay exempt from hardware wave inputs even when live wave inputs
+    //     are open and Input 1-2 is stereo.
+    {
+        juce::String hostedErr;
+        if (session.startHostedAudio (48000.0, 256, &hostedErr))
+        {
+            auto* stereoTrack = project.addAudioTrack ("Live Capture Stereo Guard");
+            if (stereoTrack != nullptr)
+            {
+                project.setTrackInput (*stereoTrack, { 0, true });
+                if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+                    mm->runDispatchLoopUntil (30);
+            }
+
+            if (auto* guardedPlayer = controller->createPlayer ("bass_slap", "Guarded Live Player"))
+            {
+                const auto guardedId = guardedPlayer->itemID.toString();
+                project.setTrackArmed (*guardedPlayer, true);
+                project.setTrackMonitoring (*guardedPlayer, true);
+                service->tickForTesting();
+
+                bool waveBoundToPlayer = false;
+                for (auto* instance : edit.getAllInputDevices())
+                    if (instance != nullptr
+                        && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
+                        && te::isOnTargetTrack (*instance, *guardedPlayer, 0))
+                        waveBoundToPlayer = true;
+
+                check ("live-capture guard: armed Komites player binds no hardware wave input and goes live",
+                       project.isTrackArmed (*guardedPlayer)
+                           && project.isTrackMonitoring (*guardedPlayer)
+                           && ! waveBoundToPlayer
+                           && service->getLiveState (guardedId) == KomitesEngineService::PlayerLiveState::live);
+
+                project.setTrackArmed (*guardedPlayer, false);
+                project.setTrackMonitoring (*guardedPlayer, false);
+                project.deleteTrack (*guardedPlayer);
+            }
+
+            if (stereoTrack != nullptr)
+                project.deleteTrack (*stereoTrack);
+
+            session.stopHostedAudio();
+        }
+        else
+        {
+            check ("live-capture guard: hosted audio starts", false);
+        }
+    }
 }
 
 } // namespace kantus::tests

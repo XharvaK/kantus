@@ -16,6 +16,7 @@
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/KomitesController.h"
 #include "engine/LegacyPlayerRegions.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/PluginHostManager.h"
@@ -1089,7 +1090,7 @@ te::InputDeviceInstance* ProjectController::findPreferredInputDeviceForTrack(con
 
 te::InputDeviceInstance* ProjectController::ensureInputDeviceAssigned(te::AudioTrack& track)
 {
-    if (edit == nullptr || isAuxBusTrack(track))
+    if (edit == nullptr || isAuxBusTrack(track) || komites::KomitesController::isPlayerTrack(track))
         return nullptr;
 
     for (auto* instance : edit->getAllInputDevices()) {
@@ -1137,6 +1138,9 @@ bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
 {
     if (edit == nullptr || isAuxBusTrack(track))
         return false;
+
+    if (komites::KomitesController::isPlayerTrack(track))
+        return static_cast<bool>(track.state.getProperty(kTrackArmedProp));
 
     // A kit records into its conductor, whichever kit track the UI asks about.
     const te::AudioTrack& target = resolveLiveMidiTarget(const_cast<te::AudioTrack&>(track));
@@ -1201,6 +1205,12 @@ void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
 {
     if (edit == nullptr || isAuxBusTrack(track))
         return;
+
+    if (komites::KomitesController::isPlayerTrack(track)) {
+        track.state.setProperty(kTrackArmedProp, armed, &edit->getUndoManager());
+        recalculatePlayInStopEnabled();
+        return;
+    }
 
     ensureLiveInputContext();
 
@@ -1367,7 +1377,8 @@ void ProjectController::requestInputLayout(TrackInput input)
 
 te::InputDeviceInstance* ProjectController::applyTrackInput(te::AudioTrack& track, juce::UndoManager* um)
 {
-    if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track))
+    if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track)
+        || komites::KomitesController::isPlayerTrack(track))
         return nullptr;
 
     const auto input = getTrackInput(track);
@@ -1406,7 +1417,8 @@ te::InputDeviceInstance* ProjectController::applyTrackInput(te::AudioTrack& trac
 
 bool ProjectController::setTrackInput(te::AudioTrack& track, TrackInput input)
 {
-    if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track))
+    if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track)
+        || komites::KomitesController::isPlayerTrack(track))
         return false;
 
     if (! input.isNone()) {
@@ -1456,6 +1468,7 @@ void ProjectController::reapplyTrackInputs()
     ensureLiveInputContext();
     for (auto* track : te::getAudioTracks(*edit))
         if (track != nullptr && ! isAuxBusTrack(*track) && ! isMidiTrack(*track)
+            && ! komites::KomitesController::isPlayerTrack(*track)
             && track->state.hasProperty(kTrackInputChannelProp))
             applyTrackInput(*track, nullptr);
     recalculatePlayInStopEnabled();
@@ -1473,7 +1486,8 @@ void ProjectController::normaliseInputLayout()
     // Older projects keep their input: store what the live routes imply before the layout moves.
     juce::Array<int> stereoPairs;
     for (auto* track : te::getAudioTracks(*edit)) {
-        if (track == nullptr || isAuxBusTrack(*track) || isMidiTrack(*track))
+        if (track == nullptr || isAuxBusTrack(*track) || isMidiTrack(*track)
+            || komites::KomitesController::isPlayerTrack(*track))
             continue;
 
         if (! track->state.hasProperty(kTrackInputChannelProp)) {
@@ -1538,6 +1552,12 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
 {
     if (edit == nullptr || isAuxBusTrack(track))
         return;
+
+    if (komites::KomitesController::isPlayerTrack(track)) {
+        track.state.setProperty(kTrackMonitoringProp, monitoring, &edit->getUndoManager());
+        recalculatePlayInStopEnabled();
+        return;
+    }
 
     ensureLiveInputContext();
 
