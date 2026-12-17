@@ -752,7 +752,11 @@ void runAudioToMidiSelfTests(AudioSession& session, const CheckFn& check)
             rows.push_back(std::move(row));
         }
 
-        const juce::File reportsDir("C:\\Users\\Xharv\\Projects\\Kantus_Reports");
+        // KANTUS_REPORTS_DIR names the reports folder; without it the report goes to the temp folder.
+        const auto reportsEnv = juce::SystemStats::getEnvironmentVariable("KANTUS_REPORTS_DIR", {});
+        const juce::File reportsDir = reportsEnv.isNotEmpty()
+            ? juce::File(reportsEnv)
+            : juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Kantus_Reports");
         reportsDir.createDirectory();
         const juce::File reportFile = reportsDir.getChildFile("AUDIO_TO_MIDI_REPORT.md");
 

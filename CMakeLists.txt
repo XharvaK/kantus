@@ -570,6 +570,30 @@ set(KANTUS_TEST_SOURCES
     src/tests/P4ComposerSelfTests.cpp
     src/tests/P4DockSelfTests.h
     src/tests/P4DockSelfTests.cpp
+    src/tests/NightDataSelfTests.h
+    src/tests/NightDataSelfTests.cpp
+    src/tests/NightExportSelfTests.h
+    src/tests/NightExportSelfTests.cpp
+    src/tests/NightCommandsSelfTests.h
+    src/tests/NightCommandsSelfTests.cpp
+    src/tests/NightEngineSelfTests.h
+    src/tests/NightEngineSelfTests.cpp
+    src/tests/NightPlayerSelfTests.h
+    src/tests/NightPlayerSelfTests.cpp
+    src/tests/NightSessionSelfTests.h
+    src/tests/NightSessionSelfTests.cpp
+    src/tests/NightDspSelfTests.h
+    src/tests/NightDspSelfTests.cpp
+    src/tests/NightShellSelfTests.h
+    src/tests/NightShellSelfTests.cpp
+    src/tests/NightEditorsSelfTests.h
+    src/tests/NightEditorsSelfTests.cpp
+    src/tests/NightMixerSelfTests.h
+    src/tests/NightMixerSelfTests.cpp
+    src/tests/NightDialogsSelfTests.h
+    src/tests/NightDialogsSelfTests.cpp
+    src/tests/NightAnalysisSelfTests.h
+    src/tests/NightAnalysisSelfTests.cpp
     src/tests/StemSelfTests.h
     src/tests/StemSelfTests.cpp
     src/tests/QuickSamplerSelfTests.h

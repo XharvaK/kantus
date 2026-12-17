@@ -1,9 +1,13 @@
 param(
-    [string]$NormaRoot = "c:\Users\Xharv\Projects\Norma"
+    # Default: $env:NORMA_ROOT, else the Norma checkout beside this repository.
+    [string]$NormaRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
+if ($NormaRoot -eq "") {
+    $NormaRoot = if ($env:NORMA_ROOT) { $env:NORMA_ROOT } else { Join-Path (Split-Path -Parent $Root) "Norma" }
+}
 $SrcDir = Join-Path $NormaRoot "norma\tokens\build\cpp"
 $DstDir = Join-Path $Root "src\ui\tokens"
 

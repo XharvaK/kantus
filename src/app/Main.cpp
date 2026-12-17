@@ -34,6 +34,18 @@
 #include "tests/P4ArrangeSelfTests.h"
 #include "tests/P4ComposerSelfTests.h"
 #include "tests/P4DockSelfTests.h"
+#include "tests/NightDataSelfTests.h"
+#include "tests/NightExportSelfTests.h"
+#include "tests/NightCommandsSelfTests.h"
+#include "tests/NightEngineSelfTests.h"
+#include "tests/NightPlayerSelfTests.h"
+#include "tests/NightSessionSelfTests.h"
+#include "tests/NightDspSelfTests.h"
+#include "tests/NightShellSelfTests.h"
+#include "tests/NightEditorsSelfTests.h"
+#include "tests/NightMixerSelfTests.h"
+#include "tests/NightDialogsSelfTests.h"
+#include "tests/NightAnalysisSelfTests.h"
 #include "tests/P4MixerSelfTests.h"
 #include "tests/P4PluginSelfTests.h"
 #include "tests/RetireLoadSelfTests.h"
@@ -1282,6 +1294,18 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("p4-mixer")) kantus::tests::runP4MixerSelfTests(session, check);
     if (shouldRun("p4-composer")) kantus::tests::runP4ComposerSelfTests(session, check);
     if (shouldRun("p4-dock")) kantus::tests::runP4DockSelfTests(session, check);
+    if (shouldRun("night-data")) kantus::tests::runNightDataSelfTests(session, check);
+    if (shouldRun("night-export")) kantus::tests::runNightExportSelfTests(session, check);
+    if (shouldRun("night-commands")) kantus::tests::runNightCommandsSelfTests(session, check);
+    if (shouldRun("night-engine")) kantus::tests::runNightEngineSelfTests(session, check);
+    if (shouldRun("night-player")) kantus::tests::runNightPlayerSelfTests(session, check);
+    if (shouldRun("night-session")) kantus::tests::runNightSessionSelfTests(session, check);
+    if (shouldRun("night-dsp")) kantus::tests::runNightDspSelfTests(session, check);
+    if (shouldRun("night-shell")) kantus::tests::runNightShellSelfTests(session, check);
+    if (shouldRun("night-editors")) kantus::tests::runNightEditorsSelfTests(session, check);
+    if (shouldRun("night-mixer")) kantus::tests::runNightMixerSelfTests(session, check);
+    if (shouldRun("night-dialogs")) kantus::tests::runNightDialogsSelfTests(session, check);
+    if (shouldRun("night-analysis")) kantus::tests::runNightAnalysisSelfTests(session, check);
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
     if (shouldRun("live-sections")) kantus::tests::runLiveSectionsSelfTests(check);
