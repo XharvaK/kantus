@@ -45,6 +45,9 @@
 #include "tests/NightEditorsSelfTests.h"
 #include "tests/NightMixerSelfTests.h"
 #include "tests/NightDialogsSelfTests.h"
+#include "tests/NightComposeSelfTests.h"
+#include "tests/NightA2mSelfTests.h"
+#include "tests/NightComposerSelfTests.h"
 #include "tests/NightAnalysisSelfTests.h"
 #include "tests/P4MixerSelfTests.h"
 #include "tests/P4PluginSelfTests.h"
@@ -1305,6 +1308,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("night-editors")) kantus::tests::runNightEditorsSelfTests(session, check);
     if (shouldRun("night-mixer")) kantus::tests::runNightMixerSelfTests(session, check);
     if (shouldRun("night-dialogs")) kantus::tests::runNightDialogsSelfTests(session, check);
+    if (shouldRun("night-compose")) kantus::tests::runNightComposeSelfTests(session, check);
+    if (shouldRun("night-a2m")) kantus::tests::runNightA2mSelfTests(session, check);
+    if (shouldRun("night-composer")) kantus::tests::runNightComposerSelfTests(session, check);
     if (shouldRun("night-analysis")) kantus::tests::runNightAnalysisSelfTests(session, check);
     if (shouldRun("live-protocol")) kantus::tests::runLiveProtocolSelfTests(check);
     if (shouldRun("live-timing")) kantus::tests::runLiveTimingSelfTests(check);
