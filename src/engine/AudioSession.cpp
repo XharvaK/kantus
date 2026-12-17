@@ -1780,6 +1780,12 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
         return;
     }
 
+    // Remember where this pass started, before any count-in moves the playhead, so a
+    // discarded take can return there. During playback the pass returns to where
+    // playback started; otherwise to the playhead as it was when Record was pressed.
+    recordReturnTime = wasPlayingBefore ? transport.getTimeWhenStarted()
+                                        : transport.getPosition();
+
     // One record pass is one undo transaction that starts before the engine
     // inserts the recorded clip and ends after the take ingestion path.
     RecordController::beginRecordPass(*edit);
@@ -1817,6 +1823,52 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
 
     beginRecordAtPlayhead(wasPlayingBefore);
     notifySessionMutated();
+}
+
+bool AudioSession::isDiscardableRecordActive() const
+{
+    return edit != nullptr
+           && (edit->getTransport().isRecording() || manualCountInActive || punchGateActive);
+}
+
+bool AudioSession::discardRecording()
+{
+    if (edit == nullptr || ! isDiscardableRecordActive())
+        return false;
+
+    auto& transport = edit->getTransport();
+
+    // Restores the click and count-in state a manual count-in changed.
+    cancelRecordGates();
+
+    // End a Quick Punch capture without merging its pre-roll. The merge path ends
+    // by consuming the pass and thawing the ring; do the same here so no stale
+    // ring audio is left frozen.
+    endQuickPunchCapture();
+    quickPunchPassArmed = false;
+    thawQuickPunchRing();
+    autopunchPassTrim = false;
+
+    // Discard the engine's recordings for this pass. recordingFinished gets an
+    // empty clip list on discard, so no clip, take or Undo action is ingested.
+    transport.stop(true, false);
+    transport.setPosition(recordReturnTime);
+
+    syncAutomationTransport();
+    updateQuickPunchRollingState();
+    notifySessionMutated();
+    return true;
+}
+
+bool AudioSession::retryRecording()
+{
+    const int savedTargetTrackIndex = recordTargetTrackIndex;
+
+    if (! discardRecording())
+        return false;
+
+    toggleRecord(savedTargetTrackIndex);
+    return isDiscardableRecordActive();
 }
 
 void AudioSession::beginRecordAtPlayhead(bool quickPunch)

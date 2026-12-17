@@ -1941,6 +1941,8 @@ void MainComponent::showKomitesPillMenu()
     menu.addSectionHeader(pill.badge.full());
     menu.addItem(1, "Stop engine");
     menu.addItem(2, "Fresh start on the selected player", selectedLive);
+    if (playerSelected)
+        menu.addItem(4, "Vary " + selected->getName());
     menu.addSeparator();
     menu.addItem(3, "Komites Live Settings...");
 
@@ -1959,11 +1961,41 @@ void MainComponent::showKomitesPillMenu()
                                komitesService->stopEngine();
                            else if (result == 2 && selectedTrackId.isNotEmpty())
                                komitesService->freshStart(selectedTrackId);
-                           else if (result == 3)
+                           else if (result == 4 && selectedTrackId.isNotEmpty()) {
+                               if (auto* track = dynamic_cast<te::AudioTrack*>(
+                                       te::findTrackForID(safeThis->session.getEdit(),
+                                                          te::EditItemID::fromString(selectedTrackId))))
+                                   safeThis->varyPlayer(*track);
+                           } else if (result == 3)
                                safeThis->openKomitesSettings();
 
                            safeThis->updateKomitesPill();
                        });
+}
+
+bool MainComponent::varyPlayer(te::AudioTrack& track)
+{
+    auto* controller = session.getKomitesController();
+    auto* service = session.getKomitesService();
+
+    if (controller == nullptr || service == nullptr
+        || ! komites::KomitesController::isPlayerTrack(track))
+        return false;
+
+    auto state = controller->getState(track);
+
+    if (! state.has_value())
+        return false;
+
+    const auto rolled = komites::ui::rollNudge(komitesVaryRandom);
+
+    for (std::size_t i = 0; i < rolled.size(); ++i)
+        state->nudge[i] = rolled[i];
+
+    controller->setState(track, *state, komites::KomitesController::Undo::newStep, "Vary Player");
+    service->freshStart(track.itemID.toString());
+    updateKomitesPill();
+    return true;
 }
 
 bool MainComponent::handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& event)
@@ -2843,6 +2875,12 @@ void MainComponent::setupCommands()
          [this] { session.toggleRecord(selectedTrackIndex); syncFromSession(); },
          {},
          [this] { return session.isRecording(); });
+    bind("kantus.record.discard",
+         [this] { session.discardRecording(); syncFromSession(); },
+         [this] { return session.isDiscardableRecordActive(); });
+    bind("kantus.record.retry",
+         [this] { session.retryRecording(); syncFromSession(); },
+         [this] { return session.isDiscardableRecordActive(); });
     bind("kantus.record.captureLastTake",
          [this] {
              if (auto* komitesController = session.getKomitesController()) {
@@ -3579,6 +3617,16 @@ void MainComponent::setupCommands()
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
     bind("kantus.komites.settings", [this] { openKomitesSettings(); });
     bind("kantus.komites.jam", [this] { toggleJam(); });
+    bind("kantus.komites.vary",
+         [this] {
+             if (auto* track = getSelectedTrack();
+                 track != nullptr && komites::KomitesController::isPlayerTrack(*track))
+                 varyPlayer(*track);
+         },
+         [this] {
+             auto* track = getSelectedTrack();
+             return track != nullptr && komites::KomitesController::isPlayerTrack(*track);
+         });
     bind("kantus.audio.setDevice", [this] { openAudioMidiSettings(); });
     bind("kantus.audio.setSampleRate", [this] { openAudioMidiSettings(); });
     bind("kantus.audio.setBufferSize", [this] { openAudioMidiSettings(); });
@@ -4114,6 +4162,7 @@ void MainComponent::setupControls()
     librarySearch.setTooltip(labelWithShortcut(commandRegistry, "Filter patches by name", "kantus.view.searchLibrary"));
     librarySearch.setFont(laf.makeFont(norma::core::text::body));
     librarySearch.onTextChange = [this] {
+        cancelLibraryArrowLoad();
         libraryScrollOffset = 0;
         if (librarySf2BrowserActive)
             updateLibrarySf2Filter();
@@ -4749,6 +4798,77 @@ void MainComponent::applyLibraryPatch(int patchIndex)
     applyLibraryRow(libraryRows[static_cast<std::size_t>(rowIndex)]);
 }
 
+bool MainComponent::canArrowLoadLibraryOnSelectedTrack() const
+{
+    auto* track = getSelectedTrack();
+    return track != nullptr
+           && ProjectController::isMidiTrack(*track)
+           && ! komites::KomitesController::isPlayerTrack(*track)
+           && ! ProjectController::isAuxBusTrack(*track);
+}
+
+void MainComponent::scheduleLibraryArrowLoad(bool sf2, int row)
+{
+    cancelLibraryArrowLoad();
+    libraryArrowLoadPending = true;
+    libraryArrowLoadSf2 = sf2;
+    libraryArrowLoadRow = row;
+    const int generation = ++libraryArrowLoadGeneration;
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    libraryArrowLoadTimer.callback = [safeThis, generation] {
+        if (safeThis == nullptr || safeThis->libraryArrowLoadGeneration != generation)
+            return;
+
+        safeThis->runLibraryArrowLoad();
+    };
+    libraryArrowLoadTimer.start(150);
+}
+
+void MainComponent::cancelLibraryArrowLoad()
+{
+    libraryArrowLoadTimer.stop();
+    libraryArrowLoadPending = false;
+    libraryArrowLoadSf2 = false;
+    libraryArrowLoadRow = -1;
+    ++libraryArrowLoadGeneration;
+}
+
+void MainComponent::runLibraryArrowLoad()
+{
+    if (! libraryArrowLoadPending)
+        return;
+
+    const bool sf2 = libraryArrowLoadSf2;
+    const int row = libraryArrowLoadRow;
+    cancelLibraryArrowLoad();
+
+    if (! showLibrary || ! canArrowLoadLibraryOnSelectedTrack())
+        return;
+
+    if (sf2) {
+        if (librarySf2BrowserActive && row >= 0
+            && row < static_cast<int>(librarySf2VisibleIndices.size()))
+            applySf2PresetFromBrowser(row);
+        return;
+    }
+
+    if (librarySf2BrowserActive || row < 0
+        || row >= static_cast<int>(libraryRows.size()))
+        return;
+
+    const auto& libraryRow = libraryRows[static_cast<std::size_t>(row)];
+
+    if (libraryRow.isInstrument || libraryRow.kind == LibraryItemKind::instrument
+        || libraryRow.kind == LibraryItemKind::drumKit)
+        applyLibraryPatch(row);
+}
+
+void MainComponent::flushLibraryArrowLoadForTest()
+{
+    runLibraryArrowLoad();
+}
+
 bool MainComponent::loadLibraryRowOnNewTrack(int rowIndex)
 {
     if (rowIndex < 0 || rowIndex >= static_cast<int>(libraryRows.size()))
@@ -5353,6 +5473,8 @@ void MainComponent::openLibrarySf2Browser(const juce::File& sf2File,
 
 void MainComponent::closeLibrarySf2Browser()
 {
+    cancelLibraryArrowLoad();
+
     if (!librarySf2BrowserActive)
         return;
 
@@ -5374,6 +5496,7 @@ void MainComponent::closeLibrarySf2Browser()
 
 void MainComponent::updateLibrarySf2Filter()
 {
+    cancelLibraryArrowLoad();
     const auto query = librarySearch.getText().trim().toLowerCase();
     librarySf2VisibleIndices.clear();
 
@@ -5587,6 +5710,7 @@ void MainComponent::updateLibraryViewForSelection()
 
 void MainComponent::updateLibraryFilter()
 {
+    cancelLibraryArrowLoad();
     const auto query = librarySearch.getText().trim().toLowerCase();
     std::vector<LibraryManifest::LibraryRowView> views;
     views.reserve(libraryRows.size());
@@ -5702,6 +5826,7 @@ bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
             return false;
 
         if (key.getKeyCode() == juce::KeyPress::returnKey) {
+            cancelLibraryArrowLoad();
             if (selectedSf2PresetRow >= 0)
                 applySf2PresetFromBrowser(selectedSf2PresetRow);
             return true;
@@ -5718,6 +5843,12 @@ bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
             ensureLibraryRowVisible(next, static_cast<int>(librarySf2VisibleIndices.size()));
             resized();
             repaint(libraryBounds);
+            cancelLibraryArrowLoad();
+
+            if (canArrowLoadLibraryOnSelectedTrack() && next >= 0
+                && next < static_cast<int>(librarySf2VisibleIndices.size()))
+                scheduleLibraryArrowLoad(true, next);
+
             return true;
         }
 
@@ -5733,6 +5864,7 @@ bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
                              : static_cast<int>(found - visibleLibraryPatches.begin());
 
     if (key.getKeyCode() == juce::KeyPress::returnKey) {
+        cancelLibraryArrowLoad();
         const bool replace = key.getModifiers().isCtrlDown()
                              || key.getModifiers().isCommandDown();
 
@@ -5755,6 +5887,18 @@ bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
         ensureLibraryRowVisible(next, static_cast<int>(visibleLibraryPatches.size()));
         resized();
         repaint(libraryBounds);
+        cancelLibraryArrowLoad();
+
+        if (canArrowLoadLibraryOnSelectedTrack()
+            && selectedPatchIndex >= 0
+            && selectedPatchIndex < static_cast<int>(libraryRows.size())) {
+            const auto& row = libraryRows[static_cast<std::size_t>(selectedPatchIndex)];
+
+            if (row.isInstrument || row.kind == LibraryItemKind::instrument
+                || row.kind == LibraryItemKind::drumKit)
+                scheduleLibraryArrowLoad(false, selectedPatchIndex);
+        }
+
         return true;
     }
 
@@ -7807,6 +7951,9 @@ void MainComponent::toggleLibraryPane()
 {
     showLibrary = !showLibrary;
 
+    if (! showLibrary)
+        cancelLibraryArrowLoad();
+
     // Link to Selection applies as the browser opens, not only on the next track click.
     if (showLibrary) {
         ensureLibraryRowsLoaded();
@@ -8287,6 +8434,8 @@ void MainComponent::installShortcutGuard(juce::Component& root)
 
 void MainComponent::mouseDown(const juce::MouseEvent& event)
 {
+    cancelLibraryArrowLoad();
+
     if (event.eventComponent == &countInBtn && event.mods.isPopupMenu()) {
         showCountInMenu();
         return;

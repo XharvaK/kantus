@@ -223,6 +223,8 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.transport.togglePlay"),
         command("kantus.transport.stop"),
         command("kantus.transport.toggleRecord"),
+        command("kantus.record.discard"),
+        command("kantus.record.retry"),
         command("kantus.transport.toggleCycle"),
         separator(),
         command("kantus.record.toggleReplace"),

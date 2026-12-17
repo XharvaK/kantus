@@ -3,6 +3,7 @@
 #include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/FreezeController.h"
+#include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/LoopbackServer.h"
 #include "engine/PluginHostManager.h"
@@ -10,7 +11,11 @@
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/SessionSafety.h"
+#include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "ui/KomitesUiModel.h"
+#include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -708,6 +713,505 @@ void testAppDataSandboxIsolation(AudioSession& session, const CheckCallback& che
 }
 
 
+void pumpMessages(int milliseconds)
+{
+    if (auto* messageManager = juce::MessageManager::getInstanceWithoutCreating())
+        messageManager->runDispatchLoopUntil(milliseconds);
+}
+
+bool hasShortcut(const commands::CommandSpec& spec, const juce::KeyPress& expected)
+{
+    return std::any_of(spec.shortcuts.begin(), spec.shortcuts.end(),
+                       [&expected](const juce::KeyPress& shortcut) {
+                           return shortcut == expected;
+                       });
+}
+
+juce::MouseEvent makeMouseEvent(juce::Component& target, juce::Point<int> pos)
+{
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), pos.toFloat(),
+                            juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target,
+                            &target, now, pos.toFloat(), now, 1, false);
+}
+
+void testG1DiscardRecording(const CheckCallback& check)
+{
+    AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& transport = edit.getTransport();
+    auto& project = session.getProjectController();
+
+    const bool hosted = session.startHostedAudio(48000.0, 128);
+    const auto tracks = te::getAudioTracks(edit);
+    auto* track = tracks.isEmpty() ? nullptr : tracks[0];
+
+    if (! hosted || track == nullptr) {
+        check("G1 discard and retry need hosted audio and an audio track", false);
+        return;
+    }
+
+    auto beatPosition = [&] {
+        return edit.tempoSequence.toBeats(transport.getPosition()).inBeats();
+    };
+
+    auto feedBlocks = [&session](int count) {
+        juce::AudioBuffer<float> buffer(2, 128);
+        juce::MidiBuffer midi;
+        const double inc = juce::MathConstants<double>::twoPi * 220.0 / 48000.0;
+
+        for (int i = 0; i < count; ++i) {
+            for (int ch = 0; ch < 2; ++ch) {
+                auto* samples = buffer.getWritePointer(ch);
+                double phase = 0.0;
+                for (int n = 0; n < 128; ++n, phase += inc)
+                    samples[n] = static_cast<float>(0.2 * std::sin(phase));
+            }
+            midi.clear();
+            session.processHostedBlock(buffer, midi);
+        }
+    };
+
+    // 1. Record on an armed audio track and discard the pass.
+    {
+        session.setCountInMode(RecordController::CountInMode::off());
+        session.setPositionBeats(2.0);
+        project.setTrackArmed(*track, true);
+        // Let the arming's deferred input update run while stopped, as it does in the app.
+        pumpMessages(50);
+        undo::clearHistory(edit);
+
+        const bool armedBefore = project.isTrackArmed(*track);
+        const int clipsBefore = track->getClips().size();
+
+        session.toggleRecord(0);
+        const bool recordingStarted = session.isDiscardableRecordActive()
+                                      && transport.isRecording();
+        feedBlocks(40);
+        pumpMessages(20);
+
+        const bool discarded = session.discardRecording();
+        const double beatAfter = beatPosition();
+        const bool stopped = !session.isDiscardableRecordActive()
+                             && !transport.isRecording() && !transport.isPlaying();
+        const bool clipsSame = track->getClips().size() == clipsBefore;
+        const bool stillArmed = project.isTrackArmed(*track);
+        const bool returned = std::abs(beatAfter - 2.0) < 1.0e-3;
+        const bool noUndoStep = ! edit.getUndoManager().canUndo();
+        const bool ok = armedBefore && recordingStarted && discarded && stopped && clipsSame
+                        && stillArmed && returned && noUndoStep;
+        juce::String reason;
+
+        if (! ok)
+            reason = "armed=" + juce::String(static_cast<int>(armedBefore))
+                     + " started=" + juce::String(static_cast<int>(recordingStarted))
+                     + " discarded=" + juce::String(static_cast<int>(discarded))
+                     + " stopped=" + juce::String(static_cast<int>(stopped))
+                     + " clips=" + juce::String(clipsBefore) + "/"
+                     + juce::String(track->getClips().size())
+                     + " armedAfter=" + juce::String(static_cast<int>(stillArmed))
+                     + " beat=" + juce::String(beatAfter, 4)
+                     + " canUndo=" + juce::String(static_cast<int>(! noUndoStep))
+                     + " undo=" + edit.getUndoManager().getUndoDescriptions().joinIntoString(",");
+        for (auto* clip : track->getClips())
+            if (! ok)
+                reason << " clip=" << (clip != nullptr ? clip->getName() : juce::String("null"));
+
+        check(withReason("G1 discarding a record pass stops, restores the start and keeps the track armed",
+                         ok, reason),
+              ok);
+    }
+
+    // 2. Discard while stopped returns false and changes nothing.
+    {
+        const double beatBefore = beatPosition();
+        const int clipsBefore = track->getClips().size();
+        const bool armedBefore = project.isTrackArmed(*track);
+
+        const bool discarded = session.discardRecording();
+        const bool retried = session.retryRecording();
+        const bool unchanged = ! discarded && ! retried
+                               && std::abs(beatPosition() - beatBefore) < 1.0e-3
+                               && track->getClips().size() == clipsBefore
+                               && project.isTrackArmed(*track) == armedBefore
+                               && ! session.isDiscardableRecordActive()
+                               && ! transport.isPlaying() && ! transport.isRecording();
+
+        check("G1 discarding while stopped returns false and changes nothing", unchanged);
+    }
+
+    // 3. Discard during a pending manual count-in cancels it and restores the click setting.
+    {
+        session.setCountInMode(RecordController::CountInMode::barCount(3));
+
+        if (session.isMetronomeEnabled())
+            session.toggleMetronome();
+
+        const bool clickOffBefore = !session.isMetronomeEnabled();
+        session.setPositionBeats(16.0);
+        const int clipsBefore = track->getClips().size();
+
+        session.toggleRecord(0);
+
+        const bool countInPending = session.isDiscardableRecordActive()
+                                    && session.isRecording()
+                                    && transport.isPlaying() && !transport.isRecording()
+                                    && session.isMetronomeEnabled();
+
+        const bool discarded = session.discardRecording();
+        const double beatAfter = beatPosition();
+        const bool ok = clickOffBefore && countInPending && discarded
+                        && ! session.isDiscardableRecordActive()
+                        && ! transport.isPlaying() && ! transport.isRecording()
+                        && ! session.isMetronomeEnabled()
+                        && std::abs(beatAfter - 16.0) < 1.0e-3
+                        && track->getClips().size() == clipsBefore
+                        && project.isTrackArmed(*track);
+        juce::String reason;
+
+        if (! ok)
+            reason = "clickOff=" + juce::String(static_cast<int>(clickOffBefore))
+                     + " pending=" + juce::String(static_cast<int>(countInPending))
+                     + " discarded=" + juce::String(static_cast<int>(discarded))
+                     + " activeAfter=" + juce::String(static_cast<int>(session.isDiscardableRecordActive()))
+                     + " clickAfter=" + juce::String(static_cast<int>(session.isMetronomeEnabled()))
+                     + " beat=" + juce::String(beatAfter, 4);
+
+        check(withReason("G1 discarding a pending manual count-in cancels it and restores the click setting",
+                         ok, reason),
+              ok);
+    }
+
+    // 4. Retry discards and starts a new pass on the same track from the returned position.
+    {
+        session.setCountInMode(RecordController::CountInMode::off());
+        session.setPositionBeats(2.0);
+        undo::clearHistory(edit);
+        const int clipsBefore = track->getClips().size();
+
+        session.toggleRecord(0);
+        feedBlocks(10);
+        const bool firstPassActive = session.isDiscardableRecordActive()
+                                     && transport.isRecording();
+        const int targetBefore = session.getRecordTargetTrackIndexForTest();
+
+        const bool retried = session.retryRecording();
+        const bool newPassActive = retried && session.isDiscardableRecordActive()
+                                   && transport.isRecording()
+                                   && session.getRecordTargetTrackIndexForTest() == targetBefore
+                                   && std::abs(beatPosition() - 2.0) < 1.0e-3;
+        const bool discardedAgain = session.discardRecording();
+        const bool ok = firstPassActive && newPassActive && discardedAgain
+                        && ! session.isDiscardableRecordActive()
+                        && track->getClips().size() == clipsBefore
+                        && project.isTrackArmed(*track);
+        juce::String reason;
+
+        if (! ok)
+            reason = "first=" + juce::String(static_cast<int>(firstPassActive))
+                     + " retried=" + juce::String(static_cast<int>(retried))
+                     + " active=" + juce::String(static_cast<int>(newPassActive))
+                     + " target=" + juce::String(targetBefore) + "/"
+                     + juce::String(session.getRecordTargetTrackIndexForTest())
+                     + " beat=" + juce::String(beatPosition(), 4);
+
+        check(withReason("G1 retry starts a new pass on the same track from the start position",
+                         ok, reason),
+              ok);
+    }
+
+    // 5. The two commands exist with their keys and are disabled while stopped.
+    {
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+
+        const auto& registry = view.getCommandRegistry();
+        const auto* discardSpec = registry.find("kantus.record.discard");
+        const auto* retrySpec = registry.find("kantus.record.retry");
+        const juce::KeyPress ctrlPeriod('.',
+                                        juce::ModifierKeys(juce::ModifierKeys::commandModifier), 0);
+        const juce::KeyPress ctrlShiftR('R',
+                                        juce::ModifierKeys(juce::ModifierKeys::commandModifier
+                                                           | juce::ModifierKeys::shiftModifier),
+                                        0);
+
+        const bool specsOk = discardSpec != nullptr && retrySpec != nullptr
+                             && hasShortcut(*discardSpec, ctrlPeriod)
+                             && hasShortcut(*retrySpec, ctrlShiftR)
+                             && discardSpec->label == "Discard Recording and Return"
+                             && discardSpec->category == "Record"
+                             && discardSpec->description
+                                    == "Stop, throw away the take being recorded and go back to where it started."
+                             && retrySpec->label == "Discard and Record Again"
+                             && retrySpec->category == "Record"
+                             && retrySpec->description
+                                    == "Throw away the take being recorded and record it again from the same place, with the count-in.";
+        const bool disabledStopped = !registry.isEnabled("kantus.record.discard")
+                                     && !registry.isEnabled("kantus.record.retry");
+        juce::String specsReason;
+
+        if (! specsOk) {
+            specsReason << " hasDiscard=" << (discardSpec != nullptr ? 1 : 0)
+                        << " hasRetry=" << (retrySpec != nullptr ? 1 : 0);
+            if (discardSpec != nullptr)
+                specsReason << " dKey=" << (hasShortcut(*discardSpec, ctrlPeriod) ? 1 : 0)
+                            << " dLabel=" << discardSpec->label
+                            << " dCat=" << discardSpec->category
+                            << " dDesc=" << discardSpec->description;
+            if (retrySpec != nullptr)
+                specsReason << " rKey=" << (hasShortcut(*retrySpec, ctrlShiftR) ? 1 : 0)
+                            << " rLabel=" << retrySpec->label
+                            << " rCat=" << retrySpec->category
+                            << " rDesc=" << retrySpec->description;
+        }
+        if (! disabledStopped)
+            specsReason << " discardEnabled=" << (registry.isEnabled("kantus.record.discard") ? 1 : 0)
+                        << " retryEnabled=" << (registry.isEnabled("kantus.record.retry") ? 1 : 0)
+                        << " active=" << (session.isDiscardableRecordActive() ? 1 : 0);
+
+        check(withReason("G1 the discard and retry commands exist with their keys and are disabled while stopped",
+                         specsOk && disabledStopped, specsReason),
+              specsOk && disabledStopped);
+
+        session.setCountInMode(RecordController::CountInMode::off());
+        session.setPositionBeats(2.0);
+        session.toggleRecord(0);
+        const bool enabledWhileRecording = registry.isEnabled("kantus.record.discard")
+                                           && registry.isEnabled("kantus.record.retry");
+        const bool discardRan = registry.invoke("kantus.record.discard");
+        const bool stoppedAfterCommand = !session.isDiscardableRecordActive()
+                                         && !transport.isRecording() && !transport.isPlaying()
+                                         && !registry.isEnabled("kantus.record.discard")
+                                         && !registry.isEnabled("kantus.record.retry");
+
+        juce::String commandReason;
+
+        if (! (enabledWhileRecording && discardRan && stoppedAfterCommand))
+            commandReason = " enabled=" + juce::String(static_cast<int>(enabledWhileRecording))
+                            + " ran=" + juce::String(static_cast<int>(discardRan))
+                            + " stopped=" + juce::String(static_cast<int>(stoppedAfterCommand))
+                            + " active=" + juce::String(static_cast<int>(session.isDiscardableRecordActive()))
+                            + " recording=" + juce::String(static_cast<int>(transport.isRecording()))
+                            + " discardEnabled="
+                            + juce::String(static_cast<int>(registry.isEnabled("kantus.record.discard")));
+
+        check(withReason("G1 the discard command is enabled while recording and stops the pass",
+                         enabledWhileRecording && discardRan && stoppedAfterCommand, commandReason),
+              enabledWhileRecording && discardRan && stoppedAfterCommand);
+    }
+
+    session.stopHostedAudio();
+}
+
+void testG2LibraryArrowLoad(AudioSession& session, const CheckCallback& check)
+{
+    MainComponent view(session);
+    view.setSize(1440, 900);
+    view.setHeadlessDialogMode(true);
+
+    auto& edit = session.getEdit();
+
+    if (!view.isLibraryVisible())
+        view.getCommandRegistry().invoke("kantus.view.toggleLibrary");
+
+    const auto tracks = te::getAudioTracks(edit);
+    te::AudioTrack* midiTrack = nullptr;
+    te::AudioTrack* audioTrack = nullptr;
+    int midiTrackIndex = -1;
+    int audioTrackIndex = -1;
+
+    for (int i = 0; i < tracks.size(); ++i) {
+        auto* track = tracks[i];
+
+        if (track == nullptr || ProjectController::isAuxBusTrack(*track))
+            continue;
+
+        if (ProjectController::isMidiTrack(*track)) {
+            if (midiTrack == nullptr)
+                midiTrack = track;
+            if (midiTrackIndex < 0 && !komites::KomitesController::isPlayerTrack(*track))
+                midiTrackIndex = i;
+        } else if (audioTrack == nullptr) {
+            audioTrack = track;
+            audioTrackIndex = i;
+        }
+    }
+
+    if (midiTrack == nullptr || audioTrack == nullptr || midiTrackIndex < 0 || audioTrackIndex < 0) {
+        check("G2 library arrow load needs one audio and one MIDI track", false);
+        return;
+    }
+
+    midiTrack = tracks[midiTrackIndex];
+    audioTrack = tracks[audioTrackIndex];
+    auto* starter = midiTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+
+    view.selectTrackForTest(midiTrackIndex);
+    view.setLibraryViewForTest("All");
+    view.setLibraryCategoryFilterForTest("All");
+    view.selectLibraryRowForTest(3);
+    view.applyLibrarySelectionForTest();
+
+    const juce::KeyPress down(juce::KeyPress::downKey);
+
+    // Down then Down leaves one pending load for the second row; flushing loads it.
+    {
+        view.selectLibraryRowForTest(2);
+        const int presetBefore = starter != nullptr ? starter->getPreset() : -1;
+        const bool down1 = view.handleLibraryListKeyForTest(down);
+        const bool down2 = view.handleLibraryListKeyForTest(down);
+        const bool pending = view.hasPendingLibraryArrowLoadForTest();
+        const int selectedPending = view.getSelectedLibraryPatchIndexForTest();
+
+        view.flushLibraryArrowLoadForTest();
+
+        const int presetAfter = starter != nullptr ? starter->getPreset() : -1;
+        const bool cleared = !view.hasPendingLibraryArrowLoadForTest();
+        const bool ok = down1 && down2 && pending && selectedPending == 4 && cleared
+                        && presetBefore == 0 && presetAfter == 1;
+
+        check("G2 Down then Down on an instrument track loads the last highlighted row when flushed",
+              ok);
+    }
+
+    // With an audio track selected, Down moves the highlight but leaves no pending load.
+    {
+        view.selectTrackForTest(audioTrackIndex);
+        view.setLibraryViewForTest("All");
+        view.setLibraryCategoryFilterForTest("All");
+        view.selectLibraryRowForTest(2);
+
+        const bool downHandled = view.handleLibraryListKeyForTest(down);
+        const bool ok = downHandled && !view.hasPendingLibraryArrowLoadForTest()
+                        && view.getSelectedLibraryPatchIndexForTest() == 3;
+
+        check("G2 Down on an audio track moves the highlight and leaves no pending load", ok);
+    }
+
+    // A click cancels a pending arrow load.
+    {
+        view.selectTrackForTest(midiTrackIndex);
+        view.setLibraryViewForTest("All");
+        view.setLibraryCategoryFilterForTest("All");
+        view.selectLibraryRowForTest(2);
+
+        const bool downHandled = view.handleLibraryListKeyForTest(down);
+        const bool pendingBeforeClick = view.hasPendingLibraryArrowLoadForTest();
+        const int presetBefore = starter != nullptr ? starter->getPreset() : -1;
+
+        view.mouseDown(makeMouseEvent(view, { 2, 2 }));
+
+        const bool cancelled = !view.hasPendingLibraryArrowLoadForTest();
+        view.flushLibraryArrowLoadForTest();
+        const int presetAfter = starter != nullptr ? starter->getPreset() : -1;
+        const bool ok = downHandled && pendingBeforeClick && cancelled && presetAfter == presetBefore
+                        && view.getSelectedLibraryPatchIndexForTest() == 3;
+
+        check("G2 a click cancels a pending library arrow load", ok);
+    }
+
+}
+
+void testG3VaryPlayer(const CheckCallback& check)
+{
+    AudioSession session(false);
+    auto* controller = session.getKomitesController();
+    auto* service = session.getKomitesService();
+
+    if (controller == nullptr || service == nullptr) {
+        check("G3 Vary Player needs a Komites controller and service", false);
+        return;
+    }
+
+    auto* player = controller->createPlayer("bass_slap");
+
+    if (player == nullptr) {
+        check("G3 Vary Player needs a player track", false);
+        return;
+    }
+
+    if (auto state = controller->getState(*player)) {
+        state->nudge[0] = 17;
+        state->nudge[1] = 41;
+        state->nudge[2] = 93;
+        controller->setState(*player, *state, komites::KomitesController::Undo::newStep,
+                             "Seed Nudges");
+    }
+
+    MainComponent view(session);
+    view.setSize(1440, 900);
+    view.setHeadlessDialogMode(true);
+
+    auto& registry = view.getCommandRegistry();
+    const auto* spec = registry.find("kantus.komites.vary");
+    const juce::KeyPress altV('V',
+                              juce::ModifierKeys(juce::ModifierKeys::altModifier), 0);
+    const bool specOk = spec != nullptr
+                        && spec->label == "Vary Player"
+                        && spec->category == "Komites Live"
+                        && spec->description
+                               == "Give the selected player a fresh take on its part: new nudges and a fresh start."
+                        && hasShortcut(*spec, altV);
+
+    view.selectTrackForTest(0);
+    const bool disabledOnNonPlayer = !registry.isEnabled("kantus.komites.vary");
+
+    const auto tracks = te::getAudioTracks(session.getEdit());
+    const int playerIndex = tracks.indexOf(player);
+    view.selectTrackForTest(playerIndex);
+    const bool enabledOnPlayer = registry.isEnabled("kantus.komites.vary");
+
+    juce::String g3Reason;
+
+    if (! (specOk && disabledOnNonPlayer && enabledOnPlayer))
+        g3Reason = "spec=" + juce::String(static_cast<int>(specOk))
+                   + " disabledNon=" + juce::String(static_cast<int>(disabledOnNonPlayer))
+                   + " enabledPlayer=" + juce::String(static_cast<int>(enabledOnPlayer))
+                   + " selected=" + juce::String(view.getSelectedTrackIndexForTest())
+                   + " specFound=" + juce::String(spec != nullptr ? 1 : 0);
+    if (spec != nullptr)
+        g3Reason << " key=" << juce::String(hasShortcut(*spec, altV) ? 1 : 0)
+                 << " label=" << spec->label << " cat=" << spec->category;
+
+    check(withReason("G3 Vary Player exists with Alt+V and is enabled only on a player track",
+                     specOk && disabledOnNonPlayer && enabledOnPlayer, g3Reason),
+          specOk && disabledOnNonPlayer && enabledOnPlayer);
+
+    constexpr juce::int64 seed = 424242;
+    view.setKomitesVaryRandomSeedForTest(seed);
+    juce::Random expectedRandom;
+    expectedRandom.setSeed(seed);
+    const auto expectedNudges = komites::ui::rollNudge(expectedRandom);
+
+    undo::clearHistory(session.getEdit());
+    const auto beforeState = controller->getState(*player);
+    const std::array<int, 3> nudgesBefore = beforeState.has_value()
+                                                ? std::array<int, 3> { beforeState->nudge[0],
+                                                                       beforeState->nudge[1],
+                                                                       beforeState->nudge[2] }
+                                                : std::array<int, 3> { -1, -1, -1 };
+
+    const bool invoked = registry.invoke("kantus.komites.vary");
+
+    const auto afterState = controller->getState(*player);
+    const auto& undoManager = session.getEdit().getUndoManager();
+    const auto undoDescriptions = undoManager.getUndoDescriptions();
+    const std::array<int, 3> nudgesAfter = afterState.has_value()
+                                              ? std::array<int, 3> { afterState->nudge[0],
+                                                                     afterState->nudge[1],
+                                                                     afterState->nudge[2] }
+                                              : std::array<int, 3> { -1, -1, -1 };
+    const bool nudgesChanged = afterState.has_value()
+                               && nudgesAfter == expectedNudges
+                               && nudgesAfter != nudgesBefore;
+    const bool oneUndoStep = undoDescriptions.size() == 1
+                             && undoDescriptions[0] == "Vary Player";
+
+    check("G3 Vary Player rolls the nudges and writes one Undo step named Vary Player",
+          invoked && nudgesChanged && oneUndoStep);
+}
+
 } // namespace
 
 void runNightSessionSelfTests(AudioSession& session,
@@ -726,6 +1230,9 @@ void runNightSessionSelfTests(AudioSession& session,
     testCapabilityExport(session, tempDir, check);
     testFreshSessionUndo(check);
     testAppDataSandboxIsolation(session, check);
+    testG1DiscardRecording(check);
+    testG2LibraryArrowLoad(session, check);
+    testG3VaryPlayer(check);
 
     tempDir.deleteRecursively();
 }

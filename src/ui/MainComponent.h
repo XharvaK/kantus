@@ -298,6 +298,7 @@ public:
     juce::String getKomitesPillTextForTest() const { return komitesPillBtn.getButtonText(); }
     juce::String getKomitesPillTooltipForTest() { return komitesPillBtn.getTooltip(); }
     void refreshKomitesPillForTest() { updateKomitesPill(); }
+    void setKomitesVaryRandomSeedForTest(juce::int64 seed) { komitesVaryRandom.setSeed(seed); }
     /** Runs the knob override as a MIDI Learn event would; true when consumed. */
     bool handleKomitesKnobForTest(int controllerNumber, int value);
     bool hasKomitesSettingsWindowForTest() const noexcept { return komitesSettingsWindow != nullptr; }
@@ -373,6 +374,8 @@ public:
     juce::String getLibraryPreviewTooltipForTest() { return libraryPreviewBtn.getTooltip(); }
     bool handleLibraryListKeyForTest(const juce::KeyPress& key);
     bool previewLibraryRowForTest(int rowIndex);
+    void flushLibraryArrowLoadForTest();
+    bool hasPendingLibraryArrowLoadForTest() const noexcept { return libraryArrowLoadPending; }
     static juce::String countInModeTextForMenuId(int result);
 
     bool isLibraryVisible() const noexcept { return showLibrary; }
@@ -436,6 +439,23 @@ private:
     enum class BottomTab { mixer, editor, sessionPlayer, audioTrack, jam };
     enum class LcdEditTarget { none, tempo, signature, position };
     enum class LcdDragTarget { none, tempo, position };
+
+    /** One-shot message-thread timer that can be stopped cleanly when its load is cancelled. */
+    class ArrowLoadTimer final : private juce::Timer {
+    public:
+        std::function<void()> callback;
+
+        void start(int milliseconds) { startTimer(milliseconds); }
+        void stop() { stopTimer(); }
+
+    private:
+        void timerCallback() override
+        {
+            stopTimer();
+            if (callback != nullptr)
+                callback();
+        }
+    };
 
     struct LibraryRow {
         juce::String name;
@@ -502,6 +522,8 @@ private:
     void showAgentPillMenu();
     void updateKomitesPill();
     void showKomitesPillMenu();
+    /** Gives a Komites player new nudges and a fresh start, one undo step. */
+    bool varyPlayer(te::AudioTrack& track);
     bool handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& event);
     bool handleKomitesPadEvent(const AudioSession::MidiLearnEvent& event);
     void openKomitesPlayerEditorImpl(te::AudioTrack& track);
@@ -516,6 +538,10 @@ private:
     void updateSnapshotPill();
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
+    bool canArrowLoadLibraryOnSelectedTrack() const;
+    void scheduleLibraryArrowLoad(bool sf2, int row);
+    void cancelLibraryArrowLoad();
+    void runLibraryArrowLoad();
     void ensureLibraryRowsLoaded();
     void rebuildLibraryRows();
     bool applyLibraryRow(const LibraryRow& row);
@@ -796,6 +822,12 @@ private:
     bool screenshotReviewCommentsShown = false;
     bool pendingExternalRefresh = false;
     bool libraryRowsLoaded = false;
+    bool libraryArrowLoadPending = false;
+    bool libraryArrowLoadSf2 = false;
+    int libraryArrowLoadRow = -1;
+    int libraryArrowLoadGeneration = 0;
+    ArrowLoadTimer libraryArrowLoadTimer;
+    juce::Random komitesVaryRandom;
     bool quitPromptActive = false;
     bool recoveryPromptActive = false;
     bool headlessDialogMode = false;

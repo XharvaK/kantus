@@ -653,6 +653,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Stop playback or recording, or click again while stopped to return to project start."));
     add(makeCommand("kantus.transport.toggleRecord", "Record", "Record",
                     "Start or stop recording.", { key('R') }));
+    add(makeCommand("kantus.record.discard", "Discard Recording and Return", "Record",
+                    "Stop, throw away the take being recorded and go back to where it started.",
+                    { key('.', ctrl) }));
+    add(makeCommand("kantus.record.retry", "Discard and Record Again", "Record",
+                    "Throw away the take being recorded and record it again from the same place, with the count-in.",
+                    { key('R', ctrlShift) }));
     add(makeCommand("kantus.record.captureLastTake", "Capture Last Take", "Record",
                     "Recover the last 60 seconds of audio or MIDI from the rolling capture buffer.",
                     { key('R', juce::ModifierKeys::shiftModifier) }));
@@ -842,6 +848,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Open the Komites Live engine, voice and log settings."));
     add(makeCommand("kantus.komites.jam", "Jam", "Komites Live",
                     "Jam with the transport stopped."));
+    add(makeCommand("kantus.komites.vary", "Vary Player", "Komites Live",
+                    "Give the selected player a fresh take on its part: new nudges and a fresh start.",
+                    { key('V', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));
 
     // Audio device. Argument bearing commands also run headless through
     // AudioSession::applyAudioCommand.

@@ -196,6 +196,12 @@ public:
     void stop(bool returnToStartWhenStopped);
     void rewindToStart();
     void toggleRecord(int preferredTrackIndex = -1);
+    /** True while the transport is recording, or while a manual count-in or punch gate is pending. */
+    bool isDiscardableRecordActive() const;
+    /** Stops the pass, throws away the take and returns to where the pass started. */
+    bool discardRecording();
+    /** Discards the active pass and starts a new one on the same track from the same place. */
+    bool retryRecording();
     void toggleCycle();
     void toggleMetronome();
     void toggleCountIn();
@@ -210,6 +216,9 @@ public:
 
     /** Last reason Record did not start, empty when the last attempt was valid. */
     juce::String getLastRecordStartError() const { return lastRecordStartError; }
+
+    /** Test hook: the track index the current or last record pass is targeting. */
+    int getRecordTargetTrackIndexForTest() const noexcept { return recordTargetTrackIndex; }
 
     /** Test hook: registerBuiltInPluginTypes calls for this engine during construction. */
     int getBuiltInRegistrationCountAtStartupForTest() const noexcept
@@ -672,6 +681,7 @@ private:
     double manualCountInTargetBeat = 0.0;
     double manualCountInStartBeat = 0.0;
     int recordTargetTrackIndex = -1;
+    te::TimePosition recordReturnTime {};
     juce::String lastRecordStartError;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
