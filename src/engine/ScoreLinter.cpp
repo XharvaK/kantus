@@ -71,27 +71,79 @@ std::vector<NoteEntry> collectNotes(const te::Edit& edit,
                 continue;
 
             const double clipStart = edit.tempoSequence.toBeats(midi->getPosition().getStart()).inBeats();
+            const double clipEnd = edit.tempoSequence.toBeats(midi->getPosition().getEnd()).inBeats();
+            const double contentStart = midi->getContentStartBeat().inBeats();
+            const bool looping = midi->isLooping();
+            const double loopStart = looping ? midi->getLoopStartBeats().inBeats() : 0.0;
+            const double loopLength = looping ? midi->getLoopLengthBeats().inBeats() : 0.0;
 
-            for (auto* note : midi->getSequence().getNotes()) {
-                if (note == nullptr)
-                    continue;
+            const auto addNote = [&] (const te::MidiNote& note, double absStart, double absEnd) {
+                const double heardStart = juce::jmax(clipStart, absStart);
+                const double heardEnd = juce::jmin(clipEnd, absEnd);
+
+                if (heardEnd <= heardStart + 1.0e-6)
+                    return;
 
                 NoteEntry entry;
-                entry.pitch = note->getNoteNumber();
-                entry.startBeat = clipStart + note->getStartBeat().inBeats();
-                entry.endBeat = entry.startBeat + note->getLengthBeats().inBeats();
-                entry.velocity = note->getVelocity();
+                entry.pitch = note.getNoteNumber();
+                entry.startBeat = heardStart;
+                entry.endBeat = heardEnd;
+                entry.velocity = note.getVelocity();
                 entry.trackId = track->itemID.toString();
                 entry.trackName = track->getName();
                 entry.clipId = clip->itemID.toString();
                 entry.drum = drumTrack
-                             || (note->getNoteNumber() >= 35 && note->getNoteNumber() <= 59
+                             || (note.getNoteNumber() >= 35 && note.getNoteNumber() <= 59
                                  && isDrumName(midi->getName()));
 
                 if (entry.endBeat < startBeat || entry.startBeat > endBeat)
-                    continue;
+                    return;
 
                 notes.push_back(entry);
+            };
+
+            const auto& sequenceNotes = midi->getSequence().getNotes();
+
+            if (looping && loopLength > 1.0e-4) {
+                const double audibleEnd = juce::jmin(clipEnd, endBeat);
+                const int loopCount = std::max(0, static_cast<int>(
+                                                      std::ceil((audibleEnd - contentStart) / loopLength)))
+                                      + 1;
+
+                for (int rep = 0; rep < loopCount; ++rep) {
+                    const double loopPos = static_cast<double>(rep) * loopLength;
+                    const double nextLoopPos = loopPos + loopLength;
+
+                    for (auto* note : sequenceNotes) {
+                        if (note == nullptr || note->isMute())
+                            continue;
+
+                        double start = (note->getStartBeat().inBeats() - loopStart) + loopPos;
+                        double length = note->getLengthBeats().inBeats();
+
+                        if (start < loopPos) {
+                            length -= loopPos - start;
+                            start = loopPos;
+                        }
+
+                        if (start + length > nextLoopPos)
+                            length -= (start + length) - nextLoopPos;
+
+                        if (start < loopPos || start >= nextLoopPos || length <= 0.0)
+                            continue;
+
+                        const double absStart = contentStart + start;
+                        addNote(*note, absStart, absStart + length);
+                    }
+                }
+            } else {
+                for (auto* note : sequenceNotes) {
+                    if (note == nullptr || note->isMute())
+                        continue;
+
+                    const double absStart = contentStart + note->getStartBeat().inBeats();
+                    addNote(*note, absStart, absStart + note->getLengthBeats().inBeats());
+                }
             }
         }
     }

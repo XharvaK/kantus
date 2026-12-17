@@ -236,8 +236,16 @@ std::optional<ComposeEngine::Key> ComposeEngine::parseKey(const juce::String& te
         return std::nullopt;
 
     if (tokens.size() == 1) {
-        // "Cm" and "Cmin" shorthand.
-        const auto rest = text.trim().substring(1).toLowerCase();
+        // "Cm", "Cmin", "F#min" and other single-token minor shorthands.
+        const auto trimmed = text.trim();
+        int suffixStart = 1;
+
+        while (suffixStart < trimmed.length()
+               && (trimmed[suffixStart] == '#' || trimmed[suffixStart] == 'b'
+                   || trimmed[suffixStart] == 's'))
+            ++suffixStart;
+
+        const auto rest = trimmed.substring(suffixStart).toLowerCase();
 
         if (rest == "m" || rest == "min")
             key.scale = Scale::naturalMinor;
@@ -583,17 +591,24 @@ std::vector<int> ComposeEngine::voiceChord(const Chord& chord,
     if (chord.intervals.empty())
         return {};
 
-    if (chord.bassPc >= 0) {
-        int bass = low;
+    const auto addSlashBass = [&chord] (std::vector<int>& voiced) {
+        if (chord.bassPc < 0 || voiced.empty())
+            return;
 
-        while (bass % 12 != positiveMod(chord.bassPc, 12))
-            ++bass;
+        int bass = voiced.front() - 1;
 
-        return { juce::jlimit(0, 127, bass) };
+        while (bass >= 0 && positiveMod(bass, 12) != positiveMod(chord.bassPc, 12))
+            --bass;
+
+        if (bass >= 0)
+            voiced.insert(voiced.begin(), bass);
+    };
+
+    if (chord.intervals.size() == 1) {
+        std::vector<int> voiced { juce::jlimit(0, 127, low) };
+        addSlashBass(voiced);
+        return voiced;
     }
-
-    if (chord.intervals.size() == 1)
-        return { juce::jlimit(0, 127, low) };
 
     std::vector<int> pitchClasses;
 
@@ -672,6 +687,7 @@ std::vector<int> ComposeEngine::voiceChord(const Chord& chord,
     for (auto& note : best)
         note = juce::jlimit(0, 127, note);
 
+    addSlashBass(best);
     return best;
 }
 
@@ -723,26 +739,15 @@ std::vector<ComposeNote> buildProgressionNotes(const ComposeEngine::ProgressionR
 
         const int noteCount = static_cast<int>(voicingNotes.size());
 
-        for (int i = 0; i < noteCount; ++i) {
-            double noteStart = chordStart;
+        if (perform == "arp") {
+            const int steps = std::max(1, static_cast<int>(std::floor(beatsPerChord / 0.5)));
+            const double stepBeats = beatsPerChord / static_cast<double>(steps);
 
-            if (perform == "strum")
-                noteStart += strumBeats * static_cast<double>(i);
-
-            int repeats = 1;
-
-            if (perform == "arp")
-                repeats = std::max(1, static_cast<int>(std::floor(beatsPerChord / 0.5)));
-
-            for (int rep = 0; rep < repeats; ++rep) {
-                const int noteIndex = (i + rep) % noteCount;
+            for (int step = 0; step < steps; ++step) {
+                const int noteIndex = step % noteCount;
                 const int pitch = voicingNotes[static_cast<std::size_t>(noteIndex)];
 
-                double start = noteStart;
-
-                if (perform == "arp")
-                    start = chordStart + static_cast<double>(rep) * (beatsPerChord
-                                                                      / static_cast<double>(repeats));
+                double start = chordStart + static_cast<double>(step) * stepBeats;
 
                 if (humanizeBeats > 0.0)
                     start += timingRng.nextBipolar() * humanizeBeats;
@@ -750,13 +755,39 @@ std::vector<ComposeNote> buildProgressionNotes(const ComposeEngine::ProgressionR
                 ComposeNote note;
                 note.pitch = pitch;
                 note.startBeats = std::max(0.0, start);
-                note.lengthBeats = perform == "arp"
-                                       ? std::max(0.05, beatsPerChord
-                                                            / static_cast<double>(repeats) * 0.9)
-                                       : std::max(0.05, beatsPerChord * 0.95
-                                                            - (start - chordStart));
+                note.lengthBeats = std::max(0.05, stepBeats * 0.9);
                 note.velocity = juce::jlimit(1, 127,
                                              88 + (noteIndex == noteCount - 1 ? 6 : 0)
+                                                 + (humanizeVelocity > 0
+                                                        ? velocityRng.nextInt(humanizeVelocity * 2 + 1)
+                                                              - humanizeVelocity
+                                                        : 0));
+                note.channel = 1;
+
+                if (static_cast<int>(notes.size()) >= maxNotes) {
+                    limitExceeded = true;
+                    return notes;
+                }
+
+                notes.push_back(note);
+            }
+        } else {
+            for (int i = 0; i < noteCount; ++i) {
+                double noteStart = chordStart;
+
+                if (perform == "strum")
+                    noteStart += strumBeats * static_cast<double>(i);
+
+                if (humanizeBeats > 0.0)
+                    noteStart += timingRng.nextBipolar() * humanizeBeats;
+
+                ComposeNote note;
+                note.pitch = voicingNotes[static_cast<std::size_t>(i)];
+                note.startBeats = std::max(0.0, noteStart);
+                note.lengthBeats = std::max(0.05, beatsPerChord * 0.95
+                                                      - (noteStart - chordStart));
+                note.velocity = juce::jlimit(1, 127,
+                                             88 + (i == noteCount - 1 ? 6 : 0)
                                                  + (humanizeVelocity > 0
                                                         ? velocityRng.nextInt(humanizeVelocity * 2 + 1)
                                                               - humanizeVelocity
@@ -1260,6 +1291,11 @@ ComposeEngine::GeneratedClip ComposeEngine::generate(const juce::String& kind, c
             return out;
         }
 
+        if (static_cast<double>(request.chords.size()) * request.beatsPerChord > 1024.0) {
+            out.error = "A progression can be at most 1024 beats long.";
+            return out;
+        }
+
         request.voicing = stringProperty(args, "voicing", "lead");
         request.perform = stringProperty(args, "perform", "block");
         request.strumMs = numberProperty(args, "strumMs", 25.0);
@@ -1379,7 +1415,7 @@ int ComposeEngine::applyNotes(te::MidiClip& clip,
         bn.startBeat = std::max(0.0, note.startBeats);
         bn.lengthBeats = std::max(0.01, note.lengthBeats);
         bn.velocity = juce::jlimit(1, 127, note.velocity);
-        bn.colour = juce::jlimit(1, 16, note.channel);
+        bn.colour = 0;
         batchNotes.push_back(bn);
     }
 
@@ -1387,6 +1423,10 @@ int ComposeEngine::applyNotes(te::MidiClip& clip,
     opts.replaceNotes = true;
     opts.replaceControllers = true;
     opts.keepSysex = true;
+
+    if (! batchNotes.empty())
+        opts.midiChannel = te::MidiChannel(juce::jlimit(1, 16, notes.front().channel));
+
     writeMidiBatchToClip(clip, batchNotes, {}, opts, um);
     return static_cast<int>(batchNotes.size());
 }
@@ -1429,6 +1469,14 @@ const juce::Identifier kArgsProperty("args");
 const juce::Identifier kHashProperty("noteHash");
 const juce::Identifier kVersionProperty("generatorVersion");
 constexpr int kRecipeVersion = 1;
+
+void resizeClipToGeneratedLength(te::MidiClip& clip, double lengthBeats)
+{
+    auto& edit = clip.edit;
+    const double startBeat = edit.tempoSequence.toBeats(clip.getPosition().getStart()).inBeats();
+    const double length = std::max(0.25, lengthBeats);
+    clip.setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + length)), true);
+}
 
 } // namespace
 
@@ -1523,6 +1571,7 @@ bool ComposeEngine::regenerateFromRecipe(te::MidiClip& clip, const juce::String&
     undo::beginTransaction(clip.edit, label);
     applyNotes(clip, generated.notes, &um);
     setRecipe(clip, info.kind, info.args, generated.notes, &um);
+    resizeClipToGeneratedLength(clip, generated.lengthBeats);
     return true;
 }
 
@@ -1562,6 +1611,7 @@ bool ComposeEngine::updateRecipe(te::MidiClip& clip,
     undo::beginTransaction(clip.edit, label);
     applyNotes(clip, generated.notes, &um);
     setRecipe(clip, info.kind, merged, generated.notes, &um);
+    resizeClipToGeneratedLength(clip, generated.lengthBeats);
     return true;
 }
 
