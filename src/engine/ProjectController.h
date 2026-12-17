@@ -606,6 +606,9 @@ private:
         (plan 22 item E-05). Message thread only. */
     class EditRevisionListener;
     std::unique_ptr<EditRevisionListener> editRevisionListener;
+    // The tree the listener was added to. Held by value, so detaching never reads an Edit that
+    // was destroyed before this controller (some tests reset the Edit first).
+    juce::ValueTree listenedEditState;
     std::uint64_t editStateRevision = 0;
     mutable std::uint64_t takeFolderCacheRevision = 0;
     mutable std::unordered_map<std::uint64_t, std::vector<TakeFolderInfo>> takeFolderCache;

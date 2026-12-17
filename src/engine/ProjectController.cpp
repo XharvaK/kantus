@@ -578,14 +578,16 @@ void ProjectController::attachEditRevisionListener()
         return;
 
     editRevisionListener = std::make_unique<EditRevisionListener>(editStateRevision);
-    edit->state.addListener(editRevisionListener.get());
+    listenedEditState = edit->state;
+    listenedEditState.addListener(editRevisionListener.get());
 }
 
 void ProjectController::detachEditRevisionListener()
 {
-    if (edit != nullptr && editRevisionListener != nullptr)
-        edit->state.removeListener(editRevisionListener.get());
+    if (editRevisionListener != nullptr)
+        listenedEditState.removeListener(editRevisionListener.get());
 
+    listenedEditState = {};
     editRevisionListener.reset();
 }
 
