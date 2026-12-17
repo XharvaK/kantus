@@ -5,8 +5,20 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <exception>
 #include <string>
+#include <vector>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
 
 namespace kantus {
 namespace {
@@ -31,7 +43,46 @@ juce::String makeModelForPreset (StemSeparationClient::Preset preset, const juce
     return "htdemucs";
 }
 
-/** Real process link: launches the sidecar and appends commands to its control file. */
+juce::String quoteWindowsArgument (const juce::String& arg)
+{
+    juce::String out = "\"";
+    int backslashes = 0;
+
+    for (int i = 0; i < arg.length(); ++i)
+    {
+        const auto c = arg[i];
+
+        if (c == '\\')
+        {
+            ++backslashes;
+        }
+        else if (c == '"')
+        {
+            out << juce::String::repeatedString ("\\", backslashes * 2 + 1) << '"';
+            backslashes = 0;
+        }
+        else
+        {
+            if (backslashes > 0)
+            {
+                out << juce::String::repeatedString ("\\", backslashes);
+                backslashes = 0;
+            }
+
+            out << juce::String::charToString (c);
+        }
+    }
+
+    if (backslashes > 0)
+        out << juce::String::repeatedString ("\\", backslashes * 2);
+
+    out << '"';
+    return out;
+}
+
+/** Real process link: launches the sidecar and appends commands to its control file.
+    A6-19: stdout and stderr are read from separate pipes so Python warnings and tracebacks
+    never corrupt the JSON lines on stdout. */
 class ProcessTransport final : public StemSeparationClient::SidecarTransport
 {
 public:
@@ -55,15 +106,95 @@ public:
             return false;
         }
 
-        if (!process.start (arguments,
-                            juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
+#if JUCE_WINDOWS
+        juce::String commandLine;
+
+        for (int i = 0; i < arguments.size(); ++i)
         {
+            if (i > 0)
+                commandLine << " ";
+
+            commandLine << quoteWindowsArgument (arguments[i]);
+        }
+
+        const juce::ScopedLock sl (ioLock);
+        closeHandlesLocked();
+
+        SECURITY_ATTRIBUTES security {};
+
+        security.nLength = sizeof (security);
+        security.bInheritHandle = TRUE;
+
+        HANDLE outRead = nullptr;
+        HANDLE outWrite = nullptr;
+        HANDLE errRead = nullptr;
+        HANDLE errWrite = nullptr;
+
+        const auto closeAll = [&] {
+            if (outRead != nullptr) CloseHandle (outRead);
+            if (outWrite != nullptr) CloseHandle (outWrite);
+            if (errRead != nullptr) CloseHandle (errRead);
+            if (errWrite != nullptr) CloseHandle (errWrite);
+        };
+
+        if (! CreatePipe (&outRead, &outWrite, &security, 0)
+            || ! SetHandleInformation (outRead, HANDLE_FLAG_INHERIT, 0)
+            || ! CreatePipe (&errRead, &errWrite, &security, 0)
+            || ! SetHandleInformation (errRead, HANDLE_FLAG_INHERIT, 0))
+        {
+            closeAll();
+
             if (error != nullptr)
                 *error = "Could not start the stem sidecar process";
+
             return false;
         }
 
+        HANDLE nul = CreateFileW (L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                  &security, OPEN_EXISTING, 0, nullptr);
+
+        STARTUPINFOW startup {};
+        startup.cb = sizeof (startup);
+        startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+        startup.wShowWindow = SW_HIDE;
+        startup.hStdOutput = outWrite;
+        startup.hStdError = errWrite;
+        startup.hStdInput = nul;
+
+        PROCESS_INFORMATION processInfo {};
+        std::wstring mutableCommand (commandLine.toWideCharPointer());
+        const BOOL started = CreateProcessW (nullptr, mutableCommand.data(), nullptr, nullptr,
+                                             TRUE, CREATE_NO_WINDOW, nullptr, nullptr,
+                                             &startup, &processInfo);
+
+        if (nul != nullptr)
+            CloseHandle (nul);
+
+        CloseHandle (outWrite);
+        CloseHandle (errWrite);
+
+        if (! started)
+        {
+            if (outRead != nullptr) CloseHandle (outRead);
+            if (errRead != nullptr) CloseHandle (errRead);
+
+            if (error != nullptr)
+                *error = "Could not start the stem sidecar process";
+
+            return false;
+        }
+
+        CloseHandle (processInfo.hThread);
+        processHandle = processInfo.hProcess;
+        stdoutPipe = outRead;
+        stderrPipe = errRead;
         return true;
+#else
+        juce::ignoreUnused (arguments);
+        if (error != nullptr)
+            *error = "Could not start the stem sidecar process";
+        return false;
+#endif
     }
 
     bool writeText (const juce::String& text) override
@@ -88,28 +219,117 @@ public:
         if (destination == nullptr || maxBytes <= 0)
             return 0;
 
-        return process.readProcessOutput (destination, maxBytes);
+        const juce::ScopedLock sl (ioLock);
+        return readPipeLocked (stdoutPipe, destination, maxBytes);
+    }
+
+    int readErrorBytes (char* destination, int maxBytes) override
+    {
+        if (destination == nullptr || maxBytes <= 0)
+            return 0;
+
+        const juce::ScopedLock sl (ioLock);
+        return readPipeLocked (stderrPipe, destination, maxBytes);
     }
 
     bool isProcessAlive() const override
     {
-        return process.isRunning();
+        const juce::ScopedLock sl (ioLock);
+#if JUCE_WINDOWS
+        return processHandle != nullptr
+               && WaitForSingleObject (processHandle, 0) == WAIT_TIMEOUT;
+#else
+        return false;
+#endif
     }
 
     void stop (bool forceKill) override
     {
-        if (!process.isRunning())
-            return;
+        const juce::ScopedLock sl (ioLock);
+#if JUCE_WINDOWS
+        if (processHandle != nullptr)
+        {
+            if (WaitForSingleObject (processHandle, 0) == WAIT_TIMEOUT)
+            {
+                bool shouldKill = forceKill;
 
-        if (forceKill)
-            process.kill();
-        else if (!process.waitForProcessToFinish (1500))
-            process.kill();
+                if (! shouldKill)
+                    shouldKill = WaitForSingleObject (processHandle, 1500) == WAIT_TIMEOUT;
+
+                if (shouldKill)
+                {
+                    TerminateProcess (processHandle, 0);
+                    WaitForSingleObject (processHandle, 1000);
+                }
+            }
+        }
+#endif
+        closeHandlesLocked();
     }
 
 private:
+    void closeHandlesLocked()
+    {
+#if JUCE_WINDOWS
+        if (processHandle != nullptr)
+        {
+            CloseHandle (processHandle);
+            processHandle = nullptr;
+        }
+
+        if (stdoutPipe != nullptr)
+        {
+            CloseHandle (stdoutPipe);
+            stdoutPipe = nullptr;
+        }
+
+        if (stderrPipe != nullptr)
+        {
+            CloseHandle (stderrPipe);
+            stderrPipe = nullptr;
+        }
+#endif
+    }
+
+#if JUCE_WINDOWS
+    int readPipeLocked (HANDLE pipe, char* destination, int maxBytes) const
+    {
+        if (pipe == nullptr)
+            return 0;
+
+        DWORD available = 0;
+
+        if (! PeekNamedPipe (pipe, nullptr, 0, nullptr, &available, nullptr))
+            return 0;
+
+        if (available == 0)
+        {
+            if (processHandle != nullptr
+                && WaitForSingleObject (processHandle, 0) == WAIT_OBJECT_0)
+                return 0;
+
+            return -1;
+        }
+
+        const DWORD toRead = available < static_cast<DWORD> (maxBytes)
+                                 ? available
+                                 : static_cast<DWORD> (maxBytes);
+        DWORD bytesRead = 0;
+
+        if (! ReadFile (pipe, destination, toRead, &bytesRead, nullptr))
+            return 0;
+
+        return static_cast<int> (bytesRead);
+    }
+#endif
+
     juce::File controlFile;
-    juce::ChildProcess process;
+    mutable juce::CriticalSection ioLock;
+#if JUCE_WINDOWS
+    HANDLE processHandle = nullptr;
+    HANDLE stdoutPipe = nullptr;
+    HANDLE stderrPipe = nullptr;
+#endif
 };
 
 } // namespace
@@ -129,8 +349,15 @@ StemSeparationClient::~StemSeparationClient()
     cancel();
 
     if (worker.joinable())
-        worker.join();
+    {
+        if (workerExitStatus.has_value())
+            te::signalThreadShouldExit (worker.get_id());
 
+        worker.join();
+        workerExitStatus.reset();
+    }
+
+    MessageThreadRenderStatus::releaseOrphans();
     cleanupJobArtifacts();
 
     {
@@ -362,7 +589,14 @@ bool StemSeparationClient::start (const juce::File& pythonExe,
     }
 
     if (worker.joinable())
+    {
+        if (workerExitStatus.has_value())
+            te::signalThreadShouldExit (worker.get_id());
+
         worker.join();
+        workerExitStatus.reset();
+        MessageThreadRenderStatus::releaseOrphans();
+    }
 
     if (!testTransportInjected)
     {
@@ -417,18 +651,23 @@ bool StemSeparationClient::start (const juce::File& pythonExe,
         return false;
     }
 
-    // Render on the calling thread (usually the message thread). Tracktion's
-    // renderer builds its graph through the message thread, so rendering from
-    // the worker while cancel() joins it can deadlock.
+    // A6-02: the source render runs on the worker, so start() returns at once.
     options.sourceWav = options.jobDir.getChildFile ("source.wav");
-    juce::String renderError;
-    if (!renderSourceToWav (edit, range, options.sourceWav, &renderError))
+
+    // The injected-transport seam has no running message loop in the headless protocol
+    // tests, so render up front for that test-only path; the real sidecar path renders async.
+    if (options.testTransport)
     {
-        if (error != nullptr)
-            *error = renderError.isNotEmpty() ? renderError
-                                              : juce::String ("Could not render the source range");
-        options.jobDir.deleteRecursively();
-        return false;
+        juce::String renderError;
+
+        if (! renderSourceToWav (edit, range, options.sourceWav, nullptr, {}, &renderError))
+        {
+            if (error != nullptr)
+                *error = renderError.isNotEmpty() ? renderError
+                                                  : juce::String ("Could not render the source range");
+            options.jobDir.deleteRecursively();
+            return false;
+        }
     }
 
     {
@@ -461,6 +700,8 @@ bool StemSeparationClient::start (const juce::File& pythonExe,
     usedGpu.store (false, std::memory_order_release);
     progress.store (0.0f, std::memory_order_release);
     stopTimer();
+    idleDeadlineMs = 0.0;
+    idleCountdownRunsWhileOpen = false;
 
     const auto jobGeneration = generation.fetch_add (1, std::memory_order_acq_rel) + 1;
 
@@ -486,6 +727,8 @@ bool StemSeparationClient::start (const juce::File& pythonExe,
                 deliverAsync (jobGeneration, failed, {}, range);
             }
         });
+
+        workerExitStatus.emplace (worker.get_id());
     }
     catch (...)
     {
@@ -512,15 +755,39 @@ void StemSeparationClient::workerMain (JobOptions options,
     Result result;
 
     const auto sourceWav = options.sourceWav;
-    if (!sourceWav.existsAsFile())
+    if (cancelRequested.load (std::memory_order_acquire))
+        return;
+
+    // A6-02: render the source range on this worker, with progress and cancellation.
+    if (! options.testTransport)
+    {
+        juce::String renderError;
+        if (! renderSourceToWav (edit, range, sourceWav, &cancelRequested,
+                                 [this] (float value) {
+                                     progress.store (juce::jlimit (0.0f, 0.99f, value),
+                                                     std::memory_order_release);
+                                 },
+                                 &renderError))
+        {
+            if (cancelRequested.load (std::memory_order_acquire))
+                return;
+
+            result.error = renderError.isNotEmpty() ? renderError
+                                                    : juce::String ("Could not render the source range");
+            deliverAsync (jobGeneration, result, {}, range);
+            return;
+        }
+    }
+
+    if (cancelRequested.load (std::memory_order_acquire))
+        return;
+
+    if (! sourceWav.existsAsFile())
     {
         result.error = "The rendered source range is missing";
         deliverAsync (jobGeneration, result, {}, range);
         return;
     }
-
-    if (cancelRequested.load (std::memory_order_acquire))
-        return;
 
     bool needsLoad = false;
     juce::String transportError;
@@ -564,31 +831,98 @@ void StemSeparationClient::workerMain (JobOptions options,
     }
 
     std::string pendingLine;
+    std::string stdoutChunk;
+    std::size_t stdoutChunkPos = 0;
+    std::string pendingErrorLine;
+    std::deque<juce::String> stderrLines;
     bool haveResult = false;
+
+    const auto drainStderr = [&] {
+        char errorBuffer[4096];
+
+        for (;;)
+        {
+            const int got = link->readErrorBytes (errorBuffer, static_cast<int> (sizeof (errorBuffer)));
+
+            if (got <= 0)
+                break;
+
+            for (int i = 0; i < got; ++i)
+            {
+                const char c = errorBuffer[i];
+
+                if (c == '\r')
+                    continue;
+
+                if (c == '\n')
+                {
+                    const auto line = juce::String (pendingErrorLine.c_str()).trimEnd();
+                    pendingErrorLine.clear();
+
+                    if (line.isNotEmpty())
+                    {
+                        stderrLines.push_back (line);
+
+                        while (stderrLines.size() > 20)
+                            stderrLines.pop_front();
+                    }
+                }
+                else
+                {
+                    pendingErrorLine.push_back (c);
+                }
+            }
+        }
+    };
 
     while (!cancelRequested.load (std::memory_order_acquire))
     {
-        char byte = 0;
-        const int bytesRead = link->readBytes (&byte, 1);
+        drainStderr();
 
-        if (bytesRead < 0)
+        if (stdoutChunkPos >= stdoutChunk.size())
         {
-            juce::Thread::sleep (2);
-            continue;
-        }
+            char chunkBuffer[4096];
+            const int chunkBytes = link->readBytes (chunkBuffer, static_cast<int> (sizeof (chunkBuffer)));
 
-        if (bytesRead == 0)
-        {
-            if (!link->isProcessAlive())
+            if (chunkBytes < 0)
             {
-                if (!haveResult)
-                    result.error = "The stem sidecar stopped before reporting a result";
-                break;
+                juce::Thread::sleep (2);
+                continue;
             }
 
-            juce::Thread::sleep (2);
-            continue;
+            if (chunkBytes == 0)
+            {
+                if (! link->isProcessAlive())
+                {
+                    drainStderr();
+
+                    if (! haveResult && ! pendingLine.empty())
+                    {
+                        const auto message = parseMessage (juce::String (pendingLine.c_str()));
+                        pendingLine.clear();
+
+                        if (message.ok && message.kind == Message::Kind::error)
+                        {
+                            result.error = message.error.isNotEmpty() ? message.error
+                                                                      : juce::String ("The stem sidecar failed");
+                            haveResult = true;
+                        }
+                    }
+
+                    if (! haveResult)
+                        result.error = "The stem sidecar stopped before reporting a result";
+                    break;
+                }
+
+                juce::Thread::sleep (2);
+                continue;
+            }
+
+            stdoutChunk.assign (chunkBuffer, static_cast<std::size_t> (chunkBytes));
+            stdoutChunkPos = 0;
         }
+
+        const char byte = stdoutChunk[stdoutChunkPos++];
 
         if (byte == '\r')
             continue;
@@ -708,6 +1042,40 @@ void StemSeparationClient::workerMain (JobOptions options,
         result.error = "The sidecar finished but produced no stem files";
     }
 
+    drainStderr();
+
+    if (! pendingErrorLine.empty())
+    {
+        const auto line = juce::String (pendingErrorLine.c_str()).trimEnd();
+        pendingErrorLine.clear();
+
+        if (line.isNotEmpty())
+        {
+            stderrLines.push_back (line);
+
+            while (stderrLines.size() > 20)
+                stderrLines.pop_front();
+        }
+    }
+
+    if (! result.success && ! stderrLines.empty())
+    {
+        juce::StringArray tail;
+
+        for (const auto& line : stderrLines)
+            tail.add (line);
+
+        const auto stderrText = tail.joinIntoString ("\n");
+
+        if (result.error.isNotEmpty())
+            result.error << "\n" << stderrText;
+        else
+            result.error = stderrText;
+
+        const juce::ScopedLock sl (statusLock);
+        lastStatusMessage = result.error;
+    }
+
     deliverAsync (jobGeneration, result, result.files, range);
 }
 
@@ -825,7 +1193,8 @@ void StemSeparationClient::deliverAsync (std::uint64_t jobGeneration,
         if (!shuttingDown.load (std::memory_order_acquire) && finishedCallback)
             finishedCallback (result);
 
-        finishIdleTimerIfNeeded();
+        // A6-20: the idle countdown starts when the job finishes, whether or not the panel is open.
+        finishIdleTimerIfNeeded (true);
     });
 }
 
@@ -838,6 +1207,9 @@ void StemSeparationClient::cancel()
     cancelRequested.store (true, std::memory_order_release);
     stopTimer();
 
+    if (worker.joinable() && workerExitStatus.has_value())
+        te::signalThreadShouldExit (worker.get_id());
+
     {
         const juce::ScopedLock sl (transportLock);
         if (transport != nullptr)
@@ -845,8 +1217,12 @@ void StemSeparationClient::cancel()
     }
 
     if (worker.joinable())
+    {
         worker.join();
+        workerExitStatus.reset();
+    }
 
+    MessageThreadRenderStatus::releaseOrphans();
     generation.fetch_add (1, std::memory_order_acq_rel);
 
     {
@@ -909,6 +1285,7 @@ void StemSeparationClient::cleanupJobArtifacts()
 void StemSeparationClient::panelOpened()
 {
     panelOpen = true;
+    idleCountdownRunsWhileOpen = false;
     stopTimer();
     idleDeadlineMs = 0.0;
 }
@@ -923,7 +1300,8 @@ void StemSeparationClient::setIdleTimeoutSeconds (double seconds)
 {
     idleTimeoutSeconds = juce::jmax (0.0, seconds);
 
-    if (isTimerRunning() && !panelOpen && modelLoaded.load (std::memory_order_acquire))
+    if (isTimerRunning() && (! panelOpen || idleCountdownRunsWhileOpen)
+        && modelLoaded.load (std::memory_order_acquire))
         startIdleCountdown();
 }
 
@@ -939,7 +1317,8 @@ void StemSeparationClient::timerCallback()
 
 void StemSeparationClient::idleTick()
 {
-    if (panelOpen || !modelLoaded.load (std::memory_order_acquire))
+    if (! modelLoaded.load (std::memory_order_acquire)
+        || (panelOpen && ! idleCountdownRunsWhileOpen))
     {
         stopTimer();
         idleDeadlineMs = 0.0;
@@ -1000,18 +1379,19 @@ void StemSeparationClient::startIdleCountdown()
     startTimer (tickMs);
 }
 
-void StemSeparationClient::finishIdleTimerIfNeeded()
+void StemSeparationClient::finishIdleTimerIfNeeded (bool afterJob)
 {
-    if (panelOpen)
+    if (running.load (std::memory_order_acquire)
+        || !modelLoaded.load (std::memory_order_acquire))
+        return;
+
+    if (panelOpen && ! afterJob)
     {
         stopTimer();
         return;
     }
 
-    if (running.load (std::memory_order_acquire)
-        || !modelLoaded.load (std::memory_order_acquire))
-        return;
-
+    idleCountdownRunsWhileOpen = afterJob && panelOpen;
     startIdleCountdown();
 }
 
@@ -1061,8 +1441,22 @@ StemSeparationClient::createProcessTransport (const juce::File& controlFile)
 bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
                                               te::TimeRange range,
                                               const juce::File& destination,
+                                              const std::atomic<bool>* cancelFlag,
+                                              const std::function<void (float)>& onProgress,
                                               juce::String* error)
 {
+    const auto isCancelled = [cancelFlag] {
+        return (cancelFlag != nullptr && cancelFlag->load (std::memory_order_acquire))
+               || (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit());
+    };
+
+    if (isCancelled())
+    {
+        if (error != nullptr)
+            *error = "Render cancelled";
+        return false;
+    }
+
     const auto tracks = te::getAllTracks (edit);
     if (tracks.isEmpty())
     {
@@ -1071,7 +1465,7 @@ bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
         return false;
     }
 
-    // Stem sources can be rendered from a worker, so the render status is taken on the message thread.
+    // Stem sources are rendered from a worker, so the render status hops to the message thread.
     const MessageThreadRenderStatus scopedRender (edit);
     if (!scopedRender.isHeld())
     {
@@ -1095,25 +1489,56 @@ bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
 
     destination.deleteFile();
 
+    bool cancelled = false;
     juce::String taskError;
+    std::unique_ptr<te::Renderer::RenderTask> task;
+
     try
     {
-        te::Renderer::RenderTask task ("Kantus stem source render", params, nullptr, nullptr);
+        task = std::make_unique<te::Renderer::RenderTask> ("Kantus stem source render", params, nullptr, nullptr);
+        task->setCancellationCheck ([cancelFlag] {
+            return cancelFlag != nullptr && cancelFlag->load (std::memory_order_acquire);
+        });
 
-        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
+        while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
         {
+            if (isCancelled())
+            {
+                task->signalJobShouldExit();
+                cancelled = true;
+                break;
+            }
+
+            if (onProgress)
+                onProgress (juce::jlimit (0.0f, 1.0f, task->getCurrentTaskProgress()));
         }
 
-        taskError = task.errorMessage;
+        if (! cancelled)
+            taskError = task->errorMessage;
     }
     catch (const std::exception&)
     {
         // The message thread could not be reached because this worker is being asked to exit.
+        cancelled = true;
+    }
+
+    if (cancelled || isCancelled())
+    {
+        // The worker is exiting, so the render graph goes back to the message thread via
+        // releaseOrphans() after this worker has been joined.
+        MessageThreadRenderStatus::orphanRenderTask (std::move (task));
+        destination.deleteFile();
+
         if (error != nullptr)
             *error = "Render cancelled";
-        destination.deleteFile();
+
         return false;
     }
+
+    task.reset();
+
+    if (onProgress)
+        onProgress (1.0f);
 
     if (!destination.existsAsFile() || destination.getSize() <= 44)
     {

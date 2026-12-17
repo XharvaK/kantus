@@ -32,9 +32,18 @@ public:
     void setPythonPathForTests(const juce::File& file);
     void setScriptPathForTests(const juce::File& file);
     void setOutputDirForTests(const juce::File& folder);
+    void resolvePythonForTests();
 
     juce::String getStatusText() const { return status.getText(); }
     bool isRunning() const;
+
+    /** Ends the session's shared sidecar client (U4-09), cancelling any job. Call it after
+        the window is gone and before the Edit it was made for is replaced or destroyed. */
+    static void releaseSharedClient();
+
+    /** Test seams for the shared client and the Python lookup (GAP-9, U4-09). */
+    const StemSeparationClient* getClientForTest() const noexcept { return client; }
+    juce::File getPythonPathForTest() const { return pythonPath; }
 
     /** Test hooks for the progress timer (P4 finding U3-15). */
     void setSimulatedJobForTests(bool running, double progressValue);
@@ -66,7 +75,8 @@ private:
     AudioSession& session;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
-    std::unique_ptr<StemSeparationClient> client;
+    /** Borrowed from the session-lifetime holder in StemSeparationWindow.cpp (U4-09). */
+    StemSeparationClient* client = nullptr;
 
     juce::File pythonPath;
     juce::File scriptPath;

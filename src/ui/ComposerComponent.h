@@ -21,6 +21,10 @@ struct ComposerTranscriptCounters {
     int layoutEverythingCalls = 0;
     int deltaDrains = 0;
     int lastMeasuredItemIndex = -1;
+    int transcriptTimerRepaints = 0;
+    int transcriptWorkingCardRepaints = 0;
+    int hoverRepaints = 0;
+    int paintedItems = 0;
 };
 
 ComposerTranscriptCounters& composerTranscriptCounters();
@@ -93,11 +97,27 @@ public:
     int getTranscriptHeightForTest() const;
     /** Height this item lays out to at `width`, read from the cache when it is already measured. */
     int getItemHeightForTest (int index, int width);
+    void setDraftTextForTest (const juce::String& text);
+    juce::String getDraftTextForTest() const;
+    void sendCurrentDraftForTest();
+    void setLastPromptForTest (const juce::String& text, const juce::StringArray& payloads = {});
+    bool isTurnRunningForTest() const noexcept { return turnRunning; }
+    juce::String getBannerTextForTest() const { return bannerText; }
+    juce::String getLastAskAnswerForTest() const { return lastAskAnswerForTest; }
+    int measureEditorRowsForTest() const { return measureEditorRows(); }
+    juce::Rectangle<int> getBannerActionRectForTest() const { return bannerActionRect; }
+    juce::Rectangle<int> getBannerDismissRectForTest() const { return bannerDismissRect; }
+    juce::Rectangle<int> getAskOptionRectForTest (int index) const;
+    int getHoveredControlForTest() const noexcept { return hoveredControl; }
+    juce::Rectangle<int> getWorkingCardRectForTest() const { return workingCardRect; }
 
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     class AuthorityButton;
@@ -245,6 +265,7 @@ private:
     void handleTranscriptClick (juce::Point<float>);
     void transcriptMouseMoved();
     const HitTarget* hitAt (juce::Point<float>) const;
+    int hoverControlAt (juce::Point<int>) const;
 
     // Conversation
     void appendUserMessage (const juce::String&);
@@ -312,6 +333,7 @@ private:
     juce::String askId;
     juce::StringArray askOptions;
     double askOpenedAtMs = 0.0;
+    juce::String lastAskAnswerForTest;
 
     // Geometry
     juce::Rectangle<int> topBarRect;
@@ -325,6 +347,8 @@ private:
     juce::Rectangle<int> chipRowRect;
     juce::Rectangle<int> askCardRect;
     juce::Rectangle<int> jumpPillRect;
+    juce::Rectangle<int> workingCardRect;
+    int hoveredControl = 0;
     AskLayout askLayout;
     std::vector<std::pair<juce::Rectangle<int>, int>> chipRemoveRects;
 
@@ -335,6 +359,8 @@ private:
     bool hoverOverTarget = false;
     int editorRows = 1;
     int lastViewY = 0;
+    mutable juce::HashMap<juce::String, int> editorLineRowCache;
+    mutable int editorLineRowCacheWidth = -1;
 
     juce::Viewport viewport;
     std::unique_ptr<Transcript> transcript;

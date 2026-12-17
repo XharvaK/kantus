@@ -1,6 +1,7 @@
 #include "ui/StemSeparationWindow.h"
 
 #include "engine/AudioSession.h"
+#include "engine/KomitesEngineService.h"
 
 #include <cmath>
 
@@ -47,7 +48,7 @@ juce::File findSidecarScript()
     return relative;
 }
 
-juce::File findPython(const juce::File& script)
+juce::File findPython(const juce::File& script, AudioSession& session)
 {
     const auto venv = script.getParentDirectory()
                           .getChildFile(".venv")
@@ -61,7 +62,32 @@ juce::File findPython(const juce::File& script)
     if (fromEnvironment.isNotEmpty())
         return juce::File(fromEnvironment);
 
+    // GAP-9: fall back to the Komites Live engine's configured Python.
+    if (auto* service = session.getKomitesService())
+    {
+        const auto fromKomites = service->getSettings().pythonExe;
+
+        if (fromKomites.existsAsFile())
+            return fromKomites;
+    }
+
     return {};
+}
+
+/** U4-09: one sidecar client lives for the session, across jobs and window closes, so the
+    loaded Demucs model is reused until the idle timeout quits the sidecar. */
+struct SharedStemClientHolder {
+    std::unique_ptr<StemSeparationClient> client;
+    te::Edit* edit = nullptr;
+    juce::File python;
+    juce::File script;
+    juce::String model;
+};
+
+SharedStemClientHolder& sharedStemClientHolder()
+{
+    static SharedStemClientHolder holder;
+    return holder;
 }
 
 } // namespace
@@ -77,7 +103,7 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
             juce::roundToInt(norma::core::space::s48 * 8.5f));
 
     scriptPath = findSidecarScript();
-    pythonPath = findPython(scriptPath);
+    pythonPath = findPython(scriptPath, session);
     outputDir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                     .getChildFile("Kantus")
                     .getChildFile("Stems");
@@ -147,14 +173,21 @@ void StemSeparationWindow::applyThemeColours()
     status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 }
 
+void StemSeparationWindow::releaseSharedClient()
+{
+    auto& holder = sharedStemClientHolder();
+    holder.client.reset();
+    holder.edit = nullptr;
+}
+
 StemSeparationWindow::~StemSeparationWindow()
 {
     stopTimer();
 
-    if (client != nullptr) {
+    // U4-09 / A6-20: keep the shared client alive; closing the window only starts its
+    // idle countdown so the model can be reused if the window opens again.
+    if (client != nullptr)
         client->panelClosed();
-        client->cancel();
-    }
 }
 
 void StemSeparationWindow::paint(juce::Graphics& g)
@@ -266,7 +299,11 @@ bool StemSeparationWindow::isRunning() const
 
 bool StemSeparationWindow::startSeparation(juce::String* error)
 {
-    if (client != nullptr && client->isRunning())
+    auto& holder = sharedStemClientHolder();
+
+    if ((client != nullptr && client->isRunning())
+        || (holder.client != nullptr && holder.edit == &session.getEdit()
+            && holder.client->isRunning()))
         return false;
 
     auto fail = [this, error](const juce::String& message) {
@@ -297,9 +334,25 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
     else if (presetBox.getSelectedId() == 3)
         preset = StemSeparationClient::Preset::sixStems;
 
-    client = std::make_unique<StemSeparationClient>(session.getEdit());
+    const auto modelName = modelBox.getSelectedId() == 2 ? juce::String ("htdemucs_ft")
+                                                          : juce::String ("htdemucs");
+
+    // U4-09: reuse the session's client across jobs; replace it only when its launch
+    // identity (edit, Python, script or model) changes.
+    if (holder.client == nullptr || holder.edit != &session.getEdit()
+        || holder.python != pythonPath || holder.script != scriptPath
+        || holder.model != modelName)
+    {
+        holder.client = std::make_unique<StemSeparationClient>(session.getEdit());
+        holder.edit = &session.getEdit();
+        holder.python = pythonPath;
+        holder.script = scriptPath;
+        holder.model = modelName;
+    }
+
+    client = holder.client.get();
     client->panelOpened();
-    client->setModel(modelBox.getSelectedId() == 2 ? "htdemucs_ft" : "htdemucs");
+    client->setModel(modelName);
 
     juce::Component::SafePointer<StemSeparationWindow> safeThis(this);
     client->onFinished([safeThis](StemSeparationClient::Result result) {
@@ -324,7 +377,6 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
     juce::String startError;
 
     if (! client->start(pythonPath, scriptPath, preset, outputDir, &startError)) {
-        client.reset();
         return fail(startError.isNotEmpty() ? startError : "Could not start the stem sidecar.");
     }
 
@@ -365,6 +417,12 @@ void StemSeparationWindow::setScriptPathForTests(const juce::File& file)
 void StemSeparationWindow::setOutputDirForTests(const juce::File& folder)
 {
     outputDir = folder;
+    refreshPathLabels();
+}
+
+void StemSeparationWindow::resolvePythonForTests()
+{
+    pythonPath = findPython(scriptPath, session);
     refreshPathLabels();
 }
 

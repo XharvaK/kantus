@@ -79,8 +79,14 @@ public:
         virtual bool begin (const juce::StringArray& arguments, juce::String* error) = 0;
         /** Appends one already-terminated JSON line. */
         virtual bool writeText (const juce::String& text) = 0;
-        /** Reads up to maxBytes. Returns >0, 0 at EOF, or -1 when nothing is ready. */
+        /** Reads up to maxBytes of stdout. Returns >0, 0 at EOF, or -1 when nothing is ready. */
         virtual int readBytes (char* destination, int maxBytes) = 0;
+        /** Reads up to maxBytes of stderr. Returns >0, 0 at EOF, or -1 when nothing is ready. */
+        virtual int readErrorBytes (char* destination, int maxBytes)
+        {
+            juce::ignoreUnused (destination, maxBytes);
+            return 0;
+        }
         virtual bool isProcessAlive() const = 0;
         /** Stops the link. forceKill terminates the process. */
         virtual void stop (bool forceKill) = 0;
@@ -159,6 +165,7 @@ public:
 
     /** Runs one idle-timer tick synchronously. For tests only. */
     void pumpIdleForTests();
+    bool isIdleTimerRunningForTest() const noexcept { return isTimerRunning(); }
 
     //==========================================================================
     // Import
@@ -200,7 +207,7 @@ private:
                        std::vector<juce::File> producedFiles,
                        te::TimeRange range);
     void cleanupJobArtifacts();
-    void finishIdleTimerIfNeeded();
+    void finishIdleTimerIfNeeded (bool afterJob = false);
 
     void timerCallback() override;
     void idleTick();
@@ -211,6 +218,8 @@ private:
     static bool renderSourceToWav (te::Edit& edit,
                                    te::TimeRange range,
                                    const juce::File& destination,
+                                   const std::atomic<bool>* cancelFlag,
+                                   const std::function<void (float)>& onProgress,
                                    juce::String* error);
     static std::unique_ptr<SidecarTransport> createProcessTransport (const juce::File& controlFile);
 
@@ -227,6 +236,7 @@ private:
     std::atomic<std::uint64_t> generation { 0 };
 
     std::thread worker;
+    std::optional<te::ScopedThreadExitStatusEnabler> workerExitStatus;
     std::unique_ptr<SidecarTransport> transport;
     juce::CriticalSection transportLock;
 
@@ -240,6 +250,7 @@ private:
     bool testTransportInjected = false;
 
     bool panelOpen = false;
+    bool idleCountdownRunsWhileOpen = false;
     double idleTimeoutSeconds = 300.0;
     double idleDeadlineMs = 0.0;
     int idleUnloadCount = 0;

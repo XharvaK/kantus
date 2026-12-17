@@ -312,22 +312,10 @@ void HumToBandDialog::startAnalysis()
         return;
     }
 
-    const juce::File sourceFile = waveClip->getOriginalFile();
-    const double offsetSec = pos.getOffset().inSeconds();
-    const double speedRatio = std::max(0.05, waveClip->getSpeedRatio());
-
-    // Only extract on the message thread if there is no backing file and offline render fallback is needed.
-    juce::AudioBuffer<float> fallbackAudio;
-    double fallbackSampleRate = 0.0;
-    if (! sourceFile.existsAsFile()) {
-        juce::String extractError;
-        if (! AudioToMidiWorkflow::extractClipAudio(session.getEdit(), *waveClip,
-                                                    fallbackAudio, fallbackSampleRate, extractError)) {
-            statusLabel.setText(extractError.isNotEmpty() ? extractError : "Failed to extract clip audio.",
-                                juce::dontSendNotification);
-            return;
-        }
-    }
+    // A6-03: extract the clip audio on the worker. The render fallback for a missing
+    // source file takes as long as the clip and must not block the message thread.
+    auto* editToUse = &session.getEdit();
+    const auto targetClipId = clipId;
 
     const auto opts = currentOptions();
     const std::uint64_t jobGen = activeGeneration->load(std::memory_order_acquire);
@@ -347,12 +335,8 @@ void HumToBandDialog::startAnalysis()
 
     juce::Component::SafePointer<HumToBandDialog> safeThis(this);
     auto analyzingFlag = std::make_shared<std::atomic<bool>>(true);
-    std::thread([sourceFile,
-                 offsetSec,
-                 lengthSec,
-                 speedRatio,
-                 fallbackAudio = std::move(fallbackAudio),
-                 fallbackSampleRate,
+    std::thread([editToUse,
+                 targetClipId,
                  opts,
                  alive,
                  activeGenPtr,
@@ -360,36 +344,27 @@ void HumToBandDialog::startAnalysis()
                  cancelPtr,
                  doneEvent,
                  safeThis]() mutable {
-        juce::AudioBuffer<float> clipAudio = std::move(fallbackAudio);
-        double clipSampleRate = fallbackSampleRate;
+        juce::AudioBuffer<float> clipAudio;
+        double clipSampleRate = 0.0;
         juce::String extractError;
 
-        if (clipAudio.getNumSamples() == 0 && sourceFile.existsAsFile()) {
-            juce::AudioFormatManager formats;
-            formats.registerBasicFormats();
-            if (std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(sourceFile));
-                reader != nullptr && reader->sampleRate > 0.0 && reader->numChannels > 0) {
-                const double sr = reader->sampleRate;
-                const juce::int64 maxSamples = static_cast<juce::int64>(sr * 600.0);
-                const juce::int64 startSample = std::max<juce::int64>(
-                    0, static_cast<juce::int64>(std::llround(offsetSec * sr)));
-                const juce::int64 desiredSamples = static_cast<juce::int64>(
-                    std::llround(lengthSec * speedRatio * sr));
-                const juce::int64 available = std::max<juce::int64>(0, reader->lengthInSamples - startSample);
-                const int numSamples = static_cast<int>(std::min({ available, desiredSamples, maxSamples }));
-                if (numSamples > 64) {
-                    const int channels = std::min(2, static_cast<int>(reader->numChannels));
-                    clipAudio.setSize(channels, numSamples);
-                    clipAudio.clear();
-                    if (reader->read(&clipAudio, 0, numSamples, startSample, true, channels > 1))
-                        clipSampleRate = sr;
-                    else
-                        extractError = "Failed to decode clip audio.";
+        if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
+            && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+            if (safeThis != nullptr)
+                safeThis->extractionOffMessageThread.store (
+                    ! juce::MessageManager::existsAndIsCurrentThread(), std::memory_order_release);
+
+            if (auto* clip = te::findClipForID(*editToUse, targetClipId)) {
+                if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                    if (! AudioToMidiWorkflow::extractClipAudio(*editToUse, *waveClip,
+                                                                clipAudio, clipSampleRate, extractError))
+                        extractError = extractError.isNotEmpty() ? extractError
+                                                                  : juce::String("Failed to extract clip audio.");
                 } else {
-                    extractError = "Audio clip duration is empty.";
+                    extractError = "Audio clip is no longer available.";
                 }
             } else {
-                extractError = "Failed to open clip audio file.";
+                extractError = "Audio clip is no longer available.";
             }
         }
 
@@ -415,6 +390,7 @@ void HumToBandDialog::startAnalysis()
                         {
                             std::lock_guard<std::mutex> lock(safeThis->workerMutex);
                             safeThis->latestResult = std::move(res);
+                            ++safeThis->resultSerial;
                         }
                         safeThis->analyzing.store(false, std::memory_order_release);
                         safeThis->workerDonePendingUi.store(false, std::memory_order_release);
@@ -505,6 +481,7 @@ void HumToBandDialog::runResegment()
                 {
                     std::lock_guard<std::mutex> lock(safeThis->workerMutex);
                     safeThis->latestResult = std::move(resegResult);
+                    ++safeThis->resultSerial;
                     safeThis->showResult(safeThis->latestResult);
                 }
             });
@@ -610,7 +587,25 @@ AudioToMidiResult HumToBandDialog::getResult() const
     return latestResult;
 }
 
-bool HumToBandDialog::executeApply(bool withBand)
+int HumToBandDialog::getPreviewPitchPointCountForTest() const noexcept
+{
+    return static_cast<int>(pitchPreviewCache.points.size());
+}
+
+void HumToBandDialog::setResultForTests(const AudioToMidiResult& result)
+{
+    {
+        std::lock_guard<std::mutex> lock(workerMutex);
+        latestResult = result;
+        ++resultSerial;
+    }
+    resultReady.store(result.ok, std::memory_order_release);
+    analyzing.store(false, std::memory_order_release);
+    workerDonePendingUi.store(false, std::memory_order_release);
+    repaint();
+}
+
+bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
 {
     if (! resultReady.load(std::memory_order_acquire))
         return false;
@@ -630,7 +625,7 @@ bool HumToBandDialog::executeApply(bool withBand)
     applyOpts.quantizeStrength = quantizeSlider.getValue() / 100.0;
     applyOpts.applyTempo = applyTempoToggle.getToggleState();
     applyOpts.rubatoTempoMap = rubatoToggle.getToggleState();
-    applyOpts.applyChords = applyChordsToggle.getToggleState();
+    applyOpts.applyChords = writeChords && applyChordsToggle.getToggleState();
     applyOpts.buildBackingBand = withBand;
     applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
     applyOpts.asyncInstrumentLoad = true;
@@ -662,12 +657,13 @@ bool HumToBandDialog::executeApply(bool withBand)
 
 bool HumToBandDialog::applyMidiOnly()
 {
-    return executeApply(false);
+    // U4-11: the button says MIDI only, so it never writes the chord track.
+    return executeApply(false, false);
 }
 
 bool HumToBandDialog::applyBackingBand()
 {
-    return executeApply(true);
+    return executeApply(true, true);
 }
 
 void HumToBandDialog::closeDialog()
@@ -798,17 +794,76 @@ void HumToBandDialog::paint(juce::Graphics& g)
     }
 
     // The sung pitch over the notes, so slides, vibrato and wrong splits are visible.
+    // U4-13: decimate to one min/max pair per pixel column and keep it until the result or
+    // preview geometry changes, so a long take draws hundreds of dots instead of tens of thousands.
     if (AudioToMidiEngine::isMonophonicMode(res.resolvedMode)) {
+        const bool stale = ! pitchPreviewCache.valid
+                           || pitchPreviewCache.resultSerial != resultSerial
+                           || pitchPreviewCache.noteArea != noteArea
+                           || pitchPreviewCache.minPitch != minPitch
+                           || pitchPreviewCache.maxPitch != maxPitch
+                           || pitchPreviewCache.pitchSpan != pitchSpan
+                           || std::abs(pitchPreviewCache.totalSeconds - totalSeconds) > 1.0e-9
+                           || pitchPreviewCache.rowH != rowH
+                           || pitchPreviewCache.barH != barH;
+
+        if (stale) {
+            ++previewPitchRebuilds;
+            pitchPreviewCache = {};
+            pitchPreviewCache.valid = true;
+            pitchPreviewCache.resultSerial = resultSerial;
+            pitchPreviewCache.noteArea = noteArea;
+            pitchPreviewCache.minPitch = minPitch;
+            pitchPreviewCache.maxPitch = maxPitch;
+            pitchPreviewCache.pitchSpan = pitchSpan;
+            pitchPreviewCache.totalSeconds = totalSeconds;
+            pitchPreviewCache.rowH = rowH;
+            pitchPreviewCache.barH = barH;
+
+            const int columns = juce::jmax(1, noteArea.getWidth());
+            struct ColumnRange {
+                bool used = false;
+                double minMidi = 127.0;
+                double maxMidi = 0.0;
+            };
+            std::vector<ColumnRange> ranges(static_cast<std::size_t>(columns));
+            const double secondsPerColumn = totalSeconds / static_cast<double>(columns);
+
+            for (const auto& f : res.pitchFrames) {
+                if (f.hz <= 1.0 || f.confidence < 0.5)
+                    continue;
+                const double midi = AudioToMidiEngine::hzToMidiFloat(f.hz);
+                if (midi < minPitch - 0.5 || midi > maxPitch + 0.5)
+                    continue;
+                if (f.timeSeconds < 0.0 || f.timeSeconds > totalSeconds)
+                    continue;
+                const int column = juce::jlimit(
+                    0, columns - 1,
+                    static_cast<int>(std::floor(f.timeSeconds / juce::jmax(1.0e-9, secondsPerColumn))));
+                auto& range = ranges[static_cast<std::size_t>(column)];
+                range.used = true;
+                range.minMidi = std::min(range.minMidi, midi);
+                range.maxMidi = std::max(range.maxMidi, midi);
+            }
+
+            pitchPreviewCache.points.reserve(static_cast<std::size_t>(columns) * 2);
+            for (int column = 0; column < columns; ++column) {
+                const auto& range = ranges[static_cast<std::size_t>(column)];
+                if (! range.used)
+                    continue;
+                const float x = static_cast<float>(noteArea.getX() + column) + 0.5f;
+                const float yMin = yFor(range.minMidi) + barH * 0.5f;
+                const float yMax = yFor(range.maxMidi) + barH * 0.5f;
+                pitchPreviewCache.points.push_back({ x, yMin });
+                if (std::abs(yMax - yMin) > 0.01f)
+                    pitchPreviewCache.points.push_back({ x, yMax });
+            }
+        }
+
         g.setColour(NormaLookAndFeel::colour(theme.text_primary).withAlpha(0.7f));
         const float dot = norma::core::border::width * 2.0f;
-        for (const auto& f : res.pitchFrames) {
-            if (f.hz <= 1.0 || f.confidence < 0.5)
-                continue;
-            const double midi = AudioToMidiEngine::hzToMidiFloat(f.hz);
-            if (midi < minPitch - 0.5 || midi > maxPitch + 0.5)
-                continue;
-            g.fillRect(xFor(f.timeSeconds) - dot * 0.5f, yFor(midi) + barH * 0.5f - dot * 0.5f, dot, dot);
-        }
+        for (const auto& point : pitchPreviewCache.points)
+            g.fillRect(point.x - dot * 0.5f, point.y - dot * 0.5f, dot, dot);
     }
 
     // Min/Max pitch range hint in the corner.

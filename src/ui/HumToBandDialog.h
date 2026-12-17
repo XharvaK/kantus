@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <vector>
 
 namespace kantus {
 
@@ -55,6 +56,15 @@ public:
     /** Screenshots and tests: block until the running analysis ends and show its result. */
     void waitForAnalysis();
 
+    /** Test seam: install a result without running the audio analysis. */
+    void setResultForTests(const AudioToMidiResult& result);
+    int getPreviewPitchPointCountForTest() const noexcept;
+    int getPreviewPitchRebuildsForTest() const noexcept { return previewPitchRebuilds; }
+    bool didExtractOffMessageThreadForTest() const noexcept
+    {
+        return extractionOffMessageThread.load (std::memory_order_acquire);
+    }
+
 private:
     void timerCallback() override;
     void applyThemeColours();
@@ -65,7 +75,7 @@ private:
     void runResegment();
     void updateNoteControls();
     AudioToMidiOptions currentOptions() const;
-    bool executeApply(bool withBand);
+    bool executeApply(bool withBand, bool writeChords);
     AudioToMidiMode selectedMode() const;
     static int modeToComboId(AudioToMidiMode mode) noexcept;
     static juce::String formatChordsBarString(const AudioToMidiResult& res);
@@ -84,6 +94,7 @@ private:
     std::atomic<bool> analyzing { false };
     std::atomic<bool> workerDonePendingUi { false };
     std::atomic<bool> resultReady { false };
+    std::atomic<bool> extractionOffMessageThread { false };
     AudioToMidiResult latestResult;
     float spinnerPhase = 0.0f;
     bool resegmentPending = false;
@@ -103,6 +114,26 @@ private:
     juce::Label notesBadge;
 
     juce::Rectangle<int> previewBounds;
+
+    struct PreviewPitchPoint {
+        float x = 0.0f;
+        float y = 0.0f;
+    };
+    struct PreviewPitchCache {
+        bool valid = false;
+        std::uint64_t resultSerial = 0;
+        juce::Rectangle<int> noteArea;
+        int minPitch = 0;
+        int maxPitch = 0;
+        int pitchSpan = 0;
+        double totalSeconds = 0.0;
+        float rowH = 0.0f;
+        float barH = 0.0f;
+        std::vector<PreviewPitchPoint> points;
+    };
+    PreviewPitchCache pitchPreviewCache;
+    std::uint64_t resultSerial = 0;
+    int previewPitchRebuilds = 0;
 
     juce::Label sensitivityLabel;
     juce::Slider sensitivitySlider;

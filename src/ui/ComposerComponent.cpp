@@ -38,28 +38,49 @@ constexpr double kAskGateMs = 600.0;
 constexpr int kMaxEditorRows = 7;
 constexpr int kScrollLockSlack = static_cast<int> (norma::core::space::s24);
 
-int wrappedRowCount (const juce::String& text, const juce::Font& font, int width)
+int wrappedRowCount (const juce::String& text, const juce::Font& font, int width,
+                     int maxRows = 1000000,
+                     juce::HashMap<juce::String, float>* wordWidths = nullptr)
 {
     if (text.isEmpty() || width <= 0)
         return 1;
 
     juce::StringArray words;
     words.addTokens (text, " ", "");
-    const float spaceWidth = juce::GlyphArrangement::getStringWidth (font, " ");
 
+    const auto widthOf = [&font, wordWidths] (const juce::String& token) -> float {
+        if (wordWidths != nullptr && wordWidths->contains (token))
+            return (*wordWidths)[token];
+
+        const float measured = juce::GlyphArrangement::getStringWidth (font, token);
+
+        if (wordWidths != nullptr)
+            wordWidths->set (token, measured);
+
+        return measured;
+    };
+
+    const float spaceWidth = widthOf (juce::String (" "));
     float x = 0.0f;
     int rows = 1;
+
+    if (maxRows <= 1)
+        return 1;
 
     for (const auto& word : words)
     {
         if (word.isEmpty())
             continue;
 
-        const float wordWidth = juce::GlyphArrangement::getStringWidth (font, word);
+        const float wordWidth = widthOf (word);
 
         if (x > 0.0f && x + wordWidth > static_cast<float> (width))
         {
             ++rows;
+
+            if (rows >= maxRows)
+                return maxRows;
+
             x = 0.0f;
         }
 
@@ -435,6 +456,7 @@ ComposerComponent::ComposerComponent (AgentBridgeClient& bridgeToUse, NormaLookA
     : bridge (bridgeToUse), laf (lookAndFeel)
 {
     setLookAndFeel (&laf);
+    setWantsKeyboardFocus (true);
 
     readOnlyButton = std::make_unique<AuthorityButton> ("RO", laf, Mode::readOnly);
     readWriteButton = std::make_unique<AuthorityButton> ("RW", laf, Mode::readWrite);
@@ -578,6 +600,8 @@ void ComposerComponent::lookAndFeelChanged()
     applyTheme();
     updatePlaceholder();
     itemLayoutCaches.clear();
+    editorLineRowCache.clear();
+    editorLineRowCacheWidth = -1;
     repaint();
 }
 
@@ -726,6 +750,13 @@ void ComposerComponent::retryLastPrompt()
     if (lastUserPrompt.trim().isEmpty() || turnRunning)
         return;
 
+    // U4-12: sending while offline must not start a turn that can never finish.
+    if (! bridge.isConnected())
+    {
+        setBanner ("The agent is not connected.", true, false);
+        return;
+    }
+
     appendUserMessage (lastUserPrompt);
     bridge.sendUserMessage (lastUserPrompt, lastUserContext);
     turnRunning = true;
@@ -748,10 +779,11 @@ void ComposerComponent::paintTopBar (juce::Graphics& g)
         return;
 
     const bool connected = bridge.isConnected();
+    const bool showThinking = turnRunning && connected;
     const int dotSize = px (norma::core::space::s6);
     const juce::Rectangle<int> dotArea (left.getX(), left.getCentreY() - dotSize / 2, dotSize, dotSize);
-    const auto dotToken = turnRunning ? t.status_working
-                                      : (connected ? t.status_done : t.status_idle);
+    const auto dotToken = showThinking ? t.status_working
+                                       : (connected ? t.status_done : t.status_idle);
     g.setColour (token (dotToken));
     g.fillEllipse (dotArea.toFloat());
 
@@ -771,10 +803,10 @@ void ComposerComponent::paintTopBar (juce::Graphics& g)
     {
         auto statusText = bridge.getStatusLine();
 
-        if (turnRunning)
+        if (showThinking)
             statusText = "Thinking... (" + formatElapsedText (bridge.getActiveTurnElapsedSeconds()) + ")";
 
-        g.setColour (token (turnRunning ? t.status_working : t.text_tertiary));
+        g.setColour (token (showThinking ? t.status_working : t.text_tertiary));
         g.setFont (laf.makeFont (norma::core::text::meta));
         g.drawText (statusText, textArea, juce::Justification::centredLeft, true);
     }
@@ -794,7 +826,11 @@ void ComposerComponent::paintBanner (juce::Graphics& g)
 
     const auto accent = token (bannerIsError ? t.status_failed : t.status_blocked);
     g.setColour (accent);
-    g.fillRoundedRectangle (box.getX() + 1.0f, box.getY() + 3.0f, 3.0f, juce::jmax (4.0f, box.getHeight() - 6.0f), 1.5f);
+    g.fillRoundedRectangle (box.getX() + norma::core::border::width,
+                            box.getY() + norma::core::border::width * 3.0f,
+                            norma::core::border::width * 3.0f,
+                            juce::jmax (4.0f, box.getHeight() - norma::core::border::width * 6.0f),
+                            norma::core::border::width * 1.5f);
 
     const auto mouse = getMouseXYRelative().toFloat();
 
@@ -1106,17 +1142,58 @@ int ComposerComponent::measureEditorRows() const
     const int width = juce::jmax (40, getWidth() - 2 * px (norma::core::space::s12)
                                           - 2 * px (norma::core::space::s8));
     const auto font = laf.makeFont (norma::core::text::body);
+    const auto text = editor->getText();
 
-    juce::StringArray lines;
-    lines.addLines (editor->getText());
+    // U4-07: stop as soon as the editor's row cap is reached; a long paste must not be measured in full.
+    if (width != editorLineRowCacheWidth)
+    {
+        editorLineRowCache.clear();
+        editorLineRowCacheWidth = width;
+    }
 
-    if (lines.isEmpty())
-        lines.add ({});
+    if (editorLineRowCache.size() > 2048)
+        editorLineRowCache.clear();
 
+    juce::HashMap<juce::String, float> wordWidths;
     int rows = 0;
+    int lineStart = 0;
 
-    for (const auto& line : lines)
-        rows += wrappedRowCount (line, font, width);
+    for (;;)
+    {
+        int lineEnd = lineStart;
+
+        while (lineEnd < text.length() && text[lineEnd] != '\n' && text[lineEnd] != '\r')
+            ++lineEnd;
+
+        const auto line = text.substring (lineStart, lineEnd);
+        int lineRows = 0;
+
+        if (editorLineRowCache.contains (line))
+        {
+            lineRows = editorLineRowCache[line];
+        }
+        else
+        {
+            lineRows = wrappedRowCount (line, font, width, kMaxEditorRows, &wordWidths);
+            editorLineRowCache.set (line, lineRows);
+        }
+
+        rows += lineRows;
+
+        if (rows >= kMaxEditorRows)
+            return kMaxEditorRows;
+
+        if (lineEnd >= text.length())
+            break;
+
+        if (text[lineEnd] == '\r' && lineEnd + 1 < text.length() && text[lineEnd + 1] == '\n')
+            lineStart = lineEnd + 2;
+        else
+            lineStart = lineEnd + 1;
+
+        if (lineStart > text.length())
+            break;
+    }
 
     return juce::jlimit (1, kMaxEditorRows, rows);
 }
@@ -1187,6 +1264,17 @@ void ComposerComponent::computeTranscriptSize()
 
     transcript->setSize (width, juce::jmax (height, viewport.getHeight()));
     transcriptDirty = false;
+
+    // U4-06: remember where the animated working card sits so the thinking timer repaints only it.
+    const int gap = px (norma::core::space::s12);
+    const int cardHeight = px (norma::core::size::controlLg + norma::core::space::s4);
+    const int contentWidth = juce::jmax (1, width - 2 * px (norma::core::space::s12));
+
+    if (turnRunning && streamingAgentIndex < 0)
+        workingCardRect = { px (norma::core::space::s12), juce::jmax (0, height - gap - cardHeight),
+                            contentWidth, cardHeight };
+    else
+        workingCardRect = {};
 }
 
 void ComposerComponent::scrollToBottom()
@@ -1267,8 +1355,13 @@ void ComposerComponent::timerCallback()
             thinkingRepaintTick = 0;
             repaint (topBarRect);
 
-            if (transcript != nullptr)
-                transcript->repaint();
+            // U4-06: only the animated working card needs timer-driven repaints.
+            if (transcript != nullptr && streamingAgentIndex < 0 && ! workingCardRect.isEmpty())
+            {
+                ++composerTranscriptCounters().transcriptTimerRepaints;
+                ++composerTranscriptCounters().transcriptWorkingCardRepaints;
+                transcript->repaint (workingCardRect);
+            }
         }
     }
     else
@@ -1584,8 +1677,16 @@ std::vector<ComposerComponent::Block> ComposerComponent::parseBlocks (const juce
 
 void ComposerComponent::paintTranscript (juce::Graphics& g)
 {
-    transcriptHits.clear();
     const int width = transcript != nullptr ? transcript->getWidth() : getWidth();
+
+    // A partial repaint of the working card keeps the existing hit targets.
+    const bool workingCardOnlyRepaint = turnRunning && streamingAgentIndex < 0
+                                        && ! workingCardRect.isEmpty()
+                                        && workingCardRect.contains (g.getClipBounds());
+
+    if (! workingCardOnlyRepaint)
+        transcriptHits.clear();
+
     renderTranscript (&g, width);
 }
 
@@ -1601,6 +1702,7 @@ int ComposerComponent::renderTranscript (juce::Graphics* g, int width)
     ensureItemLayoutCaches();
 
     const int gap = px (norma::core::space::s12);
+    const juce::Rectangle<int> clipBounds = g != nullptr ? g->getClipBounds() : juce::Rectangle<int>();
 
     for (int i = 0; i < static_cast<int> (items.size()); ++i)
     {
@@ -1608,14 +1710,32 @@ int ComposerComponent::renderTranscript (juce::Graphics* g, int width)
         const int height = measureItemHeight (item, i, width);
 
         if (g != nullptr)
-            renderItem (g, item, i, y, width);
+        {
+            // U4-06: skip items outside the visible clip; a long transcript only paints what is on screen.
+            const juce::Rectangle<int> itemBounds (0, y, width, height);
+
+            if (itemBounds.intersects (clipBounds))
+            {
+                ++composerTranscriptCounters().paintedItems;
+                renderItem (g, item, i, y, width);
+            }
+        }
 
         y += height + gap;
     }
 
     if (turnRunning && streamingAgentIndex < 0)
     {
-        y += renderWorkingCard (g, y, width);
+        const int pagePad = px (norma::core::space::s12);
+        const int contentWidth = juce::jmax (1, width - 2 * pagePad);
+        const int cardHeight = px (norma::core::size::controlLg + norma::core::space::s4);
+        const juce::Rectangle<int> cardBounds (pagePad, y, contentWidth, cardHeight);
+
+        if (g == nullptr || cardBounds.intersects (clipBounds))
+            y += renderWorkingCard (g, y, width);
+        else
+            y += cardHeight;
+
         y += gap;
     }
 
@@ -1687,7 +1807,7 @@ void ComposerComponent::drainTranscriptDeltas()
     ++composerTranscriptCounters().deltaDrains;
     computeTranscriptSize();
     scrollIfPinned();
-    repaint();
+    repaint (transcriptAreaRect);
 }
 
 int ComposerComponent::renderWorkingCard (juce::Graphics* g, int y, int width)
@@ -1898,11 +2018,12 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                 g->drawRoundedRectangle (card.reduced (0.5f), norma::core::radius::lg, norma::core::border::width);
 
                 g->setColour (token (item.proactive ? t.text_tertiary : t.accent_fill));
-                g->fillRoundedRectangle (card.getX() + 1.0f,
+                g->fillRoundedRectangle (card.getX() + norma::core::border::width,
                                          card.getY() + px (norma::core::space::s8),
-                                         2.5f,
-                                         juce::jmax (8.0f, card.getHeight() - 2.0f * px (norma::core::space::s8)),
-                                         1.25f);
+                                         norma::core::border::width * 2.5f,
+                                         juce::jmax (2.0f * norma::core::space::s4,
+                                                     card.getHeight() - 2.0f * px (norma::core::space::s8)),
+                                         norma::core::border::width * 1.25f);
 
                 int hx = bodyX;
                 const int headerY = y + cardPad;
@@ -2080,8 +2201,12 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                 g->drawRoundedRectangle (card.reduced (0.5f), norma::core::radius::md, norma::core::border::width);
 
                 g->setColour (token (item.failed ? t.status_failed : t.line_edge));
-                g->fillRoundedRectangle (card.getX() + 1.0f, card.getY() + 4.0f, 2.5f,
-                                         juce::jmax (4.0f, card.getHeight() - 8.0f), 1.25f);
+                g->fillRoundedRectangle (card.getX() + norma::core::border::width,
+                                         card.getY() + norma::core::space::s4,
+                                         norma::core::border::width * 2.5f,
+                                         juce::jmax (norma::core::space::s4,
+                                                     card.getHeight() - norma::core::space::s8),
+                                         norma::core::border::width * 1.25f);
 
                 renderWrapped (g, item.text, metaFont, colour,
                                pagePad + cardPad + stripePad,
@@ -2895,6 +3020,101 @@ void ComposerComponent::mouseDown (const juce::MouseEvent& event)
         focusInput();
 }
 
+int ComposerComponent::hoverControlAt (juce::Point<int> position) const
+{
+    if (! bannerDismissRect.isEmpty() && bannerDismissRect.contains (position))
+        return 2;
+
+    if (! bannerActionRect.isEmpty() && bannerActionRect.contains (position))
+        return 1;
+
+    if (askOpen)
+    {
+        for (int i = 0; i < static_cast<int> (askLayout.options.size()); ++i)
+            if (askLayout.options[static_cast<std::size_t> (i)].contains (position))
+                return 10 + i;
+
+        if (askLayout.allow.contains (position))
+            return 30;
+
+        if (askLayout.switchToReadWrite.contains (position))
+            return 31;
+
+        if (askLayout.deny.contains (position))
+            return 32;
+    }
+
+    return 0;
+}
+
+void ComposerComponent::mouseMove (const juce::MouseEvent& event)
+{
+    // U4-14: banner and ask-card hover fills follow the pointer.
+    const int target = hoverControlAt (event.getPosition());
+
+    if (target == hoveredControl)
+        return;
+
+    hoveredControl = target;
+    setMouseCursor (target != 0 ? juce::MouseCursor::PointingHandCursor
+                                : juce::MouseCursor::NormalCursor);
+    ++composerTranscriptCounters().hoverRepaints;
+
+    if (! bannerRect.isEmpty())
+        repaint (bannerRect);
+
+    if (askOpen && ! askCardRect.isEmpty())
+        repaint (askCardRect);
+}
+
+void ComposerComponent::mouseExit (const juce::MouseEvent&)
+{
+    if (hoveredControl == 0)
+        return;
+
+    hoveredControl = 0;
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+    ++composerTranscriptCounters().hoverRepaints;
+
+    if (! bannerRect.isEmpty())
+        repaint (bannerRect);
+
+    if (askOpen && ! askCardRect.isEmpty())
+        repaint (askCardRect);
+}
+
+bool ComposerComponent::keyPressed (const juce::KeyPress& key)
+{
+    // U4-05: while the ask card is open the composer owns the keyboard, so Enter, Escape
+    // and the option digits answer the card instead of reaching the RO/RW buttons.
+    if (! askOpen)
+        return false;
+
+    if (key.isKeyCode (juce::KeyPress::returnKey))
+    {
+        acceptAskIfAllowed();
+        return true;
+    }
+
+    if (key.isKeyCode (juce::KeyPress::escapeKey))
+    {
+        denyAsk();
+        return true;
+    }
+
+    const auto character = key.getTextCharacter();
+
+    if (character >= '1' && character <= '9')
+    {
+        if (askGateOpen())
+            acceptAsk (static_cast<int> (character - '0') - 1);
+
+        return true;
+    }
+
+    return false;
+}
+
 //==============================================================================
 // Conversation
 //==============================================================================
@@ -3202,6 +3422,13 @@ void ComposerComponent::sendCurrentDraft()
     if (text.isEmpty())
         return;
 
+    // U4-12: never start a turn that cannot finish while the bridge is offline.
+    if (! bridge.isConnected())
+    {
+        setBanner ("The agent is not connected.", true, false);
+        return;
+    }
+
     lastUserPrompt = text;
     lastUserContext = contextPayloads;
 
@@ -3227,6 +3454,12 @@ void ComposerComponent::sendPromptFromApp (const juce::String& text,
 
     if (editor == nullptr || clean.isEmpty())
         return;
+
+    if (! bridge.isConnected())
+    {
+        setBanner ("The agent is not connected.", true, false);
+        return;
+    }
 
     lastUserPrompt = clean;
     lastUserContext = payloads;
@@ -3471,8 +3704,10 @@ void ComposerComponent::openAskCard (const juce::String& prompt, const juce::Str
     if (editor != nullptr)
         editor->setVisible (false);
 
+    hoveredControl = 0;
     layoutEverything();
     repaint();
+    grabKeyboardFocus();
 }
 
 void ComposerComponent::closeAskCard()
@@ -3482,6 +3717,7 @@ void ComposerComponent::closeAskCard()
     askPrompt.clear();
     askOptions.clear();
     askId.clear();
+    hoveredControl = 0;
 
     if (editor != nullptr)
         editor->setVisible (true);
@@ -3505,6 +3741,7 @@ void ComposerComponent::acceptAsk (int optionIndex)
     else
         answer = "Allow once";
 
+    lastAskAnswerForTest = answer;
     bridge.sendAskAnswer (askId, answer);
     closeAskCard();
 }
@@ -3514,6 +3751,7 @@ void ComposerComponent::denyAsk()
     if (! askOpen)
         return;
 
+    lastAskAnswerForTest = "Deny";
     bridge.sendAskAnswer (askId, "Deny");
     closeAskCard();
 }
@@ -3662,6 +3900,40 @@ int ComposerComponent::getItemHeightForTest (int index, int width)
         return -1;
 
     return measureItemHeight (items[static_cast<std::size_t> (index)], index, width);
+}
+
+void ComposerComponent::setDraftTextForTest (const juce::String& text)
+{
+    if (editor == nullptr)
+        return;
+
+    editor->setText (text, false);
+    updateEditorRows();
+    refreshSendButton();
+}
+
+juce::String ComposerComponent::getDraftTextForTest() const
+{
+    return editor != nullptr ? editor->getText() : juce::String();
+}
+
+void ComposerComponent::sendCurrentDraftForTest()
+{
+    sendCurrentDraft();
+}
+
+void ComposerComponent::setLastPromptForTest (const juce::String& text, const juce::StringArray& payloads)
+{
+    lastUserPrompt = text;
+    lastUserContext = payloads;
+}
+
+juce::Rectangle<int> ComposerComponent::getAskOptionRectForTest (int index) const
+{
+    if (askOpen && index >= 0 && index < static_cast<int> (askLayout.options.size()))
+        return askLayout.options[static_cast<std::size_t> (index)];
+
+    return {};
 }
 
 } // namespace kantus
