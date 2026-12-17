@@ -30,8 +30,19 @@ class CommandRegistry {
 public:
     CommandRegistry() = default;
 
-    /** Registers a command. Returns false when the id or a shortcut is already taken. */
+    /** Registers a command. Returns false when the id is taken or a shortcut clashes.
+        A clashing shortcut is dropped from the command and recorded; the command itself stays. */
     bool add(CommandSpec spec);
+
+    /** One catalog shortcut that add() dropped because another command already used it. */
+    struct ShortcutClash {
+        juce::String id;
+        juce::KeyPress shortcut;
+        juce::String existingId;
+    };
+
+    /** Clashes recorded by add(), empty for a clean catalog. */
+    const std::vector<ShortcutClash>& shortcutClashes() const noexcept { return recordedClashes; }
 
     /** Binds callbacks to an already registered command. Returns false for an unknown id. */
     bool bind(const juce::String& id,
@@ -66,6 +77,9 @@ public:
     /** Every binding of a command, joined with " or ", for example "Ctrl+Shift+Z or Ctrl+Y". */
     juce::String shortcutText(const juce::String& id) const;
 
+    /** The mapped key when the command has one, otherwise its catalog shortcuts. */
+    std::vector<juce::KeyPress> effectiveShortcuts(const juce::String& id) const;
+
     //==========================================================================
     // Key remapping (W3.5). A mapping replaces the catalog shortcuts of one command.
 
@@ -97,6 +111,7 @@ public:
 private:
     std::vector<CommandSpec> commandList;
     std::map<juce::String, juce::KeyPress> mappedKeys;
+    std::vector<ShortcutClash> recordedClashes;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CommandRegistry)
 };

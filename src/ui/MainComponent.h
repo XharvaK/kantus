@@ -212,6 +212,32 @@ public:
     juce::PopupMenu buildOverflowMenuForTest() const { return buildControlBarOverflowMenu(); }
     /** Builds a fresh shortcut sheet and returns how many command rows it lists. */
     int getShortcutSheetRowCountForTest();
+    /** Builds a fresh shortcut sheet and returns the shortcut text listed for a command id. */
+    juce::String getShortcutSheetShortcutForTest(const juce::String& commandId);
+    /** Remaps a command in this view's registry for a headless check. */
+    bool setKeyMappingForTest(const juce::String& id, const juce::KeyPress& key)
+    {
+        return commandRegistry.setKeyMapping(id, key);
+    }
+    bool isCommandPaletteOpenForTest() const noexcept;
+    ChannelStripComponent* getInspectorMasterStripForTest() const noexcept
+    {
+        return inspectorMasterStrip.get();
+    }
+    RightPaneHost* getRightPaneForTest() const noexcept { return rightPane.get(); }
+    /** Drives the Recover autosave branch without showing the dialog. */
+    bool recoverAutosaveForTest(const SessionSafety::RecoveryInfo& info) { return recoverAutosave(info); }
+    /** Runs the document-change view refresh as File > Open and New Project do. */
+    void refreshViewsAfterDocumentChangeForTest() { refreshViewsAfterDocumentChange(true); }
+    juce::Rectangle<int> getLcdFieldBoundsForTest(const juce::String& id) const { return lcdFieldBounds(id); }
+    juce::String getTooltipAtForTest(juce::Point<int> position)
+    {
+        lastMousePosition = position;
+        return getTooltip();
+    }
+    /** Installs or checks a modeless tool window stand-in by id ("mastering", "patternEditor", ...). */
+    void setToolWindowForTest(const juce::String& id, std::unique_ptr<juce::DialogWindow> window);
+    bool hasToolWindowForTest(const juce::String& id) const noexcept;
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
     int getSelectedTrackIndexForTest() const noexcept { return selectedTrackIndex; }
     /** Test hook: runs the Save As path to a known file and waits for background completion. */
@@ -484,6 +510,18 @@ private:
     void refreshAfterCommand();
     void scanVst3Plugins();
     void installShortcutGuard(juce::Component& root);
+
+    struct ScopedDocumentRefresh {
+        explicit ScopedDocumentRefresh(bool& flag) noexcept : target(flag), previous(flag) { target = true; }
+        ~ScopedDocumentRefresh() { target = previous; }
+        bool& target;
+        bool previous;
+    };
+
+    void replaceDocumentEdit(std::unique_ptr<te::Edit> loaded);
+    bool recoverAutosave(const SessionSafety::RecoveryInfo& info);
+    void promptForMarkerRename(int markerId);
+    std::vector<juce::ResizableWindow*> topLevelToolWindows() const;
 
     void chooseAndOpenProject();
     void promptForSaveTarget(std::function<void(const juce::File&)> onChosen);

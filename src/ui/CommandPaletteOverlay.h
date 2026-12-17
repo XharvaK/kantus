@@ -17,7 +17,7 @@ class CommandRegistry;
 }
 
 /**
-    Ctrl+K command palette over commands, tracks, markers and plug-ins.
+    Ctrl+Shift+P command palette over commands, tracks, markers and plug-ins.
 
     The overlay never runs model logic itself, it invokes the same CommandRegistry
     callbacks the menus and shortcuts use. Single-key shortcuts stay disabled while

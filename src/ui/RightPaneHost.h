@@ -31,6 +31,11 @@ public:
         /** The composer pane is wider by default and never narrower than its input card. */
         static constexpr int kComposerDefaultWidth = 380;
         static constexpr int kComposerMinWidth = 300;
+
+        static constexpr int minWidthFor(Pane pane) noexcept
+        {
+            return pane == Pane::composer ? kComposerMinWidth : kMinWidth;
+        }
     };
 
     /** Pure project-backed state, used by the UI and by headless tests. */
@@ -49,6 +54,8 @@ public:
     ~RightPaneHost() override;
 
     void setEdit(te::Edit& edit);
+    /** Supplies the host session's monotonic document revision to the list refresh guard. */
+    void setDocumentRevisionProvider(std::function<std::uint64_t()> provider);
     void openPane(Pane pane);
     void closePane();
     void setPaneWidth(int width);
@@ -125,6 +132,12 @@ private:
 
     class SplitterStop;
     std::unique_ptr<SplitterStop> splitter;
+    std::function<std::uint64_t()> documentRevisionProvider;
+
+    std::uint64_t documentRevision() const
+    {
+        return documentRevisionProvider ? documentRevisionProvider() : 0;
+    }
 
     void syncFromProject();
     void persist();

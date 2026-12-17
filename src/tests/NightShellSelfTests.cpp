@@ -5,11 +5,20 @@
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/LoopbackServer.h"
+#include "engine/MarkerController.h"
+#include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
+#include "ui/CommandPaletteOverlay.h"
+#include "ui/CommandRegistry.h"
+#include "ui/MainComponent.h"
+#include "ui/RightPaneHost.h"
+#include "ui/tokens/norma_core.hpp"
 
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>
 
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <thread>
@@ -18,6 +27,8 @@
 namespace kantus::tests {
 
 namespace {
+
+namespace te = tracktion;
 
 juce::var makeObject()
 {
@@ -635,6 +646,16 @@ void testA421ClosedSseClientsRemoved(AudioSession& session,
           started && cyclesOk && health.status == 200);
 }
 
+// ===== U1: main window, commands, shortcuts and the right pane =====
+
+bool specHasShortcut(const commands::CommandSpec& spec, const juce::KeyPress& expected)
+{
+    for (const auto& shortcut : spec.shortcuts)
+        if (shortcut == expected)
+            return true;
+    return false;
+}
+
 } // namespace
 
 void runNightShellSelfTests(AudioSession& session,
@@ -648,6 +669,356 @@ void runNightShellSelfTests(AudioSession& session,
     testA414Real503Wrapped(session, check);
     testA421ClosedSseClientsRemoved(session, check);
     // ===== end F2b block =====
+
+    // ===== U1-01: autosave recovery replaces the Edit under the document-refresh guard =====
+    {
+        AudioSession projectSession(false);
+        const auto tempDir = uniqueRunDir("U101");
+        tempDir.createDirectory();
+        const auto autosaveBundle = tempDir.getChildFile("Recovery.autosave.kantus");
+        const bool saved = projectSession.getProjectController().saveProjectBundle(autosaveBundle);
+
+        MainComponent view(projectSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+
+        auto* strip = view.getInspectorMasterStripForTest();
+        const auto* oldEdit = &projectSession.getEdit();
+        const bool stripAttachedBefore = strip != nullptr && strip->getEditForTest() == oldEdit;
+
+        SessionSafety::RecoveryInfo info;
+        info.autosaveFile = autosaveBundle;
+        info.autosaveStateFile = SessionSafety::getAutosaveStateFile(autosaveBundle);
+        info.projectFile = tempDir.getChildFile("Recovery.kantus");
+        info.hasProjectFile = false;
+
+        const bool recovered = view.recoverAutosaveForTest(info);
+        const auto* newEdit = &projectSession.getEdit();
+        const bool stripRetargeted = strip != nullptr && strip->getEditForTest() == newEdit
+                                     && newEdit != oldEdit;
+        const bool masterMatches = stripRetargeted && newEdit->getMasterVolumePlugin() != nullptr
+                                   && strip->getEditForTest()->getMasterVolumePlugin()
+                                          == newEdit->getMasterVolumePlugin();
+        check("U1-01 autosave recovery retargets the inspector master strip to the new Edit",
+              saved && stripAttachedBefore && recovered && stripRetargeted && masterMatches);
+        tempDir.deleteRecursively();
+    }
+
+    // ===== U1-02: the Command Palette shortcut no longer clashes with Musical Typing =====
+    {
+        using namespace commands;
+
+        const auto catalog = makeCoreCommandCatalog();
+        CommandRegistry registry;
+        bool addedAll = true;
+        for (const auto& spec : catalog)
+            addedAll = registry.add(spec) && addedAll;
+
+        bool everyIdPresent = true;
+        for (const auto& spec : catalog)
+            everyIdPresent = everyIdPresent && registry.find(spec.id) != nullptr;
+
+        bool uniqueShortcuts = true;
+        for (std::size_t i = 0; i < catalog.size(); ++i)
+            for (std::size_t j = i + 1; j < catalog.size(); ++j)
+                for (const auto& first : catalog[i].shortcuts)
+                    for (const auto& second : catalog[j].shortcuts)
+                        if (first == second)
+                            uniqueShortcuts = false;
+
+        check("U1-02 every catalog command is registered and every shortcut is unique",
+              addedAll && everyIdPresent && uniqueShortcuts && registry.shortcutClashes().empty());
+
+        constexpr int ctrl = juce::ModifierKeys::commandModifier;
+        constexpr int ctrlShift = juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier;
+        const auto* typingSpec = registry.find("kantus.view.musicalTyping");
+        const auto* paletteSpec = registry.find("kantus.view.commandPalette");
+        const bool distinctShortcuts = typingSpec != nullptr && paletteSpec != nullptr
+                                       && specHasShortcut(*typingSpec, juce::KeyPress('K', juce::ModifierKeys(ctrl), 0))
+                                       && specHasShortcut(*paletteSpec, juce::KeyPress('P', juce::ModifierKeys(ctrlShift), 0))
+                                       && ! specHasShortcut(*paletteSpec, juce::KeyPress('K', juce::ModifierKeys(ctrl), 0));
+        check("U1-02 Musical Typing keeps Ctrl+K and Command Palette uses Ctrl+Shift+P", distinctShortcuts);
+
+        commands::CommandSpec extra;
+        extra.id = "test.clash";
+        extra.label = "Clash";
+        extra.shortcuts = { juce::KeyPress('K', juce::ModifierKeys(ctrl), 0) };
+        const bool addReturnedFalse = ! registry.add(extra);
+        const auto* kept = registry.find("test.clash");
+        const bool clashRecorded = kept != nullptr && kept->shortcuts.empty()
+                                   && registry.shortcutClashes().size() == 1
+                                   && registry.shortcutClashes().front().id == "test.clash";
+        check("U1-02 a clashing shortcut keeps the command and records the clash",
+              addReturnedFalse && clashRecorded);
+    }
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        const juce::KeyPress paletteKey('P', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0);
+        const bool invoked = view.getCommandRegistry().handleKeyPress(paletteKey, false);
+        check("U1-02 Ctrl+Shift+P runs the Command Palette command",
+              invoked && view.isCommandPaletteOpenForTest());
+    }
+
+    // ===== U1-03: marker edits refresh the list guard through the document revision =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        auto* pane = view.getRightPaneForTest();
+        bool rowsUpdated = false;
+        if (pane != nullptr) {
+            pane->openPane(RightPaneHost::Pane::lists);
+            pane->showListTab(1);
+
+            CommandService service(testSession);
+            auto addMarker = [&service](const char* name, double beat) {
+                auto args = makeObject();
+                setProp(args, "name", name);
+                setProp(args, "beat", beat);
+                return service.execute("marker.add", args).status.startsWith("applied");
+            };
+
+            const bool firstAdded = addMarker("U1 Marker One", 1.0);
+            pane->runListEditorTimerForTest();
+            const int afterFirst = pane->getListEditorRowCountForTest();
+            const bool secondAdded = addMarker("U1 Marker Two", 5.0);
+            pane->runListEditorTimerForTest();
+            const int afterSecond = pane->getListEditorRowCountForTest();
+            rowsUpdated = firstAdded && secondAdded && afterFirst == 1 && afterSecond == 2;
+        }
+        check("U1-03 two markers added in separate transactions both appear in the Marker tab", rowsUpdated);
+    }
+
+    // ===== U1-04: library preview's delayed guide-note cleanup resolves the track by id =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        auto* track = testSession.getProjectController().addMidiTrack("U1-04 Preview");
+        view.selectTrackForTest(track != nullptr ? te::getAudioTracks(testSession.getEdit()).indexOf(track) : -1);
+        const bool previewed = track != nullptr && view.previewLibraryRowForTest(3);
+        if (track != nullptr)
+            testSession.getProjectController().deleteTrack(*track);
+        pumpMessageThreadFor(500);
+        check("U1-04 previewing a library patch then deleting its track leaves the delayed cleanup safe",
+              previewed);
+    }
+
+    // ===== U1-05: document refresh closes edit-caching tool windows =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+
+        const char* ids[] = { "mastering", "gainStaging", "chordEditor", "patternEditor" };
+        bool installed = true;
+        for (const auto* id : ids) {
+            view.setToolWindowForTest(id, std::make_unique<juce::DialogWindow>(
+                                              "Tool Window Probe", juce::Colours::black, true, false));
+            installed = installed && view.hasToolWindowForTest(id);
+        }
+
+        view.refreshViewsAfterDocumentChangeForTest();
+
+        bool allClosed = true;
+        for (const auto* id : ids)
+            allClosed = allClosed && ! view.hasToolWindowForTest(id);
+
+        check("U1-05 a document refresh closes Mastering, Gain Staging, Chord Track and Pattern Editor windows",
+              installed && allClosed);
+    }
+
+    // ===== U1-06: Marker Rename/Move/Resize/Delete from the palette or a shortcut =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        const auto& registry = view.getCommandRegistry();
+
+        const bool disabledWithoutMarkers = ! registry.isEnabled("kantus.marker.rename")
+                                            && ! registry.isEnabled("kantus.marker.move")
+                                            && ! registry.isEnabled("kantus.marker.resize")
+                                            && ! registry.isEnabled("kantus.marker.remove");
+        check("U1-06 marker rename, move, resize and delete are disabled with no markers",
+              disabledWithoutMarkers);
+
+        auto& edit = testSession.getEdit();
+        const bool added = MarkerController::add(edit, "U1 Marker", 4.0).ok;
+        testSession.setPositionBeats(8.0);
+        const bool moveInvoked = registry.invoke("kantus.marker.move");
+        auto markers = MarkerController::getMarkers(edit);
+        const bool moved = moveInvoked && markers.size() == 1
+                           && std::abs(markers.front().startBeat - 8.0) < 0.01;
+
+        testSession.setPositionBeats(12.0);
+        const bool resizeInvoked = registry.invoke("kantus.marker.resize");
+        markers = MarkerController::getMarkers(edit);
+        const bool resized = resizeInvoked && markers.size() == 1
+                             && std::abs(markers.front().lengthBeats - 4.0) < 0.01;
+        check("U1-06 Move Marker and Resize Marker change the chosen marker at the playhead",
+              added && moved && resized);
+
+        testSession.setPositionBeats(2.0);
+        const bool beforeInvoked = registry.invoke("kantus.marker.resize");
+        check("U1-06 Resize Marker before the marker start shows the notice",
+              beforeInvoked
+                  && view.getLastNoticeForTest() == "Move the playhead after the marker's start first.");
+    }
+
+    // ===== U1-07: LCD field commands switch a hidden field into view =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        auto config = view.getControlBarConfig();
+        config.lcdMode = ControlBarModel::LcdMode::time;
+        view.setControlBarConfig(config);
+
+        const bool tempoRan = view.getCommandRegistry().invoke("kantus.transport.setTempo");
+        const bool switched = view.getControlBarConfig().lcdMode == ControlBarModel::LcdMode::beatsAndProject;
+        check("U1-07 Set Tempo in LCD Time mode switches to Beats & Project and opens the tempo editor",
+              tempoRan && switched && view.isLcdEditingTempo());
+    }
+
+    // ===== U1-08: remapped shortcuts show in the shortcut sheet and the command palette =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        const auto newKey = juce::KeyPress('K', static_cast<juce::ModifierKeys::Flags>(
+            juce::ModifierKeys::commandModifier | juce::ModifierKeys::altModifier), 0);
+        const auto keyText = commands::CommandRegistry::keyPressToText(newKey);
+        const bool remapped = view.setKeyMappingForTest("kantus.edit.quantize", newKey);
+        const auto sheetText = view.getShortcutSheetShortcutForTest("kantus.edit.quantize");
+        check("U1-08 the shortcut sheet shows a remapped key", remapped && sheetText == keyText);
+
+        commands::CommandRegistry registry;
+        commands::CommandSpec spec;
+        spec.id = "test.remapTarget";
+        spec.label = "Remap Target";
+        spec.category = "Test";
+        spec.shortcuts = { juce::KeyPress('K', juce::ModifierKeys::commandModifier, 0) };
+        spec.execute = [] {};
+        const bool added = registry.add(std::move(spec));
+
+        CommandPaletteOverlay palette(testSession, registry);
+        palette.rebuildItems();
+        const bool mapped = registry.setKeyMapping("test.remapTarget", newKey);
+        palette.rebuildItems();
+
+        juce::String paletteShortcut;
+        for (const auto& item : palette.allItems())
+            if (item.kind == CommandPaletteOverlay::Kind::command && item.id == "test.remapTarget")
+                paletteShortcut = item.shortcut;
+
+        palette.setQueryForTest(keyText);
+        bool filterFound = false;
+        for (const auto& item : palette.filteredItems())
+            if (item.kind == CommandPaletteOverlay::Kind::command && item.id == "test.remapTarget")
+                filterFound = true;
+
+        check("U1-08 the command palette row and filter use a remapped key",
+              added && mapped && paletteShortcut == keyText && filterFound);
+    }
+
+    // ===== U1-09: LCD tooltips match the single-click interaction =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        auto config = view.getControlBarConfig();
+        config.lcdMode = ControlBarModel::LcdMode::beatsAndProject;
+        view.setControlBarConfig(config);
+
+        const auto tempoTip = view.getTooltipAtForTest(view.getLcdFieldBoundsForTest("tempo").getCentre());
+        const auto positionTip = view.getTooltipAtForTest(view.getLcdFieldBoundsForTest("position").getCentre());
+        const auto signatureTip = view.getTooltipAtForTest(view.getLcdFieldBoundsForTest("signature").getCentre());
+        check("U1-09 LCD tooltips say click to type, and drag for tempo and position",
+              tempoTip == "Click to type a tempo. Drag up or down to change it."
+                  && positionTip == "Click to type a position. Drag up or down to change it."
+                  && signatureTip == "Click to type a time signature.");
+    }
+
+    // ===== U1-10: theme refresh reaches the Pattern Editor, Key Commands and Plugin Manager =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+
+        const char* ids[] = { "patternEditor", "keyCommands", "pluginManager" };
+        std::vector<juce::DialogWindow*> windows;
+        bool installed = true;
+        for (const auto* id : ids) {
+            auto window = std::make_unique<juce::DialogWindow>("Appearance Probe", juce::Colours::red, true, false);
+            window->setBackgroundColour(juce::Colours::red);
+            windows.push_back(window.get());
+            view.setToolWindowForTest(id, std::move(window));
+            installed = installed && view.hasToolWindowForTest(id);
+        }
+
+        view.applyAppearance(Appearance::light);
+        const auto chrome = NormaLookAndFeel::colour(view.getLookAndFeelForTest().theme().surface_chrome);
+        bool refreshed = true;
+        for (auto* window : windows)
+            refreshed = refreshed && window->getBackgroundColour() == chrome;
+
+        check("U1-10 appearance refresh also updates the Pattern Editor, Key Commands and Plugin Manager windows",
+              installed && refreshed);
+    }
+
+    // ===== U1-11: splitter key step follows the space token =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        auto* pane = view.getRightPaneForTest();
+        bool stepOk = false;
+        if (pane != nullptr) {
+            pane->openPane(RightPaneHost::Pane::lists);
+            const int before = pane->getPaneWidth();
+            const bool widened = pane->pressSplitterKeyForTest(true);
+            stepOk = widened && pane->getPaneWidth() - before
+                                  == static_cast<int>(norma::core::space::s8);
+        }
+        check("U1-11 the splitter keyboard step is one space token", stepOk);
+    }
+
+    // ===== U1-12: the Composer pane keeps its minimum width =====
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        auto* pane = view.getRightPaneForTest();
+        bool ok = false;
+        if (pane != nullptr) {
+            pane->openPane(RightPaneHost::Pane::composer);
+            pane->setPaneWidth(200);
+            const bool composerClamped = pane->getPaneWidth() == RightPaneHost::State::kComposerMinWidth;
+            const auto stored = RightPaneHost::StateStore::read(testSession.getEdit());
+            const bool storedClamped = stored.width == RightPaneHost::State::kComposerMinWidth;
+            const auto storedSet = RightPaneHost::StateStore::setWidth(testSession.getEdit(), 200);
+            const bool stateStoreClamped = storedSet.width == RightPaneHost::State::kComposerMinWidth;
+
+            pane->openPane(RightPaneHost::Pane::notes);
+            pane->setPaneWidth(200);
+            const bool otherPaneKeepsItsMin = pane->getPaneWidth() == RightPaneHost::State::kMinWidth;
+            ok = composerClamped && storedClamped && stateStoreClamped && otherPaneKeepsItsMin;
+        }
+        check("U1-12 the composer pane keeps its minimum width when set to 200", ok);
+    }
 
     juce::ignoreUnused(session, check);
 }

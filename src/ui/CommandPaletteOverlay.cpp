@@ -23,11 +23,11 @@ constexpr int kRowsPerWheelStep = 3;
 const char* const kUnavailableStatus = "This command is not available right now.";
 const char* const kUnavailableDetail = "Not available right now";
 
-juce::String shortcutsText(const commands::CommandSpec& spec)
+juce::String shortcutsText(const commands::CommandRegistry& registry, const juce::String& id)
 {
     juce::StringArray parts;
 
-    for (const auto& key : spec.shortcuts)
+    for (const auto& key : registry.effectiveShortcuts(id))
         parts.add(commands::CommandRegistry::keyPressToText(key));
 
     return parts.joinIntoString(", ");
@@ -181,7 +181,7 @@ void CommandPaletteOverlay::rebuildItems()
         item.detail = command.category + (command.description.isNotEmpty()
                                               ? "  " + command.description
                                               : juce::String());
-        item.shortcut = shortcutsText(command);
+        item.shortcut = shortcutsText(registry, command.id);
         items.push_back(item);
     }
 
@@ -316,8 +316,10 @@ void CommandPaletteOverlay::refreshFilter()
         {
             const int labelScore = fuzzyScore(query, item.label);
             const int detailScore = fuzzyScore(query, item.detail);
+            const int shortcutScore = fuzzyScore(query, item.shortcut);
             const int score = labelScore >= 0 ? labelScore * 2
-                                              : (detailScore >= 0 ? detailScore : -1);
+                                              : (detailScore >= 0 ? detailScore
+                                                                  : (shortcutScore >= 0 ? shortcutScore : -1));
 
             if (score >= 0)
                 scored.emplace_back(score, item);
@@ -561,7 +563,7 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
 {
     // Read the live palette, so the rows follow a switch made after the palette was built.
     const auto& theme = laf.theme();
-    auto card = getLocalBounds().toFloat().reduced(1.0f);
+    auto card = getLocalBounds().toFloat().reduced(norma::core::border::width);
     const float corner = norma::core::radius::lg;
 
     graphics.setColour(colour(theme.surface_overlay));
@@ -590,7 +592,7 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
         if (selected)
         {
             graphics.setColour(colour(theme.state_selected));
-            graphics.fillRoundedRectangle(row.toFloat().reduced(2.0f),
+            graphics.fillRoundedRectangle(row.toFloat().reduced(norma::core::space::s2),
                                           norma::core::radius::sm);
         }
 

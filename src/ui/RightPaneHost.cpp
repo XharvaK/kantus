@@ -31,7 +31,7 @@ int panePx(float value)
 
 // The list splitter is the pane's left edge: a 24 px hit zone (Norma minimum target). Content starts after it.
 constexpr float kSplitterZone = norma::core::space::s24;
-constexpr int kSplitterKeyStep = 8; // One space token per Up or Down press, in pixels.
+const int kSplitterKeyStep = panePx(norma::core::space::s8); // One space token per Up or Down press, in pixels.
 // Smallest width a list column can be dragged to, in pixels.
 constexpr int kListColumnMinWidth = 30;
 
@@ -301,7 +301,7 @@ RightPaneHost::State RightPaneHost::StateStore::read(te::Edit& edit)
     const auto tree = edit.state.getChildWithName(kRightPaneNode);
     if (tree.isValid()) {
         state.active = paneFromString(tree.getProperty(kRightPaneActiveProp).toString());
-        state.width = juce::jlimit(State::kMinWidth, State::kMaxWidth,
+        state.width = juce::jlimit(State::minWidthFor(state.active), State::kMaxWidth,
                                    static_cast<int>(tree.getProperty(kRightPaneWidthProp, State::kDefaultWidth)));
     }
     return state;
@@ -316,7 +316,9 @@ void RightPaneHost::StateStore::write(te::Edit& edit, const State& state)
     }
 
     tree.setProperty(kRightPaneActiveProp, paneToString(state.active), nullptr);
-    tree.setProperty(kRightPaneWidthProp, juce::jlimit(State::kMinWidth, State::kMaxWidth, state.width), nullptr);
+    tree.setProperty(kRightPaneWidthProp,
+                     juce::jlimit(State::minWidthFor(state.active), State::kMaxWidth, state.width),
+                     nullptr);
 }
 
 RightPaneHost::State RightPaneHost::StateStore::open(te::Edit& edit, Pane pane, int width)
@@ -324,7 +326,8 @@ RightPaneHost::State RightPaneHost::StateStore::open(te::Edit& edit, Pane pane, 
     State state = read(edit);
     state.active = pane;
     if (width > 0)
-        state.width = juce::jlimit(State::kMinWidth, State::kMaxWidth, width);
+        state.width = width;
+    state.width = juce::jlimit(State::minWidthFor(pane), State::kMaxWidth, state.width);
     write(edit, state);
     return state;
 }
@@ -340,7 +343,7 @@ RightPaneHost::State RightPaneHost::StateStore::close(te::Edit& edit)
 RightPaneHost::State RightPaneHost::StateStore::setWidth(te::Edit& edit, int width)
 {
     State state = read(edit);
-    state.width = juce::jlimit(State::kMinWidth, State::kMaxWidth, width);
+    state.width = juce::jlimit(State::minWidthFor(state.active), State::kMaxWidth, width);
     write(edit, state);
     return state;
 }
@@ -522,12 +525,14 @@ public:
         int undoActions = -1;
         int sequenceChildren = -1;
         std::uint64_t sequenceHash = 0;
+        std::uint64_t documentRevision = 0;
 
         bool operator== (const RowsGuard& other) const noexcept
         {
             return clipId == other.clipId && undoActions == other.undoActions
                    && sequenceChildren == other.sequenceChildren
-                   && sequenceHash == other.sequenceHash;
+                   && sequenceHash == other.sequenceHash
+                   && documentRevision == other.documentRevision;
         }
     };
 
@@ -602,6 +607,7 @@ public:
         guard.undoActions = edit->getUndoManager().getNumActionsInCurrentTransaction();
         guard.sequenceChildren = midi != nullptr ? midi->getSequence().state.getNumChildren() : 0;
         guard.sequenceHash = midi != nullptr ? sequenceStateHash(midi->getSequence().state) : 0;
+        guard.documentRevision = owner.documentRevision();
         return guard;
     }
 
@@ -749,7 +755,7 @@ public:
         // where a rule under the header would read as a border.
         if (rowNumber == playheadRow) {
             g.setColour(NormaLookAndFeel::colour(laf.theme().accent_fill));
-            g.fillRect(0, 0, 2, height);
+            g.fillRect(0, 0, panePx(norma::core::space::s2), height);
         }
     }
 
@@ -1968,6 +1974,11 @@ RightPaneHost::RightPaneHost(te::Edit& initialEdit,
 
 RightPaneHost::~RightPaneHost() = default;
 
+void RightPaneHost::setDocumentRevisionProvider(std::function<std::uint64_t()> provider)
+{
+    documentRevisionProvider = std::move(provider);
+}
+
 void RightPaneHost::setEdit(te::Edit& newEdit)
 {
     edit = &newEdit;
@@ -2189,7 +2200,7 @@ void RightPaneHost::mouseDrag(const juce::MouseEvent& event)
 
 void RightPaneHost::setPaneWidth(int width)
 {
-    state.width = juce::jlimit(State::kMinWidth, State::kMaxWidth, width);
+    state.width = juce::jlimit(State::minWidthFor(state.active), State::kMaxWidth, width);
     persist();
     if (onStateChanged)
         onStateChanged(state.active, state.width);

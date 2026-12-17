@@ -531,6 +531,7 @@ private:
 struct ShortcutSheetRow {
     bool isHeader = false;
     bool isPlaceholder = false;
+    juce::String id;    // Command id for command rows.
     juce::String left;  // Category name or command label.
     juce::String right; // Every shortcut of the command, joined with ", ".
 };
@@ -555,6 +556,14 @@ public:
     {
         return static_cast<int>(std::count_if(rows.begin(), rows.end(),
                                               [](const ShortcutSheetRow& row) { return !row.isHeader; }));
+    }
+
+    juce::String getShortcutTextForId(const juce::String& commandId) const
+    {
+        for (const auto& row : rows)
+            if (! row.isHeader && row.id == commandId)
+                return row.right;
+        return {};
     }
 
     void paint(juce::Graphics& g) override
@@ -669,6 +678,10 @@ public:
 
     /** Number of command rows currently listed, for the self-tests. */
     int getCommandRowCountForTest() const { return list.getCommandRowCount(); }
+    juce::String getShortcutTextForIdForTest(const juce::String& commandId) const
+    {
+        return list.getShortcutTextForId(commandId);
+    }
 
     bool keyPressed(const juce::KeyPress& key) override { return closeOnEscape(key); }
 
@@ -713,7 +726,7 @@ private:
                     continue;
 
                 juce::StringArray keys;
-                for (const auto& shortcut : spec.shortcuts)
+                for (const auto& shortcut : commandRegistry.effectiveShortcuts(spec.id))
                     keys.add(commands::CommandRegistry::keyPressToText(shortcut));
                 const auto keysText = keys.joinIntoString(" or ");
 
@@ -724,6 +737,7 @@ private:
                     continue;
 
                 ShortcutSheetRow row;
+                row.id = spec.id;
                 row.left = spec.label;
                 row.right = keysText;
                 row.isPlaceholder = spec.execute == nullptr;
@@ -1612,6 +1626,20 @@ void MainComponent::applyThemeColours()
     }
 }
 
+std::vector<juce::ResizableWindow*> MainComponent::topLevelToolWindows() const
+{
+    // Every modeless top-level window this component owns. A new window belongs here so
+    // the appearance refresh reaches it too.
+    return {
+        undoHistoryWindow.get(), mixerPopOutWindow.get(), pianoRollPopOutWindow.get(), tunerWindow.get(),
+        settingsWindow.get(), komitesSettingsWindow.get(), builtInPluginWindow.get(), patternEditorWindow.get(),
+        keyCommandsWindow.get(), shortcutsWindow.get(), aboutWindow.get(), customizeWindow.get(),
+        essentialsWindow.get(), audioEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(),
+        humToBandWindow.get(), bounceWindow.get(), masteringWindow.get(), gainStagingWindow.get(),
+        pluginManagerWindow.get()
+    };
+}
+
 void MainComponent::applyAppearance(Appearance newAppearance)
 {
     laf.setAppearance(newAppearance);
@@ -1629,21 +1657,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     if (auto* window = dynamic_cast<juce::DocumentWindow*>(getTopLevelComponent()))
         window->setBackgroundColour(chrome);
 
-    for (auto* window : { undoHistoryWindow.get(), mixerPopOutWindow.get(),
-                          pianoRollPopOutWindow.get(), tunerWindow.get() }) {
-        if (window != nullptr) {
-            window->setBackgroundColour(chrome);
-            window_chrome::setTitleBarDark(*window, dark);
-            window->sendLookAndFeelChange();
-            window->repaint();
-        }
-    }
-
-    // Tool windows are separate top-level windows, so the change above does not reach them.
-    for (auto* window : { settingsWindow.get(), builtInPluginWindow.get(), shortcutsWindow.get(),
-                          aboutWindow.get(), customizeWindow.get(), essentialsWindow.get(),
-                          audioEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(), humToBandWindow.get(),
-                          bounceWindow.get(), masteringWindow.get(), gainStagingWindow.get() }) {
+    for (auto* window : topLevelToolWindows()) {
         if (window != nullptr) {
             window->setBackgroundColour(chrome);
             window_chrome::setTitleBarDark(*window, dark);
@@ -2859,15 +2873,21 @@ void MainComponent::setupCommands()
     });
     bind("kantus.record.settings", [this] { showRecordSettings(); });
 
+    auto hasMarkers = [this] { return ! MarkerController::getMarkers(session.getEdit()).empty(); };
+
     for (const auto& id : MarkerController::getCommandIds()) {
+        const bool needsMarker = id == "kantus.marker.rename" || id == "kantus.marker.move"
+                                 || id == "kantus.marker.resize" || id == "kantus.marker.remove";
         bind(id, [this, id] {
             juce::var args;
             if (id == "kantus.marker.rename" || id == "kantus.marker.move"
                 || id == "kantus.marker.resize" || id == "kantus.marker.remove"
                 || id == "kantus.marker.cycleToMarker") {
                 const auto markers = MarkerController::getMarkers(session.getEdit());
-                if (markers.empty())
+                if (markers.empty()) {
+                    showNotice("There are no markers in this project.");
                     return;
+                }
                 const double playhead = session.getEdit().tempoSequence
                                             .toBeats(session.getEdit().getTransport().getPosition()).inBeats();
                 const auto* chosen = &markers.front();
@@ -2875,15 +2895,34 @@ void MainComponent::setupCommands()
                     if (marker.startBeat <= playhead + 1.0e-4)
                         chosen = &marker;
                 }
+                if (id == "kantus.marker.rename") {
+                    if (headlessDialogMode) {
+                        noteDialogRequest("kantus.marker.rename");
+                        return;
+                    }
+                    promptForMarkerRename(chosen->markerId);
+                    return;
+                }
                 auto obj = std::make_unique<juce::DynamicObject>();
                 obj->setProperty("markerId", chosen->markerId);
                 obj->setProperty("index", static_cast<int>(chosen - markers.data()));
+                if (id == "kantus.marker.move") {
+                    obj->setProperty("startBeat", playhead);
+                } else if (id == "kantus.marker.resize") {
+                    if (playhead + 1.0e-4 < chosen->startBeat) {
+                        showNotice("Move the playhead after the marker's start first.");
+                        return;
+                    }
+                    obj->setProperty("lengthBeats", juce::jmax(0.0, playhead - chosen->startBeat));
+                }
                 args = juce::var(obj.release());
             }
             const auto result = MarkerController::applyCommand(session, id, args);
             if (result.ok)
                 refreshAfterCommand();
-        });
+            else if (result.message.isNotEmpty())
+                showNotice(result.message);
+        }, needsMarker ? std::function<bool()>(hasMarkers) : std::function<bool()>{});
     }
 
     for (int markerNumber = 1; markerNumber <= 9; ++markerNumber) {
@@ -3629,6 +3668,91 @@ int MainComponent::getShortcutSheetRowCountForTest()
     return sheet.getCommandRowCountForTest();
 }
 
+juce::String MainComponent::getShortcutSheetShortcutForTest(const juce::String& commandId)
+{
+    ShortcutSheetComponent sheet(commandRegistry, laf);
+    return sheet.getShortcutTextForIdForTest(commandId);
+}
+
+bool MainComponent::isCommandPaletteOpenForTest() const noexcept
+{
+    return commandPalette != nullptr && commandPalette->isOpen();
+}
+
+void MainComponent::setToolWindowForTest(const juce::String& id, std::unique_ptr<juce::DialogWindow> window)
+{
+    if (id == "settings") settingsWindow = std::move(window);
+    else if (id == "komitesSettings") komitesSettingsWindow = std::move(window);
+    else if (id == "builtInPlugin") builtInPluginWindow = std::move(window);
+    else if (id == "patternEditor") patternEditorWindow = std::move(window);
+    else if (id == "keyCommands") keyCommandsWindow = std::move(window);
+    else if (id == "shortcuts") shortcutsWindow = std::move(window);
+    else if (id == "about") aboutWindow = std::move(window);
+    else if (id == "customize") customizeWindow = std::move(window);
+    else if (id == "essentials") essentialsWindow = std::move(window);
+    else if (id == "audioEditor") audioEditorWindow = std::move(window);
+    else if (id == "chordEditor") chordEditorWindow = std::move(window);
+    else if (id == "stemSeparation") stemSeparationWindow = std::move(window);
+    else if (id == "humToBand") humToBandWindow = std::move(window);
+    else if (id == "bounce") bounceWindow = std::move(window);
+    else if (id == "mastering") masteringWindow = std::move(window);
+    else if (id == "gainStaging") gainStagingWindow = std::move(window);
+    else if (id == "pluginManager") pluginManagerWindow = std::move(window);
+}
+
+bool MainComponent::hasToolWindowForTest(const juce::String& id) const noexcept
+{
+    if (id == "settings") return settingsWindow != nullptr;
+    if (id == "komitesSettings") return komitesSettingsWindow != nullptr;
+    if (id == "builtInPlugin") return builtInPluginWindow != nullptr;
+    if (id == "patternEditor") return patternEditorWindow != nullptr;
+    if (id == "keyCommands") return keyCommandsWindow != nullptr;
+    if (id == "shortcuts") return shortcutsWindow != nullptr;
+    if (id == "about") return aboutWindow != nullptr;
+    if (id == "customize") return customizeWindow != nullptr;
+    if (id == "essentials") return essentialsWindow != nullptr;
+    if (id == "audioEditor") return audioEditorWindow != nullptr;
+    if (id == "chordEditor") return chordEditorWindow != nullptr;
+    if (id == "stemSeparation") return stemSeparationWindow != nullptr;
+    if (id == "humToBand") return humToBandWindow != nullptr;
+    if (id == "bounce") return bounceWindow != nullptr;
+    if (id == "mastering") return masteringWindow != nullptr;
+    if (id == "gainStaging") return gainStagingWindow != nullptr;
+    if (id == "pluginManager") return pluginManagerWindow != nullptr;
+    return false;
+}
+
+void MainComponent::promptForMarkerRename(int markerId)
+{
+    auto* marker = MarkerController::findMarker(session.getEdit(), markerId);
+    if (marker == nullptr)
+        return;
+
+    auto* window = new juce::AlertWindow("Rename Marker", "Type a new name for the marker.",
+                                         juce::MessageBoxIconType::NoIcon);
+    window->addTextEditor("name", marker->getName(), "Name");
+    window->addButton("Rename", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    window->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::Component::SafePointer<juce::AlertWindow> safeWindow(window);
+    window->enterModalState(true, juce::ModalCallbackFunction::create(
+        [safeThis, safeWindow, markerId](int result) {
+            if (safeThis == nullptr || result != 1)
+                return;
+            auto args = std::make_unique<juce::DynamicObject>();
+            args->setProperty("markerId", markerId);
+            args->setProperty("name", safeWindow != nullptr ? safeWindow->getTextEditorContents("name")
+                                                             : juce::String());
+            const auto applied = MarkerController::applyCommand(safeThis->session, "kantus.marker.rename",
+                                                                juce::var(args.release()));
+            if (applied.ok)
+                safeThis->refreshAfterCommand();
+            else if (applied.message.isNotEmpty())
+                safeThis->showNotice(applied.message);
+        }), true);
+}
+
 void MainComponent::showAboutWindow()
 {
     if (aboutWindow != nullptr) {
@@ -4115,6 +4239,7 @@ void MainComponent::setupSubViews()
     addAndMakeVisible(*arrangeView);
 
     rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
+    rightPane->setDocumentRevisionProvider([this] { return session.getDocumentRevision(); });
 
     agentBridge = std::make_unique<AgentBridgeClient>();
     composerView = std::make_unique<ComposerComponent>(*agentBridge, laf);
@@ -5429,10 +5554,13 @@ void MainComponent::previewSelectedLibraryRow()
 
     track->playGuideNote(60, te::MidiChannel(1), 100, true, false, true);
 
+    const auto trackId = track->itemID;
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    juce::Timer::callAfterDelay(350, [safeThis, track] {
-        if (safeThis != nullptr && track != nullptr)
-            track->turnOffGuideNotes();
+    juce::Timer::callAfterDelay(350, [safeThis, trackId] {
+        if (safeThis == nullptr)
+            return;
+        if (auto* resolved = te::findAudioTrackForID(safeThis->session.getEdit(), trackId))
+            resolved->turnOffGuideNotes();
     });
 }
 
@@ -6631,10 +6759,11 @@ void MainComponent::newProject()
         // Any save still in flight belongs to the old document.
         safety.bumpSessionGeneration();
         // Stop freezes, exports and render jobs before the tracks they read are deleted.
-        safeThis->inDocumentRefresh = true;
-        safeThis->session.cancelAllBackgroundWork();
-        safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
-        safeThis->inDocumentRefresh = false;
+        {
+            const ScopedDocumentRefresh guard(safeThis->inDocumentRefresh);
+            safeThis->session.cancelAllBackgroundWork();
+            safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
+        }
         // The new document has replaced the old one: drop the outgoing autosave and baseline.
         safety.discardUnsavedChanges();
         safety.setProjectFile({});
@@ -6675,6 +6804,12 @@ void MainComponent::chooseAndOpenProject()
         });
 }
 
+void MainComponent::replaceDocumentEdit(std::unique_ptr<te::Edit> loaded)
+{
+    const ScopedDocumentRefresh guard(inDocumentRefresh);
+    session.replaceEdit(std::move(loaded));
+}
+
 void MainComponent::openProjectFile(const juce::File& target)
 {
     const ScopedMessageTask task("open project");
@@ -6683,9 +6818,7 @@ void MainComponent::openProjectFile(const juce::File& target)
         // The load succeeded, so the outgoing document is really being replaced now.
         if (safety.isDirty())
             safety.discardUnsavedChanges();
-        inDocumentRefresh = true;
-        session.replaceEdit(std::move(loaded));
-        inDocumentRefresh = false;
+        replaceDocumentEdit(std::move(loaded));
         safety.setProjectFile(target);
         safety.markClean();
         recent_projects::add(ui_settings::file(), target);
@@ -6760,27 +6893,8 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
         safeThis->recoveryPromptActive = false;
 
         if (result == 1) {
-            if (auto loaded = safeThis->session.getProjectController().loadProjectBundle(info.autosaveFile)) {
-                safeThis->session.replaceEdit(std::move(loaded));
-                safeThis->session.getSessionSafety().setProjectFile(info.projectFile);
-                safeThis->session.getSessionSafety().markEdited();
-                if (info.hasProjectFile)
-                    recent_projects::add(ui_settings::file(), info.projectFile);
-                safeThis->refreshViewsAfterDocumentChange(true);
-                safeThis->updateWindowTitle();
-
-                juce::StringArray notices;
-                const auto formatWarning = safeThis->session.getProjectController().getLoadedFormatWarning();
-                if (formatWarning.isNotEmpty())
-                    notices.add(formatWarning);
-                const auto missingNotice = safeThis->session.getProjectController().getMissingReferencesNotice();
-                if (missingNotice.isNotEmpty())
-                    notices.add(missingNotice);
-                if (!notices.isEmpty())
-                    safeThis->showNotice(notices.joinIntoString("\n"));
-            } else {
+            if (! safeThis->recoverAutosave(info))
                 safeThis->showNotice("Could not open " + projectName + ". The current project is still open.");
-            }
         } else {
             if (info.autosaveFile.isDirectory())
                 info.autosaveFile.deleteRecursively();
@@ -6791,6 +6905,32 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
         if (afterChoice)
             afterChoice();
     });
+}
+
+bool MainComponent::recoverAutosave(const SessionSafety::RecoveryInfo& info)
+{
+    auto loaded = session.getProjectController().loadProjectBundle(info.autosaveFile);
+    if (loaded == nullptr)
+        return false;
+
+    replaceDocumentEdit(std::move(loaded));
+    session.getSessionSafety().setProjectFile(info.projectFile);
+    session.getSessionSafety().markEdited();
+    if (info.hasProjectFile)
+        recent_projects::add(ui_settings::file(), info.projectFile);
+    refreshViewsAfterDocumentChange(true);
+    updateWindowTitle();
+
+    juce::StringArray notices;
+    const auto formatWarning = session.getProjectController().getLoadedFormatWarning();
+    if (formatWarning.isNotEmpty())
+        notices.add(formatWarning);
+    const auto missingNotice = session.getProjectController().getMissingReferencesNotice();
+    if (missingNotice.isNotEmpty())
+        notices.add(missingNotice);
+    if (!notices.isEmpty())
+        showNotice(notices.joinIntoString("\n"));
+    return true;
 }
 
 void MainComponent::checkForRecoveryOnStartup()
@@ -6947,6 +7087,10 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
     inlineEqOverlayView.reset();
     builtInPluginWindow.reset();
     tunerWindow.reset();
+    masteringWindow.reset();
+    gainStagingWindow.reset();
+    chordEditorWindow.reset();
+    patternEditorWindow.reset();
 
     auto& newEdit = session.getEdit();
     if (arrangeView != nullptr)
@@ -8425,11 +8569,12 @@ void MainComponent::resized()
     // Right pane (Lists) sits between the workspace and the bottom pane edge.
     // The right pane narrows before the arrange drops below its minimum width, and hides when too narrow.
     if (rightPane != nullptr && rightPane->isVisible()) {
-        const int paneW = juce::jmin(juce::jlimit(RightPaneHost::State::kMinWidth,
+        const int paneMin = RightPaneHost::State::minWidthFor(rightPane->getActivePane());
+        const int paneW = juce::jmin(juce::jlimit(paneMin,
                                                   RightPaneHost::State::kMaxWidth,
                                                   rightPane->getPaneWidth()),
                                      area.getWidth() - px(kMinArrangeWidth));
-        if (paneW >= RightPaneHost::State::kMinWidth)
+        if (paneW >= paneMin)
             rightPane->setBounds(area.removeFromRight(paneW));
         else
             rightPane->setBounds({});
@@ -8650,7 +8795,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
     }
 
     if (fileDropActive) {
-        const auto dropArea = getLocalBounds().toFloat().reduced(2.0f);
+        const auto dropArea = getLocalBounds().toFloat().reduced(norma::core::space::s2);
         g.setColour(NormaLookAndFeel::colour(t.state_hover));
         g.fillRoundedRectangle(dropArea, norma::core::radius::sm);
         g.setColour(NormaLookAndFeel::colour(t.accent_fill));
@@ -9818,12 +9963,24 @@ void MainComponent::beginLcdEdit(LcdEditTarget target)
     if (target == LcdEditTarget::none)
         return;
 
-    const auto& bounds = (target == LcdEditTarget::tempo)
-                             ? lcdTempoBounds
-                             : (target == LcdEditTarget::signature ? lcdSignatureBounds
-                                                                   : lcdFieldBounds("position"));
-    if (bounds.isEmpty())
-        return;
+    auto bounds = (target == LcdEditTarget::tempo)
+                      ? lcdTempoBounds
+                      : (target == LcdEditTarget::signature ? lcdSignatureBounds
+                                                            : lcdFieldBounds("position"));
+    if (bounds.isEmpty()) {
+        // The LCD mode hides this field. Beats & Project shows position, tempo and signature.
+        if (controlBarConfig.lcdMode != ControlBarModel::LcdMode::beatsAndProject) {
+            auto config = controlBarConfig;
+            config.lcdMode = ControlBarModel::LcdMode::beatsAndProject;
+            setControlBarConfig(config);
+            bounds = (target == LcdEditTarget::tempo)
+                         ? lcdTempoBounds
+                         : (target == LcdEditTarget::signature ? lcdSignatureBounds
+                                                               : lcdFieldBounds("position"));
+        }
+        if (bounds.isEmpty())
+            return;
+    }
 
     int num = 4;
     int den = 4;
@@ -9899,11 +10056,11 @@ juce::String MainComponent::getTooltip()
     if (lcdFieldBounds("time").contains(lastMousePosition))
         return "Time: the playhead in hours, minutes and seconds.";
     if (lcdTempoBounds.contains(lastMousePosition))
-        return "Double-click to type a tempo.";
+        return "Click to type a tempo. Drag up or down to change it.";
     if (lcdFieldBounds("position").contains(lastMousePosition))
-        return "Double-click to type a position.";
+        return "Click to type a position. Drag up or down to change it.";
     if (lcdSignatureBounds.contains(lastMousePosition))
-        return "Double-click to type a time signature.";
+        return "Click to type a time signature.";
     return {};
 }
 

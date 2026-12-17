@@ -26,21 +26,32 @@ CommandSpec makeCommand(const juce::String& id,
     return spec;
 }
 
-/** Appends a spec unless its id or one of its shortcuts is already in the catalog. */
+/** Appends a spec unless its id is already in the catalog. A shortcut another command
+    already uses is dropped from the new spec; the command itself is kept. */
 bool addUniqueCommand(std::vector<CommandSpec>& catalog, CommandSpec spec)
 {
-    for (const auto& existing : catalog) {
+    for (const auto& existing : catalog)
         if (existing.id == spec.id)
             return false;
 
-        for (const auto& candidate : spec.shortcuts) {
+    std::vector<juce::KeyPress> kept;
+    for (const auto& candidate : spec.shortcuts) {
+        bool clash = false;
+        for (const auto& existing : catalog) {
             for (const auto& shortcut : existing.shortcuts) {
-                if (shortcut == candidate)
-                    return false;
+                if (shortcut == candidate) {
+                    clash = true;
+                    break;
+                }
             }
+            if (clash)
+                break;
         }
-    }
 
+        if (! clash)
+            kept.push_back(candidate);
+    }
+    spec.shortcuts = std::move(kept);
     catalog.push_back(std::move(spec));
     return true;
 }
@@ -87,21 +98,42 @@ bool CommandRegistry::add(CommandSpec spec)
     if (idTaken)
         return false;
 
+    std::vector<juce::KeyPress> keptShortcuts;
+    bool hadClash = false;
+
     for (const auto& candidate : spec.shortcuts) {
+        juce::String existingId;
         for (const auto& existing : commandList) {
             for (const auto& shortcut : existing.shortcuts) {
-                if (shortcut == candidate)
-                    return false;
+                if (shortcut == candidate) {
+                    existingId = existing.id;
+                    break;
+                }
+            }
+            if (existingId.isNotEmpty())
+                break;
+        }
+
+        if (existingId.isEmpty()) {
+            for (const auto& mapping : mappedKeys) {
+                if (mapping.second == candidate) {
+                    existingId = mapping.first;
+                    break;
+                }
             }
         }
 
-        for (const auto& mapping : mappedKeys)
-            if (mapping.second == candidate)
-                return false;
+        if (existingId.isNotEmpty()) {
+            recordedClashes.push_back({ spec.id, candidate, existingId });
+            hadClash = true;
+        } else {
+            keptShortcuts.push_back(candidate);
+        }
     }
 
+    spec.shortcuts = std::move(keptShortcuts);
     commandList.push_back(std::move(spec));
-    return true;
+    return ! hadClash;
 }
 
 bool CommandRegistry::bind(const juce::String& id,
@@ -219,18 +251,24 @@ bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed,
 
 juce::String CommandRegistry::shortcutText(const juce::String& id) const
 {
-    const auto mapping = mappedKeys.find(id);
-    if (mapping != mappedKeys.end())
-        return keyPressToText(mapping->second);
-
-    const auto* spec = find(id);
-    if (spec == nullptr || spec->shortcuts.empty())
+    const auto shortcuts = effectiveShortcuts(id);
+    if (shortcuts.empty())
         return {};
 
     juce::StringArray texts;
-    for (const auto& shortcut : spec->shortcuts)
+    for (const auto& shortcut : shortcuts)
         texts.add(keyPressToText(shortcut));
     return texts.joinIntoString(" or ");
+}
+
+std::vector<juce::KeyPress> CommandRegistry::effectiveShortcuts(const juce::String& id) const
+{
+    const auto mapping = mappedKeys.find(id);
+    if (mapping != mappedKeys.end())
+        return { mapping->second };
+
+    const auto* spec = find(id);
+    return spec != nullptr ? spec->shortcuts : std::vector<juce::KeyPress>{};
 }
 
 bool CommandRegistry::setKeyMapping(const juce::String& id, const juce::KeyPress& mapping)
@@ -416,8 +454,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     std::vector<CommandSpec> catalog;
 
     auto add = [&catalog](CommandSpec spec) {
+        const auto intendedShortcuts = spec.shortcuts.size();
         const bool added = addUniqueCommand(catalog, std::move(spec));
-        jassert(added); // A duplicate id or shortcut would silently drop a command in setupCommands.
+        jassert(added); // A duplicate id would drop a command in setupCommands.
+        jassert(! added || catalog.back().shortcuts.size() == intendedShortcuts); // A clashing shortcut must be fixed in the catalog.
         juce::ignoreUnused(added);
     };
 
@@ -707,7 +747,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
 
     // View
     add(makeCommand("kantus.view.commandPalette", "Command Palette", "View",
-                    "Search and run commands, tracks, markers and plugins.", { ctrlKey('K') }));
+                    "Search and run commands, tracks, markers and plugins.", { key('P', ctrlShift) }));
     add(makeCommand("kantus.view.toggleLibrary", "Library", "View",
                     "Show or hide the Library browser.", { key('Y') }));
     add(makeCommand("kantus.view.toggleInspector", "Inspector", "View",
