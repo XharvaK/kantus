@@ -1049,6 +1049,11 @@ void KomitesPlayerCore::setAutoLevel (bool on) noexcept
     impl->autoLevelOn.store (on, std::memory_order_release);
 }
 
+bool KomitesPlayerCore::isAutoLevelOn() const noexcept
+{
+    return impl->autoLevelOn.load (std::memory_order_acquire);
+}
+
 KomitesCaptureRing& KomitesPlayerCore::getCaptureRing() noexcept
 {
     return impl->capture;

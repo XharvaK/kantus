@@ -99,6 +99,14 @@ bool sameEffectiveStyle (const KomitesController::EffectiveStyle& a,
     return a.tacet == b.tacet && a.tokens == b.tokens;
 }
 
+constexpr const char* kMusicalTypingDeviceName = "Musical Typing";
+
+bool isMusicalTypingDevice (const te::InputDevice& device)
+{
+    return device.getDeviceType() == te::InputDevice::virtualMidiDevice
+           && device.getName() == kMusicalTypingDeviceName;
+}
+
 juce::File executableFolder()
 {
     return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
@@ -147,6 +155,8 @@ KomitesEngineService::Settings KomitesEngineService::Settings::load (const juce:
         s.voices = juce::jlimit (1, (int) kMaxVoices, xml->getIntAttribute ("voices", 2));
         s.rows = juce::jlimit (1, 2, xml->getIntAttribute ("rows", 1));
         s.startAtLaunch = xml->getBoolAttribute ("startAtLaunch", true);
+        s.hardwareMonitoring = xml->getBoolAttribute ("hardwareMonitoring", true);
+        s.evenOutLevel = xml->getBoolAttribute ("evenOutLevel", false);
     }
 
     if (s.serverScript.getFullPathName().isEmpty())
@@ -169,6 +179,8 @@ bool KomitesEngineService::Settings::save (const juce::File& settingsFile) const
         child.setAttribute ("voices", juce::jlimit (1, (int) kMaxVoices, voices));
         child.setAttribute ("rows", juce::jlimit (1, 2, rows));
         child.setAttribute ("startAtLaunch", startAtLaunch ? 1 : 0);
+        child.setAttribute ("hardwareMonitoring", hardwareMonitoring ? 1 : 0);
+        child.setAttribute ("evenOutLevel", evenOutLevel ? 1 : 0);
     });
 }
 
@@ -278,6 +290,17 @@ struct KomitesEngineService::Impl
     std::map<juce::String, KomitesListenHub::SourceId> sources;
     std::uint64_t waitCounter = 0;
 
+    struct InputFeed
+    {
+        std::unique_ptr<KomitesInputConsumer> consumer;
+        te::InputDeviceInstance* attachedTo = nullptr; ///< message thread only
+        std::uint32_t lastAttachMs = 0;
+    };
+
+    std::map<juce::String, InputFeed> inputFeeds;
+    /** Consumers retired from inputFeeds (track gone, edit swapped); freed only with the service. */
+    std::vector<std::unique_ptr<KomitesInputConsumer>> retiredConsumers;
+
     struct SectionSendState
     {
         std::uint32_t epoch = 0;
@@ -336,7 +359,7 @@ struct KomitesEngineService::Impl
     {
         auto core = std::make_shared<KomitesPlayerCore> (*hub);
         core->prepare (deviceRate, juce::jmax (blockSize, kCoreBlockCapacity));
-        core->setAutoLevel (true);
+        core->setAutoLevel (settings.evenOutLevel);
         return core;
     }
 
@@ -416,6 +439,42 @@ struct KomitesEngineService::Impl
             sources[trackId] = id;
 
         return id;
+    }
+
+    bool instanceInCurrentEdit (const te::InputDeviceInstance* instance) const
+    {
+        if (edit == nullptr || instance == nullptr)
+            return false;
+
+        for (auto* candidate : edit->getAllInputDevices())
+            if (candidate == instance)
+                return true;
+
+        return false;
+    }
+
+    void detachInputFeed (InputFeed& feed)
+    {
+        if (feed.attachedTo != nullptr && instanceInCurrentEdit (feed.attachedTo))
+            feed.attachedTo->removeConsumer (feed.consumer.get());
+
+        feed.attachedTo = nullptr;
+    }
+
+    void detachInputConsumersForShutdown()
+    {
+        for (auto& entry : inputFeeds)
+        {
+            auto& feed = entry.second;
+
+            if (feed.consumer != nullptr)
+                feed.consumer->setSourceId (-1);
+
+            detachInputFeed (feed);
+        }
+
+        inputFeeds.clear();
+        retiredConsumers.clear();
     }
 
     //==========================================================================================
@@ -1017,6 +1076,26 @@ struct KomitesEngineService::Impl
         {
             if (trackIds.find (it->first) == trackIds.end())
             {
+                if (auto feedIt = inputFeeds.find (it->first); feedIt != inputFeeds.end())
+                {
+                    auto& feed = feedIt->second;
+
+                    if (feed.consumer != nullptr)
+                        feed.consumer->setSourceId (-1);
+
+                    hub->setInputFeed (it->second, false);
+                    detachInputFeed (feed);
+
+                    if (feed.consumer != nullptr)
+                        retiredConsumers.push_back (std::move (feed.consumer));
+
+                    inputFeeds.erase (feedIt);
+                }
+                else
+                {
+                    hub->setInputFeed (it->second, false);
+                }
+
                 hub->removeSource (it->second);
                 it = sources.erase (it);
             }
@@ -1040,7 +1119,73 @@ struct KomitesEngineService::Impl
             else if (anyPlayer)
             {
                 const auto sourceId = sourceFor (trackId);
-                hub->setSourceLive (sourceId, project->isTrackMonitoring (*track));
+
+                if (ProjectController::isMidiTrack (*track))
+                {
+                    hub->setSourceLive (sourceId, project->isTrackMonitoring (*track));
+                }
+                else
+                {
+                    te::InputDeviceInstance* wave = nullptr;
+
+                    for (auto* instance : edit->getAllInputDevices())
+                    {
+                        if (instance == nullptr || isMusicalTypingDevice (instance->getInputDevice()))
+                            continue;
+
+                        if (instance->getInputDevice().getDeviceType() != te::InputDevice::waveDevice)
+                            continue;
+
+                        if (! te::isOnTargetTrack (*instance, *track, 0))
+                            continue;
+
+                        wave = instance;
+                        break;
+                    }
+
+                    const bool kantusMonitors = project->isTrackMonitoring (*track)
+                                                || (wave != nullptr
+                                                    && wave->getInputDevice().getMonitorMode()
+                                                           != te::InputDevice::MonitorMode::off);
+                    const bool feed = shouldFeedRawInput (settings.hardwareMonitoring,
+                                                          project->isTrackArmed (*track),
+                                                          kantusMonitors, wave != nullptr);
+
+                    hub->setSourceLive (sourceId,
+                                        project->isTrackMonitoring (*track) || feed);
+                    hub->setInputFeed (sourceId, feed);
+
+                    auto& inputFeed = inputFeeds[trackId];
+
+                    if (inputFeed.consumer == nullptr)
+                        inputFeed.consumer = std::make_unique<KomitesInputConsumer> (hub, engine);
+
+                    inputFeed.consumer->setSourceId (sourceId);
+                    te::InputDeviceInstance* wanted = feed ? wave : nullptr;
+
+                    if (wanted != inputFeed.attachedTo)
+                    {
+                        detachInputFeed (inputFeed);
+
+                        if (wanted != nullptr)
+                        {
+                            wanted->addConsumer (inputFeed.consumer.get());
+                            inputFeed.attachedTo = wanted;
+                            inputFeed.lastAttachMs = juce::Time::getMillisecondCounter();
+                        }
+                    }
+                    else if (wanted != nullptr)
+                    {
+                        const auto now = juce::Time::getMillisecondCounter();
+
+                        if (now - hub->lastInputPushMs (sourceId) > 500u
+                            && now - inputFeed.lastAttachMs > 500u)
+                        {
+                            wanted->addConsumer (inputFeed.consumer.get());
+                            inputFeed.lastAttachMs = now;
+                        }
+                    }
+                }
             }
         }
 
@@ -1453,6 +1598,7 @@ KomitesEngineService::KomitesEngineService (te::Engine& engine, juce::File setti
 KomitesEngineService::~KomitesEngineService()
 {
     stopTimer();
+    impl->detachInputConsumersForShutdown();
 
     {
         const juce::ScopedLock lock (registryLock());
@@ -1493,8 +1639,27 @@ void KomitesEngineService::setEdit (te::Edit& newEdit, ProjectController& projec
             if (entry.second.voice >= 0)
                 impl->releaseVoice (entry.second);
 
+        // The old edit (and its input instances) is already destroyed here: forget attachedTo
+        // without calling it, and retire the consumers rather than freeing them.
+        for (auto& entry : impl->inputFeeds)
+        {
+            auto& feed = entry.second;
+            feed.attachedTo = nullptr;
+
+            if (feed.consumer != nullptr)
+            {
+                feed.consumer->setSourceId (-1);
+                impl->retiredConsumers.push_back (std::move (feed.consumer));
+            }
+        }
+
+        impl->inputFeeds.clear();
+
         for (auto& entry : impl->sources)
+        {
+            impl->hub->setInputFeed (entry.second, false);
             impl->hub->removeSource (entry.second);
+        }
 
         impl->sources.clear();
         impl->players.clear();
@@ -1600,6 +1765,10 @@ void KomitesEngineService::setSettings (const Settings& newSettings)
     impl->settings.rows = juce::jlimit (1, 2, impl->settings.rows);
     impl->settings.save (impl->settingsFile);
 
+    for (auto& entry : impl->players)
+        if (entry.second.core != nullptr)
+            entry.second.core->setAutoLevel (impl->settings.evenOutLevel);
+
     const bool changed = oldVoices != impl->settings.voices
                       || ! samePaths (oldPaths, impl->settings.toPaths());
 
@@ -1623,6 +1792,12 @@ void KomitesEngineService::setSettings (const Settings& newSettings)
         else
             impl->message = "Not set up: " + missing + " is missing.";
     }
+}
+
+bool KomitesEngineService::shouldFeedRawInput (bool hardwareMonitoring, bool armed,
+                                               bool kantusMonitors, bool hasWaveInput) noexcept
+{
+    return hardwareMonitoring && armed && ! kantusMonitors && hasWaveInput;
 }
 
 void KomitesEngineService::ensureStarted()

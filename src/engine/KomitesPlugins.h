@@ -6,6 +6,8 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <atomic>
+#include <cstdint>
+#include <limits>
 #include <memory>
 
 /** Komites Live L1: the two Tracktion plugins. Both are thin: the logic lives in
@@ -17,6 +19,22 @@
 namespace kantus::komites {
 
 namespace te = tracktion;
+
+/** The block's device stream position: one atomic load, the same for every plugin in the
+    callback. Keys jam blocks while the transport is stopped. */
+std::int64_t komitesBlockStreamKey (te::Engine& engine, double sampleRate) noexcept;
+
+/** A running offset into one device callback's raw input, for a tap that Tracktion may call in
+    several graph blocks per callback (at a cycle wrap). Audio thread only. */
+struct KomitesTapInputOffset
+{
+    std::int64_t key = std::numeric_limits<std::int64_t>::min();
+    int next = 0;
+
+    /** Where this graph block starts inside the callback's input: 0 when the key differs from the
+        last one (and remembers the key), else the running total; then adds numSamples. */
+    int take (std::int64_t callbackKey, int numSamples) noexcept;
+};
 
 /** Last on every listened track (after volume and pan, so post-fader). Each block it stamps the
     hub's clock and writes its audio into its source ring. Never alters the audio. Does nothing
@@ -52,6 +70,13 @@ public:
     /** The source id in the hub, -1 when unregistered. */
     KomitesListenHub::SourceId getSourceId() const noexcept;
 
+    /** Writes track audio plus the callback's raw input (when the feed is on) into the ring, in
+        chunks of at most 512 frames. Never modifies `channels`. */
+    static void writeWithInput (KomitesListenHub& hub, KomitesListenHub::SourceId id,
+                                std::int64_t stream, std::int64_t callbackKey, int inputOffset,
+                                const float* const* channels, int numChannels,
+                                int numSamples) noexcept;
+
     /** Test seam: use this hub instead of the service's, as source `id`. */
     void attachForTesting (std::shared_ptr<KomitesListenHub> hub, KomitesListenHub::SourceId id);
 
@@ -61,8 +86,29 @@ private:
     std::atomic<KomitesListenHub*> hubForAudio { nullptr };
     std::atomic<int> sourceId { -1 };
     double sampleRate = 48000.0;
+    KomitesTapInputOffset inputOffset; ///< audio thread only
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KomitesTapPlugin)
+};
+
+/** Listens to one wave input device instance on the device callback thread and pushes its raw
+    input into a hub source for a track that Kantus does not monitor. Its source id is set from
+    the message thread; an invalid id pushes nothing. No allocation, lock or logging on the
+    device callback thread. */
+class KomitesInputConsumer final : public te::InputDeviceInstance::Consumer
+{
+public:
+    KomitesInputConsumer (std::shared_ptr<KomitesListenHub> hub, te::Engine& engine);
+
+    void setSourceId (KomitesListenHub::SourceId id) noexcept;
+    KomitesListenHub::SourceId getSourceId() const noexcept;
+
+    void acceptInputBuffer (choc::buffer::ChannelArrayView<float> buffer) override;
+
+private:
+    std::shared_ptr<KomitesListenHub> hub;
+    te::Engine& engine;
+    std::atomic<KomitesListenHub::SourceId> sourceId { -1 };
 };
 
 /** First on a Komites player track. Produces audio with no input (so a clip-less player track

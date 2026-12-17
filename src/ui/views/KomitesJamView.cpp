@@ -278,13 +278,17 @@ juce::String KomitesJamView::Impl::monitoredText (bool& any) const
 
     juce::StringArray parts;
     auto& project = session.getProjectController();
+    auto* service = session.getKomitesService();
+    const bool hardwareMonitoring = service != nullptr
+                                    && service->getSettings().hardwareMonitoring;
 
     for (auto* track : te::getAudioTracks (session.getEdit()))
     {
         if (track == nullptr || KomitesController::isPlayerTrack (*track))
             continue;
 
-        if (! project.isTrackMonitoring (*track))
+        if (! project.isTrackMonitoring (*track)
+            && ! (hardwareMonitoring && project.isTrackArmed (*track)))
             continue;
 
         parts.add (track->getName() + middleDot()
@@ -292,7 +296,12 @@ juce::String KomitesJamView::Impl::monitoredText (bool& any) const
     }
 
     any = ! parts.isEmpty();
-    return any ? parts.joinIntoString (", ")
+
+    if (any)
+        return parts.joinIntoString (", ");
+
+    return hardwareMonitoring
+               ? juce::String ("Nothing heard. Arm a track (R) for the players to hear it.")
                : juce::String ("Nothing monitored. Turn on I on a track to be heard.");
 }
 

@@ -22,7 +22,7 @@ struct KomitesSettingsCounters
     window (like Audio & MIDI Settings) from the pill's "not set up" action and from the menu.
     Every label and line comes from ui::KomitesUiModel; Norma tokens only.
 
-    Layout (about 640 x 460 at 1x, s16 padding, s12 between groups)
+    Layout (about 640 x 645 at 1x, s16 padding, s12 between groups)
     ------
     "Engine" group, one row per ui::settingsFields() entry, each 32 px:
       label (text::body, 180 px column) · the path in a read-only text field (text_secondary,
@@ -34,7 +34,9 @@ struct KomitesSettingsCounters
       "Voices" segmented 1 | 2 (2 runs two players live at once as one batched step;
       changing it restarts the engine) · "Rows" 1 | 2 (Tighter style's second graph; tooltip
       "Two rows make Tighter style switch live; they take more GPU memory") · a "Start with
-      Kantus" switch (startAtLaunch) · "Log file" row like the paths (optional; "Not set").
+      Kantus" switch (startAtLaunch) · "Hardware direct monitoring" switch with a one-line
+      description · "Even out my level" switch with a one-line description · "Log file" row
+      like the paths (optional; "Not set").
     Footer:
       the status line (the pill's text for the service's status, text_secondary) · flexible
       space · "Check" (runs ensureStarted when stopped and reports the result line from

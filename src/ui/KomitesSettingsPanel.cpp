@@ -64,6 +64,10 @@ struct KomitesSettingsPanel::Impl
     juce::TextButton rowsOne { "1" };
     juce::TextButton rowsTwo { "2" };
     juce::ToggleButton startToggle { "Start with Kantus" };
+    juce::ToggleButton hardwareMonitoringToggle { "Hardware direct monitoring" };
+    juce::Label hardwareMonitoringDesc;
+    juce::ToggleButton evenOutToggle { "Even out my level" };
+    juce::Label evenOutDesc;
 
     juce::Label logLabel;
     juce::Label logValue;
@@ -194,6 +198,9 @@ struct KomitesSettingsPanel::Impl
         rowsOne.setToggleState(settings.rows <= 1, juce::dontSendNotification);
         rowsTwo.setToggleState(settings.rows > 1, juce::dontSendNotification);
         startToggle.setToggleState(settings.startAtLaunch, juce::dontSendNotification);
+        hardwareMonitoringToggle.setToggleState(settings.hardwareMonitoring,
+                                                juce::dontSendNotification);
+        evenOutToggle.setToggleState(settings.evenOutLevel, juce::dontSendNotification);
     }
 
     void refreshStatus(bool force = false)
@@ -312,6 +319,22 @@ struct KomitesSettingsPanel::Impl
         refreshPlayers();
     }
 
+    void applyHardwareMonitoring(bool on)
+    {
+        auto settings = service.getSettings();
+        settings.hardwareMonitoring = on;
+        service.setSettings(settings);
+        refreshPlayers();
+    }
+
+    void applyEvenOutLevel(bool on)
+    {
+        auto settings = service.getSettings();
+        settings.evenOutLevel = on;
+        service.setSettings(settings);
+        refreshPlayers();
+    }
+
     void applyVoices(int voices)
     {
         auto settings = service.getSettings();
@@ -389,6 +412,31 @@ struct KomitesSettingsPanel::Impl
         startToggle.onClick = [this] { applyStartAtLaunch(startToggle.getToggleState()); };
         startToggle.setTooltip("Start the engine with Kantus when a project has a Komites player");
 
+        styleLabel(hardwareMonitoringDesc,
+                   "You hear yourself on your audio interface. Players still hear armed tracks, "
+                   "and Kantus does not play them back.",
+                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::meta);
+        styleLabel(evenOutDesc,
+                   "Off: players hear you as you play, loud and soft. On: Kantus evens out your "
+                   "level for them.",
+                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::meta);
+
+        for (auto* toggle : { &hardwareMonitoringToggle, &evenOutToggle })
+        {
+            toggle->setColour(juce::ToggleButton::textColourId,
+                              NormaLookAndFeel::colour(t.text_secondary));
+            toggle->setColour(juce::ToggleButton::tickColourId,
+                              NormaLookAndFeel::colour(t.accent_fill));
+            toggle->setColour(juce::ToggleButton::tickDisabledColourId,
+                              NormaLookAndFeel::colour(t.text_tertiary));
+        }
+
+        hardwareMonitoringToggle.onClick = [this]
+        {
+            applyHardwareMonitoring(hardwareMonitoringToggle.getToggleState());
+        };
+        evenOutToggle.onClick = [this] { applyEvenOutLevel(evenOutToggle.getToggleState()); };
+
         host().addAndMakeVisible(voicesLabel);
         host().addAndMakeVisible(voiceOne);
         host().addAndMakeVisible(voiceTwo);
@@ -396,6 +444,10 @@ struct KomitesSettingsPanel::Impl
         host().addAndMakeVisible(rowsOne);
         host().addAndMakeVisible(rowsTwo);
         host().addAndMakeVisible(startToggle);
+        host().addAndMakeVisible(hardwareMonitoringToggle);
+        host().addAndMakeVisible(hardwareMonitoringDesc);
+        host().addAndMakeVisible(evenOutToggle);
+        host().addAndMakeVisible(evenOutDesc);
 
         styleLabel(logLabel, "Log file", NormaLookAndFeel::colour(t.text_secondary),
                    norma::core::text::body);
@@ -501,7 +553,7 @@ KomitesSettingsPanel::KomitesSettingsPanel(KomitesEngineService& service, NormaL
     : impl(std::make_unique<Impl>(*this, service, laf))
 {
     setLookAndFeel(&laf);
-    setSize(px(s48 * 13.3f), px(s48 * 10.9f));
+    setSize(px(s48 * 13.3f), px(s48 * 13.4f));
     impl->build();
     startTimerHz(1);
 }
@@ -568,7 +620,17 @@ void KomitesSettingsPanel::resized()
     auto toggleRow = area.removeFromTop(px(s32));
     impl->startToggle.setBounds(toggleRow.removeFromLeft(labelW + px(s48 * 2.0f)));
 
-    area.removeFromTop(px(s12));
+    auto layoutToggleWithDescription = [&](juce::ToggleButton& toggle, juce::Label& description) {
+        toggle.setBounds(area.removeFromTop(px(s32)).removeFromLeft(labelW + px(s48 * 2.0f)));
+        description.setBounds(area.removeFromTop(px(norma::core::text::meta.lineHeight)));
+        area.removeFromTop(px(s8));
+    };
+
+    area.removeFromTop(px(s8));
+    layoutToggleWithDescription(impl->hardwareMonitoringToggle, impl->hardwareMonitoringDesc);
+    layoutToggleWithDescription(impl->evenOutToggle, impl->evenOutDesc);
+
+    area.removeFromTop(px(s4));
     {
         auto row = area.removeFromTop(rowH);
         impl->logLabel.setBounds(row.removeFromLeft(labelW));

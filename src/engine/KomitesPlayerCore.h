@@ -255,6 +255,7 @@ public:
     void setSources (const Selection& selection) noexcept; ///< reader-slot protected, no lock on the audio side
     void setRtSamples (std::int64_t inputPlusOutputLatency) noexcept;
     void setAutoLevel (bool on) noexcept;
+    bool isAutoLevelOn() const noexcept;
     /** Details -> Timing: positive plays the output later by this many device samples. */
     void setTimingOffsetSamples (std::int64_t samples) noexcept;
     std::int64_t getTimingOffsetSamplesForTesting() const noexcept;

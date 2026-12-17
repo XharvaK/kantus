@@ -24,9 +24,11 @@
     --------
     UserSettingsStore section <KomitesLive pythonExe=".." serverScript=".." portDir=".."
     modelDir=".." musicCocaDir=".." cacheDir=".." logFile=".." voices="1" rows="1"
-    startAtLaunch="1"/>. Paths come only from here: the repo is public. startAtLaunch defaults on
-    (Doc, 2026-12-12: "if I open Kantus, I'm 90% going to use players"); the app's normal launch
-    calls ensureStarted(), never a self-test or screenshot session.
+    startAtLaunch="1" hardwareMonitoring="1" evenOutLevel="0"/>. Paths come only from here:
+    the repo is public. startAtLaunch defaults on (Doc, 2026-12-12: "if I open Kantus, I'm 90%
+    going to use players"); hardwareMonitoring defaults on (the owner hears himself on his
+    interface) and evenOutLevel defaults off (players hear his natural level). The app's normal
+    launch calls ensureStarted(), never a self-test or screenshot session.
     serverScript defaults to the first engine/komites_live/server.py found walking up from the
     executable's folder (the dev build sits inside the repo). A missing or wrong path gives the
     state notSetUp, with the missing item named in the status message. No licence wording.
@@ -92,6 +94,8 @@ public:
         int voices = 2;           ///< 1..kMaxVoices; two since L6 (a batched pair fits)
         int rows = 1;             ///< 1 or 2 conditioning rows at start (Tighter style's start value)
         bool startAtLaunch = true;
+        bool hardwareMonitoring = true; ///< user hears armed tracks on the interface, not in Kantus
+        bool evenOutLevel = false;      ///< auto-leveller on the player's summed listen feed
 
         static constexpr const char* kTag = "KomitesLive";
 
@@ -159,6 +163,11 @@ public:
     const Settings& getSettings() const noexcept;
     /** Saves to the settings file and, when a path changed while running, restarts. */
     void setSettings (const Settings& settings);
+
+    /** True when a listened track should feed its raw wave input to the players: hardware
+        monitoring is on, the track is armed, Kantus does not monitor it, and it has a wave input. */
+    static bool shouldFeedRawInput (bool hardwareMonitoring, bool armed, bool kantusMonitors,
+                                    bool hasWaveInput) noexcept;
 
     void ensureStarted();
     void retry();

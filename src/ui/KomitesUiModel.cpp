@@ -639,14 +639,17 @@ juce::String listenPresetLabel (const juce::Array<ListenSource>& sources,
     return "Custom";
 }
 
-juce::String listenFootnote (bool liveSourceOn, double roundTripMs)
+juce::String listenFootnote (bool liveSourceOn, double roundTripMs, bool evenOutLevel)
 {
+    const juce::String levelSentence = evenOutLevel ? "Level into the model is set for you."
+                                                    : "Players hear your level as it is.";
+
     if (! liveSourceOn)
-        return "Level into the model is set for you.";
+        return levelSentence;
 
     return juce::String ("Live mic round trip ")
          + juce::String (juce::roundToInt (roundTripMs)) + " ms, compensated. "
-         + "Level into the model is set for you.";
+         + levelSentence;
 }
 
 //==================================================================================================

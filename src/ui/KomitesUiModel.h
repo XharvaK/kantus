@@ -247,8 +247,9 @@ juce::String listenPresetLabel (const juce::Array<ListenSource>& sources,
 ///< "Recorded tracks", "Live inputs", "Nothing" or "Custom"
 
 /** "Live mic round trip 11 ms, compensated. Level into the model is set for you." when a live
-    source is on, else "Level into the model is set for you." */
-juce::String listenFootnote (bool liveSourceOn, double roundTripMs);
+    source is on and evenOutLevel is on, else "Level into the model is set for you." with
+    evenOutLevel on, or "Players hear your level as it is." with it off. */
+juce::String listenFootnote (bool liveSourceOn, double roundTripMs, bool evenOutLevel);
 
 //==================================================================================================
 // Takes

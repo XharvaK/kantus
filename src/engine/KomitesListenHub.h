@@ -43,6 +43,18 @@
     - addSource, removeSource, setLoop, setSampleRate: the message thread. addSource allocates
       the ring up front; removeSource retires it without freeing while the audio thread may still
       touch it (keep retired sources until the hub is destroyed or the device stops).
+    - setInputFeed, isInputFeedOn, lastInputPushMs: message thread / any thread.
+    - pushInput: the device callback thread. readInputAdd: graph threads. Both are lock-free, with
+      no allocation, lock or logging.
+
+    Raw input feed
+    --------------
+    A listened track whose input Kantus does not monitor can still feed the players: the service
+    attaches a KomitesInputConsumer to the track's wave input, which stores each device
+    callback's input here by callback key; the track's tap then adds it to the track audio it
+    writes (see KomitesPlugins). Each source holds up to kInputCapacity frames of one callback,
+    written before the key is published (release/acquire), and read by the tap's graph blocks
+    through a running offset.
 
     Sizes: each source ring holds kRingSeconds of stereo audio at the device rate. */
 namespace kantus::komites {
@@ -57,6 +69,8 @@ public:
     static constexpr std::uint32_t kReuseAfterMs = 2000; ///< a retired slot is recycled after this
     /** Written runs remembered per source (a run is a contiguous stretch of stream it wrote). */
     static constexpr int kRunsPerSource = 32;
+    /** Frames of one callback's raw input a source can hold. */
+    static constexpr int kInputCapacity = 16384;
 
     using SourceId = int; ///< 0..kMaxSources-1; -1 = none
 
@@ -111,9 +125,37 @@ public:
     void removeSource (SourceId id);
     void setSourceLive (SourceId id, bool live) noexcept;
     bool isSourceLive (SourceId id) const noexcept;
+    /** Turns the raw-input feed for `id` on or off. Message thread / any thread. An invalid id is
+        a no-op. */
+    void setInputFeed (SourceId id, bool on) noexcept;
+    bool isInputFeedOn (SourceId id) const noexcept;
     /** -1 when no source has that track id. */
     SourceId findSource (const juce::String& trackId) const;
     juce::StringArray getSourceTrackIds() const;
+
+    //==============================================================================================
+    // Device callback thread
+
+    /** Stores one device callback's raw input for source `id`, keyed by `callbackKey`. One
+        channel goes to both sides; two or more keep the first two; more than kInputCapacity
+        frames keep the first kInputCapacity. Writes the frames, then the length, then the key
+        (release). Records the push time. No allocation, lock or logging. An invalid id or
+        out-of-range source is a no-op. */
+    void pushInput (SourceId id, std::int64_t callbackKey, const float* const* channels,
+                    int numChannels, int numSamples) noexcept;
+
+    /** Time of the last pushInput for `id`, or 0 before the first push. Any thread. */
+    std::uint32_t lastInputPushMs (SourceId id) const noexcept;
+
+    //==============================================================================================
+    // Graph threads
+
+    /** Adds (+=) frames [offset, offset + numSamples) of the stored input for `id` into
+        left/right when the feed is on and the stored key (acquire) equals `callbackKey`. A range
+        that runs past the stored length adds only the part inside it. Returns how many samples
+        it added; 0 and no change otherwise. */
+    int readInputAdd (SourceId id, std::int64_t callbackKey, int offset, int numSamples,
+                      float* left, float* right) const noexcept;
 
     //==============================================================================================
     // Audio thread

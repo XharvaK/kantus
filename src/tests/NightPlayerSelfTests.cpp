@@ -1257,6 +1257,254 @@ void runNightPlayerSelfTests (AudioSession& session,
         controller->pumpCapture();
     }
 
+    //==============================================================================================
+    // Phase 0 A: raw input feed and level settings.
+    //==============================================================================================
+    {
+        KomitesListenHub hub;
+        const auto id = hub.addSource ("p0-a1-input", false);
+        constexpr std::int64_t key = 1000;
+        std::vector<float> input (256);
+
+        for (int i = 0; i < 256; ++i)
+            input[(std::size_t) i] = 0.001f * (float) (i + 1);
+
+        const float* inputChannels[1] { input.data() };
+        hub.setInputFeed (id, true);
+        hub.pushInput (id, key, inputChannels, 1, 256);
+
+        std::vector<float> left (256, 0.0f), right (256, 0.0f);
+        const int first = hub.readInputAdd (id, key, 0, 100, left.data(), right.data());
+        bool firstOk = first == 100;
+
+        for (int i = 0; i < 100 && firstOk; ++i)
+            firstOk = left[(std::size_t) i] == input[(std::size_t) i]
+                      && right[(std::size_t) i] == input[(std::size_t) i];
+
+        std::fill (left.begin(), left.end(), 0.0f);
+        std::fill (right.begin(), right.end(), 0.0f);
+        const int second = hub.readInputAdd (id, key, 100, 156, left.data(), right.data());
+        bool secondOk = second == 156;
+
+        for (int i = 0; i < 156 && secondOk; ++i)
+            secondOk = left[(std::size_t) i] == input[(std::size_t) (100 + i)]
+                       && right[(std::size_t) i] == input[(std::size_t) (100 + i)];
+
+        std::fill (left.begin(), left.end(), 0.0f);
+        std::fill (right.begin(), right.end(), 0.0f);
+        const int third = hub.readInputAdd (id, key, 200, 100, left.data(), right.data());
+        bool thirdOk = third == 56;
+
+        for (int i = 0; i < 56 && thirdOk; ++i)
+            thirdOk = left[(std::size_t) i] == input[(std::size_t) (200 + i)]
+                      && right[(std::size_t) i] == input[(std::size_t) (200 + i)];
+
+        check ("P0-A1 the hub keeps one callback's input per source",
+               id >= 0 && firstOk && secondOk && thirdOk);
+    }
+
+    {
+        KomitesListenHub hub;
+        const auto id = hub.addSource ("p0-a1-stale", false);
+        constexpr std::int64_t key = 2000;
+        std::vector<float> input (256, 0.25f);
+        const float* inputChannels[1] { input.data() };
+        hub.setInputFeed (id, true);
+        hub.pushInput (id, key, inputChannels, 1, 256);
+
+        std::vector<float> left (64, 0.5f), right (64, -0.5f);
+        const auto leftCopy = left;
+        const auto rightCopy = right;
+        const int stale = hub.readInputAdd (id, key + 256, 0, 64, left.data(), right.data());
+        const bool staleSilent = stale == 0 && left == leftCopy && right == rightCopy;
+
+        hub.setInputFeed (id, false);
+        const int off = hub.readInputAdd (id, key, 0, 64, left.data(), right.data());
+        const bool offSilent = off == 0 && left == leftCopy && right == rightCopy;
+        check ("P0-A1 a stale key or a feed that is off reads as silence",
+               id >= 0 && staleSilent && offSilent);
+    }
+
+    {
+        KomitesListenHub hub;
+        const auto id = hub.addSource ("p0-a1-stereo", false);
+        constexpr std::int64_t key = 3000;
+        std::vector<float> leftInput (128), rightInput (128), third (128);
+
+        for (int i = 0; i < 128; ++i)
+        {
+            leftInput[(std::size_t) i] = 0.5f * (float) i;
+            rightInput[(std::size_t) i] = -0.25f * (float) i;
+            third[(std::size_t) i] = 99.0f;
+        }
+
+        const float* inputChannels[3] { leftInput.data(), rightInput.data(), third.data() };
+        hub.setInputFeed (id, true);
+        hub.pushInput (id, key, inputChannels, 3, 128);
+
+        std::vector<float> left (128, 0.0f), right (128, 0.0f);
+        const int got = hub.readInputAdd (id, key, 0, 128, left.data(), right.data());
+        bool ok = got == 128;
+
+        for (int i = 0; i < 128 && ok; ++i)
+            ok = left[(std::size_t) i] == leftInput[(std::size_t) i]
+                 && right[(std::size_t) i] == rightInput[(std::size_t) i];
+
+        check ("P0-A1 stereo input keeps its channels", id >= 0 && ok);
+    }
+
+    {
+        KomitesTapInputOffset offset;
+        const bool ok = offset.take (4000, 128) == 0
+                        && offset.take (4000, 128) == 128
+                        && offset.take (4256, 64) == 0;
+        check ("P0-A2 a split callback reads its input in order", ok);
+    }
+
+    {
+        KomitesListenHub hub;
+        const auto id = hub.addSource ("p0-a2-tap", false);
+        constexpr std::int64_t key = 5000;
+        constexpr std::int64_t stream = 10000;
+        std::vector<float> inputLeft (512), inputRight (512);
+
+        for (int i = 0; i < 512; ++i)
+        {
+            inputLeft[(std::size_t) i] = 1.0f + 0.001f * (float) i;
+            inputRight[(std::size_t) i] = -1.0f - 0.002f * (float) i;
+        }
+
+        const float* inputChannels[2] { inputLeft.data(), inputRight.data() };
+        hub.setInputFeed (id, true);
+        hub.pushInput (id, key, inputChannels, 2, 512);
+
+        std::vector<float> trackLeft (512), trackRight (512);
+
+        for (int i = 0; i < 512; ++i)
+        {
+            trackLeft[(std::size_t) i] = 0.01f * (float) (i % 17);
+            trackRight[(std::size_t) i] = -0.02f * (float) (i % 13);
+        }
+
+        const auto trackLeftCopy = trackLeft;
+        const auto trackRightCopy = trackRight;
+        const float* blockA[2] { trackLeft.data(), trackRight.data() };
+        const float* blockB[2] { trackLeft.data() + 300, trackRight.data() + 300 };
+        KomitesTapPlugin::writeWithInput (hub, id, stream, key, 0, blockA, 2, 300);
+        KomitesTapPlugin::writeWithInput (hub, id, stream + 300, key, 300, blockB, 2, 212);
+
+        std::vector<float> outLeft (512, 0.0f), outRight (512, 0.0f);
+        const int read = hub.readAdd (id, stream, 512, 1.0f, outLeft.data(), outRight.data());
+        bool fedOk = read == 512;
+
+        for (int i = 0; i < 512 && fedOk; ++i)
+            fedOk = std::abs (outLeft[(std::size_t) i]
+                              - (trackLeft[(std::size_t) i] + inputLeft[(std::size_t) i]))
+                        < 1.0e-5f
+                    && std::abs (outRight[(std::size_t) i]
+                                 - (trackRight[(std::size_t) i] + inputRight[(std::size_t) i]))
+                           < 1.0e-5f;
+
+        const bool buffersUnchanged = trackLeft == trackLeftCopy && trackRight == trackRightCopy;
+
+        hub.setInputFeed (id, false);
+        const auto streamOff = stream + 4096;
+        KomitesTapPlugin::writeWithInput (hub, id, streamOff, key, 0, blockA, 2, 300);
+        KomitesTapPlugin::writeWithInput (hub, id, streamOff + 300, key, 300, blockB, 2, 212);
+        std::vector<float> offLeft (512, 0.0f), offRight (512, 0.0f);
+        const int readOff = hub.readAdd (id, streamOff, 512, 1.0f, offLeft.data(),
+                                         offRight.data());
+        bool offOk = readOff == 512;
+
+        for (int i = 0; i < 512 && offOk; ++i)
+            offOk = offLeft[(std::size_t) i] == trackLeft[(std::size_t) i]
+                     && offRight[(std::size_t) i] == trackRight[(std::size_t) i];
+
+        constexpr int chunkFrames = 600;
+        const auto chunkKey = key + 1;
+        const auto chunkStream = streamOff + 4096;
+        std::vector<float> chunkInputLeft (chunkFrames, 0.3f), chunkInputRight (chunkFrames, -0.4f);
+        const float* chunkInputChannels[2] { chunkInputLeft.data(), chunkInputRight.data() };
+        hub.setInputFeed (id, true);
+        hub.pushInput (id, chunkKey, chunkInputChannels, 2, chunkFrames);
+        std::vector<float> chunkTrackLeft (chunkFrames, 0.05f), chunkTrackRight (chunkFrames, 0.07f);
+        const float* chunkBlock[2] { chunkTrackLeft.data(), chunkTrackRight.data() };
+        KomitesTapPlugin::writeWithInput (hub, id, chunkStream, chunkKey, 0, chunkBlock, 2,
+                                          chunkFrames);
+        std::vector<float> chunkOutLeft (chunkFrames, 0.0f), chunkOutRight (chunkFrames, 0.0f);
+        const int chunkRead = hub.readAdd (id, chunkStream, chunkFrames, 1.0f,
+                                           chunkOutLeft.data(), chunkOutRight.data());
+        bool chunkOk = chunkRead == chunkFrames;
+
+        for (int i = 0; i < chunkFrames && chunkOk; ++i)
+            chunkOk = std::abs (chunkOutLeft[(std::size_t) i]
+                                - (chunkTrackLeft[(std::size_t) i]
+                                   + chunkInputLeft[(std::size_t) i]))
+                          < 1.0e-5f
+                      && std::abs (chunkOutRight[(std::size_t) i]
+                                   - (chunkTrackRight[(std::size_t) i]
+                                      + chunkInputRight[(std::size_t) i]))
+                             < 1.0e-5f;
+
+        check ("P0-A2 the tap adds the fed input to what it writes",
+               id >= 0 && fedOk && buffersUnchanged && offOk && chunkOk);
+    }
+
+    {
+        bool ok = true;
+
+        for (int mask = 0; mask < 16; ++mask)
+        {
+            const bool hardwareMonitoring = (mask & 1) != 0;
+            const bool armed = (mask & 2) != 0;
+            const bool kantusMonitors = (mask & 4) != 0;
+            const bool hasWaveInput = (mask & 8) != 0;
+            const bool expected = hardwareMonitoring && armed && ! kantusMonitors && hasWaveInput;
+
+            if (KomitesEngineService::shouldFeedRawInput (hardwareMonitoring, armed,
+                                                          kantusMonitors, hasWaveInput)
+                != expected)
+                ok = false;
+        }
+
+        check ("P0-A3 raw input feeds only an armed track that Kantus does not monitor", ok);
+    }
+
+    {
+        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                .getChildFile ("KantusP0AListen_"
+                                               + juce::String (juce::Time::currentTimeMillis()));
+        folder.createDirectory();
+        const auto file = folder.getChildFile ("settings.xml");
+        const auto missing = folder.getChildFile ("missing.xml");
+        const auto defaults = KomitesEngineService::Settings::load (missing);
+        KomitesEngineService::Settings settings;
+        settings.hardwareMonitoring = false;
+        settings.evenOutLevel = true;
+        const bool saved = settings.save (file);
+        const auto loaded = KomitesEngineService::Settings::load (file);
+        check ("P0-A3 settings keep hardware monitoring on and even-out off by default, and save both",
+               defaults.hardwareMonitoring && ! defaults.evenOutLevel && saved
+                   && ! loaded.hardwareMonitoring && loaded.evenOutLevel);
+        folder.deleteRecursively();
+    }
+
+    {
+        const auto file = juce::File::createTempFile (".xml");
+        bool ok = false;
+        {
+            KomitesEngineService localService (session.getEngine(), file);
+            auto core = localService.coreForTrack ("p0-a3-level-track");
+            const bool offByDefault = core != nullptr && ! core->isAutoLevelOn();
+            auto settings = localService.getSettings();
+            settings.evenOutLevel = true;
+            localService.setSettings (settings);
+            ok = offByDefault && core != nullptr && core->isAutoLevelOn();
+        }
+        file.deleteFile();
+        check ("P0-A3 a new player core does not even out the level, and the setting turns it on", ok);
+    }
+
     // Leave the session service stopped and its edit without our tracks.
     service->stopEngine();
     controller->setEdit (edit, project);

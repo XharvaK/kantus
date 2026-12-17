@@ -2,6 +2,8 @@
 
 #include "engine/KomitesEngineService.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace kantus::komites {
@@ -13,15 +15,26 @@ std::int64_t blockTimelineStart (const te::PluginRenderContext& fc, double sampl
     return (std::int64_t) std::llround (fc.editTime.getStart().inSeconds() * sampleRate);
 }
 
-/** The block's device stream position: one atomic load, the same for every plugin in the
-    callback. Keys jam blocks while the transport is stopped. */
-std::int64_t blockStreamKey (te::Engine& engine, double sampleRate) noexcept
+} // namespace
+
+std::int64_t komitesBlockStreamKey (te::Engine& engine, double sampleRate) noexcept
 {
     return (std::int64_t) std::llround (engine.getDeviceManager().getCurrentStreamTime()
                                         * sampleRate);
 }
 
-} // namespace
+int KomitesTapInputOffset::take (std::int64_t callbackKey, int numSamples) noexcept
+{
+    if (callbackKey != key)
+    {
+        key = callbackKey;
+        next = 0;
+    }
+
+    const int result = next;
+    next += numSamples;
+    return result;
+}
 
 const char* KomitesTapPlugin::xmlTypeName = "kantusKomitesTap";
 const char* KomitesPlayerPlugin::xmlTypeName = "kantusKomitesPlayer";
@@ -33,6 +46,7 @@ KomitesTapPlugin::~KomitesTapPlugin() { notifyListenersOfDeletion(); }
 void KomitesTapPlugin::initialise (const te::PluginInitialisationInfo& info)
 {
     sampleRate = info.sampleRate > 0.0 ? info.sampleRate : 48000.0;
+    inputOffset = KomitesTapInputOffset {};
 
     auto* service = KomitesEngineService::forEngine (edit.engine);
     auto* track = getOwnerTrack();
@@ -72,6 +86,11 @@ void KomitesTapPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     if (h == nullptr)
         return;
 
+    const int start = juce::jlimit (0, fc.destBuffer->getNumSamples(), fc.bufferStartSample);
+    const int numSamples = juce::jmin (fc.bufferNumSamples, fc.destBuffer->getNumSamples() - start);
+    const auto key = komitesBlockStreamKey (edit.engine, sampleRate);
+    const int inputStart = inputOffset.take (key, numSamples);
+
     // Stopped blocks are written too while the hub is in Jam: they carry the monitored inputs.
     if (! fc.isPlaying && ! h->isJam())
         return;
@@ -81,18 +100,56 @@ void KomitesTapPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     if (numChannels <= 0)
         return;
 
-    const int start = juce::jlimit (0, fc.destBuffer->getNumSamples(), fc.bufferStartSample);
-    const int numSamples = juce::jmin (fc.bufferNumSamples, fc.destBuffer->getNumSamples() - start);
-
     if (numSamples <= 0)
         return;
 
     const auto stamp = h->stamp (blockTimelineStart (fc, sampleRate), numSamples, fc.isPlaying,
-                                 blockStreamKey (edit.engine, sampleRate));
+                                 key);
     const float* channels[2] { fc.destBuffer->getReadPointer (0) + start,
                                fc.destBuffer->getReadPointer (numChannels > 1 ? 1 : 0) + start };
+    const auto id = sourceId.load (std::memory_order_acquire);
 
-    h->write (sourceId.load (std::memory_order_acquire), stamp.stream, channels, numChannels, numSamples);
+    if (h->isInputFeedOn (id))
+        writeWithInput (*h, id, stamp.stream, key, inputStart, channels, numChannels, numSamples);
+    else
+        h->write (id, stamp.stream, channels, numChannels, numSamples);
+}
+
+void KomitesTapPlugin::writeWithInput (KomitesListenHub& hub, KomitesListenHub::SourceId id,
+                                       std::int64_t stream, std::int64_t callbackKey,
+                                       int inputOffset, const float* const* channels,
+                                       int numChannels, int numSamples) noexcept
+{
+    if (channels == nullptr || numChannels <= 0 || numSamples <= 0)
+        return;
+
+    const float* sourceLeft = channels[0];
+    const float* sourceRight = numChannels > 1 ? channels[1] : sourceLeft;
+
+    if (sourceLeft == nullptr)
+        return;
+
+    if (sourceRight == nullptr)
+        sourceRight = sourceLeft;
+
+    std::array<float, 512> left {};
+    std::array<float, 512> right {};
+
+    for (int done = 0; done < numSamples;)
+    {
+        const int chunk = std::min (512, numSamples - done);
+
+        for (int i = 0; i < chunk; ++i)
+        {
+            left[(std::size_t) i] = sourceLeft[done + i];
+            right[(std::size_t) i] = sourceRight[done + i];
+        }
+
+        const float* scratch[2] { left.data(), right.data() };
+        hub.readInputAdd (id, callbackKey, inputOffset + done, chunk, left.data(), right.data());
+        hub.write (id, stream + done, scratch, 2, chunk);
+        done += chunk;
+    }
 }
 
 KomitesListenHub::SourceId KomitesTapPlugin::getSourceId() const noexcept { return sourceId.load(); }
@@ -176,7 +233,7 @@ void KomitesPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     block.numSamples = numSamples;
     block.playing = fc.isPlaying;
     block.rendering = fc.isRendering;
-    block.blockKey = blockStreamKey (edit.engine, sampleRate);
+    block.blockKey = komitesBlockStreamKey (edit.engine, sampleRate);
 
     c->process (channels, numChannels, block);
 
@@ -199,6 +256,44 @@ void KomitesPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 }
 
 std::shared_ptr<KomitesPlayerCore> KomitesPlayerPlugin::getCore() const { return core; }
+
+//==============================================================================
+KomitesInputConsumer::KomitesInputConsumer (std::shared_ptr<KomitesListenHub> h, te::Engine& e)
+    : hub (std::move (h)), engine (e)
+{
+}
+
+void KomitesInputConsumer::setSourceId (KomitesListenHub::SourceId id) noexcept
+{
+    sourceId.store (id, std::memory_order_release);
+}
+
+KomitesListenHub::SourceId KomitesInputConsumer::getSourceId() const noexcept
+{
+    return sourceId.load (std::memory_order_acquire);
+}
+
+void KomitesInputConsumer::acceptInputBuffer (choc::buffer::ChannelArrayView<float> buffer)
+{
+    const auto id = sourceId.load (std::memory_order_acquire);
+
+    if (id < 0 || hub == nullptr)
+        return;
+
+    const int numChannels = (int) buffer.getNumChannels();
+    const int numSamples = (int) buffer.getNumFrames();
+
+    if (numChannels <= 0 || numSamples <= 0)
+        return;
+
+    const int channelsToPush = juce::jmin (2, numChannels);
+    const float* channels[2] { buffer.getChannel (0).data.data,
+                               channelsToPush > 1 ? buffer.getChannel (1).data.data
+                                                  : buffer.getChannel (0).data.data };
+
+    hub->pushInput (id, komitesBlockStreamKey (engine, engine.getDeviceManager().getSampleRate()),
+                    channels, channelsToPush, numSamples);
+}
 
 void KomitesPlayerPlugin::attachForTesting (std::shared_ptr<KomitesPlayerCore> c)
 {

@@ -1562,9 +1562,11 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
     // 16. Listen footnote
     //==============================================================================================
     check ("live-ui: listen footnote",
-           ui::listenFootnote (true, 11.0)
+           ui::listenFootnote (true, 11.0, true)
                == "Live mic round trip 11 ms, compensated. Level into the model is set for you."
-               && ui::listenFootnote (false, 11.0) == "Level into the model is set for you.");
+               && ui::listenFootnote (false, 11.0, true) == "Level into the model is set for you."
+               && ui::listenFootnote (false, 11.0, false)
+                      == "Players hear your level as it is.");
 
     //==============================================================================================
     // 17. Takes

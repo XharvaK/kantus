@@ -55,6 +55,12 @@ struct KomitesListenHub::Impl
         std::atomic<std::uint64_t> runsWritten { 0 };
         std::atomic<float> peak { 0.0f };
         std::array<Run, kRunsPerSource> runs {};
+        std::vector<float> inputLeft;  // kInputCapacity frames, allocated with the slot
+        std::vector<float> inputRight;
+        std::atomic<std::int64_t> inputKey { std::numeric_limits<std::int64_t>::min() };
+        std::atomic<int> inputLength { 0 };
+        std::atomic<bool> inputFeedOn { false };
+        std::atomic<std::uint32_t> inputPushMs { 0 };
     };
 
     struct ClockState
@@ -103,6 +109,12 @@ struct KomitesListenHub::Impl
         source.newestEnd.store (-1, std::memory_order_relaxed);
         source.runsWritten.store (0, std::memory_order_relaxed);
         source.peak.store (0.0f, std::memory_order_relaxed);
+        source.inputLeft.assign ((std::size_t) KomitesListenHub::kInputCapacity, 0.0f);
+        source.inputRight.assign ((std::size_t) KomitesListenHub::kInputCapacity, 0.0f);
+        source.inputKey.store (std::numeric_limits<std::int64_t>::min(), std::memory_order_relaxed);
+        source.inputLength.store (0, std::memory_order_relaxed);
+        source.inputFeedOn.store (false, std::memory_order_relaxed);
+        source.inputPushMs.store (0, std::memory_order_relaxed);
     }
 
     void resetClock()
@@ -256,6 +268,11 @@ KomitesListenHub::SourceId KomitesListenHub::addSource (const juce::String& trac
         source->runsWritten.store (0, std::memory_order_relaxed);
         source->newestEnd.store (-1, std::memory_order_relaxed);
         source->peak.store (0.0f, std::memory_order_relaxed);
+        source->inputFeedOn.store (false, std::memory_order_relaxed);
+        source->inputKey.store (std::numeric_limits<std::int64_t>::min(),
+                                std::memory_order_relaxed);
+        source->inputLength.store (0, std::memory_order_relaxed);
+        source->inputPushMs.store (0, std::memory_order_relaxed);
         source->retired.store (false, std::memory_order_release);
         return i;
     }
@@ -311,6 +328,110 @@ bool KomitesListenHub::isSourceLive (SourceId id) const noexcept
 
     auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
     return source != nullptr && source->live.load (std::memory_order_acquire);
+}
+
+void KomitesListenHub::setInputFeed (SourceId id, bool on) noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+
+    if (source != nullptr)
+        source->inputFeedOn.store (on, std::memory_order_release);
+}
+
+bool KomitesListenHub::isInputFeedOn (SourceId id) const noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return false;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+    return source != nullptr && source->inputFeedOn.load (std::memory_order_acquire);
+}
+
+void KomitesListenHub::pushInput (SourceId id, std::int64_t callbackKey,
+                                  const float* const* channels, int numChannels,
+                                  int numSamples) noexcept
+{
+    if (id < 0 || id >= kMaxSources || channels == nullptr || numChannels <= 0 || numSamples <= 0)
+        return;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+
+    if (source == nullptr || source->inputLeft.size() < (std::size_t) kInputCapacity
+        || source->inputRight.size() < (std::size_t) kInputCapacity)
+        return;
+
+    const float* left = channels[0];
+    const float* right = numChannels > 1 ? channels[1] : left;
+
+    if (left == nullptr)
+        return;
+
+    if (right == nullptr)
+        right = left;
+
+    const int frames = std::min (numSamples, kInputCapacity);
+    auto* destinationLeft = source->inputLeft.data();
+    auto* destinationRight = source->inputRight.data();
+
+    for (int i = 0; i < frames; ++i)
+    {
+        destinationLeft[i] = left[i];
+        destinationRight[i] = right[i];
+    }
+
+    source->inputLength.store (frames, std::memory_order_relaxed);
+    source->inputKey.store (callbackKey, std::memory_order_release);
+    source->inputPushMs.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
+}
+
+std::uint32_t KomitesListenHub::lastInputPushMs (SourceId id) const noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return 0;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+    return source != nullptr ? source->inputPushMs.load (std::memory_order_relaxed) : 0u;
+}
+
+int KomitesListenHub::readInputAdd (SourceId id, std::int64_t callbackKey, int offset,
+                                    int numSamples, float* left, float* right) const noexcept
+{
+    if (id < 0 || id >= kMaxSources || numSamples <= 0 || left == nullptr || right == nullptr)
+        return 0;
+
+    auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+
+    if (source == nullptr || source->inputLeft.size() < (std::size_t) kInputCapacity
+        || source->inputRight.size() < (std::size_t) kInputCapacity)
+        return 0;
+
+    if (! source->inputFeedOn.load (std::memory_order_acquire))
+        return 0;
+
+    if (source->inputKey.load (std::memory_order_acquire) != callbackKey)
+        return 0;
+
+    const auto length = source->inputLength.load (std::memory_order_relaxed);
+
+    if (offset < 0 || offset >= length)
+        return 0;
+
+    const auto end = std::min<std::int64_t> ((std::int64_t) offset + (std::int64_t) numSamples,
+                                             (std::int64_t) length);
+    const int count = (int) (end - (std::int64_t) offset);
+    const auto* inputLeft = source->inputLeft.data();
+    const auto* inputRight = source->inputRight.data();
+
+    for (int i = 0; i < count; ++i)
+    {
+        left[i] += inputLeft[(std::size_t) (offset + i)];
+        right[i] += inputRight[(std::size_t) (offset + i)];
+    }
+
+    return count;
 }
 
 KomitesListenHub::SourceId KomitesListenHub::findSource (const juce::String& trackId) const

@@ -1543,6 +1543,9 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
 
     auto& edit = session.getEdit();
     auto& project = session.getProjectController();
+    const auto* settingsService = session.getKomitesService();
+    const auto komitesSettings = settingsService != nullptr ? settingsService->getSettings()
+                                                            : KomitesEngineService::Settings {};
 
     for (auto* other : te::getAudioTracks (edit))
     {
@@ -1556,7 +1559,10 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
         source.trackId = other->itemID.toString();
         source.name = other->getName();
         source.isPlayer = KomitesController::isPlayerTrack (*other);
-        source.isLive = project.isTrackMonitoring (*other);
+        // With hardware monitoring, an armed track feeds its raw input to the players live.
+        source.isLive = project.isTrackMonitoring (*other)
+                        || (komitesSettings.hardwareMonitoring && ! source.isPlayer
+                            && ! ProjectController::isMidiTrack (*other) && project.isTrackArmed (*other));
         current.sources.add (source);
     }
 
@@ -1679,7 +1685,8 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
 
     current.styleLine = ui::styleLine (*state);
     current.presetLabel = ui::listenPresetLabel (current.sources, state->listensTo) + " " + glyphChevronDown();
-    current.footnote = ui::listenFootnote (current.liveSourceOn, roundTripMs);
+    current.footnote = ui::listenFootnote (current.liveSourceOn, roundTripMs,
+                                           komitesSettings.evenOutLevel);
     current.monitoring = project.isTrackMonitoring (*track);
     current.wander = ui::wanderFor (state->wanderSeconds);
     current.listenFirstBars = ui::listenFirstBars (state->listenFirstFrames, currentBpm(), beatsPerBar());
