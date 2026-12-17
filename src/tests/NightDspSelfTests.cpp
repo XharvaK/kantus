@@ -6,6 +6,7 @@
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/MidiFxPlugins.h"
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/StudioDrivePlugin.h"
 #include "dsp/StudioFilterPlugin.h"
 #include "dsp/StudioModulationPlugin.h"
@@ -13,6 +14,7 @@
 #include "dsp/TapeDelayPlugin.h"
 #include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
+#include "engine/BankCache.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 
@@ -252,6 +254,42 @@ bool hasNoteOff(const te::MidiMessageArray& midi, int note)
             return true;
 
     return false;
+}
+
+struct P0TestBank {
+    int id = 0;
+};
+
+using P0TestBankCache = DecodedBankCache<P0TestBank>;
+
+BankCacheKey p0TestBankKey(const char* name)
+{
+    BankCacheKey key;
+    key.canonicalPath = juce::String(name).toLowerCase();
+    key.fileSize = 1;
+    key.modificationTimeMs = 1;
+    key.sf2PresetIndex = -1;
+    key.loop = false;
+    return key;
+}
+
+void storeP0TestBank(P0TestBankCache& cache, const BankCacheKey& key, int id, std::size_t bytes)
+{
+    auto bank = std::make_shared<P0TestBank>();
+    bank->id = id;
+    cache.store(key, bank, bytes);
+}
+
+juce::File writeToneSfzForNightTest(const juce::File& folder)
+{
+    folder.createDirectory();
+    const auto wav = folder.getChildFile("tone.wav");
+    if (! writeTestWav(wav, 11025))
+        return {};
+
+    const auto sfz = folder.getChildFile("tone.sfz");
+    sfz.replaceWithText("<region> sample=tone.wav pitch_keycenter=60 lokey=0 hikey=127 lovel=1 hivel=127\n");
+    return sfz.existsAsFile() ? sfz : juce::File {};
 }
 
 } // namespace
@@ -983,6 +1021,147 @@ void runNightDspSelfTests(AudioSession& session,
         host.setLowLatencyMode(ed, false);
         check("Step1.3 safety limiter stays enabled under Low Latency Mode at 44.1 kHz",
               limiterKept && trackPluginBypassed);
+    }
+
+    // Phase 0 D1: the async SFZ load checks sample regions on the loader thread, not the message thread.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusP0Sfz_" + juce::Uuid().toString());
+        const auto sfz = writeToneSfzForNightTest(folder);
+        bool started = false;
+        bool done = false;
+        bool loaded = false;
+        bool scanHappened = false;
+        bool scanRanOffMessageThread = false;
+        bool loadedBank = false;
+        bool notLoading = false;
+
+        if (sfz.existsAsFile()) {
+            auto plugin = createPlugin(*edit, StarterInstrumentPlugin::xmlTypeName);
+            auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+            if (starter != nullptr) {
+                starter->baseClassInitialise(kInitInfo);
+                StarterInstrumentPlugin::resetSfzHasSamplesScanRecordForTest();
+                auto* mm = juce::MessageManager::getInstance();
+                started = starter->loadSfzFileAsync(sfz, [&](bool ok) {
+                    done = true;
+                    loaded = ok;
+                });
+
+                const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+                while ((! done || starter->isBankLoading())
+                       && juce::Time::getMillisecondCounter() < deadline)
+                    mm->runDispatchLoopUntil(20);
+
+                scanHappened = StarterInstrumentPlugin::getSfzHasSamplesScanCountForTest() > 0;
+                scanRanOffMessageThread =
+                    scanHappened && ! StarterInstrumentPlugin::wasLastSfzHasSamplesScanOnMessageThreadForTest();
+                loadedBank = starter->isSfzLoaded() && starter->getLastSfzDecodeRanOffMessageThread();
+                notLoading = ! starter->isBankLoading();
+                starter->baseClassDeinitialise();
+            }
+            if (plugin != nullptr)
+                plugin->deleteFromParent();
+        }
+
+        check("P0-D1 the async load does not scan the SFZ on the message thread",
+              sfz.existsAsFile() && started && done && loaded && notLoading
+                  && scanHappened && scanRanOffMessageThread && loadedBank);
+        folder.deleteRecursively();
+    }
+
+    // Phase 0 D2: the decoded bank cache keeps recent banks strongly and bounds total bytes.
+    {
+        auto& cache = P0TestBankCache::getInstance();
+        cache.clear();
+        const auto key = p0TestBankKey("stay");
+        auto bank = std::make_shared<P0TestBank>();
+        bank->id = 7;
+        cache.store(key, bank, 4096u);
+        bank.reset();
+        const auto found = cache.find(key);
+        const bool ok = found != nullptr && found->id == 7
+                        && cache.strongCount() == 1 && cache.strongBytes() == 4096u;
+        cache.clear();
+        check("P0-D2 a bank stays cached after its last user lets go", ok);
+    }
+
+    {
+        auto& cache = P0TestBankCache::getInstance();
+        cache.clear();
+        const std::size_t budget = P0TestBankCache::kStrongBudgetBytes;
+        const std::size_t half = budget / 2u;
+        const auto keyA = p0TestBankKey("evict-a");
+        const auto keyB = p0TestBankKey("evict-b");
+        const auto keyC = p0TestBankKey("evict-c");
+        storeP0TestBank(cache, keyA, 1, half);
+        storeP0TestBank(cache, keyB, 2, half);
+        storeP0TestBank(cache, keyC, 3, half);
+        const bool aGone = cache.find(keyA) == nullptr;
+        const bool bKept = cache.find(keyB) != nullptr;
+        const bool cKept = cache.find(keyC) != nullptr;
+        const bool withinBudget = cache.strongBytes() <= budget && cache.strongCount() == 2;
+        cache.clear();
+        check("P0-D2 the cache evicts the oldest bank over its budget",
+              aGone && bKept && cKept && withinBudget);
+    }
+
+    {
+        auto& cache = P0TestBankCache::getInstance();
+        cache.clear();
+        const std::size_t budget = P0TestBankCache::kStrongBudgetBytes;
+        const std::size_t quarter = budget / 4u;
+        const auto keyA = p0TestBankKey("touch-a");
+        const auto keyB = p0TestBankKey("touch-b");
+        const auto keyC = p0TestBankKey("touch-c");
+        const auto keyD = p0TestBankKey("touch-d");
+        storeP0TestBank(cache, keyA, 1, quarter);
+        storeP0TestBank(cache, keyB, 2, quarter);
+        storeP0TestBank(cache, keyC, 3, quarter);
+        cache.find(keyA);
+        storeP0TestBank(cache, keyD, 4, quarter + 1u);
+        const bool aKept = cache.find(keyA) != nullptr;
+        const bool bGone = cache.find(keyB) == nullptr;
+        const bool cKept = cache.find(keyC) != nullptr;
+        const bool dKept = cache.find(keyD) != nullptr;
+        const bool withinBudget = cache.strongBytes() <= budget && cache.strongCount() == 3;
+        cache.clear();
+        check("P0-D2 finding a bank makes it the newest",
+              aKept && bGone && cKept && dKept && withinBudget);
+    }
+
+    {
+        auto& cache = P0TestBankCache::getInstance();
+        cache.clear();
+        const std::size_t budget = P0TestBankCache::kStrongBudgetBytes;
+        const auto key = p0TestBankKey("oversize");
+        storeP0TestBank(cache, key, 5, budget * 2u);
+        const bool kept = cache.find(key) != nullptr;
+        const bool alone = cache.strongCount() == 1 && cache.strongBytes() == budget * 2u;
+
+        const auto smallKey = p0TestBankKey("oversize-small");
+        storeP0TestBank(cache, smallKey, 6, 64u);
+        const bool replaced = cache.find(key) == nullptr && cache.find(smallKey) != nullptr
+                              && cache.strongCount() == 1 && cache.strongBytes() == 64u;
+        cache.clear();
+        check("P0-D2 one bank over the budget stays alone", kept && alone && replaced);
+    }
+
+    {
+        auto& cache = P0TestBankCache::getInstance();
+        cache.clear();
+        const auto key = p0TestBankKey("erase");
+        auto bank = std::make_shared<P0TestBank>();
+        bank->id = 8;
+        cache.store(key, bank, 2048u);
+        cache.erase(key);
+        const bool goneFromBothWhileAlive = cache.find(key) == nullptr;
+        const bool countsZero = cache.strongCount() == 0 && cache.strongBytes() == 0u;
+        bank.reset();
+        const bool stillGone = cache.find(key) == nullptr;
+        cache.clear();
+        check("P0-D2 erase drops a bank from both lists",
+              goneFromBothWhileAlive && countsZero && stillGone);
     }
 }
 

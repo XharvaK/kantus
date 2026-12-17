@@ -800,7 +800,11 @@ void runInstrumentSoundSelfTests(AudioSession& session,
         const bool wrote = tone.existsAsFile() && stub.existsAsFile() && mixed.existsAsFile();
 
         bool syncLoaded = true;
-        bool asyncStarted = true;
+        bool asyncStarted = false;
+        bool asyncFailed = false;
+        bool notLoading = false;
+        bool noActiveBank = false;
+        bool errorSaysNoRegions = false;
 
         if (wrote) {
             TestInstrument inst(edit);
@@ -812,12 +816,17 @@ void runInstrumentSoundSelfTests(AudioSession& session,
                 const auto deadline = juce::Time::getMillisecondCounter() + 5000;
                 while (inst->isSfzLoadInProgress() && juce::Time::getMillisecondCounter() < deadline)
                     mm->runDispatchLoopUntil(20);
+
+                asyncFailed = asyncStarted && !inst->isSfzLoadInProgress();
+                notLoading = !inst->isBankLoading();
+                noActiveBank = !inst->isSfzLoaded() && inst->getLoadedSfzFile() != stub;
+                errorSaysNoRegions = inst->getLastSfzError().contains("SFZ has no sample regions");
             }
         }
 
         check("Sfz_GeneratorOnlyBankIsRefusedByLoader (sync loaded " + juce::String(syncLoaded ? "yes" : "no")
-                  + ", async started " + juce::String(asyncStarted ? "yes" : "no") + ")",
-              wrote && !syncLoaded && !asyncStarted);
+                  + ", async failed " + juce::String(asyncFailed ? "yes" : "no") + ")",
+              wrote && !syncLoaded && asyncFailed && notLoading && noActiveBank && errorSaysNoRegions);
 
         const float mixedPeak = wrote ? sfzNotePeak(edit, mixed, 60, 100) : -1.0f;
         check("Sfz_BankWithGeneratorAndSampleStillPlaysTheSample (peak " + juce::String(mixedPeak, 4) + ")",

@@ -5,10 +5,12 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <list>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace kantus {
 
@@ -44,9 +46,12 @@ BankCacheKey makeBankCacheKey(const juce::File& file, int sf2PresetIndex, bool l
 
 /** Process-wide cache of decoded instrument banks.
 
-    Values are weak pointers, so the cache never keeps a bank alive on its own;
-    each plugin instance owns its bank through a shared_ptr. The mutex is taken
-    on the message and loader threads only, never on the audio thread.
+    The map holds weak pointers, and a bounded LRU list beside it keeps recently
+    used banks strongly alive so going back to a bank skips decoding it again.
+    A bank evicted from the LRU stays reachable while a plugin still owns it,
+    but does not re-enter the LRU. Released buffers are freed after the mutex
+    unlocks, so freeing a large bank never holds other loaders. The mutex is
+    taken on the message and loader threads only, never on the audio thread.
 
     beginLoad()/endLoad() claim one decode per key, so two instances that load the
     same file at the same time wait for the first decode instead of decoding twice
@@ -55,6 +60,9 @@ BankCacheKey makeBankCacheKey(const juce::File& file, int sf2PresetIndex, bool l
 template <typename Bank>
 class DecodedBankCache final {
 public:
+    /** Total decoded sample bytes kept alive by the strong LRU list. */
+    static constexpr std::size_t kStrongBudgetBytes = 768u * 1024u * 1024u;
+
     static DecodedBankCache& getInstance()
     {
         static DecodedBankCache cache;
@@ -64,6 +72,12 @@ public:
     std::shared_ptr<const Bank> find(const BankCacheKey& key)
     {
         std::lock_guard<std::mutex> lock(mutex);
+        if (const auto strongIt = strongIndex.find(key); strongIt != strongIndex.end()) {
+            auto bank = strongIt->second->bank;
+            strongOrder.splice(strongOrder.begin(), strongOrder, strongIt->second);
+            return bank;
+        }
+
         const auto it = entries.find(key);
 
         if (it == entries.end())
@@ -76,14 +90,36 @@ public:
         return {};
     }
 
-    void store(const BankCacheKey& key, std::shared_ptr<const Bank> bank)
+    void store(const BankCacheKey& key, std::shared_ptr<const Bank> bank, std::size_t bytes)
     {
         if (bank == nullptr)
             return;
 
-        std::lock_guard<std::mutex> lock(mutex);
-        pruneExpiredLocked();
-        entries[key] = std::move(bank);
+        std::vector<std::shared_ptr<const Bank>> released;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            pruneExpiredLocked();
+            entries[key] = bank;
+
+            if (const auto existing = strongIndex.find(key); existing != strongIndex.end()) {
+                strongTotalBytes -= existing->second->bytes;
+                released.push_back(std::move(existing->second->bank));
+                strongOrder.erase(existing->second);
+                strongIndex.erase(existing);
+            }
+
+            strongOrder.push_front(StrongEntry { key, std::move(bank), bytes });
+            strongTotalBytes += bytes;
+            strongIndex[key] = strongOrder.begin();
+
+            while (strongTotalBytes > kStrongBudgetBytes && strongOrder.size() > 1u) {
+                auto& oldest = strongOrder.back();
+                strongTotalBytes -= oldest.bytes;
+                strongIndex.erase(oldest.key);
+                released.push_back(std::move(oldest.bank));
+                strongOrder.pop_back();
+            }
+        }
     }
 
     /** Claims the right to decode `key`. False while another thread is decoding it; the
@@ -129,14 +165,31 @@ public:
 
     void erase(const BankCacheKey& key)
     {
-        std::lock_guard<std::mutex> lock(mutex);
-        entries.erase(key);
+        std::vector<std::shared_ptr<const Bank>> released;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            entries.erase(key);
+            if (const auto it = strongIndex.find(key); it != strongIndex.end()) {
+                strongTotalBytes -= it->second->bytes;
+                released.push_back(std::move(it->second->bank));
+                strongOrder.erase(it->second);
+                strongIndex.erase(it);
+            }
+        }
     }
 
     void clear()
     {
-        std::lock_guard<std::mutex> lock(mutex);
-        entries.clear();
+        std::vector<std::shared_ptr<const Bank>> released;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            entries.clear();
+            for (auto& entry : strongOrder)
+                released.push_back(std::move(entry.bank));
+            strongOrder.clear();
+            strongIndex.clear();
+            strongTotalBytes = 0;
+        }
     }
 
     std::size_t size() const
@@ -149,7 +202,27 @@ public:
         return count;
     }
 
+    std::size_t strongBytes() const
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        return strongTotalBytes;
+    }
+
+    int strongCount() const
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        return static_cast<int>(strongOrder.size());
+    }
+
 private:
+    struct StrongEntry {
+        BankCacheKey key;
+        std::shared_ptr<const Bank> bank;
+        std::size_t bytes = 0;
+    };
+
+    using StrongList = std::list<StrongEntry>;
+
     DecodedBankCache() = default;
 
     void pruneExpiredLocked()
@@ -164,6 +237,9 @@ private:
 
     mutable std::mutex mutex;
     std::unordered_map<BankCacheKey, std::weak_ptr<const Bank>, BankCacheKeyHash> entries;
+    StrongList strongOrder;
+    std::unordered_map<BankCacheKey, typename StrongList::iterator, BankCacheKeyHash> strongIndex;
+    std::size_t strongTotalBytes = 0;
     std::unordered_set<BankCacheKey, BankCacheKeyHash> loadingKeys;
     std::condition_variable loadFinished;
 };

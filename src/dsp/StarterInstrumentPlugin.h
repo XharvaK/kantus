@@ -145,6 +145,10 @@ public:
     static std::size_t getBankCacheSizeForTest();
     static void clearBankCacheForTest();
     static std::uint64_t getBankDecodeCountForTest();
+    /** Test hooks: how many SFZ sample-region checks ran and whether the last one ran on the message thread. */
+    static std::uint64_t getSfzHasSamplesScanCountForTest();
+    static bool wasLastSfzHasSamplesScanOnMessageThreadForTest();
+    static void resetSfzHasSamplesScanRecordForTest();
     /** W1-FIX2 test hook: the loader thread waits this many milliseconds before it decodes, so a
         test can destroy the plugin while a load is still in flight. Zero, the default, adds no wait. */
     static void setLoadDelayForTest(int milliseconds);
@@ -158,6 +162,8 @@ public:
 
     /** Result of the last load attempt, including a missing-content flag. */
     SfzLoadStatus getLastSfzLoadStatus() const;
+    /** Error text of the last failed bank load, empty after a successful load. */
+    juce::String getLastSfzError() const;
     /** The remembered SFZ path, kept even when the file is missing. */
     juce::String getSfzPath() const;
     bool isSfzMissing() const;
@@ -525,6 +531,8 @@ private:
                        juce::String& error,
                        std::atomic<float>* progress,
                        const std::function<bool()>& shouldCancel = {});
+    /** Decoded sample bytes owned by `bank`, counting each shared sample buffer once. */
+    static std::size_t estimateBankBytes(const SfzBank& bank);
     bool loadBankSync(const juce::File& file, bool isSf2, int presetIndex);
     bool startAsyncBankLoad(const juce::File& file, bool isSf2, int presetIndex,
                             std::function<void(bool)> callback);

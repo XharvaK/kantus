@@ -12,6 +12,7 @@
 #include <cmath>
 #include <map>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace kantus {
 
@@ -83,6 +84,10 @@ constexpr double kMaxSfzSampleSeconds = 24.0;
 
 /** Counts every real bank decode, so the cache tests can prove a reload was skipped. */
 std::atomic<std::uint64_t> bankDecodeCount { 0 };
+
+/** Test record of SFZ sample-region checks: how many parsed and whether the last ran on the message thread. */
+std::atomic<std::uint64_t> sfzHasSamplesScanCount { 0 };
+std::atomic<bool> sfzHasSamplesLastScanOnMessageThread { false };
 
 /** Test hook: how long the loader thread waits before a claimed decode (see setLoadDelayForTest). */
 std::atomic<int> loadDelayMsForTest { 0 };
@@ -1647,6 +1652,13 @@ bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
             return found->second;
     }
 
+    {
+        auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+        sfzHasSamplesLastScanOnMessageThread.store(mm != nullptr && mm->isThisTheMessageThread(),
+                                                   std::memory_order_release);
+        sfzHasSamplesScanCount.fetch_add(1u, std::memory_order_acq_rel);
+    }
+
     bool hasSample = false;
     SfzControlState control;
     std::vector<SfzOpcodeScope> parsedRegions;
@@ -2120,6 +2132,28 @@ bool StarterInstrumentPlugin::decodeSf2Bank(const juce::File& sf2File,
     return true;
 }
 
+std::size_t StarterInstrumentPlugin::estimateBankBytes(const SfzBank& bank)
+{
+    std::size_t bytes = bank.regions.size() * sizeof(SfzRegion);
+    std::unordered_set<const juce::AudioBuffer<float>*> countedSharedBuffers;
+    auto addBufferBytes = [&bytes](const juce::AudioBuffer<float>& buffer) {
+        const int samples = std::max(0, buffer.getNumSamples());
+        const int channels = std::max(0, buffer.getNumChannels());
+        bytes += static_cast<std::size_t>(samples) * static_cast<std::size_t>(channels) * sizeof(float);
+    };
+
+    for (const auto& region : bank.regions) {
+        if (region.sharedAudioData != nullptr
+            && countedSharedBuffers.insert(region.sharedAudioData.get()).second) {
+            addBufferBytes(*region.sharedAudioData);
+        }
+        if (region.audioData.getNumSamples() > 0 && region.audioData.getNumChannels() > 0)
+            addBufferBytes(region.audioData);
+    }
+
+    return bytes;
+}
+
 juce::StringArray StarterInstrumentPlugin::readSf2PresetNames(const juce::File& sf2File,
                                                              juce::String* error)
 {
@@ -2182,7 +2216,7 @@ bool StarterInstrumentPlugin::loadBankSync(const juce::File& file, bool isSf2, i
     if (! decoded)
         return recordBankFailure(file, isSf2, presetIndex, error);
 
-    cache.store(cacheKey, newBank);
+    cache.store(cacheKey, newBank, newBank != nullptr ? estimateBankBytes(*newBank) : 0u);
     {
         std::lock_guard<std::mutex> lock(sfzManageMutex);
         lastSfzError.clear();
@@ -2255,12 +2289,6 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
         return true;
     }
 
-    // A bank with no sample file (only generators, or missing files) has nothing to play. Refuse it
-    // here, as a missing file, so the caller tries its next candidate.
-    if (!isSf2 && !sfzFileHasSampleRegions(file))
-        return recordBankFailure(file, isSf2, presetIndex,
-                                 "SFZ has no sample regions: " + file.getFullPathName());
-
     sfzLoadInProgress.store(true, std::memory_order_release);
     sfzAsyncState->progress.store(0.0f, std::memory_order_release);
     sfzAsyncState->decodeOffMessageThread.store(false, std::memory_order_release);
@@ -2287,6 +2315,40 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
             };
 
             bool haveClaim = claimedDecode;
+
+            // A bank with no sample file (only generators, or missing files) has nothing to play.
+            // Check it here, off the message thread, so a large SFZ never stalls the UI.
+            if (! isSf2 && ! shouldCancel()) {
+                const bool hasSampleRegions = sfzFileHasSampleRegions(file);
+                if (! hasSampleRegions && ! shouldCancel()) {
+                    if (haveClaim)
+                        DecodedBankCache<SfzBank>::getInstance().endLoad(cacheKey);
+
+                    auto publishMissing = [this, file, isSf2, presetIndex,
+                                           error = "SFZ has no sample regions: " + file.getFullPathName(),
+                                           callback = std::move(callback), asyncState, requestId]() mutable {
+                        if (! asyncState->alive.load(std::memory_order_acquire))
+                            return;
+
+                        const bool current = asyncState->requestId.load(std::memory_order_acquire) == requestId;
+                        if (current) {
+                            {
+                                std::lock_guard<std::mutex> lock(sfzManageMutex);
+                                pendingBankDisplayName.clear();
+                            }
+                            recordBankFailure(file, isSf2, presetIndex, error);
+                            asyncState->progress.store(1.0f, std::memory_order_release);
+                            sfzLoadInProgress.store(false, std::memory_order_release);
+                        }
+
+                        if (callback)
+                            callback(false);
+                    };
+
+                    juce::MessageManager::callAsync(std::move(publishMissing));
+                    return;
+                }
+            }
 
             if (! haveClaim) {
                 auto& bankCache = DecodedBankCache<SfzBank>::getInstance();
@@ -2351,7 +2413,7 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
             // Publish into the shared cache before the claim is released, so a waiting
             // instance finds the bank instead of decoding it again.
             if (decoded && bank != nullptr)
-                DecodedBankCache<SfzBank>::getInstance().store(cacheKey, bank);
+                DecodedBankCache<SfzBank>::getInstance().store(cacheKey, bank, estimateBankBytes(*bank));
 
             DecodedBankCache<SfzBank>::getInstance().endLoad(cacheKey);
 
@@ -2510,6 +2572,12 @@ StarterInstrumentPlugin::SfzLoadStatus StarterInstrumentPlugin::getLastSfzLoadSt
     return status;
 }
 
+juce::String StarterInstrumentPlugin::getLastSfzError() const
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    return lastSfzError;
+}
+
 juce::String StarterInstrumentPlugin::getSfzPath() const
 {
     return sfzPathValue.get();
@@ -2534,6 +2602,22 @@ void StarterInstrumentPlugin::clearBankCacheForTest()
 std::uint64_t StarterInstrumentPlugin::getBankDecodeCountForTest()
 {
     return bankDecodeCount.load(std::memory_order_relaxed);
+}
+
+std::uint64_t StarterInstrumentPlugin::getSfzHasSamplesScanCountForTest()
+{
+    return sfzHasSamplesScanCount.load(std::memory_order_acquire);
+}
+
+bool StarterInstrumentPlugin::wasLastSfzHasSamplesScanOnMessageThreadForTest()
+{
+    return sfzHasSamplesLastScanOnMessageThread.load(std::memory_order_acquire);
+}
+
+void StarterInstrumentPlugin::resetSfzHasSamplesScanRecordForTest()
+{
+    sfzHasSamplesScanCount.store(0u, std::memory_order_release);
+    sfzHasSamplesLastScanOnMessageThread.store(false, std::memory_order_release);
 }
 
 void StarterInstrumentPlugin::setLoadDelayForTest(int milliseconds)
