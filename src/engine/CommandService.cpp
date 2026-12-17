@@ -5650,6 +5650,9 @@ CommandResult handleCommentAdd(CommandService& service, const juce::var& args)
     }
 
     const auto id = store.add(body, argValue(args, "author").toString(), anchor);
+    // CommentStore::add returns an empty id when the comments file cannot be saved (A3-10).
+    if (id.isEmpty())
+        return rejectedResult("rejected.runtime", "The comment could not be saved.");
     const auto* stored = store.find(id);
 
     auto readback = makeObject();

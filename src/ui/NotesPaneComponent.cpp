@@ -363,6 +363,10 @@ bool NotesPaneComponent::addComment(const juce::String& body)
 
     CommentStore store(*edit, getCommentsFile());
     const auto id = store.add(body.trim(), "Owner", anchor);
+    // An empty id means the comments file could not be saved (A3-10): keep the draft and
+    // the anchor so the owner can try again.
+    if (id.isEmpty())
+        return false;
     pendingAnchor.reset();
 
     if (const auto* stored = store.find(id))

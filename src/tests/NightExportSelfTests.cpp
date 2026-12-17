@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/ChordController.h"
+#include "engine/CommandService.h"
 #include "engine/CommentStore.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
@@ -338,6 +339,17 @@ void runNightExportSelfTests(AudioSession& session,
         const auto id = store.add("Lost note", "Owner", {});
         check("A3-10 adding a comment on an unwritable path fails and rolls back",
               id.isEmpty() && store.getAll().empty());
+
+        // The agent's comment.add reports the failure instead of an empty id.
+        const auto previousOverride = CommentStore::getOverridePathForTests();
+        CommentStore::setOverridePathForTests(blocker.getChildFile("comments.jsonl"));
+        CommandService service(localSession);
+        auto args = std::make_unique<juce::DynamicObject>();
+        args->setProperty("body", "Lost agent note");
+        const auto result = service.execute("comment.add", juce::var(args.release()));
+        CommentStore::setOverridePathForTests(previousOverride);
+        check("A3-10 comment.add on an unwritable path is rejected, not applied with an empty id",
+              result.status.startsWith("rejected") && result.errorMessage.isNotEmpty());
     }
 
     // A3-13: automation mode changes are undoable and make the project dirty.
