@@ -9794,17 +9794,23 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             g.setColour(NormaLookAndFeel::colour(cat.dotToken != 0 ? cat.dotToken : t.accent_fill));
             g.fillEllipse(dotR);
 
+            const auto countText = juce::String(cat.count);
+            const auto countFont = laf.makeFont(norma::core::text::meta, true);
+            const int countPad = px(norma::core::space::s4);
+            const int countGap = px(norma::core::space::s8);
+            const int countW = juce::GlyphArrangement::getStringWidthInt(countFont, countText);
+            const int countReserve = std::max(px(norma::core::space::s24), countPad + countW + countGap);
+
             g.setColour(NormaLookAndFeel::colour(isCatSel ? t.text_primary : t.text_secondary));
             g.setFont(laf.makeFont(isCatSel ? norma::core::text::strong : norma::core::text::label));
-            const int countReserve = px(norma::core::space::s24);
             text_fit::drawSingleLine(g, cat.name,
                                      cRect.withTrimmedLeft(px(norma::core::space::s16)).withTrimmedRight(countReserve),
                                      juce::Justification::centredLeft, true);
 
             g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta, true));
-            g.drawText(juce::String(cat.count),
-                       cRect.reduced(px(norma::core::space::s4), 0),
+            g.setFont(countFont);
+            g.drawText(countText,
+                       cRect.reduced(countPad, 0),
                        juce::Justification::centredRight);
         }
     }

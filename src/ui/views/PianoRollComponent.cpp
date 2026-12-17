@@ -2270,10 +2270,9 @@ void PianoRollComponent::paintPianoKeys(juce::Graphics& g, juce::Rectangle<int> 
         g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(isC ? 0.55f : (isF ? 0.35f : 0.22f)));
         g.fillRect(rowRect.getX(), rowRect.getBottom() - norma::core::border::width, rowRect.getWidth(), norma::core::border::width);
 
-        // Octave labels on C1..C6 (unless drum piece label already occupies this key)
+        // Octave labels on C keys (Logic C3 = 60 convention, matching note pills, unless drum piece occupies this key)
         if (isC && drumName.isEmpty() && rowHeight >= norma::core::space::s8) {
-            const int octave = (note / kSemitonesPerOctave) - 1;
-            const juce::String cLabel = "C" + juce::String(octave);
+            const juce::String cLabel = noteNameForPitch(note);
             g.setFont(metaFont);
             g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_onFill : daw.piano_whiteKeyText));
             g.drawText(cLabel,
