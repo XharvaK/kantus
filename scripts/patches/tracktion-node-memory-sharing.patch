@@ -266,25 +266,10 @@ index 1daaf97..0a5adf6 100644
  }
  
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
-index 4be0198..233541a 100644
+index eb84300..233541a 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
-@@ -12,11 +12,12 @@
- namespace tracktion::inline engine {
- 
- TrackMidiInputDeviceNode::TrackMidiInputDeviceNode (MidiInputDevice& owner, std::unique_ptr<Node> inputNode, ProcessState& ps,
--                                                    bool copyInputsToOutputs_)
-+                                                    bool copyInputsToOutputs_, bool sendMidiToDevice_)
-     : TracktionEngineNode (ps),
-       midiInputDevice (owner),
-       input (std::move (inputNode)),
--      copyInputsToOutputs (copyInputsToOutputs_)
-+      copyInputsToOutputs (copyInputsToOutputs_),
-+      sendMidiToDevice (sendMidiToDevice_)
- {
-     jassert (midiInputDevice.isTrackDevice());
- 
-@@ -37,6 +38,16 @@ tracktion::graph::NodeProperties TrackMidiInputDeviceNode::getNodeProperties()
+@@ -38,6 +38,16 @@ tracktion::graph::NodeProperties TrackMidiInputDeviceNode::getNodeProperties()
  
  void TrackMidiInputDeviceNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
  {
@@ -300,16 +285,6 @@ index 4be0198..233541a 100644
 +
      offsetSeconds = tracktion::graph::sampleToTime (info.blockSize, info.sampleRate);
  }
- 
-@@ -58,6 +69,9 @@ void TrackMidiInputDeviceNode::process (ProcessContext& pc)
-         pc.buffers.midi.copyFrom (sourceBuffers.midi);
-     }
- 
-+    if (! sendMidiToDevice)
-+        return;
-+
-     const double midiStreamTime = tracktion::graph::sampleToTime (getReferenceSampleRange().getStart(), getSampleRate())
-                                    - midiInputDevice.getAdjustSecs();
  
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp
 index eb32318..fbcfefb 100644
