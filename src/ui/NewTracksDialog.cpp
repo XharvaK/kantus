@@ -118,6 +118,43 @@ void fillCombo(juce::ComboBox& box,
                       juce::dontSendNotification);
 }
 
+/** Splits a card title into at most `maxLines` word-wrapped lines that fit `maxWidth`. */
+juce::StringArray wrapTitleLines(const juce::String& text, const juce::Font& font,
+                                 float maxWidth, int maxLines)
+{
+    juce::StringArray words;
+    words.addTokens(text, " ", "");
+    words.removeEmptyStrings();
+
+    juce::StringArray lines;
+    juce::String current;
+
+    for (const auto& word : words) {
+        const auto candidate = current.isEmpty() ? word : current + " " + word;
+
+        if (current.isNotEmpty() && text_fit::widthOf(font, candidate) > maxWidth) {
+            lines.add(current);
+            current = word;
+        } else {
+            current = candidate;
+        }
+    }
+
+    if (current.isNotEmpty())
+        lines.add(current);
+
+    if (lines.isEmpty())
+        lines.add(text);
+
+    while (lines.size() > maxLines) {
+        const auto last = lines[lines.size() - 1];
+        lines.remove(lines.size() - 1);
+        lines.set(lines.size() - 1, lines[lines.size() - 1] + " " + last);
+    }
+
+    return lines;
+}
+
 } // namespace
 
 //==============================================================================
@@ -153,6 +190,16 @@ public:
     bool isCardSelected() const noexcept { return getToggleState(); }
 
     void applyThemeColoursChanged() { repaint(); }
+
+    juce::StringArray getTitleLines() const
+    {
+        const auto bounds = getLocalBounds().toFloat().reduced(norma::core::border::width * 0.5f);
+        const float textWidth = bounds.getWidth() - norma::core::space::s16 * 2.0f;
+        // Leave a little right breathing room so a long two-word title wraps in two lines
+        // rather than running to the card edge.
+        return wrapTitleLines(title, laf.makeFont(norma::core::text::strong),
+                              textWidth - norma::core::space::s12, 2);
+    }
 
 protected:
     void paintButton(juce::Graphics& g,
@@ -198,14 +245,24 @@ protected:
         g.fillPath(makeKantusIconPath(icon, iconArea));
 
         const float textWidth = bounds.getWidth() - pad * 2.0f;
+        const float titleLineHeight = norma::core::text::strong.lineHeight;
         const auto titleArea = juce::Rectangle<float>(bounds.getX() + pad,
                                                       badge.getBottom() + norma::core::space::s6,
                                                       textWidth,
-                                                      norma::core::text::strong.lineHeight);
+                                                      titleLineHeight * 2.0f);
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::strong));
-        text_fit::drawSingleLine(g, title, titleArea.toNearestInt(),
-                                 juce::Justification::centredLeft);
+        const auto titleLines = getTitleLines();
+
+        for (int line = 0; line < titleLines.size(); ++line) {
+            const auto lineArea = juce::Rectangle<int>(
+                juce::roundToInt(titleArea.getX()),
+                juce::roundToInt(titleArea.getY() + titleLineHeight * static_cast<float>(line)),
+                juce::roundToInt(textWidth),
+                juce::roundToInt(titleLineHeight));
+            text_fit::drawSingleLine(g, titleLines[line], lineArea,
+                                     juce::Justification::centredLeft);
+        }
 
         const auto subtitleArea = juce::Rectangle<float>(titleArea.getX(),
                                                          titleArea.getBottom(),
@@ -662,6 +719,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
 
+    request.kind = options.initialKind;
     request.openKomitesEditor = true;
     request.trackCount = kMinTrackCount;
     request.inputChannel = 1;
@@ -1126,6 +1184,24 @@ NewTracksRequest::Kind NewTracksDialog::getKindCardKindForTest(int cardIndex) co
         return request.kind;
 
     return kindCardKinds[static_cast<std::size_t>(cardIndex)];
+}
+
+bool NewTracksDialog::isKindCardSelectedForTest(int cardIndex) const
+{
+    if (! juce::isPositiveAndBelow(cardIndex, kKindCardCount))
+        return false;
+
+    const auto* card = kindCards[static_cast<std::size_t>(cardIndex)].get();
+    return card != nullptr && card->isCardSelected();
+}
+
+juce::StringArray NewTracksDialog::getKindCardTitleLinesForTest(int cardIndex) const
+{
+    if (! juce::isPositiveAndBelow(cardIndex, kKindCardCount))
+        return {};
+
+    const auto* card = kindCards[static_cast<std::size_t>(cardIndex)].get();
+    return card != nullptr ? card->getTitleLines() : juce::StringArray {};
 }
 
 void NewTracksDialog::selectKindCardForTest(int cardIndex)

@@ -133,10 +133,7 @@ const std::vector<SoundContentPack>& soundContentPacks()
           "https://github.com/jlearman/sounds-tr808-fischer" },
         { "GeneralUser GS SoundFont", "Full GM SoundBank (piano, strings, brass, synths, kits)",
           "GM/GeneralUserGS/GeneralUser-GS.sf2",
-          "https://schristiancollins.com/generaluser.php" },
-        { "Magenta Groove MIDI Dataset", "Human drum performances for Komites Drummer",
-          "Groove",
-          "https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip" }
+          "https://schristiancollins.com/generaluser.php" }
     };
     return packs;
 }
@@ -411,9 +408,11 @@ struct EssentialsWindow::Row final : public juce::Component {
 
         auto area = getLocalBounds().reduced(px(norma::core::space::s16),
                                              px(norma::core::space::s8));
-        auto stateArea = area.removeFromRight(px(norma::core::space::s48 + norma::core::space::s32));
-        stateArea.setX(getButton.getX() - px(norma::core::space::s8) - stateArea.getWidth());
-        area.removeFromRight(px(norma::core::space::s12));
+        const int stateWidth = px(norma::core::space::s48 + norma::core::space::s32);
+        auto stateArea = juce::Rectangle<int>(getButton.getX() - px(norma::core::space::s8) - stateWidth,
+                                              area.getY(), stateWidth, area.getHeight());
+        area.setRight(juce::jmax(area.getX(),
+                                 stateArea.getX() - px(norma::core::space::s12)));
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::strong));
@@ -501,9 +500,11 @@ struct EssentialsWindow::PackRow final : public juce::Component {
                    px(norma::core::border::width));
 
         auto area = getLocalBounds().reduced(px(norma::core::space::s16), px(norma::core::space::s8));
-        auto stateArea = area.removeFromRight(px(norma::core::space::s48 + norma::core::space::s32));
-        stateArea.setX(getButton.getX() - px(norma::core::space::s8) - stateArea.getWidth());
-        area.removeFromRight(px(norma::core::space::s12));
+        const int stateWidth = px(norma::core::space::s48 + norma::core::space::s32);
+        auto stateArea = juce::Rectangle<int>(getButton.getX() - px(norma::core::space::s8) - stateWidth,
+                                              area.getY(), stateWidth, area.getHeight());
+        area.setRight(juce::jmax(area.getX(),
+                                 stateArea.getX() - px(norma::core::space::s12)));
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::strong));
@@ -556,7 +557,8 @@ struct EssentialsWindow::HealthRow final : public juce::Component
 
         g.fillAll (NormaLookAndFeel::colour (t.surface_base));
         g.setColour (NormaLookAndFeel::colour (t.line_divider));
-        g.fillRect (0, getHeight() - 1, getWidth(), 1);
+        g.fillRect (0, getHeight() - px (norma::core::border::width), getWidth(),
+                    px (norma::core::border::width));
 
         auto area = getLocalBounds().reduced (px (norma::core::space::s16),
                                              px (norma::core::space::s8));
@@ -657,6 +659,11 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     installButton.onClick = [this] { runInstallScript(); };
     addAndMakeVisible(installButton);
 
+    rescanButton.setButtonText("Rescan");
+    rescanButton.setTooltip("Check again for installed plugins.");
+    rescanButton.onClick = [this] { refreshInstalledStates(); };
+    addAndMakeVisible(rescanButton);
+
     statusLabel.setFont(laf->makeFont(norma::core::text::meta));
     statusLabel.setJustificationType(juce::Justification::centredLeft);
     statusLabel.setInterceptsMouseClicks(false, false);
@@ -734,6 +741,7 @@ void EssentialsWindow::setActiveTab(ActiveTab tab, bool refreshHealth)
 
     installButton.setButtonText(showPlugins ? "Install Free Plugins"
                                             : (showPacks ? "Download Sound Packs" : "Rescan Library"));
+    rescanButton.setVisible(showPlugins);
 
     if (showHealth && refreshHealth)
         refreshContentHealth(false);
@@ -751,11 +759,12 @@ void EssentialsWindow::paint(juce::Graphics& g)
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    const int dividerWidth = px(norma::core::border::width);
     const int headerLineY = viewport.getY() - px(norma::core::space::s8);
-    g.fillRect(0, headerLineY, getWidth(), 1);
+    g.fillRect(0, headerLineY, getWidth(), dividerWidth);
 
     const int statusLineY = statusLabel.getY() - px(norma::core::space::s4);
-    g.fillRect(0, statusLineY, getWidth(), 1);
+    g.fillRect(0, statusLineY, getWidth(), dividerWidth);
 }
 
 void EssentialsWindow::resized()
@@ -769,8 +778,13 @@ void EssentialsWindow::resized()
     auto headerRow = area.removeFromTop(px(norma::core::text::title.lineHeight
                                            + norma::core::text::meta.lineHeight
                                            + norma::core::space::s8));
-    auto buttonArea = headerRow.removeFromRight(buttonWidth);
-    installButton.setBounds(buttonArea.withSizeKeepingCentre(buttonWidth, buttonHeight));
+    const int rescanWidth = px(norma::core::space::s48 * 1.75f);
+    const int buttonGap = px(norma::core::space::s8);
+    auto buttonArea = headerRow.removeFromRight(buttonWidth + buttonGap + rescanWidth);
+    installButton.setBounds(buttonArea.removeFromRight(buttonWidth)
+                                .withSizeKeepingCentre(buttonWidth, buttonHeight));
+    buttonArea.removeFromRight(buttonGap);
+    rescanButton.setBounds(buttonArea.withSizeKeepingCentre(rescanWidth, buttonHeight));
 
     titleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::title.lineHeight)));
     subtitleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::meta.lineHeight)));
@@ -912,6 +926,10 @@ void EssentialsWindow::applyThemeColours()
     installButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.accent_fill));
     installButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.accent_onFill));
     installButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+
+    rescanButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    rescanButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
+    rescanButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
 
     applyStatusColour();
 }

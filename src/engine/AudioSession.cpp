@@ -60,6 +60,7 @@ constexpr double kSeamTieTolerance = 1.0e-12;
 constexpr double kPunchLeadSeconds = 0.15;
 constexpr int kQuickPunchChannels = 2;
 constexpr double kRetrospectiveMaxSeconds = 60.0;
+constexpr const char* kMusicalTypingMidiDeviceName = "Musical Typing";
 
 // Capture ring helpers. Slots are written by one producer and read racily by readers;
 // every reader validates its copy against the producer's reserved count afterwards
@@ -432,6 +433,8 @@ AudioSession::AudioSession(bool openHardwareDevices)
         headlessTempDirectory.createDirectory();
         engine->getTemporaryFileManager().setTempDirectory(headlessTempDirectory);
     }
+
+    ensureMusicalTypingMidiDevice();
 
     edit = te::Edit::createSingleTrackEdit(*engine);
     edit->getTransport().addListener(this);
@@ -3407,6 +3410,89 @@ void AudioSession::simulateAudioCallbackForTest(const float* const* input, int n
 void AudioSession::simulateMidiMessageForTest(const juce::MidiMessage& message)
 {
     handleIncomingMidiMessage(nullptr, message);
+}
+
+void AudioSession::ensureMusicalTypingMidiDevice()
+{
+    if (engine == nullptr)
+        return;
+
+    auto& dm = engine->getDeviceManager();
+
+    if (dm.findInputDeviceWithName(kMusicalTypingMidiDeviceName) == nullptr) {
+        // The stored virtual device list can already hold the name after an earlier run;
+        // rescanning below brings that stored device back into this engine's device list.
+        auto result = dm.createVirtualMidiDevice(kMusicalTypingMidiDeviceName);
+        juce::ignoreUnused(result);
+    }
+
+    dm.rescanMidiDeviceList();
+}
+
+te::MidiInputDevice* AudioSession::getMusicalTypingMidiDevice()
+{
+    if (engine == nullptr)
+        return nullptr;
+
+    for (auto& device : engine->getDeviceManager().getMidiInDevices())
+        if (device != nullptr && device->getName() == kMusicalTypingMidiDeviceName) {
+            if (! device->isEnabled())
+                device->setEnabled(true);
+            return device.get();
+        }
+
+    return nullptr;
+}
+
+void AudioSession::sendMusicalTypingMidiMessage(const juce::MidiMessage& message)
+{
+    // Keep the hardware callback's bookkeeping (retrospective ring, MIDI Learn, activity).
+    handleIncomingMidiMessage(nullptr, message);
+
+    if (auto* device = dynamic_cast<te::VirtualMidiInputDevice*>(getMusicalTypingMidiDevice())) {
+        auto forwarded = message;
+        device->handleIncomingMidiMessage(forwarded, device->getMPESourceID());
+    }
+}
+
+void AudioSession::setMusicalTypingTargetTrack(const te::AudioTrack* track)
+{
+    if (edit == nullptr || projectController == nullptr)
+        return;
+
+    auto* device = getMusicalTypingMidiDevice();
+    if (device == nullptr)
+        return;
+
+    te::InputDeviceInstance* instance = nullptr;
+
+    for (auto* candidate : edit->getAllInputDevices())
+        if (candidate != nullptr && &candidate->getInputDevice() == device) {
+            instance = candidate;
+            break;
+        }
+
+    if (instance == nullptr)
+        return;
+
+    auto* target = const_cast<te::AudioTrack*>(track);
+    const bool targetIsMidi = target != nullptr && ProjectController::isMidiTrack(*target);
+
+    if (! targetIsMidi) {
+        for (auto targetId : instance->getTargets())
+            [[maybe_unused]] auto removed = instance->removeTarget(targetId, nullptr);
+        device->setMonitorMode(te::InputDevice::MonitorMode::off);
+        return;
+    }
+
+    const bool armed = projectController->isTrackArmed(*target);
+
+    if (! te::isOnTargetTrack(*instance, *target, 0) || instance->getTargets().size() != 1)
+        [[maybe_unused]] auto routed = instance->setTarget(target->itemID, true, nullptr, 0);
+
+    instance->setRecordingEnabled(target->itemID, armed);
+    // The palette is a dedicated keyboard for the selected track, so its input plays live there.
+    device->setMonitorMode(te::InputDevice::MonitorMode::on);
 }
 
 AudioSession::RingStorageForTest AudioSession::getQuickPunchRingStorageForTest() const

@@ -135,6 +135,12 @@ public:
     /** Test hooks: the text of the install button, and of the action button on one row. */
     juce::String getInstallButtonTextForTest() const { return installButton.getButtonText(); }
     juce::String getRowActionTextForTest(int index) const;
+    bool isRescanButtonVisibleForTest() const { return rescanButton.isVisible(); }
+    void clickRescanForTest()
+    {
+        if (rescanButton.onClick)
+            rescanButton.onClick();
+    }
 
     //==============================================================================
     // Content health test hooks (plan 22, F-03). The window stays constructible headlessly.
@@ -208,6 +214,7 @@ private:
     juce::TextButton soundPacksTabBtn { "Sound Packs & IRs" };
     juce::TextButton healthTabBtn { "Library Health" };
     juce::TextButton installButton { "Run install script" };
+    juce::TextButton rescanButton { "Rescan" };
     juce::Viewport viewport;
     juce::Component listContent;
     std::vector<std::unique_ptr<Row>> rows;

@@ -19,8 +19,8 @@ namespace kantus {
     ones), Z and X shift the octave, C and V set the velocity, Tab holds the sustain pedal,
     1 and 2 bend the pitch and 3 to 8 set the mod wheel.
 
-    Every message goes into the live MIDI input path through AudioSession, exactly as the
-    hardware input does, so the target track plays through whatever instrument it hosts. The
+    Every message goes into the session's live Musical Typing virtual MIDI input, so the
+    target track plays through whatever instrument it hosts. The
     45..60 Hz timer polls the physical keys in addition to keyStateChanged, so a note-off is
     never missed when a key comes up while the palette has no focus.
 

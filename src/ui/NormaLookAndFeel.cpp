@@ -10,6 +10,9 @@ namespace {
 constexpr const char* kUiFontName = "Segoe UI";
 constexpr const char* kMonoFontName = "Cascadia Mono";
 
+/** Fully transparent fill for composited popup peers and their cleared background. */
+inline const juce::Colour kTransparentPopupFill = juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+
 /** Tooltips wrap their text at this width, and never run past three lines. */
 constexpr float kTooltipMaxTextWidth = norma::core::space::s48 * 5.0f;
 constexpr int kTooltipMaxLines = 3;
@@ -116,7 +119,7 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     // (juce_PopupMenu.cpp setOpaque(lf.findColour(backgroundColourId).isOpaque())). A
     // transparent id keeps the popup window composited, so the rounded corners in
     // drawPopupMenuBackground show the desktop instead of white triangles.
-    setColour(juce::PopupMenu::backgroundColourId, juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, 0.0f));
+    setColour(juce::PopupMenu::backgroundColourId, kTransparentPopupFill);
     setColour(juce::PopupMenu::textColourId, colour(themeColors.text_primary));
     setColour(juce::PopupMenu::headerTextColourId, colour(themeColors.text_tertiary));
     setColour(juce::PopupMenu::highlightedBackgroundColourId, colour(themeColors.accent_fill));
@@ -707,7 +710,7 @@ void NormaLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int
     const auto bounds = juce::Rectangle<int>(0, 0, width, height).toFloat();
     // Clear first: the popup peer is composited (backgroundColourId is transparent), so
     // anything not painted here would keep stale pixels in the rounded corners.
-    g.fillAll(juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, 0.0f));
+    g.fillAll(kTransparentPopupFill);
     g.setColour(colour(themeColors.surface_overlay));
     g.fillRoundedRectangle(bounds, norma::core::radius::md);
 

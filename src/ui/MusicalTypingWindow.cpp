@@ -560,8 +560,8 @@ void MusicalTypingWindow::sendMessage(juce::MidiMessage message)
     if (static_cast<int>(sentMessages.size()) > kMaxSentMessages)
         sentMessages.erase(sentMessages.begin());
 
-    // The live MIDI input path, exactly as the hardware input takes a message.
-    session.simulateMidiMessageForTest(message);
+    // The live virtual MIDI input for the selected track, through AudioSession.
+    session.sendMusicalTypingMidiMessage(message);
 }
 
 //==============================================================================

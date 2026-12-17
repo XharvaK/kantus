@@ -5,6 +5,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -14,7 +15,8 @@ class AudioSession;
 
 /** Lists and edits the chord track that the Drummer and the future players follow. */
 class ChordEditorWindow final : public juce::Component,
-                                private juce::ListBoxModel {
+                                private juce::ListBoxModel,
+                                private juce::Timer {
 public:
     ChordEditorWindow(AudioSession& session, NormaLookAndFeel& laf,
                       std::function<void()> onChanged = {});
@@ -32,6 +34,12 @@ public:
     void refreshList();
     int getChordCount() const noexcept { return static_cast<int>(chords.size()); }
     bool selectChordRowForTest(int row);
+    juce::String getNameEditorTextForTest() const { return nameEditor.getText(); }
+    double getStartSliderValueForTest() const { return startSlider.getValue(); }
+    double getLengthSliderValueForTest() const { return lengthSlider.getValue(); }
+    int getSelectedRowForTest() const noexcept { return list.getSelectedRow(); }
+    te::EditItemID getSelectedChordIdForTest() const;
+    void timerTickForTest() { timerCallback(); }
 
 private:
     void applyThemeColours();
@@ -39,12 +47,17 @@ private:
     void paintListBoxItem(int row, juce::Graphics& g, int width, int height,
                           bool rowIsSelected) override;
     void selectedRowsChanged(int lastRowSelected) override;
+    void timerCallback() override;
+    void loadSelectedChordIntoEditors();
+    void clearEditors();
 
     AudioSession& session;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
 
     std::vector<ChordController::ChordInfo> chords;
+    const te::Edit* observedEdit = nullptr;
+    std::uint64_t chordSignature = 0;
 
     juce::Label title;
     juce::Label nameLabel;

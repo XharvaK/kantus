@@ -296,7 +296,7 @@ void GainStagingWindow::paint(juce::Graphics& g)
 
         const auto& proposal = proposals[static_cast<std::size_t>(index)];
 
-        auto row = area.removeFromTop(rowHeight).reduced(0, 2);
+        auto row = area.removeFromTop(rowHeight).reduced(0, px(norma::core::space::s2));
         g.setColour(NormaLookAndFeel::colour(theme.surface_sunken));
         g.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
 

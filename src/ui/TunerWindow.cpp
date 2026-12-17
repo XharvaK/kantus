@@ -39,7 +39,9 @@ TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lo
     referenceSlider.setRange(415.0, 466.0, 0.5);
     referenceSlider.setValue(referenceHz, juce::dontSendNotification);
     referenceSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    referenceSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 64, 20);
+    referenceSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false,
+                                    juce::roundToInt(norma::core::space::s48 * 1.33f),
+                                    juce::roundToInt(norma::core::space::s20));
     referenceSlider.setTextValueSuffix(" Hz");
     referenceSlider.setTooltip("Reference pitch for A4");
     referenceSlider.onValueChange = [this] {

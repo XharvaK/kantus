@@ -14,6 +14,26 @@ int px(float value) noexcept
     return static_cast<int>(std::lround(value));
 }
 
+std::uint64_t chordSignatureOf(const std::vector<ChordController::ChordInfo>& list)
+{
+    std::uint64_t hash = 1469598103934665603ull;
+    auto mix = [&hash](std::uint64_t value) {
+        hash ^= value;
+        hash *= 1099511628211ull;
+    };
+
+    mix(static_cast<std::uint64_t>(list.size()));
+
+    for (const auto& chord : list) {
+        mix(static_cast<std::uint64_t>(chord.clipId.toString().hashCode()));
+        mix(static_cast<std::uint64_t>(chord.name.hashCode()));
+        mix(static_cast<std::uint64_t>(std::llround(chord.startBeat * 1000.0)));
+        mix(static_cast<std::uint64_t>(std::llround(chord.lengthBeats * 1000.0)));
+    }
+
+    return hash;
+}
+
 } // namespace
 
 ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
@@ -77,11 +97,13 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     addAndMakeVisible(status);
 
     list.setRowHeight(px(norma::core::space::s24));
-    list.setOutlineThickness(1);
+    list.setOutlineThickness(px(norma::core::border::width));
     addAndMakeVisible(list);
 
     applyThemeColours();
+    observedEdit = &session.getEdit();
     refreshList();
+    startTimer(250);
 }
 
 void ChordEditorWindow::lookAndFeelChanged()
@@ -251,13 +273,46 @@ bool ChordEditorWindow::removeChordAt(int index)
 
 void ChordEditorWindow::refreshList()
 {
+    const int oldRow = list.getSelectedRow();
+    const bool selectionWasValid = oldRow >= 0 && oldRow < static_cast<int>(chords.size());
+    const te::EditItemID oldSelectedId = selectionWasValid
+                                             ? chords[static_cast<std::size_t>(oldRow)].clipId
+                                             : te::EditItemID();
+    const bool editChanged = observedEdit != &session.getEdit();
+    observedEdit = &session.getEdit();
+
     chords = ChordController::getChords(session.getEdit());
+    chordSignature = chordSignatureOf(chords);
     list.updateContent();
 
-    const bool hasSelection = list.getSelectedRow() >= 0
-                              && list.getSelectedRow() < static_cast<int>(chords.size());
-    updateButton.setEnabled(hasSelection);
-    removeButton.setEnabled(hasSelection);
+    int newRow = -1;
+
+    if (! editChanged) {
+        if (selectionWasValid && oldSelectedId.isValid()) {
+            for (int i = 0; i < static_cast<int>(chords.size()); ++i)
+                if (chords[static_cast<std::size_t>(i)].clipId == oldSelectedId) {
+                    newRow = i;
+                    break;
+                }
+        }
+
+        if (newRow < 0 && selectionWasValid && ! chords.empty())
+            newRow = juce::jlimit(0, static_cast<int>(chords.size()) - 1, oldRow);
+    }
+
+    if (newRow >= 0) {
+        if (list.getSelectedRow() != newRow)
+            list.selectRow(newRow, true, true);
+        loadSelectedChordIntoEditors();
+    } else {
+        if (list.getSelectedRow() >= 0)
+            list.deselectAllRows();
+        updateButton.setEnabled(false);
+        removeButton.setEnabled(false);
+
+        if (selectionWasValid || editChanged)
+            clearEditors();
+    }
 
     if (chords.empty())
         status.setText("No chords yet. Add one to create the chord track.",
@@ -268,6 +323,48 @@ void ChordEditorWindow::refreshList()
                        juce::dontSendNotification);
 
     list.repaint();
+}
+
+void ChordEditorWindow::timerCallback()
+{
+    const auto latest = ChordController::getChords(session.getEdit());
+
+    if (observedEdit != &session.getEdit()
+        || chordSignatureOf(latest) != chordSignature)
+        refreshList();
+}
+
+te::EditItemID ChordEditorWindow::getSelectedChordIdForTest() const
+{
+    const int row = list.getSelectedRow();
+
+    if (row < 0 || row >= static_cast<int>(chords.size()))
+        return {};
+
+    return chords[static_cast<std::size_t>(row)].clipId;
+}
+
+void ChordEditorWindow::loadSelectedChordIntoEditors()
+{
+    const int row = list.getSelectedRow();
+    const bool hasSelection = row >= 0 && row < static_cast<int>(chords.size());
+    updateButton.setEnabled(hasSelection);
+    removeButton.setEnabled(hasSelection);
+
+    if (! hasSelection)
+        return;
+
+    const auto& chord = chords[static_cast<std::size_t>(row)];
+    nameEditor.setText(chord.name, juce::dontSendNotification);
+    startSlider.setValue(chord.startBeat, juce::dontSendNotification);
+    lengthSlider.setValue(chord.lengthBeats, juce::dontSendNotification);
+}
+
+void ChordEditorWindow::clearEditors()
+{
+    nameEditor.setText({}, juce::dontSendNotification);
+    startSlider.setValue(0.0, juce::dontSendNotification);
+    lengthSlider.setValue(1.0, juce::dontSendNotification);
 }
 
 int ChordEditorWindow::getNumRows()
@@ -320,14 +417,13 @@ void ChordEditorWindow::selectedRowsChanged(int)
 {
     const int row = list.getSelectedRow();
     const bool hasSelection = row >= 0 && row < static_cast<int>(chords.size());
-    updateButton.setEnabled(hasSelection);
-    removeButton.setEnabled(hasSelection);
 
-    if (hasSelection) {
-        const auto& chord = chords[static_cast<std::size_t>(row)];
-        nameEditor.setText(chord.name, juce::dontSendNotification);
-        startSlider.setValue(chord.startBeat, juce::dontSendNotification);
-        lengthSlider.setValue(chord.lengthBeats, juce::dontSendNotification);
+    if (hasSelection)
+        loadSelectedChordIntoEditors();
+    else {
+        updateButton.setEnabled(false);
+        removeButton.setEnabled(false);
+        clearEditors();
     }
 }
 

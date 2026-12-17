@@ -523,6 +523,17 @@ public:
         return juce::DialogWindow::keyPressed(key);
     }
 
+protected:
+    void activeWindowStatusChanged() override
+    {
+        juce::DialogWindow::activeWindowStatusChanged();
+        if (isActiveWindow() && onActivated)
+            onActivated();
+    }
+
+public:
+    std::function<void()> onActivated;
+
 private:
     std::function<void()> onClose;
 };
@@ -3373,10 +3384,16 @@ void MainComponent::setupCommands()
                          juce::roundToInt(norma::core::space::s48 * 11.0f));
         auto* contentPtr = content.get();
 
-        essentialsWindow = std::make_unique<InfoDialogWindow>(
+        auto dialog = std::make_unique<InfoDialogWindow>(
             "Kantus Essentials",
             NormaLookAndFeel::colour(laf.theme().surface_chrome),
             [this] { essentialsWindow.reset(); });
+        juce::Component::SafePointer<EssentialsWindow> safeContent(contentPtr);
+        dialog->onActivated = [safeContent] {
+            if (safeContent != nullptr)
+                safeContent->refreshInstalledStates();
+        };
+        essentialsWindow = std::move(dialog);
         essentialsWindow->setLookAndFeel(&laf);
         essentialsWindow->setContentOwned(content.release(), true);
         essentialsWindow->centreAroundComponent(this, essentialsWindow->getWidth(),
@@ -4581,6 +4598,11 @@ void MainComponent::selectTrack(int trackIndex)
     if (track != nullptr)
         session.getProjectController().prepareLiveMidiForTrack(*track);
 
+    // Musical Typing plays the selected MIDI or instrument track, and the header follows.
+    session.setMusicalTypingTargetTrack(track);
+    if (musicalTyping != nullptr)
+        musicalTyping->setTargetTrackName(track != nullptr ? track->getName() : juce::String());
+
     // The Jam tab falls back to the most recently selected player this session.
     if (track != nullptr && komites::KomitesController::isPlayerTrack(*track))
         lastKomitesPlayerId = track->itemID;
@@ -5774,9 +5796,10 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
         showNotice(plugin.getName() + " has no editor window.");
 }
 
-void MainComponent::openNewTracksSheet()
+void MainComponent::openNewTracksSheet(NewTracksRequest::Kind initialKind)
 {
     NewTracksOptions options;
+    options.initialKind = initialKind;
 
     options.patchNames.add("Auto (Style Match)");
     options.patchIds.add("__auto__");
@@ -5792,7 +5815,8 @@ void MainComponent::openNewTracksSheet()
         options.patchIds.add(patch->id);
     }
 
-    options.inputNames = { "Input 1 (Mono)", "Input 2 (Mono)", "Input 1+2 (Stereo)" };
+    // The Mono/Stereo segment sets stereo on the chosen input, so no separate stereo row is needed.
+    options.inputNames = { "Input 1 (Mono)", "Input 2 (Mono)" };
     options.busEffectNames = { "Empty", "Studio Room Reverb", "Vocal Plate Reverb",
                                "Stereo Tape Delay" };
     options.busEffectIds = { {}, "room", "plate", "delay" };
@@ -5863,8 +5887,12 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                 // Input first, then arm and monitor, so the track is armed on the input the sheet
                 // chose. (The old code passed the interface's name as a Tracktion device name,
                 // matched nothing, and left the new track armed with no input.)
-                controller.setTrackInput(*track, { juce::jmax(0, request.inputChannel - 1),
-                                                   request.stereoInput });
+                const ProjectController::TrackInput chosenInput { juce::jmax(0, request.inputChannel - 1),
+                                                                  request.stereoInput };
+                if (! controller.setTrackInput(*track, chosenInput))
+                    showNotice("Could not connect "
+                               + ProjectController::describeTrackInput(chosenInput)
+                               + " on this audio device. Choose another input after the track is created.");
                 if (request.recordEnable)
                     controller.setTrackArmed(*track, true);
                 if (request.inputMonitoring)
@@ -5939,6 +5967,7 @@ void MainComponent::toggleMusicalTyping()
     }
 
     const auto* track = getSelectedTrack();
+    session.setMusicalTypingTargetTrack(track);
     musicalTyping->setTargetTrackName(track != nullptr ? track->getName() : juce::String());
     musicalTyping->showOver(this);
 }
@@ -6146,7 +6175,7 @@ void MainComponent::openJamImpl(te::AudioTrack* player)
     };
     dockedJamView->onNewPlayer = [safeThis] {
         if (safeThis != nullptr)
-            safeThis->openNewTracksSheet();
+            safeThis->openNewTracksSheet(NewTracksRequest::Kind::komitesPlayer);
     };
     dockedJamView->onNotice = [safeThis](const juce::String& message) {
         if (safeThis != nullptr)

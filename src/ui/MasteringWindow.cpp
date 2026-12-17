@@ -138,6 +138,9 @@ void MasteringWindow::cancelAndWaitForEditWork()
         workerThread.reset();
     }
     analysing = false;
+    analyseButton.setEnabled(true);
+    applyButton.setEnabled(plan.valid);
+    removeButton.setEnabled(MasteringAssistant::isApplied(session.getEdit()));
 }
 
 void MasteringWindow::lookAndFeelChanged()
@@ -181,6 +184,8 @@ void MasteringWindow::analyse()
     analysing = true;
     analyseButton.setEnabled(false);
     applyButton.setEnabled(false);
+    // Remove must not edit the same Edit the worker is rendering.
+    removeButton.setEnabled(false);
     status.setText("Analyzing mix...", juce::dontSendNotification);
 
     auto* sessionPtr = &session;

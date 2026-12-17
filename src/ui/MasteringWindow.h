@@ -32,6 +32,7 @@ public:
     void waitForAnalysisForTest(int timeoutMs = 30000);
 
     bool hasPlan() const noexcept { return plan.valid; }
+    bool isRemoveButtonEnabledForTest() const noexcept { return removeButton.isEnabled(); }
 
 private:
     class WorkerThread;

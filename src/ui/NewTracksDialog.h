@@ -59,6 +59,8 @@ struct NewTracksOptions {
     juce::StringArray inputNames;        // e.g. "Input 1 (Mono)"
     juce::StringArray busEffectNames;    // "Empty", "Studio Room Reverb", ...
     juce::StringArray busEffectIds;      // "", "room", "plate", "delay"
+    /** The card the sheet opens on; the Jam tab's New Player asks for the Komites card. */
+    NewTracksRequest::Kind initialKind = NewTracksRequest::Kind::instrument;
 
     /** Plays a Komites preset's preview file. The session has no sample preview player yet, so
         the sheet leaves this empty and the Play preview button only checks the file. */
@@ -100,6 +102,8 @@ public:
 
     /** Test seams for the Komites card and its preset picker. */
     NewTracksRequest::Kind getKindCardKindForTest(int cardIndex) const;
+    bool isKindCardSelectedForTest(int cardIndex) const;
+    juce::StringArray getKindCardTitleLinesForTest(int cardIndex) const;
     void selectKindCardForTest(int cardIndex);
     juce::StringArray getKomitesFamilyHeadersForTest() const;
     bool selectKomitesPresetForTest(const juce::String& presetId);

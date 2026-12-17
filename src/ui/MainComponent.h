@@ -169,7 +169,7 @@ public:
     void openAudioEditor(te::WaveAudioClip* audioClip);
     void openChordEditor();
     /** Opens the Logic-style New Tracks sheet and applies what Doc chooses. */
-    void openNewTracksSheet();
+    void openNewTracksSheet(NewTracksRequest::Kind initialKind = NewTracksRequest::Kind::instrument);
     void applyNewTracksRequest(const NewTracksRequest& request);
     /** Opens or closes the composer pane (Alt+C). */
     void toggleComposerPane();

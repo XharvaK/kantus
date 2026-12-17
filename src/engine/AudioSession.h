@@ -395,6 +395,14 @@ public:
     /** Headless hook: runs the real MIDI input callback for one message. */
     void simulateMidiMessageForTest(const juce::MidiMessage& message);
 
+    /** The Tracktion virtual MIDI input device the Musical Typing palette plays through. */
+    te::MidiInputDevice* getMusicalTypingMidiDevice();
+    /** Sends one Musical Typing message to the live virtual MIDI input, keeping the retrospective
+        capture, MIDI Learn and activity readout fed as the hardware callback does. */
+    void sendMusicalTypingMidiMessage(const juce::MidiMessage& message);
+    /** Points Musical Typing at a MIDI/instrument track, or clears its target with nullptr. */
+    void setMusicalTypingTargetTrack(const te::AudioTrack* track);
+
     /** Storage of the Quick Punch ring, so the self-tests can prove it is never reallocated. */
     struct RingStorageForTest {
         std::array<const float*, 2> channel {};
@@ -484,6 +492,7 @@ public:
 private:
     void configurePreferredHardware();
     void bindDefaultHardwareInputs();
+    void ensureMusicalTypingMidiDevice();
     bool applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot, juce::String* error);
     void persistAudioDeviceSetup();
     void seedStarterProject();
