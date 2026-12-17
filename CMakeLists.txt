@@ -592,6 +592,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/NightMixerSelfTests.cpp
     src/tests/NightDialogsSelfTests.h
     src/tests/NightDialogsSelfTests.cpp
+    src/tests/NightArrangeSelfTests.h
+    src/tests/NightArrangeSelfTests.cpp
     src/tests/NightComposeSelfTests.h
     src/tests/NightComposeSelfTests.cpp
     src/tests/NightA2mSelfTests.h
