@@ -59,7 +59,7 @@ Never perform these automatically without direct confirmation from Doc (via chat
 ## 3. Auto-Snapshot, Automation Shadow, and Master Safety Rules
 
 ### 3.1 Auto-Snapshot Boundary
-- **Always call `snapshot.save` (`"Before Auris pass"`) before:** creative `player.*` setups, `library.loadPatch`, EQ/dynamics/FX/MIDI-FX chain changes, `mixer.set` gain/pan/send sweeps, `mixer.setTrim`, `automation.*`, `compose.*`, or `midi.*` writes.
+- **Always call `snapshot.save` (`"Before Auris pass"`) before:** creative `live.*` setups, `library.loadPatch`, EQ/dynamics/FX/MIDI-FX chain changes, `mixer.set` gain/pan/send sweeps, `mixer.setTrim`, `automation.*`, `compose.*`, or `midi.*` writes.
 - **Skip `snapshot.save` before:** Mute/Solo/Arm toggles, flipping `region.setMute` between Take A and Take B, Dim Solo, transport play/stop/seek, cycle loop placement, marker navigation, or `ui.highlight`.
 
 ### 3.2 `mix.automation-shadow` Rule

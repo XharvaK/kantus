@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Fetches the Kantus SFZ, SF2 and groove content into the content root.
+    Fetches the Kantus SFZ and SF2 content into the content root.
 
 .DESCRIPTION
     Every library comes from its official vendor page or official GitHub release. The script
@@ -178,22 +178,6 @@ $CoreItems = @(
         License    = 'UNVERIFIED'
         Note       = 'v2.0.3. The project page is a JavaScript app; the author documents this repository. The distribution carries its own license text; verify before redistribution.'
     },
-    @{
-        Id         = 'magenta-groove'
-        Name       = 'Magenta Groove MIDI dataset'
-        Kind       = 'zip'
-        Url        = 'https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip'
-        CloneUrl   = ''
-        Branch     = ''
-        Dest       = 'Groove'
-        Marker     = ''
-        MarkerMidiCount = 1000
-        Targets    = @('Groove')
-        SizeBytes  = [int64]3260318
-        License    = 'CC-BY-4.0'
-        Note       = 'Human drum performances for the Session Player Drummer. Attribution: Magenta Groove MIDI Dataset, Google Brain, CC-BY 4.0.'
-    },
-
     # A .kpatch references these five Wave A libraries today, so their fetch steps ship with
     # F-01. The rest of Wave A is in $WaveAExtra below.
     @{

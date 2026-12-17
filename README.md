@@ -10,7 +10,7 @@ An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x6
   - Every pass can become a take: arm and record for one take per pass or per cycle lap, or keep the last pass afterwards. A jam's last minutes can be kept as an input track and a take.
   - Up to two players live at once, run together as one batched step.
   - The engine and its model are installed separately; Kantus finds them through its Komites Live settings page.
-- **Curated Soundbank (`resources/patches/`):** 88 curated `.kpatch` instrument strips, backed by 23 locally fetched open SFZ/SF2 sample libraries and free VST3 instruments (`Surge XT`, `OB-Xf`, `Dexed`, `Shortcircuit XT`).
+- **Curated Soundbank (`resources/patches/`):** 90 curated `.kpatch` instrument strips, backed by 23 locally fetched open SFZ/SF2 sample libraries and free VST3 instruments (`Surge XT`, `OB-Xf`, `Dexed`, `Shortcircuit XT`).
 - **Auris Studio Assistant (`resources/capabilities/`):** Built-in command and MCP control surface (`CommandService`, `McpToolCatalog`) that inspects project state, creates and steers Komites players (`live.*`), builds chord progressions, and arranges songs.
 - **UI & Design System (`src/ui/`):** JUCE Direct2D interface driven by tokens synced from `Norma` (`src/ui/tokens/norma_core.hpp`, `src/ui/tokens/kantus.hpp`).
 
@@ -23,10 +23,10 @@ Kantus/
 |  |- ui/                     # JUCE 9 Direct2D views, Komites player tab, Inspector, Norma tokens
 |  |- tests/                  # Automated self-test suites (--self-test --self-test-suite=<names>)
 |- resources/
-|  |- patches/                # 88 curated .kpatch mixer + instrument strips
+|  |- patches/                # 90 curated .kpatch mixer + instrument strips
 |  |- capabilities/           # Auris assistant skills, personas, and command workflows
 |- scripts/                   # Dependency fetchers, token sync, content fetchers, build & QA scripts
-|- deps/                      # Local third-party checkouts (populated by scripts/fetch-deps.ps1)
+|- third_party/               # Local third-party checkouts (populated by scripts/fetch-deps.ps1)
 ```
 
 ## Windows 11 Build & Quick Start
@@ -38,9 +38,9 @@ Kantus/
    powershell -ExecutionPolicy Bypass -File scripts\fetch-deps.ps1
    ```
 
-2. **Build `Kantus.exe`** (defaults to `RelWithDebInfo` in `build\`):
+2. **Build `Kantus.exe` and the self-tests** (defaults to `RelWithDebInfo` in `build\`; leave out `-Tests` to build only the app):
    ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\build.ps1
+   powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Tests
    ```
 
 3. **Optional - Fetch local open SFZ/SF2 content and free VST3 essentials:**
@@ -79,8 +79,8 @@ After building, run hardware, UI, and self-test checks from the repository root:
 
 ## Roadmap Focus
 
-- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, open SFZ/SF2 + VST3 soundbank, audio to MIDI, and Komites Live: live players with takes, Jam, and two players at once.
-- **Up Next:** Komites Live section styles and Auris steering, converting a player's takes to MIDI, and hum-to-band with live players.
+- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, open SFZ/SF2 + VST3 soundbank, audio to MIDI, and Komites Live: live players with takes, Jam, two players at once, section styles, Auris steering, converting takes to MIDI, and Hum to Band with live players.
+- **Up Next:** hands-on testing in real sessions, and the fixes it brings.
 
 ## Licensing
 

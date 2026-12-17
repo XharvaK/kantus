@@ -10,7 +10,7 @@
 
 /*
     DMD-SPIKE findings (Step 0, read from the pinned engine, not executed).
-    Engine root: /home/claude/deps/tracktion_engine/modules/tracktion_engine
+    Engine root: third_party/tracktion_engine/modules/tracktion_engine
 
     1. MIDI from a conductor track to a child track. A track exposes its MIDI input as
        AudioTrack::getMidiInputDevice() (model/tracks/tracktion_AudioTrack.h:81). A destination track

@@ -311,8 +311,6 @@ add_library(kantus_core STATIC
     src/engine/LegacyPlayerRegions.cpp
     src/engine/MessageStallWatch.h
     src/engine/MessageStallWatch.cpp
-    src/engine/SessionPlayerPatch.h
-    src/engine/SessionPlayerPatch.cpp
     src/engine/PluginHostManager.h
     src/engine/PluginHostManager.cpp
     src/engine/BuiltInPluginPresets.h
@@ -325,8 +323,6 @@ add_library(kantus_core STATIC
     src/engine/LibraryManifest.cpp
     src/engine/LoopbackServer.h
     src/engine/LoopbackServer.cpp
-    src/engine/BuiltInEffectPresets.h
-    src/engine/BuiltInEffectPresets.cpp
     src/engine/ProjectController.h
     src/engine/ProjectController.cpp
     src/engine/PunchController.h

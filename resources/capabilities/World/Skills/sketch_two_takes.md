@@ -40,7 +40,7 @@ Job: Co-write and set up two contrasting musical options (Take A and Take B) ove
    - Shape realistic velocities (stronger downbeats/pocket accents, softer ghost/passing notes, varied note lengths—never flat `vel = 100` blocks).
 4. **Save Snapshot First:** Call `snapshot.save` with `"Before Auris pass"`.
 5. **Build Atomically in `batch.apply`:**
-   - Create the sketch track (`track.create`, `track.rename`), load a mixed-ready Channel Strip Patch via `library.loadPatch` (or `plugin.insert` + `plugin.loadPreset`), create `Take A` and `Take B` clips (`clip.createMidi` + `midi.addNotes` / `compose.*` / `player.*`), and mute `Take B` via `region.setMute` (`muted: true`) so `Take A` plays cleanly right away.
+   - Create the sketch track (`track.create`, `track.rename`), load a mixed-ready Channel Strip Patch via `library.loadPatch` (or `plugin.insert` + `plugin.loadPreset`), create `Take A` and `Take B` clips (`clip.createMidi` + `midi.addNotes` / `compose.*` / `live.toMidi` from a Komites player), and mute `Take B` via `region.setMute` (`muted: true`) so `Take A` plays cleanly right away.
 6. **Self-Check Silently Before Presenting:** Run `analysis.lintScore` (and `session.scoreSheet` readback) on the newly written notes. Fix any range outliers, muddy low intervals, or flat velocity runs before speaking.
 7. **Present in Plain Spoken Words:** Describe Take A and Take B in one crisp sentence each, highlight the bars (`ui.highlight`), and remind Doc they can ask to flip to Take B or click `Undo Pass` below.
 
