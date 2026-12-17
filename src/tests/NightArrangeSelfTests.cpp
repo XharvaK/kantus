@@ -1,13 +1,486 @@
 #include "tests/NightArrangeSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/ProjectController.h"
+#include "engine/RegionController.h"
+#include "engine/TempoMapController.h"
+#include "engine/TrackStacks.h"
+#include "ui/ListEditorModel.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/tokens/norma_core.hpp"
+#include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/AudioTrackEditorView.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <memory>
+#include <utility>
+#include <vector>
 
 namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+constexpr double kBeatTolerance = 1.0e-3;
+
+bool nearBeat(double a, double b) noexcept
+{
+    return std::abs(a - b) <= kBeatTolerance;
+}
+
+juce::MouseEvent makeMouseEvent(juce::Component& target,
+                                juce::Point<int> pos,
+                                juce::Point<int> downPos,
+                                juce::ModifierKeys mods = {})
+{
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), pos.toFloat(), mods,
+                            1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, now,
+                            downPos.toFloat(), now, 1, false);
+}
+
+te::MidiClip* addMidiClip(te::Edit& edit, te::AudioTrack& track,
+                          double startBeat, double lengthBeats, bool withNote = true)
+{
+    const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + lengthBeats));
+    auto clip = track.insertMIDIClip("Night Clip", { start, end }, nullptr);
+
+    if (clip == nullptr)
+        return nullptr;
+
+    if (withNote)
+        clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0),
+                                    te::BeatDuration::fromBeats(0.25), 100, 0, nullptr);
+
+    return clip.get();
+}
+
+bool writeToneWav(const juce::File& file, double sampleRate, int seconds)
+{
+    const int blockSamples = static_cast<int>(sampleRate);
+    juce::AudioBuffer<float> buffer(1, blockSamples);
+    buffer.clear();
+
+    for (int i = 0; i < blockSamples; ++i)
+        buffer.setSample(0, i, static_cast<float>(
+            0.20 * std::sin(2.0 * juce::MathConstants<double>::pi
+                            * 220.0 * static_cast<double>(i) / sampleRate)));
+
+    file.deleteFile();
+    auto stream = file.createOutputStream();
+    if (stream == nullptr || ! stream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> output(std::move(stream));
+    juce::WavAudioFormat wav;
+    auto writer = wav.createWriterFor(output,
+                                      juce::AudioFormatWriterOptions()
+                                          .withSampleRate(sampleRate)
+                                          .withNumChannels(1)
+                                          .withBitsPerSample(16));
+    if (writer == nullptr)
+        return false;
+
+    for (int second = 0; second < seconds; ++second)
+        if (! writer->writeFromAudioSampleBuffer(buffer, 0, blockSamples))
+            return false;
+
+    return true;
+}
+
+} // namespace
 
 void runNightArrangeSelfTests(AudioSession& session,
                        const std::function<void(const juce::String&, bool)>& check)
 {
-    juce::ignoreUnused(session, check);
+    // U2-01: Escape rolls back a live clip move and leaves no undo or redo step.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* track = controller.addMidiTrack("Night move");
+        auto* clip = track != nullptr ? addMidiClip(*edit, *track, 0.0, 4.0) : nullptr;
+
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(1024, 680);
+        view.setPrimaryTool(ArrangeTool::pointer);
+        view.setSnapDivision(SnapDivision::beat, true);
+        view.refreshFromEdit();
+        edit->getUndoManager().clearUndoHistory();
+
+        bool ok = false;
+        if (clip != nullptr && track != nullptr) {
+            const int trackIndex = te::getAudioTracks(*edit).indexOf(track);
+            const auto bounds = view.getClipBoundsInCanvas(*clip, trackIndex);
+            const auto start = bounds.getCentre();
+            const auto end1 = start + juce::Point<int>(30, 0);
+            const auto end2 = start + juce::Point<int>(60, 0);
+
+            view.mouseDown(makeMouseEvent(view, start, start));
+            view.mouseDrag(makeMouseEvent(view, end1, start));
+            view.mouseDrag(makeMouseEvent(view, end2, start));
+            const bool moved = ! nearBeat(clip->getStartBeat().inBeats(), 0.0);
+
+            const bool escaped = view.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+            const auto& undoManager = edit->getUndoManager();
+            ok = moved && escaped && nearBeat(clip->getStartBeat().inBeats(), 0.0)
+                 && undoManager.getUndoDescriptions().isEmpty()
+                 && undoManager.getRedoDescriptions().isEmpty();
+        }
+
+        check("U2-01 Escape during a clip move restores the clip and leaves no undo or redo entry",
+              ok);
+    }
+
+    // U2-01: Escape also rolls back a live cycle range drag.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto& transport = edit->getTransport();
+        const auto loopStart = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+        const auto loopEnd = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(8.0));
+        transport.setLoopRange({ loopStart, loopEnd });
+        transport.looping = true;
+
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(1024, 680);
+        view.setSnapDivision(SnapDivision::beat, true);
+        view.refreshFromEdit();
+
+        const auto strip = view.getCycleStripBounds();
+        const auto timeline = view.getTimelineCanvasBounds();
+        const juce::Point<int> start(timeline.getX() + 6 * 24, strip.getCentreY());
+        const juce::Point<int> end(start.x + 24, start.y);
+
+        view.mouseDown(makeMouseEvent(view, start, start));
+        view.mouseDrag(makeMouseEvent(view, end, start));
+        const auto draggedRange = transport.getLoopRange();
+        const double draggedStart = edit->tempoSequence.toBeats(draggedRange.getStart()).inBeats();
+        const bool moved = std::abs(draggedStart - 6.0) > 0.1;
+
+        const bool escaped = view.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+        const auto restoredRange = transport.getLoopRange();
+        const double restoredStart = edit->tempoSequence.toBeats(restoredRange.getStart()).inBeats();
+        const double restoredEnd = edit->tempoSequence.toBeats(restoredRange.getEnd()).inBeats();
+        const bool ok = moved && escaped && nearBeat(restoredStart, 4.0)
+                        && nearBeat(restoredEnd, 8.0) && transport.looping.get();
+
+        check("U2-01 Escape during a cycle range drag restores the cycle range", ok);
+    }
+
+    // U2-05: a MIDI summing stack conductor's clip can be selected and edited.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* first = controller.addMidiTrack("Night MIDI One");
+        auto* second = controller.addMidiTrack("Night MIDI Two");
+        juce::Array<te::Track*> members;
+        if (first != nullptr)
+            members.add(first);
+        if (second != nullptr)
+            members.add(second);
+        auto* stack = members.isEmpty()
+                          ? nullptr
+                          : TrackStacks::createStack(*edit, members, TrackStacks::Kind::midiSumming,
+                                                     "Night MIDI Stack");
+        auto* conductor = stack != nullptr ? TrackStacks::findConductor(*stack) : nullptr;
+        auto* clip = conductor != nullptr ? addMidiClip(*edit, *conductor, 0.0, 4.0) : nullptr;
+
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(1400, 800);
+        view.refreshFromEdit();
+
+        bool selected = false;
+        bool toolEdited = false;
+
+        if (clip != nullptr && conductor != nullptr) {
+            const int conductorIndex = te::getAudioTracks(*edit).indexOf(conductor);
+            auto clipBounds = view.getClipBoundsInCanvas(*clip, conductorIndex);
+
+            if (clipBounds.isEmpty()) {
+                const auto lane = view.getMidiConductorLaneBoundsForTest(*stack);
+                clipBounds = lane.withTrimmedTop(4).withTrimmedBottom(4);
+            }
+
+            const auto pos = clipBounds.getCentre();
+            view.mouseDown(makeMouseEvent(view, pos, pos));
+            selected = view.isClipSelectedForTest(clip->itemID);
+            view.mouseUp(makeMouseEvent(view, pos, pos));
+
+            toolEdited = view.applyToolAtForTest(ArrangeTool::mute, pos) && clip->isMuted();
+        }
+
+        check("U2-05 a click on a MIDI summing stack conductor's clip selects it", selected);
+        check("U2-05 arrange tools edit a MIDI summing stack conductor's clip", toolEdited);
+    }
+
+    // U2-06: bar snapping and bar nudging follow the real bar length in 5/4 and 7/8.
+    {
+        auto nudgeInMeter = [&session](int numerator, int denominator, double expectedStep) {
+            auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+            ProjectController controller(session.getEngine(), *edit);
+            TempoMapController map(*edit);
+            map.setSignatureAtIndex(0, numerator, denominator);
+            auto* track = controller.addMidiTrack("Night meter nudge");
+            auto* clip = track != nullptr ? addMidiClip(*edit, *track, 0.0, 2.0) : nullptr;
+
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent view(*edit, controller, laf);
+            view.setSize(1024, 680);
+            view.setSnapDivision(SnapDivision::bar, true);
+            view.refreshFromEdit();
+
+            if (clip == nullptr)
+                return false;
+
+            view.selectSingleClip(clip->itemID);
+            const bool pressed = view.keyPressed(
+                juce::KeyPress(juce::KeyPress::rightKey, juce::ModifierKeys::altModifier, 0));
+            return pressed && nearBeat(clip->getStartBeat().inBeats(), expectedStep);
+        };
+
+        const bool five = nudgeInMeter(5, 4, 5.0);
+        const bool seven = nudgeInMeter(7, 8, 7.0);
+        check("U2-06 bar nudge moves a clip 5 beats in 5/4 and 7 beats in 7/8", five && seven);
+    }
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        TempoMapController map(*edit);
+        map.setSignatureAtIndex(0, 5, 4);
+        auto* track = controller.addMidiTrack("Night meter drag");
+        auto* clip = track != nullptr ? addMidiClip(*edit, *track, 0.0, 2.0) : nullptr;
+
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(1024, 680);
+        view.setSnapDivision(SnapDivision::bar, true);
+        view.setPrimaryTool(ArrangeTool::pointer);
+        view.refreshFromEdit();
+
+        bool movedOneBar = false;
+        if (clip != nullptr && track != nullptr) {
+            const int trackIndex = te::getAudioTracks(*edit).indexOf(track);
+            const auto bounds = view.getClipBoundsInCanvas(*clip, trackIndex);
+            const auto start = bounds.getCentre();
+            const auto end = start + juce::Point<int>(5 * 24, 0);
+            view.mouseDown(makeMouseEvent(view, start, start));
+            view.mouseDrag(makeMouseEvent(view, end, start));
+            view.mouseUp(makeMouseEvent(view, end, start));
+            movedOneBar = nearBeat(clip->getStartBeat().inBeats(), 5.0);
+        }
+
+        check("U2-06 dragging a clip one bar in 5/4 moves it 5 beats", movedOneBar);
+    }
+
+    // U2-07 and U2-09: audio editor peaks load asynchronously and external refreshes stay silent.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        auto* track = controller.addAudioTrack("Night audio editor");
+        const auto tempFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                  .getChildFile("KantusNightArrange_"
+                                                + juce::String(juce::Time::currentTimeMillis())
+                                                + ".wav");
+        const bool wroteFile = writeToneWav(tempFile, 48000.0, 30);
+        auto* clip = (track != nullptr && wroteFile)
+                         ? controller.importAudioFile(*track, tempFile, 0.0)
+                         : nullptr;
+
+        if (clip != nullptr) {
+            {
+                AudioTrackEditorView view(*edit, *clip, laf);
+                view.setSize(800, 400);
+
+                const bool startsWithoutPeaks = ! view.hasPeaksForTest()
+                                                 && view.getPeakRebuildCountForTest() >= 1;
+
+                bool peaksArrived = false;
+                auto* messageManager = juce::MessageManager::getInstance();
+                const double deadline = juce::Time::getMillisecondCounterHiRes() + 5000.0;
+
+                while (juce::Time::getMillisecondCounterHiRes() < deadline) {
+                    if (view.hasPeaksForTest()) {
+                        peaksArrived = true;
+                        break;
+                    }
+
+                    if (messageManager != nullptr)
+                        messageManager->runDispatchLoopUntil(10);
+                    else
+                        juce::Thread::sleep(5);
+                }
+
+                const int rebuildsBeforeGain = view.getPeakRebuildCountForTest();
+                view.setRegionGainDbForTest(-6.0f);
+                const bool gainDidNotRebuild = view.getPeakRebuildCountForTest() == rebuildsBeforeGain
+                                               && view.hasPeaksForTest();
+
+                check("U2-07 opening the audio editor returns before peaks exist and they arrive later",
+                      startsWithoutPeaks && peaksArrived);
+                check("U2-07 a gain change redraws from cached peaks without a rebuild",
+                      gainDidNotRebuild);
+
+                int regionChangedCalls = 0;
+                view.onRegionChanged = [&regionChangedCalls] { ++regionChangedCalls; };
+
+                const auto gainResult = RegionController::setGainDb(*clip, -12.0f);
+                const auto fadeResult = RegionController::setFades({ clip }, 0.25, 0.5, true);
+                view.refreshFromClip();
+
+                const bool synced = gainResult.ok && fadeResult.ok
+                                    && std::abs(view.getGainSliderValueForTest() + 12.0) < 0.15
+                                    && std::abs(view.getFadeInSliderValueForTest() - 250.0) < 2.0
+                                    && regionChangedCalls == 0;
+
+                check("U2-09 refreshFromClip re-reads external changes without notifications",
+                      synced);
+            }
+
+            tempFile.deleteFile();
+        } else {
+            check("U2-07 opening the audio editor returns before peaks exist and they arrive later",
+                  false);
+            check("U2-07 a gain change redraws from cached peaks without a rebuild", false);
+            check("U2-09 refreshFromClip re-reads external changes without notifications", false);
+            tempFile.deleteFile();
+        }
+    }
+
+    // U2-10: relative snapping keeps an off-grid clip's offset; absolute snapping lands on the grid.
+    {
+        auto moveClip = [&session](bool relative, double& startOut) {
+            auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+            ProjectController controller(session.getEngine(), *edit);
+            auto* track = controller.addMidiTrack("Night relative snap");
+            auto* clip = track != nullptr ? addMidiClip(*edit, *track, 0.4, 2.0) : nullptr;
+
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent view(*edit, controller, laf);
+            view.setSize(1024, 680);
+            view.setSnapDivision(SnapDivision::beat, relative);
+            view.setPrimaryTool(ArrangeTool::pointer);
+            view.refreshFromEdit();
+
+            if (clip == nullptr || track == nullptr)
+                return false;
+
+            const int trackIndex = te::getAudioTracks(*edit).indexOf(track);
+            const auto bounds = view.getClipBoundsInCanvas(*clip, trackIndex);
+            const auto start = bounds.getCentre();
+            const auto end = start + juce::Point<int>(29, 0);
+
+            view.mouseDown(makeMouseEvent(view, start, start));
+            view.mouseDrag(makeMouseEvent(view, end, start));
+            view.mouseUp(makeMouseEvent(view, end, start));
+            startOut = clip->getStartBeat().inBeats();
+            return true;
+        };
+
+        double relativeStart = 0.0;
+        double absoluteStart = 0.0;
+        const bool relativeRan = moveClip(true, relativeStart);
+        const bool absoluteRan = moveClip(false, absoluteStart);
+        const bool relativeKeptOffset = std::abs(relativeStart - 1.4) < 0.05
+                                        && std::abs(relativeStart - std::round(relativeStart)) > 0.1;
+        const bool absoluteOnGrid = std::abs(absoluteStart - 2.0) < 0.05;
+
+        check("U2-10 relative snap keeps the off-grid offset and absolute snap lands on the grid",
+              relativeRan && absoluteRan && relativeKeptOffset && absoluteOnGrid);
+    }
+
+    // U2-13: a narrow repaint of a long looped MIDI clip only paints repetitions in the strip.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* track = controller.addMidiTrack("Night loop paint");
+        te::MidiClip* clip = nullptr;
+        bool looped = false;
+
+        if (track != nullptr) {
+            const auto start = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto end = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            auto holder = track->insertMIDIClip("Night Loop", { start, end }, nullptr);
+            clip = holder.get();
+
+            if (clip != nullptr) {
+                clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0),
+                                            te::BeatDuration::fromBeats(0.5), 100, 0, nullptr);
+                const auto totalStart = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+                const auto totalEnd = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(400.0));
+                controller.setClipLooping(*clip, true, totalEnd - totalStart);
+                looped = clip->isLooping()
+                         && nearBeat(clip->getLoopLengthBeats().inBeats(), 4.0)
+                         && nearBeat(clip->getLengthInBeats().inBeats(), 400.0);
+            }
+        }
+
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(1200, 680);
+        view.setViewState(2.0, 0.0);
+        view.refreshFromEdit();
+
+        bool ok = false;
+        if (clip != nullptr && track != nullptr) {
+            const int trackIndex = te::getAudioTracks(*edit).indexOf(track);
+            const auto clipBounds = view.getClipBoundsInCanvas(*clip, trackIndex);
+            const auto timeline = view.getTimelineCanvasBounds();
+            const auto strip = juce::Rectangle<int>(timeline.getX() + 394, clipBounds.getY(),
+                                                    24, std::max(1, clipBounds.getHeight()));
+            juce::Image image(juce::Image::ARGB, std::max(1, view.getWidth()),
+                              std::max(1, view.getHeight()), true);
+            juce::Graphics g(image);
+            g.reduceClipRegion(strip);
+
+            auto& counters = arrangeMidiPaintCounters();
+            counters.reset();
+            counters.enable();
+            view.paint(g);
+            counters.disable();
+
+            ok = looped && counters.clipPaints >= 1 && counters.repetitionIterations >= 1
+                 && counters.repetitionIterations <= 6 && counters.noteRects <= 6;
+        }
+
+        check("U2-13 a strip repaint of a long looped MIDI clip paints only the repetitions in the strip",
+              ok);
+    }
+
+    // U2-17: list editor column widths come from the spacing token.
+    {
+        const int unit = static_cast<int>(norma::core::space::s8);
+        const std::array<ListEditorModel::Tab, 4> tabs {
+            ListEditorModel::Tab::events, ListEditorModel::Tab::markers,
+            ListEditorModel::Tab::tempo, ListEditorModel::Tab::signature
+        };
+        const std::array<ListEditorModel::EventLevel, 2> levels {
+            ListEditorModel::EventLevel::regions, ListEditorModel::EventLevel::events
+        };
+
+        bool ok = unit > 0;
+        for (const auto tab : tabs) {
+            for (const auto level : levels) {
+                const auto titles = ListEditorModel::columnTitles(tab, level);
+                const auto widths = ListEditorModel::columnWidths(tab, level);
+                ok = ok && widths.size() == titles.size() && ! widths.isEmpty();
+                for (const int width : widths)
+                    ok = ok && width > 0 && (width % unit) == 0;
+            }
+        }
+
+        check("U2-17 list editor column widths are derived from spacing tokens", ok);
+    }
 }
 
 } // namespace kantus::tests

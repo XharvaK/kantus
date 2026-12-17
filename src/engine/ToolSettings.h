@@ -66,7 +66,8 @@ enum class SnapDivision {
 juce::StringArray snapDivisionNames();
 juce::String snapDivisionToString(SnapDivision);
 std::optional<SnapDivision> snapDivisionFromString(const juce::String&);
-/** Division length in beats. Smart depends on the current zoom. */
+/** Division length in beats. Smart depends on the current zoom. Bar returns 4.0 as a
+    sentinel; callers snap bar positions to real bar lengths from the tempo map. */
 double snapDivisionBeatLength(SnapDivision, double pixelsPerBeat);
 
 struct ArrangePreferences {

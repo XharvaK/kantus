@@ -175,6 +175,7 @@ double snapDivisionBeatLength(SnapDivision division, double pixelsPerBeat)
             if (pixelsPerBeat < 72.0)
                 return 1.0;
             return 0.25;
+        // Bar is a sentinel value: the arrange timeline resolves real bar lengths from the tempo map.
         case SnapDivision::bar: return 4.0;
         case SnapDivision::beat: return 1.0;
         case SnapDivision::eighth: return 0.5;

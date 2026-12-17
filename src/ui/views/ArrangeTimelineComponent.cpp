@@ -943,7 +943,7 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
 
     const auto* row = findRowAtTimelineY(pos.y);
 
-    if (row == nullptr || row->kind != RowKind::audioTrack)
+    if (row == nullptr || ! rowHasClips(*row))
         return false;
 
     auto* track = te::findAudioTrackForID(*edit, row->trackId);
@@ -1588,6 +1588,49 @@ double ArrangeTimelineComponent::getEffectiveSnapBeats() const noexcept
 
 void ArrangeTimelineComponent::cancelActiveDrag()
 {
+    bool reverted = false;
+    const bool cycleDrag = dragMode == DragMode::cycleCreate
+                           || dragMode == DragMode::cycleMove
+                           || dragMode == DragMode::cycleResizeLeft
+                           || dragMode == DragMode::cycleResizeRight;
+
+    if (edit != nullptr && dragTransactionOpened) {
+        auto& undoManager = edit->getUndoManager();
+
+        if (undoManager.getNumActionsInCurrentTransaction() > 0
+            && undoManager.undoCurrentTransactionOnly()) {
+            reverted = true;
+        }
+    }
+
+    if (edit != nullptr && cycleDrag) {
+        const auto current = currentCycleState();
+        const bool changed = current.enabled != initialCycleState.enabled
+                             || std::abs(current.startBeat - initialCycleState.startBeat) > kBeatEpsilon
+                             || std::abs(current.endBeat - initialCycleState.endBeat) > kBeatEpsilon;
+
+        if (changed) {
+            if (initialCycleState.hasRange()) {
+                applyCycleRangeBeats(initialCycleState.startBeat, initialCycleState.endBeat,
+                                     initialCycleState.enabled);
+            } else {
+                auto& transport = edit->getTransport();
+                transport.setLoopRange({});
+                transport.looping = initialCycleState.enabled;
+            }
+
+            reverted = true;
+        }
+    }
+
+    clipDragWritePending = false;
+    lastClipDragWriteMs = 0.0;
+    pendingClipDragPos = {};
+    pendingClipDragMods = {};
+
+    if (reverted && onEditChanged)
+        onEditChanged();
+
     dragMode = DragMode::none;
     dragDidMove = false;
     dragTransactionOpened = false;
@@ -2364,12 +2407,25 @@ double ArrangeTimelineComponent::snapBeat(double beat, bool ignoreSnap) const no
     return tempoGrid::snapToDivision(clamped, division);
 }
 
-double ArrangeTimelineComponent::snapDeltaBeats(double delta, bool ignoreSnap) const noexcept
+double ArrangeTimelineComponent::snapDeltaBeats(double delta,
+                                                 bool ignoreSnap,
+                                                 double anchorBeat) const noexcept
 {
     const double division = getEffectiveSnapBeats();
 
     if (ignoreSnap || division <= kBeatEpsilon)
         return delta;
+
+    if (edit != nullptr && division >= (kBeatsPerBarSnap - kBeatEpsilon)) {
+        const auto& sequence = edit->tempoSequence;
+        auto snappedBarBeat = [&sequence](double beat) {
+            return beat >= 0.0 ? tempoGrid::snapToBar(sequence, beat)
+                               : -tempoGrid::snapToBar(sequence, -beat);
+        };
+        const double snappedAnchor = snappedBarBeat(std::max(0.0, anchorBeat));
+        const double snappedTarget = snappedBarBeat(anchorBeat + delta);
+        return snappedTarget - snappedAnchor;
+    }
 
     return std::round(delta / division) * division;
 }
@@ -5788,7 +5844,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         int firstY = -1;
         int lastBottom = -1;
         for (const auto& row : displayRows) {
-            if (row.kind == RowKind::audioTrack && isTrackInMarquee(row.audioTrackIndex, row.trackId)) {
+            if (rowHasClips(row) && isTrackInMarquee(row.audioTrackIndex, row.trackId)) {
                 const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
                 if (firstY < 0)
                     firstY = yScreen;
@@ -5824,7 +5880,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         if (auto* clip = te::findClipForID(*edit, hoverClipId)) {
             if (auto* tr = clip->getTrack()) {
                 for (const auto& row : displayRows) {
-                    if (row.kind == RowKind::audioTrack && row.trackId == tr->itemID) {
+                    if (rowHasClips(row) && row.trackId == tr->itemID) {
                         const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
                         const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(), yScreen, timelineBounds.getWidth(), row.height);
                         const auto clipRect = getClipRect(*clip, laneRect);
@@ -6128,9 +6184,11 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                            static_cast<float>(markerBounds.getY()),
                            width,
                            static_cast<float>(markerBounds.getHeight()));
-                g.fillEllipse(x - 3.0f,
-                              static_cast<float>(markerBounds.getY()) - 1.0f,
-                              6.0f, 6.0f);
+                const float markerDotSize = norma::core::space::s6;
+                const float markerDotHalf = markerDotSize * 0.5f;
+                g.fillEllipse(x - markerDotHalf,
+                              static_cast<float>(markerBounds.getY()) - norma::core::border::width,
+                              markerDotSize, markerDotSize);
             }
         }
     }
@@ -6148,8 +6206,13 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
 
     // Cull to the region being repainted, so a playhead strip never walks every clip
     // (plan 22 item E-02).
-    if (!clipRect.intersects(g.getClipBounds()))
+    const auto paintClipBounds = g.getClipBounds();
+    if (!clipRect.intersects(paintClipBounds))
         return;
+
+    auto& midiPaintPerf = arrangeMidiPaintCounters();
+    if (midiPaintPerf.enabled)
+        ++midiPaintPerf.clipPaints;
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
@@ -6235,12 +6298,22 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
                                           ? clip.getLoopStartBeats().inBeats()
                                           : clip.getOffsetInBeats().inBeats();
             const float noteH = std::max(kSpace2, std::min(kSpace6, static_cast<float>(body.getHeight()) / static_cast<float>(maxNote - minNote + 2)));
+            const double visibleStartB = xToBeat(static_cast<float>(paintClipBounds.getX()));
+            const double visibleEndB = xToBeat(static_cast<float>(paintClipBounds.getRight()));
 
             g.setColour(noteCol);
             int iterations = 0;
             for (double repOffset = 0.0; repOffset < clipLenB && iterations < kMaxLoopDrawIterations; repOffset += loopLenB, ++iterations) {
+                const double repStartB = clipStartB + repOffset;
+                const double repEndB = std::min(clipStartB + clipLenB, repStartB + loopLenB);
+                if (repEndB < visibleStartB - kBeatEpsilon || repStartB > visibleEndB + kBeatEpsilon)
+                    continue;
+
+                if (midiPaintPerf.enabled)
+                    ++midiPaintPerf.repetitionIterations;
+
                 if (repOffset > 0.0) {
-                    const float divX = beatToX(clipStartB + repOffset);
+                    const float divX = beatToX(repStartB);
                     g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaEdgeLine));
                     g.fillRect(divX, static_cast<float>(body.getY()), kBorderW, static_cast<float>(body.getHeight()));
                     g.setColour(noteCol);
@@ -6256,15 +6329,19 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
 
                     const double visStart = std::max(0.0, relStart);
                     const double visEnd = std::min(loopLenB, relEnd);
-                    const double absStart = clipStartB + repOffset + visStart;
-                    const double absEnd = std::min(clipStartB + clipLenB, clipStartB + repOffset + visEnd);
+                    const double absStart = repStartB + visStart;
+                    const double absEnd = std::min(clipStartB + clipLenB, repStartB + visEnd);
                     if (absEnd <= absStart)
+                        continue;
+                    if (absEnd < visibleStartB - kBeatEpsilon || absStart > visibleEndB + kBeatEpsilon)
                         continue;
 
                     const float nx1 = beatToX(absStart);
                     const float nx2 = std::max(nx1 + kSpace2, beatToX(absEnd));
                     const float pitchNorm = static_cast<float>(n->getNoteNumber() - minNote) / static_cast<float>(std::max(1, maxNote - minNote));
                     const float ny = static_cast<float>(body.getBottom()) - noteH - pitchNorm * (static_cast<float>(body.getHeight()) - noteH);
+                    if (midiPaintPerf.enabled)
+                        ++midiPaintPerf.noteRects;
                     g.fillRect(nx1, ny, nx2 - nx1, noteH);
                 }
             }
@@ -8027,7 +8104,7 @@ te::Clip* ArrangeTimelineComponent::findClipAt(juce::Point<int> pos,
                                                const DisplayRow& row,
                                                juce::Rectangle<int>& outClipRect) const
 {
-    if (edit == nullptr || row.kind != RowKind::audioTrack)
+    if (edit == nullptr || ! rowHasClips(row))
         return nullptr;
 
     auto* track = te::findAudioTrackForID(*edit, row.trackId);
@@ -8833,9 +8910,46 @@ bool ArrangeTimelineComponent::keyPressed(const juce::KeyPress& key)
 
     // Alt+Left / Alt+Right -> Nudge selected clips by active snap division
     if (mods.isAltDown() && !mods.isCommandDown() && !mods.isShiftDown()) {
-        const double step = (snapDivisionBeats > kBeatEpsilon) ? snapDivisionBeats : 0.25;
-        if (code == juce::KeyPress::leftKey) { nudgeSelection(-step); return true; }
-        if (code == juce::KeyPress::rightKey) { nudgeSelection(step); return true; }
+        if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey) {
+            const bool right = code == juce::KeyPress::rightKey;
+            double step = (snapDivisionBeats > kBeatEpsilon) ? snapDivisionBeats : 0.25;
+            const double effectiveDivision = getEffectiveSnapBeats();
+
+            if (edit != nullptr && effectiveDivision >= (kBeatsPerBarSnap - kBeatEpsilon)) {
+                double anchorBeat = -1.0;
+
+                for (auto* clip : getSelectedClips()) {
+                    if (clip == nullptr)
+                        continue;
+                    const double startBeat = clip->getStartBeat().inBeats();
+                    if (anchorBeat < 0.0 || startBeat < anchorBeat)
+                        anchorBeat = startBeat;
+                }
+
+                if (anchorBeat >= 0.0) {
+                    const auto& sequence = edit->tempoSequence;
+                    const int bar = tempoGrid::barNumberForBeat(sequence, anchorBeat);
+                    const double currentBarStart = tempoGrid::beatForBarNumber(sequence, bar);
+                    const double nextBarStart = tempoGrid::beatForBarNumber(sequence, bar + 1);
+                    const double thisBarLength = nextBarStart - currentBarStart;
+
+                    if (right)
+                        step = thisBarLength;
+                    else if (bar > 1)
+                        step = currentBarStart - tempoGrid::beatForBarNumber(sequence, bar - 1);
+                    else
+                        step = thisBarLength;
+                } else {
+                    step = 0.0;
+                }
+            }
+
+            if (right)
+                nudgeSelection(step);
+            else
+                nudgeSelection(-step);
+            return true;
+        }
     }
 
     // Unmodified single-key shortcuts
@@ -8967,8 +9081,9 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             }
         }
 
-        if (row != nullptr && row->kind == RowKind::audioTrack) {
-            if (row->audioTrackIndex >= 0 && selectedTrackIndex != row->audioTrackIndex) {
+        if (row != nullptr && rowHasClips(*row)) {
+            if (row->kind == RowKind::audioTrack && row->audioTrackIndex >= 0
+                && selectedTrackIndex != row->audioTrackIndex) {
                 selectedTrackIndex = row->audioTrackIndex;
                 if (onTrackSelected)
                     onTrackSelected(selectedTrackIndex);
@@ -9360,7 +9475,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
     // 4b. The Marquee primary tool starts a range on a plain left drag.
     if (! event.mods.isCommandDown() && primaryTool == ArrangeTool::marquee
-        && row != nullptr && row->kind == RowKind::audioTrack) {
+        && row != nullptr && rowHasClips(*row)) {
         hasMarqueeRange = true;
         marqueeTrackId = row->trackId;
         marqueeAnchorTrackIdx = row->audioTrackIndex;
@@ -9398,7 +9513,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         }
 
         // SecondaryTool::marquee
-        if (row->kind == RowKind::audioTrack) {
+        if (rowHasClips(*row)) {
             hasMarqueeRange = true;
             marqueeTrackId = row->trackId;
             marqueeAnchorTrackIdx = row->audioTrackIndex;
@@ -9415,7 +9530,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     // 6. Clicking inside an active Marquee range (or on its hairline) slices cleanly across spanned tracks
-    if (hasMarqueeRange && row->kind == RowKind::audioTrack && isTrackInMarquee(row->audioTrackIndex, row->trackId)) {
+    if (hasMarqueeRange && rowHasClips(*row) && isTrackInMarquee(row->audioTrackIndex, row->trackId)) {
         if (marqueeEndBeat > marqueeStartBeat + kBeatEpsilon
             && dragStartBeat >= marqueeStartBeat && dragStartBeat <= marqueeEndBeat) {
             const auto sliced = sliceMarqueeRangeClips("Slice Marquee Region");
@@ -9613,21 +9728,51 @@ void ArrangeTimelineComponent::applyClipMoveDrag(juce::Point<int> pos,
     // Signed delta snapper: allows dragging freely left AND right!
     double minInitStartB = std::numeric_limits<double>::max();
     int anchorTrackIdx = -1;
+    const InitialClipDragState* anchorState = &initialClipStates.front();
     for (const auto& st : initialClipStates) {
         minInitStartB = std::min(minInitStartB, st.startBeat);
-        if (st.clipId == activeClipId)
+        if (st.clipId == activeClipId) {
             anchorTrackIdx = st.audioTrackIndex;
+            anchorState = &st;
+        }
     }
     if (anchorTrackIdx < 0)
         anchorTrackIdx = initialClipStates.front().audioTrackIndex;
 
     const bool ignoreSnap = mods.isShiftDown();
     const double rawBeat = xToBeat(static_cast<float>(pos.x));
-    const double rawDeltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap);
+    double rawDeltaB = rawBeat - dragStartBeat;
+    const double effectiveDivision = getEffectiveSnapBeats();
+    const bool snapActive = ! ignoreSnap && effectiveDivision > kBeatEpsilon;
+
+    if (snapActive) {
+        if (snapRelative) {
+            rawDeltaB = snapDeltaBeats(rawDeltaB, false, dragStartBeat);
+        } else {
+            // Absolute snapping: the anchor clip's new start lands on the grid.
+            const double desiredStartB = anchorState->startBeat + rawDeltaB;
+            const bool barSnap = edit != nullptr
+                                 && effectiveDivision >= (kBeatsPerBarSnap - kBeatEpsilon);
+            double snappedStartB = 0.0;
+
+            if (barSnap) {
+                const auto& sequence = edit->tempoSequence;
+                snappedStartB = desiredStartB >= 0.0 ? tempoGrid::snapToBar(sequence, desiredStartB)
+                                                     : -tempoGrid::snapToBar(sequence, -desiredStartB);
+            } else {
+                snappedStartB = desiredStartB >= 0.0
+                                    ? tempoGrid::snapToDivision(desiredStartB, effectiveDivision)
+                                    : -tempoGrid::snapToDivision(-desiredStartB, effectiveDivision);
+            }
+
+            rawDeltaB = snappedStartB - anchorState->startBeat;
+        }
+    }
+
     const double clampedDeltaB = std::max(rawDeltaB, -minInitStartB);
 
     const auto* hoverRow = findRowAtTimelineY(pos.y);
-    const int hoverAudioIdx = (hoverRow != nullptr && hoverRow->kind == RowKind::audioTrack)
+    const int hoverAudioIdx = (hoverRow != nullptr && rowHasClips(*hoverRow))
                                   ? hoverRow->audioTrackIndex
                                   : -1;
     const auto audioTracks = te::getAudioTracks(*edit);
@@ -9902,7 +10047,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
         case DragMode::cycleMove: {
             if (!dragDidMove)
                 break;
-            const double deltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap);
+            const double deltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap, dragStartBeat);
             const auto update = CycleStripModel::resolveDrag(
                 CycleStripModel::Action::move,
                 static_cast<float>(dragStartPos.x),
@@ -10029,7 +10174,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             const int scrollY = px(static_cast<float>(verticalScrollPx));
             selectedClipIds.clear();
             for (const auto& row : displayRows) {
-                if (row.kind != RowKind::audioTrack)
+                if (! rowHasClips(row))
                     continue;
                 auto* at = te::findAudioTrackForID(*edit, row.trackId);
                 if (at == nullptr)
@@ -10051,7 +10196,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             marqueeEndBeat = std::max(dragStartBeat, snappedBeat);
             if (marqueeAnchorTrackIdx >= 0) {
                 if (const auto* hoverRow = findRowAtTimelineY(pos.y);
-                    hoverRow != nullptr && hoverRow->kind == RowKind::audioTrack && hoverRow->audioTrackIndex >= 0) {
+                    hoverRow != nullptr && rowHasClips(*hoverRow) && hoverRow->audioTrackIndex >= 0) {
                     marqueeTopTrackIdx = std::min(marqueeAnchorTrackIdx, hoverRow->audioTrackIndex);
                     marqueeBottomTrackIdx = std::max(marqueeAnchorTrackIdx, hoverRow->audioTrackIndex);
                 }
@@ -10494,7 +10639,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                 hoverTarget = HoverTarget::scissorsTool;
             standardCursor = juce::MouseCursor::CrosshairCursor;
 
-            if (primaryTool == ArrangeTool::scissors && row->kind == RowKind::audioTrack) {
+            if (primaryTool == ArrangeTool::scissors && rowHasClips(*row)) {
                 juce::Rectangle<int> clipRect;
                 if (auto* clip = findClipAt(pos, *row, clipRect))
                     hoverClipId = clip->itemID;
@@ -11531,7 +11676,7 @@ ArrangeTimelineComponent::RightClickTarget ArrangeTimelineComponent::classifyRig
         }
     }
 
-    if (row != nullptr && row->kind == RowKind::audioTrack) {
+    if (row != nullptr && rowHasClips(*row)) {
         juce::Rectangle<int> clipRect;
         if (auto* clip = findClipAt(pos, *row, clipRect)) {
             if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip)) {

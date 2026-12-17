@@ -6,6 +6,8 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <functional>
+#include <memory>
+#include <thread>
 #include <vector>
 
 namespace kantus {
@@ -50,14 +52,23 @@ public:
 
     bool isAudioRegion() const;
 
+    /** Re-reads the region and updates the controls and peaks without sending notifications.
+        Does nothing while a drag gesture is in progress in this view. */
+    void refreshFromClip();
+
     //==============================================================================
     // Test seams
     float getRegionGainDbForTest() const;
     void setRegionGainDbForTest(float db);
     double getFadeInMsForTest() const;
     double getFadeOutMsForTest() const;
+    bool hasPeaksForTest() const noexcept { return ! peakMin.empty() && cachedPeakWidth > 0; }
+    int getPeakRebuildCountForTest() const noexcept { return peakRebuildCount; }
+    double getGainSliderValueForTest() const noexcept { return gainSlider.getValue(); }
+    double getFadeInSliderValueForTest() const noexcept { return fadeInSlider.getValue(); }
 
 private:
+    struct PeakScanState;
     enum class DragMode {
         none,
         regionGain,
@@ -70,9 +81,9 @@ private:
     te::Clip* resolveClip() const;
     te::WaveAudioClip* resolveWaveClip() const;
 
-    void refreshFromClip();
     void updateToolbarValues();
-    void rebuildPeaks();
+    void requestPeaksAsync();
+    void applyPeakScanResult(const std::shared_ptr<PeakScanState>& state);
     std::vector<double> collectTransientSeconds() const;
 
     void applyGainDb(float db, bool startTransaction);
@@ -124,7 +135,11 @@ private:
     std::vector<float> peakMin;
     std::vector<float> peakMax;
     int cachedPeakWidth = 0;
-    bool peaksDirty = true;
+    juce::String loadedPeakKey;
+    juce::String inFlightPeakKey;
+    int peakRebuildCount = 0;
+    std::shared_ptr<PeakScanState> activePeakScan;
+    std::thread peakWorker;
 
     std::vector<double> transientSeconds;
 

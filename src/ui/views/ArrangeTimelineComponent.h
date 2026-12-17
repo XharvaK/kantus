@@ -66,6 +66,30 @@ inline ArrangeP4Counters& arrangeP4Counters()
     return counters;
 }
 
+/** Small counters for the MIDI clip loop paint culling check (U2-13). */
+struct ArrangeMidiPaintCounters {
+    bool enabled = false;
+    int clipPaints = 0;
+    int repetitionIterations = 0;
+    int noteRects = 0;
+
+    void enable() noexcept { enabled = true; }
+    void disable() noexcept { enabled = false; }
+
+    void reset() noexcept
+    {
+        clipPaints = 0;
+        repetitionIterations = 0;
+        noteRects = 0;
+    }
+};
+
+inline ArrangeMidiPaintCounters& arrangeMidiPaintCounters()
+{
+    static ArrangeMidiPaintCounters counters;
+    return counters;
+}
+
 /** Toolbar control that reads as a pull-down menu: its label, a quiet frame and a chevron. */
 class MenuComboButton final : public juce::TextButton {
 public:
@@ -445,7 +469,10 @@ public:
     /** Current effective division after Smart zoom adaptation. */
     double getEffectiveSnapBeats() const noexcept;
     double snapBeatForTest(double beat) const { return snapBeat(beat, false); }
-    double snapDeltaForTest(double delta) const { return snapDeltaBeats(delta, false); }
+    double snapDeltaForTest(double delta, double anchorBeat = 0.0) const
+    {
+        return snapDeltaBeats(delta, false, anchorBeat);
+    }
 
     /** Catch Playhead follows the transport during playback when enabled. */
     void setCatchPlayhead(bool enabled);
@@ -525,6 +552,12 @@ private:
         int yTop = 0;
         int height = 0;
     };
+
+    /** Rows that carry clips: normal audio/instrument tracks and a MIDI conductor. */
+    static bool rowHasClips(const DisplayRow& row) noexcept
+    {
+        return row.kind == RowKind::audioTrack || row.kind == RowKind::midiConductor;
+    }
 
     class DisclosureButton;
 
@@ -647,7 +680,7 @@ private:
     float beatToX(double beat) const noexcept;
     double xToBeat(float x) const noexcept;
     double snapBeat(double beat, bool ignoreSnap = false) const noexcept;
-    double snapDeltaBeats(double delta, bool ignoreSnap = false) const noexcept;
+    double snapDeltaBeats(double delta, bool ignoreSnap = false, double anchorBeat = 0.0) const noexcept;
     double getTotalTimelineBeats() const;
     int getTotalContentHeight() const noexcept;
     double getTimeSigBeatsPerBar() const;

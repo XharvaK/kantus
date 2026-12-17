@@ -6,6 +6,7 @@
 #include "engine/UndoScope.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <memory>
 
@@ -24,6 +25,15 @@ constexpr int kDefaultHeight = static_cast<int>(norma::core::space::s48 * 7.0f);
 constexpr int kMaxPeakColumns = 4096;
 
 } // namespace
+
+struct AudioTrackEditorView::PeakScanState {
+    std::atomic<bool> cancel { false };
+    bool succeeded = false;
+    juce::String key;
+    int width = 0;
+    std::vector<float> minimums;
+    std::vector<float> maximums;
+};
 
 //==============================================================================
 AudioTrackEditorView::AudioTrackEditorView(te::Edit& editToUse,
@@ -128,6 +138,11 @@ AudioTrackEditorView::AudioTrackEditorView(te::Edit& editToUse,
 AudioTrackEditorView::~AudioTrackEditorView()
 {
     stopTimer();
+    if (activePeakScan != nullptr)
+        activePeakScan->cancel.store(true);
+    if (peakWorker.joinable())
+        peakWorker.join();
+    activePeakScan.reset();
     setLookAndFeel(nullptr);
 }
 
@@ -150,12 +165,14 @@ bool AudioTrackEditorView::isAudioRegion() const
 //==============================================================================
 void AudioTrackEditorView::refreshFromClip()
 {
+    if (gestureActive)
+        return;
+
     audioRegion = isAudioRegion();
     transientSeconds = audioRegion ? collectTransientSeconds() : std::vector<double> {};
-    peaksDirty = true;
 
     updateToolbarValues();
-    rebuildPeaks();
+    requestPeaksAsync();
 
     const bool enabled = audioRegion && resolveClip() != nullptr;
 
@@ -228,77 +245,146 @@ std::vector<double> AudioTrackEditorView::collectTransientSeconds() const
     return seconds;
 }
 
-void AudioTrackEditorView::rebuildPeaks()
+void AudioTrackEditorView::requestPeaksAsync()
 {
     const int width = juce::jmin(kMaxPeakColumns,
                                  getWaveformBounds().reduced(px(norma::core::space::s6)).getWidth());
 
-    if (! peaksDirty && width == cachedPeakWidth && ! peakMin.empty())
+    if (width <= 0)
         return;
-
-    cachedPeakWidth = width;
-    peaksDirty = false;
-    peakMin.assign(static_cast<std::size_t>(juce::jmax(1, width)), 0.0f);
-    peakMax.assign(static_cast<std::size_t>(juce::jmax(1, width)), 0.0f);
 
     auto* wave = resolveWaveClip();
 
-    if (wave == nullptr || width <= 0)
+    if (wave == nullptr) {
+        peakMin.clear();
+        peakMax.clear();
+        cachedPeakWidth = 0;
+        loadedPeakKey = {};
+        inFlightPeakKey = {};
         return;
+    }
 
     const auto file = wave->getOriginalFile();
-
-    if (! file.existsAsFile())
-        return;
-
-    std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
-
-    if (reader == nullptr)
-        return;
-
-    const double sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
     const auto position = wave->getPosition();
     const double offsetSeconds = std::max(0.0, position.getOffset().inSeconds());
     const double lengthSeconds = position.getLength().inSeconds() * getSpeedRatio();
+    const juce::String key = file.getFullPathName() + "|" + juce::String(offsetSeconds, 9)
+                             + "|" + juce::String(lengthSeconds, 9) + "|" + juce::String(width);
 
-    if (lengthSeconds <= 0.0)
+    if (key == loadedPeakKey && width == cachedPeakWidth)
         return;
 
-    const auto startSample = static_cast<juce::int64>(std::llround(offsetSeconds * sampleRate));
-    const auto numSamples = static_cast<juce::int64>(std::llround(lengthSeconds * sampleRate));
-
-    if (numSamples <= 0)
+    if (key == inFlightPeakKey)
         return;
 
-    const int channels = juce::jlimit(1, 2, static_cast<int>(reader->numChannels));
-    constexpr int kChunk = 4096;
-    juce::AudioBuffer<float> block(channels, kChunk);
-
-    // The scan is capped so a long region still opens at once: each column needs a few samples
-    // only, so the stride keeps the total work bounded.
-    const auto stride = std::max<juce::int64>(1, numSamples / 2000000);
-
-    for (juce::int64 offset = 0; offset < numSamples; offset += kChunk) {
-        const int toRead = static_cast<int>(std::min<juce::int64>(kChunk, numSamples - offset));
-        block.clear();
-        reader->read(&block, 0, toRead, startSample + offset, true, true);
-
-        for (int i = 0; i < toRead; i += static_cast<int>(stride)) {
-            float sum = 0.0f;
-
-            for (int channel = 0; channel < channels; ++channel)
-                sum += block.getSample(channel, i);
-
-            const float value = sum / static_cast<float>(channels);
-            const int column = juce::jlimit(0, width - 1,
-                                            static_cast<int>((offset + i) * width / numSamples));
-
-            peakMin[static_cast<std::size_t>(column)] =
-                juce::jmin(peakMin[static_cast<std::size_t>(column)], value);
-            peakMax[static_cast<std::size_t>(column)] =
-                juce::jmax(peakMax[static_cast<std::size_t>(column)], value);
-        }
+    if (! file.existsAsFile() || lengthSeconds <= 0.0) {
+        peakMin.clear();
+        peakMax.clear();
+        cachedPeakWidth = width;
+        loadedPeakKey = key;
+        inFlightPeakKey = {};
+        return;
     }
+
+    if (activePeakScan != nullptr)
+        activePeakScan->cancel.store(true);
+    if (peakWorker.joinable())
+        peakWorker.join();
+
+    auto state = std::make_shared<PeakScanState>();
+    state->key = key;
+    state->width = width;
+    activePeakScan = state;
+    inFlightPeakKey = key;
+    ++peakRebuildCount;
+
+    auto safeThis = juce::Component::SafePointer<AudioTrackEditorView>(this);
+    const juce::String filePath = file.getFullPathName();
+
+    peakWorker = std::thread([state, safeThis, filePath, offsetSeconds, lengthSeconds, width]() {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(juce::File(filePath)));
+
+        bool succeeded = false;
+        std::vector<float> minimums(static_cast<std::size_t>(width), 0.0f);
+        std::vector<float> maximums(static_cast<std::size_t>(width), 0.0f);
+
+        if (reader != nullptr && ! state->cancel.load()) {
+            const double sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+            const auto startSample = static_cast<juce::int64>(std::llround(offsetSeconds * sampleRate));
+            const auto numSamples = static_cast<juce::int64>(std::llround(lengthSeconds * sampleRate));
+
+            if (numSamples > 0) {
+                const int channels = juce::jlimit(1, 2, static_cast<int>(reader->numChannels));
+                constexpr int kChunk = 4096;
+                juce::AudioBuffer<float> block(channels, kChunk);
+                const auto stride = std::max<juce::int64>(1, numSamples / 2000000);
+                succeeded = true;
+
+                for (juce::int64 offset = 0; offset < numSamples; offset += kChunk) {
+                    if (state->cancel.load())
+                        return;
+
+                    const int toRead = static_cast<int>(std::min<juce::int64>(kChunk, numSamples - offset));
+                    block.clear();
+                    reader->read(&block, 0, toRead, startSample + offset, true, true);
+
+                    for (int i = 0; i < toRead; i += static_cast<int>(stride)) {
+                        float sum = 0.0f;
+
+                        for (int channel = 0; channel < channels; ++channel)
+                            sum += block.getSample(channel, i);
+
+                        const float value = sum / static_cast<float>(channels);
+                        const int column = juce::jlimit(0, width - 1,
+                                                        static_cast<int>((offset + i) * width / numSamples));
+
+                        minimums[static_cast<std::size_t>(column)] =
+                            juce::jmin(minimums[static_cast<std::size_t>(column)], value);
+                        maximums[static_cast<std::size_t>(column)] =
+                            juce::jmax(maximums[static_cast<std::size_t>(column)], value);
+                    }
+                }
+            }
+        }
+
+        if (state->cancel.load())
+            return;
+
+        state->succeeded = succeeded;
+        state->minimums = std::move(minimums);
+        state->maximums = std::move(maximums);
+
+        juce::MessageManager::callAsync([safeThis, state]() {
+            if (safeThis != nullptr)
+                safeThis->applyPeakScanResult(state);
+        });
+    });
+}
+
+void AudioTrackEditorView::applyPeakScanResult(const std::shared_ptr<PeakScanState>& state)
+{
+    if (state == nullptr || activePeakScan != state || state->cancel.load())
+        return;
+
+    activePeakScan.reset();
+
+    if (inFlightPeakKey == state->key)
+        inFlightPeakKey.clear();
+
+    loadedPeakKey = state->key;
+    cachedPeakWidth = state->width;
+
+    if (state->succeeded) {
+        peakMin = std::move(state->minimums);
+        peakMax = std::move(state->maximums);
+    } else {
+        peakMin.clear();
+        peakMax.clear();
+    }
+
+    repaint();
 }
 
 //==============================================================================
@@ -662,7 +748,7 @@ void AudioTrackEditorView::resized()
     layoutColumn(fromRight.removeFromLeft(columnWidth), fadeInCaption, fadeInSlider);
     layoutColumn(fromRight, fadeOutCaption, fadeOutSlider);
 
-    rebuildPeaks();
+    requestPeaksAsync();
 }
 
 //==============================================================================
@@ -737,13 +823,13 @@ void AudioTrackEditorView::paint(juce::Graphics& g)
     if (inner.getWidth() <= 0.0f || inner.getHeight() <= 0.0f)
         return;
 
-    if (peaksDirty || cachedPeakWidth != static_cast<int>(inner.getWidth()))
-        rebuildPeaks();
+    requestPeaksAsync();
 
     const float centreY = inner.getCentreY();
     const float halfHeight = inner.getHeight() * 0.5f;
     const int columns = juce::jmin(static_cast<int>(peakMin.size()),
-                                   static_cast<int>(peakMax.size()));
+                                   static_cast<int>(peakMax.size()),
+                                   static_cast<int>(inner.getWidth()));
 
     // Zero line behind the waveform.
     g.setColour(NormaLookAndFeel::colour(t.line_divider));

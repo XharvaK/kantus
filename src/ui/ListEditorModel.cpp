@@ -4,6 +4,7 @@
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "ui/NoteNames.h"
+#include "ui/tokens/norma_core.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +12,26 @@
 namespace kantus {
 
 namespace {
+
+// List column widths are multiples of the spacing token, kept near the widths the
+// rows used before so titles and common values stay visible.
+constexpr int kListColumnUnit = static_cast<int>(norma::core::space::s8);
+constexpr int kRegionTrackColumnW = kListColumnUnit * 9;
+constexpr int kRegionNameColumnW = kListColumnUnit * 14;
+constexpr int kRegionPositionColumnW = kListColumnUnit * 8;
+constexpr int kRegionLengthColumnW = kListColumnUnit * 6;
+constexpr int kEventPositionColumnW = kListColumnUnit * 7;
+constexpr int kEventStatusColumnW = kListColumnUnit * 6;
+constexpr int kEventChannelColumnW = kListColumnUnit * 7;
+constexpr int kEventNumberColumnW = kListColumnUnit * 7;
+constexpr int kEventValueColumnW = kListColumnUnit * 5;
+constexpr int kEventLengthColumnW = kListColumnUnit * 6;
+constexpr int kMarkerNameColumnW = kListColumnUnit * 13;
+constexpr int kMarkerPositionColumnW = kListColumnUnit * 9;
+constexpr int kMarkerLengthColumnW = kListColumnUnit * 7;
+constexpr int kMarkerTextColumnW = kListColumnUnit * 9;
+constexpr int kMapPositionColumnW = kListColumnUnit * 15;
+constexpr int kMapValueColumnW = kListColumnUnit * 15;
 
 juce::String formatBeatPart(double inBar)
 {
@@ -123,13 +144,16 @@ juce::Array<int> ListEditorModel::columnWidths(Tab tab, EventLevel level)
     switch (tab) {
         case Tab::events:
             if (level == EventLevel::regions)
-                return { 76, 108, 66, 50 };
-            return { 58, 46, 52, 54, 42, 48 };
+                return { kRegionTrackColumnW, kRegionNameColumnW,
+                         kRegionPositionColumnW, kRegionLengthColumnW };
+            return { kEventPositionColumnW, kEventStatusColumnW, kEventChannelColumnW,
+                     kEventNumberColumnW, kEventValueColumnW, kEventLengthColumnW };
         case Tab::markers:
-            return { 104, 68, 52, 76 };
+            return { kMarkerNameColumnW, kMarkerPositionColumnW,
+                     kMarkerLengthColumnW, kMarkerTextColumnW };
         case Tab::tempo:
         case Tab::signature:
-            return { 120, 120 };
+            return { kMapPositionColumnW, kMapValueColumnW };
     }
     return {};
 }
