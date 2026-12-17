@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/LoopbackServer.h"
+
 #include <juce_core/juce_core.h>
 
 namespace kantus {
@@ -64,5 +66,15 @@ int runMcpServer(AudioSession& session, const juce::StringArray& args);
     and falling back to an offline session with --offline or no live instance.
 */
 int runMcpServerStandalone(const juce::StringArray& args);
+
+/**
+    Handles one JSON-RPC line while attached to a live instance: enforces
+    read-only locally, proxies the line, and appends the local journal entry.
+    Returns the response var, or void when nothing should be written to stdout.
+*/
+juce::var processAttachedLine(const LoopbackServer::LiveDiscovery& live,
+                              const juce::String& line,
+                              bool readOnly,
+                              const juce::File& journalFile = {});
 
 } // namespace kantus

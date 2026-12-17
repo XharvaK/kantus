@@ -8,6 +8,7 @@
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -87,6 +88,47 @@ bool hasProp(const juce::var& source, const char* name)
         return object->hasProperty(name);
 
     return false;
+}
+
+/** Reads the optional expectedRevision guard. Presence requires a non-negative integral JSON number. */
+bool parseExpectedRevision(const juce::var& source,
+                           std::optional<std::uint64_t>& revision,
+                           juce::String& error)
+{
+    revision.reset();
+
+    if (! hasProp(source, "expectedRevision"))
+        return true;
+
+    const auto value = getProp(source, "expectedRevision");
+    bool valid = false;
+
+    if (value.isInt() || value.isInt64())
+    {
+        const auto number = static_cast<juce::int64>(value);
+
+        if (number >= 0)
+        {
+            revision = static_cast<std::uint64_t>(number);
+            valid = true;
+        }
+    }
+    else if (value.isDouble())
+    {
+        const double number = static_cast<double>(value);
+
+        if (std::isfinite(number) && number >= 0.0 && std::floor(number) == number
+            && number < 18446744073709551616.0)
+        {
+            revision = static_cast<std::uint64_t>(number);
+            valid = true;
+        }
+    }
+
+    if (! valid)
+        error = "expectedRevision must be a non-negative integer.";
+
+    return valid;
 }
 
 int currentProcessId()
@@ -385,6 +427,10 @@ void LoopbackServer::run()
             }
         }
 
+        // Drop clients that closed their /events socket before deciding whether
+        // snapshot polling is still needed.
+        pruneClosedSseClients();
+
         // E3-06: skip 50 ms message-thread polling when no SSE client is connected.
         const auto now = juce::Time::getMillisecondCounter();
         const auto prevSnapshotMs = lastSnapshotRequestMs.load(std::memory_order_acquire);
@@ -442,6 +488,8 @@ bool LoopbackServer::writeDiscoveryFile()
     setProp(root, "token", token);
     setProp(root, "schemaVersion", 1);
     setProp(root, "transportRevision", static_cast<juce::int64>(session.getStateRevision()));
+    setProp(root, "commandTimeoutMs",
+            commandTimeoutMs.load(std::memory_order_acquire));
 
     const auto projectFile = session.getSessionSafety().getProjectFile();
 
@@ -860,6 +908,30 @@ juce::var envelope(const juce::String& code, const juce::String& message)
     return result.toVar();
 }
 
+juce::var badArgsEnvelope(const juce::String& message, const juce::String& path)
+{
+    auto result = envelope("rejected.bad_args", message);
+
+    if (path.isNotEmpty())
+    {
+        auto readback = makeObject();
+        setProp(readback, "path", path);
+        setProp(result, "readback", readback);
+    }
+
+    return result;
+}
+
+juce::var transportErrorEnvelope(const juce::String& code, const juce::String& message)
+{
+    CommandResult result;
+    result.status = "rejected";
+    result.stateClass = "document";
+    result.errorCode = code;
+    result.errorMessage = message;
+    return result.toVar();
+}
+
 /** The 503 for a request whose work did not return a result from the message thread. */
 void writeUndelivered(juce::StreamingSocket& socket, LoopbackDispatch result)
 {
@@ -931,6 +1003,8 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
         setProp(health, "pid", currentProcessId());
         setProp(health, "schemaVersion", 1);
         setProp(health, "revision", static_cast<juce::int64>(session.getDocumentRevision()));
+        setProp(health, "commandTimeoutMs",
+                commandTimeoutMs.load(std::memory_order_acquire));
         writeJson(*connection, 200, health);
         return;
     }
@@ -1060,18 +1134,13 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
         const bool dryRun = static_cast<bool>(getProp(body, "dryRun"));
         const bool confirmed = static_cast<bool>(getProp(body, "confirm"));
         std::optional<std::uint64_t> expectedRevision;
+        juce::String revisionError;
 
-        if (hasProp(body, "expectedRevision"))
+        if (! parseExpectedRevision(body, expectedRevision, revisionError))
         {
-            const auto value = getProp(body, "expectedRevision");
-
-            if (value.isInt() || value.isInt64() || value.isDouble())
-            {
-                const auto number = static_cast<juce::int64>(value);
-
-                if (number >= 0)
-                    expectedRevision = static_cast<std::uint64_t>(number);
-            }
+            writeJson(*connection, 200,
+                      badArgsEnvelope(revisionError, "expectedRevision"));
+            return;
         }
 
         struct Outcome {
@@ -1182,6 +1251,57 @@ void LoopbackServer::captureSnapshot()
 
     const juce::SpinLock::ScopedLockType lock(cachedProjectLock);
     cachedProjectPath = projectPath;
+}
+
+void LoopbackServer::pruneClosedSseClients()
+{
+    std::vector<std::shared_ptr<SseClient>> targets;
+
+    {
+        const juce::ScopedLock lock(clientLock);
+        targets = sseClients;
+    }
+
+    if (targets.empty())
+        return;
+
+    std::vector<std::shared_ptr<SseClient>> dead;
+
+    for (const auto& client : targets)
+    {
+        if (client == nullptr || client->socket == nullptr || ! client->socket->isConnected())
+        {
+            dead.push_back(client);
+            continue;
+        }
+
+        // A readable socket whose read returns zero bytes has been closed by the peer.
+        if (client->socket->waitUntilReady(true, 0) > 0)
+        {
+            char byte = 0;
+
+            if (client->socket->read(&byte, 1, false) <= 0)
+                dead.push_back(client);
+        }
+    }
+
+    if (dead.empty())
+        return;
+
+    const juce::ScopedLock lock(clientLock);
+
+    for (const auto& client : dead)
+    {
+        const auto it = std::find(sseClients.begin(), sseClients.end(), client);
+
+        if (it == sseClients.end())
+            continue;
+
+        if (client != nullptr && client->socket != nullptr)
+            client->socket->close();
+
+        sseClients.erase(it);
+    }
 }
 
 void LoopbackServer::broadcastSse(const juce::String& message)
@@ -1333,6 +1453,8 @@ std::optional<LoopbackServer::LiveDiscovery> LoopbackServer::readLiveDiscovery(
         discovery.pid = pid;
         discovery.port = port;
         discovery.token = token;
+        const int timeoutMs = static_cast<int>(getProp(parsed, "commandTimeoutMs"));
+        discovery.commandTimeoutMs = timeoutMs > 0 ? timeoutMs : 15000;
         return discovery;
     }
 
@@ -1350,7 +1472,8 @@ juce::var LoopbackServer::postJson(const LiveDiscovery& discovery,
     juce::StreamingSocket socket;
 
     if (! socket.connect("127.0.0.1", discovery.port, 1500))
-        return {};
+        return transportErrorEnvelope("rejected.unreachable",
+                                      "Could not connect to the live Kantus instance.");
 
     const auto body = juce::JSON::toString(payload, false);
     const auto request = "POST " + path + " HTTP/1.1\r\n"
@@ -1364,7 +1487,12 @@ juce::var LoopbackServer::postJson(const LiveDiscovery& discovery,
     socket.write(request.toRawUTF8(), static_cast<int>(request.getNumBytesAsUTF8()));
 
     juce::MemoryOutputStream received;
-    const auto deadline = juce::Time::getMillisecondCounter() + 10000;
+    // Wait past the server's own command timeout so a command still running on
+    // the message thread can return its result instead of being cut off here.
+    const int serverTimeoutMs = discovery.commandTimeoutMs > 0 ? discovery.commandTimeoutMs : 15000;
+    const int clientTimeoutMs = serverTimeoutMs + 5000;
+    const auto deadline = juce::Time::getMillisecondCounter()
+                          + static_cast<juce::uint32>(juce::jmax(0, clientTimeoutMs));
 
     while (juce::Time::getMillisecondCounter() < deadline)
     {
@@ -1385,29 +1513,61 @@ juce::var LoopbackServer::postJson(const LiveDiscovery& discovery,
         received.write(buffer, static_cast<std::size_t>(bytes));
     }
 
+    const bool timedOut = juce::Time::getMillisecondCounter() >= deadline;
+    socket.close();
+
     const auto text = juce::String::fromUTF8(
         static_cast<const char*>(received.getData()),
         static_cast<int>(received.getDataSize()));
     const auto headerEnd = text.indexOf("\r\n\r\n");
 
     if (headerEnd < 0)
-        return {};
+    {
+        if (timedOut)
+            return transportErrorEnvelope("rejected.timeout",
+                                          "The live Kantus instance did not answer in time.");
+
+        return transportErrorEnvelope("rejected.unreachable",
+                                      "The live Kantus instance closed the connection before it answered.");
+    }
 
     const auto statusLine = text.substring(0, text.indexOf("\r\n"));
     const auto statusText = statusLine.fromFirstOccurrenceOf(" ", false, false);
+    const int statusCode = statusText.upToFirstOccurrenceOf(" ", false, false).getIntValue();
 
     if (httpStatus != nullptr)
-        *httpStatus = statusText.upToFirstOccurrenceOf(" ", false, false).getIntValue();
+        *httpStatus = statusCode;
 
     // A 204 notification has no body; return a void var so the stdio bridge
     // writes nothing to stdout.
     const auto bodyText = text.substring(headerEnd + 4);
 
     if (bodyText.isEmpty())
-        return {};
+    {
+        if (statusCode == 204)
+            return {};
+
+        if (timedOut)
+            return transportErrorEnvelope("rejected.timeout",
+                                          "The live Kantus instance did not answer in full.");
+
+        return transportErrorEnvelope("rejected.empty_response",
+                                      "The live Kantus instance sent an empty response.");
+    }
 
     juce::var parsed;
-    juce::JSON::parse(bodyText, parsed);
+    const auto parseResult = juce::JSON::parse(bodyText, parsed);
+
+    if (parseResult.failed())
+    {
+        if (timedOut)
+            return transportErrorEnvelope("rejected.timeout",
+                                          "The live Kantus instance did not answer in full.");
+
+        return transportErrorEnvelope("rejected.bad_response",
+                                      "The live Kantus instance sent a response that was not JSON.");
+    }
+
     return parsed;
 }
 
@@ -1430,7 +1590,59 @@ juce::var LoopbackServer::proxyMcpLine(const LiveDiscovery& discovery, const juc
         return response;
     }
 
-    return postJson(discovery, "/mcp", message);
+    const bool isObject = message.isObject();
+    const bool hasId = isObject && hasProp(message, "id");
+    const auto id = hasId ? getProp(message, "id") : juce::var();
+
+    if (isObject && ! hasId)
+    {
+        // A JSON-RPC notification gets no reply, even when the transport fails.
+        postJson(discovery, "/mcp", message);
+        return {};
+    }
+
+    int httpStatus = 0;
+    const auto response = postJson(discovery, "/mcp", message, &httpStatus);
+
+    if (httpStatus == 200 && response.isObject() && hasProp(response, "jsonrpc"))
+        return response;
+
+    juce::String messageText;
+
+    if (response.isObject())
+    {
+        messageText = getProp(response, "errorMessage").toString();
+
+        if (messageText.isEmpty())
+        {
+            const auto nested = getProp(response, "error");
+
+            if (nested.isObject())
+                messageText = getProp(nested, "message").toString();
+        }
+
+        if (messageText.isEmpty())
+            messageText = getProp(response, "errorCode").toString();
+    }
+
+    if (messageText.isEmpty())
+    {
+        if (httpStatus > 0)
+            messageText = "The live Kantus instance rejected the request (HTTP "
+                          + juce::String(httpStatus) + ").";
+        else
+            messageText = "The live Kantus instance did not answer.";
+    }
+
+    auto error = makeObject();
+    setProp(error, "code", -32000);
+    setProp(error, "message", messageText);
+
+    auto wrapped = makeObject();
+    setProp(wrapped, "jsonrpc", "2.0");
+    setProp(wrapped, "id", id);
+    setProp(wrapped, "error", error);
+    return wrapped;
 }
 
 void LoopbackServer::queueEvent(const juce::String& eventName, const juce::var& payload)

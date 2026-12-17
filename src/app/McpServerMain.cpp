@@ -127,7 +127,8 @@ juce::var sessionErrorEnvelope(AudioSession& session,
                                const juce::String& code,
                                const juce::String& message,
                                const juce::String& stateClass,
-                               const juce::String& requestId = {})
+                               const juce::String& requestId = {},
+                               const juce::String& path = {})
 {
     auto& edit = session.getEdit();
 
@@ -140,6 +141,14 @@ juce::var sessionErrorEnvelope(AudioSession& session,
     result.redoDepth = edit.getUndoManager().getRedoDescriptions().size();
     result.errorCode = code;
     result.errorMessage = message;
+
+    if (path.isNotEmpty())
+    {
+        auto readback = makeObject();
+        setProp(readback, "path", path);
+        result.readback = readback;
+    }
+
     return result.toVar();
 }
 
@@ -290,12 +299,13 @@ McpSessionState& stateFor(AudioSession& session)
     return *state;
 }
 
-void writeJournalEntry(McpSessionState& state,
-                       const juce::String& requestLine,
-                       const juce::var& response,
-                       bool hasResponse)
+void appendJournalEntry(const juce::File& journalFile,
+                        bool& failureReported,
+                        const juce::String& requestLine,
+                        const juce::var& response,
+                        bool hasResponse)
 {
-    if (state.journalFile == juce::File{})
+    if (journalFile == juce::File{})
         return;
 
     auto entry = makeObject();
@@ -305,21 +315,30 @@ void writeJournalEntry(McpSessionState& state,
     juce::var responseValue = hasResponse ? response : juce::var();
     setProp(entry, "response", responseValue);
 
-    const auto parent = state.journalFile.getParentDirectory();
+    const auto parent = journalFile.getParentDirectory();
     const bool parentOk = parent.isDirectory() || parent.createDirectory().wasOk();
 
-    if (! parentOk || ! state.journalFile.appendText(juce::JSON::toString(entry, true) + "\n",
-                                                     false, false, "\n"))
+    if (! parentOk || ! journalFile.appendText(juce::JSON::toString(entry, true) + "\n",
+                                                false, false, "\n"))
     {
-        if (! state.journalFailureReported)
+        if (! failureReported)
         {
-            state.journalFailureReported = true;
+            failureReported = true;
             const auto line = "Kantus MCP: could not append to the journal "
-                              + state.journalFile.getFullPathName() + "\n";
+                              + journalFile.getFullPathName() + "\n";
             std::fwrite(line.toRawUTF8(), 1, std::strlen(line.toRawUTF8()), stderr);
             std::fflush(stderr);
         }
     }
+}
+
+void writeJournalEntry(McpSessionState& state,
+                       const juce::String& requestLine,
+                       const juce::var& response,
+                       bool hasResponse)
+{
+    appendJournalEntry(state.journalFile, state.journalFailureReported,
+                       requestLine, response, hasResponse);
 }
 
 //==============================================================================
@@ -418,21 +437,40 @@ juce::var handleToolsCall(const juce::var& id,
                               true);
 
     std::optional<std::uint64_t> expectedRevision;
-    const auto revisionValue = getProp(arguments, "expectedRevision");
 
-    if (isIntegralVar(revisionValue))
+    if (hasProp(arguments, "expectedRevision"))
     {
-        const auto number = static_cast<juce::int64>(revisionValue);
+        const auto revisionValue = getProp(arguments, "expectedRevision");
+        bool validRevision = false;
 
-        if (number >= 0)
-            expectedRevision = static_cast<std::uint64_t>(number);
-    }
-    else if (revisionValue.isDouble())
-    {
-        const double number = static_cast<double>(revisionValue);
+        if (isIntegralVar(revisionValue))
+        {
+            const auto number = static_cast<juce::int64>(revisionValue);
 
-        if (std::isfinite(number) && number >= 0.0 && std::floor(number) == number)
-            expectedRevision = static_cast<std::uint64_t>(number);
+            if (number >= 0)
+            {
+                expectedRevision = static_cast<std::uint64_t>(number);
+                validRevision = true;
+            }
+        }
+        else if (revisionValue.isDouble())
+        {
+            const double number = static_cast<double>(revisionValue);
+
+            if (std::isfinite(number) && number >= 0.0 && std::floor(number) == number
+                && number < 18446744073709551616.0)
+            {
+                expectedRevision = static_cast<std::uint64_t>(number);
+                validRevision = true;
+            }
+        }
+
+        if (! validRevision)
+            return toolCallResult(id,
+                                  sessionErrorEnvelope(session, "rejected.bad_args",
+                                                       "expectedRevision must be a non-negative integer.",
+                                                       "document", requestId, "expectedRevision"),
+                                  true);
     }
 
     const auto result = state.service.execute(op,
@@ -631,6 +669,82 @@ bool isExitNotification(const juce::String& line)
     return getProp(message, "method").toString() == "exit" && ! hasProp(message, "id");
 }
 
+bool isReadOnlyOp(const juce::String& op)
+{
+    const auto* spec = findCommandSpec(op);
+    return spec != nullptr && spec->safetyClass == "read";
+}
+
+/** Rejects a tools/call that is not a read op when attached in read-only mode. */
+std::optional<juce::var> attachedReadOnlyRejection(const juce::var& message)
+{
+    if (! message.isObject() || getProp(message, "method").toString() != "tools/call")
+        return std::nullopt;
+
+    if (! hasProp(message, "id"))
+        return std::nullopt;
+
+    const auto params = getProp(message, "params");
+    const auto arguments = getProp(params, "arguments");
+    const auto op = arguments.isObject() ? getProp(arguments, "op").toString().trim()
+                                         : juce::String();
+
+    if (isReadOnlyOp(op))
+        return std::nullopt;
+
+    auto error = makeObject();
+    setProp(error, "code", -32000);
+    setProp(error, "message",
+            op.isEmpty()
+                ? juce::String("Read-only mode: this tool call does not name a read-only op. "
+                               "Restart without --read-only to allow writes.")
+                : "Read-only mode: '" + op + "' changes state. "
+                  "Restart without --read-only to allow writes.");
+
+    auto response = makeObject();
+    setProp(response, "jsonrpc", "2.0");
+    setProp(response, "id", getProp(message, "id"));
+    setProp(response, "error", error);
+    return response;
+}
+
+juce::var processAttachedLineImpl(const LoopbackServer::LiveDiscovery& live,
+                                  const juce::String& line,
+                                  bool readOnly,
+                                  const juce::File& journalFile,
+                                  bool& journalFailureReported)
+{
+    auto clean = line;
+
+    if (clean.startsWithChar(static_cast<juce::juce_wchar>(0xFEFF)))
+        clean = clean.substring(1);
+
+    const auto trimmed = clean.trim();
+
+    if (trimmed.isEmpty() || isExitNotification(trimmed))
+        return {};
+
+    if (readOnly)
+    {
+        juce::var parsed;
+
+        if (juce::JSON::parse(trimmed, parsed).wasOk())
+        {
+            if (auto rejected = attachedReadOnlyRejection(parsed))
+            {
+                appendJournalEntry(journalFile, journalFailureReported,
+                                   trimmed, *rejected, true);
+                return *rejected;
+            }
+        }
+    }
+
+    const auto response = LoopbackServer::proxyMcpLine(live, trimmed);
+    appendJournalEntry(journalFile, journalFailureReported,
+                       trimmed, response, ! response.isVoid());
+    return response;
+}
+
 } // namespace
 
 //==============================================================================
@@ -640,6 +754,15 @@ bool isExitNotification(const juce::String& line)
 bool isMcpRequest(const juce::StringArray& args)
 {
     return args.contains("--mcp-stdio");
+}
+
+juce::var processAttachedLine(const LoopbackServer::LiveDiscovery& live,
+                              const juce::String& line,
+                              bool readOnly,
+                              const juce::File& journalFile)
+{
+    bool journalFailureReported = false;
+    return processAttachedLineImpl(live, line, readOnly, journalFile, journalFailureReported);
 }
 
 juce::var processLine(const juce::String& line, AudioSession& session, bool readOnly)
@@ -911,44 +1034,120 @@ int runMcpServer(AudioSession& session, const juce::StringArray& args)
 int runMcpServerStandalone(const juce::StringArray& args)
 {
     bool offline = false;
+    bool readOnly = false;
     juce::File runDirOverride;
+    juce::File projectFile;
+    juce::File journalFile;
     int pidOverride = -1;
+    juce::String usageError;
 
-    for (int i = 0; i < args.size(); ++i)
+    for (int i = 0; i < args.size() && usageError.isEmpty(); ++i)
     {
-        if (args[i] == "--offline")
-            offline = true;
-        else if (args[i] == "--run-dir" && i + 1 < args.size())
-            runDirOverride = resolveFilePath(args[++i]);
-        else if (args[i] == "--pid" && i + 1 < args.size())
-            pidOverride = args[++i].getIntValue();
-    }
+        const auto argument = args[i].trim();
 
-    // These flags choose the transport; runMcpServer only knows the server's own switches.
-    juce::StringArray serverArgs;
-
-    for (int i = 0; i < args.size(); ++i)
-    {
-        if (args[i] == "--offline")
+        if (argument == "--mcp-stdio")
             continue;
 
-        if ((args[i] == "--run-dir" || args[i] == "--pid") && i + 1 < args.size())
+        if (argument == "--offline")
         {
-            ++i;
+            offline = true;
             continue;
         }
 
-        serverArgs.add(args[i]);
+        if (argument == "--read-only")
+        {
+            readOnly = true;
+            continue;
+        }
+
+        if (argument == "--run-dir")
+        {
+            if (i + 1 >= args.size() || args[i + 1].startsWith("--"))
+            {
+                usageError = "Missing path after --run-dir.";
+                break;
+            }
+
+            runDirOverride = resolveFilePath(args[++i]);
+            continue;
+        }
+
+        if (argument == "--pid")
+        {
+            if (i + 1 >= args.size() || args[i + 1].startsWith("--"))
+            {
+                usageError = "Missing number after --pid.";
+                break;
+            }
+
+            const auto value = args[++i].trim();
+
+            if (value.isEmpty() || ! value.containsOnly("0123456789"))
+            {
+                usageError = "--pid must be a non-negative integer.";
+                break;
+            }
+
+            pidOverride = value.getIntValue();
+            continue;
+        }
+
+        if (argument == "--project")
+        {
+            if (i + 1 >= args.size() || args[i + 1].startsWith("--"))
+            {
+                usageError = "Missing path after --project.";
+                break;
+            }
+
+            projectFile = resolveFilePath(args[++i]);
+            continue;
+        }
+
+        if (argument == "--json")
+        {
+            if (i + 1 >= args.size() || args[i + 1].startsWith("--"))
+            {
+                usageError = "Missing path after --json.";
+                break;
+            }
+
+            journalFile = resolveFilePath(args[++i]);
+            continue;
+        }
+
+        if (i == 0 && argument.endsWithIgnoreCase(".exe"))
+            continue;
+
+        usageError = "Unknown argument for --mcp-stdio: " + args[i];
+    }
+
+    if (usageError.isNotEmpty())
+    {
+        writeStderrLine("Kantus MCP: " + usageError);
+        writeStderrLine("Usage: Kantus --mcp-stdio [--project <bundleOrEdit>] "
+                        "[--read-only] [--json <logPath>]");
+        return 2;
     }
 
     if (! offline)
     {
         if (const auto live = LoopbackServer::readLiveDiscovery(runDirOverride, pidOverride))
         {
-            configureBinaryStdio();
-            writeStderrLine("Kantus MCP: attached to a live instance");
+            if (projectFile != juce::File{})
+            {
+                writeStderrLine("Kantus MCP: --project cannot open a project while attached "
+                                "to a live instance. Close Kantus or pass --offline.");
+                return 2;
+            }
 
-            auto handleProxiedLine = [&live](juce::String line) -> bool {
+            configureBinaryStdio();
+            writeStderrLine("Kantus MCP: attached to a live instance"
+                            + juce::String(readOnly ? " (read-only)" : ""));
+
+            bool journalFailureReported = false;
+
+            auto handleProxiedLine = [&](juce::String line) -> bool {
                 if (line.startsWithChar(static_cast<juce::juce_wchar>(0xFEFF)))
                     line = line.substring(1);
 
@@ -958,10 +1157,10 @@ int runMcpServerStandalone(const juce::StringArray& args)
                 if (isExitNotification(line))
                     return false;
 
-                const auto response = LoopbackServer::proxyMcpLine(*live, line);
+                const auto response = processAttachedLineImpl(*live, line, readOnly,
+                                                              journalFile,
+                                                              journalFailureReported);
 
-                // A notification comes back as an empty body (HTTP 204). Nothing
-                // goes to stdout for it; parse errors arrive as a normal response.
                 if (! response.isVoid())
                     writeStdoutLine(juce::JSON::toString(response, true));
 
@@ -1008,6 +1207,24 @@ int runMcpServerStandalone(const juce::StringArray& args)
 
             return 0;
         }
+    }
+
+    juce::StringArray serverArgs;
+    serverArgs.add("--mcp-stdio");
+
+    if (readOnly)
+        serverArgs.add("--read-only");
+
+    if (projectFile != juce::File{})
+    {
+        serverArgs.add("--project");
+        serverArgs.add(projectFile.getFullPathName());
+    }
+
+    if (journalFile != juce::File{})
+    {
+        serverArgs.add("--json");
+        serverArgs.add(journalFile.getFullPathName());
     }
 
     AudioSession offlineSession(false);

@@ -79,13 +79,15 @@ public:
         int pid = 0;
         int port = 0;
         juce::String token;
+        // The server's /command and /mcp dispatch timeout, from the discovery record.
+        int commandTimeoutMs = 15000;
     };
 
     /** Reads the first live discovery record under the run directory. */
     static std::optional<LiveDiscovery> readLiveDiscovery(const juce::File& runDirOverride = {},
                                                           int pidOverride = -1);
 
-    /** Sends one authenticated JSON POST to a live instance. */
+    /** Sends one authenticated JSON POST to a live instance. A transport failure returns an error envelope, never void; a 204 notification still returns void. */
     static juce::var postJson(const LiveDiscovery& discovery,
                               const juce::String& path,
                               const juce::var& payload,
@@ -121,6 +123,9 @@ private:
 
     /** Writes one SSE message to every client without holding clientLock, then drops the clients that failed. */
     void broadcastSse(const juce::String& message);
+
+    /** Drops /events clients whose socket has closed so they cannot keep snapshot polling alive. */
+    void pruneClosedSseClients();
 
     /** Reads the transport, undo depth and project path into the cache. Message thread only. */
     void captureSnapshot();

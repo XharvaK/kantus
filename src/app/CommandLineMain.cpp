@@ -377,7 +377,7 @@ std::optional<int> tryRunAgainstLiveDiscovery(const ParsedCliArgs& parsed)
     int httpStatus = 0;
     const auto response = LoopbackServer::postJson(*live, "/command", payload, &httpStatus);
 
-    if (response.isVoid())
+    if (response.isVoid() || httpStatus == 0)
     {
         writeErrorLine("Kantus: the live instance did not answer.");
         return 1;
