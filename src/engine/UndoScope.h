@@ -45,6 +45,13 @@ void beginBatchTransaction(tracktion::engine::Edit& edit, const juce::String& la
     starts a new undo step. Keeps a batch's transaction intact. Does not wait for the clock. */
 void sealOpenTransaction(tracktion::engine::Edit& edit);
 
+/** Empties the undo history after a document is built, loaded or migrated, so it opens with
+    no undo steps. Sorts the tracks by type first without undo: Tracktion runs that sort on an
+    async update after tracks are added, through the Edit's undo manager, and it would
+    otherwise land as a stray first step. Also drops the last transaction's name, which JUCE
+    keeps across a clear and would give to the next unnamed change. */
+void clearHistory(tracktion::engine::Edit& edit);
+
 /** True while actions have been performed in a transaction that undo would revert at once.
     False right after a seal and after undo or redo, which both close the open transaction. */
 bool hasOpenTransaction(const juce::UndoManager& undoManager) noexcept;

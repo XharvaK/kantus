@@ -14,6 +14,7 @@
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AutomationController.h"
+#include "engine/CommentStore.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/LegacyPlayerRegions.h"
 #include "engine/MidiSequenceBatch.h"
@@ -76,6 +77,31 @@ constexpr int kDefaultFallbackBlockSize = 512;
 constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
+
+/** Sibling temp path ending in .wav so Tracktion's renderer recognises the format. */
+juce::File makeExportTempWav(const juce::File& target, const juce::String& tag)
+{
+    static std::atomic<int> counter { 0 };
+    const int index = counter.fetch_add(1, std::memory_order_relaxed);
+    return target.getSiblingFile(target.getFileNameWithoutExtension() + "."
+                                 + tag + "-" + juce::String(index) + ".wav");
+}
+
+juce::ValueTree findStateNodeById(juce::ValueTree node, te::EditItemID id)
+{
+    if (! node.isValid())
+        return {};
+
+    if (te::EditItemID::fromID(node) == id)
+        return node;
+
+    for (int i = 0; i < node.getNumChildren(); ++i) {
+        if (auto found = findStateNodeById(node.getChild(i), id); found.isValid())
+            return found;
+    }
+
+    return {};
+}
 
 /** A kit pad, kit folder, or MIDI summing stack takes its live MIDI and recordings on the conductor. */
 te::AudioTrack& resolveLiveMidiTarget(te::AudioTrack& track)
@@ -350,7 +376,7 @@ juce::File copyAudioAssetIntoDirectory(const juce::File& sourceFile, const juce:
         candidate = audioDir.getChildFile(baseName + "_" + juce::String(suffix++) + ext);
     }
 
-    if (sourceFile.copyFileTo(candidate))
+    if (SessionSafety::copyFileAtomically(sourceFile, candidate))
         return candidate;
 
     return sourceFile;
@@ -993,7 +1019,7 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
         }
     }
 
-    edit->getUndoManager().clearUndoHistory();
+    undo::clearHistory(*edit);
 }
 
 void ProjectController::resetToStarterDemo(PluginHostManager& host)
@@ -1021,7 +1047,7 @@ void ProjectController::resetToStarterDemo(PluginHostManager& host)
         }
     }
 
-    edit->getUndoManager().clearUndoHistory();
+    undo::clearHistory(*edit);
 }
 
 te::InputDeviceInstance* ProjectController::findPreferredInputDeviceForTrack(const te::AudioTrack& track) const
@@ -2166,38 +2192,81 @@ juce::File ProjectController::prepareAutosaveTarget(const juce::File& target)
         return {};
 
     const juce::File stateFile = target.getChildFile("project.tracktionedit");
-    if (! stateFile.existsAsFile() && ! stateFile.create().wasOk())
-        return {};
 
     // The copy keeps the file names, so relative clip paths resolve inside the copy
-    // without touching the live references. Assets land before the state file is written.
+    // without touching the live references. Assets land before the state file is written;
+    // the state file itself is never pre-created.
     const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
-    if (! bundleAudioAssets(target, false, previousEditFile))
+    if (! bundleAudioAssets(target, previousEditFile))
         return {};
 
     return stateFile;
 }
 
-std::unique_ptr<juce::XmlElement> ProjectController::createSaveSnapshotXml()
+std::unique_ptr<juce::XmlElement> ProjectController::createSaveSnapshotXml(const ManualSaveRepoint* repoint)
 {
     const ScopedMessageTask task("save snapshot");
     if (edit == nullptr)
         return {};
 
+    // Never lower a stored format version: a project loaded from a newer build keeps its
+    // version when saved by this one.
+    const int versionToWrite = std::max(kProjectFormatVersion, getLoadedFormatVersion());
+
     // Same document markers a save writes. They are not runtime bypass flags and do not
     // touch the audio graph.
     LowLatencyMigration::markFixed(*edit);
-    edit->state.setProperty(kFormatVersionProp, kProjectFormatVersion, nullptr);
+    edit->state.setProperty(kFormatVersionProp, versionToWrite, nullptr);
 
     // Third-party getStateInformation runs here, on the message thread. Only the finished
     // snapshot leaves this thread.
     edit->flushState();
 
     auto snapshot = edit->state.createCopy();
+    snapshot.setProperty(kFormatVersionProp, versionToWrite, nullptr);
 
     if (runtimeBypassedPluginIdsProvider != nullptr) {
         for (auto pluginId : runtimeBypassedPluginIdsProvider())
             forcePluginEnabledInSnapshot(snapshot, pluginId);
+    }
+
+    // Patch the snapshot copy only: the live Edit is repointed after the write succeeds.
+    if (repoint != nullptr) {
+        for (const auto& clipSource : repoint->clips) {
+            if (auto clipNode = findStateNodeById(snapshot, clipSource.clipId); clipNode.isValid())
+                clipNode.setProperty(te::IDs::source, clipSource.storedPath, nullptr);
+        }
+
+        for (const auto& takeSource : repoint->takes) {
+            auto trackNode = findStateNodeById(snapshot, takeSource.trackId);
+            if (! trackNode.isValid())
+                continue;
+
+            juce::ValueTree folderTree;
+            if (takeSource.legacyFolder) {
+                folderTree = trackNode.getChildWithName(kTakeFolderNode);
+            } else if (auto foldersTree = trackNode.getChildWithName(kTakeFoldersNode); foldersTree.isValid()) {
+                for (int i = 0; i < foldersTree.getNumChildren(); ++i) {
+                    auto candidate = foldersTree.getChild(i);
+                    if (candidate.getProperty(kFolderIdProp).toString() == takeSource.folderId) {
+                        folderTree = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (! folderTree.isValid())
+                continue;
+
+            auto takesTree = folderTree.getChildWithName(kTakesListNode);
+            if (takeSource.takeIndex >= 0 && takeSource.takeIndex < takesTree.getNumChildren())
+                takesTree.getChild(takeSource.takeIndex).setProperty(kTakeFileProp, takeSource.storedPath, nullptr);
+        }
+
+        for (const auto& samplerSource : repoint->samplers) {
+            if (auto pluginNode = findStateNodeById(snapshot, samplerSource.pluginId); pluginNode.isValid())
+                pluginNode.setProperty(juce::Identifier("samplePath"), samplerSource.storedPath, nullptr);
+        }
     }
 
     return snapshot.createXml();
@@ -2293,6 +2362,62 @@ bool ProjectController::prepareAutosavePlan(const juce::File& target, AsyncSaveP
     return plan.snapshot != nullptr;
 }
 
+void ProjectController::applyManualSaveRepoint(const ManualSaveRepoint& repoint)
+{
+    if (edit == nullptr)
+        return;
+
+    if (repoint.setRetriever && repoint.editFile != juce::File{}) {
+        const auto editFile = repoint.editFile;
+        edit->editFileRetriever = [editFile] { return editFile; };
+    }
+
+    if (repoint.alwaysUseRelativePaths)
+        edit->alwaysUseRelativePaths = true;
+
+    for (const auto& clipSource : repoint.clips) {
+        if (auto* clip = te::findClipForID(*edit, clipSource.clipId)) {
+            if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip))
+                waveClip->getSourceFileReference().source.setValue(clipSource.storedPath, nullptr);
+        }
+    }
+
+    for (const auto& takeSource : repoint.takes) {
+        auto* track = te::findTrackForID(*edit, takeSource.trackId);
+        if (track == nullptr)
+            continue;
+
+        juce::ValueTree folderTree;
+        if (takeSource.legacyFolder) {
+            folderTree = track->state.getChildWithName(kTakeFolderNode);
+        } else if (auto foldersTree = track->state.getChildWithName(kTakeFoldersNode); foldersTree.isValid()) {
+            for (int i = 0; i < foldersTree.getNumChildren(); ++i) {
+                auto candidate = foldersTree.getChild(i);
+                if (candidate.getProperty(kFolderIdProp).toString() == takeSource.folderId) {
+                    folderTree = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (! folderTree.isValid())
+            continue;
+
+        auto takesTree = folderTree.getChildWithName(kTakesListNode);
+        if (takeSource.takeIndex >= 0 && takeSource.takeIndex < takesTree.getNumChildren()) {
+            takesTree.getChild(takeSource.takeIndex)
+                .setProperty(kTakeFileProp, takeSource.storedPath, nullptr);
+        }
+    }
+
+    for (const auto& samplerSource : repoint.samplers) {
+        if (auto plugin = te::findPluginForID(*edit, samplerSource.pluginId)) {
+            if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin.get()))
+                sampler->setStoredSamplePath(samplerSource.storedPath);
+        }
+    }
+}
+
 bool ProjectController::prepareManualSavePlan(const juce::File& target,
                                               bool isPlainEdit,
                                               bool markSaved,
@@ -2311,15 +2436,15 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
         if (target.isDirectory())
             return false;
         plan.stateFile = target;
-        if (markSaved)
-            edit->editFileRetriever = [target] { return target; };
+        if (markSaved) {
+            plan.repoint.editFile = target;
+            plan.repoint.setRetriever = true;
+        }
         plan.snapshot = createSaveSnapshotXml();
         if (plan.snapshot == nullptr)
             return false;
         if (outEditFileForMarkSaved != nullptr)
             *outEditFileForMarkSaved = target;
-        if (markSaved)
-            edit->resetChangedStatus();
         return true;
     }
 
@@ -2332,14 +2457,13 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
         return false;
 
     const juce::File editFile = target.getChildFile("project.tracktionedit");
-    if (!editFile.existsAsFile() && !editFile.create().wasOk())
-        return false;
 
     const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
 
     if (markSaved) {
-        edit->editFileRetriever = [editFile] { return editFile; };
-        edit->alwaysUseRelativePaths = true;
+        plan.repoint.editFile = editFile;
+        plan.repoint.setRetriever = true;
+        plan.repoint.alwaysUseRelativePaths = true;
     }
 
     auto fromPreviousLocation = [&previousEditFile](const juce::File& resolved, const juce::String& stored) {
@@ -2393,20 +2517,21 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
                     continue;
                 if (markSaved) {
                     const juce::File bundled = planBundleAsset(src);
-                    waveClip->getSourceFileReference().setToFile(
-                        bundled, te::SourceFileReference::PathStyle::alwaysRelative, false);
+                    plan.repoint.clips.push_back(
+                        { waveClip->itemID, bundled.getRelativePathFrom(target) });
                 } else {
                     plan.assets.push_back({ src, audioDir.getChildFile(src.getFileName()), true });
                 }
             }
         }
 
-        auto planFolderAssets = [&](juce::ValueTree folderTree) {
+        auto planFolderAssets = [&](juce::ValueTree folderTree, bool legacyFolder) {
             if (!folderTree.isValid())
                 return;
             auto takesTree = folderTree.getChildWithName(kTakesListNode);
             if (!takesTree.isValid())
                 return;
+            const auto folderId = folderTree.getProperty(kFolderIdProp).toString();
             for (int i = 0; i < takesTree.getNumChildren(); ++i) {
                 auto takeNode = takesTree.getChild(i);
                 const juce::String stored = takeNode.getProperty(kTakeFileProp).toString();
@@ -2417,7 +2542,8 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
                     continue;
                 if (markSaved) {
                     const juce::File bundled = planBundleAsset(src);
-                    takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(bundled, target), nullptr);
+                    plan.repoint.takes.push_back(
+                        { track->itemID, folderId, legacyFolder, i, encodeTakeFilePath(bundled, target) });
                 } else {
                     plan.assets.push_back({ src, audioDir.getChildFile(src.getFileName()), true });
                 }
@@ -2427,9 +2553,9 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
         auto foldersTree = track->state.getChildWithName(kTakeFoldersNode);
         if (foldersTree.isValid()) {
             for (int f = 0; f < foldersTree.getNumChildren(); ++f)
-                planFolderAssets(foldersTree.getChild(f));
+                planFolderAssets(foldersTree.getChild(f), false);
         }
-        planFolderAssets(track->state.getChildWithName(kTakeFolderNode));
+        planFolderAssets(track->state.getChildWithName(kTakeFolderNode), true);
     }
 
     auto planSampler = [&](QuickSamplerPlugin& sampler) {
@@ -2439,7 +2565,8 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
             return;
         if (markSaved) {
             const juce::File bundled = planBundleAsset(src);
-            sampler.setStoredSamplePath(encodeTakeFilePath(bundled, target));
+            plan.repoint.samplers.push_back(
+                { sampler.itemID, encodeTakeFilePath(bundled, target) });
         } else {
             plan.assets.push_back({ src, audioDir.getChildFile(src.getFileName()), true });
         }
@@ -2459,14 +2586,24 @@ bool ProjectController::prepareManualSavePlan(const juce::File& target,
             planSampler(*sampler);
     }
 
-    plan.snapshot = createSaveSnapshotXml();
+    if (markSaved) {
+        const auto commentsSource = CommentStore::pathForEdit(*edit);
+        const auto commentsTarget = target.getFileName().endsWithIgnoreCase(".kantus")
+                                        ? target.getChildFile("comments.jsonl")
+                                        : editFile.getSiblingFile(editFile.getFileNameWithoutExtension()
+                                                                  + ".comments.jsonl");
+        if (commentsSource != juce::File{} && commentsSource.existsAsFile()
+            && commentsSource != commentsTarget) {
+            plan.assets.push_back({ commentsSource, commentsTarget, false });
+        }
+    }
+
+    plan.snapshot = createSaveSnapshotXml(&plan.repoint);
     if (plan.snapshot == nullptr)
         return false;
 
     if (outEditFileForMarkSaved != nullptr)
         *outEditFileForMarkSaved = editFile;
-    if (markSaved)
-        edit->resetChangedStatus();
 
     return true;
 }
@@ -2476,50 +2613,40 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
     if (edit == nullptr || bundleDir == juce::File{})
         return false;
 
-    // A manual save never races a queued background autosave copy.
-    if (pendingAutosaveWaiter)
-        pendingAutosaveWaiter();
-
-    // X2-07: writeEditStateAtomically patches bypassed plugin flags in the ValueTree copy
-    // via createSaveSnapshotXml(), so never toggle live plugins during save.
-
-    if (!bundleDir.exists() && !bundleDir.createDirectory().wasOk())
+    // Prepare assets and the snapshot without touching the live Edit; repoint only after
+    // every copy and the atomic XML write have succeeded.
+    AsyncSavePlan plan;
+    if (!prepareManualSavePlan(bundleDir, false, markSaved, plan))
         return false;
 
-    const juce::File audioDir = bundleDir.getChildFile("Audio");
-    if (!audioDir.exists() && !audioDir.createDirectory().wasOk())
+    if (plan.ensureAudioDir != juce::File{} && !plan.ensureAudioDir.exists()
+        && !plan.ensureAudioDir.createDirectory().wasOk())
         return false;
 
-    const juce::File editFile = bundleDir.getChildFile("project.tracktionedit");
-
-    // The relative-path maths treats an existing edit file as a file and its
-    // absent path as a directory. Create it before repointing clip sources, or
-    // the first save writes "..\Audio\..." instead of "Audio\...".
-    if (! editFile.existsAsFile() && ! editFile.create().wasOk())
-        return false;
-
-    // Captured before the retriever moves, so a Save As can still find assets that an
-    // earlier save stored relative to the old bundle.
-    const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
-
-    if (markSaved) {
-        edit->editFileRetriever = [editFile] { return editFile; };
-        edit->alwaysUseRelativePaths = true;
+    for (const auto& asset : plan.assets) {
+        if (!asset.source.existsAsFile())
+            continue;
+        if (asset.skipIfSameSizeAndNewer
+            && asset.destination.existsAsFile()
+            && asset.destination.getSize() == asset.source.getSize()
+            && asset.destination.getLastModificationTime() >= asset.source.getLastModificationTime())
+            continue;
+        if (!SessionSafety::copyFileAtomically(asset.source, asset.destination))
+            return false;
     }
 
-    if (!bundleAudioAssets(bundleDir, markSaved, previousEditFile))
+    if (plan.snapshot == nullptr || !SessionSafety::writeXmlAtomically(plan.stateFile, *plan.snapshot))
         return false;
 
-    if (!writeEditStateAtomically(editFile))
-        return false;
-
-    if (markSaved)
+    if (markSaved) {
+        applyManualSaveRepoint(plan.repoint);
         edit->resetChangedStatus();
+    }
 
     return true;
 }
 
-bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repointReferences,
+bool ProjectController::bundleAudioAssets(const juce::File& bundleDir,
                                           const juce::File& previousEditFile)
 {
     if (edit == nullptr)
@@ -2542,12 +2669,11 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
             return true;
         }
 
-        return sourceFile.copyFileTo(destination);
+        return SessionSafety::copyFileAtomically(sourceFile, destination);
     };
 
-    // A Save As points the Edit at the new bundle before this runs, so a relative path written
-    // by an earlier save resolves inside the new, still empty bundle. Look beside the previous
-    // Edit file instead when that is where the asset still is.
+    // Relative paths written by an earlier save resolve beside the previous Edit file
+    // even though the live Edit has not been repointed yet.
     auto fromPreviousLocation = [&previousEditFile](const juce::File& resolved, const juce::String& stored) {
         if (resolved.existsAsFile() || stored.isEmpty() || juce::File::isAbsolutePath(stored)
             || previousEditFile == juce::File{})
@@ -2569,17 +2695,8 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
                 if (!src.existsAsFile())
                     continue;
 
-                if (repointReferences) {
-                    const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
-                    if (bundled.existsAsFile()) {
-                        waveClip->getSourceFileReference().setToFile(
-                            bundled,
-                            te::SourceFileReference::PathStyle::alwaysRelative,
-                            false);
-                    }
-                } else if (!copyPreservingName(src, audioDir)) {
+                if (!copyPreservingName(src, audioDir))
                     return false;
-                }
             }
         }
 
@@ -2601,13 +2718,8 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
                 if (!src.existsAsFile())
                     continue;
 
-                if (repointReferences) {
-                    const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
-                    if (bundled.existsAsFile())
-                        takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(bundled, bundleDir), nullptr);
-                } else if (!copyPreservingName(src, audioDir)) {
+                if (!copyPreservingName(src, audioDir))
                     return false;
-                }
             }
             return true;
         };
@@ -2631,13 +2743,6 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
         const juce::File src = fromPreviousLocation(QuickSamplerPlugin::resolveSamplePath(*edit, stored), stored);
         if (!src.existsAsFile())
             return true;
-
-        if (repointReferences) {
-            const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
-            if (bundled.existsAsFile())
-                sampler.setStoredSamplePath(encodeTakeFilePath(bundled, bundleDir));
-            return true;
-        }
 
         return copyPreservingName(src, audioDir);
     };
@@ -2714,7 +2819,7 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
         }
     }
 
-    if (!editFile.existsAsFile())
+    if (!editFile.existsAsFile() || editFile.getSize() <= 0)
         return nullptr;
 
     auto loaded = te::loadEditFromFile(*engine, editFile, te::Edit::EditRole::forEditing);
@@ -2783,6 +2888,166 @@ juce::String ProjectController::getLoadedFormatWarning() const
     return loadedFormatWarning;
 }
 
+juce::StringArray ProjectController::collectMissingReferences(const te::Edit& editToScan)
+{
+    juce::StringArray missing;
+    auto addUnique = [&missing](const juce::String& name) {
+        if (name.isNotEmpty() && ! missing.contains(name))
+            missing.add(name);
+    };
+
+    auto& editToUse = const_cast<te::Edit&>(editToScan);
+    auto resolveStored = [&editToUse](const juce::String& stored) -> juce::File {
+        if (stored.isEmpty())
+            return {};
+        if (juce::File::isAbsolutePath(stored))
+            return juce::File(stored);
+        if (editToUse.editFileRetriever) {
+            const auto editFile = editToUse.editFileRetriever();
+            if (editFile != juce::File{})
+                return editFile.getParentDirectory().getChildFile(stored);
+        }
+        return juce::File::getCurrentWorkingDirectory().getChildFile(stored);
+    };
+
+    auto addMissingFile = [&](const juce::File& file, const juce::String& fallbackText) {
+        if (file != juce::File{}) {
+            if (! file.existsAsFile()) {
+                auto name = file.getFileName();
+                addUnique(name.isNotEmpty() ? name : file.getFullPathName());
+            }
+        } else if (fallbackText.isNotEmpty()) {
+            addUnique(juce::File(fallbackText).getFileName());
+        }
+    };
+
+    for (auto* track : te::getAudioTracks(editToScan)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* clip : track->getClips()) {
+            if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                const auto stored = waveClip->getSourceFileReference().source.get();
+                auto resolved = waveClip->getOriginalFile();
+                if (resolved == juce::File{} && stored.isNotEmpty())
+                    resolved = resolveStored(stored);
+                addMissingFile(resolved, stored);
+            }
+        }
+
+        auto scanFolder = [&](juce::ValueTree folderTree) {
+            if (! folderTree.isValid())
+                return;
+            auto takesTree = folderTree.getChildWithName(kTakesListNode);
+            if (! takesTree.isValid())
+                return;
+            for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+                const auto stored = takesTree.getChild(i).getProperty(kTakeFileProp).toString();
+                if (stored.isNotEmpty())
+                    addMissingFile(resolveStored(stored), stored);
+            }
+        };
+
+        auto foldersTree = track->state.getChildWithName(kTakeFoldersNode);
+        if (foldersTree.isValid()) {
+            for (int f = 0; f < foldersTree.getNumChildren(); ++f)
+                scanFolder(foldersTree.getChild(f));
+        }
+        scanFolder(track->state.getChildWithName(kTakeFolderNode));
+    }
+
+    juce::Array<te::EditItemID> livePluginIds;
+    auto scanPlugin = [&](te::Plugin* plugin) {
+        if (plugin == nullptr)
+            return;
+        livePluginIds.add(plugin->itemID);
+        if (plugin->isMissing()) {
+            auto name = plugin->getName();
+            if (name.isEmpty())
+                name = plugin->getPluginType();
+            addUnique(name.isNotEmpty() ? name : juce::String("Plugin"));
+        }
+    };
+
+    auto scanSampler = [&](QuickSamplerPlugin& sampler) {
+        const auto stored = sampler.getSamplePath();
+        if (stored.isEmpty())
+            return;
+        const auto resolved = QuickSamplerPlugin::resolveSamplePath(editToScan, stored);
+        addMissingFile(resolved, stored);
+    };
+
+    for (auto* track : te::getAllTracks(editToScan)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* plugin : track->pluginList) {
+            scanPlugin(plugin);
+            if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin))
+                scanSampler(*sampler);
+        }
+    }
+
+    for (auto* plugin : editToUse.getMasterPluginList()) {
+        scanPlugin(plugin);
+        if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin))
+            scanSampler(*sampler);
+    }
+
+    // Plugin state nodes that never produced a live plugin are the ones Tracktion could
+    // not create (unknown or unavailable plugin type).
+    std::function<void(const juce::ValueTree&)> scanPluginState = [&](const juce::ValueTree& node) {
+        if (! node.isValid())
+            return;
+        if (node.hasType(te::IDs::PLUGIN)) {
+            const auto id = te::EditItemID::fromID(node);
+            if (! livePluginIds.contains(id)) {
+                auto name = node.getProperty(te::IDs::name).toString();
+                if (name.isEmpty())
+                    name = node.getProperty(te::IDs::type).toString();
+                addUnique(name.isNotEmpty() ? name : juce::String("Plugin"));
+            }
+        }
+        for (int i = 0; i < node.getNumChildren(); ++i)
+            scanPluginState(node.getChild(i));
+    };
+    scanPluginState(editToScan.state);
+
+    return missing;
+}
+
+juce::String ProjectController::formatMissingReferencesNotice(const juce::StringArray& names)
+{
+    if (names.isEmpty())
+        return {};
+
+    constexpr int kMaxNames = 5;
+    juce::String list;
+    const int shown = juce::jmin(kMaxNames, names.size());
+    for (int i = 0; i < shown; ++i) {
+        if (list.isNotEmpty())
+            list << ", ";
+        list << names[i];
+    }
+
+    juce::String message = "Some audio files or plugins could not be loaded: " + list;
+    const int more = names.size() - shown;
+    if (more > 0)
+        message << " and " << juce::String(more) << " more";
+    message << ".";
+    return message;
+}
+
+juce::StringArray ProjectController::getMissingReferences() const
+{
+    return edit != nullptr ? collectMissingReferences(*edit) : juce::StringArray();
+}
+
+juce::String ProjectController::getMissingReferencesNotice() const
+{
+    return formatMissingReferencesNotice(getMissingReferences());
+}
+
 void ProjectController::migrateProject(te::Edit& editToMigrate, int fromVersion)
 {
     // DS-M5 decision: automation curves store parameter units from version 1 on. The DeepSeek
@@ -2809,16 +3074,12 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
     if (engine == nullptr || edit == nullptr || outWav == juce::File{})
         return false;
 
+    if (edit->getTransport().isRecording())
+        return false;
+
     if (suspendRuntimeBypass)
         suspendRuntimeBypass();
     ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
-
-    const juce::File parentDir = outWav.getParentDirectory();
-    if (parentDir != juce::File{} && !parentDir.exists() && !parentDir.createDirectory().wasOk())
-        return false;
-
-    if (outWav.existsAsFile() && !outWav.deleteFile())
-        return false;
 
     te::TimeRange renderRange;
     if (range.has_value() && range->getLength() > te::TimeDuration::fromSeconds(0.0)) {
@@ -2833,16 +3094,45 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
         renderRange = { te::TimePosition::fromSeconds(0.0), endTime };
     }
 
-    const auto tracksToDo = te::toBitSet(te::getAllTracks(*edit));
-    if (tracksToDo.countNumberOfSetBits() == 0)
+    const auto allTracks = te::getAllTracks(*edit);
+    bool hasRenderableTrack = false;
+    for (auto* track : allTracks) {
+        if (track != nullptr && ! te::TrackList::isFixedTrack(track->state)) {
+            hasRenderableTrack = true;
+            break;
+        }
+    }
+    const auto tracksToDo = te::toBitSet(allTracks);
+    if (! hasRenderableTrack || tracksToDo.countNumberOfSetBits() == 0)
         return false;
+
+    const juce::File parentDir = outWav.getParentDirectory();
+    if (parentDir != juce::File{} && !parentDir.exists() && !parentDir.createDirectory().wasOk())
+        return false;
+
+    // Render to a sibling temp file and publish only a complete render, so a failed or
+    // cancelled render never destroys an existing target file.
+    const auto tempWav = makeExportTempWav(outWav, "kantus-render-tmp");
+    tempWav.deleteFile();
+
+    auto publishTemp = [&]() {
+        if (! tempWav.existsAsFile() || tempWav.getSize() <= 0) {
+            tempWav.deleteFile();
+            return false;
+        }
+        if (! tempWav.replaceFileIn(outWav)) {
+            tempWav.deleteFile();
+            return false;
+        }
+        return outWav.existsAsFile() && outWav.getSize() > 0;
+    };
 
     // renderToFile frees the playback context itself, which is only allowed on the message thread.
     // Worker threads go straight to the explicit path, which takes its status through the helper.
     if (juce::MessageManager::existsAndIsCurrentThread()) {
         const bool rendered = te::Renderer::renderToFile(
             "Export WAV",
-            outWav,
+            tempWav,
             *edit,
             renderRange,
             tracksToDo,
@@ -2851,18 +3141,21 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
             {},
             false);
 
-        if (rendered && outWav.existsAsFile() && outWav.getSize() > 0)
-            return true;
+        if (rendered && tempWav.existsAsFile() && tempWav.getSize() > 0)
+            return publishTemp();
+        tempWav.deleteFile();
     }
 
     bool rendered = false;
     try {
         const MessageThreadRenderStatus scopedRender(*edit);
-        if (!scopedRender.isHeld())
+        if (!scopedRender.isHeld()) {
+            tempWav.deleteFile();
             return false;
+        }
 
         te::Renderer::Parameters params(*edit);
-        params.destFile = outWav;
+        params.destFile = tempWav;
         params.audioFormat = engine->getAudioFileFormatManager().getWavFormat();
         params.bitDepth = kDefaultExportBitDepth;
         const double dmRate = engine->getDeviceManager().getSampleRate();
@@ -2896,9 +3189,9 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
                                    && cancelFlag->load(std::memory_order_acquire);
 
             if (cancelled)
-                outWav.deleteFile();
+                tempWav.deleteFile();
 
-            rendered = ! cancelled && outWav.existsAsFile() && outWav.getSize() > 0
+            rendered = ! cancelled && tempWav.existsAsFile() && tempWav.getSize() > 0
                        && task->errorMessage.isEmpty();
         } catch (const std::exception&) {
             // The message thread refused the render because this thread is being asked to exit.
@@ -2910,7 +3203,12 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
         rendered = false;
     }
 
-    return rendered;
+    if (! rendered) {
+        tempWav.deleteFile();
+        return false;
+    }
+
+    return publishTemp();
 }
 
 std::optional<te::TimeRange> ProjectController::getDefaultExportRange() const
@@ -2957,6 +3255,11 @@ ProjectController::ExportResult ProjectController::performExport(const juce::Fil
 
     if (engine == nullptr || edit == nullptr || outWav == juce::File{})
         return result;
+
+    if (edit->getTransport().isRecording()) {
+        result.error = "Stop recording before you bounce.";
+        return result;
+    }
 
     if (cancelled()) {
         result.error = "Cancelled";
@@ -3039,13 +3342,14 @@ ProjectController::ExportResult ProjectController::performExport(const juce::Fil
 
     result.peakDb = juce::Decibels::gainToDecibels(buffer.getMagnitude(0, buffer.getNumSamples()), -100.0f);
 
-    if (outWav.existsAsFile() && !outWav.deleteFile()) {
-        result.error = "Could not replace the target file";
-        return result;
-    }
+    // Write the final file to a sibling temp and publish it atomically only after the
+    // writer succeeded, so a failure never destroys an existing target file.
+    const auto finalTemp = makeExportTempWav(outWav, "kantus-export-out-tmp");
+    finalTemp.deleteFile();
 
-    auto fileStream = outWav.createOutputStream();
+    auto fileStream = finalTemp.createOutputStream();
     if (fileStream == nullptr || !fileStream->openedOk()) {
+        finalTemp.deleteFile();
         result.error = "Could not open the target file";
         return result;
     }
@@ -3058,6 +3362,7 @@ ProjectController::ExportResult ProjectController::performExport(const juce::Fil
                                           .withNumChannels(buffer.getNumChannels())
                                           .withBitsPerSample(targetBitDepth));
     if (writer == nullptr) {
+        finalTemp.deleteFile();
         result.error = "Could not create the WAV writer";
         return result;
     }
@@ -3065,7 +3370,17 @@ ProjectController::ExportResult ProjectController::performExport(const juce::Fil
     const bool written = writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
     writer.reset();
 
-    result.success = written && outWav.existsAsFile() && outWav.getSize() > 0;
+    if (written && finalTemp.existsAsFile() && finalTemp.getSize() > 0) {
+        if (! finalTemp.replaceFileIn(outWav)) {
+            finalTemp.deleteFile();
+            result.error = "Could not replace the target file";
+            return result;
+        }
+        result.success = outWav.existsAsFile() && outWav.getSize() > 0;
+    } else {
+        finalTemp.deleteFile();
+    }
+
     if (!result.success)
         result.error = "Could not write the target file";
 
@@ -4682,17 +4997,20 @@ bool ProjectController::setOverlapAudioMode(OverlapRecordingMode mode)
     if (edit == nullptr || mode == OverlapRecordingMode::merge)
         return false;
 
-    auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Change Audio Overlap Mode");
+
+    auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, &um);
     if (auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
         for (int i = 0; i < legacy.getNumProperties(); ++i) {
             const auto propName = legacy.getPropertyName(i);
             if (!settings.hasProperty(propName))
-                settings.setProperty(propName, legacy.getProperty(propName), nullptr);
+                settings.setProperty(propName, legacy.getProperty(propName), &um);
         }
-        edit->state.removeChild(legacy, nullptr);
+        edit->state.removeChild(legacy, &um);
     }
 
-    settings.setProperty(kOverlapAudioProp, overlapModeToString(mode), nullptr);
+    settings.setProperty(kOverlapAudioProp, overlapModeToString(mode), &um);
     if (durableStateChangeCallback)
         durableStateChangeCallback();
     return true;
@@ -4721,17 +5039,20 @@ bool ProjectController::setOverlapMidiMode(OverlapRecordingMode mode)
     if (edit == nullptr)
         return false;
 
-    auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Change MIDI Overlap Mode");
+
+    auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, &um);
     if (auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
         for (int i = 0; i < legacy.getNumProperties(); ++i) {
             const auto propName = legacy.getPropertyName(i);
             if (!settings.hasProperty(propName))
-                settings.setProperty(propName, legacy.getProperty(propName), nullptr);
+                settings.setProperty(propName, legacy.getProperty(propName), &um);
         }
-        edit->state.removeChild(legacy, nullptr);
+        edit->state.removeChild(legacy, &um);
     }
 
-    settings.setProperty(kOverlapMidiProp, overlapModeToString(mode), nullptr);
+    settings.setProperty(kOverlapMidiProp, overlapModeToString(mode), &um);
     if (durableStateChangeCallback)
         durableStateChangeCallback();
     return true;

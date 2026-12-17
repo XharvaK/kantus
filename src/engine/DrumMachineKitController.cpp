@@ -264,6 +264,8 @@ void DrumMachineKitController::refreshChokeNotes(te::FolderTrack& kit)
 
 void DrumMachineKitController::migrateLegacyKits(te::Edit& edit)
 {
+    bool migrated = false;
+
     for (auto* track : te::getAllTracks(edit)) {
         auto* audio = dynamic_cast<te::AudioTrack*>(track);
 
@@ -297,7 +299,14 @@ void DrumMachineKitController::migrateLegacyKits(te::Edit& edit)
                 conductor->setSoloIsolate(true);
                 assignMidiInput(*audio, *conductor, nullptr);
             }
+
+        migrated = true;
     }
+
+    // A migration is part of loading, not an edit: a freshly loaded project starts with no
+    // undo steps, so Ctrl+Z cannot bring a legacy plugin back alongside its replacement.
+    if (migrated)
+        undo::clearHistory(edit);
 }
 
 bool DrumMachineKitController::hasSavedMidiInput(const te::AudioTrack& track)

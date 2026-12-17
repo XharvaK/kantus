@@ -19,7 +19,7 @@ struct Screenset {
     double scrollBeats = 0.0;
 };
 
-/** Saves and recalls screensets in the Edit state without adding undo steps. */
+/** Saves and recalls screensets in the Edit state, one undo step per save. */
 class ScreensetStore final {
 public:
     static constexpr int kCount = 9;

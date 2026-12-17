@@ -41,12 +41,12 @@ te::ChordClip* ChordController::addChord(te::Edit& edit,
                                          double lengthBeats,
                                          bool beginTransaction)
 {
-    auto* track = ensureChordTrack(edit, beginTransaction);
-    if (track == nullptr)
-        return nullptr;
-
     if (beginTransaction)
         undo::beginTransaction(edit, "Add Chord");
+
+    auto* track = ensureChordTrack(edit, false);
+    if (track == nullptr)
+        return nullptr;
 
     const auto startTime = edit.tempoSequence.toTime(
         te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));

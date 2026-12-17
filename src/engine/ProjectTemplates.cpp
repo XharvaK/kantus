@@ -4,6 +4,7 @@
 #include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <vector>
@@ -216,7 +217,7 @@ bool ProjectTemplates::applyToEdit(te::Edit& edit,
     }
 
     edit.getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
-    edit.getUndoManager().clearUndoHistory();
+    undo::clearHistory(edit);
     return true;
 }
 

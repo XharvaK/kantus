@@ -71,6 +71,9 @@ SessionSafety::SessionSafety(ProjectController& controllerToUse, te::Edit& editT
 
 SessionSafety::~SessionSafety()
 {
+    if (aliveToken != nullptr)
+        aliveToken->store(false, std::memory_order_release);
+
     detachFromEdit();
 
     if (controller != nullptr)
@@ -89,6 +92,7 @@ void SessionSafety::setEdit(te::Edit& newEdit)
     // race the new document (plan 22 item 2H-B05).
     waitForAutosaveWrite();
     detachFromEdit();
+    ++sessionGeneration;
     edit = &newEdit;
     attachToEdit();
     applyUndoHistoryLimit(newEdit, settings.undoHistoryActions);
@@ -173,6 +177,7 @@ void SessionSafety::setProjectFile(const juce::File& file)
         return;
 
     projectFile = file;
+    ++sessionGeneration;
     pendingAfterPlayback = false;
     lastAutosaveMs = juce::Time::currentTimeMillis();
 }
@@ -226,7 +231,7 @@ juce::File SessionSafety::getAutosaveDirectory() const
 }
 
 //==============================================================================
-juce::String SessionSafety::makeChangeSignature() const
+juce::String SessionSafety::makeChangeSignature(bool includeForceDirty) const
 {
     if (edit == nullptr)
         return {};
@@ -248,7 +253,7 @@ juce::String SessionSafety::makeChangeSignature() const
 
     // markEdited() declares a durable change that may leave the undo history untouched.
     // Folding the flag into the signature lets autosaveDue see that state too.
-    if (forceDirty)
+    if (includeForceDirty && forceDirty)
         signature << "|forced";
 
     return signature;
@@ -297,10 +302,32 @@ void SessionSafety::markClean()
     refreshCachedUndoDepth();
 }
 
-void SessionSafety::markCleanAfterAsyncSave(const juce::File& target)
+bool SessionSafety::markCleanAfterAsyncSave(const juce::File& target,
+                                            std::uint64_t expectedGeneration,
+                                            const juce::String& snapshotSignature)
 {
+    if (expectedGeneration != sessionGeneration)
+        return false;
+
     projectFile = target;
-    markClean();
+
+    if (edit != nullptr) {
+        edit->getUndoManager().dispatchPendingMessages();
+        edit->resetChangedStatus();
+        undo::sealOpenTransaction(*edit);
+    }
+
+    forceDirty = false;
+    pendingAfterPlayback = false;
+    // The clean baseline is the state that was written, not the current state: an edit
+    // made while the worker wrote keeps the document dirty and autosave-eligible.
+    savedSignature = snapshotSignature;
+    autosavedSignature = snapshotSignature;
+    if (! isDirty())
+        lastAutosaveMs = juce::Time::currentTimeMillis();
+    ++revision;
+    refreshCachedUndoDepth();
+    return true;
 }
 
 void SessionSafety::markSaved()
@@ -401,6 +428,9 @@ bool SessionSafety::autosaveDue(juce::int64 nowMs) const
     if (edit == nullptr || controller == nullptr)
         return false;
 
+    if (manualSavesInFlight > 0)
+        return false;
+
     if (!isDirty())
         return false;
 
@@ -437,9 +467,17 @@ bool SessionSafety::requestManualSave(const juce::File& target,
     if (edit == nullptr || controller == nullptr || autosaveWriter == nullptr)
         return false;
 
+    const auto generation = sessionGeneration;
+
     ProjectController::AsyncSavePlan plan;
     if (!controller->prepareManualSavePlan(target, isPlainEdit, markSaved, plan))
         return false;
+
+    // The snapshot is complete: seal any open transaction so the baseline signature matches
+    // the state after the save, and ignore the forced-dirty marker that the save clears.
+    undo::sealOpenTransaction(*edit);
+    const auto snapshotSignature = makeChangeSignature(false);
+    auto repoint = std::move(plan.repoint);
 
     AutosaveWriter::SaveJob job;
     job.stateFile = std::move(plan.stateFile);
@@ -447,9 +485,44 @@ bool SessionSafety::requestManualSave(const juce::File& target,
     job.snapshot = std::move(plan.snapshot);
     job.assets = std::move(plan.assets);
     job.postWriteWorkerTask = std::move(postWriteWorkerTask);
-    job.completionCallback = std::move(completionCallback);
     job.isManual = true;
-    return autosaveWriter->requestJob(std::move(job));
+
+    auto alive = aliveToken;
+    job.completionCallback = [this, alive, target, markSaved, generation, snapshotSignature,
+                              repoint = std::move(repoint),
+                              userCompletion = std::move(completionCallback)](bool ok) mutable {
+        if (alive == nullptr || ! alive->load(std::memory_order_acquire))
+            return;
+
+        if (manualSavesInFlight > 0)
+            --manualSavesInFlight;
+
+        // A different Edit or New Project took over while this save was writing: ignore it.
+        if (sessionGeneration != generation)
+            return;
+
+        if (ok) {
+            if (markSaved) {
+                if (controller != nullptr)
+                    controller->applyManualSaveRepoint(repoint);
+                markCleanAfterAsyncSave(target, generation, snapshotSignature);
+            } else {
+                projectFile = target;
+                pendingAfterPlayback = false;
+                lastAutosaveMs = juce::Time::currentTimeMillis();
+            }
+        }
+
+        if (userCompletion)
+            userCompletion(ok);
+    };
+
+    ++manualSavesInFlight;
+    if (! autosaveWriter->requestJob(std::move(job))) {
+        --manualSavesInFlight;
+        return false;
+    }
+    return true;
 }
 
 bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread)
@@ -458,6 +531,10 @@ bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread
         return false;
 
     pollAutosaveWriter();
+
+    // A manual save owns the project file until it completes.
+    if (manualSavesInFlight > 0)
+        return false;
 
     if (! settings.autosaveEnabled) {
         pendingAfterPlayback = false;
@@ -573,7 +650,7 @@ SessionSafety::RecoveryInfo SessionSafety::findRecovery(const juce::File& projec
     info.autosaveFile = getAutosaveFileForProject(projectFile);
     info.autosaveStateFile = getAutosaveStateFile(info.autosaveFile);
 
-    if (!info.autosaveStateFile.existsAsFile())
+    if (!info.autosaveStateFile.existsAsFile() || info.autosaveStateFile.getSize() <= 0)
         return {};
 
     info.autosaveTime = info.autosaveStateFile.getLastModificationTime();
@@ -669,6 +746,43 @@ bool SessionSafety::writeXmlAtomically(const juce::File& targetFile, const juce:
     }
 
     return targetFile.existsAsFile() && targetFile.getSize() > 0;
+}
+
+bool SessionSafety::copyFileAtomically(const juce::File& sourceFile, const juce::File& destination)
+{
+    if (sourceFile == juce::File{} || destination == juce::File{} || ! sourceFile.existsAsFile())
+        return false;
+
+    if (sourceFile == destination)
+        return true;
+
+    const auto parent = destination.getParentDirectory();
+    if (parent != juce::File{} && !parent.exists() && !parent.createDirectory().wasOk())
+        return false;
+
+    const auto tempFile = destination.getSiblingFile(destination.getFileName() + ".tmp");
+    if (tempFile.isDirectory())
+        return false;
+
+    tempFile.deleteFile();
+    if (!sourceFile.copyFileTo(tempFile)) {
+        tempFile.deleteFile();
+        return false;
+    }
+
+    if (!tempFile.existsAsFile() || tempFile.getSize() != sourceFile.getSize()) {
+        tempFile.deleteFile();
+        return false;
+    }
+
+    flushFileToDisk(tempFile);
+
+    if (!tempFile.replaceFileIn(destination)) {
+        tempFile.deleteFile();
+        return false;
+    }
+
+    return destination.existsAsFile() && destination.getSize() == sourceFile.getSize();
 }
 
 bool SessionSafety::flushFileToDisk(const juce::File& file)

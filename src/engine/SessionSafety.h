@@ -72,7 +72,10 @@ public:
         juce::Time projectTime;
         bool hasProjectFile = false;
 
-        bool isValid() const noexcept { return autosaveStateFile.existsAsFile(); }
+        bool isValid() const noexcept
+        {
+            return autosaveStateFile.existsAsFile() && autosaveStateFile.getSize() > 0;
+        }
     };
 
     /** A named command exposed by this component. */
@@ -115,6 +118,10 @@ public:
     void setProjectFile(const juce::File& file);
     juce::File getProjectFile() const { return projectFile; }
     bool hasProjectFile() const noexcept { return projectFile != juce::File{}; }
+    /** Bumps whenever another Edit or a New Project replaces the document, so an in-flight
+        background save from the old session is ignored when it completes. */
+    std::uint64_t getSessionGeneration() const noexcept { return sessionGeneration; }
+    void bumpSessionGeneration() noexcept { ++sessionGeneration; }
 
     /** The autosave copy the current session writes to. Empty only if no rule applies. */
     juce::File getAutosaveFile() const;
@@ -186,8 +193,14 @@ public:
                            std::function<void()> postWriteWorkerTask,
                            std::function<void(bool)> completionCallback);
 
-    /** Completes a clean mark-saved baseline update after an async manual save finished writing. */
-    void markCleanAfterAsyncSave(const juce::File& target);
+    /** Completes a clean mark-saved baseline update after an async manual save finished writing.
+        Returns false and leaves the session untouched when expectedGeneration is stale. */
+    bool markCleanAfterAsyncSave(const juce::File& target,
+                                 std::uint64_t expectedGeneration,
+                                 const juce::String& snapshotSignature);
+
+    /** True while a manual save is queued or writing; autosave is suppressed meanwhile. */
+    bool isManualSaveInFlight() const noexcept { return manualSavesInFlight > 0; }
 
     /** Waits until a queued background autosave or manual write finished. True when idle. */
     bool waitForAutosaveWrite(int timeoutMs = kDefaultAutosaveWaitTimeoutMs);
@@ -228,6 +241,9 @@ public:
         The previous target content survives any failure. */
     static bool writeXmlAtomically(const juce::File& targetFile, const juce::XmlElement& xml);
     static bool flushFileToDisk(const juce::File& file);
+    /** Copies sourceFile to destination through a sibling .tmp file and File::replaceFileIn,
+        so a failure or crash leaves any previous destination content intact. */
+    static bool copyFileAtomically(const juce::File& sourceFile, const juce::File& destination);
 
     //==============================================================================
     // Agent ready state
@@ -244,7 +260,7 @@ private:
     static void deleteAutosaveCopy(const juce::File& autosaveFile);
 
     /** Cheap, synchronous fingerprint of the undo history position. */
-    juce::String makeChangeSignature() const;
+    juce::String makeChangeSignature(bool includeForceDirty = true) const;
 
     /** Shared body of runAutosave and requestAutosave. onBackgroundThread queues on the writer. */
     bool writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread);
@@ -270,6 +286,9 @@ private:
     bool attached = false;
     bool forceDirty = false;
     bool pendingAfterPlayback = false;
+    std::uint64_t sessionGeneration = 0;
+    int manualSavesInFlight = 0;
+    std::shared_ptr<std::atomic<bool>> aliveToken = std::make_shared<std::atomic<bool>>(true);
 
     JUCE_LEAK_DETECTOR(SessionSafety)
 };

@@ -170,9 +170,8 @@ void AutosaveWriter::run()
             && !job.ensureAudioDir.createDirectory().wasOk())
             ok = false;
 
-        if (ok && job.isManual && !job.file.existsAsFile() && !job.file.create().wasOk())
-            ok = false;
-
+        // The state file is never pre-created: writeXmlAtomically publishes it last, after
+        // every asset copy succeeded, through its own sibling temp file.
         for (const auto& asset : job.assets) {
             if (!ok)
                 break;
@@ -183,7 +182,7 @@ void AutosaveWriter::run()
                 && asset.destination.getSize() == asset.source.getSize()
                 && asset.destination.getLastModificationTime() >= asset.source.getLastModificationTime())
                 continue;
-            if (!asset.source.copyFileTo(asset.destination))
+            if (!SessionSafety::copyFileAtomically(asset.source, asset.destination))
                 ok = false;
         }
 
@@ -201,7 +200,12 @@ void AutosaveWriter::run()
 
         const juce::ScopedLock lock(queueLock);
         writing = false;
-        if (!job.isManual) {
+        if (job.isManual) {
+            // A manual save owns the project and its autosave cleanup: drop any autosave
+            // that was waiting so it cannot recreate a stale copy after the cleanup.
+            if (waiting.hasJob)
+                waiting = Job {};
+        } else {
             finished.file = job.file;
             finished.ok = ok;
             hasFinished = true;

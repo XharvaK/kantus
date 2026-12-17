@@ -32,6 +32,8 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <thread>
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -172,6 +174,45 @@ std::int64_t copyValidRingWindow(const std::array<std::vector<float>, 2>& ring,
     std::atomic_thread_fence(std::memory_order_acquire);
     const auto kept = leadingValidSamples(first, count,
                                           reserved.load(std::memory_order_relaxed), capacity);
+
+    if (kept <= 0) {
+        out.setSize(2, 0);
+        return -1;
+    }
+
+    const auto dropped = count - kept;
+
+    if (dropped > 0) {
+        for (int channel = 0; channel < 2; ++channel) {
+            auto* samples = out.getWritePointer(channel);
+            std::copy(samples + dropped, samples + count, samples);
+        }
+    }
+
+    out.setSize(2, static_cast<int>(kept), true, false, true);
+    return first + dropped;
+}
+
+// The same window copy against a plain snapshot of the ring and its reserved count.
+std::int64_t copyValidRingWindow(const std::array<std::vector<float>, 2>& ring,
+                                 std::int64_t reserved,
+                                 std::int64_t first, std::int64_t count,
+                                 juce::AudioBuffer<float>& out)
+{
+    const auto capacity = static_cast<std::int64_t>(ring[0].size());
+
+    if (capacity <= 0 || count <= 0 || count > capacity) {
+        out.setSize(2, 0);
+        return -1;
+    }
+
+    out.setSize(2, static_cast<int>(count));
+
+    for (int channel = 0; channel < 2; ++channel)
+        copyRingOut(ring[static_cast<std::size_t>(channel)], capacity, first, count,
+                    out.getWritePointer(channel));
+
+    const auto kept = leadingValidSamples(first, count, reserved, capacity);
 
     if (kept <= 0) {
         out.setSize(2, 0);
@@ -448,7 +489,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
 
     // Session safety is created last so the seed and device setup do not count as
     // unsaved work. It also applies the 100 action undo history limit.
-    edit->getUndoManager().clearUndoHistory();
+    undo::clearHistory(*edit);
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
     sessionSafety->loadSettingsFromStore();
     attachUndoRevisionListener();
@@ -467,6 +508,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
 
 void AudioSession::prepareForShutdown()
 {
+    asyncWorkAlive->store(false, std::memory_order_release);
     // Background renders and freezes still use the Edit, so stop them before anything is torn down.
     cancelAllBackgroundWork();
 
@@ -1303,12 +1345,17 @@ bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::Stri
     if (hardwareDevicesOpened || engine == nullptr || edit == nullptr)
         return fail("hosted audio needs a headless session");
 
-    if (hostedAudioRunning)
+    if (hostedAudioRunning.load(std::memory_order_acquire))
         stopHostedAudio();
 
     auto& dm = engine->getDeviceManager();
     // Blocks may arrive faster or slower than real time; the CPU guard must not mute them.
     dm.setCpuLimitBeforeMuting(1000.0);
+
+    // Every Komites player core and the listen hub must know the hosted format before the
+    // graph is built at that rate; the device manager's later change callback is then a no-op.
+    if (komitesService != nullptr)
+        komitesService->setDeviceFormat(sampleRate, blockSize);
 
     te::HostedAudioDeviceInterface::Parameters params;
     params.sampleRate = sampleRate;
@@ -1325,12 +1372,14 @@ bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::Stri
     if (juceDm.getCurrentAudioDevice() == nullptr)
         return fail("the hosted device did not open");
 
+    // Set before the callback is attached: a block arriving between the attachment and the
+    // flag would otherwise take the hardware branch and read the shared hosted buffer.
+    hostedAudioRunning.store(true, std::memory_order_release);
     if (! quickPunchInputCallbackAttached) {
         juceDm.addAudioCallback(this);
         quickPunchInputCallbackAttached = true;
     }
 
-    hostedAudioRunning = true;
     if (projectController != nullptr) {
         projectController->normaliseInputLayout();
         dm.dispatchPendingUpdates();
@@ -1352,7 +1401,7 @@ bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::Stri
 
 void AudioSession::processHostedBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
-    if (! hostedAudioRunning || engine == nullptr)
+    if (! hostedAudioRunning.load(std::memory_order_acquire) || engine == nullptr)
         return;
 
     recordInputMeterPeaks(buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples());
@@ -1361,10 +1410,10 @@ void AudioSession::processHostedBlock(juce::AudioBuffer<float>& buffer, juce::Mi
 
 void AudioSession::stopHostedAudio()
 {
-    if (! hostedAudioRunning || engine == nullptr)
+    if (! hostedAudioRunning.load(std::memory_order_acquire) || engine == nullptr)
         return;
 
-    hostedAudioRunning = false;
+    hostedAudioRunning.store(false, std::memory_order_release);
 
     if (edit != nullptr)
         edit->getTransport().stop(false, true);
@@ -1531,9 +1580,9 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
     else
         transport.stopRecording(false);
 
-    // The take now exists: merge the pre-punch ring into it while playback is
-    // still parked, so the user hears the run-up to the punch.
-    applyQuickPunchPreRoll();
+    // The take now exists: start merging the pre-punch ring into it off the message thread
+    // while playback is still parked, so the user hears the run-up to the punch.
+    applyQuickPunchPreRollAsync();
 
     if (wasLooping && projectController != nullptr) {
         for (auto* track : te::getAudioTracks(*edit)) {
@@ -1863,7 +1912,7 @@ void AudioSession::timerCallback()
     } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
         transport.stopRecording(false);
         endQuickPunchCapture();
-        applyQuickPunchPreRoll();
+        applyQuickPunchPreRollAsync();
         punchGateActive = false;
 
         if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed))
@@ -2746,7 +2795,7 @@ void AudioSession::audioDeviceIOCallbackWithContext(
 
     // On HostedAudioDevice the input and output share the same buffer in place, so Tracktion's
     // callback overwrites the input before this callback runs; processHostedBlock captures it first.
-    if (! hostedAudioRunning)
+    if (! hostedAudioRunning.load(std::memory_order_acquire))
         recordInputMeterPeaks(inputChannelData, numInputChannels, numSamples);
 
     // The retrospective ring runs whenever the device delivers input, even
@@ -2860,11 +2909,16 @@ void AudioSession::thawQuickPunchRing()
 // punch index. When the ring is at another sample rate, or the take head is silent, the punch index
 // stands in for the seam.
 //
-// Out of scope for now: the take is read and rewritten whole on the message thread, which a later
-// change can move to a worker. Tracktion's own retrospective buffer is a future source of per-input
-// pre-roll, so a take from an input the ring does not hold could get its pre-roll from there.
+// The merge runs off the message thread when a pass finishes: the ring and the take file paths
+// are snapshotted on the message thread, then the seam search, decoding and WAV write run on a
+// worker, and the clip replacement is posted back to the message thread. applyQuickPunchPreRoll
+// keeps the synchronous path for direct callers and tests. Tracktion's own retrospective buffer
+// is a future source of per-input pre-roll, so a take from an input the ring does not hold could
+// get its pre-roll from there.
 
-bool AudioSession::applyQuickPunchPreRoll()
+bool AudioSession::prepareQuickPunchPreRollSnapshot(QuickPunchRingSnapshot& snapshot,
+                                                    std::vector<QuickPunchTakeSnapshot>& takes,
+                                                    std::int64_t& recordPassTime)
 {
     // The pass clips belong to this pass only, so they are consumed even when the merge does nothing.
     std::vector<te::EditItemID> clipIds;
@@ -2878,8 +2932,8 @@ bool AudioSession::applyQuickPunchPreRoll()
     // be attached to a later, unrelated take.
     quickPunchPassArmed = false;
 
-    // Releases the ring on every exit. The thaw runs after every take has been copied from
-    // the frozen ring, so the ring only rolls again once the merged files are written.
+    // Releases the ring on every exit. The snapshot copies every sample the worker needs
+    // before the thaw, so the ring can roll again while the merge writes its files.
     struct PreRollThaw {
         AudioSession& session;
         bool pending = true;
@@ -2902,21 +2956,8 @@ bool AudioSession::applyQuickPunchPreRoll()
     if (quickPunchRetainedSeconds <= 0.05 || quickPunchPreRollSamples <= 0)
         return false;
 
-    // The record pass joins the Record transaction, so one undo removes the take and its pre-roll.
-    // The pass is the open transaction when its name still starts with "Record", or when ingestion
-    // renamed it but it is still the transaction recordingFinished saw. Otherwise (headless tests)
-    // the merge opens its own transaction.
-    {
-        auto& um = edit->getUndoManager();
-        const bool renamedPassStillOpen = quickPunchRecordPassTime >= 0 && um.canUndo()
-                                          && um.getTimeOfUndoTransaction().toMilliseconds() == quickPunchRecordPassTime;
-        quickPunchRecordPassTime = -1;
-
-        if (! RecordController::isInsideRecordPass(*edit) && ! renamedPassStillOpen)
-            undo::beginTransaction(*edit, "Apply Quick Punch Pre-Roll");
-    }
-
-    bool anyMerged = false;
+    recordPassTime = quickPunchRecordPassTime;
+    quickPunchRecordPassTime = -1;
 
     for (const auto& clipId : clipIds) {
         auto* wave = dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*edit, clipId));
@@ -2925,44 +2966,57 @@ bool AudioSession::applyQuickPunchPreRoll()
         if (wave == nullptr || wave->getTakes().size() > 1)
             continue;
 
-        if (mergeQuickPunchTake(*wave))
-            anyMerged = true;
+        takes.push_back({ clipId, wave->getOriginalFile() });
+    }
+
+    snapshot.committed = quickPunchTotalSamples.load(std::memory_order_acquire);
+    snapshot.clearedAt = quickPunchClearedAt.load(std::memory_order_acquire);
+    snapshot.preRollEndIndex = quickPunchPreRollEndIndex;
+    snapshot.preRollSamples = quickPunchPreRollSamples;
+    snapshot.ringRate = quickPunchSampleRate;
+
+    if (! takes.empty()) {
+        snapshot.ring = quickPunchRing;
+        std::atomic_thread_fence(std::memory_order_acquire);
+        snapshot.reserved = quickPunchReservedSamples.load(std::memory_order_relaxed);
     }
 
     quickPunchPreRollApplied = true;
-    return anyMerged;
+    thawGuard.thaw();
+    return true;
 }
 
-bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
+AudioSession::QuickPunchMergeResult AudioSession::mergeQuickPunchTakeFromSnapshot(
+    const QuickPunchRingSnapshot& snapshot, const QuickPunchTakeSnapshot& takeSnapshot)
 {
-    auto* owner = dynamic_cast<te::AudioTrack*>(recorded.getClipTrack());
-    const auto sourceFile = recorded.getOriginalFile();
+    QuickPunchMergeResult result;
+    result.clipId = takeSnapshot.clipId;
+    result.sourceFile = takeSnapshot.sourceFile;
 
-    if (owner == nullptr || ! sourceFile.existsAsFile())
-        return false;
+    if (! takeSnapshot.sourceFile.existsAsFile())
+        return result;
 
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
-    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(sourceFile));
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(takeSnapshot.sourceFile));
 
     if (reader == nullptr || reader->lengthInSamples <= 0)
-        return false;
+        return result;
 
     const int sourceChannels = juce::jlimit(1, 2, static_cast<int>(reader->numChannels));
     const int sourceSamples = static_cast<int>(reader->lengthInSamples);
     juce::AudioBuffer<float> take(sourceChannels, sourceSamples);
 
     if (! reader->read(&take, 0, sourceSamples, 0, true, true))
-        return false;
+        return result;
 
     const double sourceRate = reader->sampleRate > 8000.0 ? reader->sampleRate : 48000.0;
-    const double ringRate = quickPunchSampleRate > 8000.0 ? quickPunchSampleRate : sourceRate;
+    const double ringRate = snapshot.ringRate > 8000.0 ? snapshot.ringRate : sourceRate;
     const bool sameRate = std::abs(sourceRate - ringRate) < 0.5;
 
-    // The ring is frozen, so the committed total is stable for the rest of the merge.
-    const auto committed = quickPunchTotalSamples.load(std::memory_order_acquire);
-    const auto cleared = quickPunchClearedAt.load(std::memory_order_acquire);
-    const std::int64_t expectedSeam = quickPunchPreRollEndIndex;
+    const auto committed = snapshot.committed;
+    const auto cleared = snapshot.clearedAt;
+    const std::int64_t expectedSeam = snapshot.preRollEndIndex;
     std::int64_t seam = expectedSeam;
     int matchedChannel = 0;
 
@@ -2976,7 +3030,7 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
         const auto margin = static_cast<std::int64_t>(std::llround(kQuickPunchFreezeSeconds * ringRate));
         const auto searchFirst = std::max(cleared, expectedSeam - margin);
         juce::AudioBuffer<float> window;
-        const auto windowFirst = copyValidRingWindow(quickPunchRing, quickPunchReservedSamples,
+        const auto windowFirst = copyValidRingWindow(snapshot.ring, snapshot.reserved,
                                                      searchFirst, committed - searchFirst, window);
         const auto found = windowFirst >= 0
                                ? findQuickPunchSeam(window, windowFirst, expectedSeam, takeHead)
@@ -2987,29 +3041,29 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
             matchedChannel = found->channel;
         } else if (! isSilentHead(takeHead)) {
             // The ring did not capture this take's input, so the take gets no pre-roll.
-            DBG("Quick Punch: no pre-roll for " + sourceFile.getFileName()
+            DBG("Quick Punch: no pre-roll for " + takeSnapshot.sourceFile.getFileName()
                 + ", its head does not match the ring (another input?)");
-            return false;
+            return result;
         }
     }
 
     if (seam > committed)
-        return false;
+        return result;
 
     // The pre-roll is the ring up to the seam, at most as long as the punch's retained window.
-    const auto retained = static_cast<std::int64_t>(quickPunchPreRollSamples);
+    const auto retained = static_cast<std::int64_t>(snapshot.preRollSamples);
     const std::int64_t windowStart = std::max({ cleared, seam - retained, std::int64_t { 0 } });
     juce::AudioBuffer<float> preRoll;
 
-    if (copyValidRingWindow(quickPunchRing, quickPunchReservedSamples,
+    if (copyValidRingWindow(snapshot.ring, snapshot.reserved,
                             windowStart, seam - windowStart, preRoll) < 0)
-        return false;
+        return result;
 
     const int preRollOut = static_cast<int>(std::llround(
         static_cast<double>(preRoll.getNumSamples()) * sourceRate / ringRate));
 
     if (preRollOut <= 0)
-        return false;
+        return result;
 
     juce::AudioBuffer<float> merged(sourceChannels, preRollOut + sourceSamples);
 
@@ -3032,13 +3086,14 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
     }
 
     // The merged file sits next to the take and is named after it. An existing file is never deleted.
-    const auto mergedFile = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "_qp.wav")
+    const auto mergedFile = takeSnapshot.sourceFile
+                                .getSiblingFile(takeSnapshot.sourceFile.getFileNameWithoutExtension() + "_qp.wav")
                                 .getNonexistentSibling();
     juce::WavAudioFormat wav;
     auto fileStream = std::make_unique<juce::FileOutputStream>(mergedFile);
 
     if (! fileStream->openedOk())
-        return false;
+        return result;
 
     std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
 
@@ -3050,38 +3105,175 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
                                 .withBitsPerSample(24)));
 
     if (writer == nullptr)
-        return false;
+        return result;
 
     const bool written = writer->writeFromAudioSampleBuffer(merged, 0, merged.getNumSamples());
     writer.reset();
 
     if (! written) {
         mergedFile.deleteFile();
+        return result;
+    }
+
+    result.mergedFile = mergedFile;
+    result.preRollSeconds = static_cast<double>(preRollOut) / sourceRate;
+    result.merged = true;
+    return result;
+}
+
+bool AudioSession::applyQuickPunchMergeResults(std::vector<QuickPunchMergeResult>& results,
+                                               std::int64_t recordPassTime)
+{
+    if (edit == nullptr) {
+        for (auto& result : results)
+            if (result.merged && result.mergedFile.existsAsFile())
+                result.mergedFile.deleteFile();
         return false;
     }
 
-    // The merged file holds the pre-roll ahead of the take, so the take keeps its own start
-    // and end. The pre-roll is hidden behind the left edge: the clip offset moves back by the
-    // pre-roll length, and nothing before the punch point is overwritten.
-    const auto oldStart = recorded.getPosition().getStart();
-    const auto oldEnd = recorded.getPosition().getEnd();
-    const auto oldOffset = recorded.getPosition().getOffset();
-    const double preRollSeconds = static_cast<double>(preRollOut) / sourceRate;
-    const auto clipName = recorded.getName();
+    // The record pass joins the Record transaction, so one undo removes the take and its pre-roll.
+    // The pass is the open transaction when its name still starts with "Record", or when ingestion
+    // renamed it but it is still the transaction recordingFinished saw. Otherwise (headless tests)
+    // the merge opens its own transaction.
+    {
+        auto& um = edit->getUndoManager();
+        const bool renamedPassStillOpen = recordPassTime >= 0 && um.canUndo()
+                                          && um.getTimeOfUndoTransaction().toMilliseconds() == recordPassTime;
 
-    auto inserted = owner->insertWaveClip(
-        clipName, mergedFile,
-        te::ClipPosition { { oldStart, oldEnd },
-                           oldOffset + te::TimeDuration::fromSeconds(preRollSeconds) },
-        false);
+        if (! RecordController::isInsideRecordPass(*edit) && ! renamedPassStillOpen)
+            undo::beginTransaction(*edit, "Apply Quick Punch Pre-Roll");
+    }
 
-    if (inserted == nullptr) {
-        mergedFile.deleteFile();
+    bool anyMerged = false;
+
+    for (auto& result : results) {
+        if (! result.merged)
+            continue;
+
+        // A take that is gone or changed since the snapshot, or sits in a multi-take clip,
+        // cannot take the merged file.
+        auto* wave = dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*edit, result.clipId));
+        auto* owner = wave != nullptr ? dynamic_cast<te::AudioTrack*>(wave->getClipTrack()) : nullptr;
+
+        if (wave == nullptr || owner == nullptr || wave->getTakes().size() > 1
+            || wave->getOriginalFile() != result.sourceFile) {
+            result.mergedFile.deleteFile();
+            result.merged = false;
+            continue;
+        }
+
+        // The merged file holds the pre-roll ahead of the take, so the take keeps its own start
+        // and end. The pre-roll is hidden behind the left edge: the clip offset moves back by the
+        // pre-roll length, and nothing before the punch point is overwritten.
+        const auto oldStart = wave->getPosition().getStart();
+        const auto oldEnd = wave->getPosition().getEnd();
+        const auto oldOffset = wave->getPosition().getOffset();
+        const auto clipName = wave->getName();
+
+        auto inserted = owner->insertWaveClip(
+            clipName, result.mergedFile,
+            te::ClipPosition { { oldStart, oldEnd },
+                               oldOffset + te::TimeDuration::fromSeconds(result.preRollSeconds) },
+            false);
+
+        if (inserted == nullptr) {
+            result.mergedFile.deleteFile();
+            result.merged = false;
+            continue;
+        }
+
+        wave->removeFromParent();
+        inserted->setName(clipName);
+        anyMerged = true;
+    }
+
+    return anyMerged;
+}
+
+bool AudioSession::applyQuickPunchPreRoll()
+{
+    QuickPunchRingSnapshot snapshot;
+    std::vector<QuickPunchTakeSnapshot> takes;
+    std::int64_t recordPassTime = -1;
+
+    if (! prepareQuickPunchPreRollSnapshot(snapshot, takes, recordPassTime))
+        return false;
+
+    std::vector<QuickPunchMergeResult> results;
+    results.reserve(takes.size());
+
+    for (const auto& take : takes)
+        results.push_back(mergeQuickPunchTakeFromSnapshot(snapshot, take));
+
+    return applyQuickPunchMergeResults(results, recordPassTime);
+}
+
+bool AudioSession::applyQuickPunchPreRollAsync()
+{
+    QuickPunchRingSnapshot snapshot;
+    std::vector<QuickPunchTakeSnapshot> takes;
+    std::int64_t recordPassTime = -1;
+
+    if (! prepareQuickPunchPreRollSnapshot(snapshot, takes, recordPassTime))
+        return false;
+
+    if (takes.empty()) {
+        std::vector<QuickPunchMergeResult> none;
+        applyQuickPunchMergeResults(none, recordPassTime);
         return false;
     }
 
-    recorded.removeFromParent();
-    inserted->setName(clipName);
+    if (juce::MessageManager::getInstanceWithoutCreating() == nullptr) {
+        std::vector<QuickPunchMergeResult> results;
+        results.reserve(takes.size());
+
+        for (const auto& take : takes)
+            results.push_back(mergeQuickPunchTakeFromSnapshot(snapshot, take));
+
+        return applyQuickPunchMergeResults(results, recordPassTime);
+    }
+
+    auto alive = asyncWorkAlive;
+    auto pending = pendingAsyncJobs;
+    auto sharedSnapshot = std::make_shared<QuickPunchRingSnapshot>(std::move(snapshot));
+    auto sharedTakes = std::make_shared<std::vector<QuickPunchTakeSnapshot>>(std::move(takes));
+    pending->fetch_add(1, std::memory_order_acq_rel);
+
+    AudioSession* self = this;
+    te::Edit* editAtStart = edit.get();
+
+    std::thread([self, alive, pending, editAtStart, sharedSnapshot, sharedTakes, recordPassTime] {
+        auto results = std::make_shared<std::vector<QuickPunchMergeResult>>();
+        results->reserve(sharedTakes->size());
+
+        for (const auto& take : *sharedTakes)
+            results->push_back(mergeQuickPunchTakeFromSnapshot(*sharedSnapshot, take));
+
+        auto finish = [self, alive, pending, editAtStart, results, recordPassTime] {
+            const bool aliveNow = alive->load(std::memory_order_acquire);
+
+            if (aliveNow && ! self->shutdownPrepared && self->edit != nullptr
+                && self->edit.get() == editAtStart) {
+                self->applyQuickPunchMergeResults(*results, recordPassTime);
+            } else {
+                for (auto& result : *results)
+                    if (result.merged && result.mergedFile.existsAsFile())
+                        result.mergedFile.deleteFile();
+            }
+
+            pending->fetch_sub(1, std::memory_order_acq_rel);
+        };
+
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+            juce::MessageManager::callAsync(finish);
+        } else {
+            for (auto& result : *results)
+                if (result.merged && result.mergedFile.existsAsFile())
+                    result.mergedFile.deleteFile();
+            pending->fetch_sub(1, std::memory_order_acq_rel);
+        }
+    }).detach();
+
     return true;
 }
 
@@ -3383,9 +3575,21 @@ int AudioSession::processMidiLearnQueue()
     return static_cast<int>(count);
 }
 
+void AudioSession::simulateRecordingFinishedForTest(te::EditItemID targetID,
+                                                    const juce::ReferenceCountedArray<te::Clip>& recordedClips)
+{
+    handleRecordedClips(targetID, recordedClips);
+}
+
 void AudioSession::recordingFinished(te::InputDeviceInstance&,
                                      te::EditItemID targetID,
                                      const juce::ReferenceCountedArray<te::Clip>& recordedClips)
+{
+    handleRecordedClips(targetID, recordedClips);
+}
+
+void AudioSession::handleRecordedClips(te::EditItemID targetID,
+                                       const juce::ReferenceCountedArray<te::Clip>& recordedClips)
 {
     if (ingestingRecording || edit == nullptr || projectController == nullptr || recordedClips.isEmpty())
         return;
@@ -3424,16 +3628,46 @@ void AudioSession::recordingFinished(te::InputDeviceInstance&,
     } guard { ingestingRecording };
     ingestingRecording = true;
 
-    // Take level check: the file is complete here, before ingestion may move it. A dynamic mic
-    // like the PodMic needs a lot of preamp gain, and a quiet take is the usual cause of
-    // "the recording is low"; Kantus says so plainly, once per take.
+    // Take level check runs off the message thread: the files are complete here, before
+    // ingestion may move them. A dynamic mic like the PodMic needs a lot of preamp gain, and
+    // a quiet take is the usual cause of "the recording is low"; Kantus says so plainly, once
+    // per take, when the background read finishes.
     {
-        float takePeak = -1.0f;
+        std::vector<juce::File> takeFiles;
         for (auto* clip : rawClips)
-            if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
-                takePeak = std::max(takePeak, RecordController::measureFilePeak(wave->getOriginalFile()));
-        if (const auto hint = RecordController::describeTakeLevel(takePeak); hint.isNotEmpty())
-            pendingAudioNotice = hint;
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                const auto file = wave->getOriginalFile();
+                if (file.existsAsFile())
+                    takeFiles.push_back(file);
+            }
+
+        if (! takeFiles.empty()) {
+            auto alive = asyncWorkAlive;
+            auto pending = pendingAsyncJobs;
+            AudioSession* self = this;
+            te::Edit* editAtStart = edit.get();
+            pending->fetch_add(1, std::memory_order_acq_rel);
+
+            std::thread([self, alive, pending, editAtStart, files = std::move(takeFiles)] {
+                float takePeak = -1.0f;
+                for (const auto& file : files)
+                    takePeak = std::max(takePeak, RecordController::measureFilePeak(file));
+
+                const auto hint = RecordController::describeTakeLevel(takePeak);
+                auto finish = [self, alive, pending, editAtStart, hint] {
+                    const bool aliveNow = alive->load(std::memory_order_acquire);
+                    if (aliveNow && ! self->shutdownPrepared && self->edit != nullptr
+                        && self->edit.get() == editAtStart && hint.isNotEmpty())
+                        self->pendingAudioNotice = hint;
+                    pending->fetch_sub(1, std::memory_order_acq_rel);
+                };
+
+                if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+                    juce::MessageManager::callAsync(finish);
+                else
+                    pending->fetch_sub(1, std::memory_order_acq_rel);
+            }).detach();
+        }
     }
 
     // Trim inside the record pass transaction, before the take is ingested, so one undo

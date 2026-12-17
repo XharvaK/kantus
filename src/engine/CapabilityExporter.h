@@ -156,6 +156,20 @@ public:
                            const std::vector<PluginCapability>& all,
                            const juce::StringArray& removedKeys);
 
+    /** One generated built-in Markdown file, named relative to BuiltIn/. */
+    struct BuiltInDocument {
+        juce::String fileName;
+        juce::String text;
+    };
+
+    /** Builds the built-in Markdown documents in memory on the message thread (the temporary
+        Edit and plugin creation stay there). The returned documents can be written on any thread. */
+    static std::vector<BuiltInDocument> collectBuiltInDocuments(te::Engine& engine);
+
+    /** Writes the collected built-in documents under root/BuiltIn on any thread. */
+    static void writeBuiltInDocuments(const juce::File& root,
+                                      const std::vector<BuiltInDocument>& documents);
+
     /** Writes BuiltIn/<xmlTypeName>.md for each built-in in the plugin.listCatalog list, except the
         Starter Instrument. One temporary Edit hosts each plugin in turn. Message thread only. */
     static void exportBuiltIns(te::Engine& engine, const juce::File& root);

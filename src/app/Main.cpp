@@ -101,6 +101,7 @@
 #include "tests/PatchRulesSelfTests.h"
 #endif
 #include "engine/AudioToMidiBenchmark.h"
+#include "engine/UndoScope.h"
 #if KANTUS_BUILD_TESTS
 #include "tests/AuditBatchFSelfTests.h"
 #include "tests/AuditLowSelfTests.h"
@@ -137,6 +138,7 @@
 #include "tests/UxAuditCraftStripsSelfTests.h"
 #endif
 #include "ui/AppearanceSettings.h"
+#include "ui/StemSeparationWindow.h"
 #include "ui/WindowChrome.h"
 #include "ui/craft/CraftCheck.h"
 #if KANTUS_BUILD_TESTS
@@ -868,7 +870,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         }
 
         if (suiteSession != nullptr)
-            suiteSession->getEdit().getUndoManager().clearUndoHistory();
+            kantus::undo::clearHistory(suiteSession->getEdit());
 
         closeSuite();
         currentSuite = suiteName;
@@ -886,6 +888,12 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::AudioSession& target;
         ~McpStateReset() { kantus::resetMcpProtocolState(target); }
     } mcpStateReset{ session };
+
+    // The stem panel's shared sidecar client is made for this session's Edit; end it before
+    // the session dies, not at exit-time static destruction (U4-09).
+    struct StemClientRelease {
+        ~StemClientRelease() { kantus::StemSeparationWindow::releaseSharedClient(); }
+    } stemClientRelease;
 
     auto& edit = session.getEdit();
     auto& controller = session.getProjectController();

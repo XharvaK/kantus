@@ -454,6 +454,7 @@ PluginHostManager::PluginHostManager(te::Engine& eng,
 PluginHostManager::~PluginHostManager()
 {
     aliveToken->store(false, std::memory_order_release);
+    stopDeferredCapabilityWork();
     cancelScan();
     cancelAsyncRescan();
 }
@@ -1916,22 +1917,37 @@ void PluginHostManager::stopDeferredCapabilityWork()
     deferredCapabilityWorkStopped.store(true, std::memory_order_release);
 }
 
-void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt)
+void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt, int delayOverrideMs)
 {
     // The export builds and destroys a temporary Edit. A render pumps the message loop while it runs,
     // so this callback can arrive inside that render; it then waits until no Edit is rendering and no
     // scan is writing the capability cache.
-    constexpr int retryDelayMs = 2000;
     constexpr int maxAttempts = 150;
+    const int delayMs = delayOverrideMs >= 0 ? delayOverrideMs : capabilityExportDelayMs;
 
     auto token = aliveToken;
-    juce::Timer::callAfterDelay(retryDelayMs, [this, token, attempt] {
-        if (!token->load(std::memory_order_acquire) || deferredCapabilityWorkStopped.load(std::memory_order_acquire))
+    juce::Timer::callAfterDelay(delayMs, [this, token, attempt] {
+        if (!token->load(std::memory_order_acquire)
+            || deferredCapabilityWorkStopped.load(std::memory_order_acquire))
             return;
 
         bool rendering = false;
-        for (auto* edit : engine.getActiveEdits().getEdits())
-            rendering = rendering || (edit != nullptr && edit->isRendering());
+        bool busyTransport = false;
+        for (auto* edit : engine.getActiveEdits().getEdits()) {
+            if (edit == nullptr)
+                continue;
+
+            rendering = rendering || edit->isRendering();
+            const auto& transport = edit->getTransport();
+            busyTransport = busyTransport || transport.isPlaying() || transport.isRecording();
+        }
+
+        // A playing or recording transport must not lose the message thread to the export.
+        if (busyTransport) {
+            if (attempt + 1 < maxAttempts)
+                scheduleBuiltInCapabilityDocs(attempt + 1, capabilityExportTransportRetryMs);
+            return;
+        }
 
         if (rendering || scanning.load(std::memory_order_acquire)) {
             if (attempt + 1 < maxAttempts)
@@ -1939,11 +1955,15 @@ void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt)
             return;
         }
 
-        // The index lists the BuiltIn folder, so it is rebuilt once the built-in files exist.
+        // Runs on the message thread, as before: exportContent refreshes the shared
+        // PatchLibrary the UI reads, so it must not move to a worker. The transport check
+        // above keeps it away from playback and recording (overnight audit A1-11).
         const auto root = activeCapabilityRoot();
+        capabilityExportRunning.store(true, std::memory_order_release);
         CapabilityExporter::exportBuiltIns(engine, root);
         CapabilityExporter::exportContent(root);
         CapabilityExporter::rebuildIndex(root, CapabilityExporter::flatten(getCachedCapabilities()));
+        capabilityExportRunning.store(false, std::memory_order_release);
     });
 }
 

@@ -1531,6 +1531,7 @@ MainComponent::~MainComponent()
     dockedJamView.reset();
     dockedAudioView.reset();
     stemSeparationWindow.reset();
+    StemSeparationWindow::releaseSharedClient();
     humToBandWindow.reset();
     freezeController.reset();
     tooltipWindow.reset();
@@ -2268,6 +2269,12 @@ void MainComponent::refreshAfterCommand()
         mixerView->refreshTracks();
     if (pianoRollView != nullptr)
         pianoRollView->refreshFromClip();
+    // Undo, redo and agent edits change regions behind the inspector and the audio editor
+    // (overnight audit U2-08, U2-09). Both skip while the user is dragging their controls.
+    if (regionInspector != nullptr)
+        regionInspector->refreshValues();
+    if (dockedAudioView != nullptr)
+        dockedAudioView->refreshFromClip();
 
     updatePaneButtonStates();
 
@@ -6181,6 +6188,8 @@ void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
         if (safeThis != nullptr) {
             if (safeThis->arrangeView != nullptr)
                 safeThis->arrangeView->refreshFromEdit();
+            if (safeThis->regionInspector != nullptr)
+                safeThis->regionInspector->refreshValues();
             safeThis->syncFromSession();
             safeThis->repaint();
         }
@@ -6449,7 +6458,8 @@ void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> o
         "Save Kantus Project Bundle (.kantus)", suggested, "*.kantus");
 
     projectFileChooser->launchAsync(
-        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories,
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories
+            | juce::FileBrowserComponent::warnAboutOverwriting,
         [onChosen = std::move(onChosen)](const juce::FileChooser& chooser) {
             auto target = chooser.getResult();
             if (target == juce::File{})
@@ -6458,7 +6468,28 @@ void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> o
             if (!target.getFileName().endsWithIgnoreCase(".kantus"))
                 target = target.withFileExtension(".kantus");
 
-            onChosen(target);
+            const bool nonEmptyExisting = target.existsAsFile()
+                                          || (target.isDirectory()
+                                              && target.getNumberOfChildFiles(
+                                                     juce::File::findFilesAndDirectories, "*") > 0);
+            if (! nonEmptyExisting || ! onChosen) {
+                if (onChosen)
+                    onChosen(target);
+                return;
+            }
+
+            const auto options = juce::MessageBoxOptions()
+                .withIconType(juce::MessageBoxIconType::QuestionIcon)
+                .withTitle("Replace project")
+                .withMessage("A file or folder named \"" + target.getFileName()
+                             + "\" already exists. Replace it?")
+                .withButton("Replace", 1)
+                .withButton("Cancel", 0);
+
+            juce::AlertWindow::showAsync(options, [onChosen = std::move(onChosen), target](int result) {
+                if (result == 1 && onChosen)
+                    onChosen(target);
+            });
         });
 }
 
@@ -6507,7 +6538,7 @@ void MainComponent::performSaveToFile(const juce::File& target, bool markSaved, 
     };
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    auto onComplete = [safeThis, target, markSaved, onSuccess = std::move(onSuccess)](bool ok) mutable {
+    auto onComplete = [safeThis, target, onSuccess = std::move(onSuccess)](bool ok) mutable {
         if (safeThis == nullptr)
             return;
 
@@ -6516,12 +6547,8 @@ void MainComponent::performSaveToFile(const juce::File& target, bool markSaved, 
             return;
         }
 
-        auto& s = safeThis->session.getSessionSafety();
-        if (markSaved)
-            s.markCleanAfterAsyncSave(target);
-        else
-            s.setProjectFile(target);
-
+        // SessionSafety completes the session update only when the save still belongs
+        // to the current Edit/session; the title and views follow whatever state is left.
         safeThis->updateWindowTitle();
         safeThis->repaint();
 
@@ -6584,8 +6611,8 @@ void MainComponent::confirmDiscardChanges(const juce::String& actionLabel, std::
         if (result == 1) {
             safeThis->saveProjectThen(onProceed);
         } else if (result == 2) {
-            safeThis->session.getSessionSafety().discardUnsavedChanges();
-            safeThis->updateWindowTitle();
+            // Keep the document dirty and its autosave until the new document replaces it;
+            // a cancelled chooser or a failed open leaves the current project intact.
             if (onProceed)
                 onProceed();
         }
@@ -6600,13 +6627,18 @@ void MainComponent::newProject()
         if (safeThis == nullptr)
             return;
 
+        auto& safety = safeThis->session.getSessionSafety();
+        // Any save still in flight belongs to the old document.
+        safety.bumpSessionGeneration();
         // Stop freezes, exports and render jobs before the tracks they read are deleted.
         safeThis->inDocumentRefresh = true;
         safeThis->session.cancelAllBackgroundWork();
         safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
         safeThis->inDocumentRefresh = false;
-        safeThis->session.getSessionSafety().setProjectFile({});
-        safeThis->session.getSessionSafety().markClean();
+        // The new document has replaced the old one: drop the outgoing autosave and baseline.
+        safety.discardUnsavedChanges();
+        safety.setProjectFile({});
+        safety.markClean();
         safeThis->controlBarConfig = ControlBarModel::StateStore::readUserDefault();
         safeThis->controlBarConfig.setEnabled("komitesJam", true);
         safeThis->controlBarConfig.setEnabled("komitesLive", true);
@@ -6647,14 +6679,27 @@ void MainComponent::openProjectFile(const juce::File& target)
 {
     const ScopedMessageTask task("open project");
     if (auto loaded = session.getProjectController().loadProjectBundle(target)) {
+        auto& safety = session.getSessionSafety();
+        // The load succeeded, so the outgoing document is really being replaced now.
+        if (safety.isDirty())
+            safety.discardUnsavedChanges();
         inDocumentRefresh = true;
         session.replaceEdit(std::move(loaded));
         inDocumentRefresh = false;
-        session.getSessionSafety().setProjectFile(target);
-        session.getSessionSafety().markClean();
+        safety.setProjectFile(target);
+        safety.markClean();
         recent_projects::add(ui_settings::file(), target);
         refreshViewsAfterDocumentChange(true);
 
+        juce::StringArray notices;
+        const auto formatWarning = session.getProjectController().getLoadedFormatWarning();
+        if (formatWarning.isNotEmpty())
+            notices.add(formatWarning);
+        const auto missingNotice = session.getProjectController().getMissingReferencesNotice();
+        if (missingNotice.isNotEmpty())
+            notices.add(missingNotice);
+        if (!notices.isEmpty())
+            showNotice(notices.joinIntoString("\n"));
 
         const auto recovery = SessionSafety::findRecovery(target);
         if (recovery.isValid())
@@ -6724,7 +6769,15 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
                 safeThis->refreshViewsAfterDocumentChange(true);
                 safeThis->updateWindowTitle();
 
-
+                juce::StringArray notices;
+                const auto formatWarning = safeThis->session.getProjectController().getLoadedFormatWarning();
+                if (formatWarning.isNotEmpty())
+                    notices.add(formatWarning);
+                const auto missingNotice = safeThis->session.getProjectController().getMissingReferencesNotice();
+                if (missingNotice.isNotEmpty())
+                    notices.add(missingNotice);
+                if (!notices.isEmpty())
+                    safeThis->showNotice(notices.joinIntoString("\n"));
             } else {
                 safeThis->showNotice("Could not open " + projectName + ". The current project is still open.");
             }
@@ -6975,6 +7028,11 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
     if (bounceWindow != nullptr)
         bounceWindow.reset();
 
+    if (session.getEdit().getTransport().isRecording()) {
+        showNotice("Stop recording before you bounce.");
+        return;
+    }
+
     // Resolve "Selected region" at the moment of the bounce, before the file
     // chooser can outlive the selection.
     ExportSettings effective = settings;
@@ -7034,6 +7092,11 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
 
         if (!stems && !target.hasFileExtension(extension))
             target = target.withFileExtension(extension);
+
+        if (safeThis->session.getEdit().getTransport().isRecording()) {
+            safeThis->showNotice("Stop recording before you bounce.");
+            return;
+        }
 
         // One render at a time: the agent's render and the async export share this claim.
         if (! safeThis->session.tryClaimRender()) {
@@ -7240,6 +7303,9 @@ void MainComponent::cancelAndWaitForEditWork()
     // The Session Player, Jam and Audio editors resolve regions through the outgoing Edit; close them first.
     audioEditorWindow.reset();
     humToBandWindow.reset();
+    // The stem panel's shared sidecar client was made for the outgoing Edit (U4-09).
+    stemSeparationWindow.reset();
+    StemSeparationWindow::releaseSharedClient();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);

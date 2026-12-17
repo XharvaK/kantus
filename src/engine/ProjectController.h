@@ -259,6 +259,14 @@ public:
     int getLoadedFormatVersion() const;
     /** Empty unless the loaded project was saved by a newer Kantus build, then it says so. */
     juce::String getLoadedFormatWarning() const;
+    /** Names of clip, take and sampler source files that do not exist, plus plugins
+        Tracktion could not create or that are missing. Empty when all references resolve. */
+    juce::StringArray getMissingReferences() const;
+    /** Static form of getMissingReferences for a loaded Edit that is not attached to this controller. */
+    static juce::StringArray collectMissingReferences(const te::Edit& editToScan);
+    /** One plain notice listing at most five missing names, then "and N more". */
+    static juce::String formatMissingReferencesNotice(const juce::StringArray& names);
+    juce::String getMissingReferencesNotice() const;
     /** Applies the data steps from fromVersion up to kProjectFormatVersion. Called once after load. */
     static void migrateProject(te::Edit& editToMigrate, int fromVersion);
     /** Installs runtime-only bypass hooks so every save, render and export writes a
@@ -286,12 +294,41 @@ public:
     bool writeEditFile(const juce::File& editFile, bool markSaved);
     /** Writes edit.state to targetFile through temp file, flush and rename. */
     bool writeEditStateAtomically(const juce::File& targetFile);
+    /** Paths/flags to apply to the live Edit only after a manual save succeeds. */
+    struct ManualSaveRepoint {
+        struct ClipSource {
+            te::EditItemID clipId;
+            juce::String storedPath;
+        };
+        struct TakeSource {
+            te::EditItemID trackId;
+            juce::String folderId;
+            bool legacyFolder = false;
+            int takeIndex = 0;
+            juce::String storedPath;
+        };
+        struct SamplerSource {
+            te::EditItemID pluginId;
+            juce::String storedPath;
+        };
+        juce::File editFile;
+        bool setRetriever = false;
+        bool alwaysUseRelativePaths = false;
+        std::vector<ClipSource> clips;
+        std::vector<TakeSource> takes;
+        std::vector<SamplerSource> samplers;
+    };
+
+    /** Applies the planned retriever/clip/take/sampler changes after a successful save. */
+    void applyManualSaveRepoint(const ManualSaveRepoint& repoint);
+
     /** Prepares directories/assets/XML plan for background manual or autosave write (`E4-01`, `X2-08`). */
     struct AsyncSavePlan {
         juce::File stateFile;
         juce::File ensureAudioDir;
         std::unique_ptr<juce::XmlElement> snapshot;
         std::vector<AutosaveWriter::AssetCopy> assets;
+        ManualSaveRepoint repoint;
     };
 
     /** Message thread: collects an autosave plan (directories, asset copy list, snapshot XML)
@@ -312,7 +349,7 @@ public:
     /** Message thread: flushes plugin state (third-party getStateInformation runs here),
         copies the edit state and patches runtime-only bypass flags in the copy. The live
         edit is not restructured and no plugin is enabled or disabled on the audio graph. */
-    std::unique_ptr<juce::XmlElement> createSaveSnapshotXml();
+    std::unique_ptr<juce::XmlElement> createSaveSnapshotXml(const ManualSaveRepoint* repoint = nullptr);
     std::unique_ptr<te::Edit> loadProjectBundle(const juce::File& bundleDir);
     bool exportWav(const juce::File& outWav, std::optional<te::TimeRange> range = std::nullopt);
 
@@ -534,12 +571,12 @@ private:
     bool liveHardwareOpen = false;
     juce::File resolveTakeFilePath(const juce::String& storedPath) const;
     juce::String encodeTakeFilePath(const juce::File& file, const juce::File& baseDir) const;
-    /** Copies the audio assets of the edit into <bundle>/Audio. With repointReferences
-        the clips are rewritten to the bundled files (manual save); without it the file
-        names are preserved so an autosave copy resolves the same relative paths. */
+    /** Copies the audio assets of the edit into <bundle>/Audio. The file names are
+        preserved so an autosave copy resolves the same relative paths; the live Edit is
+        never repointed (manual saves apply their repoint after the write succeeds). */
     /** previousEditFile is where the Edit was saved before this save (empty when it never was).
         Relative asset paths that no longer resolve after a Save As are looked up beside it. */
-    bool bundleAudioAssets(const juce::File& bundleDir, bool repointReferences,
+    bool bundleAudioAssets(const juce::File& bundleDir,
                            const juce::File& previousEditFile = {});
     void writeCompSegments(juce::ValueTree& folderTree,
                            const std::vector<CompSegment>& segments,

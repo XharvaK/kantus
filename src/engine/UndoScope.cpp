@@ -38,6 +38,54 @@ void beginBatchTransaction(te::Edit& edit, const juce::String& label)
     edit.getUndoManager().beginNewTransaction(label);
 }
 
+namespace {
+
+// The order Tracktion's ClipOwner::ClipList::sortClips gives a clip owner's children, which it
+// applies on an async update through the Edit's undo manager. That sorter is private to
+// Tracktion, so this mirrors it: automation tracks, clips by start, plugins, output devices,
+// LFOs. The GAP-6 check in night-session fails if the two drift apart.
+struct TracktionClipOrder {
+    static int priority(const juce::Identifier& type)
+    {
+        if (type == te::IDs::AUTOMATIONTRACK) return 0;
+        if (te::Clip::isClipState(type))      return 1;
+        if (type == te::IDs::PLUGIN)          return 2;
+        if (type == te::IDs::OUTPUTDEVICES)   return 3;
+        if (type == te::IDs::LFOS)            return 4;
+        return -1;
+    }
+
+    int compareElements(const juce::ValueTree& first, const juce::ValueTree& second) const noexcept
+    {
+        const auto difference = priority(first.getType()) - priority(second.getType());
+        if (difference != 0)
+            return difference;
+
+        if (te::Clip::isClipState(first) && te::Clip::isClipState(second)) {
+            const double a = first[te::IDs::start];
+            const double b = second[te::IDs::start];
+            return a < b ? -1 : (b < a ? 1 : 0);
+        }
+
+        return 0;
+    }
+};
+
+} // namespace
+
+void clearHistory(te::Edit& edit)
+{
+    // Do now, without undo, the two sorts Tracktion would otherwise run later with undo.
+    te::TrackList::sortTracksByType(edit.state, nullptr);
+    TracktionClipOrder clipOrder;
+    for (auto* track : te::getClipTracks(edit))
+        track->state.sort(clipOrder, nullptr, true);
+
+    auto& undoManager = edit.getUndoManager();
+    undoManager.clearUndoHistory();
+    undoManager.beginNewTransaction();
+}
+
 void sealOpenTransaction(te::Edit& edit)
 {
     auto& undoManager = edit.getUndoManager();

@@ -418,7 +418,8 @@ AutomationController::Mode AutomationController::getMode() const
 
 void AutomationController::setMode(Mode mode)
 {
-    edit.state.setProperty(kAutomationModeProperty, modeToString(mode), nullptr);
+    undo::beginTransaction(edit, "Set Automation Mode");
+    edit.state.setProperty(kAutomationModeProperty, modeToString(mode), &edit.getUndoManager());
 
     // Tracks without a stored mode move with this change. A track that was holding a Latch value
     // but no longer resolves to Latch ends its hold here, and every curve re-reads its bypass.
@@ -447,7 +448,8 @@ AutomationController::Mode AutomationController::getTrackMode(const te::Track& t
 void AutomationController::setTrackMode(te::Track& track, Mode mode)
 {
     const bool leavingLatch = getTrackMode(track) == Mode::latch && mode != Mode::latch;
-    track.state.setProperty(kAutomationModeProperty, modeToString(mode), nullptr);
+    undo::beginTransaction(edit, "Set Track Automation Mode");
+    track.state.setProperty(kAutomationModeProperty, modeToString(mode), &edit.getUndoManager());
 
     // A held Latch value ends when its track leaves Latch, not only at Stop.
     if (leavingLatch) {
@@ -1418,7 +1420,7 @@ int AutomationController::migrateLegacyRegionAutomation(te::Edit& editToUse)
 
     // The edit was just loaded, so the undo history holds only the migration itself.
     if (changed > 0)
-        um.clearUndoHistory();
+        undo::clearHistory(editToUse);
 
     return changed;
 }

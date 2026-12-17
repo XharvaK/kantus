@@ -217,8 +217,7 @@ bool writeAudioBuffer(const juce::File& destination,
         return false;
     }
 
-    destination.deleteFile();
-    if (!temp.moveFileTo(destination)) {
+    if (!temp.replaceFileIn(destination)) {
         temp.deleteFile();
         if (error != nullptr)
             *error = "Could not publish the output file";
@@ -763,6 +762,11 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
                                          const std::function<bool()>& shouldCancel)
 {
     ExportOutcome outcome;
+    if (edit.getTransport().isRecording()) {
+        outcome.error = "Stop recording before you export.";
+        return outcome;
+    }
+
     if (shouldCancel && shouldCancel()) {
         outcome.error = "Export cancelled";
         return outcome;
@@ -858,6 +862,11 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
                                             const std::function<bool()>& shouldCancel)
 {
     ExportOutcome outcome;
+    if (edit.getTransport().isRecording()) {
+        outcome.error = "Stop recording before you export.";
+        return outcome;
+    }
+
     if (shouldCancel && shouldCancel()) {
         outcome.error = "Export cancelled";
         return outcome;
@@ -919,7 +928,7 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
                 progress((static_cast<float>(index) + p * 0.8f) / static_cast<float>(totalTracks));
         };
         if (!renderRange(range, { track }, false,
-                         settings.sampleRate > 7000.0 ? settings.sampleRate : kFallbackSampleRate,
+                         settings.sampleRate,
                          tempWav, &error, stemProgress, shouldCancel)) {
             outcome.error = error;
             tempRoot.deleteRecursively();
@@ -952,11 +961,13 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
             return outcome;
         }
 
-        juce::String safeName = track->getName().retainCharacters(
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_");
+        juce::String safeName = juce::File::createLegalFileName(track->getName());
+        safeName = safeName.trim();
+        while (safeName.endsWithChar('.') || safeName.endsWithChar(' '))
+            safeName = safeName.dropLastCharacters(1);
         safeName = safeName.trim();
         if (safeName.isEmpty())
-            safeName = "Track";
+            safeName = "Track " + juce::String(index + 1);
 
         const auto file = folder.getChildFile(juce::String(index + 1).paddedLeft('0', 2)
                                               + " " + safeName + formatExtension(settings.format));
@@ -1248,14 +1259,13 @@ bool ExportController::exportMidi(const juce::File& destination,
                                   te::EditItemID onlyTrack,
                                   juce::String* error)
 {
-    const auto renderRange = resolveRange(range);
-    // Holding the render status on the message thread keeps the edit alive while this worker reads it.
-    const MessageThreadRenderStatus scopedRender(edit);
-    if (!scopedRender.isHeld()) {
+    if (edit.getTransport().isRecording()) {
         if (error != nullptr)
-            *error = "Export cancelled";
+            *error = "Stop recording before you export.";
         return false;
     }
+
+    const auto renderRange = resolveRange(range);
 
     const MidiTickMap ticks {
         quarterOfEngine(edit, edit.tempoSequence.toBeats(renderRange.getStart()).inBeats()),
@@ -1324,18 +1334,26 @@ bool ExportController::exportMidi(const juce::File& destination,
         midi.addTrack(toMidiSequence(std::move(part.events)));
     }
 
-    destination.deleteFile();
+    const auto temp = destination.getSiblingFile(destination.getFileName() + ".tmp");
+    temp.deleteFile();
     bool written = false;
     {
-        juce::FileOutputStream output(destination);
+        juce::FileOutputStream output(temp);
         written = output.openedOk() && midi.writeTo(output, 1);
         output.flush();
     }
 
     if (! written) {
-        destination.deleteFile();
+        temp.deleteFile();
         if (error != nullptr)
             *error = "Could not write the MIDI file";
+        return false;
+    }
+
+    if (! temp.replaceFileIn(destination)) {
+        temp.deleteFile();
+        if (error != nullptr)
+            *error = "Could not publish the MIDI file";
         return false;
     }
 

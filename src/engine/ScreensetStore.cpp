@@ -1,5 +1,7 @@
 #include "engine/ScreensetStore.h"
 
+#include "engine/UndoScope.h"
+
 namespace kantus {
 
 namespace {
@@ -32,11 +34,13 @@ void ScreensetStore::save(te::Edit& edit, int index, const Screenset& screenset)
     if (index < 1 || index > kCount)
         return;
 
+    auto& undoManager = edit.getUndoManager();
+    undo::beginTransaction(edit, "Save Screenset");
     auto root = edit.state.getChildWithName(kRoot);
 
     if (! root.isValid()) {
         root = juce::ValueTree(kRoot);
-        edit.state.addChild(root, -1, nullptr);
+        edit.state.addChild(root, -1, &undoManager);
     }
 
     auto set = findSet(edit, index);
@@ -44,15 +48,15 @@ void ScreensetStore::save(te::Edit& edit, int index, const Screenset& screenset)
     if (! set.isValid()) {
         set = juce::ValueTree(kSet);
         set.setProperty(kIndex, index, nullptr);
-        root.addChild(set, -1, nullptr);
+        root.addChild(set, -1, &undoManager);
     }
 
-    set.setProperty(kInspector, screenset.inspectorOpen, nullptr);
-    set.setProperty(kMixer, screenset.mixerOpen, nullptr);
-    set.setProperty(kPianoRoll, screenset.pianoRollOpen, nullptr);
-    set.setProperty(kRightPane, screenset.rightPane, nullptr);
-    set.setProperty(kZoom, screenset.zoom, nullptr);
-    set.setProperty(kScroll, screenset.scrollBeats, nullptr);
+    set.setProperty(kInspector, screenset.inspectorOpen, &undoManager);
+    set.setProperty(kMixer, screenset.mixerOpen, &undoManager);
+    set.setProperty(kPianoRoll, screenset.pianoRollOpen, &undoManager);
+    set.setProperty(kRightPane, screenset.rightPane, &undoManager);
+    set.setProperty(kZoom, screenset.zoom, &undoManager);
+    set.setProperty(kScroll, screenset.scrollBeats, &undoManager);
 }
 
 std::optional<Screenset> ScreensetStore::load(const te::Edit& edit, int index)

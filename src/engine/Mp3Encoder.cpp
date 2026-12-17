@@ -132,8 +132,7 @@ bool Mp3Encoder::encodeBuffer(const juce::AudioBuffer<float>& buffer,
         return false;
     }
 
-    destination.deleteFile();
-    if (!temp.moveFileTo(destination)) {
+    if (!temp.replaceFileIn(destination)) {
         temp.deleteFile();
         if (error != nullptr)
             *error = "Could not publish the MP3 file";
@@ -249,8 +248,7 @@ bool Mp3Encoder::encodeFile(const juce::File& source,
         return false;
     }
 
-    destination.deleteFile();
-    if (!temp.moveFileTo(destination)) {
+    if (!temp.replaceFileIn(destination)) {
         temp.deleteFile();
         if (error != nullptr)
             *error = "Could not publish the MP3 file";

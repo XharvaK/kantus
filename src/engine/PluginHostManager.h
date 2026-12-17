@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <thread>
 #include <vector>
 
 namespace kantus {
@@ -302,6 +303,18 @@ public:
     juce::String getLastRescanResultForTest() const;
     int getCapabilityCacheReadCountForTest() const noexcept { return capabilityCacheReads.load(std::memory_order_relaxed); }
 
+    /** Test hooks for the deferred built-in capability export. */
+    void setCapabilityExportDelaysForTest(int retryDelayMs, int transportRetryDelayMs) noexcept
+    {
+        capabilityExportDelayMs = juce::jmax(1, retryDelayMs);
+        capabilityExportTransportRetryMs = juce::jmax(1, transportRetryDelayMs);
+    }
+    void startBuiltInCapabilityExportForTest() { writeBuiltInCapabilityDocsOnce(); }
+    bool isCapabilityExportRunningForTest() const noexcept
+    {
+        return capabilityExportRunning.load(std::memory_order_acquire);
+    }
+
 private:
     class ScannerThread;
     class RescanThread;
@@ -333,7 +346,7 @@ private:
     juce::File activeCapabilityCacheFile() const;
     juce::File activeCapabilityRoot() const;
     void writeBuiltInCapabilityDocsOnce();
-    void scheduleBuiltInCapabilityDocs(int attempt);
+    void scheduleBuiltInCapabilityDocs(int attempt, int delayOverrideMs = -1);
     PluginScanWorker::Blacklist loadBlacklistFromDisk() const;
     void saveBlacklistToDisk(const PluginScanWorker::Blacklist& blacklist) const;
     void loadBlacklistReasonsFromDisk();
@@ -369,6 +382,9 @@ private:
     std::atomic<bool> deferredCapabilityWorkStopped { false };
     std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
     std::unique_ptr<ScannerThread> scannerThread;
+    std::atomic<bool> capabilityExportRunning { false };
+    int capabilityExportDelayMs = 2000;
+    int capabilityExportTransportRetryMs = 5000;
 
     std::atomic<bool> lowLatencyModeEnabled { false };
     std::atomic<bool> bypassSuspended { false };

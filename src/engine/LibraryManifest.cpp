@@ -269,7 +269,7 @@ bool LibraryManifest::saveToFile(const juce::File& file) const
     if (!tempFile.replaceWithText(juce::JSON::toString(toVar(), false)))
         return false;
 
-    if (!tempFile.moveFileTo(file)) {
+    if (!tempFile.replaceFileIn(file)) {
         tempFile.deleteFile();
         return false;
     }

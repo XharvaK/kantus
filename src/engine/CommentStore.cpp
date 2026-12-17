@@ -262,10 +262,12 @@ bool CommentStore::save() const
     if (! temp.replaceWithText(lines.joinIntoString("\n") + "\n"))
         return false;
 
-    if (file.existsAsFile())
-        file.deleteFile();
+    if (! temp.replaceFileIn(file)) {
+        temp.deleteFile();
+        return false;
+    }
 
-    return temp.moveFileTo(file);
+    return true;
 }
 
 const std::vector<CommentStore::Comment>& CommentStore::getAll() const noexcept
@@ -319,7 +321,12 @@ juce::String CommentStore::add(const juce::String& body,
     comment.anchorState = "exact";
     resolveOne(comment);
     comments.push_back(comment);
-    save();
+
+    if (! save()) {
+        comments.pop_back();
+        return {};
+    }
+
     return comment.id;
 }
 

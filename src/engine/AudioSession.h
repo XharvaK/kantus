@@ -100,7 +100,10 @@ public:
         thread at a time, as a device would. */
     void processHostedBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi);
     void stopHostedAudio();
-    bool isHostedAudioRunning() const noexcept { return hostedAudioRunning; }
+    bool isHostedAudioRunning() const noexcept
+    {
+        return hostedAudioRunning.load(std::memory_order_acquire);
+    }
     /** Test hook: the document position signature the revision listener compares
         (plan 22 item 2H-B04). */
     juce::String getUndoSignatureForTest() const { return makeUndoSignature(); }
@@ -359,6 +362,11 @@ public:
         Returns true when at least one take got its pre-roll. */
     bool applyQuickPunchPreRoll();
 
+    /** Starts the same merge off the message thread: the frozen ring and take files are
+        snapshotted on the message thread, the seam search and file write run on a worker,
+        and the clip replacement is posted back to the message thread. */
+    bool applyQuickPunchPreRollAsync();
+
     /** Finds the ring index where take sample 0 sits, and which ring channel the head matched.
         The ring window holds ring samples from ringWindowStart on, for channels 0 and 1. takeHead
         holds the first samples of the take, mono or stereo. Returns nullopt when the take head is
@@ -393,6 +401,17 @@ public:
         std::size_t capacity = 0;
     };
     RingStorageForTest getQuickPunchRingStorageForTest() const;
+
+    /** Headless hook: runs recordingFinished's recorded-clip handling for `clips`. */
+    void simulateRecordingFinishedForTest(te::EditItemID targetID,
+                                          const juce::ReferenceCountedArray<te::Clip>& recordedClips);
+
+    /** Test hook: true while a background Quick Punch merge or take level read is running. */
+    bool isAsyncSessionWorkPendingForTest() const noexcept
+    {
+        return pendingAsyncJobs != nullptr
+               && pendingAsyncJobs->load(std::memory_order_acquire) > 0;
+    }
 
     //==============================================================================
     // Rolling retrospective capture (last 60 seconds, audio and MIDI)
@@ -491,7 +510,36 @@ private:
     void growCaptureRings(double sampleRate);
     void thawQuickPunchRing();
     void writeQuickPunchBlock(const float* const* channels, int numChannels, int numSamples);
-    bool mergeQuickPunchTake(te::WaveAudioClip& recorded);
+
+    struct QuickPunchRingSnapshot {
+        std::array<std::vector<float>, 2> ring;
+        std::int64_t reserved = 0;
+        std::int64_t committed = 0;
+        std::int64_t clearedAt = 0;
+        std::int64_t preRollEndIndex = 0;
+        std::int64_t preRollSamples = 0;
+        double ringRate = 48000.0;
+    };
+    struct QuickPunchTakeSnapshot {
+        te::EditItemID clipId;
+        juce::File sourceFile;
+    };
+    struct QuickPunchMergeResult {
+        te::EditItemID clipId;
+        juce::File sourceFile;
+        juce::File mergedFile;
+        double preRollSeconds = 0.0;
+        bool merged = false;
+    };
+    bool prepareQuickPunchPreRollSnapshot(QuickPunchRingSnapshot& snapshot,
+                                          std::vector<QuickPunchTakeSnapshot>& takes,
+                                          std::int64_t& recordPassTime);
+    static QuickPunchMergeResult mergeQuickPunchTakeFromSnapshot(
+        const QuickPunchRingSnapshot& snapshot, const QuickPunchTakeSnapshot& take);
+    bool applyQuickPunchMergeResults(std::vector<QuickPunchMergeResult>& results,
+                                     std::int64_t recordPassTime);
+    void handleRecordedClips(te::EditItemID targetID,
+                             const juce::ReferenceCountedArray<te::Clip>& recordedClips);
     void recordingFinished(te::InputDeviceInstance& instance,
                            te::EditItemID targetID,
                            const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
@@ -506,6 +554,8 @@ private:
     juce::String makeUndoSignature() const;
 
     bool shutdownPrepared = false;
+    std::shared_ptr<std::atomic<bool>> asyncWorkAlive = std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<std::atomic<int>> pendingAsyncJobs = std::make_shared<std::atomic<int>>(0);
     // Declared before the engine so it outlives the engine behaviour that reads it.
     std::atomic<int> audioThreadsOverride { 0 };
     std::atomic<int> playbackContextRebuilds { 0 };
@@ -542,7 +592,7 @@ private:
     double autopunchPassStartBeat = 0.0;
     double autopunchPassEndBeat = 0.0;
     bool quickPunchInputCallbackAttached = false;
-    bool hostedAudioRunning = false;
+    std::atomic<bool> hostedAudioRunning { false };
     std::atomic<bool> quickPunchRollingArmed { false };
     std::atomic<bool> quickPunchPlaybackActive { false };
 

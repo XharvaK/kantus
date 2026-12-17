@@ -167,6 +167,22 @@ struct FreezeController::Work final : public juce::Thread {
         signalThreadShouldExit();
     }
 
+    /** Puts the bypassed plugins back on the message thread, whatever path ended the work. */
+    void restoreBypassOnMessageThread()
+    {
+        auto aliveToken = alive;
+        auto restore = [this, aliveToken = std::move(aliveToken)] {
+            if (aliveToken->load(std::memory_order_acquire))
+                renderBypass.reset();
+        };
+
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+            juce::MessageManager::callAsync(std::move(restore));
+        } else {
+            restore();
+        }
+    }
+
     void run() override;
 
     FreezeController& owner;
@@ -711,19 +727,26 @@ void FreezeController::Work::run()
 
         if (aborted || cancelled.load(std::memory_order_acquire) || threadShouldExit()) {
             file.deleteFile();
+            restoreBypassOnMessageThread();
             return;
         }
 
         if (!file.existsAsFile() || file.getSize() <= 44) {
             error = taskError.isNotEmpty() ? taskError : "Freeze render produced no audio";
             file.deleteFile();
-            if (callback)
-                juce::MessageManager::callAsync([this, callback = callback, error = error, alive = alive] {
-                    if (alive->load(std::memory_order_acquire)) {
-                        renderBypass.reset();
-                        callback(false, error);
-                    }
-                });
+            auto aliveToken = alive;
+            auto finish = [this, aliveToken = std::move(aliveToken), cb = callback, error = error] {
+                if (aliveToken->load(std::memory_order_acquire)) {
+                    renderBypass.reset();
+                    if (cb)
+                        cb(false, error);
+                }
+            };
+
+            if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+                juce::MessageManager::callAsync(std::move(finish));
+            else
+                finish();
             return;
         }
     }
@@ -731,11 +754,13 @@ void FreezeController::Work::run()
     progress.store(1.0f, std::memory_order_release);
 
     auto deliver = [this, trackId = trackId, alive = alive] {
-        if (! alive->load(std::memory_order_acquire)
-            || cancelled.load(std::memory_order_acquire))
+        if (! alive->load(std::memory_order_acquire))
             return;
 
         renderBypass.reset();
+
+        if (cancelled.load(std::memory_order_acquire))
+            return;
 
         auto* track = te::findTrackForID(owner.edit, trackId);
         auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);

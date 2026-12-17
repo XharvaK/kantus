@@ -722,7 +722,7 @@ void CapabilityExporter::exportVst3(const juce::File& root,
     }
 }
 
-void CapabilityExporter::exportBuiltIns(te::Engine& engine, const juce::File& root)
+std::vector<CapabilityExporter::BuiltInDocument> CapabilityExporter::collectBuiltInDocuments(te::Engine& engine)
 {
     // Zero-duplication Logic-style built-in suite plus Quick Sampler.
     std::vector<BuiltInSpec> specs;
@@ -732,19 +732,17 @@ void CapabilityExporter::exportBuiltIns(te::Engine& engine, const juce::File& ro
 
     specs.push_back({ "Quick Sampler", QuickSamplerPlugin::xmlTypeName, "Kantus", true });
 
-    const auto folder = root.getChildFile("BuiltIn");
-    if (! folder.createDirectory().wasOk())
-        return;
+    std::vector<BuiltInDocument> documents;
 
     // One temporary Edit serves every built-in, so the session's Edit is never touched and the
     // message thread is not held up building an Edit per plugin.
     auto edit = te::Edit::createSingleTrackEdit(engine);
     if (edit == nullptr)
-        return;
+        return documents;
 
     auto* track = te::getAudioTracks(*edit).getFirst();
     if (track == nullptr)
-        return;
+        return documents;
 
     for (const auto& spec : specs) {
         const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, spec.xmlTypeName);
@@ -758,10 +756,30 @@ void CapabilityExporter::exportBuiltIns(te::Engine& engine, const juce::File& ro
         if (inserted == nullptr)
             continue;
 
-        writeText(folder.getChildFile(sanitizeText(spec.xmlTypeName, false).replaceCharacters("/\\", "--") + ".md"),
-                  builtInDocument(spec, *inserted));
+        documents.push_back({
+            sanitizeText(spec.xmlTypeName, false).replaceCharacters("/\\", "--") + ".md",
+            builtInDocument(spec, *inserted)
+        });
         inserted->deleteFromParent();
     }
+
+    return documents;
+}
+
+void CapabilityExporter::writeBuiltInDocuments(const juce::File& root,
+                                               const std::vector<BuiltInDocument>& documents)
+{
+    const auto folder = root.getChildFile("BuiltIn");
+    if (! folder.createDirectory().wasOk())
+        return;
+
+    for (const auto& document : documents)
+        writeText(folder.getChildFile(document.fileName), document.text);
+}
+
+void CapabilityExporter::exportBuiltIns(te::Engine& engine, const juce::File& root)
+{
+    writeBuiltInDocuments(root, collectBuiltInDocuments(engine));
 }
 
 juce::File CapabilityExporter::resourcesFolder()
