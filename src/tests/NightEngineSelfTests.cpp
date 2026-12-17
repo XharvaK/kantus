@@ -627,6 +627,23 @@ void runNightEngineSelfTests (AudioSession& session,
         check ("A5-11 stop returns at once instead of waiting two seconds", elapsedMs < 250.0);
     }
 
+    // A client destroyed right after it opens: its pipe and writer threads may not have run yet,
+    // and they must never read the freed client (found by AddressSanitizer, overnight audit
+    // 2026-12-17: the service stopping a client it had just started).
+    {
+        bool allOpened = true;
+
+        for (int i = 0; i < 64; ++i)
+        {
+            auto client = std::make_unique<KomitesEngineClient> (1);
+            juce::String error;
+            allOpened = client->openChannelsOnly (error) && allOpened;
+            client.reset();
+        }
+
+        check ("night-engine: 64 clients destroyed right after they open stop cleanly", allOpened);
+    }
+
     // A1-06: sendControl never blocks on a pipe that does not drain; voice is never dropped.
     {
         KomitesEngineClient client (1);

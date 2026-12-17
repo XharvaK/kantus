@@ -785,8 +785,12 @@ bool KomitesEngineClient::openChannelsOnly (juce::String& error)
         impl->protocolError = false;
     }
 
-    impl->writerThread = std::thread ([this]() { impl->writerThreadMain(); });
-    impl->pipeThread = std::thread ([this]() { impl->pipeThreadMain(); });
+    // The threads hold the Impl, never the client: a client destroyed before a thread is first
+    // scheduled must not leave it reading a dangling `this`. The Impl outlives both threads
+    // (stop's cleanup keeps it until it has joined them).
+    auto* core = impl.get();
+    impl->writerThread = std::thread ([core]() { core->writerThreadMain(); });
+    impl->pipeThread = std::thread ([core]() { core->pipeThreadMain(); });
     return true;
 #else
     error = "Komites requires Windows";

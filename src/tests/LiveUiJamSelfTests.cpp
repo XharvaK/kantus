@@ -260,6 +260,8 @@ void runLiveUiJamSelfTests (AudioSession& session,
             check ("live-ui jam: Keep 30 s adds the Jam input track and a 30 s take in one step",
                    trackOk && takeOk && noticeOk && undoOk);
 
+            // Keep the id, not the track: the undo deletes the track object.
+            const auto inputId = input != nullptr ? input->itemID : te::EditItemID();
             edit.getUndoManager().undo();
 
             const int tracksAfterUndo = te::getAudioTracks (edit).size();
@@ -267,7 +269,7 @@ void runLiveUiJamSelfTests (AudioSession& session,
             bool inputStillThere = false;
 
             for (auto* track : te::getAudioTracks (edit))
-                if (input != nullptr && track->itemID == input->itemID)
+                if (inputId.isValid() && track->itemID == inputId)
                     inputStillThere = true;
 
             const bool undone = tracksAfterUndo == tracksBefore
