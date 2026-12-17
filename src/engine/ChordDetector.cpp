@@ -760,17 +760,15 @@ AudioChordResult AudioChordDetector::detect(const AudioChordRequest& request)
     if (request.audio == nullptr)
         return result;
 
-    // The FFT, tuning estimate and chroma all run on this worker. detect() blocks the
-    // calling thread until it finishes, so nothing touches the audio callback.
-    std::thread worker([&result, &request] {
-        try {
-            result = analyseAudio(request);
-        } catch (...) {
-            result = AudioChordResult {};
-        }
-    });
+    // The FFT, tuning estimate and chroma run on the calling thread: the async commands call
+    // this from their job worker, never from the audio callback. (A thread started and joined
+    // at once here blocked the caller just the same and only added a thread per call.)
+    try {
+        result = analyseAudio(request);
+    } catch (...) {
+        result = AudioChordResult {};
+    }
 
-    worker.join();
     return result;
 }
 

@@ -59,6 +59,59 @@ namespace te = tracktion;
 
 using namespace commands;
 
+bool runOnMessageThreadForJob(const std::function<void()>& fn, const BackgroundJobContext& context)
+{
+    if (fn == nullptr)
+        return true;
+
+    if (juce::MessageManager::getInstanceWithoutCreating() == nullptr
+        || juce::MessageManager::existsAndIsCurrentThread()) {
+        fn();
+        return true;
+    }
+
+    struct SharedCall {
+        std::function<void()> fn;
+        juce::WaitableEvent done;
+        std::atomic<int> state { 0 }; // 0 waiting, 1 claimed, 2 abandoned
+        std::exception_ptr error;
+    };
+    auto call = std::make_shared<SharedCall>();
+    call->fn = fn;
+
+    juce::MessageManager::callAsync([call]() {
+        int expected = 0;
+        if (call->state.compare_exchange_strong(expected, 1, std::memory_order_acq_rel)) {
+            try {
+                if (call->fn)
+                    call->fn();
+            } catch (...) {
+                call->error = std::current_exception();
+            }
+        }
+        call->done.signal();
+    });
+
+    for (;;) {
+        if (call->done.wait(10)) {
+            if (call->error != nullptr)
+                std::rethrow_exception(call->error);
+            return true;
+        }
+
+        if (context.cancelled && context.cancelled()) {
+            int expected = 0;
+            if (call->state.compare_exchange_strong(expected, 2, std::memory_order_acq_rel))
+                return false;
+
+            while (! call->done.wait(10)) {}
+            if (call->error != nullptr)
+                std::rethrow_exception(call->error);
+            return false;
+        }
+    }
+}
+
 namespace {
 
 // Folds "." and ".." segments out of an absolute path. Returns false when ".." would climb
@@ -8473,6 +8526,24 @@ CommandResult CommandService::startBackgroundJob(const juce::String& opName,
                                                  std::function<CommandResult()> work,
                                                  std::shared_ptr<te::Edit> ownedEdit)
 {
+    return startBackgroundJob(opName, pathLabel, claimRender,
+                              [work = std::move(work)](const BackgroundJobContext&) {
+                                  return work();
+                              },
+                              std::move(ownedEdit));
+}
+
+std::shared_ptr<te::Edit> CommandService::createRenderEditCopy(juce::String* error)
+{
+    return makeRenderEditCopy(session, error);
+}
+
+CommandResult CommandService::startBackgroundJob(const juce::String& opName,
+                                                 const juce::String& pathLabel,
+                                                 bool claimRender,
+                                                 std::function<CommandResult(const BackgroundJobContext&)> work,
+                                                 std::shared_ptr<te::Edit> ownedEdit)
+{
     impl->pruneFinishedJobs();
 
     if (claimRender && ! session.tryClaimRender())
@@ -8508,7 +8579,22 @@ CommandResult CommandService::startBackgroundJob(const juce::String& opName,
             CommandResult outcome;
             try
             {
-                outcome = work();
+                BackgroundJobContext context;
+                context.cancelFlag = &job->cancelRequested;
+                context.cancelled = [job] {
+                    if (job->cancelRequested.load(std::memory_order_acquire))
+                        return true;
+                    if (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit())
+                        return true;
+                    if (auto* thread = juce::Thread::getCurrentThread())
+                        return thread->threadShouldExit();
+                    return false;
+                };
+                context.setProgress = [job](float progress) {
+                    job->progress.store(juce::jlimit(0.0f, 1.0f, progress),
+                                        std::memory_order_relaxed);
+                };
+                outcome = work(context);
             }
             catch (const std::exception& exception)
             {

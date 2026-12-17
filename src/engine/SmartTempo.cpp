@@ -1,5 +1,6 @@
 #include "engine/SmartTempo.h"
 
+#include "engine/AudioAnalysis.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
@@ -254,23 +255,63 @@ std::optional<SmartTempo::Analysis> SmartTempo::analyseTransients(
 std::optional<SmartTempo::Analysis> SmartTempo::analyseClip(te::WaveAudioClip& clip,
                                                             int beatsPerBar)
 {
-    // Offline file read on the calling background or message thread, sliced to clip offset/length.
-    auto transients = FlexController::detectTransients(clip, 9.0, 0.05);
-    const double offsetSec = juce::jmax(0.0, clip.getPosition().getOffset().inSeconds());
-    const double lengthSec = juce::jmax(0.0, clip.getPosition().getLength().inSeconds());
+    const auto pos = clip.getPosition();
+    const double offsetSec = juce::jmax(0.0, pos.getOffset().inSeconds());
+    const double lengthSec = juce::jmax(0.0, pos.getLength().inSeconds());
+    const double speed = juce::jmax(0.05, clip.getSpeedRatio());
+    const bool needsTimelineRender = clip.isLooping()
+                                     || clip.getAutoTempo()
+                                     || clip.getActualTimeStretchMode() != te::TimeStretcher::disabled;
 
-    if (offsetSec > 1.0e-6 || lengthSec > 1.0e-6) {
-        std::vector<FlexController::Transient> clipped;
-        clipped.reserve(transients.size());
-        const double endSec = lengthSec > 1.0e-6 ? offsetSec + lengthSec : 1.0e9;
+    std::vector<FlexController::Transient> transients;
 
-        for (auto t : transients) {
-            if (t.seconds >= offsetSec - 1.0e-4 && t.seconds <= endSec + 1.0e-4) {
-                t.seconds = juce::jmax(0.0, t.seconds - offsetSec);
-                clipped.push_back(t);
+    if (needsTimelineRender) {
+        // Wrapped, stretched and looped clips do not map linearly from the source file.
+        // Analyse the timeline audio the clip actually plays instead.
+        auto original = clip.getOriginalFile();
+        auto current = clip.getAudioFile().getFile();
+        auto* track = clip.getTrack();
+
+        if ((! original.existsAsFile() && ! current.existsAsFile())
+            || track == nullptr || lengthSec <= 1.0e-6)
+            return std::nullopt;
+
+        const auto tempFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                  .getChildFile("kantus-smarttempo-"
+                                                + juce::String::toHexString(juce::Time::currentTimeMillis())
+                                                + "-" + juce::String(juce::Random::getSystemRandom().nextInt(100000))
+                                                + ".wav");
+        struct TempFileCleanup {
+            juce::File file;
+            ~TempFileCleanup() { file.deleteFile(); }
+        } cleanup { tempFile };
+
+        juce::Array<te::Track*> tracks;
+        tracks.add(track);
+
+        if (! analysis::renderRangeToWav(clip.edit, tracks, false,
+                                         te::TimeRange(pos.getStart(), pos.getEnd()), tempFile))
+            return std::nullopt;
+
+        transients = FlexController::detectTransientsInFile(tempFile, 9.0, 0.05);
+    } else {
+        // Offline file read on the calling background or message thread, sliced to clip offset
+        // and source span, then converted from source seconds to timeline seconds by speed.
+        transients = FlexController::detectTransients(clip, 9.0, 0.05);
+
+        if (offsetSec > 1.0e-6 || lengthSec > 1.0e-6 || std::abs(speed - 1.0) > 1.0e-6) {
+            std::vector<FlexController::Transient> clipped;
+            clipped.reserve(transients.size());
+            const double sourceEnd = lengthSec > 1.0e-6 ? offsetSec + lengthSec * speed : 1.0e9;
+
+            for (auto t : transients) {
+                if (t.seconds >= offsetSec - 1.0e-4 && t.seconds <= sourceEnd + 1.0e-4) {
+                    t.seconds = juce::jmax(0.0, (t.seconds - offsetSec) / speed);
+                    clipped.push_back(t);
+                }
             }
+            transients = std::move(clipped);
         }
-        transients = std::move(clipped);
     }
 
     if (transients.size() < 4)

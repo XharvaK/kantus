@@ -6,6 +6,7 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <functional>
 #include <vector>
 
 namespace kantus {
@@ -59,7 +60,8 @@ public:
                                  te::WaveAudioClip& clip,
                                  juce::AudioBuffer<float>& outBuffer,
                                  double& outSampleRate,
-                                 juce::String& error);
+                                 juce::String& error,
+                                 const std::function<bool()>& shouldAbort = {});
 
     /** Parses pipe-delimited bar chords such as "C | Am | F | G" (or space-separated within a bar). */
     static std::vector<DetectedChord> parseChordStripOverride(const juce::String& text,

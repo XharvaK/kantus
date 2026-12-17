@@ -91,7 +91,8 @@ std::vector<float> toMonoResampled(const juce::AudioBuffer<float>& buffer,
 
 /** Native C++20 YIN/CMNDF pitch extractor at 16 kHz for DSP fallback. */
 std::vector<PitchFrame> extractPitchYin(const std::vector<float>& mono16k,
-                                        const AudioToMidiOptions& options)
+                                        const AudioToMidiOptions& options,
+                                        const std::function<bool()>& shouldAbort = {})
 {
     std::vector<PitchFrame> frames;
     constexpr int kWinSize = 1024;
@@ -108,6 +109,8 @@ std::vector<PitchFrame> extractPitchYin(const std::vector<float>& mono16k,
     std::vector<double> cmndf(static_cast<std::size_t>(tauMax + 1), 1.0);
 
     for (int start = 0; start + kWinSize <= static_cast<int>(mono16k.size()); start += kHop) {
+        if (shouldAbort && shouldAbort())
+            return {};
         double sumSq = 0.0;
         for (int i = 0; i < kWinSize; ++i) {
             const double x = mono16k[static_cast<std::size_t>(start + i)];
@@ -188,7 +191,8 @@ std::vector<PitchFrame> extractPitchYin(const std::vector<float>& mono16k,
 }
 
 std::vector<double> computeSpectralFluxAtTimes16k(const std::vector<float>& mono16k,
-                                                 const std::vector<PitchFrame>& frames)
+                                                 const std::vector<PitchFrame>& frames,
+                                                 const std::function<bool()>& shouldAbort = {})
 {
     std::vector<double> flux(frames.size(), 0.0);
     if (mono16k.empty() || frames.empty())
@@ -206,6 +210,8 @@ std::vector<double> computeSpectralFluxAtTimes16k(const std::vector<float>& mono
 
     std::vector<float> prevMag(static_cast<std::size_t>(kFftSize / 2), 0.0f);
     for (std::size_t f = 0; f < frames.size(); ++f) {
+        if ((f & 31u) == 0u && shouldAbort && shouldAbort())
+            return flux;
         const int center = static_cast<int>(std::llround(frames[f].timeSeconds * kSwiftF0SampleRate));
         const int start = center - kFftSize / 2;
         std::fill(buf.begin(), buf.end(), 0.0f);
@@ -228,16 +234,20 @@ std::vector<double> computeSpectralFluxAtTimes16k(const std::vector<float>& mono
     return flux;
 }
 
-void populateSpectralFlux(std::vector<PitchFrame>& frames, const std::vector<float>& mono16k)
+void populateSpectralFlux(std::vector<PitchFrame>& frames,
+                          const std::vector<float>& mono16k,
+                          const std::function<bool()>& shouldAbort = {})
 {
     if (frames.empty() || mono16k.empty())
         return;
-    const auto flux = computeSpectralFluxAtTimes16k(mono16k, frames);
+    const auto flux = computeSpectralFluxAtTimes16k(mono16k, frames, shouldAbort);
     for (std::size_t i = 0; i < frames.size(); ++i)
         frames[i].spectralFlux = flux[i];
 }
 
-std::vector<double> computeSpectralFlux16k(const std::vector<float>& mono16k, std::size_t numFrames)
+std::vector<double> computeSpectralFlux16k(const std::vector<float>& mono16k,
+                                           std::size_t numFrames,
+                                           const std::function<bool()>& shouldAbort = {})
 {
     std::vector<double> flux(numFrames, 0.0);
     constexpr int kFftOrder = 10; // 1024
@@ -252,6 +262,8 @@ std::vector<double> computeSpectralFlux16k(const std::vector<float>& mono16k, st
 
     std::vector<float> prevMag(static_cast<std::size_t>(kFftSize / 2), 0.0f);
     for (std::size_t f = 0; f < numFrames; ++f) {
+        if ((f & 31u) == 0u && shouldAbort && shouldAbort())
+            return flux;
         const int center = static_cast<int>(f) * kSwiftF0HopSamples;
         const int start = center - kFftSize / 2;
         std::fill(buf.begin(), buf.end(), 0.0f);
@@ -487,7 +499,8 @@ bool detectPolyphonicSignal(const juce::AudioBuffer<float>& buffer, double sampl
 }
 
 std::vector<TranscribedNote> extractPolyphonicDsp(const std::vector<float>& mono22k,
-                                                  const AudioToMidiOptions& options)
+                                                  const AudioToMidiOptions& options,
+                                                  const std::function<bool()>& shouldAbort = {})
 {
     std::vector<TranscribedNote> notes;
     constexpr int kFftOrder = 12; // 4096
@@ -517,6 +530,8 @@ std::vector<TranscribedNote> extractPolyphonicDsp(const std::vector<float>& mono
     float globalPeak = 0.0f;
 
     for (int f = 0; f < nFrames; ++f) {
+        if (shouldAbort && shouldAbort())
+            return {};
         const int start = f * kHop;
         std::fill(buf.begin(), buf.end(), 0.0f);
         double sq = 0.0;
@@ -582,6 +597,8 @@ std::vector<TranscribedNote> extractPolyphonicDsp(const std::vector<float>& mono
     const double minNoteSec = std::max(0.04, options.minNoteMs * 0.001);
 
     for (int m = 0; m < kPitchCount; ++m) {
+        if (shouldAbort && shouldAbort())
+            return {};
         int f = 0;
         while (f < nFrames) {
             if (activ[static_cast<std::size_t>(f * kPitchCount + m)] < 0.32f) {
@@ -706,13 +723,18 @@ double AudioToMidiEngine::quarterBeatsToSeconds(double quarterBeats,
 
 BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<float>& buffer,
                                                     double sampleRate,
-                                                    const AudioToMidiOptions& options)
+                                                    const AudioToMidiOptions& options,
+                                                    const std::function<bool()>& shouldAbort)
 {
     BeatGridAnalysis grid;
     grid.numerator = std::clamp(options.beatsPerBarHint, 1, 32);
     grid.denominator = 4;
 
     if (buffer.getNumSamples() <= 0 || buffer.getNumChannels() <= 0 || sampleRate <= 0.0)
+        return grid;
+
+    const auto aborted = [&shouldAbort] { return shouldAbort && shouldAbort(); };
+    if (aborted())
         return grid;
 
     const double durationSec = static_cast<double>(buffer.getNumSamples()) / sampleRate;
@@ -745,7 +767,11 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
                         lmInSpec.name, lmShape, pcm22k.data(), pcm22k.size()
                     };
                     std::vector<OnnxRuntimeBridge::FloatOutput> lmOut;
+                    if (aborted())
+                        return grid;
                     if (logmelSess->run({ lmFeed }, lmOut) && ! lmOut.empty() && ! lmOut.front().data.empty()) {
+                        if (aborted())
+                            return grid;
                         const auto& specOut = lmOut.front();
                         std::int64_t totalFrames = 0;
                         int melBins = 128;
@@ -802,6 +828,8 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
                         const std::int64_t chunkLimit = wantsBinsFirst ? totalFrames : 1500;
                         bool chunkOk = true;
                         for (std::int64_t pos = 0; pos < totalFrames; pos += chunkLimit) {
+                            if (aborted())
+                                return grid;
                             const std::int64_t len = std::min(chunkLimit, totalFrames - pos);
                             std::vector<std::int64_t> btShape;
                             const float* chunkPtr = nullptr;
@@ -826,6 +854,8 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
                                 chunkOk = false;
                                 break;
                             }
+                            if (aborted())
+                                return grid;
 
                             int beatIdx = 0;
                             int downIdx = 1;
@@ -907,7 +937,11 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
     // Native DSP onset-autocorrelation fallback via SmartTempo::analyseOnsets.
     const auto mono16 = toMonoResampled(buffer, sampleRate, kSwiftF0SampleRate);
     if (! mono16.empty()) {
-        const auto flux = computeSpectralFlux16k(mono16, mono16.size() / kSwiftF0HopSamples);
+        if (aborted())
+            return grid;
+        const auto flux = computeSpectralFlux16k(mono16, mono16.size() / kSwiftF0HopSamples, shouldAbort);
+        if (aborted())
+            return grid;
         std::vector<double> onsets;
         std::vector<double> strengths;
         double meanFlux = 0.0;
@@ -917,6 +951,8 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
 
         const double frameSec = static_cast<double>(kSwiftF0HopSamples) / kSwiftF0SampleRate;
         for (std::size_t i = 1; i + 1 < flux.size(); ++i) {
+            if ((i & 1023u) == 0u && aborted())
+                return grid;
             if (flux[i] > meanFlux * 1.45 && flux[i] >= flux[i - 1] && flux[i] > flux[i + 1]) {
                 const double t = static_cast<double>(i) * frameSec;
                 if (onsets.empty() || t - onsets.back() >= 0.08) {
@@ -955,13 +991,14 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
                                                                   const AudioToMidiOptions& options,
                                                                   bool* outUsedOnnx,
                                                                   bool* outUsedDml,
-                                                                  juce::String* outBackend)
+                                                                  juce::String* outBackend,
+                                                                  const std::function<bool()>& shouldAbort)
 {
     if (outUsedOnnx != nullptr) *outUsedOnnx = false;
     if (outUsedDml != nullptr) *outUsedDml = false;
     if (outBackend != nullptr) *outBackend = "DSP YIN";
 
-    if (mono16k.empty())
+    if (mono16k.empty() || (shouldAbort && shouldAbort()))
         return {};
 
     if (options.preferOnnx) {
@@ -992,8 +1029,12 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
                         }
                     }
 
+                    if (shouldAbort && shouldAbort())
+                        return false;
                     std::vector<OnnxRuntimeBridge::FloatOutput> outputs;
                     if (! sess->run(feeds, outputs) || outputs.empty())
+                        return false;
+                    if (shouldAbort && shouldAbort())
                         return false;
 
                     int pitchIdx = 0;
@@ -1017,14 +1058,20 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
 
                 std::vector<PitchFrame> out;
                 constexpr std::size_t kMaxSingleChunk = 480000; // 30 s @ 16 kHz (bounds DirectML workload)
+                if (shouldAbort && shouldAbort())
+                    return {};
                 if (mono16k.size() <= kMaxSingleChunk) {
                     std::vector<float> pitches, confs;
                     if (runSwiftChunk(mono16k.data(), mono16k.size(), pitches, confs)) {
+                        if (shouldAbort && shouldAbort())
+                            return {};
                         out.reserve(pitches.size());
                         const double durationSec = static_cast<double>(mono16k.size()) / kSwiftF0SampleRate;
                         const double frameSec = durationSec / static_cast<double>(pitches.size());
 
                         for (std::size_t i = 0; i < pitches.size(); ++i) {
+                            if ((i & 255u) == 0u && shouldAbort && shouldAbort())
+                                return {};
                             const int s0 = static_cast<int>(std::floor(static_cast<double>(i) * frameSec * kSwiftF0SampleRate));
                             const int s1 = std::min(static_cast<int>(mono16k.size()), s0 + kSwiftF0HopSamples);
                             double sumSq = 0.0;
@@ -1050,12 +1097,16 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
                     bool okAll = true;
                     double coveredUntilSec = 0.0;
                     for (std::size_t start = 0; start < mono16k.size(); start += kStride) {
+                        if (shouldAbort && shouldAbort())
+                            return {};
                         const std::size_t len = std::min(kMaxSingleChunk, mono16k.size() - start);
                         std::vector<float> pitches, confs;
                         if (! runSwiftChunk(mono16k.data() + start, len, pitches, confs)) {
                             okAll = false;
                             break;
                         }
+                        if (shouldAbort && shouldAbort())
+                            return {};
                         const double chunkStartSec = static_cast<double>(start) / kSwiftF0SampleRate;
                         const double chunkDurSec = static_cast<double>(len) / kSwiftF0SampleRate;
                         const double frameSec = chunkDurSec / static_cast<double>(pitches.size());
@@ -1065,6 +1116,8 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
                                                       : (static_cast<double>(start + kStride) / kSwiftF0SampleRate) + 1.0;
 
                         for (std::size_t i = 0; i < pitches.size(); ++i) {
+                            if ((i & 255u) == 0u && shouldAbort && shouldAbort())
+                                return {};
                             const double tAbs = chunkStartSec + (static_cast<double>(i) + 0.5) * frameSec;
                             if (tAbs <= coveredUntilSec || tAbs > keepEndSec)
                                 continue;
@@ -1096,7 +1149,9 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
                 }
 
                 if (! out.empty()) {
-                    populateSpectralFlux(out, mono16k);
+                    populateSpectralFlux(out, mono16k, shouldAbort);
+                    if (shouldAbort && shouldAbort())
+                        return {};
                     if (outUsedOnnx != nullptr) *outUsedOnnx = true;
                     if (outUsedDml != nullptr) *outUsedDml = sess->usedDirectMl();
                     if (outBackend != nullptr)
@@ -1107,8 +1162,14 @@ std::vector<PitchFrame> AudioToMidiEngine::extractMonophonicPitch(const std::vec
         }
     }
 
-    auto yinFrames = extractPitchYin(mono16k, options);
-    populateSpectralFlux(yinFrames, mono16k);
+    if (shouldAbort && shouldAbort())
+        return {};
+    auto yinFrames = extractPitchYin(mono16k, options, shouldAbort);
+    if (shouldAbort && shouldAbort())
+        return {};
+    populateSpectralFlux(yinFrames, mono16k, shouldAbort);
+    if (shouldAbort && shouldAbort())
+        return {};
     return yinFrames;
 }
 
@@ -1218,12 +1279,17 @@ SustainShares sustainShares(const std::vector<PitchFrame>& frames)
        the minimum merge into a neighbour of nearly the same pitch or are dropped. */
 std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std::vector<PitchFrame>& frames,
                                                                        const std::vector<float>& mono16k,
-                                                                       const AudioToMidiOptions& options)
+                                                                       const AudioToMidiOptions& options,
+                                                                       const std::function<bool()>& shouldAbort)
 {
     std::vector<TranscribedNote> notes;
     const std::size_t T = frames.size();
     if (T < 3)
         return notes;
+
+    const auto aborted = [&shouldAbort] { return shouldAbort && shouldAbort(); };
+    if (aborted())
+        return {};
 
     const double frameStep = std::max(0.004, (frames.back().timeSeconds - frames.front().timeSeconds)
                                                  / static_cast<double>(T - 1));
@@ -1238,6 +1304,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     std::vector<double> raw(T, 0.0);       // MIDI pitch, 0 where the frame has none
     std::vector<double> voicing(T, 0.02);  // 0..1 belief that the frame is a sung note
     for (std::size_t t = 0; t < T; ++t) {
+        if ((t & 255u) == 0u && aborted())
+            return {};
         const auto& f = frames[t];
         if (f.hz <= 1.0 || f.hz < options.minPitchHz || f.hz > options.maxPitchHz)
             continue;
@@ -1249,6 +1317,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
 
     // Multi-frame octave slips (up to ~6 frames / ~100 ms), a common tracker error, fold back to their context.
     for (std::size_t t = 0; t < T; ++t) {
+        if ((t & 127u) == 0u && aborted())
+            return {};
         if (raw[t] <= 0.0)
             continue;
         std::vector<double> around;
@@ -1464,6 +1534,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
         score[static_cast<std::size_t>(s)] = emission(0, s) - (s == 0 ? 0.0 : kCostOn);
 
     for (std::size_t t = 1; t < T; ++t) {
+        if (aborted())
+            return {};
         const double combinedOnset = std::max(options.useOnsetCues ? onsetStrength[t] : 0.0,
                                               (options.useNeuralOnsets && hasNeuralOnset) ? neuralOnset[t] : 0.0);
         const double stepCostChange = (options.useOnsetCues || (options.useNeuralOnsets && hasNeuralOnset))
@@ -1511,6 +1583,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     std::vector<int> path(T, 0);
     int state = static_cast<int>(std::distance(score.begin(), std::max_element(score.begin(), score.end())));
     for (std::size_t t = T; t-- > 0;) {
+        if ((t & 1023u) == 0u && aborted())
+            return {};
         path[t] = state;
         if (t > 0)
             state = back[t * static_cast<std::size_t>(numStates) + static_cast<std::size_t>(state)];
@@ -1520,6 +1594,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     struct Segment { std::size_t start = 0; std::size_t end = 0; int state = 0; bool splitByOnset = false; };
     std::vector<Segment> runs;
     for (std::size_t t = 0; t < T;) {
+        if ((t & 1023u) == 0u && aborted())
+            return {};
         if (path[t] == 0) { ++t; continue; }
         Segment seg { t, t + 1, path[t], false };
         while (seg.end < T && path[seg.end] == seg.state)
@@ -1538,6 +1614,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
 
     std::vector<Segment> segments;
     for (const auto& run : runs) {
+        if (aborted())
+            return {};
         std::size_t cutStart = run.start;
         bool nextSplitFlag = false;
         const auto scanMin = (options.useNeuralOnsets && hasNeuralOnset) ? repeatMinFrames : minFrames;
@@ -1592,6 +1670,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     std::vector<Draft> drafts;
     drafts.reserve(segments.size());
     for (std::size_t si = 0; si < segments.size(); ++si) {
+        if (aborted())
+            return {};
         const auto& seg = segments[si];
         const std::size_t len = seg.end - seg.start;
         const double stateTarget = stateTargetMidi(seg.state);
@@ -1741,10 +1821,14 @@ struct BasicPitchPosteriorgram
 
 BasicPitchPosteriorgram runBasicPitchPosteriorgram(const std::vector<float>& mono22k,
                                                   const AudioToMidiOptions& options,
-                                                  bool includeContour)
+                                                  bool includeContour,
+                                                  const std::function<bool()>& shouldAbort = {})
 {
     BasicPitchPosteriorgram out;
     if (mono22k.empty() || ! options.preferOnnx)
+        return out;
+    const auto aborted = [&shouldAbort] { return shouldAbort && shouldAbort(); };
+    if (aborted())
         return out;
 
     const auto bpFile = OnnxRuntimeBridge::locateModelFile("basic_pitch.onnx");
@@ -1782,6 +1866,8 @@ BasicPitchPosteriorgram runBasicPitchPosteriorgram(const std::vector<float>& mon
 
     bool allOk = true;
     for (int winStart = 0; winStart < static_cast<int>(mono22k.size()) || winStart == 0; winStart += hopSamples) {
+        if (aborted())
+            return {};
         std::fill(chunk.begin(), chunk.end(), 0.0f);
         const int copyCount = std::min(kBasicPitchWindowSamples,
                                        std::max(0, static_cast<int>(mono22k.size()) - winStart));
@@ -1796,6 +1882,8 @@ BasicPitchPosteriorgram runBasicPitchPosteriorgram(const std::vector<float>& mon
             allOk = false;
             break;
         }
+        if (aborted())
+            return {};
 
         int contourIdx = -1;
         std::vector<int> bins88;
@@ -1931,14 +2019,17 @@ BasicPitchPosteriorgram runBasicPitchPosteriorgram(const std::vector<float>& mon
 void populateBasicPitchOnsets(const juce::AudioBuffer<float>& audio,
                               double sampleRate,
                               const AudioToMidiOptions& options,
-                              std::vector<PitchFrame>& frames)
+                              std::vector<PitchFrame>& frames,
+                              const std::function<bool()>& shouldAbort = {})
 {
     if (! options.preferOnnx || ! options.useNeuralOnsets || frames.size() < 2)
         return;
 
+    if (shouldAbort && shouldAbort())
+        return;
     const auto mono22k = toMonoResampled(audio, sampleRate, kBasicPitchSampleRate);
-    const auto bp = runBasicPitchPosteriorgram(mono22k, options, false);
-    if (! bp.ok || bp.frameSec <= 0.0 || bp.totalFrames < 3)
+    const auto bp = runBasicPitchPosteriorgram(mono22k, options, false, shouldAbort);
+    if ((shouldAbort && shouldAbort()) || ! bp.ok || bp.frameSec <= 0.0 || bp.totalFrames < 3)
         return;
 
     const double swiftStart = frames.front().timeSeconds;
@@ -1954,6 +2045,8 @@ void populateBasicPitchOnsets(const juce::AudioBuffer<float>& audio,
     // Map only sharp temporal local maxima in Basic Pitch's onset posteriorgram (shifted +14 ms to align
     // with SwiftF0's note-start frames) strictly within +/-2 semitones of the active pitch.
     for (int gf = 1; gf + 1 < bp.totalFrames; ++gf) {
+        if ((gf & 255) == 0 && shouldAbort && shouldAbort())
+            return;
         const double onsetSec = static_cast<double>(gf) * bp.frameSec + 0.014;
         const auto swiftIdx = static_cast<long>(std::llround((onsetSec - swiftStart) / swiftStep));
         if (swiftIdx < 0 || swiftIdx >= static_cast<long>(frames.size()))
@@ -1986,18 +2079,25 @@ std::vector<TranscribedNote> AudioToMidiEngine::transcribePolyphonic(const juce:
                                                                      const AudioToMidiOptions& options,
                                                                      bool* outUsedOnnx,
                                                                      bool* outUsedDml,
-                                                                     juce::String* outBackend)
+                                                                     juce::String* outBackend,
+                                                                     const std::function<bool()>& shouldAbort)
 {
     if (outUsedOnnx != nullptr) *outUsedOnnx = false;
     if (outUsedDml != nullptr) *outUsedDml = false;
     if (outBackend != nullptr) *outBackend = "DSP Harmonic Comb";
 
+    const auto aborted = [&shouldAbort] { return shouldAbort && shouldAbort(); };
+    if (aborted())
+        return {};
+
     const auto mono22k = toMonoResampled(buffer, sampleRate, kBasicPitchSampleRate);
-    if (mono22k.empty())
+    if (mono22k.empty() || aborted())
         return {};
 
     if (options.preferOnnx) {
-        const auto bp = runBasicPitchPosteriorgram(mono22k, options, true);
+        const auto bp = runBasicPitchPosteriorgram(mono22k, options, true, shouldAbort);
+        if (aborted())
+            return {};
         if (bp.ok) {
             constexpr int nBins = BasicPitchPosteriorgram::kBins;
             constexpr int nContourBins = BasicPitchPosteriorgram::kContourBins;
@@ -2013,9 +2113,13 @@ std::vector<TranscribedNote> AudioToMidiEngine::transcribePolyphonic(const juce:
             const double minNoteSec = std::max(0.035, options.minNoteMs * 0.001);
 
             for (int b = 0; b < nBins; ++b) {
+                if (aborted())
+                    return {};
                 const int midiPitch = 21 + b;
                 int f = 0;
                 while (f < totalFrames) {
+                    if ((f & 1023) == 0 && aborted())
+                        return {};
                     const float o = fullOnset[static_cast<std::size_t>(f * nBins + b)];
                     const float n = fullNote[static_cast<std::size_t>(f * nBins + b)];
                     const float oPrev = f > 0 ? fullOnset[static_cast<std::size_t>((f - 1) * nBins + b)] : 0.0f;
@@ -2102,16 +2206,22 @@ std::vector<TranscribedNote> AudioToMidiEngine::transcribePolyphonic(const juce:
         }
     }
 
-    return extractPolyphonicDsp(mono22k, options);
+    if (aborted())
+        return {};
+    return extractPolyphonicDsp(mono22k, options, shouldAbort);
 }
 
 std::vector<TranscribedNote> AudioToMidiEngine::transcribeDrums(const juce::AudioBuffer<float>& buffer,
                                                                 double sampleRate,
-                                                                const AudioToMidiOptions& options)
+                                                                const AudioToMidiOptions& options,
+                                                                const std::function<bool()>& shouldAbort)
 {
     std::vector<TranscribedNote> hits;
+    const auto aborted = [&shouldAbort] { return shouldAbort && shouldAbort(); };
+    if (aborted())
+        return hits;
     const auto mono = toMonoResampled(buffer, sampleRate, 44100.0);
-    if (mono.size() < 1024)
+    if (mono.size() < 1024 || aborted())
         return hits;
 
     constexpr double kSr = 44100.0;
@@ -2141,6 +2251,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::transcribeDrums(const juce::Audi
     const double binHz = kSr / static_cast<double>(kFftSize);
     double peakRms = 0.0;
     for (int f = 0; f < nFrames; ++f) {
+        if ((f & 31) == 0 && aborted())
+            return {};
         const int start = f * kHop;
         std::fill(buf.begin(), buf.end(), 0.0f);
         double sq = 0.0;
@@ -2193,6 +2305,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::transcribeDrums(const juce::Audi
     double lastHitSec = -1.0;
 
     for (int f = 1; f + 2 < nFrames; ++f) {
+        if ((f & 255) == 0 && aborted())
+            return {};
         const auto idx = static_cast<std::size_t>(f);
         const double t = static_cast<double>(f) * hopSec;
         if (lastHitSec >= 0.0 && t - lastHitSec < minHitGap)
@@ -2578,7 +2692,9 @@ AudioToMidiResult AudioToMidiEngine::resegment(const AudioToMidiResult& base, co
 AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<float>& buffer,
                                                       double sampleRate,
                                                       const AudioToMidiOptions& options,
-                                                      const std::atomic<bool>* cancelFlag)
+                                                      const std::atomic<bool>* cancelFlag,
+                                                      const std::function<bool()>& shouldAbort,
+                                                      const std::function<void(float)>& onProgress)
 {
     AudioToMidiResult result;
     const double t0 = juce::Time::getMillisecondCounterHiRes();
@@ -2588,18 +2704,29 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
         return result;
     }
 
-    const auto cancelled = [cancelFlag, &result] {
-        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
+    const auto isCancelled = [cancelFlag, &shouldAbort] {
+        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+            return true;
+        return shouldAbort && shouldAbort();
+    };
+    const auto cancelled = [&isCancelled, &result] {
+        if (isCancelled()) {
             result.error = "Cancelled";
             return true;
         }
         return false;
+    };
+    const auto abortPredicate = [&isCancelled] { return isCancelled(); };
+    const auto reportProgress = [&onProgress](float progress) {
+        if (onProgress)
+            onProgress(juce::jlimit(0.0f, 1.0f, progress));
     };
 
     result.audioDurationSeconds = static_cast<double>(buffer.getNumSamples()) / sampleRate;
     if (cancelled())
         return result;
 
+    reportProgress(0.02f);
     juce::AudioBuffer<float> conditioned;
     if (options.conditionInput) {
         conditioned = conditionInput(buffer, &result.conditioning);
@@ -2607,10 +2734,14 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
         result.conditioning.peakDbfs = gainToDb(buffer.getMagnitude(0, buffer.getNumSamples()));
     }
     const auto& audio = options.conditionInput ? conditioned : buffer;
-
-    result.beatGrid = analyseBeatGrid(audio, sampleRate, options);
     if (cancelled())
         return result;
+
+    reportProgress(0.08f);
+    result.beatGrid = analyseBeatGrid(audio, sampleRate, options, abortPredicate);
+    if (cancelled())
+        return result;
+    reportProgress(0.28f);
 
     std::vector<float> mono16k;
     bool pitchExtracted = false;
@@ -2619,7 +2750,8 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
         if (mono16k.empty())
             mono16k = toMonoResampled(audio, sampleRate, kSwiftF0SampleRate);
         result.pitchFrames = extractMonophonicPitch(mono16k, pitchOptionsFor(m, options),
-                                                    &result.usedOnnx, &result.usedDirectMl, &result.backend);
+                                                    &result.usedOnnx, &result.usedDirectMl, &result.backend,
+                                                    abortPredicate);
         result.voicedFraction = measureVoicedFraction(result.pitchFrames);
         pitchExtracted = true;
         pitchMode = m;
@@ -2628,6 +2760,9 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
     AudioToMidiMode mode = options.mode;
     if (mode == AudioToMidiMode::autoDetect) {
         extractPitchFor(AudioToMidiMode::melodyMonophonic);
+        if (cancelled())
+            return result;
+        reportProgress(0.52f);
         result.suggestion = suggestMode(audio, sampleRate, &result.pitchFrames);
         mode = result.suggestion.mode;
         if (cancelled())
@@ -2636,14 +2771,15 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
     result.resolvedMode = mode;
 
     if (mode == AudioToMidiMode::drumsPercussion) {
-        result.notes = transcribeDrums(audio, sampleRate, options);
+        result.notes = transcribeDrums(audio, sampleRate, options, abortPredicate);
         result.backend = "DSP 4-Band Drum Classifier";
         result.usedOnnx = result.beatGrid.usedOnnx;
         result.usedDirectMl = result.beatGrid.usedDirectMl;
     } else if (mode == AudioToMidiMode::polyphonic) {
         juce::String polyBackend;
         bool polyOnnx = false, polyDml = false;
-        result.notes = transcribePolyphonic(audio, sampleRate, options, &polyOnnx, &polyDml, &polyBackend);
+        result.notes = transcribePolyphonic(audio, sampleRate, options, &polyOnnx, &polyDml, &polyBackend,
+                                            abortPredicate);
         result.backend = polyBackend;
         result.usedOnnx = polyOnnx;
         result.usedDirectMl = polyDml;
@@ -2651,14 +2787,21 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
         const bool rangeMatches = pitchExtracted
                                   && (pitchMode == mode || (pitchMode != AudioToMidiMode::bassMonophonic
                                                             && mode != AudioToMidiMode::bassMonophonic));
-        if (! rangeMatches)
+        if (! rangeMatches) {
             extractPitchFor(mode);
+            if (cancelled())
+                return result;
+        }
+        reportProgress(0.52f);
         const auto pitchedOpts = pitchOptionsFor(mode, options);
-        populateBasicPitchOnsets(audio, sampleRate, pitchedOpts, result.pitchFrames);
-        result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchedOpts);
+        populateBasicPitchOnsets(audio, sampleRate, pitchedOpts, result.pitchFrames, abortPredicate);
+        if (cancelled())
+            return result;
+        result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchedOpts, abortPredicate);
     }
     if (cancelled())
         return result;
+    reportProgress(0.78f);
 
     // A picked mode gets a second opinion only when it is cheap (the pitch frames exist) or when
     // the picked mode found almost nothing and the user needs a pointer.
@@ -2669,6 +2812,8 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
             const auto backend = result.backend;
             const bool onnx = result.usedOnnx, dml = result.usedDirectMl;
             extractPitchFor(AudioToMidiMode::melodyMonophonic);
+            if (cancelled())
+                return result;
             result.backend = backend;
             result.usedOnnx = onnx;
             result.usedDirectMl = dml;
@@ -2677,10 +2822,16 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
             result.suggestion.mode = mode;
         }
     }
+    if (cancelled())
+        return result;
 
+    reportProgress(0.88f);
     finaliseBeatsAndChords(result, pitchOptionsFor(mode, options), &audio, sampleRate);
+    if (cancelled())
+        return result;
 
     result.ok = true;
+    reportProgress(1.0f);
     result.diagnosis = diagnose(result);
     result.elapsedMs = juce::Time::getMillisecondCounterHiRes() - t0;
     return result;
@@ -2688,11 +2839,19 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
 
 AudioToMidiResult AudioToMidiEngine::transcribeAudioFile(const juce::File& file,
                                                          const AudioToMidiOptions& options,
-                                                         const std::atomic<bool>* cancelFlag)
+                                                         const std::atomic<bool>* cancelFlag,
+                                                         const std::function<bool()>& shouldAbort,
+                                                         const std::function<void(float)>& onProgress)
 {
     AudioToMidiResult result;
     if (! file.existsAsFile()) {
         result.error = "Audio file does not exist: " + file.getFullPathName();
+        return result;
+    }
+
+    if ((cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+        || (shouldAbort && shouldAbort())) {
+        result.error = "Cancelled";
         return result;
     }
 
@@ -2715,7 +2874,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeAudioFile(const juce::File& file,
         return result;
     }
 
-    return transcribeBuffer(buffer, reader->sampleRate, options, cancelFlag);
+    return transcribeBuffer(buffer, reader->sampleRate, options, cancelFlag, shouldAbort, onProgress);
 }
 
 } // namespace kantus

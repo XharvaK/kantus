@@ -4,6 +4,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -60,6 +61,20 @@ struct CommandSpec {
     bool handlesDryRun = false; // the handler builds a real preview itself
     bool undoable = true;       // false when the command writes outside the Edit undo history
 };
+
+/** Control surface for work running inside a tracked background job. */
+struct BackgroundJobContext {
+    /** True once render.cancel or shutdown has asked the job to stop. Valid while work runs. */
+    const std::atomic<bool>* cancelFlag = nullptr;
+    /** Polls cancelFlag, the job thread's exit flag and JUCE's thread exit flag. */
+    std::function<bool()> cancelled;
+    /** Reports progress in 0..1 through render.status. */
+    std::function<void(float)> setProgress;
+};
+
+/** Runs fn on the message thread and waits for it to finish. Returns false when the job was
+    cancelled before fn started. Safe to call from a background job worker. */
+bool runOnMessageThreadForJob(const std::function<void()>& fn, const BackgroundJobContext& context);
 
 /**
     Headless engine command service for agents, the CLI and the remote API.
@@ -152,6 +167,17 @@ public:
                                      bool claimRender,
                                      std::function<CommandResult()> work,
                                      std::shared_ptr<te::Edit> ownedEdit = {});
+
+    /** Same job table, with progress and cancellation control for the worker. */
+    CommandResult startBackgroundJob(const juce::String& opName,
+                                     const juce::String& pathLabel,
+                                     bool claimRender,
+                                     std::function<CommandResult(const BackgroundJobContext&)> work,
+                                     std::shared_ptr<te::Edit> ownedEdit = {});
+
+    /** Makes an isolated copy of the open Edit for a background analysis job. The returned
+        pointer deletes its copy on the message thread. */
+    std::shared_ptr<te::Edit> createRenderEditCopy(juce::String* error = nullptr);
 
     /** The session this service drives. Handlers use it; callers normally do not. */
     AudioSession& getSession() const noexcept { return session; }

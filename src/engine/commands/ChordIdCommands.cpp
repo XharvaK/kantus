@@ -6,12 +6,16 @@
 #include "engine/commands/CommandSchemaHelpers.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -87,31 +91,95 @@ std::vector<ChordDetectorNote> collectMidiNotes(te::Edit& edit,
                                                 double rangeEndBeat)
 {
     std::vector<ChordDetectorNote> notes;
-    const double clipStart = edit.tempoSequence.toBeats(
-        clip.getPosition().getStart() - clip.getPosition().getOffset()).inBeats();
+    const auto pos = clip.getPosition();
+    const double clipStartB = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
+    const double clipEndB = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
 
-    for (auto* note : clip.getSequence().getNotes()) {
-        if (note == nullptr)
-            continue;
+    if (clipEndB <= rangeStartBeat + 1.0e-6 || clipStartB >= rangeEndBeat - 1.0e-6)
+        return notes;
 
-        const double noteStart = clipStart + note->getStartBeat().inBeats();
-        const double noteEnd = noteStart + note->getLengthBeats().inBeats();
-        const double overlapStart = juce::jmax(noteStart, rangeStartBeat);
-        const double overlapEnd = juce::jmin(noteEnd, rangeEndBeat);
+    const auto& seq = clip.getSequence();
+    const bool looping = clip.isLooping();
+    const double loopStartB = looping ? clip.getLoopStartBeats().inBeats() : 0.0;
+    const double loopLenB = looping ? clip.getLoopLengthBeats().inBeats() : 0.0;
+    const double offsetB = clip.getOffsetInBeats().inBeats();
 
-        if (overlapEnd <= overlapStart)
-            continue;
+    auto appendNote = [&](const te::MidiNote& note, double absStart, double absEnd) {
+        const double clampedStart = juce::jmax(rangeStartBeat, juce::jmax(clipStartB, absStart));
+        const double clampedEnd = juce::jmin(rangeEndBeat, juce::jmin(clipEndB, absEnd));
+        if (clampedEnd <= clampedStart + 1.0e-4)
+            return;
 
         ChordDetectorNote detectorNote;
-        detectorNote.startBeat = overlapStart - rangeStartBeat;
-        detectorNote.lengthBeats = overlapEnd - overlapStart;
-        detectorNote.pitch = note->getNoteNumber();
+        detectorNote.startBeat = clampedStart - rangeStartBeat;
+        detectorNote.lengthBeats = clampedEnd - clampedStart;
+        detectorNote.pitch = note.getNoteNumber();
         detectorNote.velocity = juce::jlimit(0.0f, 1.0f,
-                                             static_cast<float>(note->getVelocity()) / 127.0f);
+                                             static_cast<float>(note.getVelocity()) / 127.0f);
         notes.push_back(detectorNote);
+    };
+
+    if (looping && loopLenB > 1.0e-4) {
+        const double winStartInClip = juce::jmax(0.0, rangeStartBeat - clipStartB) + offsetB;
+        const double winEndInClip = juce::jmin(clipEndB - clipStartB, rangeEndBeat - clipStartB) + offsetB;
+        const int firstRep = static_cast<int>(std::floor((winStartInClip - loopStartB) / loopLenB));
+        const int lastRep = static_cast<int>(std::ceil((winEndInClip - loopStartB) / loopLenB));
+
+        for (int rep = juce::jmax(0, firstRep); rep <= lastRep; ++rep) {
+            const double cycleStartInClip = rep * loopLenB;
+
+            for (auto* note : seq.getNotes()) {
+                if (note == nullptr || note->isMute())
+                    continue;
+
+                const double noteInLoop = note->getStartBeat().inBeats() - loopStartB;
+                if (noteInLoop < -1.0e-4 || noteInLoop >= loopLenB - 1.0e-4)
+                    continue;
+
+                const double absStart = clipStartB + (cycleStartInClip - offsetB) + noteInLoop;
+                const double maxLen = juce::jmin(note->getLengthBeats().inBeats(), loopLenB - noteInLoop);
+                appendNote(*note, absStart, absStart + maxLen);
+            }
+        }
+    } else {
+        for (auto* note : seq.getNotes()) {
+            if (note == nullptr || note->isMute())
+                continue;
+
+            const double absStart = clipStartB - offsetB + note->getStartBeat().inBeats();
+            appendNote(*note, absStart, absStart + note->getLengthBeats().inBeats());
+        }
     }
 
     return notes;
+}
+
+bool rangeHasTempoVariation(te::Edit& edit,
+                            double rangeStartBeat,
+                            double rangeEndBeat,
+                            const te::TimeRange& timeRange)
+{
+    for (int i = 0; i < edit.tempoSequence.getNumTempos(); ++i) {
+        if (auto* tempo = edit.tempoSequence.getTempo(i))
+        {
+            const double point = tempo->getStartBeat().inBeats();
+            if (point > rangeStartBeat + 1.0e-6 && point < rangeEndBeat - 1.0e-6)
+                return true;
+        }
+    }
+
+    // A tempo curve between two points has no interior tempo start beat to trip the scan
+    // above, so sample the range's BPM too.
+    const double startBpm = edit.tempoSequence.getBpmAt(timeRange.getStart());
+    for (int i = 1; i <= 8; ++i) {
+        const double beat = rangeStartBeat
+                            + (rangeEndBeat - rangeStartBeat) * static_cast<double>(i) / 8.0;
+        const double bpm = edit.tempoSequence.getBpmAt(
+            edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat)));
+        if (std::abs(bpm - startBpm) > 1.0e-4)
+            return true;
+    }
+    return false;
 }
 
 bool detectAudioClip(te::Edit& edit,
@@ -119,7 +187,9 @@ bool detectAudioClip(te::Edit& edit,
                      double rangeStartBeat,
                      double rangeEndBeat,
                      AudioChordResult& result,
-                     juce::String& error)
+                     juce::String& error,
+                     const std::atomic<bool>* cancelFlag = nullptr,
+                     const std::function<void(float)>& progress = {})
 {
     auto* track = clip.getTrack();
 
@@ -156,9 +226,22 @@ bool detectAudioClip(te::Edit& edit,
                 if (copyChans == 1)
                     audio.copyFrom(1, writtenSamples, block, 0, 0, toCopy);
                 writtenSamples += toCopy;
+                if (progress && expectedSamples > 0)
+                    progress(0.05f + 0.65f * static_cast<float>(std::min<double>(
+                                                                1.0, static_cast<double>(writtenSamples)
+                                                                         / static_cast<double>(expectedSamples))));
             },
-            kSampleRate, 512)) {
+            kSampleRate, 512, cancelFlag)) {
+        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
+            error = "Cancelled";
+            return false;
+        }
         error = "The offline render produced no audio.";
+        return false;
+    }
+
+    if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
+        error = "Cancelled";
         return false;
     }
 
@@ -168,17 +251,102 @@ bool detectAudioClip(te::Edit& edit,
     }
 
     juce::AudioBuffer<float> trimmedAudio(audio.getArrayOfWritePointers(), 2, writtenSamples);
+    const double beatsPerBar = beatsPerBarAt(edit, rangeStartBeat);
+    const double lengthBeats = rangeEndBeat - rangeStartBeat;
 
-    AudioChordRequest request;
-    request.audio = &trimmedAudio;
-    request.sampleRate = kSampleRate;
-    request.bpm = edit.tempoSequence.getTempoAt(
-        te::BeatPosition::fromBeats(rangeStartBeat)).getBpm();
-    request.startBeat = rangeStartBeat;
-    request.lengthBeats = rangeEndBeat - rangeStartBeat;
-    request.options.beatsPerBar = beatsPerBarAt(edit, rangeStartBeat);
+    if (! rangeHasTempoVariation(edit, rangeStartBeat, rangeEndBeat, timeRange)) {
+        AudioChordRequest request;
+        request.audio = &trimmedAudio;
+        request.sampleRate = kSampleRate;
+        request.bpm = edit.tempoSequence.getBpmAt(timeRange.getStart());
+        request.startBeat = rangeStartBeat;
+        request.lengthBeats = lengthBeats;
+        request.options.beatsPerBar = beatsPerBar;
 
-    result = AudioChordDetector::detect(request);
+        if (progress)
+            progress(0.78f);
+        result = AudioChordDetector::detect(request);
+        if (progress)
+            progress(1.0f);
+        return ! result.chords.empty();
+    }
+
+    // With a tempo change inside the range, split the beat grid into the detector's segments and
+    // map each segment's beat boundaries through the tempo map to the rendered audio. Each slice
+    // is analysed at the local seconds-per-beat so later chords stay on the right audio.
+    const double segmentLength = std::max(0.25, beatsPerBar * 0.5);
+    std::vector<std::pair<double, double>> segments;
+
+    for (double start = 0.0; start < lengthBeats - 1.0e-9; start += segmentLength) {
+        const double end = std::min(lengthBeats, start + segmentLength);
+        if (end - start < 0.25 && ! segments.empty()) {
+            segments.back().second = end;
+            break;
+        }
+        segments.emplace_back(start, end);
+    }
+
+    AudioChordResult combined;
+    double weightedTuning = 0.0;
+    int totalFrames = 0;
+
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
+            error = "Cancelled";
+            return false;
+        }
+
+        const double beatStart = rangeStartBeat + segments[index].first;
+        const double beatEnd = rangeStartBeat + segments[index].second;
+        const auto segTimeStart = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beatStart));
+        const auto segTimeEnd = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beatEnd));
+        const double actualSeconds = std::max(1.0e-4, (segTimeEnd - segTimeStart).inSeconds());
+        const int sampleStart = juce::jlimit(0, writtenSamples,
+                                             static_cast<int>(std::llround(
+                                                 (segTimeStart - timeRange.getStart()).inSeconds() * kSampleRate)));
+        const int sampleEnd = juce::jlimit(0, writtenSamples,
+                                           static_cast<int>(std::llround(
+                                               (segTimeEnd - timeRange.getStart()).inSeconds() * kSampleRate)));
+
+        if (sampleEnd - sampleStart < 64)
+            continue;
+
+        juce::AudioBuffer<float> slice(2, sampleEnd - sampleStart);
+        slice.clear();
+        for (int ch = 0; ch < 2; ++ch)
+            slice.copyFrom(ch, 0, trimmedAudio, ch, sampleStart, slice.getNumSamples());
+
+        const double segmentBeats = std::max(1.0e-3, beatEnd - beatStart);
+        AudioChordRequest request;
+        request.audio = &slice;
+        request.sampleRate = kSampleRate;
+        request.bpm = segmentBeats * 60.0 / actualSeconds;
+        request.startBeat = beatStart;
+        request.lengthBeats = segmentBeats;
+        request.options.beatsPerBar = beatsPerBar;
+
+        if (progress)
+            progress(0.68f + 0.30f * static_cast<float>(index + 1)
+                                 / static_cast<float>(std::max<std::size_t>(1, segments.size())));
+
+        auto segmentResult = AudioChordDetector::detect(request);
+        combined.chords.insert(combined.chords.end(),
+                               segmentResult.chords.begin(), segmentResult.chords.end());
+        weightedTuning += segmentResult.tuningCents
+                          * static_cast<double>(std::max(1, segmentResult.framesAnalysed));
+        totalFrames += segmentResult.framesAnalysed;
+    }
+
+    if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)) {
+        error = "Cancelled";
+        return false;
+    }
+
+    combined.tuningCents = totalFrames > 0 ? weightedTuning / static_cast<double>(totalFrames) : 0.0;
+    combined.framesAnalysed = totalFrames;
+    result = std::move(combined);
+    if (progress)
+        progress(1.0f);
     return ! result.chords.empty();
 }
 
@@ -186,6 +354,90 @@ juce::var qualityName(ChordQuality quality)
 {
     const auto symbol = juce::String(chordQualitySymbol(quality));
     return symbol.isNotEmpty() ? symbol : juce::String("major");
+}
+
+CommandResult finishChordDetect(const juce::String& source,
+                                double rangeStartBeat,
+                                double rangeEndBeat,
+                                bool effectiveWrite,
+                                std::vector<DetectedChord> detected,
+                                const AudioChordResult& audioResult,
+                                const juce::String& actor,
+                                te::Edit& edit)
+{
+    auto merged = mergeAdjacentChords(std::move(detected));
+
+    auto chordsArray = commands::makeArray();
+
+    for (const auto& chord : merged) {
+        auto entry = commands::makeObject();
+        commands::setProp(entry, "startBeat", chord.startBeat);
+        commands::setProp(entry, "endBeat", chord.endBeat);
+        commands::setProp(entry, "lengthBeats", chord.endBeat - chord.startBeat);
+        commands::setProp(entry, "rootPc", chord.rootPc);
+        commands::setProp(entry, "bassPc", chord.bassPc);
+        commands::setProp(entry, "quality", qualityName(chord.quality));
+        commands::setProp(entry, "name", chord.name);
+        commands::setProp(entry, "confidence", chord.confidence);
+        commands::addToArray(chordsArray, entry);
+    }
+
+    bool wroteChords = false;
+
+    if (effectiveWrite && ! merged.empty()) {
+        std::vector<ChordController::ChordInfo> infos;
+        infos.reserve(merged.size());
+
+        for (const auto& chord : merged) {
+            ChordController::ChordInfo info;
+            info.startBeat = chord.startBeat;
+            info.lengthBeats = chord.endBeat - chord.startBeat;
+            info.name = chord.name;
+            infos.push_back(info);
+        }
+
+        const auto undoLabel = actor == "auris"
+                                   ? juce::String("Auris: Detect Chords")
+                                   : juce::String("Detect Chords");
+        wroteChords = ChordController::replaceChordsInRange(edit, infos, rangeStartBeat,
+                                                            rangeEndBeat, undoLabel);
+
+        if (! wroteChords)
+            return commands::rejectedResult("rejected.runtime",
+                                            "The chord track could not be updated.");
+    }
+
+    auto readback = commands::makeObject();
+    commands::setProp(readback, "write", effectiveWrite);
+    commands::setProp(readback, "dryRun", ! effectiveWrite);
+    commands::setProp(readback, "source", source);
+    commands::setProp(readback, "rangeStartBeat", rangeStartBeat);
+    commands::setProp(readback, "rangeEndBeat", rangeEndBeat);
+    commands::setProp(readback, "count", static_cast<int>(merged.size()));
+    commands::setProp(readback, "chords", chordsArray);
+
+    if (source == "audio") {
+        commands::setProp(readback, "tuningCents", audioResult.tuningCents);
+        commands::setProp(readback, "framesAnalysed", audioResult.framesAnalysed);
+    }
+
+    commands::setProp(readback, "summary",
+                      (effectiveWrite ? juce::String("Detected and wrote ")
+                                      : juce::String("Detected "))
+                          + juce::String(static_cast<int>(merged.size()))
+                          + " chord span" + (merged.size() == 1 ? "" : "s")
+                          + (effectiveWrite ? "." : "; nothing was written."));
+
+    auto applied = commands::makeObject();
+    commands::setProp(applied, "op", "kantus.chord.detect");
+    commands::setProp(applied, "count", static_cast<int>(merged.size()));
+    commands::setProp(applied, "write", effectiveWrite);
+
+    CommandResult result;
+    result.status = effectiveWrite ? "applied_verified" : "applied";
+    result.applied.add(applied);
+    result.readback = readback;
+    return result;
 }
 
 CommandResult handleChordDetect(CommandService& service, const juce::var& args)
@@ -233,10 +485,12 @@ CommandResult handleChordDetect(CommandService& service, const juce::var& args)
                                     ? static_cast<bool>(commands::argValue(args, "write"))
                                     : false;
     const bool effectiveWrite = writeRequested && ! service.isDryRunCall();
+    const juce::String actor = commands::argValue(args, "actor").toString();
+    const bool async = commands::hasArg(args, "async")
+                       && static_cast<bool>(commands::argValue(args, "async"));
 
-    std::vector<DetectedChord> detected;
     AudioChordResult audioResult;
-    juce::String detectionError;
+    std::vector<DetectedChord> detected;
 
     if (source == "midi") {
         const auto notes = collectMidiNotes(edit, *midiClip, rangeStartBeat, rangeEndBeat);
@@ -253,90 +507,96 @@ CommandResult handleChordDetect(CommandService& service, const juce::var& args)
             chord.startBeat += rangeStartBeat;
             chord.endBeat += rangeStartBeat;
         }
-    } else {
-        if (! detectAudioClip(edit, *clip, rangeStartBeat, rangeEndBeat, audioResult,
-                              detectionError))
+
+        return finishChordDetect(source, rangeStartBeat, rangeEndBeat, effectiveWrite,
+                                 std::move(detected), audioResult, actor, edit);
+    }
+
+    const auto rangeTime = te::TimeRange(
+        edit.tempoSequence.toTime(te::BeatPosition::fromBeats(rangeStartBeat)),
+        edit.tempoSequence.toTime(te::BeatPosition::fromBeats(rangeEndBeat)));
+    const double rangeSeconds = rangeTime.getLength().inSeconds();
+
+    if (! async && rangeSeconds > 30.0)
+        return commands::badArgsResult("Pass async: true for ranges longer than 30 seconds.", "async");
+
+    if (! async) {
+        juce::String detectionError;
+        if (! detectAudioClip(edit, *clip, rangeStartBeat, rangeEndBeat, audioResult, detectionError))
             return commands::rejectedResult("rejected.runtime",
                                             detectionError.isNotEmpty()
                                                 ? detectionError
                                                 : juce::String("No chords were detected."));
 
-        detected = audioResult.chords;
+        return finishChordDetect(source, rangeStartBeat, rangeEndBeat, effectiveWrite,
+                                 audioResult.chords, audioResult, actor, edit);
     }
 
-    auto merged = mergeAdjacentChords(std::move(detected));
+    if (service.getSession().isRenderClaimed())
+        return commands::rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
 
-    auto chordsArray = commands::makeArray();
+    juce::String copyError;
+    auto renderEdit = service.createRenderEditCopy(&copyError);
 
-    for (const auto& chord : merged) {
-        auto entry = commands::makeObject();
-        commands::setProp(entry, "startBeat", chord.startBeat);
-        commands::setProp(entry, "endBeat", chord.endBeat);
-        commands::setProp(entry, "lengthBeats", chord.endBeat - chord.startBeat);
-        commands::setProp(entry, "rootPc", chord.rootPc);
-        commands::setProp(entry, "bassPc", chord.bassPc);
-        commands::setProp(entry, "quality", qualityName(chord.quality));
-        commands::setProp(entry, "name", chord.name);
-        commands::setProp(entry, "confidence", chord.confidence);
-        commands::addToArray(chordsArray, entry);
-    }
+    if (renderEdit == nullptr)
+        return commands::rejectedResult("rejected.runtime",
+                                        copyError.isNotEmpty()
+                                            ? copyError
+                                            : juce::String("The analysis project copy could not be prepared."));
 
-    bool wroteChords = false;
+    auto* renderEditPointer = renderEdit.get();
+    auto* renderClip = te::findClipForID(*renderEditPointer, clipId);
 
-    if (effectiveWrite && ! merged.empty()) {
-        std::vector<ChordController::ChordInfo> infos;
-        infos.reserve(merged.size());
+    if (renderClip == nullptr)
+        return commands::rejectedResult("rejected.runtime", "The clip is not available in the analysis copy.");
 
-        for (const auto& chord : merged) {
-            ChordController::ChordInfo info;
-            info.startBeat = chord.startBeat;
-            info.lengthBeats = chord.endBeat - chord.startBeat;
-            info.name = chord.name;
-            infos.push_back(info);
-        }
+    return service.startBackgroundJob(
+        "kantus.chord.detect", clipIdText, true,
+        [renderEditPointer, renderClip, rangeStartBeat, rangeEndBeat, source, effectiveWrite,
+         actor, servicePtr = &service](const BackgroundJobContext& context) -> CommandResult {
+            const auto isCancelled = [&context] { return context.cancelled && context.cancelled(); };
+            if (context.setProgress)
+                context.setProgress(0.02f);
 
-        const auto undoLabel = commands::argValue(args, "actor").toString() == "auris"
-                                   ? juce::String("Auris: Detect Chords")
-                                   : juce::String("Detect Chords");
-        wroteChords = ChordController::replaceChordsInRange(edit, infos, rangeStartBeat,
-                                                            rangeEndBeat, undoLabel);
+            AudioChordResult jobResult;
+            juce::String detectionError;
+            const bool detectedOk = detectAudioClip(
+                *renderEditPointer, *renderClip, rangeStartBeat, rangeEndBeat, jobResult,
+                detectionError, context.cancelFlag,
+                [&context](float progress) {
+                    if (context.setProgress)
+                        context.setProgress(0.02f + 0.65f * juce::jlimit(0.0f, 1.0f, progress));
+                });
 
-        if (! wroteChords)
-            return commands::rejectedResult("rejected.runtime",
-                                            "The chord track could not be updated.");
-    }
+            if (isCancelled())
+                return commands::rejectedResult("rejected.cancelled", "Cancelled");
 
-    auto readback = commands::makeObject();
-    commands::setProp(readback, "write", effectiveWrite);
-    commands::setProp(readback, "dryRun", ! effectiveWrite);
-    commands::setProp(readback, "source", source);
-    commands::setProp(readback, "rangeStartBeat", rangeStartBeat);
-    commands::setProp(readback, "rangeEndBeat", rangeEndBeat);
-    commands::setProp(readback, "count", static_cast<int>(merged.size()));
-    commands::setProp(readback, "chords", chordsArray);
+            if (! detectedOk)
+                return commands::rejectedResult("rejected.runtime",
+                                                detectionError.isNotEmpty()
+                                                    ? detectionError
+                                                    : juce::String("No chords were detected."));
 
-    if (source == "audio") {
-        commands::setProp(readback, "tuningCents", audioResult.tuningCents);
-        commands::setProp(readback, "framesAnalysed", audioResult.framesAnalysed);
-    }
+            if (context.setProgress)
+                context.setProgress(0.92f);
 
-    commands::setProp(readback, "summary",
-                      (effectiveWrite ? juce::String("Detected and wrote ")
-                                      : juce::String("Detected "))
-                          + juce::String(static_cast<int>(merged.size()))
-                          + " chord span" + (merged.size() == 1 ? "" : "s")
-                          + (effectiveWrite ? "." : "; nothing was written."));
+            CommandResult finalResult;
+            bool didFinish = false;
+            const bool ran = runOnMessageThreadForJob([&] {
+                finalResult = finishChordDetect(source, rangeStartBeat, rangeEndBeat, effectiveWrite,
+                                                jobResult.chords, jobResult, actor,
+                                                servicePtr->getSession().getEdit());
+                didFinish = true;
+            }, context);
 
-    auto applied = commands::makeObject();
-    commands::setProp(applied, "op", "kantus.chord.detect");
-    commands::setProp(applied, "count", static_cast<int>(merged.size()));
-    commands::setProp(applied, "write", effectiveWrite);
+            if (! ran || ! didFinish)
+                return commands::rejectedResult("rejected.cancelled", "Cancelled");
 
-    CommandResult result;
-    result.status = effectiveWrite ? "applied_verified" : "applied";
-    result.applied.add(applied);
-    result.readback = readback;
-    return result;
+            if (context.setProgress)
+                context.setProgress(1.0f);
+            return finalResult;
+        },
+        std::move(renderEdit));
 }
 
 } // namespace
@@ -352,7 +612,8 @@ void appendChordIdSpecs(std::vector<CommandSpec>& list)
                                     { "range", objectSchema({ { "startBeat", numberSchema(0.0) },
                                                               { "endBeat", numberSchema(0.0) } }) },
                                     { "write", booleanSchema() },
-                                    { "actor", stringSchema() } },
+                                    { "actor", stringSchema() },
+                                    { "async", booleanSchema() } },
                                   { "clipId" }),
                      [](CommandService& service, const juce::var& args)
                      {

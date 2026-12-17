@@ -47,6 +47,11 @@ public:
                                                    double riseDb = 9.0,
                                                    double minimumGapSeconds = 0.035);
 
+    /** Same analysis on a file directly; reported times start at the file's zero. */
+    static std::vector<Transient> detectTransientsInFile(const juce::File& file,
+                                                         double riseDb = 9.0,
+                                                         double minimumGapSeconds = 0.035);
+
     static std::vector<MarkerInfo> getMarkers(const te::WaveAudioClip& clip);
     static int addMarker(te::WaveAudioClip& clip, double sourceSeconds, double warpSeconds);
     /** Moves a warp marker. Pass beginTransaction=false for a drag that already

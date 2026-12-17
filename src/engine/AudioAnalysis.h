@@ -129,7 +129,8 @@ bool renderRangeToWav(tracktion::Edit& edit,
                       const juce::Array<tracktion::Track*>& tracks,
                       bool useMasterPlugins,
                       tracktion::TimeRange range,
-                      const juce::File& dest);
+                      const juce::File& dest,
+                      const std::function<bool()>& shouldAbort = {});
 
 /** One named check result, matching the M2g check catalogue. */
 struct CheckResult {
@@ -168,7 +169,8 @@ bool renderRangeToCallback(tracktion::Edit& edit,
                            const std::function<void(const juce::AudioBuffer<float>&, int numSamples)>& onBlock,
                            double sampleRate = 48000.0,
                            int blockSize = 512,
-                           const std::atomic<bool>* cancelFlag = nullptr);
+                           const std::atomic<bool>* cancelFlag = nullptr,
+                           const std::function<bool()>& shouldAbort = {});
 
 /** Human-readable report used by `--measure` and the master strip. */
 juce::String formatChecksAsJsonLines(const std::vector<CheckResult>& results);

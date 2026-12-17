@@ -927,7 +927,10 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
             const juce::String jobId = rb != nullptr ? rb->getProperty("jobId").toString() : juce::String();
             juce::String finalState;
             if (jobId.isNotEmpty()) {
-                for (int i = 0; i < 200; ++i) {
+                // A deadline, not a fixed number of polls: a loaded machine can take longer than
+                // 3 s, and the check is that the job succeeds, not how fast.
+                const auto deadline = juce::Time::getMillisecondCounterHiRes() + 30000.0;
+                while (juce::Time::getMillisecondCounterHiRes() < deadline) {
                     if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
                         mm->runDispatchLoopUntil(15);
                     auto stArgs = juce::var(new juce::DynamicObject());

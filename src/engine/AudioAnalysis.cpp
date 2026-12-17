@@ -607,10 +607,12 @@ bool renderTrackInMemory(te::Edit& edit,
                          double sampleRate,
                          int blockSize,
                          const std::atomic<bool>* cancelFlag = nullptr,
-                         bool acquireRenderStatus = true)
+                         bool acquireRenderStatus = true,
+                         const std::function<bool()>& abortPredicate = {})
 {
     if (tracks.isEmpty() || !onBlock || range.getLength() <= te::TimeDuration::fromSeconds(0.0)
-        || (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)))
+        || (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+        || (abortPredicate && abortPredicate()))
         return false;
 
     std::unique_ptr<MessageThreadRenderStatus> scopedRender;
@@ -719,8 +721,10 @@ bool renderTrackInMemory(te::Edit& edit,
     te::MidiMessageArray midiBuffer;
     std::atomic<double> currentTempoBpm { edit.tempoSequence.getTempoAt(range.getStart()).getBpm() };
 
-    auto shouldAbort = [cancelFlag]() {
+    auto shouldAbort = [cancelFlag, &abortPredicate]() {
         if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+            return true;
+        if (abortPredicate && abortPredicate())
             return true;
         if (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit())
             return true;
@@ -815,7 +819,7 @@ bool renderTrackInMemory(te::Edit& edit,
 
     playHead->stop();
     te::Renderer::RenderTask::setAllPluginsRealtime(plugins, true);
-    runBlockingOnMessageThread([&]() { nodePlayer.reset(); }, cancelFlag);
+    runBlockingOnMessageThread([&]() { nodePlayer.reset(); });
     return completed;
 }
 
@@ -823,8 +827,21 @@ bool renderTrackToFile(te::Edit& edit,
                        const juce::Array<te::Track*>& tracks,
                        bool useMasterPlugins,
                        const te::TimeRange& range,
-                       const juce::File& dest)
+                       const juce::File& dest,
+                       const std::function<bool()>& shouldAbort = {})
 {
+    // A clip whose source file disappeared cannot render; fail before Tracktion's node
+    // graph waits forever for it.
+    for (auto* track : tracks)
+        if (auto* clipTrack = dynamic_cast<te::ClipTrack*>(track))
+            for (auto* clip : clipTrack->getClips())
+                if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
+                    if (! wave->getOriginalFile().existsAsFile()
+                        && ! wave->getAudioFile().getFile().existsAsFile()) {
+                        dest.deleteFile();
+                        return false;
+                    }
+
     // Analysis can run on a worker, so the render status is taken through the message thread helper.
     const MessageThreadRenderStatus scopedRender(edit);
     if (!scopedRender.isHeld())
@@ -866,17 +883,54 @@ bool renderTrackToFile(te::Edit& edit,
     dest.deleteFile();
     const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
 
+    bool cancelled = false;
+    juce::String taskError;
     try {
-        te::Renderer::RenderTask task("Kantus measure", params, nullptr, nullptr);
-        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        auto task = std::make_unique<te::Renderer::RenderTask>("Kantus measure", params, nullptr, nullptr);
+        task->setCancellationCheck([&shouldAbort] { return shouldAbort && shouldAbort(); });
+
+        constexpr double kNoProgressTimeoutMs = 5000.0;
+        float lastProgress = task->getCurrentTaskProgress();
+        double lastProgressMs = juce::Time::getMillisecondCounterHiRes();
+
+        while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            if ((shouldAbort && shouldAbort())
+                || (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit())) {
+                task->signalJobShouldExit();
+                cancelled = true;
+                break;
+            }
+
+            const double now = juce::Time::getMillisecondCounterHiRes();
+            const float progress = task->getCurrentTaskProgress();
+            if (progress > lastProgress + 1.0e-5f) {
+                lastProgress = progress;
+                lastProgressMs = now;
+            } else if (now - lastProgressMs > kNoProgressTimeoutMs) {
+                task->signalJobShouldExit();
+                cancelled = true;
+                taskError = "Render stopped because it made no progress.";
+                break;
+            } else {
+                juce::Thread::sleep(1);
+            }
         }
 
-        return dest.existsAsFile() && dest.getSize() > 0 && task.errorMessage.isEmpty();
+        if (task->errorMessage.isNotEmpty())
+            taskError = task->errorMessage;
+
+        MessageThreadRenderStatus::orphanRenderTask(std::move(task));
     } catch (const std::exception&) {
         // The message thread could not be reached because this worker is being asked to exit.
+        cancelled = true;
+    }
+
+    if (cancelled || taskError.isNotEmpty() || ! dest.existsAsFile() || dest.getSize() <= 0) {
         dest.deleteFile();
         return false;
     }
+
+    return true;
 }
 
 } // namespace
@@ -999,16 +1053,19 @@ bool renderRangeToCallback(te::Edit& edit,
                            const std::function<void(const juce::AudioBuffer<float>&, int numSamples)>& onBlock,
                            double sampleRate,
                            int blockSize,
-                           const std::atomic<bool>* cancelFlag)
+                           const std::atomic<bool>* cancelFlag,
+                           const std::function<bool()>& shouldAbort)
 {
-    return renderTrackInMemory(edit, tracks, useMasterPlugins, range, onBlock, sampleRate, blockSize, cancelFlag);
+    return renderTrackInMemory(edit, tracks, useMasterPlugins, range, onBlock, sampleRate, blockSize,
+                               cancelFlag, true, shouldAbort);
 }
 
 bool renderRangeToWav(te::Edit& edit,
                       const juce::Array<te::Track*>& tracks,
                       bool useMasterPlugins,
                       te::TimeRange range,
-                      const juce::File& dest)
+                      const juce::File& dest,
+                      const std::function<bool()>& shouldAbort)
 {
     if (tracks.isEmpty() || dest == juce::File()) {
         dest.deleteFile();
@@ -1018,7 +1075,7 @@ bool renderRangeToWav(te::Edit& edit,
     if (range.getLength() <= te::TimeDuration::fromSeconds(0.0))
         return false;
 
-    return renderTrackToFile(edit, tracks, useMasterPlugins, range, dest);
+    return renderTrackToFile(edit, tracks, useMasterPlugins, range, dest, shouldAbort);
 }
 
 juce::var CheckResult::toVar() const

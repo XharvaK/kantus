@@ -7,6 +7,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -159,37 +160,46 @@ public:
 
     static BeatGridAnalysis analyseBeatGrid(const juce::AudioBuffer<float>& buffer,
                                             double sampleRate,
-                                            const AudioToMidiOptions& options = {});
+                                            const AudioToMidiOptions& options = {},
+                                            const std::function<bool()>& shouldAbort = {});
 
     static std::vector<PitchFrame> extractMonophonicPitch(const std::vector<float>& mono16k,
                                                           const AudioToMidiOptions& options,
                                                           bool* outUsedOnnx = nullptr,
                                                           bool* outUsedDml = nullptr,
-                                                          juce::String* outBackend = nullptr);
+                                                          juce::String* outBackend = nullptr,
+                                                          const std::function<bool()>& shouldAbort = {});
 
     static std::vector<TranscribedNote> segmentMonophonicNotes(const std::vector<PitchFrame>& frames,
                                                                const std::vector<float>& mono16k,
-                                                               const AudioToMidiOptions& options);
+                                                               const AudioToMidiOptions& options,
+                                                               const std::function<bool()>& shouldAbort = {});
 
     static std::vector<TranscribedNote> transcribePolyphonic(const juce::AudioBuffer<float>& buffer,
                                                              double sampleRate,
                                                              const AudioToMidiOptions& options,
                                                              bool* outUsedOnnx = nullptr,
                                                              bool* outUsedDml = nullptr,
-                                                             juce::String* outBackend = nullptr);
+                                                             juce::String* outBackend = nullptr,
+                                                             const std::function<bool()>& shouldAbort = {});
 
     static std::vector<TranscribedNote> transcribeDrums(const juce::AudioBuffer<float>& buffer,
                                                         double sampleRate,
-                                                        const AudioToMidiOptions& options);
+                                                        const AudioToMidiOptions& options,
+                                                        const std::function<bool()>& shouldAbort = {});
 
     static AudioToMidiResult transcribeBuffer(const juce::AudioBuffer<float>& buffer,
                                               double sampleRate,
                                               const AudioToMidiOptions& options = {},
-                                              const std::atomic<bool>* cancelFlag = nullptr);
+                                              const std::atomic<bool>* cancelFlag = nullptr,
+                                              const std::function<bool()>& shouldAbort = {},
+                                              const std::function<void(float)>& onProgress = {});
 
     static AudioToMidiResult transcribeAudioFile(const juce::File& file,
                                                  const AudioToMidiOptions& options = {},
-                                                 const std::atomic<bool>* cancelFlag = nullptr);
+                                                 const std::atomic<bool>* cancelFlag = nullptr,
+                                                 const std::function<bool()>& shouldAbort = {},
+                                                 const std::function<void(float)>& onProgress = {});
 
     /** Live re-run for the Sensitivity and Note Split sliders: segments the pitch frames of a
         melody or bass result again and re-infers its chords, without re-running pitch or beats. */

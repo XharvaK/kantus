@@ -130,7 +130,8 @@ bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit,
                                            te::WaveAudioClip& clip,
                                            juce::AudioBuffer<float>& outBuffer,
                                            double& outSampleRate,
-                                           juce::String& error)
+                                           juce::String& error,
+                                           const std::function<bool()>& shouldAbort)
 {
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
@@ -142,12 +143,32 @@ bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit,
         return false;
     }
 
-    const auto sourceFile = clip.getOriginalFile();
-    if (sourceFile.existsAsFile()) {
+    auto sourceFile = clip.getOriginalFile();
+    if (! sourceFile.existsAsFile()) {
+        const auto audioFile = clip.getAudioFile().getFile();
+        if (audioFile.existsAsFile())
+            sourceFile = audioFile;
+    }
+
+    if (! sourceFile.existsAsFile()) {
+        error = "The clip's audio file is missing.";
+        return false;
+    }
+
+    const double speed = std::max(0.05, clip.getSpeedRatio());
+    const bool needsTimelineRender = clip.isLooping()
+                                     || clip.getAutoTempo()
+                                     || clip.getActualTimeStretchMode() != te::TimeStretcher::disabled;
+
+    if (! needsTimelineRender) {
+        if (shouldAbort && shouldAbort()) {
+            error = "Cancelled";
+            return false;
+        }
+
         if (std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(sourceFile));
             reader != nullptr && reader->sampleRate > 0.0 && reader->numChannels > 0) {
             const double sr = reader->sampleRate;
-            const double speed = std::max(0.05, clip.getSpeedRatio());
             const juce::int64 maxSamples = static_cast<juce::int64>(sr * 600.0);
             const juce::int64 startSample = std::max<juce::int64>(
                 0, static_cast<juce::int64>(std::llround(pos.getOffset().inSeconds() * sr)));
@@ -161,14 +182,22 @@ bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit,
                 outBuffer.setSize(channels, numSamples);
                 outBuffer.clear();
                 if (reader->read(&outBuffer, 0, numSamples, startSample, true, channels > 1)) {
-                    outSampleRate = sr;
+                    // A resampling-speed clip plays its source faster: report the rate it is
+                    // heard at so duration and pitch agree with the timeline.
+                    outSampleRate = sr * speed;
                     return true;
                 }
             }
         }
     }
 
-    // Fallback: offline render of the clip's track range.
+    // Fallback: offline render of the clip's track range. Looped, stretched and speed clips
+    // take this path too so loops and timeline mapping are honoured.
+    if (shouldAbort && shouldAbort()) {
+        error = "Cancelled";
+        return false;
+    }
+
     auto* track = clip.getTrack();
     if (track == nullptr) {
         error = "Audio file could not be read and clip has no track.";
@@ -180,7 +209,12 @@ bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit,
     tracks.add(track);
 
     if (! analysis::renderRangeToWav(edit, tracks, false,
-                                     te::TimeRange(pos.getStart(), pos.getEnd()), temp.file)) {
+                                     te::TimeRange(pos.getStart(), pos.getEnd()), temp.file,
+                                     shouldAbort)) {
+        if (shouldAbort && shouldAbort()) {
+            error = "Cancelled";
+            return false;
+        }
         error = "Failed to extract audio from clip.";
         return false;
     }
@@ -305,6 +339,32 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     const double bpb = static_cast<double>(std::max(1, result.beatGrid.numerator))
                        * (4.0 / static_cast<double>(std::max(1, result.beatGrid.denominator)));
 
+    // A detected pickup or delayed first downbeat shifts the take against bar 1.
+    // Move the clip back by the pickup, as SmartTempo::conformClip does (trimming the
+    // source offset when the clip starts at zero), so the first downbeat lands on the
+    // existing clip start and the tempo/meter anchor below sits on that downbeat.
+    const double firstDownbeatSeconds = (options.applyTempo && result.beatGrid.ok
+                                         && std::isfinite(result.beatGrid.firstDownbeatSeconds))
+                                            ? std::max(0.0, result.beatGrid.firstDownbeatSeconds)
+                                            : 0.0;
+
+    if (sourceClip != nullptr && firstDownbeatSeconds > 1.0e-4) {
+        const auto pos = sourceClip->getPosition();
+        const double currentStart = pos.getStart().inSeconds();
+        const double newStart = currentStart - firstDownbeatSeconds;
+
+        if (newStart >= 0.0) {
+            sourceClip->setStart(te::TimePosition::fromSeconds(newStart), true, true);
+        } else {
+            const double advanceOffset = -newStart;
+
+            if (currentStart > 1.0e-4)
+                sourceClip->setStart(te::TimePosition::fromSeconds(0.0), true, true);
+
+            sourceClip->setOffset(pos.getOffset() + te::TimeDuration::fromSeconds(advanceOffset));
+        }
+    }
+
     // 1. Apply Tempo & Meter Map if requested.
     if (options.applyTempo && result.beatGrid.ok) {
         TempoMapController tempoCtrl(edit);
@@ -354,8 +414,9 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
     // Everything lands by time: a moment in the take becomes a beat on the project's own tempo map
     // (adapted above or not), so notes, bends and chords sit under the audio whatever the tempo.
-    const auto toProjectBeat = [&edit, clipStartTime, clipStartBeat](double secondsInTake) {
-        return edit.tempoSequence.toBeats(clipStartTime + te::TimeDuration::fromSeconds(std::max(0.0, secondsInTake)))
+    const auto toProjectBeat = [&edit, clipStartTime, clipStartBeat, firstDownbeatSeconds](double secondsInTake) {
+        const double shifted = std::max(0.0, secondsInTake - firstDownbeatSeconds);
+        return edit.tempoSequence.toBeats(clipStartTime + te::TimeDuration::fromSeconds(shifted))
                    .inBeats()
                - clipStartBeat;
     };

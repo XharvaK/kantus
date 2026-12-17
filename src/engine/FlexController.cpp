@@ -121,6 +121,13 @@ std::vector<FlexController::Transient> FlexController::detectTransients(const te
                                                                         double minimumGapSeconds)
 {
     auto file = juce::File(clip.state.getProperty(juce::Identifier("kantusSourceFile")).toString()); if (!file.existsAsFile()) file = clip.getOriginalFile(); if (!file.existsAsFile()) file = clip.getAudioFile().getFile();
+    return detectTransientsInFile(file, riseDb, minimumGapSeconds);
+}
+
+std::vector<FlexController::Transient> FlexController::detectTransientsInFile(const juce::File& file,
+                                                                              double riseDb,
+                                                                              double minimumGapSeconds)
+{
     if (!file.existsAsFile())
         return {};
 
