@@ -179,7 +179,7 @@ bool validationFailure(ValidationError& error, const juce::String& path, const j
 
 bool valueMatchesType(const juce::var& value, const juce::String& type)
 {
-    if (type == "object")  return value.isObject();
+    if (type == "object")  return value.isObject() && ! value.isArray();
     if (type == "array")   return value.isArray();
     if (type == "string")  return value.isString();
     if (type == "boolean") return value.isBool();
@@ -216,6 +216,9 @@ bool validateValue(const juce::var& value,
     {
         const auto type = schemaObject->getProperty("type").toString();
 
+        if (type == "integer" && isNumericVar(value) && ! std::isfinite(static_cast<double>(value)))
+            return validationFailure(error, path, "must be a finite number");
+
         if (! valueMatchesType(value, type))
             return validationFailure(error, path, "expected " + type);
     }
@@ -243,6 +246,9 @@ bool validateValue(const juce::var& value,
     if (isNumericVar(value))
     {
         const double number = static_cast<double>(value);
+
+        if (! std::isfinite(number))
+            return validationFailure(error, path, "must be a finite number");
 
         if (schemaObject->hasProperty("minimum")
             && number < static_cast<double>(schemaObject->getProperty("minimum")))
@@ -274,6 +280,12 @@ bool validateValue(const juce::var& value,
             return validationFailure(error, path,
                                      "must contain at least "
                                          + schemaObject->getProperty("minItems").toString() + " item(s)");
+
+        if (array != nullptr && schemaObject->hasProperty("maxItems")
+            && array->size() > static_cast<int>(schemaObject->getProperty("maxItems")))
+            return validationFailure(error, path,
+                                     "must contain at most "
+                                         + schemaObject->getProperty("maxItems").toString() + " item(s)");
 
         if (array != nullptr && itemSchema != nullptr)
         {
@@ -357,7 +369,34 @@ bool validateValue(const juce::var& value,
         }
 
         if (! matched)
+        {
+            // Branches that only require one field read best as "give one of: a, b, c".
+            juce::StringArray alternatives;
+            bool allSimple = true;
+
+            if (auto* branches = schemaObject->getProperty("anyOf").getArray())
+            {
+                for (const auto& branch : *branches)
+                {
+                    const auto* required = branch.getProperty("required", {}).getArray();
+                    auto* branchObject = branch.getDynamicObject();
+
+                    if (required == nullptr || required->size() != 1 || branchObject == nullptr
+                        || branchObject->getProperties().size() != 1)
+                    {
+                        allSimple = false;
+                        break;
+                    }
+
+                    alternatives.add(required->getReference(0).toString());
+                }
+            }
+
+            if (allSimple && ! alternatives.isEmpty())
+                return validationFailure(error, path, "give one of: " + alternatives.joinIntoString(", "));
+
             return validationFailure(error, path, "does not match any allowed argument form");
+        }
     }
 
     return true;
@@ -367,7 +406,7 @@ bool validateArguments(const juce::var& args,
                        const juce::var& schema,
                        ValidationError& error)
 {
-    if (! args.isObject())
+    if (! args.isObject() || args.isArray())
         return validationFailure(error, "", "arguments must be a JSON object");
 
     return validateValue(args, schema, "", error);
@@ -458,8 +497,8 @@ te::Plugin* findPluginById(te::Edit& edit, const juce::String& id)
     if (wanted.isInvalid())
         return nullptr;
 
-    for (auto* track : te::getAudioTracks(edit))
-        if (auto* plugin = findPluginInList(track->pluginList, wanted))
+    for (auto* track : te::getAllTracks(edit))
+        if (auto* plugin = track != nullptr ? findPluginInList(track->pluginList, wanted) : nullptr)
             return plugin;
 
     if (auto* plugin = findPluginInList(edit.getMasterPluginList(), wanted))
@@ -479,6 +518,81 @@ juce::var positionUnionSchema()
                      { requiredBranch({ "bar" }),
                        requiredBranch({ "beat" }),
                        requiredBranch({ "seconds" }) });
+}
+
+constexpr double kMaxAnalysisRangeSecondsCap = 7200.0;
+constexpr double kMaxAnalysisBeatField = 36000.0;
+
+double maxAnalysisRangeSeconds(const te::Edit& edit)
+{
+    const double editSeconds = juce::jmax(0.0, edit.getLength().inSeconds());
+    return juce::jlimit(60.0, kMaxAnalysisRangeSecondsCap, editSeconds + 60.0);
+}
+
+bool validateAnalysisRangeSeconds(te::Edit& edit, double startBeat, double endBeat,
+                                  const juce::String& field, juce::String& message)
+{
+    if (! std::isfinite(startBeat) || ! std::isfinite(endBeat)
+        || std::fabs(startBeat) > 1.0e9 || std::fabs(endBeat) > 1.0e9) {
+        message = field + " is outside the supported range.";
+        return false;
+    }
+
+    const auto startTime = edit.tempoSequence.toTime(
+        te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
+    const auto endTime = edit.tempoSequence.toTime(
+        te::BeatPosition::fromBeats(juce::jmax(0.0, endBeat)));
+    const double seconds = endTime.inSeconds() - startTime.inSeconds();
+    const double limitSeconds = maxAnalysisRangeSeconds(edit);
+
+    if (! std::isfinite(seconds) || seconds > limitSeconds) {
+        message = field + " is too long; the analysis range may be at most "
+                  + juce::String(juce::roundToInt(limitSeconds)) + " seconds.";
+        return false;
+    }
+
+    return true;
+}
+
+void deleteEditOnMessageThread(te::Edit* edit)
+{
+    if (edit == nullptr)
+        return;
+
+    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+
+    if (messageManager == nullptr || messageManager->isThisTheMessageThread()) {
+        delete edit;
+        return;
+    }
+
+    juce::MessageManager::callAsync([edit]() { delete edit; });
+}
+
+std::shared_ptr<te::Edit> makeRenderEditCopy(AudioSession& session, juce::String* error = nullptr)
+{
+    auto& liveEdit = session.getEdit();
+    liveEdit.flushState();
+    const auto stateCopy = liveEdit.state.createCopy();
+
+    if (! stateCopy.isValid()) {
+        if (error != nullptr)
+            *error = "The project state could not be copied.";
+        return {};
+    }
+
+    auto copied = te::loadEditFromState(session.getEngine(), stateCopy,
+                                        te::Edit::EditRole::forRendering);
+
+    if (copied == nullptr) {
+        if (error != nullptr)
+            *error = "The analysis project copy could not be prepared.";
+        return {};
+    }
+
+    return std::shared_ptr<te::Edit>(copied.release(), [](te::Edit* edit) {
+        deleteEditOnMessageThread(edit);
+    });
 }
 
 int undoDepthOf(te::Edit& edit)
@@ -516,12 +630,15 @@ CommandResult outsideAgentOutputResult(const juce::String& op, const char* path)
 }
 
 // Flushes the undo notifications of a change that ran since revisionBefore, then bumps the
-// document revision once when that change made no undo step. Message thread only.
-void settleDocumentRevision(AudioSession& session, std::uint64_t revisionBefore)
+// document revision once when that change made an undo step without a notification. A
+// command that changed neither the undo history nor the revision changed nothing to settle.
+void settleDocumentRevision(AudioSession& session, std::uint64_t revisionBefore,
+                            const juce::String& historyBefore)
 {
     session.flushPendingDocumentChanges();
 
-    if (session.getDocumentRevision() == revisionBefore)
+    if (session.getDocumentRevision() == revisionBefore
+        && undo::makeHistoryPositionSignature(session.getEdit().getUndoManager()) != historyBefore)
         session.bumpDocumentRevision();
 }
 
@@ -1064,7 +1181,7 @@ CommandResult handleClipCreateMidi(CommandService& service, const juce::var& arg
         return badArgsResult(positionError, "start");
     }
 
-    if (startBeat < 0.0)
+    if (! std::isfinite(startBeat) || startBeat < 0.0)
         return badArgsResult("start is before the timeline start", "start");
 
     const bool hasLengthBars = hasArg(args, "lengthBars");
@@ -1081,9 +1198,12 @@ CommandResult handleClipCreateMidi(CommandService& service, const juce::var& arg
                                    ? static_cast<double>(argValue(args, "lengthBars")) * beatsPerBar
                                    : static_cast<double>(argValue(args, "lengthBeats"));
 
-    if (lengthBeats <= 0.0)
+    if (! std::isfinite(lengthBeats) || lengthBeats <= 0.0)
         return badArgsResult("the clip length must be positive",
                              hasLengthBars ? "lengthBars" : "lengthBeats");
+
+    if (! std::isfinite(startBeat + lengthBeats))
+        return badArgsResult("the clip end is too large", "lengthBeats");
 
     const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
     const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + lengthBeats));
@@ -1214,6 +1334,8 @@ CommandResult handleMidiAddNotes(CommandService& service, const juce::var& args)
         bn.pitch = static_cast<int>(note->getProperty("pitch"));
         bn.startBeat = static_cast<double>(note->getProperty("startBeat"));
         bn.lengthBeats = static_cast<double>(note->getProperty("lengthBeats"));
+        if (! std::isfinite(bn.startBeat) || ! std::isfinite(bn.lengthBeats) || ! std::isfinite(bn.startBeat + bn.lengthBeats))
+            return badArgsResult("note startBeat and lengthBeats must be finite numbers", "notes");
         bn.velocity = static_cast<int>(note->getProperty("velocity"));
         bn.colour = 0;
         batchNotes.push_back(bn);
@@ -1605,6 +1727,10 @@ CommandResult handleAutomationAddPoint(CommandService& service, const juce::var&
         return rejectedResult("rejected.not_found", "No matching automatable parameter.");
 
     const double beat = static_cast<double>(argValue(args, "beat"));
+
+    if (! std::isfinite(beat))
+        return badArgsResult("beat must be a finite number", "beat");
+
     float normalized = 0.0f;
 
     if (hasArg(args, "normalized")) {
@@ -2413,8 +2539,8 @@ CommandResult handleMarkerAdd(CommandService& service, const juce::var& args)
     if (! resolveBeatPosition(edit, position, beat, &positionError))
         return badArgsResult(positionError, "beat");
 
-    if (beat < 0.0)
-        return badArgsResult("beat must be a non-negative number", "beat");
+    if (! std::isfinite(beat) || beat < 0.0)
+        return badArgsResult("beat must be a non-negative finite number", "beat");
 
     // One transaction covers the marker track (if it does not exist yet) and the
     // marker itself, so marker.add is exactly one undo step.
@@ -2461,6 +2587,9 @@ CommandResult handleAnalysisMeasure(CommandService& service, const juce::var& ar
 
     if (path.isEmpty())
         return badArgsResult("file is required", "file");
+
+    if (! commands::hasAudioFileExtension(path))
+        return badArgsResult("file must be an audio file (.wav, .aif, .aiff, .flac, .mp3, .ogg, .m4a).", "file");
 
     juce::File file(path);
 
@@ -2537,23 +2666,39 @@ juce::var copyArgsWith(const juce::var& args,
     return juce::var(object);
 }
 
-std::optional<te::TimeRange> analysisRangeFromArgs(te::Edit& edit, const juce::var& args)
+struct AnalysisRangeResolution {
+    std::optional<te::TimeRange> range;
+    juce::String errorField;
+    juce::String errorMessage;
+    bool isOk() const noexcept { return errorMessage.isEmpty(); }
+};
+
+AnalysisRangeResolution analysisRangeFromArgs(te::Edit& edit, const juce::var& args)
 {
+    AnalysisRangeResolution resolution;
     const bool hasStart = hasArg(args, "start") || hasArg(args, "startBeat");
     const bool hasEnd = hasArg(args, "end") || hasArg(args, "endBeat");
 
     if (! hasStart && ! hasEnd)
-        return std::nullopt;
+        return resolution;
 
+    const juce::String startField = hasArg(args, "startBeat") ? "startBeat" : "start";
+    const juce::String endField = hasArg(args, "endBeat") ? "endBeat" : "end";
     double startBeat = 0.0;
     double endBeat = 0.0;
 
-    if (! resolveBeatPosition(edit, positionFromArgs(args, "start", "startBeat"), startBeat))
-        return std::nullopt;
+    if (! resolveBeatPosition(edit, positionFromArgs(args, "start", "startBeat"), startBeat)) {
+        resolution.errorField = startField;
+        resolution.errorMessage = startField + " is not a valid position.";
+        return resolution;
+    }
 
     if (hasEnd) {
-        if (! resolveBeatPosition(edit, positionFromArgs(args, "end", "endBeat"), endBeat))
-            return std::nullopt;
+        if (! resolveBeatPosition(edit, positionFromArgs(args, "end", "endBeat"), endBeat)) {
+            resolution.errorField = endField;
+            resolution.errorMessage = endField + " is not a valid position.";
+            return resolution;
+        }
     } else {
         endBeat = startBeat + 16.0;
     }
@@ -2561,9 +2706,19 @@ std::optional<te::TimeRange> analysisRangeFromArgs(te::Edit& edit, const juce::v
     if (endBeat <= startBeat)
         endBeat = startBeat + 16.0;
 
-    return te::TimeRange(edit.tempoSequence.toTime(
-                             te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat))),
-                         edit.tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat)));
+    juce::String rangeError;
+
+    if (! validateAnalysisRangeSeconds(edit, startBeat, endBeat, endField, rangeError)) {
+        resolution.errorField = endField;
+        resolution.errorMessage = rangeError;
+        return resolution;
+    }
+
+    resolution.range = te::TimeRange(edit.tempoSequence.toTime(
+                                         te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat))),
+                                     edit.tempoSequence.toTime(
+                                         te::BeatPosition::fromBeats(endBeat)));
+    return resolution;
 }
 
 juce::String chordSymbolFor(const juce::String& text, const ComposeEngine::Key& key)
@@ -2621,6 +2776,9 @@ CommandResult handleComposeClip(CommandService& service, const juce::var& args, 
                                          { "bpm", bpmAtBeat(edit, startBeat) } });
 
     const auto generated = ComposeEngine::generate(kind, fullArgs);
+
+    if (generated.error.isNotEmpty())
+        return badArgsResult(generated.error);
 
     if (generated.notes.empty())
         return rejectedResult("rejected.no_op", "The " + kind + " request produced no notes.");
@@ -2905,7 +3063,16 @@ CommandResult handleAnalysisMeasureEdit(CommandService& service, const juce::var
 {
     auto& session = service.getSession();
     auto& edit = session.getEdit();
-    const auto range = analysisRangeFromArgs(edit, args);
+
+    if (session.isRecording())
+        return rejectedResult("rejected.busy", "Stop recording before you export.");
+
+    const auto rangeResolution = analysisRangeFromArgs(edit, args);
+
+    if (! rangeResolution.isOk())
+        return badArgsResult(rangeResolution.errorMessage, rangeResolution.errorField);
+
+    const auto range = rangeResolution.range;
     const bool includeTracks = ! hasArg(args, "includeTracks")
                                || static_cast<bool>(argValue(args, "includeTracks"));
     const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
@@ -2921,15 +3088,27 @@ CommandResult handleAnalysisMeasureEdit(CommandService& service, const juce::var
     };
 
     if (async) {
+        if (session.isRenderClaimed())
+            return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
+        juce::String copyError;
+        auto renderEdit = makeRenderEditCopy(session, &copyError);
+
+        if (renderEdit == nullptr)
+            return rejectedResult("rejected.runtime", copyError);
+
+        auto* renderEditPointer = renderEdit.get();
+
         return service.startBackgroundJob(
             "analysis.measureEdit", "measureEdit", true,
-            [&edit, range, includeTracks]() -> CommandResult {
-                const auto report = analysis::measureEdit(edit, range, includeTracks);
+            [renderEditPointer, range, includeTracks]() -> CommandResult {
+                const auto report = analysis::measureEdit(*renderEditPointer, range, includeTracks);
                 CommandResult result;
                 result.status = "applied";
                 result.readback = report.toVar();
                 return result;
-            });
+            },
+            std::move(renderEdit));
     }
 
     RenderClaimScope renderClaim(session);
@@ -2942,11 +3121,20 @@ CommandResult handleAnalysisMeasureEdit(CommandService& service, const juce::var
 
 CommandResult handleAnalysisEvaluate(CommandService& service, const juce::var& args)
 {
-    auto& edit = service.getSession().getEdit();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    if (session.isRecording())
+        return rejectedResult("rejected.busy", "Stop recording before you export.");
+
     analysis::MeasurementReport report;
 
     if (hasArg(args, "file")) {
         const auto path = argValue(args, "file").toString();
+
+        if (! commands::hasAudioFileExtension(path))
+            return badArgsResult("file must be an audio file (.wav, .aif, .aiff, .flac, .mp3, .ogg, .m4a).", "file");
+
         juce::File file(path);
 
         if (! juce::File::isAbsolutePath(path))
@@ -2968,13 +3156,18 @@ CommandResult handleAnalysisEvaluate(CommandService& service, const juce::var& a
         report.master.name = "File";
         report.master.metrics = measurement.metrics;
     } else {
-        RenderClaimScope renderClaim(service.getSession());
+        const auto rangeResolution = analysisRangeFromArgs(edit, args);
+
+        if (! rangeResolution.isOk())
+            return badArgsResult(rangeResolution.errorMessage, rangeResolution.errorField);
+
+        RenderClaimScope renderClaim(session);
 
         if (! renderClaim.isHeld())
             return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
 
-        const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
-        report = analysis::measureEdit(edit, analysisRangeFromArgs(edit, args), false);
+        const LowLatencyRenderScope renderScope(session.getPluginHostManager(), edit);
+        report = analysis::measureEdit(edit, rangeResolution.range, false);
     }
 
     std::vector<juce::String> checkIds;
@@ -3190,7 +3383,16 @@ CommandResult handleAnalysisMasking(CommandService& service, const juce::var& ar
 {
     auto& session = service.getSession();
     auto& edit = session.getEdit();
-    const auto range = analysisRangeFromArgs(edit, args);
+
+    if (session.isRecording())
+        return rejectedResult("rejected.busy", "Stop recording before you export.");
+
+    const auto rangeResolution = analysisRangeFromArgs(edit, args);
+
+    if (! rangeResolution.isOk())
+        return badArgsResult(rangeResolution.errorMessage, rangeResolution.errorField);
+
+    const auto range = rangeResolution.range;
     const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
 
     // Optional focus: only compare the requested tracks, so a busy session does
@@ -3202,13 +3404,25 @@ CommandResult handleAnalysisMasking(CommandService& service, const juce::var& ar
             wanted.add(trackId.toString());
 
     if (async) {
+        if (session.isRenderClaimed())
+            return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
+        juce::String copyError;
+        auto renderEdit = makeRenderEditCopy(session, &copyError);
+
+        if (renderEdit == nullptr)
+            return rejectedResult("rejected.runtime", copyError);
+
+        auto* renderEditPointer = renderEdit.get();
+
         return service.startBackgroundJob(
             "analysis.masking", "masking", true,
-            [&edit, range, wanted]() -> CommandResult {
-                const auto report = analysis::measureEdit(edit, range, true, {},
+            [renderEditPointer, range, wanted]() -> CommandResult {
+                const auto report = analysis::measureEdit(*renderEditPointer, range, true, {},
                                                           wanted.isEmpty() ? nullptr : &wanted);
                 return buildMaskingResult(report);
-            });
+            },
+            std::move(renderEdit));
     }
 
     RenderClaimScope renderClaim(session);
@@ -3224,7 +3438,12 @@ CommandResult handleAnalysisMasking(CommandService& service, const juce::var& ar
 
 CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::var& args)
 {
-    auto& edit = service.getSession().getEdit();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    if (session.isRecording())
+        return rejectedResult("rejected.busy", "Stop recording before you export.");
+
     EvidenceOptions options;
 
     if (hasArg(args, "startBeat"))
@@ -3238,6 +3457,8 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
         options.startBeat = beat;
     }
 
+    const juce::String endField = hasArg(args, "endBeat") ? "endBeat" : "end";
+
     if (hasArg(args, "endBeat"))
         options.endBeat = static_cast<double>(argValue(args, "endBeat"));
     else if (hasArg(args, "end")) {
@@ -3249,8 +3470,16 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
         options.endBeat = beat;
     }
 
+    if (! std::isfinite(options.startBeat) || ! std::isfinite(options.endBeat))
+        return badArgsResult(endField + " must be a finite number.", endField);
+
     if (options.endBeat <= options.startBeat)
         return badArgsResult("endBeat must be later than startBeat", "endBeat");
+
+    juce::String rangeError;
+
+    if (! validateAnalysisRangeSeconds(edit, options.startBeat, options.endBeat, endField, rangeError))
+        return badArgsResult(rangeError, endField);
 
     const auto folderText = argValue(args, "outputFolder").toString();
 
@@ -3276,17 +3505,33 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
     options.includeAudition = hasArg(args, "includeAudition")
                               && static_cast<bool>(argValue(args, "includeAudition"));
 
-    if (hasArg(args, "compareTo") && argValue(args, "compareTo").toString().isNotEmpty())
-        options.compareMetrics = juce::File(argValue(args, "compareTo").toString());
+    if (hasArg(args, "compareTo") && argValue(args, "compareTo").toString().isNotEmpty()) {
+        const auto comparePath = argValue(args, "compareTo").toString();
+
+        if (! juce::File(comparePath).getFileExtension().equalsIgnoreCase(".json"))
+            return badArgsResult("compareTo must be a .json metrics file.", "compareTo");
+
+        options.compareMetrics = juce::File(comparePath);
+    }
 
     const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
-    auto& session = service.getSession();
 
     if (async) {
+        if (session.isRenderClaimed())
+            return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
+        juce::String copyError;
+        auto renderEdit = makeRenderEditCopy(session, &copyError);
+
+        if (renderEdit == nullptr)
+            return rejectedResult("rejected.runtime", copyError);
+
+        auto* renderEditPointer = renderEdit.get();
+
         return service.startBackgroundJob(
             "analysis.renderEvidence", options.outputFolder.getFullPathName(), true,
-            [&edit, options]() -> CommandResult {
-                const auto evidence = renderEvidence(edit, options);
+            [renderEditPointer, options]() -> CommandResult {
+                const auto evidence = renderEvidence(*renderEditPointer, options);
                 auto readback = evidence.toVar();
                 if (! evidence.ok) {
                     auto result = rejectedResult("rejected.no_op", evidence.error);
@@ -3298,7 +3543,8 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
                 result.applied.add(appliedEntry("analysis.renderEvidence"));
                 result.readback = readback;
                 return result;
-            });
+            },
+            std::move(renderEdit));
     }
 
     RenderClaimScope renderClaim(session);
@@ -3821,9 +4067,10 @@ CommandResult handleSessionCommit(CommandService& service, const juce::var& args
     auto& edit = session.getEdit();
     auto& undoManager = edit.getUndoManager();
     const auto revisionBefore = service.getRevision();
+    const auto historyBefore = undo::makeHistoryPositionSignature(undoManager);
     undo::beginTransaction(edit, "Session Commit");
     mergeStateTree(edit.state, incoming, undoManager);
-    settleDocumentRevision(session, revisionBefore);
+    settleDocumentRevision(session, revisionBefore, historyBefore);
 
     auto readback = makeObject();
     setProp(readback, "revision", static_cast<juce::int64>(service.getRevision()));
@@ -4290,6 +4537,10 @@ CommandResult handleTempoSet(CommandService& service, const juce::var& args)
     int index = hasArg(args, "index") ? static_cast<int>(argValue(args, "index")) : -1;
     double beat = 0.0;
 
+    // Only a bpm: set the song's first tempo, the one a "set the tempo to 96" means.
+    if (index < 0 && ! hasArg(args, "at") && ! hasArg(args, "beat"))
+        index = 0;
+
     if (index < 0)
     {
         juce::String positionError;
@@ -4606,6 +4857,9 @@ CommandResult handleMarkerMove(CommandService& service, const juce::var& args)
         beat = static_cast<double>(argValue(args, "startBeat"));
     }
 
+    if (! std::isfinite(beat))
+        return badArgsResult("startBeat must be a finite number", "startBeat");
+
     return markerResultToCommand(MarkerController::move(edit,
                                                          static_cast<int>(argValue(args, "markerId")),
                                                          beat),
@@ -4615,9 +4869,14 @@ CommandResult handleMarkerMove(CommandService& service, const juce::var& args)
 CommandResult handleMarkerResize(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
+    const double lengthBeats = static_cast<double>(argValue(args, "lengthBeats"));
+
+    if (! std::isfinite(lengthBeats))
+        return badArgsResult("lengthBeats must be a finite number", "lengthBeats");
+
     return markerResultToCommand(MarkerController::resize(edit,
                                                            static_cast<int>(argValue(args, "markerId")),
-                                                           static_cast<double>(argValue(args, "lengthBeats"))),
+                                                           lengthBeats),
                                  "marker.resize");
 }
 
@@ -5522,6 +5781,13 @@ juce::String destructiveSummary(const CommandService& service,
 {
     auto& edit = service.getSession().getEdit();
 
+    if (id == "kantus.project.newFromTemplate")
+    {
+        const auto source = hasArg(args, "template") ? argValue(args, "template").toString()
+                                                     : argValue(args, "path").toString();
+        return "Replace the open project with a new one from the template \"" + source + "\".";
+    }
+
     if (id == "track.delete")
     {
         const auto trackId = argValue(args, "trackId").toString();
@@ -5761,7 +6027,7 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
         addToArray(results, entry);
     }
 
-    settleDocumentRevision(session, batchRevisionBefore);
+    settleDocumentRevision(session, batchRevisionBefore, historyBefore);
 
     result.status = "applied_verified";
 
@@ -5785,19 +6051,29 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         juce::String path;
         std::atomic<float> progress { 0.0f };
         std::atomic<bool> running { true };
+        std::atomic<bool> cancelRequested { false };
+        std::atomic<juce::int64> finishedAtMs { 0 };
+        bool cancelled = false;
         bool success = false;
         juce::String error;
         juce::String finalPath;
         juce::Array<juce::var> files;
         juce::var resultReadback;
+        std::shared_ptr<te::Edit> ownedEdit;
         std::thread thread;
         // Lets cancelAndJoinAll wake a worker that waits on the message thread.
         std::optional<te::ScopedThreadExitStatusEnabler> exitStatus;
         bool holdsRenderClaim = false;
     };
 
+    static constexpr std::size_t maxFinishedJobs = 32;
+    static constexpr juce::int64 finishedJobRetentionMs = 10 * 60 * 1000;
+
     ~Impl() override
     {
+        // A worker finishing during shutdown must not call back into a session that may
+        // already be gone, so flip the lifetime token before joining.
+        aliveToken->store(false, std::memory_order_release);
         // The worker holds a shared_ptr to its job, so a job destructor must never
         // join its own thread. Cancel and join here, on the owning thread, before jobs die.
         cancelAndJoinAll();
@@ -5836,6 +6112,62 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         MessageThreadRenderStatus::releaseOrphans();
     }
 
+    /** Joins a finished job's thread and forgets it. Never call while holding lock. */
+    void retireJob(const juce::String& id, const std::shared_ptr<RenderJob>& expected)
+    {
+        if (expected != nullptr && expected->thread.joinable()) {
+            expected->thread.join();
+            expected->exitStatus.reset();
+        }
+
+        const juce::ScopedLock lockGuard(lock);
+        const auto found = jobs.find(id);
+
+        if (found != jobs.end() && (expected == nullptr || found->second == expected))
+            jobs.erase(found);
+    }
+
+    /** Retires jobs finished more than ten minutes ago and keeps at most 32 finished jobs. */
+    void pruneFinishedJobs()
+    {
+        std::vector<std::pair<juce::String, std::shared_ptr<RenderJob>>> toRetire;
+        const auto now = juce::Time::currentTimeMillis();
+
+        {
+            const juce::ScopedLock lockGuard(lock);
+            std::vector<std::pair<juce::int64, std::pair<juce::String, std::shared_ptr<RenderJob>>>> finished;
+
+            for (const auto& entry : jobs) {
+                const auto& job = entry.second;
+
+                if (job == nullptr || job->running.load(std::memory_order_acquire))
+                    continue;
+
+                const auto endedAt = job->finishedAtMs.load(std::memory_order_relaxed);
+
+                if (endedAt > 0 && now - endedAt >= finishedJobRetentionMs)
+                    toRetire.push_back({ entry.first, job });
+                else
+                    finished.push_back({ endedAt, entry });
+            }
+
+            std::sort(finished.begin(), finished.end(),
+                      [](const auto& left, const auto& right) {
+                          return left.first < right.first;
+                      });
+
+            if (finished.size() > maxFinishedJobs) {
+                const auto extra = finished.size() - maxFinishedJobs;
+
+                for (std::size_t i = 0; i < extra; ++i)
+                    toRetire.push_back(finished[i].second);
+            }
+        }
+
+        for (const auto& entry : toRetire)
+            retireJob(entry.first, entry.second);
+    }
+
     // A stored result remembers the op it answered, so a reused requestId cannot replay another op.
     struct StoredResult {
         juce::String op;
@@ -5849,6 +6181,7 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
     static constexpr std::size_t maxIdempotentBytes = 16u * 1024u * 1024u;
 
     juce::CriticalSection lock;
+    std::shared_ptr<std::atomic<bool>> aliveToken = std::make_shared<std::atomic<bool>>(true);
     std::map<juce::String, std::shared_ptr<RenderJob>> jobs;
     std::map<juce::String, StoredResult> idempotentResults;
     std::deque<juce::String> idempotentOrder; // insertion order, oldest first
@@ -6026,15 +6359,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      withAnyOf(objectSchema({
                                    { "trackId", stringSchema(1) },
                                    { "name", stringSchema(1) },
-                                   { "start", withAnyOf(objectSchema({
-                                                            { "bar", integerSchema(1) },
-                                                            { "beat", integerSchema(1) },
-                                                            { "tick", integerSchema(0, 959) },
-                                                            { "seconds", numberSchema(0.0) }
-                                                        }),
-                                                        { requiredBranch({ "bar" }),
-                                                          requiredBranch({ "beat" }),
-                                                          requiredBranch({ "seconds" }) }) },
+                                   { "start", positionUnionSchema() },
                                    { "startBeat", numberSchema(0.0) },
                                    { "lengthBars", integerSchema(1) },
                                    { "lengthBeats", numberSchema(0.001) }
@@ -6182,7 +6507,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                                                  { "velocity", integerSchema(1, 127) }
                                                              },
                                                              { "pitch", "startBeat", "lengthBeats", "velocity" }),
-                                                             1) }
+                                                             1, 20000) }
                                   },
                                   { "clipId", "notes" }),
                      [](CommandService& service, const juce::var& args)
@@ -6304,7 +6629,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                                                   { "curve", numberSchema(-1.0, 1.0) }
                                                               },
                                                               { "beat", "value" }),
-                                                              1) }
+                                                              1, 20000) }
                                   },
                                   { "clipId", "parameterId", "points" }),
                      [](CommandService& service, const juce::var& args)
@@ -6405,15 +6730,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                    { "bar", integerSchema(1) },
                                    { "tick", integerSchema(0, 959) },
                                    { "seconds", numberSchema(0.0) },
-                                   { "position", withAnyOf(objectSchema({
-                                                               { "bar", integerSchema(1) },
-                                                               { "beat", integerSchema(1) },
-                                                               { "tick", integerSchema(0, 959) },
-                                                               { "seconds", numberSchema(0.0) }
-                                                           }),
-                                                           { requiredBranch({ "bar" }),
-                                                             requiredBranch({ "beat" }),
-                                                             requiredBranch({ "seconds" }) }) }
+                                   { "position", positionUnionSchema() }
                                },
                                { "name" }),
                                { requiredBranch({ "name", "beat" }),
@@ -6437,13 +6754,20 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                       { "bitrateKbps", intEnumSchema({ 128, 192, 256, 320 }) },
                                       { "vbr", booleanSchema() },
                                       { "path", stringSchema(1) },
-                                      { "startSeconds", numberSchema(0.0) },
-                                      { "endSeconds", numberSchema(0.0) }
+                                      { "startSeconds", numberSchema(0.0, 7200.0) },
+                                      { "endSeconds", numberSchema(0.0, 7200.0) }
                                   },
                                   { "range", "format", "path" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return service.startRenderCommand(args);
+                     } });
+
+    list.push_back({ "render.cancel", "Cancel Render", "read", "runtime",
+                     objectSchema({ { "jobId", stringSchema(1) } }, { "jobId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return service.cancelRenderCommand(args);
                      } });
 
     list.push_back({ "render.status", "Render Job Status", "read", "runtime",
@@ -6469,9 +6793,9 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     list.push_back({ "analysis.measureEdit", "Measure Project", "read", "document",
                      objectSchema({
                                       { "start", positionUnionSchema() },
-                                      { "startBeat", numberSchema(0.0) },
+                                      { "startBeat", numberSchema(0.0, kMaxAnalysisBeatField) },
                                       { "end", positionUnionSchema() },
-                                      { "endBeat", numberSchema(0.0) },
+                                      { "endBeat", numberSchema(0.0, kMaxAnalysisBeatField) },
                                       { "includeTracks", booleanSchema() },
                                       { "async", booleanSchema() }
                                   }),
@@ -6489,9 +6813,9 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                       { "loudnessToleranceLu", numberSchema(0.0) },
                                       { "minimumCorrelation", numberSchema(-1.0, 1.0) },
                                       { "start", positionUnionSchema() },
-                                      { "startBeat", numberSchema(0.0) },
+                                      { "startBeat", numberSchema(0.0, kMaxAnalysisBeatField) },
                                       { "end", positionUnionSchema() },
-                                      { "endBeat", numberSchema(0.0) }
+                                      { "endBeat", numberSchema(0.0, kMaxAnalysisBeatField) }
                                   }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -6515,9 +6839,9 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     list.push_back({ "analysis.masking", "Measure Masking", "read", "document",
                      objectSchema({
                                       { "start", positionUnionSchema() },
-                                      { "startBeat", numberSchema(0.0) },
+                                      { "startBeat", numberSchema(0.0, kMaxAnalysisBeatField) },
                                       { "end", positionUnionSchema() },
-                                      { "endBeat", numberSchema(0.0) },
+                                      { "endBeat", numberSchema(0.0, kMaxAnalysisBeatField) },
                                       { "trackIds", arraySchema(stringSchema(1)) },
                                       { "async", booleanSchema() }
                                   }),
@@ -6531,9 +6855,9 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                       { "outputFolder", stringSchema(1) },
                                       { "prefix", stringSchema(1) },
                                       { "start", positionUnionSchema() },
-                                      { "startBeat", numberSchema(0.0) },
+                                      { "startBeat", numberSchema(0.0, kMaxAnalysisBeatField) },
                                       { "end", positionUnionSchema() },
-                                      { "endBeat", numberSchema(0.0) },
+                                      { "endBeat", numberSchema(0.0, kMaxAnalysisBeatField) },
                                       { "includeSpectrogram", booleanSchema() },
                                       { "includeWaveform", booleanSchema() },
                                       { "includeAudition", booleanSchema() },
@@ -6551,8 +6875,8 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                               { "start", positionUnionSchema() },
                                               { "startBeat", numberSchema(0.0) },
                                               { "key", stringSchema(1) },
-                                              { "progression", arraySchema(stringSchema(1), 1) },
-                                              { "beatsPerChord", numberSchema(0.25) },
+                                              { "progression", arraySchema(stringSchema(1), 1, 64) },
+                                              { "beatsPerChord", numberSchema(0.25, 64.0) },
                                               { "voicing", enumSchema("string", { "lead", "keys", "triads", "bass" }) },
                                               { "perform", enumSchema("string", { "block", "strum", "arp" }) },
                                               { "strumMs", numberSchema(0.0) },
@@ -6810,7 +7134,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                                                { "args", objectSchema({}, {}, true) }
                                                            },
                                                            { "op" }),
-                                                           1) }
+                                                           1, 500) }
                                   },
                                   { "ops" }),
                      [](CommandService& service, const juce::var& args)
@@ -6931,7 +7255,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      } });
 
     list.push_back({ "tempo.set", "Set Tempo Change", "reversible", "document",
-                     withAnyOf(objectSchema({
+                     objectSchema({
                                    { "bpm", numberSchema(20.0, 300.0) },
                                    { "curve", numberSchema(-1.0, 1.0) },
                                    { "index", integerSchema(0) },
@@ -6939,9 +7263,6 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                    { "beat", numberSchema(0.0) }
                                },
                                { "bpm" }),
-                               { requiredBranch({ "index" }),
-                                 requiredBranch({ "at" }),
-                                 requiredBranch({ "beat" }) }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleTempoSet(service, args);
@@ -7568,9 +7889,10 @@ CommandResult CommandService::execute(const juce::String& id,
                                  && ! undo::isBatchActive();
 
     // L7: the undo step a top-level document command or batch.apply makes belongs to the agent.
-    // history.undo and history.redo manage the ledger themselves.
+    // history.undo and history.redo manage the ledger themselves. The history position before
+    // the handler also tells settleDocumentRevision whether anything changed at all.
     const bool recordsAgentStep = settlesDocument && spec->id != "history.undo" && spec->id != "history.redo";
-    const auto historyBefore = recordsAgentStep
+    const auto historyBefore = settlesDocument
                                    ? undo::makeHistoryPositionSignature(session.getEdit().getUndoManager())
                                    : juce::String();
 
@@ -7595,7 +7917,7 @@ CommandResult CommandService::execute(const juce::String& id,
 
     if (settlesDocument
         && (result.status == "applied" || result.status == "applied_verified"))
-        settleDocumentRevision(session, revisionNow);
+        settleDocumentRevision(session, revisionNow, historyBefore);
 
     if (recordsAgentStep
         && (result.status == "applied" || result.status == "applied_verified"))
@@ -7734,6 +8056,24 @@ std::size_t CommandService::idempotentCacheBytesForTest() const
     return impl->idempotentBytes;
 }
 
+std::size_t CommandService::backgroundJobCountForTest() const
+{
+    const juce::ScopedLock lockGuard(impl->lock);
+    return impl->jobs.size();
+}
+
+std::size_t CommandService::unjoinedBackgroundThreadsForTest() const
+{
+    const juce::ScopedLock lockGuard(impl->lock);
+    std::size_t count = 0;
+
+    for (const auto& entry : impl->jobs)
+        if (entry.second != nullptr && entry.second->thread.joinable())
+            ++count;
+
+    return count;
+}
+
 std::optional<std::uint64_t> CommandService::getCallExpectedRevision() const
 {
     return impl->callExpectedRevision;
@@ -7762,6 +8102,11 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
     auto& sessionRef = session;
     auto& edit = sessionRef.getEdit();
     auto& controller = sessionRef.getProjectController();
+
+    if (edit.getTransport().isRecording())
+        return rejectedResult("rejected.busy", "Stop recording before you export.");
+
+    impl->pruneFinishedJobs();
 
     if (hasRunningRender() || controller.isExportRunning())
         return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
@@ -7823,6 +8168,19 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
 
             requestedRange = loop;
         }
+    }
+
+    if (requestedRange.has_value()) {
+        const double rangeSeconds = requestedRange->getLength().inSeconds();
+        const double limitSeconds = maxAnalysisRangeSeconds(edit);
+
+        if (! std::isfinite(rangeSeconds) || rangeSeconds > limitSeconds)
+            return badArgsResult("the render range is too long; it may be at most "
+                                     + juce::String(juce::roundToInt(limitSeconds))
+                                     + " seconds.",
+                                 rangeName == "selection" && hasArg(args, "endSeconds")
+                                     ? "endSeconds"
+                                     : "range");
     }
 
     const auto formatName = argValue(args, "format").toString();
@@ -7930,28 +8288,51 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
                     job->progress.store(juce::jlimit(0.0f, 1.0f, progress),
                                         std::memory_order_relaxed);
                 },
-                [] {
-                    return te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit();
+                [job] {
+                    return job->cancelRequested.load(std::memory_order_acquire)
+                           || (te::isCurrentThreadSupplyingExitStatus()
+                               && te::shouldCurrentThreadExit());
                 });
 
-            job->success = outcome.success;
-            job->error = outcome.error;
+            const bool cancelled = job->cancelRequested.load(std::memory_order_acquire)
+                                   || outcome.error == "Export cancelled"
+                                   || (te::isCurrentThreadSupplyingExitStatus()
+                                       && te::shouldCurrentThreadExit());
 
-            for (const auto& file : outcome.files)
-                job->files.add(file.getFullPathName());
+            if (cancelled) {
+                job->cancelled = true;
+                job->success = false;
+                job->error = "Render cancelled.";
 
-            if (outcome.success)
-            {
-                job->finalPath = destination.getFullPathName();
-                job->progress.store(1.0f, std::memory_order_relaxed);
+                for (const auto& file : outcome.files)
+                    if (file.existsAsFile())
+                        file.deleteFile();
+
+                if (destination.existsAsFile())
+                    destination.deleteFile();
+
+                job->files.clear();
+            } else {
+                job->success = outcome.success;
+                job->error = outcome.error;
+
+                for (const auto& file : outcome.files)
+                    job->files.add(file.getFullPathName());
+
+                if (outcome.success) {
+                    job->finalPath = destination.getFullPathName();
+                    job->progress.store(1.0f, std::memory_order_relaxed);
+                }
             }
-
-            job->running.store(false, std::memory_order_release);
 
             if (job->holdsRenderClaim) {
                 sessionPointer->releaseRenderClaim();
                 job->holdsRenderClaim = false;
             }
+
+            job->finishedAtMs.store(juce::Time::currentTimeMillis(),
+                                    std::memory_order_relaxed);
+            job->running.store(false, std::memory_order_release);
         });
 
         job->exitStatus.emplace(job->thread.get_id());
@@ -7999,6 +8380,8 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
 
 CommandResult CommandService::getRenderStatusCommand(const juce::var& args)
 {
+    impl->pruneFinishedJobs();
+
     const auto jobId = argValue(args, "jobId").toString();
     std::shared_ptr<Impl::RenderJob> job;
 
@@ -8014,18 +8397,21 @@ CommandResult CommandService::getRenderStatusCommand(const juce::var& args)
 
     const bool running = job->running.load(std::memory_order_acquire);
     const auto state = running ? juce::String("running")
-                               : (job->success ? juce::String("succeeded")
-                                               : juce::String("failed"));
+                               : (job->cancelled ? juce::String("cancelled")
+                                                 : (job->success ? juce::String("succeeded")
+                                                                 : juce::String("failed")));
 
     auto readback = makeObject();
     setProp(readback, "jobId", jobId);
     setProp(readback, "state", state);
-    setProp(readback, "progress", static_cast<double>(job->progress.load(std::memory_order_relaxed)));
+    setProp(readback, "progress", running ? static_cast<double>(job->progress.load(std::memory_order_relaxed))
+                                          : (job->success ? 1.0 : static_cast<double>(job->progress.load(std::memory_order_relaxed))));
     setProp(readback, "path", job->path);
-    setProp(readback, "success", ! running && job->success);
+    setProp(readback, "success", ! running && job->success && ! job->cancelled);
+    setProp(readback, "cancelled", ! running && job->cancelled);
     setProp(readback, "error", running ? juce::String() : job->error);
 
-    if (! running && job->success)
+    if (! running && job->success && ! job->cancelled)
     {
         setProp(readback, "finalPath", job->finalPath);
         setProp(readback, "files", juce::var(job->files));
@@ -8036,14 +8422,56 @@ CommandResult CommandService::getRenderStatusCommand(const juce::var& args)
     CommandResult result;
     result.status = "runtime";
     result.readback = readback;
+
+    // A finished job's status is delivered once; its thread is joined and the record
+    // is released so a long session does not keep thread handles or result readbacks.
+    if (! running)
+        impl->retireJob(jobId, job);
+
+    return result;
+}
+
+CommandResult CommandService::cancelRenderCommand(const juce::var& args)
+{
+    const auto jobId = argValue(args, "jobId").toString();
+    std::shared_ptr<Impl::RenderJob> job;
+
+    {
+        const juce::ScopedLock lockGuard(impl->lock);
+        const auto found = impl->jobs.find(jobId);
+
+        if (found == impl->jobs.end())
+            return rejectedResult("rejected.not_found", "No render job with id " + jobId);
+
+        job = found->second;
+    }
+
+    if (! job->running.load(std::memory_order_acquire))
+        return rejectedResult("rejected.no_op", "The render job has already finished.");
+
+    job->cancelRequested.store(true, std::memory_order_release);
+
+    if (job->thread.joinable())
+        te::signalThreadShouldExit(job->thread.get_id());
+
+    auto readback = makeObject();
+    setProp(readback, "jobId", jobId);
+    setProp(readback, "state", "cancelling");
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
     return result;
 }
 
 CommandResult CommandService::startBackgroundJob(const juce::String& opName,
                                                  const juce::String& pathLabel,
                                                  bool claimRender,
-                                                 std::function<CommandResult()> work)
+                                                 std::function<CommandResult()> work,
+                                                 std::shared_ptr<te::Edit> ownedEdit)
 {
+    impl->pruneFinishedJobs();
+
     if (claimRender && ! session.tryClaimRender())
         return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
 
@@ -8060,15 +8488,18 @@ CommandResult CommandService::startBackgroundJob(const juce::String& opName,
         job->id = jobId;
         job->path = pathLabel;
         job->holdsRenderClaim = claimRender;
+        job->ownedEdit = std::move(ownedEdit);
         impl->jobs[jobId] = job;
     }
 
     auto* sessionPointer = &session;
+    auto aliveToken = impl->aliveToken;
     auto startGate = std::make_shared<juce::WaitableEvent>();
 
     try
     {
-        job->thread = std::thread([job, startGate, sessionPointer, claimRender, work = std::move(work)]() {
+        job->thread = std::thread([job, startGate, sessionPointer, claimRender, aliveToken,
+                                   work = std::move(work)]() {
             startGate->wait();
 
             CommandResult outcome;
@@ -8085,22 +8516,38 @@ CommandResult CommandService::startBackgroundJob(const juce::String& opName,
                 outcome = rejectedResult("rejected.runtime", "Background job failed.");
             }
 
-            job->success = (outcome.status == "applied" || outcome.status == "applied_verified" || outcome.status == "runtime");
-            job->error = outcome.errorMessage;
+            const bool cancelled = job->cancelRequested.load(std::memory_order_acquire)
+                                   || (te::isCurrentThreadSupplyingExitStatus()
+                                       && te::shouldCurrentThreadExit())
+                                   || outcome.errorCode == "rejected.cancelled";
+
+            if (cancelled) {
+                job->cancelled = true;
+                job->success = false;
+                job->error = outcome.errorMessage.isNotEmpty() ? outcome.errorMessage
+                                                               : juce::String("Cancelled.");
+            } else {
+                job->success = (outcome.status == "applied" || outcome.status == "applied_verified" || outcome.status == "runtime");
+                job->error = outcome.errorMessage;
+            }
+
             job->resultReadback = outcome.readback;
             if (job->success)
                 job->progress.store(1.0f, std::memory_order_relaxed);
 
-            job->running.store(false, std::memory_order_release);
-
             if (job->holdsRenderClaim) {
                 if (claimRender)
-                    juce::MessageManager::callAsync([sessionPointer]() {
-                        sessionPointer->getPluginHostManager().resumeLowLatencyBypass();
+                    juce::MessageManager::callAsync([sessionPointer, aliveToken]() {
+                        if (aliveToken->load(std::memory_order_acquire))
+                            sessionPointer->getPluginHostManager().resumeLowLatencyBypass();
                     });
                 sessionPointer->releaseRenderClaim();
                 job->holdsRenderClaim = false;
             }
+
+            job->finishedAtMs.store(juce::Time::currentTimeMillis(),
+                                    std::memory_order_relaxed);
+            job->running.store(false, std::memory_order_release);
         });
 
         job->exitStatus.emplace(job->thread.get_id());

@@ -227,6 +227,7 @@ public:
         double lengthBeats = 0.0;
         std::vector<ComposeNote> notes;
         juce::var args;
+        juce::String error;
     };
 
     /** Reads generation args from JSON and produces the clip content. */

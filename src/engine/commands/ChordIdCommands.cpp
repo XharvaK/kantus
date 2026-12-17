@@ -351,7 +351,8 @@ void appendChordIdSpecs(std::vector<CommandSpec>& list)
                                     { "source", enumSchema("string", { "midi", "audio" }) },
                                     { "range", objectSchema({ { "startBeat", numberSchema(0.0) },
                                                               { "endBeat", numberSchema(0.0) } }) },
-                                    { "write", booleanSchema() } },
+                                    { "write", booleanSchema() },
+                                    { "actor", stringSchema() } },
                                   { "clipId" }),
                      [](CommandService& service, const juce::var& args)
                      {

@@ -77,6 +77,11 @@ bool resolveAudioInput(CommandService& service,
         return false;
     }
 
+    if (filePathText.isNotEmpty() && ! commands::hasAudioFileExtension(filePathText)) {
+        errResult = commands::badArgsResult("filePath must be an audio file (.wav, .aif, .aiff, .flac, .mp3, .ogg, .m4a).", "filePath");
+        return false;
+    }
+
     if (clipIdText.isNotEmpty()) {
         const auto id = te::EditItemID::fromString(clipIdText);
         auto* clip = id.isInvalid() ? nullptr : te::findClipForID(edit, id);
@@ -434,6 +439,7 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                                         { "rubatoTempoMap", booleanSchema() },
                                         { "applyChords", booleanSchema() },
                                         { "harmonyGenre", stringSchema(1) },
+                                        { "syncInstrumentLoad", booleanSchema() },
                                         { "dryRun", booleanSchema() } },
                                       {}),
                          { requiredBranch({ "clipId" }), requiredBranch({ "filePath" }) }),

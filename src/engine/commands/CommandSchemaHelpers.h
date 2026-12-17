@@ -35,7 +35,7 @@ bool varValuesEqual(const juce::var& a, const juce::var& b);
 
 //==============================================================================
 // JSON Schema builder (a small draft-shaped subset: type, properties, required,
-// additionalProperties, enum, minimum, maximum, minLength, minItems, items, anyOf).
+// additionalProperties, enum, minimum, maximum, minLength, minItems, maxItems, items, anyOf).
 //==============================================================================
 
 juce::var typeSchema(const char* type);
@@ -54,7 +54,10 @@ juce::var enumSchema(const char* type, std::initializer_list<const char*> values
 
 juce::var intEnumSchema(std::initializer_list<int> values);
 
-juce::var arraySchema(const juce::var& itemSchema, int minItems = 0);
+juce::var arraySchema(const juce::var& itemSchema, int minItems = 0, int maxItems = 1000);
+
+/** True when pathText or filename ends in one of the audio extensions agents may read. */
+bool hasAudioFileExtension(const juce::String& pathText);
 
 juce::var objectSchema(std::initializer_list<std::pair<const char*, juce::var>> properties,
                        std::initializer_list<const char*> required = {},

@@ -279,6 +279,9 @@ CommandResult handlePluginIrLoad(CommandService& service, const juce::var& args)
     if (pathText.isEmpty())
         return badArgsResult("filePath is required", "filePath");
 
+    if (! hasAudioFileExtension(pathText))
+        return badArgsResult("filePath must be an audio file (.wav, .aif, .aiff, .flac, .mp3, .ogg, .m4a).", "filePath");
+
     juce::File file(pathText);
 
     if (! juce::File::isAbsolutePath(pathText))

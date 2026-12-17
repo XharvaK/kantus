@@ -143,7 +143,7 @@ juce::var intEnumSchema(std::initializer_list<int> values)
     return schema;
 }
 
-juce::var arraySchema(const juce::var& itemSchema, int minItems)
+juce::var arraySchema(const juce::var& itemSchema, int minItems, int maxItems)
 {
     auto schema = typeSchema("array");
     setProp(schema, "items", itemSchema);
@@ -151,7 +151,19 @@ juce::var arraySchema(const juce::var& itemSchema, int minItems)
     if (minItems > 0)
         setProp(schema, "minItems", minItems);
 
+    if (maxItems > 0)
+        setProp(schema, "maxItems", maxItems);
+
     return schema;
+}
+
+bool hasAudioFileExtension(const juce::String& pathText)
+{
+    const auto extension = juce::File(pathText).getFileExtension().toLowerCase();
+
+    return extension == ".wav" || extension == ".aif" || extension == ".aiff"
+           || extension == ".flac" || extension == ".mp3" || extension == ".ogg"
+           || extension == ".m4a";
 }
 
 juce::var objectSchema(std::initializer_list<std::pair<const char*, juce::var>> properties,

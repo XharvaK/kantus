@@ -134,6 +134,10 @@ public:
     std::size_t idempotentCacheEntriesForTest() const;
     std::size_t idempotentCacheBytesForTest() const;
 
+    /** Test hooks: how many background/render jobs are still recorded and how many keep a joinable thread. */
+    std::size_t backgroundJobCountForTest() const;
+    std::size_t unjoinedBackgroundThreadsForTest() const;
+
     /** Undo ledger for history.undo (L7). recordAgentCommand remembers the newest undo step when a
         command changed the history (historyBefore is undo::makeHistoryPositionSignature from before
         it ran). isNewestUndoStepAgents tells whether the newest step is one of those. Undo and redo
@@ -146,7 +150,8 @@ public:
     CommandResult startBackgroundJob(const juce::String& opName,
                                      const juce::String& pathLabel,
                                      bool claimRender,
-                                     std::function<CommandResult()> work);
+                                     std::function<CommandResult()> work,
+                                     std::shared_ptr<te::Edit> ownedEdit = {});
 
     /** The session this service drives. Handlers use it; callers normally do not. */
     AudioSession& getSession() const noexcept { return session; }
@@ -158,6 +163,7 @@ private:
 
     CommandResult startRenderCommand(const juce::var& args);
     CommandResult getRenderStatusCommand(const juce::var& args);
+    CommandResult cancelRenderCommand(const juce::var& args);
     bool hasRunningRender() const;
 
     std::uint64_t currentRevision() const;

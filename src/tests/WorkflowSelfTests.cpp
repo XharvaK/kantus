@@ -264,8 +264,9 @@ void runTemplateTests(const CheckFn& check)
         auto args = makeObject();
         setProp(args, "template", item.id);
 
+        // Opening a template replaces the project, so the agent confirms it (overnight audit A4-02).
         const auto result = service.execute("kantus.project.newFromTemplate", args,
-                                            juce::String("i01-open-") + item.id);
+                                            juce::String("i01-open-") + item.id, std::nullopt, false, true);
 
         auto& edit = templateSession.getEdit();
         const int trackCount = te::getAudioTracks(edit).size();
@@ -313,7 +314,8 @@ void runTemplateTests(const CheckFn& check)
 
     auto reopenArgs = makeObject();
     setProp(reopenArgs, "path", savedFolder.getFullPathName());
-    const auto reopened = service.execute("kantus.project.newFromTemplate", reopenArgs, "i01-reopen");
+    const auto reopened = service.execute("kantus.project.newFromTemplate", reopenArgs, "i01-reopen",
+                                          std::nullopt, false, true);
 
     auto& edit = templateSession.getEdit();
     const bool roundTripOk = savedOk

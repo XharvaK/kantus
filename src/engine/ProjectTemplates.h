@@ -72,6 +72,9 @@ public:
 
     /** Lowercase id from a display name: letters and digits kept, runs of others become one dash. */
     static juce::String slugify(const juce::String& text);
+
+    /** True for a plain template name: no folder separators, no ".." and no drive colon. */
+    static bool isValidTemplateName(const juce::String& text);
 };
 
 } // namespace kantus

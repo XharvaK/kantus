@@ -80,6 +80,16 @@ juce::String ProjectTemplates::slugify(const juce::String& text)
     return slug;
 }
 
+bool ProjectTemplates::isValidTemplateName(const juce::String& text)
+{
+    const auto name = text.trim();
+
+    return name.isNotEmpty()
+           && ! name.startsWithChar('.')
+           && ! name.containsAnyOf("/\\:")
+           && ! name.contains("..");
+}
+
 std::optional<ProjectTemplate> ProjectTemplates::loadFromFolder(const juce::File& folderIn)
 {
     auto folder = folderIn;
@@ -219,6 +229,9 @@ bool ProjectTemplates::saveFromEdit(te::Edit& edit,
 
     if (name.isEmpty())
         return failWith(error, "A template name is required.");
+
+    if (! isValidTemplateName(name) || slugify(name).isEmpty())
+        return failWith(error, "The template name must be a plain name without folders, colons or dots.");
 
     auto parent = parentFolder;
 

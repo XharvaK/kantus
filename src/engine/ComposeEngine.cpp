@@ -58,6 +58,8 @@ juce::String stringProperty(const juce::var& object, const char* name, const juc
     return value.isVoid() ? fallback : value.toString();
 }
 
+constexpr int kMaxComposeNotes = 20000;
+
 double numberProperty(const juce::var& object, const char* name, double fallback)
 {
     const auto value = objectProperty(object, name);
@@ -673,7 +675,11 @@ std::vector<int> ComposeEngine::voiceChord(const Chord& chord,
     return best;
 }
 
-std::vector<ComposeNote> ComposeEngine::progression(const ProgressionRequest& request)
+namespace {
+
+std::vector<ComposeNote> buildProgressionNotes(const ComposeEngine::ProgressionRequest& request,
+                                               int maxNotes,
+                                               bool& limitExceeded)
 {
     std::vector<ComposeNote> notes;
 
@@ -686,8 +692,8 @@ std::vector<ComposeNote> ComposeEngine::progression(const ProgressionRequest& re
     const double humanizeBeats = std::max(0.0, request.humanize) * kHumanizeTimingMs * bpm / 60000.0;
     const int humanizeVelocity = static_cast<int>(std::lround(std::max(0.0, request.humanize) * 12.0));
 
-    Rng timingRng(splitSeed(request.seed, 1));
-    Rng velocityRng(splitSeed(request.seed, 2));
+    ComposeEngine::Rng timingRng(ComposeEngine::splitSeed(request.seed, 1));
+    ComposeEngine::Rng velocityRng(ComposeEngine::splitSeed(request.seed, 2));
 
     const auto voicing = request.voicing.trim().toLowerCase();
     const auto perform = request.perform.trim().toLowerCase();
@@ -698,15 +704,15 @@ std::vector<ComposeNote> ComposeEngine::progression(const ProgressionRequest& re
     double chordStart = 0.0;
 
     for (const auto& symbol : request.chords) {
-        const auto roman = parseRomanNumeral(symbol, request.key);
-        const auto chord = roman.has_value() ? roman : parseChordSymbol(symbol);
+        const auto roman = ComposeEngine::parseRomanNumeral(symbol, request.key);
+        const auto chord = roman.has_value() ? roman : ComposeEngine::parseChordSymbol(symbol);
 
         if (! chord.has_value()) {
             chordStart += beatsPerChord;
             continue;
         }
 
-        auto voicingNotes = voiceChord(*chord, previous, low, high);
+        auto voicingNotes = ComposeEngine::voiceChord(*chord, previous, low, high);
 
         if (voicingNotes.empty()) {
             chordStart += beatsPerChord;
@@ -756,6 +762,12 @@ std::vector<ComposeNote> ComposeEngine::progression(const ProgressionRequest& re
                                                               - humanizeVelocity
                                                         : 0));
                 note.channel = 1;
+
+                if (static_cast<int>(notes.size()) >= maxNotes) {
+                    limitExceeded = true;
+                    return notes;
+                }
+
                 notes.push_back(note);
             }
         }
@@ -764,6 +776,14 @@ std::vector<ComposeNote> ComposeEngine::progression(const ProgressionRequest& re
     }
 
     return notes;
+}
+
+} // namespace
+
+std::vector<ComposeNote> ComposeEngine::progression(const ProgressionRequest& request)
+{
+    bool limitExceeded = false;
+    return buildProgressionNotes(request, kMaxComposeNotes, limitExceeded);
 }
 
 //==============================================================================
@@ -1200,6 +1220,16 @@ ComposeEngine::GeneratedClip ComposeEngine::generate(const juce::String& kind, c
     out.kind = kind;
     out.args = args;
 
+    const auto capGeneratedNotes = [&out]() -> bool {
+        if (static_cast<int>(out.notes.size()) > kMaxComposeNotes) {
+            out.notes.clear();
+            out.lengthBeats = 0.0;
+            out.error = "The request would generate more than 20000 notes.";
+            return true;
+        }
+        return false;
+    };
+
     if (kind == "progression") {
         ProgressionRequest request;
         request.key = parseKey(stringProperty(args, "key", "C major")).value_or(Key {});
@@ -1218,6 +1248,18 @@ ComposeEngine::GeneratedClip ComposeEngine::generate(const juce::String& kind, c
 
         const int beatsPerBar = juce::jmax(1, intProperty(args, "beatsPerBar", 4));
         request.beatsPerChord = numberProperty(args, "beatsPerChord", static_cast<double>(beatsPerBar));
+
+        if (request.chords.size() > 64) {
+            out.error = "A progression can contain at most 64 chords.";
+            return out;
+        }
+
+        if (! std::isfinite(request.beatsPerChord)
+            || request.beatsPerChord < 0.25 || request.beatsPerChord > 64.0) {
+            out.error = "beatsPerChord must be between 0.25 and 64.";
+            return out;
+        }
+
         request.voicing = stringProperty(args, "voicing", "lead");
         request.perform = stringProperty(args, "perform", "block");
         request.strumMs = numberProperty(args, "strumMs", 25.0);
@@ -1228,7 +1270,17 @@ ComposeEngine::GeneratedClip ComposeEngine::generate(const juce::String& kind, c
         out.name = stringProperty(args, "name",
                                   request.chords.isEmpty() ? juce::String("Progression")
                                                            : request.chords.joinIntoString(" "));
-        out.notes = progression(request);
+        bool limitExceeded = false;
+        out.notes = buildProgressionNotes(request, kMaxComposeNotes, limitExceeded);
+
+        if (limitExceeded) {
+            out.notes.clear();
+            out.lengthBeats = 0.0;
+            out.error = "The progression would generate more than 20000 notes. "
+                        "Use fewer chords, a shorter beatsPerChord or the block performance.";
+            return out;
+        }
+
         out.lengthBeats = static_cast<double>(juce::jmax(1, request.chords.size()))
                           * std::max(0.25, request.beatsPerChord);
         return out;
@@ -1264,6 +1316,8 @@ ComposeEngine::GeneratedClip ComposeEngine::generate(const juce::String& kind, c
         out.name = stringProperty(args, "name", "Drums");
         out.notes = drumGrid(request);
         out.lengthBeats = drumGridLengthBeats(request);
+        if (capGeneratedNotes())
+            return out;
         return out;
     }
 
@@ -1283,6 +1337,8 @@ ComposeEngine::GeneratedClip ComposeEngine::generate(const juce::String& kind, c
         out.notes = euclid(request);
         out.lengthBeats = static_cast<double>(juce::jlimit(1, 256, request.steps))
                           * std::max(0.03125, request.stepBeats);
+        if (capGeneratedNotes())
+            return out;
         return out;
     }
 
@@ -1302,6 +1358,8 @@ ComposeEngine::GeneratedClip ComposeEngine::generate(const juce::String& kind, c
         out.notes = seq(request);
         out.lengthBeats = static_cast<double>(parseSeqPattern(request.pattern).size())
                           * std::max(0.03125, request.stepBeats);
+        if (capGeneratedNotes())
+            return out;
         return out;
     }
 
@@ -1457,12 +1515,12 @@ bool ComposeEngine::regenerateFromRecipe(te::MidiClip& clip, const juce::String&
         return false;
 
     auto& um = clip.edit.getUndoManager();
-    undo::beginTransaction(clip.edit, label);
     const auto generated = generate(info.kind, info.args);
 
-    if (generated.notes.empty() && ! generated.lengthBeats)
+    if (generated.error.isNotEmpty() || (generated.notes.empty() && ! generated.lengthBeats))
         return false;
 
+    undo::beginTransaction(clip.edit, label);
     applyNotes(clip, generated.notes, &um);
     setRecipe(clip, info.kind, info.args, generated.notes, &um);
     return true;
@@ -1494,9 +1552,14 @@ bool ComposeEngine::updateRecipe(te::MidiClip& clip,
     }
 
     auto& um = clip.edit.getUndoManager();
-    undo::beginTransaction(clip.edit, label);
     const auto generated = generate(info.kind, merged);
 
+    if (generated.error.isNotEmpty()) {
+        errorOut = generated.error;
+        return false;
+    }
+
+    undo::beginTransaction(clip.edit, label);
     applyNotes(clip, generated.notes, &um);
     setRecipe(clip, info.kind, merged, generated.notes, &um);
     return true;

@@ -7,7 +7,14 @@
 #include "engine/UndoScope.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <tracktion_engine/tracktion_engine.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <optional>
+#include <vector>
 
 namespace kantus {
 
@@ -22,6 +29,145 @@ juce::var appliedEntry(const char* op)
     return entry;
 }
 
+bool templateFolderFromText(const juce::String& text, juce::File& folder)
+{
+    auto candidate = juce::File(text.trim());
+
+    if (candidate.existsAsFile() && candidate.getFileName().equalsIgnoreCase("template.json"))
+        candidate = candidate.getParentDirectory();
+
+    if (! candidate.isDirectory() || ! candidate.getChildFile("template.json").existsAsFile())
+        return false;
+
+    folder = candidate;
+    return true;
+}
+
+struct TempoClipSource {
+    juce::File file;
+    double offsetSeconds = 0.0;
+    double lengthSeconds = 0.0;
+};
+
+TempoClipSource captureTempoClipSource(te::WaveAudioClip& clip)
+{
+    TempoClipSource source;
+    source.file = juce::File(clip.state.getProperty(juce::Identifier("kantusSourceFile")).toString());
+
+    if (! source.file.existsAsFile())
+        source.file = clip.getOriginalFile();
+    if (! source.file.existsAsFile())
+        source.file = clip.getAudioFile().getFile();
+
+    source.offsetSeconds = juce::jmax(0.0, clip.getPosition().getOffset().inSeconds());
+    source.lengthSeconds = juce::jmax(0.0, clip.getPosition().getLength().inSeconds());
+    return source;
+}
+
+std::vector<FlexController::Transient> detectTransientsFromFile(const juce::File& file,
+                                                                double riseDb,
+                                                                double minimumGapSeconds)
+{
+    if (! file.existsAsFile())
+        return {};
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return {};
+
+    const int blockSize = juce::jmax(64, juce::roundToInt(reader->sampleRate * 0.002));
+    juce::AudioBuffer<float> buffer(juce::jmax(1, static_cast<int>(reader->numChannels)), blockSize);
+    std::vector<double> envelopes;
+    envelopes.reserve(static_cast<std::size_t>(reader->lengthInSamples / blockSize + 1));
+
+    juce::int64 position = 0;
+
+    while (position < reader->lengthInSamples) {
+        const int wanted = static_cast<int>(std::min<juce::int64>(blockSize, reader->lengthInSamples - position));
+
+        if (wanted <= 0)
+            break;
+
+        buffer.clear();
+        reader->read(&buffer, 0, wanted, position, true, true);
+
+        double sum = 0.0;
+
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
+            const auto* samples = buffer.getReadPointer(ch);
+
+            for (int i = 0; i < wanted; ++i)
+                sum += static_cast<double>(samples[i]) * static_cast<double>(samples[i]);
+        }
+
+        envelopes.push_back(std::sqrt(sum / static_cast<double>(juce::jmax(1, buffer.getNumChannels() * wanted))));
+        position += wanted;
+    }
+
+    std::vector<FlexController::Transient> transients;
+
+    if (envelopes.empty())
+        return transients;
+
+    const double blockSeconds = static_cast<double>(blockSize) / reader->sampleRate;
+    double previous = envelopes.front();
+    double lastTime = -1.0e9;
+
+    for (std::size_t i = 1; i < envelopes.size(); ++i) {
+        const double current = envelopes[i];
+
+        if (current <= 1.0e-5) {
+            previous = current;
+            continue;
+        }
+
+        const double previousDb = juce::Decibels::gainToDecibels(previous, -100.0);
+        const double currentDb = juce::Decibels::gainToDecibels(current, -100.0);
+        const double rise = currentDb - previousDb;
+        const double time = static_cast<double>(i) * blockSeconds;
+
+        if (rise >= riseDb && time - lastTime >= minimumGapSeconds) {
+            transients.push_back({ time, juce::jlimit(0.0, 1.0, rise / 30.0) });
+            lastTime = time;
+        }
+
+        previous = current;
+    }
+
+    return transients;
+}
+
+std::optional<SmartTempo::Analysis> analyseTempoSource(const TempoClipSource& source, int beatsPerBar)
+{
+    auto transients = detectTransientsFromFile(source.file, 9.0, 0.05);
+
+    if (source.offsetSeconds > 1.0e-6 || source.lengthSeconds > 1.0e-6) {
+        std::vector<FlexController::Transient> clipped;
+        clipped.reserve(transients.size());
+        const double endSeconds = source.lengthSeconds > 1.0e-6
+                                      ? source.offsetSeconds + source.lengthSeconds
+                                      : 1.0e9;
+
+        for (auto transient : transients) {
+            if (transient.seconds >= source.offsetSeconds - 1.0e-4
+                && transient.seconds <= endSeconds + 1.0e-4) {
+                transient.seconds = juce::jmax(0.0, transient.seconds - source.offsetSeconds);
+                clipped.push_back(transient);
+            }
+        }
+
+        transients = std::move(clipped);
+    }
+
+    if (transients.size() < 4)
+        return std::nullopt;
+
+    return SmartTempo::analyseTransients(transients, beatsPerBar);
+}
+
 CommandResult handleProjectNewFromTemplate(CommandService& service, const juce::var& args)
 {
     auto& session = service.getSession();
@@ -33,9 +179,31 @@ CommandResult handleProjectNewFromTemplate(CommandService& service, const juce::
     if (pathText.isEmpty() && templateId.isEmpty())
         return badArgsResult("template or path is required", "template");
 
-    const auto projectTemplate = pathText.isNotEmpty()
-                                     ? ProjectTemplates::loadFromFolder(juce::File(pathText))
-                                     : ProjectTemplates::load(templateId);
+    std::optional<ProjectTemplate> projectTemplate;
+
+    if (pathText.isNotEmpty()) {
+        juce::File folder;
+
+        if (! templateFolderFromText(pathText, folder))
+            return badArgsResult("path must be a template folder that holds template.json", "path");
+
+        projectTemplate = ProjectTemplates::loadFromFolder(folder);
+    } else {
+        const bool templateLooksLikePath = templateId.containsAnyOf("/\\:")
+                                           || templateId.endsWithIgnoreCase(".kantustemplate")
+                                           || juce::File(templateId).isDirectory();
+
+        if (templateLooksLikePath) {
+            juce::File folder;
+
+            if (! templateFolderFromText(templateId, folder))
+                return badArgsResult("template folder must hold template.json", "template");
+
+            projectTemplate = ProjectTemplates::loadFromFolder(folder);
+        } else {
+            projectTemplate = ProjectTemplates::load(templateId);
+        }
+    }
 
     if (! projectTemplate.has_value())
         return rejectedResult("rejected.not_found",
@@ -83,12 +251,22 @@ CommandResult handleProjectSaveAsTemplate(CommandService& service, const juce::v
     if (name.isEmpty())
         return badArgsResult("name is required", "name");
 
+    if (! ProjectTemplates::isValidTemplateName(name) || ProjectTemplates::slugify(name).isEmpty())
+        return badArgsResult("name must be a plain name without folders, colons or dots", "name");
+
     auto parent = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                       .getChildFile("Kantus")
                       .getChildFile("Templates");
 
-    if (hasArg(args, "path"))
-        parent = juce::File(argValue(args, "path").toString().trim());
+    if (hasArg(args, "path")) {
+        const auto pathText = argValue(args, "path").toString().trim();
+
+        if (pathText.isNotEmpty() && ! resolveAgentOutputPath(pathText, parent))
+            return badArgsResult("kantus.project.saveAsTemplate writes only inside "
+                                     + getAgentOutputRoot().getFullPathName()
+                                     + " or the temp folder",
+                                 "path");
+    }
 
     juce::String error;
 
@@ -442,7 +620,8 @@ CommandResult handlePatternToMidi(CommandService& service, const juce::var& args
 
 CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
 {
-    auto& edit = service.getSession().getEdit();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
     const auto clipId = argValue(args, "clipId").toString().trim();
     auto* clip = dynamic_cast<te::WaveAudioClip*>(
         te::findClipForID(edit, te::EditItemID::fromString(clipId)));
@@ -458,29 +637,39 @@ CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
                            : juce::String("none");
     const bool async = hasArg(args, "async") && static_cast<bool>(argValue(args, "async"));
 
-    auto finishTempoResult = [clipId, apply, clip, &edit](const std::optional<SmartTempo::Analysis>& analysis) -> CommandResult {
+    auto finishTempoResult = [](te::Edit* editPtr, te::WaveAudioClip* clipPtr,
+                                const juce::String& targetClipId, const juce::String& applyMode,
+                                const std::optional<SmartTempo::Analysis>& analysis) -> CommandResult {
         if (! analysis.has_value())
             return rejectedResult("rejected.analysis_failed",
                                   "No stable tempo was found in the clip.");
 
+        if (applyMode == "clip" && clipPtr == nullptr)
+            return rejectedResult("rejected.not_found", "The clip was deleted.");
+
         juce::String error;
 
-        if (apply == "project" && ! SmartTempo::applyProjectTempo(edit, *analysis, &error))
-            return rejectedResult("rejected.tempo_failed",
-                                  error.isNotEmpty() ? error : juce::String("The tempo could not be applied."));
+        if (applyMode == "project") {
+            if (editPtr == nullptr || ! SmartTempo::applyProjectTempo(*editPtr, *analysis, &error))
+                return rejectedResult("rejected.tempo_failed",
+                                      error.isNotEmpty() ? error
+                                                         : juce::String("The tempo could not be applied."));
+        }
 
-        if (apply == "clip" && ! SmartTempo::conformClip(*clip, *analysis, &error))
+        if (applyMode == "clip" && clipPtr != nullptr
+            && ! SmartTempo::conformClip(*clipPtr, *analysis, &error))
             return rejectedResult("rejected.conform_failed",
-                                  error.isNotEmpty() ? error : juce::String("The clip could not be conformed."));
+                                  error.isNotEmpty() ? error
+                                                     : juce::String("The clip could not be conformed."));
 
         auto entry = appliedEntry("kantus.tempo.analyze");
-        setProp(entry, "clipId", clipId);
+        setProp(entry, "clipId", targetClipId);
         setProp(entry, "bpm", analysis->bpm);
-        setProp(entry, "apply", apply);
+        setProp(entry, "apply", applyMode);
 
         auto readback = SmartTempo::toVar(*analysis);
-        setProp(readback, "clipId", clipId);
-        setProp(readback, "applied", apply);
+        setProp(readback, "clipId", targetClipId);
+        setProp(readback, "applied", applyMode);
 
         CommandResult result;
         result.status = "applied_verified";
@@ -490,15 +679,29 @@ CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
     };
 
     if (async) {
+        // Capture everything the worker needs on the message thread; the worker never
+        // touches the clip or the live Edit.
+        const auto source = captureTempoClipSource(*clip);
+        auto* sessionPointer = &session;
+
         return service.startBackgroundJob(
             "kantus.tempo.analyze", clipId, false,
-            [clip, beatsPerBar, apply, clipId, &edit, finishTempoResult]() -> CommandResult {
-                const auto analysis = SmartTempo::analyseClip(*clip, beatsPerBar);
+            [source, beatsPerBar, apply, clipId, sessionPointer, finishTempoResult]() -> CommandResult {
+                const auto analysis = analyseTempoSource(source, beatsPerBar);
+
                 if (! analysis.has_value())
                     return rejectedResult("rejected.analysis_failed",
                                           "No stable tempo was found in the clip.");
-                if (apply == "none" || juce::MessageManager::getInstanceWithoutCreating() == nullptr)
-                    return finishTempoResult(analysis);
+
+                auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+
+                if (messageManager == nullptr) {
+                    if (apply == "none")
+                        return finishTempoResult(nullptr, nullptr, clipId, apply, analysis);
+
+                    return rejectedResult("rejected.runtime",
+                                          "The tempo could not be applied without a message thread.");
+                }
 
                 struct SharedApply {
                     CommandResult outcome;
@@ -506,23 +709,43 @@ CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
                     std::atomic<bool> abandoned { false };
                 };
                 auto shared = std::make_shared<SharedApply>();
-                juce::MessageManager::callAsync([shared, finishTempoResult, analysis]() {
-                    if (! shared->abandoned.load(std::memory_order_acquire))
-                        shared->outcome = finishTempoResult(analysis);
+
+                juce::MessageManager::callAsync([shared, sessionPointer, clipId, apply, analysis,
+                                                 finishTempoResult]() {
+                    if (! shared->abandoned.load(std::memory_order_acquire)) {
+                        te::WaveAudioClip* resolved = nullptr;
+                        te::Edit* editPtr = nullptr;
+
+                        if (sessionPointer != nullptr) {
+                            editPtr = &sessionPointer->getEdit();
+                            const auto wanted = te::EditItemID::fromString(clipId);
+                            auto* found = wanted.isInvalid() ? nullptr
+                                                             : te::findClipForID(*editPtr, wanted);
+                            resolved = dynamic_cast<te::WaveAudioClip*>(found);
+                        }
+
+                        if (resolved == nullptr || editPtr == nullptr)
+                            shared->outcome = rejectedResult("rejected.not_found", "The clip was deleted.");
+                        else
+                            shared->outcome = finishTempoResult(editPtr, resolved, clipId, apply, analysis);
+                    }
+
                     shared->done.signal();
                 });
+
                 while (! shared->done.wait(20)) {
                     if (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit()) {
                         shared->abandoned.store(true, std::memory_order_release);
                         return rejectedResult("rejected.cancelled", "Cancelled.");
                     }
                 }
+
                 return shared->outcome;
             });
     }
 
-    const auto analysis = SmartTempo::analyseClip(*clip, beatsPerBar);
-    return finishTempoResult(analysis);
+    const auto analysis = analyseTempoSource(captureTempoClipSource(*clip), beatsPerBar);
+    return finishTempoResult(&edit, clip, clipId, apply, analysis);
 }
 
 } // namespace
@@ -532,13 +755,13 @@ void appendWorkflowSpecs(std::vector<CommandSpec>& list)
 {
     using namespace commands;
 
-    list.push_back({ "kantus.project.newFromTemplate", "New Project from Template", "reversible",
+    list.push_back({ "kantus.project.newFromTemplate", "New Project from Template", "destructive",
                      "document",
                      objectSchema({ { "template", stringSchema() }, { "path", stringSchema() } }),
                      [](CommandService& service, const juce::var& args) {
                          return handleProjectNewFromTemplate(service, args);
                      },
-                     false, true });
+                     false, false });
 
     list.push_back({ "kantus.project.saveAsTemplate", "Save Project as Template", "reversible",
                      "document",

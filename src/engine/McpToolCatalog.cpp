@@ -100,8 +100,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "audio.toMidi", "audio.extractTempoAndChords", "audio.humToBand" }));
 
         list.push_back(makeTool("kantus.render", "Render",
-                                "Start an offline export and poll its job status.",
-                                { "render.export", "render.status" }));
+                                "Start an offline export, poll its job status or cancel it.",
+                                { "render.export", "render.status", "render.cancel" }));
 
         list.push_back(makeTool("kantus.analysis", "Analysis",
                                 "Measure files and the project, evaluate checks, lint the score, "
