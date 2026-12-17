@@ -1781,8 +1781,12 @@ public:
             // View > Appearance (default System) also sets the native title bar.
             kantus::window_chrome::setTitleBarDark(*this, kantus::isDarkAppearance(appearance));
 
-            if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent()))
+            if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent())) {
                 content->checkForRecoveryOnStartup();
+#if ! KANTUS_BUILD_TESTS
+                content->reopenLastProjectOnStartup();
+#endif
+            }
         }
 
         void closeButtonPressed() override

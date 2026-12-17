@@ -898,13 +898,14 @@ void AudioSession::seedStarterProject()
     const auto loopStart = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 0, te::BeatDuration::fromBeats(0.0) });
     const auto loopEnd = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 4, te::BeatDuration::fromBeats(0.0) });
     edit->getTransport().setLoopRange({ loopStart, loopEnd });
-    edit->clickTrackEnabled = false;
+    edit->clickTrackEnabled = true;
+    edit->clickTrackRecordingOnly = true;
     edit->playInStopEnabled = false;
-    edit->setCountInMode(te::Edit::CountIn::none);
+    edit->setCountInMode(te::Edit::CountIn::oneBar);
 
     // Track 0: Lead Vocal Audio Track (clean and ready to record immediately, with no placeholder empty takes!)
     if (auto* vocalTrack = audioTrackAt(*edit, 0)) {
-        vocalTrack->setName("Audio 1 - Vocals");
+        vocalTrack->setName("Vocals");
         vocalTrack->state.setProperty("kantusTrackKind", "audio", nullptr);
         ProjectController::seedTrackInput(*vocalTrack, { 0, false });
 
@@ -958,7 +959,7 @@ void AudioSession::seedStarterProject()
 
     // Track 1: Starter Instrument MIDI Track with 4-bar chord & melody clip
     if (auto* midiTrack = audioTrackAt(*edit, 1)) {
-        midiTrack->setName("Inst 1 - MIDI");
+        midiTrack->setName("Electric Piano");
         midiTrack->state.setProperty("kantusTrackKind", "midi", nullptr);
 
         auto* starter = midiTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
@@ -1112,7 +1113,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     automationTransportPlaying = false;
 
     newEdit->playInStopEnabled = false;
-    newEdit->clickTrackEnabled = false;
+    // The click setting is the project's own (new projects: on while recording only).
 
     // Re-point the helpers while both edits are alive: SessionSafety detaches its
     // undo listener from the outgoing edit inside setEdit.

@@ -1453,6 +1453,12 @@ bool ChannelStripComponent::hasSidechainTarget() const
     return findSidechainTarget() != nullptr;
 }
 
+bool ChannelStripComponent::hasAssignedSidechainKey() const
+{
+    auto* target = findSidechainTarget();
+    return target != nullptr && PluginHostManager::getPluginSidechainSourceName(*target).isNotEmpty();
+}
+
 juce::String ChannelStripComponent::getSidechainLabel() const
 {
     auto* target = findSidechainTarget();
@@ -1754,7 +1760,7 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         // Sidechain key row: only when the strip hosts a plugin with a key input and the
         // height budget leaves the fader its share, so a compact strip keeps its fader well
         // (plan 22 items G-05 and 2H-B07).
-        if (includeKeyRow && hasSidechainTarget()) {
+        if (includeKeyRow && hasAssignedSidechainKey()) {
             o.keyRect = b.removeFromTop(ctrlSm);
             b.removeFromTop(gap2);
         }
@@ -1828,7 +1834,7 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 
         // The key row is optional: drop it before the fader falls below its budget
         // (plan 22 item 2H-B07).
-        if (hasSidechainTarget()) {
+        if (hasAssignedSidechainKey()) {
             layoutRows(best, body, eqH, capacitySlots, showOutput, false);
             if (best.faderRect.getHeight() >= minFaderH)
                 break;
@@ -4309,6 +4315,10 @@ juce::PopupMenu ChannelStripComponent::buildFxContextMenu(te::Plugin& plugin,
         else
             menu.addItem(4, "Use as Sidechain Key Target");
 
+        // The key submenu acts on the strip's key target, so it shows only on that plugin;
+        // another plugin is made the target first with "Use as Sidechain Key Target".
+        if (findSidechainTarget() == &plugin)
+            menu.addSubMenu("Sidechain Key", buildSidechainMenu());
         menu.addSeparator();
     }
 
@@ -4343,6 +4353,9 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
                        [safeThis, pluginRef, vstFx](int result) {
                            if (safeThis == nullptr || result == 0 || pluginRef == nullptr)
+                               return;
+
+                           if (safeThis->handleSidechainMenuResult(result))
                                return;
 
                            if (result == 1) {
@@ -4797,40 +4810,48 @@ void ChannelStripComponent::showSidechainMenu()
     if (edit == nullptr || target == nullptr)
         return;
 
-    const auto sources = PluginHostManager::getSidechainSources(*edit, *target);
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
 
     buildSidechainMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-                                       [safeThis, sources](int result) {
+                                       [safeThis](int result) {
                                            if (safeThis == nullptr || result == 0)
                                                return;
-
-                                           if (result == kSidechainNoneMenuId) {
-                                               safeThis->clearSidechainSource();
-                                               return;
-                                           }
-
-                                           if (result == kSidechainPostMenuId) {
-                                               safeThis->applySidechainSource(juce::String(), false);
-                                               return;
-                                           }
-
-                                           if (result == kSidechainPreMenuId) {
-                                               safeThis->applySidechainSource(juce::String(), true);
-                                               return;
-                                           }
-
-                                           const int index = result - kSidechainSourceMenuBaseId;
-
-                                           if (index >= 0 && index < static_cast<int>(sources.size())) {
-                                               auto* safeTarget = safeThis->findSidechainTarget();
-
-                                               if (safeTarget != nullptr)
-                                                   safeThis->applySidechainSource(
-                                                       sources[static_cast<std::size_t>(index)].trackId,
-                                                       PluginHostManager::isPluginSidechainPreFader(*safeTarget));
-                                           }
+                                           safeThis->handleSidechainMenuResult(result);
                                        });
+}
+
+bool ChannelStripComponent::handleSidechainMenuResult(int result)
+{
+    auto* target = findSidechainTarget();
+
+    if (edit == nullptr || target == nullptr)
+        return false;
+
+    if (result == kSidechainNoneMenuId) {
+        clearSidechainSource();
+        return true;
+    }
+
+    if (result == kSidechainPostMenuId) {
+        applySidechainSource(juce::String(), false);
+        return true;
+    }
+
+    if (result == kSidechainPreMenuId) {
+        applySidechainSource(juce::String(), true);
+        return true;
+    }
+
+    const auto sources = PluginHostManager::getSidechainSources(*edit, *target);
+    const int index = result - kSidechainSourceMenuBaseId;
+
+    if (index >= 0 && index < static_cast<int>(sources.size())) {
+        applySidechainSource(sources[static_cast<std::size_t>(index)].trackId,
+                             PluginHostManager::isPluginSidechainPreFader(*target));
+        return true;
+    }
+
+    return false;
 }
 
 void ChannelStripComponent::applySidechainSource(const juce::String& idOrName, bool preFader)

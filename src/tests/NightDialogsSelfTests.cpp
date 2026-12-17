@@ -1,10 +1,14 @@
 #include "tests/NightDialogsSelfTests.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/CommandService.h"
+#include "engine/ExportController.h"
 #include "engine/MasteringAssistant.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "ui/BounceDialog.h"
 #include "ui/ChordEditorWindow.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/MainComponent.h"
@@ -13,6 +17,7 @@
 #include "ui/NewTracksDialog.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/TextFit.h"
+#include "ui/views/ChannelStripComponent.h"
 
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
@@ -569,6 +574,230 @@ void runNightDialogsSelfTests(AudioSession& session,
 
         check("U4-17 Rescan on the Plugins tab refreshes installed states after a manual install",
               missingBefore && rescanVisible && installedAfter);
+    }
+
+    // P0-B1: Bounce remembers its choices and starts on the whole song.
+    {
+        ScopedTempDir temp("P0B1");
+        const auto settingsFile = temp.dir.getChildFile("settings.xml");
+
+        {
+            BounceDialog first(laf, true, "bars 1 to 4", {}, settingsFile);
+            first.selectFormatChoiceForTest("MP3");
+            first.selectNormalizeChoiceForTest("Peak, -1 dBTP");
+            first.pressBounceForTest();
+        }
+
+        BounceDialog restored(laf, true, "bars 1 to 4", {}, settingsFile);
+        const auto settings = restored.getSettings();
+        const bool ok = restored.getFormatTextForTest() == "MP3"
+                        && restored.getNormalizeTextForTest() == "Peak, -1 dBTP"
+                        && settings.format == ExportSettings::Format::mp3
+                        && settings.normalizePeak
+                        && std::abs(settings.peakCeilingDb + 1.0) < 1.0e-9
+                        && settings.rangeMode == ExportSettings::RangeMode::wholeSong;
+        check("P0-B1 Bounce restores its last choices", ok);
+
+        BounceDialog dialog(laf, true, "bars 9 to 16", {}, temp.dir.getChildFile("range.xml"));
+        const bool startsWhole = dialog.getSettings().rangeMode == ExportSettings::RangeMode::wholeSong
+                                 && ! dialog.isCycleHintVisibleForTest();
+        dialog.setRangeSelection(true);
+        const bool cycleShown = dialog.getSettings().rangeMode == ExportSettings::RangeMode::cycle
+                                && dialog.isCycleHintVisibleForTest()
+                                && dialog.getCycleHintTextForTest()
+                                       == "Bounces only the cycle: bars 9 to 16.";
+        dialog.setRangeSelection(false);
+        const bool hiddenWhole = ! dialog.isCycleHintVisibleForTest()
+                                 && dialog.getSettings().rangeMode
+                                        == ExportSettings::RangeMode::wholeSong;
+        dialog.setCustomRange("1", "4");
+        const bool hiddenCustom = ! dialog.isCycleHintVisibleForTest();
+
+        check("P0-B1 Bounce starts on the whole song even with Cycle on", startsWhole);
+        check("P0-B1 the cycle line appears only for the Cycle range",
+              cycleShown && hiddenWhole && hiddenCustom);
+    }
+
+    // P0-B1: the cycle's bar span helper.
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        auto barTime = [&edit](int bar) {
+            return edit.tempoSequence.toTime(
+                te::tempo::BarsAndBeats{ bar - 1, te::BeatDuration::fromBeats(0.0) });
+        };
+
+        edit.getTransport().setLoopRange({ barTime(9), barTime(17) });
+        const auto barsNineToSixteen = BounceDialog::cycleBarSpanText(edit);
+        edit.getTransport().setLoopRange({ barTime(1), barTime(5) });
+        const auto barsOneToFour = BounceDialog::cycleBarSpanText(edit);
+
+        check("P0-B1 the cycle's bar span",
+              barsNineToSixteen == "bars 9 to 16" && barsOneToFour == "bars 1 to 4");
+    }
+
+    // P0-B2: a saved project bounces into its Bounces folder.
+    {
+        ScopedTempDir temp("P0B2");
+        const auto bundle = temp.dir.getChildFile("Song.kantus");
+        bundle.createDirectory();
+
+        const auto suggested = MainComponent::suggestedBounceFile(bundle, ".wav");
+        const auto expected = bundle.getChildFile("Bounces").getChildFile("Song.wav");
+        const auto unsaved = MainComponent::suggestedBounceFile({}, ".wav");
+        const auto unsavedExpected = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                         .getChildFile("Kantus-Bounce.wav");
+
+        check("P0-B2 a saved project bounces into its Bounces folder",
+              suggested == expected && unsaved == unsavedExpected);
+    }
+
+    // P0-B3: rough mix settings and file name.
+    {
+        ScopedTempDir temp("P0B3");
+        const auto bundle = temp.dir.getChildFile("Song.kantus");
+        bundle.createDirectory();
+        const auto settings = MainComponent::roughMixSettings();
+        const auto time = juce::Time(2026, 11, 17, 9, 5, 0);
+        const auto saved = MainComponent::roughMixFile(bundle, time);
+        const auto unsaved = MainComponent::roughMixFile({}, time);
+        const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+
+        const bool settingsOk = settings.format == ExportSettings::Format::mp3
+                                && settings.mp3BitrateKbps == 320
+                                && ! settings.vbr
+                                && settings.rangeMode == ExportSettings::RangeMode::wholeSong
+                                && settings.normalizePeak
+                                && std::abs(settings.peakCeilingDb + 1.0) < 1.0e-9
+                                && ! settings.loudnessTargetLufs.has_value()
+                                && ! settings.stems
+                                && ! settings.dither
+                                && settings.ditherMode == ExportSettings::DitherMode::none;
+        const bool savedOk = saved
+                             == bundle.getChildFile("Bounces")
+                                    .getChildFile("Song - Rough Mix 2026-12-17 0905.mp3");
+        const bool unsavedOk = unsaved
+                               == documents.getChildFile("Kantus Rough Mix 2026-12-17 0905.mp3");
+
+        check("P0-B3 the rough mix is MP3 320, whole song, peak -1 dBTP, into Bounces",
+              settingsOk && savedOk && unsavedOk);
+
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        const auto& registry = view.getCommandRegistry();
+        const auto* spec = registry.find("kantus.file.roughMix");
+        const juce::KeyPress expectedKey(
+            'B',
+            juce::ModifierKeys(juce::ModifierKeys::commandModifier
+                               | juce::ModifierKeys::shiftModifier),
+            0);
+        bool hasKey = false;
+        if (spec != nullptr)
+            for (const auto& shortcut : spec->shortcuts)
+                if (shortcut == expectedKey)
+                    hasKey = true;
+
+        check("P0-B3 Ctrl+Shift+B runs the rough mix",
+              spec != nullptr && hasKey && ! registry.isPlaceholder("kantus.file.roughMix"));
+    }
+
+    // P0-B4: starter and new-project defaults.
+    {
+        AudioSession s(false);
+        auto& edit = s.getEdit();
+
+        auto countInOk = [&edit] {
+            return edit.clickTrackEnabled.get()
+                   && edit.clickTrackRecordingOnly.get()
+                   && edit.getCountInMode() == te::Edit::CountIn::oneBar;
+        };
+        auto namesOk = [&edit] {
+            const auto tracks = te::getAudioTracks(edit);
+            return tracks.size() >= 2
+                   && tracks[0]->getName() == "Vocals"
+                   && tracks[1]->getName() == "Electric Piano";
+        };
+
+        const bool starterCountIn = countInOk();
+        const bool starterNames = namesOk();
+        s.getProjectController().resetToEmptyProject(s.getPluginHostManager());
+        const bool emptyCountIn = countInOk();
+        const bool emptyNames = namesOk();
+        s.getProjectController().resetToStarterDemo(s.getPluginHostManager());
+        const bool demoCountIn = countInOk();
+        const bool demoNames = namesOk();
+
+        check("P0-B4 a new project counts in one bar and clicks while recording only",
+              starterCountIn && emptyCountIn && demoCountIn);
+        check("P0-B4 the starter tracks are named Vocals and Electric Piano",
+              starterNames && emptyNames && demoNames);
+    }
+
+    // P0-B5: reopen-last setting round trip.
+    {
+        ScopedTempDir temp("P0B5");
+        const auto settingsFile = temp.dir.getChildFile("settings.xml");
+        const bool defaultOn = startup_settings::reopenLastProject(settingsFile);
+        const bool savedOff = startup_settings::setReopenLastProject(settingsFile, false);
+        const bool readOff = ! startup_settings::reopenLastProject(settingsFile);
+        const bool savedOn = startup_settings::setReopenLastProject(settingsFile, true);
+        const bool readOn = startup_settings::reopenLastProject(settingsFile);
+
+        check("P0-B5 reopen-last is on by default and saves",
+              defaultOn && savedOff && readOff && savedOn && readOn);
+    }
+
+    // P0-B6: the Key row appears only when a key source is assigned.
+    {
+        ScopedTempDir temp("P0B6");
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController controller(session.getEngine(), edit);
+        PluginHostManager host(session.getEngine(),
+                               temp.dir.getChildFile("cache.xml"),
+                               temp.dir.getChildFile("settings.xml"));
+        auto* toneTrack = controller.addAudioTrack("P0-B6 Tone");
+        auto* keyTrack = controller.addAudioTrack("P0-B6 Key");
+        const bool setup = toneTrack != nullptr && keyTrack != nullptr
+                           && host.insertBuiltInOnTrack(*toneTrack,
+                                                        ChannelDynamicsPlugin::xmlTypeName)
+                                  != nullptr;
+        bool ok = false;
+
+        if (setup) {
+            ChannelStripComponent strip(edit, host, controller, laf, false);
+            strip.setTrack(toneTrack);
+            strip.setBounds(0, 0, 180, 780);
+            strip.resized();
+
+            const auto unassigned = strip.computeLayoutForTest({ 0, 0, 180, 780 });
+            const bool noRowBefore = unassigned.keyRect.isEmpty()
+                                     && strip.getSidechainBoundsForTest().isEmpty()
+                                     && ! strip.hasSidechainRowForTest();
+
+            strip.selectSidechainSourceForTest(keyTrack->itemID.toString(), false);
+            strip.setBounds(0, 0, 180, 780);
+            strip.resized();
+
+            const auto assigned = strip.computeLayoutForTest({ 0, 0, 180, 780 });
+            const bool rowAfter = ! assigned.keyRect.isEmpty()
+                                  && ! strip.getSidechainBoundsForTest().isEmpty()
+                                  && strip.hasSidechainRowForTest()
+                                  && strip.getSidechainLabelForTest() == "Key: P0-B6 Key";
+            const bool layoutChanged = assigned.keyRect != unassigned.keyRect
+                                       && assigned.outputRect != unassigned.outputRect;
+
+            strip.clearSidechainSourceForTest();
+            strip.setBounds(0, 0, 180, 780);
+            strip.resized();
+
+            const auto cleared = strip.computeLayoutForTest({ 0, 0, 180, 780 });
+            const bool rowGone = cleared.keyRect.isEmpty() && ! strip.hasSidechainRowForTest();
+
+            ok = noRowBefore && rowAfter && layoutChanged && rowGone;
+        }
+
+        check("P0-B6 a strip with an unassigned key input has no Key row", ok);
     }
 }
 

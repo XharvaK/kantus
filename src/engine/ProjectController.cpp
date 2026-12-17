@@ -936,8 +936,9 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
             instance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
     }
     edit->playInStopEnabled = false;
-    edit->clickTrackEnabled = false;
-    edit->setCountInMode(te::Edit::CountIn::none);
+    edit->clickTrackEnabled = true;
+    edit->clickTrackRecordingOnly = true;
+    edit->setCountInMode(te::Edit::CountIn::oneBar);
 
     // Delete all existing user tracks.
     juce::Array<te::Track*> toDelete;
@@ -981,7 +982,7 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
 
     if (audioTracks.size() >= 1) {
         if (auto* vocalTrack = audioTracks.getUnchecked(0)) {
-            vocalTrack->setName("Audio 1 - Vocals");
+            vocalTrack->setName("Vocals");
             vocalTrack->state.setProperty(kTrackKindProp, "audio", nullptr);
             if (vocalTrack->pluginList.findFirstPluginOfType<ChannelEqPlugin>() == nullptr)
                 host.insertBuiltInOnTrack(*vocalTrack, ChannelEqPlugin::xmlTypeName);
@@ -994,7 +995,7 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
 
     if (audioTracks.size() >= 2) {
         if (auto* midiTrack = audioTracks.getUnchecked(1)) {
-            midiTrack->setName("Inst 1 - MIDI");
+            midiTrack->setName("Electric Piano");
             midiTrack->state.setProperty(kTrackKindProp, "midi", nullptr);
             if (midiTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() == nullptr) {
                 if (auto instPtr = host.insertBuiltInOnTrack(*midiTrack, StarterInstrumentPlugin::xmlTypeName, 0)) {

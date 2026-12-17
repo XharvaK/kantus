@@ -762,12 +762,12 @@ void testSidechainStrip(const CheckFn& check, AudioSession& session)
     strip.resized();
 
     const auto rowBounds = strip.getSidechainBoundsForTest();
-    const bool rowShown = strip.hasSidechainRowForTest() && !rowBounds.isEmpty();
+    const bool rowHidden = ! strip.hasSidechainRowForTest() && rowBounds.isEmpty();
     const bool noneLabel = strip.getSidechainLabelForTest() == "Key: None";
 
-    check("G05 the strip draws a key row for Channel Dynamics (row "
+    check("G05 the strip hides the key row until a source is assigned (row "
               + rowBounds.toString() + ", label '" + strip.getSidechainLabelForTest() + "')",
-          rowShown && noneLabel);
+          rowHidden && noneLabel);
 
     ChannelStripComponent plain(*edit, host, controller, laf, false);
     plain.setTrack(plainTrack);
@@ -788,8 +788,10 @@ void testSidechainStrip(const CheckFn& check, AudioSession& session)
     strip.selectSidechainSourceForTest(keyTrack->itemID.toString(), false);
     const bool postLabel = strip.getSidechainLabelForTest() == "Key: G05 Strip Key";
     const bool postWired = PluginHostManager::getPluginSidechainSourceName(*plugin) == "G05 Strip Key";
+    const bool postRowShown = strip.hasSidechainRowForTest()
+                              && ! strip.getSidechainBoundsForTest().isEmpty();
     check("G05 picking a source updates the strip label and the engine source",
-          postLabel && postWired);
+          postLabel && postWired && postRowShown);
 
     strip.selectSidechainSourceForTest(keyTrack->itemID.toString(), true);
     int auxBusCount = 0;
@@ -1294,8 +1296,8 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
     // holds only the rack bus under test.
     auto setTemplateMuted = [&edit] (bool mute) {
         for (auto* t : te::getAudioTracks(edit))
-            if (t != nullptr && (t->getName().startsWith("Audio 1")
-                                 || t->getName().startsWith("Inst 1")))
+            if (t != nullptr && (t->getName() == "Vocals"
+                                 || t->getName() == "Electric Piano"))
                 t->setMute(mute);
     };
 

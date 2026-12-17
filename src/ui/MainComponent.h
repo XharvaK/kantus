@@ -52,6 +52,12 @@ struct ExportSettings;
 struct ExportOutcome;
 struct Screenset;
 
+namespace startup_settings {
+/** Reopen Last Project at Launch: on by default, stored in <Startup reopenLastProject="..."/>. */
+bool reopenLastProject(const juce::File& settingsFile);
+bool setReopenLastProject(const juce::File& settingsFile, bool enabled);
+}
+
 /** Holds keyboard focus while the Library list is in use, so Up, Down and Return reach the rows. */
 class LibraryListKeyTarget final : public juce::Component {
 public:
@@ -191,6 +197,10 @@ public:
 
     /** Shows a non-blocking notice above the arrange area. The text is also kept for tests. */
     void showNotice(const juce::String& message);
+    /** Shows a notice with an optional action button that runs action and dismisses the notice. */
+    void showNotice(const juce::String& message,
+                    const juce::String& actionLabel,
+                    std::function<void()> action);
     juce::String getLastNoticeForTest() const { return lastNoticeText; }
     /** Reports a finished bounce, or the reason it did not finish, in the notice strip. */
     void announceBounceOutcome(const ExportOutcome& outcome);
@@ -299,6 +309,13 @@ public:
     void openProjectInteractive();
     void exportWavInteractive();
     void runBounce(const ExportSettings& settings, bool stems);
+    /** Bounces the whole song to an MP3 in the project's Bounces folder, without asking. */
+    void runRoughMix();
+    /** Suggested bounce path: <bundle>/Bounces/<project name><ext> when saved, Documents otherwise. */
+    static juce::File suggestedBounceFile(const juce::File& projectBundle, const juce::String& extension);
+    /** Settings and destination name for File > Bounce Rough Mix. */
+    static ExportSettings roughMixSettings();
+    static juce::File roughMixFile(const juce::File& projectBundle, const juce::Time& time);
 
     /** Headless harness: records native dialog requests instead of opening windows. */
     void setHeadlessDialogMode(bool shouldSuppressDialogs) { headlessDialogMode = shouldSuppressDialogs; }
@@ -310,6 +327,8 @@ public:
 
     /** Offers to recover an autosave left behind by a previous, unclean session. */
     void checkForRecoveryOnStartup();
+    /** Reopens the first recent project at launch when the Startup setting is on. */
+    void reopenLastProjectOnStartup();
 
     /** Quits the application after the unsaved changes prompt (Save / Do not save / Cancel). */
     void requestApplicationQuit();
@@ -457,8 +476,9 @@ private:
     void captureScreenset(int index);
     void applyScreenset(const Screenset& screenset);
     void selectScreenset(int index);
-    void openProjectFile(const juce::File& target);
+    bool openProjectFile(const juce::File& target);
     void openRecentProject(const juce::File& target);
+    void runBounceToTarget(const ExportSettings& effective, bool stems, const juce::File& target);
     void syncFromSession();
     void updatePaneButtonStates();
     void updateAgentPill();

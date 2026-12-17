@@ -197,7 +197,7 @@ public:
     /** Test hook: hides the meter children, so paint() draws the wells as it did before. */
     void setMeterChildrenVisibleForTest(bool visible);
     /** Test hooks for the sidechain key row (plan 22 G-05, G-06). */
-    bool hasSidechainRowForTest() const { return hasSidechainTarget(); }
+    bool hasSidechainRowForTest() const { return ! layout.keyRect.isEmpty(); }
     juce::Rectangle<int> getSidechainBoundsForTest() const noexcept { return layout.keyRect; }
     juce::String getSidechainLabelForTest() const { return getSidechainLabel(); }
     juce::PopupMenu buildSidechainMenuForTests();
@@ -358,11 +358,13 @@ private:
     /** The plugin on this strip whose key input the sidechain row feeds. */
     te::Plugin* findSidechainTarget() const;
     bool hasSidechainTarget() const;
+    bool hasAssignedSidechainKey() const;
     /** 2H-M02 test hook: choose the plugin the key row feeds without opening the menu. */
     void selectSidechainTargetForTest(te::Plugin& plugin) { selectedSidechainTargetId = plugin.itemID; }
     juce::String getSidechainLabel() const;
     juce::PopupMenu buildSidechainMenu() const;
     void showSidechainMenu();
+    bool handleSidechainMenuResult(int result);
     void applySidechainSource(const juce::String& idOrName, bool preFader);
     void clearSidechainSource();
 

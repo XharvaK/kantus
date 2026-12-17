@@ -141,10 +141,13 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.file.newProject"),
         command("kantus.file.openProject"),
         recentProjectsEntry(),
+        command("kantus.file.toggleReopenLast"),
+        separator(),
         command("kantus.file.save"),
         command("kantus.file.saveAs"),
         separator(),
         command("kantus.file.exportWav"),
+        command("kantus.file.roughMix"),
         command("kantus.file.exportMidi"),
         separator(),
         command("kantus.file.quit")

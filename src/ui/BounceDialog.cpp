@@ -1,11 +1,16 @@
 #include "ui/BounceDialog.h"
 
+#include "engine/TempoGrid.h"
+#include "engine/UserSettingsStore.h"
+#include "ui/UiSettingsFile.h"
+
 #include <cmath>
 
 namespace kantus {
 namespace {
 
 const char* const kRangeError = "Enter a start and end beat, with the end after the start.";
+const char* const kBounceSettingsTag = "Bounce";
 
 int px(float value) noexcept
 {
@@ -69,9 +74,19 @@ void BounceDialog::PrimaryButton::paintButton(juce::Graphics& g,
 BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
                            bool cycleIsAvailable,
                            BounceCallback callback)
+    : BounceDialog(lookAndFeel, cycleIsAvailable, {}, std::move(callback), {})
+{
+}
+
+BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
+                           bool cycleIsAvailable,
+                           const juce::String& cycleRangeText,
+                           BounceCallback callback,
+                           juce::File settingsFileToUse)
     : laf(lookAndFeel),
       onBounce(std::move(callback)),
       cycleAvailable(cycleIsAvailable),
+      settingsFile(std::move(settingsFileToUse)),
       bounce(lookAndFeel, "Bounce...")
 {
     setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 8.0f));
@@ -128,7 +143,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
         rangeBox.addItem("Cycle", 2);
     rangeBox.addItem("Selected region", 3);
     rangeBox.addItem("Custom range", 4);
-    rangeBox.setSelectedId(cycleAvailable ? 2 : 1);
+    rangeBox.setSelectedId(1);
     rangeBox.onChange = [this] { updateControlStates(); };
     addAndMakeVisible(rangeBox);
 
@@ -177,13 +192,22 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     rangeErrorLabel.setVisible(false);
     addChildComponent(rangeErrorLabel);
 
+    cycleHintLabel.setFont(laf.makeFont(norma::core::text::meta));
+    if (cycleRangeText.isNotEmpty())
+        cycleHintLabel.setText("Bounces only the cycle: " + cycleRangeText + ".",
+                               juce::dontSendNotification);
+    cycleHintLabel.setVisible(false);
+    addChildComponent(cycleHintLabel);
+
     stems.setTooltip("Write one file per track, before master plugins");
     addAndMakeVisible(stems);
 
+    restoreChoices();
     applyThemeColours();
     updateControlStates();
 
     bounce.onClick = [this] {
+        saveChoices();
         if (onBounce)
             onBounce(getSettings(), stems.getToggleState());
     };
@@ -197,6 +221,101 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     };
     cancel.addShortcut(juce::KeyPress(juce::KeyPress::escapeKey));
     addAndMakeVisible(cancel);
+}
+
+juce::String BounceDialog::cycleBarSpanText(const te::Edit& edit)
+{
+    const auto loop = edit.getTransport().getLoopRange();
+
+    if (loop.getLength() <= te::TimeDuration::fromSeconds(0.0))
+        return {};
+
+    const auto& sequence = edit.tempoSequence;
+    const double startBeat = sequence.toBeats(loop.getStart()).inBeats();
+    const double endBeat = sequence.toBeats(loop.getEnd()).inBeats();
+
+    if (endBeat <= startBeat)
+        return {};
+
+    const int firstBar = tempoGrid::barNumberForBeat(sequence, startBeat);
+    int lastBar = tempoGrid::barNumberForBeat(sequence, endBeat);
+
+    // A loop ending exactly on a bar line stops before that bar.
+    if (std::abs(endBeat - tempoGrid::barStartBeatForBeat(sequence, endBeat)) < 1.0e-6)
+        --lastBar;
+
+    lastBar = std::max(firstBar, lastBar);
+    return "bars " + juce::String(firstBar) + " to " + juce::String(lastBar);
+}
+
+juce::File BounceDialog::resolvedSettingsFile() const
+{
+    return settingsFile != juce::File{} ? settingsFile : ui_settings::file();
+}
+
+void BounceDialog::saveChoices() const
+{
+    const bool stemsOn = stems.getToggleState();
+    UserSettingsStore::updateChild(resolvedSettingsFile(), kBounceSettingsTag,
+                                   [this, stemsOn](juce::XmlElement& section) {
+                                       section.setAttribute("format", formatBox.getSelectedId());
+                                       section.setAttribute("depth", depthBox.getSelectedId());
+                                       section.setAttribute("rate", rateBox.getSelectedId());
+                                       section.setAttribute("normalize", normalizeBox.getSelectedId());
+                                       section.setAttribute("dither", ditherBox.getSelectedId());
+                                       section.setAttribute("bitrate", bitrateBox.getSelectedId());
+                                       section.setAttribute("stems", stemsOn ? 1 : 0);
+                                   });
+}
+
+void BounceDialog::restoreChoices()
+{
+    const auto section = UserSettingsStore::readChildCopy(resolvedSettingsFile(), kBounceSettingsTag);
+
+    if (section == nullptr)
+        return;
+
+    auto restoreChoice = [](juce::ComboBox& box, const juce::XmlElement& xml, const char* attribute) {
+        const int id = xml.getIntAttribute(attribute, 0);
+        if (id > 0 && box.indexOfItemId(id) >= 0)
+            box.setSelectedId(id, juce::dontSendNotification);
+    };
+
+    restoreChoice(formatBox, *section, "format");
+    restoreChoice(depthBox, *section, "depth");
+    restoreChoice(rateBox, *section, "rate");
+    restoreChoice(normalizeBox, *section, "normalize");
+    restoreChoice(ditherBox, *section, "dither");
+    restoreChoice(bitrateBox, *section, "bitrate");
+
+    if (section->hasAttribute("stems"))
+        stems.setToggleState(section->getBoolAttribute("stems", false), juce::dontSendNotification);
+}
+
+void BounceDialog::pressBounceForTest()
+{
+    if (bounce.onClick)
+        bounce.onClick();
+}
+
+void BounceDialog::selectFormatChoiceForTest(const juce::String& itemText)
+{
+    for (int i = 0; i < formatBox.getNumItems(); ++i) {
+        if (formatBox.getItemText(i) == itemText) {
+            formatBox.setSelectedId(formatBox.getItemId(i), juce::sendNotificationSync);
+            return;
+        }
+    }
+}
+
+void BounceDialog::selectNormalizeChoiceForTest(const juce::String& itemText)
+{
+    for (int i = 0; i < normalizeBox.getNumItems(); ++i) {
+        if (normalizeBox.getItemText(i) == itemText) {
+            normalizeBox.setSelectedId(normalizeBox.getItemId(i), juce::sendNotificationSync);
+            return;
+        }
+    }
 }
 
 void BounceDialog::setRangeSelection(bool useCycle)
@@ -242,6 +361,7 @@ void BounceDialog::updateControlStates()
     rangeStart.setVisible(customRange);
     rangeEnd.setVisible(customRange);
     customRangeLabel.setVisible(customRange);
+    cycleHintLabel.setVisible(rangeBox.getSelectedId() == 2 && cycleHintLabel.getText().isNotEmpty());
 
     // A Custom range with unreadable or reversed beats cannot bounce.
     const bool customValid = ! customRange || customRangeIsValid();
@@ -263,7 +383,7 @@ void BounceDialog::applyThemeColours()
     title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
 
     for (auto* label : { &formatLabel, &depthLabel, &rateLabel, &rangeLabel, &normalizeLabel,
-                         &bitrateLabel, &ditherLabel, &customRangeLabel })
+                         &bitrateLabel, &ditherLabel, &customRangeLabel, &cycleHintLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
     rangeErrorLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.status_failed));
@@ -388,6 +508,11 @@ void BounceDialog::resized()
     place(rateLabel, rateBox);
     place(bitrateLabel, bitrateBox);
     place(rangeLabel, rangeBox);
+
+    if (cycleHintLabel.isVisible()) {
+        cycleHintLabel.setBounds(area.removeFromTop(rowH));
+        area.removeFromTop(px(norma::core::space::s4));
+    }
 
     if (rangeBox.getSelectedId() == 4) {
         auto rangeRow = area.removeFromTop(rowH);

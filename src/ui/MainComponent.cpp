@@ -88,6 +88,26 @@
 
 namespace kantus {
 
+namespace startup_settings {
+
+bool reopenLastProject(const juce::File& settingsFile)
+{
+    const auto section = UserSettingsStore::readChildCopy(settingsFile, "Startup");
+    if (section == nullptr)
+        return true;
+
+    return section->getBoolAttribute("reopenLastProject", true);
+}
+
+bool setReopenLastProject(const juce::File& settingsFile, bool enabled)
+{
+    return UserSettingsStore::updateChild(settingsFile, "Startup", [enabled](juce::XmlElement& section) {
+        section.setAttribute("reopenLastProject", enabled);
+    });
+}
+
+} // namespace startup_settings
+
 namespace {
 
 class ContentCapabilityExportThread final : public juce::Thread,
@@ -985,6 +1005,15 @@ public:
         closeBtn.setMouseClickGrabsKeyboardFocus(false);
         closeBtn.onClick = [this] { dismiss(); };
         addAndMakeVisible(closeBtn);
+        actionBtn.setWantsKeyboardFocus(false);
+        actionBtn.setMouseClickGrabsKeyboardFocus(false);
+        actionBtn.onClick = [this] {
+            auto action = std::move(pendingAction);
+            dismiss();
+            if (action)
+                action();
+        };
+        addChildComponent(actionBtn);
         setWantsKeyboardFocus(false);
         setVisible(false);
     }
@@ -992,17 +1021,32 @@ public:
     /** Shows the message, replacing any notice already on screen, and restarts the timeout. */
     void show(const juce::String& newMessage)
     {
+        show(newMessage, {}, {});
+    }
+
+    /** Shows the message with an optional action button that runs its action and closes the notice. */
+    void show(const juce::String& newMessage,
+              const juce::String& actionLabel,
+              std::function<void()> action)
+    {
         message = newMessage;
+        pendingAction = (action != nullptr && actionLabel.isNotEmpty()) ? std::move(action)
+                                                                        : std::function<void()>{};
+        actionBtn.setButtonText(actionLabel);
+        actionBtn.setVisible(pendingAction != nullptr);
         setSize(preferredWidth(), px(norma::core::size::controlLg));
         setVisible(true);
         toFront(false);
         startTimer(noticeTimeoutMs);
+        resized();
         repaint();
     }
 
     void dismiss()
     {
         stopTimer();
+        pendingAction = {};
+        actionBtn.setVisible(false);
         setVisible(false);
     }
 
@@ -1024,7 +1068,12 @@ public:
 
     void resized() override
     {
-        closeBtn.setBounds(getLocalBounds().reduced(px(norma::core::space::s4)).removeFromRight(buttonWidth()));
+        auto buttons = getLocalBounds().reduced(px(norma::core::space::s4));
+        closeBtn.setBounds(buttons.removeFromRight(buttonWidth()));
+        if (actionBtn.isVisible()) {
+            buttons.removeFromRight(px(norma::core::space::s4));
+            actionBtn.setBounds(buttons.removeFromRight(buttonWidth()));
+        }
     }
 
     void mouseUp(const juce::MouseEvent&) override { dismiss(); }
@@ -1034,24 +1083,34 @@ private:
 
     int buttonWidth() const noexcept { return px(norma::core::space::s48 * 2.0f); }
 
+    int buttonAreaWidth() const noexcept
+    {
+        int width = buttonWidth();
+        if (actionBtn.isVisible())
+            width += buttonWidth() + px(norma::core::space::s4);
+        return width;
+    }
+
     int preferredWidth() const
     {
         const int pad = px(norma::core::space::s16);
         const int maxWidth = px(norma::core::space::s48 * 14.0f);
         const int textWidth = juce::GlyphArrangement::getStringWidthInt(laf.makeFont(norma::core::text::body), message);
-        return juce::jmin(maxWidth, pad + textWidth + pad + buttonWidth());
+        return juce::jmin(maxWidth, pad + textWidth + pad + buttonAreaWidth());
     }
 
     juce::Rectangle<int> textBounds() const
     {
-        return getLocalBounds().withTrimmedRight(buttonWidth()).reduced(px(norma::core::space::s16), 0);
+        return getLocalBounds().withTrimmedRight(buttonAreaWidth()).reduced(px(norma::core::space::s16), 0);
     }
 
     void timerCallback() override { dismiss(); }
 
     NormaLookAndFeel& laf;
     juce::TextButton closeBtn;
+    juce::TextButton actionBtn;
     juce::String message;
+    std::function<void()> pendingAction;
 };
 
 class TunerDialogWindow final : public juce::DocumentWindow {
@@ -2348,6 +2407,7 @@ void MainComponent::setupCommands()
     bind("kantus.file.save", [this] { saveProjectInteractive(); });
     bind("kantus.file.saveAs", [this] { saveProjectAsInteractive(); });
     bind("kantus.file.exportWav", [this] { exportWavInteractive(); });
+    bind("kantus.file.roughMix", [this] { runRoughMix(); });
     bind("kantus.file.exportMidi", [this] {
         if (headlessDialogMode) {
             noteDialogRequest("kantus.file.exportMidi");
@@ -2406,6 +2466,15 @@ void MainComponent::setupCommands()
         if (menuModel != nullptr)
             menuModel->refresh();
     });
+    bind("kantus.file.toggleReopenLast",
+         [this] {
+             const auto file = ui_settings::file();
+             startup_settings::setReopenLastProject(file, ! startup_settings::reopenLastProject(file));
+             if (menuModel != nullptr)
+                 menuModel->refresh();
+         },
+         {},
+         [this] { return startup_settings::reopenLastProject(ui_settings::file()); });
 
     // Edit
     bind("kantus.edit.undo",
@@ -6843,7 +6912,7 @@ void MainComponent::replaceDocumentEdit(std::unique_ptr<te::Edit> loaded)
     session.replaceEdit(std::move(loaded));
 }
 
-void MainComponent::openProjectFile(const juce::File& target)
+bool MainComponent::openProjectFile(const juce::File& target)
 {
     const ScopedMessageTask task("open project");
     if (auto loaded = session.getProjectController().loadProjectBundle(target)) {
@@ -6870,9 +6939,11 @@ void MainComponent::openProjectFile(const juce::File& target)
         const auto recovery = SessionSafety::findRecovery(target);
         if (recovery.isValid())
             promptForRecovery(recovery, nullptr);
-    } else {
-        showNotice("Could not open " + target.getFileName() + ". The current project is still open.");
+        return true;
     }
+
+    showNotice("Could not open " + target.getFileName() + ". The current project is still open.");
+    return false;
 }
 
 void MainComponent::openRecentProject(const juce::File& target)
@@ -6973,6 +7044,28 @@ void MainComponent::checkForRecoveryOnStartup()
         promptForRecovery(pending, nullptr);
 }
 
+void MainComponent::reopenLastProjectOnStartup()
+{
+    if (SessionSafety::findPendingStartupRecovery().isValid())
+        return;
+
+    if (! startup_settings::reopenLastProject(ui_settings::file()))
+        return;
+
+    const auto recents = recent_projects::load(ui_settings::file());
+    if (recents.isEmpty())
+        return;
+
+    const auto target = recents.getFirst();
+    if (! target.exists())
+        return; // moved or deleted: start as usual, without an error at launch
+
+    const auto projectName = target.getFileNameWithoutExtension();
+
+    if (openProjectFile(target))
+        showNotice("Opened " + projectName + ". Press Ctrl+N for a new blank project.");
+}
+
 void MainComponent::requestApplicationQuit()
 {
     if (quitPromptActive)
@@ -7061,6 +7154,19 @@ void MainComponent::showNotice(const juce::String& message)
         return;
 
     noticeBanner->show(message);
+    placeNoticeBanner();
+}
+
+void MainComponent::showNotice(const juce::String& message,
+                               const juce::String& actionLabel,
+                               std::function<void()> action)
+{
+    lastNoticeText = message;
+
+    if (headlessDialogMode || noticeBanner == nullptr || message.isEmpty())
+        return;
+
+    noticeBanner->show(message, actionLabel, std::move(action));
     placeNoticeBanner();
 }
 
@@ -7181,7 +7287,10 @@ void MainComponent::exportWavInteractive()
     }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    auto* content = new BounceDialog(laf, session.isCycleEnabled(),
+    const bool cycleEnabled = session.isCycleEnabled();
+    const auto cycleRangeText = cycleEnabled ? BounceDialog::cycleBarSpanText(session.getEdit())
+                                             : juce::String();
+    auto* content = new BounceDialog(laf, cycleEnabled, cycleRangeText,
                                      [safeThis](const ExportSettings& settings, bool stems) {
                                          if (safeThis != nullptr)
                                              safeThis->runBounce(settings, stems);
@@ -7243,8 +7352,10 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
     }
 
     const auto extension = ExportController::formatExtension(effective.format);
-    const auto suggested = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                               .getChildFile("Kantus-Bounce" + extension);
+    const auto projectBundle = session.getSessionSafety().getProjectFile();
+    const auto suggested = suggestedBounceFile(projectBundle, extension);
+    if (projectBundle != juce::File{})
+        suggested.getParentDirectory().createDirectory();
 
     projectFileChooser = std::make_unique<juce::FileChooser>(
         stems ? "Bounce Stems to Folder" : "Bounce " + ExportController::formatName(effective.format),
@@ -7270,33 +7381,102 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
         if (!stems && !target.hasFileExtension(extension))
             target = target.withFileExtension(extension);
 
-        if (safeThis->session.getEdit().getTransport().isRecording()) {
-            safeThis->showNotice("Stop recording before you bounce.");
-            return;
-        }
-
-        // One render at a time: the agent's render and the async export share this claim.
-        if (! safeThis->session.tryClaimRender()) {
-            safeThis->showNotice("A render is already running. Wait for it or cancel it.");
-            return;
-        }
-
-        ExportController exporter(safeThis->session.getEdit());
-        BounceProgressThread thread(exporter, effective, stems, target);
-        BounceBackgroundWork work(thread);
-        safeThis->session.addBackgroundWork(&work);
-        const bool completed = thread.runThread();
-        safeThis->session.removeBackgroundWork(&work);
-        safeThis->session.releaseRenderClaim();
-        MessageThreadRenderStatus::releaseOrphans();
-
-        if (!completed)
-            return;
-
-        if (safeThis == nullptr)
-            return;
-        safeThis->announceBounceOutcome(thread.outcome);
+        safeThis->runBounceToTarget(effective, stems, target);
     });
+}
+
+void MainComponent::runBounceToTarget(const ExportSettings& effective,
+                                      bool stems,
+                                      const juce::File& target)
+{
+    if (session.getEdit().getTransport().isRecording()) {
+        showNotice("Stop recording before you bounce.");
+        return;
+    }
+
+    // One render at a time: the agent's render and the async export share this claim.
+    if (! session.tryClaimRender()) {
+        showNotice("A render is already running. Wait for it or cancel it.");
+        return;
+    }
+
+    // The render runs on the progress thread, never on the message thread.
+    ExportController exporter(session.getEdit());
+    BounceProgressThread thread(exporter, effective, stems, target);
+    BounceBackgroundWork work(thread);
+    session.addBackgroundWork(&work);
+    const bool completed = thread.runThread();
+    session.removeBackgroundWork(&work);
+    const ExportOutcome outcome = thread.outcome;
+
+    session.releaseRenderClaim();
+    MessageThreadRenderStatus::releaseOrphans();
+
+    if (! completed)
+        return;
+
+    announceBounceOutcome(outcome);
+}
+
+juce::File MainComponent::suggestedBounceFile(const juce::File& projectBundle,
+                                              const juce::String& extension)
+{
+    auto ext = extension;
+    if (ext.isNotEmpty() && ! ext.startsWithChar('.'))
+        ext = "." + ext;
+
+    if (projectBundle != juce::File{}) {
+        const auto name = projectBundle.getFileNameWithoutExtension();
+        return projectBundle.getChildFile("Bounces").getChildFile(name + ext);
+    }
+
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+        .getChildFile("Kantus-Bounce" + ext);
+}
+
+ExportSettings MainComponent::roughMixSettings()
+{
+    ExportSettings settings;
+    settings.format = ExportSettings::Format::mp3;
+    settings.bitDepth = 24;
+    settings.mp3BitrateKbps = 320;
+    settings.vbr = false;
+    settings.sampleRate = 0.0;
+    settings.normalizePeak = true;
+    settings.peakCeilingDb = -1.0;
+    settings.loudnessTargetLufs = std::nullopt;
+    settings.dither = false;
+    settings.ditherMode = ExportSettings::DitherMode::none;
+    settings.stems = false;
+    settings.rangeMode = ExportSettings::RangeMode::wholeSong;
+    return settings;
+}
+
+juce::File MainComponent::roughMixFile(const juce::File& projectBundle, const juce::Time& time)
+{
+    const auto stamp = time.formatted("%Y-%m-%d %H%M");
+
+    if (projectBundle != juce::File{}) {
+        const auto name = projectBundle.getFileNameWithoutExtension();
+        return projectBundle.getChildFile("Bounces")
+            .getChildFile(name + " - Rough Mix " + stamp + ".mp3");
+    }
+
+    return suggestedBounceFile({}, ".mp3").getParentDirectory()
+        .getChildFile("Kantus Rough Mix " + stamp + ".mp3");
+}
+
+void MainComponent::runRoughMix()
+{
+    if (session.getEdit().getTransport().isRecording()) {
+        showNotice("Stop recording before you bounce.");
+        return;
+    }
+
+    const auto target = roughMixFile(session.getSessionSafety().getProjectFile(),
+                                     juce::Time::getCurrentTime());
+    target.getParentDirectory().createDirectory();
+    runBounceToTarget(roughMixSettings(), false, target);
 }
 
 void MainComponent::announceBounceOutcome(const ExportOutcome& outcome)
@@ -7314,7 +7494,13 @@ void MainComponent::announceBounceOutcome(const ExportOutcome& outcome)
                 << " LUFS, true peak " << juce::String(outcome.metrics.truePeakDb, 1)
                 << " dBTP.";
     }
-    showNotice(message);
+
+    if (! outcome.files.empty()) {
+        const juce::File first = outcome.files.front();
+        showNotice(message, "Show in Explorer", [first] { first.revealToUser(); });
+    } else {
+        showNotice(message);
+    }
 }
 
 void MainComponent::updatePaneButtonStates()

@@ -15,6 +15,14 @@ public:
     using BounceCallback = std::function<void(const ExportSettings&, bool stems)>;
 
     BounceDialog(NormaLookAndFeel& laf, bool cycleAvailable, BounceCallback onBounce);
+    BounceDialog(NormaLookAndFeel& laf,
+                 bool cycleAvailable,
+                 const juce::String& cycleRangeText,
+                 BounceCallback onBounce,
+                 juce::File settingsFile = {});
+
+    /** The edit's loop range as bar text, such as "bars 9 to 16"; empty when the loop is empty. */
+    static juce::String cycleBarSpanText(const te::Edit& edit);
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -27,6 +35,15 @@ public:
 
     bool isBounceEnabled() const noexcept { return bounce.isEnabled(); }
     bool isRangeErrorShown() const noexcept { return rangeErrorLabel.isVisible(); }
+
+    /** Test hooks: choose options as the dialog does and read the boxes and cycle line back. */
+    void selectFormatChoiceForTest(const juce::String& itemText);
+    void selectNormalizeChoiceForTest(const juce::String& itemText);
+    juce::String getFormatTextForTest() const { return formatBox.getText(); }
+    juce::String getNormalizeTextForTest() const { return normalizeBox.getText(); }
+    juce::String getCycleHintTextForTest() const { return cycleHintLabel.getText(); }
+    bool isCycleHintVisibleForTest() const noexcept { return cycleHintLabel.isVisible(); }
+    void pressBounceForTest();
 
 private:
     /** The dialog's primary action: accent fill and on-fill text. The theme draws a plain
@@ -46,10 +63,14 @@ private:
 
     void applyThemeColours();
     bool customRangeIsValid() const;
+    void saveChoices() const;
+    void restoreChoices();
+    juce::File resolvedSettingsFile() const;
 
     NormaLookAndFeel& laf;
     BounceCallback onBounce;
     bool cycleAvailable = false;
+    juce::File settingsFile;
 
     juce::Label title;
     juce::Label formatLabel;
@@ -61,6 +82,7 @@ private:
     juce::Label ditherLabel;
     juce::Label customRangeLabel;
     juce::Label rangeErrorLabel;
+    juce::Label cycleHintLabel;
     juce::ComboBox formatBox;
     juce::ComboBox depthBox;
     juce::ComboBox rateBox;

@@ -474,10 +474,15 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.file.exportWav", "Bounce...", "File",
                     "Bounce the project or cycle range to a stereo WAV file.",
                     { key('E', ctrlShift), ctrlKey('B') }));
+    add(makeCommand("kantus.file.roughMix", "Bounce Rough Mix", "File",
+                    "Bounce the whole song to an MP3 in the project's Bounces folder, without asking.",
+                    { key('B', ctrlShift) }));
     add(makeCommand("kantus.file.exportMidi", "Export MIDI...", "File",
                     "Export the selected MIDI track, or every MIDI track, as a standard MIDI file."));
     add(makeCommand("kantus.file.clearRecentProjects", "Clear Recent Projects", "File",
                     "Empty the File > Open Recent list."));
+    add(makeCommand("kantus.file.toggleReopenLast", "Reopen Last Project at Launch", "File",
+                    "Open the last project when Kantus starts."));
     add(makeCommand("kantus.file.quit", "Quit", "File",
                     "Close Kantus after the unsaved changes prompt.", { ctrlKey('Q') }));
 

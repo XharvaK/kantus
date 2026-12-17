@@ -996,7 +996,8 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
     }
 
     // 2H-B07: a meter tick repaints only the opaque meter child, and a compact strip keeps
-    // its fader budget by dropping the optional sidechain key row.
+    // its fader budget by dropping the optional sidechain key row. The row exists only once a
+    // key source is assigned (Phase 0 B6), so the keyed strip gets one.
     {
         auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
         ProjectController controller(session.getEngine(), *edit);
@@ -1006,6 +1007,7 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         ChannelStripComponent keyed(*edit, session.getPluginHostManager(), controller, laf, false);
         auto* plainTrack = controller.addAudioTrack("B07 plain");
         auto* keyedTrack = controller.addAudioTrack("B07 keyed");
+        auto* keySourceTrack = controller.addAudioTrack("B07 key source");
         plain.setTrack(plainTrack);
         keyed.setTrack(keyedTrack);
 
@@ -1017,10 +1019,12 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         plain.resized();
         keyed.resized();
         keyed.refreshFromTrack();
+        if (keySourceTrack != nullptr)
+            keyed.selectSidechainSourceForTest(keySourceTrack->itemID.toString(), false);
         keyed.resized();
 
-        const bool keyRowHiddenCompact = keyed.hasSidechainRowForTest()
-                                         && keyed.getSidechainBoundsForTest().isEmpty();
+        const bool keyAssigned = keyed.getSidechainLabelForTest() == "Key: B07 key source";
+        const bool keyRowHiddenCompact = keyAssigned && keyed.getSidechainBoundsForTest().isEmpty();
         const bool sameFaderBudget = plain.getFaderBoundsForTest().getHeight()
                                      == keyed.getFaderBoundsForTest().getHeight();
 
