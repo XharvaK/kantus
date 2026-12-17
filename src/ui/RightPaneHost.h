@@ -54,6 +54,8 @@ public:
     ~RightPaneHost() override;
 
     void setEdit(te::Edit& edit);
+    /** Shows or hides the review-comment UI. The Notes pane opens again only when shown. */
+    void setReviewCommentsShown(bool shown);
     /** Supplies the host session's monotonic document revision to the list refresh guard. */
     void setDocumentRevisionProvider(std::function<std::uint64_t()> provider);
     void openPane(Pane pane);
@@ -66,7 +68,7 @@ public:
     void showListRegions();
     /** Opens the Notes pane and selects one comment by id. */
     void showComment(const juce::String& commentId);
-    Pane getActivePane() const noexcept { return state.active; }
+    Pane getActivePane() const noexcept { return effectivePane(); }
     int getPaneWidth() const noexcept { return state.width; }
     NotesPaneComponent* getNotesPane() const noexcept;
     SmartControlsPanel* getSmartControlsPanel() const noexcept;
@@ -119,6 +121,12 @@ private:
     ProjectController* projectController = nullptr;
     NormaLookAndFeel& laf;
     State state;
+    bool reviewCommentsShown = true;
+
+    Pane effectivePane() const noexcept
+    {
+        return (! reviewCommentsShown && state.active == Pane::notes) ? Pane::none : state.active;
+    }
 
     class ListEditors;
     std::unique_ptr<ListEditors> listEditors;

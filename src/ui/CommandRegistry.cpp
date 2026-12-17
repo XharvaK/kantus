@@ -581,6 +581,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Show or hide the agent composer pane.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));;
 
+    add(makeCommand("kantus.view.toggleReviewComments", "Show Review Comments", "View",
+                    "Show the Notes pane, comment pins on the timeline and Add Note at Selection."));
+
     add(makeCommand("kantus.comment.addAtSelection", "Add Note at Selection", "View",
                     "Open Notes and write a comment anchored to the selected region or playhead.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));

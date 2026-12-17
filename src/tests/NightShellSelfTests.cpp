@@ -1012,7 +1012,7 @@ void runNightShellSelfTests(AudioSession& session,
             const auto storedSet = RightPaneHost::StateStore::setWidth(testSession.getEdit(), 200);
             const bool stateStoreClamped = storedSet.width == RightPaneHost::State::kComposerMinWidth;
 
-            pane->openPane(RightPaneHost::Pane::notes);
+            pane->openPane(RightPaneHost::Pane::lists);
             pane->setPaneWidth(200);
             const bool otherPaneKeepsItsMin = pane->getPaneWidth() == RightPaneHost::State::kMinWidth;
             ok = composerClamped && storedClamped && stateStoreClamped && otherPaneKeepsItsMin;

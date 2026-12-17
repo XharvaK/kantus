@@ -4077,9 +4077,32 @@ void populateCategorizedFxMenu(juce::PopupMenu& menu,
 
     if (isMidiTrack) {
         juce::PopupMenu midiFxMenu;
+        juce::PopupMenu moreMidiFxMenu;
         const auto& midiFx = kantusMidiEffects();
-        for (int i = 0; i < static_cast<int>(midiFx.size()); ++i)
-            midiFxMenu.addItem(470 + i, midiFx[static_cast<size_t>(i)].displayName);
+        const auto isMoreMidiFx = [](const BuiltInEffectInfo& effect) {
+            return effect.xmlTypeName == KantusMidiTransposerPlugin::xmlTypeName
+                   || effect.xmlTypeName == KantusNoteRepeaterPlugin::xmlTypeName
+                   || effect.xmlTypeName == KantusRandomizerPlugin::xmlTypeName;
+        };
+        for (int i = 0; i < static_cast<int>(midiFx.size()); ++i) {
+            const auto& effect = midiFx[static_cast<size_t>(i)];
+            if (! isMoreMidiFx(effect))
+                midiFxMenu.addItem(470 + i, effect.displayName);
+        }
+        midiFxMenu.addSeparator();
+        const auto addMoreMidiFx = [&](const juce::String& xmlTypeName) {
+            for (int i = 0; i < static_cast<int>(midiFx.size()); ++i) {
+                const auto& effect = midiFx[static_cast<size_t>(i)];
+                if (effect.xmlTypeName == xmlTypeName) {
+                    moreMidiFxMenu.addItem(470 + i, effect.displayName);
+                    return;
+                }
+            }
+        };
+        addMoreMidiFx(KantusMidiTransposerPlugin::xmlTypeName);
+        addMoreMidiFx(KantusNoteRepeaterPlugin::xmlTypeName);
+        addMoreMidiFx(KantusRandomizerPlugin::xmlTypeName);
+        midiFxMenu.addSubMenu("More MIDI FX", moreMidiFxMenu);
         menu.addSubMenu("MIDI FX", midiFxMenu);
     }
 

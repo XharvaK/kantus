@@ -311,6 +311,8 @@ public:
     /** Comment pins at the top of the canvas, reloaded from comments.jsonl. */
     void refreshComments();
     void setCommentsFile(const juce::File& file);
+    /** Shows or hides the review-comment pins; turning them back on reloads them. */
+    void setCommentPinsShown(bool shown);
     int getCommentPinCount() const noexcept { return static_cast<int>(commentPins.size()); }
     juce::Rectangle<int> getCommentPinRect(const juce::String& commentId) const;
     juce::String findCommentPinAt(juce::Point<int> pos) const;
@@ -1194,6 +1196,7 @@ private:
     };
 
     juce::File commentsFile;
+    bool commentPinsShown = true;
     std::vector<CommentPin> commentPins;
     std::unique_ptr<CommentStore> cachedCommentStore;
     te::Edit* cachedCommentEdit = nullptr;

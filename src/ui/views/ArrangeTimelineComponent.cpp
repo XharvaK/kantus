@@ -2645,7 +2645,7 @@ void ArrangeTimelineComponent::refreshComments()
 {
     commentPins.clear();
 
-    if (edit == nullptr)
+    if (! commentPinsShown || edit == nullptr)
         return;
 
     auto file = commentsFile;
@@ -2694,6 +2694,20 @@ void ArrangeTimelineComponent::setCommentsFile(const juce::File& file)
     commentsFile = file;
     cachedCommentsSize = -1;
     refreshComments();
+    repaint();
+}
+
+void ArrangeTimelineComponent::setCommentPinsShown(bool shown)
+{
+    if (commentPinsShown == shown)
+        return;
+
+    commentPinsShown = shown;
+    if (! shown) {
+        commentPins.clear();
+    } else {
+        refreshComments();
+    }
     repaint();
 }
 
@@ -7113,7 +7127,7 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
 
 void ArrangeTimelineComponent::paintCommentPins(juce::Graphics& g)
 {
-    if (commentPins.empty() || timelineBounds.isEmpty())
+    if (! commentPinsShown || commentPins.empty() || timelineBounds.isEmpty())
         return;
 
     const auto& t = laf.theme();

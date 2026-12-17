@@ -3,6 +3,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
+#include "engine/CommentStore.h"
 #include "engine/CommandService.h"
 #include "engine/ExportController.h"
 #include "engine/MasteringAssistant.h"
@@ -12,11 +13,13 @@
 #include "ui/ChordEditorWindow.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/MainComponent.h"
+#include "ui/MainMenuModel.h"
 #include "ui/MasteringWindow.h"
 #include "ui/MusicalTypingWindow.h"
 #include "ui/NewTracksDialog.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/TextFit.h"
+#include "ui/UiSettingsFile.h"
 #include "ui/views/ChannelStripComponent.h"
 
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
@@ -798,6 +801,239 @@ void runNightDialogsSelfTests(AudioSession& session,
         }
 
         check("P0-B6 a strip with an unassigned key input has no Key row", ok);
+    }
+
+    // P0-F1: Three MIDI FX move under More MIDI FX with their ids intact.
+    {
+        ScopedTempDir temp("P0F1");
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController controller(session.getEngine(), edit);
+        PluginHostManager host(session.getEngine(),
+                               temp.dir.getChildFile("cache.xml"),
+                               temp.dir.getChildFile("settings.xml"));
+        auto* midiTrack = controller.addMidiTrack("P0-F1 MIDI");
+        bool ok = midiTrack != nullptr;
+
+        if (ok) {
+            ChannelStripComponent strip(edit, host, controller, laf, false);
+            strip.setTrack(midiTrack);
+            const auto fxMenu = strip.buildFxListMenuForTests(juce::Array<juce::PluginDescription>{});
+            const juce::PopupMenu* addMenu = nullptr;
+            {
+                juce::PopupMenu::MenuItemIterator it(fxMenu, false);
+                while (it.next()) {
+                    const auto& item = it.getItem();
+                    if (item.text == "Add" && item.subMenu != nullptr)
+                        addMenu = item.subMenu.get();
+                }
+            }
+            const juce::PopupMenu* midiFxMenu = nullptr;
+            if (addMenu != nullptr) {
+                juce::PopupMenu::MenuItemIterator it(*addMenu, false);
+                while (it.next()) {
+                    const auto& item = it.getItem();
+                    if (item.text == "MIDI FX" && item.subMenu != nullptr)
+                        midiFxMenu = item.subMenu.get();
+                }
+            }
+
+            juce::StringArray topNames, topIds, moreNames, moreIds;
+            bool separatorBeforeMore = false;
+            const juce::PopupMenu* moreMenu = nullptr;
+            if (midiFxMenu != nullptr) {
+                juce::PopupMenu::MenuItemIterator it(*midiFxMenu, false);
+                bool sawSeparator = false;
+                while (it.next()) {
+                    const auto& item = it.getItem();
+                    if (item.isSeparator) {
+                        sawSeparator = true;
+                        continue;
+                    }
+                    if (item.text == "More MIDI FX" && item.subMenu != nullptr) {
+                        separatorBeforeMore = sawSeparator;
+                        moreMenu = item.subMenu.get();
+                        topNames.add(item.text);
+                        continue;
+                    }
+                    topNames.add(item.text);
+                    topIds.add(juce::String(item.itemID));
+                    sawSeparator = false;
+                }
+            }
+
+            bool moreIdsOk = false;
+            if (moreMenu != nullptr) {
+                juce::PopupMenu::MenuItemIterator it(*moreMenu, false);
+                while (it.next()) {
+                    const auto& item = it.getItem();
+                    if (item.isSeparator)
+                        continue;
+                    moreNames.add(item.text);
+                    moreIds.add(juce::String(item.itemID));
+                }
+                moreIdsOk = moreNames.size() == 3
+                            && moreNames[0] == "MIDI Transposer" && moreIds[0] == "472"
+                            && moreNames[1] == "Note Repeater" && moreIds[1] == "473"
+                            && moreNames[2] == "Randomizer" && moreIds[2] == "474";
+            }
+
+            const bool topOk = topNames.size() == 6
+                               && topNames[0] == "Arpeggiator" && topIds[0] == "470"
+                               && topNames[1] == "Chord Trigger" && topIds[1] == "471"
+                               && topNames[2] == "Velocity Processor" && topIds[2] == "475"
+                               && topNames[3] == "Modifier" && topIds[3] == "476"
+                               && topNames[4] == "Modulator" && topIds[4] == "477"
+                               && topNames[5] == "More MIDI FX"
+                               && topIds.size() == 5
+                               && separatorBeforeMore
+                               && ! topNames.contains("MIDI Transposer")
+                               && ! topNames.contains("Note Repeater")
+                               && ! topNames.contains("Randomizer");
+            ok = topOk && moreIdsOk;
+        }
+
+        check("P0-F1 the MIDI FX menu keeps Arpeggiator and Chord Trigger on top and moves three into More MIDI FX", ok);
+    }
+
+    // P0-F2: Edit Pattern Region leaves the Edit menu but stays a bound command.
+    {
+        const auto definitions = menus::buildMainMenu();
+        bool editHasPattern = false;
+        for (const auto& menu : definitions) {
+            if (menu.title != "Edit")
+                continue;
+            for (const auto& entry : menu.entries)
+                if (entry.kind == menus::EntryKind::command
+                    && entry.commandId == "kantus.pattern.edit")
+                    editHasPattern = true;
+        }
+
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        const auto& registry = view.getCommandRegistry();
+        const bool commandStays = registry.find("kantus.pattern.edit") != nullptr
+                                  && ! registry.isPlaceholder("kantus.pattern.edit");
+        check("P0-F2 Edit Pattern Region is off the Edit menu and still a command",
+              ! editHasPattern && commandStays);
+    }
+
+    // P0-F3: Review comments are off by default and the host and pins obey it.
+    {
+        ScopedTempDir temp("P0F3A");
+        const auto settingsFile = temp.dir.getChildFile("settings.xml");
+        const bool defaultOff = ! review_comments::isShown(settingsFile);
+
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController controller(session.getEngine(), edit);
+        RightPaneHost host(edit, controller, laf);
+        host.setReviewCommentsShown(false);
+        host.openPane(RightPaneHost::Pane::notes);
+        const bool hostStaysClosed = host.getActivePane() != RightPaneHost::Pane::notes
+                                     && RightPaneHost::StateStore::read(edit).active
+                                            != RightPaneHost::Pane::notes;
+
+        const auto commentsPath = temp.dir.getChildFile("comments.jsonl");
+        const auto previousOverride = CommentStore::getOverridePathForTests();
+        CommentStore::setOverridePathForTests(commentsPath);
+        CommentStore store(edit, commentsPath);
+        CommentStore::Anchor anchor;
+        anchor.kind = "timeline";
+        anchor.startBeat = 1.0;
+        anchor.endBeat = 2.0;
+        const bool added = store.add("One saved comment", "Owner", anchor).isNotEmpty();
+
+        ArrangeTimelineComponent timeline(edit, controller, laf);
+        timeline.setCommentPinsShown(false);
+        timeline.refreshComments();
+        const bool noPins = timeline.getCommentPinCount() == 0;
+        timeline.setCommentPinsShown(true);
+        const bool pinsShown = timeline.getCommentPinCount() == 1;
+        CommentStore::setOverridePathForTests(previousOverride);
+
+        check("P0-F3 review comments are hidden by default",
+              defaultOff && hostStaysClosed && added && noPins && pinsShown);
+    }
+
+    // P0-F3: The review-comments setting round-trips and turns the UI back on.
+    {
+        ScopedTempDir temp("P0F3B");
+        const auto settingsFile = temp.dir.getChildFile("settings.xml");
+        const bool defaultOff = ! review_comments::isShown(settingsFile);
+        const bool savedOn = review_comments::setShown(settingsFile, true);
+        const bool readOn = review_comments::isShown(settingsFile);
+        const bool savedOff = review_comments::setShown(settingsFile, false);
+        const bool readOff = ! review_comments::isShown(settingsFile);
+        const bool savedAgain = review_comments::setShown(settingsFile, true);
+
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController controller(session.getEngine(), edit);
+        RightPaneHost host(edit, controller, laf);
+        host.setReviewCommentsShown(false);
+        host.openPane(RightPaneHost::Pane::notes);
+        const bool closedWhileOff = host.getActivePane() != RightPaneHost::Pane::notes;
+        host.setReviewCommentsShown(true);
+        host.openPane(RightPaneHost::Pane::notes);
+        const bool opensWhenOn = host.getActivePane() == RightPaneHost::Pane::notes
+                                 && host.isVisible();
+
+        check("P0-F3 the setting saves and turns the comment UI back on",
+              defaultOff && savedOn && readOn && savedOff && readOff && savedAgain
+                  && closedWhileOff && opensWhenOn);
+    }
+
+    // P0-F3: A project with saved comments opens unchanged and names them.
+    {
+        ScopedTempDir temp("P0F3C");
+        const auto settingsFile = temp.dir.getChildFile("settings.xml");
+        const auto previousSettings = ui_settings::file();
+        const auto previousOverride = CommentStore::getOverridePathForTests();
+        ui_settings::setFileOverrideForTest(settingsFile);
+        CommentStore::setOverridePathForTests({});
+
+        bool ok = false;
+        {
+            const auto bundle = temp.dir.getChildFile("CommentsProject.kantus");
+            auto sourceEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+            ProjectController sourceController(session.getEngine(), *sourceEdit);
+            const bool saved = sourceController.saveProjectBundle(bundle);
+            const auto commentsFile = bundle.getChildFile("comments.jsonl");
+            bool commentsWritten = false;
+            if (saved) {
+                CommentStore store(*sourceEdit, commentsFile);
+                CommentStore::Anchor anchor;
+                anchor.kind = "timeline";
+                anchor.startBeat = 1.0;
+                anchor.endBeat = 2.0;
+                const auto firstId = store.add("First saved comment", "Owner", anchor);
+                const auto secondId = store.add("Second saved comment", "Owner", anchor);
+                commentsWritten = firstId.isNotEmpty() && secondId.isNotEmpty()
+                                  && commentsFile.existsAsFile();
+            }
+
+            if (commentsWritten) {
+                juce::MemoryBlock before;
+                const bool readBefore = commentsFile.loadFileAsData(before);
+
+                AudioSession openedSession(false);
+                MainComponent view(openedSession);
+                view.setHeadlessDialogMode(true);
+                const bool opened = view.openProjectFileForTest(bundle);
+
+                juce::MemoryBlock after;
+                const bool readAfter = commentsFile.loadFileAsData(after);
+                const auto expected = "2 saved comments are hidden. View > Show Review Comments shows them.";
+                ok = opened && readBefore && readAfter && before == after
+                     && view.getLastNoticeForTest().contains(expected);
+            }
+        }
+
+        CommentStore::setOverridePathForTests(previousOverride);
+        ui_settings::setFileOverrideForTest(previousSettings);
+
+        check("P0-F3 a project with saved comments opens unchanged and names them", ok);
     }
 }
 

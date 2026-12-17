@@ -173,7 +173,6 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.edit.toggleLoopRegions"),
         command("kantus.edit.cycleToSelection"),
         separator(),
-        command("kantus.pattern.edit"),
         command("kantus.edit.quantize"),
         command("kantus.edit.normalizeClip")
     } });
@@ -277,6 +276,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.toggleLists"),
         command("kantus.view.smartControls"),
         command("kantus.view.composer"),
+        command("kantus.view.toggleReviewComments"),
         command("kantus.view.musicalTyping"),
         command("kantus.view.customizeControlBar"),
         separator(),

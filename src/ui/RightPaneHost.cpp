@@ -1969,7 +1969,7 @@ RightPaneHost::RightPaneHost(te::Edit& initialEdit,
     addAndMakeVisible(closeButton);
 
     updatePaneVisibility();
-    setVisible(state.active != Pane::none);
+    setVisible(effectivePane() != Pane::none);
 }
 
 RightPaneHost::~RightPaneHost() = default;
@@ -1990,17 +1990,39 @@ void RightPaneHost::setEdit(te::Edit& newEdit)
     if (smartControlsPanel != nullptr)
         smartControlsPanel->setEdit(newEdit);
     updatePaneVisibility();
-    setVisible(state.active != Pane::none);
+    setVisible(effectivePane() != Pane::none);
     resized();
+}
+
+void RightPaneHost::setReviewCommentsShown(bool shown)
+{
+    if (reviewCommentsShown == shown)
+        return;
+
+    const bool notesWasOpen = reviewCommentsShown && state.active == Pane::notes;
+    reviewCommentsShown = shown;
+    if (! shown && notesWasOpen) {
+        closePane();
+        return;
+    }
+
+    updatePaneVisibility();
+    setVisible(effectivePane() != Pane::none);
+    if (shown && effectivePane() == Pane::notes && notesPane != nullptr)
+        notesPane->refresh();
+    resized();
+    repaint();
 }
 
 void RightPaneHost::openPane(Pane pane)
 {
     if (edit == nullptr)
         return;
+    if (pane == Pane::notes && ! reviewCommentsShown)
+        return;
 
     state = StateStore::open(*edit, pane, state.width);
-    setVisible(pane != Pane::none);
+    setVisible(effectivePane() != Pane::none);
     if (listEditors != nullptr)
         listEditors->refresh();
     if (notesPane != nullptr && pane == Pane::notes)
@@ -2010,7 +2032,7 @@ void RightPaneHost::openPane(Pane pane)
     updatePaneVisibility();
     resized();
     if (onStateChanged)
-        onStateChanged(state.active, state.width);
+        onStateChanged(getActivePane(), state.width);
 }
 
 void RightPaneHost::closePane()
@@ -2020,7 +2042,7 @@ void RightPaneHost::closePane()
     setVisible(false);
     updatePaneVisibility();
     if (onStateChanged)
-        onStateChanged(state.active, state.width);
+        onStateChanged(getActivePane(), state.width);
 }
 
 void RightPaneHost::showListTab(int tabIndex)
@@ -2043,6 +2065,9 @@ void RightPaneHost::showListRegions()
 
 void RightPaneHost::showComment(const juce::String& commentId)
 {
+    if (! reviewCommentsShown)
+        return;
+
     openPane(Pane::notes);
 
     if (notesPane != nullptr)
@@ -2110,11 +2135,12 @@ void RightPaneHost::paint(juce::Graphics& g)
     g.fillRect(0, 0, panePx(norma::core::border::width), getHeight());
 
     if (!headerTitleBounds.isEmpty()) {
-        const juce::String title = state.active == Pane::notes
+        const auto active = effectivePane();
+        const juce::String title = active == Pane::notes
                                        ? "Notes"
-                                       : (state.active == Pane::composer
+                                       : (active == Pane::composer
                                               ? "Composer"
-                                              : (state.active == Pane::smartControls
+                                              : (active == Pane::smartControls
                                                      ? "Smart Controls"
                                                      : "List Editors"));
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
@@ -2154,7 +2180,7 @@ void RightPaneHost::resized()
         smartControlsPanel->setBounds(area);
     if (composerContent != nullptr) {
         composerContent->setBounds(getLocalBounds());
-        composerContent->setVisible(state.active == Pane::composer);
+        composerContent->setVisible(effectivePane() == Pane::composer);
     }
 }
 
@@ -2164,7 +2190,7 @@ void RightPaneHost::setComposerComponent(juce::Component* component)
 
     if (composerContent != nullptr) {
         addChildComponent(composerContent);
-        composerContent->setVisible(state.active == Pane::composer);
+        composerContent->setVisible(effectivePane() == Pane::composer);
         resized();
     }
 
@@ -2174,13 +2200,13 @@ void RightPaneHost::setComposerComponent(juce::Component* component)
 void RightPaneHost::updatePaneVisibility()
 {
     if (listEditors != nullptr)
-        listEditors->setVisible(state.active == Pane::lists);
+        listEditors->setVisible(effectivePane() == Pane::lists);
     if (notesPane != nullptr)
-        notesPane->setVisible(state.active == Pane::notes);
+        notesPane->setVisible(reviewCommentsShown && effectivePane() == Pane::notes);
     if (smartControlsPanel != nullptr)
-        smartControlsPanel->setVisible(state.active == Pane::smartControls);
+        smartControlsPanel->setVisible(effectivePane() == Pane::smartControls);
     if (composerContent != nullptr)
-        composerContent->setVisible(state.active == Pane::composer);
+        composerContent->setVisible(effectivePane() == Pane::composer);
 }
 
 void RightPaneHost::mouseDown(const juce::MouseEvent& event)
@@ -2203,7 +2229,7 @@ void RightPaneHost::setPaneWidth(int width)
     state.width = juce::jlimit(State::minWidthFor(state.active), State::kMaxWidth, width);
     persist();
     if (onStateChanged)
-        onStateChanged(state.active, state.width);
+        onStateChanged(getActivePane(), state.width);
 }
 
 juce::Rectangle<int> RightPaneHost::getSplitterHitBoundsForTest() const
@@ -2255,7 +2281,7 @@ void RightPaneHost::syncFromProject()
         return;
     state = StateStore::read(*edit);
     updatePaneVisibility();
-    setVisible(state.active != Pane::none);
+    setVisible(effectivePane() != Pane::none);
 }
 
 void RightPaneHost::persist()

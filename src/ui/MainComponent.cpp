@@ -108,6 +108,26 @@ bool setReopenLastProject(const juce::File& settingsFile, bool enabled)
 
 } // namespace startup_settings
 
+namespace review_comments {
+
+bool isShown(const juce::File& settingsFile)
+{
+    const auto section = UserSettingsStore::readChildCopy(settingsFile, "ReviewComments");
+    if (section == nullptr)
+        return false;
+
+    return section->getBoolAttribute("show", false);
+}
+
+bool setShown(const juce::File& settingsFile, bool shown)
+{
+    return UserSettingsStore::updateChild(settingsFile, "ReviewComments", [shown](juce::XmlElement& section) {
+        section.setAttribute("show", shown);
+    });
+}
+
+} // namespace review_comments
+
 namespace {
 
 class ContentCapabilityExportThread final : public juce::Thread,
@@ -1515,6 +1535,7 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     setupCommands();
     setupControls();
     setupSubViews();
+    applyReviewCommentsShown();
     applyThemeColours();
 
     commandPalette = std::make_unique<CommandPaletteOverlay>(session, commandRegistry,
@@ -3078,8 +3099,9 @@ void MainComponent::setupCommands()
          {},
          [this] { return appearanceChoice == AppearanceChoice::light; });
 
+    auto reviewCommentsEnabled = [this] { return review_comments::isShown(ui_settings::file()); };
     bind("kantus.comment.addAtSelection", [this] {
-        if (rightPane == nullptr)
+        if (rightPane == nullptr || ! review_comments::isShown(ui_settings::file()))
             return;
 
         rightPane->openPane(RightPaneHost::Pane::notes);
@@ -3088,10 +3110,10 @@ void MainComponent::setupCommands()
             notes->focusComposerForNewComment();
 
         updatePaneButtonStates();
-    });
+    }, reviewCommentsEnabled);
 
     bind("kantus.comment.togglePane", [this] {
-        if (rightPane == nullptr)
+        if (rightPane == nullptr || ! review_comments::isShown(ui_settings::file()))
             return;
 
         if (rightPane->getActivePane() == RightPaneHost::Pane::notes)
@@ -3100,7 +3122,7 @@ void MainComponent::setupCommands()
             rightPane->openPane(RightPaneHost::Pane::notes);
 
         updatePaneButtonStates();
-    });
+    }, reviewCommentsEnabled);
 
     // Mix
     auto insertBuiltIn = [this](const juce::String& xmlType, const juce::String& transactionLabel) {
@@ -3311,6 +3333,16 @@ void MainComponent::setupCommands()
          [this] { return showBottomPane && activeBottomTab == BottomTab::editor; });
     bind("kantus.view.customizeControlBar", [this] { showCustomizeControlBar(); });
     bind("kantus.view.composer", [this] { toggleComposerPane(); });
+    bind("kantus.view.toggleReviewComments",
+         [this] {
+             const auto file = ui_settings::file();
+             review_comments::setShown(file, ! review_comments::isShown(file));
+             applyReviewCommentsShown();
+             if (menuModel != nullptr)
+                 menuModel->refresh();
+         },
+         {},
+         [this] { return review_comments::isShown(ui_settings::file()); });
     bind("kantus.view.smartControls", [this] {
         if (rightPane != nullptr)
             rightPane->openPane(RightPaneHost::Pane::smartControls);
@@ -6933,6 +6965,15 @@ bool MainComponent::openProjectFile(const juce::File& target)
         const auto missingNotice = session.getProjectController().getMissingReferencesNotice();
         if (missingNotice.isNotEmpty())
             notices.add(missingNotice);
+        if (! review_comments::isShown(ui_settings::file())) {
+            auto& edit = session.getEdit();
+            CommentStore commentStore(edit, CommentStore::pathForEdit(edit));
+            commentStore.load();
+            const auto hiddenNotice = hiddenReviewCommentsNotice(
+                static_cast<int>(commentStore.getAll().size()));
+            if (hiddenNotice.isNotEmpty())
+                notices.add(hiddenNotice);
+        }
         if (!notices.isEmpty())
             showNotice(notices.joinIntoString("\n"));
 
@@ -7501,6 +7542,25 @@ void MainComponent::announceBounceOutcome(const ExportOutcome& outcome)
     } else {
         showNotice(message);
     }
+}
+
+void MainComponent::applyReviewCommentsShown()
+{
+    const bool shown = screenshotReviewCommentsShown || review_comments::isShown(ui_settings::file());
+    if (rightPane != nullptr)
+        rightPane->setReviewCommentsShown(shown);
+    if (arrangeView != nullptr)
+        arrangeView->setCommentPinsShown(shown);
+    updatePaneButtonStates();
+}
+
+juce::String MainComponent::hiddenReviewCommentsNotice(int count)
+{
+    if (count <= 0)
+        return {};
+    if (count == 1)
+        return "1 saved comment is hidden. View > Show Review Comments shows it.";
+    return juce::String(count) + " saved comments are hidden. View > Show Review Comments shows them.";
 }
 
 void MainComponent::updatePaneButtonStates()
@@ -10543,6 +10603,10 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 {
     const juce::String mode = viewMode.trim().toLowerCase();
 
+    if (screenshotReviewCommentsShown) {
+        screenshotReviewCommentsShown = false;
+        applyReviewCommentsShown();
+    }
 
     inlineEqOverlayView.reset();
     settingsPreview.reset();
@@ -10721,6 +10785,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+        screenshotReviewCommentsShown = true;
+        applyReviewCommentsShown();
 
         auto& edit = session.getEdit();
         const auto commentsPath = juce::File::getSpecialLocation(juce::File::tempDirectory)

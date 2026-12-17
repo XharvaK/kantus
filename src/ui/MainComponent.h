@@ -58,6 +58,12 @@ bool reopenLastProject(const juce::File& settingsFile);
 bool setReopenLastProject(const juce::File& settingsFile, bool enabled);
 }
 
+namespace review_comments {
+/** Review comments shown: off by default, stored in <ReviewComments show="..."/>. */
+bool isShown(const juce::File& settingsFile);
+bool setShown(const juce::File& settingsFile, bool shown);
+}
+
 /** Holds keyboard focus while the Library list is in use, so Up, Down and Return reach the rows. */
 class LibraryListKeyTarget final : public juce::Component {
 public:
@@ -237,6 +243,8 @@ public:
     RightPaneHost* getRightPaneForTest() const noexcept { return rightPane.get(); }
     /** Drives the Recover autosave branch without showing the dialog. */
     bool recoverAutosaveForTest(const SessionSafety::RecoveryInfo& info) { return recoverAutosave(info); }
+    /** Opens a project bundle through the File > Open path without showing a chooser. */
+    bool openProjectFileForTest(const juce::File& target) { return openProjectFile(target); }
     /** Runs the document-change view refresh as File > Open and New Project do. */
     void refreshViewsAfterDocumentChangeForTest() { refreshViewsAfterDocumentChange(true); }
     juce::Rectangle<int> getLcdFieldBoundsForTest(const juce::String& id) const { return lcdFieldBounds(id); }
@@ -481,6 +489,8 @@ private:
     void runBounceToTarget(const ExportSettings& effective, bool stems, const juce::File& target);
     void syncFromSession();
     void updatePaneButtonStates();
+    void applyReviewCommentsShown();
+    static juce::String hiddenReviewCommentsNotice(int count);
     void updateAgentPill();
     /** Tells the open Komites tab whether Ask Auris can reach her (bridge connected, Read and Write). */
     void pushAgentStateToKomitesView();
@@ -783,6 +793,7 @@ private:
     juce::int64 lastRegionPollMs = 0;
     bool inDocumentRefresh = false;
     bool inRefreshAfterCommand = false;
+    bool screenshotReviewCommentsShown = false;
     bool pendingExternalRefresh = false;
     bool libraryRowsLoaded = false;
     bool quitPromptActive = false;
