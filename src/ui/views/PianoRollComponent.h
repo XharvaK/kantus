@@ -6,6 +6,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <functional>
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -90,6 +91,19 @@ public:
     void runPlaybackTimerTickForTest();
     /** Test hook: the strip the playhead last asked to repaint, in component coordinates. */
     juce::Rectangle<int> getPlayheadRepaintAreaForTest() const { return lastPlayheadRepaintArea; }
+    /** Test hook: the active grid division in beats at the clip position (U2-03). */
+    double getGridBeatsForTest() const noexcept { return getGridBeats(); }
+    /** Test hook: the bar length in beats at the target clip position (U2-02). */
+    double getBeatsPerBarForTest() const noexcept { return getBeatsPerBar(); }
+    /** Test hook: selects a grid combo item, as the toolbar combo would. */
+    bool setGridOptionForTest(int itemId);
+    /** Test hook: the note grid and ruler rectangles. */
+    juce::Rectangle<int> getGridBoundsForTest() const noexcept { return gridBounds; }
+    juce::Rectangle<int> getRulerBoundsForTest() const noexcept { return rulerBounds; }
+    /** Test hook: x coordinate of a clip-relative beat. */
+    float getBeatXForTest(double beat) const noexcept { return beatToX(beat); }
+    /** Test hook: how many notes the last paint touched after culling (U2-14). */
+    int getLastPaintNoteTouchCountForTest() const noexcept { return lastPaintNoteTouchCount; }
 
     // Key and mode list (12 roots x 8 modes, plus Off).
     int getScaleOptionCountForTest() const { return scaleCombo.getNumItems(); }
@@ -222,6 +236,7 @@ private:
     void scrubPlayheadAt(float x, bool snapToGrid);
     void updateScrollBars();
     void centerVerticalScrollOnMiddleC();
+    void scrollToClipNotes();
     void updateVelocityToggleLabel();
     void refreshShortcutTooltips();
     juce::String shortcutHint(const juce::String& commandId) const;
@@ -302,6 +317,7 @@ private:
     double scrollXBeats = 0.0;
     float scrollYPx = 0.0f;
     bool hasInitializedScroll = false;
+    bool pendingClipScroll = false;
     bool showVelocityLane = true;
     bool showCcLane = false;
     bool showAutomationLane = false;
@@ -362,6 +378,31 @@ private:
     float lastRequestedPlayheadX = -1.0f;
     bool hasRequestedPlayheadX = false;
     juce::Rectangle<int> lastPlayheadRepaintArea;
+
+    // Sorted note index and filtered CC cache so narrow repaints only touch visible events (U2-14).
+    struct NotePaintIndex {
+        te::MidiClip* clip = nullptr;
+        std::vector<const te::MidiNote*> notes;
+        std::vector<double> starts;
+        std::vector<double> prefixMaxEnd;
+    };
+    void ensureNotePaintIndex();
+    void invalidateNotePaintIndex() noexcept;
+    std::pair<std::size_t, std::size_t> noteIndexRangeForOverlap(double fromBeat, double toBeat) const;
+    std::pair<std::size_t, std::size_t> noteIndexRangeForStarts(double fromBeat, double toBeat) const;
+
+    struct CcEventCache {
+        te::MidiClip* clip = nullptr;
+        int controllerType = -1;
+        int sourceCount = -1;
+        std::vector<const te::MidiControllerEvent*> events;
+    };
+    void invalidateCcEventCache() noexcept;
+
+    NotePaintIndex notePaintIndex;
+    bool notePaintIndexValid = false;
+    CcEventCache ccEventCache;
+    int lastPaintNoteTouchCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PianoRollComponent)
 };

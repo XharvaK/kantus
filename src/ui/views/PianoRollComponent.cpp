@@ -4,6 +4,7 @@
 #include "engine/PerfUiCounters.h"
 #include "engine/AutomationController.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
 #include "ui/NoteNames.h"
 
 #include <algorithm>
@@ -26,8 +27,8 @@ int px(float value) noexcept
 }
 
 // Musical domain constants (MIDI pitches, velocity range, timing defaults)
-constexpr int kMinMidiNote = 24;        // C1
-constexpr int kMaxMidiNote = 84;        // C6
+constexpr int kMinMidiNote = 0;         // C-1
+constexpr int kMaxMidiNote = 127;       // G9
 constexpr int kNumPitchRows = kMaxMidiNote - kMinMidiNote + 1;
 constexpr int kMiddleC = 60;            // C3 in Logic's spelling
 constexpr int kSemitonesPerOctave = 12;
@@ -487,6 +488,9 @@ void PianoRollComponent::setEdit(te::Edit& newEdit)
     clearSelection();
     scrollXBeats = 0.0;
     hasInitializedScroll = false;
+    pendingClipScroll = false;
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
     resolveInitialTarget();
     updateScrollBars();
     repaint();
@@ -519,10 +523,13 @@ void PianoRollComponent::setTargetClip(te::MidiClip* clip)
         refreshFromClip();
         return;
     }
+    // New target clip: reset caches below along with selection and scroll.
 
     detachClipListener();
     targetClip = clip;
     clearSelection();
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
 
     if (clip != nullptr) {
         if (auto* ownerTrack = clip->getAudioTrack())
@@ -530,6 +537,11 @@ void PianoRollComponent::setTargetClip(te::MidiClip* clip)
         attachClipListener();
     }
 
+    pendingClipScroll = (clip != nullptr);
+    if (pendingClipScroll && gridBounds.getHeight() > 0) {
+        pendingClipScroll = false;
+        scrollToClipNotes();
+    }
     updateScrollBars();
     repaint();
 }
@@ -631,11 +643,16 @@ te::MidiClip* PianoRollComponent::ensureTargetClipForEditing()
         }
     }
 
-    // Auto-create a 4-bar MidiClip on the target track
+    // Auto-create a 4-bar MidiClip on the target track, measured through the tempo map
     edit->getUndoManager().beginNewTransaction("Create MIDI Region");
     const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+    double defaultEndBeat = kDefaultClipBars * getBeatsPerBar();
+    const auto defaultBars = tempoGrid::buildBars(edit->tempoSequence, 0.0, 1.0e12,
+                                                  static_cast<int>(kDefaultClipBars));
+    if (static_cast<int>(defaultBars.size()) >= static_cast<int>(kDefaultClipBars))
+        defaultEndBeat = defaultBars[static_cast<std::size_t>(kDefaultClipBars) - 1].endBeat;
     const auto endTime = edit->tempoSequence.toTime(
-        te::BeatPosition::fromBeats(kDefaultClipBars * getBeatsPerBar()));
+        te::BeatPosition::fromBeats(defaultEndBeat));
     auto created = track->insertMIDIClip(track->getName() + " Region",
                                          te::TimeRange(startTime, endTime),
                                          nullptr);
@@ -655,8 +672,20 @@ void PianoRollComponent::ensureClipCoversBeat(te::MidiClip& clip, double endBeat
     if (endBeat <= currentLenBeats)
         return;
 
-    const double barBeats = getBeatsPerBar();
-    const double extendedBeats = std::ceil(endBeat / barBeats) * barBeats;
+    // Extend to the end of the bar containing the new end, using the tempo map so
+    // off-bar clip starts and meter changes inside the clip stay aligned (U2-02).
+    const double clipStartBeat = clip.getStartBeat().inBeats();
+    const double absEndBeat = clipStartBeat + endBeat;
+    double alignedAbsEndBeat = absEndBeat;
+    const double barStart = tempoGrid::barStartBeatForBeat(edit->tempoSequence, absEndBeat);
+    constexpr double kBarEpsilon = 1.0e-6;
+    if (absEndBeat > barStart + kBarEpsilon) {
+        const auto bars = tempoGrid::buildBars(edit->tempoSequence, absEndBeat, absEndBeat + 1.0, 1);
+        if (!bars.empty())
+            alignedAbsEndBeat = std::max(absEndBeat, bars.front().endBeat);
+    }
+
+    const double extendedBeats = std::max(endBeat, alignedAbsEndBeat - clipStartBeat);
     const auto newEndBeat = clip.getStartBeat() + te::BeatDuration::fromBeats(extendedBeats);
     clip.setEnd(edit->tempoSequence.toTime(newEndBeat), true);
 }
@@ -665,6 +694,8 @@ void PianoRollComponent::refreshFromClip()
 {
     if (targetClip.get() != nullptr && !observedSequenceState.isValid())
         attachClipListener();
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
     pruneSelection();
     updateScrollBars();
     repaint();
@@ -673,14 +704,31 @@ void PianoRollComponent::refreshFromClip()
 //==============================================================================
 double PianoRollComponent::getGridBeats() const noexcept
 {
+    // The engine beat is the meter's denominator note, so a note value 1/X is
+    // denominator / X engine beats (triplets x 2/3) (U2-03).
+    double denominator = 4.0;
+    if (edit != nullptr) {
+        double referenceBeat = 0.0;
+        if (auto* clip = targetClip.get()) {
+            referenceBeat = clip->getStartBeat().inBeats();
+        } else {
+            referenceBeat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+        }
+        const auto& ts = edit->tempoSequence.getTimeSigAt(
+            te::BeatPosition::fromBeats(std::max(0.0, referenceBeat)));
+        const int den = ts.denominator.get();
+        if (den > 0)
+            denominator = static_cast<double>(den);
+    }
+
     switch (gridCombo.getSelectedId()) {
-        case 1: return 1.0;          // 1/4
-        case 2: return 0.5;          // 1/8
-        case 3: return 0.25;         // 1/16
-        case 4: return 0.125;        // 1/32
-        case 5: return 1.0 / 3.0;    // 1/8T
-        case 6: return 1.0 / 6.0;    // 1/16T
-        default: return 0.25;
+        case 1: return denominator / 4.0;                    // 1/4
+        case 2: return denominator / 8.0;                    // 1/8
+        case 3: return denominator / 16.0;                   // 1/16
+        case 4: return denominator / 32.0;                   // 1/32
+        case 5: return (denominator / 8.0) * (2.0 / 3.0);    // 1/8T
+        case 6: return (denominator / 16.0) * (2.0 / 3.0);   // 1/16T
+        default: return denominator / 16.0;
     }
 }
 
@@ -695,12 +743,25 @@ double PianoRollComponent::getBeatsPerBar() const noexcept
     if (edit == nullptr)
         return 4.0;
 
-    const auto& ts = edit->tempoSequence.getTimeSigAt(te::TimePosition::fromSeconds(0.0));
+    const double referenceBeat = targetClip.get() != nullptr
+                                     ? targetClip.get()->getStartBeat().inBeats()
+                                     : 0.0;
+    const auto bars = tempoGrid::buildBars(edit->tempoSequence,
+                                           std::max(0.0, referenceBeat),
+                                           std::max(1.0, referenceBeat) + 1.0e6,
+                                           1);
+    if (!bars.empty()) {
+        const double length = bars.front().endBeat - bars.front().startBeat;
+        if (length > 0.0)
+            return length;
+    }
+
+    const auto& ts = edit->tempoSequence.getTimeSigAt(
+        te::BeatPosition::fromBeats(std::max(0.0, referenceBeat)));
     const int num = ts.numerator.get();
-    const int den = ts.denominator.get();
-    if (num <= 0 || den <= 0)
+    if (num <= 0)
         return 4.0;
-    return static_cast<double>(num) * (4.0 / static_cast<double>(den));
+    return static_cast<double>(num);
 }
 
 double PianoRollComponent::getTotalTimelineBeats() const
@@ -1029,6 +1090,7 @@ void PianoRollComponent::pasteAtPlayhead()
         }
     }
 
+    invalidateNotePaintIndex();
     ensureClipCoversBeat(*clip, maxEndBeat);
     updateScrollBars();
     repaint();
@@ -1088,6 +1150,7 @@ void PianoRollComponent::repeatSelection()
         }
     }
 
+    invalidateNotePaintIndex();
     ensureClipCoversBeat(*clip, newMaxEnd);
     updateScrollBars();
     repaint();
@@ -1121,6 +1184,7 @@ void PianoRollComponent::deleteSelectedNotes()
         if (auto* note = seq.getNoteFor(st))
             seq.removeNote(*note, &um);
     }
+    invalidateNotePaintIndex();
 
     updateScrollBars();
     repaint();
@@ -1198,19 +1262,37 @@ void PianoRollComponent::transposeSelectedNotes(int semitoneDelta)
     if (selectedNoteStates.empty())
         return;
 
+    auto& seq = clip->getSequence();
+    std::vector<te::MidiNote*> notes;
+    notes.reserve(selectedNoteStates.size());
+    int minPitch = kMaxMidiNote;
+    int maxPitch = kMinMidiNote;
+    for (const auto& st : selectedNoteStates) {
+        if (auto* note = seq.getNoteFor(st)) {
+            notes.push_back(note);
+            minPitch = std::min(minPitch, note->getNoteNumber());
+            maxPitch = std::max(maxPitch, note->getNoteNumber());
+        }
+    }
+    if (notes.empty())
+        return;
+
+    // Clamp the shared delta once so the selection keeps its intervals (U2-04).
+    const int effectiveDelta = std::clamp(semitoneDelta,
+                                          kMinMidiNote - minPitch,
+                                          kMaxMidiNote - maxPitch);
+
     auto& um = edit->getUndoManager();
     um.beginNewTransaction("Transpose MIDI Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
-    auto& seq = clip->getSequence();
     int previewPitch = -1;
-    for (const auto& st : selectedNoteStates) {
-        if (auto* note = seq.getNoteFor(st)) {
-            const int nextPitch = std::clamp(note->getNoteNumber() + semitoneDelta, 0, 127);
-            note->setNoteNumber(nextPitch, &um);
-            previewPitch = nextPitch;
-        }
+    for (auto* note : notes) {
+        const int nextPitch = note->getNoteNumber() + effectiveDelta;
+        note->setNoteNumber(nextPitch, &um);
+        previewPitch = nextPitch;
     }
+    invalidateNotePaintIndex();
 
     if (previewPitch >= 0) {
         sendPreviewNote(previewPitch, kDefaultNoteVelocity);
@@ -1230,19 +1312,33 @@ void PianoRollComponent::nudgeSelectedNotes(double beatDelta)
     if (selectedNoteStates.empty())
         return;
 
+    auto& seq = clip->getSequence();
+    std::vector<te::MidiNote*> notes;
+    notes.reserve(selectedNoteStates.size());
+    double minStartBeat = std::numeric_limits<double>::max();
+    for (const auto& st : selectedNoteStates) {
+        if (auto* note = seq.getNoteFor(st)) {
+            notes.push_back(note);
+            minStartBeat = std::min(minStartBeat, note->getStartBeat().inBeats());
+        }
+    }
+    if (notes.empty())
+        return;
+
+    // Clamp the shared delta once so notes keep their relative timing (U2-12).
+    const double effectiveDelta = std::max(beatDelta, -minStartBeat);
+
     auto& um = edit->getUndoManager();
     um.beginNewTransaction("Nudge MIDI Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
-    auto& seq = clip->getSequence();
     double maxEndBeat = 0.0;
-    for (const auto& st : selectedNoteStates) {
-        if (auto* note = seq.getNoteFor(st)) {
-            const double nextStart = std::max(0.0, note->getStartBeat().inBeats() + beatDelta);
-            note->setStartAndLength(te::BeatPosition::fromBeats(nextStart), note->getLengthBeats(), &um);
-            maxEndBeat = std::max(maxEndBeat, nextStart + note->getLengthBeats().inBeats());
-        }
+    for (auto* note : notes) {
+        const double nextStart = note->getStartBeat().inBeats() + effectiveDelta;
+        note->setStartAndLength(te::BeatPosition::fromBeats(nextStart), note->getLengthBeats(), &um);
+        maxEndBeat = std::max(maxEndBeat, nextStart + note->getLengthBeats().inBeats());
     }
+    invalidateNotePaintIndex();
     ensureClipCoversBeat(*clip, maxEndBeat);
     updateScrollBars();
     repaint();
@@ -1289,6 +1385,7 @@ void PianoRollComponent::quantizeSelection()
         note->setStartAndLength(te::BeatPosition::fromBeats(snappedStart), note->getLengthBeats(), &um);
         maxEndBeat = std::max(maxEndBeat, snappedStart + note->getLengthBeats().inBeats());
     }
+    invalidateNotePaintIndex();
 
     ensureClipCoversBeat(*clip, maxEndBeat);
     updateScrollBars();
@@ -1345,6 +1442,7 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
                                               undo);
     if (added == nullptr)
         return;
+    invalidateNotePaintIndex();
 
     if (!startResizeDrag)
         ensureClipCoversBeat(*clip, snappedStart + defaultLen);
@@ -1512,6 +1610,114 @@ void PianoRollComponent::centerVerticalScrollOnMiddleC()
     updateScrollBars();
 }
 
+void PianoRollComponent::scrollToClipNotes()
+{
+    if (gridBounds.getHeight() <= 0 || rowHeight <= 0.0f)
+        return;
+
+    auto* clip = targetClip.get();
+    if (clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    int minPitch = kMaxMidiNote + 1;
+    int maxPitch = -1;
+    for (const auto* note : clip->getSequence().getNotes()) {
+        if (note == nullptr)
+            continue;
+        const int pitch = std::clamp(note->getNoteNumber(), kMinMidiNote, kMaxMidiNote);
+        minPitch = std::min(minPitch, pitch);
+        maxPitch = std::max(maxPitch, pitch);
+    }
+    if (maxPitch < 0)
+        return;
+
+    const float visibleH = static_cast<float>(gridBounds.getHeight());
+    const float topRowY = static_cast<float>(kMaxMidiNote - maxPitch) * rowHeight;
+    const float bottomRowY = static_cast<float>(kMaxMidiNote - minPitch + 1) * rowHeight;
+    const float centreY = (topRowY + bottomRowY) * 0.5f;
+    scrollYPx = std::max(0.0f, centreY - visibleH * 0.5f);
+    updateScrollBars();
+}
+
+void PianoRollComponent::invalidateNotePaintIndex() noexcept
+{
+    notePaintIndexValid = false;
+}
+
+void PianoRollComponent::invalidateCcEventCache() noexcept
+{
+    ccEventCache.clip = nullptr;
+    ccEventCache.controllerType = -1;
+    ccEventCache.sourceCount = -1;
+    ccEventCache.events.clear();
+}
+
+void PianoRollComponent::ensureNotePaintIndex()
+{
+    auto* clip = targetClip.get();
+    if (notePaintIndexValid && notePaintIndex.clip == clip)
+        return;
+
+    notePaintIndex.clip = clip;
+    notePaintIndex.notes.clear();
+    notePaintIndex.starts.clear();
+    notePaintIndex.prefixMaxEnd.clear();
+    notePaintIndexValid = true;
+
+    if (clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    const auto& source = clip->getSequence().getNotes();
+    notePaintIndex.notes.reserve(static_cast<std::size_t>(source.size()));
+    for (auto* note : source)
+        if (note != nullptr)
+            notePaintIndex.notes.push_back(note);
+
+    std::stable_sort(notePaintIndex.notes.begin(), notePaintIndex.notes.end(),
+                     [](const te::MidiNote* a, const te::MidiNote* b) {
+                         return a->getStartBeat() < b->getStartBeat();
+                     });
+
+    notePaintIndex.starts.reserve(notePaintIndex.notes.size());
+    notePaintIndex.prefixMaxEnd.reserve(notePaintIndex.notes.size());
+    double maxEnd = 0.0;
+    for (const auto* note : notePaintIndex.notes) {
+        notePaintIndex.starts.push_back(note->getStartBeat().inBeats());
+        maxEnd = std::max(maxEnd, note->getEndBeat().inBeats());
+        notePaintIndex.prefixMaxEnd.push_back(maxEnd);
+    }
+}
+
+std::pair<std::size_t, std::size_t> PianoRollComponent::noteIndexRangeForOverlap(double fromBeat,
+                                                                                  double toBeat) const
+{
+    const auto& starts = notePaintIndex.starts;
+    const auto& prefixMaxEnd = notePaintIndex.prefixMaxEnd;
+    if (starts.empty() || toBeat < fromBeat)
+        return { 0, 0 };
+
+    const auto first = std::lower_bound(prefixMaxEnd.begin(), prefixMaxEnd.end(), fromBeat);
+    const auto last = std::upper_bound(starts.begin(), starts.end(), toBeat);
+    const auto firstIndex = static_cast<std::size_t>(first - prefixMaxEnd.begin());
+    const auto lastIndex = static_cast<std::size_t>(last - starts.begin());
+    if (firstIndex >= lastIndex)
+        return { 0, 0 };
+    return { firstIndex, lastIndex };
+}
+
+std::pair<std::size_t, std::size_t> PianoRollComponent::noteIndexRangeForStarts(double fromBeat,
+                                                                                 double toBeat) const
+{
+    const auto& starts = notePaintIndex.starts;
+    if (starts.empty() || toBeat < fromBeat)
+        return { 0, 0 };
+
+    const auto first = std::lower_bound(starts.begin(), starts.end(), fromBeat);
+    const auto last = std::upper_bound(starts.begin(), starts.end(), toBeat);
+    return { static_cast<std::size_t>(first - starts.begin()),
+             static_cast<std::size_t>(last - starts.begin()) };
+}
+
 //==============================================================================
 void PianoRollComponent::resized()
 {
@@ -1668,9 +1874,18 @@ void PianoRollComponent::resized()
 
     if (!hasInitializedScroll && gridBounds.getHeight() > 0) {
         hasInitializedScroll = true;
-        centerVerticalScrollOnMiddleC();
+        if (pendingClipScroll && targetClip.get() != nullptr) {
+            pendingClipScroll = false;
+            scrollToClipNotes();
+        } else {
+            centerVerticalScrollOnMiddleC();
+        }
     } else {
         updateScrollBars();
+        if (pendingClipScroll && gridBounds.getHeight() > 0) {
+            pendingClipScroll = false;
+            scrollToClipNotes();
+        }
     }
 }
 
@@ -1680,6 +1895,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
     auto& perf = perf_ui::pianoRollCounters();
     if (perf.enabled)
         ++perf.paintCalls;
+    lastPaintNoteTouchCount = 0;
 
     const auto& theme = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(theme.surface_base));
@@ -1920,39 +2136,57 @@ void PianoRollComponent::paintRuler(juce::Graphics& g, juce::Rectangle<int> area
         }
     }
 
-    const double beatsPerBar = getBeatsPerBar();
     const double startBeat = std::max(0.0, std::floor(scrollXBeats));
     const double endBeat = scrollXBeats + static_cast<double>(area.getWidth()) / static_cast<double>(pixelsPerBeat) + 1.0;
 
     g.setFont(laf.makeFont(norma::core::text::meta, true));
 
     const double clipStartBeatOffset = (targetClip.get() != nullptr) ? targetClip.get()->getStartBeat().inBeats() : 0.0;
+    std::vector<tempoGrid::BarInfo> bars;
+    if (edit != nullptr) {
+        bars = tempoGrid::buildBars(edit->tempoSequence,
+                                    clipStartBeatOffset + startBeat,
+                                    clipStartBeatOffset + endBeat + 1.0,
+                                    4096);
+    }
+    auto isBarStart = [&bars, clipStartBeatOffset](double localBeat) {
+        const double absBeat = clipStartBeatOffset + localBeat;
+        for (const auto& bar : bars)
+            if (std::abs(bar.startBeat - absBeat) < 1.0e-4)
+                return true;
+        return false;
+    };
 
+    // Bar lines and labels come from the absolute tempo map, so off-bar clip starts
+    // and meter changes line up with the arrangement (U2-11).
+    for (const auto& bar : bars) {
+        const double localBarBeat = bar.startBeat - clipStartBeatOffset;
+        if (localBarBeat < -1.0e-4 || localBarBeat > endBeat + 1.0e-4)
+            continue;
+        const float x = beatToX(localBarBeat);
+        g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.55f));
+        g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
+
+        g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
+        g.drawText(juce::String(bar.barNumber),
+                   juce::Rectangle<int>(px(x + norma::core::space::s4),
+                                        area.getY(),
+                                        px(norma::core::space::s32),
+                                        area.getHeight()),
+                   juce::Justification::centredLeft,
+                   false);
+    }
+
+    // Beat ticks on non-bar beats.
     for (double b = startBeat; b <= endBeat; b += 1.0) {
+        if (isBarStart(b))
+            continue;
         const float x = beatToX(b);
-        const double barMod = std::fmod(b, beatsPerBar);
-        const bool isBar = (std::abs(barMod) < 1.0e-4 || std::abs(barMod - beatsPerBar) < 1.0e-4);
-
-        if (isBar) {
-            const int barNum = static_cast<int>(std::lround((b + clipStartBeatOffset) / beatsPerBar)) + 1;
-            g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.55f));
-            g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
-
-            g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
-            g.drawText(juce::String(barNum),
-                       juce::Rectangle<int>(px(x + norma::core::space::s4),
-                                            area.getY(),
-                                            px(norma::core::space::s32),
-                                            area.getHeight()),
-                       juce::Justification::centredLeft,
-                       false);
-        } else {
-            g.setColour(NormaLookAndFeel::colour(theme.line_divider));
-            g.fillRect(x,
-                       static_cast<float>(area.getBottom()) - norma::core::space::s6,
-                       norma::core::border::width,
-                       norma::core::space::s6);
-        }
+        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+        g.fillRect(x,
+                   static_cast<float>(area.getBottom()) - norma::core::space::s6,
+                   norma::core::border::width,
+                   norma::core::space::s6);
     }
 
     g.setColour(NormaLookAndFeel::colour(theme.line_divider));
@@ -2144,7 +2378,6 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
     }
 
     // Vertical time gridlines -- strict Norma hierarchy (NEVER overwrite line_divider alpha!)
-    const double beatsPerBar = getBeatsPerBar();
     const double gridStep = getGridBeats();
     const double visibleStartBeat = std::max(0.0, xToBeat(static_cast<float>(drawArea.getX())));
     const double visibleEndBeat = xToBeat(static_cast<float>(drawArea.getRight())) + gridStep;
@@ -2161,13 +2394,36 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         }
     }
 
-    // 2. Beat lines (line_divider) and Bar lines (line_edge)
+    // 2. Beat lines (line_divider) and Bar lines (line_edge) from the absolute bar map
+    const double clipStartBeatOffset = (targetClip.get() != nullptr) ? targetClip.get()->getStartBeat().inBeats() : 0.0;
+    std::vector<tempoGrid::BarInfo> visibleBars;
+    if (edit != nullptr) {
+        visibleBars = tempoGrid::buildBars(edit->tempoSequence,
+                                           clipStartBeatOffset + visibleStartBeat,
+                                           clipStartBeatOffset + visibleEndBeat + 1.0,
+                                           4096);
+    }
+    auto isBarStart = [&visibleBars, clipStartBeatOffset](double localBeat) {
+        const double absBeat = clipStartBeatOffset + localBeat;
+        for (const auto& bar : visibleBars)
+            if (std::abs(bar.startBeat - absBeat) < 1.0e-4)
+                return true;
+        return false;
+    };
     const double firstBeat = std::max(0.0, std::floor(visibleStartBeat));
     for (double b = firstBeat; b <= visibleEndBeat; b += 1.0) {
+        if (isBarStart(b))
+            continue;
         const float x = beatToX(b);
-        const double barMod = std::fmod(b, beatsPerBar);
-        const bool isBar = (std::abs(barMod) < 1.0e-4 || std::abs(barMod - beatsPerBar) < 1.0e-4);
-        g.setColour(NormaLookAndFeel::colour(isBar ? theme.line_edge : theme.line_divider));
+        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+        g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
+    }
+    for (const auto& bar : visibleBars) {
+        const double localBarBeat = bar.startBeat - clipStartBeatOffset;
+        if (localBarBeat < -1.0e-4 || localBarBeat > visibleEndBeat + 1.0e-4)
+            continue;
+        const float x = beatToX(localBarBeat);
+        g.setColour(NormaLookAndFeel::colour(theme.line_edge));
         g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
     }
 
@@ -2180,13 +2436,18 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
             const auto noteFont = laf.makeFont(norma::core::text::meta);
             g.setFont(noteFont);
 
-            for (const auto* note : notes) {
+            ensureNotePaintIndex();
+            const double visibleNotesEndBeat = xToBeat(static_cast<float>(drawArea.getRight()));
+            const double widthSlopBeats = static_cast<double>(norma::core::space::s6 + norma::core::space::s2)
+                                          / std::max(1.0, static_cast<double>(pixelsPerBeat));
+            const auto noteRange = noteIndexRangeForOverlap(visibleStartBeat - widthSlopBeats,
+                                                            visibleNotesEndBeat);
+            for (std::size_t noteIndex = noteRange.first; noteIndex < noteRange.second; ++noteIndex) {
+                const auto* note = notePaintIndex.notes[noteIndex];
                 if (note == nullptr)
                     continue;
+                ++lastPaintNoteTouchCount;
                 const int pitch = note->getNoteNumber();
-                if (pitch < kMinMidiNote || pitch > kMaxMidiNote)
-                    continue;
-
                 const auto rect = getNoteRect(*note);
                 if (!rect.intersects(drawArea.toFloat()))
                     continue;
@@ -2358,28 +2619,47 @@ void PianoRollComponent::paintVelocityLane(juce::Graphics& g, juce::Rectangle<in
     g.setColour(NormaLookAndFeel::colour(theme.line_divider));
     g.fillRect(static_cast<float>(area.getX()), midY, static_cast<float>(area.getWidth()), norma::core::border::width);
 
+    const auto drawArea = area.getIntersection(g.getClipBounds());
+
     // Subtle bar lines synchronized with note grid
-    const double beatsPerBar = getBeatsPerBar();
-    const double firstBarBeat = std::max(0.0, std::floor(scrollXBeats / beatsPerBar) * beatsPerBar);
-    const double endBeat = scrollXBeats + static_cast<double>(area.getWidth()) / static_cast<double>(pixelsPerBeat) + beatsPerBar;
-    g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.24f));
-    for (double b = firstBarBeat; b <= endBeat; b += beatsPerBar) {
-        const float x = beatToX(b);
-        g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
+    if (edit != nullptr) {
+        const double clipStartBeatOffset = (targetClip.get() != nullptr) ? targetClip.get()->getStartBeat().inBeats() : 0.0;
+        const double visibleStartBeat = std::max(0.0, xToBeat(static_cast<float>(area.getX())));
+        const double visibleEndBeat = xToBeat(static_cast<float>(area.getRight()));
+        const auto bars = tempoGrid::buildBars(edit->tempoSequence,
+                                               clipStartBeatOffset + visibleStartBeat,
+                                               clipStartBeatOffset + visibleEndBeat + 1.0,
+                                               4096);
+        g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.24f));
+        for (const auto& bar : bars) {
+            const double localBarBeat = bar.startBeat - clipStartBeatOffset;
+            if (localBarBeat < -1.0e-4 || localBarBeat > visibleEndBeat + 1.0e-4)
+                continue;
+            const float x = beatToX(localBarBeat);
+            g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
+        }
     }
 
     // Velocity lollipop stems matching Logic velocity spectrum (daw.velocity_*)
     if (auto* clip = targetClip.get()) {
-        if (clip->hasValidSequence()) {
+        if (clip->hasValidSequence() && !drawArea.isEmpty()) {
             const float stemW = norma::core::space::s2;
             const float headD = norma::core::space::s6;
             const float headR = headD * 0.5f;
 
-            for (const auto* note : clip->getSequence().getNotes()) {
+            ensureNotePaintIndex();
+            const double headBeats = static_cast<double>(headD) / std::max(1.0, static_cast<double>(pixelsPerBeat));
+            const double visibleStartNotes = xToBeat(static_cast<float>(drawArea.getX())) - headBeats;
+            const double visibleEndNotes = xToBeat(static_cast<float>(drawArea.getRight())) + headBeats;
+            const auto noteRange = noteIndexRangeForStarts(visibleStartNotes, visibleEndNotes);
+            for (std::size_t noteIndex = noteRange.first; noteIndex < noteRange.second; ++noteIndex) {
+                const auto* note = notePaintIndex.notes[noteIndex];
                 if (note == nullptr)
                     continue;
-                const float x = beatToX(note->getStartBeat().inBeats()) + stemW;
-                if (x < static_cast<float>(area.getX()) - headD || x > static_cast<float>(area.getRight()) + headD)
+                ++lastPaintNoteTouchCount;
+                const float x = beatToX(notePaintIndex.starts[noteIndex]) + stemW;
+                if (x < static_cast<float>(drawArea.getX()) - headD
+                    || x > static_cast<float>(drawArea.getRight()) + headD)
                     continue;
 
                 const bool selected = isNoteSelected(note->state);
@@ -2671,6 +2951,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
                 }
                 dragMutatedNotes = true;
                 dragDuplicatedNotes = true;
+                invalidateNotePaintIndex();
             } else {
                 for (const auto& st : selectedNoteStates) {
                     if (const auto* n = seq.getNoteFor(st)) {
@@ -2801,6 +3082,7 @@ void PianoRollComponent::restoreNoteGestureState()
         note->setNoteNumber(snap.pitch, nullptr);
         note->setVelocity(snap.velocity, nullptr);
     }
+    invalidateNotePaintIndex();
 }
 
 void PianoRollComponent::commitNoteGesture()
@@ -2876,6 +3158,7 @@ void PianoRollComponent::commitNoteGesture()
         }
     }
 
+    invalidateNotePaintIndex();
     ensureClipCoversBeat(*clip, maxEndBeat);
     updateScrollBars();
 }
@@ -2897,6 +3180,7 @@ void PianoRollComponent::cancelNoteGesture()
                 if (auto* note = seq.getNoteFor(snap.state))
                     seq.removeNote(*note, &um);
             }
+            invalidateNotePaintIndex();
         } else {
             // Silent, so the cancelled gesture leaves no undo step.
             restoreNoteGestureState();
@@ -2982,13 +3266,33 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             juce::UndoManager* undo = dragDuplicatedNotes ? &edit->getUndoManager() : nullptr;
             const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
 
+            // Clamp the shared timing and pitch deltas once for the whole selection so
+            // relative timing and pitch intervals stay intact (U2-12, U2-04).
+            double minStartBeat = std::numeric_limits<double>::max();
+            int minPitch = kMaxMidiNote;
+            int maxPitch = kMinMidiNote;
+            for (const auto& snap : dragSnapshots) {
+                minStartBeat = std::min(minStartBeat, snap.startBeat);
+                minPitch = std::min(minPitch, snap.pitch);
+                maxPitch = std::max(maxPitch, snap.pitch);
+            }
+            if (dragSnapshots.empty()) {
+                minStartBeat = 0.0;
+                minPitch = kMiddleC;
+                maxPitch = kMiddleC;
+            }
+            const double effectiveDeltaBeat = std::max(deltaBeat, -minStartBeat);
+            const int effectiveDeltaPitch = std::clamp(deltaPitch,
+                                                      kMinMidiNote - minPitch,
+                                                      kMaxMidiNote - maxPitch);
+
             double maxEndBeat = 0.0;
             int anchorNewPitch = -1;
             for (std::size_t i = 0; i < dragSnapshots.size(); ++i) {
                 const auto& snap = dragSnapshots[i];
                 if (auto* note = seq.getNoteFor(snap.state)) {
-                    const double newStart = std::max(0.0, snap.startBeat + deltaBeat);
-                    const int newPitch = std::clamp(snap.pitch + deltaPitch, kMinMidiNote, kMaxMidiNote);
+                    const double newStart = snap.startBeat + effectiveDeltaBeat;
+                    const int newPitch = snap.pitch + effectiveDeltaPitch;
                     note->setStartAndLength(te::BeatPosition::fromBeats(newStart),
                                             te::BeatDuration::fromBeats(snap.lengthBeats),
                                             undo);
@@ -3007,6 +3311,7 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             }
 
             dragMutatedNotes = true;
+            invalidateNotePaintIndex();
             if (dragDuplicatedNotes)
                 ensureClipCoversBeat(*clip, maxEndBeat);
             updateScrollBars();
@@ -3042,6 +3347,7 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             }
 
             dragMutatedNotes = true;
+            invalidateNotePaintIndex();
             if (dragDuplicatedNotes)
                 ensureClipCoversBeat(*clip, maxEndBeat);
             updateScrollBars();
@@ -3478,6 +3784,8 @@ void PianoRollComponent::handleAsyncUpdate()
 
 void PianoRollComponent::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)
 {
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
     if (!suppressListenerRepaint) {
         listenerDirty = true;
         triggerAsyncUpdate();
@@ -3486,6 +3794,8 @@ void PianoRollComponent::valueTreePropertyChanged(juce::ValueTree&, const juce::
 
 void PianoRollComponent::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&)
 {
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
     if (!suppressListenerRepaint) {
         listenerDirty = true;
         listenerNeedsScrollBars = true;
@@ -3495,6 +3805,8 @@ void PianoRollComponent::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&)
 
 void PianoRollComponent::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int)
 {
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
     if (!suppressListenerRepaint) {
         listenerDirty = true;
         listenerNeedsPrune = true;
@@ -3505,6 +3817,8 @@ void PianoRollComponent::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree
 
 void PianoRollComponent::valueTreeChildOrderChanged(juce::ValueTree&, int, int)
 {
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
     if (!suppressListenerRepaint) {
         listenerDirty = true;
         triggerAsyncUpdate();
@@ -3513,6 +3827,8 @@ void PianoRollComponent::valueTreeChildOrderChanged(juce::ValueTree&, int, int)
 
 void PianoRollComponent::valueTreeRedirected(juce::ValueTree&)
 {
+    invalidateNotePaintIndex();
+    invalidateCcEventCache();
     if (!suppressListenerRepaint) {
         listenerDirty = true;
         listenerNeedsPrune = true;
@@ -3556,6 +3872,18 @@ bool PianoRollComponent::isPitchInActiveScaleForTest(int midiNote) const noexcep
     return isNoteInActiveScale(midiNote);
 }
 
+bool PianoRollComponent::setGridOptionForTest(int itemId)
+{
+    for (int i = 0; i < gridCombo.getNumItems(); ++i) {
+        if (gridCombo.getItemId(i) != itemId)
+            continue;
+        gridCombo.setSelectedId(itemId, juce::dontSendNotification);
+        repaint();
+        return true;
+    }
+    return false;
+}
+
 void PianoRollComponent::setCcLaneVisible(bool visible)
 {
     showCcLane = visible;
@@ -3575,6 +3903,7 @@ void PianoRollComponent::setAutomationLaneVisible(bool visible)
 void PianoRollComponent::setCcLaneTypeForTest(int controllerType)
 {
     ccLaneType = juce::jlimit(0, 127, controllerType);
+    invalidateCcEventCache();
     repaint();
 }
 
@@ -3645,6 +3974,7 @@ bool PianoRollComponent::stepInputNoteAt(int pitch, double rawBeat)
     if (note == nullptr)
         return false;
 
+    invalidateNotePaintIndex();
     clearSelection();
     addToSelection(note->state);
     stepInputBeat += gridBeats;
@@ -3730,6 +4060,7 @@ void PianoRollComponent::handleCcLaneClickOrDrag(juce::Point<float> pos)
         ensureClipCoversBeat(*clip, beat + getGridBeats());
         seq.addControllerEvent(te::BeatPosition::fromBeats(beat), ccLaneType, value, &um);
     }
+    invalidateCcEventCache();
 
     repaint(ccLaneBounds);
 }
@@ -3761,6 +4092,7 @@ void PianoRollComponent::deleteNearestCcPointAt(juce::Point<float> pos)
     um.beginNewTransaction("Delete MIDI CC");
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     seq.removeControllerEvent(*nearest, &um);
+    invalidateCcEventCache();
     repaint(ccLaneBounds);
 }
 
@@ -3852,23 +4184,54 @@ void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> are
     if (clip == nullptr || ! clip->hasValidSequence())
         return;
 
-    std::vector<const te::MidiControllerEvent*> events;
+    auto& seq = clip->getSequence();
+    const auto& sourceEvents = seq.getControllerEvents();
+    auto& cache = ccEventCache;
+    if (cache.clip != clip || cache.controllerType != ccLaneType
+        || cache.sourceCount != sourceEvents.size()) {
+        cache.clip = clip;
+        cache.controllerType = ccLaneType;
+        cache.sourceCount = sourceEvents.size();
+        cache.events.clear();
+        for (const auto* event : sourceEvents)
+            if (event != nullptr && event->getType() == ccLaneType)
+                cache.events.push_back(event);
+        std::sort(cache.events.begin(), cache.events.end(), [](const auto* a, const auto* b) {
+            return a->getBeatPosition() < b->getBeatPosition();
+        });
+    }
 
-    for (const auto* event : clip->getSequence().getControllerEvents())
-        if (event != nullptr && event->getType() == ccLaneType)
-            events.push_back(event);
-
-    std::sort(events.begin(), events.end(), [](const auto* a, const auto* b) {
-        return a->getBeatPosition() < b->getBeatPosition();
-    });
-
+    const auto& events = cache.events;
     if (events.empty())
         return;
 
+    const auto drawArea = area.getIntersection(g.getClipBounds());
+    if (drawArea.isEmpty())
+        return;
+
+    const double visibleStartBeat = xToBeat(static_cast<float>(drawArea.getX()));
+    const double visibleEndBeat = xToBeat(static_cast<float>(drawArea.getRight()));
+    const auto firstIt = std::lower_bound(events.begin(), events.end(), visibleStartBeat,
+                                          [](const te::MidiControllerEvent* event, double beat) {
+                                              return event->getBeatPosition().inBeats() < beat;
+                                          });
+    const auto lastIt = std::upper_bound(events.begin(), events.end(), visibleEndBeat,
+                                         [](double beat, const te::MidiControllerEvent* event) {
+                                             return beat < event->getBeatPosition().inBeats();
+                                         });
+    const auto firstIndex = std::max<std::ptrdiff_t>(
+        0, static_cast<std::ptrdiff_t>(firstIt - events.begin()) - 1);
+    const auto lastIndex = std::min<std::ptrdiff_t>(
+        static_cast<std::ptrdiff_t>(events.size()) - 1,
+        static_cast<std::ptrdiff_t>(lastIt - events.begin()));
+
+    const float dotRadius = norma::core::space::s2;
+    const float dotSize = norma::core::space::s4;
     juce::Path path;
     bool first = true;
 
-    for (const auto* event : events) {
+    for (std::ptrdiff_t index = firstIndex; index <= lastIndex; ++index) {
+        const auto* event = events[static_cast<std::size_t>(index)];
         const float x = beatToX(event->getBeatPosition().inBeats());
         const float y = static_cast<float>(area.getBottom())
                         - static_cast<float>(area.getHeight())
@@ -3882,8 +4245,11 @@ void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> are
             path.lineTo(x, y);
         }
 
-        g.setColour(NormaLookAndFeel::colour(theme.accent_text));
-        g.fillEllipse(x - 2.0f, y - 2.0f, 4.0f, 4.0f);
+        if (x >= static_cast<float>(drawArea.getX()) - dotRadius
+            && x <= static_cast<float>(drawArea.getRight()) + dotRadius) {
+            g.setColour(NormaLookAndFeel::colour(theme.accent_text));
+            g.fillEllipse(x - dotRadius, y - dotRadius, dotSize, dotSize);
+        }
     }
 
     g.setColour(NormaLookAndFeel::colour(theme.accent_fill));
@@ -3914,12 +4280,46 @@ void PianoRollComponent::paintAutomationLane(juce::Graphics& g, juce::Rectangle<
     const double clipOffset = targetClip.get() != nullptr
                                   ? targetClip.get()->getStartBeat().inBeats()
                                   : 0.0;
+    const auto drawArea = area.getIntersection(g.getClipBounds());
+    if (drawArea.isEmpty())
+        return;
 
+    auto pointBeat = [&curve, this](int index) {
+        return te::toBeats(curve.getPointPosition(index), edit->tempoSequence).inBeats();
+    };
+    const double visibleStartAbs = clipOffset + xToBeat(static_cast<float>(drawArea.getX()));
+    const double visibleEndAbs = clipOffset + xToBeat(static_cast<float>(drawArea.getRight()));
+
+    int lo = 0;
+    int hi = points;
+    while (lo < hi) {
+        const int mid = lo + (hi - lo) / 2;
+        if (pointBeat(mid) < visibleStartAbs)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    const int firstAtOrAfter = lo;
+
+    lo = 0;
+    hi = points;
+    while (lo < hi) {
+        const int mid = lo + (hi - lo) / 2;
+        if (pointBeat(mid) <= visibleEndAbs)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    const int lastAtOrBefore = lo - 1;
+
+    const int firstIndex = std::max(0, firstAtOrAfter - 1);
+    const int lastIndex = std::min(points - 1, lastAtOrBefore + 1);
+    const float dotRadius = norma::core::space::s2;
+    const float dotSize = norma::core::space::s4;
     juce::Path path;
 
-    for (int i = 0; i < points; ++i) {
-        const double beat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats()
-                            - clipOffset;
+    for (int i = firstIndex; i <= lastIndex; ++i) {
+        const double beat = pointBeat(i) - clipOffset;
         const float x = beatToX(beat);
         const float normalized = AutomationController::toNormalizedValue(*parameter,
                                                                          curve.getPointValue(i));
@@ -3927,13 +4327,16 @@ void PianoRollComponent::paintAutomationLane(juce::Graphics& g, juce::Rectangle<
                         - static_cast<float>(area.getHeight())
                               * juce::jlimit(0.0f, 1.0f, normalized);
 
-        if (i == 0)
+        if (i == firstIndex)
             path.startNewSubPath(x, y);
         else
             path.lineTo(x, y);
 
-        g.setColour(NormaLookAndFeel::colour(theme.accent_text));
-        g.fillEllipse(x - 2.0f, y - 2.0f, 4.0f, 4.0f);
+        if (x >= static_cast<float>(drawArea.getX()) - dotRadius
+            && x <= static_cast<float>(drawArea.getRight()) + dotRadius) {
+            g.setColour(NormaLookAndFeel::colour(theme.accent_text));
+            g.fillEllipse(x - dotRadius, y - dotRadius, dotSize, dotSize);
+        }
     }
 
     g.setColour(NormaLookAndFeel::colour(theme.accent_fill));
