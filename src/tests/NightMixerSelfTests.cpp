@@ -9,6 +9,15 @@
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/CommandService.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
+#include "engine/commands/CommandSchemaHelpers.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/SmartControlsPanel.h"
+#include "ui/views/BuiltInPluginViews.h"
+#include "ui/views/ChannelStripComponent.h"
+#include "ui/views/MixerViewComponent.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -895,6 +904,351 @@ void runNightMixerSelfTests(AudioSession& session,
         check("GAP-7 Channel EQ limits equal the band sanitizer clamps", eqOk);
         check("GAP-7 Channel Dynamics limits and Params defaults equal the setter clamps", dynOk);
     }
+
+    // U3-01: the master peak arrives linear and must be converted to dB then to the meter scale.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), e);
+        NormaLookAndFeel laf;
+
+        ChannelStripComponent masterStrip(e, host, pc, laf, true);
+        ChannelStripComponent inputStrip(e, host, pc, laf, false);
+        masterStrip.setMeterLevels(0.25f, 0.25f, 0.0f);
+        inputStrip.setInputMeterLevels(0.25f, 0.25f, false, true, true);
+
+        const float masterPeak = masterStrip.getMeterPeakLForTest();
+        const float inputPeak = inputStrip.getMeterPeakLForTest();
+        const float expectedDb = juce::Decibels::gainToDecibels(0.25f, -60.0f);
+        const float expectedNorm = (expectedDb + 60.0f) / 66.0f;
+
+        MixerViewComponent mixer(e, host, pc, laf);
+        mixer.setMeterVisibleForTest(1);
+        mixer.updateMeters(0.0f, 0.25f);
+        const float mixerMasterPeak = mixer.getMasterMeterPeakLForTest();
+
+        const bool ok = masterPeak > 0.6f && masterPeak < 0.8f
+                        && std::abs(masterPeak - expectedNorm) < 0.005f
+                        && std::abs(inputPeak - masterPeak) < 0.005f
+                        && std::abs(mixerMasterPeak - masterPeak) < 0.005f;
+        check("U3-01 master 0.25 linear matches a -12 dB reading on the meter scale", ok);
+    }
+
+    // U3-02: every tempo-sync division computes the right delay time at 120 BPM.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        if (auto* tempo = e.tempoSequence.getTempo(0))
+            tempo->setBpm(120.0);
+
+        auto plugin = createPlugin(e, te::DelayPlugin::xmlTypeName);
+        auto* delay = dynamic_cast<te::DelayPlugin*>(plugin.get());
+        bool ok = delay != nullptr;
+        const double bpm = e.tempoSequence.getTempoAt(te::BeatPosition::fromBeats(0.0)).getBpm();
+        ok = ok && std::abs(bpm - 120.0) < 0.01;
+
+        if (delay != nullptr) {
+            NormaLookAndFeel laf;
+            DelaySyncBar bar(*delay, laf);
+            bar.setSize(320, 48);
+            bar.setSyncEnabled(true);
+
+            const std::array<std::pair<const char*, int>, 12> expected { {
+                { "1/1", 2000 }, { "1/2", 1000 }, { "1/4", 500 }, { "1/8", 250 },
+                { "1/16", 125 }, { "1/32", 63 }, { "1/4T", 333 }, { "1/8T", 167 },
+                { "1/16T", 83 }, { "1/4.", 750 }, { "1/8.", 375 }, { "1/16.", 188 }
+            } };
+
+            for (const auto& item : expected) {
+                const bool set = bar.setDivision(item.first);
+                const bool applied = bar.applyToPlugin();
+                const int got = delay->lengthMs.get();
+                ok = ok && set && applied && got == item.second;
+            }
+        }
+
+        destroyPlugin(plugin);
+        check("U3-02 DelaySyncBar computes every combo division at 120 BPM", ok);
+    }
+
+    // U3-03: a ten-step pan drag on a submix folder strip records one undo step.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), e);
+        NormaLookAndFeel laf;
+
+        auto* child = pc.addAudioTrack("U3-03 child");
+        bool ok = child != nullptr;
+        if (ok) {
+            juce::Array<te::Track*> members;
+            members.add(child);
+            auto* folder = pc.createTrackStack(members, true, "U3-03 Stack");
+            ok = folder != nullptr && folder->isSubmixFolder() && folder->getVolumePlugin() != nullptr;
+            if (ok) {
+                ChannelStripComponent strip(e, host, pc, laf, false);
+                strip.setFolderTrack(folder);
+                strip.setBounds(0, 0, 180, 640);
+
+                const float beforePan = folder->getVolumePlugin()->getPan();
+                const double beforeStatePan = static_cast<double>(
+                    folder->getVolumePlugin()->state.getProperty(te::IDs::pan, 0.0));
+                const int undoBefore = static_cast<int>(e.getUndoManager().getUndoDescriptions().size());
+
+                strip.beginPanDragForTest();
+                for (int i = 1; i <= 10; ++i)
+                    strip.setPanValueForTest(-0.01f * static_cast<float>(i));
+                strip.endPanDragForTest();
+
+                const int undoAfter = static_cast<int>(e.getUndoManager().getUndoDescriptions().size());
+                const float afterPan = folder->getVolumePlugin()->getPan();
+                const double afterStatePan = static_cast<double>(
+                    folder->getVolumePlugin()->state.getProperty(te::IDs::pan, 0.0));
+                const bool undone = e.getUndoManager().undo();
+                const double restoredStatePan = static_cast<double>(
+                    folder->getVolumePlugin()->state.getProperty(te::IDs::pan, 0.0));
+                ok = undoAfter == undoBefore + 1
+                     && afterPan < beforePan - 0.05f
+                     && afterStatePan < beforeStatePan - 0.05
+                     && undone
+                     && std::abs(restoredStatePan - beforeStatePan) < 1.0e-4;
+            }
+        }
+        check("U3-03 a ten-step folder pan drag is one undo step", ok);
+    }
+
+    // U3-04: a click-only toggle is its own undo step instead of joining the insert.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), e);
+        NormaLookAndFeel laf;
+
+        bool dynOk = false;
+        if (auto* track = pc.addAudioTrack("U3-04 dynamics")) {
+            auto inserted = host.insertBuiltInOnTrack(*track, ChannelDynamicsPlugin::xmlTypeName);
+            auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(inserted.get());
+            if (dyn != nullptr) {
+                ChannelDynamicsEditorView view(*dyn, laf);
+                view.setSize(640, 420);
+                const bool wasOff = !dyn->isGateEnabled();
+                view.clickGateToggleForTests();
+                const bool clicked = dyn->isGateEnabled();
+                const bool undone = e.getUndoManager().undo();
+                auto* stillThere = track->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>();
+                dynOk = wasOff && clicked && undone && stillThere != nullptr && !stillThere->isGateEnabled();
+            }
+        }
+
+        bool eqOk = false;
+        if (auto* track = pc.addAudioTrack("U3-04 eq")) {
+            auto inserted = host.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName);
+            auto* eq = dynamic_cast<ChannelEqPlugin*>(inserted.get());
+            if (eq != nullptr) {
+                auto band = eq->getBand(0);
+                band.enabled = true;
+                eq->setBand(0, band);
+                ChannelEqEditorView view(*eq, laf);
+                view.setSize(700, 480);
+                const bool wasOn = eq->getBand(0).enabled;
+                view.clickBandToggleForTests();
+                const bool clicked = wasOn && !eq->getBand(0).enabled;
+                const bool undone = e.getUndoManager().undo();
+                auto* stillThere = track->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
+                eqOk = wasOn && clicked && undone && stillThere != nullptr && stillThere->getBand(0).enabled;
+            }
+        }
+
+        check("U3-04 a Channel Dynamics gate click undoes alone, leaving the insert", dynOk);
+        check("U3-04 a Channel EQ band toggle click undoes alone, leaving the insert", eqOk);
+    }
+
+    // U3-05: the Smart Controls track chooser rebuilds after a track is added through commands.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        NormaLookAndFeel laf;
+
+        SmartControlsPanel panel(edit, controller, laf);
+        panel.setSize(400, 640);
+        panel.setVisible(true);
+        panel.timerCallback();
+        const int countBefore = panel.getTrackChooserItemCountForTest();
+
+        CommandService service(session);
+        auto args = commands::makeObject();
+        commands::setProp(args, "kind", "audio");
+        commands::setProp(args, "name", "Night U3-05 Track");
+        const auto result = service.execute("track.create", args);
+        const auto* readback = result.readback.getDynamicObject();
+        const auto trackId = readback != nullptr ? readback->getProperty("trackId").toString() : juce::String();
+
+        panel.timerCallback();
+        const int countAfterAdd = panel.getTrackChooserItemCountForTest();
+        bool addedVisible = false;
+        for (int i = 0; i < countAfterAdd; ++i)
+            if (panel.getTrackChooserItemTextForTest(i).contains("Night U3-05 Track"))
+                addedVisible = true;
+
+        bool ok = result.status == "applied_verified" && trackId.isNotEmpty()
+                  && countAfterAdd == countBefore + 1 && addedVisible;
+
+        if (auto* track = controller.findAnyTrackById(trackId))
+            controller.deleteTrack(*track);
+
+        panel.timerCallback();
+        const int countAfterDelete = panel.getTrackChooserItemCountForTest();
+        ok = ok && countAfterDelete == countBefore;
+        check("U3-05 the Smart Controls chooser lists a track added by command after one tick", ok);
+    }
+
+    // U3-06: the Channel EQ editor uses the DSP limits and does not clamp a band on toggle.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto plugin = createPlugin(*edit, ChannelEqPlugin::xmlTypeName);
+        auto* eq = dynamic_cast<ChannelEqPlugin*>(plugin.get());
+        bool ok = eq != nullptr;
+        if (eq != nullptr) {
+            ChannelEqPlugin::Band band;
+            band.enabled = true;
+            band.type = ChannelEqPlugin::Peak;
+            band.freqHz = 1000.0f;
+            band.gainDb = 20.0f;
+            band.q = 14.0f;
+            eq->setBand(0, band);
+
+            NormaLookAndFeel laf;
+            ChannelEqEditorView view(*eq, laf);
+            view.setSize(700, 480);
+            using EqLimits = ChannelEqPlugin::Limits;
+            ok = std::abs(view.getGainSliderValueForTests() - 20.0f) < 0.05f
+                 && std::abs(view.getQSliderValueForTests() - 14.0f) < 0.05f
+                 && std::abs(view.getGainSliderMinimumForTests() - EqLimits::minGainDb) < 0.001f
+                 && std::abs(view.getGainSliderMaximumForTests() - EqLimits::maxGainDb) < 0.001f
+                 && std::abs(view.getQSliderMinimumForTests() - EqLimits::minQ) < 0.001f
+                 && std::abs(view.getQSliderMaximumForTests() - EqLimits::maxQ) < 0.001f;
+
+            view.clickBandToggleForTests();
+            view.clickBandToggleForTests();
+            const auto after = eq->getBand(0);
+            ok = ok && after.enabled
+                 && std::abs(after.gainDb - 20.0f) < 0.05f
+                 && std::abs(after.q - 14.0f) < 0.05f;
+        }
+        destroyPlugin(plugin);
+        check("U3-06 Channel EQ editor keeps +20 dB and Q 14 using the DSP limits", ok);
+    }
+
+    // U3-07: the Channel Dynamics editor follows the DSP ranges and double-click defaults.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto plugin = createPlugin(*edit, ChannelDynamicsPlugin::xmlTypeName);
+        auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+        bool ok = dyn != nullptr;
+        if (dyn != nullptr) {
+            dyn->setMakeupDb(-6.0f);
+            dyn->setAttackMs(150.0f);
+
+            NormaLookAndFeel laf;
+            ChannelDynamicsEditorView view(*dyn, laf);
+            view.setSize(640, 420);
+            using DynLimits = ChannelDynamicsPlugin::Limits;
+            ok = std::abs(view.getRowSliderValueForTests(5) - (-6.0)) < 0.01
+                 && std::abs(view.getRowSliderMinimumForTests(5) - DynLimits::minMakeupDb) < 0.001
+                 && std::abs(view.getRowSliderMaximumForTests(5) - DynLimits::maxMakeupDb) < 0.001
+                 && std::abs(view.getRowSliderValueForTests(3) - 150.0) < 0.01
+                 && std::abs(view.getRowSliderMinimumForTests(3) - DynLimits::minAttackMs) < 0.001
+                 && std::abs(view.getRowSliderMaximumForTests(3) - DynLimits::maxAttackMs) < 0.001
+                 && std::abs(view.getRowDoubleClickDefaultForTests(0) - DynLimits::defaultGateThresholdDb) < 0.001
+                 && std::abs(view.getRowDoubleClickDefaultForTests(3) - DynLimits::defaultAttackMs) < 0.001
+                 && std::abs(view.getRowDoubleClickDefaultForTests(6) - DynLimits::defaultCeilingDb) < 0.001;
+
+            view.doubleClickRowForTests(3);
+            ok = ok && std::abs(dyn->getAttackMs() - DynLimits::defaultAttackMs) < 0.001f;
+            view.doubleClickRowForTests(5);
+            ok = ok && std::abs(dyn->getMakeupDb() - DynLimits::defaultMakeupDb) < 0.001f;
+        }
+        destroyPlugin(plugin);
+        check("U3-07 Channel Dynamics editor shows -6 dB makeup, 150 ms attack and resets by DSP defaults", ok);
+    }
+
+    // U3-08: the 103rd VST3 effect gets an ID above the built-in ranges and maps to itself.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), e);
+        NormaLookAndFeel laf;
+
+        ChannelStripComponent strip(e, host, pc, laf, false);
+        strip.setTrack(pc.addAudioTrack("U3-08 menu"));
+
+        juce::Array<juce::PluginDescription> fakeFx;
+        fakeFx.ensureStorageAllocated(120);
+        for (int i = 0; i < 120; ++i) {
+            juce::PluginDescription description;
+            description.name = "Fake VST " + juce::String(i + 1);
+            fakeFx.add(description);
+        }
+
+        auto findItemId = [](const juce::PopupMenu& menu, const juce::String& text) {
+            juce::PopupMenu::MenuItemIterator iterator(menu, true);
+            while (iterator.next())
+                if (iterator.getItem().text == text)
+                    return iterator.getItem().itemID;
+            return 0;
+        };
+
+        const auto addMenu = strip.buildFxListMenuForTests(fakeFx);
+        const auto replaceMenu = strip.buildReplaceFxMenuForTests(fakeFx);
+        const int addId = findItemId(addMenu, "Fake VST 103");
+        const int replaceId = findItemId(replaceMenu, "Fake VST 103");
+
+        const bool ok = addId == 10102 && replaceId == 10102
+                        && strip.resolveVstEffectChoiceForTest(addId, 120) == 102
+                        && strip.resolveVstEffectChoiceForTest(replaceId, 120) == 102
+                        && !strip.isCompactFxMenuChoiceForTest(addId)
+                        && strip.isCompactFxMenuChoiceForTest(503)
+                        && strip.resolveVstEffectChoiceForTest(302, 120) == -1;
+        check("U3-08 the 103rd VST3 effect menu item maps to itself, not Master Limiter", ok);
+    }
+
+    // U3-09: Search FX insert and Replace work on a submix folder strip.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), e);
+        NormaLookAndFeel laf;
+
+        auto* child = pc.addAudioTrack("U3-09 child");
+        bool ok = child != nullptr;
+        if (ok) {
+            juce::Array<te::Track*> members;
+            members.add(child);
+            auto* folder = pc.createTrackStack(members, true, "U3-09 Stack");
+            ok = folder != nullptr && folder->isSubmixFolder();
+            if (ok) {
+                ChannelStripComponent strip(e, host, pc, laf, false);
+                strip.setFolderTrack(folder);
+
+                strip.insertQuickAddFxForTest("Channel EQ");
+                auto* eq = folder->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
+                ok = eq != nullptr;
+                if (eq != nullptr) {
+                    strip.replaceFxWithQuickMatchForTest(te::Plugin::Ptr(eq), "Channel Dynamics");
+                    auto* dyn = folder->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>();
+                    auto* eqAfter = folder->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
+                    ok = dyn != nullptr && eqAfter == nullptr;
+                }
+            }
+        }
+        check("U3-09 Search FX insert and Replace on a submix folder strip change the folder's plugins", ok);
+    }
+
 }
 
 } // namespace kantus::tests

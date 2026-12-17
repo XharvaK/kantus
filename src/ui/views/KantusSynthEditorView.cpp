@@ -105,6 +105,7 @@ KantusSynthEditorView::KantusSynthEditorView(StarterInstrumentPlugin& plugin, No
     bypassButton.setWantsKeyboardFocus(true);
     bypassButton.onClick = [this] {
         if (auto* p = synthPlugin.get()) {
+            studio_ui::beginGestureTransaction(p, "Toggle Synth Active");
             p->setEnabled(bypassButton.getToggleState());
             syncFromPlugin();
             repaint();
@@ -526,8 +527,11 @@ void KantusSynthEditorView::paintListBoxItem(int rowNumber, juce::Graphics& g, i
     const auto& entry = allSounds[static_cast<std::size_t>(filteredSounds[static_cast<std::size_t>(rowNumber)])];
 
     if (rowIsSelected) {
+        const float highlightPad = static_cast<float>(studio_ui::px(norma::core::space::s2));
         g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-        g.fillRoundedRectangle(juce::Rectangle<float>(2.0f, 1.0f, static_cast<float>(width - 4), static_cast<float>(height - 2)),
+        g.fillRoundedRectangle(juce::Rectangle<float>(highlightPad, highlightPad * 0.5f,
+                                                      static_cast<float>(width) - highlightPad * 2.0f,
+                                                      static_cast<float>(height) - highlightPad),
                                norma::core::radius::xs);
     }
 
@@ -676,7 +680,7 @@ int KantusSynthEditorView::hitTestKeyboard(juce::Point<int> pos) const noexcept
 {
     if (!keyboardBounds.contains(pos))
         return -1;
-    const auto area = keyboardBounds.toFloat().reduced(2.0f);
+    const auto area = keyboardBounds.toFloat().reduced(static_cast<float>(studio_ui::px(norma::core::space::s2)));
     const int whiteCount = kNumKeyboardOctaves * 7;
     const float whiteW = area.getWidth() / static_cast<float>(whiteCount);
     const float blackH = area.getHeight() * 0.62f;
@@ -1002,7 +1006,7 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
             g.setColour(NormaLookAndFeel::colour(activeCell ? t.accent_text : t.text_secondary));
             g.setFont(laf.makeFont(norma::core::text::meta, activeCell));
             g.drawFittedText(cells[static_cast<std::size_t>(i)].name,
-                             cellR.toNearestInt().reduced(4),
+                             cellR.toNearestInt().reduced(studio_ui::px(norma::core::space::s4)),
                              juce::Justification::centred, 2);
         }
 
@@ -1023,7 +1027,7 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
 
     // Bottom 3-octave interactive audition keyboard
     paintCard(keyboardBounds, true);
-    const auto kb = keyboardBounds.toFloat().reduced(2.0f);
+    const auto kb = keyboardBounds.toFloat().reduced(static_cast<float>(studio_ui::px(norma::core::space::s2)));
     const int whiteCount = kNumKeyboardOctaves * 7;
     const float whiteW = kb.getWidth() / static_cast<float>(whiteCount);
     const float blackH = kb.getHeight() * 0.62f;

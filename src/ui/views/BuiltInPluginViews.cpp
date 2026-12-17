@@ -271,6 +271,7 @@ PluginHeaderBar::PluginHeaderBar(te::Plugin& plugin,
     bypassButton.setTooltip("Enable or bypass " + titleText);
     bypassButton.onClick = [this] {
         if (auto* p = pluginRef.get()) {
+            studio_ui::beginGestureTransaction(p, "Toggle Plugin Bypass");
             p->setEnabled(bypassButton.getToggleState());
             refreshFromPlugin();
             if (onStateChanged)
@@ -374,6 +375,9 @@ void PluginHeaderBar::restoreSnapshot(const juce::ValueTree& snap)
 
 void PluginHeaderBar::toggleABCompare()
 {
+    if (auto* p = pluginRef.get())
+        studio_ui::beginGestureTransaction(p, "Compare A/B");
+
     if (showingB) {
         snapshotB = captureSnapshot();
         hasSnapshotB = true;
@@ -483,10 +487,12 @@ using studio_ui::syncStudioKnob;
 using studio_ui::applyStudioKnobTheme;
 using studio_ui::layoutKnobGrid;
 
-constexpr float kMinFreqHz = 20.0f;
-constexpr float kMaxFreqHz = 20000.0f;
-constexpr float kMinGainDb = -18.0f;
-constexpr float kMaxGainDb = 18.0f;
+constexpr float kMinFreqHz = ChannelEqPlugin::Limits::minFreqHz;
+constexpr float kMaxFreqHz = ChannelEqPlugin::Limits::maxFreqHz;
+constexpr float kMinGainDb = ChannelEqPlugin::Limits::minGainDb;
+constexpr float kMaxGainDb = ChannelEqPlugin::Limits::maxGainDb;
+constexpr float kMinQ = ChannelEqPlugin::Limits::minQ;
+constexpr float kMaxQ = ChannelEqPlugin::Limits::maxQ;
 constexpr float kMinSpectrumDb = -90.0f;
 constexpr float kMaxSpectrumDb = 0.0f;
 constexpr float kMaxGrDb = 24.0f;
@@ -727,7 +733,10 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     bandEnableButton.setClickingTogglesState(true);
     bandEnableButton.setWantsKeyboardFocus(true);
     bandEnableButton.setTooltip("Toggle selected band on or off");
-    bandEnableButton.onClick = [this] { applyControlsToSelectedBand(); };
+    bandEnableButton.onClick = [this] {
+        studio_ui::beginGestureTransaction(eqPlugin.get(), "Toggle EQ Band");
+        applyControlsToSelectedBand();
+    };
     addAndMakeVisible(bandEnableButton);
 
     bandTypeBox.addItem("Peak", 1);
@@ -737,7 +746,10 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     bandTypeBox.addItem("High Shelf", 5);
     bandTypeBox.setWantsKeyboardFocus(true);
     bandTypeBox.setTooltip("Filter curve type");
-    bandTypeBox.onChange = [this] { applyControlsToSelectedBand(); };
+    bandTypeBox.onChange = [this] {
+        studio_ui::beginGestureTransaction(eqPlugin.get(), "Change EQ Band Type");
+        applyControlsToSelectedBand();
+    };
     addAndMakeVisible(bandTypeBox);
 
     auto configureSlider = [this](juce::Slider& s,
@@ -762,7 +774,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
 
     configureSlider(freqSlider, kMinFreqHz, kMaxFreqHz, 0.5, 1000.0, 1000.0, "Band center or cutoff frequency (Hz)");
     configureSlider(gainSlider, kMinGainDb, kMaxGainDb, 0.1, 0.0, 0.0, "Band boost or cut (dB)");
-    configureSlider(qSlider, 0.25, 12.0, 0.01, 1.0, 1.4, "Band Q factor (scroll wheel on graph also adjusts Q)");
+    configureSlider(qSlider, kMinQ, kMaxQ, 0.01, 1.0, 1.4, "Band Q factor (scroll wheel on graph also adjusts Q)");
 
     // Tab order follows the reading order: header, band row, then the band controls.
     int focusOrder = 0;
@@ -846,7 +858,7 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
     bandTypeBox.setSelectedId(std::clamp(band.type, 0, 4) + 1, juce::dontSendNotification);
     freqSlider.setValue(std::clamp(band.freqHz, kMinFreqHz, kMaxFreqHz), juce::dontSendNotification);
     gainSlider.setValue(std::clamp(band.gainDb, kMinGainDb, kMaxGainDb), juce::dontSendNotification);
-    qSlider.setValue(std::clamp(band.q, 0.25f, 12.0f), juce::dontSendNotification);
+    qSlider.setValue(std::clamp(band.q, kMinQ, kMaxQ), juce::dontSendNotification);
 
     const bool isCutFilter = (band.type == 1 || band.type == 2);
     gainSlider.setEnabled(!isCutFilter);
@@ -868,7 +880,7 @@ void ChannelEqEditorView::applyControlsToSelectedBand()
     band.type = std::clamp(bandTypeBox.getSelectedId() - 1, 0, 4);
     band.freqHz = std::clamp(static_cast<float>(freqSlider.getValue()), kMinFreqHz, kMaxFreqHz);
     band.gainDb = std::clamp(static_cast<float>(gainSlider.getValue()), kMinGainDb, kMaxGainDb);
-    band.q = std::clamp(static_cast<float>(qSlider.getValue()), 0.25f, 12.0f);
+    band.q = std::clamp(static_cast<float>(qSlider.getValue()), kMinQ, kMaxQ);
 
     p->setBand(selectedBand, band);
     syncControlsFromSelectedBand();
@@ -1502,7 +1514,7 @@ void ChannelEqEditorView::mouseWheelMove(const juce::MouseEvent& event, const ju
 
     auto band = p->getBand(target);
     const float factor = std::pow(1.18f, wheel.deltaY * 4.0f);
-    band.q = std::clamp(band.q * factor, 0.25f, 12.0f);
+    band.q = std::clamp(band.q * factor, kMinQ, kMaxQ);
     p->setBand(target, band);
     syncControlsFromSelectedBand();
     repaint();
@@ -1626,6 +1638,7 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
+        studio_ui::beginGestureTransaction(p, "Toggle Gate");
         p->setGateEnabled(gateEnableButton.getToggleState());
         syncFromPlugin();
     });
@@ -1633,6 +1646,7 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
+        studio_ui::beginGestureTransaction(p, "Toggle Compressor");
         p->setCompEnabled(compEnableButton.getToggleState());
         syncFromPlugin();
     });
@@ -1640,41 +1654,50 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
+        studio_ui::beginGestureTransaction(p, "Toggle Limiter");
         p->setLimiterEnabled(limiterEnableButton.getToggleState());
         syncFromPlugin();
     });
 
-    configureRow(gateThresholdRow, "Threshold", -80.0, 0.0, 0.5, -50.0,
+    using DynLimits = ChannelDynamicsPlugin::Limits;
+    configureRow(gateThresholdRow, "Threshold", DynLimits::minGateThresholdDb, DynLimits::maxGateThresholdDb,
+                  0.5, DynLimits::defaultGateThresholdDb,
                   "Gate threshold. Signal below this level is muted. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setGateThresholdDb(static_cast<float>(v));
     });
-    configureRow(compThresholdRow, "Threshold", -60.0, 0.0, 0.5, -18.0,
+    configureRow(compThresholdRow, "Threshold", DynLimits::minThresholdDb, DynLimits::maxThresholdDb,
+                  0.5, DynLimits::defaultThresholdDb,
                   "Compressor threshold. Gain reduction starts above this level. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setThresholdDb(static_cast<float>(v));
     });
-    configureRow(compRatioRow, "Ratio", 1.0, 20.0, 0.1, 3.0,
+    configureRow(compRatioRow, "Ratio", DynLimits::minRatio, DynLimits::maxRatio, 0.1,
+                  DynLimits::defaultRatio,
                   "Compressor ratio. How strongly levels above the threshold are reduced. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setRatio(static_cast<float>(v));
     });
-    configureRow(compAttackRow, "Attack", 0.5, 100.0, 0.5, 10.0,
+    configureRow(compAttackRow, "Attack", DynLimits::minAttackMs, DynLimits::maxAttackMs, 0.1,
+                  DynLimits::defaultAttackMs,
                   "Compressor attack. How fast gain reduction starts, in milliseconds. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setAttackMs(static_cast<float>(v));
     });
-    configureRow(compReleaseRow, "Release", 10.0, 1000.0, 1.0, 120.0,
+    configureRow(compReleaseRow, "Release", DynLimits::minReleaseMs, DynLimits::maxReleaseMs, 1.0,
+                  DynLimits::defaultReleaseMs,
                   "Compressor release. How fast gain returns after the signal drops, in milliseconds. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setReleaseMs(static_cast<float>(v));
     });
-    configureRow(compMakeupRow, "Makeup", 0.0, 24.0, 0.1, 0.0,
+    configureRow(compMakeupRow, "Makeup", DynLimits::minMakeupDb, DynLimits::maxMakeupDb, 0.1,
+                  DynLimits::defaultMakeupDb,
                   "Compressor makeup gain. Raises the output level after compression, in dB. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setMakeupDb(static_cast<float>(v));
     });
-    configureRow(limiterCeilingRow, "Ceiling", -12.0, 0.0, 0.1, -0.5,
+    configureRow(limiterCeilingRow, "Ceiling", DynLimits::minCeilingDb, DynLimits::maxCeilingDb, 0.1,
+                  DynLimits::defaultCeilingDb,
                   "Limiter ceiling. The highest output level the limiter allows, in dB. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setCeilingDb(static_cast<float>(v));
@@ -2070,6 +2093,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
         auto* p = utilityPlugin.get();
         if (p == nullptr)
             return;
+        studio_ui::beginGestureTransaction(p, "Invert Polarity");
         p->setPolarityInvert(polarityButton.getToggleState());
         syncFromPlugin();
     };
@@ -2082,6 +2106,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
         auto* p = utilityPlugin.get();
         if (p == nullptr)
             return;
+        studio_ui::beginGestureTransaction(p, "Change Mono Sum");
         p->setMonoSum(monoButton.getToggleState());
         syncFromPlugin();
     };
@@ -2506,15 +2531,28 @@ double computeDelayMsForDivision(double bpm, const juce::String& division)
 {
     const double safeBpm = std::max(20.0, bpm);
     const double beatMs = 60000.0 / safeBpm;
-    if (division == "1/1")  return beatMs * 4.0;
-    if (division == "1/2")  return beatMs * 2.0;
-    if (division == "1/4D") return beatMs * 1.5;
-    if (division == "1/4T") return beatMs * (2.0 / 3.0);
-    if (division == "1/8D") return beatMs * 0.75;
-    if (division == "1/8")  return beatMs * 0.5;
-    if (division == "1/8T") return beatMs * (1.0 / 3.0);
-    if (division == "1/16") return beatMs * 0.25;
-    return beatMs;
+
+    juce::String text = division.trim();
+    double multiplier = 1.0;
+    const auto suffix = text.isNotEmpty() ? text.getLastCharacter() : 0;
+    if (suffix == 'T' || suffix == 't') {
+        multiplier = 2.0 / 3.0;
+        text = text.dropLastCharacters(1);
+    } else if (suffix == '.') {
+        multiplier = 1.5;
+        text = text.dropLastCharacters(1);
+    }
+
+    const int slash = text.indexOfChar('/');
+    if (slash <= 0 || slash >= text.length() - 1)
+        return beatMs;
+
+    const double numerator = text.substring(0, slash).getDoubleValue();
+    const double denominator = text.substring(slash + 1).getDoubleValue();
+    if (numerator <= 0.0 || denominator <= 0.0)
+        return beatMs;
+
+    return beatMs * (4.0 * numerator / denominator) * multiplier;
 }
 
 } // namespace

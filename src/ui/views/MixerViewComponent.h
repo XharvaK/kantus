@@ -82,6 +82,10 @@ public:
                       float masterPeakL,
                       float masterPeakR);
     ChannelStripComponent* getStripForAudioTrackForTest(const te::AudioTrack* track) const noexcept;
+    float getMasterMeterPeakLForTest() const noexcept
+    {
+        return masterStrip != nullptr ? masterStrip->getMeterPeakLForTest() : -1.0f;
+    }
     /** True when the mixer has pixels on screen, so the meter and refresh work is needed. */
     bool metersVisible() const noexcept;
 

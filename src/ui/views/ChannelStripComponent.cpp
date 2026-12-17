@@ -51,6 +51,10 @@ constexpr float kMaxGrDb = 24.0f;
 constexpr int kLegacyAuxBusMenuCount = 4;
 constexpr int kAuxBusMenuBaseId = 100;
 constexpr int kStudioAuxBusMenuBaseId = 500;
+constexpr int kCompactFxMenuIdBase = 500;
+constexpr int kCompactFxMenuStride = 10;
+/** VST3 effect menu item IDs start above every built-in and action menu range. */
+constexpr int kVstEffectMenuIdBase = 10000;
 constexpr int kNewAuxBusMenuId = 199;
 constexpr int kSidechainNoneMenuId = 700;
 constexpr int kSidechainPostMenuId = 701;
@@ -71,6 +75,17 @@ constexpr float kMeterWarnDb = -12.0f;                          // Green below t
 constexpr float kMeterClipDb = -3.0f;                           // Amber below this, red above
 constexpr float kMeterWarnThreshold = (kMeterWarnDb - kMeterFloorDb) / kMeterSpanDb; // 48 / 66
 constexpr float kMeterClipThreshold = (kMeterClipDb - kMeterFloorDb) / kMeterSpanDb; // 57 / 66
+
+bool isCompactFxMenuChoice(int result) noexcept
+{
+    return result >= kCompactFxMenuIdBase && result < kVstEffectMenuIdBase;
+}
+
+int vstEffectIndexForChoice(int result, int vstCount) noexcept
+{
+    const int index = result - kVstEffectMenuIdBase;
+    return index >= 0 && index < vstCount ? index : -1;
+}
 
 juce::String formatFaderDb(float sliderPos)
 {
@@ -883,8 +898,10 @@ void ChannelStripComponent::updateMeterLevelsInternal(float peakL, float peakR, 
 
     const float rawL = std::max(0.0f, peakL);
     const float rawR = std::max(0.0f, peakR);
-    float liveL = std::clamp(rawL, 0.0f, 1.0f);
-    float liveR = std::clamp(rawR, 0.0f, 1.0f);
+    const float rawDbL = rawL > 0.0f ? juce::Decibels::gainToDecibels(rawL, kMeterFloorDb) : kMeterFloorDb;
+    const float rawDbR = rawR > 0.0f ? juce::Decibels::gainToDecibels(rawR, kMeterFloorDb) : kMeterFloorDb;
+    float liveL = dbToMeterNormalized(rawDbL);
+    float liveR = dbToMeterNormalized(rawDbR);
     bool clippedNow = (rawL >= 0.99f || rawR >= 0.99f) || inputMeterClippedNow;
 
     if (inputMeterLinearL > 0.0f || inputMeterLinearR > 0.0f) {
@@ -1559,6 +1576,8 @@ te::Plugin::Ptr ChannelStripComponent::insertPluginWithoutTransaction(const juce
         list = &edit->getMasterPluginList();
     else if (auto* track = audioTrack.get())
         list = &track->pluginList;
+    else if (auto* folder = folderTrack.get(); folder != nullptr && folder->isSubmixFolder())
+        list = &folder->pluginList;
     if (list == nullptr)
         return {};
 
@@ -3930,6 +3949,9 @@ void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
         else if (auto* track = audioTrack.get())
             inserted = pluginHost.insertBuiltInOnTrack(*track, xmlType,
                                                        getPreFaderInsertIndex()).get();
+        else if (auto* folder = folderTrack.get(); folder != nullptr && folder->isSubmixFolder())
+            inserted = pluginHost.insertBuiltInOnTrack(*folder, xmlType,
+                                                       getPreFaderInsertIndex()).get();
         applyQuickMatchInitialParam(inserted, match);
     } else {
         const auto& description = vst.getReference(vstIndex);
@@ -3937,6 +3959,9 @@ void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
             inserted = pluginHost.insertVst3OnMaster(*edit, description).get();
         else if (auto* track = audioTrack.get())
             inserted = pluginHost.insertVst3OnTrack(*track, description,
+                                                    getPreFaderInsertIndex()).get();
+        else if (auto* folder = folderTrack.get(); folder != nullptr && folder->isSubmixFolder())
+            inserted = pluginHost.insertVst3OnTrack(*folder, description,
                                                     getPreFaderInsertIndex()).get();
     }
 
@@ -3973,7 +3998,7 @@ juce::PopupMenu ChannelStripComponent::buildFxListMenu(const juce::Array<juce::P
             auto* p = existing[i];
             const juce::String label = p->getDisplayName() + (p->isEnabled() ? "" : " (Bypassed)");
             juce::PopupMenu fxSub;
-            const int baseId = 500 + static_cast<int>(i) * 10;
+            const int baseId = kCompactFxMenuIdBase + static_cast<int>(i) * kCompactFxMenuStride;
             fxSub.addItem(baseId + 1, "Open Editor");
             // Ticked means enabled everywhere; a bypassed plugin says "(Bypassed)" on its label instead.
             fxSub.addItem(baseId + 2, "Enabled", true, p->isEnabled());
@@ -4067,7 +4092,7 @@ void populateCategorizedFxMenu(juce::PopupMenu& menu,
             menu.addItem(99, isScanning ? "Scanning VST3..." : "Scan VST3 Plugins...", !isScanning);
     } else {
         for (int idx = 0; idx < vstFx.size(); ++idx)
-            menu.addItem(200 + idx, vstFx.getReference(idx).name);
+            menu.addItem(kVstEffectMenuIdBase + idx, vstFx.getReference(idx).name);
         if (includeVstScanItem) {
             menu.addSeparator();
             menu.addItem(99, isScanning ? "Scanning VST3..." : "Rescan VST3 Plugins...", !isScanning);
@@ -4132,10 +4157,11 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                return;
 
                            // Compact-mode inserted FX submenu actions
-                           if (result >= 500) {
+                           if (isCompactFxMenuChoice(result)) {
                                const auto existing = safeThis->collectInsertEffects();
-                               const std::size_t idx = static_cast<std::size_t>((result - 500) / 10);
-                               const int action = (result - 500) % 10;
+                               const std::size_t idx = static_cast<std::size_t>((result - kCompactFxMenuIdBase)
+                                                                               / kCompactFxMenuStride);
+                               const int action = (result - kCompactFxMenuIdBase) % kCompactFxMenuStride;
                                if (idx < existing.size()) {
                                    auto* plugin = existing[idx];
                                    if (action == 1) {
@@ -4207,7 +4233,20 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
 
                            juce::String resolvedXml;
                            int modMode = -1;
-                           if (resolveMenuEffectChoice(result, resolvedXml, modMode)) {
+                           const int vstIndex = vstEffectIndexForChoice(result, vstFx.size());
+                           if (vstIndex >= 0) {
+                               const auto& desc = vstFx.getReference(vstIndex);
+                               if (safeThis->masterStrip) {
+                                   inserted = safeThis->pluginHost.insertVst3OnMaster(*safeThis->edit, desc).get();
+                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
+                                   inserted = safeThis->pluginHost.insertVst3OnTrack(
+                                       *safeTrack, desc, safeThis->getPreFaderInsertIndex()).get();
+                               } else if (auto* safeFolder = safeThis->folderTrack.get();
+                                          safeFolder != nullptr && safeFolder->isSubmixFolder()) {
+                                   inserted = safeThis->pluginHost.insertVst3OnTrack(
+                                       *safeFolder, desc, safeThis->getPreFaderInsertIndex()).get();
+                               }
+                           } else if (resolveMenuEffectChoice(result, resolvedXml, modMode)) {
                                insertBuiltIn(resolvedXml);
                                if (inserted != nullptr && modMode >= 0) {
                                    if (auto p = inserted->getAutomatableParameterByID("mode"))
@@ -4226,18 +4265,6 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                                                              preset.xmlTypeNames,
                                                                              "Insert " + preset.name + " Chain",
                                                                              safeThis->getPreFaderInsertIndex());
-                               }
-                           } else if (result >= 200 && result < 200 + vstFx.size()) {
-                               const auto& desc = vstFx.getReference(result - 200);
-                               if (safeThis->masterStrip) {
-                                   inserted = safeThis->pluginHost.insertVst3OnMaster(*safeThis->edit, desc).get();
-                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
-                                   inserted = safeThis->pluginHost.insertVst3OnTrack(
-                                       *safeTrack, desc, safeThis->getPreFaderInsertIndex()).get();
-                               } else if (auto* safeFolder = safeThis->folderTrack.get();
-                                          safeFolder != nullptr && safeFolder->isSubmixFolder()) {
-                                   inserted = safeThis->pluginHost.insertVst3OnTrack(
-                                       *safeFolder, desc, safeThis->getPreFaderInsertIndex()).get();
                                }
                            }
 
@@ -4359,7 +4386,7 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                return;
                            }
 
-                           if (result >= 1000) {
+                           if (result >= 1000 && result < kVstEffectMenuIdBase) {
                                const auto xmlType = pluginRef->state.getProperty(te::IDs::type).toString();
                                const auto presets = BuiltInPluginPresets::listPresetMeta(xmlType);
                                const int pIdx = result - 1000;
@@ -4395,20 +4422,21 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
 
                            juce::String resolvedXml;
                            int modMode = -1;
-                           if (resolveMenuEffectChoice(result, resolvedXml, modMode)) {
-                               insertBuiltIn(resolvedXml);
-                               if (replacement != nullptr && modMode >= 0) {
-                                   if (auto p = replacement->getAutomatableParameterByID("mode"))
-                                       p->setParameter(static_cast<float>(modMode), juce::sendNotificationSync);
-                               }
-                           } else if (result >= 200 && result < 200 + vstFx.size()) {
-                               const auto& desc = vstFx.getReference(result - 200);
+                           const int vstIndex = vstEffectIndexForChoice(result, vstFx.size());
+                           if (vstIndex >= 0) {
+                               const auto& desc = vstFx.getReference(vstIndex);
                                const bool blocked = (desc.isInstrument && safeThis->masterStrip)
                                                     || (desc.fileOrIdentifier.isNotEmpty()
                                                         && safeThis->pluginHost.isFileBlacklisted(juce::File(desc.fileOrIdentifier)));
                                if (!blocked) {
                                    const auto state = te::ExternalPlugin::create(safeThis->edit->engine, desc);
                                    replacement = safeThis->insertPluginWithoutTransaction(state, targetIdx);
+                               }
+                           } else if (resolveMenuEffectChoice(result, resolvedXml, modMode)) {
+                               insertBuiltIn(resolvedXml);
+                               if (replacement != nullptr && modMode >= 0) {
+                                   if (auto p = replacement->getAutomatableParameterByID("mode"))
+                                       p->setParameter(static_cast<float>(modMode), juce::sendNotificationSync);
                                }
                            }
 
@@ -5260,6 +5288,43 @@ juce::PopupMenu ChannelStripComponent::buildFxContextMenuForTests(te::Plugin& pl
 juce::PopupMenu ChannelStripComponent::buildReplaceFxMenuForTests()
 {
     return buildReplaceFxMenu(pluginHost.getAvailableEffects());
+}
+
+juce::PopupMenu ChannelStripComponent::buildFxListMenuForTests(const juce::Array<juce::PluginDescription>& vstFx)
+{
+    return buildFxListMenu(vstFx);
+}
+
+juce::PopupMenu ChannelStripComponent::buildReplaceFxMenuForTests(const juce::Array<juce::PluginDescription>& vstFx)
+{
+    return buildReplaceFxMenu(vstFx);
+}
+
+int ChannelStripComponent::resolveVstEffectChoiceForTest(int menuId, int vstCount) const noexcept
+{
+    return vstEffectIndexForChoice(menuId, vstCount);
+}
+
+bool ChannelStripComponent::isCompactFxMenuChoiceForTest(int menuId) const noexcept
+{
+    return isCompactFxMenuChoice(menuId);
+}
+
+void ChannelStripComponent::beginPanDragForTest()
+{
+    if (panSlider.onDragStart)
+        panSlider.onDragStart();
+}
+
+void ChannelStripComponent::setPanValueForTest(float value)
+{
+    panSlider.setValue(static_cast<double>(value), juce::sendNotificationSync);
+}
+
+void ChannelStripComponent::endPanDragForTest()
+{
+    if (panSlider.onDragEnd)
+        panSlider.onDragEnd();
 }
 
 juce::StringArray ChannelStripComponent::buildSearchFxMatchesForTest(const juce::String& query)

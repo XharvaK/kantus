@@ -213,7 +213,34 @@ void SmartControlsPanel::timerCallback()
     if (! isVisible())
         return;
 
+    const auto signature = computeTrackListSignature();
+    if (! hasTrackListSignature || signature != trackListSignature) {
+        refreshTrackList();
+        return;
+    }
+
     refresh();
+}
+
+std::uint64_t SmartControlsPanel::computeTrackListSignature() const
+{
+    std::uint64_t signature = 1469598103934665603ull;
+
+    if (edit != nullptr) {
+        for (auto* track : te::getAllTracks(*edit)) {
+            if (track == nullptr || ! SmartControls::isControllableTrack(*track))
+                continue;
+
+            juce::String label = track->getName();
+            if (track->isFolderTrack())
+                label += " (stack)";
+
+            mixTextSignature(signature, track->itemID.toString());
+            mixTextSignature(signature, label);
+        }
+    }
+
+    return signature;
 }
 
 void SmartControlsPanel::refreshTrackList()
@@ -248,6 +275,8 @@ void SmartControlsPanel::refreshTrackList()
                                           juce::dontSendNotification);
 
     updating = false;
+    trackListSignature = computeTrackListSignature();
+    hasTrackListSignature = true;
     refresh();
 }
 

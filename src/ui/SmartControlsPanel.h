@@ -47,6 +47,8 @@ public:
     juce::String getMacroNameForTest(int index) const;
     juce::String getMacroValueTextForTest(int index) const;
     void setMacroValueForTest(int index, float value);
+    int getTrackChooserItemCountForTest() const noexcept { return trackChooser.getNumItems(); }
+    juce::String getTrackChooserItemTextForTest(int index) const { return trackChooser.getItemText(index); }
 
     /** Message-thread counters for the timer repaint gate (P4 finding U-14). */
     struct PaintCounters {
@@ -76,6 +78,7 @@ private:
     };
 
     void refreshTrackList();
+    std::uint64_t computeTrackListSignature() const;
     void updateRow(MacroRow& row);
     te::Track* getSelectedTrack() const;
     void commitKnob(MacroRow& row);
@@ -98,6 +101,8 @@ private:
     /** The refresh state hash that last asked for a panel repaint (P4 finding U-14). */
     std::uint64_t refreshSignature = 0;
     bool hasRefreshSignature = false;
+    std::uint64_t trackListSignature = 0;
+    bool hasTrackListSignature = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SmartControlsPanel)
 };

@@ -1736,10 +1736,11 @@ void ProjectController::setTrackPan(te::Track& track, float pan)
     if (edit == nullptr)
         return;
 
-    if (auto* volume = track.pluginList.findFirstPluginOfType<te::VolumeAndPanPlugin>()) {
-        undo::beginTransaction(*edit, "Set Track Pan");
+    // The strip opens its own "Adjust Pan" transaction for a drag; single-shot callers
+    // (commands and snapshot recall) open theirs before calling, as the audio track setter
+    // relies on too.
+    if (auto* volume = track.pluginList.findFirstPluginOfType<te::VolumeAndPanPlugin>())
         volume->setPan(juce::jlimit(-1.0f, 1.0f, pan));
-    }
 }
 
 float ProjectController::getTrackPan(const te::Track& track) const

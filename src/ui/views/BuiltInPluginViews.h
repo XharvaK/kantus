@@ -288,6 +288,16 @@ public:
     juce::Point<float> getBandNodePointForTests(int bandIndex) const;
     float getDisplayBandFreqForTests(int bandIndex) const;
     float getDisplayBandGainForTests(int bandIndex) const;
+    float getGainSliderValueForTests() const noexcept { return static_cast<float>(gainSlider.getValue()); }
+    float getQSliderValueForTests() const noexcept { return static_cast<float>(qSlider.getValue()); }
+    float getGainSliderMinimumForTests() const noexcept { return static_cast<float>(gainSlider.getMinimum()); }
+    float getGainSliderMaximumForTests() const noexcept { return static_cast<float>(gainSlider.getMaximum()); }
+    float getQSliderMinimumForTests() const noexcept { return static_cast<float>(qSlider.getMinimum()); }
+    float getQSliderMaximumForTests() const noexcept { return static_cast<float>(qSlider.getMaximum()); }
+    void clickBandToggleForTests()
+    {
+        bandEnableButton.setToggleState(!bandEnableButton.getToggleState(), juce::sendNotification);
+    }
     float xToFreqForTests(float x) const noexcept { return xToFreq(x); }
     float yToDbForTests(float y) const noexcept { return yToDb(y); }
 
@@ -390,6 +400,36 @@ public:
             return {};
         return rowsInOrder[static_cast<std::size_t>(rowIndex)]->slider.getTooltip();
     }
+    double getRowSliderValueForTests(int rowIndex) const
+    {
+        const auto* slider = rowSliderForTests(rowIndex);
+        return slider != nullptr ? slider->getValue() : 0.0;
+    }
+    double getRowSliderMinimumForTests(int rowIndex) const
+    {
+        const auto* slider = rowSliderForTests(rowIndex);
+        return slider != nullptr ? slider->getMinimum() : 0.0;
+    }
+    double getRowSliderMaximumForTests(int rowIndex) const
+    {
+        const auto* slider = rowSliderForTests(rowIndex);
+        return slider != nullptr ? slider->getMaximum() : 0.0;
+    }
+    double getRowDoubleClickDefaultForTests(int rowIndex) const
+    {
+        const auto* slider = rowSliderForTests(rowIndex);
+        return slider != nullptr ? slider->getDoubleClickReturnValue() : 0.0;
+    }
+    void doubleClickRowForTests(int rowIndex)
+    {
+        auto* slider = const_cast<juce::Slider*>(rowSliderForTests(rowIndex));
+        if (slider != nullptr)
+            slider->setValue(slider->getDoubleClickReturnValue(), juce::sendNotificationSync);
+    }
+    void clickGateToggleForTests()
+    {
+        gateEnableButton.setToggleState(!gateEnableButton.getToggleState(), juce::sendNotification);
+    }
 
 private:
     struct ParamRow {
@@ -403,6 +443,16 @@ private:
     void syncFromPlugin();
     void refreshParamValueTexts();
     void refreshGrText();
+    const juce::Slider* rowSliderForTests(int rowIndex) const
+    {
+        const std::array<const ParamRow*, 7> rowsInOrder {
+            &gateThresholdRow, &compThresholdRow, &compRatioRow, &compAttackRow,
+            &compReleaseRow, &compMakeupRow, &limiterCeilingRow
+        };
+        if (rowIndex < 0 || rowIndex >= static_cast<int>(rowsInOrder.size()))
+            return nullptr;
+        return &rowsInOrder[static_cast<std::size_t>(rowIndex)]->slider;
+    }
     void configureRow(ParamRow& row,
                       const juce::String& labelText,
                       double minVal,

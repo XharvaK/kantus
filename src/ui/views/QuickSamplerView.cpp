@@ -84,8 +84,11 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
         button.setWantsKeyboardFocus(true);
         button.setTooltip(kPlayModeTooltips[static_cast<std::size_t>(i)]);
         button.onClick = [this, i] {
-            if (auto* p = pluginRef.get())
+            if (auto* p = pluginRef.get()) {
+                if (auto* undoManager = p->getUndoManager())
+                    undoManager->beginNewTransaction("Change Play Mode");
                 p->setPlayMode(i);
+            }
             if (syncFromPlugin())
                 repaint();
         };
@@ -101,8 +104,11 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
         button.setWantsKeyboardFocus(true);
         button.setTooltip(kLoopModeTooltips[static_cast<std::size_t>(i)]);
         button.onClick = [this, i] {
-            if (auto* p = pluginRef.get())
+            if (auto* p = pluginRef.get()) {
+                if (auto* undoManager = p->getUndoManager())
+                    undoManager->beginNewTransaction("Change Loop Mode");
                 p->setLoopMode(i);
+            }
             if (syncFromPlugin())
                 repaint();
         };

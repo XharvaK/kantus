@@ -974,9 +974,10 @@ void DeEsserEditorView::paint(juce::Graphics& g)
 
     plot.removeFromTop(studio_ui::px(norma::core::space::s4));
     const float x0 = static_cast<float>(plot.getX());
-    const float yTop = static_cast<float>(plot.getY()) + 4.0f;
+    const float yTop = static_cast<float>(plot.getY()) + static_cast<float>(studio_ui::px(norma::core::space::s4));
     const float w = static_cast<float>(plot.getWidth());
-    const float h = std::max(8.0f, static_cast<float>(plot.getHeight()) - 8.0f);
+    const float minH = static_cast<float>(studio_ui::px(norma::core::space::s8));
+    const float h = std::max(minH, static_cast<float>(plot.getHeight()) - minH);
 
     const float center = 0.25f + filterPos * 0.65f;
     const float width = 0.24f - sharp * 0.16f;

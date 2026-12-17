@@ -169,6 +169,17 @@ public:
     juce::PopupMenu buildFxListMenuForTests();
     juce::PopupMenu buildFxContextMenuForTests(te::Plugin& plugin);
     juce::PopupMenu buildReplaceFxMenuForTests();
+    juce::PopupMenu buildFxListMenuForTests(const juce::Array<juce::PluginDescription>& vstFx);
+    juce::PopupMenu buildReplaceFxMenuForTests(const juce::Array<juce::PluginDescription>& vstFx);
+    int resolveVstEffectChoiceForTest(int menuId, int vstCount) const noexcept;
+    bool isCompactFxMenuChoiceForTest(int menuId) const noexcept;
+    void replaceFxWithQuickMatchForTest(te::Plugin::Ptr plugin, const juce::String& query)
+    {
+        replaceFxWithQuickMatch(plugin, query);
+    }
+    void beginPanDragForTest();
+    void setPanValueForTest(float value);
+    void endPanDragForTest();
     void beginRenameForTest() { beginRename(); }
     void setRenameTextForTest(const juce::String& text);
     void commitRenameForTest() { commitRename(true); }
