@@ -508,6 +508,13 @@ public:
     bool deleteTake(te::AudioTrack& track, const juce::String& folderId, int takeIndex);
     /** Removes the takes no comp section uses (Logic's Delete Unused Takes). Returns how many. */
     int deleteUnusedTakes(te::AudioTrack& track, const juce::String& folderId);
+    /** True when the clip is a generated comp preview clip owned by a take folder. */
+    static bool isTakeCompClip(const te::Clip& clip);
+    /** Moves every take and comp segment of the folder by deltaBeats and rebuilds its comp clips. */
+    bool shiftTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats);
+    /** Clones the folder with a fresh id, shifted by deltaBeats, rebuilds its comp clips and returns
+        the new folder id (empty on failure). */
+    juce::String copyTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats);
 
     te::InputDeviceInstance* ensureInputDeviceAssignedForTest(te::AudioTrack& track)
     {

@@ -307,6 +307,8 @@ add_library(kantus_core STATIC
     src/engine/PatchLibrary.cpp
     src/engine/MarkerController.h
     src/engine/MarkerController.cpp
+    src/engine/ArrangementController.h
+    src/engine/ArrangementController.cpp
     src/engine/RegionController.h
     src/engine/RegionController.cpp
     src/engine/LegacyPlayerRegions.h
@@ -524,6 +526,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/AudioToMidiNotesSelfTests.cpp
     src/tests/UxArrangeSelfTests.h
     src/tests/UxArrangeSelfTests.cpp
+    src/tests/ArrangementSelfTests.h
+    src/tests/ArrangementSelfTests.cpp
     src/tests/FakeKomitesEngine.h
     src/tests/FakeKomitesEngine.cpp
     src/tests/LiveProtocolSelfTests.h

@@ -1,0 +1,68 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <limits>
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+class ProjectController;
+
+/**
+    Arrangement section edits that carry the music, as Logic's arrangement markers do.
+
+    A section is a marker clip on the marker track. Its extent is what the arrangement
+    lane draws: from its start to the next marker's start; the last one ends at its own
+    stored end, or 8 bars after its start when that length is 0.
+
+    Every edit is one undo step built from pieces: a piece places everything that lay in
+    [oldStart, oldEnd) of the old timeline at newStart on the new one, and what no piece
+    names is dropped. Clips are cut at the piece edges first; take folders move, copy or
+    drop whole; Komites section styles follow their markers.
+*/
+class ArrangementController final {
+public:
+    struct Section {
+        int markerId = 0;
+        juce::String name;
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+    };
+
+    struct Piece {
+        double oldStart = 0.0;
+        double oldEnd = std::numeric_limits<double>::infinity();
+        double newStart = 0.0;
+        bool copy = false;        ///< places a duplicate with new ids; another piece keeps the original
+        bool copyMarkers = true;  ///< false: this copy leaves marker clips out
+    };
+
+    struct Result {
+        bool ok = false;
+        juce::String errorCode;   ///< noSuchSection, recording, trackProtected, takeFolderCrossesSection
+        juce::String message;
+        int markerId = 0;         ///< the new marker for a copy, else the edited one
+        bool cleared = false;     ///< deleteSection cleared the section's regions
+        bool removed = false;     ///< deleteSection removed the empty section and closed the gap
+    };
+
+    ArrangementController() = delete;
+
+    static std::vector<Section> getSections(const te::Edit& edit);
+    static bool sectionHasRegions(const te::Edit& edit, int markerId);
+
+    /** Puts the section before the one named by beforeMarkerId, or after the last section when that is 0. */
+    static Result moveSection(te::Edit& edit, ProjectController& pc, int markerId, int beforeMarkerId);
+    static Result copySection(te::Edit& edit, ProjectController& pc, int markerId, int beforeMarkerId);
+    /** Two presses, as in Logic: clears the section's regions; on a section without regions, removes it and closes the gap. */
+    static Result deleteSection(te::Edit& edit, ProjectController& pc, int markerId);
+
+    /** The pipeline every edit uses. Call it inside an open undo transaction. */
+    static Result applyPieces(te::Edit& edit, ProjectController& pc, const std::vector<Piece>& pieces);
+};
+
+} // namespace kantus

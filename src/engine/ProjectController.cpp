@@ -5931,6 +5931,86 @@ int ProjectController::deleteUnusedTakes(te::AudioTrack& track, const juce::Stri
     return removed;
 }
 
+bool ProjectController::isTakeCompClip(const te::Clip& clip)
+{
+    return static_cast<bool>(clip.state.getProperty(kTakeCompClipProp, false));
+}
+
+bool ProjectController::shiftTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats)
+{
+    if (edit == nullptr)
+        return false;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return false;
+
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Shift Take Folder");
+
+    if (auto takesTree = folderTree.getChildWithName(kTakesListNode); takesTree.isValid()) {
+        for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+            auto node = takesTree.getChild(i);
+            const double startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
+            node.setProperty(kStartBeatProp, startBeat + deltaBeats, &um);
+        }
+    }
+
+    if (auto compTree = folderTree.getChildWithName(kCompListNode); compTree.isValid()) {
+        for (int i = 0; i < compTree.getNumChildren(); ++i) {
+            auto node = compTree.getChild(i);
+            const double startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
+            const double endBeat = static_cast<double>(node.getProperty(kEndBeatProp, 0.0));
+            node.setProperty(kStartBeatProp, startBeat + deltaBeats, &um);
+            node.setProperty(kEndBeatProp, endBeat + deltaBeats, &um);
+        }
+    }
+
+    const juce::String resolvedId = folderTree.getProperty(kFolderIdProp).toString();
+    syncTakeFolderPlayableClips(track, resolvedId.isNotEmpty() ? resolvedId : folderId, 0.010);
+    return true;
+}
+
+juce::String ProjectController::copyTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats)
+{
+    if (edit == nullptr)
+        return {};
+
+    const auto sourceTree = findTakeFolderTree(track, folderId);
+    if (!sourceTree.isValid())
+        return {};
+
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Copy Take Folder");
+
+    auto foldersTree = track.state.getOrCreateChildWithName(kTakeFoldersNode, &um);
+    const juce::String newId = generateNextTakeFolderId(foldersTree);
+    auto clone = sourceTree.createCopy();
+    clone.setProperty(kFolderIdProp, newId, nullptr);
+
+    if (auto takesTree = clone.getChildWithName(kTakesListNode); takesTree.isValid()) {
+        for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+            auto node = takesTree.getChild(i);
+            const double startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
+            node.setProperty(kStartBeatProp, startBeat + deltaBeats, nullptr);
+        }
+    }
+
+    if (auto compTree = clone.getChildWithName(kCompListNode); compTree.isValid()) {
+        for (int i = 0; i < compTree.getNumChildren(); ++i) {
+            auto node = compTree.getChild(i);
+            const double startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
+            const double endBeat = static_cast<double>(node.getProperty(kEndBeatProp, 0.0));
+            node.setProperty(kStartBeatProp, startBeat + deltaBeats, nullptr);
+            node.setProperty(kEndBeatProp, endBeat + deltaBeats, nullptr);
+        }
+    }
+
+    foldersTree.addChild(clone, -1, &um);
+    syncTakeFolderPlayableClips(track, newId, 0.010);
+    return newId;
+}
+
 juce::File ProjectController::resolveTakeFilePath(const juce::String& storedPath) const
 {
     if (storedPath.isEmpty())

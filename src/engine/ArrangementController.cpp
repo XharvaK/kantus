@@ -1,0 +1,933 @@
+#include "engine/ArrangementController.h"
+
+#include "engine/KomitesController.h"
+#include "engine/MarkerController.h"
+#include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
+#include "engine/UndoScope.h"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <set>
+#include <utility>
+
+namespace kantus {
+
+namespace {
+
+constexpr double kBeatEps = 1.0e-6;
+constexpr double kAudioCutFadeSeconds = 0.005;
+
+using BeatPosition = te::BeatPosition;
+
+double defaultSectionLength(const te::Edit& edit, double startBeat)
+{
+    const int bar = tempoGrid::barNumberForBeat(edit.tempoSequence, startBeat);
+    return tempoGrid::beatForBarNumber(edit.tempoSequence, bar + 8) - startBeat;
+}
+
+bool holdsBeat(const ArrangementController::Piece& piece, double beat)
+{
+    return beat >= piece.oldStart - kBeatEps && beat < piece.oldEnd - kBeatEps;
+}
+
+bool clipFollowsBeats(const te::Clip& clip)
+{
+    if (clip.getSyncType() == te::Clip::syncAbsolute)
+        return false;
+
+    if (auto* audio = dynamic_cast<const te::AudioClipBase*>(&clip))
+        return audio->getAutoTempo();
+
+    return true;
+}
+
+double beatOfTime(const te::Edit& edit, te::TimePosition time)
+{
+    return edit.tempoSequence.toBeats(time).inBeats();
+}
+
+double clipStartBeat(const te::Edit& edit, const te::Clip& clip)
+{
+    return beatOfTime(edit, clip.getPosition().getStart());
+}
+
+double clipEndBeat(const te::Edit& edit, const te::Clip& clip)
+{
+    return beatOfTime(edit, clip.getPosition().getEnd());
+}
+
+ArrangementController::Result makeError(const juce::String& code, const juce::String& message)
+{
+    ArrangementController::Result result;
+    result.ok = false;
+    result.errorCode = code;
+    result.message = message;
+    return result;
+}
+
+ArrangementController::Result noSuchSection()
+{
+    return makeError("noSuchSection", "That section no longer exists.");
+}
+
+std::vector<double> collectEdges(const std::vector<ArrangementController::Piece>& pieces)
+{
+    std::vector<double> edges;
+    for (const auto& piece : pieces) {
+        if (std::isfinite(piece.oldStart) && piece.oldStart > 0.0)
+            edges.push_back(piece.oldStart);
+        if (std::isfinite(piece.oldEnd) && piece.oldEnd > 0.0)
+            edges.push_back(piece.oldEnd);
+    }
+
+    std::sort(edges.begin(), edges.end());
+    edges.erase(std::unique(edges.begin(), edges.end(), [](double a, double b) {
+        return std::abs(a - b) <= kBeatEps;
+    }), edges.end());
+    return edges;
+}
+
+bool isMusicClipTrack(const te::Track& track)
+{
+    if (track.isMarkerTrack() || track.isChordTrack())
+        return false;
+
+    return dynamic_cast<const te::AudioTrack*>(&track) != nullptr;
+}
+
+bool trackAffectedByPieces(const te::Edit& edit,
+                           const ProjectController& pc,
+                           const te::Track& track,
+                           const std::vector<ArrangementController::Piece>& pieces,
+                           const std::vector<double>& edges)
+{
+    if (auto* clipTrack = dynamic_cast<te::ClipTrack*>(const_cast<te::Track*>(&track))) {
+        for (auto* clip : clipTrack->getClips()) {
+            if (clip == nullptr || ProjectController::isTakeCompClip(*clip))
+                continue;
+
+            const double startBeat = clipStartBeat(edit, *clip);
+            const double endBeat = clipEndBeat(edit, *clip);
+            for (double edge : edges) {
+                if (edge > startBeat + kBeatEps && edge < endBeat - kBeatEps)
+                    return true;
+            }
+
+            const bool isMarker = dynamic_cast<te::MarkerClip*>(clip) != nullptr;
+            bool covered = false;
+            bool moved = false;
+            bool copied = false;
+            for (const auto& piece : pieces) {
+                if (!holdsBeat(piece, startBeat))
+                    continue;
+                covered = true;
+                if (piece.copy) {
+                    if (!isMarker || piece.copyMarkers)
+                        copied = true;
+                } else if (std::abs(piece.newStart - piece.oldStart) > kBeatEps) {
+                    moved = true;
+                }
+            }
+            if (!covered || moved || copied)
+                return true;
+        }
+    }
+
+    if (auto* audio = dynamic_cast<te::AudioTrack*>(const_cast<te::Track*>(&track))) {
+        for (const auto& folder : pc.getTakeFolders(*audio)) {
+            for (double edge : edges) {
+                if (edge > folder.startBeat + kBeatEps && edge < folder.endBeat - kBeatEps)
+                    return true;
+            }
+
+            bool covered = false;
+            bool moved = false;
+            bool copied = false;
+            for (const auto& piece : pieces) {
+                if (!holdsBeat(piece, folder.startBeat))
+                    continue;
+                covered = true;
+                if (piece.copy)
+                    copied = true;
+                else if (std::abs(piece.newStart - piece.oldStart) > kBeatEps)
+                    moved = true;
+            }
+            if (!covered || moved || copied)
+                return true;
+        }
+    }
+
+    return false;
+}
+
+ArrangementController::Result checkPiecesRefused(const te::Edit& edit,
+                                                 const ProjectController& pc,
+                                                 const std::vector<ArrangementController::Piece>& pieces)
+{
+    if (edit.getTransport().isRecording())
+        return makeError("recording", "Stop recording first.");
+
+    const auto edges = collectEdges(pieces);
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (const auto& folder : pc.getTakeFolders(*track)) {
+            for (double edge : edges) {
+                if (edge > folder.startBeat + kBeatEps && edge < folder.endBeat - kBeatEps) {
+                    return makeError("takeFolderCrossesSection",
+                                     "The take folder on " + track->getName()
+                                         + " crosses a section edge. Flatten it or trim it first.");
+                }
+            }
+        }
+    }
+
+    for (auto* track : te::getAllTracks(edit)) {
+        if (track == nullptr || !pc.isTrackProtected(*track))
+            continue;
+
+        if (trackAffectedByPieces(edit, pc, *track, pieces, edges)) {
+            return makeError("trackProtected",
+                             "Unprotect " + track->getName()
+                                 + " first: protected tracks keep their regions.");
+        }
+    }
+
+    ArrangementController::Result result;
+    result.ok = true;
+    return result;
+}
+
+ArrangementController::Result checkClearRefused(const te::Edit& edit,
+                                                const ProjectController& pc,
+                                                double startBeat,
+                                                double endBeat)
+{
+    if (edit.getTransport().isRecording())
+        return makeError("recording", "Stop recording first.");
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (const auto& folder : pc.getTakeFolders(*track)) {
+            for (double edge : { startBeat, endBeat }) {
+                if (edge > folder.startBeat + kBeatEps && edge < folder.endBeat - kBeatEps) {
+                    return makeError("takeFolderCrossesSection",
+                                     "The take folder on " + track->getName()
+                                         + " crosses a section edge. Flatten it or trim it first.");
+                }
+            }
+        }
+    }
+
+    for (auto* track : te::getAllTracks(edit)) {
+        if (track == nullptr || !pc.isTrackProtected(*track))
+            continue;
+
+        bool affected = false;
+        if (auto* audio = dynamic_cast<te::AudioTrack*>(track)) {
+            for (auto* clip : audio->getClips()) {
+                if (clip == nullptr)
+                    continue;
+                const double clipStart = clipStartBeat(edit, *clip);
+                const double clipEnd = clipEndBeat(edit, *clip);
+                if (clipEnd > startBeat + kBeatEps && clipStart < endBeat - kBeatEps)
+                    affected = true;
+            }
+            for (const auto& folder : pc.getTakeFolders(*audio)) {
+                if (folder.startBeat >= startBeat - kBeatEps && folder.startBeat < endBeat - kBeatEps)
+                    affected = true;
+            }
+        }
+
+        if (affected) {
+            return makeError("trackProtected",
+                             "Unprotect " + track->getName()
+                                 + " first: protected tracks keep their regions.");
+        }
+    }
+
+    ArrangementController::Result result;
+    result.ok = true;
+    return result;
+}
+
+void normaliseMarkers(te::Edit& edit)
+{
+    const auto sections = ArrangementController::getSections(edit);
+    for (const auto& section : sections) {
+        auto* marker = MarkerController::findMarker(edit, section.markerId);
+        if (marker == nullptr || section.endBeat <= section.startBeat)
+            continue;
+
+        const auto position = marker->getPosition();
+        if (std::abs(beatOfTime(edit, position.getEnd()) - section.endBeat) <= kBeatEps)
+            continue;
+
+        marker->setEnd(edit.tempoSequence.toTime(BeatPosition::fromBeats(section.endBeat)), true);
+    }
+}
+
+void cutClipsAtEdges(te::Edit& edit, std::vector<double> edges, bool includeChordTrack)
+{
+    std::sort(edges.begin(), edges.end());
+    edges.erase(std::unique(edges.begin(), edges.end(), [](double a, double b) {
+        return std::abs(a - b) <= kBeatEps;
+    }), edges.end());
+
+    if (edges.empty())
+        return;
+
+    for (auto* clipTrack : te::getClipTracks(edit)) {
+        if (clipTrack == nullptr)
+            continue;
+
+        if (auto* track = dynamic_cast<te::Track*>(clipTrack)) {
+            if (track->isMarkerTrack())
+                continue;
+            if (!includeChordTrack && track->isChordTrack())
+                continue;
+        }
+
+        for (double edge : edges) {
+            if (!(edge > 0.0))
+                continue;
+
+            const auto cutTime = edit.tempoSequence.toTime(BeatPosition::fromBeats(edge));
+            juce::Array<te::Clip*> clips;
+            for (auto* clip : clipTrack->getClips())
+                if (clip != nullptr)
+                    clips.add(clip);
+
+            for (auto* clip : clips) {
+                if (clip == nullptr || ProjectController::isTakeCompClip(*clip))
+                    continue;
+
+                const double startBeat = clipStartBeat(edit, *clip);
+                const double endBeat = clipEndBeat(edit, *clip);
+                if (edge <= startBeat + kBeatEps || edge >= endBeat - kBeatEps)
+                    continue;
+
+                if (auto* right = clipTrack->splitClip(*clip, cutTime)) {
+                    if (auto* audioLeft = dynamic_cast<te::AudioClipBase*>(clip))
+                        audioLeft->setFadeOut(te::TimeDuration::fromSeconds(kAudioCutFadeSeconds));
+                    if (auto* audioRight = dynamic_cast<te::AudioClipBase*>(right))
+                        audioRight->setFadeIn(te::TimeDuration::fromSeconds(kAudioCutFadeSeconds));
+                }
+            }
+        }
+    }
+}
+
+struct ClipSnapshot {
+    te::Clip* clip = nullptr;
+    te::ClipTrack* track = nullptr;
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+    double contentStartBeat = 0.0;
+    int markerId = 0;
+    bool isMarker = false;
+};
+
+std::vector<ClipSnapshot> snapshotClips(const te::Edit& edit)
+{
+    std::vector<ClipSnapshot> result;
+    for (auto* clipTrack : te::getClipTracks(edit)) {
+        if (clipTrack == nullptr)
+            continue;
+
+        for (auto* clip : clipTrack->getClips()) {
+            if (clip == nullptr || ProjectController::isTakeCompClip(*clip))
+                continue;
+
+            ClipSnapshot snapshot;
+            snapshot.clip = clip;
+            snapshot.track = clipTrack;
+            const auto position = clip->getPosition();
+            snapshot.startBeat = beatOfTime(edit, position.getStart());
+            snapshot.endBeat = beatOfTime(edit, position.getEnd());
+            snapshot.contentStartBeat = beatOfTime(edit, position.getStartOfSource());
+            if (auto* marker = dynamic_cast<te::MarkerClip*>(clip)) {
+                snapshot.isMarker = true;
+                snapshot.markerId = marker->getMarkerID();
+            }
+            result.push_back(snapshot);
+        }
+    }
+    return result;
+}
+
+struct FolderSnapshot {
+    te::AudioTrack* track = nullptr;
+    juce::String id;
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+};
+
+std::vector<FolderSnapshot> snapshotFolders(const te::Edit& edit, const ProjectController& pc)
+{
+    std::vector<FolderSnapshot> result;
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (const auto& folder : pc.getTakeFolders(*track)) {
+            FolderSnapshot snapshot;
+            snapshot.track = track;
+            snapshot.id = folder.id;
+            snapshot.startBeat = folder.startBeat;
+            snapshot.endBeat = folder.endBeat;
+            result.push_back(snapshot);
+        }
+    }
+    return result;
+}
+
+void placeClip(te::Edit& edit,
+               te::Clip& clip,
+               double startBeat,
+               double endBeat,
+               double contentStartBeat,
+               double deltaBeats)
+{
+    auto& tempoSequence = edit.tempoSequence;
+    if (clipFollowsBeats(clip)) {
+        const auto newStart = tempoSequence.toTime(BeatPosition::fromBeats(startBeat + deltaBeats));
+        const auto newEnd = tempoSequence.toTime(BeatPosition::fromBeats(endBeat + deltaBeats));
+        const auto newContentStart = tempoSequence.toTime(BeatPosition::fromBeats(contentStartBeat + deltaBeats));
+        clip.setPosition({ { newStart, newEnd }, newStart - newContentStart });
+        return;
+    }
+
+    const auto position = clip.getPosition();
+    const auto length = position.getLength();
+    const auto newStart = tempoSequence.toTime(BeatPosition::fromBeats(startBeat + deltaBeats));
+    clip.setPosition({ { newStart, newStart + length }, position.getOffset() });
+}
+
+te::Clip* copyClipForSnapshot(te::Edit& edit, const ClipSnapshot& snapshot, int& newMarkerId)
+{
+    newMarkerId = 0;
+    if (snapshot.clip == nullptr || snapshot.track == nullptr)
+        return nullptr;
+
+    if (snapshot.isMarker) {
+        const int freshId = edit.getMarkerManager().getNextUniqueID();
+        const auto baseCopy = te::ClipCopy::fromClip(*snapshot.clip).withNewItemID(edit);
+        auto state = baseCopy.getState().createCopy();
+        state.setProperty(te::IDs::markerID, freshId, nullptr);
+        const auto markerCopy = te::ClipCopy::fromClipboardState(std::move(state), baseCopy.wasInLauncher());
+        auto* inserted = te::insertClipCopy(*snapshot.track, markerCopy);
+        if (inserted != nullptr)
+            newMarkerId = freshId;
+        return inserted;
+    }
+
+    const auto clipCopy = te::ClipCopy::fromClip(*snapshot.clip).withNewItemID(edit);
+    return te::insertClipCopy(*snapshot.track, clipCopy);
+}
+
+void applySectionStyles(te::Edit& edit, const std::map<int, int>& copiedMarkers)
+{
+    std::set<int> existingMarkers;
+    for (const auto& marker : MarkerController::getMarkers(edit))
+        existingMarkers.insert(marker.markerId);
+
+    auto& um = edit.getUndoManager();
+
+    for (auto* track : te::getAllTracks(edit)) {
+        if (track == nullptr || !komites::KomitesController::isPlayerTrack(*track))
+            continue;
+
+        auto stateNode = track->state.getChildWithName(komites::KomitesController::kStateNode);
+        if (!stateNode.isValid())
+            continue;
+
+        auto state = komites::KomitesController::PlayerState::fromValueTree(stateNode);
+        bool changed = false;
+
+        for (const auto& [oldMarkerId, newMarkerId] : copiedMarkers) {
+            bool alreadyPresent = false;
+            for (int i = 0; i < state.sections.size(); ++i) {
+                if (state.sections.getReference(i).markerId == newMarkerId) {
+                    alreadyPresent = true;
+                    break;
+                }
+            }
+            if (alreadyPresent)
+                continue;
+
+            for (int i = 0; i < state.sections.size(); ++i) {
+                if (state.sections.getReference(i).markerId == oldMarkerId) {
+                    auto copy = state.sections.getReference(i);
+                    copy.markerId = newMarkerId;
+                    state.sections.add(copy);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
+        for (int i = state.sections.size(); --i >= 0;) {
+            if (existingMarkers.find(state.sections.getReference(i).markerId) == existingMarkers.end()) {
+                state.sections.remove(i);
+                changed = true;
+            }
+        }
+
+        if (!changed)
+            continue;
+
+        track->state.removeChild(stateNode, &um);
+        track->state.addChild(state.toValueTree(), -1, &um);
+    }
+}
+
+class MapTransportAction final : public juce::UndoableAction {
+public:
+    MapTransportAction(te::Edit& editRef,
+                       te::TimeRange oldLoopRange,
+                       te::TimeRange newLoopRange,
+                       te::TimePosition oldPlayhead,
+                       te::TimePosition newPlayhead)
+        : edit(editRef),
+          oldLoop(oldLoopRange),
+          newLoop(newLoopRange),
+          oldPlay(oldPlayhead),
+          newPlay(newPlayhead)
+    {
+    }
+
+    bool perform() override
+    {
+        auto& transport = edit.getTransport();
+        transport.setLoopRange(newLoop);
+        transport.setPosition(newPlay);
+        return true;
+    }
+
+    bool undo() override
+    {
+        auto& transport = edit.getTransport();
+        transport.setLoopRange(oldLoop);
+        transport.setPosition(oldPlay);
+        return true;
+    }
+
+    int getSizeInUnits() override { return 1; }
+
+private:
+    te::Edit& edit;
+    te::TimeRange oldLoop;
+    te::TimeRange newLoop;
+    te::TimePosition oldPlay;
+    te::TimePosition newPlay;
+};
+
+void mapTransport(te::Edit& edit, const std::vector<ArrangementController::Piece>& pieces)
+{
+    auto& tempoSequence = edit.tempoSequence;
+    auto& transport = edit.getTransport();
+    const auto oldLoop = transport.getLoopRange();
+    const auto oldPlayhead = transport.getPosition();
+
+    auto mapBeat = [&pieces](double beat) {
+        for (const auto& piece : pieces) {
+            if (!piece.copy && holdsBeat(piece, beat))
+                return piece.newStart + (beat - piece.oldStart);
+        }
+
+        const ArrangementController::Piece* next = nullptr;
+        for (const auto& piece : pieces) {
+            if (piece.oldStart > beat + kBeatEps
+                && (next == nullptr || piece.oldStart < next->oldStart))
+                next = &piece;
+        }
+        if (next != nullptr)
+            return next->newStart;
+        return beat;
+    };
+
+    const double oldLoopStartBeat = beatOfTime(edit, oldLoop.getStart());
+    const double oldLoopEndBeat = beatOfTime(edit, oldLoop.getEnd());
+    const double oldPlayheadBeat = beatOfTime(edit, oldPlayhead);
+
+    const auto newLoop = te::TimeRange{
+        tempoSequence.toTime(BeatPosition::fromBeats(mapBeat(oldLoopStartBeat))),
+        tempoSequence.toTime(BeatPosition::fromBeats(mapBeat(oldLoopEndBeat)))
+    };
+    const auto newPlayhead = tempoSequence.toTime(BeatPosition::fromBeats(mapBeat(oldPlayheadBeat)));
+
+    if (newLoop != oldLoop || newPlayhead != oldPlayhead) {
+        edit.getUndoManager().perform(new MapTransportAction(edit, oldLoop, newLoop,
+                                                             oldPlayhead, newPlayhead));
+    }
+}
+
+const ArrangementController::Section* findSection(const std::vector<ArrangementController::Section>& sections,
+                                                  int markerId)
+{
+    for (const auto& section : sections) {
+        if (section.markerId == markerId)
+            return &section;
+    }
+    return nullptr;
+}
+
+double targetBeat(const std::vector<ArrangementController::Section>& sections, int beforeMarkerId)
+{
+    if (beforeMarkerId == 0)
+        return sections.empty() ? 0.0 : sections.back().endBeat;
+
+    if (const auto* target = findSection(sections, beforeMarkerId))
+        return target->startBeat;
+
+    return std::numeric_limits<double>::quiet_NaN();
+}
+
+} // namespace
+
+std::vector<ArrangementController::Section> ArrangementController::getSections(const te::Edit& edit)
+{
+    const auto markers = MarkerController::getMarkers(edit);
+    std::vector<Section> sections;
+    sections.reserve(markers.size());
+
+    for (std::size_t i = 0; i < markers.size(); ++i) {
+        const auto& marker = markers[i];
+        Section section;
+        section.markerId = marker.markerId;
+        section.name = marker.name;
+        section.startBeat = marker.startBeat;
+        if (i + 1 < markers.size()) {
+            section.endBeat = markers[i + 1].startBeat;
+        } else {
+            const double length = marker.lengthBeats > 0.0
+                                      ? marker.lengthBeats
+                                      : defaultSectionLength(edit, marker.startBeat);
+            section.endBeat = marker.startBeat + length;
+        }
+        sections.push_back(std::move(section));
+    }
+
+    return sections;
+}
+
+bool ArrangementController::sectionHasRegions(const te::Edit& edit, int markerId)
+{
+    const auto sections = getSections(edit);
+    const auto* section = findSection(sections, markerId);
+    if (section == nullptr)
+        return false;
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* clip : track->getClips()) {
+            if (clip == nullptr)
+                continue;
+
+            const double startBeat = clipStartBeat(edit, *clip);
+            const double endBeat = clipEndBeat(edit, *clip);
+            if (endBeat > section->startBeat + kBeatEps && startBeat < section->endBeat - kBeatEps)
+                return true;
+        }
+    }
+
+    return false;
+}
+
+ArrangementController::Result ArrangementController::moveSection(te::Edit& edit,
+                                                                 ProjectController& pc,
+                                                                 int markerId,
+                                                                 int beforeMarkerId)
+{
+    const auto sections = getSections(edit);
+    const auto* section = findSection(sections, markerId);
+    if (section == nullptr)
+        return noSuchSection();
+
+    const double at = targetBeat(sections, beforeMarkerId);
+    if (! std::isfinite(at))
+        return noSuchSection();
+
+    const double s = section->startBeat;
+    const double e = section->endBeat;
+    const double len = e - s;
+
+    if (std::abs(at - s) <= kBeatEps || std::abs(at - e) <= kBeatEps) {
+        Result result;
+        result.ok = true;
+        result.markerId = markerId;
+        return result;
+    }
+
+    const double infinity = std::numeric_limits<double>::infinity();
+    std::vector<Piece> pieces;
+    if (at < s) {
+        pieces = {
+            { 0.0, at, 0.0, false, true },
+            { s, e, at, false, true },
+            { at, s, at + len, false, true },
+            { e, infinity, e, false, true }
+        };
+    } else if (at > e) {
+        pieces = {
+            { 0.0, s, 0.0, false, true },
+            { e, at, s, false, true },
+            { s, e, at - len, false, true },
+            { at, infinity, at, false, true }
+        };
+    } else {
+        Result result;
+        result.ok = true;
+        result.markerId = markerId;
+        return result;
+    }
+
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    undo::beginTransaction(edit, "Move Section");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    auto result = applyPieces(edit, pc, pieces);
+    if (result.ok)
+        result.markerId = markerId;
+    return result;
+}
+
+ArrangementController::Result ArrangementController::copySection(te::Edit& edit,
+                                                                 ProjectController& pc,
+                                                                 int markerId,
+                                                                 int beforeMarkerId)
+{
+    const auto sections = getSections(edit);
+    const auto* section = findSection(sections, markerId);
+    if (section == nullptr)
+        return noSuchSection();
+
+    const double at = targetBeat(sections, beforeMarkerId);
+    if (! std::isfinite(at))
+        return noSuchSection();
+
+    const double s = section->startBeat;
+    const double e = section->endBeat;
+    const double len = e - s;
+    const double infinity = std::numeric_limits<double>::infinity();
+
+    const std::vector<Piece> pieces = {
+        { 0.0, at, 0.0, false, true },
+        { at, infinity, at + len, false, true },
+        { s, e, at, true, true }
+    };
+
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    undo::beginTransaction(edit, "Copy Section");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    return applyPieces(edit, pc, pieces);
+}
+
+ArrangementController::Result ArrangementController::deleteSection(te::Edit& edit,
+                                                                   ProjectController& pc,
+                                                                   int markerId)
+{
+    const auto sections = getSections(edit);
+    const auto* section = findSection(sections, markerId);
+    if (section == nullptr)
+        return noSuchSection();
+
+    const double s = section->startBeat;
+    const double e = section->endBeat;
+
+    if (sectionHasRegions(edit, markerId)) {
+        const auto refused = checkClearRefused(edit, pc, s, e);
+        if (!refused.ok)
+            return refused;
+
+        undo::beginTransaction(edit, "Clear Section");
+        undo::BatchScope batch;
+        normaliseMarkers(edit);
+
+        cutClipsAtEdges(edit, { s, e }, false);
+
+        for (auto* clipTrack : te::getClipTracks(edit)) {
+            auto* track = dynamic_cast<te::Track*>(clipTrack);
+            if (track == nullptr || !isMusicClipTrack(*track))
+                continue;
+
+            juce::Array<te::Clip*> toRemove;
+            for (auto* clip : clipTrack->getClips()) {
+                if (clip == nullptr || ProjectController::isTakeCompClip(*clip))
+                    continue;
+
+                const double clipStart = clipStartBeat(edit, *clip);
+                const double clipEnd = clipEndBeat(edit, *clip);
+                if (clipStart < e - kBeatEps && clipEnd > s + kBeatEps)
+                    toRemove.add(clip);
+            }
+            for (auto* clip : toRemove)
+                clip->removeFromParent();
+        }
+
+        std::vector<std::pair<te::AudioTrack*, juce::String>> foldersToDelete;
+        for (auto* track : te::getAudioTracks(edit)) {
+            if (track == nullptr)
+                continue;
+            for (const auto& folder : pc.getTakeFolders(*track)) {
+                if (folder.startBeat >= s - kBeatEps && folder.startBeat < e - kBeatEps)
+                    foldersToDelete.emplace_back(track, folder.id);
+            }
+        }
+        for (const auto& [track, id] : foldersToDelete)
+            pc.deleteTakeFolder(*track, id);
+
+        Result result;
+        result.ok = true;
+        result.markerId = markerId;
+        result.cleared = true;
+        return result;
+    }
+
+    const double infinity = std::numeric_limits<double>::infinity();
+    const std::vector<Piece> pieces = {
+        { 0.0, s, 0.0, false, true },
+        { e, infinity, s, false, true }
+    };
+
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    undo::beginTransaction(edit, "Delete Section");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    auto result = applyPieces(edit, pc, pieces);
+    if (result.ok) {
+        result.markerId = markerId;
+        result.removed = true;
+    }
+    return result;
+}
+
+ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
+                                                                 ProjectController& pc,
+                                                                 const std::vector<Piece>& pieces)
+{
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    cutClipsAtEdges(edit, collectEdges(pieces), true);
+
+    const auto clips = snapshotClips(edit);
+    const auto folders = snapshotFolders(edit, pc);
+
+    std::map<int, int> copiedMarkers;
+    int firstCopiedMarkerId = 0;
+
+    for (const auto& piece : pieces) {
+        if (!piece.copy)
+            continue;
+
+        const double delta = piece.newStart - piece.oldStart;
+        for (const auto& snapshot : clips) {
+            if (!holdsBeat(piece, snapshot.startBeat))
+                continue;
+            if (snapshot.isMarker && !piece.copyMarkers)
+                continue;
+
+            int newMarkerId = 0;
+            auto* newClip = copyClipForSnapshot(edit, snapshot, newMarkerId);
+            if (newClip == nullptr)
+                continue;
+
+            placeClip(edit, *newClip, snapshot.startBeat, snapshot.endBeat,
+                      snapshot.contentStartBeat, delta);
+            if (snapshot.isMarker && newMarkerId != 0) {
+                copiedMarkers[snapshot.markerId] = newMarkerId;
+                if (firstCopiedMarkerId == 0)
+                    firstCopiedMarkerId = newMarkerId;
+            }
+        }
+    }
+
+    for (const auto& snapshot : clips) {
+        if (snapshot.clip == nullptr)
+            continue;
+
+        bool covered = false;
+        bool moved = false;
+        for (const auto& piece : pieces) {
+            if (!holdsBeat(piece, snapshot.startBeat))
+                continue;
+            covered = true;
+            if (piece.copy || moved)
+                continue;
+
+            const double delta = piece.newStart - piece.oldStart;
+            if (std::abs(delta) > kBeatEps)
+                placeClip(edit, *snapshot.clip, snapshot.startBeat, snapshot.endBeat,
+                          snapshot.contentStartBeat, delta);
+            moved = true;
+        }
+
+        if (!covered)
+            snapshot.clip->removeFromParent();
+    }
+
+    for (const auto& piece : pieces) {
+        if (!piece.copy)
+            continue;
+
+        const double delta = piece.newStart - piece.oldStart;
+        for (const auto& folder : folders) {
+            if (holdsBeat(piece, folder.startBeat))
+                pc.copyTakeFolder(*folder.track, folder.id, delta);
+        }
+    }
+
+    for (const auto& folder : folders) {
+        bool covered = false;
+        bool moved = false;
+        for (const auto& piece : pieces) {
+            if (!holdsBeat(piece, folder.startBeat))
+                continue;
+            covered = true;
+            if (piece.copy || moved)
+                continue;
+
+            const double delta = piece.newStart - piece.oldStart;
+            if (std::abs(delta) > kBeatEps)
+                pc.shiftTakeFolder(*folder.track, folder.id, delta);
+            moved = true;
+        }
+
+        if (!covered)
+            pc.deleteTakeFolder(*folder.track, folder.id);
+    }
+
+    applySectionStyles(edit, copiedMarkers);
+    mapTransport(edit, pieces);
+
+    Result result;
+    result.ok = true;
+    result.markerId = firstCopiedMarkerId;
+    return result;
+}
+
+} // namespace kantus
