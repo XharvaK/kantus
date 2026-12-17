@@ -77,8 +77,8 @@ public:
         other means (the fake engine in tests). */
     bool openChannelsOnly (juce::String& error);
 
-    /** Sends {"op":"quit"}, waits up to 2 s for the process to end, then terminates it.
-        Closes the pipe, event and mapping. Safe to call twice. */
+    /** Requests stop without blocking the caller: terminates the process/job at once, queues
+        quit, and closes the pipe, event and mapping on a background thread. Safe to call twice. */
     void stop();
 
     //==============================================================================================
@@ -97,11 +97,16 @@ public:
     /** Output frames waiting for `voice`. */
     int availableOutput (int voice) const noexcept;
 
+    /** Empties both rings of `voice` (on a voice release or grant). Never called while the
+        audio thread is using the voice. */
+    void flushVoice (int voice) noexcept;
+
     //==============================================================================================
     // Control
 
-    /** Writes `message` as one JSON line to the pipe. Returns false if the pipe is not connected.
-        Never called from the audio thread. */
+    /** Queues `message` as one JSON line for the writer thread. Never blocks; a full queue
+        drops its oldest set/stats line and never a voice/quit line. Returns false if the pipe
+        is not connected. Never called from the audio thread. */
     bool sendControl (const juce::var& message);
 
     /** {"op":"embed","id":id,"text":text}; the answer arrives through onMessage as
@@ -130,7 +135,7 @@ public:
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> impl;
+    std::shared_ptr<Impl> impl;
 };
 
 } // namespace kantus::komites

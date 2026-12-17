@@ -3,6 +3,7 @@
 #include "engine/KomitesEngineClient.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -34,6 +35,8 @@ struct KomitesResampler::Impl
     bool passThrough = true;
     int maxInputBlock = 0;
 
+    static constexpr int kPhases = 128;
+
     int taps = 33;
     int half = 16;
     int latencyOutput = 0;
@@ -41,11 +44,15 @@ struct KomitesResampler::Impl
     double cutoff = 1.0;
 
     std::vector<float> window;
+    std::vector<float> table;        ///< (kPhases + 1) rows of taps windowed-sinc weights
+    std::vector<float> invWeightSum; ///< 1 / weightSum per phase, precomputed
     std::vector<float> historyL;
     std::vector<float> historyR;
     std::uint32_t historyMask = 0;
     std::int64_t inputReceived = 0;
     std::int64_t nextOutput = 0;
+    float lastSampleL = 0.0f;
+    float lastSampleR = 0.0f;
 
     void buildWindow()
     {
@@ -57,6 +64,39 @@ struct KomitesResampler::Impl
         {
             const double x = 2.0 * juce::MathConstants<double>::pi * (double) k / denominator;
             window[(std::size_t) k] = (float) (0.42 - 0.5 * std::cos (x) + 0.08 * std::cos (2.0 * x));
+        }
+    }
+
+    /** Precomputes the windowed-sinc weights for kPhases fractional delays (plus the next point
+        for linear interpolation). Message thread only; process() then does multiply-adds only. */
+    void buildTable()
+    {
+        table.assign ((std::size_t) (kPhases + 1) * (std::size_t) taps, 0.0f);
+        invWeightSum.assign ((std::size_t) (kPhases + 1), 0.0f);
+        const double pi = juce::MathConstants<double>::pi;
+
+        for (int p = 0; p <= kPhases; ++p)
+        {
+            const double frac = (double) p / (double) kPhases;
+            double weightSum = 0.0;
+
+            for (int k = 0; k < taps; ++k)
+            {
+                const double distance = frac + (double) half - (double) k;
+                const double scaled = cutoff * distance;
+                double sincValue = 1.0;
+
+                if (std::abs (scaled) > 1.0e-12)
+                    sincValue = std::sin (pi * scaled) / (pi * scaled);
+
+                const double weight = (double) window[(std::size_t) k] * cutoff * sincValue;
+                table[(std::size_t) p * (std::size_t) taps + (std::size_t) k] = (float) weight;
+                weightSum += weight;
+            }
+
+            invWeightSum[(std::size_t) p] = std::abs (weightSum) > 1.0e-12
+                                                ? (float) (1.0 / weightSum)
+                                                : 0.0f;
         }
     }
 };
@@ -87,6 +127,7 @@ void KomitesResampler::prepare (double inputRate, double outputRate, int maxInpu
     impl->delayInput = (double) impl->latencyOutput * inputRate / outputRate;
     impl->cutoff = outputRate < inputRate ? outputRate / inputRate : 1.0;
     impl->buildWindow();
+    impl->buildTable();
 
     const auto historySize = nextPowerOfTwo ((std::uint64_t) (impl->maxInputBlock + 2 * impl->half + 16));
     impl->historyL.assign ((std::size_t) historySize, 0.0f);
@@ -100,6 +141,8 @@ void KomitesResampler::reset() noexcept
 {
     impl->inputReceived = 0;
     impl->nextOutput = 0;
+    impl->lastSampleL = 0.0f;
+    impl->lastSampleR = 0.0f;
 }
 
 bool KomitesResampler::isPassThrough() const noexcept
@@ -146,8 +189,11 @@ int KomitesResampler::process (const float* inL, const float* inR, int numInput,
     impl->inputReceived += numInput;
 
     const auto ratio = impl->inputRate / impl->outputRate;
-    const auto pi = juce::MathConstants<double>::pi;
     int produced = 0;
+    const int taps = impl->taps;
+    const int half = impl->half;
+    const float* tableData = impl->table.data();
+    const float* inverseSums = impl->invWeightSum.data();
 
     while (produced < maxOutput)
     {
@@ -155,38 +201,162 @@ int KomitesResampler::process (const float* inL, const float* inR, int numInput,
         const auto center = idealInputTime - impl->delayInput;
         const auto base = (std::int64_t) std::floor (center);
 
-        if (base + impl->half >= impl->inputReceived)
+        if (base + half >= impl->inputReceived)
             break;
 
-        double weightSum = 0.0;
+        const auto phasePosition = (center - (double) base) * (double) Impl::kPhases;
+        auto phase = (int) phasePosition;
+
+        if (phase >= Impl::kPhases)
+            phase = Impl::kPhases - 1;
+
+        if (phase < 0)
+            phase = 0;
+
+        const auto alpha = (float) (phasePosition - (double) phase);
+        const float* row0 = tableData + (std::size_t) phase * (std::size_t) taps;
+        const float* row1 = row0 + taps;
+        const auto inverseSum = inverseSums[phase] + alpha * (inverseSums[phase + 1] - inverseSums[phase]);
         double accumulatedL = 0.0;
         double accumulatedR = 0.0;
 
-        for (int k = 0; k < impl->taps; ++k)
+        for (int k = 0; k < taps; ++k)
         {
-            const auto index = base - impl->half + k;
-            const auto distance = center - (double) index;
-            const auto scaled = impl->cutoff * distance;
-            double sincValue = 1.0;
+            const auto index = base - half + k;
 
-            if (std::abs (scaled) > 1.0e-12)
-                sincValue = std::sin (pi * scaled) / (pi * scaled);
+            if (index < 0 || index >= impl->inputReceived)
+                continue;
 
-            const auto weight = (double) impl->window[(std::size_t) k] * impl->cutoff * sincValue;
-            weightSum += weight;
-
-            if (index >= 0 && index < impl->inputReceived)
-            {
-                const auto slot = (std::uint64_t) index & mask;
-                accumulatedL += weight * (double) historyL[slot];
-                accumulatedR += weight * (double) historyR[slot];
-            }
+            const auto weight = (double) (row0[k] + alpha * (row1[k] - row0[k]));
+            const auto slot = (std::uint64_t) index & mask;
+            accumulatedL += weight * (double) historyL[slot];
+            accumulatedR += weight * (double) historyR[slot];
         }
 
-        if (std::abs (weightSum) > 1.0e-12)
+        if (std::abs (inverseSum) > 1.0e-12f)
         {
-            outL[produced] = (float) (accumulatedL / weightSum);
-            outR[produced] = (float) (accumulatedR / weightSum);
+            outL[produced] = (float) (accumulatedL * (double) inverseSum);
+            outR[produced] = (float) (accumulatedR * (double) inverseSum);
+        }
+        else
+        {
+            outL[produced] = 0.0f;
+            outR[produced] = 0.0f;
+        }
+
+        ++produced;
+        ++impl->nextOutput;
+    }
+
+    return produced;
+}
+
+int KomitesResampler::processExtended (const float* inL, const float* inR, int numInput,
+                                       int numOutputs, float* outL, float* outR,
+                                       int maxOutput) noexcept
+{
+    if (outL == nullptr || outR == nullptr || numInput < 0 || numOutputs <= 0 || maxOutput <= 0)
+        return 0;
+
+    if (impl->passThrough)
+    {
+        if (numInput <= 0 || inL == nullptr || inR == nullptr)
+            return 0;
+
+        const auto count = std::min ({ numInput, numOutputs, maxOutput });
+
+        for (int i = 0; i < count; ++i)
+        {
+            outL[i] = inL[i];
+            outR[i] = inR[i];
+        }
+
+        return count;
+    }
+
+    if (numInput > 0)
+    {
+        if (inL == nullptr || inR == nullptr)
+            return 0;
+
+        const auto mask = impl->historyMask;
+        auto* historyL = impl->historyL.data();
+        auto* historyR = impl->historyR.data();
+
+        for (int i = 0; i < numInput; ++i)
+        {
+            const auto slot = (std::uint64_t) (impl->inputReceived + i) & mask;
+            historyL[slot] = inL[i];
+            historyR[slot] = inR[i];
+        }
+
+        impl->inputReceived += numInput;
+        impl->lastSampleL = inL[numInput - 1];
+        impl->lastSampleR = inR[numInput - 1];
+    }
+
+    const auto mask = impl->historyMask;
+    const auto* historyL = impl->historyL.data();
+    const auto* historyR = impl->historyR.data();
+    const auto ratio = impl->inputRate / impl->outputRate;
+    const auto limit = std::min (numOutputs, maxOutput);
+    const int taps = impl->taps;
+    const int half = impl->half;
+    const float* tableData = impl->table.data();
+    const float* inverseSums = impl->invWeightSum.data();
+    int produced = 0;
+
+    while (produced < limit)
+    {
+        const auto center = (double) impl->nextOutput * ratio - impl->delayInput;
+        const auto base = (std::int64_t) std::floor (center);
+        const auto phasePosition = (center - (double) base) * (double) Impl::kPhases;
+        auto phase = (int) phasePosition;
+
+        if (phase >= Impl::kPhases)
+            phase = Impl::kPhases - 1;
+
+        if (phase < 0)
+            phase = 0;
+
+        const auto alpha = (float) (phasePosition - (double) phase);
+        const float* row0 = tableData + (std::size_t) phase * (std::size_t) taps;
+        const float* row1 = row0 + taps;
+        const auto inverseSum = inverseSums[phase] + alpha * (inverseSums[phase + 1] - inverseSums[phase]);
+        double accumulatedL = 0.0;
+        double accumulatedR = 0.0;
+
+        for (int k = 0; k < taps; ++k)
+        {
+            const auto index = base - half + k;
+
+            if (index < 0)
+                continue;
+
+            const auto weight = (double) (row0[k] + alpha * (row1[k] - row0[k]));
+            double sampleL = 0.0;
+            double sampleR = 0.0;
+
+            if (index < impl->inputReceived)
+            {
+                const auto slot = (std::uint64_t) index & mask;
+                sampleL = (double) historyL[slot];
+                sampleR = (double) historyR[slot];
+            }
+            else
+            {
+                sampleL = (double) impl->lastSampleL;
+                sampleR = (double) impl->lastSampleR;
+            }
+
+            accumulatedL += weight * sampleL;
+            accumulatedR += weight * sampleR;
+        }
+
+        if (std::abs (inverseSum) > 1.0e-12f)
+        {
+            outL[produced] = (float) (accumulatedL * (double) inverseSum);
+            outR[produced] = (float) (accumulatedR * (double) inverseSum);
         }
         else
         {
@@ -342,12 +512,23 @@ struct KomitesPlayerCore::Impl
     std::atomic<bool> autoLevelOn { false };
     std::atomic<std::uint32_t> engineEpoch { 0 };
     std::atomic<bool> freshStartPending { false };
+    std::atomic<std::int64_t> timingOffsetSamples { 0 };
 
     std::atomic<std::uint32_t> clockSeq { 0 };
     FrameClock clockData;
 
-    std::array<Selection, 2> selections;
+    // Selection hand-off: the message thread only writes a slot that is neither the active
+    // published slot nor the audio thread's claimed reader slot; the audio thread claims the
+    // active slot with a seq_cst store-load handshake before reading it.
+    std::array<Selection, 3> selections;
     std::atomic<int> activeSelection { 0 };
+    std::atomic<int> readerSelection { -1 };
+    int lastWrittenSelection = 0;
+
+    /** Set at each epoch reset; the first late section-change note shortly after the reset is
+        the current-position set of a section the playhead landed in (for example a seek into a
+        section), not a boundary it missed. */
+    std::atomic<bool> skipInitialSectionLate { false };
 
     double deviceRate = (double) kSampleRate;
     int maxBlock = 0;
@@ -422,6 +603,7 @@ struct KomitesPlayerCore::Impl
     KomitesResampler outputResampler;
     KomitesAutoLeveller leveller;
     std::vector<float> zeros;
+    int outputWarmupRemaining = 0;
 
     std::int64_t carryCount() const noexcept { return carryWrite - carryRead; }
 
@@ -458,15 +640,19 @@ struct KomitesPlayerCore::Impl
         ++audioEpoch;
         engineEpoch.store (audioEpoch, std::memory_order_release);
 
+        seekFadeCount = 0;
+        seekFadeRemaining = 0;
+
         if (seekFade && hasPlayed && seekFadeL.size() > 0)
         {
             seekFadeCount = std::min (lastWetCount, (int) seekFadeL.size());
             seekFadeRemaining = seekFadeCount;
+            const auto tailStart = lastWetCount - seekFadeCount;
 
             for (int i = 0; i < seekFadeCount; ++i)
             {
-                seekFadeL[(std::size_t) i] = lastWetL[(std::size_t) i];
-                seekFadeR[(std::size_t) i] = lastWetR[(std::size_t) i];
+                seekFadeL[(std::size_t) i] = lastWetL[(std::size_t) (tailStart + i)];
+                seekFadeR[(std::size_t) i] = lastWetR[(std::size_t) (tailStart + i)];
             }
         }
 
@@ -480,6 +666,8 @@ struct KomitesPlayerCore::Impl
         carryWrite = 0;
         inputResampler.reset();
         outputResampler.reset();
+        outputWarmupRemaining = (int) std::ceil (outputResampler.getLatencyOutputSamples());
+        skipInitialSectionLate.store (true, std::memory_order_release);
         lastLateFrame = -1;
         fadeInFrame = -1;
         gapActive = false;
@@ -638,7 +826,7 @@ struct InProcessScope
 
     ~InProcessScope()
     {
-        inProcess.store (false, std::memory_order_release);
+        inProcess.store (false, std::memory_order_seq_cst);
     }
 
     std::atomic<bool>& inProcess;
@@ -685,7 +873,8 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
 
     const auto resampleCapacity = (std::size_t) std::ceil ((double) frameSamples * deviceRate
                                                            / (double) kSampleRate)
-                                  + 512u;
+                                  + 1024u
+                                  + (std::size_t) std::ceil (16.0 * deviceRate / (double) kSampleRate);
     impl->resampledL.assign (resampleCapacity, 0.0f);
     impl->resampledR.assign (resampleCapacity, 0.0f);
     impl->outputL.assign ((std::size_t) impl->fdev, 0.0f);
@@ -720,6 +909,7 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->slotFrame = std::vector<std::atomic<std::uint32_t>> ((std::size_t) slotCount);
 
     impl->outputResampler.prepare ((double) kSampleRate, deviceRate, frameSamples + 128);
+    impl->outputWarmupRemaining = (int) std::ceil (impl->outputResampler.getLatencyOutputSamples());
     impl->leveller.prepare (deviceRate);
     impl->capture.prepare (deviceRate, maxBlockSize);
     impl->inputCapture.prepare (deviceRate, maxBlockSize);
@@ -736,25 +926,38 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->gapActive = false;
     impl->wrapCount = 0;
     impl->inputWarmupRemaining = (int) std::ceil (impl->inputResampler.getLatencyOutputSamples());
+    impl->activeSelection.store (0, std::memory_order_seq_cst);
+    impl->readerSelection.store (-1, std::memory_order_seq_cst);
+    impl->lastWrittenSelection = 0;
+    impl->skipInitialSectionLate.store (false, std::memory_order_release);
 }
 
 void KomitesPlayerCore::setClient (KomitesEngineClient* client, int voice)
 {
     impl->detachPending.store (true, std::memory_order_seq_cst);
 
-    const auto deadline = juce::Time::getMillisecondCounter() + 200u;
+    const auto started = juce::Time::getMillisecondCounter();
+    bool countedSlow = false;
 
     while (impl->inProcess.load (std::memory_order_seq_cst))
     {
-        if (juce::Time::getMillisecondCounter() >= deadline)
-            break;
+        if (! countedSlow && juce::Time::getMillisecondCounter() - started >= 200u)
+        {
+            impl->counters.slowDetaches.fetch_add (1, std::memory_order_relaxed);
+            countedSlow = true;
+        }
 
-        std::this_thread::yield();
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
     }
 
     impl->client.store (client, std::memory_order_release);
     impl->voice.store (voice, std::memory_order_relaxed);
     impl->detachPending.store (false, std::memory_order_release);
+}
+
+void KomitesPlayerCore::setInProcessForTesting (bool held) noexcept
+{
+    impl->inProcess.store (held, std::memory_order_seq_cst);
 }
 
 int KomitesPlayerCore::getVoice() const noexcept
@@ -780,10 +983,59 @@ void KomitesPlayerCore::requestFreshStart() noexcept
 
 void KomitesPlayerCore::setSources (const Selection& selection) noexcept
 {
-    const auto current = impl->activeSelection.load (std::memory_order_acquire);
-    const auto next = current == 0 ? 1 : 0;
+    // Pick a slot that is neither the published active slot nor the audio thread's claimed
+    // reader slot, write it, then publish it. seq_cst on both sides makes the check and claim
+    // a store-load handshake: the writer can never overwrite the slot the reader holds.
+    const auto active = impl->activeSelection.load (std::memory_order_seq_cst);
+    const auto reader = impl->readerSelection.load (std::memory_order_seq_cst);
+    auto next = (impl->lastWrittenSelection + 1) % 3;
+
+    for (int tries = 0; tries < 3; ++tries)
+    {
+        if (next != active && next != reader)
+            break;
+
+        next = (next + 1) % 3;
+    }
+
     impl->selections[(std::size_t) next] = selection;
-    impl->activeSelection.store (next, std::memory_order_release);
+    impl->lastWrittenSelection = next;
+    impl->activeSelection.store (next, std::memory_order_seq_cst);
+}
+
+void KomitesPlayerCore::setTimingOffsetSamples (std::int64_t samples) noexcept
+{
+    impl->timingOffsetSamples.store (samples, std::memory_order_release);
+}
+
+std::int64_t KomitesPlayerCore::getTimingOffsetSamplesForTesting() const noexcept
+{
+    return impl->timingOffsetSamples.load (std::memory_order_acquire);
+}
+
+void KomitesPlayerCore::beginSelectionReadForTesting() noexcept
+{
+    int slot = 0;
+
+    for (;;)
+    {
+        slot = impl->activeSelection.load (std::memory_order_seq_cst);
+        impl->readerSelection.store (slot, std::memory_order_seq_cst);
+
+        if (impl->activeSelection.load (std::memory_order_seq_cst) == slot)
+            break;
+    }
+}
+
+void KomitesPlayerCore::endSelectionReadForTesting() noexcept
+{
+    impl->readerSelection.store (-1, std::memory_order_seq_cst);
+}
+
+KomitesPlayerCore::Selection KomitesPlayerCore::heldSelectionForTesting() const
+{
+    const auto slot = impl->readerSelection.load (std::memory_order_seq_cst);
+    return slot >= 0 && slot < 3 ? impl->selections[(std::size_t) slot] : Selection{};
 }
 
 void KomitesPlayerCore::setRtSamples (std::int64_t inputPlusOutputLatency) noexcept
@@ -824,6 +1076,16 @@ KomitesPlayerCore::FrameClock KomitesPlayerCore::getFrameClock() const noexcept
 
 void KomitesPlayerCore::noteLateSectionChange() noexcept
 {
+    if (impl->skipInitialSectionLate.exchange (false, std::memory_order_acq_rel))
+    {
+        const auto clock = impl->readClock();
+
+        // The current-position set of a section the playhead landed in (a seek into a section)
+        // goes out at -1 by design; only its boundary was skipped, so it is not late.
+        if (clock.newestFrame <= 8)
+            return;
+    }
+
     impl->counters.lateSectionChanges.fetch_add (1, std::memory_order_relaxed);
 }
 
@@ -916,7 +1178,18 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
     const auto blockStart = stamp.stream;
     const auto blockEnd = stamp.stream + block.numSamples;
-    const auto selectionIndex = impl->activeSelection.load (std::memory_order_acquire);
+    const auto timingOffset = impl->timingOffsetSamples.load (std::memory_order_acquire);
+    int selectionIndex = 0;
+
+    for (;;)
+    {
+        selectionIndex = impl->activeSelection.load (std::memory_order_seq_cst);
+        impl->readerSelection.store (selectionIndex, std::memory_order_seq_cst);
+
+        if (impl->activeSelection.load (std::memory_order_seq_cst) == selectionIndex)
+            break;
+    }
+
     const auto& selection = impl->selections[(std::size_t) selectionIndex];
     const bool anyLive = [&selection, this]()
     {
@@ -1099,7 +1372,6 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
     client->signalInput();
 
-    const auto warmup = (int) std::ceil (impl->outputResampler.getLatencyOutputSamples());
     int popped = 0;
 
     while (popped < (int) kRingFrames * 2)
@@ -1118,7 +1390,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
         }
 
         const auto targetFrame = header.streamFrame + kOutputLeadFrames;
-        const auto targetStart = impl->origin + targetFrame * impl->fdev;
+        const auto targetStart = impl->origin + targetFrame * impl->fdev + timingOffset;
 
         if (targetFrame < 0 || targetStart < impl->playedUpTo)
             continue;
@@ -1139,35 +1411,23 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
                 impl->answerR[(std::size_t) i] = impl->popInterleaved[(std::size_t) (i * 2 + 1)];
             }
 
-            impl->outputResampler.reset();
+            // Keep the output resampler's state across frames: every frame yields exactly fdev
+            // device samples, with the filter warm-up discarded only once after a reset/seek.
+            const int warmup = impl->outputWarmupRemaining;
+            const int wanted = warmup + impl->fdev;
+            const auto produced = impl->outputResampler.processExtended (
+                impl->answerL.data(), impl->answerR.data(), (int) kFrameSamples, wanted,
+                impl->resampledL.data(), impl->resampledR.data(), (int) impl->resampledL.size());
 
-            int produced = impl->outputResampler.process (impl->answerL.data(),
-                                                          impl->answerR.data(),
-                                                          (int) kFrameSamples,
-                                                          impl->resampledL.data(),
-                                                          impl->resampledR.data(),
-                                                          (int) impl->resampledL.size());
-
-            while (produced < warmup + impl->fdev)
-            {
-                const auto before = produced;
-                produced += impl->outputResampler.process (impl->zeros.data(), impl->zeros.data(),
-                                                          (int) impl->zeros.size(),
-                                                          impl->resampledL.data() + produced,
-                                                          impl->resampledR.data() + produced,
-                                                          (int) impl->resampledL.size() - produced);
-
-                if (produced == before)
-                    break;
-            }
-
-            if (produced >= warmup + impl->fdev)
+            if (produced >= wanted)
             {
                 for (int i = 0; i < impl->fdev; ++i)
                 {
                     impl->outputL[(std::size_t) i] = impl->resampledL[(std::size_t) (warmup + i)];
                     impl->outputR[(std::size_t) i] = impl->resampledR[(std::size_t) (warmup + i)];
                 }
+
+                impl->outputWarmupRemaining = 0;
             }
             else
             {
@@ -1193,12 +1453,13 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     }
 
     std::int64_t position = blockStart;
+    const auto outputOrigin = impl->origin + timingOffset;
 
     while (position < blockEnd)
     {
-        const auto relative = position - impl->origin;
+        const auto relative = position - outputOrigin;
         const auto frame = relative >= 0 ? relative / impl->fdev : -1;
-        const auto frameStart = impl->origin + frame * impl->fdev;
+        const auto frameStart = outputOrigin + frame * impl->fdev;
         const auto frameEnd = frameStart + impl->fdev;
         const auto segmentEnd = std::min (blockEnd, frameEnd);
         const auto offset = (int) (position - frameStart);
@@ -1337,6 +1598,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     impl->playedUpTo = std::max (impl->playedUpTo, blockEnd);
     impl->hasPlayed = true;
     impl->writeClock (impl->makeClock (stamp, clockPlaying));
+    impl->readerSelection.store (-1, std::memory_order_seq_cst);
 }
 
 } // namespace kantus::komites

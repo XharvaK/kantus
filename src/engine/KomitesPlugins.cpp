@@ -120,6 +120,9 @@ void KomitesPlayerPlugin::initialise (const te::PluginInitialisationInfo& info)
     {
         coreForAudio.store (nullptr, std::memory_order_release);
         previousCore = std::move (core);
+        hubForAudio.store (nullptr, std::memory_order_release);
+        previousHub = std::move (hub);
+        sourceId.store (-1, std::memory_order_release);
         return;
     }
 
@@ -127,6 +130,15 @@ void KomitesPlayerPlugin::initialise (const te::PluginInitialisationInfo& info)
     previousCore = core;
     core = std::move (newCore);
     coreForAudio.store (core.get(), std::memory_order_release);
+
+    // A player's output is a listen source too: other players may list it in "Listens to".
+    // The plugin itself writes that source after the player plugin produced its block.
+    auto newHub = service->getHub();
+    const auto newSourceId = service->sourceForTrack (track->itemID.toString());
+    previousHub = hub;
+    hub = std::move (newHub);
+    sourceId.store (newSourceId, std::memory_order_release);
+    hubForAudio.store (hub.get(), std::memory_order_release);
 }
 
 void KomitesPlayerPlugin::deinitialise() {}
@@ -167,6 +179,23 @@ void KomitesPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     block.blockKey = blockStreamKey (edit.engine, sampleRate);
 
     c->process (channels, numChannels, block);
+
+    if (fc.isRendering)
+        return;
+
+    auto* h = hubForAudio.load (std::memory_order_acquire);
+
+    if (h == nullptr)
+        return;
+
+    if (! fc.isPlaying && ! h->isJam())
+        return;
+
+    const auto stamp = h->stamp (blockTimelineStart (fc, sampleRate), numSamples, fc.isPlaying,
+                                 block.blockKey);
+    const float* readChannels[2] { channels[0], numChannels > 1 ? channels[1] : channels[0] };
+    h->write (sourceId.load (std::memory_order_acquire), stamp.stream, readChannels, numChannels,
+              numSamples);
 }
 
 std::shared_ptr<KomitesPlayerCore> KomitesPlayerPlugin::getCore() const { return core; }

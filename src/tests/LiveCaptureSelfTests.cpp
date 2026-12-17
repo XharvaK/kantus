@@ -568,6 +568,23 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
 
         if (rig.start (check))
         {
+            // The round-trip above saved Timing at -12 ms while the player was idle. Going
+            // live must bring it to the new core; then put it back on the grid, live, for
+            // the placement checks below (overnight audit A5-03, lead follow-up).
+            controller->pumpCapture();
+            const auto idleOffset = rig.core->getTimingOffsetSamplesForTesting();
+            check ("live-capture take: a Timing offset saved while idle reaches the live core",
+                   idleOffset == (std::int64_t) std::llround (-12.0 * rig.rate / 1000.0));
+
+            if (auto onGrid = controller->getState (*player))
+            {
+                onGrid->timingOffsetMs = 0;
+                controller->setState (*player, *onGrid);
+            }
+
+            check ("live-capture take: a Timing change while live reaches the core at once",
+                   rig.core->getTimingOffsetSamplesForTesting() == 0);
+
             const auto start = (std::int64_t) std::llround (2.0 * rig.rate);
             const auto length = (std::int64_t) std::llround (8.0 * rig.rate);
             rig.play (start, length, sineAt (rig.rate, 330.0, 0.5f));

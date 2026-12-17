@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesListenHub.h"
 #include "engine/KomitesPlayerCore.h"
@@ -231,6 +232,12 @@ public:
     void setLauncherFactoryForTesting (std::function<std::unique_ptr<KomitesEngineClient::Launcher>()> factory);
     /** Test seam: the delays before the first, second and third restart. */
     void setRestartDelaysForTesting (int firstMs, int secondMs, int thirdMs);
+    /** Test seam: how long the engine must stay ready without a crash before the restart
+        count is cleared (30 s in the app). */
+    void setReadyStableDelayForTesting (int ms);
+    /** Test seam: the section-schedule fingerprint for an edit and player state. */
+    static juce::String sectionsFingerprintForTesting (const te::Edit& edit,
+                                                       const KomitesController::PlayerState& state);
     /** Test seam: the last control message the service wrote to the pipe. */
     juce::var lastSentControlForTesting() const;
     /** Test seam: the embed requests made, in order ({"op":"embed", ...} messages). */

@@ -199,7 +199,13 @@ struct KomitesSettingsPanel::Impl
     void refreshStatus(bool force = false)
     {
         if (showingResult)
-            return;
+        {
+            if (service.getStatus().state == KomitesEngineService::State::ready)
+                return;
+
+            showingResult = false;
+            force = true;
+        }
 
         ++counters.statusQueries;
         const auto status = service.getStatus();
@@ -309,16 +315,20 @@ struct KomitesSettingsPanel::Impl
     {
         auto settings = service.getSettings();
         settings.voices = juce::jlimit(1, 2, voices);
+        showingResult = false;
         service.setSettings(settings);
         refreshPlayers();
+        refreshStatus(true);
     }
 
     void applyRows(int rows)
     {
         auto settings = service.getSettings();
         settings.rows = juce::jlimit(1, 2, rows);
+        showingResult = false;
         service.setSettings(settings);
         refreshPlayers();
+        refreshStatus(true);
     }
 
     void build()
@@ -405,8 +415,12 @@ struct KomitesSettingsPanel::Impl
         styleButton(checkBtn);
         styleButton(doneBtn);
         checkBtn.onClick = [this] {
-            if (service.getStatus().state != KomitesEngineService::State::stopped) {
-                refreshStatus();
+            const auto state = service.getStatus().state;
+
+            if (state != KomitesEngineService::State::stopped
+                && state != KomitesEngineService::State::notSetUp) {
+                showingResult = false;
+                refreshStatus(true);
                 return;
             }
 
@@ -452,7 +466,8 @@ struct KomitesSettingsPanel::Impl
                 checkBtn.setButtonText("Check");
                 checkBtn.setEnabled(true);
                 applyPollRate();
-            } else if (status.state == KomitesEngineService::State::stopped
+            } else if ((status.state == KomitesEngineService::State::stopped
+                        || status.state == KomitesEngineService::State::notSetUp)
                        && status.message.isNotEmpty()) {
                 statusLine.setText(ui::checkResultLine(false, elapsed, 0.0f, 0, status.message),
                                    juce::dontSendNotification);
@@ -620,6 +635,12 @@ bool KomitesSettingsPanel::clickVoicesForTesting(int voices)
     button.triggerClick();
     juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
     return true;
+}
+
+void KomitesSettingsPanel::clickCheckForTesting()
+{
+    impl->checkBtn.triggerClick();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
 }
 
 void KomitesSettingsPanel::setStartWithKantusForTesting(bool on)

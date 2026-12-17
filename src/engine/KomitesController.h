@@ -233,6 +233,10 @@ public:
     bool keepLast (te::AudioTrack& track, juce::String& error, juce::String* folderIdOut = nullptr,
                    int* takeIndexOut = nullptr);
 
+    /** True when keepLast has a pass to turn into a take (still playing or kept from the last
+        pass). The editor disables "Keep last pass" when false. */
+    bool hasPassToKeep (const te::AudioTrack& track) const;
+
     /** Keeps the last `seconds` of the jam (30, 60 or 120 as the UI offers): writes the jam's
         summed input and the player's output as two WAVs in the project's audio folder and, in
         one undo step "Keep Jam", adds an audio track "Jam input" right above the player with

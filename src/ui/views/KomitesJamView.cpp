@@ -36,6 +36,11 @@ juce::String historyLabelText()
     return "Always listening: the last 2 minutes";
 }
 
+juce::String historyMetaText()
+{
+    return "the last 2 minutes are kept until you close Kantus";
+}
+
 juce::String middleDot()
 {
     return juce::String::fromUTF8 (" \xc2\xb7 ");
@@ -535,7 +540,7 @@ void KomitesJamView::Impl::paintHistory (juce::Graphics& g)
 
     g.setFont (laf.makeFont (norma::core::text::meta));
     g.setColour (colourOf (theme.text_tertiary));
-    g.drawText ("nothing is lost until you close Kantus", historyMetaBounds,
+    g.drawText (historyMetaText(), historyMetaBounds,
                 juce::Justification::centredLeft, true);
 
     g.setFont (laf.makeFont (norma::core::text::meta));
@@ -922,6 +927,11 @@ juce::String KomitesJamView::getPlayerTextForTesting() const
 juce::String KomitesJamView::getEmptyTextForTesting() const
 {
     return impl->current.active ? juce::String() : juce::String ("Jam needs a Komites player.");
+}
+
+juce::String KomitesJamView::getHistoryMetaTextForTesting() const
+{
+    return historyMetaText();
 }
 
 bool KomitesJamView::isNewPlayerButtonVisibleForTesting() const

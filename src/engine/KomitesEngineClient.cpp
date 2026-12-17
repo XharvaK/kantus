@@ -1,8 +1,13 @@
 #include "engine/KomitesEngineClient.h"
 
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <string>
 #include <thread>
@@ -23,6 +28,76 @@ namespace kantus::komites {
 namespace {
 
 std::atomic<int> gInstanceCounter { 0 };
+
+/** Joins finished background stop threads from the message thread and every remaining one at
+    process exit, so no detached thread can run while global destructors do. */
+class CleanupTracker final
+{
+public:
+    ~CleanupTracker()
+    {
+        std::vector<Entry> remaining;
+
+        {
+            std::lock_guard<std::mutex> lock (mutex);
+            remaining.swap (entries);
+        }
+
+        for (auto& entry : remaining)
+            if (entry.thread.joinable())
+                entry.thread.join();
+    }
+
+    void track (std::thread thread, std::shared_ptr<std::atomic<bool>> done)
+    {
+        std::lock_guard<std::mutex> lock (mutex);
+        entries.push_back (Entry { std::move (thread), std::move (done) });
+    }
+
+    void reapFinished()
+    {
+        std::vector<std::thread> finished;
+
+        {
+            std::lock_guard<std::mutex> lock (mutex);
+
+            for (auto it = entries.begin(); it != entries.end();)
+            {
+                if (it->done->load (std::memory_order_acquire))
+                {
+                    if (it->thread.joinable())
+                        finished.push_back (std::move (it->thread));
+
+                    it = entries.erase (it);
+                }
+                else
+                {
+                    ++it;
+                }
+            }
+        }
+
+        for (auto& thread : finished)
+            if (thread.joinable())
+                thread.join();
+    }
+
+private:
+    struct Entry
+    {
+        std::thread thread;
+        std::shared_ptr<std::atomic<bool>> done;
+    };
+
+    std::mutex mutex;
+    std::vector<Entry> entries;
+};
+
+CleanupTracker& cleanupTracker()
+{
+    static CleanupTracker tracker;
+    return tracker;
+}
 
 EngineState engineStateFromName (const juce::String& name) noexcept
 {
@@ -153,8 +228,25 @@ struct KomitesEngineClient::Impl
     std::atomic<bool> pipeConnected { false };
     std::atomic<bool> stopping { false };
     std::atomic<bool> stopped { false };
+    std::atomic<bool> stopRequested { false };
+    std::atomic<bool> flushOnStop { false };
+    std::atomic<bool> pipeLost { false };
     std::unique_ptr<Launcher> launcher;
     std::thread pipeThread;
+    std::thread writerThread;
+
+    struct QueueItem
+    {
+        std::string line;
+        juce::String op;
+    };
+
+    static constexpr std::size_t kMaxQueuedControls = 64;
+    std::mutex queueMutex;
+    std::condition_variable queueCv;
+    std::condition_variable idleCv;
+    std::deque<QueueItem> writeQueue;
+    bool writing = false;
 
     std::shared_ptr<std::atomic<bool>> aliveFlag = std::make_shared<std::atomic<bool>> (true);
 
@@ -163,8 +255,8 @@ struct KomitesEngineClient::Impl
     EngineState statusState = kStateStarting;
     float statusProgress = 0.0f;
     juce::String statusMessage;
-
-    juce::CriticalSection writeLock;
+    bool helloReceived = false;
+    bool protocolError = false;
 
     void closeHandles()
     {
@@ -174,12 +266,208 @@ struct KomitesEngineClient::Impl
         if (mapping != nullptr)          { CloseHandle (mapping);   mapping = nullptr; }
     }
 
+    bool enqueueLine (std::string line, const juce::String& op, bool checkConnected);
+    bool writeLineBlocking (const std::string& line);
+    void writerThreadMain();
+    void finishStop();
     void handleLine (const juce::String& line);
     void pipeThreadMain();
 };
 
+bool KomitesEngineClient::Impl::enqueueLine (std::string line, const juce::String& op, bool checkConnected)
+{
+    if (checkConnected && (! pipeConnected.load (std::memory_order_acquire)
+                           || pipe == INVALID_HANDLE_VALUE))
+        return false;
+
+    const bool essential = op == "voice" || op == "quit";
+
+    {
+        std::lock_guard<std::mutex> lock (queueMutex);
+
+        if (writeQueue.size() >= kMaxQueuedControls)
+        {
+            auto it = std::find_if (writeQueue.begin(), writeQueue.end(),
+                                    [] (const QueueItem& item)
+                                    {
+                                        return item.op == "set" || item.op == "stats";
+                                    });
+
+            if (it == writeQueue.end())
+                it = std::find_if (writeQueue.begin(), writeQueue.end(),
+                                   [] (const QueueItem& item)
+                                   {
+                                       return item.op != "voice" && item.op != "quit";
+                                   });
+
+            if (it != writeQueue.end())
+                writeQueue.erase (it);
+            else if (! essential)
+                return false;
+        }
+
+        writeQueue.push_back (QueueItem { std::move (line), op });
+    }
+
+    queueCv.notify_one();
+    return true;
+}
+
+bool KomitesEngineClient::Impl::writeLineBlocking (const std::string& line)
+{
+#if JUCE_WINDOWS
+    if (pipe == INVALID_HANDLE_VALUE)
+        return false;
+
+    HANDLE writeEvent = CreateEventW (nullptr, TRUE, FALSE, nullptr);
+
+    if (writeEvent == nullptr)
+        return false;
+
+    OVERLAPPED writeOverlapped {};
+    writeOverlapped.hEvent = writeEvent;
+
+    DWORD bytesWritten = 0;
+    BOOL ok = WriteFile (pipe, line.data(), (DWORD) line.size(), &bytesWritten, &writeOverlapped);
+    bool failed = false;
+
+    if (! ok)
+    {
+        const DWORD writeError = GetLastError();
+
+        if (writeError == ERROR_IO_PENDING)
+        {
+            for (;;)
+            {
+                const DWORD wait = WaitForSingleObject (writeEvent, 50);
+
+                if (wait == WAIT_OBJECT_0)
+                {
+                    ok = GetOverlappedResult (pipe, &writeOverlapped, &bytesWritten, FALSE);
+                    break;
+                }
+
+                if (stopping.load (std::memory_order_acquire))
+                {
+                    CancelIoEx (pipe, &writeOverlapped);
+                    WaitForSingleObject (writeEvent, 1000);
+                    failed = true;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            failed = true;
+        }
+    }
+
+    CloseHandle (writeEvent);
+    return ! failed && ok && bytesWritten == line.size();
+#else
+    juce::ignoreUnused (line);
+    return false;
+#endif
+}
+
+void KomitesEngineClient::Impl::writerThreadMain()
+{
+    for (;;)
+    {
+        std::string line;
+
+        {
+            std::unique_lock<std::mutex> lock (queueMutex);
+            queueCv.wait (lock, [this]
+            {
+                return ! writeQueue.empty() || stopRequested.load (std::memory_order_acquire)
+                       || pipeLost.load (std::memory_order_acquire);
+            });
+
+            if (stopRequested.load (std::memory_order_acquire)
+                && ! flushOnStop.load (std::memory_order_acquire))
+                break;
+
+            if (stopping.load (std::memory_order_acquire))
+                break;
+
+            if (writeQueue.empty())
+            {
+                if (stopRequested.load (std::memory_order_acquire)
+                    || pipeLost.load (std::memory_order_acquire))
+                    break;
+                continue;
+            }
+
+            line = std::move (writeQueue.front().line);
+            writeQueue.pop_front();
+            writing = true;
+        }
+
+        const bool ok = writeLineBlocking (line);
+
+        {
+            std::lock_guard<std::mutex> lock (queueMutex);
+            writing = false;
+            if (! ok && ! stopping.load (std::memory_order_acquire))
+                writeQueue.clear();
+            idleCv.notify_all();
+        }
+
+        if (! ok)
+        {
+            if (! stopping.load (std::memory_order_acquire))
+            {
+                pipeLost.store (true, std::memory_order_release);
+                pipeConnected.store (false, std::memory_order_release);
+                queueCv.notify_all();
+            }
+            break;
+        }
+    }
+}
+
+void KomitesEngineClient::Impl::finishStop()
+{
+    if (flushOnStop.load (std::memory_order_acquire))
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds (250);
+        {
+            std::unique_lock<std::mutex> lock (queueMutex);
+            idleCv.wait_until (lock, deadline, [this] { return writeQueue.empty() && ! writing; });
+        }
+
+        // Give a just-written quit line a moment to be read before the pipe closes.
+        std::this_thread::sleep_for (std::chrono::milliseconds (50));
+    }
+
+    stopping.store (true, std::memory_order_release);
+    queueCv.notify_all();
+
+    if (pipe != INVALID_HANDLE_VALUE)
+        CancelIoEx (pipe, nullptr);
+
+    if (writerThread.joinable())
+        writerThread.join();
+
+    if (pipeThread.joinable())
+        pipeThread.join();
+
+    {
+        std::lock_guard<std::mutex> lock (queueMutex);
+        writeQueue.clear();
+        writing = false;
+    }
+
+    closeHandles();
+    pipeConnected.store (false, std::memory_order_release);
+}
+
 void KomitesEngineClient::Impl::handleLine (const juce::String& line)
 {
+    if (! aliveFlag->load (std::memory_order_acquire))
+        return;
+
     const auto parsed = juce::JSON::parse (line);
     auto* object = parsed.getDynamicObject();
 
@@ -187,20 +475,56 @@ void KomitesEngineClient::Impl::handleLine (const juce::String& line)
         return;
 
     const auto op = object->getProperty ("op").toString();
+    const auto expectedVersionMessage =
+        juce::String ("The Komites engine is a different version. Update engine/komites_live.");
 
     {
         const juce::ScopedLock sl (statusLock);
 
         lastMessages[op] = parsed;
 
-        if (op == "status")
+        if (op == "hello")
         {
-            if (object->hasProperty ("state"))
-                statusState = engineStateFromName (object->getProperty ("state").toString());
-            if (object->hasProperty ("progress"))
-                statusProgress = static_cast<float> (static_cast<double> (object->getProperty ("progress")));
+            helloReceived = true;
+            const bool ok = object->hasProperty ("protocol")
+                            && (int) object->getProperty ("protocol") == (int) kProtocolVersion;
+
+            if (! ok)
+            {
+                protocolError = true;
+                statusState = kStateFailed;
+                statusMessage = expectedVersionMessage;
+            }
+        }
+        else if (op == "status")
+        {
+            if (! protocolError)
+            {
+                const auto stateName = object->getProperty ("state").toString();
+
+                if (stateName == "ready" && ! helloReceived)
+                {
+                    protocolError = true;
+                    statusState = kStateFailed;
+                    statusMessage = expectedVersionMessage;
+                }
+                else
+                {
+                    if (object->hasProperty ("state"))
+                        statusState = engineStateFromName (stateName);
+                    if (object->hasProperty ("progress"))
+                        statusProgress = static_cast<float> (static_cast<double> (object->getProperty ("progress")));
+                    if (object->hasProperty ("message"))
+                        statusMessage = object->getProperty ("message").toString();
+                }
+            }
+        }
+        else if (op == "error")
+        {
             if (object->hasProperty ("message"))
                 statusMessage = object->getProperty ("message").toString();
+            if ((bool) object->getProperty ("fatal"))
+                statusState = kStateFailed;
         }
     }
 
@@ -277,8 +601,9 @@ void KomitesEngineClient::Impl::pipeThreadMain()
     {
         juce::DynamicObject::Ptr hello = new juce::DynamicObject();
         hello->setProperty ("op", "hello");
-        hello->setProperty ("protocol", 1);
-        owner->sendControl (juce::var (hello.get()));
+        hello->setProperty ("protocol", (int) kProtocolVersion);
+        auto line = (juce::JSON::toString (juce::var (hello.get()), true) + "\n").toStdString();
+        enqueueLine (std::move (line), "hello", true);
     }
 
     HANDLE readEvent = CreateEventW (nullptr, FALSE, FALSE, nullptr);
@@ -438,8 +763,17 @@ bool KomitesEngineClient::openChannelsOnly (juce::String& error)
 
     impl->stopping.store (false, std::memory_order_release);
     impl->stopped.store (false, std::memory_order_release);
+    impl->stopRequested.store (false, std::memory_order_release);
+    impl->flushOnStop.store (false, std::memory_order_release);
+    impl->pipeLost.store (false, std::memory_order_release);
     impl->pipeConnected.store (false, std::memory_order_release);
     impl->aliveFlag->store (true);
+
+    {
+        std::lock_guard<std::mutex> lock (impl->queueMutex);
+        impl->writeQueue.clear();
+        impl->writing = false;
+    }
 
     {
         const juce::ScopedLock sl (impl->statusLock);
@@ -447,8 +781,11 @@ bool KomitesEngineClient::openChannelsOnly (juce::String& error)
         impl->statusState = kStateStarting;
         impl->statusProgress = 0.0f;
         impl->statusMessage.clear();
+        impl->helloReceived = false;
+        impl->protocolError = false;
     }
 
+    impl->writerThread = std::thread ([this]() { impl->writerThreadMain(); });
     impl->pipeThread = std::thread ([this]() { impl->pipeThreadMain(); });
     return true;
 #else
@@ -504,36 +841,54 @@ void KomitesEngineClient::stop()
     if (impl->stopped.exchange (true))
         return;
 
-    impl->aliveFlag->store (false);
+    impl->aliveFlag->store (false, std::memory_order_release);
 
-    if (impl->pipeConnected.load (std::memory_order_acquire) && impl->pipe != INVALID_HANDLE_VALUE)
-    {
-        juce::DynamicObject::Ptr quit = new juce::DynamicObject();
-        quit->setProperty ("op", "quit");
-        sendControl (juce::var (quit.get()));
-    }
+    // The engine has no state worth flushing: terminate its job at once.
+    const bool hadLauncher = impl->launcher != nullptr;
 
     if (impl->launcher != nullptr)
     {
-        const auto deadline = juce::Time::getMillisecondCounter() + 2000u;
-
-        while (impl->launcher->isRunning() && juce::Time::getMillisecondCounter() < deadline)
-            juce::Thread::sleep (10);
-
         impl->launcher->terminate();
         impl->launcher.reset();
     }
 
-    impl->stopping.store (true, std::memory_order_release);
+    const bool pipeOpen = impl->pipeConnected.load (std::memory_order_acquire)
+                          && impl->pipe != INVALID_HANDLE_VALUE;
+    const bool flushQuit = ! hadLauncher && pipeOpen;
 
-    if (impl->pipe != INVALID_HANDLE_VALUE)
-        CancelIoEx (impl->pipe, nullptr);
+    if (flushQuit)
+        impl->enqueueLine ("{\"op\":\"quit\"}\n", "quit", false);
 
-    if (impl->pipeThread.joinable())
-        impl->pipeThread.join();
+    impl->flushOnStop.store (flushQuit, std::memory_order_release);
+    impl->stopRequested.store (true, std::memory_order_release);
+    impl->queueCv.notify_all();
 
-    impl->closeHandles();
-    impl->pipeConnected.store (false, std::memory_order_release);
+    if (! flushQuit)
+    {
+        impl->stopping.store (true, std::memory_order_release);
+
+        if (impl->pipe != INVALID_HANDLE_VALUE)
+            CancelIoEx (impl->pipe, nullptr);
+    }
+
+    const bool hasResources = impl->pipe != INVALID_HANDLE_VALUE || impl->mapping != nullptr
+                              || impl->pipeThread.joinable() || impl->writerThread.joinable();
+
+    if (! hasResources)
+    {
+        impl->pipeConnected.store (false, std::memory_order_release);
+        return;
+    }
+
+    auto core = impl;
+    auto done = std::make_shared<std::atomic<bool>> (false);
+    std::thread cleanup ([core, done]()
+    {
+        core->finishStop();
+        done->store (true, std::memory_order_release);
+    });
+    cleanupTracker().reapFinished();
+    cleanupTracker().track (std::move (cleanup), done);
 }
 
 bool KomitesEngineClient::pushInput (int voice, const float* interleavedStereo, const FrameHeader& header) noexcept
@@ -596,6 +951,18 @@ int KomitesEngineClient::availableOutput (int voice) const noexcept
     return (int) (write - read);
 }
 
+void KomitesEngineClient::flushVoice (int voice) noexcept
+{
+    if (impl->block == nullptr || voice < 0 || voice >= impl->voices)
+        return;
+
+    auto& ring = impl->block->voices[voice];
+    ring.in.write.store (0, std::memory_order_release);
+    ring.in.read.store (0, std::memory_order_release);
+    ring.out.write.store (0, std::memory_order_release);
+    ring.out.read.store (0, std::memory_order_release);
+}
+
 bool KomitesEngineClient::sendControl (const juce::var& message)
 {
 #if JUCE_WINDOWS
@@ -603,55 +970,13 @@ bool KomitesEngineClient::sendControl (const juce::var& message)
         return false;
 
     const auto line = juce::JSON::toString (message, true) + "\n";
-    const auto* data = line.toRawUTF8();
-    const auto length = (DWORD) std::strlen (data);
+    juce::String op;
 
-    const juce::ScopedLock sl (impl->writeLock);
+    if (auto* object = message.getDynamicObject())
+        op = object->getProperty ("op").toString();
 
-    HANDLE writeEvent = CreateEventW (nullptr, TRUE, FALSE, nullptr);
-
-    if (writeEvent == nullptr)
-        return false;
-
-    OVERLAPPED writeOverlapped {};
-    writeOverlapped.hEvent = writeEvent;
-
-    DWORD bytesWritten = 0;
-    BOOL ok = WriteFile (impl->pipe, data, length, &bytesWritten, &writeOverlapped);
-
-    if (! ok)
-    {
-        const DWORD writeError = GetLastError();
-
-        if (writeError == ERROR_IO_PENDING)
-        {
-            if (WaitForSingleObject (writeEvent, 1000) != WAIT_OBJECT_0)
-            {
-                CancelIoEx (impl->pipe, &writeOverlapped);
-                WaitForSingleObject (writeEvent, 1000);
-                CloseHandle (writeEvent);
-                return false;
-            }
-
-            if (! GetOverlappedResult (impl->pipe, &writeOverlapped, &bytesWritten, FALSE))
-            {
-                CloseHandle (writeEvent);
-                return false;
-            }
-        }
-        else
-        {
-            if (writeError == ERROR_BROKEN_PIPE || writeError == ERROR_NO_DATA
-                || writeError == ERROR_PIPE_NOT_CONNECTED)
-                impl->pipeConnected.store (false, std::memory_order_release);
-
-            CloseHandle (writeEvent);
-            return false;
-        }
-    }
-
-    CloseHandle (writeEvent);
-    return bytesWritten == length;
+    std::string data (line.toRawUTF8(), (std::size_t) line.getNumBytesAsUTF8());
+    return impl->enqueueLine (std::move (data), op, true);
 #else
     juce::ignoreUnused (message);
     return false;
@@ -679,12 +1004,14 @@ bool KomitesEngineClient::requestEmbedAudio (const juce::String& id, const juce:
 KomitesEngineClient::Status KomitesEngineClient::getStatus() const
 {
     Status status;
+    bool protocolFailed = false;
 
     {
         const juce::ScopedLock sl (impl->statusLock);
         status.state = impl->statusState;
         status.progress = impl->statusProgress;
         status.message = impl->statusMessage;
+        protocolFailed = impl->protocolError;
     }
 
     if (impl->block != nullptr)
@@ -694,6 +1021,12 @@ KomitesEngineClient::Status KomitesEngineClient::getStatus() const
         status.frameMs = header.lastFrameMs;
         status.p95FrameMs = header.p95FrameMs;
         status.vramBytes = header.vramBytes;
+    }
+
+    if (protocolFailed)
+    {
+        status.state = kStateFailed;
+        status.message = "The Komites engine is a different version. Update engine/komites_live.";
     }
 
     if (impl->launcher != nullptr)

@@ -82,6 +82,9 @@ struct KomitesListenHub::Impl
 
     std::array<std::unique_ptr<Source>, kMaxSources> owned;
     std::array<std::atomic<Source*>, kMaxSources> lookup {};
+    /** Old source objects replaced by a rate change: freed only with the hub, never while an
+        audio thread may still hold a pointer. */
+    std::vector<std::unique_ptr<Source>> retiredSources;
 
     std::atomic<bool> loopEnabled { false };
     std::atomic<std::int64_t> loopStart { 0 };
@@ -147,9 +150,30 @@ void KomitesListenHub::setSampleRate (double deviceRate)
 
     impl->sampleRate = deviceRate;
 
-    for (auto& source : impl->owned)
-        if (source != nullptr)
-            Impl::prepareSource (*source, deviceRate);
+    // Never reallocate a ring in place: an audio thread may be inside write/readAdd using the
+    // old vector. Build a fresh source for each slot, publish it atomically, and retire the old
+    // object (kept alive until the hub is destroyed) the way removeSource does.
+    for (int i = 0; i < kMaxSources; ++i)
+    {
+        auto& current = impl->owned[(std::size_t) i];
+
+        if (current == nullptr)
+            continue;
+
+        auto fresh = std::make_unique<Impl::Source>();
+        fresh->trackId = current->trackId;
+        fresh->live.store (current->live.load (std::memory_order_relaxed),
+                           std::memory_order_relaxed);
+        fresh->retired.store (current->retired.load (std::memory_order_relaxed),
+                              std::memory_order_relaxed);
+        fresh->retiredAtMs = current->retiredAtMs;
+        Impl::prepareSource (*fresh, deviceRate);
+
+        auto* raw = fresh.get();
+        impl->retiredSources.push_back (std::move (current));
+        current = std::move (fresh);
+        impl->lookup[(std::size_t) i].store (raw, std::memory_order_release);
+    }
 
     impl->resetClock();
 }
@@ -603,6 +627,7 @@ void KomitesAutoLeveller::reset() noexcept
 {
     meanSquare = 0.0;
     gainDb = 0.0f;
+    gainLinear = 1.0f;
 }
 
 void KomitesAutoLeveller::process (float* left, float* right, int numSamples) noexcept
@@ -613,23 +638,46 @@ void KomitesAutoLeveller::process (float* left, float* right, int numSamples) no
     constexpr double silenceMeanSquare = 1.0e-8;
     constexpr double targetDb = -18.0;
 
+    // Measure across the block (cheap multiply-adds only), then update the gain once per block
+    // and ramp it linearly over the samples: no log10 or pow per sample on the audio thread.
     for (int i = 0; i < numSamples; ++i)
     {
         const auto sample = 0.5 * ((double) left[i] * left[i] + (double) right[i] * right[i]);
         meanSquare += coeff * (sample - meanSquare);
-
-        if (meanSquare > silenceMeanSquare)
-        {
-            const auto measuredDb = 10.0 * std::log10 (meanSquare);
-            const auto desiredDb = std::clamp (targetDb - measuredDb, -12.0, 12.0);
-            const auto smoothed = (double) gainDb + gainSmoothCoeff * (desiredDb - (double) gainDb);
-            gainDb = (float) smoothed;
-        }
-
-        const auto gain = (float) std::pow (10.0, (double) gainDb / 20.0);
-        left[i] *= gain;
-        right[i] *= gain;
     }
+
+    const float startGain = gainLinear;
+    float endGain = startGain;
+
+    if (meanSquare > silenceMeanSquare)
+    {
+        const auto measuredDb = 10.0 * std::log10 (meanSquare);
+        const auto desiredDb = std::clamp (targetDb - measuredDb, -12.0, 12.0);
+        const auto blockCoeff = 1.0 - std::exp (-(double) numSamples / (0.05 * sampleRate));
+        const auto smoothed = (double) gainDb + blockCoeff * (desiredDb - (double) gainDb);
+        gainDb = (float) smoothed;
+        endGain = (float) std::pow (10.0, (double) gainDb / 20.0);
+    }
+
+    if (numSamples == 1)
+    {
+        left[0] *= endGain;
+        right[0] *= endGain;
+    }
+    else
+    {
+        const auto step = (endGain - startGain) / (float) (numSamples - 1);
+        auto gain = startGain;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            left[i] *= gain;
+            right[i] *= gain;
+            gain += step;
+        }
+    }
+
+    gainLinear = endGain;
 }
 
 float KomitesAutoLeveller::currentGainDb() const noexcept

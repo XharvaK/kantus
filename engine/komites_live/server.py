@@ -196,6 +196,10 @@ class Engine:
         self.controls = [VoiceControls() for _ in range(args.voices)]
         for c in self.controls:
             c.tighterStyle = (args.rows == 2)
+        self.voice_gen = [0] * args.voices  # generation last sent by Kantus
+        self.applied_gen = [0] * args.voices  # generation whose state reset was applied
+        self.style_latest = [None] * args.voices  # last style text/wav key each voice asked for
+        self.hello_event = threading.Event()
         self.lives = [None] * args.voices
         self.live_gen = [0] * args.voices
         self.frame_ms = []
@@ -213,11 +217,13 @@ class Engine:
     def log(self, text):
         log_line(self.log_path, text)
 
-    def send_error(self, message, fatal=False, trace=None, include_trace=False):
+    def send_error(self, message, fatal=False, trace=None, include_trace=False, message_id=None):
         self.log("error: %s" % message)
         if trace:
             self.log(trace.rstrip())
         msg = {"op": "error", "message": message, "fatal": fatal}
+        if message_id is not None:
+            msg["id"] = message_id
         if include_trace and trace:
             msg["trace"] = trace[-2000:]
         self.pipe.send(msg)
@@ -330,24 +336,67 @@ class Engine:
         with self.styles._lock:
             return [int(t) for t in mc.tokenize(emb)]
 
+    def _style_key(self, style):
+        return ("text" in style, str(style.get("text", "")), "wav" in style,
+                str(style.get("wav", "")), round(float(style.get("clipWeight", 0.5)), 6))
+
     def handle(self, msg):
         op = msg.get("op")
         if op == "hello":
-            self.pipe.send({"op": "hello", "protocol": 1, "engine": "komites-live mrt3"})
+            from komites_live.shm import PROTOCOL, STATE_FAILED
+
+            if msg.get("protocol") != PROTOCOL:
+                state = getattr(self.block, "state", None)
+                if state is not None:
+                    state[0] = STATE_FAILED
+                self.send_error("The Komites engine is a different version. Update engine/komites_live.",
+                                fatal=True)
+            else:
+                self.pipe.send({"op": "hello", "protocol": PROTOCOL, "engine": "komites-live mrt3"})
+            self.hello_event.set()
         elif op == "set":
             v = int(msg.get("voice", 0))
             if not 0 <= v < self.a.voices:
                 raise ValueError("no voice %d" % v)
             m = dict(msg)
-            if isinstance(m.get("style"), dict):
-                m["styleTokens"] = self.resolve_style(m["style"])
+            style = m.get("style")
+            if isinstance(style, dict):
+                if "tokens" in style:
+                    m["styleTokens"] = self.resolve_style(style)
+                elif "text" in style or "wav" in style:
+                    # Resolving text or a clip embeds with MusicCoCa, which must never run on
+                    # the control thread. Keep the voice's previous tokens until the embed
+                    # thread has them; one request per distinct style text.
+                    key = self._style_key(style)
+                    m.pop("style", None)
+                    m.pop("styleTokens", None)
+                    if key != self.style_latest[v]:
+                        self.style_latest[v] = key
+                        self.embed_q.put(("style", v, self.voice_gen[v], key, dict(style)))
+                else:
+                    raise ValueError("style needs tokens, text or wav")
             elif "tokens" in m and "styleTokens" not in m:
                 m["styleTokens"] = [int(t) for t in m["tokens"]][:12]
             with self.pending_lock:
                 self.pending[v].append(m)
         elif op == "voice":
             v = int(msg.get("voice", 0))
+            if not 0 <= v < self.a.voices:
+                raise ValueError("no voice %d" % v)
+            if msg.get("generation") is not None:
+                gen = int(msg["generation"])
+                if gen != self.voice_gen[v]:
+                    self.voice_gen[v] = gen
+                    self.style_latest[v] = None
+                    with self.pending_lock:
+                        self.pending[v] = []
             self.block.voices[v].active[0] = 1 if msg.get("active", True) else 0
+        elif op == "clearTimed":
+            v = int(msg.get("voice", 0))
+            if not 0 <= v < self.a.voices:
+                raise ValueError("no voice %d" % v)
+            with self.pending_lock:
+                self.pending[v] = [m for m in self.pending[v] if int(m.get("at", -1)) < 0]
         elif op == "embed":
             self.embed_q.put(msg)
         elif op == "stats":
@@ -370,29 +419,43 @@ class Engine:
                     self.send_error("%s: %s" % (type(e).__name__, e), trace=traceback.format_exc())
             time.sleep(0.005)
 
+    def _embed_one(self, item):
+        is_live = isinstance(item, tuple) and item and item[0] == "live"
+        is_style = isinstance(item, tuple) and item and item[0] == "style"
+        try:
+            if is_live:
+                _, v, gen, window = item
+                tokens = self.lives[v].compute(window)
+                if tokens is not None and gen == self.live_gen[v]:
+                    with self.pending_lock:
+                        self.pending[v].append({"op": "set", "voice": v, "at": -1,
+                                                "_live": tokens, "_gen": gen})
+            elif is_style:
+                _, v, gen, key, style = item
+                tokens = self.resolve_style(style)
+                if gen == self.voice_gen[v] and self.style_latest[v] == key:
+                    with self.pending_lock:
+                        self.pending[v].append({"op": "set", "voice": v, "at": -1,
+                                                "styleTokens": tokens})
+            else:
+                msg = item
+                style = {k: msg[k] for k in ("text", "wav", "clipWeight") if k in msg}
+                self.pipe.send({"op": "embedded", "id": msg.get("id"),
+                                "tokens": self.resolve_style(style)})
+        except Exception as e:
+            label = "live style" if is_live else "embed"
+            message_id = None if (is_live or is_style) else (
+                item.get("id") if isinstance(item, dict) else None)
+            self.send_error("%s: %s" % (label, e), trace=traceback.format_exc(),
+                            message_id=message_id)
+
     def embed_loop(self):
         while not self.quit.is_set():
             try:
                 item = self.embed_q.get(timeout=0.1)
             except queue.Empty:
                 continue
-            is_live = isinstance(item, tuple) and item and item[0] == "live"
-            try:
-                if is_live:
-                    _, v, gen, window = item
-                    tokens = self.lives[v].compute(window)
-                    if tokens is not None and gen == self.live_gen[v]:
-                        with self.pending_lock:
-                            self.pending[v].append({"op": "set", "voice": v, "at": -1,
-                                                    "_live": tokens, "_gen": gen})
-                else:
-                    msg = item
-                    style = {k: msg[k] for k in ("text", "wav", "clipWeight") if k in msg}
-                    self.pipe.send({"op": "embedded", "id": msg.get("id"),
-                                    "tokens": self.resolve_style(style)})
-            except Exception as e:
-                label = "live style" if is_live else "embed"
-                self.send_error("%s: %s" % (label, e), trace=traceback.format_exc())
+            self._embed_one(item)
 
     def apply(self, v, m):
         c = self.controls[v]
@@ -504,22 +567,46 @@ class Engine:
             self.single.set_rows(rows)
         self.single.set_controls(**c.port_controls())
 
+    def _reset_voice_model(self, v):
+        if self.pair is not None and self.pair_mode:
+            self.pair.reset_row(v)
+        elif self.pair is not None:
+            self.single.reset_voice()
+        else:
+            self.voices[v].reset_voice()
+
+    def _reset_voice_for_generation(self, v):
+        """A new player took or freed the slot: forget the old player's controls, live style
+        and model window/state, never anything carried over."""
+        from komites_live.controls import VoiceControls
+
+        self._reset_voice_model(v)
+        self.lives[v].reset()
+        self.live_gen[v] += 1
+        controls = VoiceControls()
+        controls.tighterStyle = (self.a.rows == 2)
+        self.controls[v] = controls
+        self._set_controls(v, controls.port_controls())
+
     def _prepare_voice(self, v, header, audio, reset_echo):
         from komites_live.shm import FLAG_RESET
 
         c = int(header["streamFrame"])
         epoch = int(header["epoch"])
+        gen_reset = self.applied_gen[v] != self.voice_gen[v]
+        if gen_reset:
+            self.applied_gen[v] = self.voice_gen[v]
+            self.style_latest[v] = None
+            self._reset_voice_for_generation(v)
+            reset_echo[v] = True
+            self.log("voice %d generation %d at frame %d" % (v, self.voice_gen[v], c))
         if int(header["flags"]) & FLAG_RESET:
-            if self.pair is not None and self.pair_mode:
-                self.pair.reset_row(v)
-            elif self.pair is not None:
-                self.single.reset_voice()
-            else:
-                self.voices[v].reset_voice()
-            self.lives[v].reset()
-            self.live_gen[v] += 1
-            self.controls[v].set_live_tokens(None)
-            self._set_controls(v, self.controls[v].port_controls())
+            if not gen_reset:
+                self._reset_voice_model(v)
+                self.lives[v].reset()
+                self.live_gen[v] += 1
+                self.controls[v].set_live_tokens(None)
+                self._set_controls(v, self.controls[v].port_controls())
             reset_echo[v] = True
             self.log("voice %d reset at frame %d" % (v, c))
         due = []
@@ -552,10 +639,15 @@ class Engine:
             if live.push(audio):
                 self.embed_q.put(("live", v, self.live_gen[v], live.snapshot()))
 
+    def _take_active_input(self, v, audio):
+        if int(self.block.voices[v].active[0]) == 0:
+            return None
+        return self.block.voices[v].take_input(audio)
+
     def _serve_pair(self, ins, outs, reset_echo, sync):
         from komites_live.shm import FLAG_RESET
 
-        frames = gather_pair(lambda r: self.block.voices[r].take_input(ins[r]),
+        frames = gather_pair(lambda r: self._take_active_input(r, ins[r]),
                              self.block.wait_input, self.clock)
         if frames[0] is None and frames[1] is None:
             return []
@@ -592,6 +684,8 @@ class Engine:
 
         frames = []
         for v in range(self.a.voices):
+            if int(self.block.voices[v].active[0]) == 0:
+                continue
             header = self.block.voices[v].take_input(ins[v])
             if header is not None:
                 frames.append((v, header))
@@ -620,6 +714,8 @@ class Engine:
 
         frames = []
         for v in range(self.a.voices):
+            if int(self.block.voices[v].active[0]) == 0:
+                continue
             header = self.block.voices[v].take_input(ins[v])
             if header is not None:
                 frames.append((v, header))
@@ -701,6 +797,11 @@ class Engine:
             return 1
         threading.Thread(target=self.control_loop, daemon=True).start()
         threading.Thread(target=self.embed_loop, daemon=True).start()
+        # The client sends hello as soon as the pipe connects, long before the model loads.
+        # Answer it before saying ready so the version check comes before any ready status.
+        self.hello_event.wait(0.5)
+        if self.block.state[0] == STATE_FAILED:
+            return 1
         self.block.state[0] = STATE_READY
         self.status("ready", frameMs=0.0, vramMb=int(self.block.vram[0]) // 2**20,
                     startSeconds=self.start_seconds, phases=self.times)

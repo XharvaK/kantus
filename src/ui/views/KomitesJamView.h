@@ -79,6 +79,7 @@ public:
     juce::String getYouTextForTesting() const;
     juce::String getPlayerTextForTesting() const;
     juce::String getEmptyTextForTesting() const;
+    juce::String getHistoryMetaTextForTesting() const;
     bool isNewPlayerButtonVisibleForTesting() const;
     juce::String getKeepButtonTextForTesting() const;
     juce::String getLastNoticeForTesting() const;

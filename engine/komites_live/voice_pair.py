@@ -279,7 +279,9 @@ class VoicePair:
     @torch.no_grad()
     def run(self):
         """Replays the graph once for both rows. A row without a staged frame is stepped on
-        silence; its state moves one frame either way."""
+        silence; its state moves one frame either way. A row on its first call only fills its
+        window, exactly as Voice.submit()'s first call: the graph still steps the batch, so
+        that row's state and decoder are saved and restored around the replay."""
         if max(self.calls) <= 1:  # every row is still filling its window, as Voice's first call
             for row in range(ROWS):
                 if self.staged[row]:
@@ -287,7 +289,25 @@ class VoicePair:
                     self.staged[row] = False
             self.ran = [False, False]
             return
+        warming = [row for row in range(ROWS) if self.calls[row] == 1]
+        saved = {}
+        for row in warming:
+            win_after = self.win[row].clone()
+            if self.staged[row]:
+                win_after = torch.cat([win_after[FRAME:], self.new_in[row]])
+            saved[row] = {
+                "win": win_after,
+                "s_frame": self.s_frame[row].clone(),
+                "prev": self.state["prev"][row].clone(),
+                "step": self.state["step"][row].clone(),
+                "enc_kv": self.state["enc_kv"][:, :, row].clone(),
+                "self_kv": self.state["self_kv"][:, :, row].clone(),
+                "cross_kv": self.state["cross_kv"][:, :, row].clone(),
+                "dstate": {k: v[row].clone() for k, v in self.dstate.items() if torch.is_tensor(v)},
+            }
         for row in range(ROWS):
+            if row in warming:
+                continue
             if not self.staged[row]:
                 self.new_in[row].zero_()
             c = self.controls[row]
@@ -298,6 +318,20 @@ class VoicePair:
         self._refresh_all()
         self.graph.replay()
         for row in range(ROWS):
+            if row in warming:
+                state = saved[row]
+                for k in ("enc_kv", "self_kv", "cross_kv"):
+                    self.state[k][:, :, row].copy_(state[k])
+                self.state["prev"][row].copy_(state["prev"])
+                self.state["step"][row].copy_(state["step"])
+                for k, v in self.dstate.items():
+                    if torch.is_tensor(v) and k in state["dstate"]:
+                        v[row].copy_(state["dstate"][k])
+                self.s_frame[row].copy_(state["s_frame"])
+                self.win[row].copy_(state["win"])
+                self.ran[row] = False
+                self.staged[row] = False
+                continue
             self.frames_generated[row] += 1
             self.ran[row] = True
             self.staged[row] = False

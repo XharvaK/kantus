@@ -128,6 +128,13 @@ public:
     int process (const float* inL, const float* inR, int numInput, float* outL, float* outR,
                  int maxOutput) noexcept;
 
+    /** Converts `numInput` stereo samples and produces exactly `numOutputs` samples (up to
+        maxOutput), holding the last input sample for the filter window past the newest input.
+        Used for a continuous stream where each frame must yield its fixed sample count without
+        resetting the filter state or padding zeros at frame boundaries. */
+    int processExtended (const float* inL, const float* inR, int numInput, int numOutputs,
+                         float* outL, float* outR, int maxOutput) noexcept;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;
@@ -200,6 +207,7 @@ public:
         std::atomic<std::uint64_t> pushRefused { 0 };    ///< pushInput returned false (ring full)
         std::atomic<std::uint64_t> sourceTimeouts { 0 }; ///< frames sent with a source still behind
         std::atomic<std::uint64_t> lateSectionChanges { 0 }; ///< section sets that had to go at -1
+        std::atomic<std::uint64_t> slowDetaches { 0 };     ///< setClient waits over 200 ms
     };
 
     /** Where the player is now: the engine epoch, its origin stream position, the newest block's
@@ -244,9 +252,19 @@ public:
         live. */
     void requestFreshStart() noexcept;
 
-    void setSources (const Selection& selection) noexcept; ///< double-buffered, no lock on the audio side
+    void setSources (const Selection& selection) noexcept; ///< reader-slot protected, no lock on the audio side
     void setRtSamples (std::int64_t inputPlusOutputLatency) noexcept;
     void setAutoLevel (bool on) noexcept;
+    /** Details -> Timing: positive plays the output later by this many device samples. */
+    void setTimingOffsetSamples (std::int64_t samples) noexcept;
+    std::int64_t getTimingOffsetSamplesForTesting() const noexcept;
+
+    /** Test seams: hold the in-flight guard as process() would; hold the active selection as
+        the audio thread would. */
+    void setInProcessForTesting (bool held) noexcept;
+    void beginSelectionReadForTesting() noexcept;
+    void endSelectionReadForTesting() noexcept;
+    Selection heldSelectionForTesting() const;
 
     KomitesCaptureRing& getCaptureRing() noexcept;
     /** The jam's summed input (the selection's mix at the device rate, before resampling),

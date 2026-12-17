@@ -53,7 +53,7 @@ public:
     /** A jam stamp's `timelineSample`: the transport was stopped, so there is no timeline
         position for the block. */
     static constexpr std::int64_t kNoTimeline = std::numeric_limits<std::int64_t>::min();
-    static constexpr int kMaxSources = 64;
+    static constexpr int kMaxSources = 128;
     static constexpr std::uint32_t kReuseAfterMs = 2000; ///< a retired slot is recycled after this
     /** Written runs remembered per source (a run is a contiguous stretch of stream it wrote). */
     static constexpr int kRunsPerSource = 32;
@@ -86,7 +86,9 @@ public:
     //==============================================================================================
     // Message thread
 
-    /** The device rate. Clears every ring and the clock (the next block is a reset). */
+    /** The device rate. Builds fresh rings in new source objects, publishes them and retires
+        the old ones without freeing while audio may still use them; clears the clock (the next
+        block is a reset). Safe while audio is running. */
     void setSampleRate (double deviceRate);
     double getSampleRate() const noexcept;
 
@@ -169,6 +171,7 @@ private:
     double coeff = 0.0;
     double gainSmoothCoeff = 0.0;
     float gainDb = 0.0f;
+    float gainLinear = 1.0f;
 };
 
 } // namespace kantus::komites

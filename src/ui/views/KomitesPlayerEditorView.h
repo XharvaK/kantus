@@ -157,9 +157,12 @@ public:
     void setStyleTextForTesting (const juce::String& text);                ///< commits
     void toggleListenForTesting (const juce::String& trackId);
     bool clickKeepLastForTesting (juce::String& error);
+    bool isKeepLastEnabledForTesting() const;
+    void clickKeepLastButtonForTesting();
     void refreshForTesting(); ///< one full refresh now
     void simulateTimerTickForTesting(); ///< one timer tick, with the cheap idle guard
     juce::String getStyleTextForTesting() const;
+    juce::String getListenCapNoteForTesting() const;
     const KomitesPlayerPaintCounters& getPaintCountersForTesting() const noexcept;
     void resetPaintCountersForTesting() noexcept;
     juce::Rectangle<int> getListenMeterBoundsForTesting (int index) const;

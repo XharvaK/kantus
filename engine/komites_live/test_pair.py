@@ -6,10 +6,13 @@ The GPU engines are fakes, so no torch and no GPU is needed.
   cd engine && python -m unittest komites_live.test_pair -v
   python -m unittest engine.komites_live.test_pair
 """
+import importlib
 import os
 import sys
+import types
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 
@@ -311,6 +314,166 @@ class EnginePairTest(unittest.TestCase):
         self.serve()
         self.assertTrue(any(row == 0 and kw.get("temperature") == 0.6
                             for row, kw in engine.pair.control_kw))
+
+    def test_inactive_voice_input_is_not_taken(self):
+        engine, block = self.make()
+        block.voices[0].pending.append(header(0))
+        self.assertEqual(self.serve(), [])
+        self.assertEqual(len(block.voices[0].pending), 1)
+        self.assertEqual(int(block.voices[0].in_read[0]), 0)
+        self.activate(0)
+        self.assertTrue(self.serve())
+        self.assertEqual(len(block.voices[0].pending), 0)
+        self.assertEqual(len(block.voices[0].outputs), 1)
+
+
+def _load_voice_pair_for_test(torch):
+    mrt3 = types.ModuleType("magenta_rt.torch.mrt3")
+    mrt3.SILENT_SPECTROSTREAM_TOKENS = [1, 2]
+    mrt3.build_conditioning = lambda cfg, style, live, role, cs, ca, cr: [0] * cfg.cond_channels
+    mrt3.rope_tables = lambda *a, **k: None
+    engine_mod = types.ModuleType("magenta_rt.torch.mrt3_engine")
+    engine_mod.DEFAULT_CONTROLS = {
+        "style": None, "live_style": None, "role": None, "mirror_obeys_role": False,
+        "cfg_musiccoca": 1.4, "cfg_audio": 0.6, "cfg_role": 3.6, "temperature": 1.0,
+        "top_k": 30, "dad_alpha": 1.0, "logit_guidance": False, "coarse_style": -0.7,
+        "fine_style": -0.7, "cutoff": 3.0, "forced_silence_frames": 0, "force_silence": False,
+    }
+    engine_mod.ENCODER_WINDOW = 2
+    engine_mod.FRAME = 4
+    engine_mod.OUTPUT_GAIN = 1.0
+    ss = types.ModuleType("magenta_rt.torch.spectrostream")
+    ss.codes_to_embeddings = lambda *a, **k: None
+    sse = types.ModuleType("magenta_rt.torch.spectrostream_encoder")
+    sse.rvq_encode = lambda *a, **k: None
+    magenta = types.ModuleType("magenta_rt")
+    mt = types.ModuleType("magenta_rt.torch")
+    magenta.torch = mt
+    mt.mrt3 = mrt3
+    mt.mrt3_engine = engine_mod
+    mt.spectrostream = ss
+    mt.spectrostream_encoder = sse
+    native = types.ModuleType("komites_live.native_ct")
+    native.use_native_conv_transpose = lambda on=True: None
+    voice_mod = types.ModuleType("komites_live.voice")
+    voice_mod.prelay_conv_kernels = lambda m: None
+    modules = {
+        "magenta_rt": magenta,
+        "magenta_rt.torch": mt,
+        "magenta_rt.torch.mrt3": mrt3,
+        "magenta_rt.torch.mrt3_engine": engine_mod,
+        "magenta_rt.torch.spectrostream": ss,
+        "magenta_rt.torch.spectrostream_encoder": sse,
+        "komites_live.native_ct": native,
+        "komites_live.voice": voice_mod,
+    }
+    old = sys.modules.pop("komites_live.voice_pair", None)
+    try:
+        with mock.patch.dict(sys.modules, modules):
+            return importlib.import_module("komites_live.voice_pair")
+    finally:
+        if old is None:
+            sys.modules.pop("komites_live.voice_pair", None)
+        else:
+            sys.modules["komites_live.voice_pair"] = old
+
+
+class PairWarmupTest(unittest.TestCase):
+    def test_new_or_reset_row_fills_window_without_stepping(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch is not available")
+        vp = _load_voice_pair_for_test(torch)
+        frame = vp.FRAME
+        cfg = SimpleNamespace(
+            num_codebooks=2, cond_channels=4, codebook_size=16, num_reserved_tokens=1,
+            musiccoca_levels=0,
+            regular=[SimpleNamespace(key="input_soundstream_tokens", channels=2, offset=0)])
+
+        class FakeModel:
+            def __init__(self):
+                self.cfg = cfg
+                self.embedding = torch.zeros(1)
+
+            def init_state(self, batch, device, dtype):
+                return {
+                    "enc_kv": torch.zeros(1, 1, batch, 1, dtype=dtype),
+                    "self_kv": torch.zeros(1, 1, batch, 1, dtype=dtype),
+                    "cross_kv": torch.zeros(1, 1, batch, 1, dtype=dtype),
+                    "prev": torch.zeros(batch, 1, cfg.num_codebooks, dtype=torch.long),
+                }
+
+            def step(self, *a, **k):
+                raise AssertionError("the fake graph replays instead")
+
+        class FakeGraph:
+            def __init__(self, pair):
+                self.pair = pair
+                self.replays = 0
+
+            def replay(self):
+                self.replays += 1
+                p = self.pair
+                for r in range(2):
+                    p.state["step"][r] += 1
+                    p.state["enc_kv"][:, :, r] += 1
+                    p.state["self_kv"][:, :, r] += 1
+                    p.state["cross_kv"][:, :, r] += 1
+                    p.state["prev"][r] += 1
+                    p.s_frame[r] += 1
+                    p.win[r] += 1
+                    for v in p.dstate.values():
+                        if torch.is_tensor(v):
+                            v[r] += 1
+                    p.out_buf[r] += 1
+
+        pair = vp.VoicePair(FakeModel(), None, None, None, compile_step=False)
+        pair.win = torch.zeros(2, vp.ENCODER_WINDOW * frame, 2)
+        pair.new_in = torch.zeros(2, frame, 2)
+        pair.host_in = torch.zeros(2, frame, 2)
+        pair.out_buf = torch.zeros(2, frame, 2)
+        pair.host_out = torch.zeros(2, frame, 2)
+        pair.dstate = {"h": torch.zeros(2, 4)}
+        pair.graph = FakeGraph(pair)
+
+        a = np.full((frame, 2), 0.25, np.float32)
+        b = np.full((frame, 2), 0.75, np.float32)
+        pair.submit(0, a)
+        pair.run()  # call 1: fill only
+        self.assertEqual(int(pair.state["step"][0]), 0)
+        pair.submit(0, a)
+        pair.run()  # call 2: row 0 steps
+        self.assertEqual(int(pair.state["step"][0]), 1)
+        self.assertEqual(pair.frames_generated[0], 1)
+
+        # Player B joins (or B was reset) on row 1: row 0 keeps running, row 1 is on its first call.
+        pair.reset_row(1)
+        pair.submit(0, a)
+        pair.submit(1, b)
+        pair.run()
+        self.assertEqual(int(pair.state["step"][0]), 2)
+        self.assertEqual(pair.frames_generated[0], 2)
+        self.assertEqual(int(pair.state["step"][1]), 0)
+        self.assertEqual(pair.frames_generated[1], 0)
+        self.assertFalse(pair.ran[1])
+        expected = torch.cat([torch.zeros(frame, 2), torch.tensor(b)])
+        self.assertTrue(torch.allclose(pair.win[1].cpu(), expected))
+
+        # Its second call steps the model (decoder warm-up), the third delivers audio,
+        # exactly as Voice.submit/collect.
+        out = np.zeros((frame, 2), np.float32)
+        pair.submit(1, b)
+        pair.run()
+        pair.collect(1, out)
+        self.assertEqual(int(pair.state["step"][1]), 1)
+        self.assertFalse(np.any(out != 0.0))
+        pair.submit(1, b)
+        pair.run()
+        pair.collect(1, out)
+        self.assertEqual(int(pair.state["step"][1]), 2)
+        self.assertEqual(pair.frames_generated[1], 2)
+        self.assertTrue(np.any(out != 0.0))
 
 
 if __name__ == "__main__":

@@ -71,6 +71,8 @@ public:
     void setStartWithKantusForTesting (bool on);
     /** Clicks Voices 1 or 2; false when that button is disabled. */
     bool clickVoicesForTesting (int voices);
+    /** Clicks Check. */
+    void clickCheckForTesting();
     juce::String getStatusLineForTesting() const;
     void tickForTesting(); ///< one timer tick now
     void setCheckingForTesting (bool checking);

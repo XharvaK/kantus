@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <deque>
 #include <limits>
 #include <map>
 #include <set>
@@ -37,13 +38,45 @@ juce::int64 nowMs() noexcept
     return (juce::int64) juce::Time::getMillisecondCounter();
 }
 
-juce::String sectionsFingerprint (const KomitesController::PlayerState& state)
+juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController::PlayerState& state)
 {
     juce::String text;
+    const auto markers = MarkerController::getMarkers (edit);
 
     for (const auto& section : state.sections)
+    {
+        double startBeat = -1.0;
+        double lengthBeats = -1.0;
+
+        for (const auto& marker : markers)
+        {
+            if (marker.markerId == section.markerId)
+            {
+                startBeat = marker.startBeat;
+                lengthBeats = marker.lengthBeats;
+                break;
+            }
+        }
+
         text << section.markerId << ':' << section.styleText << ':' << (int) section.tacet << ':'
-             << section.styleTokens.size() << ';';
+             << section.styleTokens.size() << '@' << juce::String (startBeat, 6) << ','
+             << juce::String (lengthBeats, 6) << ';';
+    }
+
+    // Already-scheduled sets name frames computed from the tempo and meter map; moving a
+    // tempo, a meter change or a section marker must invalidate them.
+    text << "|tempo:";
+
+    for (auto* tempo : edit.tempoSequence.getTempos())
+        if (tempo != nullptr)
+            text << tempo->getStartBeat().inBeats() << '=' << tempo->getBpm() << ';';
+
+    text << "|meter:";
+
+    for (auto* signature : edit.tempoSequence.getTimeSigs())
+        if (signature != nullptr)
+            text << signature->getStartBeat().inBeats() << '='
+                 << signature->numerator.get() << '/' << signature->denominator.get() << ';';
 
     // The player's own style and Tacet too: sets already scheduled carry them, so a change
     // must schedule the boundaries again (a later set for the same frame wins).
@@ -233,6 +266,10 @@ struct KomitesEngineService::Impl
     juce::int64 lastHeartbeatMs = 0;
     std::uint64_t lastHeartbeat = 0;
     bool everConnected = false;
+    juce::int64 readySinceMs = 0; ///< when the current ready period began; 0 outside ready
+    juce::int64 readyStableMs = 30000; ///< ready this long without a crash clears restartsMade
+
+    std::array<std::uint32_t, (std::size_t) kMaxVoices> voiceGenerations {};
 
     double deviceRate = 48000.0;
     int blockSize = 512;
@@ -245,6 +282,7 @@ struct KomitesEngineService::Impl
     {
         std::uint32_t epoch = 0;
         bool sawCurrent = false;
+        bool hasFingerprint = false;
         juce::String fingerprint;
         std::set<std::int64_t> frames; ///< stream frames already given a scheduled set this epoch
     };
@@ -252,6 +290,17 @@ struct KomitesEngineService::Impl
     std::map<int, SectionSendState> sectionSends; ///< by voice
 
     std::map<juce::String, std::function<void (juce::Array<int>)>> pendingEmbeds;
+
+    struct QueuedEmbed
+    {
+        juce::String text;
+        juce::File clip;
+        bool hasClip = false;
+        float clipWeight = 0.5f;
+        std::function<void (juce::Array<int>)> onTokens;
+    };
+
+    std::deque<QueuedEmbed> queuedEmbeds;
     juce::Array<juce::var> embedRequests;
 
     /** Keeps the last 32 embed requests, for tests; a long session must not grow it. */
@@ -372,10 +421,17 @@ struct KomitesEngineService::Impl
     //==========================================================================================
     void sendVoice (int slot, bool active)
     {
+        if (slot >= 0 && slot < (int) kMaxVoices)
+            ++voiceGenerations[(std::size_t) slot];
+
         juce::DynamicObject::Ptr object = new juce::DynamicObject();
         object->setProperty ("op", "voice");
         object->setProperty ("voice", slot);
         object->setProperty ("active", active);
+
+        if (slot >= 0 && slot < (int) kMaxVoices)
+            object->setProperty ("generation", (int) voiceGenerations[(std::size_t) slot]);
+
         lastSentControl = juce::var (object.get());
 
         if (client != nullptr)
@@ -408,6 +464,17 @@ struct KomitesEngineService::Impl
         return client->sendControl (lastSentControl);
     }
 
+    void sendClearTimed (int slot)
+    {
+        juce::DynamicObject::Ptr object = new juce::DynamicObject();
+        object->setProperty ("op", "clearTimed");
+        object->setProperty ("voice", slot);
+        lastSentControl = juce::var (object.get());
+
+        if (client != nullptr)
+            client->sendControl (lastSentControl);
+    }
+
     //==========================================================================================
     void releaseVoice (Player& p)
     {
@@ -420,7 +487,13 @@ struct KomitesEngineService::Impl
             p.core->setClient (nullptr, -1);
 
         if (slot >= 0)
+        {
+            if (client != nullptr)
+                client->flushVoice (slot);
+
+            sectionSends.erase (slot);
             sendVoice (slot, false);
+        }
 
         p.voice = -1;
         p.state = p.wants ? PlayerLiveState::waiting : PlayerLiveState::off;
@@ -430,6 +503,11 @@ struct KomitesEngineService::Impl
     {
         p.voice = slot;
         p.state = PlayerLiveState::live;
+
+        if (client != nullptr)
+            client->flushVoice (slot);
+
+        sectionSends.erase (slot);
 
         if (p.core != nullptr)
             p.core->setClient (client.get(), slot);
@@ -589,6 +667,91 @@ struct KomitesEngineService::Impl
             callback (tokens);
     }
 
+    bool embedUnavailableNow() const
+    {
+        // A service the user stopped (or never started) keeps the old immediate failure.
+        return client == nullptr && state == State::stopped && message.isEmpty();
+    }
+
+    bool trySendEmbed (QueuedEmbed& request)
+    {
+        if (client == nullptr || ! client->isPipeConnected())
+            return false;
+
+        const auto id = "embed-" + juce::String (++embedCounter);
+        auto callback = std::move (request.onTokens);
+        pendingEmbeds[id] = std::move (callback);
+        bool sent = false;
+
+        if (request.hasClip)
+        {
+            juce::DynamicObject::Ptr msg = new juce::DynamicObject();
+            msg->setProperty ("op", "embed");
+            msg->setProperty ("id", id);
+            msg->setProperty ("text", request.text);
+            msg->setProperty ("wav", request.clip.getFullPathName());
+            msg->setProperty ("clipWeight", (double) juce::jlimit (0.0f, 1.0f, request.clipWeight));
+            sent = client->sendControl (juce::var (msg.get()));
+        }
+        else
+        {
+            sent = client->requestEmbedText (id, request.text);
+        }
+
+        if (! sent)
+        {
+            auto it = pendingEmbeds.find (id);
+
+            if (it != pendingEmbeds.end())
+            {
+                request.onTokens = std::move (it->second);
+                pendingEmbeds.erase (it);
+            }
+        }
+
+        return sent;
+    }
+
+    void queueOrSendEmbed (QueuedEmbed request)
+    {
+        if (embedUnavailableNow())
+        {
+            // An explicitly stopped service still answers empty at once (kept for existing
+            // callers), but keeps the request so a later start fills in the real tokens.
+            if (request.onTokens)
+                request.onTokens ({});
+            queuedEmbeds.push_back (std::move (request));
+            return;
+        }
+
+        if (! trySendEmbed (request))
+            queuedEmbeds.push_back (std::move (request));
+    }
+
+    void flushQueuedEmbeds()
+    {
+        if (state != State::ready || client == nullptr || ! client->isPipeConnected())
+            return;
+
+        while (! queuedEmbeds.empty())
+        {
+            if (! trySendEmbed (queuedEmbeds.front()))
+                return;
+
+            queuedEmbeds.pop_front();
+        }
+    }
+
+    void failPendingEmbeds()
+    {
+        auto pending = std::move (pendingEmbeds);
+        pendingEmbeds.clear();
+
+        for (auto& entry : pending)
+            if (entry.second)
+                entry.second (juce::Array<int>());
+    }
+
     void requestEmbed (const juce::String& text, std::function<void (juce::Array<int>)> onTokens)
     {
         juce::DynamicObject::Ptr record = new juce::DynamicObject();
@@ -596,70 +759,36 @@ struct KomitesEngineService::Impl
         record->setProperty ("text", text);
         recordEmbedRequest (juce::var (record.get()));
 
-        if (client == nullptr || ! client->isPipeConnected())
-        {
-            if (onTokens)
-                onTokens ({});
-            return;
-        }
-
-        const auto id = "embed-" + juce::String (++embedCounter);
-        pendingEmbeds[id] = std::move (onTokens);
-
-        if (! client->requestEmbedText (id, text))
-        {
-            auto it = pendingEmbeds.find (id);
-
-            if (it != pendingEmbeds.end())
-            {
-                auto callback = std::move (it->second);
-                pendingEmbeds.erase (it);
-
-                if (callback)
-                    callback ({});
-            }
-        }
+        QueuedEmbed request;
+        request.text = text;
+        request.onTokens = std::move (onTokens);
+        queueOrSendEmbed (std::move (request));
     }
 
     void requestEmbedStyle (const juce::String& text, const juce::File& clip, float clipWeight,
                             std::function<void (juce::Array<int>)> onTokens)
     {
+        const float weight = juce::jlimit (0.0f, 1.0f, clipWeight);
         juce::DynamicObject::Ptr message = new juce::DynamicObject();
         message->setProperty ("op", "embed");
         message->setProperty ("text", text);
         message->setProperty ("wav", clip.getFullPathName());
-        message->setProperty ("clipWeight", (double) juce::jlimit (0.0f, 1.0f, clipWeight));
+        message->setProperty ("clipWeight", (double) weight);
         recordEmbedRequest (juce::var (message.get()));
 
-        if (client == nullptr || ! client->isPipeConnected())
-        {
-            if (onTokens)
-                onTokens ({});
-            return;
-        }
-
-        const auto id = "embed-" + juce::String (++embedCounter);
-        message->setProperty ("id", id);
-        pendingEmbeds[id] = std::move (onTokens);
-
-        if (! client->sendControl (juce::var (message.get())))
-        {
-            auto it = pendingEmbeds.find (id);
-
-            if (it != pendingEmbeds.end())
-            {
-                auto callback = std::move (it->second);
-                pendingEmbeds.erase (it);
-
-                if (callback)
-                    callback ({});
-            }
-        }
+        QueuedEmbed request;
+        request.text = text;
+        request.clip = clip;
+        request.hasClip = true;
+        request.clipWeight = weight;
+        request.onTokens = std::move (onTokens);
+        queueOrSendEmbed (std::move (request));
     }
 
     //==========================================================================================
     void stopClient()
     {
+        failPendingEmbeds();
         launcher = nullptr;
 
         if (client != nullptr)
@@ -688,12 +817,14 @@ struct KomitesEngineService::Impl
         {
             launcher = nullptr;
             state = State::stopped;
+            readySinceMs = 0;
             message = "The engine did not start: " + error;
             return;
         }
 
         client = std::move (newClient);
         state = State::starting;
+        readySinceMs = 0;
         message.clear();
         progress = 0.0f;
         everConnected = false;
@@ -706,23 +837,38 @@ struct KomitesEngineService::Impl
 
     void handleCrash()
     {
+        juce::String reason;
+
+        if (client != nullptr)
+            reason = client->getStatus().message.trim();
+
         detachAll();
         stopClient();
         everConnected = false;
+        readySinceMs = 0;
 
         if (restartsMade >= 3)
         {
             restartsMade = 3;
             restartDueMs = 0;
             state = State::stopped;
-            message = "The engine stopped three times. Retry to start it again.";
+
+            if (reason.isNotEmpty())
+                message = "The engine stopped three times: " + reason + ". Retry to start it again.";
+            else
+                message = "The engine stopped three times. Retry to start it again.";
+
             return;
         }
 
         ++restartsMade;
         state = State::restarting;
         restartDueMs = nowMs() + (juce::int64) restartDelays[(std::size_t) restartsMade - 1];
-        message = "The engine stopped; restarting.";
+
+        if (reason.isNotEmpty())
+            message = "The engine stopped: " + reason + ". Restarting.";
+        else
+            message = "The engine stopped; restarting.";
     }
 
     //==========================================================================================
@@ -850,7 +996,7 @@ struct KomitesEngineService::Impl
         {
             autoStartedForEdit = true;
 
-            if (client == nullptr && state == State::stopped)
+            if (client == nullptr && (state == State::stopped || state == State::notSetUp))
                 owner->ensureStarted();
         }
 
@@ -1081,20 +1227,31 @@ struct KomitesEngineService::Impl
 
             if (state.sections.isEmpty() && state.lapStyles.isEmpty())
             {
-                sectionSends.erase (p.voice);
+                if (sectionSends.erase (p.voice) > 0)
+                    sendClearTimed (p.voice);
                 continue;
             }
 
             const auto clock = p.core->getFrameClock();
             auto& sent = sectionSends[p.voice];
-            const auto fingerprint = sectionsFingerprint (state);
+            const auto fingerprint = sectionsFingerprint (*edit, state);
+            const bool fingerprintChanged = sent.hasFingerprint && sent.fingerprint != fingerprint;
 
-            if (sent.epoch != clock.epoch || sent.fingerprint != fingerprint)
+            if (sent.epoch != clock.epoch || fingerprintChanged)
             {
+                if (fingerprintChanged)
+                    sendClearTimed (p.voice);
+
                 sent.epoch = clock.epoch;
+                sent.hasFingerprint = true;
                 sent.fingerprint = fingerprint;
                 sent.sawCurrent = false;
                 sent.frames.clear();
+            }
+            else if (! sent.hasFingerprint)
+            {
+                sent.hasFingerprint = true;
+                sent.fingerprint = fingerprint;
             }
 
             if (! clock.playing || clock.blockTimeline == KomitesListenHub::kNoTimeline)
@@ -1213,8 +1370,20 @@ struct KomitesEngineService::Impl
             {
                 state = State::ready;
                 message.clear();
-                restartsMade = 0;
+                readySinceMs = now;
                 updateVoices();
+                flushQueuedEmbeds();
+            }
+            else if (state == State::ready)
+            {
+                if (readySinceMs != 0 && now - readySinceMs >= readyStableMs)
+                {
+                    restartsMade = 0;
+                    readySinceMs = 0;
+                }
+
+                if (! queuedEmbeds.empty())
+                    flushQueuedEmbeds();
             }
 
             std::uint64_t heartbeat = lastHeartbeat;
@@ -1392,6 +1561,27 @@ void KomitesEngineService::setDeviceFormat (double sampleRate, int maxBlockSize)
     }
 
     impl->selections.clear(); // the fresh cores need their selections again
+
+    if (impl->edit != nullptr)
+    {
+        const te::PluginInitialisationInfo info { te::TimePosition(), rate, block };
+
+        for (auto* track : te::getAudioTracks (*impl->edit))
+        {
+            if (track == nullptr)
+                continue;
+
+            if (KomitesController::isPlayerTrack (*track))
+            {
+                if (auto* plugin = track->pluginList.findFirstPluginOfType<KomitesPlayerPlugin>())
+                    plugin->initialise (info); // picks up the service's fresh core now
+            }
+
+            for (auto* tap : track->pluginList.getPluginsOfType<KomitesTapPlugin>())
+                tap->initialise (info);
+        }
+    }
+
     impl->updateVoices();
 }
 
@@ -1421,6 +1611,17 @@ void KomitesEngineService::setSettings (const Settings& newSettings)
         impl->state = State::stopped;
         impl->restartDueMs = 0;
         ensureStarted();
+        return;
+    }
+
+    if (impl->state == State::notSetUp)
+    {
+        juce::String missing;
+
+        if (impl->settings.isComplete (missing))
+            ensureStarted();
+        else
+            impl->message = "Not set up: " + missing + " is missing.";
     }
 }
 
@@ -1630,6 +1831,17 @@ void KomitesEngineService::setLauncherFactoryForTesting (
 void KomitesEngineService::setRestartDelaysForTesting (int firstMs, int secondMs, int thirdMs)
 {
     impl->restartDelays = { juce::jmax (0, firstMs), juce::jmax (0, secondMs), juce::jmax (0, thirdMs) };
+}
+
+void KomitesEngineService::setReadyStableDelayForTesting (int ms)
+{
+    impl->readyStableMs = juce::jmax (0, ms);
+}
+
+juce::String KomitesEngineService::sectionsFingerprintForTesting (
+    const te::Edit& edit, const KomitesController::PlayerState& state)
+{
+    return sectionsFingerprint (edit, state);
 }
 
 juce::var KomitesEngineService::lastSentControlForTesting() const { return impl->lastSentControl; }

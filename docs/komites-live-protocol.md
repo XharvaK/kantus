@@ -55,11 +55,12 @@ One JSON object per line, UTF-8, ending in `\n`.
 
 | Message | Meaning |
 |---|---|
-| `{"op":"hello","protocol":1}` | First line. The engine answers `{"op":"hello","protocol":1,"engine":"..."}`. |
-| `{"op":"set","voice":0,"at":-1, ...fields}` | Change controls. `at` is the input stream frame to apply them before (−1 = now). Fields, all optional: `role` (`"bass"`, `"drums"`, `"other"`, `"bass+drums"`, `"bass+other"`, `"drums+other"`, `"bass+drums+other"`, or `null` for none), `style` (`{"text": "..."}`, `{"tokens": [12 ints]}`, or `{"wav": "path"}`), `tokens` (12 ints, a shortcut for `style:{"tokens":…}` on scheduled sets), `epoch` (see control timing: with `at >= 0`, the set waits for a frame of this epoch and is dropped after a later one), `styleLevels` (1–12, default 6), `cfgStyle` (default 1.4), `cfgAudio` (0.6), `cfgRole` (3.6), `temperature` (1.0), `topK` (30), `logitGuidance` (bool), `mirror` (bool), `tacet` (bool), `seed` (int). |
-| `{"op":"voice","voice":0,"active":true}` | Starts or stops a voice. |
+| `{"op":"hello","protocol":1}` | First line. `protocol` is the shared header's version (`kProtocolVersion` / `PROTOCOL`). The engine answers `{"op":"hello","protocol":1,"engine":"..."}`, or `{"op":"error","message":"The Komites engine is a different version. Update engine/komites_live.","fatal":true}` when the protocol does not match. Kantus treats a missing or mismatched hello as a failed start with that message. |
+| `{"op":"set","voice":0,"at":-1, ...fields}` | Change controls. `at` is the input stream frame to apply them before (−1 = now). Fields, all optional: `role` (`"bass"`, `"drums"`, `"other"`, `"bass+drums"`, `"bass+other"`, `"drums+other"`, `"bass+drums+other"`, or `null` for none), `style` (`{"text": "..."}`, `{"tokens": [12 ints]}`, or `{"wav": "path"}`), `tokens` (12 ints, a shortcut for `style:{"tokens":…}` on scheduled sets), `epoch` (see control timing: with `at >= 0`, the set waits for a frame of this epoch and is dropped after a later one), `styleLevels` (1–12, default 6), `cfgStyle` (default 1.4), `cfgAudio` (0.6), `cfgRole` (3.6), `temperature` (1.0), `topK` (30), `logitGuidance` (bool), `mirror` (bool), `tacet` (bool), `seed` (int). A `style` carrying only `text`/`wav` never embeds inline on the control thread: the voice keeps its previous tokens and the engine embeds that style once on its embed thread, applying the tokens when ready. |
+| `{"op":"voice","voice":0,"active":true,"generation":3}` | Starts or stops a voice. `generation` (optional, added by Kantus) increments on every release and grant of the slot; when it changes the engine drops pending sets for the voice and resets its controls, live style, window and model state before its next frame. Kantus also empties both rings of the slot on release and grant. Inactive voices' input is not processed. |
+| `{"op":"clearTimed","voice":0}` | Drops that voice's pending timed sets (`at >= 0`), keeping untimed sets. Sent when the tempo map, meter map or section markers change under an already-scheduled schedule. |
 | `{"op":"set", ...L1 fields}` | Added in L1 (all optional, all in the same `set`): see "L1 control fields" below. |
-| `{"op":"embed","id":"...","text":"..."}` or `{"op":"embed","id":"...","wav":"path"}` | Embed a style. The answer is `{"op":"embedded","id":"...","tokens":[12 ints]}`. |
+| `{"op":"embed","id":"...","text":"..."}` or `{"op":"embed","id":"...","wav":"path"}` | Embed a style. The answer is `{"op":"embedded","id":"...","tokens":[12 ints]}`. A failure answers `{"op":"error","id":"...","message":"...","fatal":false}` with the same `id`. |
 | `{"op":"stats"}` | Asks for a stats line now. |
 | `{"op":"quit"}` | Finish and exit. The answer is `{"op":"status","state":"stopped"}`. |
 
@@ -70,7 +71,7 @@ One JSON object per line, UTF-8, ending in `\n`.
 | `{"op":"status","state":"loading","progress":0.4,"message":"compiling the model"}` | While loading. |
 | `{"op":"status","state":"ready","frameMs":29.4,"vramMb":2900,"startSeconds":18.2}` | Ready. |
 | `{"op":"stats","frameMs":..,"p95FrameMs":..,"voices":[{"in":..,"out":..,"droppedTimedSets":..}]}` | About every 2 s, and on request. |
-| `{"op":"error","message":"...","fatal":true}` | A fatal error also sets `engineState = failed`. |
+| `{"op":"error","message":"...","fatal":true}` | A fatal error also sets `engineState = failed`. Kantus keeps the message in the client status and shows it in the stopped/restarting pill tooltip and the Settings Check line. An embed error also carries the request `id`. |
 
 ## L1 control fields
 
