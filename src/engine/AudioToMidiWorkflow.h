@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/AudioToMidiEngine.h"
+#include "engine/KomitesPresets.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
@@ -27,7 +28,7 @@ struct AudioToMidiApplyOptions
     bool applyChords = false;
     bool buildBackingBand = false;
     juce::String bandGenre = "pop"; // kept for the audio.toMidi command's option; no longer used
-    juce::StringArray bandInstruments; // roles or instrument names; empty defaults to bass, drums, other
+    juce::StringArray bandInstruments; // pick names (drums, bass, drums+bass, keys, guitar); empty defaults to drums, bass
     juce::String targetTrackId;
     juce::String overrideChordProgression; // optional pipe-delimited chords e.g. "C | Am | F | G"
     bool asyncInstrumentLoad = true;
@@ -45,10 +46,24 @@ struct AudioToMidiApplyReceipt
     int tempoPointsWritten = 0;
     int chordsWritten = 0;
     juce::StringArray bandTrackIds;
+    /** Player tracks created beyond the free voices; they wait until armed or monitored. */
+    juce::StringArray stagedTrackIds;
     juce::String summary;
 
     juce::var toVar() const;
 };
+
+/** One band member picked for Hum to Band: its pick id, role, preset and track name. */
+struct BandPick
+{
+    juce::String id;      ///< "drums", "bass", "drums+bass", "keys" or "guitar"
+    juce::String role;    ///< "drums", "bass", "bass+drums" or "other"
+    const komites::KomitesPreset* preset = nullptr;
+    juce::String trackName;
+};
+
+/** Maps requested instrument names to unique band picks, in play order. Empty means drums and bass. */
+std::vector<BandPick> bandPicksForInstruments (const juce::StringArray& requested);
 
 class AudioToMidiWorkflow final
 {

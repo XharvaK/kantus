@@ -30,6 +30,8 @@ struct KomitesPresets final {
     static const KomitesPreset* find (const juce::String& id) noexcept;
     /** The first preset of a role, for kantus.live.create {role} without a preset. */
     static const KomitesPreset* firstForRole (const juce::String& role) noexcept;
+    /** The first preset of a family ("Bass", "Drums", "Keys", "Guitar", ...). */
+    static const KomitesPreset* firstForFamily (const juce::String& family) noexcept;
     static juce::StringArray families();
 };
 

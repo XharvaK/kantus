@@ -630,6 +630,11 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                      },
                      true });
 
+    auto bandInstrumentsSchema = arraySchema(stringSchema(1), 1);
+    setProp(bandInstrumentsSchema, "description",
+            "Band picks: drums, bass, drums+bass, keys or guitar; other names play keys. "
+            "An empty or omitted list means drums and bass.");
+
     list.push_back({ "audio.humToBand", "Hum to Band", "reversible", "document",
                      withAnyOf(
                          objectSchema({ { "clipId", stringSchema(1) },
@@ -637,7 +642,7 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                                         { "mode", enumSchema("string", { "auto", "melody", "bass", "polyphonic", "drums" }) },
                                         { "preferOnnx", booleanSchema() },
                                         { "genre", stringSchema(1) },
-                                        { "instruments", arraySchema(stringSchema(1), 1) },
+                                        { "instruments", bandInstrumentsSchema },
                                         { "applyTempo", booleanSchema() },
                                         { "rubatoTempoMap", booleanSchema() },
                                         { "applyChords", booleanSchema() },

@@ -5,7 +5,9 @@
 #include "engine/ChordController.h"
 #include "engine/ComposeEngine.h"
 #include "engine/KomitesController.h"
+#include "engine/KomitesEngineService.h"
 #include "engine/MidiSequenceBatch.h"
+#include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
@@ -70,44 +72,105 @@ te::AudioTrack* findAudioTrackById(te::Edit& edit, const juce::String& trackIdTe
     return nullptr;
 }
 
-/** Maps an instrument name or role to the Komites role it plays. */
-juce::String komitesRoleForInstrument(const juce::String& instrument)
+/** Maps a requested instrument name to its band pick id. Unknown names play keys. */
+juce::String bandPickIdForInstrument (const juce::String& instrument)
 {
     const auto name = instrument.trim().toLowerCase();
 
-    if (name == "drummer" || name == "drums" || name == "drum"
+    if (name == "drum" || name == "drums" || name == "drummer"
         || name == "percussion" || name == "perc")
         return "drums";
 
     if (name == "bass")
         return "bass";
 
-    return "other";
+    if (name == "drums+bass" || name == "bass+drums")
+        return "drums+bass";
+
+    if (name == "guitar")
+        return "guitar";
+
+    return "keys";
 }
 
-/** The checked roles, in bass, drums, other order, without repeats. Empty means all three. */
-juce::StringArray orderedKomitesRoles(const juce::StringArray& requested)
+juce::String joinNames (const juce::StringArray& names)
 {
-    juce::StringArray source = requested;
+    juce::String joined;
 
-    if (source.isEmpty()) {
-        source.add("bass");
-        source.add("drums");
-        source.add("other");
+    for (int i = 0; i < names.size(); ++i) {
+        if (i > 0)
+            joined += i == names.size() - 1 ? " and " : ", ";
+
+        joined += names[i];
     }
 
-    juce::StringArray roles;
-    for (const auto& raw : source) {
-        const auto role = komitesRoleForInstrument(raw);
-
-        if (role.isNotEmpty() && ! roles.contains(role))
-            roles.add(role);
-    }
-
-    return roles;
+    return joined;
 }
 
 } // namespace
+
+std::vector<BandPick> bandPicksForInstruments (const juce::StringArray& requested)
+{
+    juce::StringArray ids;
+
+    for (const auto& raw : requested) {
+        if (raw.trim().isNotEmpty())
+            ids.addIfNotAlreadyThere (bandPickIdForInstrument(raw));
+    }
+
+    if (ids.isEmpty()) {
+        ids.add ("drums");
+        ids.add ("bass");
+    }
+
+    if (ids.contains ("drums+bass")) {
+        ids.removeString ("drums");
+        ids.removeString ("bass");
+    }
+
+    juce::StringArray order;
+    order.add ("drums+bass");
+    order.add ("drums");
+    order.add ("bass");
+    order.add ("keys");
+    order.add ("guitar");
+
+    std::vector<BandPick> picks;
+
+    for (const auto& id : order) {
+        if (! ids.contains (id))
+            continue;
+
+        BandPick pick;
+        pick.id = id;
+
+        if (id == "drums") {
+            pick.role = "drums";
+            pick.preset = komites::KomitesPresets::firstForRole ("drums");
+            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
+        } else if (id == "bass") {
+            pick.role = "bass";
+            pick.preset = komites::KomitesPresets::firstForRole ("bass");
+            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
+        } else if (id == "drums+bass") {
+            pick.role = "bass+drums";
+            pick.preset = komites::KomitesPresets::firstForRole ("bass");
+            pick.trackName = "Drums and Bass";
+        } else if (id == "keys") {
+            pick.role = "other";
+            pick.preset = komites::KomitesPresets::firstForFamily ("Keys");
+            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
+        } else if (id == "guitar") {
+            pick.role = "other";
+            pick.preset = komites::KomitesPresets::firstForFamily ("Guitar");
+            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
+        }
+
+        picks.push_back (pick);
+    }
+
+    return picks;
+}
 
 juce::var AudioToMidiApplyReceipt::toVar() const
 {
@@ -122,6 +185,7 @@ juce::var AudioToMidiApplyReceipt::toVar() const
     setProp(obj, "tempoPointsWritten", tempoPointsWritten);
     setProp(obj, "chordsWritten", chordsWritten);
     setProp(obj, "bandTrackIds", makeStrArr(bandTrackIds));
+    setProp(obj, "stagedTrackIds", makeStrArr(stagedTrackIds));
     setProp(obj, "summary", summary);
     return obj;
 }
@@ -310,6 +374,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                                                          const AudioToMidiApplyOptions& options)
 {
     AudioToMidiApplyReceipt receipt;
+    juce::StringArray stagedNames;
 
     if (! result.ok) {
         receipt.error = result.error.isNotEmpty() ? result.error : "Audio transcription failed.";
@@ -570,7 +635,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         }
     }
 
-    // 4. Hum to Band: one Komites player per checked role, listening to the hum's own track.
+    // 4. Hum to Band: one Komites player per checked band pick, listening to the hum's own track.
     if (options.buildBackingBand) {
         auto* controller = session.getKomitesController();
         // The players listen to the hum's own track. A hum from a file has none, so they listen
@@ -582,16 +647,57 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
         if (controller != nullptr && humTrack != nullptr) {
             const auto humTrackId = humTrack->itemID.toString();
-            const auto roles = orderedKomitesRoles(options.bandInstruments);
+            auto& project = session.getProjectController();
 
-            for (const auto& role : roles) {
-                const auto* preset = komites::KomitesPresets::firstForRole(role);
-                if (preset == nullptr)
+            int livePlayers = 0;
+
+            for (auto* track : te::getAudioTracks(edit)) {
+                if (track != nullptr && komites::KomitesController::isPlayerTrack(*track)
+                    && (project.isTrackArmed(*track) || project.isTrackMonitoring(*track)))
+                    ++livePlayers;
+            }
+
+            int voiceCount = 2;
+            auto* service = session.getKomitesService();
+
+            if (service != nullptr)
+                voiceCount = juce::jmax(1, service->getSettings().voices);
+
+            const int freeVoices = juce::jmax(0, voiceCount - livePlayers);
+            const auto picks = bandPicksForInstruments(options.bandInstruments);
+            int liveCreated = 0;
+
+            for (const auto& pick : picks) {
+                if (pick.preset == nullptr)
                     continue;
 
-                auto* track = controller->createPlayer(preset->id);
+                auto* track = controller->createPlayer(pick.preset->id, pick.trackName,
+                                                       [&pick] (komites::KomitesController::PlayerState& state) {
+                                                           if (pick.role.isNotEmpty())
+                                                               state.role = pick.role;
+                                                       });
                 if (track == nullptr)
                     continue;
+
+                const auto trackId = track->itemID.toString();
+
+                if (liveCreated < freeVoices) {
+                    project.setTrackMonitoring(*track, true);
+
+                    if (service != nullptr)
+                        service->setWantsLive(trackId, true);
+
+                    ++liveCreated;
+                } else {
+                    project.setTrackArmed(*track, false);
+                    project.setTrackMonitoring(*track, false);
+
+                    if (service != nullptr)
+                        service->setWantsLive(trackId, false);
+
+                    receipt.stagedTrackIds.add(trackId);
+                    stagedNames.add(pick.trackName);
+                }
 
                 auto state = controller->getState(*track);
                 if (! state.has_value())
@@ -599,7 +705,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
                 state->listensTo.add(humTrackId);
                 controller->setState(*track, *state);
-                receipt.bandTrackIds.add(track->itemID.toString());
+                receipt.bandTrackIds.add(trackId);
             }
 
             edit.getUndoManager().setCurrentTransactionName("Hum to Band");
@@ -618,6 +724,11 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         parts.add(juce::String(receipt.bandTrackIds.size()) + " Komites player(s)");
     receipt.summary = parts.isEmpty() ? juce::String("Nothing written.")
                                       : juce::String("Applied ") + parts.joinIntoString(", ") + ".";
+
+    if (! stagedNames.isEmpty())
+        receipt.summary += juce::String(" ") + joinNames(stagedNames)
+                           + " wait: two players can play at once. Arm one to swap it in.";
+
     return receipt;
 }
 

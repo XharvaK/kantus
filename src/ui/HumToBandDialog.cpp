@@ -6,6 +6,7 @@
 #include "engine/UndoScope.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <thread>
 
@@ -163,10 +164,19 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
 
     bassToggle.setToggleState(true, juce::dontSendNotification);
     drumsToggle.setToggleState(true, juce::dontSendNotification);
-    keysToggle.setToggleState(true, juce::dontSendNotification);
+    combinedBandToggle.setToggleState(false, juce::dontSendNotification);
+    keysToggle.setToggleState(false, juce::dontSendNotification);
+    guitarToggle.setToggleState(false, juce::dontSendNotification);
 
-    for (auto* toggle : { &bassToggle, &drumsToggle, &keysToggle })
+    for (auto* toggle : { &drumsToggle, &bassToggle, &combinedBandToggle, &keysToggle, &guitarToggle }) {
+        toggle->onClick = [this] { syncBandToggles(); };
         addAndMakeVisible(toggle);
+    }
+
+    bandNoteLabel.setFont(laf.makeFont(norma::core::text::meta));
+    bandNoteLabel.setJustificationType(juce::Justification::centredLeft);
+    addAndMakeVisible(bandNoteLabel);
+    syncBandToggles();
 
     statusLabel.setText("Ready", juce::dontSendNotification);
     statusLabel.setFont(laf.makeFont(norma::core::text::meta));
@@ -213,6 +223,7 @@ void HumToBandDialog::applyThemeColours()
     for (auto* label : { &modeLabel, &chordsLabel, &sensitivityLabel, &splitLabel, &quantizeLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
     bandHeaderLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    bandNoteLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
     statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
     for (auto* badge : { &backendBadge, &tempoBadge, &keyBadge, &notesBadge }) {
@@ -280,6 +291,91 @@ AudioToMidiOptions HumToBandDialog::currentOptions() const
     opts.sensitivity = sensitivitySlider.getValue() / 100.0;
     opts.noteSplit = splitSlider.getValue() / 100.0;
     return opts;
+}
+
+void HumToBandDialog::syncBandToggles()
+{
+    const bool combined = combinedBandToggle.getToggleState();
+    drumsToggle.setEnabled(! combined);
+    bassToggle.setEnabled(! combined);
+    updateBandNote();
+}
+
+void HumToBandDialog::updateBandNote()
+{
+    int players = 0;
+
+    if (combinedBandToggle.getToggleState()) {
+        ++players;
+    } else {
+        if (drumsToggle.getToggleState())
+            ++players;
+        if (bassToggle.getToggleState())
+            ++players;
+    }
+
+    if (keysToggle.getToggleState())
+        ++players;
+    if (guitarToggle.getToggleState())
+        ++players;
+
+    bandNoteLabel.setText(players > 2 ? "Two players can play at once; the rest wait."
+                                      : juce::String(),
+                          juce::dontSendNotification);
+}
+
+AudioToMidiApplyOptions HumToBandDialog::buildApplyOptions(bool withBand, bool writeChords) const
+{
+    AudioToMidiApplyOptions applyOpts;
+    applyOpts.writeMidi = true;
+    applyOpts.writePitchBends = pitchBendsToggle.getToggleState();
+    applyOpts.quantizeStrength = quantizeSlider.getValue() / 100.0;
+    applyOpts.applyTempo = applyTempoToggle.getToggleState();
+    applyOpts.rubatoTempoMap = rubatoToggle.getToggleState();
+    applyOpts.applyChords = writeChords && applyChordsToggle.getToggleState();
+    applyOpts.buildBackingBand = withBand;
+    applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
+    applyOpts.asyncInstrumentLoad = true;
+    applyOpts.undoLabel = withBand ? "Hum to Band" : "Audio to MIDI";
+
+    if (withBand) {
+        if (combinedBandToggle.getToggleState()) {
+            applyOpts.bandInstruments.add("drums+bass");
+        } else {
+            if (drumsToggle.getToggleState()) applyOpts.bandInstruments.add("drums");
+            if (bassToggle.getToggleState()) applyOpts.bandInstruments.add("bass");
+        }
+        if (keysToggle.getToggleState()) applyOpts.bandInstruments.add("keys");
+        if (guitarToggle.getToggleState()) applyOpts.bandInstruments.add("guitar");
+    }
+
+    return applyOpts;
+}
+
+AudioToMidiApplyOptions HumToBandDialog::buildApplyOptionsForTests(bool withBand, bool writeChords) const
+{
+    return buildApplyOptions(withBand, writeChords);
+}
+
+void HumToBandDialog::setBandTogglesForTests(bool drumsOn, bool bassOn, bool combinedOn,
+                                             bool keysOn, bool guitarOn)
+{
+    drumsToggle.setToggleState(drumsOn, juce::dontSendNotification);
+    bassToggle.setToggleState(bassOn, juce::dontSendNotification);
+    combinedBandToggle.setToggleState(combinedOn, juce::dontSendNotification);
+    keysToggle.setToggleState(keysOn, juce::dontSendNotification);
+    guitarToggle.setToggleState(guitarOn, juce::dontSendNotification);
+    syncBandToggles();
+}
+
+juce::String HumToBandDialog::getBandNoteTextForTests() const
+{
+    return bandNoteLabel.getText();
+}
+
+bool HumToBandDialog::areDrumsAndBassBandTogglesEnabledForTests() const noexcept
+{
+    return drumsToggle.isEnabled() && bassToggle.isEnabled();
 }
 
 void HumToBandDialog::stopWorker()
@@ -618,24 +714,7 @@ bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
     }
 
     const auto res = getResult();
-
-    AudioToMidiApplyOptions applyOpts;
-    applyOpts.writeMidi = true;
-    applyOpts.writePitchBends = pitchBendsToggle.getToggleState();
-    applyOpts.quantizeStrength = quantizeSlider.getValue() / 100.0;
-    applyOpts.applyTempo = applyTempoToggle.getToggleState();
-    applyOpts.rubatoTempoMap = rubatoToggle.getToggleState();
-    applyOpts.applyChords = writeChords && applyChordsToggle.getToggleState();
-    applyOpts.buildBackingBand = withBand;
-    applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
-    applyOpts.asyncInstrumentLoad = true;
-    applyOpts.undoLabel = withBand ? "Hum to Band" : "Audio to MIDI";
-
-    if (withBand) {
-        if (bassToggle.getToggleState()) applyOpts.bandInstruments.add("bass");
-        if (drumsToggle.getToggleState()) applyOpts.bandInstruments.add("drums");
-        if (keysToggle.getToggleState()) applyOpts.bandInstruments.add("other");
-    }
+    const auto applyOpts = buildApplyOptions(withBand, writeChords);
 
     const auto receipt = AudioToMidiWorkflow::applyToEdit(session, waveClip, res, applyOpts);
     undo::sealOpenTransaction(session.getEdit());
@@ -917,7 +996,40 @@ void HumToBandDialog::resized()
     statusLabel.setBounds(area.removeFromBottom(px(norma::core::space::s32)));
     area.removeFromBottom(gap8);
 
-    auto bandRow = area.removeFromBottom(ctrlMd);
+    // Band controls: header, one or two toggle rows, and the two-voice note.
+    const std::array<juce::ToggleButton*, 5> bandToggles {
+        &drumsToggle, &bassToggle, &combinedBandToggle, &keysToggle, &guitarToggle
+    };
+    const auto bandToggleFont = laf.makeFont(norma::core::text::label);
+    const int toggleTextInset = px(norma::core::space::s4 + norma::core::size::iconMd
+                                   + norma::core::space::s8);
+    std::array<int, 5> bandToggleNatural {};
+    int bandNaturalTotal = 0;
+
+    for (size_t i = 0; i < bandToggles.size(); ++i) {
+        bandToggleNatural[i] = toggleTextInset
+                               + static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(
+                                     bandToggleFont, bandToggles[i]->getButtonText())))
+                               + px(norma::core::space::s8);
+        bandNaturalTotal += bandToggleNatural[i];
+    }
+
+    bandNaturalTotal += gap8 * (static_cast<int>(bandToggles.size()) - 1);
+    const bool bandTogglesNeedTwoRows = bandNaturalTotal > area.getWidth();
+
+    bandNoteLabel.setBounds(area.removeFromBottom(px(norma::core::space::s16)));
+    area.removeFromBottom(px(norma::core::space::s4));
+
+    std::array<juce::Rectangle<int>, 2> bandToggleRows {};
+
+    if (bandTogglesNeedTwoRows) {
+        bandToggleRows[1] = area.removeFromBottom(ctrlMd);
+        area.removeFromBottom(px(norma::core::space::s4));
+        bandToggleRows[0] = area.removeFromBottom(ctrlMd);
+    } else {
+        bandToggleRows[0] = area.removeFromBottom(ctrlMd);
+    }
+
     area.removeFromBottom(px(norma::core::space::s4));
     bandHeaderLabel.setBounds(area.removeFromBottom(px(norma::core::space::s20)));
     area.removeFromBottom(gap8);
@@ -960,10 +1072,50 @@ void HumToBandDialog::resized()
     applyChordsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
     pitchBendsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
 
-    // Role row.
-    const int instW = std::max(px(norma::core::space::s48 * 1.4f), bandRow.getWidth() / 3);
-    for (auto* toggle : { &bassToggle, &drumsToggle, &keysToggle })
-        toggle->setBounds(bandRow.removeFromLeft(instW));
+    // Band toggles: one row when they fit, otherwise two.
+    const auto layBandRow = [&] (juce::Rectangle<int> row, int first, int lastExclusive) {
+        const int count = lastExclusive - first;
+        if (count <= 0)
+            return;
+
+        int naturalSum = 0;
+        for (int i = first; i < lastExclusive; ++i)
+            naturalSum += bandToggleNatural[static_cast<size_t>(i)];
+
+        // Natural widths with an even gap when they fit; else share the row by natural width.
+        const int gapWide = px(norma::core::space::s24);
+
+        if (naturalSum + gapWide * (count - 1) <= row.getWidth()) {
+            int x = row.getX();
+
+            for (int i = first; i < lastExclusive; ++i) {
+                const int width = bandToggleNatural[static_cast<size_t>(i)];
+                bandToggles[static_cast<size_t>(i)]->setBounds(x, row.getY(), width, row.getHeight());
+                x += width + gapWide;
+            }
+
+            return;
+        }
+
+        const int usable = juce::jmax(1, row.getWidth() - gap8 * (count - 1));
+        int x = row.getX();
+
+        for (int i = first; i < lastExclusive; ++i) {
+            const int width = i == lastExclusive - 1
+                                  ? juce::jmax(1, row.getRight() - x)
+                                  : juce::jmax(1, usable * bandToggleNatural[static_cast<size_t>(i)]
+                                                     / juce::jmax(1, naturalSum));
+            bandToggles[static_cast<size_t>(i)]->setBounds(x, row.getY(), width, row.getHeight());
+            x += width + gap8;
+        }
+    };
+
+    if (bandTogglesNeedTwoRows) {
+        layBandRow(bandToggleRows[0], 0, 3);
+        layBandRow(bandToggleRows[1], 3, 5);
+    } else {
+        layBandRow(bandToggleRows[0], 0, 5);
+    }
 
     // Footer action buttons.
     cancelButton.setBounds(footer.removeFromLeft(px(norma::core::space::s48 * 2.0f)));

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/AudioToMidiEngine.h"
+#include "engine/AudioToMidiWorkflow.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -58,6 +59,12 @@ public:
 
     /** Test seam: install a result without running the audio analysis. */
     void setResultForTests(const AudioToMidiResult& result);
+    /** Test seam: the Hum to Band request the dialog would send with its current toggles. */
+    AudioToMidiApplyOptions buildApplyOptionsForTests(bool withBand = true, bool writeChords = true) const;
+    /** Test seam: sets the band toggles and applies the combined-player rules and note. */
+    void setBandTogglesForTests(bool drumsOn, bool bassOn, bool combinedOn, bool keysOn, bool guitarOn);
+    juce::String getBandNoteTextForTests() const;
+    bool areDrumsAndBassBandTogglesEnabledForTests() const noexcept;
     int getPreviewPitchPointCountForTest() const noexcept;
     int getPreviewPitchRebuildsForTest() const noexcept { return previewPitchRebuilds; }
     bool didExtractOffMessageThreadForTest() const noexcept
@@ -74,7 +81,10 @@ private:
     void requestResegment();
     void runResegment();
     void updateNoteControls();
+    void syncBandToggles();
+    void updateBandNote();
     AudioToMidiOptions currentOptions() const;
+    AudioToMidiApplyOptions buildApplyOptions(bool withBand, bool writeChords) const;
     bool executeApply(bool withBand, bool writeChords);
     AudioToMidiMode selectedMode() const;
     static int modeToComboId(AudioToMidiMode mode) noexcept;
@@ -151,9 +161,12 @@ private:
     juce::ToggleButton pitchBendsToggle { "Pitch Bends" };
 
     juce::Label bandHeaderLabel;
-    juce::ToggleButton bassToggle { "Bass" };
     juce::ToggleButton drumsToggle { "Drums" };
+    juce::ToggleButton bassToggle { "Bass" };
+    juce::ToggleButton combinedBandToggle { "Drums and bass as one player" };
     juce::ToggleButton keysToggle { "Keys" };
+    juce::ToggleButton guitarToggle { "Guitar" };
+    juce::Label bandNoteLabel;
 
     juce::Label statusLabel;
     juce::TextButton cancelButton { "Cancel" };

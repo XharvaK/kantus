@@ -6,15 +6,21 @@
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/ChordController.h"
 #include "engine/CommandService.h"
+#include "engine/KomitesController.h"
+#include "engine/KomitesEngineService.h"
+#include "engine/KomitesPresets.h"
 #include "engine/ProjectController.h"
 #include "engine/SmartTempo.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
+#include "ui/HumToBandDialog.h"
+#include "ui/NormaLookAndFeel.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <algorithm>
@@ -23,6 +29,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -268,6 +275,44 @@ juce::var makeAudioToMidiArgs(const char* key, const juce::String& path, bool as
     if (async)
         setProp(args, "async", true);
     return args;
+}
+
+te::WaveAudioClip* makeTestHumClip(AudioSession& local, const juce::File& dir, te::AudioTrack*& humTrackOut)
+{
+    humTrackOut = local.getProjectController().addAudioTrack("Hum");
+
+    if (humTrackOut == nullptr)
+        return nullptr;
+
+    const auto wav = dir.getChildFile("hum.wav");
+
+    if (! writeWavFile(wav, makeToneBuffer(0.6, 220.0, 48000.0), 48000.0))
+        return nullptr;
+
+    return dynamic_cast<te::WaveAudioClip*>(
+        local.getProjectController().importAudioFile(*humTrackOut, wav, 0.0));
+}
+
+AudioToMidiResult makeSimpleHumResult()
+{
+    AudioToMidiResult result;
+    result.ok = true;
+    result.audioDurationSeconds = 0.1;
+    result.beatGrid.ok = true;
+    result.beatGrid.bpm = 120.0;
+    result.beatGrid.numerator = 4;
+    result.beatGrid.denominator = 4;
+    return result;
+}
+
+juce::StringArray bandPickIds(const juce::StringArray& instruments)
+{
+    juce::StringArray ids;
+
+    for (const auto& pick : bandPicksForInstruments(instruments))
+        ids.add(pick.id);
+
+    return ids;
 }
 
 } // namespace
@@ -856,6 +901,231 @@ void runNightA2mSelfTests(AudioSession& session,
 
         check("GAP-10 a missing clip source file fails extraction within 2 s, sync and async" + detail,
               wroteFile && clip != nullptr && deleted && directOk && syncOk && asyncOk);
+    }
+
+    //==========================================================================
+    // Phase 0 E-band: plain presets, band picks, two live voices, and the dialog.
+    //==========================================================================
+    {
+        const auto* drums = komites::KomitesPresets::firstForRole("drums");
+        const auto* bass = komites::KomitesPresets::firstForRole("bass");
+        const auto* guitar = komites::KomitesPresets::firstForFamily("Guitar");
+        const auto* keys = komites::KomitesPresets::firstForFamily("Keys");
+
+        const juce::StringArray existingIds {
+            "bass_slap", "bass_electric", "bass_upright", "bass_synth",
+            "drums_funk", "drums_boombap", "drums_machine",
+            "perc_latin", "perc_darbuka", "perc_tabla",
+            "keys_rhodes", "keys_clav", "gtr_funk", "gtr_jazz",
+            "orch_brass", "horn_sax", "wind_flute", "syn_lead", "keys_pad",
+            "mal_vibes", "world_oud", "world_saz", "world_kanun", "world_ney",
+            "world_accordion", "world_clarinet", "world_sitar", "world_kora",
+        };
+
+        bool existingFound = true;
+
+        for (const auto& id : existingIds)
+            existingFound = existingFound && komites::KomitesPresets::find(id) != nullptr;
+
+        const bool presetsOk = drums != nullptr && juce::String(drums->label) == "Acoustic Kit"
+                               && bass != nullptr && juce::String(bass->label) == "Electric Bass"
+                               && guitar != nullptr && juce::String(guitar->label) == "Clean Guitar"
+                               && keys != nullptr && juce::String(keys->label) == "Rhodes";
+
+        check("P0-E1 the plain presets come first", presetsOk && existingFound);
+    }
+
+    {
+        const auto mixed = bandPickIds({ "Drum", "bass", "Piano", "guitar", "bass" });
+        const auto combined = bandPickIds({ "Drum", "bass", "Piano", "guitar", "bass", "bass+drums" });
+        const auto empty = bandPickIds({});
+
+        check("P0-E2 band entries map to picks",
+              mixed == juce::StringArray { "drums", "bass", "keys", "guitar" }
+                  && combined == juce::StringArray { "drums+bass", "keys", "guitar" }
+                  && empty == juce::StringArray { "drums", "bass" });
+    }
+
+    {
+        ScopedTestDir localDir("p0-e2-combined");
+        AudioSession local(false);
+        te::AudioTrack* humTrack = nullptr;
+        auto* humClip = makeTestHumClip(local, localDir.dir, humTrack);
+
+        AudioToMidiApplyOptions options;
+        options.writeMidi = false;
+        options.writePitchBends = false;
+        options.applyTempo = false;
+        options.applyChords = false;
+        options.buildBackingBand = true;
+        options.bandInstruments = { "drums+bass" };
+        options.asyncInstrumentLoad = false;
+        options.undoLabel = "Hum to Band";
+
+        const auto receipt = humClip != nullptr
+                                 ? AudioToMidiWorkflow::applyToEdit(local, humClip,
+                                                                    makeSimpleHumResult(), options)
+                                 : AudioToMidiApplyReceipt();
+        undo::sealOpenTransaction(local.getEdit());
+
+        auto* controller = local.getKomitesController();
+        const auto players = controller != nullptr ? controller->getPlayerTracks()
+                                                   : juce::Array<te::AudioTrack*>();
+        std::optional<komites::KomitesController::PlayerState> state;
+
+        if (controller != nullptr && players.size() == 1)
+            state = controller->getState(*players.getFirst());
+
+        check("P0-E2 a drums-and-bass pick makes one player with the combined role",
+              humClip != nullptr && receipt.ok && receipt.bandTrackIds.size() == 1
+                  && players.size() == 1
+                  && players.getFirst()->getName() == "Drums and Bass"
+                  && state.has_value() && state->role == "bass+drums");
+    }
+
+    {
+        ScopedTestDir localDir("p0-e3-third");
+        AudioSession local(false);
+        te::AudioTrack* humTrack = nullptr;
+        auto* humClip = makeTestHumClip(local, localDir.dir, humTrack);
+
+        AudioToMidiApplyOptions options;
+        options.writeMidi = false;
+        options.writePitchBends = false;
+        options.applyTempo = false;
+        options.applyChords = false;
+        options.buildBackingBand = true;
+        options.bandInstruments = { "drums", "bass", "keys" };
+        options.asyncInstrumentLoad = false;
+        options.undoLabel = "Hum to Band";
+
+        const auto receipt = humClip != nullptr
+                                 ? AudioToMidiWorkflow::applyToEdit(local, humClip,
+                                                                    makeSimpleHumResult(), options)
+                                 : AudioToMidiApplyReceipt();
+        undo::sealOpenTransaction(local.getEdit());
+
+        auto* controller = local.getKomitesController();
+        auto& project = local.getProjectController();
+        const auto players = controller != nullptr ? controller->getPlayerTracks()
+                                                   : juce::Array<te::AudioTrack*>();
+        te::AudioTrack* drumsTrack = nullptr;
+        te::AudioTrack* bassTrack = nullptr;
+        te::AudioTrack* keysTrack = nullptr;
+
+        for (auto* player : players) {
+            if (player == nullptr)
+                continue;
+
+            const auto name = player->getName();
+
+            if (name == "Acoustic Kit")
+                drumsTrack = player;
+            else if (name == "Electric Bass")
+                bassTrack = player;
+            else if (name == "Rhodes")
+                keysTrack = player;
+        }
+
+        const bool liveOk = drumsTrack != nullptr && bassTrack != nullptr
+                            && (project.isTrackArmed(*drumsTrack) || project.isTrackMonitoring(*drumsTrack))
+                            && (project.isTrackArmed(*bassTrack) || project.isTrackMonitoring(*bassTrack));
+        const bool keysStagedOk = keysTrack != nullptr
+                                  && ! project.isTrackArmed(*keysTrack)
+                                  && ! project.isTrackMonitoring(*keysTrack)
+                                  && receipt.stagedTrackIds.contains(keysTrack->itemID.toString());
+
+        check("P0-E3 the third pick is created but waits",
+              humClip != nullptr && receipt.ok && players.size() == 3
+                  && receipt.bandTrackIds.size() == 3 && liveOk && keysStagedOk
+                  && receipt.summary.contains("wait: two players can play at once."));
+    }
+
+    {
+        ScopedTestDir localDir("p0-e3-live");
+        AudioSession local(false);
+        te::AudioTrack* humTrack = nullptr;
+        auto* humClip = makeTestHumClip(local, localDir.dir, humTrack);
+        auto* controller = local.getKomitesController();
+        auto& project = local.getProjectController();
+        auto* existingA = controller != nullptr ? controller->createPlayer("bass_slap") : nullptr;
+        auto* existingB = controller != nullptr ? controller->createPlayer("drums_funk") : nullptr;
+
+        if (existingA != nullptr)
+            project.setTrackMonitoring(*existingA, true);
+        if (existingB != nullptr)
+            project.setTrackArmed(*existingB, true);
+
+        undo::sealOpenTransaction(local.getEdit());
+
+        AudioToMidiApplyOptions options;
+        options.writeMidi = false;
+        options.writePitchBends = false;
+        options.applyTempo = false;
+        options.applyChords = false;
+        options.buildBackingBand = true;
+        options.bandInstruments = { "drums" };
+        options.asyncInstrumentLoad = false;
+        options.undoLabel = "Hum to Band";
+
+        const auto receipt = humClip != nullptr
+                                 ? AudioToMidiWorkflow::applyToEdit(local, humClip,
+                                                                    makeSimpleHumResult(), options)
+                                 : AudioToMidiApplyReceipt();
+        undo::sealOpenTransaction(local.getEdit());
+
+        const auto players = controller != nullptr ? controller->getPlayerTracks()
+                                                   : juce::Array<te::AudioTrack*>();
+        te::AudioTrack* newDrums = nullptr;
+
+        for (auto* player : players)
+            if (player != nullptr && player != existingA && player != existingB)
+                newDrums = player;
+
+        const bool stagedOk = newDrums != nullptr
+                              && ! project.isTrackArmed(*newDrums)
+                              && ! project.isTrackMonitoring(*newDrums)
+                              && receipt.stagedTrackIds.size() == 1
+                              && receipt.stagedTrackIds.contains(newDrums->itemID.toString());
+
+        check("P0-E3 players already live use up the voices",
+              humClip != nullptr && receipt.ok && existingA != nullptr && existingB != nullptr
+                  && newDrums != nullptr && stagedOk);
+    }
+
+    {
+        ScopedTestDir localDir("p0-e4-dialog");
+        AudioSession local(false);
+        te::AudioTrack* humTrack = nullptr;
+        auto* humClip = makeTestHumClip(local, localDir.dir, humTrack);
+        NormaLookAndFeel laf;
+        bool ok = humClip != nullptr;
+
+        if (ok) {
+            HumToBandDialog dialog(local, humClip->itemID, AudioToMidiMode::melodyMonophonic, false, laf);
+            dialog.waitForAnalysis();
+
+            const auto defaults = dialog.buildApplyOptionsForTests(true, true);
+            const bool defaultOk = defaults.bandInstruments == juce::StringArray { "drums", "bass" }
+                                   && dialog.getBandNoteTextForTests().isEmpty()
+                                   && dialog.areDrumsAndBassBandTogglesEnabledForTests();
+
+            dialog.setBandTogglesForTests(true, true, true, false, false);
+            const auto combined = dialog.buildApplyOptionsForTests(true, true);
+            const bool combinedOk = combined.bandInstruments == juce::StringArray { "drums+bass" }
+                                    && ! dialog.areDrumsAndBassBandTogglesEnabledForTests()
+                                    && dialog.getBandNoteTextForTests().isEmpty();
+
+            dialog.setBandTogglesForTests(true, true, true, true, true);
+            const bool noteOk = dialog.buildApplyOptionsForTests(true, true).bandInstruments
+                                    == juce::StringArray { "drums+bass", "keys", "guitar" }
+                                && dialog.getBandNoteTextForTests()
+                                       == "Two players can play at once; the rest wait.";
+
+            ok = defaultOk && combinedOk && noteOk;
+        }
+
+        check("P0-E4 the dialog sends drums and bass by default, and one combined pick when asked", ok);
     }
 }
 

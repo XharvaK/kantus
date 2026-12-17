@@ -573,7 +573,7 @@ void runAudioToMidiSelfTests(AudioSession& session, const CheckFn& check)
         const auto appliedObj = bandRes.readback.getProperty("applied", juce::var());
         const auto* bandArr = appliedObj.getProperty("bandTrackIds", juce::var()).getArray();
         const bool bandCmdOk = bandRes.status == "applied_verified"
-                               && bandArr != nullptr && bandArr->size() == 3;
+                               && bandArr != nullptr && bandArr->size() == 2; // drums and bass by default (Doc, 2026-12-17)
 
         while (um.canUndo()) {
             um.undo();
