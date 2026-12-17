@@ -439,6 +439,9 @@ private:
         /** Region gain (dB from volume and volume_oncc, linear) fixed at note on. */
         float sfzGain = 1.0f;
         std::uint32_t rngState = 0x12345678u;
+        /** ADAA1 tanh history for the Wurlitzer and kick saturators. */
+        double satPrevInput = 0.0;
+        bool satValid = false;
 
         TptSvf filterL;
         TptSvf filterR;
@@ -471,6 +474,9 @@ private:
                                int preset,
                                const SfzBank* bank) noexcept;
     void stopNoteAudioThread(int midiNote, const SfzBank* bank = nullptr) noexcept;
+    /** Records a note-on velocity under the incoming key and, for a loaded SFZ/SF2 bank, under
+        the sounding key too, so the stop and release-trigger paths read it with note offsets. */
+    void recordNoteVelocityAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept;
     void startSfzNoteAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept;
     /** The key an incoming note plays on this bank after the bank's and the plugin's offsets, or -1
         when it falls outside 0 to 127 (N6d). Reads only the bank and an atomic. */

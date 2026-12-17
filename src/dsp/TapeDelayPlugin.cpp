@@ -76,6 +76,20 @@ int nextPowerOfTwo(int value) noexcept
     return size;
 }
 
+/** ln(cosh x) without overflow: |x| + ln(1 + e^(-2|x|)) - ln 2. Adapted from DSP for Vibecoders
+    (github.com/georgi/dsp-for-vibecoders), MIT */
+inline double lnCoshD(double x) noexcept
+{
+    const double ax = std::abs(x);
+    // Below |x| = 0.01 the two ln 2 terms cancel and lose digits, which the ADAA quotient would
+    // divide by a tiny step; the Taylor series ln cosh x = x^2/2 - x^4/12 + x^6/45 is exact there.
+    if (ax < 1.0e-2) {
+        const double x2 = x * x;
+        return x2 * (0.5 - x2 * (1.0 / 12.0 - x2 / 45.0));
+    }
+    return ax + std::log1p(std::exp(-2.0 * ax)) - 0.693147180559945309417;
+}
+
 } // namespace
 
 const char* TapeDelayPlugin::xmlTypeName = "kantusTapeDelay";
@@ -313,13 +327,43 @@ void TapeDelayPlugin::writeDelay(std::vector<float>& buffer, float value) noexce
         buffer[static_cast<std::size_t>(writePos)] = value;
 }
 
-float TapeDelayPlugin::processSaturator(float value, float amount) noexcept
+float TapeDelayPlugin::processSaturator(ChannelState& state, float value, float amount) noexcept
 {
-    if (amount <= 0.0f)
+    if (amount <= 0.0f) {
+        state.satPrevInput = value;
+        state.satPrevValid = true;
         return value;
+    }
 
-    const float saturated = std::tanh(value);
+    // First-order antiderivative anti-aliasing (ADAA1) on tanh: the average of tanh over the
+    // segment from the previous input to this one, with the midpoint fallback for tiny steps.
+    // Adapted from DSP for Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT
+    float saturated;
+    if (!state.satPrevValid) {
+        saturated = std::tanh(value);
+    } else {
+        const double u0 = static_cast<double>(state.satPrevInput);
+        const double u1 = static_cast<double>(value);
+        const double du = u1 - u0;
+        if (std::abs(du) < 1.0e-5)
+            saturated = std::tanh(0.5f * (state.satPrevInput + value));
+        else
+            saturated = static_cast<float>((lnCoshD(u1) - lnCoshD(u0)) / du);
+    }
+
+    state.satPrevInput = value;
+    state.satPrevValid = true;
     return value * (1.0f - amount) + saturated * amount;
+}
+
+void TapeDelayPlugin::runSaturatorForTest(const float* input, float* output, int numSamples, float amount) noexcept
+{
+    if (input == nullptr || output == nullptr || numSamples <= 0)
+        return;
+
+    ChannelState state;
+    for (int i = 0; i < numSamples; ++i)
+        output[i] = processSaturator(state, input[i], amount);
 }
 
 //==============================================================================
@@ -458,8 +502,8 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             return channelStateRef.lowPass2;
         };
 
-        float feedbackL = processSaturator(bandPass(stateL, wetL), smoothedGains.saturation);
-        float feedbackR = processSaturator(bandPass(stateR, wetR), smoothedGains.saturation);
+        float feedbackL = processSaturator(stateL, bandPass(stateL, wetL), smoothedGains.saturation);
+        float feedbackR = processSaturator(stateR, bandPass(stateR, wetR), smoothedGains.saturation);
 
         const float writeL = inputL + (pingPong ? feedbackR : feedbackL) * smoothedGains.feedback;
         const float writeR = inputR + (pingPong ? feedbackL : feedbackR) * smoothedGains.feedback;

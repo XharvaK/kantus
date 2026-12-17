@@ -78,7 +78,8 @@ constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kPiFloat = 3.14159265358979323846f;
 /** Steal, choke and All-Choke fades (dsp-spec 4): 5 ms, on the smoothstep curve. */
 constexpr double kChokeFadeSec = 0.005;
-constexpr int kMaxSfzSampleFrames = 48000 * 24;
+/** Sample decode budget: 24 seconds at the reader's own sample rate. */
+constexpr double kMaxSfzSampleSeconds = 24.0;
 
 /** Counts every real bank decode, so the cache tests can prove a reload was skipped. */
 std::atomic<std::uint64_t> bankDecodeCount { 0 };
@@ -765,6 +766,8 @@ void StarterInstrumentPlugin::Voice::clear() noexcept
     envDelaySamples = 0;
     envHoldSamples = 0;
     sfzFilterType = 0;
+    satPrevInput = 0.0;
+    satValid = false;
     filterL.reset();
     filterR.reset();
 }
@@ -1820,9 +1823,12 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
             const auto& job = uniqueJobs[idx];
             std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(job.sampleFile));
             if (reader != nullptr && reader->lengthInSamples > 0 && reader->numChannels > 0) {
+                const double readerRate = (std::isfinite(reader->sampleRate) && reader->sampleRate > 0.0)
+                                              ? reader->sampleRate
+                                              : 48000.0;
+                const auto maxFrames = static_cast<juce::int64>(std::llround(readerRate * kMaxSfzSampleSeconds));
                 const int rawSamples = static_cast<int>(
-                    std::min<juce::int64>(reader->lengthInSamples,
-                                          static_cast<juce::int64>(kMaxSfzSampleFrames)));
+                    std::min<juce::int64>(reader->lengthInSamples, maxFrames));
                 const int numCh = std::min<int>(static_cast<int>(reader->numChannels), 2);
                 if (rawSamples > 0 && numCh > 0) {
                     auto buf = std::make_shared<juce::AudioBuffer<float>>(numCh, rawSamples);
@@ -3202,6 +3208,20 @@ int StarterInstrumentPlugin::sfzSoundingNoteAudioThread(int incomingNote, const 
     return (sounding >= 0 && sounding <= 127) ? sounding : -1;
 }
 
+void StarterInstrumentPlugin::recordNoteVelocityAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept
+{
+    const int note = std::clamp(midiNote, 0, 127);
+    const int vel7 = std::clamp(static_cast<int>(std::lround(velocity * 127.0f)), 1, 127);
+    lastNoteVelocity[static_cast<std::size_t>(note)] = static_cast<std::uint8_t>(vel7);
+    // The stop path maps the incoming note through the same offset before reading the velocity,
+    // so a loaded bank stores it under the sounding key as well.
+    if (bank != nullptr && !bank->regions.empty()) {
+        const int sounding = sfzSoundingNoteAudioThread(note, *bank);
+        if (sounding >= 0)
+            lastNoteVelocity[static_cast<std::size_t>(sounding)] = static_cast<std::uint8_t>(vel7);
+    }
+}
+
 void StarterInstrumentPlugin::startSfzNoteAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept
 {
     // Keyswitch notes select an articulation and never sound.
@@ -3563,9 +3583,7 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
                                                            const SfzBank* bank) noexcept
 {
     if (msg.isNoteOn()) {
-        lastNoteVelocity[static_cast<std::size_t>(std::clamp(msg.getNoteNumber(), 0, 127))]
-            = static_cast<std::uint8_t>(std::clamp(
-                static_cast<int>(std::lround(msg.getFloatVelocity() * 127.0f)), 1, 127));
+        recordNoteVelocityAudioThread(msg.getNoteNumber(), msg.getFloatVelocity(), bank);
         startVoiceAudioThread(msg.getNoteNumber(), msg.getFloatVelocity(), preset, bank);
     } else if (msg.isNoteOff()) {
         stopNoteAudioThread(msg.getNoteNumber(), bank);
@@ -3842,7 +3860,12 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                         v.phase1 -= std::floor(v.phase1);
                     const float body = static_cast<float>(std::sin(v.phase1 * kTwoPi));
                     const float click = v.nextNoise() * static_cast<float>(std::exp(-v.elapsedSeconds * 420.0)) * 0.25f;
-                    drumMono = std::tanh((body * 1.35f + click) * v.envLevel) * 0.72f * velGain;
+                    const double kickIn = static_cast<double>((body * 1.35f + click) * v.envLevel);
+                    const double kickShaped = v.satValid ? adaaTanhAverage(v.satPrevInput, kickIn)
+                                                         : std::tanh(kickIn);
+                    v.satPrevInput = kickIn;
+                    v.satValid = true;
+                    drumMono = static_cast<float>(kickShaped) * 0.72f * velGain;
                     break;
                 }
                 case kDrumSnare: {
@@ -4073,7 +4096,11 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                                     + static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.14f + 0.45f * velDrive) * barkEnv
                                           * partialFadeGain(freq * 5.0, currentSampleRate);
             const float reedRaw = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(modSignal)));
-            const float driven = std::tanh(reedRaw * (1.15f + 0.95f * velDrive));
+            const double reedIn = static_cast<double>(reedRaw) * (1.15 + 0.95 * static_cast<double>(velDrive));
+            const double reedShaped = v.satValid ? adaaTanhAverage(v.satPrevInput, reedIn) : std::tanh(reedIn);
+            v.satPrevInput = reedIn;
+            v.satValid = true;
+            const float driven = static_cast<float>(reedShaped);
             const float tremolo = 1.0f - (0.30f * (0.25f + 0.75f * modWheelAmount) * (0.5f - 0.5f * tremoloLfo));
             const float amp = v.envLevel * velocityGain(v.velocity, 0.78f) * 0.40f * tremolo
                               * partialFadeGain(freq, currentSampleRate);
@@ -4330,19 +4357,26 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 return;
             }
 
+            // Loop points apply only to regions that actually loop (loop_mode has loop_continuous
+            // or loop_sustain). A region without loop_mode plays its whole sample to the end.
+            // The loop end frame is inclusive: the read head wraps after loopEnd + 1 and the
+            // interpolation neighbour past loopEnd is loopStart.
+            const bool looping = reg.loopContinuous;
             int loopStart = 0;
             int loopEnd = totalFrames - 1;
-            if (reg.loopEndFrame > reg.loopStartFrame) {
+            if (looping && reg.loopEndFrame > reg.loopStartFrame) {
                 loopStart = std::clamp(reg.loopStartFrame, 0, totalFrames - 2);
                 loopEnd = std::clamp(reg.loopEndFrame, loopStart + 1, totalFrames - 1);
             }
 
-            if (v.samplePos >= static_cast<double>(loopEnd)) {
-                if (reg.loopContinuous) {
-                    const double span = static_cast<double>(loopEnd - loopStart);
-                    v.samplePos = static_cast<double>(loopStart)
-                                  + std::fmod(v.samplePos - static_cast<double>(loopStart), span);
-                    if (v.samplePos < static_cast<double>(loopStart))
+            const double endPosition = looping ? static_cast<double>(loopEnd + 1)
+                                               : static_cast<double>(totalFrames);
+            if (v.samplePos >= endPosition) {
+                if (looping) {
+                    const double loopStartPos = static_cast<double>(loopStart);
+                    const double span = static_cast<double>(loopEnd + 1 - loopStart);
+                    v.samplePos = loopStartPos + std::fmod(v.samplePos - loopStartPos, span);
+                    if (v.samplePos < loopStartPos)
                         v.samplePos += span;
                 } else {
                     deactivateVoice(v);
@@ -4350,8 +4384,10 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 }
             }
 
-            const int i0 = static_cast<int>(v.samplePos);
-            const int i1 = std::min(i0 + 1, totalFrames - 1);
+            const int i0 = std::clamp(static_cast<int>(v.samplePos), 0, totalFrames - 1);
+            int i1 = std::min(i0 + 1, totalFrames - 1);
+            if (looping && i0 >= loopEnd)
+                i1 = loopStart;
             const float frac = static_cast<float>(v.samplePos - static_cast<double>(i0));
 
             const float* ch0 = audio.getReadPointer(0);
@@ -4483,9 +4519,10 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     while (audR != audW) {
         const auto ev = auditionQueue[audR % kAuditionQueueCap];
         ++audR;
-        if (ev.noteOn)
+        if (ev.noteOn) {
+            recordNoteVelocityAudioThread(ev.note, ev.velocity, bank);
             startVoiceAudioThread(ev.note, ev.velocity, preset, bank);
-        else
+        } else
             stopNoteAudioThread(ev.note, bank);
     }
     auditionRead.store(audR, std::memory_order_release);

@@ -17,22 +17,57 @@ namespace te = tracktion;
 */
 class ChannelDynamicsPlugin final : public te::Plugin {
 public:
-    struct Params {
-        bool gateEnabled = false;
-        float gateThresholdDb = -48.0f;
+    /** Parameter ranges and defaults, shared by the processor's own clamps and the editors. */
+    struct Limits {
+        static constexpr float minGateThresholdDb = -80.0f;
+        static constexpr float maxGateThresholdDb = 0.0f;
+        static constexpr float defaultGateThresholdDb = -48.0f;
 
-        bool compEnabled = true;
-        float thresholdDb = -18.0f;
-        float ratio = 3.0f;
-        float attackMs = 10.0f;
-        float releaseMs = 120.0f;
-        float makeupDb = 0.0f;
+        static constexpr float minThresholdDb = -60.0f;
+        static constexpr float maxThresholdDb = 0.0f;
+        static constexpr float defaultThresholdDb = -18.0f;
+
+        static constexpr float minRatio = 1.0f;
+        static constexpr float maxRatio = 20.0f;
+        static constexpr float defaultRatio = 3.0f;
+
+        static constexpr float minAttackMs = 0.1f;
+        static constexpr float maxAttackMs = 200.0f;
+        static constexpr float defaultAttackMs = 10.0f;
+
+        static constexpr float minReleaseMs = 10.0f;
+        static constexpr float maxReleaseMs = 1000.0f;
+        static constexpr float defaultReleaseMs = 120.0f;
+
+        static constexpr float minMakeupDb = -12.0f;
+        static constexpr float maxMakeupDb = 24.0f;
+        static constexpr float defaultMakeupDb = 0.0f;
+
+        static constexpr float minCeilingDb = -12.0f;
+        static constexpr float maxCeilingDb = 0.0f;
+        static constexpr float defaultCeilingDb = -1.0f;
+
+        static constexpr bool defaultGateEnabled = false;
+        static constexpr bool defaultCompEnabled = true;
+        static constexpr bool defaultLimiterEnabled = false;
+    };
+
+    struct Params {
+        bool gateEnabled = Limits::defaultGateEnabled;
+        float gateThresholdDb = Limits::defaultGateThresholdDb;
+
+        bool compEnabled = Limits::defaultCompEnabled;
+        float thresholdDb = Limits::defaultThresholdDb;
+        float ratio = Limits::defaultRatio;
+        float attackMs = Limits::defaultAttackMs;
+        float releaseMs = Limits::defaultReleaseMs;
+        float makeupDb = Limits::defaultMakeupDb;
 
         // K2 (report 58): off by default. Every Komites lane carried this brickwall at -1 dB
         // behind a -5 dB lane trim, so 20 of 92 audit stems peaked at exactly -6.000 dBFS with
         // their transients shaved. The master keeps its own safety limiter; a patch opts in.
-        bool limiterEnabled = false;
-        float ceilingDb = -1.0f;
+        bool limiterEnabled = Limits::defaultLimiterEnabled;
+        float ceilingDb = Limits::defaultCeilingDb;
     };
 
     explicit ChannelDynamicsPlugin(te::PluginCreationInfo info);
@@ -131,18 +166,18 @@ private:
     void setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um);
 
     // Atomic parameters
-    std::atomic<bool> gateEnabled { false };
-    std::atomic<float> gateThresholdDb { -48.0f };
+    std::atomic<bool> gateEnabled { Limits::defaultGateEnabled };
+    std::atomic<float> gateThresholdDb { Limits::defaultGateThresholdDb };
 
-    std::atomic<bool> compEnabled { true };
-    std::atomic<float> thresholdDb { -18.0f };
-    std::atomic<float> ratio { 3.0f };
-    std::atomic<float> attackMs { 10.0f };
-    std::atomic<float> releaseMs { 120.0f };
-    std::atomic<float> makeupDb { 0.0f };
+    std::atomic<bool> compEnabled { Limits::defaultCompEnabled };
+    std::atomic<float> thresholdDb { Limits::defaultThresholdDb };
+    std::atomic<float> ratio { Limits::defaultRatio };
+    std::atomic<float> attackMs { Limits::defaultAttackMs };
+    std::atomic<float> releaseMs { Limits::defaultReleaseMs };
+    std::atomic<float> makeupDb { Limits::defaultMakeupDb };
 
-    std::atomic<bool> limiterEnabled { false };
-    std::atomic<float> ceilingDb { -1.0f };
+    std::atomic<bool> limiterEnabled { Limits::defaultLimiterEnabled };
+    std::atomic<float> ceilingDb { Limits::defaultCeilingDb };
 
     std::atomic<float> gainReductionDb { 0.0f };
 
@@ -155,6 +190,18 @@ private:
     float compGrDb = 0.0f;
     float compHoldGrDb = 0.0f; // the held peak reduction, before the attack smoothing
     float limiterEnv = 0.0f;
+
+    // Per-sample parameter and enable smoothing (10 ms, primed to the current values in reset).
+    float compEnableMix = Limits::defaultCompEnabled ? 1.0f : 0.0f;
+    float makeupGainSmoothed = 1.0f;
+    float compThreshDbSmoothed = Limits::defaultThresholdDb;
+    float compSlopeSmoothed = 1.0f - (1.0f / Limits::defaultRatio);
+    float compKneeStartLinearSmoothed = 0.0f;
+    float gateOpenDbSmoothed = Limits::defaultGateThresholdDb;
+    float gateCloseDbSmoothed = Limits::defaultGateThresholdDb - 3.0f;
+    float gateOpenLinearSmoothed = 0.0f;
+    float gateCloseLinearSmoothed = 0.0f;
+    float limiterCeilingSmoothed = 0.0f;
 
     /** Test-only: see setLegacyMeteringPathForTest. Read once per block. */
     std::atomic<bool> legacyMeteringPathForTest { false };

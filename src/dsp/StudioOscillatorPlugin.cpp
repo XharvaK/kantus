@@ -68,6 +68,8 @@ StudioOscillatorPlugin::StudioOscillatorPlugin(te::PluginCreationInfo info)
                           [](float v) { return juce::String(v, 1) + " dBFS"; },
                           [](const juce::String& s) { return std::clamp(s.getFloatValue(), -60.0f, 0.0f); });
     levelParam->attachToCurrentValue(levelValue);
+
+    preparePinkFilter();
 }
 
 StudioOscillatorPlugin::~StudioOscillatorPlugin()
@@ -80,6 +82,7 @@ StudioOscillatorPlugin::~StudioOscillatorPlugin()
 void StudioOscillatorPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    preparePinkFilter();
     reset();
 }
 
@@ -113,18 +116,42 @@ float StudioOscillatorPlugin::nextWhite() noexcept
     return unit * 2.0f - 1.0f;
 }
 
+void StudioOscillatorPlugin::preparePinkFilter() noexcept
+{
+    // Paul Kellet's refined pink noise filter coefficients are specified at 44.1 kHz. Re-derive
+    // each one-pole for the current sample rate from its continuous pole (same corner frequency)
+    // and keep the section's DC gain, so the pink slope is the same at every rate.
+    static constexpr double kReferenceRate = 44100.0;
+    static constexpr double kPolesAtReference[6] = { 0.99886, 0.99332, 0.96900, 0.86650, 0.55000, -0.7616 };
+    static constexpr double kInputsAtReference[6] = { 0.0555179, 0.0750759, 0.1538520,
+                                                       0.3104856, 0.5329522, -0.0168980 };
+
+    const double rate = (std::isfinite(audioSampleRate) && audioSampleRate >= 8000.0) ? audioSampleRate : 48000.0;
+    const double exponent = kReferenceRate / rate;
+
+    // White noise per sample has a power density that falls as 1 / sampleRate; scaling its
+    // amplitude by sqrt(rate / reference) keeps the pink noise level the same at every rate.
+    pinkInputScale = static_cast<float>(std::sqrt(rate / kReferenceRate));
+
+    for (int i = 0; i < 6; ++i) {
+        const double oldPole = kPolesAtReference[i];
+        const double newPole = (oldPole < 0.0 ? -1.0 : 1.0) * std::pow(std::abs(oldPole), exponent);
+        const double dcGain = kInputsAtReference[i] / (1.0 - oldPole);
+        pinkPole[static_cast<std::size_t>(i)] = static_cast<float>(newPole);
+        pinkInput[static_cast<std::size_t>(i)] = static_cast<float>(dcGain * (1.0 - newPole) * pinkInputScale);
+    }
+}
+
 float StudioOscillatorPlugin::nextPink() noexcept
 {
-    // Paul Kellet's refined pink noise filter.
+    // Paul Kellet's refined pink noise filter, with the section coefficients re-derived for
+    // the current sample rate in preparePinkFilter().
     const float white = nextWhite();
-    pinkB[0] = 0.99886f * pinkB[0] + white * 0.0555179f;
-    pinkB[1] = 0.99332f * pinkB[1] + white * 0.0750759f;
-    pinkB[2] = 0.96900f * pinkB[2] + white * 0.1538520f;
-    pinkB[3] = 0.86650f * pinkB[3] + white * 0.3104856f;
-    pinkB[4] = 0.55000f * pinkB[4] + white * 0.5329522f;
-    pinkB[5] = -0.7616f * pinkB[5] - white * 0.0168980f;
-    const float pink = pinkB[0] + pinkB[1] + pinkB[2] + pinkB[3] + pinkB[4] + pinkB[5] + pinkB[6] + white * 0.5362f;
-    pinkB[6] = white * 0.115926f;
+    for (std::size_t i = 0; i < 6; ++i)
+        pinkB[i] = pinkPole[i] * pinkB[i] + white * pinkInput[i];
+    const float scaledWhite = white * pinkInputScale;
+    const float pink = pinkB[0] + pinkB[1] + pinkB[2] + pinkB[3] + pinkB[4] + pinkB[5] + pinkB[6] + scaledWhite * 0.5362f;
+    pinkB[6] = scaledWhite * 0.115926f;
     return std::clamp(pink * 0.14f, -1.0f, 1.0f);
 }
 

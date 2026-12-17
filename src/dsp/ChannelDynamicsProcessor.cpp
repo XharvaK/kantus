@@ -9,20 +9,7 @@ namespace kantus {
 
 namespace {
 
-constexpr float kMinGateThreshDb = -80.0f;
-constexpr float kMaxGateThreshDb = 0.0f;
-constexpr float kMinCompThreshDb = -60.0f;
-constexpr float kMaxCompThreshDb = 0.0f;
-constexpr float kMinRatio = 1.0f;
-constexpr float kMaxRatio = 20.0f;
-constexpr float kMinAttackMs = 0.1f;
-constexpr float kMaxAttackMs = 200.0f;
-constexpr float kMinReleaseMs = 10.0f;
-constexpr float kMaxReleaseMs = 1000.0f;
-constexpr float kMinMakeupDb = -12.0f;
-constexpr float kMaxMakeupDb = 24.0f;
-constexpr float kMinCeilingDb = -12.0f;
-constexpr float kMaxCeilingDb = 0.0f;
+using Limits = ChannelDynamicsPlugin::Limits;
 
 constexpr float kDbToNaturalLog = 0.1151292546497022842f; // ln(10) / 20
 constexpr float kSoftKneeWidthDb = 6.0f;
@@ -60,6 +47,18 @@ inline float timeMsToCoeff(float ms, double sr) noexcept
 {
     const double samples = std::max(1.0, (static_cast<double>(ms) * 0.001) * sr);
     return static_cast<float>(std::exp(-1.0 / samples));
+}
+
+/** One step of a per-sample parameter smoother; snaps once the remaining gap is negligible. */
+inline float smoothParam(float current, float target, float coeff) noexcept
+{
+    if (current == target)
+        return target;
+
+    const float next = current + coeff * (target - current);
+    const float scale = std::max(std::abs(current), std::abs(target));
+    const float tolerance = 1.0e-6f * std::max(1.0e-4f, scale);
+    return std::abs(target - next) < tolerance ? target : next;
 }
 
 } // namespace
@@ -112,6 +111,24 @@ void ChannelDynamicsPlugin::reset()
     compHoldGrDb = 0.0f;
     limiterEnv = 0.0f;
     gainReductionDb.store(0.0f, std::memory_order_relaxed);
+
+    // Prime every smoother to the current parameter values, so a fixed setting renders exactly
+    // as before and nothing glides in when playback starts.
+    const float gateThresh = gateThresholdDb.load(std::memory_order_relaxed);
+    const float thresh = thresholdDb.load(std::memory_order_relaxed);
+    const float rat = std::max(Limits::minRatio, ratio.load(std::memory_order_relaxed));
+    const float ceil = ceilingDb.load(std::memory_order_relaxed);
+
+    compEnableMix = compEnabled.load(std::memory_order_relaxed) ? 1.0f : 0.0f;
+    makeupGainSmoothed = fastDbToGain(makeupDb.load(std::memory_order_relaxed));
+    compThreshDbSmoothed = thresh;
+    compSlopeSmoothed = 1.0f - (1.0f / rat);
+    compKneeStartLinearSmoothed = fastDbToGain(thresh - kHalfKneeDb);
+    gateOpenDbSmoothed = gateThresh;
+    gateCloseDbSmoothed = gateThresh - kGateHysteresisDb;
+    gateOpenLinearSmoothed = fastDbToGain(gateOpenDbSmoothed);
+    gateCloseLinearSmoothed = fastDbToGain(gateCloseDbSmoothed);
+    limiterCeilingSmoothed = fastDbToGain(ceil);
 }
 
 void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
@@ -138,7 +155,7 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     const bool compOn = compEnabled.load(std::memory_order_relaxed);
     const float compThresh = thresholdDb.load(std::memory_order_relaxed);
-    const float compRatio = std::max(1.0f, ratio.load(std::memory_order_relaxed));
+    const float compRatio = std::max(Limits::minRatio, ratio.load(std::memory_order_relaxed));
     const float compSlope = 1.0f - (1.0f / compRatio);
     const float compAttackCoeff = timeMsToCoeff(attackMs.load(std::memory_order_relaxed), audioSampleRate);
     const float compReleaseCoeff = timeMsToCoeff(releaseMs.load(std::memory_order_relaxed), audioSampleRate);
@@ -148,7 +165,7 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float limCeilingLin = fastDbToGain(ceilingDb.load(std::memory_order_relaxed));
     const float limReleaseCoeff = timeMsToCoeff(50.0f, audioSampleRate);
     // The limiter attacks over the preset's attack time (at least 0.1 ms), not in one sample.
-    const float limAttackCoeff = timeMsToCoeff(std::max(attackMs.load(std::memory_order_relaxed), kMinAttackMs),
+    const float limAttackCoeff = timeMsToCoeff(std::max(attackMs.load(std::memory_order_relaxed), Limits::minAttackMs),
                                                audioSampleRate);
 
     const bool legacyPath = legacyMeteringPathForTest.load(std::memory_order_relaxed);
@@ -159,6 +176,9 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float gateAttackCoeff = timeMsToCoeff(1.5f, audioSampleRate);
     const float gateReleaseCoeff = timeMsToCoeff(80.0f, audioSampleRate);
     const int gateHoldSamples = std::max(1, static_cast<int>(0.040 * audioSampleRate));
+
+    // Continuous parameters and enable toggles glide over 10 ms per sample.
+    const float smoothCoeff = 1.0f - std::exp(-1.0f / std::max(1.0f, static_cast<float>(0.010 * audioSampleRate)));
 
     float* ch0 = buffer.getWritePointer(0, startSample);
     float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
@@ -175,6 +195,18 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     for (int i = 0; i < numSamples; ++i) {
         float s0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
         float s1 = (ch1 != nullptr && std::isfinite(ch1[i])) ? ch1[i] : 0.0f;
+
+        // Glide continuous parameters once per sample: threshold, ratio and makeup for the
+        // compressor, the gate thresholds and the limiter ceiling.
+        gateOpenDbSmoothed = smoothParam(gateOpenDbSmoothed, gateOpenThreshDb, smoothCoeff);
+        gateCloseDbSmoothed = smoothParam(gateCloseDbSmoothed, gateCloseThreshDb, smoothCoeff);
+        gateOpenLinearSmoothed = smoothParam(gateOpenLinearSmoothed, gateOpenLinear, smoothCoeff);
+        gateCloseLinearSmoothed = smoothParam(gateCloseLinearSmoothed, gateCloseLinear, smoothCoeff);
+        compThreshDbSmoothed = smoothParam(compThreshDbSmoothed, compThresh, smoothCoeff);
+        compSlopeSmoothed = smoothParam(compSlopeSmoothed, compSlope, smoothCoeff);
+        compKneeStartLinearSmoothed = smoothParam(compKneeStartLinearSmoothed, compKneeStartLinear, smoothCoeff);
+        makeupGainSmoothed = smoothParam(makeupGainSmoothed, makeupLinear, smoothCoeff);
+        limiterCeilingSmoothed = smoothParam(limiterCeilingSmoothed, limCeilingLin, smoothCoeff);
 
         // 1. Noise Gate (hysteresis + hold + smooth attack/release)
         if (gateOn) {
@@ -198,11 +230,11 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             if (legacyPath) {
                 tests::countLog10Call();
                 const float inDb = (peakIn > 1e-7f) ? (20.0f * std::log10(peakIn)) : -140.0f;
-                belowClose = inDb < gateCloseThreshDb;
-                atOrAboveOpen = inDb >= gateOpenThreshDb;
+                belowClose = inDb < gateCloseDbSmoothed;
+                atOrAboveOpen = inDb >= gateOpenDbSmoothed;
             } else {
-                belowClose = peakIn < gateCloseLinear;
-                atOrAboveOpen = peakIn >= gateOpenLinear;
+                belowClose = peakIn < gateCloseLinearSmoothed;
+                atOrAboveOpen = peakIn >= gateOpenLinearSmoothed;
             }
 
             if (gateIsOpen) {
@@ -227,19 +259,22 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             gateGain = targetGate + gCoeff * (gateGain - targetGate);
             if (gateGain < 1e-5f)
                 gateGain = 0.0f;
-
-            s0 *= gateGain;
-            if (ch1 != nullptr)
-                s1 *= gateGain;
         } else {
-            gateGain = 1.0f;
+            // Turning the gate off opens it smoothly over 10 ms instead of stepping from a
+            // closed gate to full level in one sample.
+            gateGain = smoothParam(gateGain, 1.0f, smoothCoeff);
             gateIsOpen = false;
             gateHoldCounter = 0;
         }
 
+        s0 *= gateGain;
+        if (ch1 != nullptr)
+            s1 *= gateGain;
+
         // 2. Soft-Knee Stereo-Linked Compressor
         float sampleGain = 1.0f;
         if (compOn) {
+            compEnableMix = smoothParam(compEnableMix, 1.0f, smoothCoeff);
             const float keyPeak = key0 != nullptr
                                       ? std::max(std::isfinite(key0[i]) ? std::abs(key0[i]) : 0.0f,
                                                  (key1 != nullptr && std::isfinite(key1[i]))
@@ -256,26 +291,26 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             if (legacyPath) {
                 tests::countLog10Call();
                 const float compDb = (compPeak > 1e-7f) ? (20.0f * std::log10(compPeak)) : -140.0f;
-                const float overDb = compDb - compThresh;
+                const float overDb = compDb - compThreshDbSmoothed;
 
                 if (overDb > kHalfKneeDb) {
-                    targetGrDb = overDb * compSlope;
+                    targetGrDb = overDb * compSlopeSmoothed;
                 } else if (overDb > -kHalfKneeDb) {
                     const float x = overDb + kHalfKneeDb;
-                    targetGrDb = compSlope * (x * x) / (2.0f * kSoftKneeWidthDb);
+                    targetGrDb = compSlopeSmoothed * (x * x) / (2.0f * kSoftKneeWidthDb);
                 }
-            } else if (compPeak > compKneeStartLinear) {
+            } else if (compPeak > compKneeStartLinearSmoothed) {
                 // P08: below the linear knee start the gain reduction is exactly
                 // zero, so the log10 is skipped for every quiet sample.
                 tests::countLog10Call();
                 const float compDb = 20.0f * std::log10(compPeak);
-                const float overDb = compDb - compThresh;
+                const float overDb = compDb - compThreshDbSmoothed;
 
                 if (overDb > kHalfKneeDb) {
-                    targetGrDb = overDb * compSlope;
+                    targetGrDb = overDb * compSlopeSmoothed;
                 } else if (overDb > -kHalfKneeDb) {
                     const float x = overDb + kHalfKneeDb;
-                    targetGrDb = compSlope * (x * x) / (2.0f * kSoftKneeWidthDb);
+                    targetGrDb = compSlopeSmoothed * (x * x) / (2.0f * kSoftKneeWidthDb);
                 }
             }
 
@@ -289,23 +324,37 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 compHoldGrDb = 0.0f;
             if (compGrDb < 1e-4f || !std::isfinite(compGrDb))
                 compGrDb = 0.0f;
+        } else {
+            // Turning the compressor off fades its processed path back to unity over 10 ms; the
+            // held reduction stays until the fade ends, then is cleared.
+            if (compEnableMix > 0.0f) {
+                compEnableMix = smoothParam(compEnableMix, 0.0f, smoothCoeff);
+                if (compEnableMix < 1.0e-5f)
+                    compEnableMix = 0.0f;
+            }
+            if (compEnableMix <= 0.0f) {
+                compGrDb = 0.0f;
+                compHoldGrDb = 0.0f;
+            }
+        }
 
-            // A zero reduction leaves the gain at unity; the exp inside fastDbToGain is
-            // skipped for every quiet sample (plan 22 item 2H-B10).
-            if (compGrDb != 0.0f) {
-                sampleGain = fastDbToGain(-compGrDb);
-                const float compGain = sampleGain * makeupLinear;
+        // The compression gain reduction and the makeup gain are applied through the enable
+        // crossfade; the meter counts only the reduction (as before), not the makeup.
+        if (compEnableMix > 0.0f) {
+            const float reductionGain = compGrDb > 0.0f ? fastDbToGain(-compGrDb) : 1.0f;
+            const float compGain = reductionGain * makeupGainSmoothed;
+            if (compEnableMix == 1.0f) {
                 s0 *= compGain;
                 if (ch1 != nullptr)
                     s1 *= compGain;
+                sampleGain *= reductionGain;
             } else {
-                s0 *= makeupLinear;
+                const float appliedGain = 1.0f + compEnableMix * (compGain - 1.0f);
+                s0 *= appliedGain;
                 if (ch1 != nullptr)
-                    s1 *= makeupLinear;
+                    s1 *= appliedGain;
+                sampleGain *= 1.0f + compEnableMix * (reductionGain - 1.0f);
             }
-        } else {
-            compGrDb = 0.0f;
-            compHoldGrDb = 0.0f;
         }
 
         // 3. Zero-Latency Safety Limiter
@@ -319,8 +368,8 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             if (limiterEnv < 1e-7f || !std::isfinite(limiterEnv))
                 limiterEnv = 0.0f;
 
-            if (limiterEnv > limCeilingLin && limCeilingLin > 1e-6f) {
-                const float limGain = limCeilingLin / limiterEnv;
+            if (limiterEnv > limiterCeilingSmoothed && limiterCeilingSmoothed > 1e-6f) {
+                const float limGain = limiterCeilingSmoothed / limiterEnv;
                 s0 *= limGain;
                 if (ch1 != nullptr)
                     s1 *= limGain;
@@ -329,9 +378,9 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             }
 
             // Hard safety brickwall clamp against overshoots
-            s0 = std::clamp(s0, -limCeilingLin, limCeilingLin);
+            s0 = std::clamp(s0, -limiterCeilingSmoothed, limiterCeilingSmoothed);
             if (ch1 != nullptr)
-                s1 = std::clamp(s1, -limCeilingLin, limCeilingLin);
+                s1 = std::clamp(s1, -limiterCeilingSmoothed, limiterCeilingSmoothed);
         } else {
             limiterEnv = 0.0f;
         }
@@ -375,15 +424,15 @@ ChannelDynamicsPlugin::Params ChannelDynamicsPlugin::getParams() const noexcept
 void ChannelDynamicsPlugin::setParams(const Params& params)
 {
     gateEnabled.store(params.gateEnabled, std::memory_order_relaxed);
-    gateThresholdDb.store(sanitizeFloat(params.gateThresholdDb, -48.0f, kMinGateThreshDb, kMaxGateThreshDb), std::memory_order_relaxed);
+    gateThresholdDb.store(sanitizeFloat(params.gateThresholdDb, Limits::defaultGateThresholdDb, Limits::minGateThresholdDb, Limits::maxGateThresholdDb), std::memory_order_relaxed);
     compEnabled.store(params.compEnabled, std::memory_order_relaxed);
-    thresholdDb.store(sanitizeFloat(params.thresholdDb, -18.0f, kMinCompThreshDb, kMaxCompThreshDb), std::memory_order_relaxed);
-    ratio.store(sanitizeFloat(params.ratio, 3.0f, kMinRatio, kMaxRatio), std::memory_order_relaxed);
-    attackMs.store(sanitizeFloat(params.attackMs, 10.0f, kMinAttackMs, kMaxAttackMs), std::memory_order_relaxed);
-    releaseMs.store(sanitizeFloat(params.releaseMs, 120.0f, kMinReleaseMs, kMaxReleaseMs), std::memory_order_relaxed);
-    makeupDb.store(sanitizeFloat(params.makeupDb, 0.0f, kMinMakeupDb, kMaxMakeupDb), std::memory_order_relaxed);
+    thresholdDb.store(sanitizeFloat(params.thresholdDb, Limits::defaultThresholdDb, Limits::minThresholdDb, Limits::maxThresholdDb), std::memory_order_relaxed);
+    ratio.store(sanitizeFloat(params.ratio, Limits::defaultRatio, Limits::minRatio, Limits::maxRatio), std::memory_order_relaxed);
+    attackMs.store(sanitizeFloat(params.attackMs, Limits::defaultAttackMs, Limits::minAttackMs, Limits::maxAttackMs), std::memory_order_relaxed);
+    releaseMs.store(sanitizeFloat(params.releaseMs, Limits::defaultReleaseMs, Limits::minReleaseMs, Limits::maxReleaseMs), std::memory_order_relaxed);
+    makeupDb.store(sanitizeFloat(params.makeupDb, Limits::defaultMakeupDb, Limits::minMakeupDb, Limits::maxMakeupDb), std::memory_order_relaxed);
     limiterEnabled.store(params.limiterEnabled, std::memory_order_relaxed);
-    ceilingDb.store(sanitizeFloat(params.ceilingDb, -1.0f, kMinCeilingDb, kMaxCeilingDb), std::memory_order_relaxed);
+    ceilingDb.store(sanitizeFloat(params.ceilingDb, Limits::defaultCeilingDb, Limits::minCeilingDb, Limits::maxCeilingDb), std::memory_order_relaxed);
 
     if (canMutateValueTreeSafely())
         writeAllToValueTree(getUndoManager());
@@ -397,7 +446,7 @@ void ChannelDynamicsPlugin::setGateEnabled(bool shouldEnable)
 
 void ChannelDynamicsPlugin::setGateThresholdDb(float db)
 {
-    const float v = sanitizeFloat(db, -48.0f, kMinGateThreshDb, kMaxGateThreshDb);
+    const float v = sanitizeFloat(db, Limits::defaultGateThresholdDb, Limits::minGateThresholdDb, Limits::maxGateThresholdDb);
     gateThresholdDb.store(v, std::memory_order_relaxed);
     setPropertySafely(kGateThresholdDbId, v, getUndoManager());
 }
@@ -410,35 +459,35 @@ void ChannelDynamicsPlugin::setCompEnabled(bool shouldEnable)
 
 void ChannelDynamicsPlugin::setThresholdDb(float db)
 {
-    const float v = sanitizeFloat(db, -18.0f, kMinCompThreshDb, kMaxCompThreshDb);
+    const float v = sanitizeFloat(db, Limits::defaultThresholdDb, Limits::minThresholdDb, Limits::maxThresholdDb);
     thresholdDb.store(v, std::memory_order_relaxed);
     setPropertySafely(kThresholdDbId, v, getUndoManager());
 }
 
 void ChannelDynamicsPlugin::setRatio(float r)
 {
-    const float v = sanitizeFloat(r, 3.0f, kMinRatio, kMaxRatio);
+    const float v = sanitizeFloat(r, Limits::defaultRatio, Limits::minRatio, Limits::maxRatio);
     ratio.store(v, std::memory_order_relaxed);
     setPropertySafely(kRatioId, v, getUndoManager());
 }
 
 void ChannelDynamicsPlugin::setAttackMs(float ms)
 {
-    const float v = sanitizeFloat(ms, 10.0f, kMinAttackMs, kMaxAttackMs);
+    const float v = sanitizeFloat(ms, Limits::defaultAttackMs, Limits::minAttackMs, Limits::maxAttackMs);
     attackMs.store(v, std::memory_order_relaxed);
     setPropertySafely(kAttackMsId, v, getUndoManager());
 }
 
 void ChannelDynamicsPlugin::setReleaseMs(float ms)
 {
-    const float v = sanitizeFloat(ms, 120.0f, kMinReleaseMs, kMaxReleaseMs);
+    const float v = sanitizeFloat(ms, Limits::defaultReleaseMs, Limits::minReleaseMs, Limits::maxReleaseMs);
     releaseMs.store(v, std::memory_order_relaxed);
     setPropertySafely(kReleaseMsId, v, getUndoManager());
 }
 
 void ChannelDynamicsPlugin::setMakeupDb(float db)
 {
-    const float v = sanitizeFloat(db, 0.0f, kMinMakeupDb, kMaxMakeupDb);
+    const float v = sanitizeFloat(db, Limits::defaultMakeupDb, Limits::minMakeupDb, Limits::maxMakeupDb);
     makeupDb.store(v, std::memory_order_relaxed);
     setPropertySafely(kMakeupDbId, v, getUndoManager());
 }
@@ -451,7 +500,7 @@ void ChannelDynamicsPlugin::setLimiterEnabled(bool shouldEnable)
 
 void ChannelDynamicsPlugin::setCeilingDb(float db)
 {
-    const float v = sanitizeFloat(db, -1.0f, kMinCeilingDb, kMaxCeilingDb);
+    const float v = sanitizeFloat(db, Limits::defaultCeilingDb, Limits::minCeilingDb, Limits::maxCeilingDb);
     ceilingDb.store(v, std::memory_order_relaxed);
     setPropertySafely(kCeilingDbId, v, getUndoManager());
 }
@@ -478,23 +527,23 @@ void ChannelDynamicsPlugin::valueTreePropertyChanged(juce::ValueTree& tree, cons
         if (prop == kGateEnabledId)
             gateEnabled.store(static_cast<bool>(state.getProperty(prop)), std::memory_order_relaxed);
         else if (prop == kGateThresholdDbId)
-            gateThresholdDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), -48.0f, kMinGateThreshDb, kMaxGateThreshDb), std::memory_order_relaxed);
+            gateThresholdDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultGateThresholdDb, Limits::minGateThresholdDb, Limits::maxGateThresholdDb), std::memory_order_relaxed);
         else if (prop == kCompEnabledId)
             compEnabled.store(static_cast<bool>(state.getProperty(prop)), std::memory_order_relaxed);
         else if (prop == kThresholdDbId)
-            thresholdDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), -18.0f, kMinCompThreshDb, kMaxCompThreshDb), std::memory_order_relaxed);
+            thresholdDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultThresholdDb, Limits::minThresholdDb, Limits::maxThresholdDb), std::memory_order_relaxed);
         else if (prop == kRatioId)
-            ratio.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 3.0f, kMinRatio, kMaxRatio), std::memory_order_relaxed);
+            ratio.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultRatio, Limits::minRatio, Limits::maxRatio), std::memory_order_relaxed);
         else if (prop == kAttackMsId)
-            attackMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 10.0f, kMinAttackMs, kMaxAttackMs), std::memory_order_relaxed);
+            attackMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultAttackMs, Limits::minAttackMs, Limits::maxAttackMs), std::memory_order_relaxed);
         else if (prop == kReleaseMsId)
-            releaseMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 120.0f, kMinReleaseMs, kMaxReleaseMs), std::memory_order_relaxed);
+            releaseMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultReleaseMs, Limits::minReleaseMs, Limits::maxReleaseMs), std::memory_order_relaxed);
         else if (prop == kMakeupDbId)
-            makeupDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 0.0f, kMinMakeupDb, kMaxMakeupDb), std::memory_order_relaxed);
+            makeupDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultMakeupDb, Limits::minMakeupDb, Limits::maxMakeupDb), std::memory_order_relaxed);
         else if (prop == kLimiterEnabledId)
             limiterEnabled.store(static_cast<bool>(state.getProperty(prop)), std::memory_order_relaxed);
         else if (prop == kCeilingDbId)
-            ceilingDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), -1.0f, kMinCeilingDb, kMaxCeilingDb), std::memory_order_relaxed);
+            ceilingDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultCeilingDb, Limits::minCeilingDb, Limits::maxCeilingDb), std::memory_order_relaxed);
     }
 
     te::Plugin::valueTreePropertyChanged(tree, prop);
@@ -524,23 +573,23 @@ void ChannelDynamicsPlugin::loadFromValueTree(const juce::ValueTree& sourceTree)
     if (sourceTree.hasProperty(kGateEnabledId))
         gateEnabled.store(static_cast<bool>(sourceTree.getProperty(kGateEnabledId)), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kGateThresholdDbId))
-        gateThresholdDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kGateThresholdDbId)), -48.0f, kMinGateThreshDb, kMaxGateThreshDb), std::memory_order_relaxed);
+        gateThresholdDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kGateThresholdDbId)), Limits::defaultGateThresholdDb, Limits::minGateThresholdDb, Limits::maxGateThresholdDb), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kCompEnabledId))
         compEnabled.store(static_cast<bool>(sourceTree.getProperty(kCompEnabledId)), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kThresholdDbId))
-        thresholdDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kThresholdDbId)), -18.0f, kMinCompThreshDb, kMaxCompThreshDb), std::memory_order_relaxed);
+        thresholdDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kThresholdDbId)), Limits::defaultThresholdDb, Limits::minThresholdDb, Limits::maxThresholdDb), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kRatioId))
-        ratio.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kRatioId)), 3.0f, kMinRatio, kMaxRatio), std::memory_order_relaxed);
+        ratio.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kRatioId)), Limits::defaultRatio, Limits::minRatio, Limits::maxRatio), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kAttackMsId))
-        attackMs.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kAttackMsId)), 10.0f, kMinAttackMs, kMaxAttackMs), std::memory_order_relaxed);
+        attackMs.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kAttackMsId)), Limits::defaultAttackMs, Limits::minAttackMs, Limits::maxAttackMs), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kReleaseMsId))
-        releaseMs.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kReleaseMsId)), 120.0f, kMinReleaseMs, kMaxReleaseMs), std::memory_order_relaxed);
+        releaseMs.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kReleaseMsId)), Limits::defaultReleaseMs, Limits::minReleaseMs, Limits::maxReleaseMs), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kMakeupDbId))
-        makeupDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kMakeupDbId)), 0.0f, kMinMakeupDb, kMaxMakeupDb), std::memory_order_relaxed);
+        makeupDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kMakeupDbId)), Limits::defaultMakeupDb, Limits::minMakeupDb, Limits::maxMakeupDb), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kLimiterEnabledId))
         limiterEnabled.store(static_cast<bool>(sourceTree.getProperty(kLimiterEnabledId)), std::memory_order_relaxed);
     if (sourceTree.hasProperty(kCeilingDbId))
-        ceilingDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kCeilingDbId)), -1.0f, kMinCeilingDb, kMaxCeilingDb), std::memory_order_relaxed);
+        ceilingDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kCeilingDbId)), Limits::defaultCeilingDb, Limits::minCeilingDb, Limits::maxCeilingDb), std::memory_order_relaxed);
 }
 
 void ChannelDynamicsPlugin::setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um)

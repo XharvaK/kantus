@@ -99,6 +99,10 @@ public:
     /** Current mode after sanitising the parameter value. */
     int getCurrentMode() const;
 
+    /** Test hook: runs the Shimmer +1 octave granulator over a mono block with a fresh buffer,
+        writing one output sample per input sample. Allocates on the calling thread. */
+    static void runOctaverForTest(const float* input, float* output, int numSamples, double sampleRate) noexcept;
+
 private:
     //==============================================================================
     static constexpr int kNumLines = 8;
@@ -293,6 +297,7 @@ private:
     Smoothed lowCutOctSmooth;
     Smoothed highCutOctSmooth;
     Smoothed modDepthSmooth;
+    Smoothed preDelaySmooth;
 
     float lastDampingTargetHz = -1.0f;
     float lastLowCutTargetHz = -1.0f;
@@ -308,6 +313,7 @@ private:
     std::vector<float> coeffLowCut;
     std::vector<float> coeffHighCut;
     std::vector<float> gainModDepth;
+    std::vector<float> preDelayValues;
     std::vector<float> monoRight;
     std::array<std::vector<float>, 2> fadeScratch;
 

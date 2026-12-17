@@ -62,6 +62,11 @@ public:
 
     float getGainReductionDb() const noexcept { return gainReductionDb.load(std::memory_order_relaxed); }
 
+    /** The reported latency is always this much, so changing the Lookahead setting never moves
+        the stream against the graph or the other aligned paths. The setting chooses only the
+        detector window inside this fixed delay. */
+    static constexpr float kMaxLookaheadMs = 5.0f;
+
     /** Test hooks: the buffers are sized once per sample-rate change, never on the audio thread. */
     std::array<const float*, 3> getBufferPointersForTest() const noexcept
     {
@@ -71,7 +76,7 @@ public:
 
     /** Estimates the 4x true peak of a stereo block with the same windowed-sinc interpolator
         the limiter uses for detection. Public so the headless tests can verify the ceiling
-        the same way the DSP does. */
+        the same way the DSP does. Samples outside the block hold the nearest edge sample. */
     static float estimateTruePeak4x(const float* left, const float* right, int numSamples);
 
     /** The detector reads the newest kInterpTaps input samples, and it reports each sample's
@@ -105,6 +110,13 @@ private:
 
     std::vector<float> delayLeft;
     std::vector<float> delayRight;
+
+    // Second fixed delay after the limiter stage: lookaheadSamples is the detection window and
+    // the read offset of the limiter itself, and this ring makes the total delay always
+    // kMaxLookaheadMs, so the reported latency stays constant while Lookahead moves.
+    std::vector<float> outputLeft;
+    std::vector<float> outputRight;
+    int outputWritePos = 0;
 
     // Windowed-sinc 4x interpolator for the detector: three phases (1/4, 1/2, 3/4 of a
     // base-rate sample), kInterpTaps taps each, built in initialise.

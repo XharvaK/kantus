@@ -309,6 +309,7 @@ void StudioReverbPlugin::prepareBuffers()
     coeffLowCut.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
     coeffHighCut.assign(static_cast<std::size_t>(wetBufferSize), 1.0f);
     gainModDepth.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
+    preDelayValues.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
     monoRight.assign(static_cast<std::size_t>(wetBufferSize), 0.0f);
 
     convolutionScratchSize = juce::jmax(512, preparedBlockSize);
@@ -324,6 +325,7 @@ void StudioReverbPlugin::prepareBuffers()
     widthSmooth.coefficient = gainCoefficient;
     decaySmooth.coefficient = gainCoefficient;
     modDepthSmooth.coefficient = gainCoefficient;
+    preDelaySmooth.coefficient = lengthCoefficient;
     dampingOctSmooth.coefficient = cutoffCoefficient;
     lowCutOctSmooth.coefficient = cutoffCoefficient;
     highCutOctSmooth.coefficient = cutoffCoefficient;
@@ -560,6 +562,7 @@ void StudioReverbPlugin::setSmoothingTargets(const RuntimeParams& params) noexce
     widthSmooth.target = params.width;
     decaySmooth.target = params.decaySeconds;
     modDepthSmooth.target = params.modDepthSamples;
+    preDelaySmooth.target = params.preDelaySamples;
 
     if (params.dampingHz != lastDampingTargetHz) {
         lastDampingTargetHz = params.dampingHz;
@@ -689,6 +692,7 @@ void StudioReverbPlugin::fillGains(int numSamples, const RuntimeParams& params) 
         lowCutOctSmooth.current = lowCutOctSmooth.target;
         highCutOctSmooth.current = highCutOctSmooth.target;
         modDepthSmooth.current = modDepthSmooth.target;
+        preDelaySmooth.current = preDelaySmooth.target;
         smoothersPrimed = true;
     }
 
@@ -718,6 +722,7 @@ void StudioReverbPlugin::fillGains(int numSamples, const RuntimeParams& params) 
         gainWidth[index] = step(widthSmooth);
         gainDecay[index] = step(decaySmooth);
         gainModDepth[index] = step(modDepthSmooth);
+        preDelayValues[index] = step(preDelaySmooth);
         coeffDamping[index] = stepCutoff(dampingOctSmooth, params.dampingCoeff);
         coeffLowCut[index] = stepCutoff(lowCutOctSmooth, params.lowCutCoeff);
         coeffHighCut[index] = stepCutoff(highCutOctSmooth, params.highCutCoeff);
@@ -816,14 +821,35 @@ float StudioReverbPlugin::processOctaver(Octaver& octaver, float input) noexcept
             phase -= 1.0f;
 
         // sin^2 windows offset by half a grain sum to one, so the read heads
-        // crossfade without amplitude ripple.
+        // crossfade without amplitude ripple. The lag falls through the grain as phase rises, so
+        // the read head advances at twice the write speed (+1 octave) instead of standing still.
         const float window = 0.5f - 0.5f * std::cos(kTwoPi * phase);
-        const float lag = phase * octaver.grainSamples;
+        const float lag = (1.0f - phase) * octaver.grainSamples;
 
         output += window * readLinear(octaver.buffer.data(), octaver.mask, octaver.writePos, lag);
     }
 
     return output;
+}
+
+void StudioReverbPlugin::runOctaverForTest(const float* input, float* output, int numSamples, double sampleRate) noexcept
+{
+    if (input == nullptr || output == nullptr || numSamples <= 0)
+        return;
+
+    const double sr = (std::isfinite(sampleRate) && sampleRate >= 8000.0) ? sampleRate : 48000.0;
+    const int grainSize = juce::jmax(64, static_cast<int>(std::ceil(0.03 * sr)));
+    const int octaverSize = nextPowerOfTwo(grainSize * 2 + 8);
+
+    Octaver octaver;
+    octaver.buffer.assign(static_cast<std::size_t>(octaverSize), 0.0f);
+    octaver.mask = octaverSize - 1;
+    octaver.writePos = 0;
+    octaver.phase = 0.0f;
+    octaver.grainSamples = static_cast<float>(grainSize);
+
+    for (int i = 0; i < numSamples; ++i)
+        output[i] = processOctaver(octaver, input[i]);
 }
 
 //==============================================================================
@@ -842,6 +868,7 @@ void StudioReverbPlugin::processAlgorithmic(Tank& tank, float* left, float* righ
     const float* lowCutCoeffs = coeffLowCut.data();
     const float* highCutCoeffs = coeffHighCut.data();
     const float* modDepths = gainModDepth.data();
+    const float* preDelays = preDelayValues.data();
 
     for (int n = 0; n < numSamples; ++n) {
         const float inputL = left[n];
@@ -860,10 +887,11 @@ void StudioReverbPlugin::processAlgorithmic(Tank& tank, float* left, float* righ
         tank.preDelay.left[static_cast<std::size_t>(tank.preDelay.writePos)] = inputL * inputGain;
         tank.preDelay.right[static_cast<std::size_t>(tank.preDelay.writePos)] = inputR * inputGain;
 
+        const float preDelayNow = preDelays[n];
         float diffusedL = readLinear(tank.preDelay.left.data(), tank.preDelay.mask, tank.preDelay.writePos,
-                                     params.preDelaySamples);
+                                     preDelayNow);
         float diffusedR = readLinear(tank.preDelay.right.data(), tank.preDelay.mask, tank.preDelay.writePos,
-                                     params.preDelaySamples);
+                                     preDelayNow);
         tank.preDelay.writePos = (tank.preDelay.writePos + 1) & tank.preDelay.mask;
 
         for (int d = 0; d < kNumDiffusers; ++d) {

@@ -69,6 +69,7 @@ public:
 private:
     float nextWhite() noexcept;
     float nextPink() noexcept;
+    void preparePinkFilter() noexcept;
 
     te::AutomatableParameter::Ptr toneEnabledParam;
     te::AutomatableParameter::Ptr waveformParam;
@@ -85,6 +86,9 @@ private:
     float smoothedGain = 0.0f;
     std::uint32_t rng = 0x6A09E667u;
     std::array<float, 7> pinkB {};
+    std::array<float, 6> pinkPole {};
+    std::array<float, 6> pinkInput {};
+    float pinkInputScale = 1.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioOscillatorPlugin)
 };

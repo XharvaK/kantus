@@ -136,6 +136,9 @@ void MasterLimiterPlugin::resizeForSampleRate()
     const int maxSamples = static_cast<int>(std::ceil(0.005 * audioSampleRate)) + 4;
     delayLeft.assign(static_cast<std::size_t>(maxSamples), 0.0f);
     delayRight.assign(static_cast<std::size_t>(maxSamples), 0.0f);
+    outputLeft.assign(static_cast<std::size_t>(maxSamples), 0.0f);
+    outputRight.assign(static_cast<std::size_t>(maxSamples), 0.0f);
+    outputWritePos = 0;
     monotonicValues.assign(static_cast<std::size_t>(maxSamples), 0.0f);
     monotonicIndices.assign(static_cast<std::size_t>(maxSamples), 0);
     monotonicCapacity = maxSamples;
@@ -149,7 +152,10 @@ void MasterLimiterPlugin::clearAudioState() noexcept
 {
     std::fill(delayLeft.begin(), delayLeft.end(), 0.0f);
     std::fill(delayRight.begin(), delayRight.end(), 0.0f);
+    std::fill(outputLeft.begin(), outputLeft.end(), 0.0f);
+    std::fill(outputRight.begin(), outputRight.end(), 0.0f);
     delayWritePos = 0;
+    outputWritePos = 0;
     currentGain = 1.0f;
     bypassFade = isEnabled() ? 1.0 : 0.0;
     gainReductionDb.store(0.0f, std::memory_order_relaxed);
@@ -193,7 +199,9 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     const int delaySize = static_cast<int>(delayLeft.size());
     if (delaySize <= 4 || monotonicCapacity != delaySize || monotonicValues.empty()
-        || averageValues.size() != static_cast<std::size_t>(delaySize))
+        || averageValues.size() != static_cast<std::size_t>(delaySize)
+        || outputLeft.size() != static_cast<std::size_t>(delaySize)
+        || outputRight.size() != static_cast<std::size_t>(delaySize))
         return;
 
     // Bypass keeps the delay, detector and gain running, and only crossfades the output to the
@@ -202,11 +210,18 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const double fadeTarget = limiterOn ? 1.0 : 0.0;
     const double fadeStep = 1.0 / (0.010 * audioSampleRate);
 
+    // The total delay is always the maximum lookahead; the Lookahead setting only sets the
+    // detector window (lookaheadSamples). What is left of the fixed delay after the limiter's
+    // own lookahead is added below, so the reported latency never changes.
+    const int fixedDelaySamples = juce::jlimit(
+        1, delaySize - 4,
+        static_cast<int>(std::lround(0.005 * audioSampleRate)));
     const int lookaheadSamples = juce::jlimit(
         2 * kDetectDelay, delaySize - 4,
         static_cast<int>(std::lround(sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed),
-                                                   2.0f, 1.0f, 5.0f)
+                                                   2.0f, 1.0f, kMaxLookaheadMs)
                                      * 0.001 * audioSampleRate)));
+    const int extraDelaySamples = fixedDelaySamples - lookaheadSamples;
 
     // The average covers the minima of the last lookahead - kDetectDelay + 1 samples. When the
     // lookahead changes, its sum is rebuilt from the ring (once per change, not per sample).
@@ -343,13 +358,24 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         if (currentGain > 0.0f && currentGain < blockMinGain)
             blockMinGain = currentGain;
 
-        left[i] = (std::isfinite(outLeft) && outLeft != 0.0f) ? outLeft : 0.0f;
+        // Complete the fixed maximum-lookahead delay: this is what keeps the stream aligned
+        // to getLatencySeconds() whatever the Lookahead setting is.
+        outputLeft[static_cast<std::size_t>(outputWritePos)] = outLeft;
+        outputRight[static_cast<std::size_t>(outputWritePos)] = outRight;
+        int outReadPos = outputWritePos - extraDelaySamples;
+        if (outReadPos < 0)
+            outReadPos += delaySize;
+        const float finalLeft = outputLeft[static_cast<std::size_t>(outReadPos)];
+        const float finalRight = outputRight[static_cast<std::size_t>(outReadPos)];
+
+        left[i] = (std::isfinite(finalLeft) && finalLeft != 0.0f) ? finalLeft : 0.0f;
         if (right != nullptr)
-            right[i] = (std::isfinite(outRight) && outRight != 0.0f) ? outRight : 0.0f;
+            right[i] = (std::isfinite(finalRight) && finalRight != 0.0f) ? finalRight : 0.0f;
 
         bypassFade = fadeToward(bypassFade, fadeTarget, fadeStep);
 
         // D-21: wrap by compare, not a divide per sample.
+        outputWritePos = outputWritePos + 1 == delaySize ? 0 : outputWritePos + 1;
         delayWritePos = writePos + 1 == delaySize ? 0 : writePos + 1;
         ++processedSamples;
     }
@@ -412,9 +438,13 @@ float MasterLimiterPlugin::estimateTruePeak4x(const float* left, const float* ri
 
     const auto& kernel = sharedTruePeakKernel();
 
-    // Samples outside the block read as silence, like the detector's ring before the first sample.
+    // A block rendered on its own has no samples before or after it. Replicating the nearest
+    // edge sample (instead of reading silence) keeps a block boundary that lands on a peak from
+    // adding a false step to the interpolated estimate.
     auto sampleAt = [numSamples](const float* channel, int index) noexcept -> float {
-        return (channel != nullptr && index >= 0 && index < numSamples) ? channel[index] : 0.0f;
+        if (channel == nullptr || numSamples <= 0)
+            return 0.0f;
+        return channel[std::clamp(index, 0, numSamples - 1)];
     };
 
     float peak = 0.0f;
@@ -444,9 +474,10 @@ double MasterLimiterPlugin::getLatencySeconds()
     if (audioSampleRate <= 0.0)
         return 0.0;
 
+    // Always the maximum lookahead delay, independent of the Lookahead parameter: the delay
+    // line keeps this latency in every setting so the reported latency never changes.
     const auto samples = std::max<std::int64_t>(
-        1, std::llround(sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed), 2.0f, 1.0f, 5.0f)
-                        * 0.001 * audioSampleRate));
+        1, std::llround(static_cast<double>(kMaxLookaheadMs) * 0.001 * audioSampleRate));
     return static_cast<double>(samples) / audioSampleRate;
 }
 

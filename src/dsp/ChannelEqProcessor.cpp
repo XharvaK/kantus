@@ -10,12 +10,8 @@ namespace kantus {
 
 namespace {
 
-constexpr float kMinFreqHz = 20.0f;
-constexpr float kMaxFreqHz = 20000.0f;
-constexpr float kMinGainDb = -24.0f;
-constexpr float kMaxGainDb = 24.0f;
-constexpr float kMinQ = 0.1f;
-constexpr float kMaxQ = 18.0f;
+using Limits = ChannelEqPlugin::Limits;
+
 constexpr float kSpectrumFloorDb = -100.0f;
 constexpr float kSpectrumCeilingDb = 6.0f;
 
@@ -113,10 +109,10 @@ ChannelEqPlugin::Band ChannelEqPlugin::sanitizeBand(const Band& band) noexcept
 {
     Band clean;
     clean.enabled = band.enabled;
-    clean.type = std::clamp(band.type, static_cast<int>(Peak), static_cast<int>(HighShelf));
-    clean.freqHz = std::clamp(std::isfinite(band.freqHz) ? band.freqHz : 1000.0f, kMinFreqHz, kMaxFreqHz);
-    clean.gainDb = std::clamp(std::isfinite(band.gainDb) ? band.gainDb : 0.0f, kMinGainDb, kMaxGainDb);
-    clean.q = std::clamp(std::isfinite(band.q) ? band.q : 1.0f, kMinQ, kMaxQ);
+    clean.type = std::clamp(band.type, Limits::minType, Limits::maxType);
+    clean.freqHz = std::clamp(std::isfinite(band.freqHz) ? band.freqHz : 1000.0f, Limits::minFreqHz, Limits::maxFreqHz);
+    clean.gainDb = std::clamp(std::isfinite(band.gainDb) ? band.gainDb : 0.0f, Limits::minGainDb, Limits::maxGainDb);
+    clean.q = std::clamp(std::isfinite(band.q) ? band.q : 1.0f, Limits::minQ, Limits::maxQ);
     return clean;
 }
 
@@ -125,9 +121,9 @@ std::array<float, 6> ChannelEqPlugin::computeCoefficients(const Band& band, doub
 {
     const double safeSr = (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
     const float maxSafeFreq = static_cast<float>(safeSr * 0.49);
-    const float freq = std::clamp(band.freqHz, kMinFreqHz, std::min(kMaxFreqHz, maxSafeFreq));
-    const float q = std::clamp(band.q, kMinQ, kMaxQ);
-    const float gainFactor = juce::Decibels::decibelsToGain(std::clamp(band.gainDb, kMinGainDb, kMaxGainDb));
+    const float freq = std::clamp(band.freqHz, Limits::minFreqHz, std::min(Limits::maxFreqHz, maxSafeFreq));
+    const float q = std::clamp(band.q, Limits::minQ, Limits::maxQ);
+    const float gainFactor = juce::Decibels::decibelsToGain(std::clamp(band.gainDb, Limits::minGainDb, Limits::maxGainDb));
 
     switch (band.type) {
         case LowCut:
@@ -150,11 +146,11 @@ ChannelEqPlugin::SvfCoeffs ChannelEqPlugin::computeSvf(const Band& band, double 
 {
     const double safeSr = (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
     const double maxSafeFreq = safeSr * 0.49;
-    const double freq = std::clamp(static_cast<double>(band.freqHz), static_cast<double>(kMinFreqHz),
-                                   std::min(static_cast<double>(kMaxFreqHz), maxSafeFreq));
-    const double q = std::clamp(static_cast<double>(band.q), static_cast<double>(kMinQ), static_cast<double>(kMaxQ));
-    const double gainDb = std::clamp(static_cast<double>(band.gainDb), static_cast<double>(kMinGainDb),
-                                     static_cast<double>(kMaxGainDb));
+    const double freq = std::clamp(static_cast<double>(band.freqHz), static_cast<double>(Limits::minFreqHz),
+                                   std::min(static_cast<double>(Limits::maxFreqHz), maxSafeFreq));
+    const double q = std::clamp(static_cast<double>(band.q), static_cast<double>(Limits::minQ), static_cast<double>(Limits::maxQ));
+    const double gainDb = std::clamp(static_cast<double>(band.gainDb), static_cast<double>(Limits::minGainDb),
+                                     static_cast<double>(Limits::maxGainDb));
     const double a = std::pow(10.0, gainDb / 40.0);
     const double g = std::tan(std::numbers::pi * freq / safeSr);
     const double k = 1.0 / q;
@@ -210,6 +206,7 @@ ChannelEqPlugin::ChannelEqPlugin(te::PluginCreationInfo info)
         storeBandAtomic(b, def);
         appliedEnabled[static_cast<size_t>(b)] = def.enabled;
         appliedTypes[static_cast<size_t>(b)] = def.type;
+        enableBlend[static_cast<size_t>(b)] = def.enabled ? 1.0f : 0.0f;
     }
 
     loadBandsFromValueTree(state);
@@ -232,6 +229,7 @@ void ChannelEqPlugin::initialise(const te::PluginInitialisationInfo& info)
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
     activeSampleRate.store(audioSampleRate, std::memory_order_relaxed);
     glideCoeff = 1.0 - std::exp(-1.0 / (kGlideSeconds * audioSampleRate));
+    enableRampStep = 1.0f / std::max(1.0f, static_cast<float>(0.010 * audioSampleRate));
     coeffPhase = 0;
 
     for (int b = 0; b < numBands; ++b) {
@@ -239,6 +237,7 @@ void ChannelEqPlugin::initialise(const te::PluginInitialisationInfo& info)
         const Band band = getBand(b);
         appliedEnabled[idx] = band.enabled;
         appliedTypes[idx] = band.type;
+        enableBlend[idx] = band.enabled ? 1.0f : 0.0f;
 
         // The glide starts at the band's current values, so nothing sweeps in on start.
         auto& glide = glides[idx];
@@ -273,6 +272,9 @@ void ChannelEqPlugin::reset()
         glide.setTargets(band);
         glide.snapToTargets();
         snapBandCoefficients(b, band.type);
+        appliedEnabled[static_cast<size_t>(b)] = band.enabled;
+        appliedTypes[static_cast<size_t>(b)] = band.type;
+        enableBlend[static_cast<size_t>(b)] = band.enabled ? 1.0f : 0.0f;
     }
 
     clearSpectrumBuffer();
@@ -280,7 +282,7 @@ void ChannelEqPlugin::reset()
 
 void ChannelEqPlugin::BandGlide::setTargets(const Band& target) noexcept
 {
-    const float clampedFreq = std::clamp(target.freqHz, kMinFreqHz, kMaxFreqHz);
+    const float clampedFreq = std::clamp(target.freqHz, Limits::minFreqHz, Limits::maxFreqHz);
     if (clampedFreq != lastInputFreqHz) {
         lastInputFreqHz = clampedFreq;
         targetFreqOct = std::log2(static_cast<double>(clampedFreq));
@@ -355,8 +357,10 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     }
 
     // Per band, enable and type apply at once. Frequency, gain and Q glide per sample, and the
-    // coefficients follow every kCoefficientInterval samples while they move. Lock-free and
-    // allocation-free: the coefficient objects are overwritten in place.
+    // coefficients follow every kCoefficientInterval samples while they move. Enabling or
+    // disabling a band crossfades its filtered output against its input over 10 ms, so it never
+    // snaps a gain or clears the filter state in one sample. Lock-free and allocation-free:
+    // the coefficient objects are overwritten in place.
     for (int b = 0; b < numBands; ++b) {
         const auto idx = static_cast<size_t>(b);
         const Band target = getBand(b);
@@ -370,17 +374,32 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         }
         appliedEnabled[idx] = target.enabled;
 
+        const float blendTarget = target.enabled ? 1.0f : 0.0f;
+        float blend = enableBlend[idx];
+
         if (!target.enabled) {
             glide.snapToTargets();
-            continue;
-        }
-
-        if (justEnabled) {
+            if (blend <= 0.0f) {
+                enableBlend[idx] = 0.0f;
+                continue;
+            }
+        } else if (justEnabled && blend <= 0.0f) {
+            // A newly enabled band starts with clean state at its full coefficients; the blend
+            // below brings its filtered signal in from the dry input over 10 ms.
             glide.snapToTargets();
             snapBandCoefficients(b, target.type);
             for (int ch = 0; ch < maxChannels; ++ch)
                 svfState[static_cast<size_t>(ch)][idx] = {};
         }
+
+        auto advanceBlend = [&blend, blendTarget, this]() noexcept {
+            if (blend < blendTarget) {
+                blend = std::min(blendTarget, blend + enableRampStep);
+            } else if (blend > blendTarget) {
+                blend = std::max(blendTarget, blend - enableRampStep);
+            }
+            return blend;
+        };
 
         auto& now = coeffNow[idx];
         bool hadNonFinite = false;
@@ -389,7 +408,8 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         while (pos < numSamples) {
             // A grid point: advance the glide one interval and, when it moved, ramp to the new set.
-            if (phase == 0) {
+            // A band that is fading out keeps its last coefficients.
+            if (target.enabled && phase == 0) {
                 for (int s = 0; s < kCoefficientInterval; ++s)
                     glide.advance(glideCoeff);
 
@@ -405,15 +425,19 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             }
 
             int count = std::min(kCoefficientInterval - phase, numSamples - pos);
+            const bool settledCoefficients = !target.enabled || (rampLeft[idx] == 0 && glide.isSettled());
 
-            if (rampLeft[idx] == 0 && glide.isSettled()) {
+            if (settledCoefficients) {
                 // Settled: grid points ahead would change nothing, so the rest of the block runs in one pass.
                 count = numSamples - pos;
                 if (now.m0 == 1.0 && now.m1 == 0.0 && now.m2 == 0.0) {
                     // Identity band (e.g. 0 dB shelf or peak): output equals input bit-for-bit (P1 D-03).
                     for (int ch = 0; ch < numChannels; ++ch)
                         svfState[static_cast<size_t>(ch)][idx] = {};
-                } else {
+                    blend = blendTarget;
+                    enableBlend[idx] = blend;
+                } else if (blend == 1.0f && blendTarget == 1.0f) {
+                    // Steady enabled band: the original channel-outer pass, no blend work.
                     const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
                     const double a2 = now.g * a1;
                     const double a3 = now.g * a2;
@@ -435,6 +459,29 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                         st.ic1 = ic1;
                         st.ic2 = ic2;
                     }
+                } else {
+                    // Blending in or out: the filter runs on its own state and its output is
+                    // mixed with the band's input by the 10 ms linear blend.
+                    const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
+                    const double a2 = now.g * a1;
+                    const double a3 = now.g * a2;
+                    for (int i = 0; i < count; ++i) {
+                        const float blendNow = advanceBlend();
+                        for (int ch = 0; ch < numChannels; ++ch) {
+                            float* x = buffer.getWritePointer(ch, startSample + pos);
+                            auto& st = svfState[static_cast<size_t>(ch)][idx];
+                            const double v0 = static_cast<double>(x[i]);
+                            const double v3 = v0 - st.ic2;
+                            const double v1 = a1 * st.ic1 + a2 * v3;
+                            const double v2 = st.ic2 + a2 * st.ic1 + a3 * v3;
+                            st.ic1 = 2.0 * v1 - st.ic1;
+                            st.ic2 = 2.0 * v2 - st.ic2;
+                            const double filtered = now.m0 * v0 + now.m1 * v1 + now.m2 * v2;
+                            const float y = static_cast<float>(v0 + static_cast<double>(blendNow) * (filtered - v0));
+                            hadNonFinite |= !std::isfinite(y);
+                            x[i] = y;
+                        }
+                    }
                 }
             } else {
                 // Moving: the coefficients step once per sample, shared by both channels.
@@ -451,6 +498,7 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                             now.m2 += d.m2;
                         }
                     }
+                    const float blendNow = advanceBlend();
                     const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
                     const double a2 = now.g * a1;
                     const double a3 = now.g * a2;
@@ -463,7 +511,8 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                         const double v2 = st.ic2 + a2 * st.ic1 + a3 * v3;
                         st.ic1 = 2.0 * v1 - st.ic1;
                         st.ic2 = 2.0 * v2 - st.ic2;
-                        const float y = static_cast<float>(now.m0 * v0 + now.m1 * v1 + now.m2 * v2);
+                        const double filtered = now.m0 * v0 + now.m1 * v1 + now.m2 * v2;
+                        const float y = static_cast<float>(v0 + static_cast<double>(blendNow) * (filtered - v0));
                         hadNonFinite |= !std::isfinite(y);
                         x[i] = y;
                     }
@@ -473,6 +522,8 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             pos += count;
             phase = (phase + count) % kCoefficientInterval;
         }
+
+        enableBlend[idx] = blend;
 
         // Guard against any numerical blow-up: one check per band and block.
         if (hadNonFinite) {
@@ -517,7 +568,6 @@ ChannelEqPlugin::Band ChannelEqPlugin::getBand(int index) const
         return {};
 
     const auto& ab = atomicBands[static_cast<size_t>(index)];
-    [[maybe_unused]] const auto rev = ab.revision.load(std::memory_order_acquire);
 
     Band result;
     result.enabled = ab.enabled.load(std::memory_order_relaxed);
@@ -543,7 +593,7 @@ void ChannelEqPlugin::setBand(int index, const Band& band)
     }
 }
 
-std::array<ChannelEqPlugin::Band, ChannelEqPlugin::numBands> ChannelEqPlugin::getBands() const
+std::array<ChannelEqPlugin::Band, ChannelEqPlugin::numBands> ChannelEqPlugin::getBands() const noexcept
 {
     std::array<Band, numBands> out {};
     for (int b = 0; b < numBands; ++b)
@@ -569,8 +619,8 @@ float ChannelEqPlugin::evaluateBandMagnitudeDb(int index, float freqHz) const
     const double sr = activeSampleRate.load(std::memory_order_relaxed);
     const double safeSr = (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
     const double clampedFreq = std::clamp(static_cast<double>(std::isfinite(freqHz) ? freqHz : 1000.0f),
-                                          static_cast<double>(kMinFreqHz),
-                                          std::min(static_cast<double>(kMaxFreqHz), safeSr * 0.49));
+                                          static_cast<double>(Limits::minFreqHz),
+                                          std::min(static_cast<double>(Limits::maxFreqHz), safeSr * 0.49));
 
     const auto coeffs = computeCoefficients(band, safeSr);
     const double magSq = evaluateBiquadMagnitudeSq(coeffs, clampedFreq, safeSr);
@@ -583,8 +633,8 @@ float ChannelEqPlugin::evaluateMagnitudeDb(float freqHz) const
     const double sr = activeSampleRate.load(std::memory_order_relaxed);
     const double safeSr = (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
     const double clampedFreq = std::clamp(static_cast<double>(std::isfinite(freqHz) ? freqHz : 1000.0f),
-                                          static_cast<double>(kMinFreqHz),
-                                          std::min(static_cast<double>(kMaxFreqHz), safeSr * 0.49));
+                                          static_cast<double>(Limits::minFreqHz),
+                                          std::min(static_cast<double>(Limits::maxFreqHz), safeSr * 0.49));
 
     double totalMagSq = 1.0;
     for (int b = 0; b < numBands; ++b) {
@@ -635,8 +685,8 @@ void ChannelEqPlugin::getSpectrumDb(float* outBins, int numBins) const
     // One-sided normalization compensating Hann coherent gain (0.5) and FFT size.
     const float normScale = 4.0f / static_cast<float>(kFftSize);
 
-    const double minLogFreq = static_cast<double>(kMinFreqHz);
-    const double maxLogFreq = std::min(static_cast<double>(kMaxFreqHz), safeSr * 0.49);
+    const double minLogFreq = static_cast<double>(Limits::minFreqHz);
+    const double maxLogFreq = std::min(static_cast<double>(Limits::maxFreqHz), safeSr * 0.49);
     const double ratio = maxLogFreq / minLogFreq;
 
     for (int i = 0; i < numBins; ++i) {

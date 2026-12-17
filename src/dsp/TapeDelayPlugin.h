@@ -75,6 +75,9 @@ public:
     /** Delay length in seconds for a sync division index at a tempo. */
     static double divisionSeconds(int division, double bpm) noexcept;
 
+    /** Test hook: runs the feedback saturator over a block with a fresh channel state. */
+    static void runSaturatorForTest(const float* input, float* output, int numSamples, float amount) noexcept;
+
 private:
     struct ChannelState {
         float highPass1 = 0.0f;
@@ -83,6 +86,9 @@ private:
         float lowPass2 = 0.0f;
         float wowPhase = 0.0f;
         float flutterPhase = 0.0f;
+        // ADAA1 tanh history for the feedback saturator.
+        float satPrevInput = 0.0f;
+        bool satPrevValid = false;
     };
 
     void prepareBuffers();
@@ -90,7 +96,7 @@ private:
 
     float readDelay(const std::vector<float>& buffer, float delaySamples) const noexcept;
     void writeDelay(std::vector<float>& buffer, float value) noexcept;
-    static float processSaturator(float value, float amount) noexcept;
+    static float processSaturator(ChannelState& state, float value, float amount) noexcept;
 
     float targetDelaySamples() const noexcept;
 

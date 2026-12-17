@@ -26,6 +26,18 @@ public:
         HighShelf = 4
     };
 
+    /** Band parameter ranges and type range, shared by the processor's clamps and the editors. */
+    struct Limits {
+        static constexpr float minFreqHz = 20.0f;
+        static constexpr float maxFreqHz = 20000.0f;
+        static constexpr float minGainDb = -24.0f;
+        static constexpr float maxGainDb = 24.0f;
+        static constexpr float minQ = 0.1f;
+        static constexpr float maxQ = 18.0f;
+        static constexpr int minType = Peak;
+        static constexpr int maxType = HighShelf;
+    };
+
     struct Band {
         bool enabled = true;
         int type = 0; // 0=Peak, 1=LowCut, 2=HighCut, 3=LowShelf, 4=HighShelf
@@ -66,7 +78,12 @@ public:
     // Thread-safe band accessors & frequency-response evaluation
     Band getBand(int index) const;
     void setBand(int index, const Band& band);
-    std::array<Band, numBands> getBands() const;
+
+    /** Read-only snapshot of every band for the mixer's EQ thumbnail (U3-14): each band's
+        type, frequency, gain, Q and enabled state. Reads the band atomics with relaxed ordering,
+        so it is message-thread only and never blocks the audio thread. */
+    std::array<Band, numBands> getBands() const noexcept;
+
     void resetBands();
 
     /** Evaluates the combined magnitude response in dB at freqHz (20..20000 Hz). */
@@ -160,6 +177,9 @@ private:
     std::array<AtomicBand, numBands> atomicBands;
     std::array<bool, numBands> appliedEnabled {};
     std::array<int, numBands> appliedTypes {};
+    /** Per-band wet blend for the 10 ms enable/disable crossfade (1 = fully filtered). */
+    std::array<float, numBands> enableBlend {};
+    float enableRampStep = 0.0f;
     std::array<BandGlide, numBands> glides {};
     double glideCoeff = 0.0;
     double audioSampleRate = 48000.0;
