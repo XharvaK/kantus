@@ -159,18 +159,38 @@ dc::Signal render(te::Edit& edit, const Run& run, const dc::Signal& input)
     return output;
 }
 
-/** Fastest of two timed renders. NaN when the plugin cannot be created, so a CPU check built on it fails. */
-double fastestRenderMs(te::Edit& edit, const Run& run, const dc::Signal& input)
+struct RenderTimes {
+    double silentMs = 0.0;
+    double steadyMs = 0.0;
+};
+
+/** Times a silent render against a steady one: one untimed warm-up of each, then three rounds that
+    alternate them, keeping each side's fastest. Alternating means a burst of background load or a
+    clock change hits both sides alike; timing all of one side first let a single burst fail the
+    ratio. NaN when a plugin cannot be created, so a CPU check built on it fails. */
+RenderTimes fastestRenderMsPair(te::Edit& edit, const Run& silentRun, const dc::Signal& silentInput,
+                                const Run& steadyRun, const dc::Signal& steadyInput)
 {
-    double best = 1.0e12;
-    for (int repeat = 0; repeat < 2; ++repeat) {
+    const auto timeOnce = [&edit](const Run& run, const dc::Signal& input) {
         double ms = -1.0;
         Run timed = run;
         timed.renderMilliseconds = &ms;
         (void) render(edit, timed, input);
-        if (ms < 0.0)
-            return std::nan("");
-        best = std::min(best, ms);
+        return ms;
+    };
+
+    const double nan = std::nan("");
+    if (timeOnce(silentRun, silentInput) < 0.0 || timeOnce(steadyRun, steadyInput) < 0.0)
+        return { nan, nan };
+
+    RenderTimes best { 1.0e12, 1.0e12 };
+    for (int round = 0; round < 3; ++round) {
+        const double silentMs = timeOnce(silentRun, silentInput);
+        const double steadyMs = timeOnce(steadyRun, steadyInput);
+        if (silentMs < 0.0 || steadyMs < 0.0)
+            return { nan, nan };
+        best.silentMs = std::min(best.silentMs, silentMs);
+        best.steadyMs = std::min(best.steadyMs, steadyMs);
     }
     return best;
 }
@@ -961,7 +981,7 @@ void testRobustness(te::Edit& edit, const CheckFn& check, const SampleFiles& fil
                            + ", lowest level=" + num(tail.lowestNonzeroDb, 1) + " dBFS");
             }
 
-            // CPU: silence against steady -12 dBFS noise, each the fastest of two runs.
+            // CPU: silence against steady -12 dBFS noise, warmed up and timed alternately.
             const dc::Signal silent(2, silenceSamples);
             const dc::Signal noise = dc::makeNoise(silenceSamples, dc::linearOf(-12.0), 0x12345ull);
             Run cpuRun = subject.active;
@@ -970,8 +990,9 @@ void testRobustness(te::Edit& edit, const CheckFn& check, const SampleFiles& fil
             cpuRun.capacity = kPrepared;
             cpuRun.options.pattern = { kPrepared };
 
-            const double silentMs = fastestRenderMs(edit, cpuRun, silent);
-            const double steadyMs = fastestRenderMs(edit, cpuRun, noise);
+            const auto times = fastestRenderMsPair(edit, cpuRun, silent, cpuRun, noise);
+            const double silentMs = times.silentMs;
+            const double steadyMs = times.steadyMs;
             // A floor of 2 ms stops sub-millisecond timer noise from failing a very cheap processor.
             const double limitMs = std::max(1.2 * steadyMs, 2.0);
             report(check, "T3 " + subject.name + " silence CPU under 1.2x steady" + tag, silentMs <= limitMs,
@@ -1075,8 +1096,9 @@ void testRobustness(te::Edit& edit, const CheckFn& check, const SampleFiles& fil
         const dc::Signal silentTen(2, silenceSamples);
         Run silenceOnly = instrumentRun(perRate.toneSfz, sr, {}, 127);
         silenceOnly.options.pattern = { kPrepared };
-        const double silentMs = fastestRenderMs(edit, silenceOnly, silentTen);
-        const double steadyMs = fastestRenderMs(edit, steady, silentTen);
+        const auto times = fastestRenderMsPair(edit, silenceOnly, silentTen, steady, silentTen);
+        const double silentMs = times.silentMs;
+        const double steadyMs = times.steadyMs;
         const double limitMs = std::max(1.2 * steadyMs, 2.0);
         report(check, "T3 Starter Instrument silence CPU under 1.2x steady" + tag, silentMs <= limitMs,
                "silence=" + num(silentMs, 2) + " ms, steady=" + num(steadyMs, 2) + " ms, limit=" + num(limitMs, 2) + " ms");
@@ -1681,8 +1703,10 @@ void testVoiceRobustness(te::Edit& edit, const CheckFn& check, const SampleFiles
         const dc::Signal tenSeconds(2, silenceSamples);
         Run idle = samplerRun(longTone, sr);
         idle.options.pattern = { kPrepared };
-        const double silentMs = fastestRenderMs(edit, idle, tenSeconds);
-        const double steadyMs = fastestRenderMs(edit, noteAtStart(samplerRun(longTone, sr), 60, 127), tenSeconds);
+        const auto times = fastestRenderMsPair(edit, idle, tenSeconds,
+                                               noteAtStart(samplerRun(longTone, sr), 60, 127), tenSeconds);
+        const double silentMs = times.silentMs;
+        const double steadyMs = times.steadyMs;
         const double limitMs = std::max(1.2 * steadyMs, 2.0);
         report(check, "T3 Quick Sampler silence CPU under 1.2x steady" + tag, silentMs <= limitMs,
                "silence=" + num(silentMs, 2) + " ms, steady=" + num(steadyMs, 2) + " ms, limit=" + num(limitMs, 2) + " ms");
