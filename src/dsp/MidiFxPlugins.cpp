@@ -115,6 +115,7 @@ void KantusMidiFxBase::applyToBuffer(const te::PluginRenderContext& fc)
 
     if (panicRequested.exchange(false, std::memory_order_acq_rel)) {
         // Keep the non-note events and drop the note events, then release every note this plugin holds.
+        const bool allNotesOff = midi->isAllNotesOff;
         inputScratch.clear();
         const int n = juce::jmin(kMidiEventCapacity, midi->size());
         for (int i = 0; i < n; ++i)
@@ -124,6 +125,7 @@ void KantusMidiFxBase::applyToBuffer(const te::PluginRenderContext& fc)
         for (int i = 0; i < inputScratch.size(); ++i)
             midi->addMidiMessage(inputScratch[i], {});
         releaseAllNotes(midi, 0.0);
+        midi->isAllNotesOff = allNotesOff;
         return;
     }
 
@@ -585,7 +587,10 @@ void KantusArpeggiatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int 
 
     // Snapshot input messages chronologically using pre-allocated storage so same-block
     // Note-On + Note-Off always process in true timeline order without RT allocation.
+    const bool allNotesOff = midi.isAllNotesOff;
     captureInput(midi);
+    if (allNotesOff)
+        releaseAllNotes(&midi, 0.0);
     const int inputCount = inputScratch.size();
 
     const double bpm = getTempoBpm();
@@ -695,6 +700,8 @@ void KantusArpeggiatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int 
 
     if (midi.size() > 1)
         midi.sortByTimestamp();
+
+    midi.isAllNotesOff = allNotesOff;
 
     // Keep the arp locked to absolute time across blocks.
     samplesToNextStep = juce::jmax(0.0, samplesToNextStep);
@@ -987,7 +994,10 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
 
     // Snapshot incoming messages chronologically so same-block Note-On + Note-Off always
     // process in timeline order, then flush any scheduled strum notes and append results.
+    const bool allNotesOff = midi.isAllNotesOff;
     captureInput(midi);
+    if (allNotesOff)
+        releaseAllNotes(&midi, 0.0);
     const int inputCount = inputScratch.size();
 
     flushStrumQueue(midi, numSamplesClamped, safeBlockSeconds);
@@ -1065,8 +1075,7 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
                 cancelStrumFor(message.getNoteNumber(), message.getChannel());
             } else {
                 cancelStrumFor(message.getNoteNumber(), message.getChannel());
-                if (voicing <= 0)
-                    midi.addMidiMessage(message, {});
+                midi.addMidiMessage(message, {});
             }
         } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
             releaseAllNotes(&midi, message.getTimeStamp());
@@ -1079,6 +1088,8 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
     // Order the whole buffer so the plugin downstream sees a monotonic sequence.
     if (midi.size() > 1)
         midi.sortByTimestamp();
+
+    midi.isAllNotesOff = allNotesOff;
 }
 
 //==============================================================================
@@ -1242,7 +1253,10 @@ void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, i
         return juce::jlimit(0, 127, shifted);
     };
 
+    const bool allNotesOff = midi.isAllNotesOff;
     captureInput(midi);
+    if (allNotesOff)
+        releaseAllNotes(&midi, 0.0);
     const int inputCount = inputScratch.size();
 
     for (int i = 0; i < inputCount; ++i) {
@@ -1280,6 +1294,8 @@ void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, i
             midi.addMidiMessage(message, {});
         }
     }
+
+    midi.isAllNotesOff = allNotesOff;
 }
 
 //==============================================================================
@@ -1392,7 +1408,7 @@ void KantusNoteRepeaterPlugin::scheduleEvent(const Event& event) noexcept
     events[static_cast<std::size_t>(eventCount++)] = event;
 }
 
-void KantusNoteRepeaterPlugin::cancelFutureOns(int inputNote, int channel) noexcept
+void KantusNoteRepeaterPlugin::cancelFutureOns(int inputNote, int channel, bool removeSoundingOffs) noexcept
 {
     std::array<std::uint64_t, 64> cancelledPairs {};
     int cancelledCount = 0;
@@ -1419,7 +1435,7 @@ void KantusNoteRepeaterPlugin::cancelFutureOns(int inputNote, int channel) noexc
         const auto& event = events[static_cast<std::size_t>(i)];
 
         if (event.inputNote == inputNote && event.channel == channel
-            && (event.isNoteOn || isCancelledPair(event.pairId)))
+            && (event.isNoteOn || removeSoundingOffs || isCancelledPair(event.pairId)))
             continue;
 
         events[static_cast<std::size_t>(write++)] = event;
@@ -1493,7 +1509,10 @@ void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
         target.addMidiMessage(message, time, {});
     };
 
+    const bool allNotesOff = midi.isAllNotesOff;
     captureInput(midi);
+    if (allNotesOff)
+        releaseAllNotes(&midi, 0.0);
     const int inputCount = inputScratch.size();
 
     flushEvents(midi, blockSamples, blockSeconds);
@@ -1505,8 +1524,17 @@ void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
             const int inputNote = message.getNoteNumber();
             const int channel = message.getChannel();
             const int velocity = static_cast<int>(message.getVelocity());
-            const double inputOffsetSamples = juce::jmax(0.0, message.getTimeStamp() * midiSampleRate);
-            cancelFutureOns(inputNote, channel);
+            const double inputTime = message.getTimeStamp();
+            const double inputOffsetSamples = juce::jmax(0.0, inputTime * midiSampleRate);
+            cancelFutureOns(inputNote, channel, true);
+
+            // A stale note-off flushed into this block before the retrigger must not cut the new repeat short.
+            for (int m = midi.size(); --m >= 0;) {
+                const auto& out = midi[m];
+                if (out.isNoteOff(true) && out.getNoteNumber() == inputNote
+                    && out.getChannel() == channel && out.getTimeStamp() >= inputTime)
+                    midi.remove(m);
+            }
 
             for (int r = 0; r < repeats; ++r) {
                 const double decayFactor = repeats > 1
@@ -1566,6 +1594,8 @@ void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
 
     if (midi.size() > 1)
         midi.sortByTimestamp();
+
+    midi.isAllNotesOff = allNotesOff;
 }
 
 //==============================================================================
@@ -1682,7 +1712,10 @@ void KantusRandomizerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int n
     const std::int64_t blockStartSamples = static_cast<std::int64_t>(
         std::llround(currentBlockEditTimeSeconds * midiSampleRate));
 
+    const bool allNotesOff = midi.isAllNotesOff;
     captureInput(midi);
+    if (allNotesOff)
+        releaseAllNotes(&midi, 0.0);
     const int inputCount = inputScratch.size();
 
     for (int i = 0; i < inputCount; ++i) {
@@ -1748,6 +1781,8 @@ void KantusRandomizerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int n
             midi.addMidiMessage(message, {});
         }
     }
+
+    midi.isAllNotesOff = allNotesOff;
 }
 
 //==============================================================================

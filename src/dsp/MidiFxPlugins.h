@@ -431,7 +431,7 @@ private:
     };
 
     void scheduleEvent(const Event& event) noexcept;
-    void cancelFutureOns(int inputNote, int channel) noexcept;
+    void cancelFutureOns(int inputNote, int channel, bool removeSoundingOffs = false) noexcept;
     void flushEvents(te::MidiMessageArray& midi, int numSamples, double blockSeconds) noexcept;
 
     std::array<Event, kMaxEvents> events {};

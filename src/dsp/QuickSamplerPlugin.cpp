@@ -35,8 +35,6 @@ const juce::Identifier kReleaseProp { "releaseMs" };
 const juce::Identifier kSliceCountProp { "sliceCount" };
 const juce::Identifier kPlayModeProp { "playMode" };
 
-constexpr int kMaxEventsPerBlock = 256;
-
 /** Steal and choke fades (dsp-spec 4): 5 ms, on the smoothstep curve. */
 constexpr double kChokeFadeSec = 0.005;
 
@@ -473,14 +471,18 @@ void QuickSamplerPlugin::startAsyncSampleLoad(const juce::File& file,
         juce::StringArray tokens;
         tokens.addTokens(savedSlices, ",", "");
         tokens.removeEmptyStrings(true);
+        starts.fill(0);
         const int numSamples = buffer.audio.getNumSamples();
         int count = 0;
         for (const auto& token : tokens) {
             if (count >= kMaxSlices)
                 break;
             const int frame = token.trim().getIntValue();
-            if (frame >= 0 && frame < numSamples)
-                starts[static_cast<std::size_t>(count++)] = frame;
+            if (frame < 0 || frame >= numSamples)
+                continue;
+            if (count > 0 && frame <= starts[static_cast<std::size_t>(count - 1)])
+                continue;
+            starts[static_cast<std::size_t>(count++)] = frame;
         }
         return count;
     };
@@ -1316,8 +1318,12 @@ void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
     }
 
     const int i0 = static_cast<int>(position);
-    const int i1 = juce::jmin(i0 + 1, voice.playEnd - 1);
+    int i1 = juce::jmin(i0 + 1, voice.playEnd - 1);
     const float fraction = static_cast<float>(position - static_cast<double>(i0));
+
+    // A forward loop's tail sample interpolates into the loop start, not past the loop end.
+    if (voice.looping && ! voice.pingPong && i0 + 1 >= voice.loopEnd)
+        i1 = voice.loopStart;
 
     const int numChannels = buffer.audio.getNumChannels();
     const float* left = buffer.audio.getReadPointer(0);
@@ -1330,8 +1336,8 @@ void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
     const double fadeLength = static_cast<double>(currentFadeSamples);
 
     if (fadeLength > 0.0) {
-        if (position < static_cast<double>(voice.playStart) + fadeLength)
-            fade = static_cast<float>((position - static_cast<double>(voice.playStart)) / fadeLength);
+        if (voice.fadeProgress < fadeLength)
+            fade = static_cast<float>(voice.fadeProgress / fadeLength);
 
         if (!voice.looping) {
             const double remaining = static_cast<double>(voice.playEnd) - position;
@@ -1358,20 +1364,30 @@ void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
     if (voice.looping) {
         const double span = static_cast<double>(voice.loopEnd - voice.loopStart);
 
-        if (next >= static_cast<double>(voice.loopEnd) && span > 1.0) {
+        if (span > 1.0) {
             if (voice.pingPong) {
-                double reflected = std::fmod(next - static_cast<double>(voice.loopStart), 2.0 * span);
-                if (reflected < 0.0)
-                    reflected += 2.0 * span;
+                if (voice.loopBackward)
+                    next = position - increment;
 
-                next = reflected <= span
-                           ? static_cast<double>(voice.loopStart) + reflected
-                           : static_cast<double>(voice.loopEnd) - (reflected - span);
+                const double low = static_cast<double>(voice.loopStart);
+                const double high = static_cast<double>(voice.loopEnd);
 
-                next = juce::jlimit(static_cast<double>(voice.loopStart),
-                                    static_cast<double>(voice.loopEnd) - 0.001,
-                                    next);
-            } else {
+                for (int guard = 0; guard < 32; ++guard) {
+                    if (! voice.loopBackward && next >= high) {
+                        next = 2.0 * high - next;
+                        voice.loopBackward = true;
+                    } else if (voice.loopBackward && next <= low) {
+                        next = 2.0 * low - next;
+                        voice.loopBackward = false;
+                    } else {
+                        break;
+                    }
+                }
+
+                next = juce::jmin(next, high - 0.001);
+                if (voice.loopBackward)
+                    next = juce::jmax(low, next);
+            } else if (next >= static_cast<double>(voice.loopEnd)) {
                 next = static_cast<double>(voice.loopStart)
                        + std::fmod(next - static_cast<double>(voice.loopStart), span);
             }
@@ -1379,6 +1395,7 @@ void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
     }
 
     voice.samplePos = next;
+    voice.fadeProgress += increment;
 
     if (voice.fading) {
         voice.fadeGain -= voice.fadeStep;
@@ -1460,78 +1477,21 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         }
     }
 
-    struct TimedEvent {
-        int sampleOffset = 0;
-        int messageIndex = 0;
-    };
-
-    std::array<TimedEvent, kMaxEventsPerBlock> timedEvents {};
-    int eventCount = 0;
-
     if (fc.bufferForMidiMessages != nullptr) {
         if (fc.bufferForMidiMessages->isAllNotesOff)
             releaseAllVoicesAudioThread(false, releaseCoeff);
-
-        const int totalMessages = fc.bufferForMidiMessages->size();
-        for (int i = 0; i < totalMessages; ++i) {
-            const auto& message = (*fc.bufferForMidiMessages)[i];
-            const int offset = juce::jlimit(0,
-                                            numSamples - 1,
-                                            juce::roundToInt(message.getTimeStamp() * currentSampleRate));
-
-            if (eventCount < kMaxEventsPerBlock) {
-                timedEvents[static_cast<std::size_t>(eventCount++)] = { offset, i };
-            } else {
-                handleMidiMessageAudioThread(message,
-                                             snapshot,
-                                             playMode,
-                                             loopMode,
-                                             rootNote,
-                                             loopStartParameter,
-                                             loopEndParameter,
-                                             sliceLimit,
-                                             releaseCoeff);
-            }
-        }
-
-        // Stable insertion sort on a stack array (zero heap allocation).
-        for (int i = 1; i < eventCount; ++i) {
-            const auto key = timedEvents[static_cast<std::size_t>(i)];
-            int j = i - 1;
-            while (j >= 0 && timedEvents[static_cast<std::size_t>(j)].sampleOffset > key.sampleOffset) {
-                timedEvents[static_cast<std::size_t>(j + 1)] = timedEvents[static_cast<std::size_t>(j)];
-                --j;
-            }
-            timedEvents[static_cast<std::size_t>(j + 1)] = key;
-        }
     }
 
     float* outL = fc.destBuffer->getWritePointer(0, startSample);
     float* outR = numChannels > 1 ? fc.destBuffer->getWritePointer(1, startSample) : nullptr;
 
+    const int totalMessages = fc.bufferForMidiMessages != nullptr ? fc.bufferForMidiMessages->size() : 0;
+    int nextMessageIndex = 0;
     int cursor = 0;
-    int nextEvent = 0;
 
-    while (cursor < numSamples) {
-        while (nextEvent < eventCount
-               && timedEvents[static_cast<std::size_t>(nextEvent)].sampleOffset <= cursor) {
-            const int messageIndex = timedEvents[static_cast<std::size_t>(nextEvent)].messageIndex;
-            handleMidiMessageAudioThread((*fc.bufferForMidiMessages)[messageIndex],
-                                         snapshot,
-                                         playMode,
-                                         loopMode,
-                                         rootNote,
-                                         loopStartParameter,
-                                         loopEndParameter,
-                                         sliceLimit,
-                                         releaseCoeff);
-            ++nextEvent;
-        }
-
-        const int segmentEnd = nextEvent < eventCount
-                                   ? juce::jmin(numSamples,
-                                                timedEvents[static_cast<std::size_t>(nextEvent)].sampleOffset)
-                                   : numSamples;
+    const auto renderRange = [&](int rangeStart, int rangeEnd) {
+        if (rangeEnd <= rangeStart)
+            return;
 
         std::array<int, kMaxVoices + kFadeVoices> activeIndices {};
         int activeCount = 0;
@@ -1540,12 +1500,10 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 activeIndices[static_cast<std::size_t>(activeCount++)] = vi;
         }
 
-        if (activeCount == 0) {
-            cursor = segmentEnd;
-            continue;
-        }
+        if (activeCount == 0)
+            return;
 
-        for (int sample = cursor; sample < segmentEnd; ++sample) {
+        for (int sample = rangeStart; sample < rangeEnd; ++sample) {
             float sumL = 0.0f;
             float sumR = 0.0f;
 
@@ -1579,8 +1537,63 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 outL[sample] = 0.5f * (finalL + finalR);
             }
         }
+    };
 
-        cursor = segmentEnd;
+    while (cursor < numSamples) {
+        if (nextMessageIndex >= totalMessages) {
+            renderRange(cursor, numSamples);
+            cursor = numSamples;
+            break;
+        }
+
+        int eventCount = 0;
+        while (nextMessageIndex < totalMessages && eventCount < kMaxEventsPerBlock) {
+            const auto& message = (*fc.bufferForMidiMessages)[nextMessageIndex];
+            const int offset = juce::jlimit(0,
+                                            numSamples - 1,
+                                            juce::roundToInt(message.getTimeStamp() * currentSampleRate));
+
+            timedEventQueue[static_cast<std::size_t>(eventCount++)] = { offset, nextMessageIndex };
+            ++nextMessageIndex;
+        }
+
+        // Stable insertion sort on the preallocated queue (zero heap allocation).
+        for (int i = 1; i < eventCount; ++i) {
+            const auto key = timedEventQueue[static_cast<std::size_t>(i)];
+            int j = i - 1;
+            while (j >= 0 && timedEventQueue[static_cast<std::size_t>(j)].sampleOffset > key.sampleOffset) {
+                timedEventQueue[static_cast<std::size_t>(j + 1)] = timedEventQueue[static_cast<std::size_t>(j)];
+                --j;
+            }
+            timedEventQueue[static_cast<std::size_t>(j + 1)] = key;
+        }
+
+        int nextEvent = 0;
+        while (nextEvent < eventCount) {
+            while (nextEvent < eventCount
+                   && timedEventQueue[static_cast<std::size_t>(nextEvent)].sampleOffset <= cursor) {
+                const int messageIndex = timedEventQueue[static_cast<std::size_t>(nextEvent)].messageIndex;
+                handleMidiMessageAudioThread((*fc.bufferForMidiMessages)[messageIndex],
+                                             snapshot,
+                                             playMode,
+                                             loopMode,
+                                             rootNote,
+                                             loopStartParameter,
+                                             loopEndParameter,
+                                             sliceLimit,
+                                             releaseCoeff);
+                ++nextEvent;
+            }
+
+            if (nextEvent >= eventCount)
+                break;
+
+            const int segmentEnd = juce::jlimit(cursor,
+                                                numSamples,
+                                                timedEventQueue[static_cast<std::size_t>(nextEvent)].sampleOffset);
+            renderRange(cursor, segmentEnd);
+            cursor = segmentEnd;
+        }
     }
 }
 

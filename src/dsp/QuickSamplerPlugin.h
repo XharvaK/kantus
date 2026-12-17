@@ -169,10 +169,12 @@ private:
         bool releasing = false;
         bool looping = false;
         bool pingPong = false;
+        bool loopBackward = false;
 
         int midiNote = 60;
         float velocity = 0.0f;
         double samplePos = 0.0;
+        double fadeProgress = 0.0;
         double pitchRatio = 1.0;
 
         int playStart = 0;
@@ -192,6 +194,13 @@ private:
         float fadeGain = 1.0f;
         float fadeStep = 0.0f;
     };
+
+    struct TimedEvent {
+        int sampleOffset = 0;
+        int messageIndex = 0;
+    };
+
+    static constexpr int kMaxEventsPerBlock = 2048;
 
     //==============================================================================
     void createParameters();
@@ -303,6 +312,7 @@ private:
     // Audio-thread state
     // The first kMaxVoices slots take notes; the rest are the fade spares.
     std::array<Voice, kMaxVoices + kFadeVoices> voices {};
+    std::array<TimedEvent, kMaxEventsPerBlock> timedEventQueue {};
     double currentSampleRate = 48000.0;
     int currentFadeSamples = 64;
     std::uint64_t voiceAgeCounter = 0;

@@ -171,7 +171,6 @@ private:
     double currentSampleRate = 48000.0;
     bool hasLastBlock = false;
     double lastBlockEnd = 0.0;
-    std::uint32_t lastRevision = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KitPadSourcePlugin)
 };

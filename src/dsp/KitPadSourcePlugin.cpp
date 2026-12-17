@@ -459,12 +459,10 @@ void KitPadSourcePlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     const bool jumped = resetRequested
                         || !hasLastBlock
-                        || std::abs(blockStart - lastBlockEnd) > kJumpToleranceSeconds
-                        || snapshot->revision != lastRevision;
+                        || std::abs(blockStart - lastBlockEnd) > kJumpToleranceSeconds;
 
     hasLastBlock = true;
     lastBlockEnd = blockEnd;
-    lastRevision = snapshot->revision;
 
     // After a jump, release the pad note first so no voice is left ringing from the old position.
     if (jumped)
