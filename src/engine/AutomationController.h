@@ -126,6 +126,9 @@ public:
     void setActiveAutomationParameter(te::Track& track, const juce::String& paramId);
 
     std::vector<Point> getPoints(te::AutomatableParameter&) const;
+    /** Rewrites a parameter's curve from points in beats with normalized values, keeping each
+        point's curve. Uses the Edit's UndoManager and opens no transaction of its own. */
+    void setPoints(te::AutomatableParameter&, const std::vector<Point>& points);
     bool addPoint(te::AutomatableParameter&, double beat, float normalizedValue,
                   const juce::String& label = "Add Automation Point");
     bool clear(te::AutomatableParameter&);

@@ -1048,6 +1048,20 @@ std::vector<AutomationController::Point> AutomationController::getPoints(te::Aut
     return points;
 }
 
+void AutomationController::setPoints(te::AutomatableParameter& parameter,
+                                     const std::vector<Point>& points)
+{
+    auto& um = undoManager();
+    auto& curve = parameter.getCurve();
+
+    curve.clear(&um);
+    for (const auto& point : points) {
+        const auto position = positionForBeat(curve, edit, point.beat);
+        curve.addPoint(position, parameterValueFor(parameter, point.value), point.curve, &um);
+    }
+    parameter.curveHasChanged();
+}
+
 bool AutomationController::addPoint(te::AutomatableParameter& parameter,
                                     double beat,
                                     float normalizedValue,

@@ -2,6 +2,7 @@
 
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
+#include "engine/AutomationController.h"
 #include "engine/ChordController.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
@@ -77,7 +78,7 @@ juce::String formatBeat(double beat)
     return juce::String::formatted("%.4f", beat);
 }
 
-juce::String canonicalText(const te::Edit& edit, const ProjectController& pc)
+juce::String canonicalText(te::Edit& edit, const ProjectController& pc)
 {
     juce::String out;
 
@@ -179,7 +180,100 @@ juce::String canonicalText(const te::Edit& edit, const ProjectController& pc)
                 << " " << style.tokens << " " << (style.tacet ? 1 : 0) << "\n";
     }
 
+    AutomationController automation(edit);
+    auto appendAutomation = [&](const juce::String& owner,
+                                const std::vector<AutomationController::ParameterRef>& refs) {
+        for (const auto& ref : refs) {
+            if (ref.parameter == nullptr || ref.parameter->getCurve().getNumPoints() == 0)
+                continue;
+            const auto points = automation.getPoints(*ref.parameter);
+            for (const auto& point : points) {
+                out << "AUTO " << owner << " " << ref.key << " " << formatBeat(point.beat) << " "
+                    << juce::String::formatted("%.4f", point.value) << " "
+                    << juce::String::formatted("%.4f", point.curve) << "\n";
+            }
+        }
+    };
+    for (auto* track : te::getAllTracks(edit)) {
+        if (track == nullptr)
+            continue;
+        appendAutomation(track->getName(), AutomationController::collectParameters(*track));
+    }
+    appendAutomation("Master", AutomationController::collectMasterParameters(edit));
+
     return out;
+}
+
+bool undoRedoRestores(te::Edit& edit, const ProjectController& pc,
+                      const juce::String& before, const juce::String& after)
+{
+    edit.undo();
+    const bool undone = canonicalText(edit, pc) == before;
+    edit.redo();
+    const bool redone = canonicalText(edit, pc) == after;
+    return undone && redone;
+}
+
+te::AutomatableParameter* volumeParameter(te::AudioTrack* track)
+{
+    if (track == nullptr)
+        return nullptr;
+    for (const auto& ref : AutomationController::collectParameters(*track))
+        if (ref.isVolume && ref.parameter != nullptr)
+            return ref.parameter.get();
+    return nullptr;
+}
+
+bool addVerseVolumePoints(te::Edit& edit, te::AutomatableParameter* parameter)
+{
+    if (parameter == nullptr)
+        return false;
+    AutomationController automation(edit);
+    const bool first = automation.addPoint(*parameter, 16.0, 0.2f);
+    const bool second = automation.addPoint(*parameter, 32.0, 0.5f);
+    const bool third = automation.addPoint(*parameter, 48.0, 0.8f);
+    return first && second && third;
+}
+
+std::vector<float> sampleValues(AutomationController& automation,
+                                te::AutomatableParameter& parameter,
+                                double startBeat, double lengthBeats, int count = 5)
+{
+    std::vector<float> values;
+    values.reserve(static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        const double fraction = (static_cast<double>(i) + 0.5) / static_cast<double>(count);
+        values.push_back(automation.valueAt(parameter, startBeat + fraction * lengthBeats));
+    }
+    return values;
+}
+
+bool valuesClose(const std::vector<float>& a, const std::vector<float>& b, float tolerance = 0.001f)
+{
+    if (a.size() != b.size())
+        return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (std::abs(a[i] - b[i]) > tolerance)
+            return false;
+    return true;
+}
+
+bool hasCompClipForFolder(te::AudioTrack& track, const juce::String& folderId,
+                          double startBeat, double endBeat)
+{
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr)
+            continue;
+        if (!static_cast<bool>(clip->state.getProperty(juce::Identifier("kantusTakeCompClip"), false)))
+            continue;
+        if (clip->state.getProperty(juce::Identifier("kantusTakeFolderId")).toString() != folderId)
+            continue;
+        const double s = beatOf(track.edit, clip->getPosition().getStart());
+        const double e = beatOf(track.edit, clip->getPosition().getEnd());
+        if (std::abs(s - startBeat) <= 1.0e-3 && std::abs(e - endBeat) <= 1.0e-3)
+            return true;
+    }
+    return false;
 }
 
 bool hasClip(te::AudioTrack& track, const juce::String& name, double startBeat, double endBeat)
@@ -651,6 +745,384 @@ void testUndoAndRedoRestoreCanonicalText(AudioSession& session, const CheckFn& c
           moveOk && copyOk && deleteOk);
 }
 
+struct TestOutcome {
+    bool ok = false;
+    bool undoOk = false;
+};
+
+TestOutcome testInsertBeforeChorus(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    const auto before = canonicalText(edit, pc);
+    const auto unknown = ArrangementController::insertSection(edit, pc, 999999, 0.0);
+    const bool unknownOk = !unknown.ok && unknown.errorCode == "noSuchSection"
+                           && canonicalText(edit, pc) == before;
+
+    const auto result = ArrangementController::insertSection(edit, pc, fixture.chorusId, 0.0);
+    const auto sections = ArrangementController::getSections(edit);
+    const auto after = canonicalText(edit, pc);
+
+    bool ok = result.ok && result.markerId != 0
+              && result.markerId != fixture.introId
+              && result.markerId != fixture.verseId
+              && result.markerId != fixture.chorusId
+              && sections.size() == 4;
+    if (ok) {
+        ok = sections[0].markerId == fixture.introId && sections[0].name == "Intro"
+             && std::abs(sections[0].startBeat - 0.0) <= 1.0e-4
+             && std::abs(sections[0].endBeat - 16.0) <= 1.0e-4
+             && sections[1].markerId == fixture.verseId && sections[1].name == "Verse"
+             && std::abs(sections[1].startBeat - 16.0) <= 1.0e-4
+             && std::abs(sections[1].endBeat - 48.0) <= 1.0e-4
+             && sections[2].markerId == result.markerId && sections[2].name == "Bridge"
+             && std::abs(sections[2].startBeat - 48.0) <= 1.0e-4
+             && std::abs(sections[2].endBeat - 80.0) <= 1.0e-4
+             && sections[3].markerId == fixture.chorusId && sections[3].name == "Chorus"
+             && std::abs(sections[3].startBeat - 80.0) <= 1.0e-4
+             && std::abs(sections[3].endBeat - 112.0) <= 1.0e-4;
+    }
+
+    const auto folder = fixture.takesTrack != nullptr
+                            ? pc.getTakeFolder(*fixture.takesTrack, fixture.takeFolderId)
+                            : std::nullopt;
+    const bool contentOk = ok
+                           && !ArrangementController::sectionHasRegions(edit, result.markerId)
+                           && fixture.midiTrack != nullptr && fixture.audioTrack != nullptr
+                           && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 48.0)
+                           && hasClip(*fixture.midiTrack, "Crossing MIDI", 80.0, 88.0)
+                           && hasClip(*fixture.audioTrack, "Chorus Audio", 84.0, 88.0)
+                           && hasChord(edit, "C", 0.0) && hasChord(edit, "G", 16.0)
+                           && hasChord(edit, "F", 80.0) && !hasChord(edit, "F", 48.0)
+                           && fixture.playerTrack != nullptr
+                           && hasStyle(edit, *fixture.playerTrack, fixture.chorusId, "wide chorus", 12)
+                           && folder.has_value()
+                           && std::abs(folder->startBeat - 24.0) <= 1.0e-3
+                           && std::abs(folder->endBeat - 32.0) <= 1.0e-3;
+
+    const bool allOk = unknownOk && contentOk;
+    check("A2-1 insert before Chorus adds eight empty bars and shifts later music 32 beats",
+          allOk);
+
+    const bool undoOk = allOk && undoRedoRestores(edit, pc, before, after) && before != after;
+    return { allOk, undoOk };
+}
+
+TestOutcome testInsertAfterLast(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    const auto result = ArrangementController::insertSection(edit, pc, 0);
+    const auto sections = ArrangementController::getSections(edit);
+
+    bool ok = result.ok && result.markerId != 0 && sections.size() == 4;
+    if (ok) {
+        ok = sections[0].markerId == fixture.introId
+             && std::abs(sections[0].startBeat - 0.0) <= 1.0e-4
+             && std::abs(sections[0].endBeat - 16.0) <= 1.0e-4
+             && sections[1].markerId == fixture.verseId
+             && std::abs(sections[1].startBeat - 16.0) <= 1.0e-4
+             && std::abs(sections[1].endBeat - 48.0) <= 1.0e-4
+             && sections[2].markerId == fixture.chorusId
+             && std::abs(sections[2].startBeat - 48.0) <= 1.0e-4
+             && std::abs(sections[2].endBeat - 80.0) <= 1.0e-4
+             && sections[3].markerId == result.markerId
+             && std::abs(sections[3].startBeat - 80.0) <= 1.0e-4
+             && std::abs(sections[3].endBeat - 112.0) <= 1.0e-4;
+    }
+
+    const auto folder = fixture.takesTrack != nullptr
+                            ? pc.getTakeFolder(*fixture.takesTrack, fixture.takeFolderId)
+                            : std::nullopt;
+    ok = ok && fixture.midiTrack != nullptr && fixture.audioTrack != nullptr
+         && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 56.0)
+         && hasClip(*fixture.audioTrack, "Chorus Audio", 52.0, 56.0)
+         && hasChord(edit, "C", 0.0) && hasChord(edit, "G", 16.0)
+         && hasChord(edit, "F", 48.0)
+         && folder.has_value()
+         && std::abs(folder->startBeat - 24.0) <= 1.0e-3
+         && std::abs(folder->endBeat - 32.0) <= 1.0e-3;
+
+    check("A2-2 insert after the last section starts at Chorus's end and moves nothing", ok);
+    return { ok, false };
+}
+
+TestOutcome testDoubleVerse(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    const auto before = canonicalText(edit, pc);
+    const auto unknown = ArrangementController::doubleSection(edit, pc, 999999);
+    const bool unknownOk = !unknown.ok && unknown.errorCode == "noSuchSection"
+                           && canonicalText(edit, pc) == before;
+
+    const auto result = ArrangementController::doubleSection(edit, pc, fixture.verseId);
+    const auto sections = ArrangementController::getSections(edit);
+    const auto after = canonicalText(edit, pc);
+
+    bool ok = result.ok && result.markerId == fixture.verseId && sections.size() == 3;
+    if (ok) {
+        ok = sections[0].markerId == fixture.introId && sections[0].name == "Intro"
+             && std::abs(sections[0].startBeat - 0.0) <= 1.0e-4
+             && std::abs(sections[0].endBeat - 16.0) <= 1.0e-4
+             && sections[1].markerId == fixture.verseId && sections[1].name == "Verse"
+             && std::abs(sections[1].startBeat - 16.0) <= 1.0e-4
+             && std::abs(sections[1].endBeat - 80.0) <= 1.0e-4
+             && sections[2].markerId == fixture.chorusId && sections[2].name == "Chorus"
+             && std::abs(sections[2].startBeat - 80.0) <= 1.0e-4
+             && std::abs(sections[2].endBeat - 112.0) <= 1.0e-4;
+    }
+
+    int verseMarkers = 0;
+    for (const auto& section : sections)
+        if (section.name == "Verse")
+            ++verseMarkers;
+    ok = ok && verseMarkers == 1;
+
+    ok = ok && fixture.midiTrack != nullptr && fixture.audioTrack != nullptr
+         && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 48.0)
+         && hasClip(*fixture.midiTrack, "Crossing MIDI", 72.0, 80.0)
+         && hasClip(*fixture.midiTrack, "Crossing MIDI", 80.0, 88.0)
+         && hasClip(*fixture.audioTrack, "Chorus Audio", 84.0, 88.0)
+         && hasChord(edit, "C", 0.0) && hasChord(edit, "G", 16.0)
+         && hasChord(edit, "G", 48.0) && hasChord(edit, "F", 80.0)
+         && !hasChord(edit, "F", 48.0);
+
+    bool folderOk = false;
+    if (fixture.takesTrack != nullptr) {
+        const auto folders = pc.getTakeFolders(*fixture.takesTrack);
+        const ProjectController::TakeFolderInfo* original = nullptr;
+        const ProjectController::TakeFolderInfo* copied = nullptr;
+        for (const auto& folder : folders) {
+            if (folder.id == fixture.takeFolderId)
+                original = &folder;
+            else
+                copied = &folder;
+        }
+        folderOk = folders.size() == 2 && original != nullptr && copied != nullptr
+                   && copied->id != fixture.takeFolderId
+                   && std::abs(original->startBeat - 24.0) <= 1.0e-3
+                   && std::abs(original->endBeat - 32.0) <= 1.0e-3
+                   && std::abs(copied->startBeat - 56.0) <= 1.0e-3
+                   && std::abs(copied->endBeat - 64.0) <= 1.0e-3
+                   && copied->takes.size() == 2
+                   && copied->compSegments.size() == 1
+                   && std::abs(copied->compSegments[0].startBeat - 56.0) <= 1.0e-3
+                   && std::abs(copied->compSegments[0].endBeat - 64.0) <= 1.0e-3
+                   && hasCompClipForFolder(*fixture.takesTrack, fixture.takeFolderId, 24.0, 32.0)
+                   && hasCompClipForFolder(*fixture.takesTrack, copied->id, 56.0, 64.0);
+    }
+
+    const bool allOk = unknownOk && ok && folderOk;
+    check("A2-3 double Verse repeats its clips, chord and take folder and moves Chorus 32 beats",
+          allOk);
+
+    const bool undoOk = allOk && undoRedoRestores(edit, pc, before, after) && before != after;
+    return { allOk, undoOk };
+}
+
+TestOutcome testSplitVerse(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    const auto colorResult = MarkerController::setColor(edit, fixture.verseId, 0xff336699u);
+    bool styleAdded = false;
+    if (fixture.playerTrack != nullptr) {
+        auto tree = fixture.playerTrack->state.getChildWithName(komites::KomitesController::kStateNode);
+        if (tree.isValid()) {
+            auto state = komites::KomitesController::PlayerState::fromValueTree(tree);
+            komites::KomitesController::SectionStyle style;
+            style.markerId = fixture.verseId;
+            style.styleText = "verse drive";
+            for (int i = 1; i <= 12; ++i)
+                style.styleTokens.add(i);
+            style.tacet = false;
+            state.sections.add(style);
+            fixture.playerTrack->state.removeChild(tree, nullptr);
+            fixture.playerTrack->state.addChild(state.toValueTree(), -1, nullptr);
+            styleAdded = true;
+        }
+    }
+
+    const auto before = canonicalText(edit, pc);
+
+    const auto unknown = ArrangementController::splitSection(edit, pc, 999999, 34.0);
+    const bool unknownOk = !unknown.ok && unknown.errorCode == "noSuchSection";
+
+    const auto refused = ArrangementController::splitSection(edit, pc, fixture.verseId, 17.0);
+    const bool refusedOk = !refused.ok && refused.errorCode == "notInsideSection"
+                           && refused.message == "Split inside the section, at least one bar from its edges."
+                           && canonicalText(edit, pc) == before;
+
+    const auto result = ArrangementController::splitSection(edit, pc, fixture.verseId, 34.0);
+    const auto sections = ArrangementController::getSections(edit);
+    const auto after = canonicalText(edit, pc);
+
+    bool ok = colorResult.ok && styleAdded && result.ok && result.markerId != 0
+              && result.markerId != fixture.introId && result.markerId != fixture.verseId
+              && result.markerId != fixture.chorusId && sections.size() == 4;
+    if (ok) {
+        ok = sections[0].markerId == fixture.introId && sections[0].name == "Intro"
+             && std::abs(sections[0].startBeat - 0.0) <= 1.0e-4
+             && std::abs(sections[0].endBeat - 16.0) <= 1.0e-4
+             && sections[1].markerId == fixture.verseId && sections[1].name == "Verse"
+             && std::abs(sections[1].startBeat - 16.0) <= 1.0e-4
+             && std::abs(sections[1].endBeat - 32.0) <= 1.0e-4
+             && sections[2].markerId == result.markerId && sections[2].name == "Verse 2"
+             && std::abs(sections[2].startBeat - 32.0) <= 1.0e-4
+             && std::abs(sections[2].endBeat - 48.0) <= 1.0e-4
+             && sections[3].markerId == fixture.chorusId && sections[3].name == "Chorus"
+             && std::abs(sections[3].startBeat - 48.0) <= 1.0e-4
+             && std::abs(sections[3].endBeat - 80.0) <= 1.0e-4;
+    }
+
+    juce::uint32 newColor = 0;
+    for (const auto& info : MarkerController::getMarkers(edit))
+        if (info.markerId == result.markerId)
+            newColor = info.colorArgb;
+    ok = ok && newColor == 0xff336699u;
+
+    ok = ok && fixture.playerTrack != nullptr
+         && hasStyle(edit, *fixture.playerTrack, fixture.verseId, "verse drive", 12)
+         && hasStyle(edit, *fixture.playerTrack, result.markerId, "verse drive", 12);
+
+    ok = ok && fixture.midiTrack != nullptr && fixture.audioTrack != nullptr
+         && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 56.0)
+         && hasClip(*fixture.audioTrack, "Chorus Audio", 52.0, 56.0)
+         && hasChord(edit, "C", 0.0) && hasChord(edit, "G", 16.0)
+         && hasChord(edit, "F", 48.0);
+    if (fixture.takesTrack != nullptr) {
+        const auto folders = pc.getTakeFolders(*fixture.takesTrack);
+        ok = ok && folders.size() == 1
+             && std::abs(folders[0].startBeat - 24.0) <= 1.0e-3
+             && std::abs(folders[0].endBeat - 32.0) <= 1.0e-3;
+    }
+
+    const bool allOk = unknownOk && refusedOk && ok;
+    check("A2-4 split Verse at the bar line makes Verse 2 with its colour and style; edges refuse",
+          allOk);
+
+    const bool undoOk = allOk && undoRedoRestores(edit, pc, before, after) && before != after;
+    return { allOk, undoOk };
+}
+
+TestOutcome testAutomationFollowsMusic(AudioSession& session, const CheckFn& check)
+{
+    bool moveOk = false;
+    bool moveUndo = false;
+    {
+        ArrangementFixture fixture(session.getEngine());
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        auto* parameter = volumeParameter(fixture.midiTrack);
+        const bool setupOk = addVerseVolumePoints(edit, parameter);
+        AutomationController automation(edit);
+        std::vector<float> oldChorus;
+        std::vector<float> oldVerse;
+        if (setupOk) {
+            oldChorus = sampleValues(automation, *parameter, 48.0, 32.0);
+            oldVerse = sampleValues(automation, *parameter, 16.0, 32.0);
+        }
+
+        const auto before = canonicalText(edit, pc);
+        const auto result = ArrangementController::moveSection(edit, pc, fixture.chorusId, fixture.verseId);
+        const auto after = canonicalText(edit, pc);
+
+        moveOk = setupOk && result.ok && result.markerId == fixture.chorusId;
+        if (moveOk) {
+            const auto movedChorus = sampleValues(automation, *parameter, 16.0, 32.0);
+            const auto movedVerse = sampleValues(automation, *parameter, 48.0, 32.0);
+            moveOk = valuesClose(movedChorus, oldChorus) && valuesClose(movedVerse, oldVerse);
+        }
+        moveUndo = moveOk && undoRedoRestores(edit, pc, before, after) && before != after;
+    }
+
+    bool copyOk = false;
+    bool copyUndo = false;
+    {
+        ArrangementFixture fixture(session.getEngine());
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        auto* parameter = volumeParameter(fixture.midiTrack);
+        const bool setupOk = addVerseVolumePoints(edit, parameter);
+        AutomationController automation(edit);
+        std::vector<float> oldChorus;
+        if (setupOk)
+            oldChorus = sampleValues(automation, *parameter, 48.0, 32.0);
+
+        const auto before = canonicalText(edit, pc);
+        const auto result = ArrangementController::copySection(edit, pc, fixture.chorusId, 0);
+        const auto after = canonicalText(edit, pc);
+
+        copyOk = setupOk && result.ok && result.markerId != 0;
+        if (copyOk) {
+            const auto originalChorus = sampleValues(automation, *parameter, 48.0, 32.0);
+            const auto copiedChorus = sampleValues(automation, *parameter, 80.0, 32.0);
+            copyOk = valuesClose(originalChorus, oldChorus) && valuesClose(copiedChorus, oldChorus);
+        }
+        copyUndo = copyOk && undoRedoRestores(edit, pc, before, after) && before != after;
+    }
+
+    bool deleteOk = false;
+    bool deleteUndo = false;
+    {
+        ArrangementFixture fixture(session.getEngine());
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        auto* parameter = volumeParameter(fixture.midiTrack);
+        const bool setupOk = addVerseVolumePoints(edit, parameter);
+        AutomationController automation(edit);
+        std::vector<float> oldGap;
+        std::vector<float> oldAfterGap;
+        if (setupOk) {
+            oldGap = sampleValues(automation, *parameter, 48.0, 32.0);
+            oldAfterGap = sampleValues(automation, *parameter, 80.0, 32.0);
+        }
+
+        const auto beforeInsert = canonicalText(edit, pc);
+        const auto insertResult = ArrangementController::insertSection(edit, pc, fixture.chorusId, 0.0);
+        const auto afterInsert = canonicalText(edit, pc);
+        const bool insertedEmpty = insertResult.ok
+                                   && !ArrangementController::sectionHasRegions(edit, insertResult.markerId);
+        const auto deleteResult = ArrangementController::deleteSection(edit, pc, insertResult.markerId);
+        const auto afterDelete = canonicalText(edit, pc);
+
+        deleteOk = setupOk && insertedEmpty && deleteResult.ok && deleteResult.removed
+                   && !deleteResult.cleared
+                   && ArrangementController::getSections(edit).size() == 3
+                   && MarkerController::findMarker(edit, insertResult.markerId) == nullptr;
+        if (deleteOk) {
+            const auto closedGap = sampleValues(automation, *parameter, 48.0, 32.0);
+            const auto afterGap = sampleValues(automation, *parameter, 80.0, 32.0);
+            deleteOk = valuesClose(closedGap, oldGap) && valuesClose(afterGap, oldAfterGap);
+        }
+
+        if (deleteOk) {
+            edit.undo();
+            const bool deleteUndone = canonicalText(edit, pc) == afterInsert;
+            edit.undo();
+            const bool insertUndone = canonicalText(edit, pc) == beforeInsert;
+            edit.redo();
+            const bool insertRedone = canonicalText(edit, pc) == afterInsert;
+            edit.redo();
+            const bool deleteRedone = canonicalText(edit, pc) == afterDelete;
+            deleteUndo = deleteUndone && insertUndone && insertRedone && deleteRedone;
+        }
+    }
+
+    const bool allOk = moveOk && copyOk && deleteOk;
+    check("A2-5 automation follows moved, copied and gap-closed music", allOk);
+    return { allOk, moveUndo && copyUndo && deleteUndo };
+}
+
 } // namespace
 
 void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
@@ -661,6 +1133,16 @@ void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
     testRefusalsLeaveProjectUnchanged(session, check);
     testCopySectionWithTakeFolder(session, check);
     testUndoAndRedoRestoreCanonicalText(session, check);
+
+    const auto insertBefore = testInsertBeforeChorus(session, check);
+    const auto insertAfter = testInsertAfterLast(session, check);
+    const auto doubleVerse = testDoubleVerse(session, check);
+    const auto splitVerse = testSplitVerse(session, check);
+    const auto automation = testAutomationFollowsMusic(session, check);
+    juce::ignoreUnused(insertAfter);
+
+    check("A2-6 undo and redo restore the exact project after insert, double, split and automation edits",
+          insertBefore.undoOk && doubleVerse.undoOk && splitVerse.undoOk && automation.undoOk);
 }
 
 } // namespace kantus::tests

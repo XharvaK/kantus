@@ -65,6 +65,10 @@ public:
     static Result move(te::Edit& edit, int markerId, double startBeat);
     /** Sets the marker span. Zero gives the one-bar default the marker track uses. */
     static Result resize(te::Edit& edit, int markerId, double lengthBeats);
+    /** Eight bars from a section start, following the meter at that point. Engine beats. */
+    static double defaultSectionLength(const te::Edit& edit, double startBeat);
+    /** Intro, Verse, Chorus, Bridge, Outro, then Verse. */
+    static juce::String sectionNameFor(int index);
     /** Appends an 8 bar arrangement section after the last marker, named in turn Intro, Verse,
         Chorus, Bridge, Outro, then Verse. One undo step. */
     static Result appendSection(te::Edit& edit);

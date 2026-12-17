@@ -40,23 +40,6 @@ std::vector<te::MarkerClip*> collectMarkerClips(const te::Edit& edit)
 
 constexpr int kDefaultSectionBars = 8;
 
-/** Eight bars from a section start, following the meter at that point. Engine beats. */
-double defaultSectionLength(const te::Edit& edit, double startBeat)
-{
-    const int bar = tempoGrid::barNumberForBeat(edit.tempoSequence, startBeat);
-    return tempoGrid::beatForBarNumber(edit.tempoSequence, bar + kDefaultSectionBars) - startBeat;
-}
-
-juce::String sectionNameFor(int index)
-{
-    static const char* names[] = { "Intro", "Verse", "Chorus", "Bridge", "Outro" };
-
-    if (index >= 0 && index < 5)
-        return names[index];
-
-    return "Verse";
-}
-
 te::MarkerClip* resolveMarker(const te::Edit& edit, const juce::var& args)
 {
     if (!args.isObject())
@@ -338,6 +321,22 @@ MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, 
     undo::beginTransaction(edit, "Resize Marker");
     marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);
     return Result::success("kantus.marker.resize", "Resize Marker", markerId, startBeat);
+}
+
+double MarkerController::defaultSectionLength(const te::Edit& edit, double startBeat)
+{
+    const int bar = tempoGrid::barNumberForBeat(edit.tempoSequence, startBeat);
+    return tempoGrid::beatForBarNumber(edit.tempoSequence, bar + kDefaultSectionBars) - startBeat;
+}
+
+juce::String MarkerController::sectionNameFor(int index)
+{
+    static const char* names[] = { "Intro", "Verse", "Chorus", "Bridge", "Outro" };
+
+    if (index >= 0 && index < 5)
+        return names[index];
+
+    return "Verse";
 }
 
 MarkerController::Result MarkerController::appendSection(te::Edit& edit)

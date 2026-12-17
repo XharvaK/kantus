@@ -1,5 +1,6 @@
 #include "engine/ArrangementController.h"
 
+#include "engine/AutomationController.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
@@ -20,12 +21,6 @@ constexpr double kBeatEps = 1.0e-6;
 constexpr double kAudioCutFadeSeconds = 0.005;
 
 using BeatPosition = te::BeatPosition;
-
-double defaultSectionLength(const te::Edit& edit, double startBeat)
-{
-    const int bar = tempoGrid::barNumberForBeat(edit.tempoSequence, startBeat);
-    return tempoGrid::beatForBarNumber(edit.tempoSequence, bar + 8) - startBeat;
-}
 
 bool holdsBeat(const ArrangementController::Piece& piece, double beat)
 {
@@ -590,6 +585,119 @@ double targetBeat(const std::vector<ArrangementController::Section>& sections, i
     return std::numeric_limits<double>::quiet_NaN();
 }
 
+struct AutomationSnapshotEntry {
+    te::AutomatableParameter* parameter = nullptr;
+    std::vector<AutomationController::Point> points;
+};
+
+std::vector<AutomationSnapshotEntry> snapshotAutomation(te::Edit& edit, AutomationController& automation)
+{
+    std::vector<AutomationSnapshotEntry> entries;
+
+    auto add = [&](te::AutomatableParameter* parameter) {
+        if (parameter == nullptr || parameter->getCurve().getNumPoints() == 0)
+            return;
+
+        entries.push_back({ parameter, automation.getPoints(*parameter) });
+    };
+
+    for (auto* track : te::getAllTracks(edit)) {
+        if (track == nullptr)
+            continue;
+        for (const auto& ref : AutomationController::collectParameters(*track)) {
+            if (ref.parameter != nullptr)
+                add(ref.parameter.get());
+        }
+    }
+
+    for (const auto& ref : AutomationController::collectMasterParameters(edit)) {
+        if (ref.parameter != nullptr)
+            add(ref.parameter.get());
+    }
+
+    return entries;
+}
+
+std::vector<AutomationController::Point> mappedAutomationPoints(
+    AutomationController& automation,
+    te::AutomatableParameter& parameter,
+    const std::vector<AutomationController::Point>& oldPoints,
+    const std::vector<ArrangementController::Piece>& pieces)
+{
+    std::vector<const ArrangementController::Piece*> ordered;
+    ordered.reserve(pieces.size());
+    for (const auto& piece : pieces)
+        ordered.push_back(&piece);
+
+    std::stable_sort(ordered.begin(), ordered.end(), [](const auto* a, const auto* b) {
+        return a->newStart < b->newStart;
+    });
+
+    std::vector<AutomationController::Point> points;
+    for (const auto* piece : ordered) {
+        // An empty piece (an insert at beat 0) carries nothing; skipping it keeps stray points out.
+        if (piece->oldEnd - piece->oldStart <= kBeatEps)
+            continue;
+
+        bool hasPointAtOldStart = false;
+        for (const auto& oldPoint : oldPoints) {
+            if (std::abs(oldPoint.beat - piece->oldStart) <= kBeatEps) {
+                hasPointAtOldStart = true;
+                break;
+            }
+        }
+
+        if (!hasPointAtOldStart) {
+            AutomationController::Point startPoint;
+            startPoint.beat = piece->newStart;
+            startPoint.value = automation.valueAt(parameter, piece->oldStart);
+            startPoint.curve = 0.0f;
+            points.push_back(startPoint);
+        }
+
+        for (const auto& oldPoint : oldPoints) {
+            if (oldPoint.beat >= piece->oldStart - kBeatEps
+                && oldPoint.beat < piece->oldEnd - kBeatEps) {
+                AutomationController::Point moved;
+                moved.beat = piece->newStart + (oldPoint.beat - piece->oldStart);
+                moved.value = oldPoint.value;
+                moved.curve = oldPoint.curve;
+                points.push_back(moved);
+            }
+        }
+
+        if (std::isfinite(piece->oldEnd)) {
+            AutomationController::Point endPoint;
+            endPoint.beat = piece->newStart + (piece->oldEnd - piece->oldStart);
+            endPoint.value = automation.valueAt(parameter, piece->oldEnd - 1.0e-6);
+            endPoint.curve = 0.0f;
+            points.push_back(endPoint);
+        }
+    }
+
+    std::stable_sort(points.begin(), points.end(), [](const auto& a, const auto& b) {
+        return a.beat < b.beat;
+    });
+    return points;
+}
+
+bool sameAutomationPoints(const std::vector<AutomationController::Point>& a,
+                          const std::vector<AutomationController::Point>& b)
+{
+    if (a.size() != b.size())
+        return false;
+
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (std::abs(a[i].beat - b[i].beat) > kBeatEps)
+            return false;
+        if (std::abs(a[i].value - b[i].value) > 1.0e-6f)
+            return false;
+        if (std::abs(a[i].curve - b[i].curve) > 1.0e-6f)
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 std::vector<ArrangementController::Section> ArrangementController::getSections(const te::Edit& edit)
@@ -609,7 +717,7 @@ std::vector<ArrangementController::Section> ArrangementController::getSections(c
         } else {
             const double length = marker.lengthBeats > 0.0
                                       ? marker.lengthBeats
-                                      : defaultSectionLength(edit, marker.startBeat);
+                                      : MarkerController::defaultSectionLength(edit, marker.startBeat);
             section.endBeat = marker.startBeat + length;
         }
         sections.push_back(std::move(section));
@@ -824,6 +932,152 @@ ArrangementController::Result ArrangementController::deleteSection(te::Edit& edi
     return result;
 }
 
+ArrangementController::Result ArrangementController::insertSection(te::Edit& edit,
+                                                                   ProjectController& pc,
+                                                                   int beforeMarkerId,
+                                                                   double lengthBeats)
+{
+    const auto sections = getSections(edit);
+    const double at = targetBeat(sections, beforeMarkerId);
+    if (! std::isfinite(at))
+        return noSuchSection();
+
+    const double len = lengthBeats > 0.0 ? lengthBeats
+                                         : MarkerController::defaultSectionLength(edit, at);
+    const double infinity = std::numeric_limits<double>::infinity();
+    const std::vector<Piece> pieces = {
+        { 0.0, at, 0.0, false, true },
+        { at, infinity, at + len, false, true }
+    };
+
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    const int markerCountBefore = static_cast<int>(MarkerController::getMarkers(edit).size());
+
+    undo::beginTransaction(edit, "Insert Section");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    auto result = applyPieces(edit, pc, pieces);
+    if (!result.ok)
+        return result;
+
+    edit.ensureMarkerTrack();
+    if (edit.getMarkerTrack() == nullptr)
+        return makeError("noMarkerTrack", "Could not create the marker track.");
+
+    const auto start = edit.tempoSequence.toTime(BeatPosition::fromBeats(at));
+    const auto length = edit.tempoSequence.toTime(BeatPosition::fromBeats(at + len)) - start;
+    const int nextId = edit.getMarkerManager().getNextUniqueID();
+    auto markerPtr = edit.getMarkerManager().createMarker(nextId, start, length, te::Clip::syncBarsBeats, nullptr);
+    auto* marker = dynamic_cast<te::MarkerClip*>(markerPtr.get());
+    if (marker == nullptr)
+        return makeError("createFailed", "Could not create the marker clip.");
+
+    marker->setName(MarkerController::sectionNameFor(markerCountBefore));
+    result.markerId = marker->getMarkerID();
+    return result;
+}
+
+ArrangementController::Result ArrangementController::doubleSection(te::Edit& edit,
+                                                                   ProjectController& pc,
+                                                                   int markerId)
+{
+    const auto sections = getSections(edit);
+    const auto* section = findSection(sections, markerId);
+    if (section == nullptr)
+        return noSuchSection();
+
+    const double s = section->startBeat;
+    const double e = section->endBeat;
+    const double len = e - s;
+    const double infinity = std::numeric_limits<double>::infinity();
+    const std::vector<Piece> pieces = {
+        { 0.0, e, 0.0, false, true },
+        { s, e, e, true, false },
+        { e, infinity, e + len, false, true }
+    };
+
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    undo::beginTransaction(edit, "Double Section");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    auto result = applyPieces(edit, pc, pieces);
+    if (!result.ok)
+        return result;
+
+    if (auto* marker = MarkerController::findMarker(edit, markerId))
+        marker->setEnd(edit.tempoSequence.toTime(BeatPosition::fromBeats(e + len)), true);
+
+    result.markerId = markerId;
+    return result;
+}
+
+ArrangementController::Result ArrangementController::splitSection(te::Edit& edit,
+                                                                  ProjectController& pc,
+                                                                  int markerId,
+                                                                  double atBeat)
+{
+    juce::ignoreUnused(pc);
+    const auto sections = getSections(edit);
+    const auto* section = findSection(sections, markerId);
+    if (section == nullptr)
+        return noSuchSection();
+
+    const double s = section->startBeat;
+    const double e = section->endBeat;
+    const double snapped = tempoGrid::snapToBar(edit.tempoSequence, atBeat);
+    if (!(snapped > s + kBeatEps && snapped < e - kBeatEps)) {
+        Result refused;
+        refused.ok = false;
+        refused.errorCode = "notInsideSection";
+        refused.message = "Split inside the section, at least one bar from its edges.";
+        return refused;
+    }
+
+    auto* original = MarkerController::findMarker(edit, markerId);
+    if (original == nullptr)
+        return noSuchSection();
+
+    const juce::String newName = original->getName() + " 2";
+    const juce::Identifier colorProp("kantusMarkerColor");
+    const bool hasColor = original->state.hasProperty(colorProp);
+    const juce::var colorValue = hasColor ? original->state.getProperty(colorProp) : juce::var();
+
+    undo::beginTransaction(edit, "Split Section");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    const auto splitTime = edit.tempoSequence.toTime(BeatPosition::fromBeats(snapped));
+    const auto endTime = edit.tempoSequence.toTime(BeatPosition::fromBeats(e));
+    const int nextId = edit.getMarkerManager().getNextUniqueID();
+    auto markerPtr = edit.getMarkerManager().createMarker(nextId, splitTime, endTime - splitTime,
+                                                          te::Clip::syncBarsBeats, nullptr);
+    auto* newMarker = dynamic_cast<te::MarkerClip*>(markerPtr.get());
+    if (newMarker == nullptr)
+        return makeError("createFailed", "Could not create the marker clip.");
+
+    newMarker->setName(newName);
+    if (hasColor)
+        newMarker->state.setProperty(colorProp, colorValue, &edit.getUndoManager());
+
+    if (auto* originalAgain = MarkerController::findMarker(edit, markerId))
+        originalAgain->setEnd(splitTime, true);
+
+    applySectionStyles(edit, { { markerId, newMarker->getMarkerID() } });
+
+    Result result;
+    result.ok = true;
+    result.markerId = newMarker->getMarkerID();
+    return result;
+}
+
 ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
                                                                  ProjectController& pc,
                                                                  const std::vector<Piece>& pieces)
@@ -831,6 +1085,9 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
     const auto refused = checkPiecesRefused(edit, pc, pieces);
     if (!refused.ok)
         return refused;
+
+    AutomationController automation(edit);
+    const auto automationEntries = snapshotAutomation(edit, automation);
 
     cutClipsAtEdges(edit, collectEdges(pieces), true);
 
@@ -922,6 +1179,16 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
     }
 
     applySectionStyles(edit, copiedMarkers);
+
+    for (const auto& entry : automationEntries) {
+        if (entry.parameter == nullptr)
+            continue;
+
+        auto newPoints = mappedAutomationPoints(automation, *entry.parameter, entry.points, pieces);
+        if (!sameAutomationPoints(newPoints, entry.points))
+            automation.setPoints(*entry.parameter, newPoints);
+    }
+
     mapTransport(edit, pieces);
 
     Result result;

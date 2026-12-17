@@ -43,7 +43,7 @@ public:
 
     struct Result {
         bool ok = false;
-        juce::String errorCode;   ///< noSuchSection, recording, trackProtected, takeFolderCrossesSection
+        juce::String errorCode;   ///< noSuchSection, notInsideSection, recording, trackProtected, takeFolderCrossesSection
         juce::String message;
         int markerId = 0;         ///< the new marker for a copy, else the edited one
         bool cleared = false;     ///< deleteSection cleared the section's regions
@@ -60,6 +60,13 @@ public:
     static Result copySection(te::Edit& edit, ProjectController& pc, int markerId, int beforeMarkerId);
     /** Two presses, as in Logic: clears the section's regions; on a section without regions, removes it and closes the gap. */
     static Result deleteSection(te::Edit& edit, ProjectController& pc, int markerId);
+    /** Opens empty time before the section named by beforeMarkerId (after the last when 0) and adds a section there.
+        lengthBeats <= 0 means eight bars. */
+    static Result insertSection(te::Edit& edit, ProjectController& pc, int beforeMarkerId, double lengthBeats = 0.0);
+    /** Plays the section twice: its music is copied right after it, and the section grows to cover both. */
+    static Result doubleSection(te::Edit& edit, ProjectController& pc, int markerId);
+    /** Splits the section at the bar line nearest atBeat; the music stays where it is. */
+    static Result splitSection(te::Edit& edit, ProjectController& pc, int markerId, double atBeat);
 
     /** The pipeline every edit uses. Call it inside an open undo transaction. */
     static Result applyPieces(te::Edit& edit, ProjectController& pc, const std::vector<Piece>& pieces);
