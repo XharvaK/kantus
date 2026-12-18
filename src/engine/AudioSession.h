@@ -24,6 +24,7 @@ namespace te = tracktion;
 
 class PluginHostManager;
 class ProjectController;
+class RehearsalController;
 class SessionSafety;
 
 namespace komites {
@@ -137,6 +138,10 @@ public:
     /** Komites Live: the session's engine service (may be null before construction ends). */
     komites::KomitesEngineService* getKomitesService() noexcept { return komitesService.get(); }
     komites::KomitesController* getKomitesController() noexcept { return komitesController.get(); }
+
+    RehearsalController* getRehearsalController() noexcept { return rehearsalController.get(); }
+    /** Keeps the session's 30 Hz timer running while a rehearsal is active. */
+    void startRehearsalTicking();
 
     SessionSafety& getSessionSafety() noexcept { return *sessionSafety; }
     const SessionSafety& getSessionSafety() const noexcept { return *sessionSafety; }
@@ -608,6 +613,7 @@ private:
     // destroyed before it; the controller before the service.
     std::unique_ptr<komites::KomitesEngineService> komitesService;
     std::unique_ptr<komites::KomitesController> komitesController;
+    std::unique_ptr<RehearsalController> rehearsalController;
 
     juce::ListenerList<Listener> listeners;
     juce::CriticalSection backgroundWorkLock;

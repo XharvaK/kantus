@@ -207,6 +207,7 @@ add_library(kantus_core STATIC
     src/engine/commands/SmartControlCommands.cpp
     src/engine/commands/KomitesLiveCommands.cpp
     src/engine/commands/ArrangementCommands.cpp
+    src/engine/commands/RehearsalCommands.cpp
     src/engine/BankCache.h
     src/engine/BankCache.cpp
     src/engine/AirwindowsCatalog.h
@@ -310,6 +311,8 @@ add_library(kantus_core STATIC
     src/engine/MarkerController.cpp
     src/engine/ArrangementController.h
     src/engine/ArrangementController.cpp
+    src/engine/RehearsalController.h
+    src/engine/RehearsalController.cpp
     src/engine/RegionController.h
     src/engine/RegionController.cpp
     src/engine/LegacyPlayerRegions.h
@@ -533,6 +536,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/ArrangementSelfTests.cpp
     src/tests/AurisSelfTests.h
     src/tests/AurisSelfTests.cpp
+    src/tests/RehearsalSelfTests.h
+    src/tests/RehearsalSelfTests.cpp
     src/tests/FakeKomitesEngine.h
     src/tests/FakeKomitesEngine.cpp
     src/tests/LiveProtocolSelfTests.h

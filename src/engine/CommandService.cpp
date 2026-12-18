@@ -8201,6 +8201,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     appendSmartControlSpecs(list);
     appendKomitesLiveSpecs(list);
     appendArrangementSpecs(list);
+    appendRehearsalSpecs(list);
 
     return list;
 }

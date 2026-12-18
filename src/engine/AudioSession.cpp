@@ -14,6 +14,7 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
+#include "engine/RehearsalController.h"
 #include "engine/RecordController.h"
 #include "engine/RenderThreading.h"
 #include "engine/TempoGrid.h"
@@ -518,6 +519,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     undo::clearHistory(*edit);
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
     sessionSafety->loadSettingsFromStore();
+    rehearsalController = std::make_unique<RehearsalController>(*this);
     attachUndoRevisionListener();
 
     if (hardwareDevicesOpened && engine != nullptr) {
@@ -2057,7 +2059,8 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 
 void AudioSession::cancelRecordGates()
 {
-    if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed))
+    if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed)
+        && !(rehearsalController != nullptr && rehearsalController->isActive()))
         stopTimer();
     if (edit != nullptr && manualCountInRestoredClick) {
         edit->clickTrackEnabled.setValue(manualCountInSavedClickEnabled, nullptr);
@@ -2086,6 +2089,9 @@ void AudioSession::timerCallback()
         return;
     }
 
+    if (rehearsalController != nullptr)
+        rehearsalController->tick();
+
     updateQuickPunchRollingState();
     auto& transport = edit->getTransport();
     const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
@@ -2111,7 +2117,8 @@ void AudioSession::timerCallback()
     }
 
     if (!punchGateActive) {
-        if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed))
+        if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed)
+            && !(rehearsalController != nullptr && rehearsalController->isActive()))
             stopTimer();
         return;
     }
@@ -3843,13 +3850,19 @@ AudioSession::ScopedOfflineRenderGuard::~ScopedOfflineRenderGuard()
     gOfflineRenderDepth.fetch_sub(1, std::memory_order_acq_rel);
 }
 
+void AudioSession::startRehearsalTicking()
+{
+    startTimerHz(30);
+}
+
 void AudioSession::setMidiLearnCaptureEnabled(bool enabled)
 {
     midiLearnCaptureEnabled.store(enabled, std::memory_order_release);
 
     if (enabled)
         startTimerHz(30);
-    else if (! punchGateActive && ! manualCountInActive)
+    else if (! punchGateActive && ! manualCountInActive
+             && !(rehearsalController != nullptr && rehearsalController->isActive()))
         stopTimer();
 }
 
