@@ -1,8 +1,11 @@
 #include "ui/HumToBandDialog.h"
 
+#include "dsp/SketchPreviewRender.h"
+#include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/MessageStallWatch.h"
+#include "engine/SketchPreviewPlayer.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -13,6 +16,9 @@
 namespace kantus {
 
 namespace {
+
+const char* const sketchSectionNames[] = { "Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Outro" };
+constexpr float kSectionChipAlpha = 0.85f;
 
 int px(float value) noexcept
 {
@@ -44,17 +50,20 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
                                  AudioToMidiMode initialMode,
                                  bool focusBackingBand,
                                  NormaLookAndFeel& lookAndFeel,
-                                 std::function<void()> onChangedCallback)
+                                 std::function<void()> onChangedCallback,
+                                 bool sketchModeIn,
+                                 bool runAnalysisOnOpen)
     : session(sessionToUse),
       clipId(targetClipId),
       laf(lookAndFeel),
-      onChanged(std::move(onChangedCallback))
+      onChanged(std::move(onChangedCallback)),
+      sketchMode(sketchModeIn)
 {
     juce::ignoreUnused(focusBackingBand);
     setSize(px(norma::core::space::s48 * 16.0f),
             px(norma::core::space::s48 * 12.8f));
 
-    titleLabel.setText("Hum to Band", juce::dontSendNotification);
+    titleLabel.setText(sketchMode ? "Song Sketch" : "Hum to Band", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(titleLabel);
 
@@ -99,6 +108,47 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     keyBadge.setText("Key: ...", juce::dontSendNotification);
     notesBadge.setText("Notes: 0", juce::dontSendNotification);
 
+    halfTempoButton.setTooltip("Halve the detected tempo.");
+    doubleTempoButton.setTooltip("Double the detected tempo.");
+    earlierButton.setTooltip("Move beat 1 one beat earlier.");
+    laterButton.setTooltip("Move beat 1 one beat later.");
+    halfTempoButton.onClick = [this] { applyTempoFactor(0.5); };
+    doubleTempoButton.onClick = [this] { applyTempoFactor(2.0); };
+    earlierButton.onClick = [this] { applyDownbeatShift(-1); };
+    laterButton.onClick = [this] { applyDownbeatShift(1); };
+    for (auto* button : { &halfTempoButton, &doubleTempoButton, &earlierButton, &laterButton }) {
+        button->setEnabled(false);
+        addAndMakeVisible(button);
+    }
+
+    feelLabel.setText("Feel", juce::dontSendNotification);
+    feelLabel.setFont(laf.makeFont(norma::core::text::label));
+    addAndMakeVisible(feelLabel);
+    feelBox.addItem("None", 1);
+    feelBox.addItem("Acoustic / Indie", 2);
+    feelBox.addItem("Warm Pop", 3);
+    feelBox.addItem("Lo-fi / Chill", 4);
+    feelBox.addItem("Funk / Groove", 5);
+    feelBox.addItem("Jazz", 6);
+    feelBox.addItem("Cinematic", 7);
+    feelBox.setSelectedId(1, juce::dontSendNotification);
+    addAndMakeVisible(feelBox);
+
+    writeSectionsToggle.setToggleState(true, juce::dontSendNotification);
+    if (! ArrangementController::getSections(session.getEdit()).empty()) {
+        writeSectionsToggle.setToggleState(false, juce::dontSendNotification);
+        writeSectionsToggle.setEnabled(false);
+        writeSectionsToggle.setTooltip("This song already has sections.");
+    }
+    addAndMakeVisible(writeSectionsToggle);
+
+    muteMelodyToggle.setToggleState(sketchMode, juce::dontSendNotification);
+    muteMelodyToggle.setTooltip("Keeps the MIDI melody silent so you hear your own voice.");
+    addAndMakeVisible(muteMelodyToggle);
+
+    previewButton.onClick = [this] { togglePreview(); };
+    addAndMakeVisible(previewButton);
+
     sensitivityLabel.setText("Sensitivity", juce::dontSendNotification);
     splitLabel.setText("Note Split", juce::dontSendNotification);
     quantizeLabel.setText("Quantize", juce::dontSendNotification);
@@ -139,7 +189,9 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     addAndMakeVisible(chordsEditor);
 
     // The take keeps its timing on the project's tempo unless the user asks to adapt the tempo.
-    applyTempoToggle.setToggleState(false, juce::dontSendNotification);
+    // A sketch dropped on a blank project wants its own tempo.
+    const bool blankSketch = sketchMode && SongSketch::isBlankForSketch(session.getEdit(), clipId);
+    applyTempoToggle.setToggleState(blankSketch, juce::dontSendNotification);
     applyTempoToggle.setTooltip("Set the project tempo (and meter) from this take. Off keeps the project's tempo.");
     rubatoToggle.setToggleState(false, juce::dontSendNotification);
     rubatoToggle.setTooltip("With Adapt Project Tempo: follow the take's tempo beat by beat.");
@@ -184,6 +236,9 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     statusLabel.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(statusLabel);
 
+    if (sketchMode)
+        buildBandButton.setButtonText("Create Sketch");
+
     cancelButton.onClick = [this] { closeDialog(); };
     applyMidiButton.onClick = [this] { applyMidiOnly(); };
     buildBandButton.onClick = [this] { applyBackingBand(); };
@@ -197,14 +252,19 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
 
     updateNoteControls();
     applyThemeColours();
+    refreshSketchControls(getResult());
     startTimerHz(30);
-    startAnalysis();
+    if (runAnalysisOnOpen)
+        startAnalysis();
 }
 
 HumToBandDialog::~HumToBandDialog()
 {
     stopTimer();
     aliveToken->store(false, std::memory_order_release);
+    previewGeneration->fetch_add(1u, std::memory_order_acq_rel);
+    previewInFlight.store(false, std::memory_order_release);
+    session.getSketchPreviewPlayer().stop();
     stopWorker();
 }
 
@@ -220,7 +280,7 @@ void HumToBandDialog::applyThemeColours()
 
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     clipNameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
-    for (auto* label : { &modeLabel, &chordsLabel, &sensitivityLabel, &splitLabel, &quantizeLabel })
+    for (auto* label : { &modeLabel, &chordsLabel, &sensitivityLabel, &splitLabel, &quantizeLabel, &feelLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
     bandHeaderLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     bandNoteLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
@@ -477,15 +537,24 @@ void HumToBandDialog::startAnalysis()
 
         if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
             && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+            std::shared_ptr<const juce::AudioBuffer<float>> sharedAudio;
+            if (clipSampleRate > 0.0 && clipAudio.getNumSamples() > 0)
+                sharedAudio = std::make_shared<const juce::AudioBuffer<float>>(std::move(clipAudio));
+            const double audioRate = clipSampleRate;
             if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
                 juce::MessageManager::callAsync([safeThis, alive, activeGenPtr, jobGen,
-                                                 doneEvent, res = std::move(res)]() mutable {
+                                                 doneEvent, res = std::move(res),
+                                                 sharedAudio = std::move(sharedAudio), audioRate]() mutable {
                     const ScopedMessageTask task("analysis reply");
                     if (safeThis != nullptr && alive->load(std::memory_order_acquire)
                         && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
                         {
                             std::lock_guard<std::mutex> lock(safeThis->workerMutex);
                             safeThis->latestResult = std::move(res);
+                            if (sharedAudio != nullptr && audioRate > 0.0) {
+                                safeThis->previewAudio = sharedAudio;
+                                safeThis->previewAudioRate = audioRate;
+                            }
                             ++safeThis->resultSerial;
                         }
                         safeThis->analyzing.store(false, std::memory_order_release);
@@ -531,6 +600,10 @@ void HumToBandDialog::timerCallback()
         && (juce::Time::currentTimeMillis() - resegmentRequestMs >= 60)) {
         runResegment();
     }
+
+    if (! session.getSketchPreviewPlayer().isPlaying()
+        && previewButton.getButtonText() == "Stop Preview")
+        previewButton.setButtonText("Preview");
 }
 
 void HumToBandDialog::requestResegment()
@@ -574,12 +647,16 @@ void HumToBandDialog::runResegment()
                     || resegGenPtr->load(std::memory_order_acquire) != resegGen)
                     return;
 
+                AudioToMidiResult updated;
                 {
                     std::lock_guard<std::mutex> lock(safeThis->workerMutex);
                     safeThis->latestResult = std::move(resegResult);
                     ++safeThis->resultSerial;
-                    safeThis->showResult(safeThis->latestResult);
+                    updated = safeThis->latestResult;
+                    safeThis->sections = SongSketch::proposeSections(updated);
                 }
+                safeThis->showResult(updated);
+                safeThis->repaint();
             });
         }
     }).detach();
@@ -608,6 +685,7 @@ void HumToBandDialog::onWorkerCompleted()
 
     if (! snapshot.ok) {
         resultReady.store(false, std::memory_order_release);
+        sections.clear();
         backendBadge.setText("Backend: Failed", juce::dontSendNotification);
         statusLabel.setText(snapshot.error.isNotEmpty() ? snapshot.error : "Transcription failed.",
                             juce::dontSendNotification);
@@ -616,6 +694,7 @@ void HumToBandDialog::onWorkerCompleted()
     }
 
     resultReady.store(true, std::memory_order_release);
+    sections = SongSketch::proposeSections(snapshot);
     showResult(snapshot);
 
     // A slider moved while the analysis ran: the worker read the old values.
@@ -674,6 +753,7 @@ void HumToBandDialog::showResult(const AudioToMidiResult& res)
     if (status.isEmpty())
         status.add("Ready. Check the notes, then apply MIDI or build a backing band.");
     statusLabel.setText(status.joinIntoString(" "), juce::dontSendNotification);
+    refreshSketchControls(res);
     repaint();
 }
 
@@ -690,6 +770,7 @@ int HumToBandDialog::getPreviewPitchPointCountForTest() const noexcept
 
 void HumToBandDialog::setResultForTests(const AudioToMidiResult& result)
 {
+    stopWorker();
     {
         std::lock_guard<std::mutex> lock(workerMutex);
         latestResult = result;
@@ -698,7 +779,356 @@ void HumToBandDialog::setResultForTests(const AudioToMidiResult& result)
     resultReady.store(result.ok, std::memory_order_release);
     analyzing.store(false, std::memory_order_release);
     workerDonePendingUi.store(false, std::memory_order_release);
+    sections = result.ok ? SongSketch::proposeSections(result) : std::vector<SketchSection> {};
+    ensurePreviewAudio();
+    showResult(result);
     repaint();
+}
+
+void HumToBandDialog::refreshSketchControls(const AudioToMidiResult& res)
+{
+    const bool canAdjust = res.ok && res.beatGrid.ok
+                           && AudioToMidiEngine::isMonophonicMode(res.resolvedMode);
+    halfTempoButton.setEnabled(canAdjust);
+    doubleTempoButton.setEnabled(canAdjust);
+    earlierButton.setEnabled(canAdjust);
+    laterButton.setEnabled(canAdjust);
+}
+
+void HumToBandDialog::replaceResultAndRefresh(const AudioToMidiResult& res)
+{
+    stopPreview();
+    {
+        std::lock_guard<std::mutex> lock(workerMutex);
+        latestResult = res;
+        ++resultSerial;
+    }
+    resultReady.store(res.ok, std::memory_order_release);
+    sections = res.ok ? SongSketch::proposeSections(res) : std::vector<SketchSection> {};
+    showResult(res);
+    repaint();
+}
+
+void HumToBandDialog::applyTempoFactor(double factor)
+{
+    const auto current = getResult();
+    replaceResultAndRefresh(SongSketch::withTempoFactor(current, factor, currentOptions()));
+}
+
+void HumToBandDialog::applyDownbeatShift(int beats)
+{
+    const auto current = getResult();
+    replaceResultAndRefresh(SongSketch::withDownbeatShift(current, beats, currentOptions()));
+}
+
+void HumToBandDialog::ensurePreviewAudio()
+{
+    if (juce::MessageManager::getInstanceWithoutCreating() == nullptr
+        || ! juce::MessageManager::getInstanceWithoutCreating()->isThisTheMessageThread())
+        return;
+
+    {
+        std::lock_guard<std::mutex> lock(workerMutex);
+        if (previewAudio != nullptr && previewAudioRate > 0.0)
+            return;
+    }
+
+    auto* clip = te::findClipForID(session.getEdit(), clipId);
+    auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+    if (wave == nullptr)
+        return;
+
+    auto audio = std::make_shared<juce::AudioBuffer<float>>();
+    double rate = 0.0;
+    juce::String error;
+    if (! AudioToMidiWorkflow::extractClipAudio(session.getEdit(), *wave, *audio, rate, error))
+        return;
+
+    std::lock_guard<std::mutex> lock(workerMutex);
+    previewAudio = audio;
+    previewAudioRate = rate;
+}
+
+void HumToBandDialog::togglePreview()
+{
+    if (session.getSketchPreviewPlayer().isPlaying())
+        stopPreview();
+    else
+        startPreview();
+}
+
+void HumToBandDialog::stopPreview()
+{
+    previewGeneration->fetch_add(1u, std::memory_order_acq_rel);
+    previewInFlight.store(false, std::memory_order_release);
+    session.getSketchPreviewPlayer().stop();
+    if (previewButton.getButtonText() != "Preview")
+        previewButton.setButtonText("Preview");
+}
+
+void HumToBandDialog::startPreview()
+{
+    auto& player = session.getSketchPreviewPlayer();
+    const std::uint64_t gen = previewGeneration->fetch_add(1u, std::memory_order_acq_rel) + 1u;
+
+    std::shared_ptr<const juce::AudioBuffer<float>> audio;
+    double humRate = 0.0;
+    AudioToMidiResult res;
+    {
+        std::lock_guard<std::mutex> lock(workerMutex);
+        audio = previewAudio;
+        humRate = previewAudioRate;
+        res = latestResult;
+    }
+
+    if (audio == nullptr || humRate <= 0.0 || audio->getNumSamples() <= 0) {
+        statusLabel.setText("There is no audio to preview.", juce::dontSendNotification);
+        return;
+    }
+    if (! res.ok) {
+        statusLabel.setText("There is no result to preview.", juce::dontSendNotification);
+        return;
+    }
+
+    const double outputRate = player.getOutputSampleRate();
+    const double renderRate = outputRate > 0.0 ? outputRate : 48000.0;
+    previewInFlight.store(true, std::memory_order_release);
+    auto alive = aliveToken;
+    auto genPtr = previewGeneration;
+    juce::Component::SafePointer<HumToBandDialog> safeThis(this);
+
+    std::thread([alive, genPtr, gen, safeThis, audio, humRate, res, renderRate, outputRate]() mutable {
+        auto rendered = std::make_shared<juce::AudioBuffer<float>>(
+            renderSketchPreview(*audio, humRate, res, renderRate));
+        if (! alive->load(std::memory_order_acquire)
+            || genPtr->load(std::memory_order_acquire) != gen)
+            return;
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+            juce::MessageManager::callAsync([safeThis, alive, genPtr, gen, rendered,
+                                             renderRate, outputRate]() mutable {
+                if (safeThis == nullptr || ! alive->load(std::memory_order_acquire)
+                    || genPtr->load(std::memory_order_acquire) != gen)
+                    return;
+                safeThis->previewInFlight.store(false, std::memory_order_release);
+                auto& previewer = safeThis->session.getSketchPreviewPlayer();
+                juce::String error;
+                const double playRate = outputRate > 0.0 ? outputRate : renderRate;
+                if (previewer.play(rendered, playRate, &error)) {
+                    safeThis->previewButton.setButtonText("Stop Preview");
+                } else {
+                    safeThis->previewButton.setButtonText("Preview");
+                    safeThis->statusLabel.setText(error.isNotEmpty() ? error
+                                                                     : juce::String("The preview could not play."),
+                                                  juce::dontSendNotification);
+                }
+            });
+        }
+    }).detach();
+}
+
+void HumToBandDialog::pressPreviewForTest()
+{
+    togglePreview();
+}
+
+void HumToBandDialog::waitForPreviewForTest()
+{
+    const double deadline = juce::Time::getMillisecondCounterHiRes() + 10000.0;
+    while (previewInFlight.load(std::memory_order_acquire)
+           && juce::Time::getMillisecondCounterHiRes() < deadline) {
+        if (auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+            mm != nullptr && mm->isThisTheMessageThread())
+            mm->runDispatchLoopUntil(5);
+        else
+            juce::Thread::sleep(2);
+    }
+}
+
+bool HumToBandDialog::keyPressed(const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress::spaceKey) {
+        if (auto* focused = juce::Component::getCurrentlyFocusedComponent()) {
+            if (dynamic_cast<juce::TextEditor*>(focused) != nullptr)
+                return false;
+            if (dynamic_cast<juce::ComboBox*>(focused) != nullptr)
+                return false;
+        }
+        togglePreview();
+        return true;
+    }
+    return false;
+}
+
+int HumToBandDialog::sectionIndexAt(juce::Point<int> position) const
+{
+    for (std::size_t i = 0; i < sectionBlockBounds.size(); ++i)
+        if (sectionBlockBounds[i].contains(position))
+            return static_cast<int>(i);
+    return -1;
+}
+
+void HumToBandDialog::cycleSectionName(int index)
+{
+    if (index < 0 || index >= static_cast<int>(sections.size()))
+        return;
+
+    int current = -1;
+    for (int i = 0; i < 6; ++i) {
+        if (sections[static_cast<std::size_t>(index)].name == sketchSectionNames[i]) {
+            current = i;
+            break;
+        }
+    }
+    sections[static_cast<std::size_t>(index)].name = sketchSectionNames[(current + 1) % 6];
+    repaint();
+}
+
+bool HumToBandDialog::splitSectionAt(int sectionIndex, int barIndex0)
+{
+    if (sectionIndex < 0 || sectionIndex >= static_cast<int>(sections.size()))
+        return false;
+
+    auto& section = sections[static_cast<std::size_t>(sectionIndex)];
+    if (barIndex0 <= section.startBar || barIndex0 >= section.startBar + section.bars)
+        return false;
+
+    SketchSection right;
+    right.name = section.name;
+    right.startBar = barIndex0;
+    right.bars = section.startBar + section.bars - barIndex0;
+    section.bars = barIndex0 - section.startBar;
+    sections.insert(sections.begin() + sectionIndex + 1, right);
+    repaint();
+    return true;
+}
+
+bool HumToBandDialog::mergeSectionWithNext(int sectionIndex)
+{
+    if (sectionIndex < 0 || sectionIndex + 1 >= static_cast<int>(sections.size()))
+        return false;
+
+    auto& section = sections[static_cast<std::size_t>(sectionIndex)];
+    section.bars += sections[static_cast<std::size_t>(sectionIndex + 1)].bars;
+    sections.erase(sections.begin() + sectionIndex + 1);
+    repaint();
+    return true;
+}
+
+void HumToBandDialog::showSectionMenu(int index, juce::Point<int> localPos)
+{
+    if (index < 0 || index >= static_cast<int>(sections.size()))
+        return;
+
+    const auto section = sections[static_cast<std::size_t>(index)];
+    int barIndex0 = -1;
+    if (previewNoteArea.getWidth() > 0 && previewTotalSeconds > 0.0 && previewBarLength > 0.0) {
+        const double seconds = (static_cast<double>(localPos.x - previewNoteArea.getX())
+                                / static_cast<double>(previewNoteArea.getWidth()))
+                               * previewTotalSeconds;
+        barIndex0 = static_cast<int>(std::floor((seconds - previewFirstDownbeat) / previewBarLength));
+    }
+    const bool canSplit = barIndex0 > section.startBar && barIndex0 < section.startBar + section.bars;
+    const bool canMerge = index + 1 < static_cast<int>(sections.size());
+
+    juce::PopupMenu menu;
+    for (int i = 0; i < 6; ++i)
+        menu.addItem(i + 1, sketchSectionNames[i], true, section.name == sketchSectionNames[i]);
+    menu.addSeparator();
+    if (canSplit)
+        menu.addItem(7, "Split at Bar " + juce::String(barIndex0 + 1));
+    if (canMerge)
+        menu.addItem(8, "Merge with Next");
+
+    juce::Component::SafePointer<HumToBandDialog> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
+                       [safeThis, index, barIndex0](int result) {
+                           if (safeThis == nullptr || result == 0)
+                               return;
+                           if (result >= 1 && result <= 6) {
+                               if (index >= 0 && index < static_cast<int>(safeThis->sections.size())) {
+                                   safeThis->sections[static_cast<std::size_t>(index)].name = sketchSectionNames[result - 1];
+                                   safeThis->repaint();
+                               }
+                           } else if (result == 7) {
+                               safeThis->splitSectionAt(index, barIndex0);
+                           } else if (result == 8) {
+                               safeThis->mergeSectionWithNext(index);
+                           }
+                       });
+}
+
+void HumToBandDialog::mouseDown(const juce::MouseEvent& event)
+{
+    const int index = sectionIndexAt(event.getPosition());
+    if (index < 0)
+        return;
+    if (event.mods.isPopupMenu())
+        showSectionMenu(index, event.getPosition());
+    else if (event.mods.isLeftButtonDown())
+        cycleSectionName(index);
+}
+
+void HumToBandDialog::clickSectionForTest(int index)
+{
+    cycleSectionName(index);
+}
+
+bool HumToBandDialog::splitSectionForTest(int section, int bar)
+{
+    return splitSectionAt(section, bar - 1);
+}
+
+bool HumToBandDialog::mergeSectionForTest(int section)
+{
+    return mergeSectionWithNext(section);
+}
+
+bool HumToBandDialog::pressTempoButtonForTest(const juce::String& label)
+{
+    juce::TextButton* button = nullptr;
+    if (label == "Half")
+        button = &halfTempoButton;
+    else if (label == "Double")
+        button = &doubleTempoButton;
+    else if (label == "Beat 1 Earlier")
+        button = &earlierButton;
+    else if (label == "Beat 1 Later")
+        button = &laterButton;
+    if (button == nullptr || ! button->isEnabled() || ! button->onClick)
+        return false;
+    button->onClick();
+    return true;
+}
+
+void HumToBandDialog::setFeelForTest(int index)
+{
+    feelBox.setSelectedId(juce::jlimit(0, 6, index) + 1, juce::dontSendNotification);
+}
+
+juce::String HumToBandDialog::selectedBandFeel() const
+{
+    switch (feelBox.getSelectedId()) {
+        case 2: return "acoustic indie";
+        case 3: return "warm pop";
+        case 4: return "lo-fi chill";
+        case 5: return "funk groove";
+        case 6: return "jazz";
+        case 7: return "cinematic";
+        default: return {};
+    }
+}
+
+SketchApplyOptions HumToBandDialog::buildSketchApplyOptions() const
+{
+    SketchApplyOptions options;
+    options.apply = buildApplyOptions(true, true);
+    options.apply.bandFeel = selectedBandFeel();
+    options.sections = sections;
+    options.writeSections = writeSectionsToggle.getToggleState();
+    options.muteMelody = muteMelodyToggle.getToggleState();
+    options.replaceStarterDemo = sketchMode;
+    options.undoLabel = sketchMode ? "Song Sketch" : "Hum to Band";
+    return options;
 }
 
 bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
@@ -713,20 +1143,49 @@ bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
         return false;
     }
 
+    stopPreview();
+
     const auto res = getResult();
-    const auto applyOpts = buildApplyOptions(withBand, writeChords);
+    bool applied = false;
+    juce::String error;
+    juce::String summary;
+    double firstSectionBeat = 0.0;
 
-    const auto receipt = AudioToMidiWorkflow::applyToEdit(session, waveClip, res, applyOpts);
-    undo::sealOpenTransaction(session.getEdit());
-    session.flushPendingDocumentChanges();
+    if (withBand) {
+        const auto options = buildSketchApplyOptions();
+        const auto receipt = SongSketch::applySongSketch(session, *waveClip, res, options);
+        undo::sealOpenTransaction(session.getEdit());
+        session.flushPendingDocumentChanges();
+        applied = receipt.ok;
+        error = receipt.error;
+        summary = receipt.apply.summary;
+        firstSectionBeat = receipt.firstSectionBeat;
+    } else {
+        const auto applyOpts = buildApplyOptions(withBand, writeChords);
+        const auto receipt = AudioToMidiWorkflow::applyToEdit(session, waveClip, res, applyOpts);
+        undo::sealOpenTransaction(session.getEdit());
+        session.flushPendingDocumentChanges();
+        applied = receipt.ok;
+        error = receipt.error;
+        summary = receipt.summary;
+    }
 
-    if (! receipt.ok) {
-        statusLabel.setText(receipt.error.isNotEmpty() ? receipt.error : "Apply failed.",
+    if (! applied) {
+        statusLabel.setText(error.isNotEmpty() ? error : "Apply failed.",
                             juce::dontSendNotification);
         return false;
     }
 
-    statusLabel.setText(receipt.summary, juce::dontSendNotification);
+    if (withBand && sketchMode) {
+        if (session.isCycleEnabled())
+            session.setCycleEnabled(false);
+        if (session.isPlaying())
+            session.stop(false);
+        session.setPositionBeats(firstSectionBeat);
+        session.togglePlay();
+    }
+
+    statusLabel.setText(summary, juce::dontSendNotification);
     if (onChanged)
         onChanged();
 
@@ -747,6 +1206,7 @@ bool HumToBandDialog::applyBackingBand()
 
 void HumToBandDialog::closeDialog()
 {
+    stopPreview();
     if (auto* dlg = findParentComponentOfClass<juce::DialogWindow>())
         dlg->closeButtonPressed();
 }
@@ -755,6 +1215,8 @@ void HumToBandDialog::paint(juce::Graphics& g)
 {
     const auto& theme = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
+    sectionBlockBounds.clear();
+    previewNoteArea = {};
 
     if (previewBounds.isEmpty())
         return;
@@ -796,9 +1258,12 @@ void HumToBandDialog::paint(juce::Graphics& g)
     }
 
     const int chordStripH = px(norma::core::space::s20);
-    auto chordStrip = previewBounds.withHeight(chordStripH).reduced(px(norma::core::space::s6), 0);
-    auto noteArea = previewBounds.withTrimmedTop(chordStripH).reduced(px(norma::core::space::s8),
-                                                                      px(norma::core::space::s8));
+    auto sectionStrip = previewBounds.withHeight(chordStripH).reduced(px(norma::core::space::s6), 0);
+    auto chordStrip = previewBounds.withTop(previewBounds.getY() + chordStripH)
+                          .withHeight(chordStripH)
+                          .reduced(px(norma::core::space::s6), 0);
+    auto noteArea = previewBounds.withTrimmedTop(chordStripH * 2).reduced(px(norma::core::space::s8),
+                                                                           px(norma::core::space::s8));
 
     // The preview runs on the take's own seconds: what was sung, before any quantize or tempo change.
     int minPitch = 127;
@@ -819,6 +1284,53 @@ void HumToBandDialog::paint(juce::Graphics& g)
         return static_cast<float>(noteArea.getX())
                + static_cast<float>(seconds / totalSeconds) * static_cast<float>(noteArea.getWidth());
     };
+
+    const double sectionBpm = res.beatGrid.bpm > 20.0 && std::isfinite(res.beatGrid.bpm)
+                                  ? res.beatGrid.bpm
+                                  : 120.0;
+    previewNoteArea = noteArea;
+    previewTotalSeconds = totalSeconds;
+    previewFirstDownbeat = std::isfinite(res.beatGrid.firstDownbeatSeconds)
+                               ? res.beatGrid.firstDownbeatSeconds
+                               : 0.0;
+    previewBarLength = std::max(1.0e-6,
+                                static_cast<double>(std::max(1, res.beatGrid.numerator)) * 60.0 / sectionBpm);
+
+    // Section bar: one block per proposed section above the chord strip.
+    {
+        const auto sectionCol = NormaLookAndFeel::colour(laf.daw().track_midi);
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        for (const auto& section : sections) {
+            const double s0 = previewFirstDownbeat
+                              + static_cast<double>(section.startBar) * previewBarLength;
+            const double s1 = previewFirstDownbeat
+                              + static_cast<double>(section.startBar + section.bars) * previewBarLength;
+            if (s1 <= 0.0 || s0 >= totalSeconds) {
+                sectionBlockBounds.push_back({});
+                continue;
+            }
+            const float x0 = xFor(std::max(0.0, s0));
+            const float x1 = std::min(xFor(totalSeconds), xFor(std::min(totalSeconds, s1)));
+            const float width = std::max(0.0f, x1 - x0);
+            auto block = juce::Rectangle<float>(x0,
+                                                static_cast<float>(sectionStrip.getY()) + norma::core::space::s2,
+                                                width,
+                                                static_cast<float>(chordStripH) - norma::core::space::s4);
+            sectionBlockBounds.push_back(block.toNearestInt());
+            if (width <= 0.0f)
+                continue;
+            g.setColour(sectionCol.withAlpha(kSectionChipAlpha));
+            g.fillRoundedRectangle(block, norma::core::radius::xs);
+            g.setColour(sectionCol);
+            g.drawRoundedRectangle(block.reduced(norma::core::border::width * 0.5f),
+                                   norma::core::radius::xs, norma::core::border::width);
+            g.setColour(NormaLookAndFeel::colour(theme.solid_onFill));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.drawFittedText(section.name + " (" + juce::String(section.bars) + ")",
+                             block.toNearestInt().reduced(px(norma::core::space::s4), 0),
+                             juce::Justification::centredLeft, 1);
+        }
+    }
 
     // Bar lines from the detected downbeats, then subtle pitch grid lines.
     g.setColour(NormaLookAndFeel::colour(theme.line_divider));
@@ -1043,6 +1555,12 @@ void HumToBandDialog::resized()
     auto notesRow = area.removeFromBottom(ctrlMd);
     area.removeFromBottom(gap8);
 
+    auto sketchOptionsRow = area.removeFromBottom(ctrlMd);
+    area.removeFromBottom(gap8);
+
+    auto tempoRow = area.removeFromBottom(ctrlMd);
+    area.removeFromBottom(gap8);
+
     previewBounds = area;
 
     // Note controls: three equal groups of label + slider, tighter inside a group than between groups.
@@ -1071,6 +1589,23 @@ void HumToBandDialog::resized()
     rubatoToggle.setBounds(optionsRow.removeFromLeft(toggleW));
     applyChordsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
     pitchBendsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
+
+    // Sketch toggles row.
+    writeSectionsToggle.setBounds(sketchOptionsRow.removeFromLeft(px(norma::core::space::s48 * 2.6f)));
+    sketchOptionsRow.removeFromLeft(gap8);
+    muteMelodyToggle.setBounds(sketchOptionsRow.removeFromLeft(px(norma::core::space::s48 * 3.4f)));
+
+    // Tempo buttons and feel row.
+    halfTempoButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 1.35f)));
+    tempoRow.removeFromLeft(gap8);
+    doubleTempoButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 1.35f)));
+    tempoRow.removeFromLeft(gap8);
+    earlierButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 2.2f)));
+    tempoRow.removeFromLeft(gap8);
+    laterButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 2.2f)));
+    feelBox.setBounds(tempoRow.removeFromRight(px(norma::core::space::s48 * 3.0f)));
+    tempoRow.removeFromRight(gap8);
+    feelLabel.setBounds(tempoRow.removeFromRight(px(norma::core::space::s48 * 0.9f)));
 
     // Band toggles: one row when they fit, otherwise two.
     const auto layBandRow = [&] (juce::Rectangle<int> row, int first, int lastExclusive) {
@@ -1119,6 +1654,8 @@ void HumToBandDialog::resized()
 
     // Footer action buttons.
     cancelButton.setBounds(footer.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
+    footer.removeFromLeft(gap8);
+    previewButton.setBounds(footer.removeFromLeft(px(norma::core::space::s48 * 2.1f)));
     buildBandButton.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 3.4f)));
     footer.removeFromRight(gap8);
     applyMidiButton.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.8f)));

@@ -132,6 +132,8 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackVolumeSlider)
 };
 
+class AudioSession;
+
 /** Logic-modeled multi-track arrange canvas with waveforms, MIDI previews, dual-tool editing,
     Vocal Take Folders with Quick Swipe Comping, and Timeline Automation overlay. */
 class ArrangeTimelineComponent final : public juce::Component,
@@ -196,6 +198,9 @@ public:
         construction; while it is null a player is drawn from its saved state alone (no pass,
         no voice). The engine service is found through the edit. */
     void setKomitesController(komites::KomitesController* newController);
+    void setAudioSession(AudioSession* newSession) noexcept { audioSession = newSession; }
+    /** Clips created by the last file drop, in the order they were made. */
+    const std::vector<te::EditItemID>& getLastDroppedClipIds() const noexcept { return lastDroppedClipIds; }
     /** Scrolls the arrange canvas so the lane for this audio track is visible. */
     void scrollToTrack(int audioTrackIndex);
     juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
@@ -978,6 +983,8 @@ private:
 
     te::Edit* edit = nullptr;
     ProjectController* controller = nullptr;
+    AudioSession* audioSession = nullptr;
+    std::vector<te::EditItemID> lastDroppedClipIds;
     NormaLookAndFeel& laf;
 
     // Top-left toolbar controls

@@ -39,6 +39,7 @@ class KomitesSettingsPanel;
 
 class FreezeController;
 class AgentBridgeClient;
+class HumToBandDialog;
 class AudioTrackEditorView;
 class MusicalTypingWindow;
 class ComposerComponent;
@@ -199,7 +200,8 @@ public:
     void openStemSeparationWindow();
     void openHumToBandWindow(te::WaveAudioClip* clip,
                              AudioToMidiMode initialMode = AudioToMidiMode::autoDetect,
-                             bool focusBackingBand = false);
+                             bool focusBackingBand = false,
+                             bool sketchMode = false);
     void showRecordSettings();
     /** Applies one Record Settings control at once; index is its selected item. */
     void applyRecordSetting(const juce::String& key, int index);
@@ -215,6 +217,9 @@ public:
                     std::function<void()> action);
     juce::String getLastNoticeForTest() const { return lastNoticeText; }
     juce::String getNoticeTextForTest() const;
+    /** Runs the action attached to the current notice, as clicking its action button does. */
+    bool runNoticeActionForTest();
+    HumToBandDialog* getHumToBandDialogForTest() const noexcept { return humToBandDialog; }
     /** Runs one rehearsal strip tick without waiting for the window timer. */
     void runRehearsalStripTickForTest() { updateRehearsalStrip(); }
     /** Forces the audio device notice state for a test or the device-notice screenshot. */
@@ -586,6 +591,8 @@ private:
     te::AudioTrack* getTrackAt(int trackIndex) const;
     te::AudioTrack* getSelectedTrack() const;
     void refreshAfterCommand();
+    bool handleBlankSketchDrop(const juce::File& file);
+    void openSketchForDroppedClip(te::EditItemID clipId);
     void scanVst3Plugins();
     void installShortcutGuard(juce::Component& root);
 
@@ -814,6 +821,8 @@ private:
     std::unique_ptr<juce::DialogWindow> chordEditorWindow;
     std::unique_ptr<juce::DialogWindow> stemSeparationWindow;
     std::unique_ptr<juce::DialogWindow> humToBandWindow;
+    HumToBandDialog* humToBandDialog = nullptr;
+    std::unique_ptr<HumToBandDialog> headlessHumToBandDialog;
     std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<juce::DialogWindow> masteringWindow;
     std::unique_ptr<juce::DialogWindow> gainStagingWindow;
@@ -857,6 +866,8 @@ private:
     bool surgeHintShown = false;
     juce::StringArray dialogRequests;
     juce::String lastNoticeText;
+    std::function<void()> currentNoticeAction;
+    bool lastSketchActive = false;
     bool rehearsalStripActive = false;
     juce::String rehearsalStripText;
     std::unique_ptr<NoticeBanner> noticeBanner;

@@ -15,6 +15,9 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
 #include "engine/CommandService.h"
+#include "engine/SongSketch.h"
+#include "engine/SketchController.h"
+#include "engine/AudioToMidiWorkflow.h"
 #include "engine/CapabilityExporter.h"
 #include "engine/CommentStore.h"
 #include "engine/ScreensetStore.h"
@@ -1671,6 +1674,11 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     });
     noticeBanner = std::make_unique<NoticeBanner>(laf);
     addChildComponent(*noticeBanner);
+    session.getSketchController().onSketchReady = [this](te::EditItemID readyClipId) {
+        if (auto* clip = te::findClipForID(session.getEdit(), readyClipId))
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
+                openHumToBandWindow(wave, AudioToMidiMode::melodyMonophonic, false, true);
+    };
     juce::Desktop::getInstance().addFocusChangeListener(this);
     startTimerHz(30);
 
@@ -1709,7 +1717,10 @@ MainComponent::~MainComponent()
     stopTimer();
     session.removeListener(this);
     session.removeBackgroundWork(this);
+    session.getSketchController().onSketchReady = {};
     audioEditorWindow.reset();
+    headlessHumToBandDialog.reset();
+    humToBandDialog = nullptr;
     humToBandWindow.reset();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
@@ -3025,6 +3036,21 @@ void MainComponent::setupCommands()
              return rehearsal != nullptr
                     && rehearsal->getStatus().state == RehearsalController::State::rehearsing;
          });
+    bind("kantus.record.sketch",
+         [this] {
+             auto& sketch = session.getSketchController();
+             if (sketch.isActive()) {
+                 sketch.stopTake();
+                 return;
+             }
+             const auto result = sketch.start(selectedTrackIndex);
+             if (result.ok)
+                 showNotice("Sketching. Hum your idea, then press Shift+V or Space to stop.");
+             else if (result.message.isNotEmpty())
+                 showNotice(result.message);
+         },
+         {},
+         [this] { return session.getSketchController().isActive(); });
     bind("kantus.record.captureLastTake",
          [this] {
              if (auto* rehearsal = session.getRehearsalController();
@@ -4468,6 +4494,7 @@ void MainComponent::setupSubViews()
 
     // Arrange Timeline View
     arrangeView = std::make_unique<ArrangeTimelineComponent>(edit, controller, laf);
+    arrangeView->setAudioSession(&session);
     arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     arrangeView->onNotice = [this](const juce::String& message) { showNotice(message); };
     arrangeView->onRehearseSection = [this](int markerId) { startRehearsalForMarker(markerId); };
@@ -6832,29 +6859,40 @@ void MainComponent::openStemSeparationWindow()
 
 void MainComponent::openHumToBandWindow(te::WaveAudioClip* clip,
                                         AudioToMidiMode initialMode,
-                                        bool focusBackingBand)
+                                        bool focusBackingBand,
+                                        bool sketchMode)
 {
     if (clip == nullptr)
         return;
 
+    humToBandWindow.reset();
+    headlessHumToBandDialog.reset();
+    humToBandDialog = nullptr;
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new HumToBandDialog(session, clip->itemID, initialMode, focusBackingBand, laf,
+                                        [safeThis] {
+                                            if (safeThis != nullptr)
+                                                safeThis->refreshAfterCommand();
+                                        },
+                                        sketchMode,
+                                        ! headlessDialogMode);
+    content->setLookAndFeel(&laf);
+    humToBandDialog = content;
+
     if (headlessDialogMode) {
         noteDialogRequest("humToBand");
+        headlessHumToBandDialog.reset(content);
         return;
     }
 
-    humToBandWindow.reset();
-
-    juce::Component::SafePointer<MainComponent> safeThis(this);
-    auto* content = new HumToBandDialog(session, clip->itemID, initialMode, focusBackingBand, laf, [safeThis] {
-        if (safeThis != nullptr)
-            safeThis->refreshAfterCommand();
-    });
-    content->setLookAndFeel(&laf);
-
     humToBandWindow = std::make_unique<InfoDialogWindow>(
-        "Audio to MIDI & Hum to Band",
+        sketchMode ? "Song Sketch" : "Audio to MIDI & Hum to Band",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { humToBandWindow.reset(); });
+        [this] {
+            humToBandDialog = nullptr;
+            humToBandWindow.reset();
+        });
     humToBandWindow->setLookAndFeel(&laf);
     humToBandWindow->setContentOwned(content, true);
     humToBandWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
@@ -7488,6 +7526,7 @@ void MainComponent::noteDialogRequest(const juce::String& requestId, const juce:
 void MainComponent::showNotice(const juce::String& message)
 {
     lastNoticeText = message;
+    currentNoticeAction = nullptr;
 
     if (headlessDialogMode || noticeBanner == nullptr || message.isEmpty())
         return;
@@ -7501,12 +7540,23 @@ void MainComponent::showNotice(const juce::String& message,
                                std::function<void()> action)
 {
     lastNoticeText = message;
+    currentNoticeAction = action;
 
     if (headlessDialogMode || noticeBanner == nullptr || message.isEmpty())
         return;
 
     noticeBanner->show(message, actionLabel, std::move(action));
     placeNoticeBanner();
+}
+
+bool MainComponent::runNoticeActionForTest()
+{
+    auto action = std::move(currentNoticeAction);
+    currentNoticeAction = nullptr;
+    if (action == nullptr)
+        return false;
+    action();
+    return true;
 }
 
 juce::String MainComponent::getNoticeTextForTest() const
@@ -9645,10 +9695,104 @@ void MainComponent::fileDragExit(const juce::StringArray&)
     repaint();
 }
 
+bool MainComponent::handleBlankSketchDrop(const juce::File& original)
+{
+    juce::String convertError;
+    const juce::File importFile = SongSketch::convertForImport(session, original, &convertError);
+    if (importFile == juce::File {} || ! importFile.existsAsFile()) {
+        showNotice(convertError.isNotEmpty() ? convertError
+                                             : ("Could not import " + original.getFileName() + "."));
+        return true;
+    }
+
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+
+    te::AudioTrack* target = nullptr;
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track != nullptr && track->getName() == "Vocals" && track->getClips().isEmpty()) {
+            target = track;
+            break;
+        }
+    }
+    if (target == nullptr)
+        target = project.addAudioTrack("Vocals");
+
+    auto* imported = target != nullptr ? project.importAudioFile(*target, importFile, 0.0) : nullptr;
+    auto* clip = dynamic_cast<te::WaveAudioClip*>(imported);
+    if (clip == nullptr) {
+        showNotice("Could not import " + original.getFileName() + ".");
+        return true;
+    }
+
+    juce::AudioBuffer<float> audio;
+    double rate = 0.0;
+    juce::String extractError;
+    const bool read = AudioToMidiWorkflow::extractClipAudio(edit, *clip, audio, rate, extractError);
+    const auto range = read ? SongSketch::findSoundRange(audio, rate) : juce::Range<double>(0.0, 0.0);
+    const bool silent = range.getLength() <= 1.0e-9;
+    if (! silent)
+        SongSketch::trimClipToSound(*clip, range);
+
+    undo::sealOpenTransaction(edit);
+    session.flushPendingDocumentChanges();
+    refreshAfterCommand();
+
+    if (silent) {
+        showNotice(original.getFileName() + " is silent.");
+        return true;
+    }
+
+    openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+    return true;
+}
+
+void MainComponent::openSketchForDroppedClip(te::EditItemID clipId)
+{
+    auto& edit = session.getEdit();
+    auto* clip = dynamic_cast<te::WaveAudioClip*>(te::findClipForID(edit, clipId));
+    if (clip == nullptr)
+        return;
+
+    juce::AudioBuffer<float> audio;
+    double rate = 0.0;
+    juce::String extractError;
+    const bool read = AudioToMidiWorkflow::extractClipAudio(edit, *clip, audio, rate, extractError);
+    const auto range = read ? SongSketch::findSoundRange(audio, rate) : juce::Range<double>(0.0, 0.0);
+    if (range.getLength() > 1.0e-9) {
+        undo::beginTransaction(edit, "Trim Silence");
+        bool trimmed = false;
+        {
+            undo::BatchScope batch;
+            trimmed = SongSketch::trimClipToSound(*clip, range);
+        }
+        if (trimmed) {
+            undo::sealOpenTransaction(edit);
+            session.flushPendingDocumentChanges();
+            refreshAfterCommand();
+        } else {
+            undo::beginTransaction(edit, {});
+        }
+    }
+
+    openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+}
+
 void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
 {
     fileDropActive = false;
     repaint();
+
+    // One voice memo dropped on a blank project goes straight to Vocals and Song Sketch.
+    if (files.size() == 1 && arrangeView != nullptr) {
+        const juce::File original(files[0]);
+        if (original.existsAsFile()
+            && ArrangeTimelineComponent::isSupportedAudioDropExtension(original.getFileExtension())
+            && SongSketch::isBlankForSketch(session.getEdit())) {
+            handleBlankSketchDrop(original);
+            return;
+        }
+    }
 
     // Files Kantus cannot import at all, by type or because they are gone, are named in a notice.
     juce::StringArray refused;
@@ -9704,6 +9848,28 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
         const int failed = importable - accepted;
         sentences.add("Could not import " + juce::String(failed) + (failed == 1 ? " file." : " files."));
     }
+
+    if (sentences.isEmpty() && files.size() == 1 && accepted == 1) {
+        const juce::File dropped(files[0]);
+        const auto ids = arrangeView->getLastDroppedClipIds();
+        auto* clip = ids.size() == 1
+                         ? dynamic_cast<te::WaveAudioClip*>(te::findClipForID(session.getEdit(), ids.front()))
+                         : nullptr;
+        if (clip != nullptr
+            && ArrangeTimelineComponent::isSupportedAudioDropExtension(dropped.getFileExtension())
+            && clip->getPosition().getLength().inSeconds() <= 600.0) {
+            const auto clipId = clip->itemID;
+            juce::Component::SafePointer<MainComponent> safeThis(this);
+            showNotice("Build a song sketch from \"" + dropped.getFileNameWithoutExtension() + "\"?",
+                       "Song Sketch",
+                       [safeThis, clipId] {
+                           if (safeThis != nullptr)
+                               safeThis->openSketchForDroppedClip(clipId);
+                       });
+            return;
+        }
+    }
+
     if (!sentences.isEmpty())
         showNotice(sentences.joinIntoString(" "));
 }
@@ -11006,6 +11172,17 @@ void MainComponent::commitLcdEdit(bool apply)
 
 void MainComponent::timerCallback(){
     const auto nowMs = juce::Time::currentTimeMillis();
+
+    {
+        auto& sketch = session.getSketchController();
+        const bool sketchActive = sketch.isActive();
+        if (lastSketchActive && ! sketchActive) {
+            const auto status = sketch.getStatus();
+            if (status.lastCode != "ready" && status.lastMessage.isNotEmpty())
+                showNotice(status.lastMessage);
+        }
+        lastSketchActive = sketchActive;
+    }
 
     updateRehearsalStrip();
 

@@ -2,6 +2,7 @@
 
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/SongSketch.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -36,12 +37,16 @@ public:
                     AudioToMidiMode initialMode,
                     bool focusBackingBand,
                     NormaLookAndFeel& laf,
-                    std::function<void()> onChanged = {});
+                    std::function<void()> onChanged = {},
+                    bool sketchMode = false,
+                    bool runAnalysisOnOpen = true);
     ~HumToBandDialog() override;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
     void lookAndFeelChanged() override;
+    bool keyPressed(const juce::KeyPress& key) override;
+    void mouseDown(const juce::MouseEvent& event) override;
 
     void startAnalysis();
     bool isAnalyzing() const noexcept { return analyzing.load(std::memory_order_acquire); }
@@ -72,6 +77,26 @@ public:
         return extractionOffMessageThread.load (std::memory_order_acquire);
     }
 
+    /** Sketch seams. */
+    bool isSketchMode() const noexcept { return sketchMode; }
+    std::vector<SketchSection> getSectionsForTest() const { return sections; }
+    void clickSectionForTest(int index);
+    bool splitSectionForTest(int section, int bar);
+    bool mergeSectionForTest(int section);
+    bool pressTempoButtonForTest(const juce::String& label);
+    void setFeelForTest(int index);
+    juce::String getPreviewButtonTextForTest() const { return previewButton.getButtonText(); }
+    void pressPreviewForTest();
+    void waitForPreviewForTest();
+    juce::String getTitleTextForTest() const { return titleLabel.getText(); }
+    juce::String getCreateButtonTextForTest() const { return buildBandButton.getButtonText(); }
+    juce::String getTempoBadgeTextForTest() const { return tempoBadge.getText(); }
+    bool isApplyTempoOnForTest() const noexcept { return applyTempoToggle.getToggleState(); }
+    bool isMuteMelodyOnForTest() const noexcept { return muteMelodyToggle.getToggleState(); }
+    bool isWriteSectionsOnForTest() const noexcept { return writeSectionsToggle.getToggleState(); }
+    bool isWriteSectionsEnabledForTest() const noexcept { return writeSectionsToggle.isEnabled(); }
+    juce::String getWriteSectionsTooltipForTest() { return writeSectionsToggle.getTooltip(); }
+
 private:
     void timerCallback() override;
     void applyThemeColours();
@@ -83,6 +108,21 @@ private:
     void updateNoteControls();
     void syncBandToggles();
     void updateBandNote();
+    void refreshSketchControls(const AudioToMidiResult& res);
+    void replaceResultAndRefresh(const AudioToMidiResult& res);
+    void applyTempoFactor(double factor);
+    void applyDownbeatShift(int beats);
+    void ensurePreviewAudio();
+    void togglePreview();
+    void startPreview();
+    void stopPreview();
+    void cycleSectionName(int index);
+    bool splitSectionAt(int sectionIndex, int barIndex0);
+    bool mergeSectionWithNext(int sectionIndex);
+    int sectionIndexAt(juce::Point<int> position) const;
+    void showSectionMenu(int index, juce::Point<int> screenPos);
+    juce::String selectedBandFeel() const;
+    SketchApplyOptions buildSketchApplyOptions() const;
     AudioToMidiOptions currentOptions() const;
     AudioToMidiApplyOptions buildApplyOptions(bool withBand, bool writeChords) const;
     bool executeApply(bool withBand, bool writeChords);
@@ -111,6 +151,21 @@ private:
     juce::int64 resegmentRequestMs = 0;
     bool chordsEditedByUser = false;
     bool settingChordsText = false;
+    bool sketchMode = false;
+
+    std::shared_ptr<const juce::AudioBuffer<float>> previewAudio;
+    double previewAudioRate = 0.0;
+    std::shared_ptr<std::atomic<std::uint64_t>> previewGeneration {
+        std::make_shared<std::atomic<std::uint64_t>>(0)
+    };
+    std::atomic<bool> previewInFlight { false };
+
+    std::vector<SketchSection> sections;
+    std::vector<juce::Rectangle<int>> sectionBlockBounds;
+    juce::Rectangle<int> previewNoteArea;
+    double previewTotalSeconds = 0.0;
+    double previewFirstDownbeat = 0.0;
+    double previewBarLength = 1.0;
 
     juce::Label titleLabel;
     juce::Label clipNameLabel;
@@ -122,6 +177,16 @@ private:
     juce::Label tempoBadge;
     juce::Label keyBadge;
     juce::Label notesBadge;
+
+    juce::TextButton halfTempoButton { "Half" };
+    juce::TextButton doubleTempoButton { "Double" };
+    juce::TextButton earlierButton { "Beat 1 Earlier" };
+    juce::TextButton laterButton { "Beat 1 Later" };
+    juce::Label feelLabel;
+    juce::ComboBox feelBox;
+    juce::ToggleButton writeSectionsToggle { "Write Sections" };
+    juce::ToggleButton muteMelodyToggle { "Mute Melody Track" };
+    juce::TextButton previewButton { "Preview" };
 
     juce::Rectangle<int> previewBounds;
 

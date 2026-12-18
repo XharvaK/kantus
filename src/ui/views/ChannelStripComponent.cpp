@@ -5340,7 +5340,7 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
     }
 
     if (zone == HoverZone::meterWell)
-        return "Click to reset the clip indicator.";
+        return "Click to reset the peak indicator.";
 
     return {};
 }

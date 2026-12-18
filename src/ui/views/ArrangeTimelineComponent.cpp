@@ -17,6 +17,7 @@
 #include "engine/FreezeController.h"
 #include "engine/MarkerController.h"
 #include "engine/PunchController.h"
+#include "engine/SongSketch.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "engine/TrackStacks.h"
@@ -674,7 +675,7 @@ bool ArrangeTimelineComponent::isSupportedAudioDropExtension(const juce::String&
     const auto lower = ext.toLowerCase();
     return lower == ".wav" || lower == ".aiff" || lower == ".aif" || lower == ".flac"
            || lower == ".mp3" || lower == ".ogg" || lower == ".oga"
-           || lower == ".caf" || lower == ".w64";
+           || lower == ".caf" || lower == ".w64" || lower == ".m4a" || lower == ".aac";
 }
 
 bool ArrangeTimelineComponent::isSupportedMidiDropExtension(const juce::String& ext)
@@ -698,6 +699,8 @@ int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files,
                                              juce::Point<int> positionInThis,
                                              juce::StringArray& failedFiles)
 {
+    lastDroppedClipIds.clear();
+
     if (edit == nullptr || controller == nullptr || files.isEmpty()) {
         failedFiles.addArray(files);
         return 0;
@@ -736,14 +739,29 @@ int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files,
             audioTarget = audio;
 
         if (isAudio(file)) {
+            juce::File importFile = file;
+            const auto extension = file.getFileExtension().toLowerCase();
+            if ((extension == ".m4a" || extension == ".aac") && audioSession != nullptr) {
+                juce::String convertError;
+                importFile = SongSketch::convertForImport(*audioSession, file, &convertError);
+                if (importFile == juce::File {} || ! importFile.existsAsFile()) {
+                    failedFiles.add(file.getFullPathName());
+                    firstFile = false;
+                    continue;
+                }
+            }
+
             if (audioTarget == nullptr || ProjectController::isMidiTrack(*audioTarget)) {
                 audioTarget = controller->addAudioTrack(file.getFileNameWithoutExtension());
                 lastTransaction = "Import Audio";
             }
 
-            if (audioTarget != nullptr && controller->importAudioFile(*audioTarget, file, dropBeat) != nullptr) {
-                ++accepted;
-                imported = true;
+            if (audioTarget != nullptr) {
+                if (auto* clip = controller->importAudioFile(*audioTarget, importFile, dropBeat)) {
+                    ++accepted;
+                    imported = true;
+                    lastDroppedClipIds.push_back(clip->itemID);
+                }
             }
         } else if (isMidi(file)) {
             auto* midiTarget = audioTarget;
@@ -752,11 +770,22 @@ int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files,
                 lastTransaction = "Import MIDI";
             }
 
+            std::vector<te::EditItemID> existingClipIds;
+            if (midiTarget != nullptr)
+                for (auto* existing : midiTarget->getClips())
+                    if (existing != nullptr)
+                        existingClipIds.push_back(existing->itemID);
+
             juce::String error;
             if (midiTarget != nullptr
                 && ExportController::importMidi(*edit, *midiTarget, file, dropBeat, &error)) {
                 ++accepted;
                 imported = true;
+                for (auto* created : midiTarget->getClips())
+                    if (created != nullptr
+                        && std::find(existingClipIds.begin(), existingClipIds.end(), created->itemID)
+                               == existingClipIds.end())
+                        lastDroppedClipIds.push_back(created->itemID);
             }
         }
 

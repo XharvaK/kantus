@@ -15,10 +15,16 @@
 #include "engine/SketchPreviewPlayer.h"
 #include "engine/SongSketch.h"
 #include "engine/UndoScope.h"
+#include "ui/CommandRegistry.h"
+#include "ui/HumToBandDialog.h"
+#include "ui/MainComponent.h"
+#include "ui/MainMenuModel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <algorithm>
@@ -254,6 +260,52 @@ AudioToMidiResult makeBarsResult(int bars, const std::vector<int>& pitches, cons
     }
     result.inferredChords = chords;
     return result;
+}
+
+juce::KeyPress shiftVKey()
+{
+    return juce::KeyPress('V', juce::ModifierKeys::shiftModifier, 0);
+}
+
+AudioToMidiResult makeBarsResultAtBpm(int bars, double bpm, const std::vector<DetectedChord>& chords)
+{
+    AudioToMidiResult result;
+    result.ok = true;
+    result.resolvedMode = AudioToMidiMode::melodyMonophonic;
+    const double spb = 60.0 / bpm;
+    const double barLength = 4.0 * spb;
+    result.audioDurationSeconds = static_cast<double>(bars) * barLength + 1.0;
+    result.beatGrid.ok = true;
+    result.beatGrid.bpm = bpm;
+    result.beatGrid.numerator = 4;
+    result.beatGrid.denominator = 4;
+    result.beatGrid.firstDownbeatSeconds = 0.0;
+
+    const int beatCount = bars * 4 + 4;
+    for (int i = 0; i < beatCount; ++i) {
+        result.beatGrid.beatSeconds.push_back(static_cast<double>(i) * spb);
+        if (i % 4 == 0)
+            result.beatGrid.downbeatSeconds.push_back(static_cast<double>(i) * spb);
+    }
+    for (int bar = 0; bar < bars; ++bar)
+        result.notes.push_back(makeNote(static_cast<double>(bar) * barLength + 0.1, 0.4, 60));
+    result.inferredChords = chords;
+    return result;
+}
+
+juce::AudioBuffer<float> makeVoiceMemoBuffer(double sampleRate)
+{
+    const int total = static_cast<int>(sampleRate * 5.0);
+    juce::AudioBuffer<float> buffer(1, total);
+    buffer.clear();
+    const int start = static_cast<int>(sampleRate * 1.0);
+    const int end = static_cast<int>(sampleRate * 4.0);
+    for (int i = start; i < end && i < total; ++i) {
+        const double t = static_cast<double>(i - start) / sampleRate;
+        buffer.setSample(0, i,
+                         static_cast<float>(0.25 * std::sin(juce::MathConstants<double>::twoPi * 220.0 * t)));
+    }
+    return buffer;
 }
 
 bool sameSections(const std::vector<SketchSection>& actual, const std::vector<SketchSection>& expected)
@@ -1299,6 +1351,395 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
 
         controller.setHooksForTest(SketchController::Hooks {});
         check("S2-8 a silent or short sketch is not handed over", silentOk && shortOk);
+    }
+
+    // S3-1 Sketch is catalogued
+    {
+        commands::CommandRegistry registry;
+        for (auto spec : commands::makeCoreCommandCatalog())
+            registry.add(std::move(spec));
+
+        const auto* spec = registry.find("kantus.record.sketch");
+        const auto key = shiftVKey();
+        bool hasShiftV = false;
+        if (spec != nullptr)
+            for (const auto& shortcut : spec->shortcuts)
+                if (shortcut == key)
+                    hasShiftV = true;
+
+        const auto menuIds = menus::menuCommandIds();
+        const bool inMenu = std::find(menuIds.begin(), menuIds.end(), juce::String("kantus.record.sketch"))
+                            != menuIds.end();
+        const bool ok = spec != nullptr && spec->label == "Sketch"
+                        && spec->category == "Record" && hasShiftV
+                        && registry.shortcutClashes().empty() && inMenu;
+        check("S3-1 Sketch is catalogued", ok);
+    }
+
+    // S3-2 Shift+V starts and stops a sketch
+    {
+        AudioSession testSession(false);
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+
+        int stopCalls = 0;
+        bool recording = false;
+        SketchController::Hooks hooks;
+        hooks.startRecording = [&recording](int) {
+            recording = true;
+            return true;
+        };
+        hooks.isRecording = [&recording] { return recording; };
+        hooks.stop = [&recording, &stopCalls] {
+            recording = false;
+            ++stopCalls;
+        };
+
+        auto& controller = testSession.getSketchController();
+        controller.setHooksForTest(hooks);
+
+        const bool firstHandled = mainView.keyPressed(shiftVKey());
+        const bool startOk = firstHandled && controller.isActive() && recording
+                             && mainView.getNoticeTextForTest()
+                                    == "Sketching. Hum your idea, then press Shift+V or Space to stop.";
+
+        const bool secondHandled = mainView.keyPressed(shiftVKey());
+        const bool stopOk = secondHandled && stopCalls == 1;
+
+        controller.cancel();
+        controller.setHooksForTest(SketchController::Hooks {});
+        check("S3-2 Shift+V starts and stops a sketch", startOk && stopOk);
+    }
+
+    // S3-3 a ready sketch opens Song Sketch
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        const auto wavFile = tempDir.dir.getChildFile("sketch-s3-3.wav");
+        const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* clip = wrote && vocals != nullptr
+                         ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 0.0))
+                         : nullptr;
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+
+        bool ok = clip != nullptr && testSession.getSketchController().onSketchReady != nullptr;
+        if (ok) {
+            testSession.getSketchController().onSketchReady(clip->itemID);
+            auto* dialog = mainView.getHumToBandDialogForTest();
+            ok = dialog != nullptr && dialog->isSketchMode()
+                 && dialog->getTitleTextForTest() == "Song Sketch"
+                 && dialog->getCreateButtonTextForTest() == "Create Sketch";
+        }
+        check("S3-3 a ready sketch opens Song Sketch", ok);
+    }
+
+    // S3-4 the tempo buttons and section bar work
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        const auto wavFile = tempDir.dir.getChildFile("sketch-s3-4.wav");
+        const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* clip = wrote && vocals != nullptr
+                         ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 0.0))
+                         : nullptr;
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+        mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+        auto* dialog = mainView.getHumToBandDialogForTest();
+        bool ok = dialog != nullptr && dialog->isSketchMode();
+        if (ok) {
+            const auto base = makeBarsResultAtBpm(16, 90.0,
+                                                  { makeChord("C", 0.0, 32.0), makeChord("Am", 32.0, 64.0) });
+            dialog->setResultForTests(base);
+
+            const bool sectionsOk = sameSections(dialog->getSectionsForTest(),
+                                                 { { "Verse", 0, 8 }, { "Chorus", 8, 8 } });
+
+            dialog->clickSectionForTest(0);
+            const auto clicked = dialog->getSectionsForTest();
+            const bool clickOk = clicked.size() == 2 && clicked[0].name == "Pre-Chorus";
+
+            const bool splitOk = dialog->splitSectionForTest(1, 12)
+                                 && dialog->getSectionsForTest().size() == 3
+                                 && dialog->getSectionsForTest()[1].bars == 3
+                                 && dialog->getSectionsForTest()[2].bars == 5;
+            const bool mergeOk = dialog->mergeSectionForTest(1)
+                                 && dialog->getSectionsForTest().size() == 2
+                                 && dialog->getSectionsForTest()[1].bars == 8;
+
+            const bool halfOk = dialog->pressTempoButtonForTest("Half")
+                                && dialog->getTempoBadgeTextForTest().contains("45");
+            const auto beforeShift = dialog->getResult();
+            const bool laterOk = dialog->pressTempoButtonForTest("Beat 1 Later")
+                                 && beforeShift.beatGrid.beatSeconds.size() >= 2
+                                 && std::abs(dialog->getResult().beatGrid.firstDownbeatSeconds
+                                             - beforeShift.beatGrid.beatSeconds[1]) < 1.0e-6
+                                 && dialog->getResult().beatGrid.firstDownbeatSeconds
+                                        > beforeShift.beatGrid.firstDownbeatSeconds + 1.0e-6;
+
+            ok = sectionsOk && clickOk && splitOk && mergeOk && halfOk && laterOk;
+        }
+        check("S3-4 the tempo buttons and section bar work", ok);
+    }
+
+    // S3-5 the defaults follow the project
+    {
+        bool blankOk = false;
+        {
+            AudioSession testSession(false);
+            auto& edit = testSession.getEdit();
+            auto& project = testSession.getProjectController();
+            project.resetToStarterDemo(testSession.getPluginHostManager());
+            const auto wavFile = tempDir.dir.getChildFile("sketch-s3-5-blank.wav");
+            const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+            auto* vocals = findAudioTrackByName(edit, "Vocals");
+            auto* clip = wrote && vocals != nullptr
+                             ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 0.0))
+                             : nullptr;
+
+            MainComponent mainView(testSession);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+            mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+            auto* dialog = mainView.getHumToBandDialogForTest();
+            blankOk = dialog != nullptr && dialog->isSketchMode()
+                      && dialog->isApplyTempoOnForTest()
+                      && dialog->isMuteMelodyOnForTest()
+                      && dialog->isWriteSectionsOnForTest()
+                      && dialog->isWriteSectionsEnabledForTest();
+        }
+
+        bool sectionsOk = false;
+        {
+            AudioSession testSession(false);
+            auto& edit = testSession.getEdit();
+            auto& project = testSession.getProjectController();
+            project.resetToStarterDemo(testSession.getPluginHostManager());
+            const auto wavFile = tempDir.dir.getChildFile("sketch-s3-5-sections.wav");
+            const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+            auto* vocals = findAudioTrackByName(edit, "Vocals");
+            auto* clip = wrote && vocals != nullptr
+                             ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 0.0))
+                             : nullptr;
+            MarkerController::add(edit, "Intro", 0.0, 8.0);
+
+            MainComponent mainView(testSession);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+            mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+            auto* dialog = mainView.getHumToBandDialogForTest();
+            sectionsOk = dialog != nullptr && ! dialog->isWriteSectionsOnForTest()
+                         && ! dialog->isWriteSectionsEnabledForTest()
+                         && dialog->getWriteSectionsTooltipForTest() == "This song already has sections.";
+        }
+        check("S3-5 the defaults follow the project", blankOk && sectionsOk);
+    }
+
+    // S3-6 Create Sketch is one undo step and plays
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        const auto wavFile = tempDir.dir.getChildFile("sketch-s3-6.wav");
+        const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* clip = wrote && vocals != nullptr
+                         ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 4.0))
+                         : nullptr;
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+        mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+        auto* dialog = mainView.getHumToBandDialogForTest();
+        bool ok = dialog != nullptr && dialog->isSketchMode();
+        if (ok) {
+            const auto result = makeBarsResult(16, std::vector<int>(16, 60),
+                                               { makeChord("C", 0.0, 32.0), makeChord("Am", 32.0, 64.0) });
+            dialog->setResultForTests(result);
+            testSession.setPositionBeats(12.0);
+            const bool applied = dialog->applyBackingBand();
+            testSession.flushPendingDocumentChanges();
+            const auto sections = ArrangementController::getSections(edit);
+            const double positionBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+            ok = applied
+                 && edit.getUndoManager().getUndoDescription() == "Song Sketch"
+                 && ! sections.empty()
+                 && std::abs(positionBeat - 4.0) < 0.05
+                 && testSession.isPlaying();
+        }
+        testSession.stop(false);
+        check("S3-6 Create Sketch is one undo step and plays", ok);
+    }
+
+    // S3-7 the preview needs a device
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        const auto wavFile = tempDir.dir.getChildFile("sketch-s3-7.wav");
+        const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* clip = wrote && vocals != nullptr
+                         ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 0.0))
+                         : nullptr;
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+        mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+        auto* dialog = mainView.getHumToBandDialogForTest();
+        bool ok = dialog != nullptr && dialog->isSketchMode();
+        if (ok) {
+            auto& player = testSession.getSketchPreviewPlayer();
+            player.setTestMode(false);
+            dialog->setResultForTests(makeBarsResult(4, std::vector<int>(4, 60), { makeChord("C", 0.0, 16.0) }));
+
+            dialog->pressPreviewForTest();
+            dialog->waitForPreviewForTest();
+            const bool refusedOk = dialog->getStatusText() == "No audio device for the preview."
+                                   && ! player.isPlaying()
+                                   && dialog->getPreviewButtonTextForTest() == "Preview";
+
+            player.setTestMode(true);
+            dialog->pressPreviewForTest();
+            dialog->waitForPreviewForTest();
+            const bool playingOk = player.isPlaying()
+                                   && dialog->getPreviewButtonTextForTest() == "Stop Preview";
+            player.stop();
+            player.setTestMode(false);
+            ok = refusedOk && playingOk;
+        }
+        check("S3-7 the preview needs a device", ok);
+    }
+
+    // S3-8 a voice memo dropped on a blank project opens Song Sketch
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        const auto wavFile = tempDir.dir.getChildFile("voice-memo-s3-8.wav");
+        const bool wrote = writeWavFile(wavFile, makeVoiceMemoBuffer(48000.0), 48000.0);
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+        if (wrote)
+            mainView.filesDropped({ wavFile.getFullPathName() }, 600, 400);
+
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* clip = vocals != nullptr ? findWaveClipInTrack(*vocals) : nullptr;
+        const auto* dialog = mainView.getHumToBandDialogForTest();
+        const bool clipOk = clip != nullptr
+                            && std::abs(clip->getPosition().getOffset().inSeconds() - 0.85) <= 0.03
+                            && std::abs(clip->getPosition().getStart().inSeconds() - 0.85) <= 0.03;
+        const bool ok = wrote && clipOk && dialog != nullptr && dialog->isSketchMode()
+                        && edit.getUndoManager().getUndoDescription() == "Import Audio";
+        check("S3-8 a voice memo dropped on a blank project opens Song Sketch", ok);
+    }
+
+    // S3-9 a file dropped on a song offers Song Sketch
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        const auto existingWav = tempDir.dir.getChildFile("song-s3-9.wav");
+        const bool wroteExisting = writeWavFile(existingWav, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* existingClip = wroteExisting && vocals != nullptr
+                                 ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, existingWav, 0.0))
+                                 : nullptr;
+
+        const auto memoFile = tempDir.dir.getChildFile("memo-s3-9.wav");
+        const bool wroteMemo = writeWavFile(memoFile, makeVoiceMemoBuffer(48000.0), 48000.0);
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+
+        bool ok = existingClip != nullptr && wroteMemo;
+        if (ok) {
+            mainView.filesDropped({ memoFile.getFullPathName() }, 600, 400);
+            const bool noticeOk = mainView.getNoticeTextForTest()
+                                  == "Build a song sketch from \"memo-s3-9\"?";
+            auto* arrange = mainView.getArrangeViewForTest();
+            const auto ids = arrange != nullptr ? arrange->getLastDroppedClipIds()
+                                                : std::vector<te::EditItemID> {};
+            auto* newClip = ids.size() == 1
+                                ? dynamic_cast<te::WaveAudioClip*>(te::findClipForID(edit, ids.front()))
+                                : nullptr;
+            const bool ran = mainView.runNoticeActionForTest();
+            auto* dialog = mainView.getHumToBandDialogForTest();
+            ok = noticeOk && newClip != nullptr && ran && dialog != nullptr
+                 && dialog->isSketchMode()
+                 && edit.getUndoManager().getUndoDescription() == "Trim Silence";
+        }
+        check("S3-9 a file dropped on a song offers Song Sketch", ok);
+    }
+
+    // S3-10 M4A drops are converted
+    {
+        const auto m4aFile = tempDir.dir.getChildFile("memo-s3-10.m4a");
+        juce::AudioBuffer<float> tone(1, 48000);
+        for (int i = 0; i < tone.getNumSamples(); ++i) {
+            const double t = static_cast<double>(i) / 48000.0;
+            tone.setSample(0, i,
+                           static_cast<float>(0.4 * std::sin(juce::MathConstants<double>::twoPi * 330.0 * t)));
+        }
+        juce::String writeError;
+        const bool wroteM4a = writeAacM4a(m4aFile, tone, 48000.0, 192, &writeError);
+        const bool extOk = ArrangeTimelineComponent::isSupportedAudioDropExtension(".m4a")
+                           && ArrangeTimelineComponent::isSupportedAudioDropExtension(".aac");
+
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+
+        const auto existingWav = tempDir.dir.getChildFile("song-s3-10.wav");
+        const bool wroteExisting = writeWavFile(existingWav, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* existingClip = wroteExisting && vocals != nullptr
+                                 ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, existingWav, 0.0))
+                                 : nullptr;
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+
+        bool ok = wroteM4a && extOk && existingClip != nullptr;
+        if (ok) {
+            mainView.filesDropped({ m4aFile.getFullPathName() }, 600, 400);
+            auto* arrange = mainView.getArrangeViewForTest();
+            const auto ids = arrange != nullptr ? arrange->getLastDroppedClipIds()
+                                                : std::vector<te::EditItemID> {};
+            auto* imported = ids.size() == 1
+                                 ? dynamic_cast<te::WaveAudioClip*>(te::findClipForID(edit, ids.front()))
+                                 : nullptr;
+            const juce::String extension = imported != nullptr
+                                               ? imported->getOriginalFile().getFileExtension().toLowerCase()
+                                               : juce::String();
+            ok = imported != nullptr && extension == ".wav";
+        }
+        check("S3-10 M4A drops are converted", ok);
     }
 }
 

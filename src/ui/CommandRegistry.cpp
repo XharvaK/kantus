@@ -666,6 +666,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Mark the lap you just played as the keeper and keep rehearsing.",
                     { key('R', static_cast<Flags>(juce::ModifierKeys::altModifier
                                                  | juce::ModifierKeys::shiftModifier)) }));
+    add(makeCommand("kantus.record.sketch", "Sketch", "Record",
+                    "Hum or sing an idea with the click off. Stop, and Kantus finds its tempo, chords and sections and builds a band around it.",
+                    { key('V', juce::ModifierKeys::shiftModifier) }));
     add(makeCommand("kantus.record.captureLastTake", "Capture Last Take", "Record",
                     "Recover the last 60 seconds of audio or MIDI from the rolling capture buffer.",
                     { key('R', juce::ModifierKeys::shiftModifier) }));
