@@ -221,6 +221,13 @@ int runLiveGpuCheck (const juce::StringArray& args)
 
         auto state = KomitesController::PlayerState::fromPreset (v == 0 ? *preset : *preset2);
         state.styleTokens.clear();
+        // Phase 1 chord-guide experiments: override how strongly the player follows the input.
+        if (argAfter (args, "--follow").isNotEmpty())
+            state.follow = argAfter (args, "--follow").getFloatValue();
+        if (argAfter (args, "--variation").isNotEmpty())
+            state.variation = argAfter (args, "--variation").getFloatValue();
+        if (argAfter (args, "--style-suffix").isNotEmpty())
+            state.styleText = state.styleText + ", " + argAfter (args, "--style-suffix");
         client.sendControl (KomitesController::buildSetMessage (state, v));
     }
 
@@ -241,7 +248,7 @@ int runLiveGpuCheck (const juce::StringArray& args)
         core->prepare (sampleRate, kBlock);
         core->setClient (&client, v);
         core->setLive (true);
-        core->setAutoLevel (true);
+        core->setAutoLevel (! args.contains ("--no-auto-level"));
         core->setSources (selection);
         cores.push_back (std::move (core));
     }
