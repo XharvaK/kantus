@@ -205,6 +205,10 @@ public:
         melody or bass result again and re-infers its chords, without re-running pitch or beats. */
     static AudioToMidiResult resegment(const AudioToMidiResult& base, const AudioToMidiOptions& options);
 
+    /** Recomputes note beats, chords, key and diagnosis from a result's own timing and notes,
+        for a monophonic result; other modes return base unchanged. */
+    static AudioToMidiResult refinalise(const AudioToMidiResult& base, const AudioToMidiOptions& options);
+
     /** One mono buffer for analysis: the louder channel when the other is much quieter (a mic on
         one side of a stereo input), else both mixed; scaled so its loud parts sit near -1 dBFS. */
     static juce::AudioBuffer<float> conditionInput(const juce::AudioBuffer<float>& buffer,

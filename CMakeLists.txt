@@ -450,6 +450,10 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiEngine.cpp
     src/engine/AudioToMidiWorkflow.h
     src/engine/AudioToMidiWorkflow.cpp
+    src/engine/MediaFoundationAudio.h
+    src/engine/MediaFoundationAudio.cpp
+    src/engine/SongSketch.h
+    src/engine/SongSketch.cpp
     src/engine/BandBuilder.h
     src/engine/BandBuilder.cpp
     src/engine/AudioToMidiBenchmark.h
@@ -538,6 +542,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/AurisSelfTests.cpp
     src/tests/RehearsalSelfTests.h
     src/tests/RehearsalSelfTests.cpp
+    src/tests/SketchSelfTests.h
+    src/tests/SketchSelfTests.cpp
     src/tests/FakeKomitesEngine.h
     src/tests/FakeKomitesEngine.cpp
     src/tests/LiveProtocolSelfTests.h

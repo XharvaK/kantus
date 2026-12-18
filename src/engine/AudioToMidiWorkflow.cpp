@@ -100,6 +100,7 @@ juce::var AudioToMidiApplyReceipt::toVar() const
     setProp(obj, "pitchBendCount", pitchBendCount);
     setProp(obj, "tempoPointsWritten", tempoPointsWritten);
     setProp(obj, "chordsWritten", chordsWritten);
+    setProp(obj, "firstDownbeatProjectBeat", firstDownbeatProjectBeat);
     setProp(obj, "bandTrackIds", makeStrArr(bandTrackIds));
     setProp(obj, "stagedTrackIds", makeStrArr(stagedTrackIds));
     setProp(obj, "summary", summary);
@@ -406,6 +407,9 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         bpb,
         AudioToMidiEngine::secondsToQuarterBeats(result.audioDurationSeconds, result.beatGrid, fallbackBpm));
     const double quantize = std::clamp(options.quantizeStrength, 0.0, 1.0);
+    receipt.firstDownbeatProjectBeat = result.beatGrid.ok
+                                           ? clipStartBeat + toProjectBeat(std::max(0.0, result.beatGrid.firstDownbeatSeconds))
+                                           : clipStartBeat;
 
     // 2. Write transcribed MIDI clip & pitch bends if requested.
     if (options.writeMidi && ! result.notes.empty()) {
@@ -575,6 +579,8 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                 member.presetId = pick.preset->id;
                 member.role = pick.role;
                 member.trackName = pick.trackName;
+                if (options.bandFeel.isNotEmpty())
+                    member.styleText = juce::String(pick.preset->prompt) + ", " + options.bandFeel;
                 members.push_back(member);
             }
 

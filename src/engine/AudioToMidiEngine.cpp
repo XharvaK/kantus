@@ -2689,6 +2689,18 @@ AudioToMidiResult AudioToMidiEngine::resegment(const AudioToMidiResult& base, co
     return result;
 }
 
+AudioToMidiResult AudioToMidiEngine::refinalise(const AudioToMidiResult& base, const AudioToMidiOptions& options)
+{
+    if (! isMonophonicMode(base.resolvedMode))
+        return base;
+
+    AudioToMidiResult result = base;
+    const auto pitchOpts = pitchOptionsFor(base.resolvedMode, options);
+    finaliseBeatsAndChords(result, pitchOpts, nullptr, 0.0);
+    result.diagnosis = diagnose(result);
+    return result;
+}
+
 AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<float>& buffer,
                                                       double sampleRate,
                                                       const AudioToMidiOptions& options,

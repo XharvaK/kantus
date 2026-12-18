@@ -278,6 +278,27 @@ double headSquaredError(const juce::AudioBuffer<float>& ringWindow, int ringChan
 
 std::atomic<int> gOfflineRenderDepth { 0 };
 
+namespace {
+
+juce::File recordingFolderForEdit(te::Edit& edit, const juce::File& unsavedRoot)
+{
+    if (edit.editFileRetriever) {
+        const auto editFile = edit.editFileRetriever();
+        if (editFile != juce::File{} && editFile.getParentDirectory().isDirectory())
+            return editFile.getParentDirectory().getChildFile("Audio");
+    }
+
+    const auto editName = juce::File::createLegalFileName(edit.getName().trim());
+    const auto root = unsavedRoot != juce::File{}
+                          ? unsavedRoot
+                          : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                .getChildFile("Kantus")
+                                .getChildFile("Unsaved Recordings");
+    return root.getChildFile(editName.isNotEmpty() ? editName : juce::String("Untitled"));
+}
+
+} // namespace
+
 class KantusEngineBehaviour final : public te::EngineBehaviour {
 public:
     KantusEngineBehaviour(const std::atomic<int>& threadOverride,
@@ -323,23 +344,7 @@ public:
     juce::File getFileForNewAudioRecording(te::Track& track, const juce::String& fileExtension) override
     {
         auto& edit = track.edit;
-        juce::File folder;
-
-        if (edit.editFileRetriever) {
-            const auto editFile = edit.editFileRetriever();
-            if (editFile != juce::File{} && editFile.getParentDirectory().isDirectory())
-                folder = editFile.getParentDirectory().getChildFile("Audio");
-        }
-
-        if (folder == juce::File{}) {
-            const auto editName = juce::File::createLegalFileName(edit.getName().trim());
-            const auto root = unsavedRecordingsRoot != juce::File{}
-                                  ? unsavedRecordingsRoot
-                                  : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                                        .getChildFile("Kantus")
-                                        .getChildFile("Unsaved Recordings");
-            folder = root.getChildFile(editName.isNotEmpty() ? editName : juce::String("Untitled"));
-        }
+        const juce::File folder = recordingFolderForEdit(edit, unsavedRecordingsRoot);
 
         auto trackName = juce::File::createLegalFileName(track.getName().trim());
         if (trackName.isEmpty())
@@ -432,6 +437,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
         headlessTempDirectory = base.getChildFile("pid-" + juce::String(currentProcessId())
                                                   + "-" + juce::String(seq));
         headlessTempDirectory.createDirectory();
+        unsavedRecordingsRoot = headlessTempDirectory.getChildFile("Unsaved Recordings");
     }
 
     if (openHardwareDevices) {
@@ -444,7 +450,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
             AppPaths::createPropertyStorage("Kantus"),
             std::make_unique<te::UIBehaviour>(),
             std::make_unique<KantusEngineBehaviour>(
-                audioThreadsOverride, lowLatencyGraphRemoval, false, headlessTempDirectory.getChildFile("Unsaved Recordings")));
+                audioThreadsOverride, lowLatencyGraphRemoval, false, unsavedRecordingsRoot));
     }
 
     te::EditPlaybackContext::enableNodeMemorySharing(true);
@@ -532,6 +538,13 @@ AudioSession::AudioSession(bool openHardwareDevices)
     }
 
     updateQuickPunchRollingState();
+}
+
+juce::File AudioSession::getImportedAudioFolder() const
+{
+    if (edit == nullptr)
+        return {};
+    return recordingFolderForEdit(*edit, unsavedRecordingsRoot);
 }
 
 void AudioSession::prepareForShutdown()
@@ -1014,6 +1027,7 @@ void AudioSession::seedStarterProject()
             if (auto clip = midiTrack->insertMIDIClip("Electric Piano Chords",
                                                       te::TimeRange(startTime, endTime),
                                                       nullptr)) {
+                clip->state.setProperty("kantusStarterDemo", true, nullptr);
                 auto& seq = clip->getSequence();
                 struct StarterNote {
                     int pitch;

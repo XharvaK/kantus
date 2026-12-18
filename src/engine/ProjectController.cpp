@@ -430,6 +430,7 @@ void seedStarterMidiClip(te::Edit& edit, te::AudioTrack& midiTrack)
     if (clip == nullptr)
         return;
 
+    clip->state.setProperty("kantusStarterDemo", true, nullptr);
     auto& seq = clip->getSequence();
     struct StarterNote {
         int pitch;

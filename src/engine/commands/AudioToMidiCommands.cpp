@@ -3,6 +3,9 @@
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/MediaFoundationAudio.h"
+#include "engine/ProjectController.h"
+#include "engine/SongSketch.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -577,6 +580,288 @@ CommandResult handleHumToBand(CommandService& service, const juce::var& args)
     return runAudioCommand(service, args, opts, "audio.humToBand", finish);
 }
 
+juce::var copyArgsObject(const juce::var& source)
+{
+    auto copy = commands::makeObject();
+    if (auto* sourceObject = source.getDynamicObject()) {
+        if (auto* copyObject = copy.getDynamicObject()) {
+            for (const auto& property : sourceObject->getProperties())
+                copyObject->setProperty(property.name, property.value);
+        }
+    }
+    return copy;
+}
+
+bool parseSketchSections(const juce::var& args,
+                         std::vector<SketchSection>& out,
+                         juce::String& error)
+{
+    out.clear();
+    if (! commands::hasArg(args, "sections"))
+        return true;
+
+    const auto value = commands::argValue(args, "sections");
+    const auto* array = value.getArray();
+    if (array == nullptr) {
+        error = "sections must be an array of {name, bars}.";
+        return false;
+    }
+
+    int startBar = 0;
+    for (const auto& item : *array) {
+        auto* object = item.getDynamicObject();
+        if (object == nullptr) {
+            error = "Each section must be an object with name and bars.";
+            return false;
+        }
+
+        const auto name = object->getProperty("name").toString().trim();
+        const auto barsValue = object->getProperty("bars");
+        if (name.isEmpty() || ! commands::isNumericVar(barsValue)) {
+            error = "Each section needs a name and a positive bars count.";
+            return false;
+        }
+
+        const auto barsNumber = static_cast<double>(barsValue);
+        const int bars = static_cast<int>(std::llround(barsNumber));
+        if (bars <= 0 || std::abs(barsNumber - static_cast<double>(bars)) > 1.0e-9) {
+            error = "Each section needs a positive whole bars count.";
+            return false;
+        }
+
+        SketchSection section;
+        section.name = name;
+        section.startBar = startBar;
+        section.bars = bars;
+        out.push_back(section);
+        startBar += bars;
+    }
+
+    return true;
+}
+
+CommandResult handleSongSketch(CommandService& service, const juce::var& args)
+{
+    const bool dryRun = service.isDryRunCall() || boolArg(args, "dryRun", false);
+
+    const double tempoFactor = numArg(args, "tempoFactor", 1.0);
+    const bool factorValid = std::abs(tempoFactor - 0.5) < 1.0e-9
+                             || std::abs(tempoFactor - 1.0) < 1.0e-9
+                             || std::abs(tempoFactor - 2.0) < 1.0e-9;
+    if (! factorValid)
+        return commands::badArgsResult("tempoFactor must be 0.5, 1 or 2.", "tempoFactor");
+
+    const double downbeatRaw = numArg(args, "downbeatShift", 0.0);
+    const int downbeatShift = static_cast<int>(std::llround(downbeatRaw));
+    if (std::abs(downbeatRaw - static_cast<double>(downbeatShift)) > 1.0e-9
+        || downbeatShift < -4 || downbeatShift > 4)
+        return commands::badArgsResult("downbeatShift must be a whole number from -4 to 4.", "downbeatShift");
+
+    std::vector<SketchSection> suppliedSections;
+    juce::String sectionsError;
+    if (! parseSketchSections(args, suppliedSections, sectionsError))
+        return commands::badArgsResult(sectionsError, "sections");
+    const bool hasSuppliedSections = commands::hasArg(args, "sections");
+
+    juce::var commandArgs = copyArgsObject(args);
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+    const auto tempDryFile = std::make_shared<juce::File>();
+
+    const auto clipIdText = commands::argValue(args, "clipId").toString().trim();
+    const auto filePathText = commands::argValue(args, "filePath").toString().trim();
+
+    if (clipIdText.isEmpty() && filePathText.isEmpty())
+        return commands::badArgsResult("clipId or filePath is required.", "clipId");
+
+    if (clipIdText.isEmpty() && filePathText.isNotEmpty()) {
+        juce::File source = juce::File::getCurrentWorkingDirectory().getChildFile(filePathText);
+        if (! source.existsAsFile())
+            source = juce::File(filePathText);
+
+        if (source.existsAsFile() && isMediaFoundationAudioExtension(source.getFileExtension())) {
+            juce::String convertError;
+            juce::File converted;
+            if (dryRun) {
+                converted = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("kantus-sketch-"
+                                              + juce::String(juce::Time::currentTimeMillis())
+                                              + "-"
+                                              + juce::String(juce::Random::getSystemRandom().nextInt(1000000))
+                                              + ".wav");
+                if (! decodeToWav(source, converted, &convertError))
+                    converted = {};
+            } else {
+                converted = SongSketch::convertForImport(session, source, &convertError);
+            }
+            if (converted == juce::File{})
+                return commands::rejectedResult("rejected.runtime",
+                                                convertError.isNotEmpty()
+                                                    ? convertError
+                                                    : juce::String("Could not convert ") + source.getFileName() + ".");
+            source = converted;
+            if (dryRun)
+                *tempDryFile = converted;
+            if (auto* object = commandArgs.getDynamicObject())
+                object->setProperty("filePath", converted.getFullPathName());
+        }
+
+        if (! dryRun) {
+            if (! source.existsAsFile())
+                return commands::rejectedResult("rejected.not_found",
+                                                "Audio file does not exist: " + filePathText);
+
+            te::AudioTrack* targetTrack = nullptr;
+            for (auto* track : te::getAudioTracks(edit)) {
+                if (track != nullptr && track->getName() == "Vocals" && track->getClips().isEmpty()) {
+                    targetTrack = track;
+                    break;
+                }
+            }
+            if (targetTrack == nullptr)
+                targetTrack = project.addAudioTrack("Vocals");
+            if (targetTrack == nullptr)
+                return commands::rejectedResult("rejected.runtime", "Could not create a Vocals track.");
+
+            auto* imported = dynamic_cast<te::WaveAudioClip*>(
+                project.importAudioFile(*targetTrack, source, 0.0));
+            if (imported == nullptr)
+                return commands::rejectedResult("rejected.runtime",
+                                                "Could not import " + source.getFileName() + ".");
+
+            // Trim inside the import's own transaction ("Import Audio").
+            juce::AudioBuffer<float> clipAudio;
+            double clipRate = 0.0;
+            juce::String extractError;
+            if (AudioToMidiWorkflow::extractClipAudio(edit, *imported, clipAudio, clipRate, extractError)) {
+                const auto soundRange = SongSketch::findSoundRange(clipAudio, clipRate);
+                SongSketch::trimClipToSound(*imported, soundRange);
+            }
+
+            if (auto* object = commandArgs.getDynamicObject()) {
+                object->setProperty("clipId", imported->itemID.toString());
+                object->removeProperty(juce::Identifier("filePath"));
+            }
+        }
+    }
+
+    AudioToMidiOptions opts;
+    opts.mode = AudioToMidiMode::melodyMonophonic;
+    opts.preferOnnx = boolArg(args, "preferOnnx", true);
+    opts.extractPitchBends = true;
+    opts.inferChords = true;
+    opts.snapToBeatGrid = false;
+    opts.quantizeStrength = 0.0;
+
+    const auto finish = [servicePtr = &service,
+                         commandArgs,
+                         opts,
+                         dryRun,
+                         tempoFactor,
+                         downbeatShift,
+                         suppliedSections,
+                         hasSuppliedSections,
+                         tempDryFile](const AudioToMidiResult& res) -> CommandResult {
+        if (tempDryFile != nullptr && tempDryFile->existsAsFile())
+            tempDryFile->deleteFile();
+
+        AudioToMidiResult shaped = res;
+        if (std::abs(tempoFactor - 1.0) > 1.0e-9)
+            shaped = SongSketch::withTempoFactor(shaped, tempoFactor, opts);
+        if (downbeatShift != 0)
+            shaped = SongSketch::withDownbeatShift(shaped, downbeatShift, opts);
+
+        const auto sections = hasSuppliedSections ? suppliedSections
+                                                  : SongSketch::proposeSections(shaped);
+
+        SketchApplyReceipt receipt;
+        if (! dryRun) {
+            auto* clip = findLiveWaveClip(*servicePtr, commandArgs);
+            if (clip == nullptr)
+                return commands::rejectedResult("rejected.not_found",
+                                                "The hum clip is not available.");
+
+            SketchApplyOptions sketchOptions;
+            sketchOptions.sections = sections;
+            sketchOptions.writeSections = boolArg(commandArgs, "writeSections", true);
+            sketchOptions.muteMelody = boolArg(commandArgs, "muteMelody", true);
+            sketchOptions.replaceStarterDemo = true;
+            sketchOptions.undoLabel = "Song Sketch";
+
+            auto& applyOptions = sketchOptions.apply;
+            applyOptions.writeMidi = true;
+            applyOptions.writePitchBends = true;
+            applyOptions.applyTempo = boolArg(commandArgs, "applyTempo",
+                                              SongSketch::isBlankForSketch(servicePtr->getSession().getEdit(),
+                                                                           clip->itemID));
+            applyOptions.rubatoTempoMap = false;
+            applyOptions.applyChords = true;
+            applyOptions.buildBackingBand = true;
+            applyOptions.bandFeel = commands::argValue(commandArgs, "feel").toString();
+            applyOptions.bandGenre = opts.harmonyGenre;
+            applyOptions.asyncInstrumentLoad = juce::MessageManager::existsAndIsCurrentThread()
+                                               && ! boolArg(commandArgs, "syncInstrumentLoad", false);
+
+            if (const auto* instArray = commands::argValue(commandArgs, "instruments").getArray()) {
+                for (const auto& item : *instArray) {
+                    const auto name = item.toString().trim();
+                    if (name.isNotEmpty())
+                        applyOptions.bandInstruments.add(name);
+                }
+            }
+
+            receipt = SongSketch::applySongSketch(servicePtr->getSession(), *clip, shaped, sketchOptions);
+            if (! receipt.ok)
+                return commands::rejectedResult("rejected.runtime", receipt.error);
+        } else {
+            receipt.ok = true;
+        }
+
+        auto readback = commands::makeObject();
+        commands::setProp(readback, "ok", shaped.ok);
+        commands::setProp(readback, "dryRun", dryRun);
+        commands::setProp(readback, "bpm", shaped.beatGrid.bpm);
+        commands::setProp(readback, "signature",
+                          juce::String(shaped.beatGrid.numerator) + "/"
+                              + juce::String(shaped.beatGrid.denominator));
+        commands::setProp(readback, "key", shaped.keyEstimate.displayName);
+        commands::setProp(readback, "chords", static_cast<int>(shaped.inferredChords.size()));
+
+        auto sectionsArray = commands::makeArray();
+        for (const auto& section : sections) {
+            auto entry = commands::makeObject();
+            commands::setProp(entry, "name", section.name);
+            commands::setProp(entry, "startBar", section.startBar);
+            commands::setProp(entry, "bars", section.bars);
+            commands::addToArray(sectionsArray, entry);
+        }
+        commands::setProp(readback, "sections", sectionsArray);
+        commands::setProp(readback, "sectionsWritten", receipt.sectionsWritten);
+        commands::setProp(readback, "players", static_cast<int>(receipt.apply.bandTrackIds.size()));
+        commands::setProp(readback, "melodyTrackId", receipt.apply.midiTrackId);
+        commands::setProp(readback, "firstSectionBeat", receipt.firstSectionBeat);
+        commands::setProp(readback, "undo", juce::String("Song Sketch"));
+        commands::setProp(readback, "diagnosis", shaped.diagnosis);
+        commands::setProp(readback, "noteCount", static_cast<int>(shaped.notes.size()));
+        commands::setProp(readback, "applied", receipt.apply.toVar());
+
+        auto entry = commands::makeObject();
+        commands::setProp(entry, "op", "audio.songSketch");
+        commands::setProp(entry, "sectionsWritten", receipt.sectionsWritten);
+        commands::setProp(entry, "players", static_cast<int>(receipt.apply.bandTrackIds.size()));
+        commands::setProp(entry, "melodyTrackId", receipt.apply.midiTrackId);
+
+        CommandResult out;
+        out.status = dryRun ? "applied" : "applied_verified";
+        out.applied.add(entry);
+        out.readback = readback;
+        return out;
+    };
+
+    return runAudioCommand(service, commandArgs, opts, "audio.songSketch", finish);
+}
+
 } // namespace
 
 void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
@@ -660,6 +945,46 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleHumToBand(service, args);
+                     },
+                     true });
+
+    auto sketchSectionSchema = objectSchema({ { "name", stringSchema(1) },
+                                              { "bars", integerSchema(1) } },
+                                            { "name", "bars" });
+    auto sketchSectionsSchema = arraySchema(sketchSectionSchema, 0, 64);
+    setProp(sketchSectionsSchema, "description",
+            "Optional sections in order, each with a name and a bar count; replaces the proposal.");
+
+    auto tempoFactorSchema = numberSchema(0.5, 2.0);
+    {
+        juce::Array<juce::var> allowed;
+        allowed.add(0.5);
+        allowed.add(1.0);
+        allowed.add(2.0);
+        setProp(tempoFactorSchema, "enum", juce::var(allowed));
+    }
+
+    list.push_back({ "audio.songSketch", "Song Sketch", "reversible", "document",
+                     withAnyOf(
+                         objectSchema({ { "clipId", stringSchema(1) },
+                                        { "filePath", stringSchema(1) },
+                                        { "tempoFactor", tempoFactorSchema },
+                                        { "downbeatShift", integerSchema(-4, 4) },
+                                        { "sections", sketchSectionsSchema },
+                                        { "writeSections", booleanSchema() },
+                                        { "feel", stringSchema() },
+                                        { "instruments", bandInstrumentsSchema },
+                                        { "muteMelody", booleanSchema() },
+                                        { "applyTempo", booleanSchema() },
+                                        { "preferOnnx", booleanSchema() },
+                                        { "syncInstrumentLoad", booleanSchema() },
+                                        { "async", booleanSchema() },
+                                        { "dryRun", booleanSchema() } },
+                                      {}),
+                         { requiredBranch({ "clipId" }), requiredBranch({ "filePath" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSongSketch(service, args);
                      },
                      true });
 }

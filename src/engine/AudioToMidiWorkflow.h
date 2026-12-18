@@ -28,6 +28,7 @@ struct AudioToMidiApplyOptions
     bool rubatoTempoMap = false;
     bool applyChords = false;
     bool buildBackingBand = false;
+    juce::String bandFeel; // when set, each player's style is preset prompt + ", " + bandFeel
     juce::String bandGenre = "pop"; // kept for the audio.toMidi command's option; no longer used
     juce::StringArray bandInstruments; // pick names (drums, bass, drums+bass, keys, guitar); empty defaults to drums, bass
     juce::String targetTrackId;
@@ -46,6 +47,7 @@ struct AudioToMidiApplyReceipt
     int pitchBendCount = 0;
     int tempoPointsWritten = 0;
     int chordsWritten = 0;
+    double firstDownbeatProjectBeat = 0.0; // project beat the take's first downbeat lands on
     juce::StringArray bandTrackIds;
     /** Player tracks created beyond the free voices; they wait until armed or monitored. */
     juce::StringArray stagedTrackIds;

@@ -93,6 +93,10 @@ public:
     te::Engine& getEngine() noexcept { return *engine; }
     bool isHeadlessSession() const noexcept { return ! hardwareDevicesOpened; }
 
+    /** The folder a new recording or an imported converted file goes into: the project's Audio
+        folder, the unsaved-recordings folder, or a headless session's temp folder. */
+    juce::File getImportedAudioFolder() const;
+
     /** P0: runs the live engine from Tracktion's hosted device instead of a sound card, so a
         headless session can be played block by block (--perf-bench, live-path tests). The
         session's own callback is attached as it is on hardware. Headless sessions only. */
@@ -622,6 +626,7 @@ private:
     std::atomic<std::uint64_t> documentRevision { 1 };
 
     juce::File headlessTempDirectory;
+    juce::File unsavedRecordingsRoot;
     bool hardwareDevicesOpened = false;
     int builtInRegistrationCountAtStartup = 0;
     std::atomic<bool> renderClaim { false };
