@@ -114,8 +114,14 @@ int runUxAuditModulesSelfTests(const std::function<void(const juce::String&, boo
               list.size() == 2 && list[0] == one && list[1] == two
                   && recent_projects::load(settings) == list);
 
+        check("UX audit modules: Save As and Open start in the newest project's folder",
+              recent_projects::projectsFolder(settings) == one.getParentDirectory());
+
         check("UX audit modules: clear empties the recent list",
               recent_projects::clear(settings) && recent_projects::load(settings).isEmpty());
+        check("UX audit modules: with no recent project Save As starts in Documents",
+              recent_projects::projectsFolder(settings)
+                  == juce::File::getSpecialLocation(juce::File::userDocumentsDirectory));
         settings.deleteFile();
     }
 

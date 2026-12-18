@@ -7049,7 +7049,7 @@ void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> o
     const auto existing = session.getSessionSafety().getProjectFile();
     const auto suggested = existing != juce::File{}
                                ? existing
-                               : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                               : recent_projects::projectsFolder(ui_settings::file())
                                      .getChildFile("Session.kantus");
 
     projectFileChooser = std::make_unique<juce::FileChooser>(
@@ -7257,7 +7257,7 @@ void MainComponent::chooseAndOpenProject()
 
     projectFileChooser = std::make_unique<juce::FileChooser>(
         "Open Kantus Project Bundle (.kantus)",
-        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+        recent_projects::projectsFolder(ui_settings::file()),
         "*.kantus;*.tracktionedit");
 
     juce::Component::SafePointer<MainComponent> safeThis(this);

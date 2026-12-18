@@ -79,6 +79,17 @@ bool clear(const juce::File& settingsFile)
     return save(settingsFile, {});
 }
 
+juce::File projectsFolder(const juce::File& settingsFile)
+{
+    for (const auto& project : load(settingsFile)) {
+        const auto folder = project.getParentDirectory();
+        if (folder.isDirectory())
+            return folder;
+    }
+
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+}
+
 juce::StringArray menuLabels(const juce::Array<juce::File>& projects)
 {
     juce::StringArray labels;

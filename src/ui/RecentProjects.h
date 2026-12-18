@@ -22,6 +22,10 @@ juce::Array<juce::File> remove(const juce::File& settingsFile, const juce::File&
 /** Empties the list (Clear Menu). */
 bool clear(const juce::File& settingsFile);
 
+/** Where Save As and Open start: the folder that holds the newest recent project, or the
+    user's Documents folder when there is none. */
+juce::File projectsFolder(const juce::File& settingsFile);
+
 /**
  * Menu text for each project: the file name without its extension. When two
  * entries share a name, both also show their parent folder, as "Song (Demos)".
