@@ -36,8 +36,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "punch.setAllowQuickPunchIn", "record.captureLastTake" }));
 
         list.push_back(makeTool("kantus.track", "Tracks",
-                                "Create, rename or delete a track, or create and flatten audio, folder and MIDI summing stacks.",
-                                { "track.create", "track.rename", "track.delete",
+                                "Create, rename, colour or delete a track, or create and flatten audio, folder and MIDI summing stacks.",
+                                { "track.create", "track.rename", "track.setColor", "track.delete",
                                   "kantus.track.stack.create", "kantus.track.stack.flatten" }));
 
         list.push_back(makeTool("kantus.clip", "Clips",
@@ -52,9 +52,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "region.rename", "region.setMidiParams" }));
 
         list.push_back(makeTool("kantus.midi", "MIDI Notes",
-                                "Add, list, remove, transpose or quantize MIDI notes.",
+                                "Add, list, remove, transpose, quantize or clean up MIDI notes.",
                                 { "midi.addNotes", "midi.list", "midi.removeNotes",
-                                  "midi.transpose", "midi.quantize" }));
+                                  "midi.transpose", "midi.quantize", "midi.clean" }));
 
         list.push_back(makeTool("kantus.mixer", "Mixer",
                                 "Set volume, pan, trim, mute, solo, arm, monitoring, sends and Dim Solo.",
@@ -104,6 +104,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
         list.push_back(makeTool("kantus.render", "Render",
                                 "Start an offline export, poll its job status or cancel it.",
                                 { "render.export", "render.status", "render.cancel" }));
+
+        list.push_back(makeTool("kantus.job", "Background Jobs",
+                                "Read the status of a background job (analysis, audio to MIDI, render), cancel it, or list the running and finished jobs.",
+                                { "job.status", "job.cancel", "job.list" }));
 
         list.push_back(makeTool("kantus.analysis", "Analysis",
                                 "Measure files and the project, evaluate checks, lint the score, "

@@ -567,6 +567,7 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
 ChannelStripComponent::~ChannelStripComponent()
 {
     inputFormatTimer.stopTimer();
+    detachTrackColourListener();
     // Drop an open rename first, so its focus loss finds nothing left to commit.
     renameEditor.reset();
     detachLevelMeasurer();
@@ -1317,6 +1318,7 @@ void ChannelStripComponent::writeSendDragValue(te::AuxSendPlugin& send, float po
 void ChannelStripComponent::refreshFromTrack()
 {
     // Every model input behind the painted labels and insert slots passes through here.
+    attachTrackColourListener();
     invalidateLabels();
     invalidateInsertEffects();
     sendPreviewLabelCache.valid = false;
@@ -1376,6 +1378,82 @@ void ChannelStripComponent::refreshFromTrack()
     // must re-run the layout before the next paint.
     resized();
     repaint();
+}
+
+void ChannelStripComponent::attachTrackColourListener()
+{
+    auto* represented = getRepresentedTrack();
+    const auto state = represented != nullptr ? represented->state : juce::ValueTree();
+
+    if (state == listenedTrackState)
+        return;
+
+    detachTrackColourListener();
+    listenedTrackState = state;
+
+    if (listenedTrackState.isValid())
+        listenedTrackState.addListener(&trackColourListener);
+}
+
+void ChannelStripComponent::detachTrackColourListener()
+{
+    if (listenedTrackState.isValid())
+        listenedTrackState.removeListener(&trackColourListener);
+
+    listenedTrackState = juce::ValueTree();
+}
+
+void ChannelStripComponent::TrackColourListener::valueTreePropertyChanged(
+    juce::ValueTree&, const juce::Identifier& property)
+{
+    if (property != juce::Identifier("kantusTrackColour"))
+        return;
+
+    if (juce::MessageManager::existsAndIsCurrentThread()) {
+        owner.repaint();
+        return;
+    }
+
+    if (auto* messageManager = juce::MessageManager::getInstanceWithoutCreating()) {
+        juce::Component::SafePointer<ChannelStripComponent> safeOwner(&owner);
+        messageManager->callAsync([safeOwner] {
+            if (safeOwner != nullptr)
+                safeOwner->repaint();
+        });
+    }
+}
+
+std::uint32_t ChannelStripComponent::stripeColour() const
+{
+    const auto& d = laf.daw();
+
+    if (! masterStrip) {
+        if (auto* represented = getRepresentedTrack()) {
+            const auto customColour = projectController.getTrackColour(*represented, 0);
+
+            if (customColour != 0)
+                return customColour;
+        }
+    }
+
+    auto* track = audioTrack.get();
+    const TrackKind kind = (masterStrip || folderTrack.get() != nullptr)
+                               ? TrackKind::master
+                               : (track != nullptr ? classifyTrack(*track) : TrackKind::audio);
+
+    switch (kind) {
+        case TrackKind::audio:  return d.track_audio;
+        case TrackKind::midi:   return d.track_midi;
+        case TrackKind::bus:    return d.track_bus;
+        case TrackKind::master: return d.track_stack;
+    }
+
+    return d.track_audio;
+}
+
+std::uint32_t ChannelStripComponent::getStripeColourForTest() const
+{
+    return stripeColour();
 }
 
 te::PluginList* ChannelStripComponent::getActivePluginList() const noexcept
@@ -2082,19 +2160,12 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                            norma::core::radius::md,
                            focusWithin ? norma::core::focus::width : norma::core::border::width);
 
-    // Track classification stripe along top edge
+    // Track classification stripe along top edge (or the track's own colour)
     auto* track = audioTrack.get();
     const TrackKind kind = (masterStrip || folderTrack.get() != nullptr)
                                ? TrackKind::master
                                : (track != nullptr ? classifyTrack(*track) : TrackKind::audio);
-
-    std::uint32_t stripeColor = d.track_audio;
-    switch (kind) {
-        case TrackKind::audio:  stripeColor = d.track_audio; break;
-        case TrackKind::midi:   stripeColor = d.track_midi;  break;
-        case TrackKind::bus:    stripeColor = d.track_bus;   break;
-        case TrackKind::master: stripeColor = d.track_stack; break;
-    }
+    const std::uint32_t stripeColor = stripeColour();
 
     const float stripeInset = norma::core::space::s4;
     const float stripeH = norma::core::space::s4;

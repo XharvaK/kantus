@@ -489,6 +489,21 @@ te::Track* findTrackById(te::Edit& edit, const juce::String& id)
     return TrackStacks::findAnyTrackById(edit, id);
 }
 
+juce::String formatTrackColour(juce::uint32 argb)
+{
+    if (argb == 0)
+        return "none";
+
+    static constexpr char digits[] = "0123456789ABCDEF";
+    const auto rgb = argb & 0x00ffffffu;
+    juce::String text("#");
+
+    for (int shift = 20; shift >= 0; shift -= 4)
+        text += digits[(rgb >> shift) & 0xfu];
+
+    return text;
+}
+
 te::MidiClip* findMidiClipById(te::Edit& edit,
                                const juce::String& id,
                                juce::String* trackId = nullptr)
@@ -960,6 +975,70 @@ CommandResult handleTrackRename(CommandService& service, const juce::var& args)
     auto readback = makeObject();
     setProp(readback, "trackId", trackId);
     setProp(readback, "name", track->getName());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleTrackSetColor(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+
+    const auto trackId = argValue(args, "trackId").toString();
+    auto* track = findTrackById(edit, trackId);
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with id " + trackId);
+
+    const auto colorText = argValue(args, "color").toString();
+    juce::uint32 argb = 0;
+
+    if (colorText.equalsIgnoreCase("none")) {
+        argb = 0;
+    } else {
+        bool valid = colorText.length() == 7 && colorText[0] == '#';
+
+        if (valid) {
+            juce::uint32 rgb = 0;
+
+            for (int i = 1; i < 7; ++i) {
+                const auto c = colorText[i];
+                int digit = -1;
+
+                if (c >= '0' && c <= '9')       digit = c - '0';
+                else if (c >= 'a' && c <= 'f')  digit = c - 'a' + 10;
+                else if (c >= 'A' && c <= 'F')  digit = c - 'A' + 10;
+
+                if (digit < 0) {
+                    valid = false;
+                    break;
+                }
+
+                rgb = (rgb << 4) | static_cast<juce::uint32>(digit);
+            }
+
+            if (valid)
+                argb = 0xff000000u | rgb;
+        }
+
+        if (! valid)
+            return badArgsResult("color must be #RRGGBB or none", "color");
+    }
+
+    controller.setTrackColour(*track, argb);
+
+    auto entry = appliedEntry("track.setColor");
+    setProp(entry, "trackId", trackId);
+    setProp(entry, "color", formatTrackColour(controller.getTrackColour(*track, 0)));
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", trackId);
+    setProp(readback, "color", formatTrackColour(controller.getTrackColour(*track, 0)));
 
     CommandResult result;
     result.status = "applied_verified";
@@ -3797,6 +3876,7 @@ CommandResult handleStateSummary(CommandService& service, const juce::var&)
         setProp(entry, "id", track->itemID.toString());
         setProp(entry, "index", te::getAudioTracks(edit).indexOf(track));
         setProp(entry, "name", track->getName());
+        setProp(entry, "color", formatTrackColour(controller.getTrackColour(*track, 0)));
         const auto kind = ProjectController::isAuxBusTrack(*track)
                               ? juce::String("bus")
                               : (ProjectController::isMidiTrack(*track) ? juce::String("midi")
@@ -4527,6 +4607,321 @@ CommandResult handleMidiQuantize(CommandService& service, const juce::var& args)
     auto readback = makeObject();
     setProp(readback, "clipId", clip->itemID.toString());
     setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMidiClean(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto clipId = argValue(args, "clipId").toString();
+    juce::String trackId;
+    auto* clip = findMidiClipById(edit, clipId, &trackId);
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    if ((hasArg(args, "quantizeStrength") || hasArg(args, "swing")) && ! hasArg(args, "gridBeats"))
+        return badArgsResult("gridBeats is required to quantize.", "gridBeats");
+
+    const bool hasRemoveShort = hasArg(args, "removeShorterThanMs");
+    const bool hasGrid = hasArg(args, "gridBeats");
+    const bool hasOverlaps = hasArg(args, "resolveOverlaps");
+    const bool hasVelMin = hasArg(args, "velocityMin");
+    const bool hasVelMax = hasArg(args, "velocityMax");
+    const bool hasVelSmooth = hasArg(args, "velocitySmooth");
+    const bool hasPitchBend = hasArg(args, "pitchBendThresholdCents");
+
+    if (! hasRemoveShort && ! hasGrid && ! hasOverlaps && ! hasVelMin && ! hasVelMax
+        && ! hasVelSmooth && ! hasPitchBend)
+        return badArgsResult("Give at least one cleaning option.");
+
+    const int velocityMin = hasVelMin ? static_cast<int>(argValue(args, "velocityMin")) : 1;
+    const int velocityMax = hasVelMax ? static_cast<int>(argValue(args, "velocityMax")) : 127;
+
+    if (velocityMin > velocityMax)
+        return badArgsResult("velocityMin must not be above velocityMax.");
+
+    struct CleanNote {
+        int pitch = 60;
+        double startBeat = 0.0;
+        double lengthBeats = 0.0;
+        int velocity = 100;
+        int colour = 0;
+        bool muted = false;
+        double durationSeconds = 0.0;
+        int originalVelocity = 100;
+        bool alive = true;
+    };
+
+    std::vector<CleanNote> notes;
+    auto& sequence = clip->getSequence();
+    notes.reserve(static_cast<std::size_t>(sequence.getNumNotes()));
+
+    for (auto* note : sequence.getNotes()) {
+        if (note == nullptr)
+            continue;
+
+        CleanNote clean;
+        clean.pitch = note->getNoteNumber();
+        clean.startBeat = note->getStartBeat().inBeats();
+        clean.lengthBeats = note->getLengthBeats().inBeats();
+        clean.velocity = note->getVelocity();
+        clean.colour = note->getColour();
+        clean.muted = note->isMute();
+        clean.durationSeconds = note->getEditTimeRange(*clip).getLength().inSeconds();
+        clean.originalVelocity = clean.velocity;
+        notes.push_back(clean);
+    }
+
+    int removedShort = 0;
+    int quantized = 0;
+    int trimmed = 0;
+    int merged = 0;
+    int overlapsRemoved = 0;
+    int velocitiesChanged = 0;
+    int pitchBendsRemoved = 0;
+    std::vector<te::MidiControllerEvent*> droppedPitchBends;
+
+    // 1. Short notes.
+    if (hasRemoveShort) {
+        const double minSeconds = static_cast<double>(argValue(args, "removeShorterThanMs")) / 1000.0;
+
+        for (auto& note : notes) {
+            if (note.durationSeconds < minSeconds) {
+                note.alive = false;
+                ++removedShort;
+            }
+        }
+
+        notes.erase(std::remove_if(notes.begin(), notes.end(),
+                                   [](const CleanNote& note) { return ! note.alive; }),
+                    notes.end());
+    }
+
+    // 2. Quantize.
+    if (hasGrid) {
+        const double gridBeats = static_cast<double>(argValue(args, "gridBeats"));
+        const double strength = hasArg(args, "quantizeStrength")
+                                    ? static_cast<double>(argValue(args, "quantizeStrength"))
+                                    : 1.0;
+        const double swing = hasArg(args, "swing")
+                                 ? static_cast<double>(argValue(args, "swing"))
+                                 : 0.0;
+
+        for (auto& note : notes) {
+            const auto k = static_cast<juce::int64>(std::llround(note.startBeat / gridBeats));
+            double target = static_cast<double>(k) * gridBeats;
+
+            if ((k % 2) != 0)
+                target += swing * gridBeats * 0.5;
+
+            const double newStart = std::max(0.0, note.startBeat + strength * (target - note.startBeat));
+
+            if (std::abs(newStart - note.startBeat) > 1e-6)
+                ++quantized;
+
+            note.startBeat = newStart;
+        }
+    }
+
+    // 3. Overlaps, per pitch only.
+    if (hasOverlaps) {
+        const auto mode = argValue(args, "resolveOverlaps").toString();
+        std::map<int, std::vector<std::size_t>> byPitch;
+
+        for (std::size_t i = 0; i < notes.size(); ++i)
+            byPitch[notes[i].pitch].push_back(i);
+
+        for (auto& pitchGroup : byPitch) {
+            auto& indices = pitchGroup.second;
+            std::stable_sort(indices.begin(), indices.end(),
+                             [&notes](std::size_t a, std::size_t b) {
+                                 if (std::abs(notes[a].startBeat - notes[b].startBeat) > 1e-9)
+                                     return notes[a].startBeat < notes[b].startBeat;
+                                 if (notes[a].velocity != notes[b].velocity)
+                                     return notes[a].velocity < notes[b].velocity;
+                                 return a < b;
+                             });
+
+            if (mode == "merge") {
+                std::size_t i = 0;
+
+                while (i + 1 < indices.size()) {
+                    auto& a = notes[indices[i]];
+                    std::size_t next = i + 1;
+
+                    while (next < indices.size()) {
+                        auto& b = notes[indices[next]];
+
+                        if (a.startBeat + a.lengthBeats > b.startBeat + 1e-6) {
+                            const double aEnd = a.startBeat + a.lengthBeats;
+                            const double bEnd = b.startBeat + b.lengthBeats;
+                            a.lengthBeats = std::max(aEnd, bEnd) - a.startBeat;
+                            a.velocity = std::max(a.velocity, b.velocity);
+                            a.muted = a.muted && b.muted;
+                            b.alive = false;
+                            ++merged;
+                            ++next;
+                        } else {
+                            break;
+                        }
+                    }
+
+                    i = next;
+                }
+            } else {
+                for (std::size_t i = 0; i + 1 < indices.size(); ++i) {
+                    auto& a = notes[indices[i]];
+                    auto& b = notes[indices[i + 1]];
+
+                    if (! a.alive || ! b.alive)
+                        continue;
+
+                    if (a.startBeat + a.lengthBeats > b.startBeat + 1e-6) {
+                        const double newLength = b.startBeat - a.startBeat;
+
+                        if (newLength < 1.0 / 64.0) {
+                            a.alive = false;
+                            ++overlapsRemoved;
+                        } else {
+                            a.lengthBeats = newLength;
+                            ++trimmed;
+                        }
+                    }
+                }
+            }
+        }
+
+        notes.erase(std::remove_if(notes.begin(), notes.end(),
+                                   [](const CleanNote& note) { return ! note.alive; }),
+                    notes.end());
+    }
+
+    // 4. Velocity range.
+    if (hasVelMin || hasVelMax)
+        for (auto& note : notes)
+            note.velocity = juce::jlimit(velocityMin, velocityMax, note.velocity);
+
+    // 5. Velocity smoothing.
+    if (hasVelSmooth && ! notes.empty()) {
+        const double smooth = static_cast<double>(argValue(args, "velocitySmooth"));
+        double sum = 0.0;
+
+        for (const auto& note : notes)
+            sum += static_cast<double>(note.velocity);
+
+        const double mean = sum / static_cast<double>(notes.size());
+
+        for (auto& note : notes) {
+            const auto smoothed = static_cast<int>(
+                std::llround(static_cast<double>(note.velocity)
+                             + smooth * (mean - static_cast<double>(note.velocity))));
+            note.velocity = juce::jlimit(1, 127, smoothed);
+        }
+    }
+
+    for (const auto& note : notes)
+        if (note.velocity != note.originalVelocity)
+            ++velocitiesChanged;
+
+    // 6. Pitch bends.
+    if (hasPitchBend) {
+        const double threshold = static_cast<double>(argValue(args, "pitchBendThresholdCents"))
+                                 / 200.0 * 8191.0;
+        std::vector<te::MidiControllerEvent*> pitchEvents;
+
+        for (auto* controller : sequence.getControllerEvents())
+            if (controller != nullptr
+                && controller->getType() == te::MidiControllerEvent::pitchWheelType)
+                pitchEvents.push_back(controller);
+
+        std::stable_sort(pitchEvents.begin(), pitchEvents.end(),
+                         [](const te::MidiControllerEvent* a, const te::MidiControllerEvent* b) {
+                             return a->getBeatPosition().inBeats() < b->getBeatPosition().inBeats();
+                         });
+
+        int lastKept = 8192;
+
+        for (auto* controller : pitchEvents) {
+            const int value = controller->getControllerValue();
+
+            if (std::abs(value - lastKept) > threshold
+                || (value == 8192 && lastKept != 8192)) {
+                lastKept = value;
+            } else {
+                droppedPitchBends.push_back(controller);
+                ++pitchBendsRemoved;
+            }
+        }
+    }
+
+    const bool notesChanged = removedShort > 0 || quantized > 0 || trimmed > 0 || merged > 0
+                              || overlapsRemoved > 0 || velocitiesChanged > 0;
+
+    if (! notesChanged && pitchBendsRemoved == 0)
+        return rejectedResult("rejected.no_op", "Nothing to clean.");
+
+    auto& undoManager = edit.getUndoManager();
+    undo::beginTransaction(edit, "Clean MIDI Notes");
+
+    if (! droppedPitchBends.empty()) {
+        auto& currentSequence = clip->getSequence();
+
+        for (auto* controller : droppedPitchBends)
+            currentSequence.removeControllerEvent(*controller, &undoManager);
+    }
+
+    if (notesChanged) {
+        std::vector<MidiBatchNote> batchNotes;
+        batchNotes.reserve(notes.size());
+
+        for (const auto& note : notes) {
+            MidiBatchNote batchNote;
+            batchNote.pitch = note.pitch;
+            batchNote.startBeat = note.startBeat;
+            batchNote.lengthBeats = note.lengthBeats;
+            batchNote.velocity = note.velocity;
+            batchNote.colour = note.colour;
+            batchNote.muted = note.muted;
+            batchNotes.push_back(batchNote);
+        }
+
+        MidiBatchWriteOptions options;
+        options.replaceNotes = true;
+        options.replaceControllers = false;
+        options.keepSysex = true;
+        writeMidiBatchToClip(*clip, batchNotes, {}, options, &undoManager);
+    }
+
+    session.getProjectController().syncAliasGroup(*clip, &undoManager);
+
+    auto entry = appliedEntry("midi.clean");
+    setProp(entry, "clipId", clipId);
+    setProp(entry, "removedShort", removedShort);
+    setProp(entry, "quantized", quantized);
+    setProp(entry, "trimmed", trimmed);
+    setProp(entry, "merged", merged);
+    setProp(entry, "overlapsRemoved", overlapsRemoved);
+    setProp(entry, "velocitiesChanged", velocitiesChanged);
+    setProp(entry, "pitchBendsRemoved", pitchBendsRemoved);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clipId);
+    setProp(readback, "trackId", trackId);
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+    setProp(readback, "removedShort", removedShort);
+    setProp(readback, "quantized", quantized);
+    setProp(readback, "trimmed", trimmed);
+    setProp(readback, "merged", merged);
+    setProp(readback, "overlapsRemoved", overlapsRemoved);
+    setProp(readback, "velocitiesChanged", velocitiesChanged);
+    setProp(readback, "pitchBendsRemoved", pitchBendsRemoved);
 
     CommandResult result;
     result.status = "applied_verified";
@@ -6103,7 +6498,9 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
 struct CommandService::Impl final : public AudioSession::BackgroundWork {
     struct RenderJob {
         juce::String id;
+        juce::String op;
         juce::String path;
+        juce::int64 startedAtMs = 0;
         std::atomic<float> progress { 0.0f };
         std::atomic<bool> running { true };
         std::atomic<bool> cancelRequested { false };
@@ -6119,6 +6516,28 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         // Lets cancelAndJoinAll wake a worker that waits on the message thread.
         std::optional<te::ScopedThreadExitStatusEnabler> exitStatus;
         bool holdsRenderClaim = false;
+
+        juce::String stateFor(bool isRunning) const
+        {
+            return isRunning ? juce::String("running")
+                             : (cancelled ? juce::String("cancelled")
+                                          : (success ? juce::String("succeeded")
+                                                     : juce::String("failed")));
+        }
+
+        double progressFor(bool isRunning) const
+        {
+            return isRunning ? static_cast<double>(progress.load(std::memory_order_relaxed))
+                             : (success ? 1.0
+                                        : static_cast<double>(progress.load(std::memory_order_relaxed)));
+        }
+
+        juce::int64 elapsedMsFor(bool isRunning) const
+        {
+            const auto end = isRunning ? juce::Time::currentTimeMillis()
+                                       : finishedAtMs.load(std::memory_order_relaxed);
+            return std::max<juce::int64>(0, end - startedAtMs);
+        }
     };
 
     static constexpr std::size_t maxFinishedJobs = 32;
@@ -6398,6 +6817,17 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleTrackRename(service, args);
+                     } });
+
+    list.push_back({ "track.setColor", "Set Track Colour", "reversible", "document",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "color", stringSchema(1) }
+                                  },
+                                  { "trackId", "color" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleTrackSetColor(service, args);
                      } });
 
     list.push_back({ "track.delete", "Delete Track", "destructive", "document",
@@ -6833,6 +7263,30 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return service.getRenderStatusCommand(args);
+                     } });
+
+    list.push_back({ "job.status", "Job Status", "read", "runtime",
+                     objectSchema({
+                                      { "jobId", stringSchema(1) }
+                                  },
+                                  { "jobId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return service.getRenderStatusCommand(args);
+                     } });
+
+    list.push_back({ "job.cancel", "Cancel Job", "read", "runtime",
+                     objectSchema({ { "jobId", stringSchema(1) } }, { "jobId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return service.cancelRenderCommand(args);
+                     } });
+
+    list.push_back({ "job.list", "List Jobs", "read", "runtime",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return service.listJobsCommand(args);
                      } });
 
     list.push_back({ "analysis.measure", "Measure Audio File", "read", "document",
@@ -7292,6 +7746,25 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMidiQuantize(service, args);
+                     } });
+
+    list.push_back({ "midi.clean", "Clean MIDI Notes", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "removeShorterThanMs", numberSchema(1.0, 1000.0) },
+                                      { "gridBeats", numberSchema(0.0001) },
+                                      { "quantizeStrength", numberSchema(0.0, 1.0) },
+                                      { "swing", numberSchema(0.0, 1.0) },
+                                      { "resolveOverlaps", enumSchema("string", { "trim", "merge" }) },
+                                      { "velocityMin", integerSchema(1, 127) },
+                                      { "velocityMax", integerSchema(1, 127) },
+                                      { "velocitySmooth", numberSchema(0.0, 1.0) },
+                                      { "pitchBendThresholdCents", numberSchema(0.0, 200.0) }
+                                  },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiClean(service, args);
                      } });
 
     list.push_back({ "tempo.add", "Add Tempo Change", "reversible", "document",
@@ -8320,7 +8793,9 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
         jobId = "render-" + juce::String(impl->nextJobNumber++);
         job = std::make_shared<Impl::RenderJob>();
         job->id = jobId;
+        job->op = "render.export";
         job->path = destination.getFullPathName();
+        job->startedAtMs = juce::Time::currentTimeMillis();
         job->holdsRenderClaim = true;
         impl->jobs[jobId] = job;
     }
@@ -8452,17 +8927,15 @@ CommandResult CommandService::getRenderStatusCommand(const juce::var& args)
     }
 
     const bool running = job->running.load(std::memory_order_acquire);
-    const auto state = running ? juce::String("running")
-                               : (job->cancelled ? juce::String("cancelled")
-                                                 : (job->success ? juce::String("succeeded")
-                                                                 : juce::String("failed")));
+    const auto state = job->stateFor(running);
 
     auto readback = makeObject();
     setProp(readback, "jobId", jobId);
+    setProp(readback, "op", job->op);
     setProp(readback, "state", state);
-    setProp(readback, "progress", running ? static_cast<double>(job->progress.load(std::memory_order_relaxed))
-                                          : (job->success ? 1.0 : static_cast<double>(job->progress.load(std::memory_order_relaxed))));
+    setProp(readback, "progress", job->progressFor(running));
     setProp(readback, "path", job->path);
+    setProp(readback, "elapsedMs", job->elapsedMsFor(running));
     setProp(readback, "success", ! running && job->success && ! job->cancelled);
     setProp(readback, "cancelled", ! running && job->cancelled);
     setProp(readback, "error", running ? juce::String() : job->error);
@@ -8520,6 +8993,45 @@ CommandResult CommandService::cancelRenderCommand(const juce::var& args)
     return result;
 }
 
+CommandResult CommandService::listJobsCommand(const juce::var&)
+{
+    std::vector<std::pair<juce::int64, std::shared_ptr<Impl::RenderJob>>> entries;
+
+    {
+        const juce::ScopedLock lockGuard(impl->lock);
+
+        for (const auto& entry : impl->jobs)
+            if (entry.second != nullptr)
+                entries.push_back({ entry.second->startedAtMs, entry.second });
+    }
+
+    std::stable_sort(entries.begin(), entries.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+
+    auto jobsArray = makeArray();
+
+    for (const auto& entry : entries) {
+        const auto& job = entry.second;
+        const bool running = job->running.load(std::memory_order_acquire);
+        auto item = makeObject();
+        setProp(item, "jobId", job->id);
+        setProp(item, "op", job->op);
+        setProp(item, "state", job->stateFor(running));
+        setProp(item, "progress", job->progressFor(running));
+        setProp(item, "path", job->path);
+        setProp(item, "elapsedMs", job->elapsedMsFor(running));
+        addToArray(jobsArray, item);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "jobs", jobsArray);
+
+    CommandResult result;
+    result.status = "runtime";
+    result.readback = readback;
+    return result;
+}
+
 CommandResult CommandService::startBackgroundJob(const juce::String& opName,
                                                  const juce::String& pathLabel,
                                                  bool claimRender,
@@ -8560,7 +9072,9 @@ CommandResult CommandService::startBackgroundJob(const juce::String& opName,
         jobId = "job-" + juce::String(impl->nextJobNumber++);
         job = std::make_shared<Impl::RenderJob>();
         job->id = jobId;
+        job->op = opName;
         job->path = pathLabel;
+        job->startedAtMs = juce::Time::currentTimeMillis();
         job->holdsRenderClaim = claimRender;
         job->ownedEdit = std::move(ownedEdit);
         impl->jobs[jobId] = job;

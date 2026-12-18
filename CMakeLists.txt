@@ -529,6 +529,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/UxArrangeSelfTests.cpp
     src/tests/ArrangementSelfTests.h
     src/tests/ArrangementSelfTests.cpp
+    src/tests/AurisSelfTests.h
+    src/tests/AurisSelfTests.cpp
     src/tests/FakeKomitesEngine.h
     src/tests/FakeKomitesEngine.cpp
     src/tests/LiveProtocolSelfTests.h

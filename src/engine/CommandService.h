@@ -179,6 +179,9 @@ public:
         pointer deletes its copy on the message thread. */
     std::shared_ptr<te::Edit> createRenderEditCopy(juce::String* error = nullptr);
 
+    /** Lists the running and finished jobs in the shared job table without retiring them. */
+    CommandResult listJobsCommand(const juce::var& args);
+
     /** The session this service drives. Handlers use it; callers normally do not. */
     AudioSession& getSession() const noexcept { return session; }
 

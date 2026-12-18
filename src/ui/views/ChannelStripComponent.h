@@ -65,6 +65,8 @@ public:
     void setEdit(te::Edit& newEdit);
     /** Test hook: the Edit this strip reads and writes (plan 22 item 2H-B01). */
     te::Edit* getEditForTest() const noexcept { return edit; }
+    /** Test hook: the top classification stripe colour, including a custom track colour. */
+    std::uint32_t getStripeColourForTest() const;
     void setSelected(bool shouldBeSelected);
     bool isSelected() const noexcept { return selected; }
     bool isMaster() const noexcept { return masterStrip; }
@@ -304,6 +306,22 @@ private:
 
     class SemanticToggleButton;
     class FocusStop;
+
+    /** The classification stripe colour at the card's top edge. */
+    std::uint32_t stripeColour() const;
+
+    /** Keeps the stripe in step when the represented track's colour changes. */
+    class TrackColourListener final : public juce::ValueTree::Listener {
+    public:
+        explicit TrackColourListener(ChannelStripComponent& ownerIn) : owner(ownerIn) {}
+        void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& property) override;
+    private:
+        ChannelStripComponent& owner;
+    };
+    TrackColourListener trackColourListener { *this };
+    juce::ValueTree listenedTrackState;
+    void attachTrackColourListener();
+    void detachTrackColourListener();
 
     StripLayout computeLayout(juce::Rectangle<int> area) const;
     HoverZone hitTestZone(juce::Point<int> pos) const noexcept;
