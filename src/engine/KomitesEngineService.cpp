@@ -69,6 +69,10 @@ juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController:
     juce::String text;
     const auto markers = MarkerController::getMarkers (edit);
 
+    for (const auto& marker : markers)
+        text << "|m:" << marker.markerId << ':' << marker.name << ':'
+             << juce::String (marker.startBeat, 6) << ',' << juce::String (marker.lengthBeats, 6);
+
     for (const auto& section : state.sections)
     {
         double startBeat = -1.0;
@@ -85,8 +89,8 @@ juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController:
         }
 
         text << section.markerId << ':' << section.styleText << ':' << (int) section.tacet << ':'
-             << section.styleTokens.size() << '@' << juce::String (startBeat, 6) << ','
-             << juce::String (lengthBeats, 6) << ';';
+             << section.energy << ':' << section.styleTokens.size() << '@'
+             << juce::String (startBeat, 6) << ',' << juce::String (lengthBeats, 6) << ';';
     }
 
     // Already-scheduled sets name frames computed from the tempo and meter map; moving a
@@ -107,7 +111,8 @@ juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController:
     for (const auto token : state.styleTokens)
         text << token << ',';
 
-    text << '|';
+    text << "|energy:" << state.energyBaseText << ':' << state.lowTokens.size() << ':'
+         << state.highTokens.size() << '|';
 
     for (const auto& lapStyle : state.lapStyles)
         text << lapStyle.styleText << ':' << lapStyle.styleTokens.size() << ';';
@@ -115,10 +120,78 @@ juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController:
     return text;
 }
 
+SectionTrimTimeline buildSectionTrimTimeline (const te::Edit& edit,
+                                              const KomitesController::PlayerState& state,
+                                              const std::vector<MarkerController::MarkerInfo>& markers,
+                                              double deviceRate)
+{
+    SectionTrimTimeline trim;
+
+    if (deviceRate <= 0.0)
+        return trim;
+
+    struct Pending
+    {
+        std::int64_t start = 0;
+        std::int64_t end = 0;
+        float gainDb = 0.0f;
+    };
+
+    std::vector<Pending> pending;
+    bool anyNonMed = false;
+
+    for (const auto& marker : markers)
+    {
+        if (marker.lengthBeats <= 0.0)
+            continue;
+
+        const int energy = KomitesController::energyAt (state, marker);
+
+        if (energy != 1)
+            anyNonMed = true;
+
+        const auto startSeconds = edit.tempoSequence.toTime (
+            te::BeatPosition::fromBeats (marker.startBeat)).inSeconds();
+        const auto endSeconds = edit.tempoSequence.toTime (
+            te::BeatPosition::fromBeats (marker.startBeat + marker.lengthBeats)).inSeconds();
+        const auto start = (std::int64_t) std::llround (startSeconds * deviceRate);
+        const auto end = (std::int64_t) std::llround (endSeconds * deviceRate);
+
+        if (end <= start)
+            continue;
+
+        const float gainDb = energy == 0 ? -3.0f : (energy == 2 ? 1.5f : 0.0f);
+        pending.push_back ({ start, end, gainDb });
+    }
+
+    if (! anyNonMed)
+        return trim;
+
+    std::sort (pending.begin(), pending.end(),
+               [] (const Pending& a, const Pending& b) { return a.start < b.start; });
+
+    // Overlapping markers: the later one wins, so the core can search the segments by time.
+    for (std::size_t i = 0; i + 1 < pending.size(); ++i)
+        pending[i].end = std::min (pending[i].end, pending[i + 1].start);
+
+    for (const auto& item : pending)
+    {
+        if (trim.count >= SectionTrimTimeline::kMaxSegments)
+            break;
+
+        if (item.end <= item.start)
+            continue;
+
+        trim.segments[(std::size_t) trim.count++] = { item.start, item.end, item.gainDb };
+    }
+
+    return trim;
+}
+
 bool sameEffectiveStyle (const KomitesController::EffectiveStyle& a,
                          const KomitesController::EffectiveStyle& b)
 {
-    return a.tacet == b.tacet && a.tokens == b.tokens;
+    return a.tacet == b.tacet && a.tokens == b.tokens && a.energy == b.energy;
 }
 
 constexpr const char* kMusicalTypingDeviceName = "Musical Typing";
@@ -268,6 +341,7 @@ struct KomitesEngineService::Impl
         bool hasControls = false;
         juce::var lastControls;
         std::uint64_t waitSeq = 0;
+        bool trimActive = false;
     };
 
     Impl (KomitesEngineService& o, te::Engine& e, juce::File f)
@@ -381,12 +455,45 @@ struct KomitesEngineService::Impl
     int preparedRate = 0;
     int preparedBlock = 0;
 
-    std::shared_ptr<KomitesPlayerCore> makeCore()
+    std::shared_ptr<KomitesPlayerCore> makeCore (const juce::String& trackId = {},
+                                                 bool* trimActive = nullptr)
     {
         auto core = std::make_shared<KomitesPlayerCore> (*hub);
         core->prepare (deviceRate, juce::jmax (blockSize, kCoreBlockCapacity));
         core->setAutoLevel (settings.evenOutLevel);
         core->setChordGuide (chordGuide);
+
+        SectionTrimTimeline trim;
+
+        if (edit != nullptr && trackId.isNotEmpty())
+        {
+            for (auto* track : te::getAudioTracks (*edit))
+            {
+                if (track == nullptr || track->itemID.toString() != trackId)
+                    continue;
+
+                if (KomitesController::isPlayerTrack (*track))
+                {
+                    const auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+                    if (tree.isValid())
+                    {
+                        const auto state = KomitesController::PlayerState::fromValueTree (tree);
+                        trim = buildSectionTrimTimeline (*edit, state,
+                                                         MarkerController::getMarkers (*edit),
+                                                         deviceRate);
+                    }
+                }
+
+                break;
+            }
+        }
+
+        core->setSectionTrim (trim);
+
+        if (trimActive != nullptr)
+            *trimActive = trim.count > 0;
+
         return core;
     }
 
@@ -447,7 +554,7 @@ struct KomitesEngineService::Impl
 
         Player p;
         p.trackId = trackId;
-        p.core = makeCore();
+        p.core = makeCore (trackId, &p.trimActive);
         return players.emplace (trackId, std::move (p)).first->second;
     }
 
@@ -854,18 +961,24 @@ struct KomitesEngineService::Impl
     void requestEmbedStyle (const juce::String& text, const juce::File& clip, float clipWeight,
                             std::function<void (juce::Array<int>)> onTokens)
     {
+        const bool hasClip = clip != juce::File{} && clip.getFullPathName().isNotEmpty();
         const float weight = juce::jlimit (0.0f, 1.0f, clipWeight);
         juce::DynamicObject::Ptr message = new juce::DynamicObject();
         message->setProperty ("op", "embed");
         message->setProperty ("text", text);
-        message->setProperty ("wav", clip.getFullPathName());
-        message->setProperty ("clipWeight", (double) weight);
+
+        if (hasClip)
+        {
+            message->setProperty ("wav", clip.getFullPathName());
+            message->setProperty ("clipWeight", (double) weight);
+        }
+
         recordEmbedRequest (juce::var (message.get()));
 
         QueuedEmbed request;
         request.text = text;
         request.clip = clip;
-        request.hasClip = true;
+        request.hasClip = hasClip;
         request.clipWeight = weight;
         request.onTokens = std::move (onTokens);
         queueOrSendEmbed (std::move (request));
@@ -1335,7 +1448,7 @@ struct KomitesEngineService::Impl
 
     void sendSectionSet (Player& p, const KomitesPlayerCore::FrameClock& clock,
                          std::int64_t frame, const KomitesController::EffectiveStyle& style,
-                         SectionSendState& sent)
+                         SectionSendState& sent, float baseVariation)
     {
         if (style.tokens.size() != 12)
             return; // not embedded yet; the next tick sees the tokens
@@ -1361,6 +1474,9 @@ struct KomitesEngineService::Impl
 
         object->setProperty ("tokens", juce::var (tokens));
         object->setProperty ("tacet", style.tacet);
+        const double energyScale = style.energy == 0 ? 0.92 : (style.energy == 2 ? 1.08 : 1.0);
+        const auto temperature = std::clamp ((double) baseVariation * energyScale, 0.6, 1.4);
+        object->setProperty ("temperature", temperature);
 
         if (! sendSet (juce::var (object.get()), p.voice))
         {
@@ -1409,18 +1525,38 @@ struct KomitesEngineService::Impl
                 continue;
 
             const auto state = KomitesController::PlayerState::fromValueTree (tree);
+            const auto markers = MarkerController::getMarkers (*edit);
+            bool hasNonMedEnergy = false;
 
-            if (state.sections.isEmpty() && state.lapStyles.isEmpty())
+            for (const auto& marker : markers)
             {
+                if (KomitesController::energyAt (state, marker) != 1)
+                {
+                    hasNonMedEnergy = true;
+                    break;
+                }
+            }
+
+            if (state.sections.isEmpty() && state.lapStyles.isEmpty() && ! hasNonMedEnergy)
+            {
+                if (p.trimActive)
+                {
+                    p.core->setSectionTrim (SectionTrimTimeline {});
+                    p.trimActive = false;
+                }
+
                 if (sectionSends.erase (p.voice) > 0)
                     sendClearTimed (p.voice);
+
                 continue;
             }
 
             const auto clock = p.core->getFrameClock();
             auto& sent = sectionSends[p.voice];
             const auto fingerprint = sectionsFingerprint (*edit, state);
-            const bool fingerprintChanged = sent.hasFingerprint && sent.fingerprint != fingerprint;
+            const bool hadFingerprint = sent.hasFingerprint;
+            const bool fingerprintChanged = hadFingerprint && sent.fingerprint != fingerprint;
+            const bool sendTrim = ! hadFingerprint || fingerprintChanged;
 
             if (sent.epoch != clock.epoch || fingerprintChanged)
             {
@@ -1439,12 +1575,19 @@ struct KomitesEngineService::Impl
                 sent.fingerprint = fingerprint;
             }
 
+            if (sendTrim)
+            {
+                const auto trimRate = clock.deviceRate > 0.0 ? clock.deviceRate : deviceRate;
+                const auto trim = buildSectionTrimTimeline (*edit, state, markers, trimRate);
+                p.core->setSectionTrim (trim);
+                p.trimActive = trim.count > 0;
+            }
+
             if (! clock.playing || clock.blockTimeline == KomitesListenHub::kNoTimeline)
                 continue;
 
             const auto rate = clock.deviceRate > 0.0 ? clock.deviceRate : deviceRate;
             const auto frameSamples = std::max (1, (int) std::llround (rate / 25.0));
-            const auto markers = MarkerController::getMarkers (*edit);
             const auto cycling = loop.looping;
 
             auto beatAtSample = [this, rate] (std::int64_t sample)
@@ -1472,8 +1615,10 @@ struct KomitesEngineService::Impl
             {
                 sent.sawCurrent = true;
 
-                if (previous.from != KomitesController::EffectiveStyle::From::player)
-                    sendSectionSet (p, clock, frameOf (clock.blockStream), previous, sent);
+                if (previous.from != KomitesController::EffectiveStyle::From::player
+                    || previous.energy != 1)
+                    sendSectionSet (p, clock, frameOf (clock.blockStream), previous, sent,
+                                    state.variation);
             }
 
             const auto windowEnd = clock.blockStream + (std::int64_t) std::llround (rate * 3.0);
@@ -1513,7 +1658,8 @@ struct KomitesEngineService::Impl
                                                                      cycling, lap);
 
                     if (! sameEffectiveStyle (previous, style))
-                        sendSectionSet (p, clock, frameOf (boundaryStream), style, sent);
+                        sendSectionSet (p, clock, frameOf (boundaryStream), style, sent,
+                                        state.variation);
 
                     previous = style;
                 }
@@ -1534,7 +1680,7 @@ struct KomitesEngineService::Impl
                                                                  cycling, lap);
 
                 if (! sameEffectiveStyle (previous, style))
-                    sendSectionSet (p, clock, frameOf (stream), style, sent);
+                    sendSectionSet (p, clock, frameOf (stream), style, sent, state.variation);
 
                 previous = style;
             }
@@ -1772,7 +1918,7 @@ void KomitesEngineService::setDeviceFormat (double sampleRate, int maxBlockSize)
         if (player.voice >= 0)
             impl->releaseVoice (player);
 
-        player.core = impl->makeCore();
+        player.core = impl->makeCore (entry.first, &player.trimActive);
     }
 
     impl->selections.clear(); // the fresh cores need their selections again

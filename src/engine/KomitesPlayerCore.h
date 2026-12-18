@@ -179,6 +179,20 @@ private:
     std::unique_ptr<Impl> impl;
 };
 
+/** One segment of the section energy trim: a held gain from start to end (timeline device
+    samples). Positions outside every segment play at 0 dB, with 50 ms linear ramps in dB
+    centred on each boundary. */
+struct SectionTrimTimeline {
+    static constexpr int kMaxSegments = 256;
+    struct Segment {
+        std::int64_t start = 0; ///< timeline position, device samples
+        std::int64_t end = 0;   ///< exclusive
+        float gainDb = 0.0f;
+    };
+    std::array<Segment, kMaxSegments> segments {};
+    int count = 0;
+};
+
 class KomitesPlayerCore final {
 public:
     static constexpr int kMaxSelectedSources = KomitesListenHub::kMaxSources;
@@ -256,6 +270,8 @@ public:
     void setSources (const Selection& selection) noexcept; ///< reader-slot protected, no lock on the audio side
     /** The Chord Guide timeline, copied into the same three-slot handshake as setSources. */
     void setChordGuide (const ChordGuideTimeline& timeline) noexcept;
+    /** The section energy trim timeline, copied into the same three-slot handshake. */
+    void setSectionTrim (const SectionTrimTimeline& timeline) noexcept;
     void setFollowChords (bool on) noexcept;
     void setInteract (float amount) noexcept; ///< 0..1
     void setPresenceDip (bool on) noexcept;
@@ -266,6 +282,7 @@ public:
     void setTimingOffsetSamples (std::int64_t samples) noexcept;
     std::int64_t getTimingOffsetSamplesForTesting() const noexcept;
     float getDuckDbForTesting() const noexcept;
+    float getSectionTrimDbForTesting() const noexcept;
     int getChordGuideSegmentCountForTesting() const noexcept;
     float getChordGuideToneHzForTesting (int segment, int tone) const noexcept;
     bool renderedGuideLastBlockForTesting() const noexcept;

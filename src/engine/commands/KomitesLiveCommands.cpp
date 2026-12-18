@@ -156,6 +156,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                                     { "section", sectionSchema() },
                                     { "style", stringSchema() },
                                     { "tacet", booleanSchema() },
+                                    { "energy", enumSchema ("string", { "auto", "low", "med", "high" }) },
                                     { "clear", booleanSchema() } },
                                   { "trackId", "section" }),
                      [](CommandService& service, const juce::var& args)

@@ -536,6 +536,12 @@ struct KomitesPlayerCore::Impl
     std::atomic<int> readerGuide { -1 };
     int lastWrittenGuide = 0;
 
+    std::array<SectionTrimTimeline, 3> trims;
+    std::atomic<int> activeTrim { 0 };
+    std::atomic<int> readerTrim { -1 };
+    int lastWrittenTrim = 0;
+    std::atomic<float> lastSectionTrimDb { 0.0f };
+
     /** Set at each epoch reset; the first late section-change note shortly after the reset is
         the current-position set of a section the playhead landed in (for example a seek into a
         section), not a boundary it missed. */
@@ -546,6 +552,8 @@ struct KomitesPlayerCore::Impl
     int fdev = (int) kFrameSamples;
     int fadeSamples = 0;
     int crossfadeSamples = 0;
+    int sectionTrimRampSamples = 0;
+    std::vector<float> trimGains;
 
     bool liveArmed = false;
     bool hasPlayed = false;
@@ -781,6 +789,141 @@ struct KomitesPlayerCore::Impl
 
         timeline = originTimeline + (frameStart - origin);
         lap = 0;
+    }
+
+    float sectionTrimGainDbAt (const SectionTrimTimeline& trim, std::int64_t timeline) const noexcept
+    {
+        if (trim.count <= 0)
+            return 0.0f;
+
+        const int count = std::min (trim.count, SectionTrimTimeline::kMaxSegments);
+        const double ramp = (double) std::max (1, sectionTrimRampSamples);
+        const double half = 0.5 * ramp;
+        bool foundTransition = false;
+        double bestDistance = 0.0;
+        double transitionDb = 0.0;
+        float targetDb = 0.0f;
+
+        // Segments are sorted and do not overlap (setSectionTrim), so only the one or two
+        // around the position can matter: find the first that ends at or after it, less a ramp.
+        int first = 0;
+
+        for (int high = count; first < high;)
+        {
+            const int mid = first + (high - first) / 2;
+
+            if ((double) trim.segments[(std::size_t) mid].end + half < (double) timeline)
+                first = mid + 1;
+            else
+                high = mid;
+        }
+
+        for (int i = std::max (0, first - 1); i < count; ++i)
+        {
+            const auto& segment = trim.segments[(std::size_t) i];
+
+            if ((double) segment.start - half > (double) timeline)
+                break;
+
+            if (timeline >= segment.start && timeline < segment.end)
+                targetDb = segment.gainDb;
+
+            const auto consider = [&] (std::int64_t boundary, float before, float after)
+            {
+                if (before == after)
+                    return;
+
+                const double distance = std::abs ((double) timeline - (double) boundary);
+
+                if (distance > half)
+                    return;
+
+                if (foundTransition && distance >= bestDistance)
+                    return;
+
+                const double start = (double) boundary - half;
+                double fraction = ((double) timeline - start) / ramp;
+                fraction = std::clamp (fraction, 0.0, 1.0);
+                transitionDb = (double) before + ((double) after - (double) before) * fraction;
+                bestDistance = distance;
+                foundTransition = true;
+            };
+
+            const float beforeStart = (i > 0
+                                       && trim.segments[(std::size_t) (i - 1)].end == segment.start)
+                                          ? trim.segments[(std::size_t) (i - 1)].gainDb
+                                          : 0.0f;
+            consider (segment.start, beforeStart, segment.gainDb);
+
+            const float afterEnd = (i + 1 < count
+                                    && trim.segments[(std::size_t) (i + 1)].start == segment.end)
+                                       ? trim.segments[(std::size_t) (i + 1)].gainDb
+                                       : 0.0f;
+            consider (segment.end, segment.gainDb, afterEnd);
+        }
+
+        return foundTransition ? (float) transitionDb : targetDb;
+    }
+
+    void applySectionTrim (float* left, float* right, bool stereo, int numSamples,
+                           std::int64_t streamStart, const SectionTrimTimeline& trim) noexcept
+    {
+        if (numSamples <= 0)
+            return;
+
+        if (trim.count <= 0 || originTimeline == KomitesListenHub::kNoTimeline
+            || (int) trimGains.size() < numSamples)
+        {
+            lastSectionTrimDb.store (0.0f, std::memory_order_release);
+            return;
+        }
+
+        bool active = false;
+        std::int64_t timeline = 0;
+        std::uint32_t lap = 0;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            mapFrame (streamStart + i, timeline, lap);
+            const float db = timeline == KomitesListenHub::kNoTimeline
+                                 ? 0.0f
+                                 : sectionTrimGainDbAt (trim, timeline);
+            trimGains[(std::size_t) i] = db;
+
+            if (db != 0.0f)
+                active = true;
+        }
+
+        if (! active)
+        {
+            lastSectionTrimDb.store (0.0f, std::memory_order_release);
+            return;
+        }
+
+        float cachedDb = 0.0f;
+        float gain = 1.0f;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float db = trimGains[(std::size_t) i];
+
+            if (db == 0.0f)
+                continue;
+
+            if (db != cachedDb)
+            {
+                cachedDb = db;
+                gain = (float) std::pow (10.0, (double) db / 20.0);
+            }
+
+            left[i] *= gain;
+
+            if (stereo && right != nullptr)
+                right[i] *= gain;
+        }
+
+        lastSectionTrimDb.store (trimGains[(std::size_t) (numSamples - 1)],
+                                 std::memory_order_release);
     }
 
     void addGuideForStreamRange (const ChordGuideTimeline& guide, std::int64_t start, int count,
@@ -1098,6 +1241,8 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->liveArmed = false;
     impl->hasPlayed = false;
     impl->liveMix = 0.0;
+    impl->sectionTrimRampSamples = std::max (1, (int) std::llround (deviceRate * 0.05));
+    impl->trimGains.assign ((std::size_t) maxBlockSize, 0.0f);
     impl->audioEpoch = 0;
     impl->engineEpoch.store (0, std::memory_order_release);
     impl->lastLateFrame = -1;
@@ -1114,6 +1259,14 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
 
     for (auto& guide : impl->guides)
         guide = ChordGuideTimeline {};
+
+    for (auto& trim : impl->trims)
+        trim = SectionTrimTimeline {};
+
+    impl->activeTrim.store (0, std::memory_order_seq_cst);
+    impl->readerTrim.store (-1, std::memory_order_seq_cst);
+    impl->lastWrittenTrim = 0;
+    impl->lastSectionTrimDb.store (0.0f, std::memory_order_release);
 
     impl->guideSegmentCount.store (0, std::memory_order_release);
     impl->duckDb = 0.0;
@@ -1228,6 +1381,38 @@ void KomitesPlayerCore::setChordGuide (const ChordGuideTimeline& timeline) noexc
     impl->activeGuide.store (next, std::memory_order_seq_cst);
 }
 
+void KomitesPlayerCore::setSectionTrim (const SectionTrimTimeline& timeline) noexcept
+{
+    auto sorted = timeline;
+    sorted.count = std::clamp (sorted.count, 0, SectionTrimTimeline::kMaxSegments);
+
+    std::sort (sorted.segments.begin(), sorted.segments.begin() + sorted.count,
+               [] (const SectionTrimTimeline::Segment& a, const SectionTrimTimeline::Segment& b)
+               {
+                   return a.start < b.start;
+               });
+
+    for (int i = 0; i + 1 < sorted.count; ++i)
+        sorted.segments[(std::size_t) i].end = std::min (sorted.segments[(std::size_t) i].end,
+                                                         sorted.segments[(std::size_t) (i + 1)].start);
+
+    const auto active = impl->activeTrim.load (std::memory_order_seq_cst);
+    const auto reader = impl->readerTrim.load (std::memory_order_seq_cst);
+    auto next = (impl->lastWrittenTrim + 1) % 3;
+
+    for (int tries = 0; tries < 3; ++tries)
+    {
+        if (next != active && next != reader)
+            break;
+
+        next = (next + 1) % 3;
+    }
+
+    impl->trims[(std::size_t) next] = sorted;
+    impl->lastWrittenTrim = next;
+    impl->activeTrim.store (next, std::memory_order_seq_cst);
+}
+
 void KomitesPlayerCore::setFollowChords (bool on) noexcept
 {
     impl->followChords.store (on, std::memory_order_release);
@@ -1246,6 +1431,11 @@ void KomitesPlayerCore::setPresenceDip (bool on) noexcept
 float KomitesPlayerCore::getDuckDbForTesting() const noexcept
 {
     return impl->lastDuckDb.load (std::memory_order_acquire);
+}
+
+float KomitesPlayerCore::getSectionTrimDbForTesting() const noexcept
+{
+    return impl->lastSectionTrimDb.load (std::memory_order_acquire);
 }
 
 int KomitesPlayerCore::getChordGuideSegmentCountForTesting() const noexcept
@@ -1473,6 +1663,18 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     }
 
     const auto& chordGuide = impl->guides[(std::size_t) guideIndex];
+    int trimIndex = 0;
+
+    for (;;)
+    {
+        trimIndex = impl->activeTrim.load (std::memory_order_seq_cst);
+        impl->readerTrim.store (trimIndex, std::memory_order_seq_cst);
+
+        if (impl->activeTrim.load (std::memory_order_seq_cst) == trimIndex)
+            break;
+    }
+
+    const auto& sectionTrim = impl->trims[(std::size_t) trimIndex];
     const bool renderGuide = block.playing
                              && impl->originTimeline != KomitesListenHub::kNoTimeline
                              && impl->followChords.load (std::memory_order_acquire)
@@ -1883,6 +2085,9 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
     impl->lastWetCount = std::min (block.numSamples, impl->maxBlock);
 
+    impl->applySectionTrim (channels[0], stereo ? channels[1] : nullptr, stereo,
+                            block.numSamples, blockStart, sectionTrim);
+
     for (int i = 0; i < impl->lastWetCount; ++i)
     {
         impl->lastWetL[(std::size_t) i] = channels[0][i];
@@ -1905,6 +2110,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     impl->writeClock (impl->makeClock (stamp, clockPlaying));
     impl->renderedGuideLastBlock.store (guideRendered, std::memory_order_release);
     impl->readerGuide.store (-1, std::memory_order_seq_cst);
+    impl->readerTrim.store (-1, std::memory_order_seq_cst);
     impl->readerSelection.store (-1, std::memory_order_seq_cst);
 }
 

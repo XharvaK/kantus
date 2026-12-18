@@ -97,9 +97,30 @@ bool varIsNumber (const juce::var& value)
     return value.isInt() || value.isDouble();
 }
 
+void setTokensProperty (juce::ValueTree& tree, const char* name, const juce::Array<int>& tokens)
+{
+    tree.setProperty (name, joinInts (tokens), nullptr);
+}
+
 void setStyleTokens (juce::ValueTree& tree, const juce::Array<int>& tokens)
 {
-    tree.setProperty ("styleTokens", joinInts (tokens), nullptr);
+    setTokensProperty (tree, "styleTokens", tokens);
+}
+
+const char* energyWord (int energy) noexcept
+{
+    switch (energy)
+    {
+        case 0: return "low";
+        case 1: return "med";
+        case 2: return "high";
+        default: return "auto";
+    }
+}
+
+const char* effectiveEnergyWord (int energy) noexcept
+{
+    return energy == 0 ? "low" : (energy == 2 ? "high" : "med");
 }
 
 std::unique_ptr<juce::AudioFormatWriter> createFloatWriter (const juce::File& file, double sampleRate)
@@ -152,6 +173,9 @@ juce::ValueTree KomitesController::PlayerState::toValueTree() const
     tree.setProperty ("role", role, nullptr);
     tree.setProperty ("styleText", styleText, nullptr);
     tree.setProperty ("styleTokens", joinInts (styleTokens), nullptr);
+    tree.setProperty ("energyBaseText", energyBaseText, nullptr);
+    tree.setProperty ("lowTokens", joinInts (lowTokens), nullptr);
+    tree.setProperty ("highTokens", joinInts (highTokens), nullptr);
     tree.setProperty ("styleClip", styleClip, nullptr);
     tree.setProperty ("clipWeight", clipWeight, nullptr);
     tree.setProperty ("styleLevels", styleLevels, nullptr);
@@ -191,6 +215,7 @@ juce::ValueTree KomitesController::PlayerState::toValueTree() const
             node.setProperty ("styleText", section.styleText, nullptr);
             setStyleTokens (node, section.styleTokens);
             node.setProperty ("tacet", section.tacet, nullptr);
+            node.setProperty ("energy", section.energy, nullptr);
             sectionList.addChild (node, -1, nullptr);
         }
 
@@ -250,6 +275,9 @@ KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (co
     readString ("role", state.role);
     readString ("styleText", state.styleText);
     state.styleTokens = parseInts (tree.getProperty ("styleTokens", "").toString());
+    readString ("energyBaseText", state.energyBaseText);
+    state.lowTokens = parseInts (tree.getProperty ("lowTokens", "").toString());
+    state.highTokens = parseInts (tree.getProperty ("highTokens", "").toString());
     readString ("styleClip", state.styleClip);
     readFloat ("clipWeight", state.clipWeight);
     readInt ("styleLevels", state.styleLevels);
@@ -306,6 +334,7 @@ KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (co
             section.styleText = node.getProperty ("styleText", "").toString();
             section.styleTokens = parseInts (node.getProperty ("styleTokens", "").toString());
             section.tacet = (bool) node.getProperty ("tacet", false);
+            section.energy = (int) node.getProperty ("energy", -1);
             state.sections.add (section);
         }
     }
@@ -343,11 +372,68 @@ KomitesController::PlayerState KomitesController::PlayerState::fromPreset (const
     return s;
 }
 
+int KomitesController::autoEnergyForSectionName (const juce::String& name)
+{
+    const auto lower = name.toLowerCase();
+
+    for (const char* word : { "intro", "outro", "break", "interlude", "ending" })
+        if (lower.contains (word))
+            return 0;
+
+    const bool preChorus = lower.contains ("pre-chorus") || lower.contains ("pre chorus")
+                           || lower.contains ("prechorus");
+
+    if (! preChorus && lower.contains ("chorus"))
+        return 2;
+
+    for (const char* word : { "hook", "drop", "climax" })
+        if (lower.contains (word))
+            return 2;
+
+    return 1;
+}
+
+int KomitesController::energyAt (const PlayerState& state, const MarkerController::MarkerInfo& section)
+{
+    for (const auto& entry : state.sections)
+        if (entry.markerId == section.markerId)
+            return entry.energy >= 0 ? entry.energy : autoEnergyForSectionName (section.name);
+
+    return autoEnergyForSectionName (section.name);
+}
+
 KomitesController::EffectiveStyle KomitesController::effectiveStyleAt (
     const PlayerState& state, const std::vector<MarkerController::MarkerInfo>& sections,
     double beat, bool cycling, std::uint32_t lap)
 {
     EffectiveStyle result;
+
+    const MarkerController::MarkerInfo* activeMarker = nullptr;
+
+    for (const auto& marker : sections)
+    {
+        if (beat < marker.startBeat || beat >= marker.startBeat + marker.lengthBeats)
+            continue;
+
+        activeMarker = &marker;
+        break;
+    }
+
+    if (activeMarker != nullptr)
+        result.energy = energyAt (state, *activeMarker);
+
+    const auto energyTokens = [&state, &result]() -> const juce::Array<int>&
+    {
+        const bool validBase = state.energyBaseText == state.styleText;
+
+        if (result.energy == 0 && validBase && state.lowTokens.size() == 12)
+            return state.lowTokens;
+
+        if (result.energy == 2 && validBase && state.highTokens.size() == 12)
+            return state.highTokens;
+
+        return state.styleTokens;
+    };
 
     if (cycling && ! state.lapStyles.isEmpty())
     {
@@ -360,33 +446,30 @@ KomitesController::EffectiveStyle KomitesController::effectiveStyleAt (
         return result;
     }
 
-    for (const auto& marker : sections)
+    if (activeMarker != nullptr)
     {
-        if (beat < marker.startBeat || beat >= marker.startBeat + marker.lengthBeats)
-            continue;
-
         auto found = std::find_if (state.sections.begin(), state.sections.end(),
-                                   [&marker] (const SectionStyle& section)
+                                   [&activeMarker] (const SectionStyle& section)
                                    {
-                                       return section.markerId == marker.markerId;
+                                       return section.markerId == activeMarker->markerId;
                                    });
 
-        if (found == state.sections.end())
-            break;
+        if (found != state.sections.end())
+        {
+            const bool hasStyle = found->styleTokens.size() == 12 || found->styleText.isNotEmpty();
 
-        const bool hasStyle = found->styleTokens.size() == 12 || found->styleText.isNotEmpty();
-
-        if (! hasStyle && ! found->tacet)
-            break;
-
-        result.from = EffectiveStyle::From::section;
-        result.markerId = marker.markerId;
-        result.tacet = found->tacet || state.tacet; // a section never undoes the player's Tacet
-        result.tokens = hasStyle ? found->styleTokens : state.styleTokens;
-        return result;
+            if (hasStyle || found->tacet || found->energy >= 0)
+            {
+                result.from = EffectiveStyle::From::section;
+                result.markerId = activeMarker->markerId;
+                result.tacet = found->tacet || state.tacet; // a section never undoes the player's Tacet
+                result.tokens = hasStyle ? found->styleTokens : energyTokens();
+                return result;
+            }
+        }
     }
 
-    result.tokens = state.styleTokens;
+    result.tokens = energyTokens();
     result.tacet = state.tacet;
     return result;
 }
@@ -454,6 +537,7 @@ bool stateMatches (const KomitesController::PlayerState& a, const KomitesControl
         const auto& y = b.sections[i];
 
         if (x.markerId != y.markerId || x.styleText != y.styleText || x.tacet != y.tacet
+            || x.energy != y.energy
             || ! tokensMatch (x.styleTokens, y.styleTokens))
             return false;
     }
@@ -829,6 +913,14 @@ struct KomitesController::Impl final : public juce::ChangeListener
                 embedStyle (trackId, state.styleText, state.styleClip, state.clipWeight);
             else
                 embed (trackId, state.styleText);
+        }
+
+        if (state.styleText.isNotEmpty()
+            && (state.energyBaseText != state.styleText || state.lowTokens.size() != 12
+                || state.highTokens.size() != 12))
+        {
+            embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 0);
+            embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 2);
         }
 
         for (const auto& section : state.sections)
@@ -1603,6 +1695,61 @@ struct KomitesController::Impl final : public juce::ChangeListener
         syncTrackState (*track, false);
     }
 
+    void embedEnergyStyle (const juce::String& trackId, const juce::String& styleText,
+                           const juce::String& styleClip, float clipWeight, int energy)
+    {
+        auto weak = aliveWeak;
+        auto* self = this;
+        const auto text = styleText + (energy == 0 ? KomitesController::kLowEnergySuffix
+                                                   : KomitesController::kHighEnergySuffix);
+        const auto clip = styleClip.isNotEmpty() ? resolveClipFile (styleClip) : juce::File();
+
+        service.embedStyle (text, clip, clipWeight,
+                            [weak, self, trackId, styleText, styleClip, clipWeight, energy]
+                            (juce::Array<int> tokens)
+        {
+            if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
+                self->storeEnergyTokens (trackId, styleText, styleClip, clipWeight, energy, tokens);
+        });
+    }
+
+    void storeEnergyTokens (const juce::String& trackId, const juce::String& styleText,
+                            const juce::String& styleClip, float clipWeight, int energy,
+                            const juce::Array<int>& tokens)
+    {
+        auto* track = findTrack (trackId);
+
+        if (track == nullptr)
+            return;
+
+        auto tree = track->state.getChildWithName (KomitesController::kStateNode);
+
+        if (! tree.isValid())
+            return;
+
+        if (tree.getProperty ("styleText").toString() != styleText
+            || tree.getProperty ("styleClip").toString() != styleClip)
+            return;
+
+        if (std::abs ((float) (double) tree.getProperty ("clipWeight", 0.5) - clipWeight) > 1.0e-4f)
+            return;
+
+        const char* property = energy == 0 ? "lowTokens" : "highTokens";
+
+        if (tokens.size() == 12)
+            setTokensProperty (tree, property, tokens);
+        else
+            tree.setProperty (property, "", nullptr);
+
+        const auto low = parseInts (tree.getProperty ("lowTokens", "").toString());
+        const auto high = parseInts (tree.getProperty ("highTokens", "").toString());
+
+        if (low.size() == 12 && high.size() == 12)
+            tree.setProperty ("energyBaseText", styleText, nullptr);
+
+        syncTrackState (*track, false);
+    }
+
     void embedStyle (const juce::String& trackId, const juce::String& styleText,
                      const juce::String& styleClip, float clipWeight)
     {
@@ -1806,6 +1953,8 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     const auto trackId = track->itemID.toString();
     impl->service.sourceForTrack (trackId);
     impl->embed (trackId, state.styleText);
+    impl->embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 0);
+    impl->embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 2);
 
     for (const auto& section : state.sections)
         if (section.styleText.isNotEmpty())
@@ -1859,6 +2008,20 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
             || std::abs (previous->clipWeight - updated.clipWeight) > 1.0e-4f)
         && updated.styleTokens == previous->styleTokens)
         updated.styleTokens.clear();
+
+    if (previous.has_value()
+        && (previous->styleText != updated.styleText
+            || previous->styleClip != updated.styleClip
+            || std::abs (previous->clipWeight - updated.clipWeight) > 1.0e-4f))
+    {
+        if (updated.lowTokens == previous->lowTokens)
+            updated.lowTokens.clear();
+
+        if (updated.highTokens == previous->highTokens)
+            updated.highTokens.clear();
+
+        updated.energyBaseText.clear();
+    }
 
     std::vector<int> sectionsToEmbed;
     std::vector<int> lapsToEmbed;
@@ -1944,6 +2107,9 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
             impl->embedStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight);
         else
             impl->embed (trackId, updated.styleText);
+
+        impl->embedEnergyStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight, 0);
+        impl->embedEnergyStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight, 2);
     }
 
     for (const auto index : sectionsToEmbed)
@@ -2664,7 +2830,8 @@ juce::StringArray KomitesController::getTemporaryFilePathsForTesting() const
 //==============================================================================
 bool KomitesController::changeSectionStyle (PlayerState& state, int markerId, bool clear,
                                             const std::optional<juce::String>& style,
-                                            std::optional<bool> tacet)
+                                            std::optional<bool> tacet,
+                                            std::optional<int> energy)
 {
     int foundIndex = -1;
 
@@ -2719,6 +2886,18 @@ bool KomitesController::changeSectionStyle (PlayerState& state, int markerId, bo
             if (section.tacet != value)
             {
                 section.tacet = value;
+                changed = true;
+            }
+        }
+
+        if (energy.has_value())
+        {
+            auto& section = state.sections.getReference (foundIndex);
+            const int value = *energy;
+
+            if (section.energy != value)
+            {
+                section.energy = value;
                 changed = true;
             }
         }
@@ -3209,7 +3388,30 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         if (has ("tacet"))
             tacet = (bool) get ("tacet");
 
-        const bool changed = changeSectionStyle (*state, markerId, clear, style, tacet);
+        std::optional<int> energy;
+
+        if (has ("energy"))
+        {
+            const auto value = get ("energy");
+
+            if (! value.isString())
+                return errorObject ("bad_value", "energy must be auto, low, med or high.");
+
+            const auto word = value.toString();
+
+            if (word == "auto")
+                energy = -1;
+            else if (word == "low")
+                energy = 0;
+            else if (word == "med")
+                energy = 1;
+            else if (word == "high")
+                energy = 2;
+            else
+                return errorObject ("bad_value", "energy must be auto, low, med or high.");
+        }
+
+        const bool changed = changeSectionStyle (*state, markerId, clear, style, tacet, energy);
 
         if (changed)
             setState (*track, *state, Undo::newStep, "Komites Section Style");
@@ -3225,6 +3427,10 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             }
         }
 
+        const int storedEnergy = appliedIndex >= 0 ? state->sections[appliedIndex].energy : -1;
+        const int effectiveEnergy = storedEnergy >= 0 ? storedEnergy
+                                                      : autoEnergyForSectionName (sectionName);
+
         auto result = makeObject();
         result.getDynamicObject()->setProperty ("ok", true);
         result.getDynamicObject()->setProperty ("trackId", trackId);
@@ -3236,6 +3442,9 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                                                     : juce::String());
         result.getDynamicObject()->setProperty ("tacet",
                                                 appliedIndex >= 0 && state->sections[appliedIndex].tacet);
+        result.getDynamicObject()->setProperty ("energy", energyWord (storedEnergy));
+        result.getDynamicObject()->setProperty ("effectiveEnergy",
+                                                effectiveEnergyWord (effectiveEnergy));
         return result;
     }
 
@@ -3713,6 +3922,10 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
             juce::String sectionName;
             std::uint64_t lateSectionChanges = 0;
+            std::vector<MarkerController::MarkerInfo> markers;
+
+            if (state.has_value() && impl->edit != nullptr)
+                markers = MarkerController::getMarkers (*impl->edit);
 
             if (state.has_value() && impl->edit != nullptr)
             {
@@ -3727,7 +3940,6 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                             te::TimePosition::fromSeconds ((double) clock.blockTimeline
                                                            / clock.deviceRate),
                             impl->edit->tempoSequence).inBeats();
-                        const auto markers = MarkerController::getMarkers (*impl->edit);
                         const auto effective = effectiveStyleAt (
                             *state, markers, beat, impl->edit->getTransport().looping.get(),
                             clock.lap);
@@ -3744,8 +3956,41 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                 }
             }
 
+            juce::Array<juce::var> sections;
+
+            if (state.has_value())
+            {
+                for (const auto& marker : markers)
+                {
+                    if (marker.lengthBeats <= 0.0)
+                        continue;
+
+                    const SectionStyle* entry = nullptr;
+
+                    for (const auto& candidate : state->sections)
+                        if (candidate.markerId == marker.markerId)
+                        {
+                            entry = &candidate;
+                            break;
+                        }
+
+                    const int storedEnergy = entry != nullptr ? entry->energy : -1;
+                    const int effectiveEnergy = entry != nullptr && entry->energy >= 0
+                                                    ? entry->energy
+                                                    : autoEnergyForSectionName (marker.name);
+                    auto section = makeObject();
+                    section.getDynamicObject()->setProperty ("markerId", marker.markerId);
+                    section.getDynamicObject()->setProperty ("name", marker.name);
+                    section.getDynamicObject()->setProperty ("energy", energyWord (storedEnergy));
+                    section.getDynamicObject()->setProperty ("effectiveEnergy",
+                                                             effectiveEnergyWord (effectiveEnergy));
+                    sections.add (section);
+                }
+            }
+
             playerObject->setProperty ("section", sectionName);
             playerObject->setProperty ("lateSectionChanges", (double) lateSectionChanges);
+            playerObject->setProperty ("sections", juce::var (sections));
             players.add (player);
         }
 

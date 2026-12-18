@@ -725,12 +725,30 @@ void runDockViewChecks (AudioSession& session,
                            && ! juce::File::isAbsolutePath (state->styleClip)
                            && root.getChildFile (state->styleClip) == copied);
 
+                // Since Phase 1 a style change also embeds the Low and High energy variants of the
+                // style (same clip, the energy words appended); count only the player's own style.
                 const auto requests = service->getEmbedRequestsForTesting();
-                const auto last = requests.isEmpty() ? juce::var() : requests.getLast();
-                const auto* lastObject = last.getDynamicObject();
+                int styleEmbeds = 0;
+                juce::var styleRequest;
+
+                const int added = service->getEmbedRequestCountForTesting() - embedsBefore;
+
+                for (int i = juce::jmax (0, requests.size() - added); i < requests.size(); ++i)
+                {
+                    const auto text = requests[i].getProperty ("text", {}).toString();
+
+                    if (text.endsWith (KomitesController::kLowEnergySuffix)
+                        || text.endsWith (KomitesController::kHighEnergySuffix))
+                        continue;
+
+                    ++styleEmbeds;
+                    styleRequest = requests[i];
+                }
+
+                const auto* lastObject = styleRequest.getDynamicObject();
 
                 check ("live-ui: dock clip drop sends one embed with the wav and its weight",
-                       service->getEmbedRequestCountForTesting() == embedsBefore + 1 && lastObject != nullptr
+                       styleEmbeds == 1 && lastObject != nullptr
                            && lastObject->getProperty ("wav").toString() == copied.getFullPathName()
                            && std::abs (static_cast<double> (lastObject->getProperty ("clipWeight"))
                                         - 0.5) < 1.0e-6);

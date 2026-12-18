@@ -1080,6 +1080,53 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
         file.deleteFile();
     }
 
+    // EN-6 changing the style embeds the energy styles.
+    {
+        const auto file = juce::File::createTempFile (".xml");
+        auto edit = te::Edit::createSingleTrackEdit (session.getEngine());
+        ProjectController project (session.getEngine(), *edit);
+        KomitesEngineService service (session.getEngine(), file);
+        service.setEdit (*edit, project);
+
+        KomitesController controller (session, service);
+        controller.setEdit (*edit, project);
+
+        auto* player = controller.createPlayer ("bass_slap");
+        check ("live-service EN-6 changing the style embeds the energy styles: a player exists",
+               player != nullptr);
+
+        if (player != nullptr)
+        {
+            auto args = juce::var (new juce::DynamicObject());
+            args.getDynamicObject()->setProperty ("trackId", player->itemID.toString());
+            args.getDynamicObject()->setProperty ("style", "new style words");
+            controller.applyCommand ("live.set", args);
+
+            const auto lowText = juce::String ("new style words") + KomitesController::kLowEnergySuffix;
+            const auto highText = juce::String ("new style words") + KomitesController::kHighEnergySuffix;
+            bool sawLow = false;
+            bool sawHigh = false;
+
+            for (const auto& request : service.getEmbedRequestsForTesting())
+            {
+                if (auto* object = request.getDynamicObject())
+                {
+                    const auto text = object->getProperty ("text").toString();
+
+                    if (text == lowText)
+                        sawLow = true;
+
+                    if (text == highText)
+                        sawHigh = true;
+                }
+            }
+
+            check ("live-service EN-6 changing the style embeds the energy styles", sawLow && sawHigh);
+        }
+
+        file.deleteFile();
+    }
+
     // Leave the session edit without Komites players or taps.
     if (auto* service = session.getKomitesService())
     {

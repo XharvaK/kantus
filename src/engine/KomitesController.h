@@ -79,12 +79,17 @@ public:
     static const juce::Identifier kPlayerProp; ///< "kantusKomitesPlayer" on the track state
     static const juce::Identifier kStateNode;  ///< "KOMITES_PLAYER" child of the track state
 
-    /** A style (or silence) inside one arrangement section (a marker). */
+    /** Words appended to a player's style for Low and High energy. */
+    static constexpr const char* kLowEnergySuffix = ", sparse, minimal, soft, quiet";
+    static constexpr const char* kHighEnergySuffix = ", driving, full, energetic, busy";
+
+    /** A style (or silence or energy) inside one arrangement section (a marker). */
     struct SectionStyle {
         int markerId = 0;
         juce::String styleText;
         juce::Array<int> styleTokens;
         bool tacet = false;
+        int energy = -1; ///< -1 Auto, 0 Low, 1 Med, 2 High
     };
 
     /** A style for every k-th lap while cycling; lap k plays lapStyles[k % size]. */
@@ -99,6 +104,9 @@ public:
         juce::String role = "bass";      ///< a ROLE_NAMES value, or empty for Auto (role null)
         juce::String styleText;
         juce::Array<int> styleTokens;    ///< 12 MusicCoCa tokens once embedded; empty before
+        juce::String energyBaseText;     ///< the style text the energy tokens were embedded from
+        juce::Array<int> lowTokens;      ///< the style embedded with energy Low's words
+        juce::Array<int> highTokens;     ///< the style embedded with energy High's words
         juce::String styleClip;          ///< an audio clip's path (project-relative inside the folder); empty = words only
         float clipWeight = 0.5f;         ///< 0 = words only, 1 = clip only
         int styleLevels = 6;             ///< 1..12
@@ -144,7 +152,13 @@ public:
         From from = From::player;
         int markerId = 0;
         int lapIndex = -1;
+        int energy = 1; ///< 0 Low, 1 Med, 2 High
     };
+
+    /** The energy a section name gives when the section has no explicit energy (case-insensitive). */
+    static int autoEnergyForSectionName (const juce::String& name);
+    /** The section's own energy when set, else the energy its name gives. */
+    static int energyAt (const PlayerState& state, const MarkerController::MarkerInfo& section);
 
     static EffectiveStyle effectiveStyleAt (const PlayerState& state,
                                             const std::vector<MarkerController::MarkerInfo>& sections,
@@ -295,7 +309,8 @@ public:
 private:
     static bool changeSectionStyle (PlayerState& state, int markerId, bool clear,
                                     const std::optional<juce::String>& style,
-                                    std::optional<bool> tacet);
+                                    std::optional<bool> tacet,
+                                    std::optional<int> energy = std::nullopt);
 
     void timerCallback() override;
 

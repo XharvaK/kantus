@@ -10,6 +10,7 @@
 #include "engine/KomitesPlugins.h"
 #include "engine/KomitesPresets.h"
 #include "engine/McpToolCatalog.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "tests/FakeKomitesEngine.h"
 
@@ -1106,6 +1107,110 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
                            && (bool) clampReply.getDynamicObject()->getProperty ("ok")
                            && clampState.has_value()
                            && std::abs (clampState->interact - 1.0f) < 1.0e-6f);
+            }
+
+            // EN-5: energy is saved and set by Auris.
+            {
+                const auto marker = MarkerController::add (edit, "Verse Energy", 60.0, 4.0);
+                const auto energyMarkerId = marker.ok ? marker.markerId : 0;
+                check ("live-capture EN-5 energy is saved and set by Auris: the marker exists",
+                       energyMarkerId != 0);
+
+                KomitesController::PlayerState saved;
+                saved.styleText = "energy style";
+                saved.energyBaseText = "energy style";
+
+                for (int i = 0; i < 12; ++i)
+                {
+                    saved.lowTokens.add (100 + i);
+                    saved.highTokens.add (200 + i);
+                }
+
+                KomitesController::SectionStyle section;
+                section.markerId = energyMarkerId;
+                section.energy = 2;
+                saved.sections.add (section);
+
+                const auto restored = KomitesController::PlayerState::fromValueTree (
+                    saved.toValueTree());
+                check ("live-capture EN-5 energy is saved and set by Auris: the tree round-trips",
+                       restored.energyBaseText == saved.energyBaseText
+                           && restored.lowTokens == saved.lowTokens
+                           && restored.highTokens == saved.highTokens
+                           && restored.sections.size() == 1
+                           && restored.sections[0].markerId == energyMarkerId
+                           && restored.sections[0].energy == 2);
+
+                const auto energyArgs = [&trackId] (const char* energy)
+                {
+                    auto* object = new juce::DynamicObject();
+                    object->setProperty ("trackId", trackId);
+                    object->setProperty ("section", "Verse Energy");
+                    object->setProperty ("energy", energy);
+                    return juce::var (object);
+                };
+
+                const auto highReply = controller->applyCommand ("live.sectionStyle",
+                                                                energyArgs ("high"));
+                auto* highObject = highReply.getDynamicObject();
+                auto highState = controller->getState (*commandPlayer);
+
+                check ("live-capture EN-5 energy is saved and set by Auris: high stores 2",
+                       highObject != nullptr && (bool) highObject->getProperty ("ok")
+                           && highState.has_value() && highState->sections.size() == 1
+                           && highState->sections[0].markerId == energyMarkerId
+                           && highState->sections[0].energy == 2
+                           && highObject->getProperty ("energy").toString() == "high"
+                           && highObject->getProperty ("effectiveEnergy").toString() == "high");
+
+                const auto autoReply = controller->applyCommand ("live.sectionStyle",
+                                                                energyArgs ("auto"));
+                auto* autoObject = autoReply.getDynamicObject();
+                auto autoState = controller->getState (*commandPlayer);
+
+                check ("live-capture EN-5 energy is saved and set by Auris: auto stores -1",
+                       autoObject != nullptr && (bool) autoObject->getProperty ("ok")
+                           && autoState.has_value() && autoState->sections.size() == 1
+                           && autoState->sections[0].energy == -1
+                           && autoObject->getProperty ("energy").toString() == "auto"
+                           && autoObject->getProperty ("effectiveEnergy").toString() == "med");
+
+                const auto status = controller->applyCommand ("live.status", juce::var());
+                auto* statusObject = status.getDynamicObject();
+                auto* players = statusObject != nullptr
+                                    ? statusObject->getProperty ("players").getArray()
+                                    : nullptr;
+                bool listed = false;
+
+                if (players != nullptr)
+                    for (const auto& entry : *players)
+                    {
+                        auto* playerObject = entry.getDynamicObject();
+
+                        if (playerObject == nullptr
+                            || playerObject->getProperty ("trackId").toString() != trackId)
+                            continue;
+
+                        if (auto* sections = playerObject->getProperty ("sections").getArray())
+                            for (const auto& sectionEntry : *sections)
+                            {
+                                auto* sectionObject = sectionEntry.getDynamicObject();
+
+                                if (sectionObject != nullptr
+                                    && (int) sectionObject->getProperty ("markerId") == energyMarkerId
+                                    && sectionObject->getProperty ("name").toString() == "Verse Energy"
+                                    && sectionObject->getProperty ("energy").toString() == "auto"
+                                    && sectionObject->getProperty ("effectiveEnergy").toString()
+                                           == "med")
+                                    listed = true;
+                            }
+                    }
+
+                check ("live-capture EN-5 energy is saved and set by Auris: live.status lists the sections",
+                       listed);
+
+                if (energyMarkerId != 0)
+                    MarkerController::remove (edit, energyMarkerId);
             }
 
             project.deleteTrack (*commandPlayer);

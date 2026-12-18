@@ -1988,6 +1988,7 @@ struct AppliedSectionSet
     int epoch = 0;
     juce::Array<int> tokens;
     bool tacet = false;
+    double temperature = 0.0;
 };
 
 std::vector<AppliedSectionSet> scheduledSets (const FakeKomitesEngine& fake, int voice = 0)
@@ -2010,6 +2011,9 @@ std::vector<AppliedSectionSet> scheduledSets (const FakeKomitesEngine& fake, int
         set.at = (int) object->getProperty ("appliedBeforeFrame");
         set.epoch = (int) object->getProperty ("epoch");
         set.tacet = (bool) object->getProperty ("tacet");
+        set.temperature = object->hasProperty ("temperature")
+                              ? (double) object->getProperty ("temperature")
+                              : 0.0;
 
         for (const auto& token : *tokens)
             set.tokens.add ((int) token);
@@ -2836,12 +2840,300 @@ void testSectionCommands (AudioSession& session, KomitesController& controller,
     }
 }
 
+bool waitForEnergyTokens (KomitesController& controller, te::AudioTrack& player)
+{
+    return pumpUntil ([&]
+    {
+        auto state = controller.getState (player);
+        return state.has_value() && state->styleTokens.size() == 12
+               && state->lowTokens.size() == 12 && state->highTokens.size() == 12
+               && state->energyBaseText == state->styleText;
+    }, 5000);
+}
+
+void testEnergyNames (const CheckFn& check)
+{
+    const bool names = KomitesController::autoEnergyForSectionName ("Intro") == 0
+                       && KomitesController::autoEnergyForSectionName ("Pre-Chorus") == 1
+                       && KomitesController::autoEnergyForSectionName ("PRE CHORUS") == 1
+                       && KomitesController::autoEnergyForSectionName ("prechorus") == 1
+                       && KomitesController::autoEnergyForSectionName ("Chorus 2") == 2
+                       && KomitesController::autoEnergyForSectionName ("Verse") == 1
+                       && KomitesController::autoEnergyForSectionName ("Outro") == 0
+                       && KomitesController::autoEnergyForSectionName ("Big Drop") == 2;
+    check ("live-sections: EN-1 energy comes from the section name", names);
+
+    KomitesController::PlayerState state;
+    KomitesController::SectionStyle section;
+    section.markerId = 77;
+    section.energy = 0;
+    state.sections.add (section);
+
+    MarkerController::MarkerInfo marker;
+    marker.markerId = 77;
+    marker.name = "Chorus";
+    marker.startBeat = 16.0;
+    marker.lengthBeats = 16.0;
+    check ("live-sections: EN-1 an explicit energy wins over the name",
+           KomitesController::energyAt (state, marker) == 0);
+}
+
+void testEnergyTokens (const CheckFn& check)
+{
+    KomitesController::PlayerState state;
+    state.styleText = "slap bass";
+    state.energyBaseText = state.styleText;
+    state.styleTokens = tokenSet (100);
+    state.lowTokens = tokenSet (200);
+    state.highTokens = tokenSet (300);
+
+    MarkerController::MarkerInfo chorus;
+    chorus.markerId = 1;
+    chorus.name = "Chorus";
+    chorus.startBeat = 0.0;
+    chorus.lengthBeats = 4.0;
+    MarkerController::MarkerInfo intro;
+    intro.markerId = 2;
+    intro.name = "Intro";
+    intro.startBeat = 4.0;
+    intro.lengthBeats = 4.0;
+    const std::vector<MarkerController::MarkerInfo> markers { chorus, intro };
+
+    const auto highStyle = KomitesController::effectiveStyleAt (state, markers, 2.0, false, 0);
+    check ("live-sections: EN-2 energy picks the energy tokens: Chorus gives high tokens",
+           highStyle.energy == 2 && highStyle.tokens == tokenSet (300)
+               && highStyle.from == KomitesController::EffectiveStyle::From::player);
+
+    const auto lowStyle = KomitesController::effectiveStyleAt (state, markers, 5.0, false, 0);
+    check ("live-sections: EN-2 energy picks the energy tokens: Intro gives low tokens",
+           lowStyle.energy == 0 && lowStyle.tokens == tokenSet (200));
+
+    KomitesController::SectionStyle own;
+    own.markerId = 1;
+    own.styleText = "own chorus style";
+    own.styleTokens = tokenSet (400);
+    state.sections.add (own);
+
+    const auto ownStyle = KomitesController::effectiveStyleAt (state, markers, 2.0, false, 0);
+    check ("live-sections: EN-2 energy picks the energy tokens: a section's own style keeps its tokens",
+           ownStyle.energy == 2 && ownStyle.tokens == tokenSet (400)
+               && ownStyle.from == KomitesController::EffectiveStyle::From::section);
+
+    state.sections.clear();
+    KomitesController::SectionStyle energyOnly;
+    energyOnly.markerId = 2;
+    energyOnly.energy = 2;
+    state.sections.add (energyOnly);
+
+    const auto explicitHigh = KomitesController::effectiveStyleAt (state, markers, 5.0, false, 0);
+    check ("live-sections: EN-2 energy picks the energy tokens: an energy-only section applies its energy",
+           explicitHigh.energy == 2 && explicitHigh.tokens == tokenSet (300)
+               && explicitHigh.from == KomitesController::EffectiveStyle::From::section);
+
+    state.sections.clear();
+    state.lowTokens.clear();
+    state.highTokens.clear();
+
+    const auto lowFallback = KomitesController::effectiveStyleAt (state, markers, 5.0, false, 0);
+    const auto highFallback = KomitesController::effectiveStyleAt (state, markers, 2.0, false, 0);
+    check ("live-sections: EN-2 energy picks the energy tokens: without energy tokens the player's tokens stay",
+           lowFallback.energy == 0 && lowFallback.tokens == state.styleTokens
+               && highFallback.energy == 2 && highFallback.tokens == state.styleTokens);
+}
+
+void testEnergyTemperature (SectionsRig& rig, const CheckFn& check)
+{
+    auto& edit = rig.edit;
+    auto& controller = rig.controller;
+    auto& fake = rig.fake;
+    auto& player = *rig.player;
+
+    const auto oldMarkers = MarkerController::getMarkers (edit);
+
+    for (const auto& marker : oldMarkers)
+        MarkerController::remove (edit, marker.markerId);
+
+    auto state = controller.getState (player);
+
+    if (! state.has_value())
+    {
+        check ("live-sections: EN-3 the player's state loads", false);
+        return;
+    }
+
+    state->sections.clear();
+    state->lapStyles.clear();
+    controller.setState (player, *state);
+
+    const auto introId = addMarker (edit, "Intro", 0.0, 16.0);
+    const auto verseId = addMarker (edit, "Verse", 16.0, 16.0);
+    const auto chorusId = addMarker (edit, "Chorus", 32.0, 16.0);
+    check ("live-sections: EN-3 the section markers exist",
+           introId != 0 && verseId != 0 && chorusId != 0);
+    check ("live-sections: EN-3 the player's energy tokens embed",
+           waitForEnergyTokens (controller, player));
+
+    state = controller.getState (player);
+    const double variation = state.has_value() ? (double) state->variation : 1.0;
+
+    rig.resetOrigin();
+    rig.play (rig.blockSize, 17 * 48000, 0.25f);
+
+    const auto epoch = (int) rig.core->getFrameClock().epoch;
+    const auto sets = scheduledSets (fake);
+    bool any = false;
+    bool lowOk = false;
+    bool medOk = false;
+    bool highOk = false;
+
+    for (const auto& set : sets)
+    {
+        if (set.epoch != epoch)
+            continue;
+
+        any = true;
+
+        if (set.at <= 0 && std::abs (set.temperature - variation * 0.92) < 1.0e-4)
+            lowOk = true;
+
+        if (set.at == 193 && std::abs (set.temperature - variation) < 1.0e-4)
+            medOk = true;
+
+        if (set.at == 393 && std::abs (set.temperature - variation * 1.08) < 1.0e-4)
+            highOk = true;
+    }
+
+    check ("live-sections: EN-3 sets carry the energy's temperature: Intro is 0.92x", lowOk);
+    check ("live-sections: EN-3 sets carry the energy's temperature: Verse is 1.0x", medOk);
+    check ("live-sections: EN-3 sets carry the energy's temperature: Chorus is 1.08x", highOk);
+    check ("live-sections: EN-3 a player with no section styles is still scheduled", any);
+}
+
+void testEnergyTrim (const CheckFn& check)
+{
+    constexpr double rate = 48000.0;
+    constexpr int blockSize = 512;
+    constexpr float marker = 0.5f;
+    constexpr std::int64_t lowEnd = 96000;
+    constexpr std::int64_t highEnd = 192000;
+    constexpr std::int64_t playEnd = 144000;
+
+    SectionTrimTimeline trim;
+    trim.count = 2;
+    trim.segments[0] = { 0, lowEnd, -3.0f };
+    trim.segments[1] = { lowEnd, highEnd, 1.5f };
+
+    {
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        options.answer = FakeKomitesEngine::Answer::marker;
+        options.markerValue = marker;
+
+        if (! rig.start (check, "section trim", rate, blockSize, options, false))
+            return;
+
+        rig.core->setSectionTrim (trim);
+        rig.play (0, playEnd, blockSize, constant (0.25f), {}, constant (0.0f));
+
+        const auto gainDbAt = [&rig] (std::int64_t position)
+        {
+            const auto value = std::abs ((double) rig.outL[(std::size_t) position]);
+            return 20.0 * std::log10 (std::max (1.0e-9, value) / (double) marker);
+        };
+
+        const double lowDb = gainDbAt (48000);
+        const double highDb = gainDbAt (120000);
+        check ("live-sections: EN-4 the trim follows the sections: Low is -3 dB",
+               std::abs (lowDb + 3.0) <= 0.1);
+        check ("live-sections: EN-4 the trim follows the sections: High is +1.5 dB",
+               std::abs (highDb - 1.5) <= 0.1);
+
+        double maxStep = 0.0;
+        int transitionSamples = 0;
+
+        for (std::int64_t i = lowEnd - 4000; i < lowEnd + 4000; ++i)
+        {
+            const auto db = gainDbAt (i);
+            maxStep = std::max (maxStep, std::abs (db - gainDbAt (i - 1)));
+
+            if (db > -3.0 + 1.0e-3 && db < 1.5 - 1.0e-3)
+                ++transitionSamples;
+        }
+
+        check ("live-sections: EN-4 the ramps take 50 ms with no step above 0.05 dB per sample",
+               maxStep <= 0.05 && std::abs (transitionSamples - 2400) <= 4);
+
+        check ("live-sections: EN-4 the last applied block's end gain is the seam",
+               std::abs (rig.core->getSectionTrimDbForTesting() - 1.5f) <= 0.01f);
+
+        std::vector<float> capturedL ((std::size_t) playEnd, 0.0f);
+        std::vector<float> capturedR ((std::size_t) playEnd, 0.0f);
+        std::vector<float> bufferL ((std::size_t) blockSize, 0.0f);
+        std::vector<float> bufferR ((std::size_t) blockSize, 0.0f);
+        KomitesCaptureRing::BlockInfo info;
+        bool any = false;
+
+        while (rig.core->getCaptureRing().read (info, bufferL.data(), bufferR.data(), blockSize))
+        {
+            any = true;
+
+            for (int i = 0; i < info.numSamples; ++i)
+            {
+                const auto position = info.stream + i;
+
+                if (position >= 0 && position < playEnd)
+                {
+                    capturedL[(std::size_t) position] = bufferL[(std::size_t) i];
+                    capturedR[(std::size_t) position] = bufferR[(std::size_t) i];
+                }
+            }
+        }
+
+        const double capturedLowDb = 20.0 * std::log10 (
+            (std::abs ((double) capturedL[48000]) + 1.0e-30) / (double) marker);
+        const double capturedHighDb = 20.0 * std::log10 (
+            (std::abs ((double) capturedL[120000]) + 1.0e-30) / (double) marker);
+        check ("live-sections: EN-4 the capture ring holds the trimmed output",
+               any && std::abs (capturedLowDb + 3.0) <= 0.1
+                   && std::abs (capturedHighDb - 1.5) <= 0.1
+                   && std::abs (capturedL[48000] - rig.outL[48000]) < 1.0e-6f);
+    }
+
+    {
+        Rig withEmpty;
+        Rig withNone;
+        FakeKomitesEngine::Options options;
+        options.answer = FakeKomitesEngine::Answer::marker;
+        options.markerValue = marker;
+
+        if (! withEmpty.start (check, "empty trim", rate, blockSize, options, false)
+            || ! withNone.start (check, "no trim", rate, blockSize, options, false))
+            return;
+
+        withEmpty.core->setSectionTrim (SectionTrimTimeline {});
+        withEmpty.play (0, 48000, blockSize, constant (0.25f), {}, constant (0.0f));
+        withNone.play (0, 48000, blockSize, constant (0.25f), {}, constant (0.0f));
+
+        bool identical = withEmpty.outL.size() == withNone.outL.size()
+                         && withEmpty.outR.size() == withNone.outR.size();
+
+        for (std::size_t i = 0; i < withEmpty.outL.size() && identical; ++i)
+            identical = withEmpty.outL[i] == withNone.outL[i]
+                        && withEmpty.outR[i] == withNone.outR[i];
+
+        check ("live-sections: EN-4 an empty timeline is bit-identical to no trim",
+               identical && withEmpty.core->getSectionTrimDbForTesting() == 0.0f);
+    }
+}
+
 } // namespace
 
 void runLiveSectionsSelfTests (const CheckFn& check)
 {
     testEffectiveStyle (check);
     testSaveAndLoad (check);
+    testEnergyNames (check);
+    testEnergyTokens (check);
 
     AudioSession session (false);
     session.setBpm (120.0);
@@ -2876,6 +3168,8 @@ void runLiveSectionsSelfTests (const CheckFn& check)
     testLapStyles (rig, check);
     testSeekDropsTimedSets (rig, check);
     testLateSectionChange (rig, check);
+    testEnergyTemperature (rig, check);
+    testEnergyTrim (check);
     testSectionCommands (session, *controller, check);
 }
 
