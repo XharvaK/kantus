@@ -2636,6 +2636,72 @@ juce::StringArray KomitesController::getTemporaryFilePathsForTesting() const
 }
 
 //==============================================================================
+bool KomitesController::changeSectionStyle (PlayerState& state, int markerId, bool clear,
+                                            const std::optional<juce::String>& style,
+                                            std::optional<bool> tacet)
+{
+    int foundIndex = -1;
+
+    for (int i = 0; i < state.sections.size(); ++i)
+    {
+        if (state.sections[i].markerId == markerId)
+        {
+            foundIndex = i;
+            break;
+        }
+    }
+
+    bool changed = false;
+
+    if (clear)
+    {
+        if (foundIndex >= 0)
+        {
+            state.sections.remove (foundIndex);
+            changed = true;
+        }
+    }
+    else
+    {
+        if (foundIndex < 0)
+        {
+            SectionStyle section;
+            section.markerId = markerId;
+            state.sections.add (section);
+            foundIndex = state.sections.size() - 1;
+            changed = true;
+        }
+
+        if (style.has_value())
+        {
+            auto& section = state.sections.getReference (foundIndex);
+            const auto value = *style;
+
+            if (section.styleText != value)
+            {
+                section.styleText = value;
+                section.styleTokens.clear();
+                changed = true;
+            }
+        }
+
+        if (tacet.has_value())
+        {
+            auto& section = state.sections.getReference (foundIndex);
+            const bool value = *tacet;
+
+            if (section.tacet != value)
+            {
+                section.tacet = value;
+                changed = true;
+            }
+        }
+    }
+
+    return changed;
+}
+
+//==============================================================================
 juce::var KomitesController::applyCommand (const juce::String& commandId, const juce::var& args)
 {
     auto* object = args.getDynamicObject();
@@ -3105,63 +3171,17 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         if (has ("tacet") && ! get ("tacet").isBool())
             return errorObject ("bad_value", "tacet must be true or false.");
 
-        int foundIndex = -1;
+        std::optional<juce::String> style;
 
-        for (int i = 0; i < state->sections.size(); ++i)
-        {
-            if (state->sections[i].markerId == markerId)
-            {
-                foundIndex = i;
-                break;
-            }
-        }
+        if (has ("style"))
+            style = get ("style").toString();
 
-        bool changed = false;
+        std::optional<bool> tacet;
 
-        if (clear)
-        {
-            if (foundIndex >= 0)
-            {
-                state->sections.remove (foundIndex);
-                changed = true;
-            }
-        }
-        else
-        {
-            if (foundIndex < 0)
-            {
-                SectionStyle section;
-                section.markerId = markerId;
-                state->sections.add (section);
-                foundIndex = state->sections.size() - 1;
-                changed = true;
-            }
+        if (has ("tacet"))
+            tacet = (bool) get ("tacet");
 
-            if (has ("style"))
-            {
-                auto& section = state->sections.getReference (foundIndex);
-                const auto value = get ("style").toString();
-
-                if (section.styleText != value)
-                {
-                    section.styleText = value;
-                    section.styleTokens.clear();
-                    changed = true;
-                }
-            }
-
-            if (has ("tacet"))
-            {
-                auto& section = state->sections.getReference (foundIndex);
-                const bool value = (bool) get ("tacet");
-
-                if (section.tacet != value)
-                {
-                    section.tacet = value;
-                    changed = true;
-                }
-            }
-        }
+        const bool changed = changeSectionStyle (*state, markerId, clear, style, tacet);
 
         if (changed)
             setState (*track, *state, Undo::newStep, "Komites Section Style");
@@ -3188,6 +3208,245 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                                                     : juce::String());
         result.getDynamicObject()->setProperty ("tacet",
                                                 appliedIndex >= 0 && state->sections[appliedIndex].tacet);
+        return result;
+    }
+
+    if (commandId == "live.arrange")
+    {
+        if (impl->edit == nullptr)
+            return errorObject ("not_ready", "No edit is open.");
+
+        const auto sectionsVar = get ("sections");
+        auto* sectionsArray = sectionsVar.getArray();
+
+        if (sectionsArray == nullptr)
+            return errorObject ("bad_value", "sections must be an array.");
+
+        if (sectionsArray->isEmpty())
+            return errorObject ("bad_value", "sections must contain at least one entry.");
+
+        if (sectionsArray->size() > 64)
+            return errorObject ("bad_value", "sections must contain at most 64 entries.");
+
+        struct ArrangePlayer
+        {
+            juce::String trackId;
+            te::AudioTrack* track = nullptr;
+            bool clear = false;
+            bool hasStyle = false;
+            juce::String style;
+            bool hasTacet = false;
+            bool tacet = false;
+        };
+
+        struct ArrangeSection
+        {
+            int markerId = 0;
+            juce::String name;
+            std::vector<ArrangePlayer> players;
+        };
+
+        std::vector<ArrangeSection> sections;
+
+        for (const auto& element : *sectionsArray)
+        {
+            auto* entry = element.getDynamicObject();
+
+            if (entry == nullptr)
+                return errorObject ("bad_value", "Every sections entry must be an object.");
+
+            const auto key = entry->getProperty ("section");
+
+            if (! key.isString() && ! key.isInt())
+                return errorObject ("bad_value", "section is required: a marker's name or number.");
+
+            ArrangeSection section;
+
+            if (! resolveSection (*impl->edit, key.toString(), section.markerId, section.name))
+                return errorObject ("no_such_section",
+                                    "No arrangement section matches '" + key.toString() + "'.");
+
+            const auto playersVar = entry->getProperty ("players");
+            auto* playersArray = playersVar.getArray();
+
+            if (playersArray == nullptr)
+                return errorObject ("bad_value", "players must be an array.");
+
+            if (playersArray->isEmpty())
+                return errorObject ("bad_value", "players must contain at least one entry.");
+
+            if (playersArray->size() > 16)
+                return errorObject ("bad_value", "players must contain at most 16 entries.");
+
+            for (const auto& playerElement : *playersArray)
+            {
+                auto* playerEntry = playerElement.getDynamicObject();
+
+                if (playerEntry == nullptr)
+                    return errorObject ("bad_value", "Every players entry must be an object.");
+
+                const auto trackId = playerEntry->hasProperty ("trackId")
+                                         ? playerEntry->getProperty ("trackId").toString().trim()
+                                         : juce::String();
+                auto* track = impl->findTrack (trackId);
+                auto state = track != nullptr ? getState (*track) : std::nullopt;
+
+                if (! state.has_value())
+                    return errorObject ("not_a_player",
+                                        "No Komites player matches trackId '" + trackId + "'.");
+
+                ArrangePlayer player;
+                player.trackId = trackId;
+                player.track = track;
+
+                if (playerEntry->hasProperty ("clear"))
+                {
+                    const auto value = playerEntry->getProperty ("clear");
+
+                    if (! value.isBool())
+                        return errorObject ("bad_value", "clear must be true or false.");
+
+                    player.clear = (bool) value;
+                }
+
+                if (playerEntry->hasProperty ("style"))
+                {
+                    const auto value = playerEntry->getProperty ("style");
+
+                    if (! value.isString())
+                        return errorObject ("bad_value", "style must be a string.");
+
+                    player.hasStyle = true;
+                    player.style = value.toString();
+                }
+
+                if (playerEntry->hasProperty ("tacet"))
+                {
+                    const auto value = playerEntry->getProperty ("tacet");
+
+                    if (! value.isBool())
+                        return errorObject ("bad_value", "tacet must be true or false.");
+
+                    player.hasTacet = true;
+                    player.tacet = (bool) value;
+                }
+
+                section.players.push_back (player);
+            }
+
+            sections.push_back (section);
+        }
+
+        std::map<juce::String, PlayerState> originals;
+        std::map<juce::String, PlayerState> working;
+        std::map<juce::String, te::AudioTrack*> tracksById;
+
+        for (const auto& section : sections)
+        {
+            for (const auto& player : section.players)
+            {
+                auto found = working.find (player.trackId);
+
+                if (found == working.end())
+                {
+                    auto state = getState (*player.track);
+
+                    if (! state.has_value())
+                        continue;
+
+                    originals[player.trackId] = *state;
+                    tracksById[player.trackId] = player.track;
+                    found = working.emplace (player.trackId, *state).first;
+                }
+
+                std::optional<juce::String> style;
+
+                if (player.hasStyle)
+                    style = player.style;
+
+                std::optional<bool> tacet;
+
+                if (player.hasTacet)
+                    tacet = player.tacet;
+
+                changeSectionStyle (found->second, section.markerId, player.clear, style, tacet);
+            }
+        }
+
+        std::vector<juce::String> changedIds;
+
+        for (const auto& entry : working)
+        {
+            const auto original = originals.find (entry.first);
+
+            if (original == originals.end())
+                continue;
+
+            if (! entry.second.toValueTree().isEquivalentTo (original->second.toValueTree()))
+                changedIds.push_back (entry.first);
+        }
+
+        if (! changedIds.empty())
+        {
+            undo::beginTransaction (*impl->edit, "Live Arrange");
+            undo::BatchScope scope;
+
+            for (const auto& trackId : changedIds)
+            {
+                auto* track = impl->findTrack (trackId);
+
+                if (track == nullptr)
+                    continue;
+
+                setState (*track, working[trackId], Undo::newStep, "Live Arrange");
+            }
+
+            impl->edit->getUndoManager().setCurrentTransactionName ("Live Arrange");
+        }
+
+        juce::Array<juce::var> sectionResults;
+
+        for (const auto& section : sections)
+        {
+            juce::Array<juce::var> playerResults;
+
+            for (const auto& player : section.players)
+            {
+                juce::String style;
+                bool tacet = false;
+                auto state = working.find (player.trackId);
+
+                if (state != working.end())
+                {
+                    for (const auto& sectionStyle : state->second.sections)
+                    {
+                        if (sectionStyle.markerId == section.markerId)
+                        {
+                            style = sectionStyle.styleText;
+                            tacet = sectionStyle.tacet;
+                            break;
+                        }
+                    }
+                }
+
+                auto playerResult = makeObject();
+                playerResult.getDynamicObject()->setProperty ("trackId", player.trackId);
+                playerResult.getDynamicObject()->setProperty ("style", style);
+                playerResult.getDynamicObject()->setProperty ("tacet", tacet);
+                playerResults.add (playerResult);
+            }
+
+            auto sectionResult = makeObject();
+            sectionResult.getDynamicObject()->setProperty ("section", section.name);
+            sectionResult.getDynamicObject()->setProperty ("markerId", section.markerId);
+            sectionResult.getDynamicObject()->setProperty ("players", juce::var (playerResults));
+            sectionResults.add (sectionResult);
+        }
+
+        auto result = makeObject();
+        result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("changed", (int) changedIds.size());
+        result.getDynamicObject()->setProperty ("sections", juce::var (sectionResults));
         return result;
     }
 

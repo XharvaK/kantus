@@ -1,6 +1,7 @@
 #include "engine/commands/CommandModules.h"
 
 #include "engine/AudioSession.h"
+#include "engine/BandBuilder.h"
 #include "engine/KomitesController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
@@ -23,9 +24,8 @@ juce::var runLiveCommand (CommandService& service, const char* id, const juce::v
     return controller->applyCommand(id, args);
 }
 
-CommandResult handleLiveCommand (CommandService& service, const char* id, const juce::var& args)
+CommandResult wrapLiveReply (const juce::var& reply)
 {
-    const auto reply = runLiveCommand(service, id, args);
     auto* object = reply.getDynamicObject();
     const bool ok = object != nullptr && (bool) object->getProperty("ok");
 
@@ -42,6 +42,11 @@ CommandResult handleLiveCommand (CommandService& service, const char* id, const 
     }
 
     return result;
+}
+
+CommandResult handleLiveCommand (CommandService& service, const char* id, const juce::var& args)
+{
+    return wrapLiveReply(runLiveCommand(service, id, args));
 }
 
 juce::var roleSchema()
@@ -88,6 +93,30 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.create", args);
                      } });
 
+    list.push_back({ "live.band", "Komites Band", "reversible", "document",
+                     objectSchema({ { "players",
+                                      arraySchema (objectSchema ({ { "instrument",
+                                                                     enumSchema ("string",
+                                                                                 { "drums", "bass", "drums+bass",
+                                                                                   "keys", "guitar" }) },
+                                                                   { "preset", stringSchema() },
+                                                                   { "name", stringSchema() },
+                                                                   { "style", stringSchema() } }),
+                                                    1, 8) },
+                                    { "feel", stringSchema() },
+                                    { "tempo", numberSchema (30.0, 300.0) },
+                                    { "sections", arraySchema (objectSchema ({ { "name", stringSchema(1) },
+                                                                               { "bars", integerSchema (1, 64) } },
+                                                                             { "name", "bars" }),
+                                                               1, 32) },
+                                    { "chords", stringSchema() },
+                                    { "listensTo", arraySchema(stringSchema(1)) },
+                                    { "mode", enumSchema("string", { "update_or_create", "add" }) } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return wrapLiveReply (BandBuilder::applyLiveBand(service.getSession(), args));
+                     } });
+
     list.push_back({ "live.set", "Change Komites Player", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
                                     { "role", roleSchema() },
@@ -130,6 +159,24 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleLiveCommand(service, "live.sectionStyle", args);
+                     } });
+
+    list.push_back({ "live.arrange", "Komites Arrangement", "reversible", "document",
+                     objectSchema({ { "sections",
+                                      arraySchema (objectSchema ({ { "section", sectionSchema() },
+                                                                   { "players",
+                                                                     arraySchema (objectSchema ({ { "trackId", stringSchema(1) },
+                                                                                                  { "style", stringSchema() },
+                                                                                                  { "tacet", booleanSchema() },
+                                                                                                  { "clear", booleanSchema() } },
+                                                                                                { "trackId" }),
+                                                                                  1, 16) } },
+                                                                 { "section", "players" }),
+                                                    1, 64) } },
+                                   { "sections" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLiveCommand(service, "live.arrange", args);
                      } });
 
     list.push_back({ "live.keepLast", "Keep Last Komites Pass", "reversible", "document",

@@ -1018,9 +1018,10 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
 
         const auto* tool = mcp::findTool ("kantus.live");
         check ("live-capture commands: the MCP catalogue lists kantus.live with its ops",
-               tool != nullptr && tool->ops.size() == 9
-                   && tool->ops.contains ("live.create") && tool->ops.contains ("live.set")
-                   && tool->ops.contains ("live.sectionStyle")
+               tool != nullptr && tool->ops.size() == 11
+                   && tool->ops.contains ("live.create") && tool->ops.contains ("live.band")
+                   && tool->ops.contains ("live.set") && tool->ops.contains ("live.sectionStyle")
+                   && tool->ops.contains ("live.arrange")
                    && tool->ops.contains ("live.keepLast") && tool->ops.contains ("live.toMidi")
                    && tool->ops.contains ("live.freeze") && tool->ops.contains ("live.jam")
                    && tool->ops.contains ("live.jamKeep") && tool->ops.contains ("live.status"));

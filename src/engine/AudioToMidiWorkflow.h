@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/AudioToMidiEngine.h"
+#include "engine/BandBuilder.h"
 #include "engine/KomitesPresets.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -52,18 +53,6 @@ struct AudioToMidiApplyReceipt
 
     juce::var toVar() const;
 };
-
-/** One band member picked for Hum to Band: its pick id, role, preset and track name. */
-struct BandPick
-{
-    juce::String id;      ///< "drums", "bass", "drums+bass", "keys" or "guitar"
-    juce::String role;    ///< "drums", "bass", "bass+drums" or "other"
-    const komites::KomitesPreset* preset = nullptr;
-    juce::String trackName;
-};
-
-/** Maps requested instrument names to unique band picks, in play order. Empty means drums and bass. */
-std::vector<BandPick> bandPicksForInstruments (const juce::StringArray& requested);
 
 class AudioToMidiWorkflow final
 {

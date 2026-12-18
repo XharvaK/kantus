@@ -291,6 +291,10 @@ public:
     juce::var applyCommand (const juce::String& commandId, const juce::var& args);
 
 private:
+    static bool changeSectionStyle (PlayerState& state, int markerId, bool clear,
+                                    const std::optional<juce::String>& style,
+                                    std::optional<bool> tacet);
+
     void timerCallback() override;
 
     struct Impl;

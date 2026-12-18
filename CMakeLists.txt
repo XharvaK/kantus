@@ -447,6 +447,8 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiEngine.cpp
     src/engine/AudioToMidiWorkflow.h
     src/engine/AudioToMidiWorkflow.cpp
+    src/engine/BandBuilder.h
+    src/engine/BandBuilder.cpp
     src/engine/AudioToMidiBenchmark.h
     src/engine/AudioToMidiBenchmark.cpp
     src/engine/HumHarmonizer.h

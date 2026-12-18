@@ -72,27 +72,6 @@ te::AudioTrack* findAudioTrackById(te::Edit& edit, const juce::String& trackIdTe
     return nullptr;
 }
 
-/** Maps a requested instrument name to its band pick id. Unknown names play keys. */
-juce::String bandPickIdForInstrument (const juce::String& instrument)
-{
-    const auto name = instrument.trim().toLowerCase();
-
-    if (name == "drum" || name == "drums" || name == "drummer"
-        || name == "percussion" || name == "perc")
-        return "drums";
-
-    if (name == "bass")
-        return "bass";
-
-    if (name == "drums+bass" || name == "bass+drums")
-        return "drums+bass";
-
-    if (name == "guitar")
-        return "guitar";
-
-    return "keys";
-}
-
 juce::String joinNames (const juce::StringArray& names)
 {
     juce::String joined;
@@ -108,69 +87,6 @@ juce::String joinNames (const juce::StringArray& names)
 }
 
 } // namespace
-
-std::vector<BandPick> bandPicksForInstruments (const juce::StringArray& requested)
-{
-    juce::StringArray ids;
-
-    for (const auto& raw : requested) {
-        if (raw.trim().isNotEmpty())
-            ids.addIfNotAlreadyThere (bandPickIdForInstrument(raw));
-    }
-
-    if (ids.isEmpty()) {
-        ids.add ("drums");
-        ids.add ("bass");
-    }
-
-    if (ids.contains ("drums+bass")) {
-        ids.removeString ("drums");
-        ids.removeString ("bass");
-    }
-
-    juce::StringArray order;
-    order.add ("drums+bass");
-    order.add ("drums");
-    order.add ("bass");
-    order.add ("keys");
-    order.add ("guitar");
-
-    std::vector<BandPick> picks;
-
-    for (const auto& id : order) {
-        if (! ids.contains (id))
-            continue;
-
-        BandPick pick;
-        pick.id = id;
-
-        if (id == "drums") {
-            pick.role = "drums";
-            pick.preset = komites::KomitesPresets::firstForRole ("drums");
-            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
-        } else if (id == "bass") {
-            pick.role = "bass";
-            pick.preset = komites::KomitesPresets::firstForRole ("bass");
-            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
-        } else if (id == "drums+bass") {
-            pick.role = "bass+drums";
-            pick.preset = komites::KomitesPresets::firstForRole ("bass");
-            pick.trackName = "Drums and Bass";
-        } else if (id == "keys") {
-            pick.role = "other";
-            pick.preset = komites::KomitesPresets::firstForFamily ("Keys");
-            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
-        } else if (id == "guitar") {
-            pick.role = "other";
-            pick.preset = komites::KomitesPresets::firstForFamily ("Guitar");
-            pick.trackName = pick.preset != nullptr ? juce::String (pick.preset->label) : juce::String();
-        }
-
-        picks.push_back (pick);
-    }
-
-    return picks;
-}
 
 juce::var AudioToMidiApplyReceipt::toVar() const
 {
@@ -647,66 +563,30 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
         if (controller != nullptr && humTrack != nullptr) {
             const auto humTrackId = humTrack->itemID.toString();
-            auto& project = session.getProjectController();
-
-            int livePlayers = 0;
-
-            for (auto* track : te::getAudioTracks(edit)) {
-                if (track != nullptr && komites::KomitesController::isPlayerTrack(*track)
-                    && (project.isTrackArmed(*track) || project.isTrackMonitoring(*track)))
-                    ++livePlayers;
-            }
-
-            int voiceCount = 2;
-            auto* service = session.getKomitesService();
-
-            if (service != nullptr)
-                voiceCount = juce::jmax(1, service->getSettings().voices);
-
-            const int freeVoices = juce::jmax(0, voiceCount - livePlayers);
             const auto picks = bandPicksForInstruments(options.bandInstruments);
-            int liveCreated = 0;
+            std::vector<BandMember> members;
+            members.reserve(picks.size());
 
             for (const auto& pick : picks) {
                 if (pick.preset == nullptr)
                     continue;
 
-                auto* track = controller->createPlayer(pick.preset->id, pick.trackName,
-                                                       [&pick] (komites::KomitesController::PlayerState& state) {
-                                                           if (pick.role.isNotEmpty())
-                                                               state.role = pick.role;
-                                                       });
-                if (track == nullptr)
-                    continue;
-
-                const auto trackId = track->itemID.toString();
-
-                if (liveCreated < freeVoices) {
-                    project.setTrackMonitoring(*track, true);
-
-                    if (service != nullptr)
-                        service->setWantsLive(trackId, true);
-
-                    ++liveCreated;
-                } else {
-                    project.setTrackArmed(*track, false);
-                    project.setTrackMonitoring(*track, false);
-
-                    if (service != nullptr)
-                        service->setWantsLive(trackId, false);
-
-                    receipt.stagedTrackIds.add(trackId);
-                    stagedNames.add(pick.trackName);
-                }
-
-                auto state = controller->getState(*track);
-                if (! state.has_value())
-                    continue;
-
-                state->listensTo.add(humTrackId);
-                controller->setState(*track, *state);
-                receipt.bandTrackIds.add(trackId);
+                BandMember member;
+                member.presetId = pick.preset->id;
+                member.role = pick.role;
+                member.trackName = pick.trackName;
+                members.push_back(member);
             }
+
+            juce::StringArray listensTo;
+            listensTo.add(humTrackId);
+
+            const auto band = BandBuilder::createPlayers(edit, session.getProjectController(),
+                                                         *controller, session.getKomitesService(),
+                                                         members, listensTo);
+            receipt.bandTrackIds = band.createdTrackIds;
+            receipt.stagedTrackIds = band.stagedTrackIds;
+            stagedNames = band.stagedNames;
 
             edit.getUndoManager().setCurrentTransactionName("Hum to Band");
         }
