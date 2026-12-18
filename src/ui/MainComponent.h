@@ -34,6 +34,7 @@ namespace kantus {
 namespace komites {
 class KomitesPlayerEditorView;
 class KomitesJamView;
+class SectionBandView;
 class KomitesSettingsPanel;
 }
 
@@ -185,6 +186,8 @@ public:
     void toggleTuner();
     /** Hosts the Komites player's dock tab for this track (the Player tab). */
     void openKomitesPlayerEditor(te::AudioTrack& track);
+    /** Opens the Sections dock tab; markerId > 0 selects that section. */
+    void openSectionsTab(int markerId = 0);
     void openAudioEditor(te::WaveAudioClip* audioClip);
     void openChordEditor();
     /** Opens the Logic-style New Tracks sheet and applies what Doc chooses. */
@@ -318,6 +321,11 @@ public:
     te::EditItemID getKomitesPlayerEditorTrackIdForTest() const noexcept;
     /** Builds the dock view without opening a window or noting a dialog request. */
     void openKomitesPlayerEditorForTest(te::AudioTrack& track);
+    /** The Sections dock tab. */
+    bool hasSectionsTabForTest() const noexcept { return dockedSectionBandView != nullptr; }
+    komites::SectionBandView* getSectionsViewForTest() const noexcept { return dockedSectionBandView.get(); }
+    bool isSectionsTabVisibleForTest() const noexcept;
+    juce::String getSectionsTabButtonTextForTest() const { return bottomSectionsTabBtn.getButtonText(); }
     juce::String getKomitesPillTextForTest() const { return komitesPillBtn.getButtonText(); }
     juce::String getKomitesPillTooltipForTest() { return komitesPillBtn.getTooltip(); }
     void refreshKomitesPillForTest() { updateKomitesPill(); }
@@ -459,7 +467,7 @@ public:
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
 
 private:
-    enum class BottomTab { mixer, editor, sessionPlayer, audioTrack, jam };
+    enum class BottomTab { mixer, editor, sessionPlayer, audioTrack, jam, sections };
     enum class LcdEditTarget { none, tempo, signature, position };
     enum class LcdDragTarget { none, tempo, position };
 
@@ -774,11 +782,14 @@ private:
     juce::TextButton bottomEditorTabBtn { "Piano Roll" };
     juce::TextButton bottomPlayerTabBtn { "Komites" };
     juce::TextButton bottomJamTabBtn { "Jam" };
+    juce::TextButton bottomSectionsTabBtn { "Sections" };
     juce::TextButton bottomAudioTabBtn { "Audio Track" };
     juce::Viewport dockedPlayerViewport;
     juce::Viewport dockedJamViewport;
+    juce::Viewport dockedSectionsViewport;
     std::unique_ptr<komites::KomitesPlayerEditorView> dockedKomitesPlayerView;
     std::unique_ptr<komites::KomitesJamView> dockedJamView;
+    std::unique_ptr<komites::SectionBandView> dockedSectionBandView;
     bool jamTabActive = false;
     te::EditItemID lastKomitesPlayerId;
     std::unique_ptr<AudioTrackEditorView> dockedAudioView;

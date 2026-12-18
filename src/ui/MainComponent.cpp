@@ -20,6 +20,7 @@
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/CapabilityExporter.h"
 #include "engine/CommentStore.h"
+#include "engine/ChordController.h"
 #include "engine/ScreensetStore.h"
 #include "engine/LibraryCatalog.h"
 #include "engine/LoopbackServer.h"
@@ -74,6 +75,7 @@
 #include "ui/TextFit.h"
 #include "ui/views/KomitesJamView.h"
 #include "ui/views/KomitesPlayerEditorView.h"
+#include "ui/views/SectionBandView.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -1726,6 +1728,8 @@ MainComponent::~MainComponent()
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
     dockedJamView.reset();
+    dockedSectionsViewport.setViewedComponent(nullptr, false);
+    dockedSectionBandView.reset();
     dockedAudioView.reset();
     stemSeparationWindow.reset();
     StemSeparationWindow::releaseSharedClient();
@@ -1801,7 +1805,7 @@ void MainComponent::applyThemeColours()
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
         btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
     }
-    for (auto* btn : { &bottomPlayerTabBtn, &bottomJamTabBtn, &bottomAudioTabBtn }) {
+    for (auto* btn : { &bottomPlayerTabBtn, &bottomJamTabBtn, &bottomSectionsTabBtn, &bottomAudioTabBtn }) {
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_sunken));
         btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.surface_raised));
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
@@ -4420,8 +4424,9 @@ void MainComponent::setupControls()
     bottomEditorTabBtn.setWantsKeyboardFocus(true);
     bottomEditorTabBtn.setButtonText(labelWithShortcut(commandRegistry, "Piano Roll", "kantus.view.togglePianoRoll"));
     bottomJamTabBtn.setButtonText("Jam");
+    bottomSectionsTabBtn.setButtonText("Sections");
     for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPlayerTabBtn, &bottomJamTabBtn,
-                       &bottomAudioTabBtn }) {
+                       &bottomSectionsTabBtn, &bottomAudioTabBtn }) {
         btn->setWantsKeyboardFocus(true);
         addChildComponent(btn);
     }
@@ -4429,6 +4434,7 @@ void MainComponent::setupControls()
     bottomEditorTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
     bottomPlayerTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
     bottomJamTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    bottomSectionsTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
     bottomAudioTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
 
     bottomMixerTabBtn.onClick = [this] {
@@ -4459,6 +4465,9 @@ void MainComponent::setupControls()
         resized();
         repaint();
     };
+    bottomSectionsTabBtn.onClick = [this] {
+        openSectionsTab(arrangeView != nullptr ? arrangeView->getSelectedSectionId() : 0);
+    };
     bottomAudioTabBtn.onClick = [this] {
         if (dockedAudioView == nullptr || !dockedAudioView->isAudioRegion()) {
             te::WaveAudioClip* foundAudio = nullptr;
@@ -4484,6 +4493,9 @@ void MainComponent::setupControls()
 
     dockedJamViewport.setScrollBarsShown(true, false);
     addChildComponent(dockedJamViewport);
+
+    dockedSectionsViewport.setScrollBarsShown(true, false);
+    addChildComponent(dockedSectionsViewport);
 }
 
 void MainComponent::setupSubViews()
@@ -4498,6 +4510,11 @@ void MainComponent::setupSubViews()
     arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     arrangeView->onNotice = [this](const juce::String& message) { showNotice(message); };
     arrangeView->onRehearseSection = [this](int markerId) { startRehearsalForMarker(markerId); };
+    arrangeView->onSectionSelected = [this](int markerId) {
+        if (dockedSectionBandView != nullptr)
+            dockedSectionBandView->setSelectedSection(markerId);
+    };
+    arrangeView->onShowBandForSection = [this](int markerId) { openSectionsTab(markerId); };
     arrangeView->onNewTracksRequested = [this] { openNewTracksSheet(); };
     arrangeView->setKomitesController(session.getKomitesController());
     arrangeView->onKomitesPlayerHeaderDoubleClicked = [this](te::AudioTrack& track) {
@@ -6502,6 +6519,66 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
     repaint();
 }
 
+void MainComponent::openSectionsTab(int markerId)
+{
+    if (dockedSectionBandView == nullptr)
+    {
+        dockedSectionsViewport.setViewedComponent(nullptr, false);
+        dockedSectionBandView = std::make_unique<komites::SectionBandView>(session, laf);
+
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        dockedSectionBandView->onSectionSelected = [safeThis](int id) {
+            if (safeThis == nullptr)
+                return;
+
+            if (safeThis->arrangeView != nullptr)
+                safeThis->arrangeView->selectSection(id);
+
+            safeThis->repaint();
+        };
+        dockedSectionBandView->onChanged = [safeThis] {
+            if (safeThis == nullptr)
+                return;
+
+            if (safeThis->arrangeView != nullptr)
+                safeThis->arrangeView->refreshFromEdit();
+
+            safeThis->syncFromSession();
+            safeThis->repaint();
+        };
+        dockedSectionBandView->onNotice = [safeThis](const juce::String& message) {
+            if (safeThis != nullptr)
+                safeThis->showNotice(message);
+        };
+        dockedSectionBandView->onRehearseSection = [safeThis](int id) {
+            if (safeThis != nullptr)
+                safeThis->startRehearsalForMarker(id);
+        };
+        dockedSectionBandView->setLookAndFeel(&laf);
+        dockedSectionsViewport.setViewedComponent(dockedSectionBandView.get(), false);
+    }
+
+    if (markerId > 0)
+    {
+        dockedSectionBandView->setSelectedSection(markerId);
+
+        if (arrangeView != nullptr)
+            arrangeView->selectSection(markerId);
+    }
+
+    showBottomPane = true;
+    activeBottomTab = BottomTab::sections;
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+bool MainComponent::isSectionsTabVisibleForTest() const noexcept
+{
+    return showBottomPane && activeBottomTab == BottomTab::sections
+           && dockedSectionBandView != nullptr;
+}
+
 void MainComponent::freezeTrackInBackground(te::AudioTrack& track)
 {
     // A running freeze owns the controller. Replacing it would stop that worker.
@@ -8167,11 +8244,13 @@ void MainComponent::updatePaneButtonStates()
     bottomEditorTabBtn.setVisible(showBottomPane);
     bottomPlayerTabBtn.setVisible(showBottomPane);
     bottomJamTabBtn.setVisible(showBottomPane && jamTabActive);
+    bottomSectionsTabBtn.setVisible(showBottomPane);
     bottomAudioTabBtn.setVisible(showBottomPane);
     bottomMixerTabBtn.setToggleState(activeBottomTab == BottomTab::mixer, juce::dontSendNotification);
     bottomEditorTabBtn.setToggleState(activeBottomTab == BottomTab::editor, juce::dontSendNotification);
     bottomPlayerTabBtn.setToggleState(activeBottomTab == BottomTab::sessionPlayer, juce::dontSendNotification);
     bottomJamTabBtn.setToggleState(activeBottomTab == BottomTab::jam, juce::dontSendNotification);
+    bottomSectionsTabBtn.setToggleState(activeBottomTab == BottomTab::sections, juce::dontSendNotification);
     auto* playerTabTrack = getSelectedTrack();
     const bool hasKomitesSelection = playerTabTrack != nullptr
                                      && komites::KomitesController::isPlayerTrack(*playerTabTrack);
@@ -8188,6 +8267,8 @@ void MainComponent::updatePaneButtonStates()
                                     && dockedKomitesPlayerView != nullptr);
     dockedJamViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::jam
                                  && dockedJamView != nullptr);
+    dockedSectionsViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::sections
+                                      && dockedSectionBandView != nullptr);
     if (dockedAudioView != nullptr)
         dockedAudioView->setVisible(showBottomPane && activeBottomTab == BottomTab::audioTrack);
 }
@@ -8307,6 +8388,8 @@ void MainComponent::cancelAndWaitForEditWork()
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
     dockedJamView.reset();
+    dockedSectionsViewport.setViewedComponent(nullptr, false);
+    dockedSectionBandView.reset();
     jamTabActive = false;
     dockedAudioView.reset();
 
@@ -8328,6 +8411,8 @@ void MainComponent::onEditReplaced(te::Edit&)
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
     dockedJamView.reset();
+    dockedSectionsViewport.setViewedComponent(nullptr, false);
+    dockedSectionBandView.reset();
     jamTabActive = false;
     lastKomitesPlayerId = te::EditItemID();
     dockedAudioView.reset();
@@ -9361,12 +9446,14 @@ void MainComponent::resized()
         bottomEditorTabBtn.setVisible(true);
         bottomPlayerTabBtn.setVisible(true);
         bottomJamTabBtn.setVisible(jamTabActive);
+        bottomSectionsTabBtn.setVisible(true);
         bottomAudioTabBtn.setVisible(true);
         bottomMixerTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f - norma::core::space::s8)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f - norma::core::space::s8), ctrlSm));
         bottomEditorTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s8)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f + norma::core::space::s8), ctrlSm));
         bottomPlayerTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s12)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f + norma::core::space::s12), ctrlSm));
         if (jamTabActive)
             bottomJamTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 1.5f)).withSizeKeepingCentre(px(norma::core::space::s48 * 1.5f), ctrlSm));
+        bottomSectionsTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f), ctrlSm));
         bottomAudioTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f - norma::core::space::s4)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.0f - norma::core::space::s4), ctrlSm));
         const int tabsRightX = bottomAudioTabBtn.getRight();
 
@@ -9395,11 +9482,19 @@ void MainComponent::resized()
         } else {
             dockedJamViewport.setBounds({});
         }
+        if (dockedSectionBandView != nullptr) {
+            dockedSectionsViewport.setBounds(dockContent);
+            const int vpW = std::max(dockContent.getWidth() - dockedSectionsViewport.getScrollBarThickness(), 680);
+            const int vpH = std::max(dockContent.getHeight(), px(norma::core::space::s48 * 9.0f));
+            dockedSectionBandView->setBounds(0, 0, vpW, vpH);
+        } else {
+            dockedSectionsViewport.setBounds({});
+        }
         if (dockedAudioView != nullptr)
             dockedAudioView->setBounds(dockContent);
 
         for (auto* tabBtn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPlayerTabBtn,
-                              &bottomJamTabBtn, &bottomAudioTabBtn })
+                              &bottomJamTabBtn, &bottomSectionsTabBtn, &bottomAudioTabBtn })
             tabBtn->toFront(false);
     } else {
         bottomPaneBounds = {};
@@ -9408,9 +9503,11 @@ void MainComponent::resized()
         bottomEditorTabBtn.setVisible(false);
         bottomPlayerTabBtn.setVisible(false);
         bottomJamTabBtn.setVisible(false);
+        bottomSectionsTabBtn.setVisible(false);
         bottomAudioTabBtn.setVisible(false);
         dockedPlayerViewport.setBounds({});
         dockedJamViewport.setBounds({});
+        dockedSectionsViewport.setBounds({});
     }
 
     if (dockSplitter != nullptr) {
@@ -9427,6 +9524,8 @@ void MainComponent::resized()
                                     && dockedKomitesPlayerView != nullptr);
     dockedJamViewport.setVisible(dockShown && activeBottomTab == BottomTab::jam
                                  && dockedJamView != nullptr);
+    dockedSectionsViewport.setVisible(dockShown && activeBottomTab == BottomTab::sections
+                                      && dockedSectionBandView != nullptr);
     if (dockedAudioView != nullptr)
         dockedAudioView->setVisible(dockShown && activeBottomTab == BottomTab::audioTrack);
 
@@ -12327,6 +12426,113 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 
         if (arrangeView != nullptr)
             arrangeView->refreshFromEdit();
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        lastKomitesPillText.clear();
+        lastKomitesPillTone = -1;
+        updateKomitesPill();
+    } else if (mode == "section-band") {
+        // Screenshot demo: two Komites players, three named sections with chords in the
+        // Chorus, bass rest and style in the Intro, drums High in the Verse, Sections tab open
+        // on the Chorus.
+        auto& edit = session.getEdit();
+        auto& pc = session.getProjectController();
+        auto* service = session.getKomitesService();
+        auto* controller = session.getKomitesController();
+
+        if (service != nullptr) {
+            komites::KomitesEngineService::Status status;
+            status.state = komites::KomitesEngineService::State::ready;
+            status.p95FrameMs = 29.0f;
+            service->setStatusOverrideForScreenshot(status);
+        }
+
+        const auto starterTracks = te::getAudioTracks(edit);
+        for (auto* track : starterTracks)
+            if (track != nullptr)
+                pc.deleteTrack(*track);
+
+        const auto audioDir = makeScreenshotTempDir("section-band-audio");
+        const char* names[] { "Drums", "Keys", "Vocal" };
+        const float freqs[] { 82.0f, 293.0f, 440.0f };
+
+        for (int i = 0; i < 3; ++i) {
+            if (auto* track = pc.addAudioTrack(names[i])) {
+                const auto wav = audioDir.getChildFile(juce::String(names[i]) + " "
+                                                       + audioDir.getParentDirectory().getFileName()
+                                                       + ".wav");
+                if (writeScreenshotSineWav(wav, freqs[i], 3.0))
+                    if (auto* clip = pc.importAudioFile(*track, wav, 0.0))
+                        clip->setName(names[i]);
+            }
+        }
+
+        te::AudioTrack* bass = controller != nullptr ? controller->createPlayer("bass_slap") : nullptr;
+        te::AudioTrack* drums = controller != nullptr ? controller->createPlayer("drums_funk") : nullptr;
+
+        for (const auto& leftover : MarkerController::getMarkers(edit))
+            MarkerController::remove(edit, leftover.markerId);
+
+        const auto introMarker = MarkerController::add(edit, "Intro", 0.0, 16.0);
+        const auto verseMarker = MarkerController::add(edit, "Verse", 16.0, 32.0);
+        const auto chorusMarker = MarkerController::add(edit, "Chorus", 48.0, 32.0);
+
+        MarkerController::setGlobalTracksVisible(edit, true);
+
+        if (chorusMarker.ok) {
+            ChordController::addChord(edit, "Am", 48.0, 8.0);
+            ChordController::addChord(edit, "F", 56.0, 8.0);
+            ChordController::addChord(edit, "C", 64.0, 8.0);
+            ChordController::addChord(edit, "G", 72.0, 8.0);
+        }
+
+        if (bass != nullptr) {
+            pc.setTrackMonitoring(*bass, true);
+
+            if (auto state = controller->getState(*bass)) {
+                if (introMarker.ok) {
+                    komites::KomitesController::SectionStyle section;
+                    section.markerId = introMarker.markerId;
+                    section.styleText = "half-time, sparse, soft";
+                    section.tacet = true;
+                    state->sections.add(section);
+                }
+
+                controller->setState(*bass, *state, komites::KomitesController::Undo::newStep,
+                                     "Screenshot");
+            }
+        }
+
+        if (drums != nullptr) {
+            pc.setTrackMonitoring(*drums, true);
+
+            if (auto state = controller->getState(*drums)) {
+                if (verseMarker.ok) {
+                    komites::KomitesController::SectionStyle section;
+                    section.markerId = verseMarker.markerId;
+                    section.energy = 2;
+                    state->sections.add(section);
+                }
+
+                controller->setState(*drums, *state, komites::KomitesController::Undo::newStep,
+                                     "Screenshot");
+            }
+        }
+
+        session.setPositionBeats(52.0);
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        openSectionsTab(chorusMarker.ok ? chorusMarker.markerId : 0);
+
+        if (dockedSectionBandView != nullptr)
+            dockedSectionBandView->refreshForTesting();
+
+        if (arrangeView != nullptr && chorusMarker.ok)
+            arrangeView->selectSection(chorusMarker.markerId);
 
         showLibrary = false;
         showInspector = true;

@@ -138,6 +138,7 @@ enum class Control {
     tightness,    ///< coarseStyle -1..1, default -0.7
     memory,       ///< 0.5..1.0, default 1.0
     styleDetail,  ///< styleLevels 1..12, default 6
+    interact,     ///< 0..1, default 0.6: how much a live input ducks this player
 };
 
 struct ControlSpec {
@@ -157,9 +158,11 @@ struct ControlSpec {
       Range         "How many choices it weighs for each note"
       Tightness     "How hard Tighter style pulls toward the preset"
       Memory        "How much it leans on its own recent playing"
-      Style detail  "Loose to exact: how much of the style it uses" */
+      Style detail  "Loose to exact: how much of the style it uses"
+      Interact      "How much the player makes room for you. It turns down a little while your live
+                     input plays." */
 const ControlSpec& specFor (Control control);
-const std::array<ControlSpec, 9>& allControls();
+const std::array<ControlSpec, 10>& allControls();
 
 /** Slider position 0..100 for a value. Follow, Style, Role strength and Range are two straight
     segments with the default at 50 (min..default -> 0..50, default..max -> 50..100), so the
@@ -177,6 +180,15 @@ juce::String formatValue (Control control, float value);
 float getValue (const KomitesController::PlayerState& state, Control control);
 void setValue (KomitesController::PlayerState& state, Control control, float value); ///< clamps;
 ///< tightness sets coarseStyle, and fineStyle too while styleLink is on
+
+/** Energy choices: -1 Auto, 0 Low, 1 Med, 2 High. The menu wording is
+    "Auto (from the section name)", "Low", "Med", "High". */
+juce::String energyChoiceLabel (int energy);
+
+/** The energy button on a section row or the Sections tab: "Energy: Low" when set, or
+    "Energy: Auto (Low)" / "Energy: Auto (Med)" / "Energy: Auto (High)" when Auto (the part in
+    brackets is the energy the section name gives). */
+juce::String energyButtonText (int energy, const juce::String& sectionName);
 
 /** Wander: Off, Slow, Fast -> 0, 4, 1 seconds between fine nudges (HelloA2A uses 1 s). */
 enum class Wander { off, slow, fast };

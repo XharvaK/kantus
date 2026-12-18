@@ -65,8 +65,10 @@ struct KomitesPlayerPaintCounters
         (rollNudge). Wander: Off | Slow | Fast. "Save as preset…" (disabled until L4).
       - SECTIONS, under Wander (absent when the project has no markers with a length): one
         controlMd row per section in arrangement order: its name and "bars a–b", a single-line
-        style field (placeholder "Player's style", committed as "Komites Section Style"), and a
-        Tacet toggle. The section holding the playhead shows a 2 px accent_fill edge while live.
+        style field (placeholder "Player's style", committed as "Komites Section Style"), an
+        energy menu button ("Energy: Auto (Low)" / "Energy: Low", one undo step "Section
+        Energy"), and a Tacet toggle. The section holding the playhead shows a 2 px
+        accent_fill edge while live.
       - The 12-cell style strip (styleStrip): active cells in the player amber, the rest
         surface_raised; a tooltip per cell with its level and token.
     Listens to
@@ -77,14 +79,16 @@ struct KomitesPlayerPaintCounters
         on surface_sunken), repainted by the view's 15 Hz timer only when a level changed.
       - The footnote (listenFootnote) under the rows.
     Feel
-      - Follow, Style, Variation, Mirror: label, formatValue at the right (tabular figures), a
-        horizontal slider 0..100 (toPercent / fromPercent), the description line under it.
-      - Tighter style (a switch), Style detail (slider), Listen first (Off | 1 bar | 2 bars |
-        4 bars at the edit's tempo and meter).
+      - Follow, Style, Variation, Mirror, Interact: label, formatValue at the right (tabular
+        figures), a horizontal slider 0..100 (toPercent / fromPercent), the description line
+        under it.
+      - Tighter style and Follow Chords (switches), Style detail (slider), Listen first (Off |
+        1 bar | 2 bars | 4 bars at the edit's tempo and meter).
       - "Details ▸" expands in place: Role strength, Range, Tightness (one slider; a Link toggle
         shows a second "Fine" slider when unlinked, plus the split level 0..12), Memory, Mirror
         mode (Guided | Classic), Timing (a -60..60 ms stepper), and the headroom line again.
-      - "Reset feel" in the Details footer puts the preset's values back (one undo step).
+      - "Reset feel" in the Details footer puts the preset's values back (one undo step);
+        Interact returns to 0.6 and Follow Chords stays as it is.
       Slider drags apply at most 15 times a second and once more on mouse up, as one undo step
       per gesture ("Change Komites Player"); the controller sends the controls.
     Takes
@@ -172,6 +176,12 @@ public:
     bool hasSectionListForTesting() const;
     void setSectionStyleForTesting (int index, const juce::String& text);
     void toggleSectionTacetForTesting (int index);
+    juce::String getSectionEnergyButtonTextForTesting (int index) const;
+    int getSectionEnergyForTesting (int index) const;
+    void setSectionEnergyForTesting (int index, int energy);
+    bool isFollowChordsToggleOnForTesting() const;
+    juce::String getFollowChordsTooltipForTesting() const;
+    void clickFollowChordsForTesting();
 
     bool isAskAurisEnabledForTesting() const;
     juce::String getAskAurisTooltipForTesting() const;

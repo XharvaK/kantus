@@ -428,6 +428,8 @@ add_library(kantus_core STATIC
     src/ui/views/KomitesPlayerEditorView.cpp
     src/ui/views/KomitesJamView.h
     src/ui/views/KomitesJamView.cpp
+    src/ui/views/SectionBandView.h
+    src/ui/views/SectionBandView.cpp
     src/ui/views/ChannelStripComponent.h
     src/ui/views/ChannelStripComponent.cpp
     src/ui/views/MixerViewComponent.h

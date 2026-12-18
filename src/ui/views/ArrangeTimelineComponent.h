@@ -188,11 +188,17 @@ public:
     std::function<void(te::AudioTrack&)> onKomitesPlayerHeaderDoubleClicked;
     /** The section menu's Rehearse Section item asks the host to start a rehearsal on that marker. */
     std::function<void(int markerId)> onRehearseSection;
+    /** A click on a section in the arrangement lane selected it. */
+    std::function<void(int markerId)> onSectionSelected;
+    /** The section menu's Show Band for This Section item asks the host to open the Sections tab. */
+    std::function<void(int markerId)> onShowBandForSection;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
     int getSelectedSectionId() const noexcept { return selectedSectionId; }
+    /** Selects a section from outside the lane (the Sections tab's pills). */
+    void selectSection(int markerId);
 
     /** Komites Live: the controller that knows each player's live pass. The host sets it after
         construction; while it is null a player is drawn from its saved state alone (no pass,
@@ -791,6 +797,7 @@ private:
     int findArrangementBoundaryNear(juce::Point<int> pos) const;
     juce::PopupMenu buildArrangementSectionMenu(int markerId) const;
     void handleArrangementSectionMenuResult(int markerId, int itemId);
+    void setEnergyForAllPlayers(int markerId, int energy);
     void deleteArrangementSection(int markerId);
     void updateArrangementSectionDropTarget(int pointerX);
     void beginMarkerRenameAt(int markerId, juce::Rectangle<int> bounds);

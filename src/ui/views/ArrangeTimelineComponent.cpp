@@ -2711,6 +2711,17 @@ juce::PopupMenu ArrangeTimelineComponent::buildArrangementSectionMenu(int marker
     menu.addItem(3, "Split at Playhead", canSplit);
     if (onRehearseSection != nullptr)
         menu.addItem(5, "Rehearse Section");
+    if (komitesController != nullptr)
+    {
+        juce::PopupMenu energyMenu;
+        energyMenu.addItem(10, "Auto");
+        energyMenu.addItem(11, "Low");
+        energyMenu.addItem(12, "Med");
+        energyMenu.addItem(13, "High");
+        menu.addSubMenu("Energy", energyMenu);
+    }
+    if (onShowBandForSection != nullptr)
+        menu.addItem(14, "Show Band for This Section");
     menu.addSeparator();
     menu.addItem(4, ArrangementController::sectionHasRegions(*edit, markerId)
                          ? "Clear Section"
@@ -2749,6 +2760,79 @@ void ArrangeTimelineComponent::deleteArrangementSection(int markerId)
     repaint();
 }
 
+void ArrangeTimelineComponent::selectSection(int markerId)
+{
+    if (selectedSectionId == markerId)
+        return;
+
+    selectedSectionId = markerId;
+    repaint(getArrangementLaneBounds());
+    repaint();
+}
+
+void ArrangeTimelineComponent::setEnergyForAllPlayers(int markerId, int energy)
+{
+    if (edit == nullptr || komitesController == nullptr || markerId <= 0)
+        return;
+
+    const int value = energy < 0 ? -1 : juce::jlimit(0, 2, energy);
+    bool changed = false;
+
+    {
+        undo::beginTransaction(*edit, "Section Energy (All Players)");
+        undo::BatchScope batch;
+
+        for (auto* track : komitesController->getPlayerTracks())
+        {
+            if (track == nullptr)
+                continue;
+
+            auto state = komitesController->getState(*track);
+
+            if (! state.has_value())
+                continue;
+
+            komites::KomitesController::SectionStyle* found = nullptr;
+
+            for (int i = 0; i < state->sections.size(); ++i)
+                if (state->sections.getReference(i).markerId == markerId)
+                {
+                    found = &state->sections.getReference(i);
+                    break;
+                }
+
+            if (found != nullptr)
+            {
+                if (found->energy == value)
+                    continue;
+
+                found->energy = value;
+            }
+            else
+            {
+                komites::KomitesController::SectionStyle section;
+                section.markerId = markerId;
+                section.energy = value;
+                state->sections.add(section);
+            }
+
+            komitesController->setState(*track, *state, komites::KomitesController::Undo::newStep,
+                                       "Section Energy (All Players)");
+            changed = true;
+        }
+    }
+
+    undo::sealOpenTransaction(*edit);
+
+    if (! changed)
+        return;
+
+    if (onEditChanged)
+        onEditChanged();
+
+    repaint();
+}
+
 void ArrangeTimelineComponent::handleArrangementSectionMenuResult(int markerId, int itemId)
 {
     if (edit == nullptr || controller == nullptr || markerId <= 0)
@@ -2757,6 +2841,17 @@ void ArrangeTimelineComponent::handleArrangementSectionMenuResult(int markerId, 
     if (itemId == 5) {
         if (onRehearseSection)
             onRehearseSection(markerId);
+        return;
+    }
+
+    if (itemId >= 10 && itemId <= 13) {
+        setEnergyForAllPlayers(markerId, itemId - 11);
+        return;
+    }
+
+    if (itemId == 14) {
+        if (onShowBandForSection)
+            onShowBandForSection(markerId);
         return;
     }
 
@@ -9299,6 +9394,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
             if (sectionId > 0) {
                 selectedSectionId = sectionId;
+                if (onSectionSelected)
+                    onSectionSelected(sectionId);
                 repaint(getArrangementLaneBounds());
 
                 auto menu = buildArrangementSectionMenu(sectionId);
@@ -9464,6 +9561,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             repaint(getArrangementLaneBounds());
         } else if (const int sectionId = findArrangementSectionAt(pos); sectionId > 0) {
             selectedSectionId = sectionId;
+            if (onSectionSelected)
+                onSectionSelected(sectionId);
             dragMode = DragMode::arrangementSection;
             repaint(getArrangementLaneBounds());
         }

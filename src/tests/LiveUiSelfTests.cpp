@@ -1,6 +1,8 @@
 #include "tests/LiveUiSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/ChordController.h"
+#include "engine/CycleController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPresets.h"
@@ -8,8 +10,11 @@
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "ui/KomitesUiModel.h"
+#include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/KomitesPlayerEditorView.h"
+#include "ui/views/SectionBandView.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -39,6 +44,17 @@ juce::String inComp()   { return utf8 ("\xe2\x98\x85"); }
 bool nearly (float a, float b, float tolerance = 1.0e-4f)
 {
     return std::abs (a - b) <= tolerance;
+}
+
+juce::MouseEvent makeLiveUiMouseEvent (juce::Component& target,
+                                       juce::Point<int> pos,
+                                       juce::Point<int> downPos,
+                                       juce::ModifierKeys mods = {})
+{
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), pos.toFloat(),
+                             mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, now,
+                             downPos.toFloat(), now, 1, false);
 }
 
 juce::StringArray roleNames()
@@ -798,6 +814,615 @@ void runDockViewChecks (AudioSession& session,
            undone && redone && te::getAudioTracks (edit).size() == tracksBefore);
 }
 
+void runPhase1L3Checks (AudioSession& session,
+                        const std::function<void (const juce::String&, bool)>& check)
+{
+    using namespace kantus::komites;
+
+    auto* controller = session.getKomitesController();
+    auto* service = session.getKomitesService();
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+    auto& undoManager = edit.getUndoManager();
+
+    check ("L3 setup: a Komites controller exists", controller != nullptr && service != nullptr);
+
+    if (controller == nullptr)
+        return;
+
+    NormaLookAndFeel laf;
+
+    auto clearMarkers = [&]
+    {
+        for (const auto& marker : MarkerController::getMarkers (edit))
+            MarkerController::remove (edit, marker.markerId);
+    };
+
+    auto setPlayheadBeat = [&](double beat)
+    {
+        edit.getTransport().setPosition (
+            edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)));
+    };
+
+    clearMarkers();
+
+    // L3-1: Interact slider writes interact and a drag is one undo step.
+    {
+        bool ok = false;
+        auto* player = controller->createPlayer ("bass_slap");
+
+        if (player == nullptr)
+        {
+            check ("L3-1 Interact writes the player's interact", false);
+        }
+        else
+        {
+
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                const auto before = controller->getState (*player);
+                const int stepsBefore = undoManager.getUndoDescriptions().size();
+
+                view.setControlPercentForTesting (ui::Control::interact, 80.0f);
+
+                const auto after = controller->getState (*player);
+                const bool wrote = after.has_value() && nearly (after->interact, 0.8f);
+                const bool oneStep = undoManager.getUndoDescriptions().size() == stepsBefore + 1;
+
+                const bool undone = undoManager.undo();
+                const auto back = controller->getState (*player);
+                ok = before.has_value() && wrote && oneStep && undone && back.has_value()
+                     && nearly (back->interact, before->interact);
+            }
+
+            project.deleteTrack (*player);
+            controller->pumpCapture();
+        }
+
+        check ("L3-1 Interact writes the player's interact", ok);
+    }
+
+    // L3-2: Follow Chords toggles followChords; a drums player shows it off.
+    {
+        bool ok = false;
+        auto* drums = controller->createPlayer ("drums_acoustic");
+
+        if (drums == nullptr)
+        {
+            check ("L3-2 Follow Chords toggles followChords", false);
+        }
+        else
+        {
+
+            {
+                KomitesPlayerEditorView view (session, *drums, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                const auto before = controller->getState (*drums);
+                const bool offInitially = before.has_value() && ! before->followChords
+                                          && ! view.isFollowChordsToggleOnForTesting();
+
+                const bool tooltipOk =
+                    view.getFollowChordsTooltipForTesting()
+                    == "The player hears a soft guide of the Chord Track a beat early, so it changes "
+                       "chord on time. Only the player hears it.";
+
+                view.clickFollowChordsForTesting();
+
+                const auto after = controller->getState (*drums);
+                const bool turnedOn = after.has_value() && after->followChords
+                                      && view.isFollowChordsToggleOnForTesting()
+                                      && undoManager.getUndoDescription() == "Follow Chords";
+
+                const bool undone = undoManager.undo();
+                view.refreshForTesting();
+                const auto back = controller->getState (*drums);
+                const bool offAgain = undone && back.has_value() && ! back->followChords
+                                      && ! view.isFollowChordsToggleOnForTesting();
+
+                ok = offInitially && tooltipOk && turnedOn && offAgain;
+            }
+
+            project.deleteTrack (*drums);
+            controller->pumpCapture();
+        }
+
+        check ("L3-2 Follow Chords toggles followChords", ok);
+    }
+
+    // L3-3: a section row sets that player's energy.
+    {
+        bool ok = false;
+        auto* player = controller->createPlayer ("bass_slap");
+        const auto intro = MarkerController::add (edit, "Intro", 0.0, 16.0);
+        const auto verse = MarkerController::add (edit, "Verse", 16.0, 16.0);
+        const auto chorus = MarkerController::add (edit, "Chorus", 32.0, 32.0);
+
+        if (player == nullptr || ! intro.ok || ! verse.ok || ! chorus.ok)
+        {
+            check ("L3-3 a section row sets that player's energy", false);
+        }
+        else
+        {
+
+            {
+                KomitesPlayerEditorView view (session, *player, laf);
+                view.setSize (1400, 340);
+                view.refreshForTesting();
+
+                const bool autoText = view.getSectionEnergyButtonTextForTesting (1)
+                                      == "Energy: Auto (Med)";
+                const bool initial = view.getSectionEnergyForTesting (1) == -1;
+
+                view.setSectionEnergyForTesting (1, 2);
+
+                const auto state = controller->getState (*player);
+                bool storedHigh = false;
+
+                if (state.has_value())
+                    for (const auto& section : state->sections)
+                        if (section.markerId == verse.markerId)
+                            storedHigh = section.energy == 2;
+
+                const bool highText = view.getSectionEnergyButtonTextForTesting (1)
+                                      == "Energy: High";
+                const bool namedStep = undoManager.getUndoDescription() == "Section Energy";
+
+                const bool undone = undoManager.undo();
+                view.refreshForTesting();
+                const auto back = controller->getState (*player);
+                bool backAuto = false;
+
+                if (back.has_value())
+                {
+                    backAuto = true;
+
+                    for (const auto& section : back->sections)
+                        if (section.markerId == verse.markerId && section.energy == 2)
+                            backAuto = false;
+                }
+
+                ok = autoText && initial && storedHigh && highText && namedStep && undone
+                     && backAuto && view.getSectionEnergyForTesting (1) == -1
+                     && view.getSectionEnergyButtonTextForTesting (1) == "Energy: Auto (Med)";
+            }
+
+            if (player != nullptr)
+                project.deleteTrack (*player);
+
+            controller->pumpCapture();
+            clearMarkers();
+        }
+
+        check ("L3-3 a section row sets that player's energy", ok);
+    }
+
+    // L3-4: the Sections tab lists sections and players, with chords in the selected section.
+    {
+        bool ok = false;
+        auto* bass = controller->createPlayer ("bass_slap");
+        auto* drums = controller->createPlayer ("drums_funk");
+        const auto intro = MarkerController::add (edit, "Intro", 0.0, 16.0);
+        const auto verse = MarkerController::add (edit, "Verse", 16.0, 32.0);
+        const auto chorus = MarkerController::add (edit, "Chorus", 48.0, 32.0);
+
+        if (bass == nullptr || drums == nullptr || ! intro.ok || ! verse.ok || ! chorus.ok)
+        {
+            check ("L3-4 the Sections tab lists sections and players", false);
+        }
+        else
+        {
+            ChordController::addChord (edit, "Am", 48.0, 8.0);
+            ChordController::addChord (edit, "F", 56.0, 8.0);
+            ChordController::addChord (edit, "C", 64.0, 8.0);
+            ChordController::addChord (edit, "G", 72.0, 8.0);
+            setPlayheadBeat (0.0);
+
+
+            {
+                MainComponent mainView (session);
+                mainView.setHeadlessDialogMode (true);
+                mainView.setSize (1600, 1000);
+                mainView.resized();
+
+                mainView.openSectionsTab();
+
+                auto* view = mainView.getSectionsViewForTest();
+                ok = mainView.hasSectionsTabForTest() && mainView.isSectionsTabVisibleForTest()
+                     && view != nullptr;
+
+                if (ok)
+                {
+                    view->refreshForTesting();
+
+                    const bool sectionsOk =
+                        view->getSectionNamesForTesting()
+                            == juce::StringArray { "Intro", "Verse", "Chorus" }
+                        && view->getSectionPillTextsForTesting()
+                               == juce::StringArray { "Intro  4 bars", "Verse  8 bars",
+                                                      "Chorus  8 bars" };
+                    const bool playersOk =
+                        view->getPlayerNamesForTesting()
+                            == juce::StringArray { bass->getName(), drums->getName() }
+                        && view->getPlayerRoleBadgesForTesting()
+                               == juce::StringArray { "Bass", "Drums" };
+
+                    view->setSelectedSection (chorus.markerId);
+                    const bool chorusOk =
+                        view->getSelectedSectionForTesting() == chorus.markerId
+                        && view->getSelectedSectionLineForTesting() == "Chorus, bars 13" + enDash() + "20"
+                        && view->getSelectedChordsLineForTesting()
+                               == "Chords: Am" + dot() + "F" + dot() + "C" + dot() + "G";
+
+                    ok = sectionsOk && playersOk && chorusOk;
+                }
+            }
+
+            if (bass != nullptr)
+                project.deleteTrack (*bass);
+
+            if (drums != nullptr)
+                project.deleteTrack (*drums);
+
+            controller->pumpCapture();
+            clearMarkers();
+        }
+
+        check ("L3-4 the Sections tab lists sections and players", ok);
+    }
+
+    // L3-5: energy for all players is one undo step; undo restores every player.
+    {
+        bool ok = false;
+        auto* bass = controller->createPlayer ("bass_slap");
+        auto* drums = controller->createPlayer ("drums_funk");
+        const auto chorus = MarkerController::add (edit, "Chorus", 0.0, 32.0);
+
+        if (bass == nullptr || drums == nullptr || ! chorus.ok)
+        {
+            check ("L3-5 energy for all players is one undo step", false);
+        }
+        else
+        {
+            setPlayheadBeat (0.0);
+
+            {
+                SectionBandView view (session, laf);
+                view.setSize (900, 600);
+                view.refreshForTesting();
+
+                const int stepsBefore = undoManager.getUndoDescriptions().size();
+
+                view.chooseEnergyForAllForTesting (2);
+
+                bool allHigh = true;
+
+                for (auto* track : { bass, drums })
+                {
+                    const auto state = controller->getState (*track);
+                    bool high = false;
+
+                    if (state.has_value())
+                        for (const auto& section : state->sections)
+                            if (section.markerId == chorus.markerId)
+                                high = section.energy == 2;
+
+                    allHigh = allHigh && high;
+                }
+
+                const bool oneStep =
+                    undoManager.getUndoDescriptions().size() == stepsBefore + 1
+                    && undoManager.getUndoDescription() == "Section Energy (All Players)";
+                const bool litHigh = view.getLitEnergyForAllForTesting() == 2;
+
+                const bool undone = undoManager.undo();
+                bool noneHigh = true;
+
+                for (auto* track : { bass, drums })
+                {
+                    const auto state = controller->getState (*track);
+
+                    if (state.has_value())
+                        for (const auto& section : state->sections)
+                            if (section.markerId == chorus.markerId && section.energy == 2)
+                                noneHigh = false;
+                }
+
+                view.refreshForTesting();
+                const bool litAuto = view.getLitEnergyForAllForTesting() == -1;
+
+                ok = allHigh && oneStep && litHigh && undone && noneHigh && litAuto;
+            }
+
+            if (bass != nullptr)
+                project.deleteTrack (*bass);
+
+            if (drums != nullptr)
+                project.deleteTrack (*drums);
+
+            controller->pumpCapture();
+            clearMarkers();
+        }
+
+        check ("L3-5 energy for all players is one undo step", ok);
+    }
+
+    // L3-6: a Sections row writes the section style and Tacet.
+    {
+        bool ok = false;
+        auto* player = controller->createPlayer ("bass_slap");
+        const auto verse = MarkerController::add (edit, "Verse", 0.0, 32.0);
+
+        if (player == nullptr || ! verse.ok)
+        {
+            check ("L3-6 a Sections row writes the section style and Tacet", false);
+        }
+        else
+        {
+            setPlayheadBeat (0.0);
+
+            {
+                SectionBandView view (session, laf);
+                view.setSize (900, 600);
+                view.refreshForTesting();
+
+                const int stepsBefore = undoManager.getUndoDescriptions().size();
+                view.setSectionStyleForTesting (0, "wide strings");
+
+                const auto afterStyle = controller->getState (*player);
+                bool styleStored = false;
+
+                if (afterStyle.has_value())
+                    for (const auto& section : afterStyle->sections)
+                        if (section.markerId == verse.markerId)
+                            styleStored = section.styleText == "wide strings";
+
+                const bool styleStep =
+                    undoManager.getUndoDescriptions().size() == stepsBefore + 1
+                    && undoManager.getUndoDescription() == "Komites Section Style";
+
+                view.refreshForTesting();
+                view.toggleTacetForTesting (0);
+
+                const auto afterTacet = controller->getState (*player);
+                bool tacetStored = false;
+
+                if (afterTacet.has_value())
+                    for (const auto& section : afterTacet->sections)
+                        if (section.markerId == verse.markerId)
+                            tacetStored = section.tacet;
+
+                const bool tacetStep =
+                    undoManager.getUndoDescriptions().size() == stepsBefore + 2
+                    && undoManager.getUndoDescription() == "Komites Section Style";
+                const bool tacetView = view.isTacetOnForTesting (0);
+
+                ok = styleStored && styleStep && tacetStored && tacetStep && tacetView;
+            }
+
+            if (player != nullptr)
+                project.deleteTrack (*player);
+
+            controller->pumpCapture();
+            clearMarkers();
+        }
+
+        check ("L3-6 a Sections row writes the section style and Tacet", ok);
+    }
+
+    // L3-7: selecting a section in the lane selects it in the tab, and a pill selects it in the lane.
+    {
+        bool ok = false;
+        const auto intro = MarkerController::add (edit, "Intro", 0.0, 16.0);
+        const auto verse = MarkerController::add (edit, "Verse", 16.0, 32.0);
+        const auto chorus = MarkerController::add (edit, "Chorus", 48.0, 32.0);
+        MarkerController::setGlobalTracksVisible (edit, true);
+
+        if (! intro.ok || ! verse.ok || ! chorus.ok)
+        {
+            check ("L3-7 selecting a section in the lane selects it in the tab", false);
+        }
+        else
+        {
+
+            {
+                MainComponent mainView (session);
+                mainView.setHeadlessDialogMode (true);
+                mainView.setSize (1600, 1000);
+                mainView.resized();
+
+                mainView.openSectionsTab();
+
+                auto* arrange = mainView.getArrangeViewForTest();
+                auto* view = mainView.getSectionsViewForTest();
+
+                if (arrange != nullptr && view != nullptr)
+                {
+                    arrange->refreshFromEdit();
+                    view->refreshForTesting();
+
+                    const auto bounds = arrange->getArrangementSectionBoundsForTest (chorus.markerId);
+                    ok = ! bounds.isEmpty();
+
+                    if (ok)
+                    {
+                        const auto centre = bounds.getCentre();
+                        arrange->mouseDown (makeLiveUiMouseEvent (*arrange, centre, centre));
+                        arrange->mouseUp (makeLiveUiMouseEvent (*arrange, centre, centre));
+
+                        ok = arrange->getSelectedSectionIdForTest() == chorus.markerId
+                             && view->getSelectedSectionForTesting() == chorus.markerId;
+                    }
+
+                    if (ok)
+                    {
+                        view->clickPillForTesting (intro.markerId);
+                        ok = arrange->getSelectedSectionIdForTest() == intro.markerId
+                             && view->getSelectedSectionForTesting() == intro.markerId;
+                    }
+
+                    if (ok)
+                    {
+                        arrange->handleArrangementSectionMenuResultForTest (chorus.markerId, 14);
+                        ok = view->getSelectedSectionForTesting() == chorus.markerId
+                             && mainView.isSectionsTabVisibleForTest();
+                    }
+                }
+            }
+
+            controller->pumpCapture();
+            clearMarkers();
+        }
+
+        check ("L3-7 selecting a section in the lane selects it in the tab", ok);
+    }
+
+    // L3-8: the lane menu's Energy submenu sets energy for all players in one step.
+    {
+        bool ok = false;
+        auto* bass = controller->createPlayer ("bass_slap");
+        auto* drums = controller->createPlayer ("drums_funk");
+        const auto verse = MarkerController::add (edit, "Verse", 0.0, 32.0);
+
+        if (bass == nullptr || drums == nullptr || ! verse.ok)
+        {
+            check ("L3-8 the lane menu sets energy for all players", false);
+        }
+        else
+        {
+
+            {
+                MainComponent mainView (session);
+                mainView.setHeadlessDialogMode (true);
+                mainView.setSize (1600, 1000);
+                mainView.resized();
+
+                auto* arrange = mainView.getArrangeViewForTest();
+
+                if (arrange != nullptr)
+                {
+                    const auto menu = arrange->buildArrangementSectionMenuForTest (verse.markerId);
+                    juce::PopupMenu::MenuItemIterator it (menu);
+                    bool foundEnergy = false;
+                    bool foundBand = false;
+                    juce::StringArray choices;
+                    int highItemId = 0;
+
+                    while (it.next())
+                    {
+                        const auto& item = it.getItem();
+
+                        if (item.text == "Energy" && item.subMenu != nullptr)
+                        {
+                            foundEnergy = true;
+                            juce::PopupMenu::MenuItemIterator sub (*item.subMenu);
+
+                            while (sub.next())
+                            {
+                                const auto& choice = sub.getItem();
+                                choices.add (choice.text);
+
+                                if (choice.text == "High")
+                                    highItemId = choice.itemID;
+                            }
+                        }
+                        else if (item.text == "Show Band for This Section")
+                        {
+                            foundBand = true;
+                        }
+                    }
+
+                    ok = foundEnergy && foundBand && highItemId > 0
+                         && choices == juce::StringArray { "Auto", "Low", "Med", "High" };
+
+                    if (ok)
+                    {
+                        const int stepsBefore = undoManager.getUndoDescriptions().size();
+                        arrange->handleArrangementSectionMenuResultForTest (verse.markerId,
+                                                                             highItemId);
+
+                        bool allHigh = true;
+
+                        for (auto* track : { bass, drums })
+                        {
+                            const auto state = controller->getState (*track);
+                            bool high = false;
+
+                            if (state.has_value())
+                                for (const auto& section : state->sections)
+                                    if (section.markerId == verse.markerId)
+                                        high = section.energy == 2;
+
+                            allHigh = allHigh && high;
+                        }
+
+                        const bool oneStep =
+                            undoManager.getUndoDescriptions().size() == stepsBefore + 1
+                            && undoManager.getUndoDescription() == "Section Energy (All Players)";
+
+                        const bool undone = undoManager.undo();
+                        bool noneHigh = true;
+
+                        for (auto* track : { bass, drums })
+                        {
+                            const auto state = controller->getState (*track);
+
+                            if (state.has_value())
+                                for (const auto& section : state->sections)
+                                    if (section.markerId == verse.markerId && section.energy == 2)
+                                        noneHigh = false;
+                        }
+
+                        ok = allHigh && oneStep && undone && noneHigh;
+                    }
+                }
+            }
+
+            if (bass != nullptr)
+                project.deleteTrack (*bass);
+
+            if (drums != nullptr)
+                project.deleteTrack (*drums);
+
+            controller->pumpCapture();
+            clearMarkers();
+        }
+
+        check ("L3-8 the lane menu sets energy for all players", ok);
+    }
+
+    // L3-9: the empty states.
+    {
+        clearMarkers();
+        setPlayheadBeat (0.0);
+
+        SectionBandView view (session, laf);
+        view.setSize (900, 600);
+        view.refreshForTesting();
+
+        const bool noSections =
+            view.getEmptyTextForTesting()
+            == "Add sections in the arrangement lane to shape the band section by section.";
+
+        const auto verse = MarkerController::add (edit, "Verse", 0.0, 16.0);
+        view.refreshForTesting();
+
+        const bool noPlayers =
+            verse.ok
+            && view.getEmptyTextForTesting()
+                   == "No Komites players yet. Add one to shape it section by section.";
+
+        check ("L3-9 the empty states", noSections && noPlayers);
+        clearMarkers();
+    }
+
+    controller->pumpCapture();
+}
+
 } // namespace
 
 void runLiveUiSelfTests (AudioSession& session, const std::function<void (const juce::String&, bool)>& check)
@@ -1164,16 +1789,17 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
     {
         const auto& specs = ui::allControls();
 
-        check ("live-ui: the control table lists nine controls in order",
-               specs.size() == 9 && ui::specFor (ui::Control::styleDetail).id == "styleDetail");
+        check ("live-ui: the control table lists ten controls in order",
+               specs.size() == 10 && ui::specFor (ui::Control::styleDetail).id == "styleDetail"
+                   && ui::specFor (ui::Control::interact).id == "interact");
 
         const juce::StringArray ids {
             "follow", "style", "variation", "mirror", "roleStrength",
-            "range", "tightness", "memory", "styleDetail",
+            "range", "tightness", "memory", "styleDetail", "interact",
         };
         const juce::StringArray labels {
             "Follow", "Style", "Variation", "Mirror", "Role strength",
-            "Range", "Tightness", "Memory", "Style detail",
+            "Range", "Tightness", "Memory", "Style detail", "Interact",
         };
         const juce::StringArray descriptions {
             "How closely it plays off what it hears",
@@ -1185,11 +1811,12 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
             "How hard Tighter style pulls toward the preset",
             "How much it leans on its own recent playing",
             "Loose to exact: how much of the style it uses",
+            "How much the player makes room for you. It turns down a little while your live input plays.",
         };
 
         bool tableOk = true;
 
-        for (int i = 0; i < 9; ++i)
+        for (int i = 0; i < 10; ++i)
             tableOk = tableOk && static_cast<int> (specs[static_cast<size_t> (i)].control) == i
                     && specs[static_cast<size_t> (i)].id == ids[i]
                     && specs[static_cast<size_t> (i)].label == labels[i]
@@ -1208,7 +1835,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
                    && specs[5].defaultValue == static_cast<float> (defaults.range)
                    && specs[6].defaultValue == defaults.coarseStyle
                    && specs[7].defaultValue == defaults.memory
-                   && specs[8].defaultValue == static_cast<float> (defaults.styleLevels));
+                   && specs[8].defaultValue == static_cast<float> (defaults.styleLevels)
+                   && specs[9].defaultValue == defaults.interact);
     }
 
     //==============================================================================================
@@ -1299,7 +1927,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
 
     {
         KomitesController::PlayerState state;
-        const float targets[] { 2.0f, 3.0f, 1.2f, -0.5f, 5.0f, 42.0f, 0.3f, 0.8f, 9.0f };
+        const float targets[] { 2.0f, 3.0f, 1.2f, -0.5f, 5.0f, 42.0f, 0.3f, 0.8f, 9.0f, 0.8f };
 
         bool ok = true;
         int index = 0;
@@ -1829,6 +2457,11 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
     // 23. The Komites player's dock view
     //==============================================================================================
     runDockViewChecks (session, check);
+
+    //==============================================================================================
+    // 24. Phase 1 L3: listening controls, section energy and the Sections tab
+    //==============================================================================================
+    runPhase1L3Checks (session, check);
 }
 
 } // namespace kantus::tests

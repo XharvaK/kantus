@@ -280,6 +280,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void applyDetailsOpen (bool open);
     void applySectionStyle (int markerId, const juce::String& text);
     void applySectionTacet (int markerId, bool tacet);
+    void applySectionEnergy (int markerId, int energy);
+    void showSectionEnergyMenu (int markerId, juce::Component& target);
+    void applyFollowChords (bool on);
     void showListenPresetMenu();
     void keepLastNow (juce::String* errorOut);
     void convertToMidiNow (juce::String* errorOut);
@@ -326,6 +329,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
         juce::String name, rangeText, styleText;
         juce::Array<int> tokens;
         bool tacet = false;
+        int energy = -1;
         bool currentSection = false;
     };
 
@@ -333,8 +337,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     {
         int markerId = 0;
         juce::TextEditor editor;
+        juce::TextButton energyButton;
         juce::TextButton tacetButton { "Tacet" };
-        juce::Rectangle<int> rowBounds, nameBounds, editorBounds, tacetBounds;
+        juce::Rectangle<int> rowBounds, nameBounds, editorBounds, energyBounds, tacetBounds;
     };
 
     struct Current
@@ -434,13 +439,14 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::Rectangle<int> listenFootnoteBounds;
 
     // Feel
-    std::array<ControlRow, 9> controlRows;
+    std::array<ControlRow, 10> controlRows;
     juce::Slider fineSlider;
     bool fineDragging = false;
     bool fineGestureActive = false;
     double fineLastSentMs = 0.0;
     float fineLastSentValue = 0.0f;
     juce::ToggleButton tighterToggle { "Tighter style" };
+    juce::ToggleButton followChordsToggle { "Follow Chords" };
     juce::ToggleButton linkToggle { "Link" };
     juce::TextButton detailsButton;
     std::array<juce::TextButton, 4> listenFirstButtons;
@@ -451,7 +457,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::TextButton timingPlus { "+" };
     juce::TextButton resetFeelButton { "Reset feel" };
 
-    juce::Rectangle<int> feelLabelBounds, tighterBounds, detailsToggleBounds;
+    juce::Rectangle<int> feelLabelBounds, tighterBounds, followChordsBounds, detailsToggleBounds;
     std::array<juce::Rectangle<int>, 4> listenFirstBounds;
     juce::Rectangle<int> listenFirstLabelBounds, detailsRuleBounds, detailsTitleBounds;
     juce::Rectangle<int> linkToggleBounds, fineLabelBounds, fineValueBounds, fineSliderBounds;
@@ -661,11 +667,11 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     listenPresetButton.onClick = [this] { showListenPresetMenu(); };
     body.addAndMakeVisible (listenPresetButton);
 
-    const std::array<ui::Control, 9> controls { ui::Control::follow, ui::Control::style,
-                                                ui::Control::variation, ui::Control::mirror,
-                                                ui::Control::roleStrength, ui::Control::range,
-                                                ui::Control::tightness, ui::Control::memory,
-                                                ui::Control::styleDetail };
+    const std::array<ui::Control, 10> controls { ui::Control::follow, ui::Control::style,
+                                                 ui::Control::variation, ui::Control::mirror,
+                                                 ui::Control::interact, ui::Control::roleStrength,
+                                                 ui::Control::range, ui::Control::tightness,
+                                                 ui::Control::memory, ui::Control::styleDetail };
 
     for (size_t i = 0; i < controlRows.size(); ++i)
     {
@@ -690,6 +696,11 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
 
     tighterToggle.onClick = [this] { applyTighterStyle (tighterToggle.getToggleState()); };
     body.addAndMakeVisible (tighterToggle);
+
+    followChordsToggle.setTooltip ("The player hears a soft guide of the Chord Track a beat early, "
+                                   "so it changes chord on time. Only the player hears it.");
+    followChordsToggle.onClick = [this] { applyFollowChords (followChordsToggle.getToggleState()); };
+    body.addAndMakeVisible (followChordsToggle);
 
     linkToggle.onClick = [this] { applyStyleLink (linkToggle.getToggleState()); };
     body.addAndMakeVisible (linkToggle);
@@ -1139,6 +1150,78 @@ void KomitesPlayerEditorView::Impl::applySectionTacet (int markerId, bool tacet)
     applyState (*state, KomitesController::Undo::newStep, "Komites Section Style");
 }
 
+void KomitesPlayerEditorView::Impl::applySectionEnergy (int markerId, int energy)
+{
+    if (refreshing || destroying)
+        return;
+
+    auto state = currentState();
+
+    if (! state.has_value())
+        return;
+
+    const int value = energy < 0 ? -1 : juce::jlimit (0, 2, energy);
+    auto& list = state->sections;
+    auto found = std::find_if (list.begin(), list.end(),
+                               [markerId] (const KomitesController::SectionStyle& section)
+                               {
+                                   return section.markerId == markerId;
+                               });
+
+    if (found != list.end())
+    {
+        if (found->energy == value)
+            return;
+
+        found->energy = value;
+    }
+    else
+    {
+        KomitesController::SectionStyle section;
+        section.markerId = markerId;
+        section.energy = value;
+        list.add (section);
+    }
+
+    applyState (*state, KomitesController::Undo::newStep, "Section Energy");
+}
+
+void KomitesPlayerEditorView::Impl::showSectionEnergyMenu (int markerId, juce::Component& target)
+{
+    int current = -1;
+
+    for (const auto& section : sections)
+        if (section.markerId == markerId)
+        {
+            current = section.energy;
+            break;
+        }
+
+    juce::PopupMenu menu;
+    menu.addItem (1, ui::energyChoiceLabel (-1), true, current < 0);
+    menu.addItem (2, ui::energyChoiceLabel (0), true, current == 0);
+    menu.addItem (3, ui::energyChoiceLabel (1), true, current == 1);
+    menu.addItem (4, ui::energyChoiceLabel (2), true, current == 2);
+
+    auto safeView = juce::Component::SafePointer<KomitesPlayerEditorView> (&view);
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
+                        [safeView, this, markerId] (int result) mutable
+                        {
+                            if (safeView == nullptr || result == 0)
+                                return;
+
+                            switch (result)
+                            {
+                                case 1: applySectionEnergy (markerId, -1); break;
+                                case 2: applySectionEnergy (markerId, 0); break;
+                                case 3: applySectionEnergy (markerId, 1); break;
+                                case 4: applySectionEnergy (markerId, 2); break;
+                                default: break;
+                            }
+                        });
+}
+
 void KomitesPlayerEditorView::Impl::setSectionStyle (int index, const juce::String& text)
 {
     if (index >= 0 && index < static_cast<int> (sections.size()))
@@ -1419,6 +1502,18 @@ void KomitesPlayerEditorView::Impl::applyTighterStyle (bool on)
     {
         state->tighterStyle = on;
         applyState (*state);
+    }
+}
+
+void KomitesPlayerEditorView::Impl::applyFollowChords (bool on)
+{
+    if (auto state = currentState())
+    {
+        if (state->followChords == on)
+            return;
+
+        state->followChords = on;
+        applyState (*state, KomitesController::Undo::newStep, "Follow Chords");
     }
 }
 
@@ -1746,6 +1841,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
             info.styleText = stored.styleText;
             info.tokens = stored.styleTokens;
             info.tacet = stored.tacet;
+            info.energy = stored.energy;
             break;
         }
 
@@ -1812,7 +1908,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     for (const auto& section : sections)
         sectionsSignature += juce::String (section.markerId) + ":" + section.name + ":"
                              + section.rangeText + ":" + section.styleText + ":"
-                             + (section.tacet ? "1" : "0") + ":"
+                             + (section.tacet ? "1" : "0") + ":" + juce::String (section.energy) + ":"
                              + (section.currentSection ? "1" : "0") + ":"
                              + juce::String (section.tokens.size()) + ";";
 
@@ -1828,6 +1924,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     feelSignature = controls + "|" + juce::String (state->coarseStyle) + "|"
                     + juce::String (state->fineStyle) + "|" + (state->styleLink ? "1" : "0")
                     + "|" + (state->tighterStyle ? "1" : "0")
+                    + "|" + (state->followChords ? "1" : "0")
                     + "|" + (isDetailsOpen() ? "1" : "0") + "|" + state->mirrorMode + "|"
                     + juce::String (state->timingOffsetMs) + "|" + juce::String (state->cutoff) + "|"
                     + juce::String (current.listenFirstBars) + "|" + current.headroom;
@@ -2081,6 +2178,7 @@ void KomitesPlayerEditorView::Impl::updateComponents()
         for (auto& row : sectionRows)
         {
             row->editor.setVisible (false);
+            row->energyButton.setVisible (false);
             row->tacetButton.setVisible (false);
         }
 
@@ -2204,6 +2302,9 @@ void KomitesPlayerEditorView::Impl::updateComponents()
     if (tighterToggle.getToggleState() != current.state.tighterStyle)
         tighterToggle.setToggleState (current.state.tighterStyle, juce::dontSendNotification);
 
+    if (followChordsToggle.getToggleState() != current.state.followChords)
+        followChordsToggle.setToggleState (current.state.followChords, juce::dontSendNotification);
+
     if (linkToggle.getToggleState() != current.state.styleLink)
         linkToggle.setToggleState (current.state.styleLink, juce::dontSendNotification);
 
@@ -2300,6 +2401,14 @@ void KomitesPlayerEditorView::Impl::updateSectionRows()
                 applySectionStyle (raw->markerId, raw->editor.getText().trim());
             };
 
+            row->energyButton.setClickingTogglesState (false);
+            row->energyButton.setTooltip ("Low plays sparser and softer, High busier and a little "
+                                          "louder. Auto picks from the section's name.");
+            row->energyButton.onClick = [this, raw = row.get()]
+            {
+                showSectionEnergyMenu (raw->markerId, raw->energyButton);
+            };
+
             row->tacetButton.setClickingTogglesState (true);
             row->tacetButton.setTooltip ("Silent in this section");
             row->tacetButton.onClick = [this, raw = row.get()]
@@ -2308,6 +2417,7 @@ void KomitesPlayerEditorView::Impl::updateSectionRows()
             };
 
             body.addAndMakeVisible (row->editor);
+            body.addAndMakeVisible (row->energyButton);
             body.addAndMakeVisible (row->tacetButton);
             sectionRows.push_back (std::move (row));
         }
@@ -2321,6 +2431,9 @@ void KomitesPlayerEditorView::Impl::updateSectionRows()
         if (row.editor.isVisible() != true)
             row.editor.setVisible (true);
 
+        if (row.energyButton.isVisible() != true)
+            row.energyButton.setVisible (true);
+
         if (row.tacetButton.isVisible() != true)
             row.tacetButton.setVisible (true);
 
@@ -2330,6 +2443,11 @@ void KomitesPlayerEditorView::Impl::updateSectionRows()
             row.editor.applyFontToAllText (laf.makeFont (norma::core::text::label));
             row.editor.moveCaretToTop (false);
         }
+
+        const auto energyText = ui::energyButtonText (info.energy, info.name);
+
+        if (row.energyButton.getButtonText() != energyText)
+            row.energyButton.setButtonText (energyText);
 
         if (row.tacetButton.getToggleState() != info.tacet)
             row.tacetButton.setToggleState (info.tacet, juce::dontSendNotification);
@@ -2910,8 +3028,9 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
 
         const int rowGap = px (norma::core::space::s4);
         const int tacetWidth = px (norma::core::space::s16 * 3.5f);
+        const int energyWidth = px (norma::core::space::s16 * 6.5f);
         // Name and bar range share a fixed column; the style field takes the rest.
-        const int nameColumnWidth = px (norma::core::space::s48 * 2.75f);
+        const int nameColumnWidth = px (norma::core::space::s48 * 2.0f);
 
         for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i)
         {
@@ -2919,9 +3038,12 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
             row.rowBounds = { x, y, width, px (norma::core::size::controlMd) };
             auto inner = row.rowBounds.reduced (px (norma::core::space::s4), 0);
             row.tacetBounds = inner.removeFromRight (tacetWidth);
+            inner.removeFromRight (rowGap);
+            row.energyBounds = inner.removeFromRight (energyWidth);
             row.nameBounds = inner.removeFromLeft (juce::jmin (nameColumnWidth, inner.getWidth() / 2));
             row.editorBounds = inner.withTrimmedLeft (rowGap * 2).withTrimmedRight (rowGap);
             row.editor.setBounds (row.editorBounds);
+            row.energyButton.setBounds (row.energyBounds);
             row.tacetButton.setBounds (row.tacetBounds);
             y += row.rowBounds.getHeight() + rowGap;
         }
@@ -2935,8 +3057,10 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
             row->rowBounds = {};
             row->nameBounds = {};
             row->editorBounds = {};
+            row->energyBounds = {};
             row->tacetBounds = {};
             row->editor.setBounds ({});
+            row->energyButton.setBounds ({});
             row->tacetButton.setBounds ({});
         }
     }
@@ -3034,16 +3158,22 @@ int KomitesPlayerEditorView::Impl::layoutFeel()
     feelLabelBounds = { x, y, width, labelHeight };
     y += labelHeight + px (norma::core::space::s8);
 
-    const std::array<ui::Control, 4> mainControls { ui::Control::follow, ui::Control::style,
-                                                     ui::Control::variation, ui::Control::mirror };
+    const std::array<ui::Control, 5> mainControls { ui::Control::follow, ui::Control::style,
+                                                     ui::Control::variation, ui::Control::mirror,
+                                                     ui::Control::interact };
 
     for (auto control : mainControls)
         for (auto& row : controlRows)
             if (row.control == control)
                 layoutControlRow (row, x, width, y);
 
-    tighterBounds = { x, y, width, controlHeight };
+    const int toggleGap = px (norma::core::space::s8);
+    const int toggleWidth = juce::jmax (px (norma::core::space::s16 * 2),
+                                        (width - toggleGap) / 2);
+    tighterBounds = { x, y, toggleWidth, controlHeight };
+    followChordsBounds = { x + width - toggleWidth, y, toggleWidth, controlHeight };
     tighterToggle.setBounds (tighterBounds);
+    followChordsToggle.setBounds (followChordsBounds);
     y += controlHeight + px (norma::core::space::s8);
 
     for (auto& row : controlRows)
@@ -3901,6 +4031,47 @@ void KomitesPlayerEditorView::setSectionStyleForTesting (int index, const juce::
 void KomitesPlayerEditorView::toggleSectionTacetForTesting (int index)
 {
     impl->toggleSectionTacet (index);
+}
+
+juce::String KomitesPlayerEditorView::getSectionEnergyButtonTextForTesting (int index) const
+{
+    if (index < 0 || index >= static_cast<int> (impl->sectionRows.size()))
+        return {};
+
+    return impl->sectionRows[static_cast<size_t> (index)]->energyButton.getButtonText();
+}
+
+int KomitesPlayerEditorView::getSectionEnergyForTesting (int index) const
+{
+    if (index < 0 || index >= static_cast<int> (impl->sections.size()))
+        return -1;
+
+    return impl->sections[static_cast<size_t> (index)].energy;
+}
+
+void KomitesPlayerEditorView::setSectionEnergyForTesting (int index, int energy)
+{
+    if (index >= 0 && index < static_cast<int> (impl->sections.size()))
+        impl->applySectionEnergy (impl->sections[static_cast<size_t> (index)].markerId, energy);
+}
+
+bool KomitesPlayerEditorView::isFollowChordsToggleOnForTesting() const
+{
+    return impl->followChordsToggle.getToggleState();
+}
+
+juce::String KomitesPlayerEditorView::getFollowChordsTooltipForTesting() const
+{
+    return impl->followChordsToggle.getTooltip();
+}
+
+void KomitesPlayerEditorView::clickFollowChordsForTesting()
+{
+    auto& button = impl->followChordsToggle;
+    button.setToggleState (! button.getToggleState(), juce::dontSendNotification);
+
+    if (button.onClick != nullptr)
+        button.onClick();
 }
 
 bool KomitesPlayerEditorView::isAskAurisEnabledForTesting() const

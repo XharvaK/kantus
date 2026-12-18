@@ -271,9 +271,9 @@ juce::String styleLine (const KomitesController::PlayerState& state)
 }
 
 //==================================================================================================
-const std::array<ControlSpec, 9>& allControls()
+const std::array<ControlSpec, 10>& allControls()
 {
-    static const std::array<ControlSpec, 9> specs {{
+    static const std::array<ControlSpec, 10> specs {{
         { Control::follow, "follow", "Follow", "How closely it plays off what it hears", 0.0f, 3.0f, 0.6f },
         { Control::style, "style", "Style", "How firmly it keeps to the style", 0.0f, 4.0f, 1.4f },
         { Control::variation, "variation", "Variation", "How far each pass strays", 0.6f, 1.4f, 1.0f },
@@ -283,6 +283,7 @@ const std::array<ControlSpec, 9>& allControls()
         { Control::tightness, "tightness", "Tightness", "How hard Tighter style pulls toward the preset", -1.0f, 1.0f, -0.7f },
         { Control::memory, "memory", "Memory", "How much it leans on its own recent playing", 0.5f, 1.0f, 1.0f },
         { Control::styleDetail, "styleDetail", "Style detail", "Loose to exact: how much of the style it uses", 1.0f, 12.0f, 6.0f },
+        { Control::interact, "interact", "Interact", "How much the player makes room for you. It turns down a little while your live input plays.", 0.0f, 1.0f, 0.6f },
     }};
 
     return specs;
@@ -369,6 +370,7 @@ float getValue (const KomitesController::PlayerState& state, Control control)
         case Control::tightness:    return state.coarseStyle;
         case Control::memory:       return state.memory;
         case Control::styleDetail:  return static_cast<float> (state.styleLevels);
+        case Control::interact:     return state.interact;
     }
 
     return 0.0f;
@@ -394,7 +396,32 @@ void setValue (KomitesController::PlayerState& state, Control control, float val
             break;
         case Control::memory:       state.memory = clamped; break;
         case Control::styleDetail:  state.styleLevels = juce::roundToInt (clamped); break;
+        case Control::interact:     state.interact = clamped; break;
     }
+}
+
+//==================================================================================================
+juce::String energyChoiceLabel (int energy)
+{
+    switch (energy)
+    {
+        case 0:  return "Low";
+        case 1:  return "Med";
+        case 2:  return "High";
+        default: return "Auto (from the section name)";
+    }
+}
+
+juce::String energyButtonText (int energy, const juce::String& sectionName)
+{
+    static constexpr const char* names[] { "Low", "Med", "High" };
+
+    if (energy < 0)
+        return juce::String ("Energy: Auto (")
+             + names[juce::jlimit (0, 2, KomitesController::autoEnergyForSectionName (sectionName))]
+             + ")";
+
+    return juce::String ("Energy: ") + names[juce::jlimit (0, 2, energy)];
 }
 
 //==================================================================================================
