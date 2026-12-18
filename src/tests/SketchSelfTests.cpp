@@ -1,5 +1,6 @@
 #include "tests/SketchSelfTests.h"
 
+#include "dsp/SketchPreviewRender.h"
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiEngine.h"
@@ -9,6 +10,9 @@
 #include "engine/MarkerController.h"
 #include "engine/MediaFoundationAudio.h"
 #include "engine/ProjectController.h"
+#include "engine/RehearsalController.h"
+#include "engine/SketchController.h"
+#include "engine/SketchPreviewPlayer.h"
 #include "engine/SongSketch.h"
 #include "engine/UndoScope.h"
 
@@ -325,6 +329,28 @@ WavSummary readWavSummary(const juce::File& file)
     if (channels > 0 && samples > 0 && reader->read(&buffer, 0, samples, 0, true, channels > 1))
         summary.peak = buffer.getMagnitude(0, samples);
     return summary;
+}
+
+double goertzelPower(const juce::AudioBuffer<float>& buffer, int channel,
+                     double sampleRate, double hz, int startSample, int numSamples)
+{
+    if (channel < 0 || channel >= buffer.getNumChannels() || sampleRate <= 0.0
+        || numSamples <= 0 || startSample < 0
+        || startSample + numSamples > buffer.getNumSamples())
+        return 0.0;
+
+    const double omega = juce::MathConstants<double>::twoPi * hz / sampleRate;
+    const double coefficient = 2.0 * std::cos(omega);
+    double s1 = 0.0;
+    double s2 = 0.0;
+    const float* data = buffer.getReadPointer(channel);
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const double s0 = static_cast<double>(data[startSample + i]) + coefficient * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+    }
+    return s1 * s1 + s2 * s2 - s1 * s2 * coefficient;
 }
 
 } // namespace
@@ -818,6 +844,461 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         check("S1-10 audio.songSketch", wrote && dryOk && realOk && tempoOk);
+    }
+
+    // S2-1 the preview keeps the level safe
+    {
+        const double humRate = 44100.0;
+        const double outRate = 48000.0;
+        juce::AudioBuffer<float> hum(1, static_cast<int>(humRate * 3.0));
+        for (int i = 0; i < hum.getNumSamples(); ++i)
+        {
+            const double t = static_cast<double>(i) / humRate;
+            hum.setSample(0, i, static_cast<float>(std::sin(juce::MathConstants<double>::twoPi * 220.0 * t)));
+        }
+
+        const auto result = makeBeatResult(120.0, 8, 0.0, 0.0, 3.0);
+        const auto out = renderSketchPreview(hum, humRate, result, outRate);
+        const int expectedSamples = static_cast<int>(std::llround((3.0 + 0.5) * outRate));
+        float peak = 0.0f;
+        for (int channel = 0; channel < out.getNumChannels(); ++channel)
+            peak = std::max(peak, out.getMagnitude(channel, 0, out.getNumSamples()));
+
+        const bool ok = out.getNumChannels() == 2
+                        && std::abs(out.getNumSamples() - expectedSamples) <= 4
+                        && peak <= 0.8911f && peak > 0.8f;
+        check("S2-1 the preview keeps the level safe", ok);
+    }
+
+    // S2-2 the preview plays the chords
+    {
+        const double rate = 48000.0;
+        juce::AudioBuffer<float> hum(1, static_cast<int>(rate * 4.0));
+        hum.clear();
+        auto result = makeBeatResult(120.0, 16, 0.0, 0.0, 4.0);
+        result.inferredChords.push_back(makeChord("Am", 0.0, 8.0));
+
+        const auto out = renderSketchPreview(hum, rate, result, rate);
+        const int start = static_cast<int>(0.1 * rate);
+        const int end = static_cast<int>(3.9 * rate);
+        const int count = end - start;
+        double sumSquares = 0.0;
+        for (int i = start; i < end; ++i)
+        {
+            const double sample = static_cast<double>(out.getSample(0, i));
+            sumSquares += sample * sample;
+        }
+        const double rms = count > 0 ? std::sqrt(sumSquares / static_cast<double>(count)) : 0.0;
+        const double power220 = goertzelPower(out, 0, rate, 220.0, start, count);
+        const double powerOther = goertzelPower(out, 0, rate, 207.65, start, count);
+
+        const bool ok = rms > 0.01 && power220 > 4.0 * powerOther;
+        check("S2-2 the preview plays the chords", ok);
+    }
+
+    // S2-3 the preview clicks on the beats
+    {
+        const double rate = 48000.0;
+        juce::AudioBuffer<float> hum(1, static_cast<int>(rate * 4.0));
+        hum.clear();
+        const auto result = makeBeatResult(120.0, 8, 0.0, 0.0, 4.0);
+        const auto out = renderSketchPreview(hum, rate, result, rate);
+
+        bool peaksOk = true;
+        bool gapsOk = true;
+        const int burstSamples = static_cast<int>(0.010 * rate);
+        const int gapStartOffset = static_cast<int>(0.24 * rate);
+        const int gapEndOffset = static_cast<int>(0.26 * rate);
+        for (double beat : result.beatGrid.beatSeconds)
+        {
+            if (beat < 0.0 || beat >= 4.0)
+                continue;
+
+            const int beatIndex = static_cast<int>(std::llround(beat * rate));
+            const int peakEnd = std::min(out.getNumSamples(), beatIndex + burstSamples);
+            float peak = 0.0f;
+            for (int i = std::max(0, beatIndex); i < peakEnd; ++i)
+                peak = std::max(peak, std::abs(out.getSample(0, i)));
+            if (peak <= 0.1f)
+                peaksOk = false;
+
+            const int gapStart = std::min(out.getNumSamples(), beatIndex + gapStartOffset);
+            const int gapEnd = std::min(out.getNumSamples(), beatIndex + gapEndOffset);
+            double sumSquares = 0.0;
+            const int gapCount = gapEnd - gapStart;
+            for (int i = gapStart; i < gapEnd; ++i)
+            {
+                const double sample = static_cast<double>(out.getSample(0, i));
+                sumSquares += sample * sample;
+            }
+            const double rms = gapCount > 0 ? std::sqrt(sumSquares / static_cast<double>(gapCount)) : 0.0;
+            if (rms >= 0.01)
+                gapsOk = false;
+        }
+
+        check("S2-3 the preview clicks on the beats", peaksOk && gapsOk);
+    }
+
+    // S2-4 the player plays and stops
+    {
+        AudioSession testSession(false);
+        auto& player = testSession.getSketchPreviewPlayer();
+        player.setTestMode(true);
+
+        const int rate = 48000;
+        const int totalSamples = rate / 2;
+        auto first = std::make_shared<juce::AudioBuffer<float>>(2, totalSamples);
+        for (int i = 0; i < totalSamples; ++i)
+        {
+            first->setSample(0, i, static_cast<float>(i) / static_cast<float>(totalSamples));
+            first->setSample(1, i, static_cast<float>(totalSamples - i) / static_cast<float>(totalSamples));
+        }
+        std::weak_ptr<juce::AudioBuffer<float>> weakFirst = first;
+
+        const int block = 512;
+        std::vector<float> left(block, 0.0f);
+        std::vector<float> right(block, 0.0f);
+        float* channels[2] = { left.data(), right.data() };
+
+        juce::String error;
+        const bool played = player.play(first, 48000.0, &error);
+        bool firstBlockOk = played;
+        if (played)
+        {
+            player.processForTest(channels, 2, block);
+            for (int i = 0; i < block; ++i)
+                if (left[static_cast<std::size_t>(i)] != first->getSample(0, i)
+                    || right[static_cast<std::size_t>(i)] != first->getSample(1, i))
+                    firstBlockOk = false;
+        }
+
+        player.stop();
+        std::fill(left.begin(), left.end(), 1.0f);
+        std::fill(right.begin(), right.end(), 1.0f);
+        player.processForTest(channels, 2, block);
+        bool stoppedZero = true;
+        for (int i = 0; i < block; ++i)
+            if (left[static_cast<std::size_t>(i)] != 0.0f || right[static_cast<std::size_t>(i)] != 0.0f)
+                stoppedZero = false;
+
+        bool endStops = player.play(first, 48000.0, &error);
+        if (endStops)
+            for (int b = 0; b < 48 && player.isPlaying(); ++b)
+                player.processForTest(channels, 2, block);
+        endStops = endStops && !player.isPlaying();
+
+        auto second = std::make_shared<juce::AudioBuffer<float>>(1, totalSamples);
+        for (int i = 0; i < totalSamples; ++i)
+            second->setSample(0, i, 0.25f + static_cast<float>(i) / static_cast<float>(totalSamples) * 0.5f);
+
+        const bool secondPlayed = player.play(second, 48000.0, &error);
+        bool secondBlockOk = secondPlayed;
+        if (secondPlayed)
+        {
+            player.processForTest(channels, 2, block);
+            for (int i = 0; i < block; ++i)
+                if (left[static_cast<std::size_t>(i)] != second->getSample(0, i)
+                    || right[static_cast<std::size_t>(i)] != second->getSample(0, i))
+                    secondBlockOk = false;
+        }
+        first.reset();
+        const bool heldUntilCallback = !weakFirst.expired();
+        player.stop();
+        const bool releasedOld = weakFirst.expired();
+
+        player.setTestMode(false);
+        check("S2-4 the player plays and stops",
+              played && firstBlockOk && stoppedZero && endStops
+                  && secondPlayed && secondBlockOk && heldUntilCallback && releasedOld);
+    }
+
+    // S2-5 no device, no preview
+    {
+        AudioSession testSession(false);
+        auto& player = testSession.getSketchPreviewPlayer();
+        auto audio = std::make_shared<juce::AudioBuffer<float>>(1, 4800);
+        audio->clear();
+        juce::String error;
+        const bool played = player.play(audio, 48000.0, &error);
+        const bool ok = !played && error == "No audio device for the preview." && !player.isPlaying();
+        check("S2-5 no device, no preview", ok);
+    }
+
+    // S2-6 Sketch starts with the click off
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        if (auto* initialVocals = findAudioTrackByName(edit, "Vocals"))
+        {
+            project.setTrackArmed(*initialVocals, false);
+            project.setTrackMonitoring(*initialVocals, false);
+        }
+        if (! testSession.isMetronomeEnabled())
+            testSession.toggleMetronome();
+        testSession.setCountInMode(RecordController::CountInMode::barCount(1));
+        testSession.setCycleEnabled(true);
+        testSession.setPositionBeats(8.0);
+
+        struct FakeSketch
+        {
+            int startIndex = -1;
+            bool recording = false;
+            bool startResult = true;
+        };
+        FakeSketch fake;
+        SketchController::Hooks hooks;
+        hooks.startRecording = [&fake](int index) {
+            fake.startIndex = index;
+            if (fake.startResult)
+                fake.recording = true;
+            return fake.startResult;
+        };
+        hooks.isRecording = [&fake] { return fake.recording; };
+        hooks.stop = [&fake] { fake.recording = false; };
+
+        auto& controller = testSession.getSketchController();
+        controller.setHooksForTest(hooks);
+        const auto started = controller.start(-1);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        const int vocalsIndex = vocals != nullptr ? te::getAudioTracks(edit).indexOf(vocals) : -1;
+        const double beatAtStart = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+        const bool startOk = started.ok && countStarterDemoClips(edit) == 0
+                             && std::abs(beatAtStart) <= 1.0e-4
+                             && vocals != nullptr && project.isTrackArmed(*vocals)
+                             && !testSession.isMetronomeEnabled()
+                             && testSession.getCountInMode().isOff()
+                             && !testSession.isCycleEnabled()
+                             && fake.startIndex == vocalsIndex && vocalsIndex >= 0;
+
+        controller.cancel();
+        const bool restored = testSession.isMetronomeEnabled()
+                              && !testSession.getCountInMode().isOff()
+                              && testSession.isCycleEnabled()
+                              && vocals != nullptr && !project.isTrackArmed(*vocals);
+
+        fake.startResult = false;
+        fake.recording = false;
+        fake.startIndex = -1;
+        const auto failed = controller.start(-1);
+        const bool failedOk = !failed.ok && failed.code == "could_not_start"
+                              && failed.message == "Recording could not start."
+                              && testSession.isMetronomeEnabled()
+                              && !testSession.getCountInMode().isOff()
+                              && testSession.isCycleEnabled()
+                              && vocals != nullptr && !project.isTrackArmed(*vocals)
+                              && fake.startIndex == vocalsIndex;
+        fake.startResult = true;
+
+        fake.recording = true;
+        const auto recordingRefused = controller.start(-1);
+        const bool recordingOk = !recordingRefused.ok && recordingRefused.code == "recording"
+                                 && recordingRefused.message == "Stop recording first.";
+        fake.recording = false;
+
+        bool rehearsalBusyOk = false;
+        if (auto* rehearsal = testSession.getRehearsalController())
+        {
+            bool rehearsalRecording = false;
+            RehearsalController::Hooks rehearsalHooks;
+            rehearsalHooks.startRecording = [&rehearsalRecording](int) {
+                rehearsalRecording = true;
+                return true;
+            };
+            rehearsalHooks.isRecording = [&rehearsalRecording] { return rehearsalRecording; };
+            rehearsalHooks.stop = [&rehearsalRecording] { rehearsalRecording = false; };
+            rehearsalHooks.play = [] {};
+            rehearsalHooks.isPlaying = [] { return true; };
+            rehearsalHooks.positionBeats = [] { return 0.0; };
+            rehearsal->setHooksForTest(rehearsalHooks);
+
+            RehearsalController::SpanRequest request;
+            request.startBeat = 0.0;
+            request.endBeat = 4.0;
+            request.preferredTrackIndex = vocalsIndex;
+            const auto rehearsalStarted = rehearsal->start(request);
+            const auto busy = controller.start(-1);
+            rehearsalBusyOk = rehearsalStarted.ok && !busy.ok && busy.code == "busy"
+                              && busy.message == "Finish the rehearsal first.";
+
+            rehearsalRecording = false;
+            for (int i = 0; i < 220 && rehearsal->isActive(); ++i)
+                rehearsal->tick();
+            rehearsal->setHooksForTest(RehearsalController::Hooks {});
+        }
+
+        controller.setHooksForTest(SketchController::Hooks {});
+        check("S2-6 Sketch starts with the click off",
+              startOk && restored && failedOk && recordingOk && rehearsalBusyOk);
+    }
+
+    // S2-7 a finished sketch is trimmed and handed over
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        if (auto* initialVocals = findAudioTrackByName(edit, "Vocals"))
+        {
+            project.setTrackArmed(*initialVocals, false);
+            project.setTrackMonitoring(*initialVocals, false);
+        }
+        if (! testSession.isMetronomeEnabled())
+            testSession.toggleMetronome();
+        testSession.setCountInMode(RecordController::CountInMode::barCount(1));
+        testSession.setCycleEnabled(true);
+
+        struct FakeSketch
+        {
+            bool recording = false;
+            int startIndex = -1;
+        };
+        FakeSketch fake;
+        SketchController::Hooks hooks;
+        hooks.startRecording = [&fake](int index) {
+            fake.startIndex = index;
+            fake.recording = true;
+            return true;
+        };
+        hooks.isRecording = [&fake] { return fake.recording; };
+        hooks.stop = [&fake] { fake.recording = false; };
+
+        auto& controller = testSession.getSketchController();
+        controller.setHooksForTest(hooks);
+        bool readyCalled = false;
+        te::EditItemID readyId;
+        controller.onSketchReady = [&readyCalled, &readyId](te::EditItemID clipId) {
+            readyCalled = true;
+            readyId = clipId;
+        };
+
+        const auto started = controller.start(-1);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        const int vocalsIndex = vocals != nullptr ? te::getAudioTracks(edit).indexOf(vocals) : -1;
+        bool wrote = false;
+        te::WaveAudioClip* takeClip = nullptr;
+        double initialStartSeconds = 0.0;
+        if (started.ok && vocals != nullptr && fake.startIndex == vocalsIndex)
+        {
+            const int rate = 48000;
+            juce::AudioBuffer<float> take(1, rate * 4);
+            take.clear();
+            for (int i = rate; i < rate * 3; ++i)
+            {
+                const double t = static_cast<double>(i - rate) / static_cast<double>(rate);
+                take.setSample(0, i,
+                               static_cast<float>(0.25 * std::sin(juce::MathConstants<double>::twoPi * 220.0 * t)));
+            }
+            const auto wavFile = tempDir.dir.getChildFile("sketch-take-s2-7.wav");
+            wrote = writeWavFile(wavFile, take, 48000.0);
+            auto* imported = wrote ? project.importAudioFile(*vocals, wavFile, 0.0) : nullptr;
+            takeClip = dynamic_cast<te::WaveAudioClip*>(imported);
+            if (takeClip != nullptr)
+                initialStartSeconds = takeClip->getPosition().getStart().inSeconds();
+        }
+
+        for (int i = 0; i < 2; ++i)
+            controller.tick();
+        fake.recording = false;
+        for (int i = 0; i < 3; ++i)
+            controller.tick();
+
+        const double trimmedStartSeconds = takeClip != nullptr
+                                               ? takeClip->getPosition().getStart().inSeconds()
+                                               : -999.0;
+        const bool restoredClick = testSession.isMetronomeEnabled();
+        const bool restoredCountIn = !testSession.getCountInMode().isOff();
+        const bool restoredCycle = testSession.isCycleEnabled();
+        const bool restoredArm = vocals != nullptr && !project.isTrackArmed(*vocals);
+        const bool clipTrimmed = takeClip != nullptr
+                                 && std::abs(trimmedStartSeconds - (initialStartSeconds + 0.85)) <= 0.03;
+        const bool callbackOk = readyCalled && takeClip != nullptr && readyId == takeClip->itemID;
+        const bool undoOk = edit.getUndoManager().getUndoDescription() == "Finish Sketch";
+
+        check("S2-7 a finished sketch is trimmed and handed over",
+              started.ok && wrote && takeClip != nullptr && restoredClick && restoredCountIn
+                  && restoredCycle && restoredArm && clipTrimmed && callbackOk && undoOk
+                  && !controller.isActive());
+    }
+
+    // S2-8 a silent or short sketch is not handed over
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        bool recording = false;
+        int callbacks = 0;
+        SketchController::Hooks hooks;
+        hooks.startRecording = [&recording](int) {
+            recording = true;
+            return true;
+        };
+        hooks.isRecording = [&recording] { return recording; };
+        hooks.stop = [&recording] { recording = false; };
+
+        auto& controller = testSession.getSketchController();
+        controller.setHooksForTest(hooks);
+        controller.onSketchReady = [&callbacks](te::EditItemID) { ++callbacks; };
+
+        auto runStandIn = [&](const juce::String& fileName, const juce::AudioBuffer<float>& take,
+                              bool& wroteOut) -> SketchController::Status {
+            project.resetToStarterDemo(testSession.getPluginHostManager());
+            if (auto* initialVocals = findAudioTrackByName(edit, "Vocals"))
+            {
+                project.setTrackArmed(*initialVocals, false);
+                project.setTrackMonitoring(*initialVocals, false);
+            }
+            if (! testSession.isMetronomeEnabled())
+                testSession.toggleMetronome();
+            testSession.setCountInMode(RecordController::CountInMode::barCount(1));
+            testSession.setCycleEnabled(true);
+
+            recording = false;
+            callbacks = 0;
+            const auto started = controller.start(-1);
+            auto* vocals = findAudioTrackByName(edit, "Vocals");
+            wroteOut = false;
+            if (started.ok && vocals != nullptr)
+            {
+                const auto wavFile = tempDir.dir.getChildFile(fileName);
+                wroteOut = writeWavFile(wavFile, take, 48000.0);
+                if (wroteOut)
+                    project.importAudioFile(*vocals, wavFile, 0.0);
+            }
+
+            controller.tick();
+            controller.tick();
+            recording = false;
+            controller.tick();
+            controller.tick();
+            controller.tick();
+            return controller.getStatus();
+        };
+
+        juce::AudioBuffer<float> silent(1, 48000 * 2);
+        silent.clear();
+        bool wroteSilent = false;
+        const auto silentStatus = runStandIn("sketch-silent-s2-8.wav", silent, wroteSilent);
+        const bool silentOk = wroteSilent && callbacks == 0 && !controller.isActive()
+                              && silentStatus.lastCode == "silent"
+                              && silentStatus.lastMessage == "The sketch is silent.";
+
+        juce::AudioBuffer<float> shortTone(1, 24000);
+        for (int i = 0; i < shortTone.getNumSamples(); ++i)
+        {
+            const double t = static_cast<double>(i) / 48000.0;
+            shortTone.setSample(0, i,
+                                static_cast<float>(0.25 * std::sin(juce::MathConstants<double>::twoPi * 220.0 * t)));
+        }
+        bool wroteShort = false;
+        const auto shortStatus = runStandIn("sketch-short-s2-8.wav", shortTone, wroteShort);
+        const bool shortOk = wroteShort && callbacks == 0 && !controller.isActive()
+                             && shortStatus.lastCode == "too_short"
+                             && shortStatus.lastMessage == "The sketch is too short to analyse.";
+
+        controller.setHooksForTest(SketchController::Hooks {});
+        check("S2-8 a silent or short sketch is not handed over", silentOk && shortOk);
     }
 }
 

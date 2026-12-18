@@ -25,6 +25,8 @@ namespace te = tracktion;
 class PluginHostManager;
 class ProjectController;
 class RehearsalController;
+class SketchController;
+class SketchPreviewPlayer;
 class SessionSafety;
 
 namespace komites {
@@ -146,6 +148,11 @@ public:
     RehearsalController* getRehearsalController() noexcept { return rehearsalController.get(); }
     /** Keeps the session's 30 Hz timer running while a rehearsal is active. */
     void startRehearsalTicking();
+
+    SketchPreviewPlayer& getSketchPreviewPlayer() noexcept;
+    SketchController& getSketchController() noexcept;
+    /** Keeps the session's 30 Hz timer running while a sketch capture is active. */
+    void startSketchTicking();
 
     SessionSafety& getSessionSafety() noexcept { return *sessionSafety; }
     const SessionSafety& getSessionSafety() const noexcept { return *sessionSafety; }
@@ -618,6 +625,8 @@ private:
     std::unique_ptr<komites::KomitesEngineService> komitesService;
     std::unique_ptr<komites::KomitesController> komitesController;
     std::unique_ptr<RehearsalController> rehearsalController;
+    std::unique_ptr<SketchPreviewPlayer> sketchPreviewPlayer;
+    std::unique_ptr<SketchController> sketchController;
 
     juce::ListenerList<Listener> listeners;
     juce::CriticalSection backgroundWorkLock;

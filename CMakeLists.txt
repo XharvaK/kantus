@@ -182,6 +182,8 @@ add_library(kantus_core STATIC
     src/dsp/StudioDrivePlugin.h
     src/dsp/StudioMeterPlugin.h
     src/dsp/StudioMeterPlugin.cpp
+    src/dsp/SketchPreviewRender.h
+    src/dsp/SketchPreviewRender.cpp
     src/dsp/StudioOscillatorPlugin.h
     src/dsp/StudioOscillatorPlugin.cpp
     src/dsp/MidiFxPlugins.h
@@ -313,6 +315,10 @@ add_library(kantus_core STATIC
     src/engine/ArrangementController.cpp
     src/engine/RehearsalController.h
     src/engine/RehearsalController.cpp
+    src/engine/SketchPreviewPlayer.h
+    src/engine/SketchPreviewPlayer.cpp
+    src/engine/SketchController.h
+    src/engine/SketchController.cpp
     src/engine/RegionController.h
     src/engine/RegionController.cpp
     src/engine/LegacyPlayerRegions.h

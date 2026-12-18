@@ -15,6 +15,8 @@
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RehearsalController.h"
+#include "engine/SketchController.h"
+#include "engine/SketchPreviewPlayer.h"
 #include "engine/RecordController.h"
 #include "engine/RenderThreading.h"
 #include "engine/TempoGrid.h"
@@ -526,6 +528,8 @@ AudioSession::AudioSession(bool openHardwareDevices)
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
     sessionSafety->loadSettingsFromStore();
     rehearsalController = std::make_unique<RehearsalController>(*this);
+    sketchPreviewPlayer = std::make_unique<SketchPreviewPlayer>(*this);
+    sketchController = std::make_unique<SketchController>(*this);
     attachUndoRevisionListener();
 
     if (hardwareDevicesOpened && engine != nullptr) {
@@ -563,6 +567,8 @@ void AudioSession::prepareForShutdown()
     shutdownPrepared = true;
 
     stopHostedAudio();
+    if (sketchPreviewPlayer != nullptr)
+        sketchPreviewPlayer->shutdown();
 
     // No playback context may be allocated for input changes once teardown starts.
     if (projectController != nullptr)
@@ -1747,6 +1753,8 @@ void AudioSession::togglePlay()
     if (transport.isPlaying())
         transport.stop(false, false);
     else {
+        if (sketchPreviewPlayer != nullptr)
+            sketchPreviewPlayer->stop();
         transport.play(false);
     }
 
@@ -1936,6 +1944,8 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
 
     // One record pass is one undo transaction that starts before the engine
     // inserts the recorded clip and ends after the take ingestion path.
+    if (sketchPreviewPlayer != nullptr)
+        sketchPreviewPlayer->stop();
     RecordController::beginRecordPass(*edit);
 
     const auto positionBeat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
@@ -2074,7 +2084,8 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 void AudioSession::cancelRecordGates()
 {
     if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed)
-        && !(rehearsalController != nullptr && rehearsalController->isActive()))
+        && !(rehearsalController != nullptr && rehearsalController->isActive())
+        && !(sketchController != nullptr && sketchController->isActive()))
         stopTimer();
     if (edit != nullptr && manualCountInRestoredClick) {
         edit->clickTrackEnabled.setValue(manualCountInSavedClickEnabled, nullptr);
@@ -2105,6 +2116,10 @@ void AudioSession::timerCallback()
 
     if (rehearsalController != nullptr)
         rehearsalController->tick();
+    if (sketchController != nullptr)
+        sketchController->tick();
+    if (sketchPreviewPlayer != nullptr)
+        sketchPreviewPlayer->releaseRetiredBuffers();
 
     updateQuickPunchRollingState();
     auto& transport = edit->getTransport();
@@ -2132,7 +2147,8 @@ void AudioSession::timerCallback()
 
     if (!punchGateActive) {
         if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed)
-            && !(rehearsalController != nullptr && rehearsalController->isActive()))
+            && !(rehearsalController != nullptr && rehearsalController->isActive())
+            && !(sketchController != nullptr && sketchController->isActive()))
             stopTimer();
         return;
     }
@@ -3869,6 +3885,21 @@ void AudioSession::startRehearsalTicking()
     startTimerHz(30);
 }
 
+void AudioSession::startSketchTicking()
+{
+    startTimerHz(30);
+}
+
+SketchPreviewPlayer& AudioSession::getSketchPreviewPlayer() noexcept
+{
+    return *sketchPreviewPlayer;
+}
+
+SketchController& AudioSession::getSketchController() noexcept
+{
+    return *sketchController;
+}
+
 void AudioSession::setMidiLearnCaptureEnabled(bool enabled)
 {
     midiLearnCaptureEnabled.store(enabled, std::memory_order_release);
@@ -3876,7 +3907,8 @@ void AudioSession::setMidiLearnCaptureEnabled(bool enabled)
     if (enabled)
         startTimerHz(30);
     else if (! punchGateActive && ! manualCountInActive
-             && !(rehearsalController != nullptr && rehearsalController->isActive()))
+             && !(rehearsalController != nullptr && rehearsalController->isActive())
+             && !(sketchController != nullptr && sketchController->isActive()))
         stopTimer();
 }
 
