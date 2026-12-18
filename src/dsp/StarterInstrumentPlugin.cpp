@@ -92,6 +92,9 @@ std::atomic<bool> sfzHasSamplesLastScanOnMessageThread { false };
 /** Test hook: how long the loader thread waits before a claimed decode (see setLoadDelayForTest). */
 std::atomic<int> loadDelayMsForTest { 0 };
 
+/** Test hook: keep SFZ samples as float even when the file is 16-bit PCM (see setForceFloatSfzSamplesForTest). */
+std::atomic<bool> forceFloatSfzSamplesForTest { false };
+
 enum DrumType : int {
     kDrumKick = 0,
     kDrumSnare = 1,
@@ -1785,6 +1788,7 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
     struct DecodedSample {
         double sampleRate = 44100.0;
         std::shared_ptr<const juce::AudioBuffer<float>> buffer;
+        std::shared_ptr<const SfzPcm16> pcm16;
     };
     struct UniqueSampleJob {
         juce::String cacheKey;
@@ -1868,7 +1872,48 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                             buf->setSize(numCh, activeSamples, true, false, true);
 
                         decodedJobs[idx].sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
-                        decodedJobs[idx].buffer = std::move(buf);
+
+                        // 16-bit integer PCM (or narrower) is stored packed when every sample survives
+                        // the float round trip bit for bit; any other sample keeps its float buffer.
+                        const bool canPackPcm16 = ! forceFloatSfzSamplesForTest.load(std::memory_order_acquire)
+                                                  && ! reader->usesFloatingPointData
+                                                  && reader->bitsPerSample > 0
+                                                  && reader->bitsPerSample <= 16;
+                        std::shared_ptr<const SfzPcm16> pcm16;
+                        if (canPackPcm16) {
+                            auto packed = std::make_shared<SfzPcm16>();
+                            packed->numChannels = numCh;
+                            packed->numFrames = activeSamples;
+                            packed->samples.resize(static_cast<std::size_t>(numCh)
+                                                   * static_cast<std::size_t>(activeSamples));
+                            bool exact = true;
+                            for (int ch = 0; ch < numCh && exact; ++ch) {
+                                const float* data = buf->getReadPointer(ch);
+                                auto* dst = packed->samples.data()
+                                            + static_cast<std::size_t>(ch) * static_cast<std::size_t>(activeSamples);
+                                for (int s = 0; s < activeSamples; ++s) {
+                                    const float f = data[s];
+                                    if (! std::isfinite(f) || f < -1.0f || f >= 1.0f) {
+                                        exact = false;
+                                        break;
+                                    }
+                                    const auto value = static_cast<std::int16_t>(
+                                        juce::jlimit(-32768, 32767, juce::roundToInt(f * 32768.0f)));
+                                    if (static_cast<float>(value) * (1.0f / 32768.0f) != f) {
+                                        exact = false;
+                                        break;
+                                    }
+                                    dst[s] = value;
+                                }
+                            }
+                            if (exact)
+                                pcm16 = std::move(packed);
+                        }
+
+                        if (pcm16 != nullptr)
+                            decodedJobs[idx].pcm16 = std::move(pcm16);
+                        else
+                            decodedJobs[idx].buffer = std::move(buf);
                     }
                 }
             }
@@ -1936,7 +1981,10 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
             continue;
 
         const auto& decoded = decodedJobs[jobIt->second];
-        if (decoded.buffer == nullptr || decoded.buffer->getNumSamples() <= 0)
+        const bool hasDecoded = decoded.pcm16 != nullptr
+                                    ? (decoded.pcm16->numFrames > 0 && decoded.pcm16->numChannels > 0)
+                                    : (decoded.buffer != nullptr && decoded.buffer->getNumSamples() > 0);
+        if (! hasDecoded)
             continue;
 
         const auto& rs = parsedRegions[i];
@@ -2008,6 +2056,7 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
             region.ccCutoff.push_back({ cc, cents, 0 });
         region.sampleRate = decoded.sampleRate;
         region.sharedAudioData = decoded.buffer;
+        region.sharedPcm16 = decoded.pcm16;
         newBank->regions.push_back(std::move(region));
     }
 
@@ -2136,6 +2185,7 @@ std::size_t StarterInstrumentPlugin::estimateBankBytes(const SfzBank& bank)
 {
     std::size_t bytes = bank.regions.size() * sizeof(SfzRegion);
     std::unordered_set<const juce::AudioBuffer<float>*> countedSharedBuffers;
+    std::unordered_set<const SfzPcm16*> countedSharedPcm16;
     auto addBufferBytes = [&bytes](const juce::AudioBuffer<float>& buffer) {
         const int samples = std::max(0, buffer.getNumSamples());
         const int channels = std::max(0, buffer.getNumChannels());
@@ -2147,11 +2197,45 @@ std::size_t StarterInstrumentPlugin::estimateBankBytes(const SfzBank& bank)
             && countedSharedBuffers.insert(region.sharedAudioData.get()).second) {
             addBufferBytes(*region.sharedAudioData);
         }
+        if (region.sharedPcm16 != nullptr
+            && countedSharedPcm16.insert(region.sharedPcm16.get()).second) {
+            bytes += region.sharedPcm16->samples.size() * sizeof(std::int16_t);
+        }
         if (region.audioData.getNumSamples() > 0 && region.audioData.getNumChannels() > 0)
             addBufferBytes(region.audioData);
     }
 
     return bytes;
+}
+
+StarterInstrumentPlugin::SfzSampleView StarterInstrumentPlugin::viewOf(const SfzRegion& region) noexcept
+{
+    SfzSampleView view;
+    if (region.sharedPcm16 != nullptr) {
+        const auto& pcm = *region.sharedPcm16;
+        view.pcm16 = true;
+        view.channels = pcm.numChannels;
+        view.frames = pcm.numFrames;
+        const std::int16_t* data = pcm.samples.data();
+        if (data != nullptr && pcm.numChannels > 0 && pcm.numFrames > 0) {
+            view.s[0] = data;
+            if (pcm.numChannels > 1)
+                view.s[1] = data + pcm.numFrames;
+        }
+        return view;
+    }
+
+    const juce::AudioBuffer<float>& audio = region.sharedAudioData != nullptr
+                                                ? *region.sharedAudioData
+                                                : region.audioData;
+    view.channels = audio.getNumChannels();
+    view.frames = audio.getNumSamples();
+    if (view.channels > 0 && view.frames > 0) {
+        view.f[0] = audio.getReadPointer(0);
+        if (view.channels > 1)
+            view.f[1] = audio.getReadPointer(1);
+    }
+    return view;
 }
 
 juce::StringArray StarterInstrumentPlugin::readSf2PresetNames(const juce::File& sf2File,
@@ -2623,6 +2707,26 @@ void StarterInstrumentPlugin::resetSfzHasSamplesScanRecordForTest()
 void StarterInstrumentPlugin::setLoadDelayForTest(int milliseconds)
 {
     loadDelayMsForTest.store(std::max(0, milliseconds), std::memory_order_relaxed);
+}
+
+void StarterInstrumentPlugin::setForceFloatSfzSamplesForTest(bool force)
+{
+    forceFloatSfzSamplesForTest.store(force, std::memory_order_release);
+}
+
+std::size_t StarterInstrumentPlugin::getLoadedBankBytesForTest() const
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    return ownedCurrentBank != nullptr ? estimateBankBytes(*ownedCurrentBank) : 0u;
+}
+
+bool StarterInstrumentPlugin::isLoadedRegionPcm16ForTest(int regionIndex) const
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    if (ownedCurrentBank == nullptr || regionIndex < 0
+        || regionIndex >= static_cast<int>(ownedCurrentBank->regions.size()))
+        return false;
+    return ownedCurrentBank->regions[static_cast<std::size_t>(regionIndex)].sharedPcm16 != nullptr;
 }
 
 bool StarterInstrumentPlugin::isSfzMissing() const
@@ -3330,9 +3434,7 @@ void StarterInstrumentPlugin::startSfzNoteAudioThread(int midiNote, float veloci
             continue;
 
         const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
-        const bool hasAudio = reg.sharedAudioData != nullptr
-                                  ? reg.sharedAudioData->getNumSamples() > 0
-                                  : reg.audioData.getNumSamples() > 0;
+        const bool hasAudio = viewOf(reg).frames > 0;
         if (reg.releaseTrigger || !hasAudio)
             continue;
         if (vel7 < reg.loVel || vel7 > reg.hiVel)
@@ -3405,8 +3507,8 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
         return;
 
     const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
-    const auto& audio = reg.sharedAudioData != nullptr ? *reg.sharedAudioData : reg.audioData;
-    if (audio.getNumSamples() <= 0)
+    const auto view = viewOf(reg);
+    if (view.frames <= 0)
         return;
 
     auto evalCc = [&](const CcMod& mod) noexcept {
@@ -3519,7 +3621,7 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     // K2: envelope delay and hold, sample offset and the per-voice filter.
     v.envDelaySamples = static_cast<int>(std::lround(static_cast<double>(reg.delaySec) * currentSampleRate));
     v.envHoldSamples = static_cast<int>(std::lround(static_cast<double>(reg.holdSec) * currentSampleRate));
-    v.samplePos = static_cast<double>(std::clamp(reg.offsetFrames, 0, std::max(0, audio.getNumSamples() - 2)));
+    v.samplePos = static_cast<double>(std::clamp(reg.offsetFrames, 0, std::max(0, view.frames - 2)));
     v.sfzFilterType = (reg.filterType > 0 && reg.cutoffHz > 0.0f) ? reg.filterType : 0;
     if (v.sfzFilterType > 0) {
         v.sfzCutoffHz = reg.cutoffHz * std::pow(2.0f, reg.filVeltrackCents * clampedVel / 1200.0f);
@@ -4434,8 +4536,8 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             }
 
             const auto& reg = bank->regions[static_cast<std::size_t>(v.sfzRegionIndex)];
-            const auto& audio = reg.sharedAudioData != nullptr ? *reg.sharedAudioData : reg.audioData;
-            const int totalFrames = audio.getNumSamples();
+            const auto sampleView = viewOf(reg);
+            const int totalFrames = sampleView.frames;
             if (totalFrames <= 1) {
                 deactivateVoice(v);
                 return;
@@ -4474,12 +4576,14 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 i1 = loopStart;
             const float frac = static_cast<float>(v.samplePos - static_cast<double>(i0));
 
-            const float* ch0 = audio.getReadPointer(0);
-            const float s0 = ch0[i0] + frac * (ch0[i1] - ch0[i0]);
+            const float a0 = sampleView.at(0, i0);
+            const float b0 = sampleView.at(0, i1);
+            const float s0 = a0 + frac * (b0 - a0);
             float s1 = s0;
-            if (audio.getNumChannels() > 1) {
-                const float* ch1 = audio.getReadPointer(1);
-                s1 = ch1[i0] + frac * (ch1[i1] - ch1[i0]);
+            if (sampleView.channels > 1) {
+                const float a1 = sampleView.at(1, i0);
+                const float b1 = sampleView.at(1, i1);
+                s1 = a1 + frac * (b1 - a1);
             }
 
             float f0 = s0, f1 = s1;

@@ -152,6 +152,10 @@ public:
     /** W1-FIX2 test hook: the loader thread waits this many milliseconds before it decodes, so a
         test can destroy the plugin while a load is still in flight. Zero, the default, adds no wait. */
     static void setLoadDelayForTest(int milliseconds);
+    /** Test hooks: decoded 16-bit SFZ storage, its bank byte count and the region's stored format. */
+    static void setForceFloatSfzSamplesForTest(bool force);
+    std::size_t getLoadedBankBytesForTest() const;
+    bool isLoadedRegionPcm16ForTest(int regionIndex) const;
 
     struct SfzLoadStatus {
         bool success = false;
@@ -293,6 +297,29 @@ private:
         bool coefficientsValid = false;
     };
 
+    /** Packed 16-bit PCM for an SFZ sample whose file is integer PCM up to 16 bits.
+        Channel c starts at c * numFrames. */
+    struct SfzPcm16 {
+        int numChannels = 0;
+        int numFrames = 0;
+        std::vector<std::int16_t> samples;
+    };
+
+    /** Uniform read access to a region's sample data, either float or packed 16-bit.
+        Pointers stay valid for the life of the bank; the audio thread only reads them. */
+    struct SfzSampleView {
+        const float* f[2] {};
+        const std::int16_t* s[2] {};
+        int frames = 0;
+        int channels = 0;
+        bool pcm16 = false;
+
+        float at(int ch, int i) const noexcept
+        {
+            return pcm16 ? static_cast<float>(s[ch][i]) * (1.0f / 32768.0f) : f[ch][i];
+        }
+    };
+
     struct SfzRegion {
         int loKey = 0;
         int hiKey = 127;
@@ -354,10 +381,14 @@ private:
         /** Velocity curve and crossfade tables. SF2 zones and SFZ regions without velocity opcodes share
             the default table, so their velocity response is the SFZ default (squared). */
         std::shared_ptr<const SfzVelocityTables> velTables = sfzDefaultVelocityTables();
-        /** SF2 zones share one decoded buffer per sample; SFZ zones own theirs. */
+        /** SF2 zones and float SFZ samples share one decoded buffer per sample. */
         std::shared_ptr<const juce::AudioBuffer<float>> sharedAudioData;
+        /** SFZ regions over a 16-bit integer PCM file share the packed copy instead of a float buffer. */
+        std::shared_ptr<const SfzPcm16> sharedPcm16;
         juce::AudioBuffer<float> audioData;
     };
+
+    static SfzSampleView viewOf(const SfzRegion& region) noexcept;
 
     struct SfzBank {
         enum class Kind { sfz, sf2 };

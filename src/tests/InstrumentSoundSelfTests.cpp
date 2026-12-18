@@ -340,6 +340,106 @@ double decibelsAgainst(float peak, float reference)
     return 20.0 * std::log10(static_cast<double>(peak) / static_cast<double>(reference));
 }
 
+/** Writes 2 s of a 220 Hz sine at -6 dBFS with a little noise as a mono WAV at the given depth. */
+juce::File writePcmTestWav(const juce::File& folder, const juce::String& name,
+                           int bitsPerSample, bool floatingPoint)
+{
+    folder.createDirectory();
+    const auto wav = folder.getChildFile(name);
+    wav.deleteFile();
+    auto output = wav.createOutputStream();
+    if (output == nullptr || ! output->openedOk())
+        return {};
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(output));
+    juce::WavAudioFormat wavFormat;
+    auto options = juce::AudioFormatWriterOptions()
+                       .withSampleRate(kSampleRate)
+                       .withNumChannels(1)
+                       .withBitsPerSample(bitsPerSample);
+    if (floatingPoint)
+        options = options.withSampleFormat(juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+    auto writer = wavFormat.createWriterFor(stream, options);
+    if (writer == nullptr)
+        return {};
+
+    const int frames = static_cast<int>(kSampleRate * 2.0);
+    const double amplitude = std::pow(10.0, -6.0 / 20.0);
+    std::uint32_t rng = 0x12345678u;
+    juce::AudioBuffer<float> tone(1, frames);
+    for (int i = 0; i < frames; ++i) {
+        rng = rng * 1664525u + 1013904223u;
+        const float noise = (static_cast<float>((rng >> 8) & 0xffffu) / 65535.0f - 0.5f) * 0.02f;
+        const float sine = static_cast<float>(amplitude * std::sin(
+            juce::MathConstants<double>::twoPi * 220.0 * static_cast<double>(i) / kSampleRate));
+        tone.setSample(0, i, std::clamp(sine + noise, -1.0f, 1.0f));
+    }
+
+    if (! writer->writeFromAudioSampleBuffer(tone, 0, tone.getNumSamples()))
+        return {};
+    writer.reset();
+    return wav;
+}
+
+/** One-region SFZ over a mono sample; `extra` holds more region opcodes. */
+juce::File writePcmTestSfz(const juce::File& folder, const juce::String& name,
+                           const juce::String& sampleName, const juce::String& extra = {})
+{
+    folder.createDirectory();
+    const auto sfz = folder.getChildFile(name);
+    sfz.replaceWithText("<region> sample=" + sampleName
+                        + " pitch_keycenter=60 lokey=0 hikey=127 lovel=1 hivel=127 "
+                        + extra + "\n");
+    return sfz;
+}
+
+/** Renders a note on at block 0 and returns every output sample, channel by channel per block. */
+std::vector<float> renderSfzCapture(StarterInstrumentPlugin& inst, int note, int totalBlocks)
+{
+    juce::AudioBuffer<float> buffer(2, kBlock);
+    std::vector<float> out;
+    out.reserve(static_cast<std::size_t>(totalBlocks) * 2u * static_cast<std::size_t>(kBlock));
+    for (int b = 0; b < totalBlocks; ++b) {
+        if (b == 0)
+            renderBlock(inst, buffer, { noteOn(note, 100) });
+        else
+            renderBlock(inst, buffer);
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
+            const float* data = buffer.getReadPointer(ch);
+            out.insert(out.end(), data, data + buffer.getNumSamples());
+        }
+    }
+    return out;
+}
+
+struct RenderedSfz {
+    bool loaded = false;
+    bool pcm16 = false;
+    std::size_t bankBytes = 0;
+    std::vector<float> samples;
+};
+
+/** Loads `sfz` with 16-bit storage enabled or forced to float, then renders a note. */
+RenderedSfz loadAndRenderSfz(te::Edit& edit, const juce::File& sfz, int note, int totalBlocks,
+                             bool forceFloat)
+{
+    StarterInstrumentPlugin::setForceFloatSfzSamplesForTest(forceFloat);
+    StarterInstrumentPlugin::clearBankCacheForTest();
+    RenderedSfz result;
+    {
+        TestInstrument inst(edit);
+        if (inst.valid() && inst->loadSfzFile(sfz)) {
+            result.loaded = true;
+            result.pcm16 = inst->isLoadedRegionPcm16ForTest(0);
+            result.bankBytes = inst->getLoadedBankBytesForTest();
+            result.samples = renderSfzCapture(inst.get(), note, totalBlocks);
+        }
+    }
+    StarterInstrumentPlugin::setForceFloatSfzSamplesForTest(false);
+    StarterInstrumentPlugin::clearBankCacheForTest();
+    return result;
+}
+
 } // namespace
 
 void runInstrumentSoundSelfTests(AudioSession& session,
@@ -1082,6 +1182,65 @@ void runInstrumentSoundSelfTests(AudioSession& session,
                   + juce::String(tuneCcRest, 3) + " s)",
               tuneCcUp >= 0.45 && tuneCcUp <= 0.56 && tuneCcRest >= 0.95 && tuneCcRest <= 1.06);
 
+        folder.deleteRecursively();
+    }
+
+    // I16: SFZ samples whose file is 16-bit integer PCM stay packed as int16 in memory and
+    // render bit for bit like the float buffer they replace.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusI16_" + juce::Uuid().toString());
+        const auto wav16 = writePcmTestWav(folder, "tone16.wav", 16, false);
+        const auto sfz16 = writePcmTestSfz(folder, "tone16.sfz", "tone16.wav");
+        const bool wrote16 = wav16.existsAsFile() && sfz16.existsAsFile();
+
+        const auto packed = wrote16 ? loadAndRenderSfz(edit, sfz16, 60, 4, false) : RenderedSfz {};
+        const auto floats = wrote16 ? loadAndRenderSfz(edit, sfz16, 60, 4, true) : RenderedSfz {};
+        const double byteRatio = floats.bankBytes > 0
+                                     ? static_cast<double>(packed.bankBytes) / static_cast<double>(floats.bankBytes)
+                                     : 0.0;
+        check("I16-1 a 16-bit SFZ sample is kept as 16-bit",
+              wrote16 && packed.loaded && floats.loaded && packed.pcm16 && ! floats.pcm16
+                  && byteRatio >= 0.45 && byteRatio <= 0.55);
+
+        auto comparePackedAndFloat = [&](const juce::File& sfz, int note, int blocks) {
+            if (! sfz.existsAsFile())
+                return false;
+            const auto packedRender = loadAndRenderSfz(edit, sfz, note, blocks, false);
+            const auto floatRender = loadAndRenderSfz(edit, sfz, note, blocks, true);
+            float peak = 0.0f;
+            for (const float s : packedRender.samples)
+                peak = std::max(peak, std::abs(s));
+            return packedRender.loaded && floatRender.loaded && packedRender.pcm16
+                   && ! floatRender.pcm16 && ! packedRender.samples.empty()
+                   && packedRender.samples == floatRender.samples && peak > 0.01f;
+        };
+        const auto looped16 = writePcmTestSfz(folder, "tone16loop.sfz", "tone16.wav",
+                                              "loop_mode=loop_continuous loop_start=1000 loop_end=6000");
+        const bool rootSame = comparePackedAndFloat(sfz16, 60, 32);
+        const bool upSame = comparePackedAndFloat(sfz16, 67, 32);
+        const bool loopSame = comparePackedAndFloat(looped16, 60, 120);
+        check("I16-2 16-bit playback is unchanged", wrote16 && rootSame && upSame && loopSame);
+
+        const auto wav24 = writePcmTestWav(folder, "tone24.wav", 24, false);
+        const auto wav32 = writePcmTestWav(folder, "tone32f.wav", 32, true);
+        const auto sfz24 = writePcmTestSfz(folder, "tone24.sfz", "tone24.wav");
+        const auto sfz32 = writePcmTestSfz(folder, "tone32f.sfz", "tone32f.wav");
+        auto floatSampleUnchanged = [&](const juce::File& wav, const juce::File& sfz) {
+            if (! wav.existsAsFile() || ! sfz.existsAsFile())
+                return false;
+            const auto stored = loadAndRenderSfz(edit, sfz, 60, 16, false);
+            const auto forced = loadAndRenderSfz(edit, sfz, 60, 16, true);
+            float peak = 0.0f;
+            for (const float s : stored.samples)
+                peak = std::max(peak, std::abs(s));
+            return stored.loaded && forced.loaded && ! stored.pcm16 && ! forced.pcm16
+                   && stored.bankBytes == forced.bankBytes && stored.bankBytes > 0
+                   && ! stored.samples.empty() && stored.samples == forced.samples
+                   && peak > 0.01f;
+        };
+        check("I16-3 24-bit and float samples stay float",
+              floatSampleUnchanged(wav24, sfz24) && floatSampleUnchanged(wav32, sfz32));
         folder.deleteRecursively();
     }
 }
