@@ -11127,6 +11127,30 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             arrangeView->setSelectedMarkerIdForTest(markers.front().markerId);
             arrangeView->refreshFromEdit();
         }
+    } else if (mode == "sections") {
+        // Arrangement sections with the second one selected, as a click selects it.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        auto& edit = session.getEdit();
+        MarkerController::setGlobalTracksVisible(edit, true);
+
+        while (MarkerController::getMarkers(edit).size() < 3)
+            MarkerController::appendSection(edit);
+
+        const auto markers = MarkerController::getMarkers(edit);
+        const std::array<juce::uint32, 3> colours {
+            laf.daw().cycle, laf.daw().record, laf.daw().track_midi
+        };
+
+        for (std::size_t i = 0; i < markers.size() && i < 3; ++i)
+            MarkerController::setColor(edit, markers[i].markerId, colours[i]);
+
+        if (markers.size() >= 2 && arrangeView != nullptr) {
+            arrangeView->refreshFromEdit();
+            arrangeView->setSelectedSectionIdForTest(markers[1].markerId);
+        }
     } else if (mode == "comments") {
         showLibrary = false;
         showInspector = true;

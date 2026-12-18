@@ -206,6 +206,7 @@ add_library(kantus_core STATIC
     src/engine/commands/WorkflowCommands.cpp
     src/engine/commands/SmartControlCommands.cpp
     src/engine/commands/KomitesLiveCommands.cpp
+    src/engine/commands/ArrangementCommands.cpp
     src/engine/BankCache.h
     src/engine/BankCache.cpp
     src/engine/AirwindowsCatalog.h

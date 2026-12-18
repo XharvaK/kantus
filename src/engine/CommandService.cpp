@@ -7727,6 +7727,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     appendWorkflowSpecs(list);
     appendSmartControlSpecs(list);
     appendKomitesLiveSpecs(list);
+    appendArrangementSpecs(list);
 
     return list;
 }

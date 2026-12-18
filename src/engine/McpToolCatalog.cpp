@@ -84,11 +84,13 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "kantus.library.saveChannelStrip" }));
 
         list.push_back(makeTool("kantus.marker", "Markers",
-                                "Add, list, rename, move, resize or remove markers and navigate between them.",
+                                "Add, list, rename, move, resize or remove markers, rearrange arrangement sections with their music, and navigate between them.",
                                 { "marker.add", "marker.list", "marker.rename", "marker.move",
                                   "marker.resize", "marker.remove", "marker.gotoNext",
                                   "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",
                                   "marker.setNotes", "marker.gotoByNumber", "marker.setLaneVisible",
+                                  "section.list", "section.move", "section.copy", "section.delete",
+                                  "section.insert", "section.double", "section.split",
                                   "comment.add", "comment.list", "comment.reply",
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 

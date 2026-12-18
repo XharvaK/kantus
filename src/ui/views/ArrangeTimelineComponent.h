@@ -302,6 +302,11 @@ public:
     /** Marker selection and inline rename, exposed for headless checks. */
     void setSelectedMarkerIdForTest(int markerId) { selectedMarkerId = markerId; }
     int getSelectedMarkerIdForTest() const noexcept { return selectedMarkerId; }
+    int getSelectedSectionIdForTest() const noexcept { return selectedSectionId; }
+    void setSelectedSectionIdForTest(int markerId) { selectedSectionId = markerId; repaint(); }
+    juce::Rectangle<int> getArrangementSectionBoundsForTest(int markerId) const;
+    juce::PopupMenu buildArrangementSectionMenuForTest(int markerId) const;
+    void handleArrangementSectionMenuResultForTest(int markerId, int itemId);
     void beginMarkerRenameForTest(int markerId);
     void commitMarkerRenameForTest(const juce::String& name);
     bool isMarkerRenameActiveForTest() const noexcept { return markerRenameEditor != nullptr; }
@@ -628,6 +633,7 @@ private:
         tempoLaneMove,
         signatureLaneMove,
         arrangementBoundary,
+        arrangementSection,
         markerMove,
         markerResize,
         punchCreate,
@@ -775,6 +781,10 @@ private:
     juce::Rectangle<int> getArrangementSectionRect(double startBeat, double endBeat) const;
     int findArrangementSectionAt(juce::Point<int> pos) const;
     int findArrangementBoundaryNear(juce::Point<int> pos) const;
+    juce::PopupMenu buildArrangementSectionMenu(int markerId) const;
+    void handleArrangementSectionMenuResult(int markerId, int itemId);
+    void deleteArrangementSection(int markerId);
+    void updateArrangementSectionDropTarget(int pointerX);
     void beginMarkerRenameAt(int markerId, juce::Rectangle<int> bounds);
     void paintCommentPins(juce::Graphics& g);
     void paintChordLane(juce::Graphics& g, juce::Rectangle<int> laneRect);
@@ -1179,8 +1189,11 @@ private:
     int activeFlexMarkerIndex = -1;
     juce::Rectangle<int> flexMarkerDragRect;
     int selectedMarkerId = -1;
+    int selectedSectionId = 0;
     int activeMarkerId = -1;
     int activeArrangementBoundaryId = -1;
+    int arrangementSectionDropBeforeId = 0;
+    double arrangementSectionDropBeat = 0.0;
     double markerDragInitialStart = 0.0;
     double markerDragInitialLength = 0.0;
     std::unique_ptr<juce::TextEditor> markerRenameEditor;

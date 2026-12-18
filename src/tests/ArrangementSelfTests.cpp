@@ -4,17 +4,21 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/ChordController.h"
+#include "engine/CommandService.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace kantus::tests {
@@ -22,6 +26,35 @@ namespace kantus::tests {
 namespace {
 
 namespace te = tracktion;
+
+juce::MouseEvent makeMouseEvent(juce::Component& target,
+                                juce::Point<int> pos,
+                                juce::Point<int> downPos,
+                                juce::ModifierKeys mods = {})
+{
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), pos.toFloat(), mods,
+                            1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, now,
+                            downPos.toFloat(), now, 1, false);
+}
+
+juce::var objectProperty(const juce::var& source, const char* name)
+{
+    if (auto* object = source.getDynamicObject())
+        return object->getProperty(name);
+
+    return {};
+}
+
+juce::var makeArgsObject(std::initializer_list<std::pair<const char*, juce::var>> properties)
+{
+    auto* object = new juce::DynamicObject();
+
+    for (const auto& [name, value] : properties)
+        object->setProperty(name, value);
+
+    return juce::var(object);
+}
 
 bool writeTestSineWav(const juce::File& file, float freqHz, double durationSec = 2.0)
 {
@@ -1123,6 +1156,355 @@ TestOutcome testAutomationFollowsMusic(AudioSession& session, const CheckFn& che
     return { allOk, moveUndo && copyUndo && deleteUndo };
 }
 
+void setupArrangementView(ArrangementFixture& fixture, ArrangeTimelineComponent& view)
+{
+    MarkerController::setGlobalTracksVisible(fixture.edit(), true);
+    view.setSize(1024, 680);
+    view.resized();
+    view.refreshFromEdit();
+    view.resized();
+}
+
+void testSectionClickSelection(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& controller = fixture.project();
+    NormaLookAndFeel laf;
+    ArrangeTimelineComponent view(edit, controller, laf);
+    setupArrangementView(fixture, view);
+
+    const auto bounds = view.getArrangementSectionBoundsForTest(fixture.chorusId);
+    bool ok = bounds.getWidth() > 0 && bounds.getHeight() > 0;
+
+    if (ok) {
+        const auto undoBefore = undo::makeHistoryPositionSignature(edit.getUndoManager());
+        const auto descriptionBefore = edit.getUndoManager().getUndoDescription();
+        const auto centre = bounds.getCentre();
+
+        view.mouseDown(makeMouseEvent(view, centre, centre));
+        view.mouseUp(makeMouseEvent(view, centre, centre));
+
+        ok = view.getSelectedSectionIdForTest() == fixture.chorusId
+             && undo::makeHistoryPositionSignature(edit.getUndoManager()) == undoBefore
+             && edit.getUndoManager().getUndoDescription() == descriptionBefore;
+    }
+
+    if (ok) {
+        juce::Rectangle<int> trackLane;
+        for (int i = 0; i < 8 && trackLane.isEmpty(); ++i)
+            trackLane = view.getTrackLaneBounds(i);
+
+        ok = ! trackLane.isEmpty();
+        if (ok) {
+            const juce::Point<int> emptyPos(juce::roundToInt(view.getBeatXInCanvas(2.0)),
+                                            trackLane.getCentreY());
+            view.mouseDown(makeMouseEvent(view, emptyPos, emptyPos));
+            view.mouseUp(makeMouseEvent(view, emptyPos, emptyPos));
+            ok = view.getSelectedSectionIdForTest() == 0;
+        }
+    }
+
+    check("A3-1 a click on Chorus selects it with no undo step and an empty track click clears it", ok);
+}
+
+void testSectionDragMove(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& controller = fixture.project();
+    NormaLookAndFeel laf;
+    ArrangeTimelineComponent view(edit, controller, laf);
+    setupArrangementView(fixture, view);
+
+    const auto chorusBounds = view.getArrangementSectionBoundsForTest(fixture.chorusId);
+    const auto verseBounds = view.getArrangementSectionBoundsForTest(fixture.verseId);
+    bool ok = chorusBounds.getWidth() > 0 && verseBounds.getWidth() > 0;
+
+    if (ok) {
+        const auto undoBefore = undo::makeHistoryPositionSignature(edit.getUndoManager());
+        const auto countBefore = edit.getUndoManager().getUndoDescriptions().size();
+        const auto start = chorusBounds.getCentre();
+        const auto end = juce::Point<int>(verseBounds.getX(), chorusBounds.getCentreY());
+
+        view.mouseDown(makeMouseEvent(view, start, start));
+        view.mouseDrag(makeMouseEvent(view, end, start));
+        view.mouseUp(makeMouseEvent(view, end, start));
+
+        const auto sections = ArrangementController::getSections(edit);
+        ok = sections.size() == 3
+             && sections[0].markerId == fixture.introId
+             && sections[1].markerId == fixture.chorusId
+             && sections[2].markerId == fixture.verseId
+             && edit.getUndoManager().getUndoDescription() == "Move Section"
+             && edit.getUndoManager().getUndoDescriptions().size() == countBefore + 1
+             && undo::makeHistoryPositionSignature(edit.getUndoManager()) != undoBefore
+             && view.getSelectedSectionIdForTest() == fixture.chorusId;
+    }
+
+    check("A3-2 dragging Chorus to Verse's start moves it before Verse as one Move Section step",
+          ok);
+}
+
+void testSectionAltDragCopy(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& controller = fixture.project();
+    NormaLookAndFeel laf;
+    ArrangeTimelineComponent view(edit, controller, laf);
+    setupArrangementView(fixture, view);
+
+    const auto verseBounds = view.getArrangementSectionBoundsForTest(fixture.verseId);
+    bool ok = verseBounds.getWidth() > 0;
+
+    if (ok) {
+        const auto countBefore = edit.getUndoManager().getUndoDescriptions().size();
+        const juce::ModifierKeys alt(juce::ModifierKeys::altModifier);
+        const auto start = verseBounds.getCentre();
+        const auto end = juce::Point<int>(juce::roundToInt(view.getBeatXInCanvas(80.0)),
+                                          verseBounds.getCentreY());
+
+        view.mouseDown(makeMouseEvent(view, start, start, alt));
+        view.mouseDrag(makeMouseEvent(view, end, start, alt));
+        view.mouseUp(makeMouseEvent(view, end, start, alt));
+
+        const auto sections = ArrangementController::getSections(edit);
+        ok = sections.size() == 4
+             && sections.back().name == "Verse"
+             && std::abs(sections.back().startBeat - 80.0) <= 1.0e-3
+             && std::abs(sections.back().endBeat - 112.0) <= 1.0e-3
+             && sections.back().markerId != fixture.verseId
+             && edit.getUndoManager().getUndoDescription() == "Copy Section"
+             && edit.getUndoManager().getUndoDescriptions().size() == countBefore + 1
+             && view.getSelectedSectionIdForTest() == sections.back().markerId;
+    }
+
+    check("A3-3 Alt-dragging Verse to the end copies it there and selects the copy", ok);
+}
+
+void testSectionDeleteKey(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& controller = fixture.project();
+    juce::String notice;
+    NormaLookAndFeel laf;
+    ArrangeTimelineComponent view(edit, controller, laf);
+    view.onNotice = [&notice](const juce::String& message) { notice = message; };
+    setupArrangementView(fixture, view);
+
+    const auto verseBounds = view.getArrangementSectionBoundsForTest(fixture.verseId);
+    bool ok = verseBounds.getWidth() > 0;
+
+    if (ok) {
+        const auto centre = verseBounds.getCentre();
+        view.mouseDown(makeMouseEvent(view, centre, centre));
+        view.mouseUp(makeMouseEvent(view, centre, centre));
+        ok = view.getSelectedSectionIdForTest() == fixture.verseId;
+    }
+
+    if (ok) {
+        view.keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
+        ok = notice == "Cleared Verse. Press Delete again to remove the section."
+             && MarkerController::findMarker(edit, fixture.verseId) != nullptr
+             && view.getSelectedSectionIdForTest() == fixture.verseId;
+    }
+
+    if (ok) {
+        view.keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
+        ok = MarkerController::findMarker(edit, fixture.verseId) == nullptr
+             && view.getSelectedSectionIdForTest() == 0
+             && ArrangementController::getSections(edit).size() == 2;
+    }
+
+    check("A3-4 Delete clears Verse on the first press and removes it on the second", ok);
+}
+
+void testSectionContextMenu(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& controller = fixture.project();
+    NormaLookAndFeel laf;
+    ArrangeTimelineComponent view(edit, controller, laf);
+    setupArrangementView(fixture, view);
+
+    auto collectMenu = [](const juce::PopupMenu& menu,
+                          juce::StringArray& names,
+                          bool& sawSeparator,
+                          bool& splitEnabled) {
+        juce::PopupMenu::MenuItemIterator it(menu);
+
+        while (it.next()) {
+            auto& item = it.getItem();
+
+            if (item.isSeparator) {
+                sawSeparator = true;
+                continue;
+            }
+
+            names.add(item.text);
+
+            if (item.text == "Split at Playhead")
+                splitEnabled = item.isEnabled;
+        }
+    };
+
+    edit.getTransport().setPosition(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)));
+    juce::StringArray namesAtZero;
+    bool sawSeparator = false;
+    bool splitEnabledAtZero = false;
+    collectMenu(view.buildArrangementSectionMenuForTest(fixture.chorusId),
+                namesAtZero, sawSeparator, splitEnabledAtZero);
+
+    bool ok = namesAtZero.size() == 4
+              && namesAtZero[0] == "Insert Section Before"
+              && namesAtZero[1] == "Double Section"
+              && namesAtZero[2] == "Split at Playhead"
+              && namesAtZero[3] == "Clear Section"
+              && sawSeparator
+              && ! splitEnabledAtZero;
+
+    if (ok) {
+        edit.getTransport().setPosition(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(56.0)));
+        juce::StringArray namesAtPlayhead;
+        bool sawSeparatorAgain = false;
+        bool splitEnabledAtPlayhead = false;
+        collectMenu(view.buildArrangementSectionMenuForTest(fixture.chorusId),
+                    namesAtPlayhead, sawSeparatorAgain, splitEnabledAtPlayhead);
+
+        ok = splitEnabledAtPlayhead
+             && namesAtPlayhead == namesAtZero;
+    }
+
+    if (ok) {
+        view.handleArrangementSectionMenuResultForTest(fixture.chorusId, 2);
+        const auto sections = ArrangementController::getSections(edit);
+        ok = sections.size() == 3
+             && sections.back().markerId == fixture.chorusId
+             && std::abs(sections.back().startBeat - 48.0) <= 1.0e-3
+             && std::abs(sections.back().endBeat - 112.0) <= 1.0e-3;
+    }
+
+    check("A3-5 Chorus menu items, Split at Playhead state and Double Section action", ok);
+}
+
+void testSectionProtectedDrag(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& controller = fixture.project();
+    bool protectedSet = fixture.midiTrack != nullptr;
+    if (protectedSet)
+        controller.setTrackProtected(*fixture.midiTrack, true);
+
+    juce::String notice;
+    bool editChanged = false;
+    NormaLookAndFeel laf;
+    ArrangeTimelineComponent view(edit, controller, laf);
+    view.onNotice = [&notice](const juce::String& message) { notice = message; };
+    view.onEditChanged = [&editChanged] { editChanged = true; };
+    setupArrangementView(fixture, view);
+
+    const auto verseBounds = view.getArrangementSectionBoundsForTest(fixture.verseId);
+    bool ok = protectedSet && verseBounds.getWidth() > 0;
+
+    if (ok) {
+        const auto before = canonicalText(edit, controller);
+        const auto signatureBefore = undo::makeHistoryPositionSignature(edit.getUndoManager());
+        const auto start = verseBounds.getCentre();
+        const auto end = juce::Point<int>(juce::roundToInt(view.getBeatXInCanvas(80.0)),
+                                          verseBounds.getCentreY());
+
+        view.mouseDown(makeMouseEvent(view, start, start));
+        view.mouseDrag(makeMouseEvent(view, end, start));
+        view.mouseUp(makeMouseEvent(view, end, start));
+
+        const auto after = canonicalText(edit, controller);
+        ok = notice.contains("protected tracks keep their regions")
+             && after == before
+             && undo::makeHistoryPositionSignature(edit.getUndoManager()) == signatureBefore
+             && ! editChanged;
+    }
+
+    check("A3-6 a protected track blocks moving Verse and shows the trackProtected notice", ok);
+}
+
+void testSectionCommands(AudioSession& session, const CheckFn& check)
+{
+    auto& controller = session.getProjectController();
+    controller.resetToEmptyProject(session.getPluginHostManager());
+    auto& edit = session.getEdit();
+
+    const auto first = MarkerController::appendSection(edit);
+    const auto second = MarkerController::appendSection(edit);
+    const auto third = MarkerController::appendSection(edit);
+    const auto expected = ArrangementController::getSections(edit);
+
+    bool ok = first.ok && second.ok && third.ok && expected.size() == 3;
+
+    CommandService service(session);
+
+    if (ok) {
+        const auto listResult = service.execute("section.list", makeArgsObject({}));
+        auto* rows = objectProperty(listResult.readback, "sections").getArray();
+        ok = listResult.status == "applied"
+             && static_cast<int>(objectProperty(listResult.readback, "count")) == 3
+             && rows != nullptr && rows->size() == 3;
+
+        if (ok) {
+            const char* expectedNames[3] { "Intro", "Verse", "Chorus" };
+            for (int i = 0; i < 3 && ok; ++i) {
+                const auto& row = (*rows)[i];
+                ok = static_cast<int>(objectProperty(row, "markerId"))
+                         == expected[static_cast<std::size_t>(i)].markerId
+                     && objectProperty(row, "name").toString() == expectedNames[i]
+                     && std::abs(static_cast<double>(objectProperty(row, "startBeat"))
+                                 - expected[static_cast<std::size_t>(i)].startBeat) <= 1.0e-3
+                     && std::abs(static_cast<double>(objectProperty(row, "endBeat"))
+                                 - expected[static_cast<std::size_t>(i)].endBeat) <= 1.0e-3;
+            }
+        }
+    }
+
+    if (ok) {
+        const auto moveResult = service.execute("section.move",
+                                                makeArgsObject({ { "markerId", third.markerId },
+                                                                 { "beforeMarkerId", first.markerId } }));
+        const auto sections = ArrangementController::getSections(edit);
+        auto* rows = objectProperty(moveResult.readback, "sections").getArray();
+        ok = moveResult.status == "applied_verified"
+             && sections.size() == 3
+             && sections.front().markerId == third.markerId
+             && static_cast<int>(objectProperty(moveResult.readback, "markerId")) == third.markerId
+             && rows != nullptr && rows->size() == 3
+             && static_cast<int>(objectProperty((*rows)[0], "markerId")) == third.markerId
+             && ! static_cast<bool>(objectProperty(moveResult.readback, "cleared"))
+             && ! static_cast<bool>(objectProperty(moveResult.readback, "removed"));
+    }
+
+    if (ok) {
+        const auto deleteResult = service.execute("section.delete",
+                                                  makeArgsObject({ { "markerId", second.markerId } }));
+        const auto sections = ArrangementController::getSections(edit);
+        ok = deleteResult.status == "applied_verified"
+             && static_cast<bool>(objectProperty(deleteResult.readback, "removed"))
+             && ! static_cast<bool>(objectProperty(deleteResult.readback, "cleared"))
+             && sections.size() == 2
+             && MarkerController::findMarker(edit, second.markerId) == nullptr;
+    }
+
+    if (ok) {
+        const auto missingResult = service.execute("section.move",
+                                                   makeArgsObject({ { "markerId", 999999 } }));
+        ok = missingResult.status == "rejected"
+             && missingResult.errorCode == "rejected.not_found";
+    }
+
+    check("A3-7 section commands list, move, delete and reject an unknown marker id", ok);
+}
+
 } // namespace
 
 void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
@@ -1143,6 +1525,14 @@ void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
 
     check("A2-6 undo and redo restore the exact project after insert, double, split and automation edits",
           insertBefore.undoOk && doubleVerse.undoOk && splitVerse.undoOk && automation.undoOk);
+
+    testSectionClickSelection(session, check);
+    testSectionDragMove(session, check);
+    testSectionAltDragCopy(session, check);
+    testSectionDeleteKey(session, check);
+    testSectionContextMenu(session, check);
+    testSectionProtectedDrag(session, check);
+    testSectionCommands(session, check);
 }
 
 } // namespace kantus::tests

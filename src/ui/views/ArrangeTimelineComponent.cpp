@@ -6,6 +6,7 @@
 #include "ui/views/ChannelStripComponent.h"
 
 #include "dsp/TrimProcessor.h"
+#include "engine/ArrangementController.h"
 #include "engine/ChordController.h"
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
@@ -2639,6 +2640,173 @@ int ArrangeTimelineComponent::findArrangementBoundaryNear(juce::Point<int> pos) 
             return markers[i].markerId;
 
     return 0;
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getArrangementSectionBoundsForTest(int markerId) const
+{
+    if (edit == nullptr || markerId <= 0)
+        return {};
+
+    for (const auto& section : ArrangementController::getSections(*edit))
+        if (section.markerId == markerId)
+            return getArrangementSectionRect(section.startBeat, section.endBeat);
+
+    return {};
+}
+
+juce::PopupMenu ArrangeTimelineComponent::buildArrangementSectionMenu(int markerId) const
+{
+    juce::PopupMenu menu;
+    if (edit == nullptr || markerId <= 0)
+        return menu;
+
+    const auto sections = ArrangementController::getSections(*edit);
+    const ArrangementController::Section* section = nullptr;
+
+    for (const auto& candidate : sections) {
+        if (candidate.markerId == markerId) {
+            section = &candidate;
+            break;
+        }
+    }
+
+    if (section == nullptr)
+        return menu;
+
+    const double playheadBeat =
+        edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+    const bool canSplit = playheadBeat > section->startBeat && playheadBeat < section->endBeat;
+
+    menu.addItem(1, "Insert Section Before");
+    menu.addItem(2, "Double Section");
+    menu.addItem(3, "Split at Playhead", canSplit);
+    menu.addSeparator();
+    menu.addItem(4, ArrangementController::sectionHasRegions(*edit, markerId)
+                         ? "Clear Section"
+                         : "Delete Section");
+    return menu;
+}
+
+void ArrangeTimelineComponent::deleteArrangementSection(int markerId)
+{
+    if (edit == nullptr || controller == nullptr || markerId <= 0)
+        return;
+
+    juce::String name;
+    if (auto* marker = MarkerController::findMarker(*edit, markerId))
+        name = marker->getName();
+
+    const auto result = ArrangementController::deleteSection(*edit, *controller, markerId);
+
+    if (! result.ok) {
+        if (onNotice)
+            onNotice(result.message);
+        repaint();
+        return;
+    }
+
+    if (result.cleared) {
+        selectedSectionId = markerId;
+        if (onNotice)
+            onNotice("Cleared " + name + ". Press Delete again to remove the section.");
+    } else if (result.removed) {
+        selectedSectionId = 0;
+    }
+
+    if (onEditChanged)
+        onEditChanged();
+    repaint();
+}
+
+void ArrangeTimelineComponent::handleArrangementSectionMenuResult(int markerId, int itemId)
+{
+    if (edit == nullptr || controller == nullptr || markerId <= 0)
+        return;
+
+    if (itemId == 4) {
+        deleteArrangementSection(markerId);
+        return;
+    }
+
+    ArrangementController::Result result;
+
+    switch (itemId) {
+        case 1:
+            result = ArrangementController::insertSection(*edit, *controller, markerId, 0.0);
+            break;
+        case 2:
+            result = ArrangementController::doubleSection(*edit, *controller, markerId);
+            break;
+        case 3: {
+            const double playheadBeat =
+                edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+            result = ArrangementController::splitSection(*edit, *controller, markerId, playheadBeat);
+            break;
+        }
+        default:
+            return;
+    }
+
+    if (! result.ok) {
+        if (onNotice)
+            onNotice(result.message);
+        repaint();
+        return;
+    }
+
+    selectedSectionId = result.markerId > 0 ? result.markerId : markerId;
+    if (onEditChanged)
+        onEditChanged();
+    repaint();
+}
+
+juce::PopupMenu ArrangeTimelineComponent::buildArrangementSectionMenuForTest(int markerId) const
+{
+    return buildArrangementSectionMenu(markerId);
+}
+
+void ArrangeTimelineComponent::handleArrangementSectionMenuResultForTest(int markerId, int itemId)
+{
+    handleArrangementSectionMenuResult(markerId, itemId);
+}
+
+void ArrangeTimelineComponent::updateArrangementSectionDropTarget(int pointerX)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto sections = ArrangementController::getSections(*edit);
+    if (sections.empty())
+        return;
+
+    struct Boundary {
+        double beat = 0.0;
+        int beforeId = 0;
+    };
+
+    std::vector<Boundary> boundaries;
+    boundaries.reserve(sections.size() + 1);
+
+    for (const auto& section : sections)
+        boundaries.push_back({ section.startBeat, section.markerId });
+
+    boundaries.push_back({ sections.back().endBeat, 0 });
+
+    const Boundary* nearest = nullptr;
+    float nearestDistance = std::numeric_limits<float>::max();
+
+    for (const auto& boundary : boundaries) {
+        const float distance = std::abs(static_cast<float>(pointerX) - beatToX(boundary.beat));
+        if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = &boundary;
+        }
+    }
+
+    if (nearest != nullptr) {
+        arrangementSectionDropBeat = nearest->beat;
+        arrangementSectionDropBeforeId = nearest->beforeId;
+    }
 }
 
 void ArrangeTimelineComponent::refreshComments()
@@ -7259,6 +7427,13 @@ void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
         g.setColour(sectionCol);
         g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
 
+        if (marker.markerId == selectedSectionId) {
+            g.setColour(NormaLookAndFeel::colour(t.accent_text));
+            g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f),
+                                   kRadiusXs,
+                                   kBorderW * 2.0f);
+        }
+
         g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
         g.setFont(font);
         const auto textArea = block.reduced(px(kSpace4), 0);
@@ -7271,6 +7446,13 @@ void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
         g.fillRect(x - kBorderW * 0.5f, static_cast<float>(laneRect.getY()),
                    kBorderW, static_cast<float>(laneRect.getHeight()));
+    }
+
+    if (dragMode == DragMode::arrangementSection && dragDidMove) {
+        const float x = beatToX(arrangementSectionDropBeat);
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.fillRect(x - kBorderW, static_cast<float>(laneRect.getY()),
+                   kBorderW * 2.0f, static_cast<float>(laneRect.getHeight()));
     }
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
@@ -8166,10 +8348,11 @@ void ArrangeTimelineComponent::clearClipSelection()
 
 void ArrangeTimelineComponent::clearMarkerSelection()
 {
-    if (selectedMarkerId < 0)
+    if (selectedMarkerId < 0 && selectedSectionId == 0)
         return;
 
     selectedMarkerId = -1;
+    selectedSectionId = 0;
     repaint();
 }
 
@@ -8897,6 +9080,13 @@ bool ArrangeTimelineComponent::keyPressed(const juce::KeyPress& key)
         return true;
     }
 
+    if (selectedSectionId > 0
+        && (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
+        && ! mods.isAnyModifierKeyDown()) {
+        deleteArrangementSection(selectedSectionId);
+        return true;
+    }
+
     if (selectedMarkerId >= 0
         && (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
         && ! mods.isAnyModifierKeyDown()) {
@@ -9023,6 +9213,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     activeClipId = {};
     activeTrackId = {};
     activeArrangementBoundaryId = -1;
+    arrangementSectionDropBeforeId = 0;
+    arrangementSectionDropBeat = 0.0;
     activeTakeIndex = -1;
     activeAutomationPointIndex = -1;
     activeFlexClipId = {};
@@ -9065,8 +9257,29 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             return;
         }
 
-        if (row != nullptr && row->kind == RowKind::arrangementLane)
+        if (row != nullptr && row->kind == RowKind::arrangementLane) {
+            const int sectionId = findArrangementSectionAt(pos);
+
+            if (sectionId > 0) {
+                selectedSectionId = sectionId;
+                repaint(getArrangementLaneBounds());
+
+                auto menu = buildArrangementSectionMenu(sectionId);
+                juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+                const auto screenPos = event.getScreenPosition();
+                menu.showMenuAsync(
+                    juce::PopupMenu::Options().withTargetScreenArea(
+                        { screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
+                    [safeThis, sectionId](int result) {
+                        if (safeThis == nullptr || result == 0)
+                            return;
+
+                        safeThis->handleArrangementSectionMenuResult(sectionId, result);
+                    });
+            }
+
             return;
+        }
 
         if (row != nullptr && row->kind == RowKind::markerLane) {
             const double clickBeat = juce::jmax(0.0, snapBeat(xToBeat(static_cast<float>(pos.x)), false));
@@ -9203,13 +9416,18 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    // 0a1. Arrangement sections: drag a boundary between two sections; double-click renames.
+    // 0a1. Arrangement sections: drag a boundary between two sections; click a body to select,
+    // drag it to move or Alt-drag to copy; double-click renames.
     if (const auto* arrangementRow = findRowAtTimelineY(pos.y);
         arrangementRow != nullptr && arrangementRow->kind == RowKind::arrangementLane) {
         if (const int boundaryId = findArrangementBoundaryNear(pos); boundaryId > 0) {
             activeArrangementBoundaryId = boundaryId;
             dragCurrentBeat = juce::jmax(0.0, xToBeat(static_cast<float>(pos.x)));
             dragMode = DragMode::arrangementBoundary;
+            repaint(getArrangementLaneBounds());
+        } else if (const int sectionId = findArrangementSectionAt(pos); sectionId > 0) {
+            selectedSectionId = sectionId;
+            dragMode = DragMode::arrangementSection;
             repaint(getArrangementLaneBounds());
         }
 
@@ -10248,6 +10466,12 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             dragCurrentBeat = tempoGrid::snapToBar(edit->tempoSequence, rawBeat);
             repaint(getArrangementLaneBounds());
             break;
+        case DragMode::arrangementSection:
+            if (!dragDidMove)
+                break;
+            updateArrangementSectionDropTarget(pos.x);
+            repaint(getArrangementLaneBounds());
+            break;
         case DragMode::markerMove:
         case DragMode::markerResize:
             dragCurrentBeat = snappedBeat;
@@ -10333,6 +10557,36 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
                     onNotice(result.message);
             } else if (onEditChanged) {
                 onEditChanged();
+            }
+        }
+
+        repaint();
+        return;
+    }
+
+    if (finishedMode == DragMode::arrangementSection) {
+        if (didMove && selectedSectionId > 0 && controller != nullptr) {
+            updateArrangementSectionDropTarget(event.getPosition().x);
+
+            const int sectionId = selectedSectionId;
+            const bool copy = event.mods.isAltDown();
+            const auto result = copy
+                                    ? ArrangementController::copySection(*edit,
+                                                                         *controller,
+                                                                         sectionId,
+                                                                         arrangementSectionDropBeforeId)
+                                    : ArrangementController::moveSection(*edit,
+                                                                         *controller,
+                                                                         sectionId,
+                                                                         arrangementSectionDropBeforeId);
+
+            if (! result.ok) {
+                if (onNotice)
+                    onNotice(result.message);
+            } else {
+                selectedSectionId = copy && result.markerId > 0 ? result.markerId : sectionId;
+                if (onEditChanged)
+                    onEditChanged();
             }
         }
 
