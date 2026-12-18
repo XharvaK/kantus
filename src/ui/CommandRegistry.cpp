@@ -659,6 +659,13 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.record.retry", "Discard and Record Again", "Record",
                     "Throw away the take being recorded and record it again from the same place, with the count-in.",
                     { key('R', ctrlShift) }));
+    add(makeCommand("kantus.record.rehearse", "Rehearse", "Record",
+                    "Cycle the selected section (or the cycle range) with the band live and record every lap. Shift+R keeps the best lap.",
+                    { key('L', juce::ModifierKeys::shiftModifier) }));
+    add(makeCommand("kantus.record.markRehearsalLap", "Mark Rehearsal Lap", "Record",
+                    "Mark the lap you just played as the keeper and keep rehearsing.",
+                    { key('R', static_cast<Flags>(juce::ModifierKeys::altModifier
+                                                 | juce::ModifierKeys::shiftModifier)) }));
     add(makeCommand("kantus.record.captureLastTake", "Capture Last Take", "Record",
                     "Recover the last 60 seconds of audio or MIDI from the rolling capture buffer.",
                     { key('R', juce::ModifierKeys::shiftModifier) }));

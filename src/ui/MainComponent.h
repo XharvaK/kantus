@@ -214,6 +214,9 @@ public:
                     const juce::String& actionLabel,
                     std::function<void()> action);
     juce::String getLastNoticeForTest() const { return lastNoticeText; }
+    juce::String getNoticeTextForTest() const;
+    /** Runs one rehearsal strip tick without waiting for the window timer. */
+    void runRehearsalStripTickForTest() { updateRehearsalStrip(); }
     /** Forces the audio device notice state for a test or the device-notice screenshot. */
     void setAudioDeviceStateOverrideForTest(std::optional<AudioDeviceState> state,
                                             const AudioDeviceSnapshot& saved = {},
@@ -549,6 +552,10 @@ private:
     te::AudioTrack* resolveJamPlayer() const;
     void updateJamButton();
     void followJamState();
+    void keepRehearsalLap();
+    void startRehearsalForMarker(int markerId);
+    void updateRehearsalStrip();
+    void showRehearsalStrip(const juce::String& text, bool withKeepAction);
     void showSnapshotMenu();
     void updateSnapshotPill();
     void selectTrack(int trackIndex);
@@ -850,6 +857,8 @@ private:
     bool surgeHintShown = false;
     juce::StringArray dialogRequests;
     juce::String lastNoticeText;
+    bool rehearsalStripActive = false;
+    juce::String rehearsalStripText;
     std::unique_ptr<NoticeBanner> noticeBanner;
     std::optional<AudioDeviceState> forcedAudioDeviceState;
     AudioDeviceSnapshot forcedSavedAudioDevice;

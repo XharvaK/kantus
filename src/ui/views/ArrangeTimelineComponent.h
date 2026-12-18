@@ -184,10 +184,13 @@ public:
     std::function<void(te::WaveAudioClip*)> onHumToBandRequested;
     /** Double-click on a Komites player's header (outside its name): open its dock tab. */
     std::function<void(te::AudioTrack&)> onKomitesPlayerHeaderDoubleClicked;
+    /** The section menu's Rehearse Section item asks the host to start a rehearsal on that marker. */
+    std::function<void(int markerId)> onRehearseSection;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
+    int getSelectedSectionId() const noexcept { return selectedSectionId; }
 
     /** Komites Live: the controller that knows each player's live pass. The host sets it after
         construction; while it is null a player is drawn from its saved state alone (no pass,

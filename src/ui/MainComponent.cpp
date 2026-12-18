@@ -31,6 +31,7 @@
 #include "engine/MultiOutRouting.h"
 #include "engine/PluginHostManager.h"
 #include "engine/commands/CommandSchemaHelpers.h"
+#include "engine/ArrangementController.h"
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
@@ -58,6 +59,7 @@
 #include "ui/views/StepSequencerView.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
+#include "engine/RehearsalController.h"
 #include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
 #include "engine/SmartControls.h"
@@ -2144,6 +2146,14 @@ bool MainComponent::handleKomitesPadEvent(const AudioSession::MidiLearnEvent& ev
     if (event.channel != 10 || ! isPad)
         return false;
 
+    if (note == 39 && event.value != 0) {
+        if (auto* rehearsal = session.getRehearsalController();
+            rehearsal != nullptr && rehearsal->isActive()) {
+            keepRehearsalLap();
+            return true;
+        }
+    }
+
     auto* controller = session.getKomitesController();
 
     if (controller == nullptr)
@@ -2974,8 +2984,55 @@ void MainComponent::setupCommands()
     bind("kantus.record.retry",
          [this] { session.retryRecording(); syncFromSession(); },
          [this] { return session.isDiscardableRecordActive(); });
+    bind("kantus.record.rehearse",
+         [this] {
+             auto* rehearsal = session.getRehearsalController();
+             if (rehearsal == nullptr)
+                 return;
+
+             if (rehearsal->isActive()) {
+                 session.stop();
+                 syncFromSession();
+                 return;
+             }
+
+             startRehearsalForMarker(arrangeView != nullptr ? arrangeView->getSelectedSectionId() : 0);
+         },
+         {},
+         [this] {
+             auto* rehearsal = session.getRehearsalController();
+             return rehearsal != nullptr && rehearsal->isActive();
+         });
+    bind("kantus.record.markRehearsalLap",
+         [this] {
+             auto* rehearsal = session.getRehearsalController();
+             if (rehearsal == nullptr)
+                 return;
+
+             int lap = 0;
+             const auto result = rehearsal->keep(true, &lap);
+             if (! result.ok) {
+                 if (result.message.isNotEmpty())
+                     showNotice(result.message);
+                 return;
+             }
+
+             showNotice("Marked lap " + juce::String(lap)
+                        + ". Keep playing; stopping makes it the take.");
+         },
+         [this] {
+             auto* rehearsal = session.getRehearsalController();
+             return rehearsal != nullptr
+                    && rehearsal->getStatus().state == RehearsalController::State::rehearsing;
+         });
     bind("kantus.record.captureLastTake",
          [this] {
+             if (auto* rehearsal = session.getRehearsalController();
+                 rehearsal != nullptr && rehearsal->isActive()) {
+                 keepRehearsalLap();
+                 return;
+             }
+
              if (auto* komitesController = session.getKomitesController()) {
                  if (auto* track = getSelectedTrack();
                      track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
@@ -4413,6 +4470,7 @@ void MainComponent::setupSubViews()
     arrangeView = std::make_unique<ArrangeTimelineComponent>(edit, controller, laf);
     arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     arrangeView->onNotice = [this](const juce::String& message) { showNotice(message); };
+    arrangeView->onRehearseSection = [this](int markerId) { startRehearsalForMarker(markerId); };
     arrangeView->onNewTracksRequested = [this] { openNewTracksSheet(); };
     arrangeView->setKomitesController(session.getKomitesController());
     arrangeView->onKomitesPlayerHeaderDoubleClicked = [this](te::AudioTrack& track) {
@@ -7451,6 +7509,149 @@ void MainComponent::showNotice(const juce::String& message,
     placeNoticeBanner();
 }
 
+juce::String MainComponent::getNoticeTextForTest() const
+{
+    if (noticeBanner != nullptr && noticeBanner->isVisible())
+        return noticeBanner->getMessage();
+
+    return lastNoticeText;
+}
+
+void MainComponent::keepRehearsalLap()
+{
+    auto* rehearsal = session.getRehearsalController();
+    if (rehearsal == nullptr)
+        return;
+
+    int lap = 0;
+    bool pending = false;
+    const auto result = rehearsal->keep(false, &lap, &pending);
+    if (! result.ok) {
+        if (result.message.isNotEmpty())
+            showNotice(result.message);
+        return;
+    }
+
+    if (pending)
+        showNotice("Keeping this lap when it ends. Press Shift+R again to keep it now.");
+    else
+        showNotice("Keeping lap " + juce::String(lap) + ".");
+
+    syncFromSession();
+}
+
+void MainComponent::startRehearsalForMarker(int markerId)
+{
+    auto* rehearsal = session.getRehearsalController();
+    if (rehearsal == nullptr)
+        return;
+
+    RehearsalController::SpanRequest request;
+    request.markerId = markerId;
+    request.preferredTrackIndex = selectedTrackIndex;
+    const auto result = rehearsal->start(request);
+    if (! result.ok && result.message.isNotEmpty())
+        showNotice(result.message);
+    syncFromSession();
+}
+
+void MainComponent::showRehearsalStrip(const juce::String& text, bool withKeepAction)
+{
+    lastNoticeText = text;
+
+    if (headlessDialogMode || noticeBanner == nullptr || text.isEmpty())
+        return;
+
+    if (withKeepAction) {
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        noticeBanner->showSticky(text, "Keep", [safeThis] {
+            if (safeThis != nullptr)
+                safeThis->keepRehearsalLap();
+        });
+    } else {
+        noticeBanner->showSticky(text, {}, {});
+    }
+
+    placeNoticeBanner();
+}
+
+void MainComponent::updateRehearsalStrip()
+{
+    auto* rehearsal = session.getRehearsalController();
+    if (rehearsal == nullptr)
+        return;
+
+    const auto status = rehearsal->getStatus();
+    const bool active = rehearsal->isActive();
+
+    if (! active) {
+        if (! rehearsalStripActive)
+            return;
+
+        rehearsalStripActive = false;
+        rehearsalStripText.clear();
+        if (noticeBanner != nullptr && noticeBanner->isSticky())
+            noticeBanner->dismiss();
+
+        if (status.last.has_value()) {
+            const auto& last = *status.last;
+            if (last.reason == "keep") {
+                showNotice("Kept lap " + juce::String(last.keptLap) + " of "
+                           + juce::String(last.laps) + ". Playing it back.");
+            } else if (last.reason == "stop" && last.keptLap > 0) {
+                showNotice("Rehearsal stopped. Lap " + juce::String(last.keptLap)
+                           + " is the active take.");
+            }
+        }
+
+        return;
+    }
+
+    rehearsalStripActive = true;
+
+    juce::String spanName = "the cycle range";
+    const auto sections = ArrangementController::getSections(session.getEdit());
+    for (const auto& section : sections) {
+        if (std::abs(section.startBeat - status.startBeat) <= 1.0e-6
+            && std::abs(section.endBeat - status.endBeat) <= 1.0e-6) {
+            spanName = section.name;
+            break;
+        }
+    }
+
+    const auto dot = juce::String::fromUTF8(" \xc2\xb7 ");
+    juce::String text;
+    bool withKeepAction = true;
+
+    if (status.state == RehearsalController::State::starting) {
+        text = "Rehearsal: count-in.";
+    } else if (status.state == RehearsalController::State::finishing) {
+        text = "Keeping the take.";
+        withKeepAction = false;
+    } else if (status.state == RehearsalController::State::rehearsing) {
+        if (status.lap <= 0) {
+            text = "Rehearsing " + spanName + ". Count-in.";
+        } else if (status.pendingKeep) {
+            text = "Rehearsing " + spanName + dot + "keeping lap "
+                   + juce::String(status.lap) + " when it ends";
+        } else {
+            text = "Rehearsing " + spanName + dot + "lap " + juce::String(status.lap)
+                   + dot + "Shift+R keeps, Alt+Shift+R marks";
+            if (status.markedLap > 0)
+                text += dot + "lap " + juce::String(status.markedLap) + " marked";
+        }
+    } else {
+        return;
+    }
+
+    // Another notice may hold the banner for a moment; the strip comes back once it is hidden.
+    const bool bannerNeedsShowing = noticeBanner == nullptr || ! noticeBanner->isVisible();
+    if (text != rehearsalStripText || (! headlessDialogMode && bannerNeedsShowing)) {
+        rehearsalStripText = text;
+        showRehearsalStrip(text, withKeepAction);
+    }
+}
+
 void MainComponent::updateAudioDeviceNotice()
 {
     AudioDeviceState state = AudioDeviceState::ok;
@@ -8506,7 +8707,7 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
         menuBar.showMenu(0);
         return true;
     }
-    if (mods.isAltDown() && !mods.isCommandDown()) {
+    if (mods.isAltDown() && !mods.isCommandDown() && !mods.isShiftDown()) {
         static const juce::String kMenuMnemonics("FETNRMVWH");
         const int menuIndex = kMenuMnemonics.indexOfChar(juce::CharacterFunctions::toUpperCase(key.getTextCharacter()));
         if (menuIndex >= 0) {
@@ -8518,6 +8719,12 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     // Shift+R keeps the last pass on a selected Komites player; ordinary tracks keep the
     // capture command's own path below.
     if (!textEditing && komites::ui::isKeepLastPassKey(key)) {
+        if (auto* rehearsal = session.getRehearsalController();
+            rehearsal != nullptr && rehearsal->isActive()) {
+            keepRehearsalLap();
+            return true;
+        }
+
         if (auto* komitesController = session.getKomitesController()) {
             if (auto* track = getSelectedTrack();
                 track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
@@ -10799,6 +11006,8 @@ void MainComponent::commitLcdEdit(bool apply)
 
 void MainComponent::timerCallback(){
     const auto nowMs = juce::Time::currentTimeMillis();
+
+    updateRehearsalStrip();
 
     if (!headlessDialogMode && nowMs - lastAudioReconnectPollMs >= 2000) {
         lastAudioReconnectPollMs = nowMs;

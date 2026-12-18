@@ -8,7 +8,11 @@
 #include "engine/ProjectController.h"
 #include "engine/RehearsalController.h"
 #include "engine/UndoScope.h"
+#include "ui/MainComponent.h"
+#include "ui/MainMenuModel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include <utility>
@@ -300,6 +304,28 @@ public:
     RehearsalController* rehearsal = nullptr;
     FakeHooks fake;
 };
+
+juce::KeyPress shiftLKey()
+{
+    return juce::KeyPress('L', juce::ModifierKeys::shiftModifier, 0);
+}
+
+juce::KeyPress shiftRKey()
+{
+    return juce::KeyPress('R', juce::ModifierKeys::shiftModifier, 0);
+}
+
+juce::KeyPress altShiftRKey()
+{
+    const auto mods = static_cast<juce::ModifierKeys::Flags>(
+        juce::ModifierKeys::altModifier | juce::ModifierKeys::shiftModifier);
+    return juce::KeyPress('R', mods, 0);
+}
+
+juce::String middleDotText()
+{
+    return juce::String::fromUTF8(" \xc2\xb7 ");
+}
 
 } // namespace
 
@@ -865,6 +891,309 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
 
         check("R1-10 the rehearse commands and the MCP tool", ok);
     }
+
+    // R2-1
+    {
+        RehearsalFixture f(session);
+        bool ok = f.valid();
+
+        if (ok) {
+            MainComponent mainView(session);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+            mainView.selectTrackForTest(f.inputIndex());
+
+            auto* arrange = mainView.getArrangeViewForTest();
+            ok = arrange != nullptr;
+
+            if (ok) {
+                arrange->setSelectedSectionIdForTest(f.verseId);
+                const bool handled = mainView.keyPressed(shiftLKey());
+                const auto status = f.rehearsal->getStatus();
+                ok = handled && status.state == State::starting
+                     && nearly(status.startBeat, 16.0) && nearly(status.endBeat, 48.0)
+                     && f.fake.startCalls == 1;
+            }
+
+            if (ok)
+                ok = f.beginRehearsing();
+
+            if (ok) {
+                session.setPositionBeats(20.0);
+                const bool stopped = mainView.keyPressed(shiftLKey());
+                ok = stopped
+                     && nearly(beatOf(f.edit, f.edit.getTransport().getPosition()), 0.0);
+
+                if (ok) {
+                    f.fake.recording = false;
+                    f.rehearsal->tick();
+                    ok = f.rehearsal->getStatus().state == State::finishing;
+                }
+            }
+        }
+
+        check("R2-1 Shift+L rehearses the selected section; Shift+L again stops", ok);
+    }
+
+    // R2-2
+    {
+        bool ok = true;
+
+        {
+            RehearsalFixture f(session);
+            ok = f.valid() && f.startVerse() && f.beginRehearsing() && f.driveToLap(2, 0.5);
+
+            if (ok) {
+                MainComponent mainView(session);
+                mainView.setHeadlessDialogMode(true);
+                mainView.setSize(1600, 1000);
+                mainView.selectTrackForTest(te::getAudioTracks(f.edit).indexOf(f.player1));
+
+                const auto foldersBefore = f.project.getTakeFolders(*f.player1);
+                const bool handled = mainView.keyPressed(shiftRKey());
+                const auto status = f.rehearsal->getStatus();
+                ok = handled && status.state == State::rehearsing && status.pendingKeep
+                     && f.fake.stopCalls == 0
+                     && f.project.getTakeFolders(*f.player1).size() == foldersBefore.size()
+                     && mainView.getNoticeTextForTest()
+                            == "Keeping this lap when it ends. Press Shift+R again to keep it now.";
+            }
+        }
+
+        {
+            RehearsalFixture f(session);
+            ok = ok && f.valid();
+
+            if (ok) {
+                MainComponent mainView(session);
+                mainView.setHeadlessDialogMode(true);
+                mainView.setSize(1600, 1000);
+                mainView.selectTrackForTest(te::getAudioTracks(f.edit).indexOf(f.player1));
+
+                const bool handled = mainView.keyPressed(shiftRKey());
+                ok = handled && mainView.getNoticeTextForTest() == "nothing_played";
+            }
+        }
+
+        check("R2-2 Shift+R keeps during a rehearsal even with a player selected", ok);
+    }
+
+    // R2-3
+    {
+        RehearsalFixture f(session);
+        bool ok = f.valid() && f.startVerse() && f.beginRehearsing() && f.driveToLap(2, 0.5);
+
+        if (ok) {
+            MainComponent mainView(session);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+
+            const bool handled = mainView.keyPressed(altShiftRKey());
+            const auto status = f.rehearsal->getStatus();
+            ok = handled && status.state == State::rehearsing && status.markedLap == 2
+                 && f.fake.stopCalls == 0
+                 && mainView.getNoticeTextForTest()
+                        == "Marked lap 2. Keep playing; stopping makes it the take.";
+        }
+
+        check("R2-3 Alt+Shift+R marks the lap", ok);
+    }
+
+    // R2-4
+    {
+        RehearsalFixture f(session);
+        bool ok = f.valid();
+
+        if (ok) {
+            MainComponent mainView(session);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+            mainView.selectTrackForTest(f.inputIndex());
+            const auto dot = middleDotText();
+
+            ok = f.startVerse();
+
+            if (ok) {
+                mainView.runRehearsalStripTickForTest();
+                ok = mainView.getNoticeTextForTest() == "Rehearsal: count-in.";
+            }
+
+            if (ok) {
+                f.fake.recording = true;
+                f.fake.position = 16.0;
+                f.rehearsal->tick();
+                mainView.runRehearsalStripTickForTest();
+                ok = mainView.getNoticeTextForTest() == "Rehearsing Verse. Count-in.";
+            }
+
+            if (ok) {
+                ok = f.driveToLap(3, 0.5);
+                mainView.runRehearsalStripTickForTest();
+                ok = ok
+                     && mainView.getNoticeTextForTest()
+                            == "Rehearsing Verse" + dot + "lap 3" + dot
+                               + "Shift+R keeps, Alt+Shift+R marks";
+            }
+
+            if (ok) {
+                f.tickAt(16.0 + 32.0 * 0.1);
+                int lap = 0;
+                const auto marked = f.rehearsal->keep(true, &lap);
+                mainView.runRehearsalStripTickForTest();
+                ok = marked.ok && lap == 2
+                     && f.rehearsal->getStatus().markedLap == 2
+                     && mainView.getNoticeTextForTest()
+                            == "Rehearsing Verse" + dot + "lap 3" + dot
+                               + "Shift+R keeps, Alt+Shift+R marks" + dot + "lap 2 marked";
+            }
+
+            if (ok) {
+                f.tickAt(16.0 + 32.0 * 0.5);
+                const bool handled = mainView.keyPressed(shiftRKey());
+                mainView.runRehearsalStripTickForTest();
+                ok = handled && f.rehearsal->getStatus().pendingKeep
+                     && mainView.getNoticeTextForTest()
+                            == "Rehearsing Verse" + dot + "keeping lap 3 when it ends";
+            }
+
+            if (ok) {
+                f.tickAt(47.9);
+                f.tickAt(16.1);
+                ok = f.rehearsal->getStatus().state == State::finishing;
+                mainView.runRehearsalStripTickForTest();
+                ok = ok && mainView.getNoticeTextForTest() == "Keeping the take.";
+                f.tickFinishing(10);
+                mainView.runRehearsalStripTickForTest();
+                const auto status = f.rehearsal->getStatus();
+                ok = ok && status.state == State::idle && status.last.has_value()
+                     && status.last->reason == "keep"
+                     && status.last->keptLap == 3 && status.last->laps == 4
+                     && mainView.getNoticeTextForTest() == "Kept lap 3 of 4. Playing it back.";
+            }
+
+            if (ok) {
+                ok = f.startVerse() && f.beginRehearsing() && f.driveToLap(3, 0.1);
+
+                if (ok) {
+                    const bool handled = mainView.keyPressed(shiftRKey());
+                    mainView.runRehearsalStripTickForTest();
+                    ok = handled
+                         && f.rehearsal->getStatus().state == State::finishing
+                         && mainView.getNoticeTextForTest() == "Keeping the take.";
+                }
+
+                if (ok) {
+                    f.tickFinishing(10);
+                    mainView.runRehearsalStripTickForTest();
+                    const auto status = f.rehearsal->getStatus();
+                    ok = status.state == State::idle && status.last.has_value()
+                         && status.last->reason == "keep"
+                         && status.last->keptLap == 2 && status.last->laps == 3
+                         && mainView.getNoticeTextForTest()
+                                == "Kept lap 2 of 3. Playing it back.";
+                }
+            }
+        }
+
+        check("R2-4 the strip follows the rehearsal", ok);
+    }
+
+    // R2-5
+    {
+        RehearsalFixture f(session);
+        bool ok = f.valid();
+
+        if (ok) {
+            MainComponent mainView(session);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+            mainView.selectTrackForTest(f.inputIndex());
+
+            auto* arrange = mainView.getArrangeViewForTest();
+            ok = arrange != nullptr;
+
+            if (ok) {
+                const auto menu = arrange->buildArrangementSectionMenuForTest(f.verseId);
+                bool found = false;
+                int rehearseItemId = 0;
+                juce::PopupMenu::MenuItemIterator it(menu);
+
+                while (it.next()) {
+                    const auto& item = it.getItem();
+                    if (item.text == "Rehearse Section") {
+                        found = true;
+                        rehearseItemId = item.itemID;
+                    }
+                }
+
+                ok = found && rehearseItemId == 5;
+
+                if (ok) {
+                    arrange->handleArrangementSectionMenuResultForTest(f.verseId, rehearseItemId);
+                    const auto status = f.rehearsal->getStatus();
+                    ok = status.state == State::starting
+                         && nearly(status.startBeat, 16.0)
+                         && nearly(status.endBeat, 48.0)
+                         && f.fake.startCalls == 1;
+                }
+            }
+        }
+
+        check("R2-5 the section menu rehearses that section", ok);
+    }
+
+    // R2-6
+    {
+        MainComponent mainView(session);
+        mainView.setHeadlessDialogMode(true);
+        const auto& registry = mainView.getCommandRegistry();
+        const auto* rehearse = registry.find("kantus.record.rehearse");
+        const auto* mark = registry.find("kantus.record.markRehearsalLap");
+
+        auto hasShortcut = [](const commands::CommandSpec* spec, int keyCode, bool alt, bool shift) {
+            if (spec == nullptr || spec->shortcuts.size() != 1)
+                return false;
+
+            const auto& shortcut = spec->shortcuts.front();
+            const auto mods = shortcut.getModifiers();
+            return shortcut.getKeyCode() == keyCode
+                   && mods.isShiftDown() == shift
+                   && mods.isAltDown() == alt
+                   && !mods.isCtrlDown() && !mods.isCommandDown();
+        };
+
+        bool noClashes = true;
+        for (const auto& spec : registry.all()) {
+            for (const auto& shortcut : spec.shortcuts) {
+                for (const auto& other : registry.all()) {
+                    if (other.id == spec.id)
+                        continue;
+                    for (const auto& otherShortcut : other.shortcuts)
+                        if (shortcut == otherShortcut)
+                            noClashes = false;
+                }
+            }
+        }
+
+        const auto menuIds = menus::menuCommandIds();
+        auto inMenu = [&menuIds](const char* id) {
+            return std::find(menuIds.begin(), menuIds.end(), juce::String(id)) != menuIds.end();
+        };
+
+        const bool specsOk = rehearse != nullptr && mark != nullptr
+            && rehearse->label == "Rehearse" && rehearse->category == "Record"
+            && mark->label == "Mark Rehearsal Lap" && mark->category == "Record"
+            && hasShortcut(rehearse, 'L', false, true)
+            && hasShortcut(mark, 'R', true, true);
+        const bool menuOk = inMenu("kantus.record.rehearse")
+                            && inMenu("kantus.record.markRehearsalLap");
+
+        check("R2-6 the commands are catalogued and in the Record menu",
+              specsOk && noClashes && menuOk);
+    }
+
+    // Leave the session clean for the suites that follow.
+    session.getProjectController().resetToEmptyProject(session.getPluginHostManager());
 }
 
 } // namespace kantus::tests

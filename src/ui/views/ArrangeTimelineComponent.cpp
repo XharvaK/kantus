@@ -2680,6 +2680,8 @@ juce::PopupMenu ArrangeTimelineComponent::buildArrangementSectionMenu(int marker
     menu.addItem(1, "Insert Section Before");
     menu.addItem(2, "Double Section");
     menu.addItem(3, "Split at Playhead", canSplit);
+    if (onRehearseSection != nullptr)
+        menu.addItem(5, "Rehearse Section");
     menu.addSeparator();
     menu.addItem(4, ArrangementController::sectionHasRegions(*edit, markerId)
                          ? "Clear Section"
@@ -2722,6 +2724,12 @@ void ArrangeTimelineComponent::handleArrangementSectionMenuResult(int markerId, 
 {
     if (edit == nullptr || controller == nullptr || markerId <= 0)
         return;
+
+    if (itemId == 5) {
+        if (onRehearseSection)
+            onRehearseSection(markerId);
+        return;
+    }
 
     if (itemId == 4) {
         deleteArrangementSection(markerId);
