@@ -780,6 +780,83 @@ TempoMapController::Result TempoMapController::removeSignaturePoint(int index)
 }
 
 //==============================================================================
+TempoMapController::Result TempoMapController::replaceMap(const std::vector<TempoPoint>& tempos,
+                                                         const std::vector<SignaturePoint>& signatures)
+{
+    const juce::String id("kantus.tempo.replaceMap");
+
+    if (tempos.empty() || signatures.empty()
+        || std::abs(tempos.front().startBeat) > kBeatEpsilon
+        || std::abs(signatures.front().startBeat) > kBeatEpsilon) {
+        return Result::failure(id, "invalidMap",
+                               "The tempo map needs a tempo and a signature at the start.");
+    }
+
+    std::vector<TempoPoint> validatedTempos;
+    validatedTempos.reserve(tempos.size());
+    for (const auto& point : tempos) {
+        if (!std::isfinite(point.startBeat) || point.startBeat < 0.0)
+            return Result::failure(id, "beatOutOfRange",
+                                   "Tempo position must be a finite beat at or after beat 0.");
+        if (!std::isfinite(point.bpm))
+            return Result::failure(id, "bpmNotFinite", "Tempo must be a finite number.");
+
+        TempoPoint validated = point;
+        validated.index = -1;
+        validated.bpm = clampBpm(point.bpm);
+        validated.curve = std::clamp(point.curve, -1.0f, 1.0f);
+        validatedTempos.push_back(validated);
+    }
+
+    std::vector<SignaturePoint> validatedSignatures;
+    validatedSignatures.reserve(signatures.size());
+    for (const auto& point : signatures) {
+        if (!std::isfinite(point.startBeat) || point.startBeat < 0.0)
+            return Result::failure(id, "beatOutOfRange",
+                                   "Time signature position must be a finite beat at or after beat 0.");
+        if (!isValidDenominator(point.denominator))
+            return Result::failure(id, "denominatorNotSupported",
+                                   "Time signature denominator must be one of 1, 2, 4, 8, 16 or 32.");
+
+        SignaturePoint validated = point;
+        validated.index = -1;
+        validated.numerator = clampNumerator(point.numerator);
+        validatedSignatures.push_back(validated);
+    }
+
+    auto& sequence = edit.tempoSequence;
+    const auto snapshot = captureMusicalPositions();
+
+    if (auto* firstTempo = sequence.getTempo(0))
+        firstTempo->set(firstTempo->getStartBeat(), validatedTempos.front().bpm,
+                        validatedTempos.front().curve, false);
+    if (auto* firstSignature = sequence.getTimeSig(0)) {
+        firstSignature->numerator = validatedSignatures.front().numerator;
+        firstSignature->denominator = validatedSignatures.front().denominator;
+    }
+
+    for (int i = sequence.getNumTempos() - 1; i >= 1; --i)
+        sequence.removeTempo(i, false);
+    for (int i = sequence.getNumTimeSigs() - 1; i >= 1; --i)
+        sequence.removeTimeSig(i);
+
+    for (std::size_t i = 1; i < validatedTempos.size(); ++i)
+        sequence.insertTempo(toBeat(validatedTempos[i].startBeat), validatedTempos[i].bpm,
+                             validatedTempos[i].curve);
+
+    for (std::size_t i = 1; i < validatedSignatures.size(); ++i) {
+        auto inserted = sequence.insertTimeSig(toBeat(validatedSignatures[i].startBeat));
+        if (inserted != nullptr) {
+            inserted->numerator = validatedSignatures[i].numerator;
+            inserted->denominator = validatedSignatures[i].denominator;
+        }
+    }
+
+    restoreMusicalPositions(snapshot);
+    return Result::success(id, "Tempo map replaced.", false, -1);
+}
+
+//==============================================================================
 juce::StringArray TempoMapController::getCommandIds()
 {
     return { "kantus.tempo.add",

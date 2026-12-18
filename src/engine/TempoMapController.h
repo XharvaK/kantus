@@ -142,6 +142,11 @@ public:
     Result moveSignaturePoint(int index, double newStartBeat);
     Result removeSignaturePoint(int index);
 
+    /** Replaces every tempo and signature point at once, keeping musical items on their beats as
+        every tempo edit does. The first point of each list must sit at beat 0. Opens no undo step of
+        its own: call it inside the caller's transaction. */
+    Result replaceMap(const std::vector<TempoPoint>& tempos, const std::vector<SignaturePoint>& signatures);
+
     //==============================================================================
     // Agent native surface: stable command ids and a headless dispatcher.
     static juce::StringArray getCommandIds();

@@ -5,6 +5,7 @@
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
+#include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -698,6 +699,176 @@ bool sameAutomationPoints(const std::vector<AutomationController::Point>& a,
     return true;
 }
 
+bool hasPointAtBeat(const std::vector<TempoMapController::TempoPoint>& points, double beat)
+{
+    for (const auto& point : points) {
+        if (std::abs(point.startBeat - beat) <= kBeatEps)
+            return true;
+    }
+    return false;
+}
+
+bool hasPointAtBeat(const std::vector<TempoMapController::SignaturePoint>& points, double beat)
+{
+    for (const auto& point : points) {
+        if (std::abs(point.startBeat - beat) <= kBeatEps)
+            return true;
+    }
+    return false;
+}
+
+struct MappedTempoMap {
+    std::vector<TempoMapController::TempoPoint> tempos;
+    std::vector<TempoMapController::SignaturePoint> signatures;
+};
+
+MappedTempoMap mapTempoAndSignaturePoints(
+    const TempoMapController& map,
+    const std::vector<TempoMapController::TempoPoint>& oldTempos,
+    const std::vector<TempoMapController::SignaturePoint>& oldSignatures,
+    const std::vector<ArrangementController::Piece>& pieces)
+{
+    std::vector<const ArrangementController::Piece*> ordered;
+    ordered.reserve(pieces.size());
+    for (const auto& piece : pieces)
+        ordered.push_back(&piece);
+    std::stable_sort(ordered.begin(), ordered.end(), [](const auto* a, const auto* b) {
+        return a->newStart < b->newStart;
+    });
+
+    MappedTempoMap mapped;
+    for (const auto* piece : ordered) {
+        if (piece->oldEnd - piece->oldStart <= kBeatEps)
+            continue;
+
+        const double delta = piece->newStart - piece->oldStart;
+
+        if (!hasPointAtBeat(oldTempos, piece->oldStart)) {
+            TempoMapController::TempoPoint startPoint;
+            startPoint.startBeat = piece->newStart;
+            startPoint.bpm = map.getBpmAtBeat(piece->oldStart);
+            startPoint.curve = TempoMapController::kStepCurve;
+            mapped.tempos.push_back(startPoint);
+        }
+        for (const auto& oldPoint : oldTempos) {
+            if (oldPoint.startBeat >= piece->oldStart - kBeatEps
+                && oldPoint.startBeat < piece->oldEnd - kBeatEps) {
+                auto moved = oldPoint;
+                moved.index = -1;
+                moved.startBeat = oldPoint.startBeat + delta;
+                mapped.tempos.push_back(moved);
+            }
+        }
+
+        if (!hasPointAtBeat(oldSignatures, piece->oldStart)) {
+            auto startSignature = map.getSignatureAtBeat(piece->oldStart);
+            startSignature.index = -1;
+            startSignature.startBeat = piece->newStart;
+            mapped.signatures.push_back(startSignature);
+        }
+        for (const auto& oldPoint : oldSignatures) {
+            if (oldPoint.startBeat >= piece->oldStart - kBeatEps
+                && oldPoint.startBeat < piece->oldEnd - kBeatEps) {
+                auto moved = oldPoint;
+                moved.index = -1;
+                moved.startBeat = oldPoint.startBeat + delta;
+                mapped.signatures.push_back(moved);
+            }
+        }
+    }
+
+    std::stable_sort(mapped.tempos.begin(), mapped.tempos.end(),
+                     [](const auto& a, const auto& b) { return a.startBeat < b.startBeat; });
+    std::vector<TempoMapController::TempoPoint> uniqueTempos;
+    for (const auto& point : mapped.tempos) {
+        if (!uniqueTempos.empty()
+            && std::abs(point.startBeat - uniqueTempos.back().startBeat) <= kBeatEps)
+            uniqueTempos.back() = point;
+        else
+            uniqueTempos.push_back(point);
+    }
+    mapped.tempos.clear();
+    for (const auto& point : uniqueTempos) {
+        if (!mapped.tempos.empty()
+            && std::abs(point.curve - TempoMapController::kStepCurve) <= 1.0e-6f
+            && std::abs(point.bpm - mapped.tempos.back().bpm) <= 1.0e-4)
+            continue;
+        mapped.tempos.push_back(point);
+    }
+
+    std::stable_sort(mapped.signatures.begin(), mapped.signatures.end(),
+                     [](const auto& a, const auto& b) { return a.startBeat < b.startBeat; });
+    std::vector<TempoMapController::SignaturePoint> uniqueSignatures;
+    for (const auto& point : mapped.signatures) {
+        if (!uniqueSignatures.empty()
+            && std::abs(point.startBeat - uniqueSignatures.back().startBeat) <= kBeatEps)
+            uniqueSignatures.back() = point;
+        else
+            uniqueSignatures.push_back(point);
+    }
+    mapped.signatures.clear();
+    for (const auto& point : uniqueSignatures) {
+        if (!mapped.signatures.empty()
+            && point.numerator == mapped.signatures.back().numerator
+            && point.denominator == mapped.signatures.back().denominator)
+            continue;
+        mapped.signatures.push_back(point);
+    }
+
+    if (mapped.tempos.empty() || mapped.tempos.front().startBeat > kBeatEps) {
+        TempoMapController::TempoPoint startPoint;
+        startPoint.startBeat = 0.0;
+        startPoint.bpm = map.getBpmAtBeat(0.0);
+        startPoint.curve = TempoMapController::kStepCurve;
+        mapped.tempos.insert(mapped.tempos.begin(), startPoint);
+    } else if (mapped.tempos.front().startBeat < kBeatEps) {
+        mapped.tempos.front().startBeat = 0.0;
+    }
+
+    if (mapped.signatures.empty() || mapped.signatures.front().startBeat > kBeatEps) {
+        auto startSignature = map.getSignatureAtBeat(0.0);
+        startSignature.index = -1;
+        startSignature.startBeat = 0.0;
+        mapped.signatures.insert(mapped.signatures.begin(), startSignature);
+    } else if (mapped.signatures.front().startBeat < kBeatEps) {
+        mapped.signatures.front().startBeat = 0.0;
+    }
+
+    return mapped;
+}
+
+bool sameTempoPoints(const std::vector<TempoMapController::TempoPoint>& a,
+                     const std::vector<TempoMapController::TempoPoint>& b)
+{
+    if (a.size() != b.size())
+        return false;
+
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (std::abs(a[i].startBeat - b[i].startBeat) > kBeatEps)
+            return false;
+        if (std::abs(a[i].bpm - b[i].bpm) > 1.0e-4)
+            return false;
+        if (std::abs(a[i].curve - b[i].curve) > 1.0e-6f)
+            return false;
+    }
+    return true;
+}
+
+bool sameSignaturePoints(const std::vector<TempoMapController::SignaturePoint>& a,
+                         const std::vector<TempoMapController::SignaturePoint>& b)
+{
+    if (a.size() != b.size())
+        return false;
+
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (std::abs(a[i].startBeat - b[i].startBeat) > kBeatEps)
+            return false;
+        if (a[i].numerator != b[i].numerator || a[i].denominator != b[i].denominator)
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 std::vector<ArrangementController::Section> ArrangementController::getSections(const te::Edit& edit)
@@ -1086,6 +1257,10 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
     if (!refused.ok)
         return refused;
 
+    TempoMapController tempoMap(edit);
+    const auto oldTempoPoints = tempoMap.getTempoPoints();
+    const auto oldSignaturePoints = tempoMap.getSignaturePoints();
+
     AutomationController automation(edit);
     const auto automationEntries = snapshotAutomation(edit, automation);
 
@@ -1190,6 +1365,47 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
     }
 
     mapTransport(edit, pieces);
+
+    const auto mappedMap = mapTempoAndSignaturePoints(tempoMap, oldTempoPoints,
+                                                      oldSignaturePoints, pieces);
+    if (!sameTempoPoints(mappedMap.tempos, oldTempoPoints)
+        || !sameSignaturePoints(mappedMap.signatures, oldSignaturePoints)) {
+        struct AbsoluteClipNote {
+            te::EditItemID id;
+            double startBeat = 0.0;
+        };
+        std::vector<AbsoluteClipNote> absoluteClips;
+        for (auto* clipTrack : te::getClipTracks(edit)) {
+            if (clipTrack == nullptr)
+                continue;
+            for (auto* clip : clipTrack->getClips()) {
+                if (clip == nullptr || clipFollowsBeats(*clip))
+                    continue;
+                absoluteClips.push_back({ clip->itemID,
+                                          beatOfTime(edit, clip->getPosition().getStart()) });
+            }
+        }
+
+        const auto replaced = tempoMap.replaceMap(mappedMap.tempos, mappedMap.signatures);
+        if (!replaced.ok)
+            return makeError(replaced.errorCode, replaced.message);
+
+        for (const auto& note : absoluteClips) {
+            auto* clip = te::findClipForID(edit, note.id);
+            if (clip == nullptr || clipFollowsBeats(*clip))
+                continue;
+            const auto position = clip->getPosition();
+            const auto newStart = edit.tempoSequence.toTime(BeatPosition::fromBeats(note.startBeat));
+            clip->setPosition({ { newStart, newStart + position.getLength() }, position.getOffset() });
+        }
+
+        for (auto* track : te::getAudioTracks(edit)) {
+            if (track == nullptr)
+                continue;
+            for (const auto& folder : pc.getTakeFolders(*track))
+                pc.shiftTakeFolder(*track, folder.id, 0.0);
+        }
+    }
 
     Result result;
     result.ok = true;

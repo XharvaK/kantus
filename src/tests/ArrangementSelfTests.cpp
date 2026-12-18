@@ -326,6 +326,80 @@ bool hasClip(te::AudioTrack& track, const juce::String& name, double startBeat, 
     return false;
 }
 
+bool hasClipStartingAt(te::AudioTrack& track, const juce::String& name, double startBeat)
+{
+    if (track.getClips().isEmpty())
+        return false;
+
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr || clip->getName() != name)
+            continue;
+        if (std::abs(beatOf(track.edit, clip->getPosition().getStart()) - startBeat) <= 1.0e-3)
+            return true;
+    }
+    return false;
+}
+
+bool hasTempoPoints(te::Edit& edit,
+                    std::initializer_list<std::pair<double, double>> expected)
+{
+    TempoMapController map(edit);
+    const auto points = map.getTempoPoints();
+    if (points.size() != expected.size())
+        return false;
+
+    std::size_t i = 0;
+    for (const auto& [beat, bpm] : expected) {
+        if (std::abs(points[i].startBeat - beat) > 1.0e-3)
+            return false;
+        if (std::abs(points[i].bpm - bpm) > 1.0e-3)
+            return false;
+        ++i;
+    }
+    return true;
+}
+
+bool hasSignatureAt(te::Edit& edit, double beat, int numerator, int denominator)
+{
+    TempoMapController map(edit);
+    for (const auto& point : map.getSignaturePoints()) {
+        if (std::abs(point.startBeat - beat) <= 1.0e-3
+            && point.numerator == numerator && point.denominator == denominator)
+            return true;
+    }
+    return false;
+}
+
+juce::String tempoMapText(te::Edit& edit)
+{
+    TempoMapController map(edit);
+    juce::String out;
+    for (const auto& point : map.getTempoPoints()) {
+        out << "TEMPO " << formatBeat(point.startBeat) << " "
+            << juce::String::formatted("%.4f", point.bpm) << " "
+            << juce::String::formatted("%.4f", point.curve) << "\n";
+    }
+    for (const auto& point : map.getSignaturePoints()) {
+        out << "SIG " << formatBeat(point.startBeat) << " " << point.numerator << "/"
+            << point.denominator << "\n";
+    }
+    return out;
+}
+
+bool undoRedoRestoresWithMap(te::Edit& edit,
+                             const ProjectController& pc,
+                             const juce::String& beforeText,
+                             const juce::String& beforeMap,
+                             const juce::String& afterText,
+                             const juce::String& afterMap)
+{
+    edit.undo();
+    const bool undone = canonicalText(edit, pc) == beforeText && tempoMapText(edit) == beforeMap;
+    edit.redo();
+    const bool redone = canonicalText(edit, pc) == afterText && tempoMapText(edit) == afterMap;
+    return undone && redone;
+}
+
 bool hasStyle(const te::Edit& edit, te::AudioTrack& player, int markerId,
               const juce::String& text, int tokenCount)
 {
@@ -352,7 +426,8 @@ bool hasChord(const te::Edit& edit, const juce::String& name, double startBeat)
 
 class ArrangementFixture {
 public:
-    explicit ArrangementFixture(te::Engine& engine, bool crossingFolder = false)
+    explicit ArrangementFixture(te::Engine& engine, bool crossingFolder = false,
+                                double chorusBpm = 0.0)
         : editOwner(te::Edit::createSingleTrackEdit(engine)),
           pc(engine, *editOwner)
     {
@@ -360,6 +435,8 @@ public:
         TempoMapController map(edit);
         map.setTempoAtIndex(0, 120.0);
         map.setSignatureAtIndex(0, 4, 4);
+        if (chorusBpm > 0.0)
+            map.setTempoAtBeat(48.0, chorusBpm);
 
         midiTrack = pc.addMidiTrack("Keys");
         audioTrack = pc.addAudioTrack("Vocal");
@@ -1505,6 +1582,150 @@ void testSectionCommands(AudioSession& session, const CheckFn& check)
     check("A3-7 section commands list, move, delete and reject an unknown marker id", ok);
 }
 
+void testMovedSectionCarriesTempoMap(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine(), false, 140.0);
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    const auto result = ArrangementController::moveSection(edit, pc, fixture.chorusId,
+                                                           fixture.verseId);
+
+    const bool pointsOk = hasTempoPoints(edit, { { 0.0, 120.0 }, { 16.0, 140.0 },
+                                                 { 48.0, 120.0 }, { 80.0, 140.0 } });
+    const bool clipsOk = fixture.midiTrack != nullptr && fixture.audioTrack != nullptr
+                         && hasClip(*fixture.midiTrack, "Crossing MIDI", 16.0, 24.0)
+                         && hasClipStartingAt(*fixture.audioTrack, "Chorus Audio", 20.0);
+
+    check("A4-1 moving Chorus before Verse carries the tempo change and keeps clips on their beats",
+          result.ok && pointsOk && clipsOk);
+}
+
+void testDeletedSectionCarriesSignature(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    TempoMapController map(edit);
+    const auto signatureSet = map.setSignatureAtBeat(48.0, 3, 4);
+    const auto cleared = ArrangementController::deleteSection(edit, pc, fixture.verseId);
+    const auto removed = ArrangementController::deleteSection(edit, pc, fixture.verseId);
+
+    TempoMapController mapAfter(edit);
+    const bool signatureOk = mapAfter.getSignaturePoints().size() == 2
+                             && hasSignatureAt(edit, 0.0, 4, 4)
+                             && hasSignatureAt(edit, 16.0, 3, 4);
+    bool chorusAt16 = false;
+    for (const auto& section : ArrangementController::getSections(edit)) {
+        if (section.markerId == fixture.chorusId)
+            chorusAt16 = std::abs(section.startBeat - 16.0) <= 1.0e-3;
+    }
+
+    check("A4-2 deleting Verse twice moves the 3/4 signature and Chorus to beat 16",
+          signatureSet.ok && cleared.ok && removed.ok && removed.removed
+              && signatureOk && chorusAt16);
+}
+
+void testCopiedSectionKeepsSameTempo(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine(), false, 140.0);
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    const auto result = ArrangementController::copySection(edit, pc, fixture.chorusId, 0);
+
+    const bool pointsOk = hasTempoPoints(edit, { { 0.0, 120.0 }, { 48.0, 140.0 } });
+    const bool clipsOk = fixture.midiTrack != nullptr && fixture.audioTrack != nullptr
+                         && hasClip(*fixture.midiTrack, "Crossing MIDI", 80.0, 88.0)
+                         && hasClip(*fixture.audioTrack, "Chorus Audio", 84.0, 88.0);
+
+    check("A4-3 copying Chorus to the end keeps the tempo map and places the copy at beat 80",
+          result.ok && pointsOk && clipsOk);
+}
+
+void testPlainMapStaysUntouched(AudioSession& session, const CheckFn& check)
+{
+    auto unchanged = [&session](auto&& operation) {
+        ArrangementFixture fixture(session.getEngine());
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        const auto before = edit.tempoSequence.getState().toXmlString();
+        const bool ok = operation(fixture, edit, pc);
+        return ok && edit.tempoSequence.getState().toXmlString() == before;
+    };
+
+    const bool moveOk = unchanged([](ArrangementFixture& fixture, te::Edit& edit, ProjectController& pc) {
+        return ArrangementController::moveSection(edit, pc, fixture.chorusId, fixture.verseId).ok;
+    });
+    const bool copyOk = unchanged([](ArrangementFixture& fixture, te::Edit& edit, ProjectController& pc) {
+        return ArrangementController::copySection(edit, pc, fixture.chorusId, 0).ok;
+    });
+    const bool deleteOk = unchanged([](ArrangementFixture& fixture, te::Edit& edit, ProjectController& pc) {
+        const auto cleared = ArrangementController::deleteSection(edit, pc, fixture.verseId);
+        const auto removed = ArrangementController::deleteSection(edit, pc, fixture.verseId);
+        return cleared.ok && removed.ok && removed.removed;
+    });
+    const bool insertOk = unchanged([](ArrangementFixture& fixture, te::Edit& edit, ProjectController& pc) {
+        return ArrangementController::insertSection(edit, pc, fixture.chorusId, 0.0).ok;
+    });
+    const bool doubleOk = unchanged([](ArrangementFixture& fixture, te::Edit& edit, ProjectController& pc) {
+        return ArrangementController::doubleSection(edit, pc, fixture.chorusId).ok;
+    });
+
+    check("A4-4 move, copy, delete, insert and double leave a plain tempo map untouched",
+          moveOk && copyOk && deleteOk && insertOk && doubleOk);
+}
+
+void testUndoRedoRestoreTempoMapAndProject(AudioSession& session, const CheckFn& check)
+{
+    bool moveOk = false;
+    {
+        ArrangementFixture fixture(session.getEngine(), false, 140.0);
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        const auto before = canonicalText(edit, pc);
+        const auto beforeMap = tempoMapText(edit);
+        const auto result = ArrangementController::moveSection(edit, pc, fixture.chorusId,
+                                                               fixture.verseId);
+        const auto after = canonicalText(edit, pc);
+        const auto afterMap = tempoMapText(edit);
+        moveOk = result.ok && undoRedoRestoresWithMap(edit, pc, before, beforeMap, after, afterMap);
+    }
+
+    bool deleteOk = false;
+    {
+        ArrangementFixture fixture(session.getEngine());
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        TempoMapController map(edit);
+        map.setSignatureAtBeat(48.0, 3, 4);
+        ArrangementController::deleteSection(edit, pc, fixture.verseId);
+        const auto before = canonicalText(edit, pc);
+        const auto beforeMap = tempoMapText(edit);
+        const auto result = ArrangementController::deleteSection(edit, pc, fixture.verseId);
+        const auto after = canonicalText(edit, pc);
+        const auto afterMap = tempoMapText(edit);
+        deleteOk = result.ok && undoRedoRestoresWithMap(edit, pc, before, beforeMap, after, afterMap);
+    }
+
+    bool copyOk = false;
+    {
+        ArrangementFixture fixture(session.getEngine(), false, 140.0);
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        const auto before = canonicalText(edit, pc);
+        const auto beforeMap = tempoMapText(edit);
+        const auto result = ArrangementController::copySection(edit, pc, fixture.chorusId, 0);
+        const auto after = canonicalText(edit, pc);
+        const auto afterMap = tempoMapText(edit);
+        copyOk = result.ok && undoRedoRestoresWithMap(edit, pc, before, beforeMap, after, afterMap);
+    }
+
+    check("A4-5 one undo and redo restore the exact project and tempo map after move, delete and copy",
+          moveOk && deleteOk && copyOk);
+}
+
 } // namespace
 
 void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
@@ -1533,6 +1754,12 @@ void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
     testSectionContextMenu(session, check);
     testSectionProtectedDrag(session, check);
     testSectionCommands(session, check);
+
+    testMovedSectionCarriesTempoMap(session, check);
+    testDeletedSectionCarriesSignature(session, check);
+    testCopiedSectionKeepsSameTempo(session, check);
+    testPlainMapStaysUntouched(session, check);
+    testUndoRedoRestoreTempoMapAndProject(session, check);
 }
 
 } // namespace kantus::tests
