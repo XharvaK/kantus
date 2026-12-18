@@ -1012,6 +1012,102 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
                    status.status == "applied" && engineObject != nullptr
                        && engineObject->getProperty ("state").toString() == "ready" && listed);
 
+            // PS-1: follow chords and interact are saved and set.
+            {
+                const auto defaults = KomitesController::PlayerState{};
+                check ("live-capture PS-1 follow chords and interact are saved and set: defaults",
+                       defaults.followChords
+                           && std::abs (defaults.interact - 0.6f) < 1.0e-6f);
+
+                const auto* drumsPreset = KomitesPresets::find ("drums_funk");
+                const auto* bassPreset = KomitesPresets::find ("bass_slap");
+                check ("live-capture PS-1 follow chords and interact are saved and set: "
+                       "preset role rule",
+                       drumsPreset != nullptr && bassPreset != nullptr
+                           && ! KomitesController::PlayerState::fromPreset (*drumsPreset).followChords
+                           && KomitesController::PlayerState::fromPreset (*bassPreset).followChords);
+
+                juce::ValueTree oldDrums (KomitesController::kStateNode);
+                oldDrums.setProperty ("role", "drums", nullptr);
+                juce::ValueTree oldBass (KomitesController::kStateNode);
+                oldBass.setProperty ("role", "bass", nullptr);
+                juce::ValueTree oldAuto (KomitesController::kStateNode);
+                oldAuto.setProperty ("role", "", nullptr);
+                check ("live-capture PS-1 follow chords and interact are saved and set: "
+                       "an old tree follows the role rule",
+                       ! KomitesController::PlayerState::fromValueTree (oldDrums).followChords
+                           && KomitesController::PlayerState::fromValueTree (oldBass).followChords
+                           && KomitesController::PlayerState::fromValueTree (oldAuto).followChords);
+
+                KomitesController::PlayerState saved;
+                saved.followChords = false;
+                saved.interact = 0.35f;
+                const auto restored = KomitesController::PlayerState::fromValueTree (
+                    saved.toValueTree());
+                check ("live-capture PS-1 follow chords and interact are saved and set: "
+                       "the ValueTree round trip",
+                       ! restored.followChords
+                           && std::abs (restored.interact - 0.35f) < 1.0e-6f);
+
+                saved.followChords = true;
+                saved.interact = 0.8f;
+                auto setMessage = KomitesController::buildSetMessage (saved, 0);
+                auto* setMessageObject = setMessage.getDynamicObject();
+                check ("live-capture PS-1 follow chords and interact are saved and set: "
+                       "neither field is in the set message",
+                       setMessageObject != nullptr
+                           && ! setMessageObject->hasProperty ("followChords")
+                           && ! setMessageObject->hasProperty ("interact"));
+
+                auto psArgs = juce::var (new juce::DynamicObject());
+                psArgs.getDynamicObject()->setProperty ("trackId", trackId);
+                psArgs.getDynamicObject()->setProperty ("followChords", true);
+                psArgs.getDynamicObject()->setProperty ("interact", 0.25);
+                auto psSet = commands.execute ("live.set", psArgs);
+                auto psState = controller->getState (*commandPlayer);
+                check ("live-capture PS-1 follow chords and interact are saved and set: "
+                       "live.set changes both",
+                       psSet.status == "applied" && psState.has_value()
+                           && psState->followChords
+                           && std::abs (psState->interact - 0.25f) < 1.0e-6f);
+
+                auto psStatus = commands.execute ("live.status",
+                                                  juce::var (new juce::DynamicObject()));
+                auto* psStatusObject = psStatus.readback.getDynamicObject();
+                auto* psPlayers = psStatusObject != nullptr
+                                      ? psStatusObject->getProperty ("players").getArray()
+                                      : nullptr;
+                bool psListed = false;
+
+                if (psPlayers != nullptr)
+                    for (const auto& entry : *psPlayers)
+                    {
+                        auto* playerObject = entry.getDynamicObject();
+
+                        if (playerObject != nullptr
+                            && playerObject->getProperty ("trackId").toString() == trackId)
+                            psListed = (bool) playerObject->getProperty ("followChords")
+                                       && std::abs ((double) playerObject->getProperty ("interact")
+                                                    - 0.25) < 1.0e-6;
+                    }
+
+                check ("live-capture PS-1 follow chords and interact are saved and set: "
+                       "live.status reads them back",
+                       psStatus.status == "applied" && psListed);
+
+                auto clampArgs = juce::var (new juce::DynamicObject());
+                clampArgs.getDynamicObject()->setProperty ("trackId", trackId);
+                clampArgs.getDynamicObject()->setProperty ("interact", 5.0);
+                auto clampReply = controller->applyCommand ("live.set", clampArgs);
+                auto clampState = controller->getState (*commandPlayer);
+                check ("live-capture PS-1 follow chords and interact are saved and set: "
+                       "interact is clamped to 0..1",
+                       clampReply.getDynamicObject() != nullptr
+                           && (bool) clampReply.getDynamicObject()->getProperty ("ok")
+                           && clampState.has_value()
+                           && std::abs (clampState->interact - 1.0f) < 1.0e-6f);
+            }
+
             project.deleteTrack (*commandPlayer);
             controller->pumpCapture();
         }

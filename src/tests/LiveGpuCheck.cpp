@@ -4,6 +4,7 @@
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesListenHub.h"
+#include "engine/KomitesChordGuide.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPresets.h"
 #include "engine/UserSettingsStore.h"
@@ -235,6 +236,26 @@ int runLiveGpuCheck (const juce::StringArray& args)
     hub->setSampleRate (sampleRate);
     const auto source = hub->addSource ("backing", false);
 
+    // Phase 1: --guide "C,Am,F,G" [--guide-bpm 100] [--guide-bars 2] plays the core's own Chord
+    // Guide (the real input path) over the whole run, each chord for that many 4/4 bars.
+    ChordGuideTimeline guide;
+
+    if (argAfter (args, "--guide").isNotEmpty())
+    {
+        const auto names = juce::StringArray::fromTokens (argAfter (args, "--guide"), ",", "");
+        const auto bpm = argAfter (args, "--guide-bpm").isNotEmpty() ? argAfter (args, "--guide-bpm").getDoubleValue() : 100.0;
+        const auto bars = argAfter (args, "--guide-bars").isNotEmpty() ? argAfter (args, "--guide-bars").getDoubleValue() : 2.0;
+        const auto chordSamples = (std::int64_t) std::llround (bars * 4.0 * 60.0 / bpm * sampleRate);
+        const auto total = (std::int64_t) std::llround (seconds * sampleRate);
+        std::vector<GuideChordSpan> spans;
+
+        for (std::int64_t start = 0, i = 0; start < total && names.size() > 0; start += chordSamples, ++i)
+            spans.push_back ({ start, start + chordSamples, names[(int) (i % names.size())].trim() });
+
+        guide = buildChordGuideTimeline (spans, sampleRate);
+        std::cout << "Chord Guide: " << guide.count << " chords." << std::endl;
+    }
+
     constexpr int kBlock = 512;
     KomitesPlayerCore::Selection selection;
     selection.count = 1;
@@ -249,6 +270,11 @@ int runLiveGpuCheck (const juce::StringArray& args)
         core->setClient (&client, v);
         core->setLive (true);
         core->setAutoLevel (! args.contains ("--no-auto-level"));
+        if (! guide.segments.empty() && guide.count > 0)
+        {
+            core->setChordGuide (guide);
+            core->setFollowChords (true);
+        }
         core->setSources (selection);
         cores.push_back (std::move (core));
     }

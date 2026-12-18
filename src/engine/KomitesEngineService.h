@@ -247,6 +247,8 @@ public:
     /** Test seam: the section-schedule fingerprint for an edit and player state. */
     static juce::String sectionsFingerprintForTesting (const te::Edit& edit,
                                                        const KomitesController::PlayerState& state);
+    /** Test seam: how many segments the published Chord Guide timeline holds. */
+    int chordGuideSegmentCountForTesting() const;
     /** Test seam: the last control message the service wrote to the pipe. */
     juce::var lastSentControlForTesting() const;
     /** Test seam: the embed requests made, in order ({"op":"embed", ...} messages). */

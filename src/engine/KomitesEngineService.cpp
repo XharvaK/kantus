@@ -1,7 +1,9 @@
 #include "engine/KomitesEngineService.h"
 
 #include "engine/KomitesController.h"
+#include "engine/KomitesChordGuide.h"
 #include "engine/KomitesPlugins.h"
+#include "engine/ChordController.h"
 #include "engine/FreezeController.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
@@ -38,6 +40,30 @@ juce::int64 nowMs() noexcept
     return (juce::int64) juce::Time::getMillisecondCounter();
 }
 
+void appendTempoFingerprint (const te::Edit& edit, juce::String& text)
+{
+    text << "|tempo:";
+
+    for (auto* tempo : edit.tempoSequence.getTempos())
+        if (tempo != nullptr)
+            text << tempo->getStartBeat().inBeats() << '=' << tempo->getBpm() << ';';
+}
+
+juce::String chordGuideFingerprint (const te::Edit& edit, const KomitesListenHub::LoopRange& loop,
+                                    double deviceRate)
+{
+    juce::String text = "|chords:";
+
+    for (const auto& chord : ChordController::getChords (edit))
+        text << juce::String (chord.startBeat, 6) << ',' << juce::String (chord.lengthBeats, 6)
+             << ',' << chord.name << ';';
+
+    appendTempoFingerprint (edit, text);
+    text << "|loop:" << (int) loop.looping << ',' << loop.start << ',' << loop.end
+         << "|rate:" << juce::String (deviceRate, 6);
+    return text;
+}
+
 juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController::PlayerState& state)
 {
     juce::String text;
@@ -65,11 +91,7 @@ juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController:
 
     // Already-scheduled sets name frames computed from the tempo and meter map; moving a
     // tempo, a meter change or a section marker must invalidate them.
-    text << "|tempo:";
-
-    for (auto* tempo : edit.tempoSequence.getTempos())
-        if (tempo != nullptr)
-            text << tempo->getStartBeat().inBeats() << '=' << tempo->getBpm() << ';';
+    appendTempoFingerprint (edit, text);
 
     text << "|meter:";
 
@@ -290,6 +312,10 @@ struct KomitesEngineService::Impl
     std::map<juce::String, KomitesListenHub::SourceId> sources;
     std::uint64_t waitCounter = 0;
 
+    ChordGuideTimeline chordGuide;
+    juce::String lastChordGuideFingerprint;
+    bool hasChordGuideFingerprint = false;
+
     struct InputFeed
     {
         std::unique_ptr<KomitesInputConsumer> consumer;
@@ -360,6 +386,7 @@ struct KomitesEngineService::Impl
         auto core = std::make_shared<KomitesPlayerCore> (*hub);
         core->prepare (deviceRate, juce::jmax (blockSize, kCoreBlockCapacity));
         core->setAutoLevel (settings.evenOutLevel);
+        core->setChordGuide (chordGuide);
         return core;
     }
 
@@ -1026,6 +1053,19 @@ struct KomitesEngineService::Impl
         loop.end = (std::int64_t) std::llround (range.getEnd().inSeconds() * deviceRate);
         hub->setLoop (loop);
 
+        const auto guideFingerprint = chordGuideFingerprint (*edit, loop, deviceRate);
+
+        if (! hasChordGuideFingerprint || guideFingerprint != lastChordGuideFingerprint)
+        {
+            lastChordGuideFingerprint = guideFingerprint;
+            hasChordGuideFingerprint = true;
+            chordGuide = buildChordGuideTimeline (*edit, deviceRate);
+
+            for (auto& entry : players)
+                if (entry.second.core != nullptr)
+                    entry.second.core->setChordGuide (chordGuide);
+        }
+
         std::int64_t rtSamples = 0;
 
         if (auto* device = engine.getDeviceManager().deviceManager.getCurrentAudioDevice())
@@ -1664,6 +1704,9 @@ void KomitesEngineService::setEdit (te::Edit& newEdit, ProjectController& projec
         impl->sources.clear();
         impl->players.clear();
         impl->selections.clear();
+        impl->chordGuide = ChordGuideTimeline {};
+        impl->lastChordGuideFingerprint.clear();
+        impl->hasChordGuideFingerprint = false;
     }
 
     if (impl->edit != &newEdit)
@@ -1714,6 +1757,13 @@ void KomitesEngineService::setDeviceFormat (double sampleRate, int maxBlockSize)
 
     if (rateChanged)
         impl->hub->setSampleRate (rate);
+
+    if (impl->edit != nullptr)
+    {
+        impl->chordGuide = buildChordGuideTimeline (*impl->edit, rate);
+        impl->lastChordGuideFingerprint.clear();
+        impl->hasChordGuideFingerprint = false;
+    }
 
     for (auto& entry : impl->players)
     {
@@ -2017,6 +2067,11 @@ juce::String KomitesEngineService::sectionsFingerprintForTesting (
     const te::Edit& edit, const KomitesController::PlayerState& state)
 {
     return sectionsFingerprint (edit, state);
+}
+
+int KomitesEngineService::chordGuideSegmentCountForTesting() const
+{
+    return impl->chordGuide.count;
 }
 
 juce::var KomitesEngineService::lastSentControlForTesting() const { return impl->lastSentControl; }

@@ -177,6 +177,8 @@ juce::ValueTree KomitesController::PlayerState::toValueTree() const
     tree.setProperty ("wanderSeconds", wanderSeconds, nullptr);
     tree.setProperty ("listenFirstFrames", listenFirstFrames, nullptr);
     tree.setProperty ("timingOffsetMs", timingOffsetMs, nullptr);
+    tree.setProperty ("followChords", followChords, nullptr);
+    tree.setProperty ("interact", interact, nullptr);
 
     if (! sections.isEmpty())
     {
@@ -283,6 +285,13 @@ KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (co
     readInt ("listenFirstFrames", state.listenFirstFrames);
     readInt ("timingOffsetMs", state.timingOffsetMs);
 
+    if (tree.hasProperty ("followChords"))
+        state.followChords = (bool) tree.getProperty ("followChords");
+    else
+        state.followChords = state.role != "drums";
+
+    readFloat ("interact", state.interact);
+
     if (auto sectionList = tree.getChildWithName (kSectionsNode); sectionList.isValid())
     {
         for (int i = 0; i < sectionList.getNumChildren(); ++i)
@@ -330,6 +339,7 @@ KomitesController::PlayerState KomitesController::PlayerState::fromPreset (const
     s.follow = p.follow;
     s.styleAmount = p.styleAmount;
     s.variation = p.variation;
+    s.followChords = juce::String (p.role) != "drums";
     return s;
 }
 
@@ -432,6 +442,8 @@ bool stateMatches (const KomitesController::PlayerState& a, const KomitesControl
         || ! nearFloat (a.wanderSeconds, b.wanderSeconds)
         || a.listenFirstFrames != b.listenFirstFrames
         || a.timingOffsetMs != b.timingOffsetMs
+        || a.followChords != b.followChords
+        || ! nearFloat (a.interact, b.interact)
         || a.sections.size() != b.sections.size()
         || a.lapStyles.size() != b.lapStyles.size())
         return false;
@@ -783,19 +795,30 @@ struct KomitesController::Impl final : public juce::ChangeListener
         syncAllPlayerStates (false);
     }
 
-    void writeTimingOffsetToCore (const juce::String& trackId, int timingOffsetMs)
+    static bool roleHasOther (const PlayerState& state)
+    {
+        if (state.role.isNotEmpty())
+            return state.role.contains ("other");
+
+        if (const auto* preset = KomitesPresets::find (state.presetId))
+            return juce::String (preset->role) == "other";
+
+        return false;
+    }
+
+    void applyPlayerSettings (const juce::String& trackId, const PlayerState& state)
     {
         auto hub = service.getHub();
         const double rate = hub != nullptr ? hub->getSampleRate() : 48000.0;
-        const auto samples = (std::int64_t) std::llround ((double) timingOffsetMs * rate / 1000.0);
+        const auto samples = (std::int64_t) std::llround ((double) state.timingOffsetMs * rate / 1000.0);
 
         if (auto core = service.coreForTrack (trackId))
+        {
             core->setTimingOffsetSamples (samples);
-    }
-
-    void applyTimingOffset (const juce::String& trackId, const PlayerState& state)
-    {
-        writeTimingOffsetToCore (trackId, state.timingOffsetMs);
+            core->setFollowChords (state.followChords);
+            core->setInteract (state.interact);
+            core->setPresenceDip (roleHasOther (state));
+        }
     }
 
     void requestMissingEmbeds (const juce::String& trackId, const PlayerState& state)
@@ -830,7 +853,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
 
         // The saved Timing offset always applies, live or idle, and reaches a core that was
         // recreated after a device change. Writing it is one atomic store.
-        applyTimingOffset (trackId, *state);
+        applyPlayerSettings (trackId, *state);
 
         if (! forceSend && found != lastSentStates.end() && stateMatches (found->second, *state))
             return false;
@@ -1794,7 +1817,7 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
 
     impl->lastSentStates[trackId] = state;
     impl->service.sendControls (trackId, buildSetMessage (state, -1));
-    impl->applyTimingOffset (trackId, state);
+    impl->applyPlayerSettings (trackId, state);
     return track;
 }
 
@@ -1905,8 +1928,11 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
     impl->lastSentStates[trackId] = updated;
     impl->service.sendControls (trackId, buildSetMessage (updated, impl->service.getVoiceOf (trackId)));
 
-    if (! previous.has_value() || previous->timingOffsetMs != updated.timingOffsetMs)
-        impl->applyTimingOffset (trackId, updated);
+    if (! previous.has_value() || previous->timingOffsetMs != updated.timingOffsetMs
+        || previous->followChords != updated.followChords
+        || ! nearFloat (previous->interact, updated.interact)
+        || previous->role != updated.role || previous->presetId != updated.presetId)
+        impl->applyPlayerSettings (trackId, updated);
 
     const bool styleChanged = ! previous.has_value() || previous->styleText != updated.styleText;
     const bool clipChanged = ! previous.has_value() || previous->styleClip != updated.styleClip
@@ -2975,6 +3001,8 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         readFloat ("memory", state->memory, 0.5f, 1.0f);
         readFloat ("wander", state->wanderSeconds, 0.0f, 1.0e9f);
         readInt ("listenFirstFrames", state->listenFirstFrames, 0, 2147483647);
+        readBool ("followChords", state->followChords);
+        readFloat ("interact", state->interact, 0.0f, 1.0f);
 
         if (has ("role"))
         {
@@ -3667,6 +3695,8 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             const auto state = getState (*track);
             playerObject->setProperty ("presetId", state.has_value() ? state->presetId : juce::String());
             playerObject->setProperty ("role", state.has_value() ? state->role : juce::String());
+            playerObject->setProperty ("followChords", state.has_value() ? state->followChords : true);
+            playerObject->setProperty ("interact", state.has_value() ? state->interact : 0.6f);
 
             const char* liveName = "off";
 

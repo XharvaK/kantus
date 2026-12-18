@@ -102,6 +102,45 @@ double rmsOf (const std::vector<float>& samples, std::size_t from, std::size_t t
     return std::sqrt (sum / (double) (to - from));
 }
 
+double guideGoertzelPower (const float* samples, int count, double rate, double frequency)
+{
+    if (samples == nullptr || count <= 0 || rate <= 0.0)
+        return 0.0;
+
+    const double coeff = 2.0 * std::cos (juce::MathConstants<double>::twoPi * frequency / rate);
+    double s1 = 0.0;
+    double s2 = 0.0;
+
+    for (int i = 0; i < count; ++i)
+    {
+        const double s0 = (double) samples[i] + coeff * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+    }
+
+    return std::max (0.0, s1 * s1 + s2 * s2 - coeff * s1 * s2);
+}
+
+double guideRatioDb (const float* samples, int count, double rate, double dominantHz,
+                     double otherHz)
+{
+    const double dominant = guideGoertzelPower (samples, count, rate, dominantHz);
+    const double other = guideGoertzelPower (samples, count, rate, otherHz);
+    return 10.0 * std::log10 ((dominant + 1.0e-30) / (other + 1.0e-30));
+}
+
+ChordGuideTimeline::Segment guideToneSegment (std::int64_t start, std::int64_t end, float hz,
+                                              float amp = 0.25f)
+{
+    ChordGuideTimeline::Segment segment;
+    segment.start = start;
+    segment.end = end;
+    segment.numTones = 1;
+    segment.hz[0] = hz;
+    segment.amp = amp;
+    return segment;
+}
+
 struct Rig
 {
     KomitesEngineClient client { 1 };
@@ -195,6 +234,15 @@ struct Rig
         clipL.assign ((std::size_t) blockSize, 0.0f);
         clipR.assign ((std::size_t) blockSize, 0.0f);
         return true;
+    }
+
+    void setGuideSettings (const ChordGuideTimeline& guide, bool follow, float interact,
+                           bool dip)
+    {
+        core->setChordGuide (guide);
+        core->setFollowChords (follow);
+        core->setInteract (interact);
+        core->setPresenceDip (dip);
     }
 
     void block (std::int64_t timeline, int numSamples, bool playing, bool rendering,
@@ -1308,6 +1356,449 @@ void testMarkerAnswer (const CheckFn& check)
     check ("live-timing: marker answer: the answer replaces the clip audio", replaced);
 }
 
+void testChordGuide (const CheckFn& check)
+{
+    constexpr double rate = 48000.0;
+    constexpr std::int64_t lead = 6 * 1920;
+
+    // CG-1: one call against a split at three different points, bit for bit.
+    {
+        ChordGuideTimeline timeline;
+        timeline.sampleRate = rate;
+        timeline.count = 2;
+        timeline.segments[0] = guideToneSegment (48000, 96000, 220.0f, 0.1f);
+        timeline.segments[0].numTones = 2;
+        timeline.segments[0].hz[0] = 220.0f;
+        timeline.segments[0].hz[1] = 330.0f;
+        timeline.segments[1] = guideToneSegment (96000, 144000, 440.0f, 0.1f);
+
+        constexpr int total = 160000;
+        std::vector<float> wholeL ((std::size_t) total, 0.0f);
+        std::vector<float> wholeR ((std::size_t) total, 0.0f);
+        renderChordGuide (timeline, 0, total, 0, 1.0f, wholeL.data(), wholeR.data());
+
+        bool same = true;
+        bool channelsSame = true;
+
+        for (int i = 0; i < total; ++i)
+            channelsSame = channelsSame && wholeL[(std::size_t) i] == wholeR[(std::size_t) i];
+
+        for (const std::int64_t split : { (std::int64_t) 1, (std::int64_t) 47123,
+                                          (std::int64_t) 144961 })
+        {
+            std::vector<float> splitL ((std::size_t) total, 0.0f);
+            std::vector<float> splitR ((std::size_t) total, 0.0f);
+            renderChordGuide (timeline, 0, (int) split, 0, 1.0f, splitL.data(), splitR.data());
+            renderChordGuide (timeline, split, total - (int) split, 0, 1.0f,
+                              splitL.data() + split, splitR.data() + split);
+
+            for (int i = 0; i < total; ++i)
+                same = same && splitL[(std::size_t) i] == wholeL[(std::size_t) i]
+                       && splitR[(std::size_t) i] == wholeR[(std::size_t) i];
+        }
+
+        bool zeroOutside = true;
+
+        for (int i = 0; i < 47040; ++i)
+            zeroOutside = zeroOutside && wholeL[(std::size_t) i] == 0.0f
+                          && wholeR[(std::size_t) i] == 0.0f;
+
+        for (int i = 144960; i < total; ++i)
+            zeroOutside = zeroOutside && wholeL[(std::size_t) i] == 0.0f
+                          && wholeR[(std::size_t) i] == 0.0f;
+
+        bool nonZeroInside = false;
+
+        for (int i = 48000; i < 96000 && ! nonZeroInside; ++i)
+            nonZeroInside = wholeL[(std::size_t) i] != 0.0f;
+
+        check ("live-timing: CG-1 the guide renders the same in any split",
+               same && channelsSame && zeroOutside && nonZeroInside);
+    }
+
+    // CG-2: the guide plays the next chord ahead.
+    {
+        const std::int64_t s = 96000;
+        ChordGuideTimeline timeline;
+        timeline.sampleRate = rate;
+        timeline.count = 2;
+        timeline.segments[0] = guideToneSegment (s - 48000, s, 220.0f);
+        timeline.segments[1] = guideToneSegment (s, s + 48000, 330.0f);
+
+        const std::int64_t t0 = s - lead - 12000;
+        const int count = (int) ((s - 2400) - t0);
+        std::vector<float> left ((std::size_t) count, 0.0f);
+        std::vector<float> right ((std::size_t) count, 0.0f);
+        renderChordGuide (timeline, t0, count, lead, 1.0f, left.data(), right.data());
+
+        const int beforeFrom = (int) ((s - lead - 9600) - t0);
+        const int beforeTo = (int) ((s - lead - 4800) - t0);
+        const int windowFrom = (int) ((s - lead + 2400) - t0);
+        const int windowTo = (int) ((s - 2400) - t0);
+        const double beforeDb = guideRatioDb (left.data() + beforeFrom, beforeTo - beforeFrom, rate,
+                                              220.0, 330.0);
+        const double aheadDb = guideRatioDb (left.data() + windowFrom, windowTo - windowFrom, rate,
+                                             330.0, 220.0);
+
+        check ("live-timing: CG-2 the guide plays the next chord ahead",
+               beforeDb >= 20.0 && aheadDb >= 20.0);
+    }
+
+    // CG-3: the guide looks across the cycle wrap.
+    {
+        const std::int64_t loopEnd = 96000;
+        ChordGuideTimeline timeline;
+        timeline.sampleRate = rate;
+        timeline.count = 2;
+        timeline.looping = true;
+        timeline.loopStart = 0;
+        timeline.loopEnd = loopEnd;
+        timeline.segments[0] = guideToneSegment (0, 48000, 330.0f);
+        timeline.segments[1] = guideToneSegment (48000, loopEnd, 220.0f);
+
+        const std::int64_t t0 = loopEnd - lead - 12000;
+        const int count = (int) ((loopEnd - 2400) - t0);
+        std::vector<float> left ((std::size_t) count, 0.0f);
+        std::vector<float> right ((std::size_t) count, 0.0f);
+        renderChordGuide (timeline, t0, count, lead, 1.0f, left.data(), right.data());
+
+        const int beforeFrom = (int) ((loopEnd - lead - 9600) - t0);
+        const int beforeTo = (int) ((loopEnd - lead - 4800) - t0);
+        const int windowFrom = (int) ((loopEnd - lead + 2400) - t0);
+        const int windowTo = (int) ((loopEnd - 2400) - t0);
+        const double beforeDb = guideRatioDb (left.data() + beforeFrom, beforeTo - beforeFrom, rate,
+                                              220.0, 330.0);
+        const double aheadDb = guideRatioDb (left.data() + windowFrom, windowTo - windowFrom, rate,
+                                             330.0, 220.0);
+
+        check ("live-timing: CG-3 the guide looks across the cycle wrap",
+               beforeDb >= 20.0 && aheadDb >= 20.0);
+    }
+
+    // CG-4: the guide reaches only the player's input.
+    {
+        ChordGuideTimeline guide;
+        guide.sampleRate = rate;
+        guide.count = 1;
+        guide.segments[0] = guideToneSegment (0, 96000, 330.0f);
+
+        {
+            Rig rig;
+            FakeKomitesEngine::Options options;
+
+            if (! rig.start (check, "chord guide input", rate, 512, options, false))
+                return;
+
+            rig.setGuideSettings (guide, true, 0.0f, false);
+            rig.play (0, 96000, 512, {}, {}, {});
+
+            const int from = 30000;
+            const int count = 30000;
+            const double ratio = guideRatioDb (rig.outL.data() + from, count, rate, 330.0, 220.0);
+            const double level = guideGoertzelPower (rig.outL.data() + from, count, rate, 330.0);
+            check ("live-timing: CG-4 the guide reaches only the player's input: "
+                   "the echoed output carries the guide's tone",
+                   ratio >= 20.0 && level > 1.0 && rig.core->renderedGuideLastBlockForTesting());
+        }
+
+        {
+            Rig rig;
+            FakeKomitesEngine::Options options;
+
+            if (! rig.start (check, "chord guide follow off", rate, 512, options, false))
+                return;
+
+            rig.setGuideSettings (guide, false, 0.0f, false);
+            rig.play (0, 48000, 512, {}, {}, {});
+
+            bool allZero = true;
+
+            for (const auto value : rig.outL)
+                allZero = allZero && value == 0.0f;
+
+            for (const auto value : rig.outR)
+                allZero = allZero && value == 0.0f;
+
+            check ("live-timing: CG-4 the guide reaches only the player's input: "
+                   "follow off is all zeros",
+                   allZero && ! rig.core->renderedGuideLastBlockForTesting());
+        }
+
+        {
+            Rig rig;
+            FakeKomitesEngine::Options options;
+
+            if (! rig.start (check, "chord guide not live", rate, 512, options, false, false))
+                return;
+
+            rig.setGuideSettings (guide, true, 0.0f, false);
+
+            const auto clip = [] (std::int64_t timeline, float* left, float* right, int numSamples)
+            {
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const auto value = (float) (((timeline + i) % 97) - 48) * 0.01f;
+                    left[i] = value;
+                    right[i] = -value;
+                }
+            };
+
+            rig.play (0, 48000, 512, {}, {}, clip);
+            bool exact = rig.outL.size() >= 48000 && rig.outR.size() >= 48000;
+
+            for (int i = 0; i < 48000 && exact; ++i)
+            {
+                const auto expected = (float) (((std::int64_t) i % 97) - 48) * 0.01f;
+                exact = rig.outL[(std::size_t) i] == expected
+                        && rig.outR[(std::size_t) i] == -expected;
+            }
+
+            check ("live-timing: CG-4 the guide reaches only the player's input: "
+                   "a not-live core passes the track audio bit for bit",
+                   exact && rig.core->getCounters().framesIn.load() == 0);
+        }
+    }
+}
+
+void testDucking (const CheckFn& check)
+{
+    constexpr double rate = 48000.0;
+    constexpr int blockSize = 512;
+    constexpr std::int64_t onset = 96 * blockSize;
+    constexpr std::int64_t stop = 192 * blockSize;
+    constexpr std::int64_t total = 296 * blockSize;
+    constexpr float marker = 0.5f;
+
+    // DK-1: the player ducks under a live input.
+    {
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        options.answer = FakeKomitesEngine::Answer::marker;
+        options.markerValue = marker;
+
+        if (! rig.start (check, "ducking", rate, blockSize, options, true))
+            return;
+
+        rig.core->setInteract (1.0f);
+        rig.core->setPresenceDip (false);
+
+        const auto micSignal = [=] (std::int64_t timeline, float* left, float* right,
+                                    int numSamples)
+        {
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const auto t = timeline + i;
+                const float value = (t >= onset && t < stop) ? 0.1f : 0.0f;
+                left[i] = value;
+                right[i] = value;
+            }
+        };
+
+        rig.play (0, total, blockSize, {}, micSignal, {});
+
+        const auto rms = [&rig] (std::int64_t from, std::int64_t to)
+        {
+            double sum = 0.0;
+            const auto end = std::min (to, (std::int64_t) rig.outL.size());
+
+            for (std::int64_t i = from; i < end; ++i)
+                sum += (double) rig.outL[(std::size_t) i] * (double) rig.outL[(std::size_t) i];
+
+            return end > from ? std::sqrt (sum / (double) (end - from)) : 0.0;
+        };
+
+        const double duckedDb = 20.0 * std::log10 ((rms (onset + 2400, onset + 2880) + 1.0e-30)
+                                                   / (double) marker);
+        check ("live-timing: DK-1 the player ducks under a live input: at least 4 dB lower "
+               "within 60 ms",
+               duckedDb <= -4.0);
+
+        const double recoveredDb = 20.0 * std::log10 (
+            (rms (stop + 48000, stop + 48000 + 2048) + 1.0e-30) / (double) marker);
+        check ("live-timing: DK-1 the player ducks under a live input: back within 0.5 dB "
+               "one second after the mic stops",
+               std::abs (recoveredDb) <= 0.5);
+
+        double maxStep = 0.0;
+        const auto first = (std::int64_t) 6 * 1920 + 1;
+
+        for (std::int64_t i = first; i < (std::int64_t) rig.outL.size(); ++i)
+        {
+            const double previousL = (double) rig.outL[(std::size_t) (i - 1)] / (double) marker;
+            const double currentL = (double) rig.outL[(std::size_t) i] / (double) marker;
+            maxStep = std::max (maxStep, std::abs (currentL - previousL));
+
+            if (i < (std::int64_t) rig.outR.size())
+            {
+                const double previousR = (double) rig.outR[(std::size_t) (i - 1)] / (double) marker;
+                const double currentR = (double) rig.outR[(std::size_t) i] / (double) marker;
+                maxStep = std::max (maxStep, std::abs (currentR - previousR));
+            }
+        }
+
+        check ("live-timing: DK-1 the player ducks under a live input: no per-sample gain "
+               "step exceeds 0.01",
+               maxStep <= 0.01);
+    }
+
+    {
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        options.answer = FakeKomitesEngine::Answer::marker;
+        options.markerValue = marker;
+
+        if (! rig.start (check, "ducking interact zero", rate, blockSize, options, true))
+            return;
+
+        rig.core->setInteract (0.0f);
+        rig.play (0, 96 * blockSize, blockSize, {}, constant (0.1f), {});
+
+        bool identical = rig.outL.size() >= (std::size_t) (96 * blockSize)
+                         && rig.outR.size() >= (std::size_t) (96 * blockSize);
+
+        for (std::int64_t i = 6 * 1920;
+             i < 96 * blockSize && identical; ++i)
+            identical = rig.outL[(std::size_t) i] == marker
+                        && rig.outR[(std::size_t) i] == marker;
+
+        check ("live-timing: DK-1 the player ducks under a live input: interact 0 is "
+               "bit-identical to the marker answer",
+               identical);
+    }
+
+    // DK-2: captured passes are not ducked.
+    {
+        constexpr float captureMarker = 0.25f;
+        Rig rig;
+        FakeKomitesEngine::Options options;
+        options.answer = FakeKomitesEngine::Answer::marker;
+        options.markerValue = captureMarker;
+
+        if (! rig.start (check, "ducking capture", rate, blockSize, options, true))
+            return;
+
+        rig.core->setInteract (1.0f);
+        rig.play (0, 96000, blockSize, {}, constant (0.1f), {});
+
+        std::vector<float> capturedL (96000, 0.0f);
+        std::vector<float> capturedR (96000, 0.0f);
+        std::vector<float> bufferL ((std::size_t) blockSize, 0.0f);
+        std::vector<float> bufferR ((std::size_t) blockSize, 0.0f);
+        KomitesCaptureRing::BlockInfo info;
+        bool any = false;
+
+        while (rig.core->getCaptureRing().read (info, bufferL.data(), bufferR.data(), blockSize))
+        {
+            any = true;
+
+            for (int i = 0; i < info.numSamples; ++i)
+            {
+                const auto position = info.stream + i;
+
+                if (position >= 0 && position < 96000)
+                {
+                    capturedL[(std::size_t) position] = bufferL[(std::size_t) i];
+                    capturedR[(std::size_t) position] = bufferR[(std::size_t) i];
+                }
+            }
+        }
+
+        bool raw = any;
+
+        for (std::int64_t i = 6 * 1920; i < 96000 && raw; ++i)
+            raw = capturedL[(std::size_t) i] == captureMarker
+                  && capturedR[(std::size_t) i] == captureMarker;
+
+        double sum = 0.0;
+
+        for (std::int64_t i = 72000; i < 91200; ++i)
+            sum += (double) rig.outL[(std::size_t) i] * (double) rig.outL[(std::size_t) i];
+
+        const double outputDb = 20.0 * std::log10 (
+            (std::sqrt (sum / 19200.0) + 1.0e-30) / (double) captureMarker);
+
+        check ("live-timing: DK-2 captured passes are not ducked", raw && outputDb <= -4.0);
+    }
+
+    // DK-3: the presence dip cuts only around 2.5 kHz.
+    {
+        const auto tones = [rate] (std::int64_t timeline, float* left, float* right, int numSamples)
+        {
+            constexpr double twoPi = juce::MathConstants<double>::twoPi;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const auto t = (double) (timeline + i);
+                const auto value = (float) (0.3 * std::sin (twoPi * 2500.0 * t / rate)
+                                            + 0.3 * std::sin (twoPi * 200.0 * t / rate));
+                left[i] = value;
+                right[i] = value;
+            }
+        };
+
+        const auto measure = [] (const Rig& rig, double frequency)
+        {
+            return guideGoertzelPower (rig.outL.data() + 96000, 24000, rate, frequency);
+        };
+
+        Rig base;
+
+        {
+            FakeKomitesEngine::Options options;
+
+            if (! base.start (check, "presence dip baseline", rate, blockSize, options, true))
+                return;
+
+            base.core->setInteract (1.0f);
+            base.play (0, 144000, blockSize, tones, {}, {});
+        }
+
+        Rig off;
+
+        {
+            FakeKomitesEngine::Options options;
+
+            if (! off.start (check, "presence dip off", rate, blockSize, options, true))
+                return;
+
+            off.core->setInteract (1.0f);
+            off.core->setPresenceDip (false);
+            off.play (0, 144000, blockSize, tones, constant (0.1f), {});
+        }
+
+        Rig on;
+
+        {
+            FakeKomitesEngine::Options options;
+
+            if (! on.start (check, "presence dip on", rate, blockSize, options, true))
+                return;
+
+            on.core->setInteract (1.0f);
+            on.core->setPresenceDip (true);
+            on.play (0, 144000, blockSize, tones, constant (0.1f), {});
+        }
+
+        const double base2500 = measure (base, 2500.0);
+        const double base200 = measure (base, 200.0);
+        const double off2500 = measure (off, 2500.0);
+        const double off200 = measure (off, 200.0);
+        const double on2500 = measure (on, 2500.0);
+        const double on200 = measure (on, 200.0);
+        const double dropOff2500 = 10.0 * std::log10 ((base2500 + 1.0e-30) / (off2500 + 1.0e-30));
+        const double dropOff200 = 10.0 * std::log10 ((base200 + 1.0e-30) / (off200 + 1.0e-30));
+        const double dropOn2500 = 10.0 * std::log10 ((base2500 + 1.0e-30) / (on2500 + 1.0e-30));
+        const double dropOn200 = 10.0 * std::log10 ((base200 + 1.0e-30) / (on200 + 1.0e-30));
+
+        check ("live-timing: DK-3 the presence dip cuts only around 2.5 kHz: with the dip on "
+               "2.5 kHz drops at least 2 dB more",
+               dropOn2500 - dropOn200 >= 2.0);
+        check ("live-timing: DK-3 the presence dip cuts only around 2.5 kHz: with the dip off "
+               "both drop the same",
+               std::abs (dropOff2500 - dropOff200) <= 0.3);
+    }
+}
+
 } // namespace
 
 /** L6: two players on two voices of one engine. Player A hears the stems and player B hears
@@ -2412,6 +2903,8 @@ void runLiveTimingSelfTests (const CheckFn& check)
     testAutoLeveller (check);
     testCaptureRing (check);
     testMarkerAnswer (check);
+    testChordGuide (check);
+    testDucking (check);
     testTwoVoices (check);
 }
 

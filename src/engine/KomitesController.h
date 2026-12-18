@@ -125,6 +125,8 @@ public:
         float wanderSeconds = 0.0f;      ///< 0 = off; HelloA2A's auto-increment interval
         int listenFirstFrames = 0;       ///< frames of forced silence after a reset (2 bars at the tempo)
         int timingOffsetMs = 0;          ///< Details -> Timing, -60..60, added to the placement
+        bool followChords = true;        ///< hear the Chord Guide pad in the player's input
+        float interact = 0.6f;           ///< 0..1, how much a live input ducks this player
         juce::Array<SectionStyle> sections; ///< per arrangement section; empty = the player's own style
         juce::Array<LapStyle> lapStyles;    ///< 0..4; while cycling, lap k plays lapStyles[k % size]
 

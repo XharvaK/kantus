@@ -513,6 +513,12 @@ struct KomitesPlayerCore::Impl
     std::atomic<std::uint32_t> engineEpoch { 0 };
     std::atomic<bool> freshStartPending { false };
     std::atomic<std::int64_t> timingOffsetSamples { 0 };
+    std::atomic<bool> followChords { false };
+    std::atomic<float> interact { 0.0f };
+    std::atomic<bool> presenceDip { false };
+    std::atomic<int> guideSegmentCount { 0 };
+    std::atomic<float> lastDuckDb { 0.0f };
+    std::atomic<bool> renderedGuideLastBlock { false };
 
     std::atomic<std::uint32_t> clockSeq { 0 };
     FrameClock clockData;
@@ -524,6 +530,11 @@ struct KomitesPlayerCore::Impl
     std::atomic<int> activeSelection { 0 };
     std::atomic<int> readerSelection { -1 };
     int lastWrittenSelection = 0;
+
+    std::array<ChordGuideTimeline, 3> guides;
+    std::atomic<int> activeGuide { 0 };
+    std::atomic<int> readerGuide { -1 };
+    int lastWrittenGuide = 0;
 
     /** Set at each epoch reset; the first late section-change note shortly after the reset is
         the current-position set of a section the playhead landed in (for example a seek into a
@@ -539,6 +550,15 @@ struct KomitesPlayerCore::Impl
     bool liveArmed = false;
     bool hasPlayed = false;
     double liveMix = 1.0;
+    double duckDb = 0.0;
+    float dipK = 0.0f;
+    double svfA1 = 0.0;
+    double svfA2 = 0.0;
+    double svfA3 = 0.0;
+    double svfS1L = 0.0;
+    double svfS2L = 0.0;
+    double svfS1R = 0.0;
+    double svfS2R = 0.0;
     std::uint32_t audioEpoch = 0;
     std::int64_t origin = 0;
     std::int64_t originTimeline = 0;
@@ -674,6 +694,13 @@ struct KomitesPlayerCore::Impl
         playedUpTo = stream;
         wrapCount = 0;
         hasPlayed = false;
+        duckDb = 0.0;
+        dipK = 0.0f;
+        svfS1L = 0.0;
+        svfS2L = 0.0;
+        svfS1R = 0.0;
+        svfS2R = 0.0;
+        lastDuckDb.store (0.0f, std::memory_order_release);
     }
 
     void recordWrap (const KomitesListenHub::Stamp& stamp)
@@ -754,6 +781,151 @@ struct KomitesPlayerCore::Impl
 
         timeline = originTimeline + (frameStart - origin);
         lap = 0;
+    }
+
+    void addGuideForStreamRange (const ChordGuideTimeline& guide, std::int64_t start, int count,
+                                 float* left, float* right) noexcept
+    {
+        if (count <= 0 || guide.count <= 0 || guide.sampleRate <= 0.0
+            || originTimeline == KomitesListenHub::kNoTimeline)
+            return;
+
+        const auto end = start + (std::int64_t) count;
+        auto position = start;
+
+        while (position < end)
+        {
+            auto split = end;
+
+            for (int i = 0; i < wrapCount; ++i)
+                if (wraps[(std::size_t) i].stream > position
+                    && wraps[(std::size_t) i].stream < split)
+                    split = wraps[(std::size_t) i].stream;
+
+            std::int64_t timeline = 0;
+            std::uint32_t lap = 0;
+            mapFrame (position, timeline, lap);
+
+            if (timeline != KomitesListenHub::kNoTimeline)
+            {
+                const auto offset = (int) (position - start);
+                renderChordGuide (guide, timeline, (int) (split - position),
+                                  (std::int64_t) kOutputLeadFrames * (std::int64_t) fdev,
+                                  1.0f, left + offset, right + offset);
+            }
+
+            position = split;
+        }
+    }
+
+    double processBandpass (double input, double& s1, double& s2) const noexcept
+    {
+        const double v3 = input - s2;
+        const double v1 = svfA1 * s1 + svfA2 * v3;
+        const double v2 = s2 + svfA2 * s1 + svfA3 * v3;
+        s1 = 2.0 * v1 - s1;
+        s2 = 2.0 * v2 - s2;
+
+        if (std::abs (s1) < 1.0e-30)
+            s1 = 0.0;
+
+        if (std::abs (s2) < 1.0e-30)
+            s2 = 0.0;
+
+        return v1;
+    }
+
+    void applyDucking (float* left, float* right, bool stereo, int numSamples,
+                       const Selection& selection, std::int64_t blockStart) noexcept
+    {
+        float key = 0.0f;
+        const auto oneSecond = (std::int64_t) std::llround (deviceRate);
+
+        for (int i = 0; i < selection.count; ++i)
+        {
+            const auto id = selection.ids[(std::size_t) i];
+
+            if (! hub.isSourceLive (id))
+                continue;
+
+            if (hub.writtenUpTo (id) < blockStart - oneSecond)
+                continue;
+
+            key = std::max (key, hub.getPeak (id));
+        }
+
+        const double keyDb = 20.0 * std::log10 ((double) key + 1.0e-9);
+        const double amount = std::clamp ((keyDb + 45.0) / 15.0, 0.0, 1.0);
+        const double interactValue = (double) interact.load (std::memory_order_acquire);
+        const double targetDb = -5.0 * interactValue * amount;
+        const double tau = std::max (1.0e-4, targetDb < duckDb ? 0.020 : 0.250);
+        const double coeff = std::exp (-(double) numSamples / (tau * deviceRate));
+        double newDuckDb = coeff * duckDb + (1.0 - coeff) * targetDb;
+
+        // The release is exponential and never reaches 0 dB by itself: snap once it is inaudible,
+        // so the stage switches off and the output is bit-identical again.
+        if (targetDb == 0.0 && std::abs (newDuckDb) < 1.0e-3)
+            newDuckDb = 0.0;
+
+        const float startGain = (float) std::pow (10.0, duckDb / 20.0);
+        const float endGain = (float) std::pow (10.0, newDuckDb / 20.0);
+        duckDb = newDuckDb;
+        lastDuckDb.store ((float) duckDb, std::memory_order_release);
+
+        const bool dipOn = presenceDip.load (std::memory_order_acquire);
+        float targetK = dipOn
+                            ? (float) std::clamp (0.35 * (duckDb / -5.0), 0.0, 0.35)
+                            : 0.0f;
+
+        if (targetK < 1.0e-4f)
+            targetK = 0.0f;
+        const float startK = dipK;
+        const float endK = targetK;
+
+        // A dip that has just ended leaves no state behind for the next one.
+        if (startK == 0.0f && endK == 0.0f)
+        {
+            svfS1L = svfS2L = svfS1R = svfS2R = 0.0;
+        }
+        dipK = endK;
+
+        if (startGain == 1.0f && endGain == 1.0f && startK == 0.0f && endK == 0.0f)
+            return;
+
+        const bool runFilter = startK != 0.0f || endK != 0.0f;
+        const float gainStep = numSamples > 1
+                                   ? (endGain - startGain) / (float) (numSamples - 1)
+                                   : 0.0f;
+        const float kStep = numSamples > 1
+                                ? (endK - startK) / (float) (numSamples - 1)
+                                : 0.0f;
+        float gain = startGain;
+        float k = startK;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float sampleGain = numSamples == 1 ? endGain : gain;
+            const float sampleK = numSamples == 1 ? endK : k;
+            double l = (double) left[i] * (double) sampleGain;
+
+            if (runFilter)
+                l -= (double) sampleK * processBandpass (l, svfS1L, svfS2L);
+
+            left[i] = (float) l;
+
+            if (stereo)
+            {
+                double r = (double) right[i] * (double) sampleGain;
+
+                if (runFilter)
+                    r -= (double) sampleK * processBandpass (r, svfS1R, svfS2R);
+
+                right[i] = (float) r;
+            }
+
+            gain += gainStep;
+            k += kStep;
+        }
     }
 
     bool framePresent (std::int64_t frame) const noexcept
@@ -851,6 +1023,13 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->fadeSamples = std::max (1, (int) std::llround (deviceRate * 0.005));
     impl->crossfadeSamples = std::max (1, (int) std::llround (deviceRate * 0.010));
 
+    const double dipCutoff = std::clamp (2500.0, 5.0, 0.49 * deviceRate);
+    const double dipG = std::tan (juce::MathConstants<double>::pi * dipCutoff / deviceRate);
+    const double dipDamping = 1.0 / 0.7;
+    impl->svfA1 = 1.0 / (1.0 + dipG * (dipG + dipDamping));
+    impl->svfA2 = dipG * impl->svfA1;
+    impl->svfA3 = dipG * impl->svfA2;
+
     const auto frameSamples = (int) kFrameSamples;
     const auto frameCapacity = std::max<std::size_t> ((std::size_t) impl->fdev,
                                                      (std::size_t) frameSamples);
@@ -929,6 +1108,22 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->activeSelection.store (0, std::memory_order_seq_cst);
     impl->readerSelection.store (-1, std::memory_order_seq_cst);
     impl->lastWrittenSelection = 0;
+    impl->activeGuide.store (0, std::memory_order_seq_cst);
+    impl->readerGuide.store (-1, std::memory_order_seq_cst);
+    impl->lastWrittenGuide = 0;
+
+    for (auto& guide : impl->guides)
+        guide = ChordGuideTimeline {};
+
+    impl->guideSegmentCount.store (0, std::memory_order_release);
+    impl->duckDb = 0.0;
+    impl->dipK = 0.0f;
+    impl->svfS1L = 0.0;
+    impl->svfS2L = 0.0;
+    impl->svfS1R = 0.0;
+    impl->svfS2R = 0.0;
+    impl->lastDuckDb.store (0.0f, std::memory_order_release);
+    impl->renderedGuideLastBlock.store (false, std::memory_order_release);
     impl->skipInitialSectionLate.store (false, std::memory_order_release);
 }
 
@@ -1011,6 +1206,72 @@ void KomitesPlayerCore::setTimingOffsetSamples (std::int64_t samples) noexcept
 std::int64_t KomitesPlayerCore::getTimingOffsetSamplesForTesting() const noexcept
 {
     return impl->timingOffsetSamples.load (std::memory_order_acquire);
+}
+
+void KomitesPlayerCore::setChordGuide (const ChordGuideTimeline& timeline) noexcept
+{
+    const auto active = impl->activeGuide.load (std::memory_order_seq_cst);
+    const auto reader = impl->readerGuide.load (std::memory_order_seq_cst);
+    auto next = (impl->lastWrittenGuide + 1) % 3;
+
+    for (int tries = 0; tries < 3; ++tries)
+    {
+        if (next != active && next != reader)
+            break;
+
+        next = (next + 1) % 3;
+    }
+
+    impl->guides[(std::size_t) next] = timeline;
+    impl->lastWrittenGuide = next;
+    impl->guideSegmentCount.store (timeline.count, std::memory_order_release);
+    impl->activeGuide.store (next, std::memory_order_seq_cst);
+}
+
+void KomitesPlayerCore::setFollowChords (bool on) noexcept
+{
+    impl->followChords.store (on, std::memory_order_release);
+}
+
+void KomitesPlayerCore::setInteract (float amount) noexcept
+{
+    impl->interact.store (std::clamp (amount, 0.0f, 1.0f), std::memory_order_release);
+}
+
+void KomitesPlayerCore::setPresenceDip (bool on) noexcept
+{
+    impl->presenceDip.store (on, std::memory_order_release);
+}
+
+float KomitesPlayerCore::getDuckDbForTesting() const noexcept
+{
+    return impl->lastDuckDb.load (std::memory_order_acquire);
+}
+
+int KomitesPlayerCore::getChordGuideSegmentCountForTesting() const noexcept
+{
+    return impl->guideSegmentCount.load (std::memory_order_acquire);
+}
+
+float KomitesPlayerCore::getChordGuideToneHzForTesting (int segment, int tone) const noexcept
+{
+    const auto slot = impl->activeGuide.load (std::memory_order_seq_cst);
+
+    if (slot < 0 || slot >= 3)
+        return 0.0f;
+
+    const auto& guide = impl->guides[(std::size_t) slot];
+
+    if (segment < 0 || segment >= guide.count || tone < 0
+        || tone >= guide.segments[(std::size_t) segment].numTones)
+        return 0.0f;
+
+    return guide.segments[(std::size_t) segment].hz[(std::size_t) tone];
+}
+
+bool KomitesPlayerCore::renderedGuideLastBlockForTesting() const noexcept
+{
+    return impl->renderedGuideLastBlock.load (std::memory_order_acquire);
 }
 
 void KomitesPlayerCore::beginSelectionReadForTesting() noexcept
@@ -1101,6 +1362,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     if (channels == nullptr || numChannels <= 0 || block.numSamples <= 0)
         return;
 
+    juce::ScopedNoDenormals noDenormals;
     auto* client = impl->detachPending.load (std::memory_order_seq_cst)
                      ? nullptr
                      : impl->client.load (std::memory_order_acquire);
@@ -1108,6 +1370,8 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
     if (block.rendering)
         return;
+
+    impl->renderedGuideLastBlock.store (false, std::memory_order_release);
 
     if (! live)
     {
@@ -1196,6 +1460,25 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     }
 
     const auto& selection = impl->selections[(std::size_t) selectionIndex];
+
+    int guideIndex = 0;
+
+    for (;;)
+    {
+        guideIndex = impl->activeGuide.load (std::memory_order_seq_cst);
+        impl->readerGuide.store (guideIndex, std::memory_order_seq_cst);
+
+        if (impl->activeGuide.load (std::memory_order_seq_cst) == guideIndex)
+            break;
+    }
+
+    const auto& chordGuide = impl->guides[(std::size_t) guideIndex];
+    const bool renderGuide = block.playing
+                             && impl->originTimeline != KomitesListenHub::kNoTimeline
+                             && impl->followChords.load (std::memory_order_acquire)
+                             && chordGuide.count > 0 && chordGuide.sampleRate > 0.0;
+    bool guideRendered = false;
+
     const bool anyLive = [&selection, this]()
     {
         for (int i = 0; i < selection.count; ++i)
@@ -1279,6 +1562,13 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
             if (leveled)
                 impl->leveller.process (impl->frameL.data(), impl->frameR.data(), impl->fdev);
 
+            if (renderGuide)
+            {
+                impl->addGuideForStreamRange (chordGuide, frameStart, impl->fdev,
+                                              impl->frameL.data(), impl->frameR.data());
+                guideRendered = true;
+            }
+
             bool silent = true;
 
             for (int i = 0; i < impl->fdev && silent; ++i)
@@ -1324,6 +1614,13 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
             if (leveled)
                 impl->leveller.process (impl->feedL.data(), impl->feedR.data(), count);
+
+            if (renderGuide)
+            {
+                impl->addGuideForStreamRange (chordGuide, frameStart + offset, count,
+                                              impl->feedL.data(), impl->feedR.data());
+                guideRendered = true;
+            }
 
             const auto produced = impl->inputResampler.process (impl->feedL.data(),
                                                                impl->feedR.data(), count,
@@ -1600,9 +1897,14 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     captureInfo.numSamples = block.numSamples;
     impl->capture.write (captureInfo, channels[0], stereo ? channels[1] : channels[0]);
 
+    impl->applyDucking (channels[0], stereo ? channels[1] : nullptr, stereo, block.numSamples,
+                        selection, blockStart);
+
     impl->playedUpTo = std::max (impl->playedUpTo, blockEnd);
     impl->hasPlayed = true;
     impl->writeClock (impl->makeClock (stamp, clockPlaying));
+    impl->renderedGuideLastBlock.store (guideRendered, std::memory_order_release);
+    impl->readerGuide.store (-1, std::memory_order_seq_cst);
     impl->readerSelection.store (-1, std::memory_order_seq_cst);
 }
 

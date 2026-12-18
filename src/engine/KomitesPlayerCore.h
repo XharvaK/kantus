@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/KomitesChordGuide.h"
 #include "engine/KomitesListenHub.h"
 #include "engine/KomitesShm.h"
 
@@ -253,12 +254,21 @@ public:
     void requestFreshStart() noexcept;
 
     void setSources (const Selection& selection) noexcept; ///< reader-slot protected, no lock on the audio side
+    /** The Chord Guide timeline, copied into the same three-slot handshake as setSources. */
+    void setChordGuide (const ChordGuideTimeline& timeline) noexcept;
+    void setFollowChords (bool on) noexcept;
+    void setInteract (float amount) noexcept; ///< 0..1
+    void setPresenceDip (bool on) noexcept;
     void setRtSamples (std::int64_t inputPlusOutputLatency) noexcept;
     void setAutoLevel (bool on) noexcept;
     bool isAutoLevelOn() const noexcept;
     /** Details -> Timing: positive plays the output later by this many device samples. */
     void setTimingOffsetSamples (std::int64_t samples) noexcept;
     std::int64_t getTimingOffsetSamplesForTesting() const noexcept;
+    float getDuckDbForTesting() const noexcept;
+    int getChordGuideSegmentCountForTesting() const noexcept;
+    float getChordGuideToneHzForTesting (int segment, int tone) const noexcept;
+    bool renderedGuideLastBlockForTesting() const noexcept;
 
     /** Test seams: hold the in-flight guard as process() would; hold the active selection as
         the audio thread would. */

@@ -123,6 +123,8 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                                     { "style", stringSchema() },
                                     { "styleLevels", integerSchema(1, 12) },
                                     { "follow", numberSchema(0.0, 3.0) },
+                                    { "followChords", booleanSchema() },
+                                    { "interact", numberSchema(0.0, 1.0) },
                                     { "styleAmount", numberSchema(0.0, 4.0) },
                                     { "variation", numberSchema(0.6, 1.4) },
                                     { "roleStrength", numberSchema(0.0, 6.0) },

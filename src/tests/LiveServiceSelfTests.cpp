@@ -2,6 +2,7 @@
 
 #include "dsp/KitPadFilterPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/ChordController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
@@ -988,6 +989,95 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
                    recorded->command.contains ("--rows 1"));
             check ("live-service command line: no --log is passed", ! recorded->command.contains ("--log"));
         }
+    }
+
+    // 17. SV-1: the service publishes the chord guide.
+    {
+        const auto file = juce::File::createTempFile (".xml");
+        auto edit = te::Edit::createSingleTrackEdit (session.getEngine());
+        ProjectController project (session.getEngine(), *edit);
+
+        {
+            KomitesEngineService service (session.getEngine(), file);
+            service.setEdit (*edit, project);
+
+            auto* player = project.addAudioTrack ("Guide Player");
+
+            if (player == nullptr)
+            {
+                check ("live-service SV-1 the service publishes the chord guide: player exists",
+                       false);
+            }
+            else
+            {
+                player->state.setProperty (KomitesController::kPlayerProp, 1, nullptr);
+                service.tickForTesting();
+                const auto playerId = player->itemID.toString();
+                auto core = service.coreForTrack (playerId);
+                check ("live-service SV-1 the service publishes the chord guide: core exists",
+                       core != nullptr);
+
+                auto* first = ChordController::addChord (*edit, "C", 0.0, 4.0);
+                auto* second = ChordController::addChord (*edit, "F", 4.0, 4.0);
+                auto* third = ChordController::addChord (*edit, "G", 8.0, 4.0);
+                const auto firstId = first != nullptr ? first->itemID : te::EditItemID {};
+                check ("live-service SV-1 the service publishes the chord guide: three chords",
+                       first != nullptr && second != nullptr && third != nullptr);
+
+                service.tickForTesting();
+                check ("live-service SV-1 the service publishes the chord guide: three segments",
+                       service.chordGuideSegmentCountForTesting() == 3
+                           && core != nullptr
+                           && core->getChordGuideSegmentCountForTesting() == 3);
+
+                std::vector<float> beforeTones;
+
+                if (core != nullptr)
+                    for (int tone = 0; tone < ChordGuideTimeline::kMaxTones; ++tone)
+                    {
+                        const auto hz = core->getChordGuideToneHzForTesting (0, tone);
+
+                        if (hz > 0.0f)
+                            beforeTones.push_back (hz);
+                    }
+
+                const bool changed = first != nullptr
+                                     && ChordController::setChord (*edit, firstId, "Cmaj7");
+                check ("live-service SV-1 the service publishes the chord guide: chord changes",
+                       changed && ! beforeTones.empty());
+
+                service.tickForTesting();
+                std::vector<float> afterTones;
+
+                if (core != nullptr)
+                    for (int tone = 0; tone < ChordGuideTimeline::kMaxTones; ++tone)
+                    {
+                        const auto hz = core->getChordGuideToneHzForTesting (0, tone);
+
+                        if (hz > 0.0f)
+                            afterTones.push_back (hz);
+                    }
+
+                check ("live-service SV-1 the service publishes the chord guide: republished with new tones",
+                       service.chordGuideSegmentCountForTesting() == 3
+                           && core != nullptr
+                           && core->getChordGuideSegmentCountForTesting() == 3
+                           && afterTones != beforeTones);
+
+                const auto toRemove = ChordController::getChords (*edit);
+
+                for (const auto& chord : toRemove)
+                    ChordController::removeChord (*edit, chord.clipId);
+
+                service.tickForTesting();
+                check ("live-service SV-1 the service publishes the chord guide: empty",
+                       service.chordGuideSegmentCountForTesting() == 0
+                           && core != nullptr
+                           && core->getChordGuideSegmentCountForTesting() == 0);
+            }
+        }
+
+        file.deleteFile();
     }
 
     // Leave the session edit without Komites players or taps.
