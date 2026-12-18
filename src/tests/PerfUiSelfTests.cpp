@@ -17,6 +17,7 @@
 #include "dsp/TapeDelayPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/FrameProbe.h"
 #include "ui/RightPaneHost.h"
 #include "ui/TextFit.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -141,6 +142,59 @@ bool writePerfTone(const juce::File& file)
 void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 {
     juce::ignoreUnused(session);
+
+    // FP-1: nearest-rank paint and interval statistics.
+    {
+        std::vector<double> paints;
+        std::vector<double> starts;
+        paints.reserve(100);
+        starts.reserve(100);
+        for (int i = 1; i <= 100; ++i) {
+            paints.push_back(static_cast<double>(i));
+            starts.push_back(16.667 * static_cast<double>(i - 1));
+        }
+        const auto stats = FrameProbe::summarise(paints, starts, "paint");
+        const bool percentilesOk = std::abs(stats.paintMsP50 - 50.0) < 1e-9
+                                   && std::abs(stats.paintMsP95 - 95.0) < 1e-9
+                                   && std::abs(stats.paintMsMax - 100.0) < 1e-9;
+        const bool intervalsOk = std::abs(stats.fps - 60.0) < 0.5 && stats.droppedIntervals == 0;
+
+        const auto dropped = FrameProbe::summarise({ 1.0, 1.0 }, { 0.0, 40.0 }, "dropped");
+        const bool droppedOk = dropped.droppedIntervals == 1;
+
+        const auto empty = FrameProbe::summarise({}, {}, "empty");
+        const bool emptyOk = empty.frames == 0 && empty.seconds == 0.0 && empty.fps == 0.0
+                             && empty.paintMsP50 == 0.0 && empty.paintMsP95 == 0.0
+                             && empty.paintMsP99 == 0.0 && empty.paintMsMax == 0.0
+                             && empty.intervalMsP50 == 0.0 && empty.intervalMsP95 == 0.0
+                             && empty.intervalMsMax == 0.0 && empty.slowFrames == 0
+                             && empty.droppedIntervals == 0;
+
+        check("FP-1 frame probe statistics", percentilesOk && intervalsOk && droppedOk && emptyOk);
+    }
+
+    // FP-2: the recorder ignores paints outside a phase and counts each recorded frame.
+    {
+        auto& probe = FrameProbe::get();
+        if (probe.isRecording())
+            probe.stop();
+        const auto phasesBefore = probe.getPhases().size();
+        probe.beginPaint();
+        probe.endPaint();
+        const bool ignoredBeforeStart = probe.getPhases().size() == phasesBefore && ! probe.isRecording();
+
+        probe.start("recorder-check");
+        for (int i = 0; i < 3; ++i) {
+            probe.beginPaint();
+            probe.endPaint();
+        }
+        probe.stop();
+        const auto& phases = probe.getPhases();
+        const bool recorded = phases.size() == phasesBefore + 1
+                              && phases.back().name == "recorder-check"
+                              && phases.back().frames == 3;
+        check("FP-2 the recorder ignores paints when not recording", ignoredBeforeStart && recorded);
+    }
 
     // E-02: the arrange playback timer repaints the playhead strips only, never the whole
     // component. This also covers the E-01 counter harness that measures it.

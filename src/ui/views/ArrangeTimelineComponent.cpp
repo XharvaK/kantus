@@ -1551,6 +1551,13 @@ void ArrangeTimelineComponent::setViewState(double newPixelsPerBeat, double newS
     repaint();
 }
 
+void ArrangeTimelineComponent::setScrollBeats(double newScrollBeats)
+{
+    scrollBeats = std::max(0.0, newScrollBeats);
+    updateScrollBars();
+    repaint();
+}
+
 void ArrangeTimelineComponent::setDragModePolicy(DragModePolicy policy)
 {
     if (controller != nullptr)

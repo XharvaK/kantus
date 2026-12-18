@@ -3,6 +3,7 @@
 #include "engine/MessageStallWatch.h"
 #include "engine/AppPaths.h"
 #include "engine/Profiling.h"
+#include "ui/FrameProbe.h"
 #include "ui/RecentProjects.h"
 #include "ui/UiSettingsFile.h"
 #include "ui/UndoHistoryWindow.h"
@@ -9626,6 +9627,7 @@ void MainComponent::resized()
 
 void MainComponent::paint(juce::Graphics& g)
 {
+    FrameProbe::get().beginPaint();
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
@@ -9754,6 +9756,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
         g.drawRoundedRectangle(inspectorBounds.toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
                                norma::core::radius::sm,
                                norma::core::focus::width);
+        FrameProbe::get().endPaint();
         return;
     }
 
@@ -9769,6 +9772,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
                          juce::Justification::centred,
                          1);
     }
+    FrameProbe::get().endPaint();
 }
 
 bool MainComponent::isInterestedInFileDrag(const juce::StringArray& files)

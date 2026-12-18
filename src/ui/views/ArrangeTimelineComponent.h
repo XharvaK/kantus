@@ -291,6 +291,8 @@ public:
     double getPixelsPerBeat() const noexcept { return pixelsPerBeat; }
     double getScrollBeats() const noexcept { return scrollBeats; }
     void setViewState(double newPixelsPerBeat, double newScrollBeats);
+    /** Scrolls to an absolute beat offset, clamped to the timeline like any other scroll. */
+    void setScrollBeats(double newScrollBeats);
 
     // Flex warp marker geometry and editing (also the arrange mouse path).
     float getFlexMarkerX(const te::WaveAudioClip& clip,

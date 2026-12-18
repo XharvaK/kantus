@@ -411,6 +411,8 @@ add_library(kantus_core STATIC
     src/ui/UndoHistoryWindow.cpp
     src/ui/TunerWindow.h
     src/ui/TunerWindow.cpp
+    src/ui/FrameProbe.h
+    src/ui/FrameProbe.cpp
     src/ui/MainComponent.h
     src/ui/MainComponent.cpp
     src/ui/views/ArrangeTimelineComponent.h

@@ -4,6 +4,7 @@
 #include "dsp/SoundFontLoader.h"
 #include "engine/Profiling.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/TempoGrid.h"
 #include "app/CommandLineMain.h"
 #include "app/McpServerMain.h"
 #include "app/PerfBench.h"
@@ -144,6 +145,7 @@
 #include "tests/UxAuditCraftStripsSelfTests.h"
 #endif
 #include "ui/AppearanceSettings.h"
+#include "ui/FrameProbe.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/WindowChrome.h"
 #include "ui/craft/CraftCheck.h"
@@ -1392,6 +1394,288 @@ int runHeadlessSelfTest(const juce::StringArray&)
 }
 #endif
 
+class FrameProbeWindow final : public juce::DocumentWindow {
+public:
+    FrameProbeWindow(const juce::String& name, juce::Colour backgroundColour)
+        : DocumentWindow(name, backgroundColour, DocumentWindow::allButtons)
+    {
+    }
+
+    void closeButtonPressed() override
+    {
+        if (auto* app = juce::JUCEApplication::getInstance()) {
+            app->setApplicationReturnValue(1);
+            app->quit();
+        }
+    }
+};
+
+/** Drives the frame-probe phases at 60 Hz and writes the JSON summary at the end. */
+class FrameProbeRunner final : private juce::Timer {
+public:
+    FrameProbeRunner(kantus::AudioSession& audioSession,
+                     kantus::MainComponent& mainView,
+                     juce::DocumentWindow& probeWindow,
+                     juce::String viewModeIn,
+                     int widthIn,
+                     int heightIn,
+                     double secondsIn,
+                     juce::File outputFile)
+        : session(audioSession),
+          view(mainView),
+          window(probeWindow),
+          viewMode(std::move(viewModeIn)),
+          width(widthIn),
+          height(heightIn),
+          secondsPerPhase(secondsIn),
+          outFile(std::move(outputFile))
+    {
+    }
+
+    void begin()
+    {
+        startedMs = juce::Time::getMillisecondCounterHiRes();
+        lastTickMs = startedMs;
+        stage = Stage::settle;
+        startTimerHz(60);
+    }
+
+private:
+    enum class Stage { settle, idle, playhead, scroll, zoom, mixer, finishing };
+
+    void timerCallback() override
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        const double elapsedSeconds = std::max(0.0, (now - lastTickMs) / 1000.0);
+        lastTickMs = now;
+
+        if (stage == Stage::finishing)
+            return;
+
+        if (stage == Stage::settle) {
+            if (now - startedMs >= 2000.0)
+                startPhase(Stage::idle, now);
+            return;
+        }
+
+        if (now - phaseStartMs >= secondsPerPhase * 1000.0) {
+            auto& probe = kantus::FrameProbe::get();
+            if (probe.isRecording())
+                probe.stop();
+            switch (stage) {
+                case Stage::idle: startPhase(Stage::playhead, now); break;
+                case Stage::playhead: startPhase(Stage::scroll, now); break;
+                case Stage::scroll: startPhase(Stage::zoom, now); break;
+                case Stage::zoom: startPhase(Stage::mixer, now); break;
+                case Stage::mixer:
+                case Stage::settle:
+                case Stage::finishing:
+                    finish();
+                    break;
+            }
+            return;
+        }
+
+        switch (stage) {
+            case Stage::idle:
+                break;
+            case Stage::playhead:
+            case Stage::mixer:
+                advancePlayhead(elapsedSeconds);
+                break;
+            case Stage::scroll:
+                advanceScroll();
+                break;
+            case Stage::zoom:
+                advanceZoom();
+                break;
+            case Stage::settle:
+            case Stage::finishing:
+                return;
+        }
+
+        view.repaint();
+    }
+
+    void startPhase(Stage next, double now)
+    {
+        stage = next;
+        phaseStartMs = now;
+        lastTickMs = now;
+
+        auto& probe = kantus::FrameProbe::get();
+        probe.start(phaseName(next));
+
+        if (next == Stage::playhead || next == Stage::mixer)
+            resetPlayhead();
+
+        if (next == Stage::scroll) {
+            scrollWrapBeat = kantus::tempoGrid::beatForBarNumber(session.getEdit().tempoSequence, 201);
+            if (auto* arrange = view.getArrangeViewForTest())
+                arrange->setScrollBeats(0.0);
+        }
+
+        if (next == Stage::zoom) {
+            zoomTickInBlock = 0;
+            zoomBlock = 0;
+        }
+
+        if (next == Stage::mixer && ! view.isMixerVisible())
+            view.getCommandRegistry().invoke("kantus.view.toggleMixer");
+    }
+
+    static juce::String phaseName(Stage stage)
+    {
+        switch (stage) {
+            case Stage::idle: return "idle";
+            case Stage::playhead: return "playhead";
+            case Stage::scroll: return "scroll";
+            case Stage::zoom: return "zoom";
+            case Stage::mixer: return "mixer";
+            case Stage::settle:
+            case Stage::finishing: break;
+        }
+        return {};
+    }
+
+    void resetPlayhead()
+    {
+        auto& edit = session.getEdit();
+        auto& transport = edit.getTransport();
+        const double firstBarBeat = kantus::tempoGrid::beatForBarNumber(edit.tempoSequence, 1);
+        playheadSeconds = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(firstBarBeat)).inSeconds();
+        transport.setPosition(te::TimePosition::fromSeconds(playheadSeconds));
+        if (auto* arrange = view.getArrangeViewForTest())
+            arrange->setCatchPlayhead(true);
+    }
+
+    void advancePlayhead(double elapsedSeconds)
+    {
+        playheadSeconds += elapsedSeconds;
+        session.getEdit().getTransport().setPosition(te::TimePosition::fromSeconds(playheadSeconds));
+    }
+
+    void advanceScroll()
+    {
+        auto* arrange = view.getArrangeViewForTest();
+        if (arrange == nullptr)
+            return;
+
+        const double pixelsPerBeat = std::max(1e-6, arrange->getPixelsPerBeat());
+        double visibleWidth = static_cast<double>(arrange->getTimelineCanvasBounds().getWidth());
+        if (visibleWidth <= 0.0)
+            visibleWidth = static_cast<double>(arrange->getWidth());
+        if (visibleWidth <= 0.0)
+            return;
+
+        const double before = arrange->getScrollBeats();
+        double next = before + (visibleWidth / 30.0) / pixelsPerBeat;
+        if (scrollWrapBeat > 0.0 && next >= scrollWrapBeat)
+            next = 0.0;
+        arrange->setScrollBeats(next);
+
+        // The timeline clamps the scroll at its end: start over from bar 1 when it stops moving.
+        if (next > 0.0 && arrange->getScrollBeats() <= before + 1.0e-9)
+            arrange->setScrollBeats(0.0);
+    }
+
+    void advanceZoom()
+    {
+        auto* arrange = view.getArrangeViewForTest();
+        if (arrange == nullptr)
+            return;
+
+        const double factor = (zoomBlock % 2 == 0) ? 1.1 : (1.0 / 1.1);
+        arrange->zoomHorizontal(factor);
+        if (++zoomTickInBlock >= 10) {
+            zoomTickInBlock = 0;
+            ++zoomBlock;
+        }
+    }
+
+    void finish()
+    {
+        stopTimer();
+        stage = Stage::finishing;
+
+        auto& probe = kantus::FrameProbe::get();
+        if (probe.isRecording())
+            probe.stop();
+        const auto& phases = probe.getPhases();
+
+        auto extra = juce::DynamicObject::Ptr(new juce::DynamicObject());
+        extra->setProperty("view", viewMode);
+        extra->setProperty("width", width);
+        extra->setProperty("height", height);
+
+        double scale = 1.0;
+        if (const auto* display = juce::Desktop::getInstance().getDisplays()
+                                      .getDisplayForRect(window.getScreenBounds()))
+            scale = display->scale;
+        else if (auto* peer = window.getPeer())
+            scale = peer->getPlatformScaleFactor();
+        extra->setProperty("scale", scale);
+
+        juce::String renderer = "unknown";
+        if (auto* peer = window.getPeer()) {
+            const auto engines = peer->getAvailableRenderingEngines();
+            const int current = peer->getCurrentRenderingEngine();
+            if (juce::isPositiveAndBelow(current, engines.size()))
+                renderer = engines[current];
+        }
+        extra->setProperty("renderer", renderer);
+
+        const auto root = kantus::FrameProbe::toJson(phases, juce::var(extra.get()));
+        const auto json = juce::JSON::toString(root, true);
+        const auto parent = outFile.getParentDirectory();
+        if (! parent.isDirectory())
+            parent.createDirectory();
+        const bool wrote = outFile.replaceWithText(json);
+
+        bool enoughFrames = true;
+        for (const auto& phase : phases) {
+            writeConsoleLine(phase.name + ": fps " + juce::String(phase.fps, 1)
+                             + ", paint ms p50 " + juce::String(phase.paintMsP50, 2)
+                             + " p95 " + juce::String(phase.paintMsP95, 2)
+                             + " p99 " + juce::String(phase.paintMsP99, 2)
+                             + " max " + juce::String(phase.paintMsMax, 2)
+                             + ", slow frames " + juce::String(phase.slowFrames));
+            if (phase.frames < 10)
+                enoughFrames = false;
+        }
+
+        if (! wrote)
+            writeConsoleLine("Failed to write frame probe: " + outFile.getFullPathName());
+
+        view.cleanupScreenshotTemp();
+        window.setVisible(false);
+
+        const int code = wrote && enoughFrames ? 0 : 1;
+        if (auto* app = juce::JUCEApplication::getInstance()) {
+            app->setApplicationReturnValue(code);
+            app->quit();
+        }
+    }
+
+    kantus::AudioSession& session;
+    kantus::MainComponent& view;
+    juce::DocumentWindow& window;
+    juce::String viewMode;
+    int width = 1280;
+    int height = 800;
+    double secondsPerPhase = 8.0;
+    juce::File outFile;
+
+    Stage stage = Stage::settle;
+    double startedMs = 0.0;
+    double phaseStartMs = 0.0;
+    double lastTickMs = 0.0;
+    double playheadSeconds = 0.0;
+    double scrollWrapBeat = 0.0;
+    int zoomTickInBlock = 0;
+    int zoomBlock = 0;
+};
+
 } // namespace
 
 class KantusApplication final : public juce::JUCEApplication {
@@ -1417,6 +1701,7 @@ public:
                || args.contains("--self-test-renderhash")
                || args.contains("--live-gpu-check")
                || args.contains("--screenshot")
+               || args.contains("--frame-probe")
                || args.contains("--measure")
                || args.contains("--audio-to-midi")
                || args.contains("--perf-bench")
@@ -1610,6 +1895,95 @@ public:
             return;
         }
 
+        const int probeIndex = args.indexOf("--frame-probe");
+        if (probeIndex >= 0) {
+            if (probeIndex + 1 >= args.size()) {
+                writeConsoleLine("Missing path after --frame-probe");
+                setApplicationReturnValue(2);
+                quit();
+                return;
+            }
+
+            juce::String viewMode = "arrange";
+            const int viewIdx = args.indexOf("--view");
+            if (viewIdx >= 0 && viewIdx + 1 < args.size())
+                viewMode = args[viewIdx + 1];
+
+            auto parseProbeSize = [&args](const juce::String& flag, int fallback, juce::String& error) {
+                const int idx = args.indexOf(flag);
+                if (idx < 0)
+                    return fallback;
+                if (idx + 1 >= args.size()) {
+                    error = "Missing value after " + flag;
+                    return 0;
+                }
+                const auto text = args[idx + 1].trim();
+                if (text.isEmpty() || ! text.containsOnly("0123456789")) {
+                    error = flag + " must be a positive integer, got '" + text + "'";
+                    return 0;
+                }
+                const auto value = text.getLargeIntValue();
+                if (value <= 0 || value > 8192) {
+                    error = flag + " must be at most 8192";
+                    return 0;
+                }
+                return static_cast<int>(value);
+            };
+
+            juce::String parseError;
+            const int probeWidth = parseProbeSize("--width", 1280, parseError);
+            const int probeHeight = parseProbeSize("--height", 800, parseError);
+
+            double probeSeconds = 8.0;
+            const int secondsIdx = args.indexOf("--seconds");
+            if (secondsIdx >= 0) {
+                if (secondsIdx + 1 >= args.size()) {
+                    parseError = "Missing value after --seconds";
+                } else {
+                    const auto text = args[secondsIdx + 1].trim();
+                    if (text.isEmpty() || ! text.containsOnly("0123456789.")) {
+                        parseError = "--seconds must be a positive number, got '" + text + "'";
+                    } else {
+                        probeSeconds = text.getDoubleValue();
+                        if (probeSeconds <= 0.0 || probeSeconds > 3600.0)
+                            parseError = "--seconds must be between 0 and 3600";
+                    }
+                }
+            }
+
+            if (parseError.isNotEmpty()) {
+                writeConsoleLine(parseError);
+                setApplicationReturnValue(2);
+                quit();
+                return;
+            }
+
+            frameProbeSandbox = std::make_unique<kantus::AppPaths::ScopedTestSandbox>();
+            session = std::make_unique<kantus::AudioSession>(false);
+            auto view = std::make_unique<kantus::MainComponent>(*session, kantus::Appearance::dark);
+            auto* viewPtr = view.get();
+            viewPtr->configureForScreenshotView(viewMode);
+
+            auto probeWindow = std::make_unique<FrameProbeWindow>(
+                "Kantus Frame Probe",
+                kantus::NormaLookAndFeel::colour(
+                    kantus::paletteFor(kantus::Appearance::dark).theme.surface_chrome));
+            probeWindow->setUsingNativeTitleBar(true);
+            probeWindow->setContentOwned(view.release(), true);
+            probeWindow->setContentComponentSize(probeWidth, probeHeight);
+            probeWindow->centreWithSize(probeWindow->getWidth(), probeWindow->getHeight());
+            probeWindow->setVisible(true);
+            frameProbeWindow = std::move(probeWindow);
+
+            const juce::File outFile = juce::File::getCurrentWorkingDirectory().getChildFile(
+                args[probeIndex + 1]);
+            frameProbeRunner = std::make_unique<FrameProbeRunner>(*session, *viewPtr, *frameProbeWindow,
+                                                                  viewMode, probeWidth, probeHeight,
+                                                                  probeSeconds, outFile);
+            frameProbeRunner->begin();
+            return;
+        }
+
         const int shotIndex = args.indexOf("--screenshot");
         if (shotIndex >= 0) {
             if (shotIndex + 1 >= args.size()) {
@@ -1731,6 +2105,9 @@ public:
 
     void shutdown() override
     {
+        frameProbeRunner.reset();
+        frameProbeWindow.reset();
+
         if (loopbackServer != nullptr)
             loopbackServer->stop();
 
@@ -1743,6 +2120,7 @@ public:
             kantus::resetMcpProtocolState(*session);
 
         session.reset();
+        frameProbeSandbox.reset();
         kantus::komites::KomitesEngineClient::drainCleanupForShutdown();
     }
 
@@ -1818,6 +2196,9 @@ private:
     std::unique_ptr<kantus::AudioSession> session;
     std::unique_ptr<kantus::LoopbackServer> loopbackServer;
     std::unique_ptr<MainWindow> mainWindow;
+    std::unique_ptr<FrameProbeWindow> frameProbeWindow;
+    std::unique_ptr<FrameProbeRunner> frameProbeRunner;
+    std::unique_ptr<kantus::AppPaths::ScopedTestSandbox> frameProbeSandbox;
 };
 
 START_JUCE_APPLICATION(KantusApplication)
