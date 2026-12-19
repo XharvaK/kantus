@@ -1,0 +1,440 @@
+#include "tests/LiveImitateSelfTests.h"
+
+#include "engine/AudioImitation.h"
+#include "engine/AudioSession.h"
+#include "engine/KomitesController.h"
+#include "engine/KomitesEngineClient.h"
+#include "engine/KomitesEngineService.h"
+#include "engine/ProjectController.h"
+#include "tests/FakeKomitesEngine.h"
+#include "ui/HumToBandDialog.h"
+#include "ui/MainComponent.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/RecordingDialog.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <cmath>
+#include <functional>
+#include <memory>
+
+namespace kantus::tests {
+
+namespace {
+
+using namespace kantus::komites;
+namespace te = tracktion;
+using Service = KomitesEngineService;
+
+constexpr double kRate = 48000.0;
+
+struct TempFolder
+{
+    TempFolder()
+        : dir (juce::File::getSpecialLocation (juce::File::tempDirectory)
+                   .getChildFile ("KantusLiveImitate_" + juce::Uuid().toString()))
+    {
+        dir.createDirectory();
+    }
+
+    ~TempFolder() { dir.deleteRecursively(); }
+
+    juce::File dir;
+};
+
+/** Runs the service and the message loop until it is true. */
+bool waitFor (Service& service, const std::function<bool()>& predicate, int timeoutMs = 5000)
+{
+    const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+
+    while (! predicate())
+    {
+        if (juce::Time::getMillisecondCounter() >= deadline)
+            return false;
+
+        service.tickForTesting();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (2);
+    }
+
+    return true;
+}
+
+/** A held tone (a hum) or short decaying noise bursts (a beatbox). */
+juce::AudioBuffer<float> makeRecording (bool hits, double seconds)
+{
+    juce::AudioBuffer<float> audio (1, (int) (seconds * kRate));
+    juce::Random random (7);
+
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+    {
+        const double t = i / kRate;
+        const double sinceHit = std::fmod (t, 0.25);
+        const auto value = hits ? (random.nextFloat() * 2.0f - 1.0f) * (float) std::exp (-sinceHit * 60.0)
+                                : (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * t);
+        audio.setSample (0, i, 0.4f * value);
+    }
+
+    return audio;
+}
+
+bool writeWav (const juce::File& file, const juce::AudioBuffer<float>& audio)
+{
+    std::unique_ptr<juce::OutputStream> stream (file.createOutputStream());
+    juce::WavAudioFormat wav;
+    auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}
+                                                   .withSampleRate (kRate)
+                                                   .withNumChannels (audio.getNumChannels())
+                                                   .withBitsPerSample (24));
+    return writer != nullptr && writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+}
+
+float rmsOfFile (const juce::File& file)
+{
+    juce::WavAudioFormat wav;
+    auto stream = file.createInputStream();
+
+    if (stream == nullptr)
+        return 0.0f;
+
+    std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (stream.release(), true));
+
+    if (reader == nullptr)
+        return 0.0f;
+
+    juce::AudioBuffer<float> audio (1, (int) reader->lengthInSamples);
+    reader->read (&audio, 0, audio.getNumSamples(), 0, true, false);
+    return audio.getRMSLevel (0, 0, audio.getNumSamples());
+}
+
+/** A session whose service talks to a fake engine, with one recording at one second. */
+struct Rig
+{
+    explicit Rig (bool hits = false, FakeKomitesEngine::Options options = {})
+        : service (*session.getKomitesService())
+    {
+        juce::String error;
+        ready = service.startWithChannelsOnlyForTesting (error) && service.getClient() != nullptr
+                && fake.start (service.getClient()->getMappingName(), service.getClient()->getEventName(),
+                               service.getClient()->getPipeName(), options, error)
+                && waitFor (service, [this] { return service.getStatus().state == Service::State::ready; });
+
+        const auto wav = folder.dir.getChildFile ("recording.wav");
+        track = session.getProjectController().addAudioTrack ("Idea");
+
+        if (track != nullptr && writeWav (wav, makeRecording (hits, 2.0)))
+            clip = dynamic_cast<te::WaveAudioClip*> (session.getProjectController().importAudioFile (*track, wav, 2.0));
+
+        ready = ready && clip != nullptr;
+    }
+
+    ~Rig()
+    {
+        service.stopEngine();
+        fake.stop();
+    }
+
+    te::AudioTrack* trackAfterSource() const
+    {
+        const auto tracks = te::getAudioTracks (session.getEdit());
+        const int index = tracks.indexOf (track);
+        return index >= 0 ? tracks[index + 1] : nullptr;
+    }
+
+    int numTracks() const { return te::getAudioTracks (session.getEdit()).size(); }
+
+    TempFolder folder;
+    mutable AudioSession session { false };
+    Service& service;
+    FakeKomitesEngine fake;
+    te::AudioTrack* track = nullptr;
+    te::WaveAudioClip* clip = nullptr;
+    bool ready = false;
+};
+
+Service::Imitation makeJob (const Rig& rig)
+{
+    Service::Imitation job;
+    job.recording = rig.folder.dir.getChildFile ("recording.wav");
+    job.result = rig.folder.dir.getChildFile ("result.wav");
+    job.prompt = "tight funk drum kit";
+    job.role = "drums";
+    job.pull = { 6.0f, 2.0f };
+    job.styleAmount = 3.0f;
+    job.seed = 4;
+    return job;
+}
+
+void runServiceChecks (const CheckFn& check)
+{
+    // The message, the progress and the answer.
+    {
+        Rig rig;
+        check ("live-imitate service: the rig is ready", rig.ready);
+
+        if (! rig.ready)
+            return;
+
+        double progress = -1.0;
+        int answers = 0;
+        juce::String error = "unset";
+        const auto job = makeJob (rig);
+        rig.service.startImitation (job, [&] (double p) { progress = p; },
+                                    [&] (juce::String e) { ++answers; error = e; });
+        const bool busy = rig.service.isImitating();
+        const bool done = waitFor (rig.service, [&] { return answers > 0; });
+        const auto seen = rig.fake.imitationsSeen();
+        const auto message = seen.isEmpty() ? juce::var() : seen[0];
+        const auto* pull = message["pull"].getArray();
+
+        check ("live-imitate service: one job answers once, without an error",
+               busy && done && answers == 1 && error.isEmpty() && ! rig.service.isImitating());
+        check ("live-imitate service: progress arrives", std::abs (progress - 0.5) < 1.0e-9);
+        check ("live-imitate service: the engine gets the files, words, role, pull and seed",
+               seen.size() == 1 && message["in"].toString() == job.recording.getFullPathName()
+                   && message["out"].toString() == job.result.getFullPathName()
+                   && message["text"].toString() == job.prompt && message["role"].toString() == "drums"
+                   && pull != nullptr && pull->size() == 2 && (double) (*pull)[0] == 6.0 && (int) message["seed"] == 4
+                   && ! message.hasProperty ("hits"));
+        check ("live-imitate service: the result file is there", job.result.existsAsFile());
+    }
+
+    // Live players wait for the job and come back; cancelling tells the engine and answers nothing.
+    {
+        FakeKomitesEngine::Options options;
+        options.imitationsHang = true;
+        Rig rig (false, options);
+        auto* player = rig.session.getProjectController().addAudioTrack ("Player");
+
+        if (! rig.ready || player == nullptr)
+        {
+            check ("live-imitate service: the waiting rig is ready", false);
+            return;
+        }
+
+        player->state.setProperty (KomitesController::kPlayerProp, 1, nullptr);
+        rig.service.syncEditPlugins();
+        const auto id = player->itemID.toString();
+        rig.session.getProjectController().setTrackMonitoring (*player, true); // the I button
+        const bool liveBefore = waitFor (rig.service, [&]
+        {
+            return rig.service.getLiveState (id) == Service::PlayerLiveState::live;
+        });
+
+        int answers = 0;
+        rig.service.startImitation (makeJob (rig), {}, [&] (juce::String) { ++answers; });
+        const bool sent = waitFor (rig.service, [&] { return rig.fake.imitationsSeen().size() == 1; });
+        check ("live-imitate service: a live player waits while the engine imitates",
+               liveBefore && sent && rig.service.getLiveState (id) == Service::PlayerLiveState::waiting);
+
+        rig.service.cancelImitation();
+        const bool told = waitFor (rig.service, [&] { return rig.fake.cancelledImitationsSeen().size() == 1; });
+        check ("live-imitate service: cancelling tells the engine and gives the voice back",
+               told && answers == 0 && ! rig.service.isImitating()
+                   && rig.service.getLiveState (id) == Service::PlayerLiveState::live);
+
+        // The engine going away ends a job it had, with an error.
+        juce::String error;
+        rig.service.startImitation (makeJob (rig), {}, [&] (juce::String e) { ++answers; error = e; });
+        waitFor (rig.service, [&] { return rig.fake.imitationsSeen().size() == 2; });
+        rig.service.stopEngine();
+        check ("live-imitate service: a job dies with its engine and says so",
+               answers == 1 && error.isNotEmpty() && ! rig.service.isImitating());
+    }
+}
+
+void runWorkflowChecks (const CheckFn& check)
+{
+    Rig rig;
+
+    if (! rig.ready)
+    {
+        check ("live-imitate workflow: the rig is ready", false);
+        return;
+    }
+
+    auto& project = rig.session.getProjectController();
+    auto& edit = rig.session.getEdit();
+    AudioImitation imitation (rig.session, rig.clip->itemID);
+    AudioImitation::Settings settings;
+    settings.source = AudioImitation::Source::melody;
+    juce::String startError, error = "unset";
+    int answers = 0;
+    imitation.onFinished = [&] (juce::String e) { ++answers; error = e; };
+
+    check ("live-imitate workflow: it asks for words before it starts",
+           ! imitation.start (settings, startError) && startError.isNotEmpty() && ! imitation.isRunning());
+
+    settings.prompt = "warm tenor saxophone, slow vibrato";
+    startError.clear();
+    const int before = rig.numTracks();
+    const auto range = rig.clip->getEditTimeRange();
+    const bool started = imitation.start (settings, startError);
+    const bool finished = waitFor (rig.service, [&] { return answers == 1; });
+    auto* made = rig.trackAfterSource();
+    const auto folders = made != nullptr ? project.getTakeFolders (*made)
+                                         : std::vector<ProjectController::TakeFolderInfo>();
+
+    check ("live-imitate workflow: the take lands on a new track right under the recording",
+           started && finished && error.isEmpty() && rig.numTracks() == before + 1 && made != nullptr
+               && made->getName() == "Warm tenor saxophone" && folders.size() == 1 && folders[0].takes.size() == 1);
+
+    if (folders.empty() || folders[0].takes.empty())
+        return;
+
+    const auto take = folders[0].takes[0];
+    auto* placed = made->getClips().isEmpty() ? nullptr : made->getClips().getFirst();
+    check ("live-imitate workflow: it sits exactly where the recording is",
+           placed != nullptr
+               && std::abs ((placed->getEditTimeRange().getStart() - range.getStart()).inSeconds()) < 1.0e-3
+               && std::abs ((placed->getEditTimeRange().getEnd() - range.getEnd()).inSeconds()) < 1.0e-3);
+    check ("live-imitate workflow: it is as loud as the recording",
+           std::abs (rmsOfFile (take.audioFile) - rmsOfFile (rig.folder.dir.getChildFile ("recording.wav"))) < 0.005f);
+    check ("live-imitate workflow: the recording is muted", rig.clip->isMuted());
+
+    edit.getUndoManager().undo();
+    check ("live-imitate workflow: one undo takes it all back",
+           rig.numTracks() == before && ! rig.clip->isMuted());
+    edit.getUndoManager().redo();
+    check ("live-imitate workflow: redo brings it back", rig.numTracks() == before + 1 && rig.clip->isMuted());
+
+    imitation.start (settings, startError);
+    waitFor (rig.service, [&] { return answers == 2; });
+    made = rig.trackAfterSource();
+    const auto again = made != nullptr ? project.getTakeFolders (*made)
+                                       : std::vector<ProjectController::TakeFolderInfo>();
+    const auto seen = rig.fake.imitationsSeen();
+    check ("live-imitate workflow: trying again adds a take to the same track",
+           error.isEmpty() && rig.numTracks() == before + 1 && again.size() == 1 && again[0].takes.size() == 2
+               && imitation.getTakeCount() == 2);
+    check ("live-imitate workflow: each try has its own seed",
+           seen.size() == 2 && (int) seen[0]["seed"] != (int) seen[1]["seed"]);
+
+    // Stopping at any point leaves the project alone.
+    imitation.start (settings, startError);
+    imitation.cancel();
+    imitation.start (settings, startError);
+    waitFor (rig.service, [&] { return rig.service.isImitating(); });
+    imitation.cancel();
+    for (int i = 0; i < 20; ++i)
+    {
+        rig.service.tickForTesting();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    }
+    made = rig.trackAfterSource();
+    check ("live-imitate workflow: a stopped one adds nothing",
+           answers == 2 && ! imitation.isRunning() && made != nullptr
+               && project.getTakeFolders (*made)[0].takes.size() == 2);
+
+    // Gone clip.
+    const auto clipId = rig.clip->itemID;
+    rig.clip->removeFromParent();
+    AudioImitation orphan (rig.session, clipId);
+    startError.clear();
+    check ("live-imitate workflow: a deleted recording is refused",
+           ! orphan.start (settings, startError) && startError.isNotEmpty());
+}
+
+void runChoiceChecks (const CheckFn& check)
+{
+    using Source = AudioImitation::Source;
+    check ("live-imitate choice: a held tone is a melody",
+           AudioImitation::suggestSource (makeRecording (false, 3.0), kRate) == Source::melody);
+    check ("live-imitate choice: short bursts are a beatbox",
+           AudioImitation::suggestSource (makeRecording (true, 3.0), kRate) == Source::beatbox);
+
+    bool rises = true;
+
+    for (const auto source : { Source::beatbox, Source::melody })
+    {
+        const auto loose = AudioImitation::pullFor (source, 0.0f), close = AudioImitation::pullFor (source, 1.0f);
+        rises = rises && loose.size() == close.size() && loose[0] > 0.0f && close[0] > loose[0];
+    }
+
+    check ("live-imitate choice: closer pulls harder, and looser still follows", rises);
+
+    const auto middle = AudioImitation::pullFor (Source::melody, 0.5f);
+    const auto between = AudioImitation::pullFor (Source::melody, 0.75f);
+    check ("live-imitate choice: the middle is the measured setting, and it blends from there",
+           middle == juce::Array<float> { 6.0f, 5.0f, 3.0f, 0.0f } && std::abs (between[0] - 9.0f) < 1.0e-4f);
+}
+
+void runWindowChecks (const CheckFn& check)
+{
+    using Section = RecordingDialog::Section;
+    Rig rig (true);
+
+    if (! rig.ready)
+    {
+        check ("live-imitate window: the rig is ready", false);
+        return;
+    }
+
+    MainComponent view (rig.session);
+    view.setHeadlessDialogMode (true);
+    view.setSize (1600, 1000);
+
+    view.openRecordingWindow (rig.clip, false);
+    auto* dialog = view.getRecordingDialogForTest();
+    check ("live-imitate window: it opens on Generated Audio, with the MIDI section not built yet",
+           dialog != nullptr && dialog->getSection() == Section::generatedAudio && dialog->getMidiPanel() == nullptr);
+
+    if (dialog == nullptr)
+        return;
+
+    auto& panel = dialog->getGeneratedPanel();
+    check ("live-imitate window: hits preselect the beatbox with a drum sound",
+           panel.getSettings().source == AudioImitation::Source::beatbox
+               && panel.getSettings().prompt == AudioImitation::defaultPrompt (AudioImitation::Source::beatbox)
+               && panel.getSettings().muteRecording);
+
+    panel.setSourceForTest (AudioImitation::Source::melody);
+    const bool swapped = panel.getSettings().prompt == AudioImitation::defaultPrompt (AudioImitation::Source::melody);
+    panel.setPromptForTest ("a choir of angry kazoos");
+    panel.setSourceForTest (AudioImitation::Source::beatbox);
+    check ("live-imitate window: changing the kind swaps a suggestion but keeps your own words",
+           swapped && panel.getSettings().prompt == "a choir of angry kazoos");
+
+    const int before = rig.numTracks();
+    panel.pressGenerateForTest();
+    const bool ran = panel.getImitationForTest().isRunning();
+    waitFor (rig.service, [&] { return ! panel.getImitationForTest().isRunning(); });
+    const auto sent = rig.fake.imitationsSeen();
+    const auto* hits = sent.isEmpty() ? nullptr : sent[0]["hits"].getArray();
+    check ("live-imitate window: a beatbox goes to the engine with its hits written down",
+           hits != nullptr && hits->size() >= 6 && hits->size() <= 10 && (*hits)[0].size() == 3
+               && sent[0]["role"].toString() == "drums");
+    check ("live-imitate window: Generate makes the track and the button becomes Try Again",
+           ran && rig.numTracks() == before + 1 && panel.getGenerateTextForTest() == "Try Again"
+               && panel.getStatusTextForTest().startsWith ("Done"));
+
+    dialog->showSection (Section::midi);
+    auto* midi = dialog->getMidiPanel();
+    check ("live-imitate window: the second section is Audio to MIDI alone",
+           midi != nullptr && midi->isVisible() && midi->getTitleTextForTest() == "Audio to MIDI" && ! panel.isVisible());
+    dialog->showSection (Section::generatedAudio);
+    check ("live-imitate window: switching back keeps the MIDI section's work",
+           panel.isVisible() && dialog->getMidiPanel() == midi && ! midi->isVisible());
+
+    view.openRecordingWindow (rig.clip, true, AudioToMidiMode::bassMonophonic);
+    dialog = view.getRecordingDialogForTest();
+    check ("live-imitate window: the MIDI menu opens it on the MIDI section",
+           dialog != nullptr && dialog->getSection() == Section::midi && dialog->getMidiPanel() != nullptr);
+
+    view.openRecordingWindow (rig.clip, true, AudioToMidiMode::melodyMonophonic, true);
+    dialog = view.getRecordingDialogForTest();
+    check ("live-imitate window: Hum to Band keeps its band controls",
+           dialog != nullptr && dialog->getMidiPanel() != nullptr
+               && dialog->getMidiPanel()->getTitleTextForTest() == "Hum to Band");
+}
+
+} // namespace
+
+void runLiveImitateSelfTests (const CheckFn& check)
+{
+    runServiceChecks (check);
+    runWorkflowChecks (check);
+    runChoiceChecks (check);
+    runWindowChecks (check);
+}
+
+} // namespace kantus::tests

@@ -182,6 +182,8 @@ public:
     /** The + button asks the host to open the New Tracks sheet. When unset the fast
         track-creation popup opens instead. */
     std::function<void()> onNewTracksRequested;
+    /** "Generated Audio from This...": Magenta plays the clip again as a real instrument. */
+    std::function<void(te::WaveAudioClip*)> onGeneratedAudioRequested;
     std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
     std::function<void(te::WaveAudioClip*)> onHumToBandRequested;
     /** Double-click on a Komites player's header (outside its name): open its dock tab. */

@@ -4,6 +4,7 @@
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/EditWorker.h"
 #include "engine/MessageStallWatch.h"
 #include "engine/SketchPreviewPlayer.h"
 #include "engine/UndoScope.h"
@@ -57,13 +58,14 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
       clipId(targetClipId),
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback)),
-      sketchMode(sketchModeIn)
+      sketchMode(sketchModeIn),
+      midiOnly(! focusBackingBand && ! sketchModeIn)
 {
-    juce::ignoreUnused(focusBackingBand);
     setSize(px(norma::core::space::s48 * 16.0f),
-            px(norma::core::space::s48 * 12.8f));
+            px(norma::core::space::s48 * (midiOnly ? 10.6f : 12.8f)));
 
-    titleLabel.setText(sketchMode ? "Song Sketch" : "Hum to Band", juce::dontSendNotification);
+    titleLabel.setText(sketchMode ? "Song Sketch" : midiOnly ? "Audio to MIDI" : "Hum to Band",
+                       juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(titleLabel);
 
@@ -250,6 +252,17 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     addAndMakeVisible(applyMidiButton);
     addAndMakeVisible(buildBandButton);
 
+    if (midiOnly) {
+        applyMidiButton.setButtonText("Create MIDI Track");
+        for (juce::Component* c : { static_cast<juce::Component*>(&bandHeaderLabel), static_cast<juce::Component*>(&bandNoteLabel),
+                                    static_cast<juce::Component*>(&drumsToggle), static_cast<juce::Component*>(&bassToggle),
+                                    static_cast<juce::Component*>(&combinedBandToggle), static_cast<juce::Component*>(&keysToggle),
+                                    static_cast<juce::Component*>(&guitarToggle), static_cast<juce::Component*>(&feelLabel),
+                                    static_cast<juce::Component*>(&feelBox), static_cast<juce::Component*>(&writeSectionsToggle),
+                                    static_cast<juce::Component*>(&muteMelodyToggle), static_cast<juce::Component*>(&buildBandButton) })
+            c->setVisible(false);
+    }
+
     updateNoteControls();
     applyThemeColours();
     refreshSketchControls(getResult());
@@ -266,6 +279,7 @@ HumToBandDialog::~HumToBandDialog()
     previewInFlight.store(false, std::memory_order_release);
     session.getSketchPreviewPlayer().stop();
     stopWorker();
+    extractor.reset(); // the project may be replaced as soon as this window is gone
 }
 
 void HumToBandDialog::lookAndFeelChanged()
@@ -292,8 +306,9 @@ void HumToBandDialog::applyThemeColours()
         badge->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     }
 
-    buildBandButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(theme.accent_fill));
-    buildBandButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(theme.accent_onFill));
+    auto& mainButton = midiOnly ? applyMidiButton : buildBandButton;
+    mainButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(theme.accent_fill));
+    mainButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(theme.accent_onFill));
 
     // The Quantize value box follows the appearance like every other slider value box.
     quantizeSlider.setColour(juce::Slider::textBoxTextColourId, NormaLookAndFeel::colour(theme.text_primary));
@@ -452,6 +467,7 @@ void HumToBandDialog::stopWorker()
 void HumToBandDialog::startAnalysis()
 {
     stopWorker();
+    extractor.reset();
     resegmentPending = false;
 
     auto* clip = te::findClipForID(session.getEdit(), clipId);
@@ -491,7 +507,7 @@ void HumToBandDialog::startAnalysis()
 
     juce::Component::SafePointer<HumToBandDialog> safeThis(this);
     auto analyzingFlag = std::make_shared<std::atomic<bool>>(true);
-    std::thread([editToUse,
+    extractor = std::make_unique<EditWorker>("Clip audio", [editToUse,
                  targetClipId,
                  opts,
                  alive,
@@ -499,7 +515,7 @@ void HumToBandDialog::startAnalysis()
                  jobGen,
                  cancelPtr,
                  doneEvent,
-                 safeThis]() mutable {
+                 safeThis] {
         juce::AudioBuffer<float> clipAudio;
         double clipSampleRate = 0.0;
         juce::String extractError;
@@ -513,7 +529,8 @@ void HumToBandDialog::startAnalysis()
             if (auto* clip = te::findClipForID(*editToUse, targetClipId)) {
                 if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
                     if (! AudioToMidiWorkflow::extractClipAudio(*editToUse, *waveClip,
-                                                                clipAudio, clipSampleRate, extractError))
+                                                                clipAudio, clipSampleRate, extractError,
+                                                                [] { return juce::Thread::currentThreadShouldExit(); }))
                         extractError = extractError.isNotEmpty() ? extractError
                                                                   : juce::String("Failed to extract clip audio.");
                 } else {
@@ -524,51 +541,55 @@ void HumToBandDialog::startAnalysis()
             }
         }
 
-        AudioToMidiResult res;
-        if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
-            && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
-            if (clipAudio.getNumSamples() > 0 && clipSampleRate > 0.0) {
-                res = AudioToMidiEngine::transcribeBuffer(clipAudio, clipSampleRate, opts, cancelPtr.get());
-            } else {
-                res.ok = false;
-                res.error = extractError.isNotEmpty() ? extractError : juce::String("Failed to extract clip audio.");
+        // Nothing below touches the Edit, so the long part runs on without being waited for.
+        std::thread([opts, alive, activeGenPtr, jobGen, cancelPtr, doneEvent, safeThis,
+                     clipAudio = std::move(clipAudio), clipSampleRate, extractError]() mutable {
+            AudioToMidiResult res;
+            if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
+                && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+                if (clipAudio.getNumSamples() > 0 && clipSampleRate > 0.0) {
+                    res = AudioToMidiEngine::transcribeBuffer(clipAudio, clipSampleRate, opts, cancelPtr.get());
+                } else {
+                    res.ok = false;
+                    res.error = extractError.isNotEmpty() ? extractError : juce::String("Failed to extract clip audio.");
+                }
             }
-        }
 
-        if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
-            && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
-            std::shared_ptr<const juce::AudioBuffer<float>> sharedAudio;
-            if (clipSampleRate > 0.0 && clipAudio.getNumSamples() > 0)
-                sharedAudio = std::make_shared<const juce::AudioBuffer<float>>(std::move(clipAudio));
-            const double audioRate = clipSampleRate;
-            if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
-                juce::MessageManager::callAsync([safeThis, alive, activeGenPtr, jobGen,
-                                                 doneEvent, res = std::move(res),
-                                                 sharedAudio = std::move(sharedAudio), audioRate]() mutable {
-                    const ScopedMessageTask task("analysis reply");
-                    if (safeThis != nullptr && alive->load(std::memory_order_acquire)
-                        && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
-                        {
-                            std::lock_guard<std::mutex> lock(safeThis->workerMutex);
-                            safeThis->latestResult = std::move(res);
-                            if (sharedAudio != nullptr && audioRate > 0.0) {
-                                safeThis->previewAudio = sharedAudio;
-                                safeThis->previewAudioRate = audioRate;
+            if (! cancelPtr->load(std::memory_order_acquire) && alive->load(std::memory_order_acquire)
+                && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+                std::shared_ptr<const juce::AudioBuffer<float>> sharedAudio;
+                if (clipSampleRate > 0.0 && clipAudio.getNumSamples() > 0)
+                    sharedAudio = std::make_shared<const juce::AudioBuffer<float>>(std::move(clipAudio));
+                const double audioRate = clipSampleRate;
+                if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+                    juce::MessageManager::callAsync([safeThis, alive, activeGenPtr, jobGen,
+                                                     doneEvent, res = std::move(res),
+                                                     sharedAudio = std::move(sharedAudio), audioRate]() mutable {
+                        const ScopedMessageTask task("analysis reply");
+                        if (safeThis != nullptr && alive->load(std::memory_order_acquire)
+                            && activeGenPtr->load(std::memory_order_acquire) == jobGen) {
+                            {
+                                std::lock_guard<std::mutex> lock(safeThis->workerMutex);
+                                safeThis->latestResult = std::move(res);
+                                if (sharedAudio != nullptr && audioRate > 0.0) {
+                                    safeThis->previewAudio = sharedAudio;
+                                    safeThis->previewAudioRate = audioRate;
+                                }
+                                ++safeThis->resultSerial;
                             }
-                            ++safeThis->resultSerial;
+                            safeThis->analyzing.store(false, std::memory_order_release);
+                            safeThis->workerDonePendingUi.store(false, std::memory_order_release);
+                            safeThis->onWorkerCompleted();
                         }
-                        safeThis->analyzing.store(false, std::memory_order_release);
-                        safeThis->workerDonePendingUi.store(false, std::memory_order_release);
-                        safeThis->onWorkerCompleted();
-                    }
-                    doneEvent->signal();
-                });
-                return;
+                        doneEvent->signal();
+                    });
+                    return;
+                }
             }
-        }
 
-        doneEvent->signal();
-    }).detach();
+            doneEvent->signal();
+        }).detach();
+    });
 }
 
 void HumToBandDialog::waitForAnalysis()
@@ -1259,10 +1280,11 @@ void HumToBandDialog::paint(juce::Graphics& g)
 
     const int chordStripH = px(norma::core::space::s20);
     auto sectionStrip = previewBounds.withHeight(chordStripH).reduced(px(norma::core::space::s6), 0);
-    auto chordStrip = previewBounds.withTop(previewBounds.getY() + chordStripH)
+    const int stripsH = midiOnly ? chordStripH : chordStripH * 2; // the section strip sits above the chords
+    auto chordStrip = previewBounds.withTop(previewBounds.getY() + stripsH - chordStripH)
                           .withHeight(chordStripH)
                           .reduced(px(norma::core::space::s6), 0);
-    auto noteArea = previewBounds.withTrimmedTop(chordStripH * 2).reduced(px(norma::core::space::s8),
+    auto noteArea = previewBounds.withTrimmedTop(stripsH).reduced(px(norma::core::space::s8),
                                                                            px(norma::core::space::s8));
 
     // The preview runs on the take's own seconds: what was sung, before any quantize or tempo change.
@@ -1296,8 +1318,9 @@ void HumToBandDialog::paint(juce::Graphics& g)
     previewBarLength = std::max(1.0e-6,
                                 static_cast<double>(std::max(1, res.beatGrid.numerator)) * 60.0 / sectionBpm);
 
-    // Section bar: one block per proposed section above the chord strip.
-    {
+    // Section bar: one block per proposed section above the chord strip. Audio to MIDI alone
+    // writes no sections, so it shows none.
+    if (! midiOnly) {
         const auto sectionCol = NormaLookAndFeel::colour(laf.daw().track_midi);
         g.setFont(laf.makeFont(norma::core::text::meta));
         for (const auto& section : sections) {
@@ -1529,22 +1552,24 @@ void HumToBandDialog::resized()
     bandNaturalTotal += gap8 * (static_cast<int>(bandToggles.size()) - 1);
     const bool bandTogglesNeedTwoRows = bandNaturalTotal > area.getWidth();
 
-    bandNoteLabel.setBounds(area.removeFromBottom(px(norma::core::space::s16)));
-    area.removeFromBottom(px(norma::core::space::s4));
-
     std::array<juce::Rectangle<int>, 2> bandToggleRows {};
 
-    if (bandTogglesNeedTwoRows) {
-        bandToggleRows[1] = area.removeFromBottom(ctrlMd);
+    if (! midiOnly) {
+        bandNoteLabel.setBounds(area.removeFromBottom(px(norma::core::space::s16)));
         area.removeFromBottom(px(norma::core::space::s4));
-        bandToggleRows[0] = area.removeFromBottom(ctrlMd);
-    } else {
-        bandToggleRows[0] = area.removeFromBottom(ctrlMd);
-    }
 
-    area.removeFromBottom(px(norma::core::space::s4));
-    bandHeaderLabel.setBounds(area.removeFromBottom(px(norma::core::space::s20)));
-    area.removeFromBottom(gap8);
+        if (bandTogglesNeedTwoRows) {
+            bandToggleRows[1] = area.removeFromBottom(ctrlMd);
+            area.removeFromBottom(px(norma::core::space::s4));
+            bandToggleRows[0] = area.removeFromBottom(ctrlMd);
+        } else {
+            bandToggleRows[0] = area.removeFromBottom(ctrlMd);
+        }
+
+        area.removeFromBottom(px(norma::core::space::s4));
+        bandHeaderLabel.setBounds(area.removeFromBottom(px(norma::core::space::s20)));
+        area.removeFromBottom(gap8);
+    }
 
     auto optionsRow = area.removeFromBottom(ctrlMd);
     area.removeFromBottom(gap8);
@@ -1555,8 +1580,12 @@ void HumToBandDialog::resized()
     auto notesRow = area.removeFromBottom(ctrlMd);
     area.removeFromBottom(gap8);
 
-    auto sketchOptionsRow = area.removeFromBottom(ctrlMd);
-    area.removeFromBottom(gap8);
+    juce::Rectangle<int> sketchOptionsRow;
+
+    if (! midiOnly) {
+        sketchOptionsRow = area.removeFromBottom(ctrlMd);
+        area.removeFromBottom(gap8);
+    }
 
     auto tempoRow = area.removeFromBottom(ctrlMd);
     area.removeFromBottom(gap8);
@@ -1656,8 +1685,10 @@ void HumToBandDialog::resized()
     cancelButton.setBounds(footer.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
     footer.removeFromLeft(gap8);
     previewButton.setBounds(footer.removeFromLeft(px(norma::core::space::s48 * 2.1f)));
-    buildBandButton.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 3.4f)));
-    footer.removeFromRight(gap8);
+    if (! midiOnly) {
+        buildBandButton.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 3.4f)));
+        footer.removeFromRight(gap8);
+    }
     applyMidiButton.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.8f)));
 }
 

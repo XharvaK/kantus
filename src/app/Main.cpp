@@ -98,6 +98,7 @@
 #include "tests/LiveCaptureSelfTests.h"
 #include "tests/LiveConvertSelfTests.h"
 #include "tests/LiveJamSelfTests.h"
+#include "tests/LiveImitateSelfTests.h"
 #include "tests/LiveServiceSelfTests.h"
 #include "tests/LiveUiSelfTests.h"
 #include "tests/LiveUiJamSelfTests.h"
@@ -1348,6 +1349,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-convert")) kantus::tests::runLiveConvertSelfTests(session, check);
     if (shouldRun("live-jam")) kantus::tests::runLiveJamSelfTests(session, check);
     if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);
+    if (shouldRun("live-imitate")) kantus::tests::runLiveImitateSelfTests(check);
     if (shouldRun("live-ui")) {
         kantus::tests::runLiveUiSelfTests(session, check);
         kantus::tests::runLiveUiMainSelfTests(session, check);
@@ -1700,6 +1702,7 @@ public:
                || args.contains("--self-test-dmd")
                || args.contains("--self-test-renderhash")
                || args.contains("--live-gpu-check")
+               || args.contains("--imitate-check")
                || args.contains("--screenshot")
                || args.contains("--frame-probe")
                || args.contains("--measure")
@@ -1778,8 +1781,9 @@ public:
         }
 
 #if KANTUS_BUILD_TESTS
-        if (args.contains("--live-gpu-check")) {
-            const int code = kantus::tests::runLiveGpuCheck(args);
+        if (args.contains("--live-gpu-check") || args.contains("--imitate-check")) {
+            const int code = args.contains("--imitate-check") ? kantus::tests::runImitateCheck(args)
+                                                              : kantus::tests::runLiveGpuCheck(args);
             setApplicationReturnValue(code);
             quit();
             return;

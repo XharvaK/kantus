@@ -59,6 +59,8 @@ struct FakeKomitesEngine::Impl
     mutable juce::CriticalSection handleLock;
     std::vector<juce::var> pendingSets[kMaxVoices];
     juce::Array<juce::var> applied[kMaxVoices];
+    juce::Array<juce::var> imitations;
+    juce::StringArray cancelledImitations;
     int controlsReceived[kMaxVoices] {};
     int droppedTimedSets[kMaxVoices] {};
     bool tacetCurrent[kMaxVoices] {};
@@ -257,6 +259,64 @@ struct FakeKomitesEngine::Impl
             answer->setProperty ("id", object->getProperty ("id"));
             answer->setProperty ("tokens", juce::var (tokens));
             sendLine (juce::var (answer.get()));
+        }
+        else if (op == "imitate")
+        {
+            // The recording back at half level, after one progress report.
+            const auto reply = [this, object] (const char* kind)
+            {
+                juce::DynamicObject::Ptr answer = new juce::DynamicObject();
+                answer->setProperty ("op", kind);
+                answer->setProperty ("id", object->getProperty ("id"));
+                return answer;
+            };
+
+            {
+                const juce::ScopedLock sl (lock);
+                imitations.add (parsed);
+            }
+
+            auto working = reply ("imitating");
+            working->setProperty ("progress", 0.5);
+            sendLine (juce::var (working.get()));
+
+            if (options.imitationsHang)
+                return;
+
+            juce::WavAudioFormat wav;
+            const juce::File source (object->getProperty ("in").toString());
+            const juce::File target (object->getProperty ("out").toString());
+            std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (source.createInputStream().release(), true));
+
+            if (reader == nullptr)
+            {
+                auto failed = reply ("error");
+                failed->setProperty ("message", "imitate: no recording");
+                failed->setProperty ("fatal", false);
+                sendLine (juce::var (failed.get()));
+                return;
+            }
+
+            juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
+            reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+            audio.applyGain (0.5f);
+            target.deleteFile();
+            std::unique_ptr<juce::OutputStream> stream (target.createOutputStream());
+
+            if (auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}
+                                                               .withSampleRate (reader->sampleRate)
+                                                               .withNumChannels (2)
+                                                               .withBitsPerSample (24)))
+                writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+
+            auto finished = reply ("imitated");
+            finished->setProperty ("out", target.getFullPathName());
+            sendLine (juce::var (finished.get()));
+        }
+        else if (op == "cancelImitate")
+        {
+            const juce::ScopedLock sl (lock);
+            cancelledImitations.add (object->getProperty ("id").toString());
         }
         else if (op == "quit")
         {
@@ -668,6 +728,18 @@ int FakeKomitesEngine::droppedTimedSets (int voice) const
         return 0;
 
     return impl->droppedTimedSets[voice];
+}
+
+juce::Array<juce::var> FakeKomitesEngine::imitationsSeen() const
+{
+    const juce::ScopedLock sl (impl->lock);
+    return impl->imitations;
+}
+
+juce::StringArray FakeKomitesEngine::cancelledImitationsSeen() const
+{
+    const juce::ScopedLock sl (impl->lock);
+    return impl->cancelledImitations;
 }
 
 bool FakeKomitesEngine::sawQuit() const

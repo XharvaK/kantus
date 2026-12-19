@@ -4544,7 +4544,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     menu.addItem(3, "New MIDI Track");
     if (isAudioTrack && !isBus) {
         menu.addSeparator();
-        menu.addItem(20, "Voice / Hum to MIDI...", hasWaveClip);
+        menu.addItem(20, "Generated Audio from This...", hasWaveClip);
         juce::PopupMenu audioToMidiMenu;
         audioToMidiMenu.addItem(21, "Voice / Hum to MIDI...", hasWaveClip);
         audioToMidiMenu.addItem(22, "Bass to MIDI...", hasWaveClip);
@@ -4607,6 +4607,11 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         } else if (result >= 20 && result <= 24) {
             if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
                 if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
+                    if (result == 20) {
+                        if (self.onGeneratedAudioRequested)
+                            self.onGeneratedAudioRequested(targetWave);
+                        return;
+                    }
                     AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
                     if (result == 22) mode = AudioToMidiMode::bassMonophonic;
                     else if (result == 23) mode = AudioToMidiMode::polyphonic;
@@ -4760,6 +4765,7 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     flexMenu.addItem(25, "Clear Warp Markers", waveClip != nullptr);
     menu.addSubMenu("Flex Time", flexMenu, waveClip != nullptr);
 
+    menu.addItem(30, "Generated Audio from This...", waveClip != nullptr);
     juce::PopupMenu audioToMidiMenu;
     audioToMidiMenu.addItem(31, "Voice / Hum to MIDI...", waveClip != nullptr);
     audioToMidiMenu.addItem(32, "Bass to MIDI...", waveClip != nullptr);
@@ -4843,7 +4849,12 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                 }
                 break;
             }
-            case 30:
+            case 30: {
+                if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*self.edit, cid)))
+                    if (self.onGeneratedAudioRequested)
+                        self.onGeneratedAudioRequested(targetWave);
+                break;
+            }
             case 31:
             case 32:
             case 33:
@@ -4893,7 +4904,7 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
     menu.addItem(3, "Import Audio File...", hasTargetTrack);
     if (hasWaveClip) {
         menu.addSeparator();
-        menu.addItem(20, "Voice / Hum to MIDI...", true);
+        menu.addItem(20, "Generated Audio from This...", true);
         juce::PopupMenu audioToMidiMenu;
         audioToMidiMenu.addItem(21, "Voice / Hum to MIDI...", true);
         audioToMidiMenu.addItem(22, "Bass to MIDI...", true);
@@ -4924,6 +4935,11 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
         } else if (result >= 20 && result <= 24) {
             if (auto* at = te::findAudioTrackForID(*self.edit, tid)) {
                 if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
+                    if (result == 20) {
+                        if (self.onGeneratedAudioRequested)
+                            self.onGeneratedAudioRequested(targetWave);
+                        return;
+                    }
                     AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
                     if (result == 22) mode = AudioToMidiMode::bassMonophonic;
                     else if (result == 23) mode = AudioToMidiMode::polyphonic;

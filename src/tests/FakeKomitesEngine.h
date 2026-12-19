@@ -40,6 +40,8 @@ public:
             have arrived, then written (after later answers: out of order on purpose). */
         std::int64_t lateAnswerOfFrame = -1;
         int lateByFrames = 0;
+
+        bool imitationsHang = false; ///< an "imitate" reports progress and never finishes
     };
 
     FakeKomitesEngine();
@@ -60,6 +62,9 @@ public:
     /** Timed sets whose epoch the voice had already left. */
     int droppedTimedSets (int voice) const;
     bool sawQuit() const;
+    /** Every "imitate" message, in order, and the ids of the cancelled ones. */
+    juce::Array<juce::var> imitationsSeen() const;
+    juce::StringArray cancelledImitationsSeen() const;
 
     /** Test seam: true when it stopped through crashAfterFrames instead of "quit". */
     bool crashedForTesting() const;

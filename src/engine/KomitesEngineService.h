@@ -227,6 +227,30 @@ public:
     void embedStyle (const juce::String& text, const juce::File& clip, float clipWeight,
                      std::function<void (juce::Array<int>)> onTokens);
 
+    /** A recording to play again as another instrument (engine/komites_live/imitate.py). */
+    struct Imitation {
+        struct Hit { double seconds = 0.0; int note = 36; int velocity = 100; };
+
+        juce::File recording;     ///< wave file, any rate
+        juce::File result;        ///< written by the engine at 48 kHz, same length and timing
+        juce::String prompt;      ///< the instrument and its sound
+        juce::String role;        ///< "bass", "drums" or "other"
+        juce::Array<float> pull;  ///< how hard each codec level is held to the recording
+        std::vector<Hit> hits;    ///< drums, optional: stay close to these on a plain kit instead
+        float styleAmount = 1.4f;
+        int seed = 1;
+    };
+
+    /** Starts the engine if it is off, then renders. Live players wait meanwhile (their badge
+        says so) and get their voices back after. One at a time: a new one cancels the last.
+        Both callbacks run on the message thread; onDone runs once, with an empty error when the
+        result file is there. Not called after cancelImitation(). */
+    void startImitation (const Imitation& imitation,
+                         std::function<void (double progress)> onProgress,
+                         std::function<void (juce::String error)> onDone);
+    void cancelImitation();
+    bool isImitating() const;
+
     /** Adds or removes taps and player plugins so the edit matches the rules above. Run by the
         timer; public for tests and for KomitesController right after it creates a player. */
     void syncEditPlugins();

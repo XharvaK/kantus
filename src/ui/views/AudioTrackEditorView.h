@@ -131,7 +131,7 @@ private:
     juce::TextButton normalizeButton { "Normalize" };
     juce::TextButton flexButton { "Flex" };
     juce::TextButton sliceButton { "Slice at Transients" };
-    juce::TextButton audioToMidiButton { "Audio to MIDI..." };
+    juce::TextButton audioToMidiButton { "Convert Audio..." };
 
     std::vector<float> peakMin;
     std::vector<float> peakMax;

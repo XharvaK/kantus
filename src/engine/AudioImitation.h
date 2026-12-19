@@ -1,0 +1,85 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <atomic>
+#include <functional>
+#include <memory>
+
+namespace kantus {
+
+class AudioSession;
+class EditWorker;
+namespace te = tracktion;
+
+/** Audio to generated audio: Magenta plays a recording again as a real instrument. A beatbox
+    becomes a drum kit, a hum becomes a saxophone, in the recording's own timing (and pitch), with
+    the sound described in words.
+
+    start() copies the clip's audio to a temporary file, has the live engine render it
+    (KomitesEngineService::startImitation), matches the level to the recording and places the
+    result on a new track under it, in one undo step. Starting again from the same object adds
+    another take to that track, so versions can be compared. Message thread only. */
+class AudioImitation final
+{
+public:
+    enum class Source
+    {
+        beatbox, ///< hits: the result keeps their timing and accents
+        melody   ///< a hummed or sung line: the result keeps its notes and timing
+    };
+
+    struct Settings
+    {
+        Source source = Source::beatbox;
+        juce::String prompt;
+        /** 0 leaves Magenta the most room, 1 holds it closest to the recording. */
+        float closeness = 0.5f;
+        bool muteRecording = true;
+    };
+
+    AudioImitation (AudioSession& session, te::EditItemID clipId);
+    ~AudioImitation(); ///< cancel()
+
+    AudioImitation (const AudioImitation&) = delete;
+    AudioImitation& operator= (const AudioImitation&) = delete;
+
+    /** Returns false with `error` set when it cannot start. Otherwise onFinished runs once. */
+    bool start (const Settings& settings, juce::String& error);
+    void cancel();
+    bool isRunning() const noexcept;
+
+    /** 0..1 of the render; negative while the engine is still loading or the file is prepared. */
+    double getProgress() const noexcept;
+    int getTakeCount() const noexcept { return takeCount; }
+
+    /** Runs on the message thread when a take was placed (empty) or with what went wrong. */
+    std::function<void (juce::String error)> onFinished;
+
+    /** The codec pull per level for a closeness (the engine's "pull"). */
+    static juce::Array<float> pullFor (Source source, float closeness);
+    /** What a clip looks like: mostly hits or mostly a held pitch. A suggestion only. */
+    static Source suggestSource (const juce::AudioBuffer<float>& audio, double sampleRate);
+    static juce::String defaultPrompt (Source source);
+
+private:
+    struct Job;
+
+    void recordingReady (std::shared_ptr<Job> job);
+    void renderReady (std::shared_ptr<Job> job);
+    void place (std::shared_ptr<Job> job);
+    void finish (const juce::String& error);
+
+    AudioSession& session;
+    te::EditItemID clipId;
+    std::shared_ptr<Job> current;
+    std::unique_ptr<EditWorker> worker; ///< reads the clip, later levels the result; never detached
+    juce::String trackId;
+    juce::String folderId;
+    int takeCount = 0;
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE (AudioImitation)
+};
+
+} // namespace kantus

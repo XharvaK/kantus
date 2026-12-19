@@ -54,6 +54,7 @@
 #include "ui/CommandPaletteOverlay.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/HumToBandDialog.h"
+#include "ui/RecordingDialog.h"
 #include "ui/MasteringWindow.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/PluginManagerWindow.h"
@@ -1722,9 +1723,7 @@ MainComponent::~MainComponent()
     session.removeBackgroundWork(this);
     session.getSketchController().onSketchReady = {};
     audioEditorWindow.reset();
-    headlessHumToBandDialog.reset();
-    humToBandDialog = nullptr;
-    humToBandWindow.reset();
+    closeRecordingWindow();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
@@ -1734,7 +1733,6 @@ MainComponent::~MainComponent()
     dockedAudioView.reset();
     stemSeparationWindow.reset();
     StemSeparationWindow::releaseSharedClient();
-    humToBandWindow.reset();
     freezeController.reset();
     tooltipWindow.reset();
     menuBar.setModel(nullptr);
@@ -4601,10 +4599,13 @@ void MainComponent::setupSubViews()
     };
     arrangeView->onChordLaneDoubleClicked = [this] { openChordEditor(); };
     arrangeView->onAudioToMidiRequested = [this](te::WaveAudioClip* clip, AudioToMidiMode mode) {
-        openHumToBandWindow(clip, mode, false);
+        openRecordingWindow(clip, true, mode);
     };
     arrangeView->onHumToBandRequested = [this](te::WaveAudioClip* clip) {
-        openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, true);
+        openRecordingWindow(clip, true, AudioToMidiMode::melodyMonophonic, true);
+    };
+    arrangeView->onGeneratedAudioRequested = [this](te::WaveAudioClip* clip) {
+        openRecordingWindow(clip, false);
     };
     addAndMakeVisible(*arrangeView);
 
@@ -6925,7 +6926,7 @@ void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
     };
     dockedAudioView->onAudioToMidiRequested = [safeThis](te::WaveAudioClip* clip) {
         if (safeThis != nullptr)
-            safeThis->openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false);
+            safeThis->openRecordingWindow(clip, false);
     };
     dockedAudioView->setLookAndFeel(&laf);
     addChildComponent(*dockedAudioView);
@@ -7007,9 +7008,7 @@ void MainComponent::openHumToBandWindow(te::WaveAudioClip* clip,
     if (clip == nullptr)
         return;
 
-    humToBandWindow.reset();
-    headlessHumToBandDialog.reset();
-    humToBandDialog = nullptr;
+    closeRecordingWindow();
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     auto* content = new HumToBandDialog(session, clip->itemID, initialMode, focusBackingBand, laf,
@@ -7028,13 +7027,53 @@ void MainComponent::openHumToBandWindow(te::WaveAudioClip* clip,
         return;
     }
 
+    showRecordingWindow(sketchMode ? "Song Sketch" : "Hum to Band", content);
+}
+
+void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSection,
+                                        AudioToMidiMode midiMode, bool withBand)
+{
+    if (clip == nullptr)
+        return;
+
+    closeRecordingWindow();
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new RecordingDialog(session, clip->itemID,
+                                        midiSection ? RecordingDialog::Section::midi
+                                                    : RecordingDialog::Section::generatedAudio,
+                                        midiMode, withBand, laf,
+                                        [safeThis] {
+                                            if (safeThis != nullptr)
+                                                safeThis->refreshAfterCommand();
+                                        },
+                                        ! headlessDialogMode);
+    content->setLookAndFeel(&laf);
+    recordingDialog = content;
+
+    if (headlessDialogMode) {
+        noteDialogRequest("recording");
+        headlessRecordingDialog.reset(content);
+        return;
+    }
+
+    const auto name = clip->getName();
+    showRecordingWindow(name.isNotEmpty() ? "Convert Audio: " + name : juce::String("Convert Audio"), content);
+}
+
+void MainComponent::closeRecordingWindow()
+{
+    humToBandDialog = nullptr;
+    recordingDialog = nullptr;
+    humToBandWindow.reset();
+    headlessHumToBandDialog.reset();
+    headlessRecordingDialog.reset();
+}
+
+void MainComponent::showRecordingWindow(const juce::String& title, juce::Component* content)
+{
     humToBandWindow = std::make_unique<InfoDialogWindow>(
-        sketchMode ? "Song Sketch" : "Audio to MIDI & Hum to Band",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] {
-            humToBandDialog = nullptr;
-            humToBandWindow.reset();
-        });
+        title, NormaLookAndFeel::colour(laf.theme().surface_chrome), [this] { closeRecordingWindow(); });
     humToBandWindow->setLookAndFeel(&laf);
     humToBandWindow->setContentOwned(content, true);
     humToBandWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
@@ -8445,7 +8484,7 @@ void MainComponent::cancelAndWaitForEditWork()
 {
     // The Session Player, Jam and Audio editors resolve regions through the outgoing Edit; close them first.
     audioEditorWindow.reset();
-    humToBandWindow.reset();
+    closeRecordingWindow();
     // The stem panel's shared sidecar client was made for the outgoing Edit (U4-09).
     stemSeparationWindow.reset();
     StemSeparationWindow::releaseSharedClient();
@@ -8475,7 +8514,7 @@ void MainComponent::onEditReplaced(te::Edit&)
     lastControlBarMidiActivity.clear();
     // The editors hold an EditItemID from the old Edit; they cannot resolve into the new one.
     audioEditorWindow.reset();
-    humToBandWindow.reset();
+    closeRecordingWindow();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
@@ -12812,6 +12851,34 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         screenshotOverlaySize = { dlgW, dlgH };
         screenshotOverlay = std::move(dlg);
         addAndMakeVisible(*screenshotOverlay);
+    } else if (mode == "generated-audio" || mode == "generated-audio-busy" || mode == "audio-to-midi") {
+        // Screenshot demo: the Convert Audio window on a hummed phrase, in either section.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        const auto dir = makeScreenshotTempDir("hum");
+        const auto wav = dir.getChildFile("Hum Idea " + dir.getParentDirectory().getFileName() + ".wav");
+        if (writeScreenshotHumWav(wav)) {
+            if (auto* track = getTrackAt(0)) {
+                if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
+                    clip->setName("Hum Idea");
+                    const bool asMidi = mode == "audio-to-midi";
+                    auto dlg = std::make_unique<RecordingDialog>(
+                        session, clip->itemID,
+                        asMidi ? RecordingDialog::Section::midi : RecordingDialog::Section::generatedAudio,
+                        AudioToMidiMode::melodyMonophonic, false, laf);
+                    if (asMidi)
+                        dlg->getMidiPanel()->waitForAnalysis();
+                    if (mode == "generated-audio-busy")
+                        dlg->getGeneratedPanel().showProgressForScreenshot(0.42);
+                    screenshotOverlaySize = { dlg->getWidth(), dlg->getHeight() };
+                    screenshotOverlay = std::move(dlg);
+                    addAndMakeVisible(*screenshotOverlay);
+                }
+            }
+        }
     } else if (mode == "hum-to-band") {
         // Screenshot demo: the Audio to MIDI dialog on a hummed phrase, analysed before capture.
         showLibrary = false;

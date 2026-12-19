@@ -16,4 +16,13 @@ namespace kantus::tests {
     when late frames are 0 and p95 is under 35 ms, else 1. */
 int runLiveGpuCheck (const juce::StringArray& args);
 
+/** Audio to generated audio with the real engine, the app's whole path (also on demand only):
+
+      KantusTests.exe --imitate-check <recording.wav> [--as "tight funk drum kit"] [--closeness 0.5]
+                      [--out <result.wav>]
+
+    Imports the recording into an empty project, guesses beatbox or melody, runs AudioImitation
+    and copies the take it placed. Returns 0 when there is one. */
+int runImitateCheck (const juce::StringArray& args);
+
 } // namespace kantus::tests

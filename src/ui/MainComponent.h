@@ -41,6 +41,7 @@ class KomitesSettingsPanel;
 class FreezeController;
 class AgentBridgeClient;
 class HumToBandDialog;
+class RecordingDialog;
 class AudioTrackEditorView;
 class MusicalTypingWindow;
 class ComposerComponent;
@@ -205,6 +206,13 @@ public:
                              AudioToMidiMode initialMode = AudioToMidiMode::autoDetect,
                              bool focusBackingBand = false,
                              bool sketchMode = false);
+    /** "Convert Audio": a recording into generated audio (the first section) or MIDI. */
+    void openRecordingWindow(te::WaveAudioClip* clip, bool midiSection,
+                             AudioToMidiMode midiMode = AudioToMidiMode::melodyMonophonic,
+                             bool withBand = false);
+    void closeRecordingWindow();
+    void showRecordingWindow(const juce::String& title, juce::Component* content);
+    RecordingDialog* getRecordingDialogForTest() const noexcept { return recordingDialog; }
     void showRecordSettings();
     /** Applies one Record Settings control at once; index is its selected item. */
     void applyRecordSetting(const juce::String& key, int index);
@@ -834,6 +842,8 @@ private:
     std::unique_ptr<juce::DialogWindow> humToBandWindow;
     HumToBandDialog* humToBandDialog = nullptr;
     std::unique_ptr<HumToBandDialog> headlessHumToBandDialog;
+    RecordingDialog* recordingDialog = nullptr; // lives in humToBandWindow, or headless below
+    std::unique_ptr<RecordingDialog> headlessRecordingDialog;
     std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<juce::DialogWindow> masteringWindow;
     std::unique_ptr<juce::DialogWindow> gainStagingWindow;

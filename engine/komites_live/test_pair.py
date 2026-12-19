@@ -8,7 +8,9 @@ The GPU engines are fakes, so no torch and no GPU is needed.
 """
 import importlib
 import os
+import shutil
 import sys
+import tempfile
 import types
 import unittest
 from types import SimpleNamespace
@@ -325,6 +327,110 @@ class EnginePairTest(unittest.TestCase):
         self.assertTrue(self.serve())
         self.assertEqual(len(block.voices[0].pending), 0)
         self.assertEqual(len(block.voices[0].outputs), 1)
+
+
+class FakeImitator:
+    """Gives the recording back 6 dB down, as if it were the new instrument."""
+
+    def __init__(self):
+        self.calls = []
+
+    def render(self, audio, controls, pull, guide=None, progress=None, cancelled=None):
+        self.calls.append((len(audio), controls, pull, guide))
+        for i in range(4):
+            if cancelled():
+                raise RuntimeError("cancelled")
+            progress(i / 4)
+        return audio * 0.5
+
+
+class ImitateTest(unittest.TestCase):
+    make, serve, activate = EnginePairTest.make, EnginePairTest.serve, EnginePairTest.activate
+
+    def job(self, engine, **extra):
+        import soundfile as sf
+
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        source, out = os.path.join(folder, "in.wav"), os.path.join(folder, "out.wav")
+        t = np.arange(5000) / 48000.0
+        sf.write(source, (0.5 * np.sin(2 * np.pi * 220 * t)).astype(np.float32), 48000, subtype="FLOAT")
+        engine.resolve_style = lambda style: list(range(12))
+        engine.imitator = FakeImitator()
+        msg = {"op": "imitate", "id": "i1", "in": source, "out": out, "text": "funk kit",
+               "role": "drums", "pull": [5, 3], "cfgStyle": 3.0, "seed": 4}
+        msg.update(extra)
+        engine.handle(msg)
+        return out
+
+    def test_writes_the_same_length_and_answers(self):
+        import soundfile as sf
+
+        engine, _ = self.make()
+        out = self.job(engine)
+        engine.run_job(engine.jobs.get())
+        x, rate = sf.read(out, dtype="float32", always_2d=True)
+        self.assertEqual((x.shape, rate), ((5000, 2), 48000))
+        self.assertAlmostEqual(float(np.abs(x).max()), 0.25, places=3)
+        length, controls, pull, guide = engine.imitator.calls[0]
+        self.assertEqual((length, pull, guide), (5000, [5, 3], None))
+        self.assertEqual((controls["role"], controls["cfg_musiccoca"], controls["seed"]), (1, 3.0, 4))
+        sent = [m for m in engine.pipe.sent if m.get("id") == "i1"]
+        self.assertEqual(sent[-1]["op"], "imitated")
+        self.assertEqual(sent[-1]["out"], out)
+        self.assertEqual([m["op"] for m in sent[:-1]], ["imitating"] * 5)
+
+    def test_written_hits_become_a_plain_kit_to_follow(self):
+        from komites_live.kit import kit_guide
+
+        hits = [[0.5, 36, 120], [1.0, 38, 60], [99.0, 42, 100]]
+        guide = kit_guide(hits, 96000)
+        self.assertEqual(guide.shape, (96000, 2))
+        self.assertEqual(float(np.abs(guide[:24000]).max()), 0.0)
+        self.assertGreater(np.abs(guide[24000:30000]).max(), 2 * np.abs(guide[48000:54000]).max())
+        self.assertAlmostEqual(float(np.sqrt(np.mean(guide ** 2))), 0.126, places=2)
+        engine, _ = self.make()
+        self.job(engine, hits=hits)
+        engine.run_job(engine.jobs.get())
+        self.assertEqual(engine.imitator.calls[0][3].shape, (5000, 2))
+
+    def test_resamples_a_44100_recording(self):
+        import soundfile as sf
+
+        engine, _ = self.make()
+        out = self.job(engine)
+        msg = engine.jobs.get()
+        sf.write(msg["in"], np.zeros((44100, 2), np.float32), 44100, subtype="FLOAT")
+        engine.run_job(msg)
+        x, rate = sf.read(out, dtype="float32", always_2d=True)
+        self.assertEqual((x.shape, rate), ((48000, 2), 48000))
+
+    def test_keeps_the_players_state_aside(self):
+        engine, block = self.make()
+        self.activate(0)
+        block.voices[0].pending.append(header(0))
+        self.serve()
+        self.assertEqual(engine.single_voice, 0)
+        self.job(engine)
+        engine.run_job(engine.jobs.get())
+        self.assertIsNone(engine.single_voice)
+        self.assertEqual(engine.pair.loads, [0])
+
+    def test_cancel_writes_nothing_and_reports_no_error(self):
+        engine, _ = self.make()
+        out = self.job(engine)
+        engine.handle({"op": "cancelImitate", "id": "i1"})
+        engine.run_job(engine.jobs.get())
+        self.assertFalse(os.path.exists(out))
+        self.assertEqual([m for m in engine.pipe.sent if m.get("op") in ("error", "imitated")], [])
+        self.assertEqual(engine.cancelled_jobs, set())
+
+    def test_a_bad_file_answers_with_the_jobs_id(self):
+        engine, _ = self.make()
+        self.job(engine, **{"in": "nowhere.wav"})
+        engine.run_job(engine.jobs.get())
+        self.assertEqual((engine.pipe.sent[-1]["op"], engine.pipe.sent[-1]["id"]), ("error", "i1"))
+        self.assertFalse(engine.pipe.sent[-1]["fatal"])
 
 
 def _load_voice_pair_for_test(torch):

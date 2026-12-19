@@ -1,5 +1,8 @@
 #include "tests/LiveGpuCheck.h"
 
+#include "engine/AudioImitation.h"
+#include "engine/AudioSession.h"
+#include "engine/AudioToMidiWorkflow.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
@@ -7,6 +10,7 @@
 #include "engine/KomitesChordGuide.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPresets.h"
+#include "engine/ProjectController.h"
 #include "engine/UserSettingsStore.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -453,6 +457,71 @@ int runLiveGpuCheck (const juce::StringArray& args)
     // One voice must stay under 35 ms at p95; a pair ships only under 38 ms at p99 (L6).
     const bool fits = numVoices > 1 ? percentile (frameTimes, 0.99) < 38.0 : frameP95 < 35.0;
     return counters.lateFrames.load() == 0 && late2 == 0 && fits && tacetOk ? 0 : 1;
+}
+
+int runImitateCheck (const juce::StringArray& args)
+{
+    const auto folder = juce::File::getCurrentWorkingDirectory();
+    const auto recording = folder.getChildFile (argAfter (args, "--imitate-check"));
+    AudioSession session (false);
+    auto& project = session.getProjectController();
+    auto* track = project.addAudioTrack ("Recording");
+    auto* clip = track != nullptr && recording.existsAsFile()
+                     ? dynamic_cast<te::WaveAudioClip*> (project.importAudioFile (*track, recording, 0.0))
+                     : nullptr;
+    juce::AudioBuffer<float> audio;
+    double rate = 0.0;
+    juce::String error;
+
+    if (clip == nullptr
+        || ! AudioToMidiWorkflow::extractClipAudio (session.getEdit(), *clip, audio, rate, error, [] { return false; }))
+    {
+        std::cout << "Could not read " << recording.getFullPathName() << " " << error << std::endl;
+        return 1;
+    }
+
+    AudioImitation::Settings settings;
+    settings.source = AudioImitation::suggestSource (audio, rate);
+    settings.prompt = argAfter (args, "--as").isNotEmpty() ? argAfter (args, "--as")
+                                                           : AudioImitation::defaultPrompt (settings.source);
+
+    if (argAfter (args, "--closeness").isNotEmpty())
+        settings.closeness = argAfter (args, "--closeness").getFloatValue();
+
+    AudioImitation imitation (session, clip->itemID);
+    bool done = false;
+    imitation.onFinished = [&] (juce::String e) { done = true; error = e; };
+    const auto startedAt = juce::Time::getMillisecondCounterHiRes();
+
+    if (! imitation.start (settings, error))
+        done = true;
+
+    while (! done && juce::Time::getMillisecondCounterHiRes() - startedAt < 900000.0)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+
+    const auto tracks = te::getAudioTracks (session.getEdit());
+    auto* made = tracks[tracks.indexOf (track) + 1];
+    const auto folders = made != nullptr ? project.getTakeFolders (*made)
+                                         : std::vector<ProjectController::TakeFolderInfo>();
+    const bool placed = done && error.isEmpty() && ! folders.empty() && ! folders[0].takes.empty();
+    std::cout << (settings.source == AudioImitation::Source::beatbox ? "beatbox" : "melody") << " as \""
+              << settings.prompt << "\": " << (placed ? juce::String ("placed a take") : "FAILED " + error) << " after "
+              << juce::roundToInt ((juce::Time::getMillisecondCounterHiRes() - startedAt) / 1000.0) << " s" << std::endl;
+
+    if (placed)
+    {
+        const auto out = folder.getChildFile (argAfter (args, "--out").isNotEmpty() ? argAfter (args, "--out")
+                                                                                   : juce::String ("imitation.wav"));
+        out.deleteFile();
+        folders[0].takes[0].audioFile.copyFileTo (out);
+        folders[0].takes[0].audioFile.deleteFile(); // this project is thrown away
+        std::cout << "Wrote " << out.getFullPathName() << std::endl;
+    }
+
+    if (auto* service = session.getKomitesService())
+        service->stopEngine();
+
+    return placed ? 0 : 1;
 }
 
 } // namespace kantus::tests

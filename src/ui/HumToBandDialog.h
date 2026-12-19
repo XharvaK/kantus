@@ -18,6 +18,7 @@
 namespace kantus {
 
 class AudioSession;
+class EditWorker;
 namespace te = tracktion;
 
 /**
@@ -139,6 +140,8 @@ private:
     std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
     std::shared_ptr<std::atomic<std::uint64_t>> activeGeneration { std::make_shared<std::atomic<std::uint64_t>>(0) };
     std::shared_ptr<std::atomic<std::uint64_t>> resegmentGeneration { std::make_shared<std::atomic<std::uint64_t>>(0) };
+    /** Reads the clip out of the Edit; stopped and joined before the Edit can be replaced. */
+    std::unique_ptr<EditWorker> extractor;
     std::shared_ptr<std::atomic<bool>> currentCancelFlag { std::make_shared<std::atomic<bool>>(false) };
     std::shared_ptr<juce::WaitableEvent> currentJobDone;
     std::atomic<bool> analyzing { false };
@@ -152,6 +155,9 @@ private:
     bool chordsEditedByUser = false;
     bool settingChordsText = false;
     bool sketchMode = false;
+    /** Audio to MIDI alone: no band, feel or song-section controls, and "Create MIDI Track" is
+        the main button. Hum to Band and Song Sketch keep them. */
+    bool midiOnly = false;
 
     std::shared_ptr<const juce::AudioBuffer<float>> previewAudio;
     double previewAudioRate = 0.0;

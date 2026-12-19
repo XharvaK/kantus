@@ -213,6 +213,9 @@ class Engine:
         self.pair_mode = False
         self.pair_missed = 0
         self.clock = time.perf_counter
+        self.jobs = queue.Queue()       # recordings to play again as another instrument
+        self.cancelled_jobs = set()
+        self.imitator = None
 
     def log(self, text):
         log_line(self.log_path, text)
@@ -399,6 +402,10 @@ class Engine:
                 self.pending[v] = [m for m in self.pending[v] if int(m.get("at", -1)) < 0]
         elif op == "embed":
             self.embed_q.put(msg)
+        elif op == "imitate":
+            self.jobs.put(dict(msg))
+        elif op == "cancelImitate":
+            self.cancelled_jobs.add(msg.get("id"))
         elif op == "stats":
             self.send_stats()
         elif op == "quit":
@@ -736,6 +743,78 @@ class Engine:
             self.block.voices[v].put_output(outs[v], out)
         return [ms]
 
+    # ------------------------------------------------------------------ imitation
+    def _free_voice(self):
+        """The Voice an imitation may use, its player's state kept aside first."""
+        if self.pair is None:
+            return self.voices[0]
+        if self.single_voice is not None:
+            self.pair.load_row(self.single_voice, self.single)
+            self._sync_pair_row(self.single_voice)
+            self.single_voice = None
+        return self.single
+
+    def _make_imitator(self, voice):
+        from komites_live.imitate import Imitator
+
+        return Imitator(voice, compile_step=not self.a.no_compile)
+
+    def run_job(self, msg):
+        """One {"op":"imitate"}, start to end, on the frame thread. Kantus keeps its players off
+        the engine meanwhile. The file holds the same length and timing as the recording."""
+        from fractions import Fraction
+
+        import numpy as np
+        import soundfile as sf
+        from scipy.signal import resample_poly
+        from komites_live.controls import VoiceControls
+        from komites_live.kit import kit_guide
+        from komites_live.shm import SAMPLE_RATE
+
+        job = msg.get("id")
+
+        def progress(done):
+            self.pipe.send({"op": "imitating", "id": job, "progress": round(float(done), 3)})
+
+        def stop():
+            return self.quit.is_set() or job in self.cancelled_jobs
+
+        def read(path):
+            x, rate = sf.read(path, dtype="float32", always_2d=True)
+            x = np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x[:, :2]
+            if rate != SAMPLE_RATE:
+                ratio = Fraction(SAMPLE_RATE, int(rate)).limit_denominator(2000)
+                x = resample_poly(x, ratio.numerator, ratio.denominator, axis=0).astype(np.float32)
+            return x
+
+        try:
+            if stop():
+                return
+            started = self.clock()
+            progress(0.0)
+            controls = VoiceControls()
+            controls.apply({**msg, "styleTokens": self.resolve_style({"text": str(msg["text"])})})
+            kw = controls.port_controls()
+            kw["seed"] = int(msg.get("seed", 1))
+            kw["logit_guidance"] = False
+            audio = read(msg["in"])
+            guide = kit_guide(msg["hits"], len(audio), SAMPLE_RATE) if msg.get("hits") else None
+            voice = self._free_voice()
+            if self.imitator is None:
+                self.imitator = self._make_imitator(voice)
+            out = self.imitator.render(audio, kw, msg.get("pull", []), guide, progress, stop)
+            sf.write(msg["out"], out, SAMPLE_RATE, subtype="FLOAT")
+            took = self.clock() - started
+            self.log("imitated %.1f s in %.1f s" % (len(audio) / SAMPLE_RATE, took))
+            self.pipe.send({"op": "imitated", "id": job, "out": msg["out"], "seconds": round(took, 1)})
+        except Exception as e:
+            if stop():
+                self.log("imitation cancelled")
+            else:
+                self.send_error("imitate: %s" % e, trace=traceback.format_exc(), message_id=job)
+        finally:
+            self.cancelled_jobs.discard(job)
+
     def serve_once(self, ins, outs, reset_echo, sync):
         if self.pair is not None and self._both_active():
             return self._serve_pair(ins, outs, reset_echo, sync)
@@ -760,6 +839,8 @@ class Engine:
         sync = torch.cuda.current_stream().synchronize
         while not self.quit.is_set():
             self.block.wait_input(5)
+            while not self.quit.is_set() and not self.jobs.empty():
+                self.run_job(self.jobs.get())
             while not self.quit.is_set():
                 ms_list = self.serve_once(ins, outs, reset_echo, sync)
                 if not ms_list:

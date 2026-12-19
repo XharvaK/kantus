@@ -61,6 +61,8 @@ One JSON object per line, UTF-8, ending in `\n`.
 | `{"op":"clearTimed","voice":0}` | Drops that voice's pending timed sets (`at >= 0`), keeping untimed sets. Sent when the tempo map, meter map or section markers change under an already-scheduled schedule. |
 | `{"op":"set", ...L1 fields}` | Added in L1 (all optional, all in the same `set`): see "L1 control fields" below. |
 | `{"op":"embed","id":"...","text":"..."}` or `{"op":"embed","id":"...","wav":"path"}` | Embed a style. The answer is `{"op":"embedded","id":"...","tokens":[12 ints]}`. A failure answers `{"op":"error","id":"...","message":"...","fatal":false}` with the same `id`. |
+| `{"op":"imitate","id":"...","in":"path","out":"path","text":"...","role":"drums","pull":[6,3],"cfgStyle":3,"seed":1}` | Play a recording again as the instrument `text` describes (Convert Audio, Generated Audio). Offline, one at a time, on the frame thread, so Kantus releases every voice first and holds them back until the answer. `in` is a wave file at any rate; `out` is written at 48 kHz with the same length and timing. `pull` is how hard each codec level is held to the recording, level 0 first; missing levels are 0. `hits` (optional, for drums) is `[[seconds, MIDI drum note, velocity], ...]`: the engine plays them on a plain synthesised kit and stays close to that instead of `in`. `cfgStyle` and the other `set` controls apply. |
+| `{"op":"cancelImitate","id":"..."}` | Stops that job. Nothing is answered for it. |
 | `{"op":"stats"}` | Asks for a stats line now. |
 | `{"op":"quit"}` | Finish and exit. The answer is `{"op":"status","state":"stopped"}`. |
 
@@ -71,6 +73,8 @@ One JSON object per line, UTF-8, ending in `\n`.
 | `{"op":"status","state":"loading","progress":0.4,"message":"compiling the model"}` | While loading. |
 | `{"op":"status","state":"ready","frameMs":29.4,"vramMb":2900,"startSeconds":18.2}` | Ready. |
 | `{"op":"stats","frameMs":..,"p95FrameMs":..,"voices":[{"in":..,"out":..,"droppedTimedSets":..}]}` | About every 2 s, and on request. |
+| `{"op":"imitating","id":"...","progress":0.42}` | During an `imitate` job. 0 until the first frame: the first job after a start compiles its graph. |
+| `{"op":"imitated","id":"...","out":"path","seconds":21.5}` | The file is written. A failed job answers `error` with its `id` and `fatal:false`. |
 | `{"op":"error","message":"...","fatal":true}` | A fatal error also sets `engineState = failed`. Kantus keeps the message in the client status and shows it in the stopped/restarting pill tooltip and the Settings Check line. An embed error also carries the request `id`. |
 
 ## L1 control fields
