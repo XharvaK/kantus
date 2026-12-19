@@ -1998,9 +1998,10 @@ void MainComponent::updateKomitesPill()
     lastKomitesPillText = pill.badge.full();
     lastKomitesPillTone = tone;
     komitesPillBtn.setButtonText(lastKomitesPillText);
-    komitesPillBtn.setTooltip(pill.badge.tooltip.isNotEmpty() ? pill.badge.tooltip : lastKomitesPillText);
-    komitesPillBtn.setColour(juce::TextButton::buttonColourId,
-                             NormaLookAndFeel::colour(laf.theme().surface_raised));
+    const auto baseTooltip = pill.badge.tooltip.isNotEmpty() ? pill.badge.tooltip : lastKomitesPillText;
+    komitesPillBtn.setTooltip(baseTooltip.containsIgnoreCase("Magenta")
+                                  ? baseTooltip
+                                  : (juce::String::fromUTF8("Magenta RealTime \xE2\x80\x94 ") + baseTooltip));
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
@@ -2015,6 +2016,11 @@ void MainComponent::updateKomitesPill()
         case komites::ui::Tone::neutral: break;
     }
 
+    const auto raised = NormaLookAndFeel::colour(t.surface_raised);
+    komitesPillBtn.setColour(juce::TextButton::buttonColourId,
+                             pill.badge.tone == komites::ui::Tone::neutral
+                                 ? raised
+                                 : raised.interpolatedWith(textColour, 0.14f));
     komitesPillBtn.setColour(juce::TextButton::textColourOffId, textColour);
 }
 
@@ -6265,6 +6271,30 @@ void MainComponent::openNewTracksSheet(NewTracksRequest::Kind initialKind)
                                "Stereo Tape Delay" };
     options.busEffectIds = { {}, "room", "plate", "delay" };
 
+    if (auto* service = session.getKomitesService()) {
+        options.getKomitesStatus = [this]() -> KomitesSheetStatus {
+            KomitesSheetStatus out;
+            if (auto* svc = session.getKomitesService()) {
+                out.engine = svc->getStatus();
+                out.maxVoices = std::max(1, svc->getSettings().voices);
+                if (auto* kc = session.getKomitesController()) {
+                    for (auto* t : kc->getPlayerTracks()) {
+                        if (t != nullptr
+                            && svc->getLiveState(t->itemID.toString())
+                                   == komites::KomitesEngineService::PlayerLiveState::live)
+                            ++out.activeVoices;
+                    }
+                }
+            }
+            return out;
+        };
+        options.onStartKomitesEngine = [this] {
+            if (auto* svc = session.getKomitesService())
+                svc->ensureStarted();
+        };
+        options.onOpenKomitesSettings = [this] { openKomitesSettings(); };
+    }
+
     juce::Component::SafePointer<MainComponent> safeThis(this);
 
     NewTracksDialog::launch(this, laf, std::move(options),
@@ -6351,10 +6381,44 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
         case NewTracksRequest::Kind::komitesPlayer: {
             auto* komitesController = session.getKomitesController();
             auto* track = komitesController != nullptr
-                              ? komitesController->createPlayer(request.komitesPresetId)
+                              ? komitesController->createPlayer(
+                                    request.komitesPresetId, {},
+                                    [&](komites::KomitesController::PlayerState& state) {
+                                        const auto prompt = request.komitesStylePrompt.trim();
+                                        if (prompt.isNotEmpty() && prompt != state.styleText) {
+                                            state.styleText = prompt;
+                                            state.styleTokens.clear();
+                                        }
+                                        state.role = request.komitesRole;
+
+                                        if (request.komitesListenPreset != 0) {
+                                            juce::Array<komites::ui::ListenSource> sources;
+                                            for (auto* at : te::getAudioTracks(edit)) {
+                                                if (at == nullptr)
+                                                    continue;
+                                                komites::ui::ListenSource src;
+                                                src.trackId = at->itemID.toString();
+                                                src.name = at->getName();
+                                                src.isPlayer = komites::KomitesController::isPlayerTrack(*at);
+                                                src.isLive = controller.isTrackMonitoring(*at);
+                                                sources.add(src);
+                                            }
+                                            auto preset = komites::ui::ListenPreset::everythingElse;
+                                            if (request.komitesListenPreset == 1)
+                                                preset = komites::ui::ListenPreset::liveOnly;
+                                            else if (request.komitesListenPreset == 2)
+                                                preset = komites::ui::ListenPreset::recordedOnly;
+                                            else if (request.komitesListenPreset == 3)
+                                                preset = komites::ui::ListenPreset::nothing;
+                                            state.listensTo = komites::ui::listensToFor(preset, sources);
+                                        }
+                                    })
                               : nullptr;
 
             if (track != nullptr) {
+                if (request.komitesStartLive)
+                    controller.setTrackMonitoring(*track, true);
+
                 selectTrack(te::getAudioTracks(edit).indexOf(track));
 
                 if (request.openKomitesEditor)
@@ -10073,8 +10137,8 @@ void MainComponent::paintControlBar(juce::Graphics& g, juce::Rectangle<int> area
     g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
     g.fillRect(area);
 
-    // A 1 px bright edge plus a recessed line reads as two separate panels (NRM-LAY-002).
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    // Subtle hairline separating the control bar from the workspace below.
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(area.getX(), area.getBottom() - px(norma::core::border::width),
                area.getWidth(), px(norma::core::border::width));
 
@@ -12730,12 +12794,22 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         NewTracksOptions options;
         options.patchNames = { "Auto (Style Match)", "Studio Grand", "Warm Electric Piano" };
         options.patchIds = { "__auto__", "ap.studio_grand", "ep.classic_suitcase_rhodes" };
-        options.inputNames = { "Input 1 (Mono)" };
+        options.inputNames = { "Input 1 (Mono)", "Input 2 (Mono)" };
+        options.getKomitesStatus = []() -> KomitesSheetStatus {
+            KomitesSheetStatus st;
+            st.engine.state = komites::KomitesEngineService::State::ready;
+            st.engine.p95FrameMs = 29.0f;
+            st.activeVoices = 1;
+            st.maxVoices = 2;
+            return st;
+        };
         auto dlg = std::make_unique<NewTracksDialog>(std::move(options), laf, [](const NewTracksRequest&) {});
         dlg->selectKindForTest(NewTracksRequest::Kind::komitesPlayer);
         dlg->selectKomitesPresetForTest("bass_slap");
-        dlg->setSize(680, 500);
-        screenshotOverlaySize = { 680, 500 };
+        const int dlgW = juce::roundToInt(norma::core::space::s48 * 16.0f);
+        const int dlgH = juce::roundToInt(norma::core::space::s20 * 27.0f);
+        dlg->setSize(dlgW, dlgH);
+        screenshotOverlaySize = { dlgW, dlgH };
         screenshotOverlay = std::move(dlg);
         addAndMakeVisible(*screenshotOverlay);
     } else if (mode == "hum-to-band") {

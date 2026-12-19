@@ -4450,6 +4450,60 @@ void ArrangeTimelineComponent::showSnapMenu()
     });
 }
 
+te::WaveAudioClip* ArrangeTimelineComponent::findPrimaryWaveClipOnTrack(const te::AudioTrack& track) const
+{
+    te::WaveAudioClip* atPlayhead = nullptr;
+    te::WaveAudioClip* latestPlayable = nullptr;
+    te::WaveAudioClip* latestAny = nullptr;
+    const auto playheadPos = edit != nullptr ? edit->getTransport().getPosition() : te::TimePosition{};
+
+    for (auto* clip : track.getClips()) {
+        auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+        if (wave == nullptr)
+            continue;
+
+        if (isClipSelected(wave->itemID))
+            return wave;
+
+        const bool isComp = static_cast<bool>(wave->state.getProperty("kantusTakeCompClip", false));
+        const auto pos = wave->getPosition();
+
+        if (!isComp) {
+            if (edit != nullptr && playheadPos >= pos.getStart() && playheadPos < pos.getEnd()
+                && atPlayhead == nullptr) {
+                atPlayhead = wave;
+            }
+            if (latestPlayable == nullptr || pos.getEnd() > latestPlayable->getPosition().getEnd())
+                latestPlayable = wave;
+        }
+
+        if (latestAny == nullptr || pos.getEnd() > latestAny->getPosition().getEnd())
+            latestAny = wave;
+    }
+
+    if (atPlayhead != nullptr)
+        return atPlayhead;
+
+    if (controller != nullptr) {
+        for (const auto& folder : controller->getTakeFolders(track)) {
+            if (folder.activeTakeIndex < 0
+                || folder.activeTakeIndex >= static_cast<int>(folder.takes.size())) {
+                continue;
+            }
+            const auto& activeFile = folder.takes[static_cast<std::size_t>(folder.activeTakeIndex)].audioFile;
+            if (!activeFile.existsAsFile())
+                continue;
+            for (auto* clip : track.getClips()) {
+                auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+                if (wave != nullptr && wave->getSourceFileReference().getFile() == activeFile)
+                    return wave;
+            }
+        }
+    }
+
+    return latestPlayable != nullptr ? latestPlayable : latestAny;
+}
+
 void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Point<int> screenPos)
 {
     if (edit == nullptr || controller == nullptr)
@@ -4462,6 +4516,8 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     const bool isBus = (audioTrack != nullptr && ProjectController::isAuxBusTrack(*audioTrack));
     const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
     const bool deletable = canDeleteTrack(track);
+    const bool hasWaveClip = (audioTrack != nullptr && !isBus
+                              && findPrimaryWaveClipOnTrack(*audioTrack) != nullptr);
 
     // Determine if creating a MIDI Summing Stack is valid for the target track(s).
     bool allMidiTargets = false;
@@ -4486,6 +4542,18 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         menu.addItem(1, "Duplicate Track", true);
     menu.addItem(2, "New Audio Track");
     menu.addItem(3, "New MIDI Track");
+    if (isAudioTrack && !isBus) {
+        menu.addSeparator();
+        menu.addItem(20, "Voice / Hum to MIDI...", hasWaveClip);
+        juce::PopupMenu audioToMidiMenu;
+        audioToMidiMenu.addItem(21, "Voice / Hum to MIDI...", hasWaveClip);
+        audioToMidiMenu.addItem(22, "Bass to MIDI...", hasWaveClip);
+        audioToMidiMenu.addItem(23, "Chords to MIDI...", hasWaveClip);
+        audioToMidiMenu.addItem(24, "Drums / Beatbox to MIDI...", hasWaveClip);
+        audioToMidiMenu.addSeparator();
+        audioToMidiMenu.addItem(25, "Hum to Band (Backing Band)...", hasWaveClip);
+        menu.addSubMenu("Audio to MIDI", audioToMidiMenu, hasWaveClip);
+    }
     menu.addSeparator();
     if (isStackFolder) {
         menu.addItem(12, "Flatten Track Stack");
@@ -4536,6 +4604,24 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
             self.refreshFromEdit();
             if (self.onEditChanged)
                 self.onEditChanged();
+        } else if (result >= 20 && result <= 24) {
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
+                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
+                    AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
+                    if (result == 22) mode = AudioToMidiMode::bassMonophonic;
+                    else if (result == 23) mode = AudioToMidiMode::polyphonic;
+                    else if (result == 24) mode = AudioToMidiMode::drumsPercussion;
+                    if (self.onAudioToMidiRequested)
+                        self.onAudioToMidiRequested(targetWave, mode);
+                }
+            }
+        } else if (result == 25) {
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
+                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
+                    if (self.onHumToBandRequested)
+                        self.onHumToBandRequested(targetWave);
+                }
+            }
         } else if (result == 4 || result == 5 || result == 13) {
             juce::Array<te::Track*> list;
             const auto selected = self.getMarqueeTracks();
@@ -4799,11 +4885,24 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
 
     const te::EditItemID tid = (track != nullptr) ? track->itemID : te::EditItemID{};
     const bool hasTargetTrack = (track != nullptr && !ProjectController::isAuxBusTrack(*track));
+    const bool hasWaveClip = (hasTargetTrack && findPrimaryWaveClipOnTrack(*track) != nullptr);
 
     juce::PopupMenu menu;
     menu.addItem(1, withShortcutHint("Paste at Playhead", "kantus.edit.paste"), controller->hasClipClipboard());
     menu.addItem(2, "Insert Blank MIDI Region (4 Bars)", hasTargetTrack);
     menu.addItem(3, "Import Audio File...", hasTargetTrack);
+    if (hasWaveClip) {
+        menu.addSeparator();
+        menu.addItem(20, "Voice / Hum to MIDI...", true);
+        juce::PopupMenu audioToMidiMenu;
+        audioToMidiMenu.addItem(21, "Voice / Hum to MIDI...", true);
+        audioToMidiMenu.addItem(22, "Bass to MIDI...", true);
+        audioToMidiMenu.addItem(23, "Chords to MIDI...", true);
+        audioToMidiMenu.addItem(24, "Drums / Beatbox to MIDI...", true);
+        audioToMidiMenu.addSeparator();
+        audioToMidiMenu.addItem(25, "Hum to Band (Backing Band)...", true);
+        menu.addSubMenu("Audio to MIDI", audioToMidiMenu, true);
+    }
     menu.addSeparator();
     menu.addItem(4, "New Audio Track");
     menu.addItem(5, "New MIDI / Instrument Track");
@@ -4822,6 +4921,24 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
                 self.insertBlankMidiRegionOnTrack(*at, clickBeat);
         } else if (result == 3) {
             self.launchImportAudioChooser(tid, clickBeat);
+        } else if (result >= 20 && result <= 24) {
+            if (auto* at = te::findAudioTrackForID(*self.edit, tid)) {
+                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
+                    AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
+                    if (result == 22) mode = AudioToMidiMode::bassMonophonic;
+                    else if (result == 23) mode = AudioToMidiMode::polyphonic;
+                    else if (result == 24) mode = AudioToMidiMode::drumsPercussion;
+                    if (self.onAudioToMidiRequested)
+                        self.onAudioToMidiRequested(targetWave, mode);
+                }
+            }
+        } else if (result == 25) {
+            if (auto* at = te::findAudioTrackForID(*self.edit, tid)) {
+                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
+                    if (self.onHumToBandRequested)
+                        self.onHumToBandRequested(targetWave);
+                }
+            }
         } else if (result == 4) {
             self.controller->addAudioTrack({});
             self.refreshFromEdit();
@@ -5227,14 +5344,14 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
     const int divW = px(kBorderW);
 
     // Subtle structural dividers
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(headerToolbarBounds.getRight() - divW,
                headerToolbarBounds.getBottom(),
                divW,
                getHeight() - headerToolbarBounds.getBottom());
     g.fillRect(0, headerToolbarBounds.getBottom() - divW, getWidth(), divW);
     if (!trackHeaderColumnBounds.isEmpty()) {
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(trackHeaderColumnBounds.getRight() - divW,
                    headerToolbarBounds.getBottom(),
                    divW,
@@ -5984,9 +6101,12 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
                 drewGlyph = true;
                 auto box = metaLine.removeFromLeft(roleBox).withSizeKeepingCentre(roleBox, roleBox);
-                g.setColour(NormaLookAndFeel::colour(t.line_edge));
+                const auto playerColour = NormaLookAndFeel::colour(d.track_player);
+                g.setColour(playerColour.withAlpha(0.16f));
+                g.fillRoundedRectangle(box.toFloat(), kRadiusSm);
+                g.setColour(playerColour.withAlpha(0.65f));
                 g.drawRoundedRectangle(box.toFloat(), kRadiusSm, kBorderW);
-                g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+                g.setColour(playerColour);
                 g.setFont(glyphFont);
                 g.drawFittedText(glyphs[i], box, juce::Justification::centred, 1);
             }
@@ -6001,9 +6121,20 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         }
 
         if (komitesHeader != nullptr && !komitesBadgeArea.isEmpty()) {
-            g.setColour(komitesToneColour(komitesHeader->badge.tone));
+            const auto toneColour = komitesToneColour(komitesHeader->badge.tone);
+            const int pillH = juce::jmin(komitesBadgeArea.getHeight(),
+                                         juce::jmax(px(kControlSm * 0.72f),
+                                                    static_cast<int>(std::ceil(komitesBadgeFont.getHeight())) + px(kSpace2)));
+            const auto pillRect = komitesBadgeArea.withSizeKeepingCentre(komitesBadgeArea.getWidth(), pillH).toFloat();
+            g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+            g.fillRoundedRectangle(pillRect, norma::core::radius::xs);
+            g.setColour(komitesHeader->badge.tone == komites::ui::Tone::neutral
+                            ? NormaLookAndFeel::colour(t.line_divider)
+                            : toneColour.withAlpha(0.35f));
+            g.drawRoundedRectangle(pillRect, norma::core::radius::xs, kBorderW);
+            g.setColour(toneColour);
             g.setFont(komitesBadgeFont);
-            g.drawFittedText(komitesBadgeLabel, komitesBadgeArea, juce::Justification::centredRight, 1);
+            g.drawFittedText(komitesBadgeLabel, komitesBadgeArea, juce::Justification::centred, 1);
             komitesHeader->badgeBounds = komitesBadgeArea;
         }
 

@@ -757,6 +757,7 @@ private:
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
     bool canDeleteTrack(const te::Track& track) const;
     bool canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const;
+    te::WaveAudioClip* findPrimaryWaveClipOnTrack(const te::AudioTrack& track) const;
     juce::Rectangle<int> getTrackTitleRect(const DisplayRow& row) const;
     void clearMarqueeRange() noexcept;
     std::vector<te::AudioTrack*> getMarqueeTracks() const;

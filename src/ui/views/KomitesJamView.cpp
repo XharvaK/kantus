@@ -623,7 +623,7 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
 
     g.setColour (colourOf (theme.surface_chrome));
     g.fillRect (headerBounds);
-    g.setColour (colourOf (theme.line_edge));
+    g.setColour (colourOf (theme.line_divider));
     g.fillRect (headerRuleBounds);
 
     g.setFont (laf.makeFont (norma::core::text::heading));
@@ -643,6 +643,22 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
                     juce::Justification::centredLeft, true);
         return;
     }
+
+    // Wrap You / Player summary and the 2-minute History in rounded surface_base cards.
+    auto drawCard = [&theme] (juce::Graphics& gfx, juce::Rectangle<int> bounds)
+    {
+        if (bounds.isEmpty())
+            return;
+        const auto f = bounds.toFloat().expanded (static_cast<float> (px (norma::core::space::s8)),
+                                                  static_cast<float> (px (norma::core::space::s6)));
+        gfx.setColour (colourOf (theme.surface_base));
+        gfx.fillRoundedRectangle (f, norma::core::radius::md);
+        gfx.setColour (colourOf (theme.line_divider));
+        gfx.drawRoundedRectangle (f, norma::core::radius::md, norma::core::border::width);
+    };
+
+    drawCard (g, youRowBounds.getUnion (playerRowBounds));
+    drawCard (g, historyLabelBounds.getUnion (historyRegion));
 
     g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_secondary));

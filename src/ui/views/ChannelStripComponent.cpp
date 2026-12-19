@@ -2171,7 +2171,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     }
 
     const bool focusWithin = hasKeyboardFocus(true);
-    g.setColour(NormaLookAndFeel::colour(focusWithin ? t.line_ring : t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(focusWithin ? t.line_ring : t.line_divider));
     g.drawRoundedRectangle(card.reduced(norma::core::border::width * 0.5f),
                            norma::core::radius::md,
                            focusWithin ? norma::core::focus::width : norma::core::border::width);
@@ -2213,7 +2213,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     // Subtle section rhythm hairlines
     auto drawSectionDivider = [&](int yPos) {
         if (yPos > 0) {
-            g.setColour(NormaLookAndFeel::colour(t.line_edge));
+            g.setColour(NormaLookAndFeel::colour(t.line_divider));
             g.fillRect(layout.titleRect.getX(),
                        yPos,
                        layout.titleRect.getWidth(),

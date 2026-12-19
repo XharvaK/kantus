@@ -47,6 +47,7 @@ bool isKantusIconFilled(KantusIcon icon) noexcept
         case KantusIcon::play:
         case KantusIcon::pause:
         case KantusIcon::record:
+        case KantusIcon::komitesSpark:
             return true;
         default:
             return false;
@@ -561,6 +562,44 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
                                   w * 0.08f, w * 0.08f);
             p.addRoundedRectangle(x + w * 0.34f, y + h * 0.34f, w * 0.52f, h * 0.52f,
                                   w * 0.08f, w * 0.08f);
+            break;
+        }
+
+        case KantusIcon::komitesSpark: {
+            // Four-point studio sparkle for live Magenta RealTime players.
+            p.startNewSubPath(pt(0.50f, 0.08f));
+            p.quadraticTo(pt(0.56f, 0.44f), pt(0.92f, 0.50f));
+            p.quadraticTo(pt(0.56f, 0.56f), pt(0.50f, 0.92f));
+            p.quadraticTo(pt(0.44f, 0.56f), pt(0.08f, 0.50f));
+            p.quadraticTo(pt(0.44f, 0.44f), pt(0.50f, 0.08f));
+            p.closeSubPath();
+            break;
+        }
+
+        case KantusIcon::audioWaveform: {
+            // Five symmetric vertical waveform bars for audio tracks.
+            const float xs[5] = { 0.14f, 0.32f, 0.50f, 0.68f, 0.86f };
+            const float hs[5] = { 0.22f, 0.50f, 0.78f, 0.44f, 0.24f };
+            for (int i = 0; i < 5; ++i) {
+                const float half = hs[i] * 0.5f;
+                p.startNewSubPath(pt(xs[i], 0.50f - half));
+                p.lineTo(pt(xs[i], 0.50f + half));
+            }
+            break;
+        }
+
+        case KantusIcon::busRouting: {
+            // Two converging sends merging into a single bus arrow.
+            p.startNewSubPath(pt(0.14f, 0.28f));
+            p.lineTo(pt(0.38f, 0.28f));
+            p.lineTo(pt(0.54f, 0.50f));
+            p.startNewSubPath(pt(0.14f, 0.72f));
+            p.lineTo(pt(0.38f, 0.72f));
+            p.lineTo(pt(0.54f, 0.50f));
+            p.lineTo(pt(0.86f, 0.50f));
+            p.startNewSubPath(pt(0.71f, 0.33f));
+            p.lineTo(pt(0.86f, 0.50f));
+            p.lineTo(pt(0.71f, 0.67f));
             break;
         }
     }

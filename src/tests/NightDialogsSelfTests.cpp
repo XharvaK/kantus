@@ -508,10 +508,12 @@ void runNightDialogsSelfTests(AudioSession& session,
         removeAllChords(session.getEdit());
     }
 
-    // U4-15: the long Software Instrument card title wraps onto two lines, not cut.
+    // U4-15: the Software Instrument card title fits without truncation inside its card.
     {
         NewTracksOptions options;
         NewTracksDialog dialog(options, laf, nullptr);
+        dialog.setSize(768, 540);
+        dialog.resized();
 
         int instrumentCard = -1;
         for (int i = 0; i < 4; ++i)
@@ -519,15 +521,16 @@ void runNightDialogsSelfTests(AudioSession& session,
                 instrumentCard = i;
 
         const auto lines = dialog.getKindCardTitleLinesForTest(instrumentCard);
-        const float maxWidth = 136.0f - norma::core::border::width
-                               - norma::core::space::s16 * 2.0f;
+        const float maxWidth = (768.0f - norma::core::space::s32 - norma::core::space::s8 * 3.0f) / 4.0f
+                               - norma::core::border::width - norma::core::space::s12 * 2.0f;
         const auto font = laf.makeFont(norma::core::text::strong);
 
-        bool linesFit = lines.size() == 2 && lines.joinIntoString(" ") == "Software Instrument";
+        bool linesFit = lines.size() >= 1 && lines.size() <= 2
+                        && lines.joinIntoString(" ") == "Software Instrument";
         for (const auto& line : lines)
             linesFit = linesFit && text_fit::widthOf(font, line) <= maxWidth + 0.5f;
 
-        check("U4-15 Software Instrument card title wraps to two lines instead of cutting",
+        check("U4-15 Software Instrument card title fits without truncation",
               linesFit);
     }
 

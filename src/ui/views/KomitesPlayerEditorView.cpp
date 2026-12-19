@@ -368,10 +368,26 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
         int listenFirstBars = 0;
     } current;
 
-    bool detailsOpen = false;
+    enum class Tab { perform, sections, magenta };
+    Tab activeTab = Tab::perform;
+    Tab builtTab = Tab::perform;
+    Tab lastLayoutTab = Tab::perform;
+    std::array<juce::TextButton, 3> tabButtons;
+    juce::Rectangle<int> tabGroupBounds;
+    juce::Rectangle<int> sectionsCardBounds;
+    juce::Rectangle<int> magentaLeftBounds;
+    juce::Rectangle<int> magentaRightBounds;
     bool destroying = false;
 
-    bool isDetailsOpen() const { return detailsOpen; }
+    bool isDetailsOpen() const { return activeTab == Tab::magenta; }
+    void setActiveTab (Tab next);
+    void applyTabVisibility();
+    void paintCard (juce::Graphics& g, const juce::Rectangle<int>& bounds);
+    void paintSectionsTab (juce::Graphics& g);
+    void paintMagentaTab (juce::Graphics& g);
+    void layoutSectionsTab (juce::Rectangle<int> inner);
+    void layoutMagentaTab (juce::Rectangle<int> inner);
+    void layoutControlCell (ControlRow& row, int x, int y, int width);
 
     KomitesPlayerEditorView& view;
     AudioSession& session;
@@ -552,10 +568,26 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     view.addAndMakeVisible (freshButton);
     view.addAndMakeVisible (liveToggle);
     view.addAndMakeVisible (badgeArea);
+
+    const std::array<const char*, 3> tabNames { "Perform", "Sections", "Magenta" };
+    const std::array<Tab, 3> tabs { Tab::perform, Tab::sections, Tab::magenta };
+    for (size_t i = 0; i < tabButtons.size(); ++i)
+    {
+        auto& btn = tabButtons[i];
+        btn.setButtonText (tabNames[i]);
+        btn.setClickingTogglesState (false);
+        btn.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0)
+                               | (i + 1 < tabButtons.size() ? juce::Button::ConnectedOnRight : 0));
+        btn.setWantsKeyboardFocus (true);
+        const Tab target = tabs[i];
+        btn.onClick = [this, target] { setActiveTab (target); };
+        view.addAndMakeVisible (btn);
+    }
+
     view.addAndMakeVisible (viewport);
     viewport.setViewedComponent (&body, false);
-    viewport.setScrollBarsShown (true, true);
-    viewport.setScrollBarThickness (px (norma::core::space::s8));
+    viewport.setScrollBarsShown (true, false);
+    viewport.setScrollBarThickness (px (norma::core::space::s6));
 
     askButton.setEnabled (false);
     askButton.setTooltip ("Auris is not connected");
@@ -683,6 +715,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
         row.slider.setSliderStyle (juce::Slider::LinearHorizontal);
         row.slider.setRange (0.0, 100.0, 0.01);
         row.slider.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
+        row.slider.setTooltip (ui::specFor (controls[i]).description);
         row.slider.onValueChange = [this, &row] { sliderChanged (row); };
         row.slider.onDragStart = [&row] { row.dragging = true; };
         row.slider.onDragEnd = [this, &row] { sliderGestureEnded (row); };
@@ -1947,7 +1980,8 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     builtStateRevision = session.getStateRevision();
     builtStatus = status;
     builtLiveState = current.facts.live;
-    builtDetailsOpen = detailsOpen;
+    builtDetailsOpen = isDetailsOpen();
+    builtTab = activeTab;
     builtAgentConnected = agentConnected;
     builtAgentWritable = agentWritable;
     builtBodyWidth = body.getWidth();
@@ -1994,6 +2028,7 @@ void KomitesPlayerEditorView::Impl::refreshNow (bool timerTick)
     const int visibleWidth = viewport.getMaximumVisibleWidth();
     const bool layoutNeeded = ! hasLayoutKey || visibleWidth != lastLayoutWidth
                               || active != lastLayoutActive
+                              || activeTab != lastLayoutTab
                               || playsSignature != lastPlaysSignature
                               || listensSignature != lastListensSignature
                               || feelSignature != lastFeelSignature
@@ -2001,6 +2036,7 @@ void KomitesPlayerEditorView::Impl::refreshNow (bool timerTick)
     if (body.getWidth() > 0 && layoutNeeded) {
         lastLayoutWidth = visibleWidth;
         lastLayoutActive = active;
+        lastLayoutTab = activeTab;
         hasLayoutKey = true;
         layoutBody();
     }
@@ -2032,16 +2068,18 @@ void KomitesPlayerEditorView::Impl::refreshNow (bool timerTick)
     if (playsSignature != lastPlaysSignature)
     {
         lastPlaysSignature = playsSignature;
-        body.repaint (playsRegion);
+        body.repaint (activeTab == Tab::perform ? playsRegion : body.getLocalBounds());
     }
 
     if (listensSignature != lastListensSignature)
     {
         lastListensSignature = listensSignature;
-        body.repaint (listensRegion);
+        if (activeTab == Tab::perform)
+            body.repaint (listensRegion);
         lastPeaks = current.listenPeaks;
     }
-    else if (lastPeaks.size() == current.listenPeaks.size()
+    else if (activeTab == Tab::perform
+             && lastPeaks.size() == current.listenPeaks.size()
              && listenMeterBounds.size() == static_cast<size_t> (current.listenPeaks.size()))
     {
         for (int i = 0; i < current.listenPeaks.size(); ++i)
@@ -2056,19 +2094,21 @@ void KomitesPlayerEditorView::Impl::refreshNow (bool timerTick)
     else
     {
         lastPeaks = current.listenPeaks;
-        body.repaint (listensRegion);
+        if (activeTab == Tab::perform)
+            body.repaint (listensRegion);
     }
 
     if (feelSignature != lastFeelSignature)
     {
         lastFeelSignature = feelSignature;
-        body.repaint (feelRegion);
+        body.repaint (activeTab == Tab::perform ? feelRegion : body.getLocalBounds());
     }
 
     if (takesSignature != lastTakesSignature)
     {
         lastTakesSignature = takesSignature;
-        body.repaint (takesRegion);
+        if (activeTab == Tab::perform)
+            body.repaint (takesRegion);
     }
 }
 
@@ -2106,7 +2146,7 @@ bool KomitesPlayerEditorView::Impl::inputsUnchangedSinceBuild (
     return live == builtLiveState
            && session.getDocumentRevision() == builtDocumentRevision
            && session.getStateRevision() == builtStateRevision
-           && detailsOpen == builtDetailsOpen
+           && activeTab == builtTab
            && agentConnected == builtAgentConnected
            && agentWritable == builtAgentWritable
            && body.getWidth() == builtBodyWidth;
@@ -2338,6 +2378,16 @@ void KomitesPlayerEditorView::Impl::updateComponents()
                       (i == 0 && current.state.mirrorMode != "classic")
                           || (i == 1 && current.state.mirrorMode == "classic"));
 
+    const juce::String secTabLabel = sections.empty()
+                                         ? juce::String ("Sections")
+                                         : ("Sections (" + juce::String (static_cast<int> (sections.size())) + ")");
+    if (tabButtons[1].getButtonText() != secTabLabel)
+        tabButtons[1].setButtonText (secTabLabel);
+
+    const std::array<Tab, 3> tabs { Tab::perform, Tab::sections, Tab::magenta };
+    for (size_t i = 0; i < tabButtons.size(); ++i)
+        styleSegment (tabButtons[i], activeTab == tabs[i]);
+
     coloursDirty = false;
 
     const auto& strip = stripCells;
@@ -2369,6 +2419,7 @@ void KomitesPlayerEditorView::Impl::updateComponents()
 
     updateSectionRows();
     updateClipWidgets();
+    applyTabVisibility();
 }
 
 void KomitesPlayerEditorView::Impl::updateSectionRows()
@@ -2788,13 +2839,88 @@ void KomitesPlayerEditorView::Impl::freezeNow()
 //==================================================================================================
 void KomitesPlayerEditorView::Impl::setDetailsOpen (bool open)
 {
-    if (isDetailsOpen() == open)
+    setActiveTab (open ? Tab::magenta : Tab::perform);
+}
+
+void KomitesPlayerEditorView::Impl::setActiveTab (Tab next)
+{
+    if (activeTab == next)
         return;
 
-    detailsOpen = open;
+    activeTab = next;
+    hasLayoutKey = false;
+    applyTabVisibility();
     refreshNow();
+    viewport.setViewPosition (0, 0);
+    view.repaint (headerBounds);
     body.repaint();
     notifyChanged();
+}
+
+void KomitesPlayerEditorView::Impl::applyTabVisibility()
+{
+    const bool active = current.active;
+    const bool isPerform = active && activeTab == Tab::perform;
+    const bool isSections = active && activeTab == Tab::sections;
+    const bool isMagenta = active && activeTab == Tab::magenta;
+    const bool hasClip = current.state.styleClip.isNotEmpty();
+
+    for (auto& b : roleButtons)
+        b.setVisible (isPerform);
+    styleEditor.setVisible (isPerform);
+    const auto chips = ui::styleChips (current.state.role);
+    for (size_t i = 0; i < chipButtons.size(); ++i)
+        chipButtons[i].setVisible (isPerform && static_cast<int> (i) < chips.size());
+    clipDrop.setVisible (isPerform);
+    removeClipButton.setVisible (isPerform && hasClip);
+    clipWeightSlider.setVisible (isPerform && hasClip);
+
+    listenPresetButton.setVisible (isPerform);
+    followChordsToggle.setVisible (isPerform);
+    for (int i = 0; i < listenChecks.size(); ++i)
+        listenChecks[i]->setVisible (isPerform && i < current.listenRows.size());
+
+    keepLastButton.setVisible (isPerform);
+    convertButton.setVisible (isPerform);
+    freezeButton.setVisible (isPerform);
+
+    for (auto& row : sectionRows) {
+        row->editor.setVisible (isSections);
+        row->energyButton.setVisible (isSections);
+        row->tacetButton.setVisible (isSections);
+    }
+
+    for (size_t i = 0; i < 3; ++i) {
+        nudgeMinus[i].setVisible (isMagenta);
+        nudgePlus[i].setVisible (isMagenta);
+        wanderButtons[i].setVisible (isMagenta);
+    }
+    nudgeRoll.setVisible (isMagenta);
+    savePresetButton.setVisible (isMagenta);
+    tighterToggle.setVisible (isMagenta);
+    for (auto& b : listenFirstButtons)
+        b.setVisible (isMagenta);
+    linkToggle.setVisible (isMagenta);
+    fineSlider.setVisible (isMagenta && ! current.state.styleLink);
+    cutoffMinus.setVisible (isMagenta);
+    cutoffPlus.setVisible (isMagenta);
+    for (auto& b : mirrorModeButtons)
+        b.setVisible (isMagenta);
+    timingMinus.setVisible (isMagenta);
+    timingPlus.setVisible (isMagenta);
+    resetFeelButton.setVisible (isMagenta);
+    detailsButton.setVisible (false);
+
+    for (auto& row : controlRows) {
+        const bool isPerformSlider = row.control == ui::Control::follow
+                                     || row.control == ui::Control::style
+                                     || row.control == ui::Control::variation
+                                     || row.control == ui::Control::interact;
+        row.slider.setVisible (isPerformSlider ? isPerform : isMagenta);
+    }
+
+    for (auto& area : stripAreas)
+        area.setVisible (isPerform || isMagenta);
 }
 
 //==================================================================================================
@@ -2802,43 +2928,61 @@ void KomitesPlayerEditorView::Impl::setDetailsOpen (bool open)
 //==================================================================================================
 void KomitesPlayerEditorView::Impl::layoutHeader()
 {
-    const int barHeight = px (norma::core::size::bar);
+    const int barHeight = px (norma::core::size::bar + norma::core::space::s4);
     const int buttonHeight = px (norma::core::size::controlSm);
-    const int pad = px (norma::core::space::s16);
+    const int pad = px (norma::core::space::s12);
+    const int gap = px (norma::core::space::s8);
 
     headerBounds = view.getLocalBounds().removeFromTop (barHeight);
     headerRuleBounds = { 0, juce::jmax (0, barHeight - px (norma::core::border::width)),
                          view.getWidth(), px (norma::core::border::width) };
 
     auto area = headerBounds.reduced (pad, 0);
-
     auto place = [buttonHeight] (juce::Rectangle<int> r)
     {
         return r.withSizeKeepingCentre (r.getWidth(), juce::jmin (buttonHeight, r.getHeight()));
     };
 
-    liveToggle.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 4.75f))));
-    area.removeFromRight (px (norma::core::space::s8));
-    freshButton.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 5.5f))));
-    area.removeFromRight (px (norma::core::space::s8));
-    askButton.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 10.5f))));
-    area.removeFromRight (pad);
+    // Amber player stripe on the leading edge.
+    area.removeFromLeft (px (norma::core::space::s4 + norma::core::space::s8));
 
-    // Each part takes its text's width (the name and style line at most a third each), so the
-    // separators sit between words and the badge hugs its word.
+    liveToggle.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 4.5f))));
+    area.removeFromRight (gap);
+    freshButton.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 5.0f))));
+    area.removeFromRight (gap);
+    const int askW = view.getWidth() >= px (norma::core::space::s48 * 27.0f)
+                         ? px (norma::core::space::s16 * 9.5f)
+                         : px (norma::core::space::s16 * 6.0f);
+    askButton.setButtonText (view.getWidth() >= px (norma::core::space::s48 * 27.0f)
+                                 ? "Ask Auris for 2 takes" : "Ask Auris");
+    askButton.setBounds (place (area.removeFromRight (askW)));
+    area.removeFromRight (gap);
+
+    const int tabW = px (norma::core::space::s48 * 4.8f);
+    tabGroupBounds = place (area.removeFromRight (tabW));
+    const int t0 = tabW / 3;
+    const int t1 = (tabW * 4) / 10;
+    const int t2 = tabW - t0 - t1;
+    tabButtons[0].setBounds (tabGroupBounds.getX(), tabGroupBounds.getY(), t0, buttonHeight);
+    tabButtons[1].setBounds (tabGroupBounds.getX() + t0, tabGroupBounds.getY(), t1, buttonHeight);
+    tabButtons[2].setBounds (tabGroupBounds.getX() + t0 + t1, tabGroupBounds.getY(), t2, buttonHeight);
+    area.removeFromRight (px (norma::core::space::s12));
+
     auto textWidth = [] (const juce::Font& font, const juce::String& text)
     {
         return static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (font, text)));
     };
-    const int sepW = px (norma::core::space::s16);
+    const int sepW = px (norma::core::space::s12);
     const int badgePad = px (norma::core::space::s6);
-    const int third = area.getWidth() / 3;
+    const int maxName = juce::jmax (px (norma::core::space::s48), area.getWidth() / 3);
 
-    nameBounds = place (area.removeFromLeft (juce::jmin (third, textWidth (laf.makeFont (norma::core::text::heading), current.name) + 1)));
+    nameBounds = place (area.removeFromLeft (juce::jmin (maxName, textWidth (headingFont, current.name) + 2)));
     headerSeparatorBounds[0] = place (area.removeFromLeft (sepW));
-    styleBounds = place (area.removeFromLeft (juce::jmin (third, textWidth (laf.makeFont (norma::core::text::label), current.styleLine) + 1)));
+    const int maxStyle = juce::jmax (0, area.getWidth() / 3);
+    styleBounds = place (area.removeFromLeft (juce::jmin (maxStyle, textWidth (labelFont, current.styleLine) + 2)));
     headerSeparatorBounds[1] = place (area.removeFromLeft (sepW));
-    badgeBounds = place (area.removeFromLeft (juce::jmin (area.getWidth(), textWidth (laf.makeFont (norma::core::text::label), current.badge.full()) + 2 * badgePad + 1)));
+    badgeBounds = place (area.removeFromLeft (juce::jmin (area.getWidth(),
+                                                          textWidth (labelFont, current.badgeFull) + 2 * badgePad + 2)));
     headerSeparatorBounds[2] = place (area.removeFromLeft (sepW));
     headroomBounds = place (area);
     badgeArea.setBounds (badgeBounds);
@@ -2847,60 +2991,84 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
 void KomitesPlayerEditorView::Impl::layoutBody()
 {
     ++counters.layoutBodyCalls;
-    const int pad = px (norma::core::space::s16);
-    const int gap = px (norma::core::space::s16);
-    // The three columns shrink to 80% of their width before the pane scrolls sideways, so a
-    // 1280 px window (about 1040 px of pane beside the Inspector) shows Feel whole.
-    const int minWidth = px (norma::core::space::s16 * 59.0f); // 944 px
-    int width = juce::jmax (minWidth, viewport.getMaximumVisibleWidth());
-    const bool wide = width >= px (norma::core::space::s16 * 80.0f); // 1280 px
+    const int pad = px (norma::core::space::s12);
+    const int gap = px (norma::core::space::s12);
+    const int gapSm = px (norma::core::space::s8);
+    const int minWidth = px (norma::core::space::s48 * 19.0f); // 912 px
+    const int width = juce::jmax (minWidth, viewport.getMaximumVisibleWidth());
+    const int availH = juce::jmax (px (norma::core::space::s48 * 5.2f), viewport.getHeight() - 2 * pad);
 
-    if (wide)
-        width = juce::jmax (width, px (norma::core::space::s16 * 81.25f)); // 1300 px
+    if (activeTab == Tab::sections)
+    {
+        playsRegion = {};
+        listensRegion = {};
+        feelRegion = {};
+        takesRegion = {};
+        magentaLeftBounds = {};
+        magentaRightBounds = {};
+        sectionsCardBounds = { pad, pad, width - 2 * pad, availH };
+        layoutSectionsTab (sectionsCardBounds.reduced (pad));
+        const int targetH = juce::jmax (viewport.getHeight(), sectionsCardBounds.getBottom() + pad);
+        if (body.getWidth() != width || body.getHeight() != targetH)
+            body.setSize (width, targetH);
+        return;
+    }
 
-    const int naturalPlays = px (norma::core::space::s16 * 25.0f);   // 400 px
-    const int naturalListens = px (norma::core::space::s16 * 21.25f); // 340 px
-    const int naturalFeel = px (norma::core::space::s16 * 20.0f);     // 320 px
-    const int columnRoom = width - 2 * pad - 2 * gap;
-    const float columnScale = wide ? 1.0f
-                                   : juce::jlimit (0.8f, 1.0f, (float) columnRoom
-                                                                   / (float) (naturalPlays + naturalListens + naturalFeel));
-    const int playsWidth = juce::roundToInt ((float) naturalPlays * columnScale);
-    const int listensWidth = juce::roundToInt ((float) naturalListens * columnScale);
-    const int feelWidth = juce::roundToInt ((float) naturalFeel * columnScale);
+    if (activeTab == Tab::magenta)
+    {
+        playsRegion = {};
+        listensRegion = {};
+        feelRegion = {};
+        takesRegion = {};
+        sectionsCardBounds = {};
+        const int colW = std::max (1, (width - 2 * pad - gap) / 2);
+        magentaLeftBounds = { pad, pad, colW, availH };
+        magentaRightBounds = { pad + colW + gap, pad, width - 2 * pad - colW - gap, availH };
+        layoutMagentaTab ({});
+        const int targetH = juce::jmax (viewport.getHeight(),
+                                        juce::jmax (magentaLeftBounds.getBottom(), magentaRightBounds.getBottom()) + pad);
+        if (body.getWidth() != width || body.getHeight() != targetH)
+            body.setSize (width, targetH);
+        return;
+    }
 
-    int x = pad;
-    const int top = pad;
-    const int contentRight = width - pad;
+    // Tab 1: Zero-scroll Perform cockpit — 3 rounded columns (center stacked into two disjoint cards).
+    sectionsCardBounds = {};
+    magentaLeftBounds = {};
+    magentaRightBounds = {};
 
-    playsRegion = { x, top, playsWidth, 0 };
-    x += playsWidth + gap;
-    listensRegion = { x, top, listensWidth, 0 };
-    x += listensWidth + gap;
+    const int innerW = width - 2 * pad - 2 * gap;
+    const int playsW = innerW * 38 / 100;
+    const int listensW = innerW * 36 / 100;
+    const int takesW = innerW - playsW - listensW;
 
-    const int feelX = x;
-    const int laidOutFeelWidth = wide ? feelWidth : juce::jmax (feelWidth, contentRight - feelX);
-    feelRegion = { feelX, top, laidOutFeelWidth, 0 };
+    const int listensH = (availH - gapSm) * 47 / 100;
+    const int feelH = availH - gapSm - listensH;
+
+    playsRegion = { pad, pad, playsW, availH };
+    const int centerX = playsRegion.getRight() + gap;
+    listensRegion = { centerX, pad, listensW, listensH };
+    feelRegion = { centerX, listensRegion.getBottom() + gapSm, listensW, feelH };
+    takesRegion = { listensRegion.getRight() + gap, pad, takesW, availH };
 
     layoutPlays();
     layoutListens();
-    const int feelBottom = layoutFeel();
-
-    if (wide)
-        takesRegion = { feelX + laidOutFeelWidth + gap, top,
-                        juce::jmax (px (norma::core::space::s16 * 10), contentRight - (feelX + laidOutFeelWidth + gap)), 0 };
-    else
-        takesRegion = { feelX, feelBottom + gap, laidOutFeelWidth, 0 };
-
+    layoutFeel();
     layoutTakes();
 
-    const int bottom = juce::jmax (juce::jmax (playsRegion.getBottom(), listensRegion.getBottom()),
-                                   juce::jmax (feelRegion.getBottom(), takesRegion.getBottom()));
-    const int contentHeight = bottom + pad;
-    const int targetHeight = juce::jmax (contentHeight, viewport.getHeight());
-
+    const int targetHeight = juce::jmax (availH + 2 * pad, viewport.getHeight());
     if (body.getWidth() != width || body.getHeight() != targetHeight)
         body.setSize (width, targetHeight);
+}
+
+void KomitesPlayerEditorView::Impl::layoutControlCell (ControlRow& row, int x, int y, int width)
+{
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    row.labelBounds = { x, y, width / 2 + px (norma::core::space::s8), labelH };
+    row.valueBounds = { x + width / 2, y, width - width / 2, labelH };
+    row.descriptionBounds = {};
+    row.sliderBounds = { x, y + labelH + px (norma::core::space::s2), width, px (norma::core::size::controlSm) };
+    row.slider.setBounds (row.sliderBounds);
 }
 
 void KomitesPlayerEditorView::Impl::layoutControlRow (ControlRow& row, int x, int width, int& y)
@@ -2912,8 +3080,7 @@ void KomitesPlayerEditorView::Impl::layoutControlRow (ControlRow& row, int x, in
     row.sliderBounds = { x, y, width, px (norma::core::size::controlSm) };
     row.slider.setBounds (row.sliderBounds);
     y += row.sliderBounds.getHeight() + px (norma::core::space::s4);
-    row.descriptionBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s8);
+    row.descriptionBounds = {};
 }
 
 void KomitesPlayerEditorView::Impl::rebuildDropDashedPath()
@@ -2931,205 +3098,113 @@ void KomitesPlayerEditorView::Impl::rebuildDropDashedPath()
 
 void KomitesPlayerEditorView::Impl::layoutPlays()
 {
-    auto area = playsRegion;
-    const int x = area.getX();
-    const int width = area.getWidth();
-    int y = area.getY();
-    const int labelHeight = px (norma::core::text::meta.lineHeight);
-    const int controlHeight = px (norma::core::size::controlSm);
+    auto inner = playsRegion.reduced (px (norma::core::space::s12), px (norma::core::space::s8));
+    const int x = inner.getX();
+    const int width = inner.getWidth();
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int ctrlSm = px (norma::core::size::controlSm);
+    const int ctrlMd = px (norma::core::size::controlMd);
+    const int gap4 = px (norma::core::space::s4);
+    const int gap6 = px (norma::core::space::s6);
 
-    playsLabelBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s8);
+    int y = inner.getY();
+    playsLabelBounds = { x, y, width, labelH };
+    y += labelH + gap4;
 
-    roleRowBounds = { x, y, width, controlHeight };
-    const int roleGap = px (norma::core::space::s4);
-    const int roleWidth = juce::jmax (px (norma::core::space::s16 * 2), (width - 3 * roleGap) / 4);
-
-    for (size_t i = 0; i < roleButtons.size(); ++i)
-    {
-        roleBounds[i] = { x + static_cast<int> (i) * (roleWidth + roleGap), y, roleWidth, controlHeight };
+    roleRowBounds = { x, y, width, ctrlSm };
+    const int roleGap = gap4;
+    const int roleW = juce::jmax (px (norma::core::space::s32), (width - 3 * roleGap) / 4);
+    for (size_t i = 0; i < roleButtons.size(); ++i) {
+        const int rw = (i + 1 == roleButtons.size()) ? (width - 3 * (roleW + roleGap)) : roleW;
+        roleBounds[i] = { x + static_cast<int> (i) * (roleW + roleGap), y, rw, ctrlSm };
         roleButtons[i].setBounds (roleBounds[i]);
     }
+    y += ctrlSm + gap6;
 
-    y += controlHeight + px (norma::core::space::s12);
-
-    styleLabelBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s4);
-    styleEditorBounds = { x, y, width, px (norma::core::size::controlMd) };
+    styleLabelBounds = { x, y, width, labelH };
+    y += labelH + px (norma::core::space::s2);
+    styleEditorBounds = { x, y, width, ctrlMd };
     styleEditor.setBounds (styleEditorBounds);
-    y += styleEditorBounds.getHeight() + px (norma::core::space::s6);
+    y += ctrlMd + gap4;
 
-    chipsRowBounds = { x, y, width, controlHeight };
-    const int chipGap = px (norma::core::space::s4);
-    const int chipWidth = juce::jmax (px (norma::core::space::s16 * 2), (width - 4 * chipGap) / 5);
-
-    for (size_t i = 0; i < chipButtons.size(); ++i)
-    {
-        chipBounds[i] = { x + static_cast<int> (i) * (chipWidth + chipGap), y, chipWidth, controlHeight };
+    chipsRowBounds = { x, y, width, ctrlSm };
+    const int chipGap = gap4;
+    const int chipW = juce::jmax (px (norma::core::space::s32), (width - 4 * chipGap) / 5);
+    for (size_t i = 0; i < chipButtons.size(); ++i) {
+        const int cw = (i + 1 == chipButtons.size()) ? (width - 4 * (chipW + chipGap)) : chipW;
+        chipBounds[i] = { x + static_cast<int> (i) * (chipW + chipGap), y, cw, ctrlSm };
         chipButtons[i].setBounds (chipBounds[i]);
     }
+    y += ctrlSm + gap6;
 
-    y += controlHeight + px (norma::core::space::s8);
-
-    dropBounds = { x, y, width, px (norma::core::size::controlMd) };
+    dropBounds = { x, y, width, ctrlMd };
     clipDrop.setBounds (dropBounds);
-
     if (dropBounds != dropDashedPathBounds)
         rebuildDropDashedPath();
-    auto wellInner = dropBounds.reduced (px (norma::core::space::s4), 0);
+    auto wellInner = dropBounds.reduced (gap4, 0);
     clipRemoveBounds = wellInner.removeFromRight (px (norma::core::space::s20));
     removeClipButton.setBounds (clipRemoveBounds);
-    y += dropBounds.getHeight() + px (norma::core::space::s4);
+    y += ctrlMd + px (norma::core::space::s2);
 
-    if (current.state.styleClip.isNotEmpty())
-    {
-        clipWeightLabelBounds = { x, y, width, labelHeight };
-        y += labelHeight + px (norma::core::space::s2);
-        clipWeightSliderBounds = { x, y, width, controlHeight };
+    if (current.state.styleClip.isNotEmpty()) {
+        clipWeightLabelBounds = { x, y, width / 2, labelH };
+        clipWeightSliderBounds = { x + width / 2, y, width - width / 2, ctrlSm };
         clipWeightSlider.setBounds (clipWeightSliderBounds);
-        y += clipWeightSliderBounds.getHeight() + px (norma::core::space::s8);
-    }
-    else
-    {
+    } else {
         clipWeightLabelBounds = {};
         clipWeightSliderBounds = {};
         clipWeightSlider.setBounds ({});
-        y += px (norma::core::space::s8);
     }
 
-    nudgeLabelBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s4);
-    nudgeRowBounds = { x, y, width, controlHeight };
-
-    const int groupGap = px (norma::core::space::s8);
-    const int diceWidth = px (norma::core::space::s16 * 2.5f);
-    const int groupWidth = juce::jmax (px (norma::core::space::s16 * 5), (width - 2 * groupGap - diceWidth) / 3);
-
-    for (size_t i = 0; i < 3; ++i)
-    {
-        auto group = juce::Rectangle<int> (x + static_cast<int> (i) * (groupWidth + groupGap), y,
-                                           groupWidth, controlHeight);
-        nudgeNameBounds[i] = group.removeFromLeft (px (norma::core::space::s16 * 2.5f));
-        nudgeMinus[i].setBounds (group.removeFromLeft (px (norma::core::space::s20)));
-        nudgePlus[i].setBounds (group.removeFromRight (px (norma::core::space::s20)));
-        nudgeValueBounds[i] = group;
-    }
-
-    diceBounds = { x + width - diceWidth, y, diceWidth, controlHeight };
-    nudgeRoll.setBounds (diceBounds);
-    y += controlHeight + px (norma::core::space::s12);
-
-    wanderLabelBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s4);
-    wanderRowBounds = { x, y, width, controlHeight };
-    const int wanderWidth = juce::jmax (px (norma::core::space::s16 * 2), (width - 2 * chipGap) / 3);
-
-    for (size_t i = 0; i < wanderButtons.size(); ++i)
-    {
-        wanderButtons[i].setBounds (x + static_cast<int> (i) * (wanderWidth + chipGap), y,
-                                    wanderWidth, controlHeight);
-    }
-
-    y += controlHeight + px (norma::core::space::s12);
-
-    // Sections, under Wander; the list is absent when the project has none.
-    sectionsLabelBounds = {};
-
-    if (! sections.empty())
-    {
-        sectionsLabelBounds = { x, y, width, labelHeight };
-        y += labelHeight + px (norma::core::space::s4);
-
-        const int rowGap = px (norma::core::space::s4);
-        const int tacetWidth = px (norma::core::space::s16 * 3.5f);
-        const int energyWidth = px (norma::core::space::s16 * 6.5f);
-        // Name and bar range share a fixed column; the style field takes the rest.
-        const int nameColumnWidth = px (norma::core::space::s48 * 2.0f);
-
-        for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i)
-        {
-            auto& row = *sectionRows[i];
-            row.rowBounds = { x, y, width, px (norma::core::size::controlMd) };
-            auto inner = row.rowBounds.reduced (px (norma::core::space::s4), 0);
-            row.tacetBounds = inner.removeFromRight (tacetWidth);
-            inner.removeFromRight (rowGap);
-            row.energyBounds = inner.removeFromRight (energyWidth);
-            row.nameBounds = inner.removeFromLeft (juce::jmin (nameColumnWidth, inner.getWidth() / 2));
-            row.editorBounds = inner.withTrimmedLeft (rowGap * 2).withTrimmedRight (rowGap);
-            row.editor.setBounds (row.editorBounds);
-            row.energyButton.setBounds (row.energyBounds);
-            row.tacetButton.setBounds (row.tacetBounds);
-            y += row.rowBounds.getHeight() + rowGap;
-        }
-
-        y += px (norma::core::space::s8);
-    }
-    else
-    {
-        for (auto& row : sectionRows)
-        {
-            row->rowBounds = {};
-            row->nameBounds = {};
-            row->editorBounds = {};
-            row->energyBounds = {};
-            row->tacetBounds = {};
-            row->editor.setBounds ({});
-            row->energyButton.setBounds ({});
-            row->tacetButton.setBounds ({});
-        }
-    }
-
-    saveBounds = { x, y, px (norma::core::space::s16 * 9), controlHeight };
-    savePresetButton.setBounds (saveBounds);
-    y += controlHeight + px (norma::core::space::s12);
-
-    stripLabelBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s4);
-    stripBounds = { x, y, width, controlHeight };
+    // Bottom-pinned 12-cell style strip so everything stays visible without scrolling.
+    const int stripH = px (norma::core::size::iconLg);
+    stripBounds = { x, inner.getBottom() - stripH, width, stripH };
+    stripLabelBounds = { x, stripBounds.getY() - labelH - px (norma::core::space::s2), width, labelH };
 
     const int cellGap = px (norma::core::space::s2);
     const int cellWidth = juce::jmax (px (norma::core::space::s6), (width - 11 * cellGap) / 12);
-
-    for (size_t i = 0; i < stripCellBounds.size(); ++i)
-    {
-        stripCellBounds[i] = { x + static_cast<int> (i) * (cellWidth + cellGap), y, cellWidth, controlHeight };
+    for (size_t i = 0; i < stripCellBounds.size(); ++i) {
+        const int cw = (i + 1 == stripCellBounds.size()) ? (width - 11 * (cellWidth + cellGap)) : cellWidth;
+        stripCellBounds[i] = { x + static_cast<int> (i) * (cellWidth + cellGap), stripBounds.getY(), cw, stripH };
         stripAreas[i].setBounds (stripCellBounds[i]);
     }
-
-    y += controlHeight;
-    playsRegion.setBottom (y);
 }
 
 void KomitesPlayerEditorView::Impl::layoutListens()
 {
-    auto area = listensRegion;
-    const int x = area.getX();
-    const int width = area.getWidth();
-    int y = area.getY();
-    const int labelHeight = px (norma::core::text::meta.lineHeight);
-    const int controlHeight = px (norma::core::size::controlSm);
+    auto inner = listensRegion.reduced (px (norma::core::space::s12), px (norma::core::space::s8));
+    const int x = inner.getX();
+    const int width = inner.getWidth();
+    int y = inner.getY();
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int ctrlSm = px (norma::core::size::controlSm);
 
-    listensLabelBounds = { x, y, width - px (norma::core::space::s16 * 8), labelHeight };
-
-    listensPresetBounds = { x + width - px (norma::core::space::s16 * 8.5f), y,
-                            px (norma::core::space::s16 * 8.5f), controlHeight };
+    const int presetW = px (norma::core::space::s48 * 2.5f);
+    const int followW = px (norma::core::space::s48 * 2.2f);
+    listensPresetBounds = { inner.getRight() - presetW, y, presetW, ctrlSm };
     listenPresetButton.setBounds (listensPresetBounds);
-    y += controlHeight + px (norma::core::space::s8);
+    followChordsBounds = { listensPresetBounds.getX() - px (norma::core::space::s8) - followW, y, followW, ctrlSm };
+    followChordsToggle.setBounds (followChordsBounds);
+    listensLabelBounds = { x, y, juce::jmax (0, followChordsBounds.getX() - x - px (norma::core::space::s8)), ctrlSm };
+    y += ctrlSm + px (norma::core::space::s4);
 
-    const int rowHeight = px (norma::core::space::s48 * 0.625f); // 30 px
-    const int meterWidth = px (norma::core::space::s16 * 3.75f); // 60 px
-    const int noteWidth = px (norma::core::space::s16 * 4.5f);   // 72 px
-    const int rowGap = px (norma::core::space::s8);
+    const int rowHeight = px (norma::core::size::iconLg + norma::core::space::s2); // 22 px
+    const int meterWidth = px (norma::core::space::s48 + norma::core::space::s12); // 60 px
+    const int noteWidth = px (norma::core::space::s48);
+    const int rowGap = px (norma::core::space::s6);
 
     listenRowBounds.clear();
     listenNoteBounds.clear();
     listenMeterBounds.clear();
 
+    const int maxRowsY = inner.getBottom() - labelH;
     for (int i = 0; i < current.listenRows.size(); ++i)
     {
+        if (y + rowHeight > maxRowsY && i > 0)
+            break;
+
         auto row = juce::Rectangle<int> (x, y, width, rowHeight);
         auto checkArea = row;
-
         if (checkArea.getWidth() > meterWidth + noteWidth + 2 * rowGap)
             checkArea.setWidth (checkArea.getWidth() - meterWidth - noteWidth - 2 * rowGap);
 
@@ -3138,265 +3213,263 @@ void KomitesPlayerEditorView::Impl::layoutListens()
 
         listenRowBounds.push_back (row);
         listenNoteBounds.push_back ({ checkArea.getRight() + rowGap, y, noteWidth, rowHeight });
-        listenMeterBounds.push_back ({ row.getRight() - meterWidth, y + (rowHeight - px (norma::core::space::s8)) / 2,
-                                       meterWidth, px (norma::core::space::s8) });
+        listenMeterBounds.push_back ({ row.getRight() - meterWidth, y + (rowHeight - px (norma::core::space::s6)) / 2,
+                                       meterWidth, px (norma::core::space::s6) });
         y += rowHeight;
     }
 
-    y += px (norma::core::space::s8);
-    listenFootnoteBounds = { x, y, width, labelHeight * 2 };
-    y += listenFootnoteBounds.getHeight();
-
-    if (current.listenCapNote.isNotEmpty())
-    {
-        listenCapNoteBounds = { x, y, width, labelHeight };
-        y += listenCapNoteBounds.getHeight();
-    }
-    else
-    {
-        listenCapNoteBounds = {};
-    }
-
-    listensRegion.setBottom (y);
+    listenFootnoteBounds = { x, inner.getBottom() - labelH, width, labelH };
+    listenCapNoteBounds = {};
 }
 
 int KomitesPlayerEditorView::Impl::layoutFeel()
 {
-    auto area = feelRegion;
-    const int x = area.getX();
-    const int width = area.getWidth();
-    int y = area.getY();
-    const int labelHeight = px (norma::core::text::meta.lineHeight);
-    const int controlHeight = px (norma::core::size::controlSm);
+    auto inner = feelRegion.reduced (px (norma::core::space::s12), px (norma::core::space::s8));
+    const int x = inner.getX();
+    const int width = inner.getWidth();
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int gapX = px (norma::core::space::s12);
+    const int gapY = px (norma::core::space::s6);
 
-    feelLabelBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s8);
+    feelLabelBounds = { x, inner.getY(), width, labelH };
+    const int gridTop = inner.getY() + labelH + gapY;
+    const int cellW = std::max (1, (width - gapX) / 2);
+    const int rowStride = labelH + px (norma::core::size::controlSm) + gapY;
 
-    const std::array<ui::Control, 5> mainControls { ui::Control::follow, ui::Control::style,
-                                                     ui::Control::variation, ui::Control::mirror,
-                                                     ui::Control::interact };
-
-    for (auto control : mainControls)
-        for (auto& row : controlRows)
-            if (row.control == control)
-                layoutControlRow (row, x, width, y);
-
-    const int toggleGap = px (norma::core::space::s8);
-    const int toggleWidth = juce::jmax (px (norma::core::space::s16 * 2),
-                                        (width - toggleGap) / 2);
-    tighterBounds = { x, y, toggleWidth, controlHeight };
-    followChordsBounds = { x + width - toggleWidth, y, toggleWidth, controlHeight };
-    tighterToggle.setBounds (tighterBounds);
-    followChordsToggle.setBounds (followChordsBounds);
-    y += controlHeight + px (norma::core::space::s8);
-
-    for (auto& row : controlRows)
-        if (row.control == ui::Control::styleDetail)
-            layoutControlRow (row, x, width, y);
-
-    listenFirstLabelBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s4);
-    const int firstGap = px (norma::core::space::s4);
-    const int firstWidth = juce::jmax (px (norma::core::space::s16 * 2), (width - 3 * firstGap) / 4);
-
-    for (size_t i = 0; i < listenFirstButtons.size(); ++i)
-    {
-        listenFirstBounds[i] = { x + static_cast<int> (i) * (firstWidth + firstGap), y, firstWidth, controlHeight };
-        listenFirstButtons[i].setBounds (listenFirstBounds[i]);
-    }
-
-    y += controlHeight + px (norma::core::space::s8);
-
-    detailsToggleBounds = { x, y, width, controlHeight };
-    detailsButton.setBounds (detailsToggleBounds);
-    y += controlHeight;
-
-    if (isDetailsOpen())
-    {
-        y += px (norma::core::space::s8);
-        detailsRuleBounds = { x, y, width, px (norma::core::border::width) };
-        y += px (norma::core::space::s8) + px (norma::core::border::width);
-        detailsTitleBounds = { x, y, width, labelHeight };
-        y += labelHeight + px (norma::core::space::s4);
-
-        for (auto& row : controlRows)
-        {
-            if (row.control == ui::Control::roleStrength || row.control == ui::Control::range
-                || row.control == ui::Control::tightness)
-            {
-                layoutControlRow (row, x, width, y);
-
-                if (row.control == ui::Control::tightness)
-                {
-                    linkToggleBounds = { row.labelBounds.getRight(), row.labelBounds.getY(),
-                                         px (norma::core::space::s16 * 3.5f), labelHeight };
-                    linkToggle.setBounds (linkToggleBounds);
-                }
-            }
-        }
-
-        if (! current.state.styleLink)
-        {
-            fineLabelBounds = { x, y, width / 2, labelHeight };
-            fineValueBounds = { x + width / 2, y, width / 2, labelHeight };
-            y += labelHeight + px (norma::core::space::s2);
-            fineSliderBounds = { x, y, width, px (norma::core::size::controlSm) };
-            fineSlider.setBounds (fineSliderBounds);
-            y += fineSliderBounds.getHeight() + px (norma::core::space::s8);
-        }
-        else
-        {
-            fineLabelBounds = {};
-            fineValueBounds = {};
-            fineSliderBounds = {};
-            fineSlider.setBounds (fineSliderBounds);
-        }
-
-        const int splitHeight = controlHeight;
-        cutoffLabelBounds = { x, y, px (norma::core::space::s16 * 5), labelHeight };
-        cutoffMinusBounds = { x + px (norma::core::space::s16 * 5), y,
-                              px (norma::core::space::s20), splitHeight };
-        cutoffValueBounds = { cutoffMinusBounds.getRight(), y,
-                              px (norma::core::space::s16 * 2), splitHeight };
-        cutoffPlusBounds = { cutoffValueBounds.getRight(), y, px (norma::core::space::s20), splitHeight };
-        cutoffMinus.setBounds (cutoffMinusBounds);
-        cutoffPlus.setBounds (cutoffPlusBounds);
-        y += splitHeight + px (norma::core::space::s4);
-
-        for (auto& row : controlRows)
-            if (row.control == ui::Control::memory)
-                layoutControlRow (row, x, width, y);
-
-        mirrorLabelBounds = { x, y, width / 3, labelHeight + px (norma::core::space::s4) };
-        const int mirrorWidth = juce::jmax (px (norma::core::space::s16 * 2.5f),
-                                            (width - mirrorLabelBounds.getWidth() - firstGap) / 2);
-        mirrorModeBounds[0] = { x + width - 2 * mirrorWidth - firstGap, y, mirrorWidth, controlHeight };
-        mirrorModeBounds[1] = { x + width - mirrorWidth, y, mirrorWidth, controlHeight };
-        mirrorModeButtons[0].setBounds (mirrorModeBounds[0]);
-        mirrorModeButtons[1].setBounds (mirrorModeBounds[1]);
-        y += controlHeight + px (norma::core::space::s8);
-
-        timingLabelBounds = { x, y, px (norma::core::space::s16 * 5), labelHeight };
-        timingMinusBounds = { x + px (norma::core::space::s16 * 5), y,
-                              px (norma::core::space::s20), controlHeight };
-        timingValueBounds = { timingMinusBounds.getRight(), y,
-                              px (norma::core::space::s16 * 3), controlHeight };
-        timingPlusBounds = { timingValueBounds.getRight(), y, px (norma::core::space::s20), controlHeight };
-        timingMinus.setBounds (timingMinusBounds);
-        timingPlus.setBounds (timingPlusBounds);
-        y += controlHeight + px (norma::core::space::s8);
-
-        detailsHeadroomBounds = { x, y, width, labelHeight };
-        y += labelHeight + px (norma::core::space::s8);
-
-        resetFeelBounds = { x, y, px (norma::core::space::s16 * 6.5f), controlHeight };
-        resetFeelButton.setBounds (resetFeelBounds);
-        y += controlHeight;
-    }
-    else
-    {
-        detailsRuleBounds = {};
-        detailsTitleBounds = {};
-        linkToggleBounds = {};
-        fineLabelBounds = {};
-        fineValueBounds = {};
-        fineSliderBounds = {};
-        cutoffLabelBounds = {};
-        cutoffValueBounds = {};
-        cutoffMinusBounds = {};
-        cutoffPlusBounds = {};
-        mirrorLabelBounds = {};
-        mirrorModeBounds[0] = {};
-        mirrorModeBounds[1] = {};
-        timingLabelBounds = {};
-        timingValueBounds = {};
-        timingMinusBounds = {};
-        timingPlusBounds = {};
-        detailsHeadroomBounds = {};
-        resetFeelBounds = {};
-        linkToggle.setBounds ({});
-        fineSlider.setBounds ({});
-        cutoffMinus.setBounds ({});
-        cutoffPlus.setBounds ({});
-        mirrorModeButtons[0].setBounds ({});
-        mirrorModeButtons[1].setBounds ({});
-        timingMinus.setBounds ({});
-        timingPlus.setBounds ({});
-        resetFeelButton.setBounds ({});
-    }
-
-    feelRegion.setBottom (y);
-
-    // Detail rows that are not shown must not take slider bounds.
-    for (auto& row : controlRows)
-    {
-        if (row.control == ui::Control::roleStrength || row.control == ui::Control::range
-            || row.control == ui::Control::tightness || row.control == ui::Control::memory
-            || row.control == ui::Control::styleDetail)
-        {
-            const bool main = row.control == ui::Control::styleDetail;
-
-            if (! main && ! isDetailsOpen())
-            {
-                row.labelBounds = {};
-                row.valueBounds = {};
-                row.sliderBounds = {};
-                row.descriptionBounds = {};
-                row.slider.setBounds ({});
-            }
+    const std::array<ui::Control, 4> coreControls { ui::Control::follow, ui::Control::style,
+                                                    ui::Control::variation, ui::Control::interact };
+    for (size_t i = 0; i < coreControls.size(); ++i) {
+        const int col = static_cast<int> (i % 2);
+        const int r = static_cast<int> (i / 2);
+        for (auto& row : controlRows) {
+            if (row.control == coreControls[i])
+                layoutControlCell (row, x + col * (cellW + gapX), gridTop + r * rowStride, cellW);
         }
     }
 
-    return y;
+    return feelRegion.getBottom();
 }
 
 void KomitesPlayerEditorView::Impl::layoutTakes()
 {
-    auto area = takesRegion;
-    const int x = area.getX();
-    const int width = area.getWidth();
-    int y = area.getY();
-    const int labelHeight = px (norma::core::text::label.lineHeight);
+    auto inner = takesRegion.reduced (px (norma::core::space::s12), px (norma::core::space::s8));
+    const int x = inner.getX();
+    const int width = inner.getWidth();
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int ctrlMd = px (norma::core::size::controlMd);
+    const int gap6 = px (norma::core::space::s6);
 
     takesLabelBounds = {};
-    takesTitleBounds = { x, y, width, labelHeight };
-    y += labelHeight + px (norma::core::space::s8);
+    takesTitleBounds = { x, inner.getY(), width, labelH };
+
+    // Pinned footer: full-width Keep Last Pass + two-up Convert / Freeze.
+    auto footerBottom = inner.getBottom();
+    const int actionGap = px (norma::core::space::s6);
+    const int convertW = juce::jmax (1, (width - actionGap) * 62 / 100);
+    const int freezeW = juce::jmax (1, width - actionGap - convertW);
+    convertBounds = { x, footerBottom - ctrlMd, convertW, ctrlMd };
+    freezeBounds = { x + convertW + actionGap, footerBottom - ctrlMd, freezeW, ctrlMd };
+    convertButton.setBounds (convertBounds);
+    freezeButton.setBounds (freezeBounds);
+
+    keepLastBounds = { x, convertBounds.getY() - gap6 - ctrlMd, width, ctrlMd };
+    keepLastButton.setBounds (keepLastBounds);
 
     takeRowBounds.clear();
-    const int rowHeight = px (norma::core::size::controlMd); // 28 px
-
-    // An empty list keeps one row for its "No takes yet" line.
-    for (int i = 0; i < juce::jmax (1, current.takeRows.size()); ++i)
-    {
+    const int rowHeight = px (norma::core::size::controlSm);
+    int y = inner.getY() + labelH + gap6;
+    const int maxY = keepLastBounds.getY() - gap6;
+    const int count = juce::jmax (1, current.takeRows.size());
+    for (int i = 0; i < count && (y + rowHeight <= maxY || i == 0); ++i) {
         takeRowBounds.push_back ({ x, y, width, rowHeight });
-        y += rowHeight;
+        y += rowHeight + px (norma::core::space::s2);
+    }
+}
+
+void KomitesPlayerEditorView::Impl::layoutSectionsTab (juce::Rectangle<int> inner)
+{
+    const int x = inner.getX();
+    const int width = inner.getWidth();
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int ctrlMd = px (norma::core::size::controlMd);
+    const int gap = px (norma::core::space::s6);
+    int y = inner.getY();
+
+    sectionsLabelBounds = { x, y, width, labelH };
+    y += labelH + px (norma::core::space::s8);
+
+    const int tacetW = px (norma::core::space::s48 * 1.4f);
+    const int energyW = px (norma::core::space::s48 * 2.5f);
+    const int nameColW = px (norma::core::space::s48 * 3.2f);
+
+    for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i) {
+        auto& row = *sectionRows[i];
+        row.rowBounds = { x, y, width, ctrlMd };
+        auto r = row.rowBounds.reduced (px (norma::core::space::s4), 0);
+        row.tacetBounds = r.removeFromRight (tacetW);
+        r.removeFromRight (gap);
+        row.energyBounds = r.removeFromRight (energyW);
+        r.removeFromRight (gap);
+        row.nameBounds = r.removeFromLeft (juce::jmin (nameColW, r.getWidth() / 3));
+        row.editorBounds = r.withTrimmedLeft (gap);
+        row.editor.setBounds (row.editorBounds);
+        row.energyButton.setBounds (row.energyBounds);
+        row.tacetButton.setBounds (row.tacetBounds);
+        y += ctrlMd + gap;
     }
 
-    y += px (norma::core::space::s8);
+    sectionsCardBounds.setBottom (juce::jmax (sectionsCardBounds.getBottom(), y + px (norma::core::space::s8)));
+}
 
-    keepLastBounds = { x, y, juce::jmin (width, px (norma::core::space::s16 * 9)), px (norma::core::size::controlMd) };
-    keepLastButton.setBounds (keepLastBounds);
-    y += keepLastBounds.getHeight() + px (norma::core::space::s8);
+void KomitesPlayerEditorView::Impl::layoutMagentaTab (juce::Rectangle<int>)
+{
+    const int pad = px (norma::core::space::s12);
+    const int gap = px (norma::core::space::s8);
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int ctrlSm = px (norma::core::size::controlSm);
 
-    const int actionGap = px (norma::core::space::s8);
-    // Fixed widths beside each other, like Keep last pass above; a narrow column splits them.
-    int convertWidth = px (norma::core::space::s16 * 9);
-    int freezeWidth = px (norma::core::space::s16 * 5);
-
-    if (convertWidth + actionGap + freezeWidth > width)
+    // Left card: Style Exploration.
     {
-        convertWidth = juce::jmax (1, (width - actionGap) * 9 / 14);
-        freezeWidth = juce::jmax (1, width - actionGap - convertWidth);
+        auto left = magentaLeftBounds.reduced (pad, gap);
+        const int x = left.getX();
+        const int w = left.getWidth();
+        int y = left.getY() + labelH + gap;
+
+        nudgeLabelBounds = { x, y, w, labelH };
+        y += labelH + px (norma::core::space::s2);
+        nudgeRowBounds = { x, y, w, ctrlSm };
+        const int diceW = px (norma::core::space::s48);
+        const int groupGap = px (norma::core::space::s6);
+        const int groupW = juce::jmax (px (norma::core::space::s48 * 1.5f), (w - 2 * groupGap - diceW - groupGap) / 3);
+        for (size_t i = 0; i < 3; ++i) {
+            auto group = juce::Rectangle<int> (x + static_cast<int> (i) * (groupW + groupGap), y, groupW, ctrlSm);
+            nudgeNameBounds[i] = group.removeFromLeft (px (norma::core::space::s32 + norma::core::space::s8));
+            nudgeMinus[i].setBounds (group.removeFromLeft (px (norma::core::space::s20)));
+            nudgePlus[i].setBounds (group.removeFromRight (px (norma::core::space::s20)));
+            nudgeValueBounds[i] = group;
+        }
+        diceBounds = { x + w - diceW, y, diceW, ctrlSm };
+        nudgeRoll.setBounds (diceBounds);
+        y += ctrlSm + gap;
+
+        wanderLabelBounds = { x, y, w, labelH };
+        y += labelH + px (norma::core::space::s2);
+        const int chipGap = px (norma::core::space::s4);
+        const int wanderW = juce::jmax (px (norma::core::space::s32), (w - 2 * chipGap) / 3);
+        for (size_t i = 0; i < wanderButtons.size(); ++i)
+            wanderButtons[i].setBounds (x + static_cast<int> (i) * (wanderW + chipGap), y, wanderW, ctrlSm);
+        y += ctrlSm + gap;
+
+        for (auto& row : controlRows)
+            if (row.control == ui::Control::styleDetail)
+                layoutControlRow (row, x, w, y);
+
+        y += px (norma::core::space::s4);
+        stripLabelBounds = { x, y, w, labelH };
+        y += labelH + px (norma::core::space::s2);
+        const int cellH = px (norma::core::size::controlSm);
+        stripBounds = { x, y, w, cellH };
+        const int cellGap = px (norma::core::space::s2);
+        const int cellW = juce::jmax (px (norma::core::space::s6), (w - 11 * cellGap) / 12);
+        for (size_t i = 0; i < stripCellBounds.size(); ++i) {
+            stripCellBounds[i] = { x + static_cast<int> (i) * (cellW + cellGap), y, cellW, cellH };
+            stripAreas[i].setBounds (stripCellBounds[i]);
+        }
+        y += cellH + gap;
+
+        saveBounds = { x, y, px (norma::core::space::s48 * 3.0f), ctrlSm };
+        savePresetButton.setBounds (saveBounds);
+        y += ctrlSm + gap;
+        magentaLeftBounds.setBottom (juce::jmax (magentaLeftBounds.getBottom(), y));
     }
 
-    convertBounds = { x, y, convertWidth, px (norma::core::size::controlMd) };
-    convertButton.setBounds (convertBounds);
+    // Right card: Guidance & Timing (2 compact columns).
+    {
+        auto right = magentaRightBounds.reduced (pad, gap);
+        const int rx = right.getX();
+        const int rw = right.getWidth();
+        const int colGap = pad;
+        const int colW = std::max (1, (rw - colGap) / 2);
+        int y0 = right.getY() + labelH + gap;
+        int y1 = y0;
 
-    freezeBounds = { x + convertWidth + actionGap, y, freezeWidth, px (norma::core::size::controlMd) };
-    freezeButton.setBounds (freezeBounds);
-    y += convertBounds.getHeight();
+        auto placeControl = [&] (ui::Control ctrl, int cx, int& cy) {
+            for (auto& row : controlRows) {
+                if (row.control == ctrl) {
+                    layoutControlRow (row, cx, colW, cy);
+                    cy += px (norma::core::space::s4);
+                }
+            }
+        };
 
-    takesRegion.setBottom (y);
+        placeControl (ui::Control::mirror, rx, y0);
+        mirrorLabelBounds = { rx, y0, colW / 3, ctrlSm };
+        const int modeW = juce::jmax (px (norma::core::space::s32), (colW - mirrorLabelBounds.getWidth() - px (norma::core::space::s4)) / 2);
+        mirrorModeBounds[0] = { rx + colW - 2 * modeW - px (norma::core::space::s4), y0, modeW, ctrlSm };
+        mirrorModeBounds[1] = { rx + colW - modeW, y0, modeW, ctrlSm };
+        mirrorModeButtons[0].setBounds (mirrorModeBounds[0]);
+        mirrorModeButtons[1].setBounds (mirrorModeBounds[1]);
+        y0 += ctrlSm + gap;
+
+        const int linkW = px (norma::core::space::s48 * 1.6f);
+        tighterBounds = { rx, y0, std::max (1, colW - linkW - gap), ctrlSm };
+        linkToggleBounds = { rx + colW - linkW, y0, linkW, ctrlSm };
+        tighterToggle.setBounds (tighterBounds);
+        linkToggle.setBounds (linkToggleBounds);
+        y0 += ctrlSm + gap;
+        placeControl (ui::Control::tightness, rx, y0);
+        if (! current.state.styleLink) {
+            fineLabelBounds = { rx, y0, colW / 2, labelH };
+            fineValueBounds = { rx + colW / 2, y0, colW / 2, labelH };
+            y0 += labelH + px (norma::core::space::s2);
+            fineSliderBounds = { rx, y0, colW, ctrlSm };
+            fineSlider.setBounds (fineSliderBounds);
+            y0 += ctrlSm + gap;
+        } else {
+            fineLabelBounds = {};
+            fineValueBounds = {};
+            fineSliderBounds = {};
+            fineSlider.setBounds ({});
+        }
+
+        const int cx1 = rx + colW + colGap;
+        placeControl (ui::Control::roleStrength, cx1, y1);
+        placeControl (ui::Control::range, cx1, y1);
+        placeControl (ui::Control::memory, cx1, y1);
+
+        listenFirstLabelBounds = { cx1, y1, colW, labelH };
+        y1 += labelH + px (norma::core::space::s2);
+        const int lfGap = px (norma::core::space::s4);
+        const int lfW = juce::jmax (px (norma::core::space::s24), (colW - 3 * lfGap) / 4);
+        for (size_t i = 0; i < listenFirstButtons.size(); ++i) {
+            listenFirstBounds[i] = { cx1 + static_cast<int> (i) * (lfW + lfGap), y1, lfW, ctrlSm };
+            listenFirstButtons[i].setBounds (listenFirstBounds[i]);
+        }
+        y1 += ctrlSm + gap;
+
+        // Bottom row across right card: Split + Timing + Reset feel.
+        int by = juce::jmax (y0, y1);
+        cutoffLabelBounds = { rx, by, px (norma::core::space::s32), ctrlSm };
+        cutoffMinusBounds = { cutoffLabelBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        cutoffValueBounds = { cutoffMinusBounds.getRight(), by, px (norma::core::space::s24), ctrlSm };
+        cutoffPlusBounds = { cutoffValueBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        cutoffMinus.setBounds (cutoffMinusBounds);
+        cutoffPlus.setBounds (cutoffPlusBounds);
+
+        timingLabelBounds = { cutoffPlusBounds.getRight() + gap, by, px (norma::core::space::s48), ctrlSm };
+        timingMinusBounds = { timingLabelBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        timingValueBounds = { timingMinusBounds.getRight(), by, px (norma::core::space::s48), ctrlSm };
+        timingPlusBounds = { timingValueBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        timingMinus.setBounds (timingMinusBounds);
+        timingPlus.setBounds (timingPlusBounds);
+
+        resetFeelBounds = { rx + rw - px (norma::core::space::s48 * 2.0f), by, px (norma::core::space::s48 * 2.0f), ctrlSm };
+        resetFeelButton.setBounds (resetFeelBounds);
+        by += ctrlSm + px (norma::core::space::s4);
+        detailsHeadroomBounds = { rx, by, rw, labelH };
+        by += labelH + gap;
+        magentaRightBounds.setBottom (juce::jmax (magentaRightBounds.getBottom(), by));
+    }
 }
 
 //==================================================================================================
@@ -3413,8 +3486,9 @@ void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
 {
     ++counters.headerPaints;
     const auto& theme = laf.theme();
+    const auto& daw = laf.daw();
     g.fillAll (NormaLookAndFeel::colour (theme.surface_chrome));
-    g.setColour (NormaLookAndFeel::colour (theme.line_edge));
+    g.setColour (NormaLookAndFeel::colour (theme.line_divider));
     g.fillRect (headerRuleBounds);
 
     if (! current.active)
@@ -3425,6 +3499,14 @@ void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
                     juce::Justification::centredLeft, true);
         return;
     }
+
+    const int stripeH = px (norma::core::size::iconLg);
+    g.setColour (NormaLookAndFeel::colour (daw.track_player));
+    g.fillRoundedRectangle (static_cast<float> (px (norma::core::space::s12)),
+                            static_cast<float> (headerBounds.getCentreY() - stripeH / 2),
+                            norma::core::space::s4,
+                            static_cast<float> (stripeH),
+                            norma::core::radius::xs);
 
     g.setFont (headingFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
@@ -3439,12 +3521,12 @@ void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText (current.styleLine, styleBounds, juce::Justification::centredLeft, true);
 
-    const auto tone = toneColour (current.badge.tone, theme, laf.daw());
+    const auto tone = toneColour (current.badge.tone, theme, daw);
     auto badge = badgeBounds.toFloat().reduced (0.0f,
                                                 static_cast<float> (px (norma::core::space::s6)));
     g.setColour (tone.withAlpha (0.14f));
     g.fillRoundedRectangle (badge, norma::core::radius::sm);
-    g.setColour (NormaLookAndFeel::colour (theme.line_edge));
+    g.setColour (tone.withAlpha (0.45f));
     g.drawRoundedRectangle (badge, norma::core::radius::sm, norma::core::border::width);
     g.setFont (labelFont);
     g.setColour (tone);
@@ -3454,6 +3536,18 @@ void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText (current.headroom, headroomBounds, juce::Justification::centredLeft, true);
+}
+
+void KomitesPlayerEditorView::Impl::paintCard (juce::Graphics& g, const juce::Rectangle<int>& bounds)
+{
+    if (bounds.isEmpty())
+        return;
+    const auto& theme = laf.theme();
+    const auto f = bounds.toFloat().reduced (norma::core::border::width * 0.5f);
+    g.setColour (NormaLookAndFeel::colour (theme.surface_base));
+    g.fillRoundedRectangle (f, norma::core::radius::md);
+    g.setColour (NormaLookAndFeel::colour (theme.line_divider));
+    g.drawRoundedRectangle (f, norma::core::radius::md, norma::core::border::width);
 }
 
 void KomitesPlayerEditorView::Impl::paintColumnLabel (juce::Graphics& g,
@@ -3515,8 +3609,18 @@ void KomitesPlayerEditorView::Impl::paintBody (juce::Graphics& g)
         return;
     }
 
-    // A meter or header repaint only touches one column: skip the others (U4-13).
+    // A meter or header repaint only touches one card: skip the others (U4-13).
     const auto clip = g.getClipBounds();
+
+    if (activeTab == Tab::sections) {
+        paintSectionsTab (g);
+        return;
+    }
+
+    if (activeTab == Tab::magenta) {
+        paintMagentaTab (g);
+        return;
+    }
 
     if (clip.intersects (playsRegion))
         paintPlays (g);
@@ -3537,23 +3641,23 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
 
-    paintColumnLabel (g, playsLabelBounds, "PLAYS");
+    paintCard (g, playsRegion);
+    paintColumnLabel (g, playsLabelBounds, "SOUND & PROMPT");
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Style", styleLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("Magenta style prompt", styleLabelBounds, juce::Justification::centredLeft, true);
 
     auto well = dropBounds.toFloat();
     g.setColour (NormaLookAndFeel::colour (theme.surface_sunken));
     g.fillRoundedRectangle (well, norma::core::radius::sm);
 
-    // The dashed well is rebuilt only when its bounds change (U4-13), in layoutPlays().
     g.setColour (NormaLookAndFeel::colour (theme.line_edge));
     g.fillPath (dropDashedPath);
 
     if (current.state.styleClip.isEmpty())
     {
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
         g.drawText (glyphDown() + "  Drop audio here to sound like it",
                     dropBounds.reduced (px (norma::core::space::s8), 0),
@@ -3562,94 +3666,28 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
     else
     {
         auto nameArea = dropBounds.reduced (px (norma::core::space::s8), 0);
-
         if (removeClipButton.isVisible())
             nameArea.removeFromRight (clipRemoveBounds.getWidth());
 
-        const auto font = laf.makeFont (norma::core::text::body);
-        g.setFont (font);
+        g.setFont (labelFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-        g.drawText (middleTruncate (font, juce::File (current.state.styleClip).getFileName(),
+        g.drawText (middleTruncate (labelFont, juce::File (current.state.styleClip).getFileName(),
                                     nameArea.getWidth()),
                     nameArea, juce::Justification::centredLeft, false);
 
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
         g.drawText ("Words " + juce::String::fromUTF8 ("\xe2\x86\x94") + " Clip",
                     clipWeightLabelBounds, juce::Justification::centredLeft, true);
     }
 
-    if (! sections.empty())
-    {
-        paintColumnLabel (g, sectionsLabelBounds, "SECTIONS");
-
-        const auto nameFont = laf.makeFont (norma::core::text::body);
-        const auto rangeFont = laf.makeFont (norma::core::text::meta);
-
-        for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i)
-        {
-            const auto& row = *sectionRows[i];
-            const auto& info = sections[i];
-
-            if (row.rowBounds.isEmpty())
-                continue;
-
-            if (info.currentSection)
-            {
-                g.setColour (NormaLookAndFeel::colour (theme.accent_fill));
-                g.fillRect (row.rowBounds.getX(), row.rowBounds.getY() + px (norma::core::space::s4),
-                            px (norma::core::focus::width),
-                            row.rowBounds.getHeight() - 2 * px (norma::core::space::s4));
-            }
-
-            auto nameArea = row.nameBounds;
-            const int rangeWidth = static_cast<int> (
-                std::ceil (juce::GlyphArrangement::getStringWidth (rangeFont, info.rangeText))) + 1;
-            auto rangeArea = nameArea.removeFromRight (juce::jmin (rangeWidth, nameArea.getWidth()));
-
-            const auto& display = info.name;
-
-            g.setFont (nameFont);
-            g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-            g.drawText (middleTruncate (nameFont, display, nameArea.getWidth()), nameArea,
-                        juce::Justification::centredLeft, false);
-
-            g.setFont (rangeFont);
-            g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-            g.drawText (info.rangeText, rangeArea, juce::Justification::centredRight, true);
-        }
-    }
-
-    g.setFont (laf.makeFont (norma::core::text::meta));
-    g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Nudge style", nudgeLabelBounds, juce::Justification::centredLeft, true);
-
-    static const std::array<juce::String, 3> nudgeNames { "broad", "medium", "fine" };
-
-    for (size_t i = 0; i < nudgeNames.size(); ++i)
-    {
-        g.setFont (laf.makeFont (norma::core::text::meta));
-        g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-        g.drawText (nudgeNames[i], nudgeNameBounds[i], juce::Justification::centredLeft, true);
-
-        g.setFont (laf.makeFont (norma::core::text::meta, true));
-        g.setColour (NormaLookAndFeel::colour (theme.text_primary));
-        g.drawText (juce::String (current.state.nudge[i]), nudgeValueBounds[i],
-                    juce::Justification::centred, false);
-    }
-
-    g.setFont (laf.makeFont (norma::core::text::meta));
-    g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Wander", wanderLabelBounds, juce::Justification::centredLeft, true);
-
+    g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText ("Style strip", stripLabelBounds, juce::Justification::centredLeft, true);
 
-    const auto& strip = stripCells;
-
     for (size_t i = 0; i < stripCellBounds.size(); ++i)
     {
-        const auto& cell = strip[i];
+        const auto& cell = stripCells[i];
         const auto rect = stripCellBounds[i].toFloat();
         g.setColour (NormaLookAndFeel::colour (cell.active ? daw.track_player : theme.surface_raised));
         g.fillRoundedRectangle (rect, norma::core::radius::xs);
@@ -3665,12 +3703,13 @@ void KomitesPlayerEditorView::Impl::paintListens (juce::Graphics& g)
     ++counters.listensPaints;
     const auto& theme = laf.theme();
 
+    paintCard (g, listensRegion);
     paintColumnLabel (g, listensLabelBounds, "LISTENS TO");
 
     for (size_t i = 0; i < current.listenRows.size() && i < listenNoteBounds.size(); ++i)
     {
         const auto& row = current.listenRows[static_cast<int> (i)];
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
         g.drawText (row.note, listenNoteBounds[i], juce::Justification::centredLeft, true);
 
@@ -3690,66 +3729,148 @@ void KomitesPlayerEditorView::Impl::paintListens (juce::Graphics& g)
         }
     }
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawFittedText (current.footnote, listenFootnoteBounds, juce::Justification::topLeft, 2);
-
-    if (current.listenCapNote.isNotEmpty())
-    {
-        g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-        g.drawText (current.listenCapNote, listenCapNoteBounds, juce::Justification::centredLeft, true);
-    }
+    g.drawFittedText (current.footnote, listenFootnoteBounds, juce::Justification::centredLeft, 1);
 }
 
 void KomitesPlayerEditorView::Impl::paintFeel (juce::Graphics& g)
 {
     ++counters.feelPaints;
-    const auto& theme = laf.theme();
-
+    paintCard (g, feelRegion);
     paintColumnLabel (g, feelLabelBounds, "FEEL");
 
-    for (const auto& row : controlRows)
-        paintControlRow (g, row);
+    for (const auto& row : controlRows) {
+        if (row.control == ui::Control::follow || row.control == ui::Control::style
+            || row.control == ui::Control::variation || row.control == ui::Control::interact)
+            paintControlRow (g, row);
+    }
+}
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+void KomitesPlayerEditorView::Impl::paintSectionsTab (juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    paintCard (g, sectionsCardBounds);
+    paintColumnLabel (g, sectionsLabelBounds, "SECTIONS");
+
+    if (sections.empty()) {
+        g.setFont (labelFont);
+        g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+        g.drawText ("Add arrangement sections (markers) above to steer style, energy, and silence per section.",
+                    sectionsCardBounds.reduced (px (norma::core::space::s16)),
+                    juce::Justification::centred, true);
+        return;
+    }
+
+    for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i) {
+        const auto& row = *sectionRows[i];
+        const auto& info = sections[i];
+        if (row.rowBounds.isEmpty())
+            continue;
+
+        if (info.currentSection) {
+            g.setColour (NormaLookAndFeel::colour (theme.accent_fill));
+            g.fillRect (row.rowBounds.getX(), row.rowBounds.getY() + px (norma::core::space::s4),
+                        px (norma::core::focus::width),
+                        row.rowBounds.getHeight() - 2 * px (norma::core::space::s4));
+        }
+
+        auto nameArea = row.nameBounds;
+        const int rangeWidth = static_cast<int> (
+            std::ceil (juce::GlyphArrangement::getStringWidth (metaFont, info.rangeText))) + 2;
+        auto rangeArea = nameArea.removeFromRight (juce::jmin (rangeWidth, nameArea.getWidth()));
+
+        g.setFont (labelFont);
+        g.setColour (NormaLookAndFeel::colour (theme.text_primary));
+        g.drawText (middleTruncate (labelFont, info.name, nameArea.getWidth()), nameArea,
+                    juce::Justification::centredLeft, false);
+
+        g.setFont (metaFont);
+        g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+        g.drawText (info.rangeText, rangeArea, juce::Justification::centredRight, true);
+    }
+}
+
+void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    const auto& daw = laf.daw();
+    const int pad = px (norma::core::space::s12);
+    const int gap = px (norma::core::space::s8);
+    const int labelH = px (norma::core::text::meta.lineHeight);
+
+    paintCard (g, magentaLeftBounds);
+    paintCard (g, magentaRightBounds);
+
+    paintColumnLabel (g, { magentaLeftBounds.getX() + pad, magentaLeftBounds.getY() + gap,
+                           magentaLeftBounds.getWidth() - 2 * pad, labelH },
+                      "STYLE EXPLORATION");
+    paintColumnLabel (g, { magentaRightBounds.getX() + pad, magentaRightBounds.getY() + gap,
+                           magentaRightBounds.getWidth() - 2 * pad, labelH },
+                      "GUIDANCE & TIMING");
+
+    g.setFont (metaFont);
+    g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+    g.drawText ("Nudge style", nudgeLabelBounds, juce::Justification::centredLeft, true);
+
+    static const std::array<juce::String, 3> nudgeNames { "broad", "medium", "fine" };
+    for (size_t i = 0; i < nudgeNames.size(); ++i) {
+        g.setFont (metaFont);
+        g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
+        g.drawText (nudgeNames[i], nudgeNameBounds[i], juce::Justification::centredLeft, true);
+        g.setFont (laf.makeFont (norma::core::text::meta, true));
+        g.setColour (NormaLookAndFeel::colour (theme.text_primary));
+        g.drawText (juce::String (current.state.nudge[i]), nudgeValueBounds[i],
+                    juce::Justification::centred, false);
+    }
+
+    g.setFont (metaFont);
+    g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
+    g.drawText ("Wander", wanderLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("Style strip", stripLabelBounds, juce::Justification::centredLeft, true);
+
+    for (size_t i = 0; i < stripCellBounds.size(); ++i) {
+        const auto& cell = stripCells[i];
+        const auto rect = stripCellBounds[i].toFloat();
+        g.setColour (NormaLookAndFeel::colour (cell.active ? daw.track_player : theme.surface_raised));
+        g.fillRoundedRectangle (rect, norma::core::radius::xs);
+        g.setColour (NormaLookAndFeel::colour (cell.active ? theme.surface_sunken : theme.text_tertiary));
+        g.setFont (laf.makeFont (norma::core::text::meta, true));
+        g.drawText (cell.token >= 0 ? juce::String (cell.token) : juce::String(),
+                    stripCellBounds[i], juce::Justification::centred, false);
+    }
+
+    for (const auto& row : controlRows) {
+        if (row.control == ui::Control::styleDetail || row.control == ui::Control::mirror
+            || row.control == ui::Control::tightness || row.control == ui::Control::roleStrength
+            || row.control == ui::Control::range || row.control == ui::Control::memory)
+            paintControlRow (g, row);
+    }
+
+    g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText ("Listen first", listenFirstLabelBounds, juce::Justification::centredLeft, true);
 
-    if (! isDetailsOpen())
-        return;
-
-    g.setColour (NormaLookAndFeel::colour (theme.line_divider));
-    g.fillRect (detailsRuleBounds);
-
-    g.setFont (laf.makeFont (norma::core::text::meta));
-    g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("DETAILS", detailsTitleBounds, juce::Justification::centredLeft, true);
-
-    if (fineLabelBounds.getWidth() > 0)
-    {
-        g.setFont (laf.makeFont (norma::core::text::meta));
+    if (fineLabelBounds.getWidth() > 0) {
+        g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
         g.drawText ("Fine", fineLabelBounds, juce::Justification::centredLeft, true);
-
         g.setFont (laf.makeFont (norma::core::text::meta, true));
         g.setColour (NormaLookAndFeel::colour (theme.text_primary));
         g.drawText (ui::formatValue (ui::Control::tightness, current.state.fineStyle), fineValueBounds,
                     juce::Justification::centredRight, true);
     }
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText ("Split", cutoffLabelBounds, juce::Justification::centredLeft, true);
     g.setFont (laf.makeFont (norma::core::text::meta, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
-    g.drawText (juce::String (current.state.cutoff), cutoffValueBounds,
-                juce::Justification::centred, false);
+    g.drawText (juce::String (current.state.cutoff), cutoffValueBounds, juce::Justification::centred, false);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText ("Mirror mode", mirrorLabelBounds, juce::Justification::centredLeft, true);
-
-    g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText ("Timing", timingLabelBounds, juce::Justification::centredLeft, true);
     g.setFont (laf.makeFont (norma::core::text::meta, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
@@ -3766,6 +3887,8 @@ void KomitesPlayerEditorView::Impl::paintTakes (juce::Graphics& g)
     ++counters.takesPaints;
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
+
+    paintCard (g, takesRegion);
 
     // "TAKES" reads like the other column labels; a cycle's range follows it in quieter text.
     {
@@ -3852,7 +3975,7 @@ void KomitesPlayerEditorView::paint (juce::Graphics& g)
 
 void KomitesPlayerEditorView::resized()
 {
-    const int barHeight = px (norma::core::size::bar);
+    const int barHeight = px (norma::core::size::bar + norma::core::space::s4);
     impl->layoutHeader();
     impl->viewport.setBounds (getLocalBounds().withTrimmedTop (barHeight));
     impl->layoutBody();
@@ -3930,11 +4053,8 @@ void KomitesPlayerEditorView::setDetailsOpenForTesting (bool open)
 
 void KomitesPlayerEditorView::scrollToSectionsForTesting()
 {
+    impl->setActiveTab (Impl::Tab::sections);
     resized();
-
-    if (! impl->sectionsLabelBounds.isEmpty())
-        impl->viewport.setViewPosition (0, juce::jmax (0, impl->sectionsLabelBounds.getY()
-                                                              - px (norma::core::space::s48 * 2.0f)));
 }
 
 void KomitesPlayerEditorView::pressRoleForTesting (ui::RoleToggle which)

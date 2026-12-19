@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/KomitesEngineService.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -7,6 +8,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace kantus {
 
@@ -29,6 +31,10 @@ struct NewTracksRequest {
     // Komites player (Komites Live L2): a KomitesPresets id; the main window creates it with
     // KomitesController::createPlayer, selects it and opens its dock tab.
     juce::String komitesPresetId;
+    juce::String komitesStylePrompt;
+    juce::String komitesRole;
+    int komitesListenPreset = 0;  // 0 = Everything else, 1 = Live inputs, 2 = Recorded tracks, 3 = Nothing
+    bool komitesStartLive = true;
     bool openKomitesEditor = true;
 
     // Software Instrument
@@ -48,6 +54,12 @@ struct NewTracksRequest {
     juce::String busEffect;       // "", "room", "plate", "delay"
 };
 
+struct KomitesSheetStatus {
+    komites::KomitesEngineService::Status engine;
+    int activeVoices = 0;
+    int maxVoices = 2;
+};
+
 /**
     The choices the New Tracks sheet offers. The app fills these from the library, the
     artist styles and the hardware inputs, so the sheet itself never reads the engine.
@@ -61,6 +73,11 @@ struct NewTracksOptions {
     juce::StringArray busEffectIds;      // "", "room", "plate", "delay"
     /** The card the sheet opens on; the Jam tab's New Player asks for the Komites card. */
     NewTracksRequest::Kind initialKind = NewTracksRequest::Kind::instrument;
+
+    /** Live Magenta RealTime status and actions for the Komites creation page. */
+    std::function<KomitesSheetStatus()> getKomitesStatus;
+    std::function<void()> onStartKomitesEngine;
+    std::function<void()> onOpenKomitesSettings;
 
     /** Plays a Komites preset's preview file. The session has no sample preview player yet, so
         the sheet leaves this empty and the Play preview button only checks the file. */
@@ -78,7 +95,8 @@ struct NewTracksOptions {
     Paint only reads Norma tokens: surface_overlay for the sheet, surface_raised for the
     cards, accent_fill for the selected card border, and the daw.track_* badge colours.
 */
-class NewTracksDialog final : public juce::Component {
+class NewTracksDialog final : public juce::Component,
+                              private juce::Timer {
 public:
     NewTracksDialog(NewTracksOptions options,
                     NormaLookAndFeel& laf,
@@ -142,6 +160,11 @@ private:
     void layoutAudioPage(juce::Rectangle<int> area);
     void layoutBusPage(juce::Rectangle<int> area);
 
+    void timerCallback() override;
+    void refreshKomitesEngineStatus();
+    void applyKomitesFamilyFilter(const juce::String& family);
+    void updateCreateButtonLabel();
+
     /** Selects a preset in the picker and the request; false when the id is not in the list. */
     bool selectKomitesPreset(const juce::String& presetId, bool updateList);
     /** <the Kantus data folder>/komites/previews, where the preview WAVs live. */
@@ -156,11 +179,24 @@ private:
     std::array<NewTracksRequest::Kind, 4> kindCardKinds {};
     int hoveredCard = -1;
 
-    // Komites player page
+    // Komites player page (Magenta RealTime)
+    juce::Rectangle<int> komitesBannerBounds;
+    juce::Rectangle<int> komitesFilterRowBounds;
+    KomitesSheetStatus komitesStatus;
+    bool hasKomitesStatus = false;
+    juce::TextButton komitesActionBtn { "Start Engine" };
+    juce::String activeKomitesFamily { "All" };
+    std::vector<std::unique_ptr<juce::TextButton>> komitesFamilyButtons;
     std::unique_ptr<PresetPicker> komitesPicker;
-    juce::Label komitesAuditionLabel;
+    juce::Label komitesPromptLabel;
+    juce::TextEditor komitesStyleEditor;
+    juce::Label komitesRoleLabel;
+    std::unique_ptr<SegmentControl> komitesRoleSegments;
+    juce::Label komitesListenLabel;
+    juce::ComboBox komitesListenBox;
     juce::TextButton komitesPreviewBtn { "Play preview" };
-    juce::ToggleButton komitesOpenToggle { "Open the player after creating" };
+    juce::ToggleButton komitesStartLiveToggle { "Start Live (I on)" };
+    juce::ToggleButton komitesOpenToggle { "Open player dock" };
 
     // Software Instrument page
     juce::Label instrumentPatchLabel;
@@ -192,6 +228,7 @@ private:
 
     juce::Rectangle<int> titleBounds;
     juce::Rectangle<int> subtitleBounds;
+    juce::Rectangle<int> settingsCardBounds;
     juce::Rectangle<int> settingsCaptionBounds;
     juce::Rectangle<int> hintBounds;
     int settingsDividerY = 0;

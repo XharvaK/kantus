@@ -48,7 +48,10 @@ enum class KantusIcon {
     fastForward,
     listEditors,
     tuner,
-    duplicate
+    duplicate,
+    komitesSpark,
+    audioWaveform,
+    busRouting
 };
 
 /** Returns true if the icon is designed to be solid-filled by default rather than stroked. */
