@@ -1,5 +1,6 @@
 #include "engine/AudioToMidiWorkflow.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
@@ -7,6 +8,8 @@
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/MidiSequenceBatch.h"
+#include "engine/PatchLibrary.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
@@ -70,6 +73,15 @@ te::AudioTrack* findAudioTrackById(te::Edit& edit, const juce::String& trackIdTe
             return track;
 
     return nullptr;
+}
+
+const char* transcriptionPatchId(AudioToMidiMode mode)
+{
+    switch (mode) {
+        case AudioToMidiMode::drumsPercussion: return "drum.dry_vintage_soul_kit";
+        case AudioToMidiMode::bassMonophonic: return "bass.fingered_studio_p_bass";
+        default: return "ep.classic_suitcase_rhodes";
+    }
 }
 
 juce::String joinNames (const juce::StringArray& names)
@@ -285,6 +297,25 @@ std::vector<DetectedChord> AudioToMidiWorkflow::parseChordStripOverride(const ju
     return out;
 }
 
+void AudioToMidiWorkflow::giveTranscriptionSound(AudioSession& session,
+                                                 te::AudioTrack& track,
+                                                 AudioToMidiMode mode,
+                                                 bool asyncInstrumentLoad)
+{
+    auto& edit = session.getEdit();
+    track.state.setProperty(juce::Identifier("kantusTrackKind"), "midi", &edit.getUndoManager());
+
+    auto& library = PatchLibrary::shared();
+    library.refresh();
+
+    if (const auto* patch = library.findPatch(transcriptionPatchId(mode)))
+        if (library.loadPatchInto(edit, track, *patch, nullptr, asyncInstrumentLoad, false))
+            return;
+
+    // The patch files are missing: the built-in synth still makes the notes audible.
+    session.getPluginHostManager().insertBuiltInOnTrack(track, StarterInstrumentPlugin::xmlTypeName, 0);
+}
+
 AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                                                          te::WaveAudioClip* sourceClip,
                                                          const AudioToMidiResult& result,
@@ -432,6 +463,8 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                                               ? sourceClip->getName() + " MIDI"
                                               : juce::String("Transcribed MIDI");
             targetTrack->setName(baseName);
+            giveTranscriptionSound(session, *targetTrack, result.resolvedMode,
+                                   options.asyncInstrumentLoad);
         }
 
         double maxEndRelBeat = approxDurationBeats;

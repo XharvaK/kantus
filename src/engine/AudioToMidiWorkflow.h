@@ -74,6 +74,14 @@ public:
                                                               double beatsPerBar,
                                                               double totalQuarterBeats);
 
+    /** Gives a new track the sound for its transcription: a Rhodes for voice and chords, a P-Bass
+        for bass, an acoustic kit for drums and beatbox. Replaces the track's plugin chain, so it
+        is for tracks the transcription just made, never for a track the user already set up. */
+    static void giveTranscriptionSound(AudioSession& session,
+                                       te::AudioTrack& track,
+                                       AudioToMidiMode mode,
+                                       bool asyncInstrumentLoad);
+
     /** Applies transcribed MIDI, tempo/meter map, global Chord Track, and optional Komites
         backing band into the Edit inside a single undoable transaction. */
     static AudioToMidiApplyReceipt applyToEdit(AudioSession& session,

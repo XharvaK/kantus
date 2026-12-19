@@ -1127,6 +1127,74 @@ void runNightA2mSelfTests(AudioSession& session,
 
         check("P0-E4 the dialog sends drums and bass by default, and one combined pick when asked", ok);
     }
+
+    // A2M-S3: a transcription makes a sound. Melody, bass, chords and beatbox each land on a new
+    // track that can be heard as it is.
+    for (const auto mode : { AudioToMidiMode::melodyMonophonic, AudioToMidiMode::bassMonophonic,
+                             AudioToMidiMode::polyphonic, AudioToMidiMode::drumsPercussion }) {
+        ScopedTestDir localDir("a2m-s3-sound");
+        AudioSession local(false);
+        te::AudioTrack* humTrack = nullptr;
+        auto* humClip = makeTestHumClip(local, localDir.dir, humTrack);
+
+        auto result = makeSimpleHumResult();
+        result.audioDurationSeconds = 2.0;
+        result.resolvedMode = mode;
+        const int pitch = mode == AudioToMidiMode::drumsPercussion ? 36
+                          : mode == AudioToMidiMode::bassMonophonic ? 40 : 60;
+
+        for (int i = 0; i < 4; ++i) {
+            TranscribedNote note;
+            note.pitch = pitch;
+            note.velocity = 100;
+            note.startSeconds = 0.5 * i;
+            note.durationSeconds = 0.4;
+            result.notes.push_back(note);
+        }
+
+        AudioToMidiApplyOptions options;
+        options.writeMidi = true;
+        options.writePitchBends = false;
+        options.applyTempo = false;
+        options.applyChords = false;
+        options.asyncInstrumentLoad = false;
+
+        const auto receipt = humClip != nullptr
+                                 ? AudioToMidiWorkflow::applyToEdit(local, humClip, result, options)
+                                 : AudioToMidiApplyReceipt();
+        undo::sealOpenTransaction(local.getEdit());
+
+        float peak = 0.0f;
+        auto* midiTrack = te::findAudioTrackForID(local.getEdit(),
+                                                  te::EditItemID::fromString(receipt.midiTrackId));
+
+        if (midiTrack != nullptr) {
+            const auto wav = localDir.dir.getChildFile("rendered.wav");
+            juce::Array<te::Track*> tracks;
+            tracks.add(midiTrack);
+
+            if (analysis::renderRangeToWav(local.getEdit(), tracks, false,
+                                           te::TimeRange(te::TimePosition(),
+                                                         te::TimePosition::fromSeconds(2.0)),
+                                           wav)) {
+                juce::AudioFormatManager formats;
+                formats.registerBasicFormats();
+                std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(wav));
+
+                if (reader != nullptr) {
+                    juce::AudioBuffer<float> audio(static_cast<int>(reader->numChannels),
+                                                   static_cast<int>(reader->lengthInSamples));
+                    reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
+                    peak = audio.getMagnitude(0, audio.getNumSamples());
+                }
+            }
+        }
+
+        check("A2M-S3 " + AudioToMidiEngine::modeLabel(mode) + " notes can be heard (peak "
+                  + juce::String(peak, 3) + ")",
+              receipt.ok && receipt.noteCount == 4 && midiTrack != nullptr
+                  && ProjectController::isMidiTrack(*midiTrack) && peak > 0.01f);
+    }
 }
 
 } // namespace kantus::tests

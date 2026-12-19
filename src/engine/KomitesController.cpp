@@ -2470,8 +2470,7 @@ bool KomitesController::takeToMidi (te::AudioTrack& player, te::WaveAudioClip* c
         }
 
         inserted->setName (player.getName() + " MIDI");
-        inserted->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio",
-                                     &edit.getUndoManager());
+        AudioToMidiWorkflow::giveTranscriptionSound (impl->session, *inserted, mode, false);
 
         AudioToMidiApplyOptions apply;
         apply.writeMidi = true;
