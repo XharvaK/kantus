@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/BandBuilder.h"
 #include "engine/KomitesController.h"
+#include "engine/PartWriter.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
 namespace kantus {
@@ -180,6 +181,18 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleLiveCommand(service, "live.arrange", args);
+                     } });
+
+    list.push_back({ "live.write", "Write Komites Part", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "section", sectionSchema() },
+                                    { "startBeat", numberSchema(0.0) },
+                                    { "endBeat", numberSchema(0.0) },
+                                    { "cancel", booleanSchema() } },
+                                  { "trackId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return wrapLiveReply (komites::PartWriter::applyCommand (service.getSession(), args));
                      } });
 
     list.push_back({ "live.keepLast", "Keep Last Komites Pass", "reversible", "document",

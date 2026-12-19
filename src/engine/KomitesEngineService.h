@@ -81,6 +81,11 @@ namespace kantus::komites {
 
 namespace te = tracktion;
 
+/** The level each section's energy gives a player (Low a little down, High a little up), as
+    timeline samples at `rate`. Empty when every section is Med. */
+SectionTrimTimeline buildSectionTrimTimeline (const te::Edit& edit, const KomitesController::PlayerState& state,
+                                              const std::vector<MarkerController::MarkerInfo>& markers, double rate);
+
 class KomitesEngineService final : private juce::Timer {
 public:
     struct Settings {
@@ -241,15 +246,29 @@ public:
         int seed = 1;
     };
 
-    /** Starts the engine if it is off, then renders. Live players wait meanwhile (their badge
-        says so) and get their voices back after. One at a time: a new one cancels the last.
-        Both callbacks run on the message thread; onDone runs once, with an empty error when the
-        result file is there. Not called after cancelImitation(). */
-    void startImitation (const Imitation& imitation,
-                         std::function<void (double progress)> onProgress,
-                         std::function<void (juce::String error)> onDone);
-    void cancelImitation();
-    bool isImitating() const;
+    /** A part to write for a player, faster than real time (engine/komites_live/write.py). */
+    struct Writing {
+        juce::File heard;    ///< what the player hears, lead-in included; a wave file at any rate
+        juce::File result;   ///< written by the engine at 48 kHz, same length and timing
+        juce::var controls;  ///< KomitesController::buildSetMessage
+        /** Further "set" objects, each with "from": the second of the file it is heard from. */
+        juce::Array<juce::var> changes;
+    };
+
+    using RenderProgress = std::function<void (double progress)>;
+    using RenderDone = std::function<void (juce::String error)>;
+
+    /** Both start the engine if it is off and queue an offline render, one at a time in the
+        order asked for. Live players wait while one runs (their badge says so) and get their
+        voices back after; a pass being recorded and a jam go first. The callbacks run on the
+        message thread; onDone runs once, with an empty error when the result file is there, and
+        not at all after cancelRender(). Return the id cancelRender() takes. */
+    int startImitation (const Imitation& imitation, RenderProgress onProgress, RenderDone onDone);
+    int startWriting (const Writing& writing, RenderProgress onProgress, RenderDone onDone);
+    void cancelRender (int id);
+    bool isRendering() const;
+    /** True while the next render waits for a recording or a jam to end. */
+    bool isRenderWaitingForPlayers() const;
 
     /** Adds or removes taps and player plugins so the edit matches the rules above. Run by the
         timer; public for tests and for KomitesController right after it creates a player. */

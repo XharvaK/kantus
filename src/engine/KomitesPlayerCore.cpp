@@ -494,6 +494,80 @@ void KomitesCaptureRing::clear() noexcept
 //==================================================================================================
 // Player core
 
+float sectionTrimGainDbAt (const SectionTrimTimeline& trim, std::int64_t timeline, int rampSamples) noexcept
+{
+    if (trim.count <= 0)
+        return 0.0f;
+
+    const int count = std::min (trim.count, SectionTrimTimeline::kMaxSegments);
+    const double ramp = (double) std::max (1, rampSamples);
+    const double half = 0.5 * ramp;
+    bool foundTransition = false;
+    double bestDistance = 0.0;
+    double transitionDb = 0.0;
+    float targetDb = 0.0f;
+
+    // Segments are sorted and do not overlap (setSectionTrim), so only the one or two
+    // around the position can matter: find the first that ends at or after it, less a ramp.
+    int first = 0;
+
+    for (int high = count; first < high;)
+    {
+        const int mid = first + (high - first) / 2;
+
+        if ((double) trim.segments[(std::size_t) mid].end + half < (double) timeline)
+            first = mid + 1;
+        else
+            high = mid;
+    }
+
+    for (int i = std::max (0, first - 1); i < count; ++i)
+    {
+        const auto& segment = trim.segments[(std::size_t) i];
+
+        if ((double) segment.start - half > (double) timeline)
+            break;
+
+        if (timeline >= segment.start && timeline < segment.end)
+            targetDb = segment.gainDb;
+
+        const auto consider = [&] (std::int64_t boundary, float before, float after)
+        {
+            if (before == after)
+                return;
+
+            const double distance = std::abs ((double) timeline - (double) boundary);
+
+            if (distance > half)
+                return;
+
+            if (foundTransition && distance >= bestDistance)
+                return;
+
+            const double start = (double) boundary - half;
+            double fraction = ((double) timeline - start) / ramp;
+            fraction = std::clamp (fraction, 0.0, 1.0);
+            transitionDb = (double) before + ((double) after - (double) before) * fraction;
+            bestDistance = distance;
+            foundTransition = true;
+        };
+
+        const float beforeStart = (i > 0
+                                   && trim.segments[(std::size_t) (i - 1)].end == segment.start)
+                                      ? trim.segments[(std::size_t) (i - 1)].gainDb
+                                      : 0.0f;
+        consider (segment.start, beforeStart, segment.gainDb);
+
+        const float afterEnd = (i + 1 < count
+                                && trim.segments[(std::size_t) (i + 1)].start == segment.end)
+                                   ? trim.segments[(std::size_t) (i + 1)].gainDb
+                                   : 0.0f;
+        consider (segment.end, segment.gainDb, afterEnd);
+    }
+
+    return foundTransition ? (float) transitionDb : targetDb;
+}
+
 struct KomitesPlayerCore::Impl
 {
     explicit Impl (KomitesListenHub& h) : hub (h) {}
@@ -816,80 +890,6 @@ struct KomitesPlayerCore::Impl
         return first;
     }
 
-    float sectionTrimGainDbAt (const SectionTrimTimeline& trim, std::int64_t timeline) const noexcept
-    {
-        if (trim.count <= 0)
-            return 0.0f;
-
-        const int count = std::min (trim.count, SectionTrimTimeline::kMaxSegments);
-        const double ramp = (double) std::max (1, sectionTrimRampSamples);
-        const double half = 0.5 * ramp;
-        bool foundTransition = false;
-        double bestDistance = 0.0;
-        double transitionDb = 0.0;
-        float targetDb = 0.0f;
-
-        // Segments are sorted and do not overlap (setSectionTrim), so only the one or two
-        // around the position can matter: find the first that ends at or after it, less a ramp.
-        int first = 0;
-
-        for (int high = count; first < high;)
-        {
-            const int mid = first + (high - first) / 2;
-
-            if ((double) trim.segments[(std::size_t) mid].end + half < (double) timeline)
-                first = mid + 1;
-            else
-                high = mid;
-        }
-
-        for (int i = std::max (0, first - 1); i < count; ++i)
-        {
-            const auto& segment = trim.segments[(std::size_t) i];
-
-            if ((double) segment.start - half > (double) timeline)
-                break;
-
-            if (timeline >= segment.start && timeline < segment.end)
-                targetDb = segment.gainDb;
-
-            const auto consider = [&] (std::int64_t boundary, float before, float after)
-            {
-                if (before == after)
-                    return;
-
-                const double distance = std::abs ((double) timeline - (double) boundary);
-
-                if (distance > half)
-                    return;
-
-                if (foundTransition && distance >= bestDistance)
-                    return;
-
-                const double start = (double) boundary - half;
-                double fraction = ((double) timeline - start) / ramp;
-                fraction = std::clamp (fraction, 0.0, 1.0);
-                transitionDb = (double) before + ((double) after - (double) before) * fraction;
-                bestDistance = distance;
-                foundTransition = true;
-            };
-
-            const float beforeStart = (i > 0
-                                       && trim.segments[(std::size_t) (i - 1)].end == segment.start)
-                                          ? trim.segments[(std::size_t) (i - 1)].gainDb
-                                          : 0.0f;
-            consider (segment.start, beforeStart, segment.gainDb);
-
-            const float afterEnd = (i + 1 < count
-                                    && trim.segments[(std::size_t) (i + 1)].start == segment.end)
-                                       ? trim.segments[(std::size_t) (i + 1)].gainDb
-                                       : 0.0f;
-            consider (segment.end, segment.gainDb, afterEnd);
-        }
-
-        return foundTransition ? (float) transitionDb : targetDb;
-    }
-
     void applySectionTrim (float* left, float* right, bool stereo, int numSamples,
                            std::int64_t streamStart, const SectionTrimTimeline& trim) noexcept
     {
@@ -1074,7 +1074,7 @@ struct KomitesPlayerCore::Impl
 
                 for (int k = 0; k < runLen; ++k)
                 {
-                    const float db = sectionTrimGainDbAt (trim, tStart + (std::int64_t) k);
+                    const float db = sectionTrimGainDbAt (trim, tStart + (std::int64_t) k, sectionTrimRampSamples);
                     lastDb = db;
 
                     if (db == 0.0f)

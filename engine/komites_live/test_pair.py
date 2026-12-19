@@ -376,9 +376,9 @@ class ImitateTest(unittest.TestCase):
         self.assertEqual((length, pull, guide), (5000, [5, 3], None))
         self.assertEqual((controls["role"], controls["cfg_musiccoca"], controls["seed"]), (1, 3.0, 4))
         sent = [m for m in engine.pipe.sent if m.get("id") == "i1"]
-        self.assertEqual(sent[-1]["op"], "imitated")
+        self.assertEqual(sent[-1]["op"], "rendered")
         self.assertEqual(sent[-1]["out"], out)
-        self.assertEqual([m["op"] for m in sent[:-1]], ["imitating"] * 5)
+        self.assertEqual([m["op"] for m in sent[:-1]], ["rendering"] * 5)
 
     def test_written_hits_become_a_plain_kit_to_follow(self):
         from komites_live.kit import kit_guide
@@ -419,10 +419,10 @@ class ImitateTest(unittest.TestCase):
     def test_cancel_writes_nothing_and_reports_no_error(self):
         engine, _ = self.make()
         out = self.job(engine)
-        engine.handle({"op": "cancelImitate", "id": "i1"})
+        engine.handle({"op": "cancelRender", "id": "i1"})
         engine.run_job(engine.jobs.get())
         self.assertFalse(os.path.exists(out))
-        self.assertEqual([m for m in engine.pipe.sent if m.get("op") in ("error", "imitated")], [])
+        self.assertEqual([m for m in engine.pipe.sent if m.get("op") in ("error", "rendered")], [])
         self.assertEqual(engine.cancelled_jobs, set())
 
     def test_a_bad_file_answers_with_the_jobs_id(self):
@@ -431,6 +431,85 @@ class ImitateTest(unittest.TestCase):
         engine.run_job(engine.jobs.get())
         self.assertEqual((engine.pipe.sent[-1]["op"], engine.pipe.sent[-1]["id"]), ("error", "i1"))
         self.assertFalse(engine.pipe.sent[-1]["fatal"])
+
+
+class EchoVoice:
+    """Answers each frame with the frame itself, and keeps what it was told and when."""
+
+    def __init__(self):
+        self.rows, self.calls, self.resets, self.sets = 1, 0, 0, []
+
+    def set_rows(self, rows):
+        self.rows = rows
+
+    def reset_voice(self):
+        self.resets += 1
+        self.calls = 0
+
+    def set_controls(self, **kw):
+        self.sets.append((self.calls, kw))
+
+    def process(self, frame):
+        self.calls += 1
+        return frame.copy()
+
+
+class WriteTest(unittest.TestCase):
+    def part(self, seconds=2.0, changes=(), **controls):
+        from komites_live.controls import VoiceControls
+        from komites_live.write import write_part
+
+        n = int(seconds * 48000)
+        audio = np.repeat((np.arange(n, dtype=np.float32) / n)[:, None], 2, axis=1)
+        c = VoiceControls()
+        c.apply({"styleTokens": list(range(12)), **controls})
+        voice = EchoVoice()
+        return audio, write_part(voice, audio, c, changes), voice
+
+    def test_every_answer_lands_six_frames_after_what_it_heard(self):
+        audio, out, voice = self.part()
+        self.assertEqual(out.shape, audio.shape)
+        self.assertEqual(float(np.abs(out[:6 * 1920]).max()), 0.0)
+        np.testing.assert_array_equal(out[6 * 1920:], audio[:-6 * 1920])
+        self.assertEqual((voice.calls, voice.resets), (0, 2))  # left clean for the next player
+
+    def test_a_change_is_heard_from_its_second(self):
+        _, _, voice = self.part(changes=[{"from": 1.0, "tacet": True}, {"from": 0.0, "temperature": 0.9}])
+        self.assertEqual([at for at, _ in voice.sets], [0, 0, 25 - 7])
+        self.assertEqual([kw["force_silence"] for _, kw in voice.sets], [False, False, True])
+        self.assertEqual(voice.sets[1][1]["temperature"], 0.9)
+
+    def test_tighter_style_runs_two_rows_and_a_seed_is_used_once(self):
+        _, _, voice = self.part(seed=7, changes=[{"from": 1.0, "tacet": True}], tighterStyle=True)
+        self.assertEqual(voice.rows, 2)
+        self.assertEqual([kw.get("seed") for _, kw in voice.sets], [7, None])
+
+    def test_the_server_writes_the_part_and_answers(self):
+        import soundfile as sf
+
+        make = types.MethodType(ImitateTest.make, self)
+        engine, _ = make()
+        out = types.MethodType(ImitateTest.job, self)(
+            engine, op="write", set={"role": "bass", "style": {"tokens": list(range(12))}},
+            changes=[{"from": 0.05, "style": {"text": "louder"}, "tacet": False}])
+        voice = EchoVoice()
+        engine._free_voice = lambda: voice
+        engine.run_job(engine.jobs.get())
+        x, rate = sf.read(out, dtype="float32", always_2d=True)
+        self.assertEqual((x.shape, rate), ((5000, 2), 48000))
+        self.assertEqual([m["op"] for m in engine.pipe.sent if m.get("id") == "i1"][-1], "rendered")
+        self.assertEqual([kw["role"] for _, kw in voice.sets], [0] * len(voice.sets))
+
+    def test_a_cancelled_part_writes_nothing(self):
+        make = types.MethodType(ImitateTest.make, self)
+        engine, _ = make()
+        out = types.MethodType(ImitateTest.job, self)(engine, op="write", set={})
+        voice = EchoVoice()
+        engine._free_voice = lambda: voice
+        voice.reset_voice = lambda: engine.handle({"op": "cancelRender", "id": "i1"})
+        engine.run_job(engine.jobs.get())
+        self.assertFalse(os.path.exists(out))
+        self.assertEqual([m for m in engine.pipe.sent if m.get("op") in ("error", "rendered")], [])
 
 
 def _load_voice_pair_for_test(torch):

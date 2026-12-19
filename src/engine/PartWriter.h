@@ -1,0 +1,129 @@
+#pragma once
+
+#include "engine/AudioSession.h"
+#include "engine/KomitesController.h"
+
+#include <juce_events/juce_events.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace kantus {
+class EditWorker;
+}
+
+namespace kantus::komites {
+
+/** Write This Part: a Komites player writes its part for a section (or the cycle, or the whole
+    song) in the background, without a real-time pass, and the part lands as a take on its track.
+
+    The player hears what it would hear live: the tracks it listens to, the chords when it follows
+    them, and the section's own style, energy and Tacet. It also hears the few seconds before the
+    part, so the part opens in the groove, and a quiet click where nothing rhythmic plays, so a
+    part over plain chords, or over nothing at all, still keeps the project's tempo.
+
+    Writing again adds another take in the same folder, and the newest one plays. Several parts
+    can be asked for at once; they are written in order. Each is one undo step, "Write Part".
+
+    How a part is made
+      1. The tracks are mixed offline (EditWorker). That needs the playback engine for a moment, so
+         playback pauses and carries on; a recording and a jam are never interrupted, the part
+         waits for them.
+      2. The engine renders (KomitesEngineService::startWriting), about twice as fast as real time.
+      3. The lead-in is cut off, the section levels and the player's Timing are applied as they
+         are live, and the take is placed.
+
+    Message thread only. */
+class PartWriter final : public AudioSession::BackgroundWork,
+                         private juce::Timer {
+public:
+    struct Place {
+        juce::String name; ///< "Chorus", "Cycle", "Whole Song"
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+        int markerId = 0;  ///< the section, else 0
+        bool operator== (const Place&) const = default;
+    };
+
+    /** A part on its way. */
+    struct Status {
+        juce::String trackId;
+        Place place;
+        double progress = 0.0; ///< 0..1 of the render
+        bool rendering = false;
+        bool waiting = false;  ///< for a recording or a jam to end, or for another part
+    };
+
+    struct Finished {
+        juce::String trackId, playerName, error; ///< an empty error: the take is there
+        Place place;
+        juce::String folderId;
+        int takeIndex = -1;
+    };
+
+    explicit PartWriter (AudioSession& session);
+    ~PartWriter() override;
+
+    /** The project's sections in order, then the cycle range when there is one, then the song. */
+    static std::vector<Place> placesFor (te::Edit& edit);
+    /** Where a part goes when nobody says: the cycle while it is on, else the section under the
+        playhead, else the whole song. Empty when the song has no length yet. */
+    static std::optional<Place> currentPlace (te::Edit& edit);
+
+    /** Queues a part. False, with `error` in plain words, when it cannot be written. */
+    bool write (te::AudioTrack& player, const Place& place, juce::String& error);
+    /** Stops one part, or every part of the player when markerId is empty. */
+    void cancel (const juce::String& trackId, std::optional<Place> place = std::nullopt);
+    void cancelAll();
+
+    /** "Writing", "Writing 42 %" or "Waiting", for a button. */
+    static juce::String describe (const Status& status);
+    std::optional<Status> getStatus (const juce::String& trackId) const; ///< the player's first part
+    std::optional<Status> getStatus (const juce::String& trackId, const Place& place) const;
+    int getNumParts() const noexcept { return (int) jobs.size(); }
+
+    /** Why the player's last part failed, in plain words; empty when it went well. */
+    juce::String getLastError (const juce::String& trackId) const;
+
+    /** live.write {trackId, section? | startBeat?, endBeat?, cancel?} -> {ok, place, startBeat,
+        endBeat}. Without a place: currentPlace. The take arrives later; live.status follows it. */
+    static juce::var applyCommand (AudioSession& session, const juce::var& args);
+
+    /** Runs for each part that was placed or failed; not for a cancelled one. */
+    std::function<void (const Finished&)> onFinished;
+
+    void cancelAndWaitForEditWork() override;
+
+    /** Moves the parts along now (the timer runs it). */
+    void pump();
+
+private:
+    struct Job;
+    using JobPtr = std::shared_ptr<Job>;
+
+    void timerCallback() override { pump(); }
+    bool isCurrent (const JobPtr& job) const;
+    bool editIsBusy() const;
+    void listen (const JobPtr& job);
+    void render (const JobPtr& job);
+    void resumePlayback();
+    void finishAudio (const JobPtr& job);
+    void place (const JobPtr& job);
+    void finish (const JobPtr& job);
+    Status statusOf (const Job& job) const;
+
+    AudioSession& session;
+    std::vector<JobPtr> jobs;
+    std::map<juce::String, juce::String> lastErrors; ///< by track id
+    std::unique_ptr<EditWorker> worker; ///< mixes one part or finishes one; never detached
+    JobPtr working;
+    std::optional<te::TimePosition> resumeAt; ///< playback the mixing interrupted
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE (PartWriter)
+};
+
+} // namespace kantus::komites

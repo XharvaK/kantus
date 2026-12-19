@@ -465,8 +465,11 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiWorkflow.h
     src/engine/AudioToMidiWorkflow.cpp
     src/engine/AudioImitation.h
+    src/engine/PartWriter.h
+    src/engine/WavFiles.h
     src/engine/EditWorker.h
     src/engine/AudioImitation.cpp
+    src/engine/PartWriter.cpp
     src/engine/MediaFoundationAudio.h
     src/engine/MediaFoundationAudio.cpp
     src/engine/SongSketch.h
@@ -577,6 +580,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveServiceSelfTests.cpp
     src/tests/LiveImitateSelfTests.h
     src/tests/LiveImitateSelfTests.cpp
+    src/tests/LiveWriteSelfTests.h
+    src/tests/LiveWriteSelfTests.cpp
     src/tests/LiveGpuCheck.h
     src/tests/LiveGpuCheck.cpp
     src/tests/LiveUiSelfTests.h

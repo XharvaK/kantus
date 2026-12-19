@@ -41,7 +41,7 @@ public:
         std::int64_t lateAnswerOfFrame = -1;
         int lateByFrames = 0;
 
-        bool imitationsHang = false; ///< an "imitate" reports progress and never finishes
+        bool rendersHang = false; ///< an "imitate" or "write" reports progress and never finishes
     };
 
     FakeKomitesEngine();
@@ -62,9 +62,9 @@ public:
     /** Timed sets whose epoch the voice had already left. */
     int droppedTimedSets (int voice) const;
     bool sawQuit() const;
-    /** Every "imitate" message, in order, and the ids of the cancelled ones. */
-    juce::Array<juce::var> imitationsSeen() const;
-    juce::StringArray cancelledImitationsSeen() const;
+    /** Every "imitate" and "write" message, in order, and the ids of the cancelled ones. */
+    juce::Array<juce::var> rendersSeen() const;
+    juce::StringArray cancelledRendersSeen() const;
 
     /** Test seam: true when it stopped through crashAfterFrames instead of "quit". */
     bool crashedForTesting() const;

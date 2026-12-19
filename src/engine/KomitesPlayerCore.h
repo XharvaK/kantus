@@ -195,6 +195,9 @@ struct SectionTrimTimeline {
     int count = 0;
 };
 
+/** The trim at one timeline position, `rampSamples` being the 50 ms ramp. Audio-thread safe. */
+float sectionTrimGainDbAt (const SectionTrimTimeline& trim, std::int64_t timeline, int rampSamples) noexcept;
+
 /** Where the player's own track holds recorded parts (timeline device samples). There the
     listener hears the recording, as a bounce does; the player is heard in the gaps. */
 struct OwnPartsTimeline {

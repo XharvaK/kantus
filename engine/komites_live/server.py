@@ -213,7 +213,7 @@ class Engine:
         self.pair_mode = False
         self.pair_missed = 0
         self.clock = time.perf_counter
-        self.jobs = queue.Queue()       # recordings to play again as another instrument
+        self.jobs = queue.Queue()       # offline renders ("imitate", "write"), one at a time
         self.cancelled_jobs = set()
         self.imitator = None
 
@@ -402,9 +402,9 @@ class Engine:
                 self.pending[v] = [m for m in self.pending[v] if int(m.get("at", -1)) < 0]
         elif op == "embed":
             self.embed_q.put(msg)
-        elif op == "imitate":
+        elif op in ("imitate", "write"):
             self.jobs.put(dict(msg))
-        elif op == "cancelImitate":
+        elif op == "cancelRender":
             self.cancelled_jobs.add(msg.get("id"))
         elif op == "stats":
             self.send_stats()
@@ -743,9 +743,9 @@ class Engine:
             self.block.voices[v].put_output(outs[v], out)
         return [ms]
 
-    # ------------------------------------------------------------------ imitation
+    # ------------------------------------------------------------------ offline renders
     def _free_voice(self):
-        """The Voice an imitation may use, its player's state kept aside first."""
+        """The Voice an offline render may use, its player's state kept aside first."""
         if self.pair is None:
             return self.voices[0]
         if self.single_voice is not None:
@@ -760,60 +760,90 @@ class Engine:
         return Imitator(voice, compile_step=not self.a.no_compile)
 
     def run_job(self, msg):
-        """One {"op":"imitate"}, start to end, on the frame thread. Kantus keeps its players off
-        the engine meanwhile. The file holds the same length and timing as the recording."""
-        from fractions import Fraction
-
-        import numpy as np
+        """One offline render, start to end, on the frame thread. Kantus keeps its players off the
+        engine meanwhile. The file holds the same length and timing as the one it was given."""
         import soundfile as sf
-        from scipy.signal import resample_poly
-        from komites_live.controls import VoiceControls
-        from komites_live.kit import kit_guide
         from komites_live.shm import SAMPLE_RATE
 
         job = msg.get("id")
 
         def progress(done):
-            self.pipe.send({"op": "imitating", "id": job, "progress": round(float(done), 3)})
+            self.pipe.send({"op": "rendering", "id": job, "progress": round(float(done), 3)})
 
         def stop():
             return self.quit.is_set() or job in self.cancelled_jobs
-
-        def read(path):
-            x, rate = sf.read(path, dtype="float32", always_2d=True)
-            x = np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x[:, :2]
-            if rate != SAMPLE_RATE:
-                ratio = Fraction(SAMPLE_RATE, int(rate)).limit_denominator(2000)
-                x = resample_poly(x, ratio.numerator, ratio.denominator, axis=0).astype(np.float32)
-            return x
 
         try:
             if stop():
                 return
             started = self.clock()
             progress(0.0)
-            controls = VoiceControls()
-            controls.apply({**msg, "styleTokens": self.resolve_style({"text": str(msg["text"])})})
-            kw = controls.port_controls()
-            kw["seed"] = int(msg.get("seed", 1))
-            kw["logit_guidance"] = False
-            audio = read(msg["in"])
-            guide = kit_guide(msg["hits"], len(audio), SAMPLE_RATE) if msg.get("hits") else None
-            voice = self._free_voice()
-            if self.imitator is None:
-                self.imitator = self._make_imitator(voice)
-            out = self.imitator.render(audio, kw, msg.get("pull", []), guide, progress, stop)
+            audio = self._read_job_audio(msg["in"])
+            render = self._write if msg["op"] == "write" else self._imitate
+            out = render(msg, audio, progress, stop)
+            if stop():
+                return
             sf.write(msg["out"], out, SAMPLE_RATE, subtype="FLOAT")
             took = self.clock() - started
-            self.log("imitated %.1f s in %.1f s" % (len(audio) / SAMPLE_RATE, took))
-            self.pipe.send({"op": "imitated", "id": job, "out": msg["out"], "seconds": round(took, 1)})
+            self.log("%s %.1f s in %.1f s" % (msg["op"], len(audio) / SAMPLE_RATE, took))
+            self.pipe.send({"op": "rendered", "id": job, "out": msg["out"], "seconds": round(took, 1)})
         except Exception as e:
             if stop():
-                self.log("imitation cancelled")
+                self.log("%s cancelled" % msg["op"])
             else:
-                self.send_error("imitate: %s" % e, trace=traceback.format_exc(), message_id=job)
+                self.send_error("%s: %s" % (msg["op"], e), trace=traceback.format_exc(), message_id=job)
         finally:
             self.cancelled_jobs.discard(job)
+
+    def _read_job_audio(self, path):
+        from fractions import Fraction
+
+        import numpy as np
+        import soundfile as sf
+        from scipy.signal import resample_poly
+        from komites_live.shm import SAMPLE_RATE
+
+        x, rate = sf.read(path, dtype="float32", always_2d=True)
+        x = np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x[:, :2]
+        if rate != SAMPLE_RATE:
+            ratio = Fraction(SAMPLE_RATE, int(rate)).limit_denominator(2000)
+            x = resample_poly(x, ratio.numerator, ratio.denominator, axis=0).astype(np.float32)
+        return x
+
+    def _imitate(self, msg, audio, progress, stop):
+        """{"op":"imitate"}: a recording played again as another instrument."""
+        from komites_live.controls import VoiceControls
+        from komites_live.kit import kit_guide
+        from komites_live.shm import SAMPLE_RATE
+
+        controls = VoiceControls()
+        controls.apply({**msg, "styleTokens": self.resolve_style({"text": str(msg["text"])})})
+        kw = controls.port_controls()
+        kw["seed"] = int(msg.get("seed", 1))
+        kw["logit_guidance"] = False
+        guide = kit_guide(msg["hits"], len(audio), SAMPLE_RATE) if msg.get("hits") else None
+        voice = self._free_voice()
+        if self.imitator is None:
+            self.imitator = self._make_imitator(voice)
+        return self.imitator.render(audio, kw, msg.get("pull", []), guide, progress, stop)
+
+    def _write(self, msg, audio, progress, stop):
+        """{"op":"write"}: a player's part, played along with a recording of what it hears."""
+        from komites_live.controls import VoiceControls
+        from komites_live.live_style import LiveStyle
+        from komites_live.write import write_part
+
+        def resolved(m):
+            style = m.get("style")
+            if not isinstance(style, dict):
+                return m
+            return {**{k: v for k, v in m.items() if k != "style"}, "styleTokens": self.resolve_style(style)}
+
+        controls = VoiceControls()
+        controls.apply(resolved(msg["set"]))
+        changes = [resolved(m) for m in msg.get("changes", [])]
+        live = LiveStyle(self.embed_style_audio, self.tokenize_embedding)
+        return write_part(self._free_voice(), audio, controls, changes, live, progress, stop)
 
     def serve_once(self, ins, outs, reset_echo, sync):
         if self.pair is not None and self._both_active():

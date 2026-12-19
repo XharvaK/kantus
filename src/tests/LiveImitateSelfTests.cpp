@@ -180,14 +180,14 @@ void runServiceChecks (const CheckFn& check)
         const auto job = makeJob (rig);
         rig.service.startImitation (job, [&] (double p) { progress = p; },
                                     [&] (juce::String e) { ++answers; error = e; });
-        const bool busy = rig.service.isImitating();
+        const bool busy = rig.service.isRendering();
         const bool done = waitFor (rig.service, [&] { return answers > 0; });
-        const auto seen = rig.fake.imitationsSeen();
+        const auto seen = rig.fake.rendersSeen();
         const auto message = seen.isEmpty() ? juce::var() : seen[0];
         const auto* pull = message["pull"].getArray();
 
         check ("live-imitate service: one job answers once, without an error",
-               busy && done && answers == 1 && error.isEmpty() && ! rig.service.isImitating());
+               busy && done && answers == 1 && error.isEmpty() && ! rig.service.isRendering());
         check ("live-imitate service: progress arrives", std::abs (progress - 0.5) < 1.0e-9);
         check ("live-imitate service: the engine gets the files, words, role, pull and seed",
                seen.size() == 1 && message["in"].toString() == job.recording.getFullPathName()
@@ -201,7 +201,7 @@ void runServiceChecks (const CheckFn& check)
     // Live players wait for the job and come back; cancelling tells the engine and answers nothing.
     {
         FakeKomitesEngine::Options options;
-        options.imitationsHang = true;
+        options.rendersHang = true;
         Rig rig (false, options);
         auto* player = rig.session.getProjectController().addAudioTrack ("Player");
 
@@ -221,24 +221,24 @@ void runServiceChecks (const CheckFn& check)
         });
 
         int answers = 0;
-        rig.service.startImitation (makeJob (rig), {}, [&] (juce::String) { ++answers; });
-        const bool sent = waitFor (rig.service, [&] { return rig.fake.imitationsSeen().size() == 1; });
+        const auto render = rig.service.startImitation (makeJob (rig), {}, [&] (juce::String) { ++answers; });
+        const bool sent = waitFor (rig.service, [&] { return rig.fake.rendersSeen().size() == 1; });
         check ("live-imitate service: a live player waits while the engine imitates",
                liveBefore && sent && rig.service.getLiveState (id) == Service::PlayerLiveState::waiting);
 
-        rig.service.cancelImitation();
-        const bool told = waitFor (rig.service, [&] { return rig.fake.cancelledImitationsSeen().size() == 1; });
+        rig.service.cancelRender (render);
+        const bool told = waitFor (rig.service, [&] { return rig.fake.cancelledRendersSeen().size() == 1; });
         check ("live-imitate service: cancelling tells the engine and gives the voice back",
-               told && answers == 0 && ! rig.service.isImitating()
+               told && answers == 0 && ! rig.service.isRendering()
                    && rig.service.getLiveState (id) == Service::PlayerLiveState::live);
 
         // The engine going away ends a job it had, with an error.
         juce::String error;
         rig.service.startImitation (makeJob (rig), {}, [&] (juce::String e) { ++answers; error = e; });
-        waitFor (rig.service, [&] { return rig.fake.imitationsSeen().size() == 2; });
+        waitFor (rig.service, [&] { return rig.fake.rendersSeen().size() == 2; });
         rig.service.stopEngine();
         check ("live-imitate service: a job dies with its engine and says so",
-               answers == 1 && error.isNotEmpty() && ! rig.service.isImitating());
+               answers == 1 && error.isNotEmpty() && ! rig.service.isRendering());
     }
 }
 
@@ -302,7 +302,7 @@ void runWorkflowChecks (const CheckFn& check)
     made = rig.trackAfterSource();
     const auto again = made != nullptr ? project.getTakeFolders (*made)
                                        : std::vector<ProjectController::TakeFolderInfo>();
-    const auto seen = rig.fake.imitationsSeen();
+    const auto seen = rig.fake.rendersSeen();
     check ("live-imitate workflow: trying again adds a take to the same track",
            error.isEmpty() && rig.numTracks() == before + 1 && again.size() == 1 && again[0].takes.size() == 2
                && imitation.getTakeCount() == 2);
@@ -313,7 +313,7 @@ void runWorkflowChecks (const CheckFn& check)
     imitation.start (settings, startError);
     imitation.cancel();
     imitation.start (settings, startError);
-    waitFor (rig.service, [&] { return rig.service.isImitating(); });
+    waitFor (rig.service, [&] { return rig.service.isRendering(); });
     imitation.cancel();
     for (int i = 0; i < 20; ++i)
     {
@@ -398,7 +398,7 @@ void runWindowChecks (const CheckFn& check)
     panel.pressGenerateForTest();
     const bool ran = panel.getImitationForTest().isRunning();
     waitFor (rig.service, [&] { return ! panel.getImitationForTest().isRunning(); });
-    const auto sent = rig.fake.imitationsSeen();
+    const auto sent = rig.fake.rendersSeen();
     const auto* hits = sent.isEmpty() ? nullptr : sent[0]["hits"].getArray();
     check ("live-imitate window: a beatbox goes to the engine with its hits written down",
            hits != nullptr && hits->size() >= 6 && hits->size() <= 10 && (*hits)[0].size() == 3

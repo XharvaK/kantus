@@ -55,6 +55,8 @@
                      lapStyles? [0..4 styles], live?}
       live.sectionStyle {trackId, section, style?, tacet?, clear?}
                                                                   -> {section, style, tacet}
+      live.write    {trackId, section? | startBeat?, endBeat?, cancel?}
+                                                                  -> {place, startBeat, endBeat}
       live.keepLast {trackId}                             -> {folderId, takeIndex}
       live.toMidi   {trackId, clipId?}                    -> {midiTrackId, noteCount, mode}
       live.freeze   {trackId, on}                         -> {ok, frozen}
@@ -163,6 +165,18 @@ public:
     static EffectiveStyle effectiveStyleAt (const PlayerState& state,
                                             const std::vector<MarkerController::MarkerInfo>& sections,
                                             double beat, bool cycling, std::uint32_t lap);
+
+    /** The variation a section's energy gives: a little less when Low, a little more when High. */
+    static float variationForEnergy (float variation, int energy);
+
+    /** The tracks a player hears, from its saved listensTo: empty = every track that is not a
+        player and not an aux bus (a bus would double what its tracks already carry); "none" =
+        nothing; else exactly the listed tracks. */
+    static juce::Array<te::AudioTrack*> tracksHeardBy (const te::AudioTrack& player,
+                                                       const juce::Array<te::AudioTrack*>& tracks);
+
+    /** What a take remembers about how it was made (TakeInfo::metadataJson). */
+    static juce::DynamicObject::Ptr takeMetadata (const PlayerState& state);
 
     KomitesController (AudioSession& session, KomitesEngineService& service);
     ~KomitesController() override;

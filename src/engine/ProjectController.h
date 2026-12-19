@@ -487,6 +487,11 @@ public:
                                        TakeFolderKind kind,
                                        bool openTransaction = true,
                                        bool activateAndSync = true);
+    /** Adds a take and lets it play alone over its bars, whatever take folders lie there: it joins
+        the first folder it overlaps (a new one when there is none), and any further folder under
+        it gives up those bars in its comp. No take is lost. The caller owns the undo step.
+        Returns the folder's id, empty on failure. */
+    juce::String addTakeInPlace(te::AudioTrack& track, const TakeInfo& take, TakeFolderKind kind);
     bool isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const;
     void setTakeFolderExpanded(te::AudioTrack& track, const juce::String& folderId, bool expanded);
     void applyQuickSwipeComp(te::AudioTrack& track,

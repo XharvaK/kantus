@@ -59,8 +59,8 @@ struct FakeKomitesEngine::Impl
     mutable juce::CriticalSection handleLock;
     std::vector<juce::var> pendingSets[kMaxVoices];
     juce::Array<juce::var> applied[kMaxVoices];
-    juce::Array<juce::var> imitations;
-    juce::StringArray cancelledImitations;
+    juce::Array<juce::var> renders;
+    juce::StringArray cancelledRenders;
     int controlsReceived[kMaxVoices] {};
     int droppedTimedSets[kMaxVoices] {};
     bool tacetCurrent[kMaxVoices] {};
@@ -260,7 +260,7 @@ struct FakeKomitesEngine::Impl
             answer->setProperty ("tokens", juce::var (tokens));
             sendLine (juce::var (answer.get()));
         }
-        else if (op == "imitate")
+        else if (op == "imitate" || op == "write")
         {
             // The recording back at half level, after one progress report.
             const auto reply = [this, object] (const char* kind)
@@ -273,14 +273,14 @@ struct FakeKomitesEngine::Impl
 
             {
                 const juce::ScopedLock sl (lock);
-                imitations.add (parsed);
+                renders.add (parsed);
             }
 
-            auto working = reply ("imitating");
+            auto working = reply ("rendering");
             working->setProperty ("progress", 0.5);
             sendLine (juce::var (working.get()));
 
-            if (options.imitationsHang)
+            if (options.rendersHang)
                 return;
 
             juce::WavAudioFormat wav;
@@ -291,7 +291,7 @@ struct FakeKomitesEngine::Impl
             if (reader == nullptr)
             {
                 auto failed = reply ("error");
-                failed->setProperty ("message", "imitate: no recording");
+                failed->setProperty ("message", op + ": no recording");
                 failed->setProperty ("fatal", false);
                 sendLine (juce::var (failed.get()));
                 return;
@@ -309,14 +309,14 @@ struct FakeKomitesEngine::Impl
                                                                .withBitsPerSample (24)))
                 writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
 
-            auto finished = reply ("imitated");
+            auto finished = reply ("rendered");
             finished->setProperty ("out", target.getFullPathName());
             sendLine (juce::var (finished.get()));
         }
-        else if (op == "cancelImitate")
+        else if (op == "cancelRender")
         {
             const juce::ScopedLock sl (lock);
-            cancelledImitations.add (object->getProperty ("id").toString());
+            cancelledRenders.add (object->getProperty ("id").toString());
         }
         else if (op == "quit")
         {
@@ -730,16 +730,16 @@ int FakeKomitesEngine::droppedTimedSets (int voice) const
     return impl->droppedTimedSets[voice];
 }
 
-juce::Array<juce::var> FakeKomitesEngine::imitationsSeen() const
+juce::Array<juce::var> FakeKomitesEngine::rendersSeen() const
 {
     const juce::ScopedLock sl (impl->lock);
-    return impl->imitations;
+    return impl->renders;
 }
 
-juce::StringArray FakeKomitesEngine::cancelledImitationsSeen() const
+juce::StringArray FakeKomitesEngine::cancelledRendersSeen() const
 {
     const juce::ScopedLock sl (impl->lock);
-    return impl->cancelledImitations;
+    return impl->cancelledRenders;
 }
 
 bool FakeKomitesEngine::sawQuit() const

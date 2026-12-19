@@ -7,6 +7,7 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
+#include "engine/WavFiles.h"
 
 #include <algorithm>
 #include <array>
@@ -23,58 +24,6 @@ juce::File temporaryWav (const char* kind)
 {
     return juce::File::getSpecialLocation (juce::File::tempDirectory)
         .getChildFile ("kantus-imitate-" + juce::Uuid().toString() + "-" + kind + ".wav");
-}
-
-bool writeFloatWav (const juce::File& file, const juce::AudioBuffer<float>& audio, double sampleRate)
-{
-    file.getParentDirectory().createDirectory();
-    file.deleteFile();
-    auto fileStream = std::make_unique<juce::FileOutputStream> (file);
-
-    if (! fileStream->openedOk())
-        return false;
-
-    std::unique_ptr<juce::OutputStream> stream = std::move (fileStream);
-    juce::WavAudioFormat wav;
-    const auto options = juce::AudioFormatWriterOptions{}
-                             .withSampleRate (sampleRate)
-                             .withNumChannels (audio.getNumChannels())
-                             .withBitsPerSample (32)
-                             .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
-    auto writer = wav.createWriterFor (stream, options);
-    return writer != nullptr && writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples())
-           && writer->flush();
-}
-
-bool readWav (const juce::File& file, juce::AudioBuffer<float>& audio, double& sampleRate)
-{
-    juce::WavAudioFormat wav;
-    auto stream = file.createInputStream();
-
-    if (stream == nullptr)
-        return false;
-
-    std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (stream.release(), true));
-
-    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0)
-        return false;
-
-    audio.setSize (2, (int) reader->lengthInSamples);
-    sampleRate = reader->sampleRate;
-    return reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
-}
-
-float rmsOf (const juce::AudioBuffer<float>& audio)
-{
-    double sum = 0.0;
-
-    for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-    {
-        const auto rms = (double) audio.getRMSLevel (channel, 0, audio.getNumSamples());
-        sum += rms * rms;
-    }
-
-    return (float) std::sqrt (sum / (double) std::max (1, audio.getNumChannels()));
 }
 
 /** The words before the first comma, for the track's name. */
@@ -98,6 +47,7 @@ struct AudioImitation::Job
     juce::File take;
     juce::String error;
     double progress = -1.0;
+    int renderId = 0;
 
     ~Job()
     {
@@ -309,7 +259,7 @@ void AudioImitation::recordingReady (std::shared_ptr<Job> job)
     imitation.seed = job->seed;
 
     juce::WeakReference<AudioImitation> weak (this);
-    session.getKomitesService()->startImitation (
+    job->renderId = session.getKomitesService()->startImitation (
         imitation,
         [job] (double progress) { job->progress = progress; },
         [job, weak] (juce::String error)
@@ -461,11 +411,12 @@ void AudioImitation::cancel()
     if (current == nullptr)
         return;
 
+    const auto renderId = current->renderId;
     current.reset();
     worker.reset(); // the project may be replaced as soon as this returns
 
     if (auto* service = session.getKomitesService())
-        service->cancelImitation();
+        service->cancelRender (renderId);
 }
 
 } // namespace kantus

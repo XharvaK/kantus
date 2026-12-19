@@ -5533,6 +5533,61 @@ juce::String ProjectController::addTakeToRegionFolder(te::AudioTrack& track,
     return resolvedId;
 }
 
+juce::String ProjectController::addTakeInPlace(te::AudioTrack& track, const TakeInfo& take, TakeFolderKind kind)
+{
+    if (edit == nullptr)
+        return {};
+
+    const double startBeat = std::max(0.0, take.startBeat);
+    const double endBeat = startBeat + std::max(0.25, take.lengthBeats);
+    const auto joined = addTakeToRegionFolder(track, findOverlappingTakeFolderId(track, startBeat, endBeat, kind),
+                                              take, kind, false, true);
+    if (joined.isEmpty())
+        return {};
+
+    auto& um = edit->getUndoManager();
+    for (const auto& folder : getTakeFolders(track)) {
+        if (folder.id == joined || folder.kind != kind)
+            continue;
+
+        std::vector<CompSegment> left;
+        bool changed = false;
+        for (const auto& seg : folder.compSegments) {
+            if (seg.endBeat <= startBeat + kBeatEpsilon || seg.startBeat >= endBeat - kBeatEpsilon) {
+                left.push_back(seg);
+                continue;
+            }
+            changed = true;
+            if (seg.startBeat < startBeat - kBeatEpsilon)
+                left.push_back({ seg.takeIndex, seg.startBeat, startBeat });
+            if (seg.endBeat > endBeat + kBeatEpsilon)
+                left.push_back({ seg.takeIndex, endBeat, seg.endBeat });
+        }
+
+        if (!changed)
+            continue;
+
+        auto folderTree = findTakeFolderTree(track, folder.id);
+        writeCompSegments(folderTree, left, &um);
+        folderTree.setProperty(kActiveTakeProp, computeActiveTakeIndex(left), &um);
+
+        // An empty comp has nothing to sync to, so its clips go here.
+        if (left.empty()) {
+            juce::Array<te::Clip::Ptr> silenced;
+            for (auto* clip : track.getClips())
+                if (clip != nullptr && static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false))
+                    && clip->state.getProperty(kTakeFolderIdProp).toString() == folder.id)
+                    silenced.add(te::Clip::Ptr(clip));
+            for (auto& clip : silenced)
+                clip->removeFromParent();
+        } else {
+            syncTakeFolderPlayableClips(track, folder.id, 0.010);
+        }
+    }
+
+    return joined;
+}
+
 bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const
 {
     const auto folderTree = findTakeFolderTree(track, folderId);

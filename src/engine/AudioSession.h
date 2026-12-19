@@ -32,6 +32,7 @@ class SessionSafety;
 namespace komites {
 class KomitesEngineService;
 class KomitesController;
+class PartWriter;
 }
 
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
@@ -145,6 +146,8 @@ public:
     komites::KomitesEngineService* getKomitesService() noexcept { return komitesService.get(); }
     komites::KomitesController* getKomitesController() noexcept { return komitesController.get(); }
 
+    /** Write This Part: players writing their parts in the background. */
+    komites::PartWriter* getPartWriter() noexcept { return partWriter.get(); }
     RehearsalController* getRehearsalController() noexcept { return rehearsalController.get(); }
     /** Keeps the session's 30 Hz timer running while a rehearsal is active. */
     void startRehearsalTicking();
@@ -624,6 +627,7 @@ private:
     // destroyed before it; the controller before the service.
     std::unique_ptr<komites::KomitesEngineService> komitesService;
     std::unique_ptr<komites::KomitesController> komitesController;
+    std::unique_ptr<komites::PartWriter> partWriter;
     std::unique_ptr<RehearsalController> rehearsalController;
     std::unique_ptr<SketchPreviewPlayer> sketchPreviewPlayer;
     std::unique_ptr<SketchController> sketchController;

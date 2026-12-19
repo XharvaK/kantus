@@ -6,6 +6,7 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPlugins.h"
+#include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/UndoScope.h"
@@ -1299,30 +1300,6 @@ struct KomitesController::Impl final : public juce::ChangeListener
         return ok;
     }
 
-    juce::var metadataFor (const PlayerState& state, int lap) const
-    {
-        auto* object = new juce::DynamicObject();
-        object->setProperty ("preset", state.presetId);
-        object->setProperty ("role", state.role);
-        object->setProperty ("styleText", state.styleText);
-        juce::Array<juce::var> tokens;
-
-        for (const auto token : state.styleTokens)
-            tokens.add (token);
-
-        object->setProperty ("styleTokens", juce::var (tokens));
-        object->setProperty ("styleLevels", state.styleLevels);
-        object->setProperty ("cfgStyle", (double) state.styleAmount);
-        object->setProperty ("cfgAudio", (double) state.follow);
-        object->setProperty ("cfgRole", (double) state.roleStrength);
-        object->setProperty ("temperature", (double) state.variation);
-        object->setProperty ("topK", state.range);
-        object->setProperty ("seed", state.seed);
-        object->setProperty ("tighterStyle", state.tighterStyle);
-        object->setProperty ("lap", lap);
-        return juce::var (object);
-    }
-
     bool makeTake (Pass& pass, te::AudioTrack& track, std::int64_t rangeStart,
                    std::int64_t rangeLength, const std::function<bool (const Run&)>& include,
                    int lap, juce::String& folderId, int& indexInFolder)
@@ -1341,19 +1318,26 @@ struct KomitesController::Impl final : public juce::ChangeListener
         const auto startBeat = beatAt (rangeStart, pass.rate);
         const auto endBeat = beatAt (rangeStart + rangeLength, pass.rate);
 
+        // A new pass joins the takes already over its bars, so the two never sound together.
+        const auto joined = folderId.isNotEmpty()
+                                ? folderId
+                                : project->findOverlappingTakeFolderId (track, startBeat, endBeat,
+                                                                        ProjectController::TakeFolderKind::audio);
+        const auto folder = joined.isNotEmpty() ? project->getTakeFolder (track, joined) : std::nullopt;
+
         ProjectController::TakeInfo info;
-        info.name = "Komites Take " + juce::String (indexInFolder + 1);
+        info.name = "Komites Take " + juce::String (folder.has_value() ? (int) folder->takes.size() + 1 : 1);
         info.audioFile = file;
         info.startBeat = startBeat;
         info.lengthBeats = juce::jmax (endBeat - startBeat, 1.0e-6);
-        info.metadataJson = juce::JSON::toString (metadataFor (pass.state, lap), true);
+        const auto metadata = takeMetadata (pass.state);
+        metadata->setProperty ("lap", lap);
+        info.metadataJson = juce::JSON::toString (juce::var (metadata.get()), true);
 
         juce::String resolved = folderId;
 
         if (resolved.isEmpty())
-            resolved = project->addTakeToRegionFolder (track, {}, info,
-                                                       ProjectController::TakeFolderKind::audio,
-                                                       false, true);
+            resolved = project->addTakeInPlace (track, info, ProjectController::TakeFolderKind::audio);
         else
             project->addTakeToRegionFolder (track, resolved, info,
                                             ProjectController::TakeFolderKind::audio,
@@ -2174,6 +2158,57 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
     return true;
 }
 
+float KomitesController::variationForEnergy (float variation, int energy)
+{
+    const auto scale = energy == 0 ? 0.92f : (energy == 2 ? 1.08f : 1.0f);
+    return juce::jlimit (0.6f, 1.4f, variation * scale);
+}
+
+juce::Array<te::AudioTrack*> KomitesController::tracksHeardBy (const te::AudioTrack& player,
+                                                               const juce::Array<te::AudioTrack*>& tracks)
+{
+    juce::StringArray listed;
+    listed.addTokens (player.state.getChildWithName (kStateNode).getProperty ("listensTo").toString(), ",", {});
+    listed.trim();
+    listed.removeEmptyStrings();
+
+    juce::Array<te::AudioTrack*> heard;
+
+    if (listed.size() == 1 && listed[0] == "none")
+        return heard;
+
+    for (auto* track : tracks)
+        if (track != nullptr && track != &player
+            && (listed.isEmpty() ? ! isPlayerTrack (*track) && ! ProjectController::isAuxBusTrack (*track)
+                                 : listed.contains (track->itemID.toString())))
+            heard.add (track);
+
+    return heard;
+}
+
+juce::DynamicObject::Ptr KomitesController::takeMetadata (const PlayerState& state)
+{
+    juce::DynamicObject::Ptr object = new juce::DynamicObject();
+    object->setProperty ("preset", state.presetId);
+    object->setProperty ("role", state.role);
+    object->setProperty ("styleText", state.styleText);
+    juce::Array<juce::var> tokens;
+
+    for (const auto token : state.styleTokens)
+        tokens.add (token);
+
+    object->setProperty ("styleTokens", juce::var (tokens));
+    object->setProperty ("styleLevels", state.styleLevels);
+    object->setProperty ("cfgStyle", (double) state.styleAmount);
+    object->setProperty ("cfgAudio", (double) state.follow);
+    object->setProperty ("cfgRole", (double) state.roleStrength);
+    object->setProperty ("temperature", (double) state.variation);
+    object->setProperty ("topK", state.range);
+    object->setProperty ("seed", state.seed);
+    object->setProperty ("tighterStyle", state.tighterStyle);
+    return object;
+}
+
 juce::var KomitesController::buildSetMessage (const PlayerState& state, int voice)
 {
     auto* object = new juce::DynamicObject();
@@ -2357,7 +2392,8 @@ bool KomitesController::keepLast (te::AudioTrack& track, juce::String& error,
         *folderIdOut = folderId;
 
     if (takeIndexOut != nullptr)
-        *takeIndexOut = 0;
+        if (const auto folder = impl->project->getTakeFolder (track, folderId))
+            *takeIndexOut = (int) folder->takes.size() - 1;
 
     return true;
 }
@@ -2765,10 +2801,7 @@ bool KomitesController::keepJam (te::AudioTrack& player, double seconds, juce::S
         metadata->setProperty ("seconds", seconds);
         info.metadataJson = juce::JSON::toString (juce::var (metadata), true);
 
-        ok = impl->project->addTakeToRegionFolder (player, {}, info,
-                                                   ProjectController::TakeFolderKind::audio,
-                                                   false, true)
-                 .isNotEmpty();
+        ok = impl->project->addTakeInPlace (player, info, ProjectController::TakeFolderKind::audio).isNotEmpty();
     }
 
     undo::sealOpenTransaction (edit);
@@ -4042,6 +4075,22 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             playerObject->setProperty ("section", sectionName);
             playerObject->setProperty ("lateSectionChanges", (double) lateSectionChanges);
             playerObject->setProperty ("sections", juce::var (sections));
+
+            if (auto* writer = impl->session.getPartWriter())
+            {
+                if (const auto writing = writer->getStatus (trackId))
+                {
+                    auto part = makeObject();
+                    part.getDynamicObject()->setProperty ("place", writing->place.name);
+                    part.getDynamicObject()->setProperty ("progress", writing->progress);
+                    part.getDynamicObject()->setProperty ("waiting", writing->waiting);
+                    playerObject->setProperty ("writing", part);
+                }
+
+                if (const auto failed = writer->getLastError (trackId); failed.isNotEmpty())
+                    playerObject->setProperty ("writeError", failed);
+            }
+
             players.add (player);
         }
 

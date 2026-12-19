@@ -1,0 +1,915 @@
+#include "engine/PartWriter.h"
+
+#include "engine/ArrangementController.h"
+#include "engine/AudioAnalysis.h"
+#include "engine/EditWorker.h"
+#include "engine/FreezeController.h"
+#include "engine/KomitesChordGuide.h"
+#include "engine/KomitesEngineService.h"
+#include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
+#include "engine/WavFiles.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kantus::komites {
+
+namespace {
+
+constexpr double kRate = 48000.0;
+constexpr int kFrame = 1920;              // 40 ms, the engine's step
+constexpr double kLeadInSeconds = 5.0;    // what the player hears before its part
+constexpr double kTailSeconds = 0.1;      // room for a negative Timing
+constexpr double kLongestSeconds = 900.0;
+constexpr float kClickLevel = 0.15f;
+constexpr double kEdgeFadeSeconds = 0.005;
+
+juce::File temporaryWav (const char* kind)
+{
+    return juce::File::getSpecialLocation (juce::File::tempDirectory)
+        .getChildFile ("kantus-write-" + juce::Uuid().toString() + "-" + kind + ".wav");
+}
+
+bool isJamming (AudioSession& session)
+{
+    auto* service = session.getKomitesService();
+    return service != nullptr && service->isJam();
+}
+
+double songEndBeat (te::Edit& edit)
+{
+    double end = 0.0;
+
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* clip : track->getClips())
+            end = std::max (end, edit.tempoSequence.toBeats (clip->getEditTimeRange().getEnd()).inBeats());
+
+    for (const auto& section : ArrangementController::getSections (edit))
+        end = std::max (end, section.endBeat);
+
+    return end;
+}
+
+/** The "set" fields a place in the song changes: its style, its silence and its variation. */
+juce::DynamicObject::Ptr sectionFields (const KomitesController::PlayerState& state,
+                                        const std::vector<MarkerController::MarkerInfo>& markers, double beat)
+{
+    const auto effective = KomitesController::effectiveStyleAt (state, markers, beat + 1.0e-6, false, 0);
+    juce::DynamicObject::Ptr style = new juce::DynamicObject();
+
+    if (effective.tokens.size() == 12)
+    {
+        juce::Array<juce::var> tokens;
+
+        for (const auto token : effective.tokens)
+            tokens.add (token);
+
+        style->setProperty ("tokens", juce::var (tokens));
+    }
+    else
+    {
+        // Not embedded yet (the engine has been off): the engine reads the words itself.
+        auto words = state.styleText;
+
+        for (const auto& section : state.sections)
+            if (section.markerId == effective.markerId && section.styleText.isNotEmpty())
+                words = section.styleText;
+
+        style->setProperty ("text", words);
+    }
+
+    juce::DynamicObject::Ptr fields = new juce::DynamicObject();
+    fields->setProperty ("style", juce::var (style.get()));
+    fields->setProperty ("tacet", effective.tacet);
+    fields->setProperty ("temperature",
+                         (double) KomitesController::variationForEnergy (state.variation, effective.energy));
+    return fields;
+}
+
+/** Where sounds begin, in seconds: 10 ms steps that are suddenly four times as bright. */
+std::vector<double> findOnsets (const juce::AudioBuffer<float>& audio)
+{
+    constexpr int hop = 480, history = 5, apart = 8;
+    std::vector<double> energy ((std::size_t) (audio.getNumSamples() / hop), 0.0);
+    float previous = 0.0f;
+
+    for (std::size_t step = 0; step < energy.size(); ++step)
+        for (int i = 0; i < hop; ++i)
+        {
+            const auto at = (int) step * hop + i;
+            const auto value = 0.5f * (audio.getSample (0, at) + audio.getSample (1, at));
+            energy[step] += (double) (value - previous) * (value - previous);
+            previous = value;
+        }
+
+    std::vector<double> onsets;
+    const double top = energy.empty() ? 0.0 : *std::max_element (energy.begin(), energy.end());
+    int last = -apart;
+
+    for (int step = 1; step < (int) energy.size(); ++step)
+    {
+        const int from = juce::jmax (0, step - history);
+        double before = 0.0;
+
+        for (int i = from; i < step; ++i)
+            before += energy[(std::size_t) i] / (step - from);
+
+        if (energy[(std::size_t) step] > 4.0 * before && energy[(std::size_t) step] > 1.0e-4 * top && step - last >= apart)
+        {
+            onsets.push_back (step * hop / kRate);
+            last = step;
+        }
+    }
+
+    return onsets;
+}
+
+/** A short quiet tick, higher on the first of a bar, on the beats with nothing rhythmic around
+    them. Without it a drummer over plain pads loses the tempo; over a band it only gets in the
+    way (both measured on the real engine, report 98). */
+void addClick (juce::AudioBuffer<float>& audio, const std::vector<std::pair<double, bool>>& beats)
+{
+    const int length = (int) (0.03 * kRate);
+    const auto onsets = findOnsets (audio);
+
+    for (const auto& [seconds, first] : beats)
+    {
+        const auto near = std::lower_bound (onsets.begin(), onsets.end(), seconds + 1.2)
+                          - std::lower_bound (onsets.begin(), onsets.end(), seconds - 1.2);
+
+        if (near >= 3)
+            continue;
+
+        const auto at = (int) std::llround (seconds * kRate);
+        const double hz = first ? 1500.0 : 1000.0;
+        const float level = first ? kClickLevel : 0.6f * kClickLevel;
+
+        for (int i = 0; i < length && at + i < audio.getNumSamples(); ++i)
+        {
+            if (at + i < 0)
+                continue;
+
+            const double t = i / kRate;
+            const auto value = level * (float) (std::sin (juce::MathConstants<double>::twoPi * hz * t)
+                                                * std::exp (-t / 0.008));
+            audio.addSample (0, at + i, value);
+            audio.addSample (1, at + i, value);
+        }
+    }
+}
+
+} // namespace
+
+struct PartWriter::Job
+{
+    enum class Stage
+    {
+        queued,
+        listening,
+        rendering,
+        rendered,
+        finishing,
+        ready
+    };
+
+    juce::String trackId, playerName;
+    Place place;
+    KomitesController::PlayerState state;
+    int seed = 1;
+    Stage stage = Stage::queued;
+    double progress = 0.0;
+    int renderId = 0;
+    juce::String error;
+
+    // The part on the timeline, in samples at kRate.
+    std::int64_t start = 0, length = 0;
+    std::int64_t front = 0; ///< what comes before it in the files
+    juce::var controls;
+    juce::Array<juce::var> changes;
+    ChordGuideTimeline guide;
+    SectionTrimTimeline trim;
+    std::vector<std::pair<double, bool>> beats; ///< seconds in the file, first of a bar
+
+    juce::File heard = temporaryWav ("in");
+    juce::File rendered = temporaryWav ("out");
+    juce::File take;
+
+    ~Job()
+    {
+        heard.deleteFile();
+        rendered.deleteFile();
+    }
+};
+
+PartWriter::PartWriter (AudioSession& s) : session (s) { session.addBackgroundWork (this); }
+
+PartWriter::~PartWriter()
+{
+    cancelAll();
+    session.removeBackgroundWork (this);
+}
+
+std::vector<PartWriter::Place> PartWriter::placesFor (te::Edit& edit)
+{
+    std::vector<Place> places;
+
+    for (const auto& section : ArrangementController::getSections (edit))
+        places.push_back ({ section.name, section.startBeat, section.endBeat, section.markerId });
+
+    const auto loop = edit.getTransport().getLoopRange();
+    const auto loopStart = edit.tempoSequence.toBeats (loop.getStart()).inBeats();
+    const auto loopEnd = edit.tempoSequence.toBeats (loop.getEnd()).inBeats();
+
+    if (loopEnd - loopStart > 0.25)
+        places.push_back ({ "Cycle", loopStart, loopEnd, 0 });
+
+    if (const auto end = songEndBeat (edit); end > 0.25)
+        places.push_back ({ "Whole Song", 0.0, end, 0 });
+
+    return places;
+}
+
+std::optional<PartWriter::Place> PartWriter::currentPlace (te::Edit& edit)
+{
+    const auto places = placesFor (edit);
+    const auto named = [&places] (const char* name) -> std::optional<Place>
+    {
+        for (const auto& place : places)
+            if (place.markerId == 0 && place.name == name)
+                return place;
+
+        return std::nullopt;
+    };
+
+    if (edit.getTransport().looping.get())
+        if (const auto cycle = named ("Cycle"))
+            return cycle;
+
+    const auto playhead = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() + 1.0e-6;
+
+    for (const auto& place : places)
+        if (place.markerId != 0 && playhead >= place.startBeat && playhead < place.endBeat)
+            return place;
+
+    return named ("Whole Song");
+}
+
+bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String& error)
+{
+    auto& edit = session.getEdit();
+    auto* controller = session.getKomitesController();
+    const auto state = controller != nullptr ? controller->getState (player) : std::nullopt;
+    error.clear();
+
+    if (! KomitesController::isPlayerTrack (player) || ! state.has_value() || session.getKomitesService() == nullptr)
+    {
+        error = "Only a Komites player can write a part.";
+        return false;
+    }
+
+    if (FreezeController::isFrozen (player))
+    {
+        error = player.getName() + " is frozen. Unfreeze it to write a part.";
+        return false;
+    }
+
+    const auto trackId = player.itemID.toString();
+
+    if (getStatus (trackId, place).has_value())
+    {
+        error = player.getName() + " is already writing the " + place.name + ".";
+        return false;
+    }
+
+    const auto startTime = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (place.startBeat));
+    const auto endTime = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (place.endBeat));
+    const auto seconds = (endTime - startTime).inSeconds();
+
+    if (seconds < 0.5 || seconds > kLongestSeconds)
+    {
+        error = seconds < 0.5 ? "That range is too short to write a part for."
+                              : "That range is too long. Write it section by section.";
+        return false;
+    }
+
+    auto job = std::make_shared<Job>();
+    job->trackId = trackId;
+    job->playerName = player.getName();
+    job->place = place;
+    job->state = *state;
+    job->start = (std::int64_t) std::llround (startTime.inSeconds() * kRate);
+    job->length = (std::int64_t) std::llround (endTime.inSeconds() * kRate) - job->start;
+
+    // Whole engine frames, at least the 240 ms an answer needs.
+    const auto leadSamples = std::min ((std::int64_t) std::llround (kLeadInSeconds * kRate), job->start);
+    const auto frames = std::max<std::int64_t> (kOutputLeadFrames, (leadSamples + kFrame - 1) / kFrame);
+    job->front = frames * kFrame;
+
+    // How the player plays now: changing it later does not change a part already asked for.
+    const auto markers = MarkerController::getMarkers (edit);
+    auto first = sectionFields (*state, markers, place.startBeat);
+    bool plays = ! (bool) first->getProperty ("tacet");
+    std::vector<double> boundaries;
+
+    for (const auto& marker : markers)
+        for (const auto beat : { marker.startBeat, marker.startBeat + marker.lengthBeats })
+            if (marker.lengthBeats > 0.0 && beat > place.startBeat + 1.0e-3 && beat < place.endBeat - 1.0e-3)
+                boundaries.push_back (beat);
+
+    std::sort (boundaries.begin(), boundaries.end());
+    auto before = juce::JSON::toString (juce::var (first.get()));
+
+    for (const auto beat : boundaries)
+    {
+        auto fields = sectionFields (*state, markers, beat);
+        const auto text = juce::JSON::toString (juce::var (fields.get()));
+
+        if (text == before)
+            continue;
+
+        before = text;
+        plays = plays || ! (bool) fields->getProperty ("tacet");
+        const auto at = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)).inSeconds();
+        fields->setProperty ("from", (double) job->front / kRate + at - startTime.inSeconds());
+        job->changes.add (juce::var (fields.get()));
+    }
+
+    if (! plays)
+    {
+        error = player.getName() + (place.markerId != 0 ? " is set to Tacet in the " + place.name + "."
+                                                        : juce::String (" is set to Tacet."));
+        return false;
+    }
+
+    // A fixed seed still gives a new idea each time: it moves on with every take.
+    int takes = 0;
+
+    if (const auto folder = session.getProjectController().getTakeFolder (
+            player, session.getProjectController().findOverlappingTakeFolderId (player, place.startBeat, place.endBeat)))
+        takes = (int) folder->takes.size();
+
+    for (const auto& other : jobs)
+        takes += other->trackId == trackId ? 1 : 0;
+
+    job->seed = state->seed != 0 ? state->seed + takes
+                                 : juce::Random::getSystemRandom().nextInt ({ 1, 1 << 30 });
+
+    auto* controls = new juce::DynamicObject();
+
+    if (auto* all = KomitesController::buildSetMessage (*state, 0).getDynamicObject())
+        for (const auto& property : all->getProperties())
+            controls->setProperty (property.name, property.value);
+
+    for (const auto& property : first->getProperties())
+        controls->setProperty (property.name, property.value);
+
+    for (const char* notForAFile : { "op", "voice", "at" })
+        controls->removeProperty (notForAFile);
+
+    controls->setProperty ("listenFirstFrames", 0); // it has already been listening for the lead-in
+    controls->setProperty ("seed", job->seed);
+    job->controls = juce::var (controls);
+
+    if (state->followChords)
+    {
+        job->guide = buildChordGuideTimeline (edit, kRate);
+        job->guide.looping = false;
+    }
+
+    job->trim = buildSectionTrimTimeline (edit, *state, markers, kRate);
+
+    const auto fileStart = startTime.inSeconds() - (double) job->front / kRate;
+    const auto firstBeat = (int) std::ceil (edit.tempoSequence.toBeats (
+        te::TimePosition::fromSeconds (std::max (0.0, fileStart))).inBeats() - 1.0e-6);
+
+    for (int beat = firstBeat; beat < place.endBeat; ++beat)
+    {
+        const auto time = edit.tempoSequence.toTime (te::BeatPosition::fromBeats ((double) beat));
+        const auto bars = edit.tempoSequence.toBarsAndBeats (time + te::TimeDuration::fromSeconds (1.0e-4));
+        job->beats.push_back ({ time.inSeconds() - fileStart, bars.beats.inBeats() < 0.5 });
+    }
+
+    lastErrors.erase (trackId);
+    jobs.push_back (job);
+    startTimer (100);
+    pump();
+    return true;
+}
+
+bool PartWriter::isCurrent (const JobPtr& job) const
+{
+    return std::find (jobs.begin(), jobs.end(), job) != jobs.end();
+}
+
+bool PartWriter::editIsBusy() const
+{
+    return session.getEdit().getTransport().isRecording() || isJamming (session);
+}
+
+void PartWriter::pump()
+{
+    if (jobs.empty())
+    {
+        stopTimer();
+        return;
+    }
+
+    if (working != nullptr)
+        return;
+
+    for (const auto& job : std::vector<JobPtr> (jobs))
+    {
+        if (job->stage == Job::Stage::ready && ! session.getEdit().getTransport().isRecording())
+        {
+            place (job);
+            return;
+        }
+
+        if (job->stage == Job::Stage::rendered)
+        {
+            finishAudio (job);
+            return;
+        }
+
+        if (job->stage == Job::Stage::queued && ! editIsBusy())
+        {
+            listen (job);
+            return;
+        }
+    }
+}
+
+void PartWriter::listen (const JobPtr& job)
+{
+    auto& edit = session.getEdit();
+    const auto tracks = te::getAudioTracks (edit);
+    te::AudioTrack* player = nullptr;
+
+    for (auto* track : tracks)
+        if (track->itemID.toString() == job->trackId)
+            player = track;
+
+    if (player == nullptr)
+    {
+        job->error = job->playerName + " was removed.";
+        finish (job);
+        return;
+    }
+
+    const auto mixStart = std::max<std::int64_t> (0, job->start - job->front);
+    const auto mixEnd = job->start + job->length + (std::int64_t) (kTailSeconds * kRate);
+    const te::TimeRange range { te::TimePosition::fromSeconds ((double) mixStart / kRate),
+                                te::TimePosition::fromSeconds ((double) mixEnd / kRate) };
+    juce::Array<te::Track*> heard;
+
+    // Only tracks with something to hear: a render of nothing would be taken for a failure.
+    for (auto* track : KomitesController::tracksHeardBy (*player, tracks))
+        for (auto* clip : track->getClips())
+            if (clip->getEditTimeRange().overlaps (range))
+                heard.addIfNotAlreadyThere (track);
+
+    auto& transport = edit.getTransport();
+
+    if (! heard.isEmpty() && transport.isPlaying() && ! resumeAt.has_value())
+        resumeAt = transport.getPosition();
+
+    job->stage = Job::Stage::listening;
+    working = job;
+    juce::WeakReference<PartWriter> weak (this);
+
+    worker = std::make_unique<EditWorker> ("Part input", [job, weak, &edit, heard, range, mixStart]
+    {
+        juce::AudioBuffer<float> audio (2, (int) (job->front + job->length + (std::int64_t) (kTailSeconds * kRate)));
+        audio.clear();
+
+        if (! heard.isEmpty())
+        {
+            const auto mixFile = temporaryWav ("mix");
+            juce::AudioBuffer<float> mix;
+            double rate = 0.0;
+
+            if (analysis::renderRangeToWav (edit, heard, false, range, mixFile,
+                                          [] { return juce::Thread::currentThreadShouldExit(); })
+                && readWav (mixFile, mix, rate))
+            {
+                const auto at = (int) (mixStart - (job->start - job->front));
+
+                for (int channel = 0; channel < 2; ++channel)
+                    audio.copyFrom (channel, at, mix, channel, 0,
+                                    juce::jmin (mix.getNumSamples(), audio.getNumSamples() - at));
+            }
+            else
+            {
+                job->error = "Could not play the other tracks to " + job->playerName + ". Is an audio file missing?";
+            }
+
+            mixFile.deleteFile();
+        }
+
+        if (job->error.isEmpty())
+        {
+            addClick (audio, job->beats);
+            renderChordGuide (job->guide, job->start - job->front, audio.getNumSamples(),
+                              (std::int64_t) kOutputLeadFrames * kFrame, 1.0f,
+                              audio.getWritePointer (0), audio.getWritePointer (1));
+
+            if (! writeFloatWav (job->heard, audio, kRate))
+                job->error = "Could not write a temporary file.";
+        }
+
+        juce::MessageManager::callAsync ([job, weak]
+        {
+            auto* self = weak.get();
+
+            if (self == nullptr || self->working != job)
+                return;
+
+            self->working.reset();
+            self->worker.reset();
+
+            if (self->isCurrent (job))
+                self->render (job);
+
+            self->pump();
+            self->resumePlayback();
+        });
+    });
+}
+
+/** Carries on from where the mixing paused it, once no part is waiting to listen. */
+void PartWriter::resumePlayback()
+{
+    if (working != nullptr || ! resumeAt.has_value())
+        return;
+
+    auto& transport = session.getEdit().getTransport();
+    const auto position = *std::exchange (resumeAt, std::nullopt);
+
+    if (! transport.isPlaying())
+    {
+        transport.setPosition (position);
+        session.togglePlay();
+    }
+}
+
+void PartWriter::render (const JobPtr& job)
+{
+    if (job->error.isNotEmpty())
+    {
+        finish (job);
+        return;
+    }
+
+    KomitesEngineService::Writing writing;
+    writing.heard = job->heard;
+    writing.result = job->rendered;
+    writing.controls = job->controls;
+    writing.changes = job->changes;
+
+    job->stage = Job::Stage::rendering;
+    juce::WeakReference<PartWriter> weak (this);
+    job->renderId = session.getKomitesService()->startWriting (
+        writing,
+        [job] (double progress) { job->progress = progress; },
+        [job, weak] (juce::String error)
+        {
+            auto* self = weak.get();
+
+            if (self == nullptr || ! self->isCurrent (job))
+                return;
+
+            job->renderId = 0;
+
+            if (error.isNotEmpty())
+            {
+                job->error = error;
+                self->finish (job);
+                return;
+            }
+
+            job->stage = Job::Stage::rendered;
+            self->pump();
+        });
+}
+
+void PartWriter::finishAudio (const JobPtr& job)
+{
+    te::AudioTrack* player = nullptr;
+
+    for (auto* track : te::getAudioTracks (session.getEdit()))
+        if (track->itemID.toString() == job->trackId)
+            player = track;
+
+    if (player == nullptr)
+    {
+        job->error = job->playerName + " was removed.";
+        finish (job);
+        return;
+    }
+
+    job->take = session.getEdit().engine.getEngineBehaviour().getFileForNewAudioRecording (*player, ".wav");
+    job->stage = Job::Stage::finishing;
+    working = job;
+    juce::WeakReference<PartWriter> weak (this);
+
+    worker = std::make_unique<EditWorker> ("Part result", [job, weak]
+    {
+        juce::AudioBuffer<float> rendered;
+        double rate = 0.0;
+
+        if (! readWav (job->rendered, rendered, rate))
+        {
+            job->error = "The written part could not be read.";
+        }
+        else
+        {
+            juce::AudioBuffer<float> part (2, (int) job->length);
+            part.clear();
+            const auto from = (int) (job->front - std::llround (job->state.timingOffsetMs * 0.001 * kRate));
+            const auto count = juce::jmin (part.getNumSamples(), rendered.getNumSamples() - from);
+
+            for (int channel = 0; channel < 2 && count > 0; ++channel)
+                part.copyFrom (channel, 0, rendered, channel, from, count);
+
+            if (job->trim.count > 0)
+                for (int i = 0; i < part.getNumSamples(); ++i)
+                    if (const auto db = sectionTrimGainDbAt (job->trim, job->start + i, (int) (0.05 * kRate)); db != 0.0f)
+                        for (int channel = 0; channel < 2; ++channel)
+                            part.getWritePointer (channel)[i] *= juce::Decibels::decibelsToGain (db);
+
+            const auto fade = juce::jmin ((int) (kEdgeFadeSeconds * kRate), part.getNumSamples() / 2);
+            part.applyGainRamp (0, fade, 0.0f, 1.0f);
+            part.applyGainRamp (part.getNumSamples() - fade, fade, 1.0f, 0.0f);
+
+            if (rmsOf (part) < 1.0e-5f)
+                job->error = job->playerName + " stayed silent here. Try again.";
+            else if (! writeFloatWav (job->take, part, kRate))
+                job->error = "Could not write the part into the project.";
+        }
+
+        juce::MessageManager::callAsync ([job, weak]
+        {
+            auto* self = weak.get();
+
+            if (self == nullptr || self->working != job)
+                return;
+
+            self->working.reset();
+            self->worker.reset();
+
+            if (self->isCurrent (job))
+                job->stage = Job::Stage::ready;
+            else
+                job->take.deleteFile();
+
+            self->pump();
+        });
+    });
+}
+
+void PartWriter::place (const JobPtr& job)
+{
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+    te::AudioTrack* player = nullptr;
+
+    for (auto* track : te::getAudioTracks (edit))
+        if (track->itemID.toString() == job->trackId)
+            player = track;
+
+    if (job->error.isEmpty() && player == nullptr)
+        job->error = job->playerName + " was removed.";
+
+    Finished done;
+
+    if (job->error.isEmpty())
+    {
+        auto state = job->state;
+        state.seed = job->seed;
+        const auto metadata = KomitesController::takeMetadata (state);
+        metadata->setProperty ("written", job->place.name);
+
+        ProjectController::TakeInfo info;
+        info.audioFile = job->take;
+        info.startBeat = job->place.startBeat;
+        info.lengthBeats = job->place.endBeat - job->place.startBeat;
+        info.metadataJson = juce::JSON::toString (juce::var (metadata.get()), true);
+
+        const auto existing = project.getTakeFolder (
+            *player, project.findOverlappingTakeFolderId (*player, job->place.startBeat, job->place.endBeat,
+                                                          ProjectController::TakeFolderKind::audio));
+        info.name = "Komites Take " + juce::String (existing.has_value() ? (int) existing->takes.size() + 1 : 1);
+
+        undo::beginTransaction (edit, "Write Part");
+        {
+            undo::BatchScope scope;
+            done.folderId = project.addTakeInPlace (*player, info, ProjectController::TakeFolderKind::audio);
+        }
+        undo::sealOpenTransaction (edit);
+
+        if (const auto folder = project.getTakeFolder (*player, done.folderId))
+            done.takeIndex = (int) folder->takes.size() - 1;
+
+        if (done.folderId.isEmpty())
+            job->error = "Could not add the part to the track.";
+    }
+
+    if (job->error.isNotEmpty())
+        job->take.deleteFile();
+
+    std::erase (jobs, job);
+    done.trackId = job->trackId;
+    done.playerName = job->playerName;
+    done.place = job->place;
+    done.error = job->error;
+
+    if (done.error.isNotEmpty())
+        lastErrors[done.trackId] = done.error;
+
+    if (onFinished)
+        onFinished (done);
+}
+
+void PartWriter::finish (const JobPtr& job)
+{
+    std::erase (jobs, job);
+
+    Finished done;
+    done.trackId = job->trackId;
+    done.playerName = job->playerName;
+    done.place = job->place;
+    done.error = job->error;
+    lastErrors[done.trackId] = done.error;
+
+    if (onFinished)
+        onFinished (done);
+}
+
+void PartWriter::cancel (const juce::String& trackId, std::optional<Place> place)
+{
+    for (const auto& job : std::vector<JobPtr> (jobs))
+    {
+        if (job->trackId != trackId || (place.has_value() && ! (job->place == *place)))
+            continue;
+
+        std::erase (jobs, job);
+
+        if (job->renderId != 0)
+            if (auto* service = session.getKomitesService())
+                service->cancelRender (job->renderId);
+
+        if (working == job)
+        {
+            working.reset();
+            worker.reset();
+            job->take.deleteFile();
+        }
+        else if (job->stage == Job::Stage::ready)
+        {
+            job->take.deleteFile();
+        }
+    }
+
+    resumePlayback();
+}
+
+void PartWriter::cancelAll()
+{
+    resumeAt.reset();
+
+    for (const auto& job : std::vector<JobPtr> (jobs))
+        cancel (job->trackId);
+
+    stopTimer();
+}
+
+void PartWriter::cancelAndWaitForEditWork() { cancelAll(); }
+
+juce::String PartWriter::getLastError (const juce::String& trackId) const
+{
+    const auto found = lastErrors.find (trackId);
+    return found != lastErrors.end() ? found->second : juce::String();
+}
+
+juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args)
+{
+    const auto reply = [] (bool ok, const char* code, const juce::String& message)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("ok", ok);
+
+        if (! ok)
+        {
+            object->setProperty ("error", code);
+            object->setProperty ("message", message);
+        }
+
+        return juce::var (object);
+    };
+
+    auto* writer = session.getPartWriter();
+
+    if (writer == nullptr)
+        return reply (false, "not_ready", "The part writer is not available.");
+
+    auto& edit = session.getEdit();
+    const auto trackId = args["trackId"].toString().trim();
+    auto* track = te::findAudioTrackForID (edit, te::EditItemID::fromString (trackId));
+
+    if (track == nullptr)
+        return reply (false, "unknown_track", "No track matches trackId '" + trackId + "'.");
+
+    if ((bool) args["cancel"])
+    {
+        writer->cancel (trackId);
+        return reply (true, "", {});
+    }
+
+    std::optional<Place> place;
+
+    if (args.hasProperty ("section"))
+    {
+        const auto key = args["section"].toString().trim();
+        const auto markers = MarkerController::getMarkers (edit);
+        int markerId = 0;
+
+        for (int i = 0; i < (int) markers.size() && markerId == 0; ++i)
+            if (markers[(std::size_t) i].name.equalsIgnoreCase (key)
+                || (key.containsOnly ("0123456789") && key.getIntValue() == i + 1))
+                markerId = markers[(std::size_t) i].markerId;
+
+        for (const auto& candidate : placesFor (edit))
+            if (markerId != 0 && candidate.markerId == markerId)
+                place = candidate;
+
+        if (! place.has_value())
+            return reply (false, "no_such_section", "No arrangement section matches '" + key + "'.");
+    }
+    else if (args.hasProperty ("startBeat") && args.hasProperty ("endBeat"))
+    {
+        place = Place { "Range", juce::jmax (0.0, (double) args["startBeat"]), (double) args["endBeat"], 0 };
+    }
+    else
+    {
+        place = currentPlace (edit);
+    }
+
+    if (! place.has_value())
+        return reply (false, "nothing_to_write", "There is no section, cycle or song length to write for yet.");
+
+    juce::String error;
+
+    if (! writer->write (*track, *place, error))
+        return reply (false, "cannot_write", error);
+
+    auto result = reply (true, "", {});
+    result.getDynamicObject()->setProperty ("place", place->name);
+    result.getDynamicObject()->setProperty ("startBeat", place->startBeat);
+    result.getDynamicObject()->setProperty ("endBeat", place->endBeat);
+    return result;
+}
+
+juce::String PartWriter::describe (const Status& status)
+{
+    if (status.waiting)
+        return "Waiting";
+
+    return status.rendering ? "Writing " + juce::String (juce::roundToInt (100.0 * status.progress)) + " %"
+                            : juce::String ("Writing");
+}
+
+PartWriter::Status PartWriter::statusOf (const Job& job) const
+{
+    Status status;
+    status.trackId = job.trackId;
+    status.place = job.place;
+    status.progress = job.progress;
+    status.rendering = job.stage == Job::Stage::rendering && job.progress > 0.0;
+
+    auto* service = session.getKomitesService();
+    status.waiting = (job.stage == Job::Stage::queued && editIsBusy())
+                     || (job.stage == Job::Stage::ready && session.getEdit().getTransport().isRecording())
+                     || (job.stage == Job::Stage::rendering && service != nullptr && service->isRenderWaitingForPlayers());
+    return status;
+}
+
+std::optional<PartWriter::Status> PartWriter::getStatus (const juce::String& trackId) const
+{
+    for (const auto& job : jobs)
+        if (job->trackId == trackId)
+            return statusOf (*job);
+
+    return std::nullopt;
+}
+
+std::optional<PartWriter::Status> PartWriter::getStatus (const juce::String& trackId, const Place& place) const
+{
+    for (const auto& job : jobs)
+        if (job->trackId == trackId && job->place == place)
+            return statusOf (*job);
+
+    return std::nullopt;
+}
+
+} // namespace kantus::komites

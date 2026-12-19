@@ -122,6 +122,8 @@ juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController:
     return text;
 }
 
+} // namespace
+
 SectionTrimTimeline buildSectionTrimTimeline (const te::Edit& edit,
                                               const KomitesController::PlayerState& state,
                                               const std::vector<MarkerController::MarkerInfo>& markers,
@@ -189,6 +191,8 @@ SectionTrimTimeline buildSectionTrimTimeline (const te::Edit& edit,
 
     return trim;
 }
+
+namespace {
 
 bool sameEffectiveStyle (const KomitesController::EffectiveStyle& a,
                          const KomitesController::EffectiveStyle& b)
@@ -427,17 +431,20 @@ struct KomitesEngineService::Impl
 
     std::deque<QueuedEmbed> queuedEmbeds;
 
-    struct ImitationJob
+    struct Render
     {
-        Imitation imitation;
-        std::function<void (double)> onProgress;
-        std::function<void (juce::String)> onDone;
-        juce::String id;
+        int id = 0;
+        juce::DynamicObject::Ptr request; ///< the message, "id" set
+        RenderProgress onProgress;
+        RenderDone onDone;
+        int attempt = 1; ///< a recording or a jam can send it back to the start
         bool sent = false;
+
+        juce::String name() const { return "render-" + juce::String (id) + "-" + juce::String (attempt); }
     };
 
-    std::optional<ImitationJob> imitationJob;
-    int imitationCounter = 0;
+    std::deque<Render> renders; ///< the first one is running, or next
+    int renderCounter = 0;
     juce::Array<juce::var> embedRequests;
 
     /** Keeps the last 32 embed requests, for tests; a long session must not grow it. */
@@ -519,37 +526,14 @@ struct KomitesEngineService::Impl
 
     std::map<juce::String, SelectionKey> selections;
 
-    /** Which sources a player hears, from its saved listensTo: empty = every track that is not a
-        player and not an aux bus (a bus would double what its tracks already carry); "none" =
-        nothing; else exactly the listed tracks that have a source. */
+    /** The sources of the tracks a player hears (KomitesController::tracksHeardBy). */
     SelectionKey selectionFor (te::AudioTrack& playerTrack, const juce::Array<te::AudioTrack*>& tracks)
     {
-        const auto stateTree = playerTrack.state.getChildWithName (KomitesController::kStateNode);
-        juce::StringArray listed;
-        listed.addTokens (stateTree.getProperty ("listensTo").toString(), ",", {});
-        listed.trim();
-        listed.removeEmptyStrings();
-
         SelectionKey key;
 
-        if (listed.size() == 1 && listed[0] == "none")
-            return key;
-
-        for (auto* track : tracks)
+        for (auto* track : KomitesController::tracksHeardBy (playerTrack, tracks))
         {
-            if (track == nullptr || track == &playerTrack)
-                continue;
-
-            const auto id = track->itemID.toString();
-            const bool wanted = listed.isEmpty()
-                                    ? (! KomitesController::isPlayerTrack (*track)
-                                       && ! ProjectController::isAuxBusTrack (*track))
-                                    : listed.contains (id);
-
-            if (! wanted)
-                continue;
-
-            auto found = sources.find (id);
+            auto found = sources.find (track->itemID.toString());
 
             if (found != sources.end() && found->second >= 0
                 && (int) key.ids.size() < KomitesPlayerCore::kMaxSelectedSources)
@@ -750,7 +734,7 @@ struct KomitesEngineService::Impl
 
     void updateVoices()
     {
-        const bool engineFree = state == State::ready && client != nullptr && ! imitationJob.has_value();
+        const bool engineFree = state == State::ready && client != nullptr && ! isRenderActive();
 
         for (auto& entry : players)
         {
@@ -860,14 +844,14 @@ struct KomitesEngineService::Impl
         const auto op = object->getProperty ("op").toString();
         const auto id = object->getProperty ("id").toString();
 
-        if (imitationJob.has_value() && id == imitationJob->id)
+        if (! renders.empty() && id == renders.front().name())
         {
-            if (op == "imitating" && imitationJob->onProgress)
-                imitationJob->onProgress ((double) object->getProperty ("progress"));
-            else if (op == "imitated")
-                finishImitation ({});
+            if (op == "rendering" && renders.front().onProgress)
+                renders.front().onProgress ((double) object->getProperty ("progress"));
+            else if (op == "rendered")
+                finishRender ({});
             else if (op == "error")
-                finishImitation (object->getProperty ("message").toString());
+                finishRender (object->getProperty ("message").toString());
 
             return;
         }
@@ -898,80 +882,104 @@ struct KomitesEngineService::Impl
             callback (tokens);
     }
 
-    void finishImitation (const juce::String& error)
+    int queueRender (juce::DynamicObject::Ptr request, RenderProgress onProgress, RenderDone onDone)
     {
-        if (! imitationJob.has_value())
+        Render render;
+        render.id = ++renderCounter;
+        render.request = request;
+        render.onProgress = std::move (onProgress);
+        render.onDone = std::move (onDone);
+        renders.push_back (std::move (render));
+        return renders.back().id;
+    }
+
+    /** The first render is over: the next one, or the players, get the engine. */
+    void finishRender (const juce::String& error)
+    {
+        if (renders.empty())
             return;
 
-        auto done = std::move (imitationJob->onDone);
-        imitationJob.reset();
+        auto done = std::move (renders.front().onDone);
+        renders.pop_front();
         updateVoices();
 
         if (done)
             done (error);
     }
 
-    /** Sends the waiting imitation once the engine is ready, after every voice is let go. */
-    void pumpImitation()
+    /** A pass being recorded, or a jam, keeps the engine: a render would cut the players off. */
+    bool playersNeedTheEngine() const
     {
-        if (! imitationJob.has_value() || imitationJob->sent)
+        return jam || (edit != nullptr && edit->getTransport().isRecording());
+    }
+
+    bool isRenderActive() const
+    {
+        return ! renders.empty() && ! playersNeedTheEngine();
+    }
+
+    void sendCancelRender (const Render& render)
+    {
+        if (! render.sent || client == nullptr)
             return;
+
+        juce::DynamicObject::Ptr msg = new juce::DynamicObject();
+        msg->setProperty ("op", "cancelRender");
+        msg->setProperty ("id", render.name());
+        client->sendControl (juce::var (msg.get()));
+    }
+
+    /** Sends the next render once the engine is ready, after every voice is let go. */
+    void pumpRenders()
+    {
+        if (renders.empty())
+            return;
+
+        auto& next = renders.front();
+
+        if (next.sent)
+        {
+            // A recording or a jam started meanwhile: the players get the engine now, and the
+            // render starts over when they are done.
+            if (playersNeedTheEngine())
+            {
+                sendCancelRender (next);
+                next.sent = false;
+                ++next.attempt;
+
+                if (next.onProgress)
+                    next.onProgress (0.0);
+
+                updateVoices();
+            }
+
+            return;
+        }
 
         if (state == State::stopped || state == State::notSetUp)
         {
-            finishImitation (message.isNotEmpty() ? message : juce::String ("The engine is off."));
+            finishRender (message.isNotEmpty() ? message : juce::String ("The engine is off."));
             return;
         }
 
-        if (state != State::ready || client == nullptr || ! client->isPipeConnected())
+        if (state != State::ready || client == nullptr || ! client->isPipeConnected() || playersNeedTheEngine())
             return;
 
         updateVoices();
-
-        const auto& job = imitationJob->imitation;
-        juce::DynamicObject::Ptr msg = new juce::DynamicObject();
-        msg->setProperty ("op", "imitate");
-        msg->setProperty ("id", imitationJob->id);
-        msg->setProperty ("in", job.recording.getFullPathName());
-        msg->setProperty ("out", job.result.getFullPathName());
-
-        if (! job.hits.empty())
-        {
-            juce::Array<juce::var> hits;
-
-            for (const auto& hit : job.hits)
-                hits.add (juce::Array<juce::var> { hit.seconds, hit.note, hit.velocity });
-
-            msg->setProperty ("hits", juce::var (hits));
-        }
-
-        msg->setProperty ("text", job.prompt);
-        msg->setProperty ("role", job.role);
-        msg->setProperty ("cfgStyle", (double) job.styleAmount);
-        msg->setProperty ("seed", job.seed);
-        juce::Array<juce::var> pull;
-
-        for (const auto level : job.pull)
-            pull.add ((double) level);
-
-        msg->setProperty ("pull", juce::var (pull));
-        imitationJob->sent = client->sendControl (juce::var (msg.get()));
+        next.request->setProperty ("id", next.name());
+        next.sent = client->sendControl (juce::var (next.request.get()));
     }
 
-    void cancelImitation()
+    void cancelRender (int id)
     {
-        if (! imitationJob.has_value())
+        const auto found = std::find_if (renders.begin(), renders.end(),
+                                         [id] (const Render& render) { return render.id == id; });
+
+        if (found == renders.end())
             return;
 
-        if (imitationJob->sent && client != nullptr)
-        {
-            juce::DynamicObject::Ptr msg = new juce::DynamicObject();
-            msg->setProperty ("op", "cancelImitate");
-            msg->setProperty ("id", imitationJob->id);
-            client->sendControl (juce::var (msg.get()));
-        }
-
-        imitationJob.reset();
+        sendCancelRender (*found);
+        renders.erase (found);
         updateVoices();
     }
 
@@ -1107,8 +1115,8 @@ struct KomitesEngineService::Impl
 
         // One the engine was already rendering died with it; one still waiting keeps waiting
         // for the next start.
-        if (imitationJob.has_value() && imitationJob->sent)
-            finishImitation ("The engine stopped before it finished.");
+        if (! renders.empty() && renders.front().sent)
+            finishRender ("The engine stopped before it finished.");
 
         if (client != nullptr)
         {
@@ -1629,9 +1637,8 @@ struct KomitesEngineService::Impl
 
         object->setProperty ("tokens", juce::var (tokens));
         object->setProperty ("tacet", style.tacet);
-        const double energyScale = style.energy == 0 ? 0.92 : (style.energy == 2 ? 1.08 : 1.0);
-        const auto temperature = std::clamp ((double) baseVariation * energyScale, 0.6, 1.4);
-        object->setProperty ("temperature", temperature);
+        object->setProperty ("temperature",
+                             (double) KomitesController::variationForEnergy (baseVariation, style.energy));
 
         if (! sendSet (juce::var (object.get()), p.voice))
         {
@@ -1911,9 +1918,9 @@ struct KomitesEngineService::Impl
             if (everConnected && ! connected)
                 crashed = true;
 
-            // An imitation's first compile can hold the engine's threads up for over a second, more
+            // A render's first compile can hold the engine's threads up for over a second, more
             // on a busy PC. No player is live then, and a dead process is still seen at once.
-            const int patienceMs = imitationJob.has_value() ? 15000 : 2000;
+            const int patienceMs = ! renders.empty() && renders.front().sent ? 15000 : 2000;
 
             if (! crashed && (state == State::starting || state == State::ready)
                 && now - lastHeartbeatMs > patienceMs)
@@ -1929,7 +1936,7 @@ struct KomitesEngineService::Impl
             startNow();
         }
 
-        pumpImitation();
+        pumpRenders();
 
         if (edit != nullptr)
         {
@@ -2331,25 +2338,65 @@ void KomitesEngineService::embedStyle (const juce::String& text, const juce::Fil
     impl->requestEmbedStyle (text, clip, clipWeight, std::move (onTokens));
 }
 
-void KomitesEngineService::startImitation (const Imitation& imitation,
-                                           std::function<void (double)> onProgress,
-                                           std::function<void (juce::String)> onDone)
+int KomitesEngineService::startImitation (const Imitation& job, RenderProgress onProgress, RenderDone onDone)
 {
-    impl->cancelImitation();
     ensureStarted();
 
-    Impl::ImitationJob job;
-    job.imitation = imitation;
-    job.onProgress = std::move (onProgress);
-    job.onDone = std::move (onDone);
-    job.id = "imitate-" + juce::String (++impl->imitationCounter);
-    impl->imitationJob = std::move (job);
+    juce::DynamicObject::Ptr msg = new juce::DynamicObject();
+    msg->setProperty ("op", "imitate");
+    msg->setProperty ("in", job.recording.getFullPathName());
+    msg->setProperty ("out", job.result.getFullPathName());
+
+    if (! job.hits.empty())
+    {
+        juce::Array<juce::var> hits;
+
+        for (const auto& hit : job.hits)
+            hits.add (juce::Array<juce::var> { hit.seconds, hit.note, hit.velocity });
+
+        msg->setProperty ("hits", juce::var (hits));
+    }
+
+    msg->setProperty ("text", job.prompt);
+    msg->setProperty ("role", job.role);
+    msg->setProperty ("cfgStyle", (double) job.styleAmount);
+    msg->setProperty ("seed", job.seed);
+    juce::Array<juce::var> pull;
+
+    for (const auto level : job.pull)
+        pull.add ((double) level);
+
+    msg->setProperty ("pull", juce::var (pull));
+
+    const auto id = impl->queueRender (msg, std::move (onProgress), std::move (onDone));
     impl->updateVoices();
+    return id;
 }
 
-void KomitesEngineService::cancelImitation() { impl->cancelImitation(); }
+int KomitesEngineService::startWriting (const Writing& job, RenderProgress onProgress, RenderDone onDone)
+{
+    ensureStarted();
 
-bool KomitesEngineService::isImitating() const { return impl->imitationJob.has_value(); }
+    juce::DynamicObject::Ptr msg = new juce::DynamicObject();
+    msg->setProperty ("op", "write");
+    msg->setProperty ("in", job.heard.getFullPathName());
+    msg->setProperty ("out", job.result.getFullPathName());
+    msg->setProperty ("set", job.controls);
+    msg->setProperty ("changes", juce::var (job.changes));
+
+    const auto id = impl->queueRender (msg, std::move (onProgress), std::move (onDone));
+    impl->updateVoices();
+    return id;
+}
+
+void KomitesEngineService::cancelRender (int id) { impl->cancelRender (id); }
+
+bool KomitesEngineService::isRendering() const { return ! impl->renders.empty(); }
+
+bool KomitesEngineService::isRenderWaitingForPlayers() const
+{
+    return ! impl->renders.empty() && ! impl->isRenderActive();
+}
 
 juce::Array<juce::var> KomitesEngineService::getEmbedRequestsForTesting() const
 {

@@ -141,9 +141,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "kantus.midiLearn.clear", "kantus.midiLearn.list" }));
 
         list.push_back(makeTool("kantus.live", "Komites Live",
-                                "Set up a Komites band in one step, create players, change what and how they play (per section, for the whole song at once, and per cycle lap), jam with the transport stopped, keep the last pass or jam as takes, turn a take into MIDI, freeze a player, and read the engine's status.",
+                                "Set up a Komites band in one step, create players, change what and how they play (per section, for the whole song at once, and per cycle lap), write a player's part for a section in the background, jam with the transport stopped, keep the last pass or jam as takes, turn a take into MIDI, freeze a player, and read the engine's status.",
                                 { "live.create", "live.band", "live.set", "live.sectionStyle",
-                                  "live.arrange", "live.keepLast", "live.toMidi", "live.freeze",
+                                  "live.arrange", "live.write", "live.keepLast", "live.toMidi", "live.freeze",
                                   "live.jam", "live.jamKeep", "live.status" }));
 
         list.push_back(makeTool("kantus.rehearse", "Rehearse",

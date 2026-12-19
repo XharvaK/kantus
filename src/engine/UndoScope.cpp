@@ -91,6 +91,12 @@ void sealOpenTransaction(te::Edit& edit)
     auto& undoManager = edit.getUndoManager();
 
     if (! isBatchActive() && undoManager.getNumActionsInCurrentTransaction() > 0) {
+        // Tracktion sorts a track's children on an async update after a clip is added. Left for
+        // later it would open a step of its own, and the first Undo would seem to do nothing.
+        TracktionClipOrder clipOrder;
+        for (auto* track : te::getClipTracks(edit))
+            track->state.sort(clipOrder, &undoManager, true);
+
         // Close the open transaction, so the next action starts a new undo step. Nothing
         // waits for the wall clock here: the history position signature reads the open
         // transaction state, which clears with this call and returns after an undo, so a

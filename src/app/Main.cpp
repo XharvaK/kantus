@@ -99,6 +99,7 @@
 #include "tests/LiveConvertSelfTests.h"
 #include "tests/LiveJamSelfTests.h"
 #include "tests/LiveImitateSelfTests.h"
+#include "tests/LiveWriteSelfTests.h"
 #include "tests/LiveServiceSelfTests.h"
 #include "tests/LiveUiSelfTests.h"
 #include "tests/LiveUiJamSelfTests.h"
@@ -1350,6 +1351,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-jam")) kantus::tests::runLiveJamSelfTests(session, check);
     if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);
     if (shouldRun("live-imitate")) kantus::tests::runLiveImitateSelfTests(check);
+    if (shouldRun("live-write")) kantus::tests::runLiveWriteSelfTests(check);
     if (shouldRun("live-ui")) {
         kantus::tests::runLiveUiSelfTests(session, check);
         kantus::tests::runLiveUiMainSelfTests(session, check);
