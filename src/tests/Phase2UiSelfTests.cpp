@@ -113,7 +113,7 @@ void runPhase2UiSelfTests(AudioSession& session,
         NewTracksOptions emptyOptions;
         NewTracksDialog dialog(emptyOptions, laf, nullptr);
 
-        bool built = dialog.getWidth() == 640 && dialog.getHeight() == 420;
+        bool built = dialog.getWidth() == 768 && dialog.getHeight() == 540;
 
         for (const auto kind : { NewTracksRequest::Kind::instrument,
                                  NewTracksRequest::Kind::audio,
