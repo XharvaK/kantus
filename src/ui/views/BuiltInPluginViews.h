@@ -550,6 +550,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -561,6 +562,8 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     juce::Path decayPath;
     std::uint64_t decayPathKey = 0;
@@ -588,6 +591,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -599,6 +603,8 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> syncRowBounds;
@@ -668,6 +674,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -679,6 +686,8 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     juce::Path filterCurvePath;
     juce::Path filterFillPath;
@@ -706,6 +715,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -750,6 +760,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -762,6 +773,8 @@ private:
     bool updatingControls = false;
     float smoothedGrDb = 0.0f;
     std::uint64_t lastDisplayKey = 0;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     juce::String grText { "-0.0 dB" };
     int lastGrTenths = 0;
@@ -790,6 +803,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -801,6 +815,8 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     juce::Path sibilancePath;
     std::uint64_t sibilancePathKey = 0;
@@ -824,6 +840,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -836,6 +853,8 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     std::uint64_t lastDisplayKey = 0;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> readoutBounds;
@@ -855,6 +874,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
     void runTimerTickForTests() { timerCallback(); }
@@ -868,6 +888,8 @@ private:
     te::SafeSelectable<StudioMeterPlugin> meterPlugin;
     NormaLookAndFeel& laf;
     std::uint64_t lastDisplayKey = 0;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     juce::String momentaryLufsText { "--.- LUFS" };
     juce::String shortTermLufsText { "--.- LUFS" };
@@ -898,6 +920,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -908,6 +931,8 @@ private:
     te::SafeSelectable<StudioOscillatorPlugin> oscPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> safetyRowBounds;
@@ -932,6 +957,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -942,6 +968,8 @@ private:
     te::SafeSelectable<KantusArpeggiatorPlugin> arpPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
@@ -967,6 +995,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -977,6 +1006,8 @@ private:
     te::SafeSelectable<KantusChordTriggerPlugin> chordPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> topCardBounds;
@@ -1000,6 +1031,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
 private:
@@ -1010,6 +1042,8 @@ private:
     te::SafeSelectable<KantusMidiTransposerPlugin> transPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> topCardBounds;
@@ -1047,6 +1081,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
     static constexpr int kMaxKnobs = 5;
@@ -1060,6 +1095,8 @@ private:
     te::SafeSelectable<te::Plugin> pluginRef;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastParamKey = 0;
+    bool hasParamKey = false;
     juce::String summaryText;
     int knobCount = 0;
     int comboCount = 0;

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <unordered_set>
 #include <utility>
 
 namespace kantus {
@@ -1193,7 +1194,7 @@ void PatchLibrary::reload()
 {
     const auto stamp = patchesDirectoryStamp();
     std::vector<PatchInfo> loaded;
-    juce::StringArray seenIds;
+    std::unordered_set<juce::String> seenIds;
     const auto root = locatePatchesRoot();
     juce::Array<juce::File> files;
 
@@ -1238,14 +1239,14 @@ void PatchLibrary::reload()
             continue;
         }
 
-        if (seenIds.contains (info.id))
+        if (seenIds.count (info.id) > 0)
         {
             juce::Logger::writeToLog ("Kantus patch rejected (" + file.getFullPathName()
                                       + "): duplicate id " + info.id);
             continue;
         }
 
-        seenIds.add (info.id);
+        seenIds.insert (info.id);
         loaded.push_back (std::move (info));
     }
 
@@ -1436,7 +1437,8 @@ juce::String safeCategoryFolderName (const juce::String& rawCategory)
     return clean.isNotEmpty() ? clean : juce::String ("User");
 }
 
-te::Plugin::Ptr createPluginFromSavedFx (te::Edit& edit, const PatchInfo& patch, const PatchFx& fx)
+te::Plugin::Ptr createPluginFromSavedFx (te::Edit& edit, const PatchInfo& patch, const PatchFx& fx,
+                                          juce::ValueTree* parsedTreeOut = nullptr)
 {
     if (fx.stateFile.isNotEmpty())
     {
@@ -1451,6 +1453,9 @@ te::Plugin::Ptr createPluginFromSavedFx (te::Edit& edit, const PatchInfo& patch,
 
                 if (tree.isValid())
                 {
+                    if (parsedTreeOut != nullptr)
+                        *parsedTreeOut = tree.createCopy();
+
                     te::EditItemID::remapIDs (tree, nullptr, edit);
 
                     if (auto created = edit.getPluginCache().createNewPlugin (tree))
@@ -1678,14 +1683,16 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     struct ResolvedFx {
         PatchFx settings;
         te::Plugin::Ptr plugin;
+        juce::ValueTree savedStateTree;
     };
 
     // Resolve the whole chain before the track changes, so a failure cannot leave it half built.
     te::Plugin::Ptr instrument;
+    juce::ValueTree instrumentStateTree;
 
     if (hasSavedInstrument)
     {
-        instrument = createPluginFromSavedFx (edit, patch, patch.instrumentFx);
+        instrument = createPluginFromSavedFx (edit, patch, patch.instrumentFx, &instrumentStateTree);
 
         if (instrument == nullptr)
             return fail ("The saved instrument '" + patch.instrumentFx.xmlType
@@ -1706,12 +1713,14 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
             const auto xmlType = normaliseXmlType (fx.xmlType);
 
             // Optional engines (sample packs, parallel DSP) may be absent in this build.
-            if (auto plugin = createPluginFromSavedFx (edit, patch, fx))
+            juce::ValueTree savedStateTree;
+            if (auto plugin = createPluginFromSavedFx (edit, patch, fx, &savedStateTree))
             {
                 ResolvedFx resolved;
                 resolved.settings = fx;
                 resolved.settings.xmlType = xmlType;
                 resolved.plugin = std::move (plugin);
+                resolved.savedStateTree = std::move (savedStateTree);
                 out.push_back (std::move (resolved));
             }
         }
@@ -1813,43 +1822,30 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         }
 
     // Settings go on after insertion so they land on the instance the list owns.
-    const auto applySavedState = [&patch, &edit] (te::Plugin& plugin, const PatchFx& settings)
+    const auto applySavedState = [&edit] (te::Plugin& plugin, const juce::ValueTree& cachedTree)
     {
-        if (settings.stateFile.isEmpty())
+        if (! cachedTree.isValid())
             return;
 
-        const auto patchDir = patch.sourceFile.getParentDirectory();
-        const auto stateFile = patchDir.getChildFile (settings.stateFile);
-
-        if (! stateFile.existsAsFile() || ! stateFile.isAChildOf (patchDir))
-            return;
-
-        if (auto xml = juce::XmlDocument::parse (stateFile))
-        {
-            auto restoredTree = juce::ValueTree::fromXml (*xml);
-
-            if (restoredTree.isValid())
-            {
-                restoredTree.removeProperty (te::IDs::id, nullptr);
-                te::EditItemID::remapIDs (restoredTree, nullptr, edit);
-                restoredTree.setProperty (te::IDs::id, plugin.itemID.toVar(), nullptr);
-                plugin.state.copyPropertiesAndChildrenFrom (restoredTree, &edit.getUndoManager());
-            }
-        }
+        auto restoredTree = cachedTree.createCopy();
+        restoredTree.removeProperty (te::IDs::id, nullptr);
+        te::EditItemID::remapIDs (restoredTree, nullptr, edit);
+        restoredTree.setProperty (te::IDs::id, plugin.itemID.toVar(), nullptr);
+        plugin.state.copyPropertiesAndChildrenFrom (restoredTree, &edit.getUndoManager());
     };
 
     for (auto& fx : midiFx)
         if (fx.plugin != nullptr && track.pluginList.contains (fx.plugin.get()))
         {
             applyFxSettings (*fx.plugin, fx.settings.xmlType, fx.settings);
-            applySavedState (*fx.plugin, fx.settings);
+            applySavedState (*fx.plugin, fx.savedStateTree);
         }
 
     for (auto& fx : audioFx)
         if (fx.plugin != nullptr && track.pluginList.contains (fx.plugin.get()))
         {
             applyFxSettings (*fx.plugin, fx.settings.xmlType, fx.settings);
-            applySavedState (*fx.plugin, fx.settings);
+            applySavedState (*fx.plugin, fx.savedStateTree);
         }
 
     if (instrumentInstance != nullptr && hasSavedInstrument)
@@ -1864,7 +1860,7 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         }
 
         applyFxSettings (*instrumentInstance, patch.instrumentFx.xmlType, patch.instrumentFx);
-        applySavedState (*instrumentInstance, patch.instrumentFx);
+        applySavedState (*instrumentInstance, instrumentStateTree);
 
         if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
         {

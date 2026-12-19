@@ -633,6 +633,12 @@ private:
     juce::Array<BackgroundWork*> backgroundWork;
     std::atomic<std::uint64_t> stateRevision { 1 };
     std::atomic<std::uint64_t> documentRevision { 1 };
+    mutable bool audioDeviceCacheValid = false;
+    mutable bool audioDeviceHasSaved = false;
+    mutable juce::Time audioDeviceFileModTime;
+    mutable AudioDeviceSnapshot cachedAudioDeviceSnapshot;
+    void invalidateAudioDeviceCache() const noexcept { audioDeviceCacheValid = false; }
+    bool loadSavedAudioDeviceCached(AudioDeviceSnapshot& out) const;
 
     juce::File headlessTempDirectory;
     juce::File unsavedRecordingsRoot;

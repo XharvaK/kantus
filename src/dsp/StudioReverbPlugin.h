@@ -163,6 +163,7 @@ private:
         int writePos = 0;
         float phase = 0.0f;
         float grainSamples = 1024.0f;
+        float invGrainSamples = 1.0f / 1024.0f;
     };
 
     /** One complete algorithmic reverb, fixed to one mode. */
@@ -226,7 +227,7 @@ private:
     void prepareConvolution();
 
     void fillRuntimeParams(RuntimeParams& params) const noexcept;
-    void setSmoothingTargets(const RuntimeParams& params) noexcept;
+    void setSmoothingTargets(RuntimeParams& params) noexcept;
     void updateTankTargets(Tank& tank, const RuntimeParams& params) noexcept;
     void choosePath(const RuntimeParams& params) noexcept;
     void switchPath(Path desired, bool fade) noexcept;
@@ -305,6 +306,9 @@ private:
     float lastDampingTargetHz = -1.0f;
     float lastLowCutTargetHz = -1.0f;
     float lastHighCutTargetHz = -1.0f;
+    float lastDampingCoeff = 0.5f;
+    float lastLowCutCoeff = 0.0f;
+    float lastHighCutCoeff = 1.0f;
 
     // Chunk scratch, allocated once in prepareBuffers().
     int wetBufferSize = 0;

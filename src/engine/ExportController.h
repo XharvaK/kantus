@@ -130,7 +130,8 @@ private:
     ExportOutcome writeSingle(const juce::File& destination,
                               const juce::AudioBuffer<float>& buffer,
                               double sampleRate,
-                              const ExportSettings& settings);
+                              const ExportSettings& settings,
+                              bool measureOutput = true);
 
     te::Edit& edit;
 };

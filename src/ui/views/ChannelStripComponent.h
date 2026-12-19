@@ -410,6 +410,8 @@ private:
     te::SafeSelectable<te::AudioTrack> audioTrack;
     /** Set instead of audioTrack for a user stack master strip. */
     te::SafeSelectable<te::FolderTrack> folderTrack;
+    mutable te::SafeSelectable<ChannelDynamicsPlugin> cachedDynamicsPlugin;
+    mutable bool dynamicsPluginCacheValid = false;
     te::EditItemID selectedSidechainTargetId;
     bool selected = false;
     bool updatingControls = false;

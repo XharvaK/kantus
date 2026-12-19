@@ -8404,7 +8404,11 @@ void MainComponent::cancelAndWaitForEditWork()
 void MainComponent::onEditReplaced(te::Edit&)
 {
     lastRegionInspectorClipIds.clear();
-    lastControlBarState.clear();
+    hasControlBarTimerState = false;
+    hasControlBarReadout = false;
+    hasControlBarLcdState = false;
+    lastControlBarReadout.clear();
+    lastControlBarMidiActivity.clear();
     // The editors hold an EditItemID from the old Edit; they cannot resolve into the new one.
     audioEditorWindow.reset();
     humToBandWindow.reset();
@@ -10000,41 +10004,61 @@ void MainComponent::updateControlBarTimerState()
 {
     // Play/record changes are rare and can touch any part of the bar; the moving readout
     // repaints only its own LCD fields and the meter repaints itself (U4-20).
-    const auto transportState = juce::String(session.isPlaying() ? "1" : "0") + "|"
-                                + juce::String(session.isRecording() ? "1" : "0");
+    const bool playing = session.isPlaying();
+    const bool recording = session.isRecording();
 
-    if (transportState != lastControlBarState) {
-        lastControlBarState = transportState;
+    if (! hasControlBarTimerState || playing != lastControlBarPlaying
+        || recording != lastControlBarRecording) {
+        hasControlBarTimerState = true;
+        lastControlBarPlaying = playing;
+        lastControlBarRecording = recording;
         ++controlBarTimerCounters.wholeBarRepaints;
         repaint(controlBarBounds);
     }
 
-    const auto readout = session.getBarsBeatsTicksString() + "|"
-                         + ControlBarModel::formatTime(session.getPositionSeconds());
+    int num = 4;
+    int den = 4;
+    session.getTimeSignature(num, den);
+    const double bpm = session.getBpm();
+    const bool tempoOrSigChanged = ! hasControlBarLcdState
+                                   || std::abs(bpm - lastControlBarBpm) >= 0.005
+                                   || num != lastControlBarTimeSigNum
+                                   || den != lastControlBarTimeSigDen;
 
-    if (readout != lastControlBarReadout) {
-        lastControlBarReadout = readout;
+    const double posSeconds = session.getPositionSeconds();
+    const bool posChanged = ! hasControlBarReadout
+                            || std::abs(posSeconds - lastControlBarPositionSeconds) > 1.0e-9
+                            || tempoOrSigChanged;
+    if (posChanged) {
+        const auto readout = session.getBarsBeatsTicksString() + "|"
+                             + ControlBarModel::formatTime(posSeconds);
+        const bool readoutChanged = ! hasControlBarReadout || readout != lastControlBarReadout;
+        hasControlBarReadout = true;
+        lastControlBarPositionSeconds = posSeconds;
+        if (readoutChanged) {
+            lastControlBarReadout = readout;
 
-        const auto bounds = controlBarReadoutBounds();
+            const auto bounds = controlBarReadoutBounds();
 
-        if (! bounds.isEmpty()) {
-            ++controlBarTimerCounters.readoutRepaints;
-            controlBarTimerCounters.lastReadoutRepaint = bounds;
-            repaint(bounds);
+            if (! bounds.isEmpty()) {
+                ++controlBarTimerCounters.readoutRepaints;
+                controlBarTimerCounters.lastReadoutRepaint = bounds;
+                repaint(bounds);
+            }
         }
     }
 
     // The LCD's other fields read the tempo and signature at the playhead and the last MIDI
     // input: a tempo map, a signature change or a played note repaints the LCD.
-    int num = 4;
-    int den = 4;
-    session.getTimeSignature(num, den);
-    const auto lcdState = juce::String(session.getBpm(), 2) + "|" + juce::String(num) + "/"
-                          + juce::String(den) + "|" + session.getLastMidiActivity();
+    const auto midiActivity = session.getLastMidiActivity();
 
-    if (lcdState != lastControlBarLcdState) {
-        const bool first = lastControlBarLcdState.isEmpty();
-        lastControlBarLcdState = lcdState;
+    if (tempoOrSigChanged || midiActivity != lastControlBarMidiActivity) {
+        const bool first = ! hasControlBarLcdState;
+        hasControlBarLcdState = true;
+        lastControlBarBpm = bpm;
+        lastControlBarTimeSigNum = num;
+        lastControlBarTimeSigDen = den;
+        lastControlBarMidiActivity = midiActivity;
 
         if (!first && !lcdBounds.isEmpty()) {
             ++controlBarTimerCounters.lcdRepaints;
@@ -11364,7 +11388,7 @@ void MainComponent::timerCallback(){
     smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
     smoothedMasterPeak = std::max(rawOut, smoothedMasterPeak * 0.82f);
 
-    if (inspectorTrackStrip != nullptr) {
+    if (showInspector && inspectorTrackStrip != nullptr) {
         if (auto* selectedAudio = inspectorTrackStrip->getTrack()) {
             const auto reading = session.readTrackInputLevel(*selectedAudio, hwInPeaks, hwInClipped);
             inspectorTrackStrip->setInputMeterLevels(reading.peakL, reading.peakR, reading.clipped,
@@ -11373,20 +11397,14 @@ void MainComponent::timerCallback(){
             inspectorTrackStrip->setInputMeterLevels(0.0f, 0.0f, false, false, false);
         }
     }
-    if (inspectorMasterStrip != nullptr) {
+    if (showInspector && inspectorMasterStrip != nullptr) {
         inspectorMasterStrip->setMeterLevels(smoothedMasterPeak, smoothedMasterPeak, 0.0f);
     }
     if (mixerView != nullptr && mixerView->isVisible()) {
         mixerView->updateMeters(session, hwInPeaks, hwInClipped, smoothedMasterPeak, smoothedMasterPeak);
     }
     if (arrangeView != nullptr && arrangeView->isVisible()) {
-        const auto audioTracks = te::getAudioTracks(session.getEdit());
-        for (int i = 0; i < audioTracks.size(); ++i) {
-            if (auto* track = audioTracks.getUnchecked(i)) {
-                const auto reading = session.readTrackInputLevel(*track, hwInPeaks, hwInClipped);
-                arrangeView->setTrackInputPeak(i, reading.active ? std::max(reading.peakL, reading.peakR) : 0.0f);
-            }
-        }
+        arrangeView->updateTrackInputPeaks(session, hwInPeaks, hwInClipped);
     }
 
     updateControlBarTimerState();

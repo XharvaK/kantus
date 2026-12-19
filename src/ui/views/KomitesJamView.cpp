@@ -149,6 +149,10 @@ struct KomitesJamView::Impl final
 
     // Change tracking, so only what moved repaints.
     bool lastActive = false;
+    bool hasRefreshed = false;
+    bool lastCanKeep = false;
+    int lastSpanIndex = -1;
+    juce::Rectangle<int> lastLayoutBounds;
     juce::String lastYouText, lastName, lastStyle, lastRole;
     int lastLive = -1;
     double lastSeconds = -1.0;
@@ -719,7 +723,19 @@ void KomitesJamView::Impl::refreshNow()
                                 || outputHash != lastOutputHash;
     const bool liveChanged = static_cast<int> (current.live) != lastLive;
 
+    const bool canKeep = current.overview.seconds >= kMinKeepSeconds;
+    const bool componentsDirty = ! hasRefreshed || rowsChanged || activeChanged || liveChanged
+                                 || canKeep != lastCanKeep || spanIndex != lastSpanIndex
+                                 || coloursDirty;
+    const auto viewBounds = view.getLocalBounds();
+    const bool layoutDirty = ! hasRefreshed || activeChanged || rowsChanged
+                             || viewBounds != lastLayoutBounds;
+
     lastActive = current.active;
+    hasRefreshed = true;
+    lastCanKeep = canKeep;
+    lastSpanIndex = spanIndex;
+    lastLayoutBounds = viewBounds;
     lastYouText = current.youText;
     lastName = current.name;
     lastStyle = current.style;
@@ -729,8 +745,10 @@ void KomitesJamView::Impl::refreshNow()
     lastInputHash = inputHash;
     lastOutputHash = outputHash;
 
-    updateComponents();
-    layoutAll();
+    if (componentsDirty)
+        updateComponents();
+    if (layoutDirty)
+        layoutAll();
 
     if (activeChanged)
     {
@@ -909,8 +927,17 @@ void KomitesJamView::lookAndFeelChanged()
     repaint();
 }
 
+void KomitesJamView::visibilityChanged()
+{
+    if (impl != nullptr && isVisible())
+        impl->refreshNow();
+}
+
 void KomitesJamView::timerCallback()
 {
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
     impl->refreshNow();
 }
 

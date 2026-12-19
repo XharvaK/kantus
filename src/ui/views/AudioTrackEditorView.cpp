@@ -43,6 +43,7 @@ AudioTrackEditorView::AudioTrackEditorView(te::Edit& editToUse,
       clipId(clip.itemID),
       laf(lookAndFeel)
 {
+    setOpaque(true);
     setLookAndFeel(&laf);
     formatManager.registerBasicFormats();
 
@@ -694,8 +695,19 @@ float AudioTrackEditorView::playheadX() const
 }
 
 //==============================================================================
+void AudioTrackEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        refreshFromClip();
+        repaint();
+    }
+}
+
 void AudioTrackEditorView::timerCallback()
 {
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
     const float x = playheadX();
 
     if (std::abs(x - lastPlayheadX) < 0.5f)
@@ -823,8 +835,7 @@ void AudioTrackEditorView::paint(juce::Graphics& g)
     if (inner.getWidth() <= 0.0f || inner.getHeight() <= 0.0f)
         return;
 
-    requestPeaksAsync();
-
+    const auto clip = g.getClipBounds().toFloat();
     const float centreY = inner.getCentreY();
     const float halfHeight = inner.getHeight() * 0.5f;
     const int columns = juce::jmin(static_cast<int>(peakMin.size()),
@@ -837,7 +848,9 @@ void AudioTrackEditorView::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(laf.daw().track_audio).withAlpha(0.85f));
 
-    for (int column = 0; column < columns; ++column) {
+    const int firstCol = std::max(0, static_cast<int>(std::floor(clip.getX() - inner.getX() - norma::core::border::width)));
+    const int endCol = std::min(columns, static_cast<int>(std::ceil(clip.getRight() - inner.getX())) + 1);
+    for (int column = firstCol; column < endCol; ++column) {
         const float top = centreY - peakMax[static_cast<std::size_t>(column)] * halfHeight;
         const float bottom = centreY - peakMin[static_cast<std::size_t>(column)] * halfHeight;
         const float height = juce::jmax(norma::core::border::width, bottom - top);
@@ -846,13 +859,30 @@ void AudioTrackEditorView::paint(juce::Graphics& g)
     }
 
     // Transient markers from the clip's own detection.
-    g.setColour(NormaLookAndFeel::colour(laf.daw().cycle).withAlpha(0.55f));
-
-    for (const double transient : transientSeconds) {
-        const float x = sourceSecondsToX(transient);
-
-        if (x > inner.getX() && x < inner.getRight())
-            g.fillRect(x, inner.getY(), norma::core::border::width, inner.getHeight());
+    if (! transientSeconds.empty()) {
+        double srcOffset = 0.0;
+        double srcLength = 0.0;
+        if (auto* wave = resolveWaveClip()) {
+            const auto pos = wave->getPosition();
+            srcOffset = pos.getOffset().inSeconds();
+            srcLength = pos.getLength().inSeconds() * std::max(0.01, wave->getSpeedRatio());
+        } else if (auto* c = resolveClip()) {
+            const auto pos = c->getPosition();
+            srcOffset = pos.getOffset().inSeconds();
+            srcLength = pos.getLength().inSeconds();
+        }
+        if (srcLength > 0.0) {
+            const double invSrcLen = 1.0 / srcLength;
+            const float minX = std::max(inner.getX(), clip.getX() - norma::core::border::width);
+            const float maxX = std::min(inner.getRight(), clip.getRight());
+            g.setColour(NormaLookAndFeel::colour(laf.daw().cycle).withAlpha(0.55f));
+            for (const double transient : transientSeconds) {
+                const float x = inner.getX()
+                                + static_cast<float>((transient - srcOffset) * invSrcLen) * inner.getWidth();
+                if (x > minX && x < maxX)
+                    g.fillRect(x, inner.getY(), norma::core::border::width, inner.getHeight());
+            }
+        }
     }
 
     // Fade curves: a shaded wedge above each curve, so the fade reads at a glance.

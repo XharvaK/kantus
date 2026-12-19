@@ -172,84 +172,150 @@ void renderChordGuide (const ChordGuideTimeline& timeline, std::int64_t timeline
     const double sampleRate = timeline.sampleRate;
     const double frameSamples = std::max (1.0, std::round (0.040 * sampleRate));
     const double half = 0.5 * frameSamples;
+    const double gainD = (double) gain;
     constexpr double twoPi = 6.28318530717958647692;
 
-    int index = 0;
-    bool needSearch = true;
-
-    for (int i = 0; i < numSamples; ++i)
+    const auto renderContiguousRun = [&] (int runStart, int runEnd, std::int64_t gRunStart) noexcept
     {
-        const std::int64_t t = timelineStart + (std::int64_t) i;
-        double g = (double) t + (double) leadSamples;
-        bool wrapped = false;
+        if (runStart >= runEnd)
+            return;
 
-        if (timeline.looping && timeline.loopEnd > timeline.loopStart && t < timeline.loopEnd
-            && g >= (double) timeline.loopEnd)
-        {
-            g = (double) timeline.loopStart + (g - (double) timeline.loopEnd);
-            wrapped = true;
-        }
+        const double g0 = (double) gRunStart;
+        const double g1 = (double) (gRunStart + (std::int64_t) (runEnd - runStart - 1));
+        const int firstIndex = firstCandidateSegment (timeline, g0, half);
 
-        if (needSearch || wrapped)
-        {
-            index = firstCandidateSegment (timeline, g, half);
-            needSearch = false;
-        }
-        else
-        {
-            while (index < timeline.count
-                   && g >= (double) timeline.segments[(std::size_t) index].end + half)
-                ++index;
-        }
-
-        if (index >= timeline.count)
-            continue;
-
-        double s = 0.0;
-
-        for (int j = index; j < timeline.count; ++j)
+        for (int j = firstIndex; j < timeline.count; ++j)
         {
             const auto& segment = timeline.segments[(std::size_t) j];
+            const double segStart = (double) segment.start;
+            const double segEnd = (double) segment.end;
+            const double winStart = segStart - half;
+            const double winEnd = segEnd + half;
 
-            if (g < (double) segment.start - half)
+            if (g1 <= winStart)
                 break;
 
-            if (g <= (double) segment.start - half || g >= (double) segment.end + half)
+            if (g0 >= winEnd || segment.numTones <= 0 || segment.amp == 0.0f)
                 continue;
 
-            double weight = 1.0;
+            int sBegin = runStart;
+            const double relStart = winStart - g0;
 
-            if (g < (double) segment.start + half)
-                weight *= std::clamp ((g - ((double) segment.start - half)) / frameSamples, 0.0, 1.0);
+            if (relStart >= 0.0)
+                sBegin = std::max (sBegin, runStart + (int) std::floor (relStart) + 1);
 
-            if (g > (double) segment.end - half)
-                weight *= std::clamp ((((double) segment.end + half) - g) / frameSamples, 0.0, 1.0);
+            int sEnd = runEnd;
+            const double relEnd = winEnd - g0;
 
-            if (weight <= 0.0)
+            if (relEnd < (double) (runEnd - runStart))
+                sEnd = std::min (sEnd, runStart + (int) std::ceil (relEnd));
+
+            while (sBegin < sEnd && (double) (gRunStart + (std::int64_t) (sBegin - runStart)) <= winStart)
+                ++sBegin;
+
+            while (sEnd > sBegin && (double) (gRunStart + (std::int64_t) (sEnd - 1 - runStart)) >= winEnd)
+                --sEnd;
+
+            if (sBegin >= sEnd)
                 continue;
 
-            double toneSum = 0.0;
+            const int numTones = std::min (segment.numTones, ChordGuideTimeline::kMaxTones);
+            constexpr int kLutSize = 8192;
+            constexpr int kLutMask = kLutSize - 1;
+            struct TrigEntry { double s; double c; };
+            static const auto kTrigLut = [] {
+                std::array<TrigEntry, kLutSize + 1> table {};
+                for (int i = 0; i <= kLutSize; ++i)
+                {
+                    const double angle = twoPi * (double) i / (double) kLutSize;
+                    table[(std::size_t) i] = { std::sin (angle), std::cos (angle) };
+                }
+                return table;
+            }();
 
-            for (int k = 0; k < segment.numTones; ++k)
+            std::array<double, ChordGuideTimeline::kMaxTones> phaseStep {};
+            std::array<double, ChordGuideTimeline::kMaxTones> toneWeights {};
+
+            for (int k = 0; k < numTones; ++k)
             {
-                const double hz = (double) segment.hz[(std::size_t) k];
-                double phase = hz * g / sampleRate;
-                phase -= std::floor (phase);
-                double twice = phase * 2.0;
-                twice -= std::floor (twice);
-                const double tone = std::sin (twoPi * phase) + 0.25 * std::sin (twoPi * twice);
-                toneSum += (double) kGuideToneWeight (k) * tone;
+                phaseStep[(std::size_t) k] = (double) segment.hz[(std::size_t) k] / sampleRate;
+                toneWeights[(std::size_t) k] = (double) kGuideToneWeight (k);
             }
 
-            s += (double) segment.amp * weight * toneSum;
+            const double ampGain = (double) segment.amp * gainD;
+            const double fadeInEnd = segStart + half;
+            const double fadeOutStart = segEnd - half;
+
+            for (int i = sBegin; i < sEnd; ++i)
+            {
+                const double g = (double) (gRunStart + (std::int64_t) (i - runStart));
+                double weight = 1.0;
+
+                if (g < fadeInEnd)
+                    weight *= std::clamp ((g - winStart) / frameSamples, 0.0, 1.0);
+
+                if (g > fadeOutStart)
+                    weight *= std::clamp ((winEnd - g) / frameSamples, 0.0, 1.0);
+
+                if (weight <= 0.0)
+                    continue;
+
+                double toneSum = 0.0;
+
+                for (int k = 0; k < numTones; ++k)
+                {
+                    const auto u = (std::size_t) k;
+                    double p = phaseStep[u] * g;
+                    p -= std::floor (p);
+                    const double lutPos = p * (double) kLutSize;
+                    const double lutBase = std::floor (lutPos);
+                    const int idx = (int) lutBase & kLutMask;
+                    const double frac = lutPos - lutBase;
+                    const auto& e0 = kTrigLut[(std::size_t) idx];
+                    const auto& e1 = kTrigLut[(std::size_t) (idx + 1)];
+                    const double s0 = e0.s + frac * (e1.s - e0.s);
+                    const double c0 = e0.c + frac * (e1.c - e0.c);
+                    toneSum += toneWeights[u] * (s0 + 0.5 * s0 * c0);
+                }
+
+                const float out = (float) (ampGain * weight * toneSum);
+                left[i] += out;
+                right[i] += out;
+            }
+        }
+    };
+
+    if (! timeline.looping || timeline.loopEnd <= timeline.loopStart)
+    {
+        renderContiguousRun (0, numSamples, timelineStart + leadSamples);
+        return;
+    }
+
+    const std::int64_t loopStart = timeline.loopStart;
+    const std::int64_t loopEnd = timeline.loopEnd;
+    const std::int64_t wrapStart = loopEnd - leadSamples;
+    const std::int64_t timelineEnd = timelineStart + (std::int64_t) numSamples;
+    int pos = 0;
+
+    while (pos < numSamples)
+    {
+        const std::int64_t t = timelineStart + (std::int64_t) pos;
+        std::int64_t nextT = timelineEnd;
+        std::int64_t gRunStart = t + leadSamples;
+
+        if (t < wrapStart)
+        {
+            nextT = std::min (nextT, wrapStart);
+        }
+        else if (t < loopEnd)
+        {
+            nextT = std::min (nextT, loopEnd);
+            gRunStart = loopStart + ((t + leadSamples) - loopEnd);
         }
 
-        if (s != 0.0)
-        {
-            const float out = (float) (s * (double) gain);
-            left[i] += out;
-            right[i] += out;
-        }
+        const int runEnd = pos + (int) (nextT - t);
+        renderContiguousRun (pos, runEnd, gRunStart);
+        pos = runEnd;
     }
 }
 

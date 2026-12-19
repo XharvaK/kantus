@@ -220,6 +220,25 @@ void TapeDelayPlugin::initialise(const te::PluginInitialisationInfo& info)
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
     preparedBlockSize = juce::jmax(32, info.blockSizeSamples);
 
+    cutoffSmoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(kCutoffSmoothingSeconds * audioSampleRate));
+    delaySmoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.08 * audioSampleRate));
+    gainSmoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(kGainSmoothingSeconds * audioSampleRate));
+    envelopeAttackCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.004 * audioSampleRate));
+    envelopeReleaseCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.180 * audioSampleRate));
+    duckSmoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.030 * audioSampleRate));
+    const double wowIncrement = static_cast<double>(kTwoPi * 0.63f / static_cast<float>(audioSampleRate));
+    const double flutterIncrement = static_cast<double>(kTwoPi * 6.3f / static_cast<float>(audioSampleRate));
+    wowStepC = std::cos(wowIncrement);
+    wowStepS = std::sin(wowIncrement);
+    flutterStepC = std::cos(flutterIncrement);
+    flutterStepS = std::sin(flutterIncrement);
+    wowOffC = std::cos(1.9f);
+    wowOffS = std::sin(1.9f);
+    flutterOffC = std::cos(0.7f);
+    flutterOffS = std::sin(0.7f);
+    lastLowCutHz = -1.0f;
+    lastHighCutHz = -1.0f;
+
     prepareBuffers();
     bypassCrossfade.prepare(audioSampleRate, preparedBlockSize);
     resetState();
@@ -254,6 +273,12 @@ void TapeDelayPlugin::resetState() noexcept
     for (auto& channel : channelState) {
         channel = ChannelState {};
     }
+
+    wowC = 1.0;
+    wowS = 0.0;
+    flutterC = 1.0;
+    flutterS = 0.0;
+    oscRenormCounter = 0u;
 
     smoothedDelaySamples = targetDelaySamples();
     duckGain = 1.0f;
@@ -336,27 +361,33 @@ float TapeDelayPlugin::processSaturator(ChannelState& state, float value, float 
     if (amount <= 0.0f) {
         state.satPrevInput = value;
         state.satPrevValid = true;
+        state.satPrevFValid = false;
         return value;
     }
 
     // First-order antiderivative anti-aliasing (ADAA1) on tanh: the average of tanh over the
     // segment from the previous input to this one, with the midpoint fallback for tiny steps.
     // Adapted from DSP for Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT
+    const double u1 = static_cast<double>(value);
+    const double f1 = lnCoshD(u1);
     float saturated;
     if (!state.satPrevValid) {
         saturated = std::tanh(value);
     } else {
         const double u0 = static_cast<double>(state.satPrevInput);
-        const double u1 = static_cast<double>(value);
         const double du = u1 - u0;
-        if (std::abs(du) < 1.0e-5)
+        if (std::abs(du) < 1.0e-5) {
             saturated = std::tanh(0.5f * (state.satPrevInput + value));
-        else
-            saturated = static_cast<float>((lnCoshD(u1) - lnCoshD(u0)) / du);
+        } else {
+            const double f0 = state.satPrevFValid ? state.satPrevF : lnCoshD(u0);
+            saturated = static_cast<float>((f1 - f0) / du);
+        }
     }
 
     state.satPrevInput = value;
+    state.satPrevF = f1;
     state.satPrevValid = true;
+    state.satPrevFValid = true;
     return value * (1.0f - amount) + saturated * amount;
 }
 
@@ -424,9 +455,19 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     // Cutoffs glide in octaves over 20 ms. Their coefficients are recomputed in the sample loop only
     // while a cutoff is still moving.
-    const float cutoffSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(kCutoffSmoothingSeconds * audioSampleRate));
-    const float lowCutTargetOctave = cutoffOctave(value(lowCutParam, 120.0f));
-    const float highCutTargetOctave = cutoffOctave(value(highCutParam, 9000.0f));
+    const float cutoffSmoothing = cutoffSmoothingCoeff;
+    const float lowCutHz = value(lowCutParam, 120.0f);
+    if (lowCutHz != lastLowCutHz) {
+        lastLowCutHz = lowCutHz;
+        cachedLowCutTargetOctave = cutoffOctave(lowCutHz);
+    }
+    const float highCutHz = value(highCutParam, 9000.0f);
+    if (highCutHz != lastHighCutHz) {
+        lastHighCutHz = highCutHz;
+        cachedHighCutTargetOctave = cutoffOctave(highCutHz);
+    }
+    const float lowCutTargetOctave = cachedLowCutTargetOctave;
+    const float highCutTargetOctave = cachedHighCutTargetOctave;
 
     // Tempo-synced divisions follow the edit tempo at the block start, as the LFO modifier does.
     if (syncDivisionParam != nullptr && juce::roundToInt(syncDivisionParam->getCurrentValue()) > kFreeDivision) {
@@ -435,15 +476,14 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     }
 
     const float target = targetDelaySamples();
-    const float smoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.08 * audioSampleRate));
-    const float gainSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(kGainSmoothingSeconds * audioSampleRate));
+    const float smoothingCoeff = delaySmoothingCoeff;
+    const float gainSmoothing = gainSmoothingCoeff;
     const float wowDepth = wowAmount * 0.0035f * static_cast<float>(audioSampleRate);
-    const float wowIncrement = kTwoPi * 0.63f / static_cast<float>(audioSampleRate);
-    const float flutterIncrement = kTwoPi * 6.3f / static_cast<float>(audioSampleRate);
-    const float envelopeAttack = 1.0f - std::exp(-1.0f / static_cast<float>(0.004 * audioSampleRate));
-    const float envelopeRelease = 1.0f - std::exp(-1.0f / static_cast<float>(0.180 * audioSampleRate));
-    const float duckSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(0.030 * audioSampleRate));
+    const float envelopeAttack = envelopeAttackCoeff;
+    const float envelopeRelease = envelopeReleaseCoeff;
+    const float duckSmoothing = duckSmoothingCoeff;
     const bool hasWow = wowDepth > 1.0e-6f;
+    const float flutterDepth = wowDepth * 0.22f;
 
     float* left = buffer.getWritePointer(0, startSample);
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
@@ -477,20 +517,31 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         float wowL = 0.0f;
         float wowR = 0.0f;
         if (hasWow) {
-            stateL.wowPhase += wowIncrement;
-            stateL.flutterPhase += flutterIncrement;
-            stateR.wowPhase += wowIncrement;
-            stateR.flutterPhase += flutterIncrement;
+            const double nwc = wowC * wowStepC - wowS * wowStepS;
+            const double nws = wowS * wowStepC + wowC * wowStepS;
+            wowC = nwc;
+            wowS = nws;
+            const double nfc = flutterC * flutterStepC - flutterS * flutterStepS;
+            const double nfs = flutterS * flutterStepC + flutterC * flutterStepS;
+            flutterC = nfc;
+            flutterS = nfs;
 
-            if (stateL.wowPhase > kTwoPi) stateL.wowPhase -= kTwoPi;
-            if (stateR.wowPhase > kTwoPi) stateR.wowPhase -= kTwoPi;
-            if (stateL.flutterPhase > kTwoPi) stateL.flutterPhase -= kTwoPi;
-            if (stateR.flutterPhase > kTwoPi) stateR.flutterPhase -= kTwoPi;
+            if ((++oscRenormCounter & 0xFFFFu) == 0u) {
+                const double wowInv = 1.0 / std::sqrt(wowC * wowC + wowS * wowS);
+                wowC *= wowInv;
+                wowS *= wowInv;
+                const double flutterInv = 1.0 / std::sqrt(flutterC * flutterC + flutterS * flutterS);
+                flutterC *= flutterInv;
+                flutterS *= flutterInv;
+            }
 
-            wowL = std::sin(stateL.wowPhase) * wowDepth
-                   + std::sin(stateL.flutterPhase) * wowDepth * 0.22f;
-            wowR = std::sin(stateR.wowPhase + 1.9f) * wowDepth
-                   + std::sin(stateR.flutterPhase + 0.7f) * wowDepth * 0.22f;
+            const float wS = static_cast<float>(nws);
+            const float wC = static_cast<float>(nwc);
+            const float fS = static_cast<float>(nfs);
+            const float fC = static_cast<float>(nfc);
+            wowL = wS * wowDepth + fS * flutterDepth;
+            wowR = (wS * wowOffC + wC * wowOffS) * wowDepth
+                   + (fS * flutterOffC + fC * flutterOffS) * flutterDepth;
         }
 
         const float wetL = readDelay(delayLine[0], smoothedDelaySamples + wowL);

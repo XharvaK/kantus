@@ -74,8 +74,29 @@ void StepSequencerView::setSelectedCell(int row, int step)
 
 void StepSequencerView::setPlayheadStep(int step)
 {
+    if (step == playheadStep)
+        return;
+
+    const int oldStep = playheadStep;
     playheadStep = step;
-    repaint();
+
+    const auto layout = computeLayout();
+    if (layout.stepWidth <= 0 || layout.rowHeight <= 0)
+        return;
+
+    auto colRect = [&](int s) -> juce::Rectangle<int> {
+        if (s < 0 || s >= PatternRegion::kStepCount)
+            return {};
+        return { layout.grid.getX() + s * layout.stepWidth, layout.grid.getY(),
+                 layout.stepWidth, layout.grid.getHeight() };
+    };
+
+    const auto oldRect = colRect(oldStep);
+    const auto newRect = colRect(step);
+    if (! oldRect.isEmpty())
+        repaint(oldRect);
+    if (! newRect.isEmpty())
+        repaint(newRect);
 }
 
 StepSequencerView::Layout StepSequencerView::computeLayout() const
@@ -150,88 +171,113 @@ void StepSequencerView::paint(juce::Graphics& g)
     if (layout.rowHeight <= 0 || layout.stepWidth <= 0)
         return;
 
-    g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
-    g.fillRect(layout.gutter);
+    const auto clip = g.getClipBounds();
+    const int divW = px(norma::core::border::width);
+    const int dotSize = px(norma::core::space::s4);
+    const int repeatW = px(norma::core::space::s2);
+    const int labelPad = px(norma::core::space::s4);
+    const auto metaFont = laf.makeFont(norma::core::text::meta);
 
-    for (int row = 0; row < PatternRegion::kRowCount; ++row) {
-        const int y = layout.grid.getY() + row * layout.rowHeight;
-        auto label = juce::Rectangle<int>(layout.gutter.getX(), y, layout.gutter.getWidth(),
-                                          layout.rowHeight);
-        g.setColour(NormaLookAndFeel::colour(row == selectedRow ? theme.text_primary
-                                                                : theme.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
-        const juce::String noteName = juce::MidiMessage::getMidiNoteName(
-            PatternRegion::defaultNoteForRow(row), true, true, 4);
-        const auto& rowData = pattern.rows[static_cast<std::size_t>(row)];
-        const juce::String rowLabel = (rowData.rate != "1/16" || rowData.length != 16)
-                                          ? (noteName + " " + rowData.rate)
-                                          : noteName;
-        g.drawFittedText(rowLabel,
-                         label.reduced(px(norma::core::space::s4), 0),
-                         juce::Justification::centredRight, 1);
+    if (clip.intersects(layout.gutter)) {
+        g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
+        g.fillRect(layout.gutter);
+    }
 
-        for (int step = 0; step < PatternRegion::kStepCount; ++step) {
-            const auto cell = getStepBoundsForTest(row, step).reduced(1);
-            const auto& data = pattern.rows[static_cast<std::size_t>(row)]
-                                   .steps[static_cast<std::size_t>(step)];
-            const bool inLength = step < pattern.rows[static_cast<std::size_t>(row)].length;
-            const bool beatStart = step % 4 == 0;
+    const int firstRow = std::max(0, (clip.getY() - layout.grid.getY()) / layout.rowHeight);
+    const int lastRow = std::min(PatternRegion::kRowCount - 1,
+                                 (clip.getBottom() - 1 - layout.grid.getY()) / layout.rowHeight);
+    const int firstStep = std::max(0, (clip.getX() - layout.grid.getX()) / layout.stepWidth);
+    const int lastStep = std::min(PatternRegion::kStepCount - 1,
+                                  (clip.getRight() - 1 - layout.grid.getX()) / layout.stepWidth);
 
-            g.setColour(NormaLookAndFeel::colour(beatStart ? theme.surface_raised
-                                                           : theme.surface_sunken));
-            g.fillRect(cell);
+    const bool drawGutter = clip.intersects(layout.gutter);
+    const bool drawGrid = clip.intersects(layout.grid);
 
-            if (data.enabled && inLength) {
-                const auto col = stepColour(daw, data.velocity);
-                const int fillH = juce::jmax(2, static_cast<int>(std::lround(
-                                                    static_cast<double>(cell.getHeight())
-                                                    * std::clamp(static_cast<double>(data.gate),
-                                                                 0.05, 1.0))));
-                g.setColour(col);
-                g.fillRect(cell.withTop(cell.getBottom() - fillH));
+    if (drawGutter || drawGrid) {
+        g.setFont(metaFont);
+        for (int row = firstRow; row <= lastRow; ++row) {
+            const int y = layout.grid.getY() + row * layout.rowHeight;
+            const auto& rowData = pattern.rows[static_cast<std::size_t>(row)];
 
-                if (data.probability < 100) {
-                    g.setColour(NormaLookAndFeel::colour(theme.accent_text));
-                    auto dot = cell.withSizeKeepingCentre(px(norma::core::space::s4),
-                                                          px(norma::core::space::s4));
-                    g.fillEllipse(dot.toFloat());
-                }
+            if (drawGutter) {
+                auto label = juce::Rectangle<int>(layout.gutter.getX(), y, layout.gutter.getWidth(),
+                                                  layout.rowHeight);
+                g.setColour(NormaLookAndFeel::colour(row == selectedRow ? theme.text_primary
+                                                                        : theme.text_secondary));
+                const juce::String noteName = juce::MidiMessage::getMidiNoteName(
+                    PatternRegion::defaultNoteForRow(row), true, true, 4);
+                const juce::String rowLabel = (rowData.rate != "1/16" || rowData.length != 16)
+                                                  ? (noteName + " " + rowData.rate)
+                                                  : noteName;
+                g.drawFittedText(rowLabel,
+                                 label.reduced(labelPad, 0),
+                                 juce::Justification::centredRight, 1);
+            }
 
-                if (data.ratchet > 1) {
-                    g.setColour(NormaLookAndFeel::colour(theme.surface_base));
-                    const int ticks = std::min(data.ratchet - 1, 4);
+            if (! drawGrid)
+                continue;
 
-                    for (int tick = 1; tick <= ticks; ++tick) {
-                        const float tx = static_cast<float>(cell.getX())
-                                         + static_cast<float>(cell.getWidth())
-                                               * static_cast<float>(tick)
-                                               / static_cast<float>(ticks + 1);
-                        g.fillRect(tx, static_cast<float>(cell.getY()),
-                                   static_cast<float>(norma::core::border::width),
-                                   static_cast<float>(cell.getHeight()));
+            for (int step = firstStep; step <= lastStep; ++step) {
+                const auto cell = juce::Rectangle<int>(layout.grid.getX() + step * layout.stepWidth,
+                                                       y, layout.stepWidth, layout.rowHeight).reduced(1);
+                const auto& data = rowData.steps[static_cast<std::size_t>(step)];
+                const bool inLength = step < rowData.length;
+                const bool beatStart = step % 4 == 0;
+
+                g.setColour(NormaLookAndFeel::colour(beatStart ? theme.surface_raised
+                                                               : theme.surface_sunken));
+                g.fillRect(cell);
+
+                if (data.enabled && inLength) {
+                    const auto col = stepColour(daw, data.velocity);
+                    const int fillH = juce::jmax(2, static_cast<int>(std::lround(
+                                                        static_cast<double>(cell.getHeight())
+                                                        * std::clamp(static_cast<double>(data.gate),
+                                                                     0.05, 1.0))));
+                    g.setColour(col);
+                    g.fillRect(cell.withTop(cell.getBottom() - fillH));
+
+                    if (data.probability < 100) {
+                        g.setColour(NormaLookAndFeel::colour(theme.accent_text));
+                        auto dot = cell.withSizeKeepingCentre(dotSize, dotSize);
+                        g.fillEllipse(dot.toFloat());
+                    }
+
+                    if (data.ratchet > 1) {
+                        g.setColour(NormaLookAndFeel::colour(theme.surface_base));
+                        const int ticks = std::min(data.ratchet - 1, 4);
+
+                        for (int tick = 1; tick <= ticks; ++tick) {
+                            const float tx = static_cast<float>(cell.getX())
+                                             + static_cast<float>(cell.getWidth())
+                                                   * static_cast<float>(tick)
+                                                   / static_cast<float>(ticks + 1);
+                            g.fillRect(tx, static_cast<float>(cell.getY()),
+                                       static_cast<float>(norma::core::border::width),
+                                       static_cast<float>(cell.getHeight()));
+                        }
+                    }
+
+                    if (data.repeat > 0) {
+                        g.setColour(NormaLookAndFeel::colour(theme.accent_fill));
+                        g.fillRect(cell.getRight() - repeatW, cell.getY(),
+                                   repeatW, cell.getHeight());
                     }
                 }
 
-                if (data.repeat > 0) {
-                    g.setColour(NormaLookAndFeel::colour(theme.accent_fill));
-                    g.fillRect(cell.getRight() - px(norma::core::space::s2), cell.getY(),
-                               px(norma::core::space::s2), cell.getHeight());
+                g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+                g.fillRect(cell.getRight(), cell.getY(), divW, cell.getHeight());
+
+                if (row == selectedRow && step == selectedStep) {
+                    g.setColour(NormaLookAndFeel::colour(theme.line_ring));
+                    g.drawRect(cell, divW);
                 }
             }
 
             g.setColour(NormaLookAndFeel::colour(theme.line_divider));
-            g.fillRect(cell.getRight(), cell.getY(), px(norma::core::border::width),
-                       cell.getHeight());
-
-            if (row == selectedRow && step == selectedStep) {
-                g.setColour(NormaLookAndFeel::colour(theme.line_ring));
-                g.drawRect(cell, px(norma::core::border::width));
-            }
+            g.fillRect(layout.grid.getX(), y + layout.rowHeight - divW,
+                       layout.grid.getWidth(), divW);
         }
-
-        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
-        g.fillRect(layout.grid.getX(), y + layout.rowHeight - px(norma::core::border::width),
-                   layout.grid.getWidth(), px(norma::core::border::width));
     }
 
     if (playheadStep >= 0 && playheadStep < PatternRegion::kStepCount) {

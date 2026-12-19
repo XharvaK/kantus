@@ -92,6 +92,9 @@ public:
     /** Evaluates the combined magnitude response in dB at freqHz (20..20000 Hz). */
     float evaluateMagnitudeDb(float freqHz) const;
 
+    /** Batch-evaluates the combined magnitude response in dB, computing each band's biquad once. */
+    void evaluateMagnitudeDbBatch(const float* freqsHz, float* outDb, int count) const;
+
     /** Evaluates a single band's magnitude response in dB at freqHz (0 dB when disabled). */
     float evaluateBandMagnitudeDb(int index, float freqHz) const;
 
@@ -178,6 +181,8 @@ private:
     };
 
     std::array<AtomicBand, numBands> atomicBands;
+    std::array<std::uint32_t, numBands> appliedBandRevisions {};
+    std::array<Band, numBands> cachedTargetBands {};
     std::array<bool, numBands> appliedEnabled {};
     std::array<int, numBands> appliedTypes {};
     /** Per-band wet blend for the 10 ms enable/disable crossfade (1 = fully filtered). */

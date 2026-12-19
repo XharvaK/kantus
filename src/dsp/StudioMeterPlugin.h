@@ -67,13 +67,14 @@ private:
     juce::CachedValue<float> targetValue;
 
     double audioSampleRate = 48000.0;
+    float alphaRms = 0.0f;
+    float alphaMom = 0.0f;
+    float alphaShort = 0.0f;
     float envRmsL = 0.0f;
     float envRmsR = 0.0f;
     float envMomentary = 0.0f;
     float envShortTerm = 0.0f;
     float corrNum = 0.0f;
-    float corrDenL = 0.0f;
-    float corrDenR = 0.0f;
 
     std::atomic<float> peakLeftDb { -100.0f };
     std::atomic<float> peakRightDb { -100.0f };

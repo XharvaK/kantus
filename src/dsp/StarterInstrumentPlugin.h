@@ -283,6 +283,11 @@ private:
         void process(float input, float cutoffHz, float q, float sr,
                      float& outLow, float& outBand, float& outHigh) noexcept;
 
+        static void processStereo(TptSvf& left, TptSvf& right,
+                                  float inL, float inR, float cutoffHz, float q, float sr,
+                                  float& outLowL, float& outBandL, float& outHighL,
+                                  float& outLowR, float& outBandR, float& outHighR) noexcept;
+
     private:
         // The coefficients depend only on the cutoff, the q and the sample rate, so
         // they are recomputed only when one of those changes bit for bit. A voice
@@ -478,6 +483,7 @@ private:
         std::uint32_t rngState = 0x12345678u;
         /** ADAA1 tanh history for the Wurlitzer and kick saturators. */
         double satPrevInput = 0.0;
+        double satPrevF = 0.0;
         bool satValid = false;
 
         TptSvf filterL;
@@ -542,6 +548,7 @@ private:
     void fadeOutVoiceAudioThread(Voice& voice, double fadeSec = 0.005) noexcept;
     void renderVoiceSample(Voice& voice,
                            const SfzBank* bank,
+                           std::uint32_t bankGeneration,
                            const BlockParams& params,
                            float pitchBendRatio,
                            float modWheelAmount,
@@ -661,11 +668,19 @@ private:
     // Drive stage state, per channel: the ADAA1 previous input and the DC blocker (dsp-spec 2).
     double drivePrevInL = 0.0;
     double drivePrevInR = 0.0;
+    double drivePrevFL = 0.0;
+    double drivePrevFR = 0.0;
+    double drivePrevFGain = -1.0;
     double driveDcInL = 0.0;
     double driveDcOutL = 0.0;
     double driveDcInR = 0.0;
     double driveDcOutR = 0.0;
     double driveDcCoeff = 0.0; // exp(-2 pi 7 / fs)
+    double cutoffAlpha = 0.0;
+    float alpha20 = 0.0f;
+    float alpha10 = 0.0f;
+    float gateStep = 0.0f;
+    float smoothAlpha = 0.0f;
 
     /** One MIDI event of the current block, with its sample position. */
     struct BlockEvent {
@@ -742,6 +757,7 @@ private:
     float spaceDelayLSamples = 0.0f;
     float spaceDelayRSamples = 0.0f;
     float spaceTapLpCoeff = 0.0f;
+    bool spaceBufActive = false;
     bool masterFilterWasActive = false;
 
     // Lock-free SPSC queue for UI keyboard note auditioning

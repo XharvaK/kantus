@@ -2115,57 +2115,61 @@ void PianoRollComponent::paintRuler(juce::Graphics& g, juce::Rectangle<int> area
         }
     }
 
-    const double startBeat = std::max(0.0, std::floor(scrollXBeats));
-    const double endBeat = scrollXBeats + static_cast<double>(area.getWidth()) / static_cast<double>(pixelsPerBeat) + 1.0;
+    const auto rulerClip = g.getClipBounds().getIntersection(area);
+    if (! rulerClip.isEmpty()) {
+        const double invPpb = 1.0 / std::max(1.0, static_cast<double>(pixelsPerBeat));
+        const double leftPx = std::max(0.0, static_cast<double>(rulerClip.getX() - area.getX())
+                                                - norma::core::space::s32 - norma::core::space::s4);
+        const double rightPx = static_cast<double>(rulerClip.getRight() - area.getX());
+        const double startBeat = std::max(0.0, std::floor(scrollXBeats + leftPx * invPpb));
+        const double endBeat = std::max(startBeat, scrollXBeats + rightPx * invPpb + 1.0);
 
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
 
-    const double clipStartBeatOffset = (targetClip.get() != nullptr) ? targetClip.get()->getStartBeat().inBeats() : 0.0;
-    std::vector<tempoGrid::BarInfo> bars;
-    if (edit != nullptr) {
-        bars = tempoGrid::buildBars(edit->tempoSequence,
-                                    clipStartBeatOffset + startBeat,
-                                    clipStartBeatOffset + endBeat + 1.0,
-                                    4096);
-    }
-    auto isBarStart = [&bars, clipStartBeatOffset](double localBeat) {
-        const double absBeat = clipStartBeatOffset + localBeat;
-        for (const auto& bar : bars)
-            if (std::abs(bar.startBeat - absBeat) < 1.0e-4)
-                return true;
-        return false;
-    };
+        const double clipStartBeatOffset = (targetClip.get() != nullptr) ? targetClip.get()->getStartBeat().inBeats() : 0.0;
+        std::vector<tempoGrid::BarInfo> bars;
+        if (edit != nullptr) {
+            bars = tempoGrid::buildBars(edit->tempoSequence,
+                                        clipStartBeatOffset + startBeat,
+                                        clipStartBeatOffset + endBeat + 1.0,
+                                        4096);
+        }
 
-    // Bar lines and labels come from the absolute tempo map, so off-bar clip starts
-    // and meter changes line up with the arrangement (U2-11).
-    for (const auto& bar : bars) {
-        const double localBarBeat = bar.startBeat - clipStartBeatOffset;
-        if (localBarBeat < -1.0e-4 || localBarBeat > endBeat + 1.0e-4)
-            continue;
-        const float x = beatToX(localBarBeat);
-        g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.55f));
-        g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
+        // Bar lines and labels come from the absolute tempo map, so off-bar clip starts
+        // and meter changes line up with the arrangement (U2-11).
+        for (const auto& bar : bars) {
+            const double localBarBeat = bar.startBeat - clipStartBeatOffset;
+            if (localBarBeat < -1.0e-4 || localBarBeat > endBeat + 1.0e-4)
+                continue;
+            const float x = beatToX(localBarBeat);
+            g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.55f));
+            g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
 
-        g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
-        g.drawText(juce::String(bar.barNumber),
-                   juce::Rectangle<int>(px(x + norma::core::space::s4),
-                                        area.getY(),
-                                        px(norma::core::space::s32),
-                                        area.getHeight()),
-                   juce::Justification::centredLeft,
-                   false);
-    }
+            g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
+            g.drawText(juce::String(bar.barNumber),
+                       juce::Rectangle<int>(px(x + norma::core::space::s4),
+                                            area.getY(),
+                                            px(norma::core::space::s32),
+                                            area.getHeight()),
+                       juce::Justification::centredLeft,
+                       false);
+        }
 
-    // Beat ticks on non-bar beats.
-    for (double b = startBeat; b <= endBeat; b += 1.0) {
-        if (isBarStart(b))
-            continue;
-        const float x = beatToX(b);
-        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
-        g.fillRect(x,
-                   static_cast<float>(area.getBottom()) - norma::core::space::s6,
-                   norma::core::border::width,
-                   norma::core::space::s6);
+        // Beat ticks on non-bar beats using an advancing index over sorted bars.
+        std::size_t barIdx = 0;
+        for (double b = startBeat; b <= endBeat; b += 1.0) {
+            const double absBeat = clipStartBeatOffset + b;
+            while (barIdx < bars.size() && bars[barIdx].startBeat < absBeat - 1.0e-4)
+                ++barIdx;
+            if (barIdx < bars.size() && std::abs(bars[barIdx].startBeat - absBeat) < 1.0e-4)
+                continue;
+            const float x = beatToX(b);
+            g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+            g.fillRect(x,
+                       static_cast<float>(area.getBottom()) - norma::core::space::s6,
+                       norma::core::border::width,
+                       norma::core::space::s6);
+        }
     }
 
     g.setColour(NormaLookAndFeel::colour(theme.line_divider));
@@ -2543,7 +2547,7 @@ void PianoRollComponent::paintVelocityLane(juce::Graphics& g, juce::Rectangle<in
     const float midY = botY - spanY * (static_cast<float>(kMidMidiVelocity) / static_cast<float>(kMaxMidiVelocity));
 
     // Left gutter for Velocity Lane: clean left "Vel"/value label + right scale anchored strictly to topY/midY/botY
-    if (!velocityGutterBounds.isEmpty()) {
+    if (!velocityGutterBounds.isEmpty() && g.getClipBounds().intersects(velocityGutterBounds)) {
         g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
         g.fillRect(velocityGutterBounds);
 
@@ -2600,10 +2604,10 @@ void PianoRollComponent::paintVelocityLane(juce::Graphics& g, juce::Rectangle<in
     const auto drawArea = area.getIntersection(g.getClipBounds());
 
     // Subtle bar lines synchronized with note grid
-    if (edit != nullptr) {
+    if (edit != nullptr && !drawArea.isEmpty()) {
         const double clipStartBeatOffset = (targetClip.get() != nullptr) ? targetClip.get()->getStartBeat().inBeats() : 0.0;
-        const double visibleStartBeat = std::max(0.0, xToBeat(static_cast<float>(area.getX())));
-        const double visibleEndBeat = xToBeat(static_cast<float>(area.getRight()));
+        const double visibleStartBeat = std::max(0.0, xToBeat(static_cast<float>(drawArea.getX())));
+        const double visibleEndBeat = xToBeat(static_cast<float>(drawArea.getRight()));
         const auto bars = tempoGrid::buildBars(edit->tempoSequence,
                                                clipStartBeatOffset + visibleStartBeat,
                                                clipStartBeatOffset + visibleEndBeat + 1.0,
@@ -3615,6 +3619,9 @@ void PianoRollComponent::scrollBarMoved(juce::ScrollBar* scrollBarThatHasMoved, 
 
 void PianoRollComponent::timerCallback()
 {
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
     if (edit == nullptr)
         return;
 

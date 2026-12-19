@@ -68,6 +68,8 @@ struct SignalAnalyzer::Impl {
 
         interleaved.resize(static_cast<size_t>(channels) * 4096, 0.0f);
         monoScratch.resize(4096, 0.0f);
+        lowAlpha = 1.0 - std::exp(-2.0 * juce::MathConstants<double>::pi * 150.0 / sampleRate);
+        pollIntervalFrames = std::max<juce::int64>(1, std::llround(0.1 * sampleRate));
 
         fft = std::make_unique<juce::dsp::FFT>(kSpectrumFftOrder);
         fftBuffer.assign(static_cast<size_t>(kSpectrumFftSize) * 2, 0.0f);
@@ -161,6 +163,31 @@ struct SignalAnalyzer::Impl {
         }
     }
 
+    void pollLoudness(bool force)
+    {
+        if (stereoState == nullptr)
+            return;
+
+        if (! force && framesSinceLoudnessPoll < pollIntervalFrames)
+            return;
+
+        framesSinceLoudnessPoll = 0;
+        const double seconds = static_cast<double>(frames) / sampleRate;
+
+        if (seconds >= 0.4) {
+            double momentary = kSilenceDb;
+            if (ebur128_loudness_momentary(stereoState, &momentary) == EBUR128_SUCCESS
+                && momentary > kMinMomentaryPollDb)
+                maxMomentary = juce::jmax(maxMomentary, momentary);
+        }
+        if (seconds >= 3.0) {
+            double shortTerm = kSilenceDb;
+            if (ebur128_loudness_shortterm(stereoState, &shortTerm) == EBUR128_SUCCESS
+                && shortTerm > kMinMomentaryPollDb)
+                maxShortTerm = juce::jmax(maxShortTerm, shortTerm);
+        }
+    }
+
     ebur128_state* stereoState = nullptr;
     ebur128_state* monoState = nullptr;
     double sampleRate = 48000.0;
@@ -182,6 +209,9 @@ struct SignalAnalyzer::Impl {
     double sumLowLR = 0.0;
     double lowStateL = 0.0;
     double lowStateR = 0.0;
+    double lowAlpha = 0.0;
+    juce::int64 pollIntervalFrames = 4800;
+    juce::int64 framesSinceLoudnessPoll = 0;
     double sumMono = 0.0;
     juce::int64 clipped = 0;
     double maxMomentary = kSilenceDb;
@@ -219,95 +249,87 @@ void SignalAnalyzer::processBlock(const float* const* channels, int numChannelsI
     if (impl == nullptr || channels == nullptr || numSamples <= 0)
         return;
 
+    constexpr int kMaxChunkFrames = 4096;
     const int usedChannels = juce::jmax(1, numChannelsIn);
     const int interleavedChannels = juce::jmax(usedChannels, impl->channels);
     const int channelsToCopy = juce::jmin(usedChannels, impl->channels);
 
-    if (static_cast<int>(impl->interleaved.size()) < interleavedChannels * numSamples)
-        impl->interleaved.resize(static_cast<size_t>(interleavedChannels) * static_cast<size_t>(numSamples), 0.0f);
+    for (int offset = 0; offset < numSamples; offset += kMaxChunkFrames) {
+        const int chunk = juce::jmin(kMaxChunkFrames, numSamples - offset);
 
-    for (int ch = 0; ch < interleavedChannels; ++ch) {
-        const bool hasSource = ch < channelsToCopy && ch < numChannelsIn && channels[ch] != nullptr;
-        const float* src = hasSource ? channels[ch] : nullptr;
-        for (int i = 0; i < numSamples; ++i)
-            impl->interleaved[static_cast<size_t>(i) * static_cast<size_t>(interleavedChannels)
-                              + static_cast<size_t>(ch)] = src != nullptr ? src[i] : 0.0f;
-    }
+        if (static_cast<int>(impl->interleaved.size()) < interleavedChannels * chunk)
+            impl->interleaved.resize(static_cast<size_t>(interleavedChannels) * static_cast<size_t>(chunk), 0.0f);
 
-    for (int ch = 0; ch < usedChannels; ++ch) {
-        const float* src = (ch < numChannelsIn) ? channels[ch] : nullptr;
-        if (src == nullptr)
-            continue;
-        for (int i = 0; i < numSamples; ++i) {
-            const double sample = static_cast<double>(src[i]);
-            impl->peak = juce::jmax(impl->peak, std::abs(sample));
-            impl->sumSquares += sample * sample;
-            impl->sumMono += sample;
-            if (std::abs(sample) >= 0.9999)
-                ++impl->clipped;
+        for (int ch = 0; ch < interleavedChannels; ++ch) {
+            const bool hasSource = ch < channelsToCopy && ch < numChannelsIn && channels[ch] != nullptr;
+            const float* src = hasSource ? (channels[ch] + offset) : nullptr;
+            for (int i = 0; i < chunk; ++i)
+                impl->interleaved[static_cast<size_t>(i) * static_cast<size_t>(interleavedChannels)
+                                  + static_cast<size_t>(ch)] = src != nullptr ? src[i] : 0.0f;
         }
-    }
 
-    if (usedChannels > 1 && channels[0] != nullptr && channels[1] != nullptr) {
-        const float* left = channels[0];
-        const float* right = channels[1];
-        const double lowAlpha = 1.0 - std::exp(-2.0 * juce::MathConstants<double>::pi
-                                               * 150.0 / impl->sampleRate);
-        for (int i = 0; i < numSamples; ++i) {
-            const double l = left[i];
-            const double r = right[i];
-            impl->sumL += l;
-            impl->sumR += r;
-            impl->sumLL += l * l;
-            impl->sumRR += r * r;
-            impl->sumLR += l * r;
-
-            impl->lowStateL += lowAlpha * (l - impl->lowStateL);
-            impl->lowStateR += lowAlpha * (r - impl->lowStateR);
-            impl->sumLowLL += impl->lowStateL * impl->lowStateL;
-            impl->sumLowRR += impl->lowStateR * impl->lowStateR;
-            impl->sumLowLR += impl->lowStateL * impl->lowStateR;
+        for (int ch = 0; ch < usedChannels; ++ch) {
+            const float* src = (ch < numChannelsIn && channels[ch] != nullptr) ? (channels[ch] + offset) : nullptr;
+            if (src == nullptr)
+                continue;
+            for (int i = 0; i < chunk; ++i) {
+                const double sample = static_cast<double>(src[i]);
+                impl->peak = juce::jmax(impl->peak, std::abs(sample));
+                impl->sumSquares += sample * sample;
+                impl->sumMono += sample;
+                if (std::abs(sample) >= 0.9999)
+                    ++impl->clipped;
+            }
         }
-    }
 
-    if (impl->stereoState != nullptr) {
-        ebur128_add_frames_float(impl->stereoState,
-                                 impl->interleaved.data(),
-                                 static_cast<size_t>(numSamples));
-    }
+        if (usedChannels > 1 && channels[0] != nullptr && channels[1] != nullptr) {
+            const float* left = channels[0] + offset;
+            const float* right = channels[1] + offset;
+            const double lowAlpha = impl->lowAlpha;
+            for (int i = 0; i < chunk; ++i) {
+                const double l = left[i];
+                const double r = right[i];
+                impl->sumL += l;
+                impl->sumR += r;
+                impl->sumLL += l * l;
+                impl->sumRR += r * r;
+                impl->sumLR += l * r;
 
-    if (static_cast<int>(impl->monoScratch.size()) < numSamples)
-        impl->monoScratch.resize(static_cast<size_t>(numSamples), 0.0f);
-    for (int i = 0; i < numSamples; ++i) {
-        const float l = channels[0] != nullptr ? channels[0][i] : 0.0f;
-        const float r = usedChannels > 1 && channels[1] != nullptr ? channels[1][i] : l;
-        impl->monoScratch[static_cast<size_t>(i)] = 0.5f * (l + r);
-    }
-
-    if (impl->monoState != nullptr) {
-        ebur128_add_frames_float(impl->monoState, impl->monoScratch.data(),
-                                 static_cast<size_t>(numSamples));
-    }
-
-    impl->processSpectrum(impl->monoScratch.data(), numSamples);
-
-    impl->frames += numSamples;
-    samplesProcessed += numSamples;
-
-    const double seconds = static_cast<double>(impl->frames) / impl->sampleRate;
-    if (impl->stereoState != nullptr) {
-        if (seconds >= 0.4) {
-            double momentary = kSilenceDb;
-            if (ebur128_loudness_momentary(impl->stereoState, &momentary) == EBUR128_SUCCESS
-                && momentary > kMinMomentaryPollDb)
-                impl->maxMomentary = juce::jmax(impl->maxMomentary, momentary);
+                impl->lowStateL += lowAlpha * (l - impl->lowStateL);
+                impl->lowStateR += lowAlpha * (r - impl->lowStateR);
+                impl->sumLowLL += impl->lowStateL * impl->lowStateL;
+                impl->sumLowRR += impl->lowStateR * impl->lowStateR;
+                impl->sumLowLR += impl->lowStateL * impl->lowStateR;
+            }
         }
-        if (seconds >= 3.0) {
-            double shortTerm = kSilenceDb;
-            if (ebur128_loudness_shortterm(impl->stereoState, &shortTerm) == EBUR128_SUCCESS
-                && shortTerm > kMinMomentaryPollDb)
-                impl->maxShortTerm = juce::jmax(impl->maxShortTerm, shortTerm);
+
+        if (impl->stereoState != nullptr) {
+            ebur128_add_frames_float(impl->stereoState,
+                                     impl->interleaved.data(),
+                                     static_cast<size_t>(chunk));
         }
+
+        if (static_cast<int>(impl->monoScratch.size()) < chunk)
+            impl->monoScratch.resize(static_cast<size_t>(chunk), 0.0f);
+        const float* leftIn = channels[0] != nullptr ? (channels[0] + offset) : nullptr;
+        const float* rightIn = usedChannels > 1 && channels[1] != nullptr ? (channels[1] + offset) : leftIn;
+        for (int i = 0; i < chunk; ++i) {
+            const float l = leftIn != nullptr ? leftIn[i] : 0.0f;
+            const float r = rightIn != nullptr ? rightIn[i] : l;
+            impl->monoScratch[static_cast<size_t>(i)] = 0.5f * (l + r);
+        }
+
+        if (impl->monoState != nullptr) {
+            ebur128_add_frames_float(impl->monoState, impl->monoScratch.data(),
+                                     static_cast<size_t>(chunk));
+        }
+
+        impl->processSpectrum(impl->monoScratch.data(), chunk);
+
+        impl->frames += chunk;
+        impl->framesSinceLoudnessPoll += chunk;
+        samplesProcessed += chunk;
+        impl->pollLoudness(false);
     }
 }
 
@@ -349,6 +371,9 @@ LoudnessMetrics SignalAnalyzer::finish()
         result.samplePeakDb = linearToDb(impl->peak);
         result.truePeakDb = result.samplePeakDb;
     }
+
+    if (impl->framesSinceLoudnessPoll > 0)
+        impl->pollLoudness(true);
 
     result.maxMomentaryLufs = impl->maxMomentary;
     result.maxShortTermLufs = impl->maxShortTerm;

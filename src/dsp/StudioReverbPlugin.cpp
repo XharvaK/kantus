@@ -293,6 +293,7 @@ void StudioReverbPlugin::prepareBuffers()
         tank.octaver.writePos = 0;
         tank.octaver.phase = 0.0f;
         tank.octaver.grainSamples = static_cast<float>(grainSize);
+        tank.octaver.invGrainSamples = 1.0f / juce::jmax(16.0f, tank.octaver.grainSamples);
 
         tank.hadamardScratch.fill(0.0f);
         tank.mode = kStudioRoomMode;
@@ -550,9 +551,6 @@ void StudioReverbPlugin::fillRuntimeParams(RuntimeParams& params) const noexcept
     params.dampingHz = static_cast<float>(juce::jlimit(1.0, audioSampleRate * 0.49, static_cast<double>(value(dampingParam, 9000.0f))));
     params.lowCutHz = static_cast<float>(juce::jlimit(1.0, audioSampleRate * 0.49, static_cast<double>(value(lowCutParam, 30.0f))));
     params.highCutHz = static_cast<float>(juce::jlimit(1.0, audioSampleRate * 0.49, static_cast<double>(value(highCutParam, 18000.0f))));
-    params.dampingCoeff = coefficientForCutoff(params.dampingHz, audioSampleRate);
-    params.lowCutCoeff = coefficientForCutoff(params.lowCutHz, audioSampleRate);
-    params.highCutCoeff = coefficientForCutoff(params.highCutHz, audioSampleRate);
     params.modDepthSamples = juce::jlimit(0.0f, 100.0f, value(modDepthParam, 25.0f))
                              * 0.12f * static_cast<float>(audioSampleRate / 48000.0);
     params.width = juce::jlimit(0.0f, 1.5f, value(widthParam, 100.0f) / 100.0f);
@@ -560,7 +558,7 @@ void StudioReverbPlugin::fillRuntimeParams(RuntimeParams& params) const noexcept
     params.wetGain = juce::jlimit(0.0f, 1.0f, value(wetParam, 20.0f) / 100.0f);
 }
 
-void StudioReverbPlugin::setSmoothingTargets(const RuntimeParams& params) noexcept
+void StudioReverbPlugin::setSmoothingTargets(RuntimeParams& params) noexcept
 {
     dryGainSmooth.target = params.dryGain;
     wetGainSmooth.target = params.wetGain;
@@ -572,15 +570,21 @@ void StudioReverbPlugin::setSmoothingTargets(const RuntimeParams& params) noexce
     if (params.dampingHz != lastDampingTargetHz) {
         lastDampingTargetHz = params.dampingHz;
         dampingOctSmooth.target = std::log2(params.dampingHz);
+        lastDampingCoeff = coefficientForCutoff(params.dampingHz, audioSampleRate);
     }
     if (params.lowCutHz != lastLowCutTargetHz) {
         lastLowCutTargetHz = params.lowCutHz;
         lowCutOctSmooth.target = std::log2(params.lowCutHz);
+        lastLowCutCoeff = coefficientForCutoff(params.lowCutHz, audioSampleRate);
     }
     if (params.highCutHz != lastHighCutTargetHz) {
         lastHighCutTargetHz = params.highCutHz;
         highCutOctSmooth.target = std::log2(params.highCutHz);
+        lastHighCutCoeff = coefficientForCutoff(params.highCutHz, audioSampleRate);
     }
+    params.dampingCoeff = lastDampingCoeff;
+    params.lowCutCoeff = lastLowCutCoeff;
+    params.highCutCoeff = lastHighCutCoeff;
 }
 
 void StudioReverbPlugin::updateTankTargets(Tank& tank, const RuntimeParams& params) noexcept
@@ -742,13 +746,11 @@ float StudioReverbPlugin::readHermite(const float* buffer, int mask, int writePo
     const int whole = static_cast<int>(delaySamples);
     const float fraction = delaySamples - static_cast<float>(whole);
 
-    int base = writePos - whole;
-    float t = 0.0f;
+    if (fraction == 0.0f)
+        return buffer[(writePos - whole) & mask];
 
-    if (fraction > 0.0f) {
-        base -= 1;
-        t = 1.0f - fraction;
-    }
+    int base = writePos - whole - 1;
+    const float t = 1.0f - fraction;
 
     const float ym1 = buffer[(base - 1) & mask];
     const float y0 = buffer[base & mask];
@@ -811,30 +813,21 @@ float StudioReverbPlugin::processOctaver(Octaver& octaver, float input) noexcept
     octaver.buffer[static_cast<std::size_t>(octaver.writePos)] = input;
     octaver.writePos = (octaver.writePos + 1) & octaver.mask;
 
-    const float increment = 1.0f / juce::jmax(16.0f, octaver.grainSamples);
-    octaver.phase += increment;
+    octaver.phase += octaver.invGrainSamples;
 
     if (octaver.phase >= 1.0f)
         octaver.phase -= 1.0f;
 
-    float output = 0.0f;
+    // sin^2 windows offset by half a grain sum to one, so w1 = 1 - w0.
+    // cos(theta) = sin(theta + pi/2), evaluated through the shared sine LUT.
+    const float w0 = 0.5f - 0.5f * fastSin(kTwoPi * octaver.phase + 0.5f * juce::MathConstants<float>::pi);
+    const float w1 = 1.0f - w0;
+    const float lag0 = (1.0f - octaver.phase) * octaver.grainSamples;
+    const float phase1 = octaver.phase >= 0.5f ? (octaver.phase - 0.5f) : (octaver.phase + 0.5f);
+    const float lag1 = (1.0f - phase1) * octaver.grainSamples;
 
-    for (int grain = 0; grain < 2; ++grain) {
-        float phase = octaver.phase + 0.5f * static_cast<float>(grain);
-
-        if (phase >= 1.0f)
-            phase -= 1.0f;
-
-        // sin^2 windows offset by half a grain sum to one, so the read heads
-        // crossfade without amplitude ripple. The lag falls through the grain as phase rises, so
-        // the read head advances at twice the write speed (+1 octave) instead of standing still.
-        const float window = 0.5f - 0.5f * std::cos(kTwoPi * phase);
-        const float lag = (1.0f - phase) * octaver.grainSamples;
-
-        output += window * readLinear(octaver.buffer.data(), octaver.mask, octaver.writePos, lag);
-    }
-
-    return output;
+    return w0 * readLinear(octaver.buffer.data(), octaver.mask, octaver.writePos, lag0)
+           + w1 * readLinear(octaver.buffer.data(), octaver.mask, octaver.writePos, lag1);
 }
 
 void StudioReverbPlugin::runOctaverForTest(const float* input, float* output, int numSamples, double sampleRate) noexcept
@@ -852,6 +845,7 @@ void StudioReverbPlugin::runOctaverForTest(const float* input, float* output, in
     octaver.writePos = 0;
     octaver.phase = 0.0f;
     octaver.grainSamples = static_cast<float>(grainSize);
+    octaver.invGrainSamples = 1.0f / juce::jmax(16.0f, octaver.grainSamples);
 
     for (int i = 0; i < numSamples; ++i)
         output[i] = processOctaver(octaver, input[i]);

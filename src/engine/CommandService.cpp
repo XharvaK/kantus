@@ -51,6 +51,7 @@
 #include <memory>
 #include <optional>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -6714,11 +6715,17 @@ const std::vector<CommandSpec>& CommandService::specs()
 
 const CommandSpec* CommandService::findSpec(const juce::String& id)
 {
-    for (const auto& spec : specs())
-        if (spec.id == id)
-            return &spec;
+    static const std::unordered_map<juce::String, const CommandSpec*> index = [] {
+        std::unordered_map<juce::String, const CommandSpec*> map;
+        const auto& all = specs();
+        map.reserve(all.size());
+        for (const auto& spec : all)
+            map.emplace(spec.id, &spec);
+        return map;
+    }();
 
-    return nullptr;
+    const auto it = index.find(id);
+    return it != index.end() ? it->second : nullptr;
 }
 
 std::vector<CommandSpec> CommandService::buildSpecs()

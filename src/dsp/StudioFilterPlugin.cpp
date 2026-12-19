@@ -131,6 +131,7 @@ StudioFilterPlugin::~StudioFilterPlugin()
 void StudioFilterPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    smoothAlpha = 1.0f - std::exp(-1.0f / std::max(1.0f, static_cast<float>(0.008 * audioSampleRate)));
     driveGateStep = 1.0 / (0.010 * audioSampleRate);
     bypassCrossfade.prepare(audioSampleRate, info.blockSizeSamples);
     reset();
@@ -161,7 +162,7 @@ void StudioFilterPlugin::reset()
     bypassCrossfade.reset(isEnabled());
 }
 
-float StudioFilterPlugin::driveSample(int channel, float input, double driveGain) noexcept
+float StudioFilterPlugin::driveSample(int channel, float input, double driveGain, double driveScale) noexcept
 {
     // Gate off: the drive is bypassed exactly and no ADAA history is kept.
     if (driveGate <= 0.0) {
@@ -194,20 +195,16 @@ float StudioFilterPlugin::driveSample(int channel, float input, double driveGain
     adaaPrevF[ch] = fu;
     adaaValid[ch] = true;
 
-    const double shaped = y * std::sqrt(std::sqrt(1.0 + driveGain * driveGain)) / driveGain;
+    const double shaped = y * driveScale;
     const double out = x + driveGate * (shaped - x);
     return std::isfinite(out) ? static_cast<float>(out) : input;
 }
 
-float StudioFilterPlugin::processStage(SvfStage& stage, float input, float g, float k, int mode) noexcept
+float StudioFilterPlugin::processStage(SvfStage& stage, float input, const SvfCoeffs& coeffs, float k, int mode) noexcept
 {
-    const float a1 = 1.0f / (1.0f + g * (g + k));
-    const float a2 = g * a1;
-    const float a3 = g * a2;
-
     const float v3 = input - stage.ic2eq;
-    const float v1 = a1 * stage.ic1eq + a2 * v3;
-    const float v2 = stage.ic2eq + a2 * stage.ic1eq + a3 * v3;
+    const float v1 = coeffs.a1 * stage.ic1eq + coeffs.a2 * v3;
+    const float v2 = stage.ic2eq + coeffs.a2 * stage.ic1eq + coeffs.a3 * v3;
 
     stage.ic1eq = 2.0f * v1 - stage.ic1eq;
     stage.ic2eq = 2.0f * v2 - stage.ic2eq;
@@ -258,11 +255,14 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float targetDrive = std::clamp((driveParam != nullptr ? driveParam->getCurrentValue() : 0.0f) * 0.01f, 0.0f, 1.0f);
     const float targetMix = std::clamp((mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f) * 0.01f, 0.0f, 1.0f);
 
-    const float alpha = 1.0f - std::exp(-1.0f / std::max(1.0f, static_cast<float>(0.008 * audioSampleRate)));
+    const float alpha = smoothAlpha;
     const float sr = static_cast<float>(audioSampleRate);
 
     float* ch0 = buffer.getWritePointer(0, startSample);
     float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
+
+    double cachedDriveGain = -1.0;
+    double cachedDriveScale = 1.0;
 
     for (int i = 0; i < numSamples; ++i) {
         smoothedCutoffHz += alpha * (targetCutoff - smoothedCutoffHz);
@@ -281,24 +281,31 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         // k = 1/Q; map 0..100% resonance smoothly from Q=0.6 (butterworth-ish) to Q=14.
         const float q = 0.6f + smoothedResonance * smoothedResonance * 13.4f;
         const float k = 1.0f / q;
+        const float k2 = k * 0.85f;
+        const SvfCoeffs c0 = makeSvfCoeffs(g, k);
+        const SvfCoeffs c1 = is24Db ? makeSvfCoeffs(g, k2) : SvfCoeffs {};
         // g = 4.5 d, floored so the shaper never divides by zero (dsp-spec 2).
         const double driveGain = std::max(static_cast<double>(smoothedDrive) * 4.5, 1.0e-6);
         driveGate = fadeToward(driveGate, targetDrive > 0.0f ? 1.0 : 0.0, driveGateStep);
+        if (driveGate > 0.0 && driveGain != cachedDriveGain) {
+            cachedDriveGain = driveGain;
+            cachedDriveScale = std::sqrt(std::sqrt(1.0 + driveGain * driveGain)) / driveGain;
+        }
 
         const float in0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
-        float wet0 = driveSample(0, in0, driveGain);
-        wet0 = processStage(stages[0][0], wet0, g, k, mode);
+        float wet0 = driveSample(0, in0, driveGain, cachedDriveScale);
+        wet0 = processStage(stages[0][0], wet0, c0, k, mode);
         if (is24Db)
-            wet0 = processStage(stages[0][1], wet0, g, k * 0.85f, mode);
+            wet0 = processStage(stages[0][1], wet0, c1, k2, mode);
         const float out0 = in0 * (1.0f - smoothedMix) + wet0 * smoothedMix;
         ch0[i] = (std::isfinite(out0) && out0 != 0.0f) ? out0 : 0.0f;
 
         if (ch1 != nullptr) {
             const float in1 = std::isfinite(ch1[i]) ? ch1[i] : 0.0f;
-            float wet1 = driveSample(1, in1, driveGain);
-            wet1 = processStage(stages[1][0], wet1, g, k, mode);
+            float wet1 = driveSample(1, in1, driveGain, cachedDriveScale);
+            wet1 = processStage(stages[1][0], wet1, c0, k, mode);
             if (is24Db)
-                wet1 = processStage(stages[1][1], wet1, g, k * 0.85f, mode);
+                wet1 = processStage(stages[1][1], wet1, c1, k2, mode);
             const float out1 = in1 * (1.0f - smoothedMix) + wet1 * smoothedMix;
             ch1[i] = (std::isfinite(out1) && out1 != 0.0f) ? out1 : 0.0f;
         }

@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <unordered_map>
 #include <vector>
 
 namespace kantus::komites {
@@ -64,28 +65,29 @@ juce::String chordGuideFingerprint (const te::Edit& edit, const KomitesListenHub
     return text;
 }
 
-juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController::PlayerState& state)
+juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController::PlayerState& state,
+                                  const std::vector<MarkerController::MarkerInfo>& markers)
 {
     juce::String text;
-    const auto markers = MarkerController::getMarkers (edit);
+    std::unordered_map<int, const MarkerController::MarkerInfo*> markerById;
+    markerById.reserve (markers.size());
 
     for (const auto& marker : markers)
+    {
+        markerById.emplace (marker.markerId, &marker);
         text << "|m:" << marker.markerId << ':' << marker.name << ':'
              << juce::String (marker.startBeat, 6) << ',' << juce::String (marker.lengthBeats, 6);
+    }
 
     for (const auto& section : state.sections)
     {
         double startBeat = -1.0;
         double lengthBeats = -1.0;
 
-        for (const auto& marker : markers)
+        if (const auto it = markerById.find (section.markerId); it != markerById.end())
         {
-            if (marker.markerId == section.markerId)
-            {
-                startBeat = marker.startBeat;
-                lengthBeats = marker.lengthBeats;
-                break;
-            }
+            startBeat = it->second->startBeat;
+            lengthBeats = it->second->lengthBeats;
         }
 
         text << section.markerId << ':' << section.styleText << ':' << (int) section.tacet << ':'
@@ -794,19 +796,28 @@ struct KomitesEngineService::Impl
         }
     }
 
-    void setWants (const juce::String& trackId, bool wants)
+    void setWants (const juce::String& trackId, bool wants,
+                   bool refreshVoices = true, te::AudioTrack* trackHint = nullptr)
     {
         // A frozen player cannot go live: its render is what everyone hears, and it takes no
         // voice slot. Its tap stays registered, so other players still hear it.
         if (wants && edit != nullptr)
         {
-            for (auto* track : te::getAudioTracks (*edit))
+            if (trackHint != nullptr)
             {
-                if (track != nullptr && track->itemID.toString() == trackId
-                    && FreezeController::isFrozen (*track))
-                {
+                if (FreezeController::isFrozen (*trackHint))
                     wants = false;
-                    break;
+            }
+            else
+            {
+                for (auto* track : te::getAudioTracks (*edit))
+                {
+                    if (track != nullptr && track->itemID.toString() == trackId
+                        && FreezeController::isFrozen (*track))
+                    {
+                        wants = false;
+                        break;
+                    }
                 }
             }
         }
@@ -820,7 +831,8 @@ struct KomitesEngineService::Impl
             p.waitSeq = 0;
 
         p.wants = wants;
-        updateVoices();
+        if (refreshVoices)
+            updateVoices();
     }
 
     //==========================================================================================
@@ -1081,7 +1093,18 @@ struct KomitesEngineService::Impl
 
         for (auto* track : tracks)
             if (track != nullptr && KomitesController::isPlayerTrack (*track))
+            {
                 anyPlayer = true;
+                break;
+            }
+
+        syncPlugins (tracks, anyPlayer);
+    }
+
+    void syncPlugins (const juce::Array<te::AudioTrack*>& tracks, bool anyPlayer)
+    {
+        if (edit == nullptr)
+            return;
 
         for (auto* track : tracks)
         {
@@ -1146,17 +1169,45 @@ struct KomitesEngineService::Impl
         }
     }
 
-    void updateFromEdit()
+    void updateFromEdit (const juce::Array<te::AudioTrack*>& tracks, bool anyPlayer)
     {
         if (edit == nullptr || project == nullptr)
             return;
 
-        syncPlugins();
+        syncPlugins (tracks, anyPlayer);
 
         const auto& transport = edit->getTransport();
 
         if (jam && transport.isPlaying())
             owner->setJam (false);
+
+        if (! anyPlayer && players.empty())
+        {
+            if (! sources.empty())
+            {
+                for (auto it = sources.begin(); it != sources.end();)
+                {
+                    if (auto feedIt = inputFeeds.find (it->first); feedIt != inputFeeds.end())
+                    {
+                        auto& feed = feedIt->second;
+                        if (feed.consumer != nullptr)
+                            feed.consumer->setSourceId (-1);
+                        hub->setInputFeed (it->second, false);
+                        detachInputFeed (feed);
+                        if (feed.consumer != nullptr)
+                            retiredConsumers.push_back (std::move (feed.consumer));
+                        inputFeeds.erase (feedIt);
+                    }
+                    else
+                    {
+                        hub->setInputFeed (it->second, false);
+                    }
+                    hub->removeSource (it->second);
+                    it = sources.erase (it);
+                }
+            }
+            return;
+        }
 
         KomitesListenHub::LoopRange loop;
         loop.looping = transport.looping.get();
@@ -1189,9 +1240,7 @@ struct KomitesEngineService::Impl
             if (entry.second.core != nullptr)
                 entry.second.core->setRtSamples (rtSamples);
 
-        const auto tracks = te::getAudioTracks (*edit);
         std::set<juce::String> trackIds;
-        bool anyPlayer = false;
 
         for (auto* track : tracks)
         {
@@ -1199,9 +1248,6 @@ struct KomitesEngineService::Impl
                 continue;
 
             trackIds.insert (track->itemID.toString());
-
-            if (KomitesController::isPlayerTrack (*track))
-                anyPlayer = true;
         }
 
         if (anyPlayer && autoStartAllowed && ! autoStartedForEdit)
@@ -1267,7 +1313,8 @@ struct KomitesEngineService::Impl
 
             if (KomitesController::isPlayerTrack (*track))
             {
-                setWants (trackId, project->isTrackArmed (*track) || project->isTrackMonitoring (*track));
+                setWants (trackId, project->isTrackArmed (*track) || project->isTrackMonitoring (*track),
+                          false, track);
             }
             else if (anyPlayer)
             {
@@ -1497,6 +1544,15 @@ struct KomitesEngineService::Impl
             return;
 
         const auto loop = hub->getLoop();
+        const bool anyLive = std::any_of (players.begin(), players.end(), [] (const auto& entry) {
+            return entry.second.voice >= 0 && entry.second.state == PlayerLiveState::live
+                   && entry.second.core != nullptr;
+        });
+
+        if (! anyLive)
+            return;
+
+        const auto markers = MarkerController::getMarkers (*edit);
 
         for (auto& entry : players)
         {
@@ -1525,7 +1581,6 @@ struct KomitesEngineService::Impl
                 continue;
 
             const auto state = KomitesController::PlayerState::fromValueTree (tree);
-            const auto markers = MarkerController::getMarkers (*edit);
             bool hasNonMedEnergy = false;
 
             for (const auto& marker : markers)
@@ -1553,7 +1608,7 @@ struct KomitesEngineService::Impl
 
             const auto clock = p.core->getFrameClock();
             auto& sent = sectionSends[p.voice];
-            const auto fingerprint = sectionsFingerprint (*edit, state);
+            const auto fingerprint = sectionsFingerprint (*edit, state, markers);
             const bool hadFingerprint = sent.hasFingerprint;
             const bool fingerprintChanged = hadFingerprint && sent.fingerprint != fingerprint;
             const bool sendTrim = ! hadFingerprint || fingerprintChanged;
@@ -1762,10 +1817,23 @@ struct KomitesEngineService::Impl
             startNow();
         }
 
-        updateFromEdit();
+        if (edit != nullptr)
+        {
+            const auto tracks = te::getAudioTracks (*edit);
+            bool anyPlayer = false;
 
-        if (edit != nullptr && state == State::ready)
-            scheduleSections (te::getAudioTracks (*edit));
+            for (auto* track : tracks)
+                if (track != nullptr && KomitesController::isPlayerTrack (*track))
+                {
+                    anyPlayer = true;
+                    break;
+                }
+
+            updateFromEdit (tracks, anyPlayer);
+
+            if (state == State::ready && ! players.empty())
+                scheduleSections (tracks);
+        }
     }
 };
 
@@ -2212,7 +2280,7 @@ void KomitesEngineService::setReadyStableDelayForTesting (int ms)
 juce::String KomitesEngineService::sectionsFingerprintForTesting (
     const te::Edit& edit, const KomitesController::PlayerState& state)
 {
-    return sectionsFingerprint (edit, state);
+    return sectionsFingerprint (edit, state, MarkerController::getMarkers (edit));
 }
 
 int KomitesEngineService::chordGuideSegmentCountForTesting() const

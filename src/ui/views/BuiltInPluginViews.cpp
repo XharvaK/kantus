@@ -555,6 +555,7 @@ std::uint64_t foldPluginParamsIntoKey(const te::Plugin* plugin, std::uint64_t ke
     if (plugin == nullptr)
         return key;
 
+    key = (key ^ (plugin->isEnabled() ? 1ull : 0ull)) * 1099511628211ull;
     for (const auto* param : plugin->getAutomatableParameters()) {
         if (param == nullptr)
             continue;
@@ -1180,12 +1181,20 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
                 ++pluginViewCounters().eqBandPathBuilds;
             }
 
-            for (int s = 0; s <= numSamples; ++s) {
+            const int count = numSamples + 1;
+            std::vector<float> freqs(static_cast<std::size_t>(count));
+            std::vector<float> mags(static_cast<std::size_t>(count), 0.0f);
+            for (int s = 0; s < count; ++s) {
                 const float frac = static_cast<float>(s) / static_cast<float>(numSamples);
-                const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
+                freqs[static_cast<std::size_t>(s)] = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
+            }
+            if (eqActive)
+                p->evaluateMagnitudeDbBatch(freqs.data(), mags.data(), count);
+
+            for (int s = 0; s < count; ++s) {
+                const float hz = freqs[static_cast<std::size_t>(s)];
                 const float x = freqToX(hz);
-                const float magDb = eqActive ? p->evaluateMagnitudeDb(hz) : 0.0f;
-                const float y = dbToY(magDb);
+                const float y = dbToY(mags[static_cast<std::size_t>(s)]);
 
                 if (s == 0) {
                     responseCurvePath.startNewSubPath(x, y);
@@ -2402,6 +2411,8 @@ void UtilityTunerEditorView::timerCallback()
     } else {
         tunerFreqHz = 0.0f;
         smoothedCents *= 0.75f;
+        if (std::abs(smoothedCents) < 0.05f)
+            smoothedCents = 0.0f;
     }
 
     const float values[] { tunerValid ? 1.0f : 0.0f, tunerFreqHz,
@@ -3068,27 +3079,51 @@ void StudioReverbEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void StudioReverbEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void StudioReverbEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
 
-    if (auto* p = reverbPlugin.get()) {
-        const float values[] {
-            static_cast<float>(p->getCurrentMode()),
-            p->hasImpulseResponse() ? 1.0f : 0.0f,
-            knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 12.0f,
-            knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 2.0f,
-            knobs[5].parameter != nullptr ? knobs[5].parameter->getCurrentValue() : 60.0f,
-            knobs[6].parameter != nullptr ? knobs[6].parameter->getCurrentValue() : 12000.0f
-        };
-        const auto key = displayKey(values, 6, 4u);
-
-        if (key == lastDisplayKey)
-            return;
-
-        lastDisplayKey = key;
+    auto* p = reverbPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
     }
 
+    const float modeAndIr[] {
+        static_cast<float>(p->getCurrentMode()),
+        p->hasImpulseResponse() ? 1.0f : 0.0f
+    };
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(modeAndIr, 2, 40u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
+
+    const float values[] {
+        static_cast<float>(p->getCurrentMode()),
+        p->hasImpulseResponse() ? 1.0f : 0.0f,
+        knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 12.0f,
+        knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 2.0f,
+        knobs[5].parameter != nullptr ? knobs[5].parameter->getCurrentValue() : 60.0f,
+        knobs[6].parameter != nullptr ? knobs[6].parameter->getCurrentValue() : 12000.0f
+    };
+    const auto key = displayKey(values, 6, 4u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
@@ -3315,9 +3350,32 @@ void TapeDelayEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void TapeDelayEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void TapeDelayEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = delayPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 50u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 
     const float values[] {
         knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 35.0f,

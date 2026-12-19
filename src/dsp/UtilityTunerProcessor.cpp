@@ -98,10 +98,14 @@ void UtilityTunerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     const float targetGainDb = gainDb.load(std::memory_order_relaxed);
     const float targetSign = polarityInvert.load(std::memory_order_relaxed) ? -1.0f : 1.0f;
-    const float targetGain = juce::Decibels::decibelsToGain(targetGainDb) * targetSign;
+    const float targetGain = (targetGainDb == 0.0f ? 1.0f : juce::Decibels::decibelsToGain(targetGainDb)) * targetSign;
     const float targetWidth = width.load(std::memory_order_relaxed);
     const bool sumToMono = monoSum.load(std::memory_order_relaxed);
     const bool capturePitch = tunerReaders.load(std::memory_order_relaxed) > 0;
+
+    if (! capturePitch && ! sumToMono && targetGain == 1.0f && smoothedGainLinear == 1.0f
+        && targetWidth == 1.0f && smoothedWidth == 1.0f && bypassCrossfade.isSettledEnabled(enabled))
+        return;
 
     float* ch0 = buffer.getWritePointer(0, startSample);
     float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;

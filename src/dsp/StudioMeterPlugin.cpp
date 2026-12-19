@@ -62,6 +62,10 @@ StudioMeterPlugin::~StudioMeterPlugin()
 void StudioMeterPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    const float sr = static_cast<float>(audioSampleRate);
+    alphaRms = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.300f * sr));
+    alphaMom = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.400f * sr));
+    alphaShort = 1.0f - std::exp(-1.0f / std::max(1.0f, 3.000f * sr));
     reset();
 }
 
@@ -77,8 +81,6 @@ void StudioMeterPlugin::reset()
     envMomentary = 0.0f;
     envShortTerm = 0.0f;
     corrNum = 0.0f;
-    corrDenL = 0.0f;
-    corrDenR = 0.0f;
     peakLeftDb.store(-100.0f, std::memory_order_relaxed);
     peakRightDb.store(-100.0f, std::memory_order_relaxed);
     rmsLeftDb.store(-100.0f, std::memory_order_relaxed);
@@ -116,11 +118,6 @@ void StudioMeterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float* ch0 = buffer.getReadPointer(0, startSample);
     const float* ch1 = numChannels > 1 ? buffer.getReadPointer(1, startSample) : ch0;
 
-    const float sr = static_cast<float>(audioSampleRate);
-    const float alphaRms = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.300f * sr));
-    const float alphaMom = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.400f * sr));
-    const float alphaShort = 1.0f - std::exp(-1.0f / std::max(1.0f, 3.000f * sr));
-
     float blockPeakL = 0.0f;
     float blockPeakR = 0.0f;
 
@@ -141,8 +138,6 @@ void StudioMeterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         envShortTerm += alphaShort * (energy - envShortTerm);
 
         corrNum += alphaRms * ((l * r) - corrNum);
-        corrDenL += alphaRms * (sqL - corrDenL);
-        corrDenR += alphaRms * (sqR - corrDenR);
     }
 
     const float pLDb = ampToDb(blockPeakL);
@@ -156,7 +151,7 @@ void StudioMeterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     momentaryLufs.store(linearSqToDb(envMomentary * 2.0f, -0.691f), std::memory_order_relaxed);
     shortTermLufs.store(linearSqToDb(envShortTerm * 2.0f, -0.691f), std::memory_order_relaxed);
 
-    const float denom = std::sqrt(std::max(0.0f, corrDenL * corrDenR));
+    const float denom = std::sqrt(std::max(0.0f, envRmsL * envRmsR));
     const float corr = denom > 1.0e-8f ? std::clamp(corrNum / denom, -1.0f, 1.0f) : 1.0f;
     correlation.store(corr, std::memory_order_relaxed);
 

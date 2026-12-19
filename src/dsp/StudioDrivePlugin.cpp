@@ -289,6 +289,8 @@ void StudioDrivePlugin::reset()
     adaaPrevF.fill(0.0);
     adaaMode = -1;
     adaaBias = -1.0;
+    skippedBypass = false;
+    bypassWarmupRemaining = 0;
     cachedToneOct = -1.0;
     cachedLpAlpha = 0.0;
     cachedLowCutOct = -1.0;
@@ -394,6 +396,54 @@ void StudioDrivePlugin::processChunk(float* left, float* right, int numSamples, 
     const int mode = targets.mode;
     const double rate = audioSampleRate;
 
+    // Settled bypass fast path: keep dryRing populated for constant PDC latency and clear
+    // wet state once on entry so re-enabling never replays an old tail.
+    if (targets.enabled == 0.0 && enableLevel == 0.0) {
+        if (! skippedBypass) {
+            hpState.fill(0.0);
+            lpState.fill(0.0);
+            dcInput.fill(0.0);
+            dcOutput.fill(0.0);
+            holdSample.fill(0.0);
+            holdCounter = 0.0;
+            holdEngaged = false;
+            adaaPrevU.fill(0.0);
+            adaaPrevF.fill(0.0);
+            adaaValid = { false, false };
+            adaaMode = -1;
+            adaaBias = -1.0;
+            oversampling->reset();
+            skippedBypass = true;
+        }
+        bypassWarmupRemaining = latencySamples;
+
+        const double targetGate = targets.drive > 0.0 ? 1.0 : 0.0;
+        for (int i = 0; i < numSamples; ++i) {
+            smoothDrive = smoothToward(smoothDrive, targets.drive, smoothCoeff10ms);
+            smoothToneOct = smoothToward(smoothToneOct, targets.toneOct, smoothCoeff20ms);
+            smoothLowCutOct = smoothToward(smoothLowCutOct, targets.lowCutOct, smoothCoeff20ms);
+            smoothOutGain = smoothToward(smoothOutGain, targets.outGain, smoothCoeff10ms);
+            smoothMix = smoothToward(smoothMix, targets.mix, smoothCoeff10ms);
+            gateLevel = fadeToward(gateLevel, targetGate, gateStep);
+
+            const float inLeft = std::isfinite(left[i]) ? left[i] : 0.0f;
+            const float inRight = (right != nullptr && std::isfinite(right[i])) ? right[i] : inLeft;
+            const int readIdx = (dryPos - latencySamples) & dryMask;
+            const int writeIdx = dryPos & dryMask;
+            left[i] = dryRing[0][static_cast<size_t>(readIdx)];
+            dryRing[0][static_cast<size_t>(writeIdx)] = inLeft;
+            const float outRight = dryRing[1][static_cast<size_t>(readIdx)];
+            dryRing[1][static_cast<size_t>(writeIdx)] = inRight;
+            if (right != nullptr)
+                right[i] = outRight;
+            dryPos = (dryPos + 1) & dryMask;
+        }
+
+        activity.store(0.0f, std::memory_order_relaxed);
+        return;
+    }
+    skippedBypass = false;
+
     // Pass A, per base-rate sample: smoothers, fades, shaper constants, the low cut and the
     // dry path delayed by the oversampler latency.
     DriveLaw law;
@@ -405,7 +455,14 @@ void StudioDrivePlugin::processChunk(float* left, float* right, int numSamples, 
         smoothOutGain = smoothToward(smoothOutGain, targets.outGain, smoothCoeff10ms);
         smoothMix = smoothToward(smoothMix, targets.mix, smoothCoeff10ms);
         gateLevel = fadeToward(gateLevel, targets.drive > 0.0 ? 1.0 : 0.0, gateStep);
-        enableLevel = fadeToward(enableLevel, targets.enabled, gateStep);
+        // After leaving settled bypass (which cleared the 8x FIR pipeline), keep output pure dry
+        // while the oversampler refills with live audio so the fade-in starts smoothly at latencySamples.
+        if (targets.enabled > 0.0 && bypassWarmupRemaining > 0) {
+            --bypassWarmupRemaining;
+            enableLevel = 0.0;
+        } else {
+            enableLevel = fadeToward(enableLevel, targets.enabled, gateStep);
+        }
 
         SampleParams& p = sampleParams[static_cast<size_t>(i)];
         p.drive = smoothDrive;
@@ -465,51 +522,68 @@ void StudioDrivePlugin::processChunk(float* left, float* right, int numSamples, 
     if (mode != kModeBitcrush) {
         std::array<float*, 2> up { upBlock.getChannelPointer(0), upBlock.getChannelPointer(1) };
 
-        for (int i = 0; i < numSamples; ++i) {
-            const SampleParams& p = sampleParams[static_cast<size_t>(i)];
+        const auto runMode = [&]<int Mode>() noexcept {
+            for (int i = 0; i < numSamples; ++i) {
+                const SampleParams& p = sampleParams[static_cast<size_t>(i)];
 
-            // Gate off: exact bypass of the shaper, and no ADAA history is kept.
-            if (p.gate <= 0.0) {
-                adaaValid = { false, false };
-                continue;
-            }
+                // Gate off: exact bypass of the shaper, and no ADAA history is kept.
+                if (p.gate <= 0.0) {
+                    adaaValid = { false, false };
+                    continue;
+                }
 
-            // The antiderivative depends on the mode and, for tube, on the bias. When either
-            // changes, the cached F of the previous sample is recomputed with the new curve.
-            const bool keyChanged = mode != adaaMode || p.bias != adaaBias;
-            adaaMode = mode;
-            adaaBias = p.bias;
+                // The antiderivative depends on the mode and, for tube, on the bias. When either
+                // changes, the cached F of the previous sample is recomputed with the new curve.
+                const bool keyChanged = Mode != adaaMode || p.bias != adaaBias;
+                adaaMode = Mode;
+                adaaBias = p.bias;
 
-            for (size_t ch = 0; ch < 2; ++ch) {
-                if (keyChanged && adaaValid[ch])
-                    adaaPrevF[ch] = antiderivative(mode, p.bias, p.biasTanh, adaaPrevU[ch]);
+                for (size_t ch = 0; ch < 2; ++ch) {
+                    if (keyChanged && adaaValid[ch])
+                        adaaPrevF[ch] = antiderivative(Mode, p.bias, p.biasTanh, adaaPrevU[ch]);
 
-                for (int k = 0; k < kOversampleRatio; ++k) {
-                    float& sample = up[ch][static_cast<size_t>(kOversampleRatio * i + k)];
-                    const double x = static_cast<double>(sample);
-                    const double u = p.gain * x;
-                    const double fu = antiderivative(mode, p.bias, p.biasTanh, u);
+                    double prevU = adaaPrevU[ch];
+                    double prevF = adaaPrevF[ch];
+                    bool valid = adaaValid[ch];
 
-                    double y;
-                    if (! adaaValid[ch]) {
-                        y = shapeCurve(mode, p.bias, p.biasTanh, u);
-                    } else {
-                        const double du = u - adaaPrevU[ch];
-                        if (std::abs(du) < kAdaaEpsilon)
-                            y = shapeCurve(mode, p.bias, p.biasTanh, 0.5 * (u + adaaPrevU[ch]));
-                        else
-                            y = (fu - adaaPrevF[ch]) / du;
+                    for (int k = 0; k < kOversampleRatio; ++k) {
+                        float& sample = up[ch][static_cast<size_t>(kOversampleRatio * i + k)];
+                        const double x = static_cast<double>(sample);
+                        const double u = p.gain * x;
+                        const double fu = antiderivative(Mode, p.bias, p.biasTanh, u);
+
+                        double y;
+                        if (! valid) {
+                            y = shapeCurve(Mode, p.bias, p.biasTanh, u);
+                        } else {
+                            const double du = u - prevU;
+                            if (std::abs(du) < kAdaaEpsilon)
+                                y = shapeCurve(Mode, p.bias, p.biasTanh, 0.5 * (u + prevU));
+                            else
+                                y = (fu - prevF) / du;
+                        }
+
+                        prevU = u;
+                        prevF = fu;
+                        valid = true;
+
+                        const double shaped = p.outScale * y;
+                        const double out = x + p.gate * (shaped - x);
+                        sample = static_cast<float>(std::isfinite(out) ? out : x);
                     }
 
-                    adaaPrevU[ch] = u;
-                    adaaPrevF[ch] = fu;
-                    adaaValid[ch] = true;
-
-                    const double shaped = p.outScale * y;
-                    const double out = x + p.gate * (shaped - x);
-                    sample = static_cast<float>(std::isfinite(out) ? out : x);
+                    adaaPrevU[ch] = prevU;
+                    adaaPrevF[ch] = prevF;
+                    adaaValid[ch] = valid;
                 }
             }
+        };
+
+        switch (mode) {
+            case kModeTube:    runMode.template operator()<kModeTube>(); break;
+            case kModeTape:    runMode.template operator()<kModeTape>(); break;
+            case kModeConsole: runMode.template operator()<kModeConsole>(); break;
+            default:           break;
         }
     }
 

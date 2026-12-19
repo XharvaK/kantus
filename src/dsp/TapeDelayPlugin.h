@@ -91,7 +91,9 @@ private:
         float flutterPhase = 0.0f;
         // ADAA1 tanh history for the feedback saturator.
         float satPrevInput = 0.0f;
+        double satPrevF = 0.0;
         bool satPrevValid = false;
+        bool satPrevFValid = false;
     };
 
     void prepareBuffers();
@@ -152,6 +154,29 @@ private:
     float smoothedHighCutOctave = 0.0f;
     float highPassCoeff = 0.0f;
     float lowPassCoeff = 0.0f;
+    float cutoffSmoothingCoeff = 0.0f;
+    float delaySmoothingCoeff = 0.0f;
+    float gainSmoothingCoeff = 0.0f;
+    float envelopeAttackCoeff = 0.0f;
+    float envelopeReleaseCoeff = 0.0f;
+    float duckSmoothingCoeff = 0.0f;
+    float lastLowCutHz = -1.0f;
+    float lastHighCutHz = -1.0f;
+    float cachedLowCutTargetOctave = 0.0f;
+    float cachedHighCutTargetOctave = 0.0f;
+    double wowC = 1.0;
+    double wowS = 0.0;
+    double flutterC = 1.0;
+    double flutterS = 0.0;
+    double wowStepC = 1.0;
+    double wowStepS = 0.0;
+    double flutterStepC = 1.0;
+    double flutterStepS = 0.0;
+    float wowOffC = 0.0f;
+    float wowOffS = 0.0f;
+    float flutterOffC = 0.0f;
+    float flutterOffS = 0.0f;
+    unsigned int oscRenormCounter = 0u;
 
     std::atomic<double> tempoBpm { 120.0 };
     te::tempo::Sequence::Position tempoPosition { te::createPosition (edit.tempoSequence) };

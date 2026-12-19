@@ -485,6 +485,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     int lastEnabledSignature = -1;
     bool coloursDirty = true;
     bool wasActive = false;
+    bool hasLayoutKey = false;
+    int lastLayoutWidth = -1;
+    bool lastLayoutActive = false;
     bool refreshing = false;
     juce::Random random;
 
@@ -1988,8 +1991,19 @@ void KomitesPlayerEditorView::Impl::refreshNow (bool timerTick)
     updateComponents();
     updateEnabled();
 
-    if (body.getWidth() > 0)
+    const int visibleWidth = viewport.getMaximumVisibleWidth();
+    const bool layoutNeeded = ! hasLayoutKey || visibleWidth != lastLayoutWidth
+                              || active != lastLayoutActive
+                              || playsSignature != lastPlaysSignature
+                              || listensSignature != lastListensSignature
+                              || feelSignature != lastFeelSignature
+                              || takesSignature != lastTakesSignature;
+    if (body.getWidth() > 0 && layoutNeeded) {
+        lastLayoutWidth = visibleWidth;
+        lastLayoutActive = active;
+        hasLayoutKey = true;
         layoutBody();
+    }
 
     if (! active)
     {
@@ -3859,8 +3873,17 @@ void KomitesPlayerEditorView::lookAndFeelChanged()
     impl->refreshNow();
 }
 
+void KomitesPlayerEditorView::visibilityChanged()
+{
+    if (impl != nullptr && isVisible())
+        impl->refreshNow (true);
+}
+
 void KomitesPlayerEditorView::timerCallback()
 {
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
     impl->refreshNow (true);
 }
 

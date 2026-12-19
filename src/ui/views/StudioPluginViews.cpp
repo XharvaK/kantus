@@ -93,6 +93,24 @@ std::uint64_t displayKey(const float* values, int count, std::uint64_t seed = 0)
     return hash;
 }
 
+std::uint64_t foldPluginParamsIntoKey(const te::Plugin* plugin, std::uint64_t key)
+{
+    if (plugin == nullptr)
+        return key;
+
+    key = (key ^ (plugin->isEnabled() ? 1ull : 0ull)) * 1099511628211ull;
+    for (const auto* param : plugin->getAutomatableParameters()) {
+        if (param == nullptr)
+            continue;
+        std::uint32_t bits = 0;
+        const float value = param->getCurrentValue();
+        std::memcpy(&bits, &value, sizeof(bits));
+        key = (key ^ bits) * 1099511628211ull;
+    }
+
+    return key;
+}
+
 } // namespace
 
 //==============================================================================
@@ -208,14 +226,36 @@ void StudioFilterEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void StudioFilterEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void StudioFilterEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
     auto* p = filterPlugin.get();
 
     if (p == nullptr) {
         stopTimer();
         return;
+    }
+
+    const float modeAndSlope[] {
+        static_cast<float>(p->getCurrentMode()),
+        static_cast<float>(p->getCurrentSlope())
+    };
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(modeAndSlope, 2, 60u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
     }
 
     const float values[] {
@@ -439,32 +479,40 @@ void StudioDriveEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void StudioDriveEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void StudioDriveEditorView::timerCallback()
 {
-    int mode = 0;
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
 
-    if (auto* p = drivePlugin.get()) {
-        const float fresh = std::clamp(p->getDriveActivity(), 0.0f, 1.0f);
-        smoothedActivity = fresh >= smoothedActivity ? fresh : std::max(0.0f, smoothedActivity * 0.85f);
-        mode = p->getCurrentMode();
+    auto* p = drivePlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
     }
 
-    syncFromPlugin();
+    const float fresh = std::clamp(p->getDriveActivity(), 0.0f, 1.0f);
+    smoothedActivity = fresh >= smoothedActivity ? fresh : std::max(0.0f, smoothedActivity * 0.85f);
+    if (smoothedActivity < 0.002f)
+        smoothedActivity = 0.0f;
+    const int mode = p->getCurrentMode();
 
     const float modeValue[] { static_cast<float>(mode) };
-    auto paramKey = displayKey(modeValue, 1, 7u);
-    if (auto* p = drivePlugin.get()) {
-        for (auto* param : p->getAutomatableParameters()) {
-            if (param == nullptr)
-                continue;
-            std::uint32_t bits = 0;
-            const float value = param->getCurrentValue();
-            std::memcpy(&bits, &value, sizeof(bits));
-            paramKey = (paramKey ^ bits) * 1099511628211ull;
-        }
-    }
-
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(modeValue, 1, 7u));
     const auto paramsChanged = ! hasParamKey || paramKey != lastParamKey;
+    if (paramsChanged) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 
     const float values[] { smoothedActivity };
     auto key = displayKey(values, 1, 7u);
@@ -474,8 +522,6 @@ void StudioDriveEditorView::timerCallback()
         return;
 
     lastDisplayKey = key;
-    lastParamKey = paramKey;
-    hasParamKey = true;
 
     // An activity-only tick repaints the meter bar; a mode or knob change repaints the plot.
     requestBuiltInEditorRepaint(*this,
@@ -522,75 +568,83 @@ void StudioDriveEditorView::paint(juce::Graphics& g)
     if (p == nullptr || displayBounds.isEmpty())
         return;
 
+    const auto clip = g.getClipBounds();
+    if (! clip.intersects(displayBounds))
+        return;
+
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     auto plot = displayBounds.reduced(studio_ui::px(norma::core::space::s12), studio_ui::px(norma::core::space::s8));
     auto meterCol = plot.removeFromRight(studio_ui::px(norma::core::space::s24));
     plot.removeFromRight(studio_ui::px(norma::core::space::s12));
 
-    auto topText = plot.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs));
-    const int mode = p->getCurrentMode();
-    const float drivePct = knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 28.0f;
+    if (clip.intersects(plot)) {
+        auto topText = plot.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs));
+        const int mode = p->getCurrentMode();
+        const float drivePct = knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 28.0f;
 
-    // The two labels are formatted only when the mode or the shown percentage changes.
-    const float labelValues[] { static_cast<float>(mode), static_cast<float>(juce::roundToInt(drivePct)) };
-    const auto labelKey = displayKey(labelValues, 2, 28u);
-    if (! hasCachedDriveText || labelKey != driveTextKey) {
-        driveModeText = StudioDrivePlugin::getModeNames()[mode] + " Transfer Curve";
-        drivePercentText = "Drive " + juce::String(juce::roundToInt(drivePct)) + "%";
-        driveTextKey = labelKey;
-        hasCachedDriveText = true;
-        pluginViewCounters().driveStringBuilds += 2;
-    }
-
-    g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawText(driveModeText, topText, juce::Justification::centredLeft);
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.drawText(drivePercentText, topText, juce::Justification::centredRight);
-
-    plot.removeFromTop(studio_ui::px(norma::core::space::s4));
-    const float x0 = static_cast<float>(plot.getX());
-    const float y0 = static_cast<float>(plot.getY());
-    const float w = static_cast<float>(plot.getWidth());
-    const float h = static_cast<float>(plot.getHeight());
-
-    // Center crosshairs + linear diagonal reference
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.drawHorizontalLine(static_cast<int>(std::lround(y0 + h * 0.5f)), x0, x0 + w);
-    g.drawLine(x0, y0 + h, x0 + w, y0, norma::core::border::width);
-
-    // The shaper curve is cached by mode, drive and the plot rect.
-    const float driveNorm = std::clamp(drivePct * 0.01f, 0.0f, 1.0f);
-    const float shaperValues[] { static_cast<float>(mode), driveNorm, x0, y0, w, h };
-    const auto shaperKey = displayKey(shaperValues, 6, 29u);
-
-    if (! hasCachedShaperPath || shaperKey != shaperPathKey) {
-        shaperPath.clear();
-        const int steps = 64;
-        for (int i = 0; i <= steps; ++i) {
-            const float frac = static_cast<float>(i) / static_cast<float>(steps);
-            const float xIn = frac * 2.0f - 1.0f;
-            const float yOut = std::clamp(StudioDrivePlugin::transferSample(mode, driveNorm, xIn), -1.0f, 1.0f);
-            const float pxX = x0 + frac * w;
-            const float pxY = y0 + (1.0f - (yOut * 0.5f + 0.5f)) * h;
-            if (i == 0)
-                shaperPath.startNewSubPath(pxX, pxY);
-            else
-                shaperPath.lineTo(pxX, pxY);
+        // The two labels are formatted only when the mode or the shown percentage changes.
+        const float labelValues[] { static_cast<float>(mode), static_cast<float>(juce::roundToInt(drivePct)) };
+        const auto labelKey = displayKey(labelValues, 2, 28u);
+        if (! hasCachedDriveText || labelKey != driveTextKey) {
+            driveModeText = StudioDrivePlugin::getModeNames()[mode] + " Transfer Curve";
+            drivePercentText = "Drive " + juce::String(juce::roundToInt(drivePct)) + "%";
+            driveTextKey = labelKey;
+            hasCachedDriveText = true;
+            pluginViewCounters().driveStringBuilds += 2;
         }
 
-        shaperPathKey = shaperKey;
-        hasCachedShaperPath = true;
-        ++pluginViewCounters().drivePathBuilds;
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.drawText(driveModeText, topText, juce::Justification::centredLeft);
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.drawText(drivePercentText, topText, juce::Justification::centredRight);
+
+        plot.removeFromTop(studio_ui::px(norma::core::space::s4));
+        const float x0 = static_cast<float>(plot.getX());
+        const float y0 = static_cast<float>(plot.getY());
+        const float w = static_cast<float>(plot.getWidth());
+        const float h = static_cast<float>(plot.getHeight());
+
+        // Center crosshairs + linear diagonal reference
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.drawHorizontalLine(static_cast<int>(std::lround(y0 + h * 0.5f)), x0, x0 + w);
+        g.drawLine(x0, y0 + h, x0 + w, y0, norma::core::border::width);
+
+        // The shaper curve is cached by mode, drive and the plot rect.
+        const float driveNorm = std::clamp(drivePct * 0.01f, 0.0f, 1.0f);
+        const float shaperValues[] { static_cast<float>(mode), driveNorm, x0, y0, w, h };
+        const auto shaperKey = displayKey(shaperValues, 6, 29u);
+
+        if (! hasCachedShaperPath || shaperKey != shaperPathKey) {
+            shaperPath.clear();
+            const int steps = 64;
+            for (int i = 0; i <= steps; ++i) {
+                const float frac = static_cast<float>(i) / static_cast<float>(steps);
+                const float xIn = frac * 2.0f - 1.0f;
+                const float yOut = std::clamp(StudioDrivePlugin::transferSample(mode, driveNorm, xIn), -1.0f, 1.0f);
+                const float pxX = x0 + frac * w;
+                const float pxY = y0 + (1.0f - (yOut * 0.5f + 0.5f)) * h;
+                if (i == 0)
+                    shaperPath.startNewSubPath(pxX, pxY);
+                else
+                    shaperPath.lineTo(pxX, pxY);
+            }
+
+            shaperPathKey = shaperKey;
+            hasCachedShaperPath = true;
+            ++pluginViewCounters().drivePathBuilds;
+        }
+
+        g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+        g.strokePath(shaperPath, juce::PathStrokeType(norma::core::border::width * 1.8f));
     }
 
-    g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-    g.strokePath(shaperPath, juce::PathStrokeType(norma::core::border::width * 1.8f));
-
     // Activity bar on right
-    const std::uint32_t actCol = smoothedActivity > 0.8f ? d.meterClip : (smoothedActivity > 0.45f ? d.meterWarn : t.accent_fill);
-    drawStudioMeterBar(g, laf, meterCol, smoothedActivity, actCol);
+    if (clip.intersects(meterCol)) {
+        const std::uint32_t actCol = smoothedActivity > 0.8f ? d.meterClip : (smoothedActivity > 0.45f ? d.meterWarn : t.accent_fill);
+        drawStudioMeterBar(g, laf, meterCol, smoothedActivity, actCol);
+    }
 }
 
 //==============================================================================
@@ -732,13 +786,36 @@ void MasterLimiterEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void MasterLimiterEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void MasterLimiterEditorView::timerCallback()
 {
-    if (auto* p = limiterPlugin.get()) {
-        const float freshGr = std::clamp(p->getGainReductionDb(), 0.0f, 24.0f);
-        smoothedGrDb = freshGr >= smoothedGrDb ? freshGr : std::max(0.0f, smoothedGrDb - 0.5f);
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = limiterPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
     }
-    syncFromPlugin();
+
+    const float freshGr = std::clamp(p->getGainReductionDb(), 0.0f, 24.0f);
+    smoothedGrDb = freshGr >= smoothedGrDb ? freshGr : std::max(0.0f, smoothedGrDb - 0.5f);
+
+    const float paramValues[] { p->getCeilingDb(), p->getLookaheadMs(), p->getReleaseMs() };
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(paramValues, 3, 80u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 
     const float values[] { smoothedGrDb };
     const auto key = displayKey(values, 1, 8u);
@@ -913,9 +990,33 @@ void DeEsserEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void DeEsserEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void DeEsserEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = pluginRef.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 90u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
+
     const float values[] {
         knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentNormalisedValue() : 0.4f,
         knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentNormalisedValue() : 0.5f,
@@ -1104,9 +1205,33 @@ void PitchShiftEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void PitchShiftEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void PitchShiftEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = pitchPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 100u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
+
     const float values[] {
         knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 0.0f
     };
@@ -1307,14 +1432,33 @@ bool StudioMeterEditorView::refreshDisplayStrings(float momentaryLufs, float sho
     return changed;
 }
 
+void StudioMeterEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void StudioMeterEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
     auto* p = meterPlugin.get();
 
     if (p == nullptr) {
         stopTimer();
         return;
+    }
+
+    const float targetValue[] { p->getTargetLufsDb() };
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(targetValue, 1, 110u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
     }
 
     const auto snap = p->getSnapshot();
@@ -1390,11 +1534,18 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
     if (p == nullptr || displayBounds.isEmpty())
         return;
 
+    const auto clip = g.getClipBounds();
+    const bool paintBars = clip.intersects(meterBarsBounds);
+    const bool paintCards = clip.intersects(meterCardsBounds);
+    if (! paintBars && ! paintCards)
+        return;
+
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const auto snap = p->getSnapshot();
     const float targetLufs = p->getTargetLufsDb();
-    refreshDisplayStrings(snap.momentaryLufs, snap.shortTermLufs, snap.maxPeakDb, snap.correlation);
+    if (paintCards)
+        refreshDisplayStrings(snap.momentaryLufs, snap.shortTermLufs, snap.maxPeakDb, snap.correlation);
 
     auto inner = displayBounds.reduced(studio_ui::px(norma::core::space::s12));
     auto barsArea = inner.removeFromLeft(inner.getWidth() * 44 / 100);
@@ -1409,23 +1560,28 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
         return d.meterSafe;
     };
 
-    const int barW = studio_ui::px(norma::core::space::s24);
-    const int barGap = studio_ui::px(norma::core::space::s8);
-    auto labelsBottom = barsArea.removeFromBottom(studio_ui::px(norma::core::font::lineHeight::xs));
-    barsArea.removeFromBottom(studio_ui::px(norma::core::space::s4));
+    if (paintBars) {
+        const int barW = studio_ui::px(norma::core::space::s24);
+        const int barGap = studio_ui::px(norma::core::space::s8);
+        auto labelsBottom = barsArea.removeFromBottom(studio_ui::px(norma::core::font::lineHeight::xs));
+        barsArea.removeFromBottom(studio_ui::px(norma::core::space::s4));
 
-    const float levels[4] { snap.peakLeftDb, snap.peakRightDb, snap.rmsLeftDb, snap.rmsRightDb };
-    const char* barNames[4] { "Pk L", "Pk R", "RMS L", "RMS R" };
-    for (int i = 0; i < 4; ++i) {
-        auto col = barsArea.removeFromLeft(barW);
-        auto lbl = labelsBottom.removeFromLeft(barW);
-        drawStudioMeterBar(g, laf, col, normDb(levels[i]), i < 2 ? colForDb(levels[i]) : t.accent_fill);
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(barNames[i], lbl, juce::Justification::centred);
-        barsArea.removeFromLeft(barGap);
-        labelsBottom.removeFromLeft(barGap);
+        const float levels[4] { snap.peakLeftDb, snap.peakRightDb, snap.rmsLeftDb, snap.rmsRightDb };
+        const char* barNames[4] { "Pk L", "Pk R", "RMS L", "RMS R" };
+        for (int i = 0; i < 4; ++i) {
+            auto col = barsArea.removeFromLeft(barW);
+            auto lbl = labelsBottom.removeFromLeft(barW);
+            drawStudioMeterBar(g, laf, col, normDb(levels[i]), i < 2 ? colForDb(levels[i]) : t.accent_fill);
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.drawText(barNames[i], lbl, juce::Justification::centred);
+            barsArea.removeFromLeft(barGap);
+            labelsBottom.removeFromLeft(barGap);
+        }
     }
+
+    if (! paintCards)
+        return;
 
     // Right cards: LUFS & Phase Correlation
     auto drawCard = [&](juce::Rectangle<int> b, const juce::String& title, const juce::String& val, std::uint32_t col) {
@@ -1616,9 +1772,32 @@ void TestOscillatorEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void TestOscillatorEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void TestOscillatorEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = oscPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 120u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 }
 
 void TestOscillatorEditorView::resized()
@@ -1831,9 +2010,32 @@ void ArpeggiatorEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void ArpeggiatorEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void ArpeggiatorEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = arpPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 130u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 }
 
 void ArpeggiatorEditorView::resized()
@@ -2013,9 +2215,32 @@ void ChordTriggerEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void ChordTriggerEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void ChordTriggerEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = chordPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 140u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 }
 
 void ChordTriggerEditorView::resized()
@@ -2154,9 +2379,32 @@ void MidiTransposerEditorView::syncFromPlugin()
     updatingControls = false;
 }
 
+void MidiTransposerEditorView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void MidiTransposerEditorView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = transPlugin.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 150u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 }
 
 void MidiTransposerEditorView::resized()
@@ -2317,9 +2565,32 @@ void MidiUtilityPanelView::syncFromPlugin()
     updatingControls = false;
 }
 
+void MidiUtilityPanelView::visibilityChanged()
+{
+    if (isVisible()) {
+        hasParamKey = false;
+        syncFromPlugin();
+        repaint();
+    }
+}
+
 void MidiUtilityPanelView::timerCallback()
 {
-    syncFromPlugin();
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
+    auto* p = pluginRef.get();
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto paramKey = foldPluginParamsIntoKey(p, displayKey(nullptr, 0, 160u));
+    if (! hasParamKey || paramKey != lastParamKey) {
+        lastParamKey = paramKey;
+        hasParamKey = true;
+        syncFromPlugin();
+    }
 }
 
 void MidiUtilityPanelView::resized()

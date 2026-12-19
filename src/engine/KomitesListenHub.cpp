@@ -23,16 +23,6 @@ constexpr std::uint32_t kRunMask = (std::uint32_t) KomitesListenHub::kRunsPerSou
 static_assert ((KomitesListenHub::kRunsPerSource & kRunMask) == 0,
                "kRunsPerSource must be a power of two");
 
-inline float peakOf (const float* samples, int numSamples) noexcept
-{
-    float peak = 0.0f;
-
-    for (int i = 0; i < numSamples; ++i)
-        peak = std::max (peak, std::abs (samples[i]));
-
-    return peak;
-}
-
 } // namespace
 
 struct KomitesListenHub::Impl
@@ -79,6 +69,7 @@ struct KomitesListenHub::Impl
         bool keyValid = false;
         bool jam = false;
         std::uint32_t jamGeneration = 0;
+        std::uint64_t resetGen = 0;
     };
 
     double sampleRate = 48000.0;
@@ -97,6 +88,7 @@ struct KomitesListenHub::Impl
     std::atomic<std::int64_t> loopEnd { 0 };
 
     std::atomic<std::uint64_t> clockSeq { 0 };
+    std::atomic<std::uint64_t> resetGeneration { 0 };
     ClockState clock;
 
     static void prepareSource (Source& source, double rate)
@@ -117,22 +109,9 @@ struct KomitesListenHub::Impl
         source.inputPushMs.store (0, std::memory_order_relaxed);
     }
 
-    void resetClock()
+    void resetClock() noexcept
     {
-        auto seq = clockSeq.load (std::memory_order_acquire);
-
-        for (;;)
-        {
-            if ((seq & 1u) == 0u && clockSeq.compare_exchange_strong (seq, seq + 1,
-                                                                    std::memory_order_acq_rel,
-                                                                    std::memory_order_acquire))
-                break;
-
-            std::this_thread::yield();
-        }
-
-        clock = ClockState {};
-        clockSeq.store (seq + 2, std::memory_order_release);
+        resetGeneration.fetch_add (1u, std::memory_order_release);
     }
 
     KomitesListenHub::Stamp makeStamp (const ClockState& state) const noexcept
@@ -472,6 +451,7 @@ KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int
 
     for (;;)
     {
+        const auto resetGen = impl->resetGeneration.load (std::memory_order_acquire);
         const auto seq = impl->clockSeq.load (std::memory_order_acquire);
 
         if ((seq & 1u) != 0u)
@@ -479,7 +459,7 @@ KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int
             continue;
         }
 
-        if (clock.keyValid && clock.key == key && clock.jam == jam
+        if (clock.resetGen == resetGen && clock.keyValid && clock.key == key && clock.jam == jam
             && (! jam || clock.jamGeneration == jamGeneration)
             && ! (clock.stopped && playing))
         {
@@ -498,11 +478,13 @@ KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int
                                                      std::memory_order_acquire))
             continue;
 
-        Impl::ClockState next = clock;
+        const Impl::ClockState base = (clock.resetGen == resetGen) ? clock : Impl::ClockState {};
+        Impl::ClockState next = base;
+        next.resetGen = resetGen;
         next.key = key;
         next.keyValid = true;
         next.jam = jam;
-        next.jamGeneration = jam ? jamGeneration : clock.jamGeneration;
+        next.jamGeneration = jam ? jamGeneration : base.jamGeneration;
         next.timelineStart = jam ? kNoTimeline : timelineStart;
 
         const auto loopStart = impl->loopStart.load (std::memory_order_relaxed);
@@ -514,68 +496,68 @@ KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int
             // While stopped with Jam on the stream advances contiguously, keyed by the device
             // stream position. The transport stays stopped, so a later playing block starts
             // its own epoch through the play-from-stop path below.
-            next.stream = clock.endStream;
-            next.endStream = clock.endStream + samples;
+            next.stream = base.endStream;
+            next.endStream = base.endStream + samples;
             next.prevEnd = blockKey + samples;
             next.wrapped = false;
             next.stopped = true;
 
-            if (clock.jam && clock.jamGeneration == jamGeneration)
+            if (base.jam && base.jamGeneration == jamGeneration)
             {
                 next.reset = false;
             }
             else
             {
-                next.epoch = clock.epoch + 1u;
+                next.epoch = base.epoch + 1u;
                 next.lap = 0;
                 next.reset = true;
             }
         }
         else if (! playing)
         {
-            next.stream = clock.endStream;
-            next.endStream = clock.endStream;
+            next.stream = base.endStream;
+            next.endStream = base.endStream;
             next.prevEnd = timelineStart + samples;
             next.reset = false;
             next.wrapped = false;
             next.stopped = true;
         }
-        else if (clock.stopped)
+        else if (base.stopped)
         {
-            next.stream = clock.endStream;
-            next.endStream = clock.endStream + samples;
+            next.stream = base.endStream;
+            next.endStream = base.endStream + samples;
             next.prevEnd = timelineStart + samples;
-            next.epoch = clock.epoch + 1u;
+            next.epoch = base.epoch + 1u;
             next.lap = 0;
             next.reset = true;
             next.wrapped = false;
             next.stopped = false;
         }
-        else if (clock.hasHistory && timelineStart == clock.prevEnd)
+        else if (base.hasHistory && timelineStart == base.prevEnd)
         {
-            next.stream = clock.endStream;
-            next.endStream = clock.endStream + samples;
+            next.stream = base.endStream;
+            next.endStream = base.endStream + samples;
             next.prevEnd = timelineStart + samples;
             next.reset = false;
             next.wrapped = false;
         }
-        else if (clock.hasHistory && looping
-                 && std::abs (clock.prevEnd - loopEnd) <= 1
+        else if (base.hasHistory && looping
+                 && std::abs (base.prevEnd - loopEnd) <= 1
                  && std::abs (timelineStart - loopStart) <= 1)
         {
-            next.stream = clock.endStream;
-            next.endStream = clock.endStream + samples;
+            next.stream = base.endStream;
+            next.endStream = base.endStream + samples;
             next.prevEnd = timelineStart + samples;
-            next.lap = clock.lap + 1u;
+            next.lap = base.lap + 1u;
             next.reset = false;
             next.wrapped = true;
         }
         else
         {
-            next.stream = clock.endStream;
-            next.endStream = clock.endStream + samples;
+            next.stream = base.endStream;
+            next.endStream = base.endStream + samples;
             next.prevEnd = timelineStart + samples;
-            next.epoch = clock.epoch + 1u;
+            next.epoch = base.epoch + 1u;
             next.lap = 0;
             next.reset = true;
             next.wrapped = false;
@@ -585,7 +567,7 @@ KomitesListenHub::Stamp KomitesListenHub::stamp (std::int64_t timelineStart, int
         next.hasHistory = true;
         clock = next;
         impl->clockSeq.store (seq + 2, std::memory_order_release);
-        return impl->makeStamp (clock);
+        return impl->makeStamp (next);
     }
 }
 
@@ -612,15 +594,33 @@ void KomitesListenHub::write (SourceId id, std::int64_t stream, const float* con
     const auto mask = source->mask;
     auto* destination = source->audio.data();
 
-    for (int i = 0; i < numSamples; ++i)
+    float peak = 0.0f;
+
+    if (right == left)
     {
-        const auto slot = ((std::uint64_t) (stream + i) & mask) * 2u;
-        destination[slot] = left[i];
-        destination[slot + 1u] = right[i];
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float l = left[i];
+            const auto slot = ((std::uint64_t) (stream + i) & mask) * 2u;
+            destination[slot] = l;
+            destination[slot + 1u] = l;
+            peak = std::max (peak, std::abs (l));
+        }
+    }
+    else
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float l = left[i];
+            const float r = right[i];
+            const auto slot = ((std::uint64_t) (stream + i) & mask) * 2u;
+            destination[slot] = l;
+            destination[slot + 1u] = r;
+            peak = std::max (peak, std::max (std::abs (l), std::abs (r)));
+        }
     }
 
-    source->peak.store (std::max (peakOf (left, numSamples), peakOf (right, numSamples)),
-                        std::memory_order_relaxed);
+    source->peak.store (peak, std::memory_order_relaxed);
 
     const auto previousEnd = source->newestEnd.load (std::memory_order_relaxed);
     const auto runsWritten = source->runsWritten.load (std::memory_order_relaxed);
@@ -670,11 +670,16 @@ int KomitesListenHub::readAdd (SourceId id, std::int64_t stream, int numSamples,
     const auto runsWritten = source->runsWritten.load (std::memory_order_acquire);
     const auto runCount = std::min<std::uint64_t> (runsWritten, (std::uint64_t) kRunsPerSource);
 
+    const int needed = (int) (requestEnd - requestStart);
     int covered = 0;
 
     for (std::uint64_t i = 0; i < runCount; ++i)
     {
         const auto& run = source->runs[(std::size_t) ((runsWritten - 1u - i) & kRunMask)];
+
+        if (run.end <= requestStart)
+            break;
+
         const auto from = std::max (requestStart, run.start);
         const auto to = std::min (requestEnd, run.end);
 
@@ -692,6 +697,9 @@ int KomitesListenHub::readAdd (SourceId id, std::int64_t stream, int numSamples,
         }
 
         covered += (int) (to - from);
+
+        if (covered >= needed)
+            break;
     }
 
     return covered;
@@ -719,6 +727,7 @@ KomitesListenHub::Stamp KomitesListenHub::lastStampForTesting() const noexcept
 {
     for (;;)
     {
+        const auto resetGen = impl->resetGeneration.load (std::memory_order_acquire);
         const auto seq = impl->clockSeq.load (std::memory_order_acquire);
 
         if ((seq & 1u) != 0u)
@@ -726,7 +735,7 @@ KomitesListenHub::Stamp KomitesListenHub::lastStampForTesting() const noexcept
             continue;
         }
 
-        if (! impl->clock.keyValid)
+        if (impl->clock.resetGen != resetGen || ! impl->clock.keyValid)
             return {};
 
         const auto result = impl->makeStamp (impl->clock);

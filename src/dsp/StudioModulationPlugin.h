@@ -150,6 +150,22 @@ private:
     std::array<float, 2> phaserFeedback { 0.0f, 0.0f };
     float tremoloPhase = 0.0f;
 
+    std::array<double, 2> lfoOscC { 1.0, 1.0 };
+    std::array<double, 2> lfoOscS { 0.0, 0.0 };
+    double tremoloOscC = 1.0;
+    double tremoloOscS = 0.0;
+    unsigned int oscRenormCounter = 0u;
+    float lastLfoRateHz = -1.0f;
+    double cachedStepC = 1.0;
+    double cachedStepS = 0.0;
+    float lastStereoPhaseDeg = -9999.0f;
+    float cachedCosOff = 1.0f;
+    float cachedSinOff = 0.0f;
+    std::array<float, 2> phaserCoeffCurrent { 0.0f, 0.0f };
+    std::array<float, 2> phaserCoeffStep { 0.0f, 0.0f };
+    int phaserSamplesUntilUpdate = 0;
+    int lastMode = -1;
+
     GainValues smoothedGains;
     float gainSmoothing = 0.0f;
     float cutoffSmoothing = 0.0f;

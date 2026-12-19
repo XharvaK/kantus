@@ -5,6 +5,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <cstdint>
 
 namespace kantus {
@@ -187,6 +188,7 @@ private:
     Appearance appearance = Appearance::dark;
     norma::kantus::ThemeColors themeColors;
     norma::kantus::DawColors dawColors;
+    std::array<juce::Font, 16> cachedFonts;
 };
 
 } // namespace kantus

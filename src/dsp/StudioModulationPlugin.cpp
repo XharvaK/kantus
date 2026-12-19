@@ -221,6 +221,21 @@ void StudioModulationPlugin::resetState() noexcept
     phaserState = {};
     phaserFeedback = { 0.0f, 0.0f };
     tremoloPhase = 0.0f;
+    lfoOscC = { 1.0, 1.0 };
+    lfoOscS = { 0.0, 0.0 };
+    tremoloOscC = 1.0;
+    tremoloOscS = 0.0;
+    oscRenormCounter = 0u;
+    lastLfoRateHz = -1.0f;
+    cachedStepC = 1.0;
+    cachedStepS = 0.0;
+    lastStereoPhaseDeg = -9999.0f;
+    cachedCosOff = 1.0f;
+    cachedSinOff = 0.0f;
+    phaserCoeffCurrent = { 0.0f, 0.0f };
+    phaserCoeffStep = { 0.0f, 0.0f };
+    phaserSamplesUntilUpdate = 0;
+    lastMode = -1;
     smoothedGains = readGainTargets();
 
     // The warmth cutoff snaps to its current setting, as the gains do.
@@ -351,6 +366,30 @@ void StudioModulationPlugin::processChorus(float* left, float* right, int numSam
     const float depthScale = (ensemble ? 0.008f : 0.004f) * static_cast<float>(audioSampleRate);
     const float lfoIncrement = kTwoPi * rateHz / static_cast<float>(audioSampleRate);
     const float channelOffset = stereoPhaseDeg * kPi / 180.0f;
+    if (rateHz != lastLfoRateHz) {
+        lastLfoRateHz = rateHz;
+        const double dInc = static_cast<double>(lfoIncrement);
+        cachedStepC = std::cos(dInc);
+        cachedStepS = std::sin(dInc);
+    }
+    if (stereoPhaseDeg != lastStereoPhaseDeg) {
+        lastStereoPhaseDeg = stereoPhaseDeg;
+        cachedCosOff = std::cos(channelOffset);
+        cachedSinOff = std::sin(channelOffset);
+    }
+    if (lastMode != mode) {
+        lfoOscC = { std::cos(static_cast<double>(lfoPhase[0])),
+                    std::cos(static_cast<double>(lfoPhase[1])) };
+        lfoOscS = { std::sin(static_cast<double>(lfoPhase[0])),
+                    std::sin(static_cast<double>(lfoPhase[1])) };
+        lastMode = mode;
+    }
+    const double stepC = cachedStepC;
+    const double stepS = cachedStepS;
+    const float cosOff = cachedCosOff;
+    const float sinOff = cachedSinOff;
+    const bool sharedPhase = (lfoPhase[0] == lfoPhase[1]);
+    constexpr float kHalfSqrt3 = 0.86602540378443864676f;
 
     std::array<float, 3> tapGains {};
 
@@ -373,33 +412,67 @@ void StudioModulationPlugin::processChorus(float* left, float* right, int numSam
         std::array<float, 2> outputs {};
 
         for (int channel = 0; channel < 2; ++channel) {
-            auto& phase = lfoPhase[static_cast<std::size_t>(channel)];
+            const auto ch = static_cast<std::size_t>(channel);
+            auto& phase = lfoPhase[ch];
             phase += lfoIncrement;
 
             if (phase > kTwoPi)
                 phase -= kTwoPi;
 
-            const float channelPhase = phase + channelOffset * static_cast<float>(channel);
-            float wet = 0.0f;
+            float s;
+            float c;
+            if (channel == 0 || ! sharedPhase) {
+                const double nc = lfoOscC[ch] * stepC - lfoOscS[ch] * stepS;
+                const double ns = lfoOscS[ch] * stepC + lfoOscC[ch] * stepS;
+                lfoOscC[ch] = nc;
+                lfoOscS[ch] = ns;
+                s = static_cast<float>(ns);
+                c = static_cast<float>(nc);
+            } else {
+                lfoOscC[1] = lfoOscC[0];
+                lfoOscS[1] = lfoOscS[0];
+                s = static_cast<float>(lfoOscS[0]);
+                c = static_cast<float>(lfoOscC[0]);
+            }
 
-            for (int tap = 0; tap < tapCount; ++tap) {
-                const float tapPhase = channelPhase + kTwoPi * static_cast<float>(tap) / static_cast<float>(tapCount);
-                const float delay = baseDelay + depthSamples * std::sin(tapPhase);
-                wet += readModLine(channel, delay) * tapGains[static_cast<std::size_t>(tap)];
+            if (channel == 1 && channelOffset != 0.0f) {
+                const float rs = s * cosOff + c * sinOff;
+                const float rc = c * cosOff - s * sinOff;
+                s = rs;
+                c = rc;
+            }
+
+            float wet;
+            if (tapCount == 2) {
+                wet = readModLine(channel, baseDelay + depthSamples * s) * tapGains[0]
+                      + readModLine(channel, baseDelay - depthSamples * s) * tapGains[1];
+            } else {
+                const float s1 = -0.5f * s + kHalfSqrt3 * c;
+                const float s2 = -0.5f * s - kHalfSqrt3 * c;
+                wet = readModLine(channel, baseDelay + depthSamples * s) * tapGains[0]
+                      + readModLine(channel, baseDelay + depthSamples * s1) * tapGains[1]
+                      + readModLine(channel, baseDelay + depthSamples * s2) * tapGains[2];
             }
 
             // Warmth: one pole low pass on the wet path.
-            auto& toneState = warmthState[static_cast<std::size_t>(channel)];
+            auto& toneState = warmthState[ch];
             toneState += warmthCoeff * (wet - toneState);
             wet = toneState;
 
-            feedbackState[static_cast<std::size_t>(channel)] = wet;
+            feedbackState[ch] = wet;
 
-            const float writeValue = inputs[static_cast<std::size_t>(channel)]
-                                     + feedback * feedbackState[static_cast<std::size_t>(channel)];
+            const float writeValue = inputs[ch] + feedback * feedbackState[ch];
             writeModLine(channel, juce::jlimit(-4.0f, 4.0f, writeValue));
 
-            outputs[static_cast<std::size_t>(channel)] = wet;
+            outputs[ch] = wet;
+        }
+
+        if ((++oscRenormCounter & 0xFFFFu) == 0u) {
+            for (std::size_t ch = 0; ch < 2; ++ch) {
+                const double inv = 1.0 / std::sqrt(lfoOscC[ch] * lfoOscC[ch] + lfoOscS[ch] * lfoOscS[ch]);
+                lfoOscC[ch] *= inv;
+                lfoOscS[ch] *= inv;
+            }
         }
 
         modWritePos = (modWritePos + 1) & modMask;
@@ -418,6 +491,21 @@ void StudioModulationPlugin::processPhaser(float* left, float* right, int numSam
     const float lfoIncrement = kTwoPi * rateHz / static_cast<float>(audioSampleRate);
     const float channelOffset = stereoPhaseDeg * kPi / 180.0f;
     const float sampleRateHz = static_cast<float>(audioSampleRate);
+    const bool shareCoeff = (channelOffset == 0.0f && lfoPhase[0] == lfoPhase[1]);
+    constexpr int kControlInterval = 8;
+
+    const auto computeAllpassCoeff = [sampleRateHz](float phaseVal, float sweepOctaves) noexcept {
+        const float lfo = 0.5f + 0.5f * std::sin(phaseVal);
+        const float centre = 420.0f * std::pow(2.0f, lfo * sweepOctaves);
+        const float clamped = juce::jlimit(40.0f, sampleRateHz * 0.45f, centre);
+        const float tangent = std::tan(kPi * clamped / sampleRateHz);
+        return (tangent - 1.0f) / (tangent + 1.0f);
+    };
+
+    if (lastMode != 2) {
+        phaserSamplesUntilUpdate = 0;
+        lastMode = 2;
+    }
 
     for (int n = 0; n < numSamples; ++n) {
         const GainValues gains = stepGains(targets);
@@ -426,27 +514,47 @@ void StudioModulationPlugin::processPhaser(float* left, float* right, int numSam
         const float feedback = gains.feedback * 0.9f;
         const float dryGain = 1.0f - gains.mix;
 
-        const float inputL = left[n];
-        const float inputR = right != nullptr ? right[n] : inputL;
-        const std::array<float, 2> inputs { inputL, inputR };
-        std::array<float, 2> outputs {};
-
         for (int channel = 0; channel < 2; ++channel) {
             auto& phase = lfoPhase[static_cast<std::size_t>(channel)];
             phase += lfoIncrement;
 
             if (phase > kTwoPi)
                 phase -= kTwoPi;
+        }
 
-            const float lfo = 0.5f + 0.5f * std::sin(phase + channelOffset * static_cast<float>(channel));
-            const float centre = 420.0f * std::pow(2.0f, lfo * sweepOctaves);
-            const float clamped = juce::jlimit(40.0f, sampleRateHz * 0.45f, centre);
-            const float tangent = std::tan(kPi * clamped / sampleRateHz);
-            const float coefficient = (tangent - 1.0f) / (tangent + 1.0f);
+        if (phaserSamplesUntilUpdate <= 0) {
+            constexpr float invSpan = 1.0f / static_cast<float>(kControlInterval);
+            const float endOffset = lfoIncrement * static_cast<float>(kControlInterval - 1);
 
-            float value = inputs[static_cast<std::size_t>(channel)]
-                          + phaserFeedback[static_cast<std::size_t>(channel)] * feedback;
-            auto& stages = phaserState[static_cast<std::size_t>(channel)];
+            for (int channel = 0; channel < 2; ++channel) {
+                const auto ch = static_cast<std::size_t>(channel);
+                if (channel == 1 && shareCoeff) {
+                    phaserCoeffCurrent[1] = phaserCoeffCurrent[0];
+                    phaserCoeffStep[1] = phaserCoeffStep[0];
+                } else {
+                    const float basePhase = lfoPhase[ch] + channelOffset * static_cast<float>(channel);
+                    const float cStart = computeAllpassCoeff(basePhase, sweepOctaves);
+                    const float cEnd = computeAllpassCoeff(basePhase + endOffset, sweepOctaves);
+                    phaserCoeffCurrent[ch] = cStart;
+                    phaserCoeffStep[ch] = (cEnd - cStart) * invSpan;
+                }
+            }
+            phaserSamplesUntilUpdate = kControlInterval;
+        }
+        --phaserSamplesUntilUpdate;
+
+        const float inputL = left[n];
+        const float inputR = right != nullptr ? right[n] : inputL;
+        const std::array<float, 2> inputs { inputL, inputR };
+        std::array<float, 2> outputs {};
+
+        for (int channel = 0; channel < 2; ++channel) {
+            const auto ch = static_cast<std::size_t>(channel);
+            const float coefficient = phaserCoeffCurrent[ch];
+            phaserCoeffCurrent[ch] += phaserCoeffStep[ch];
+
+            float value = inputs[ch] + phaserFeedback[ch] * feedback;
+            auto& stages = phaserState[ch];
 
             for (int stage = 0; stage < kNumPhaserStages; ++stage) {
                 auto& stageState = stages[static_cast<std::size_t>(stage)];
@@ -455,12 +563,12 @@ void StudioModulationPlugin::processPhaser(float* left, float* right, int numSam
                 value = output;
             }
 
-            auto& toneState = warmthState[static_cast<std::size_t>(channel)];
+            auto& toneState = warmthState[ch];
             toneState += warmthCoeff * (value - toneState);
             value = toneState;
 
-            phaserFeedback[static_cast<std::size_t>(channel)] = value;
-            outputs[static_cast<std::size_t>(channel)] = value;
+            phaserFeedback[ch] = value;
+            outputs[ch] = value;
         }
 
         left[n] = inputL * dryGain + outputs[0] * gains.mix;
@@ -476,6 +584,26 @@ void StudioModulationPlugin::processTremolo(float* left, float* right, int numSa
 {
     const float lfoIncrement = kTwoPi * rateHz / static_cast<float>(audioSampleRate);
     const float channelOffset = stereoPhaseDeg * kPi / 180.0f;
+    if (rateHz != lastLfoRateHz) {
+        lastLfoRateHz = rateHz;
+        const double dInc = static_cast<double>(lfoIncrement);
+        cachedStepC = std::cos(dInc);
+        cachedStepS = std::sin(dInc);
+    }
+    if (stereoPhaseDeg != lastStereoPhaseDeg) {
+        lastStereoPhaseDeg = stereoPhaseDeg;
+        cachedCosOff = std::cos(channelOffset);
+        cachedSinOff = std::sin(channelOffset);
+    }
+    if (lastMode != 3) {
+        tremoloOscC = std::cos(static_cast<double>(tremoloPhase));
+        tremoloOscS = std::sin(static_cast<double>(tremoloPhase));
+        lastMode = 3;
+    }
+    const double stepC = cachedStepC;
+    const double stepS = cachedStepS;
+    const float cosOff = cachedCosOff;
+    const float sinOff = cachedSinOff;
 
     for (int n = 0; n < numSamples; ++n) {
         const GainValues gains = stepGains(targets);
@@ -487,17 +615,31 @@ void StudioModulationPlugin::processTremolo(float* left, float* right, int numSa
         if (tremoloPhase > kTwoPi)
             tremoloPhase -= kTwoPi;
 
+        const double nc = tremoloOscC * stepC - tremoloOscS * stepS;
+        const double ns = tremoloOscS * stepC + tremoloOscC * stepS;
+        tremoloOscC = nc;
+        tremoloOscS = ns;
+        if ((++oscRenormCounter & 0xFFFFu) == 0u) {
+            const double inv = 1.0 / std::sqrt(tremoloOscC * tremoloOscC + tremoloOscS * tremoloOscS);
+            tremoloOscC *= inv;
+            tremoloOscS *= inv;
+        }
+        const float s0 = static_cast<float>(ns);
+        const float c0 = static_cast<float>(nc);
+
         const float inputL = left[n];
         const float inputR = right != nullptr ? right[n] : inputL;
         const std::array<float, 2> inputs { inputL, inputR };
         std::array<float, 2> outputs {};
 
         for (int channel = 0; channel < 2; ++channel) {
-            const float theta = tremoloPhase + channelOffset * static_cast<float>(channel);
+            const float s = (channel == 1 && channelOffset != 0.0f)
+                                ? (s0 * cosOff + c0 * sinOff)
+                                : s0;
 
-            // Optical sine blended with its third harmonic: the harmonic mode of
-            // a vintage amp tremolo.
-            const float shape = 0.72f * std::sin(theta) + 0.28f * std::sin(3.0f * theta);
+            // Optical sine blended with its third harmonic: sin(3t) = 3 sin(t) - 4 sin^3(t).
+            const float sin3 = s * (3.0f - 4.0f * s * s);
+            const float shape = 0.72f * s + 0.28f * sin3;
             const float modulation = 0.5f + 0.5f * shape;
             const float gain = 1.0f - gains.depth * (1.0f - modulation);
 

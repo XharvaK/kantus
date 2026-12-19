@@ -93,6 +93,7 @@ public:
     void refreshForTesting();
 
 private:
+    void visibilityChanged() override;
     void timerCallback() override;
 
     te::EditItemID trackId;

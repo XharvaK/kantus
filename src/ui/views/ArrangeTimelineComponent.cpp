@@ -7,6 +7,7 @@
 
 #include "dsp/TrimProcessor.h"
 #include "engine/ArrangementController.h"
+#include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
@@ -1863,6 +1864,45 @@ void ArrangeTimelineComponent::setTrackInputPeak(int trackIndex, float peak)
                 }
             }
         }
+    }
+}
+
+void ArrangeTimelineComponent::updateTrackInputPeaks(const AudioSession& session,
+                                                     const std::array<float, 32>& hwInPeaks,
+                                                     const std::array<bool, 32>& hwInClipped)
+{
+    static_assert(AudioSession::kMaxInputMeterChannels == 32,
+                  "updateTrackInputPeaks array size must match AudioSession::kMaxInputMeterChannels");
+    if (edit == nullptr)
+        return;
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    if (static_cast<int>(trackPeaks.size()) < audioTracks.size())
+        trackPeaks.resize(static_cast<std::size_t>(audioTracks.size()), 0.0f);
+
+    std::unordered_map<te::EditItemID, TrackMeterBinding*> bindingsById;
+    bindingsById.reserve(meterBindings.size());
+    for (auto& binding : meterBindings)
+        bindingsById.emplace(binding.trackId, &binding);
+
+    for (int i = 0; i < audioTracks.size(); ++i) {
+        auto* track = audioTracks.getUnchecked(i);
+        if (track == nullptr)
+            continue;
+
+        auto bindingIt = bindingsById.find(track->itemID);
+        TrackMeterBinding* binding = (bindingIt != bindingsById.end()) ? bindingIt->second : nullptr;
+        const bool settled = trackPeaks[static_cast<std::size_t>(i)] == 0.0f
+                             && (binding == nullptr || binding->inputPeak == 0.0f);
+        if (settled && ! isTrackArmed(*track) && ! isTrackMonitoring(*track))
+            continue;
+
+        const auto reading = session.readTrackInputLevel(*track, hwInPeaks, hwInClipped);
+        const float clamped = std::clamp(reading.active ? std::max(reading.peakL, reading.peakR) : 0.0f, 0.0f, 1.0f);
+        auto& slot = trackPeaks[static_cast<std::size_t>(i)];
+        slot = std::max(clamped, slot * kPeakDecayFactor);
+        if (binding != nullptr)
+            binding->inputPeak = std::max(clamped, binding->inputPeak * kPeakDecayFactor);
     }
 }
 
@@ -3946,9 +3986,15 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
 
 void ArrangeTimelineComponent::syncHeaderControlState(HeaderWidgets& widget, bool force)
 {
-    auto& w = widget;
+    if (edit == nullptr)
+        return;
 
-    auto* track = te::findTrackForID(*edit, w.trackId);
+    syncHeaderControlState(widget, te::findTrackForID(*edit, widget.trackId), force);
+}
+
+void ArrangeTimelineComponent::syncHeaderControlState(HeaderWidgets& widget, te::Track* track, bool force)
+{
+    auto& w = widget;
     if (track == nullptr)
         return;
         const bool firstSync = force || !w.syncedOnce;
@@ -4021,9 +4067,20 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
     if (edit == nullptr)
         return;
 
+    const auto allTracks = te::getAllTracks(*edit);
+    std::unordered_map<te::EditItemID, te::Track*> tracksById;
+    tracksById.reserve(static_cast<std::size_t>(allTracks.size()));
+    for (auto* track : allTracks) {
+        if (track != nullptr)
+            tracksById.emplace(track->itemID, track);
+    }
+
     for (auto* w : headerWidgets) {
-        if (w != nullptr)
-            syncHeaderControlState(*w, force);
+        if (w == nullptr)
+            continue;
+        auto it = tracksById.find(w->trackId);
+        if (it != tracksById.end())
+            syncHeaderControlState(*w, it->second, force);
     }
 }
 
@@ -5477,38 +5534,41 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
 
     // Lower band: adaptive bar / beat ticks & tabular bar numbers, driven by the
     // tempo and signature map so mixed meters and tempo changes never drift.
-    const auto& sequence = edit->tempoSequence;
-    const double startBeat = std::max(0.0, scrollBeats);
-    const double endBeat = scrollBeats + static_cast<double>(barStripRect.getWidth()) / std::max(1.0, pixelsPerBeat);
-    const auto ticks = tempoGrid::buildTicks(sequence, startBeat, endBeat + 1.0, 1.0);
-    const double summaryBeatsPerBar = getTimeSigBeatsPerBar();
-    const int barLabelStep = (pixelsPerBeat * summaryBeatsPerBar < static_cast<double>(kSpace32))
-                                 ? 4
-                                 : (pixelsPerBeat * summaryBeatsPerBar < static_cast<double>(kSpace48) ? 2 : 1);
+    const auto barClip = g.getClipBounds().getIntersection(barStripRect);
+    if (! barClip.isEmpty()) {
+        const auto& sequence = edit->tempoSequence;
+        const double startBeat = xToBeat(static_cast<float>(barClip.getX()) - kSpace32 - kSpace16);
+        const double endBeat = std::max(startBeat, xToBeat(static_cast<float>(barClip.getRight()) + kBorderW));
+        const auto ticks = tempoGrid::buildTicks(sequence, startBeat, endBeat + 1.0, 1.0);
+        const double summaryBeatsPerBar = getTimeSigBeatsPerBar();
+        const int barLabelStep = (pixelsPerBeat * summaryBeatsPerBar < static_cast<double>(kSpace32))
+                                     ? 4
+                                     : (pixelsPerBeat * summaryBeatsPerBar < static_cast<double>(kSpace48) ? 2 : 1);
 
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    for (const auto& tick : ticks) {
-        const float x = beatToX(tick.beat);
-        if (x < static_cast<float>(barStripRect.getX()) - kSpace16
-            || x > static_cast<float>(barStripRect.getRight()))
-            continue;
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        for (const auto& tick : ticks) {
+            const float x = beatToX(tick.beat);
+            if (x < static_cast<float>(barClip.getX()) - kSpace32 - kSpace16
+                || x > static_cast<float>(barClip.getRight()) + kBorderW)
+                continue;
 
-        if (tick.isBarStart) {
-            g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaBarTick));
-            g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBarH, kBorderW, kTickBarH);
+            if (tick.isBarStart) {
+                g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaBarTick));
+                g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBarH, kBorderW, kTickBarH);
 
-            if (((tick.barNumber - 1) % barLabelStep) == 0) {
-                g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-                g.drawText(juce::String(tick.barNumber),
-                           juce::Rectangle<int>(px(x + kSpace4),
-                                                barStripRect.getY() + px(kSpace2),
-                                                px(kSpace32),
-                                                px(kIconSm)),
-                           juce::Justification::centredLeft);
+                if (((tick.barNumber - 1) % barLabelStep) == 0) {
+                    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+                    g.drawText(juce::String(tick.barNumber),
+                               juce::Rectangle<int>(px(x + kSpace4),
+                                                    barStripRect.getY() + px(kSpace2),
+                                                    px(kSpace32),
+                                                    px(kIconSm)),
+                               juce::Justification::centredLeft);
+                }
+            } else if (pixelsPerBeat >= static_cast<double>(kSpace16)) {
+                g.setColour(NormaLookAndFeel::colour(t.line_divider));
+                g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBeatH, kBorderW, kTickBeatH);
             }
-        } else if (pixelsPerBeat >= static_cast<double>(kSpace16)) {
-            g.setColour(NormaLookAndFeel::colour(t.line_divider));
-            g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBeatH, kBorderW, kTickBeatH);
         }
     }
 
@@ -5628,11 +5688,12 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
     if (edit == nullptr)
         return;
 
+    const auto headerClip = g.getClipBounds();
     const std::size_t rowCount = displayRows.size();
     for (std::size_t idx = 0; idx < rowCount; ++idx) {
         const auto& row = displayRows[idx];
         const int yLocal = row.yTop - scrollY;
-        if (yLocal + row.height < 0 || yLocal > headerHost.getHeight())
+        if (yLocal + row.height <= headerClip.getY() || yLocal >= headerClip.getBottom())
             continue;
 
         const int indent = row.depth * gap8;
@@ -6050,19 +6111,19 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
     // Subtle alternating bar shading + vertical bar/beat gridlines driven by the
     // tempo and signature map (mixed meters keep correct bar widths). The zebra
     // is painted over every lane base so no row can swallow it.
-    {
+    const auto gridClip = g.getClipBounds().getIntersection(timelineBounds);
+    if (! gridClip.isEmpty()) {
         const auto& sequence = edit->tempoSequence;
-        const double firstVisibleBeat = std::max(0.0, scrollBeats);
-        const double lastVisibleBeat = scrollBeats
-                                       + static_cast<double>(timelineBounds.getWidth())
-                                             / std::max(1.0, pixelsPerBeat);
+        const double firstVisibleBeat = xToBeat(static_cast<float>(gridClip.getX()) - kBorderW - 1.0f);
+        const double lastVisibleBeat = std::max(firstVisibleBeat,
+                                                xToBeat(static_cast<float>(gridClip.getRight()) + kBorderW + 1.0f));
 
         for (const auto& span : tempoGrid::shadedBarSpans(sequence, firstVisibleBeat, lastVisibleBeat + 1.0)) {
             const float x1 = beatToX(span.startBeat);
             const float x2 = beatToX(span.endBeat);
             g.setColour(NormaLookAndFeel::colour(d.barShade));
-            g.fillRect(x1, static_cast<float>(timelineBounds.getY()), x2 - x1,
-                       static_cast<float>(timelineBounds.getHeight()));
+            g.fillRect(x1, static_cast<float>(gridClip.getY()), x2 - x1,
+                       static_cast<float>(gridClip.getHeight()));
         }
 
         const auto ticks = tempoGrid::buildTicks(sequence, firstVisibleBeat, lastVisibleBeat + 1.0, 1.0);
@@ -6075,14 +6136,14 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
 
         for (const auto& tick : ticks) {
             const float x = beatToX(tick.beat);
-            if (x < static_cast<float>(timelineBounds.getX())
-                || x > static_cast<float>(timelineBounds.getRight()))
+            if (x < static_cast<float>(gridClip.getX()) - kBorderW - 1.0f
+                || x > static_cast<float>(gridClip.getRight()) + kBorderW)
                 continue;
             if (!tick.isBarStart && pixelsPerBeat < static_cast<double>(kSpace12))
                 continue;
             g.setColour(tick.isBarStart ? barGridColour : beatGridColour);
-            g.fillRect(x, static_cast<float>(timelineBounds.getY()), kBorderW,
-                       static_cast<float>(timelineBounds.getHeight()));
+            g.fillRect(x, static_cast<float>(gridClip.getY()), kBorderW,
+                       static_cast<float>(gridClip.getHeight()));
         }
     }
 
@@ -6389,16 +6450,20 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                 const double loopLenSec = clip.getLoopLength().inSeconds();
                 double elapsed = 0.0;
                 int iterations = 0;
+                const auto clipBounds = g.getClipBounds();
+                const int divW = px(kBorderW);
                 while (elapsed < clipLenSec && iterations < kMaxLoopDrawIterations) {
                     const double segLen = std::min(loopLenSec, clipLenSec - elapsed);
                     const int x0 = body.getX() + px(static_cast<float>((elapsed / clipLenSec) * body.getWidth()));
                     const int x1 = body.getX() + px(static_cast<float>(((elapsed + segLen) / clipLenSec) * body.getWidth()));
                     auto segRect = juce::Rectangle<int>(x0, body.getY(), std::max(1, x1 - x0), body.getHeight());
-                    thumb->drawChannels(g, segRect, loopStartSec, loopStartSec + segLen, kDefaultThumbVerticalZoom);
-                    if (elapsed > 0.0) {
-                        g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaEdgeLine));
-                        g.fillRect(x0, body.getY(), px(kBorderW), body.getHeight());
-                        g.setColour(waveCol);
+                    if (clipBounds.intersects(segRect.expanded(divW, 0))) {
+                        thumb->drawChannels(g, segRect, loopStartSec, loopStartSec + segLen, kDefaultThumbVerticalZoom);
+                        if (elapsed > 0.0) {
+                            g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaEdgeLine));
+                            g.fillRect(x0, body.getY(), divW, body.getHeight());
+                            g.setColour(waveCol);
+                        }
                     }
                     elapsed += loopLenSec;
                     ++iterations;
@@ -8197,20 +8262,14 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
         return;
     }
 
-    std::vector<int> visiblePoints;
-    visiblePoints.reserve(static_cast<std::size_t>(curve.getNumPoints()));
-
-    for (int i = 0; i < curve.getNumPoints(); ++i)
-        visiblePoints.push_back(i);
+    const int totalPts = curve.getNumPoints();
 
     const auto pointValue = [&](int index) {
         return AutomationController::toNormalizedValue(*ref.parameter,
                                                        curve.getPointValue(index));
     };
 
-    const int numPts = static_cast<int>(visiblePoints.size());
-
-    if (numPts == 0) {
+    if (totalPts == 0) {
         const float y = normalizedAutomationToY(ref.parameter->getCurrentNormalisedValue(), laneRect);
         g.setColour(curveCol.withAlpha(kAlphaCurveLine));
         g.drawLine(static_cast<float>(laneRect.getX()), y,
@@ -8218,47 +8277,90 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
         return;
     }
 
-    juce::Path path;
-    const float firstVal = pointValue(visiblePoints.front());
-    const float firstY = normalizedAutomationToY(firstVal, laneRect);
-    path.startNewSubPath(static_cast<float>(laneRect.getX()), firstY);
+    const auto clipLane = g.getClipBounds().getIntersection(laneRect);
+    const double invPpb = 1.0 / std::max(1.0, pixelsPerBeat);
+    const double viewLeftPx = static_cast<double>((clipLane.isEmpty() ? laneRect.getX() : clipLane.getX()) - timelineBounds.getX());
+    const double viewRightPx = static_cast<double>((clipLane.isEmpty() ? laneRect.getRight() : clipLane.getRight()) - timelineBounds.getX());
+    const double leftBeat = scrollBeats + (viewLeftPx - kSpace12) * invPpb;
+    const double rightBeat = scrollBeats + (viewRightPx + kSpace12) * invPpb;
 
-    for (const int index : visiblePoints) {
-        const double beat = te::toBeats(curve.getPointPosition(index), edit->tempoSequence).inBeats();
-        const float pxX = beatToX(beat);
-        const float pxY = normalizedAutomationToY(pointValue(index), laneRect);
-        path.lineTo(pxX, pxY);
+    auto pointBeat = [&](int idx) {
+        return te::toBeats(curve.getPointPosition(idx), edit->tempoSequence).inBeats();
+    };
+
+    int lo = 0;
+    int hi = totalPts;
+    while (lo < hi) {
+        const int mid = lo + (hi - lo) / 2;
+        if (pointBeat(mid) < leftBeat)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    const int firstIdx = std::max(0, lo - 1);
+
+    lo = firstIdx;
+    hi = totalPts;
+    while (lo < hi) {
+        const int mid = lo + (hi - lo) / 2;
+        if (pointBeat(mid) <= rightBeat)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    const int lastIdx = std::min(totalPts - 1, lo);
+
+    struct AutoScreenPt {
+        int index;
+        float x;
+        float y;
+        float val;
+    };
+    std::vector<AutoScreenPt> screenPts;
+    screenPts.reserve(static_cast<std::size_t>(lastIdx - firstIdx + 1));
+
+    for (int index = firstIdx; index <= lastIdx; ++index) {
+        const float val = pointValue(index);
+        screenPts.push_back({ index, beatToX(pointBeat(index)),
+                              normalizedAutomationToY(val, laneRect), val });
     }
 
-    const float lastY = normalizedAutomationToY(pointValue(visiblePoints.back()), laneRect);
-    path.lineTo(static_cast<float>(laneRect.getRight()), lastY);
+    juce::Path path;
+    const float startY = screenPts.front().y;
+    const float startX = (firstIdx == 0) ? static_cast<float>(laneRect.getX()) : screenPts.front().x;
+    path.startNewSubPath(startX, startY);
+
+    for (const auto& pt : screenPts)
+        path.lineTo(pt.x, pt.y);
+
+    if (lastIdx == totalPts - 1)
+        path.lineTo(static_cast<float>(laneRect.getRight()), screenPts.back().y);
 
     g.setColour(curveCol);
     g.strokePath(path, juce::PathStrokeType(kFocusW));
 
-    for (const int index : visiblePoints) {
-        const double beat = te::toBeats(curve.getPointPosition(index), edit->tempoSequence).inBeats();
-        const float pxX = beatToX(beat);
-        const float pxY = normalizedAutomationToY(pointValue(index), laneRect);
-        if (pxX < static_cast<float>(laneRect.getX()) - kSpace12 || pxX > static_cast<float>(laneRect.getRight()) + kSpace12)
+    const float minNodeX = static_cast<float>(laneRect.getX()) - kSpace12;
+    const float maxNodeX = static_cast<float>(laneRect.getRight()) + kSpace12;
+    for (const auto& pt : screenPts) {
+        if (pt.x < minNodeX || pt.x > maxNodeX)
             continue;
 
         const bool isDraggingNode = (dragMode == DragMode::automationPoint
                                      && activeTrackId == track.itemID
-                                     && activeAutomationPointIndex == index);
+                                     && activeAutomationPointIndex == pt.index);
         const bool isHoveredNode = (dragMode == DragMode::none
                                     && hoverTarget == HoverTarget::automationNode
                                     && hoverTrackId == track.itemID
-                                    && hoverAutoPointIndex == index);
+                                    && hoverAutoPointIndex == pt.index);
         // Exact Norma scale radii (kSpace6 = 6 px active/hovered, kSpace4 = 4 px rest)
         const float r = (isDraggingNode || isHoveredNode) ? kAutoNodeActiveRadius : kAutoNodeRadius;
         g.setColour(NormaLookAndFeel::colour((isDraggingNode || isHoveredNode) ? t.solid_fill : t.surface_overlay));
-        g.fillEllipse(pxX - r, pxY - r, r * 2.0f, r * 2.0f);
+        g.fillEllipse(pt.x - r, pt.y - r, r * 2.0f, r * 2.0f);
         g.setColour(curveCol);
-        g.drawEllipse(pxX - r, pxY - r, r * 2.0f, r * 2.0f, kFocusW);
+        g.drawEllipse(pt.x - r, pt.y - r, r * 2.0f, r * 2.0f, kFocusW);
 
         if (isDraggingNode) {
-            auto pill = juce::Rectangle<int>(px(pxX + kSpace8), px(pxY - kIconLg * 0.5f), px(kAutoDbPillW), px(kIconLg));
+            auto pill = juce::Rectangle<int>(px(pt.x + kSpace8), px(pt.y - kIconLg * 0.5f), px(kAutoDbPillW), px(kIconLg));
             pill.setPosition(std::min(pill.getX(), laneRect.getRight() - pill.getWidth() - px(kSpace4)),
                              std::clamp(pill.getY(), laneRect.getY() + px(kSpace2), laneRect.getBottom() - pill.getHeight() - px(kSpace2)));
             g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
@@ -8267,7 +8369,7 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
             g.drawRoundedRectangle(pill.toFloat(), kRadiusXs, kBorderW);
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::meta, true));
-            g.drawFittedText(AutomationController::formatParameterValue(ref, pointValue(index)),
+            g.drawFittedText(AutomationController::formatParameterValue(ref, pt.val),
                              pill, juce::Justification::centred, 1);
         }
     }
@@ -11320,6 +11422,24 @@ void ArrangeTimelineComponent::timerCallback()
     bool needsHeaderRepaint = false;
 
     // Poll real per-track stereo LevelMeasurer clients + decay fallback input peaks
+    juce::Rectangle<int> dirtyMeterRect;
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    auto markTrackMeterDirty = [&](te::EditItemID trackId, float level) {
+        for (auto* hw : headerWidgets) {
+            if (hw != nullptr && hw->trackId == trackId) {
+                hw->volumeSlider.setMeterLevel(level);
+                return;
+            }
+        }
+        for (const auto& row : displayRows) {
+            if (row.kind == RowKind::audioTrack && row.trackId == trackId) {
+                const int yLocal = row.yTop - scrollY;
+                dirtyMeterRect = dirtyMeterRect.getUnion({ 0, yLocal, headerHost.getWidth(), row.height });
+                break;
+            }
+        }
+    };
+
     for (auto& binding : meterBindings) {
         float liveL = binding.peakL * kPeakDecayFactor;
         float liveR = binding.peakR * kPeakDecayFactor;
@@ -11340,26 +11460,39 @@ void ArrangeTimelineComponent::timerCallback()
         if (liveR <= kMinVisiblePeak)
             liveR = 0.0f;
 
+        bool bindingDirty = false;
         if (binding.inputPeak > kMinVisiblePeak) {
             binding.inputPeak *= kPeakDecayFactor;
             if (binding.inputPeak <= kMinVisiblePeak)
                 binding.inputPeak = 0.0f;
-            needsHeaderRepaint = true;
+            bindingDirty = true;
         }
 
         if (std::abs(liveL - binding.peakL) > 0.004f || std::abs(liveR - binding.peakR) > 0.004f) {
             binding.peakL = liveL;
             binding.peakR = liveR;
-            needsHeaderRepaint = true;
+            bindingDirty = true;
         }
+
+        if (bindingDirty)
+            markTrackMeterDirty(binding.trackId, std::max({ binding.peakL, binding.peakR, binding.inputPeak }));
     }
 
-    for (float& peak : trackPeaks) {
+    for (std::size_t i = 0; i < trackPeaks.size(); ++i) {
+        float& peak = trackPeaks[i];
         if (peak > kMinVisiblePeak) {
             peak *= kPeakDecayFactor;
             if (peak <= kMinVisiblePeak)
                 peak = 0.0f;
-            needsHeaderRepaint = true;
+            for (const auto& row : displayRows) {
+                if (row.kind == RowKind::audioTrack && row.audioTrackIndex == static_cast<int>(i)) {
+                    const bool hasBinding = std::any_of(meterBindings.begin(), meterBindings.end(),
+                                                        [&](const TrackMeterBinding& b) { return b.trackId == row.trackId; });
+                    if (! hasBinding)
+                        markTrackMeterDirty(row.trackId, peak);
+                    break;
+                }
+            }
         }
     }
 
@@ -11451,6 +11584,8 @@ void ArrangeTimelineComponent::timerCallback()
 
     if (needsHeaderRepaint)
         headerHost.repaint();
+    else if (! dirtyMeterRect.isEmpty())
+        headerHost.repaint(dirtyMeterRect);
     if (needsRepaint) {
         // A page jump or a model change still repaints everything; a plain playhead step
         // repaints only the old and new strips (plan 22 item E-02).

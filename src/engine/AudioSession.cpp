@@ -1293,8 +1293,10 @@ void AudioSession::configurePreferredHardware()
 
     if (juceDm.getCurrentAudioDevice() != nullptr) {
         const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
-        if (actual.isValid() && ! preserveSavedSetup)
+        if (actual.isValid() && ! preserveSavedSetup) {
             store.save(actual);
+            invalidateAudioDeviceCache();
+        }
         if (!usedSavedSetup)
             audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
                 desired.bufferSize, actual.bufferSize, desired.sampleRate, actual.sampleRate);
@@ -1323,13 +1325,29 @@ void AudioSession::restoreAudioDeviceSetup(const juce::AudioDeviceManager::Audio
         juceDm.initialise(2, 2, nullptr, true);
 }
 
+bool AudioSession::loadSavedAudioDeviceCached(AudioDeviceSnapshot& out) const
+{
+    const auto file = AudioDeviceSettings::getDefaultFile();
+    const auto modTime = file.getLastModificationTime();
+    if (! audioDeviceCacheValid || modTime != audioDeviceFileModTime) {
+        AudioDeviceSnapshot loaded;
+        audioDeviceHasSaved = AudioDeviceSettings(file).load(loaded);
+        cachedAudioDeviceSnapshot = loaded;
+        audioDeviceFileModTime = modTime;
+        audioDeviceCacheValid = true;
+    }
+    if (audioDeviceHasSaved)
+        out = cachedAudioDeviceSnapshot;
+    return audioDeviceHasSaved;
+}
+
 AudioDeviceState AudioSession::getAudioDeviceState() const
 {
     if (engine == nullptr)
         return AudioDeviceState::missing;
 
     AudioDeviceSnapshot saved;
-    const bool hasSaved = AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).load(saved);
+    const bool hasSaved = loadSavedAudioDeviceCached(saved);
     auto& juceDm = const_cast<juce::AudioDeviceManager&>(getJuceDeviceManager());
     const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
     auto* device = juceDm.getCurrentAudioDevice();
@@ -1399,7 +1417,7 @@ void AudioSession::attemptSavedAudioDeviceReconnect()
         return;
 
     AudioDeviceSnapshot saved;
-    const bool hasSaved = AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).load(saved);
+    const bool hasSaved = loadSavedAudioDeviceCached(saved);
     auto& juceDm = getJuceDeviceManager();
     const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
     auto* device = juceDm.getCurrentAudioDevice();
@@ -1449,6 +1467,7 @@ bool AudioSession::applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot,
     audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
         setup.bufferSize, actual.bufferSize, setup.sampleRate, actual.sampleRate);
     AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).save(actual);
+    invalidateAudioDeviceCache();
 
     if (! quickPunchInputCallbackAttached) {
         juceDm.addAudioCallback(this);
@@ -1468,8 +1487,10 @@ void AudioSession::persistAudioDeviceSetup()
         return;
 
     const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
-    if (actual.isValid())
+    if (actual.isValid()) {
         AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).save(actual);
+        invalidateAudioDeviceCache();
+    }
 }
 
 bool AudioSession::applyAudioCommand(const juce::String& commandId,

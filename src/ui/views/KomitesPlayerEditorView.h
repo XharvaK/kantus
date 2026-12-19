@@ -201,6 +201,7 @@ public:
     juce::String getLiveTooltipForTesting() const;
 
 private:
+    void visibilityChanged() override;
     void timerCallback() override;
 
     struct Impl;

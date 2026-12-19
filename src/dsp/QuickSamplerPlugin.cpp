@@ -1442,6 +1442,12 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (numFrames < 2)
         return;
 
+    const int totalMessages = fc.bufferForMidiMessages != nullptr ? fc.bufferForMidiMessages->size() : 0;
+    const bool allNotesOff = fc.bufferForMidiMessages != nullptr && fc.bufferForMidiMessages->isAllNotesOff;
+    if (totalMessages == 0 && ! allNotesOff
+        && liveVoiceCount.load(std::memory_order_acquire) == 0)
+        return;
+
     const int playMode = juce::jlimit(0, 2, playModeAtomic.load(std::memory_order_acquire));
     const int loopMode = juce::jlimit(0, 2, juce::roundToInt(loopModeParam->getCurrentValue()));
     const int rootNote = juce::jlimit(0, 127, juce::roundToInt(rootNoteParam->getCurrentValue()));
@@ -1485,7 +1491,12 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* outL = fc.destBuffer->getWritePointer(0, startSample);
     float* outR = numChannels > 1 ? fc.destBuffer->getWritePointer(1, startSample) : nullptr;
 
-    const int totalMessages = fc.bufferForMidiMessages != nullptr ? fc.bufferForMidiMessages->size() : 0;
+    const int bufNumChannels = snapshot->buffer->audio.getNumChannels();
+    const float* const bufLeft = snapshot->buffer->audio.getReadPointer(0);
+    const float* const bufRight = bufNumChannels > 1 ? snapshot->buffer->audio.getReadPointer(1) : bufLeft;
+    const double fadeLength = static_cast<double>(currentFadeSamples);
+    const double invFadeLength = fadeLength > 0.0 ? (1.0 / fadeLength) : 0.0;
+    const double tuneRatioD = static_cast<double>(static_cast<float>(tuneRatio));
     int nextMessageIndex = 0;
     int cursor = 0;
 
@@ -1503,39 +1514,110 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         if (activeCount == 0)
             return;
 
-        for (int sample = rangeStart; sample < rangeEnd; ++sample) {
-            float sumL = 0.0f;
-            float sumR = 0.0f;
+        for (int idx = 0; idx < activeCount; ++idx) {
+            auto& voice = voices[static_cast<std::size_t>(activeIndices[static_cast<std::size_t>(idx)])];
+            const float voiceGain = voice.velocity * gainLinear;
+            const double increment = juce::jlimit(0.0005, 64.0, voice.pitchRatio * sampleRateRatio * tuneRatioD);
+            const double loopStartD = static_cast<double>(voice.loopStart);
+            const double loopEndD = static_cast<double>(voice.loopEnd);
+            const double loopSpan = loopEndD - loopStartD;
+            const double playEndD = static_cast<double>(voice.playEnd);
+            const int playEndLast = voice.playEnd - 1;
 
-            for (int idx = 0; idx < activeCount;) {
-                const int vi = activeIndices[static_cast<std::size_t>(idx)];
-                auto& voice = voices[static_cast<std::size_t>(vi)];
-                renderVoiceSample(voice,
-                                  *snapshot->buffer,
-                                  sampleRateRatio,
-                                  static_cast<float>(tuneRatio),
-                                  gainLinear,
-                                  &sumL,
-                                  &sumR);
-                if (! voice.active) {
-                    for (int k = idx; k + 1 < activeCount; ++k)
-                        activeIndices[static_cast<std::size_t>(k)] = activeIndices[static_cast<std::size_t>(k + 1)];
-                    --activeCount;
-                } else {
-                    ++idx;
+            for (int sample = rangeStart; sample < rangeEnd; ++sample) {
+                if (voice.releasing) {
+                    voice.envLevel *= voice.releaseCoeff;
+                    if (voice.envLevel <= 1.0e-5f) {
+                        voice.envLevel = 0.0f;
+                        deactivateVoice(voice);
+                        break;
+                    }
+                }
+
+                const double position = voice.samplePos;
+                if (position < 0.0 || position >= playEndD) {
+                    deactivateVoice(voice);
+                    break;
+                }
+
+                const int i0 = static_cast<int>(position);
+                int i1 = juce::jmin(i0 + 1, playEndLast);
+                const float fraction = static_cast<float>(position - static_cast<double>(i0));
+
+                if (voice.looping && ! voice.pingPong && i0 + 1 >= voice.loopEnd)
+                    i1 = voice.loopStart;
+
+                const float leftSample = bufLeft[i0] + fraction * (bufLeft[i1] - bufLeft[i0]);
+                const float rightSample = bufRight[i0] + fraction * (bufRight[i1] - bufRight[i0]);
+
+                float fade = 1.0f;
+                if (fadeLength > 0.0) {
+                    if (voice.fadeProgress < fadeLength)
+                        fade = static_cast<float>(voice.fadeProgress * invFadeLength);
+
+                    if (! voice.looping) {
+                        const double remaining = playEndD - position;
+                        if (remaining < fadeLength)
+                            fade = juce::jmin(fade, static_cast<float>(remaining * invFadeLength));
+                    }
+                    fade = juce::jlimit(0.0f, 1.0f, fade);
+                }
+
+                const float chokeGain = voice.fading ? chokeFadeCurve(voice.fadeGain) : 1.0f;
+                const float amplitude = voice.envLevel * voiceGain * fade * chokeGain;
+                if (std::isfinite(amplitude)) {
+                    if (outR != nullptr) {
+                        outL[sample] += leftSample * amplitude;
+                        outR[sample] += rightSample * amplitude;
+                    } else {
+                        outL[sample] += 0.5f * (leftSample + rightSample) * amplitude;
+                    }
+                }
+
+                double next = position + increment;
+                if (voice.looping && loopSpan > 1.0) {
+                    if (voice.pingPong) {
+                        if (voice.loopBackward)
+                            next = position - increment;
+
+                        for (int guard = 0; guard < 32; ++guard) {
+                            if (! voice.loopBackward && next >= loopEndD) {
+                                next = 2.0 * loopEndD - next;
+                                voice.loopBackward = true;
+                            } else if (voice.loopBackward && next <= loopStartD) {
+                                next = 2.0 * loopStartD - next;
+                                voice.loopBackward = false;
+                            } else {
+                                break;
+                            }
+                        }
+
+                        next = juce::jmin(next, loopEndD - 0.001);
+                        if (voice.loopBackward)
+                            next = juce::jmax(loopStartD, next);
+                    } else if (next >= loopEndD) {
+                        next = loopStartD + std::fmod(next - loopStartD, loopSpan);
+                    }
+                }
+
+                voice.samplePos = next;
+                voice.fadeProgress += increment;
+
+                if (voice.fading) {
+                    voice.fadeGain -= voice.fadeStep;
+                    if (voice.fadeGain <= 0.0f) {
+                        deactivateVoice(voice);
+                        break;
+                    }
                 }
             }
+        }
 
-            // No output soft clipper (dsp-spec 2): the master limiter is the only safety stage.
-            const float finalL = std::isfinite(sumL) ? sumL : 0.0f;
-            const float finalR = std::isfinite(sumR) ? sumR : 0.0f;
-
-            if (outR != nullptr) {
-                outL[sample] = finalL;
-                outR[sample] = finalR;
-            } else {
-                outL[sample] = 0.5f * (finalL + finalR);
-            }
+        for (int sample = rangeStart; sample < rangeEnd; ++sample) {
+            if (! std::isfinite(outL[sample]))
+                outL[sample] = 0.0f;
+            if (outR != nullptr && ! std::isfinite(outR[sample]))
+                outR[sample] = 0.0f;
         }
     };
 

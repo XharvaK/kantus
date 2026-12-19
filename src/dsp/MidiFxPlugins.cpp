@@ -471,22 +471,23 @@ void KantusArpeggiatorPlugin::triggerStep(te::MidiMessageArray& midi, double tim
     // Up, Down and Up & Down follow MIDI pitch. The order table lives on the stack, so the
     // audio thread never allocates. Equal pitches keep channel, then key-down order.
     std::array<int, kMaxHeldNotes> pitchOrder {};
+    if (mode == 0 || mode == 1 || mode == 2) {
+        for (int i = 0; i < heldCount; ++i)
+            pitchOrder[static_cast<std::size_t>(i)] = i;
 
-    for (int i = 0; i < heldCount; ++i)
-        pitchOrder[static_cast<std::size_t>(i)] = i;
+        for (int i = 1; i < heldCount; ++i)
+            for (int j = i; j > 0; --j) {
+                const auto& current = held[static_cast<std::size_t>(pitchOrder[static_cast<std::size_t>(j)])];
+                const auto& previous = held[static_cast<std::size_t>(pitchOrder[static_cast<std::size_t>(j - 1)])];
 
-    for (int i = 1; i < heldCount; ++i)
-        for (int j = i; j > 0; --j) {
-            const auto& current = held[static_cast<std::size_t>(pitchOrder[static_cast<std::size_t>(j)])];
-            const auto& previous = held[static_cast<std::size_t>(pitchOrder[static_cast<std::size_t>(j - 1)])];
+                if (current.note > previous.note
+                    || (current.note == previous.note && current.channel >= previous.channel))
+                    break;
 
-            if (current.note > previous.note
-                || (current.note == previous.note && current.channel >= previous.channel))
-                break;
-
-            std::swap(pitchOrder[static_cast<std::size_t>(j)],
-                      pitchOrder[static_cast<std::size_t>(j - 1)]);
-        }
+                std::swap(pitchOrder[static_cast<std::size_t>(j)],
+                          pitchOrder[static_cast<std::size_t>(j - 1)]);
+            }
+    }
 
     switch (mode) {
         case 1: { // Down
@@ -1873,6 +1874,9 @@ void KantusVelocityProcessorPlugin::processMidiBuffer(te::MidiMessageArray& midi
 {
     juce::ignoreUnused(numSamples, blockSeconds);
 
+    if (midi.isEmpty())
+        return;
+
     const int inLow = juce::jlimit(1, 127, juce::roundToInt(parameterValue(inLowParam, 1.0f)));
     const int inHigh = juce::jlimit(1, 127, juce::roundToInt(parameterValue(inHighParam, 127.0f)));
     const int outLow = juce::jlimit(1, 127, juce::roundToInt(parameterValue(outLowParam, 1.0f)));
@@ -1883,7 +1887,8 @@ void KantusVelocityProcessorPlugin::processMidiBuffer(te::MidiMessageArray& midi
     const int inputHigh = juce::jmax(inLow, inHigh);
     const int outputLow = juce::jmin(outLow, outHigh);
     const int outputHigh = juce::jmax(outLow, outHigh);
-    const double exponent = std::pow(2.0, static_cast<double>(curve) / 50.0);
+    const bool linearCurve = (curve == 0.0f);
+    const double exponent = linearCurve ? 1.0 : std::pow(2.0, static_cast<double>(curve) / 50.0);
 
     for (int i = 0; i < midi.size(); ++i) {
         auto& message = midi[i];
@@ -1897,7 +1902,8 @@ void KantusVelocityProcessorPlugin::processMidiBuffer(te::MidiMessageArray& midi
                              / static_cast<double>(inputHigh - inputLow)
                        : (velocity >= inputLow ? 1.0 : 0.0);
         t = juce::jlimit(0.0, 1.0, t);
-        t = std::pow(t, exponent);
+        if (! linearCurve)
+            t = std::pow(t, exponent);
         const int mapped = juce::jlimit(1, 127,
                                         juce::roundToInt(static_cast<double>(outputLow)
                                                          + t * static_cast<double>(outputHigh - outputLow)));
@@ -2163,6 +2169,16 @@ void KantusModulatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int nu
     const int rateIndex = juce::jlimit(0, kNumRates - 1, juce::roundToInt(parameterValue(rateParam, 0.0f)));
     const int shape = juce::jlimit(0, kNumShapes - 1, juce::roundToInt(parameterValue(shapeParam, 0.0f)));
     const float depth = juce::jlimit(0.0f, 127.0f, parameterValue(depthParam, 64.0f));
+
+    if (depth == 0.0f) {
+        if (lastSentCcValue != 64) {
+            lastSentCcValue = 64;
+            midi.addMidiMessage(juce::MidiMessage::controllerEvent(1, ccNumber, 64), 0.0, {});
+            if (midi.size() > 1)
+                midi.sortByTimestamp();
+        }
+        return;
+    }
 
     // The tempo of this block comes from onBlockStart.
     const double bpm = getTempoBpm();

@@ -211,17 +211,17 @@ inline double lnCoshD(double x) noexcept
     return ax + std::log1p(std::exp(-2.0 * ax)) - 0.693147180559945309417;
 }
 
-/** Average of tanh over [u0, u1], the first order antiderivative anti-aliasing (ADAA1) of tanh. Falls back
-    to tanh at the midpoint when the step is tiny, so the division never sees 0/0. Adapted from DSP for
-    Vibecoders (github.com/georgi/dsp-for-vibecoders), MIT */
-inline double adaaTanhAverage(double u0, double u1) noexcept
+/** ADAA1 step with cached endpoint antiderivatives: caller passes F(u0) and F(u1) so each
+    sample evaluates lnCoshD once instead of twice. Adapted from DSP for Vibecoders
+    (github.com/georgi/dsp-for-vibecoders), MIT */
+inline double adaaTanhCached(double u0, double f0, double u1, double f1) noexcept
 {
     const double du = u1 - u0;
     if (std::abs(du) < 1.0e-5) {
         tests::countTanhCall();
         return std::tanh(0.5 * (u0 + u1));
     }
-    return (lnCoshD(u1) - lnCoshD(u0)) / du;
+    return (f1 - f0) / du;
 }
 
 float computePanLeft(float pan) noexcept
@@ -741,6 +741,94 @@ void StarterInstrumentPlugin::TptSvf::process(float input,
     outHigh = input - k * v1 - v2;
 }
 
+void StarterInstrumentPlugin::TptSvf::processStereo(TptSvf& left,
+                                                    TptSvf& right,
+                                                    float inL,
+                                                    float inR,
+                                                    float cutoffHz,
+                                                    float q,
+                                                    float sr,
+                                                    float& outLowL,
+                                                    float& outBandL,
+                                                    float& outHighL,
+                                                    float& outLowR,
+                                                    float& outBandR,
+                                                    float& outHighR) noexcept
+{
+    if (left.bypass && right.bypass) {
+        outLowL = inL;
+        outBandL = 0.0f;
+        outHighL = 0.0f;
+        outLowR = inR;
+        outBandR = 0.0f;
+        outHighR = 0.0f;
+        return;
+    }
+
+    const float safeSr = std::max(8000.0f, sr);
+    const float safeCutoff = std::clamp(cutoffHz, 25.0f, safeSr * 0.40f);
+    const float safeQ = std::clamp(q, 0.35f, 8.0f);
+
+    if (! left.coefficientsValid
+        || safeCutoff != left.cachedCutoff
+        || safeQ != left.cachedQ
+        || safeSr != left.cachedSr) {
+        tests::countTanCall();
+        const float g = std::tan(kPiFloat * (safeCutoff / safeSr));
+        const float k = 1.0f / safeQ;
+        const float a1 = 1.0f / (1.0f + g * (g + k));
+        const float a2 = g * a1;
+        const float a3 = g * a2;
+        left.cachedK = right.cachedK = k;
+        left.cachedA1 = right.cachedA1 = a1;
+        left.cachedA2 = right.cachedA2 = a2;
+        left.cachedA3 = right.cachedA3 = a3;
+        left.cachedCutoff = right.cachedCutoff = safeCutoff;
+        left.cachedQ = right.cachedQ = safeQ;
+        left.cachedSr = right.cachedSr = safeSr;
+        left.coefficientsValid = right.coefficientsValid = true;
+    }
+
+    const float k = left.cachedK;
+    const float a1 = left.cachedA1;
+    const float a2 = left.cachedA2;
+    const float a3 = left.cachedA3;
+
+    if (left.bypass) {
+        outLowL = inL;
+        outBandL = 0.0f;
+        outHighL = 0.0f;
+    } else {
+        const float v3 = inL - left.ic2eq;
+        const float v1 = a1 * left.ic1eq + a2 * v3;
+        const float v2 = left.ic2eq + a2 * left.ic1eq + a3 * v3;
+        left.ic1eq = 2.0f * v1 - left.ic1eq;
+        left.ic2eq = 2.0f * v2 - left.ic2eq;
+        if (! std::isfinite(left.ic1eq)) left.ic1eq = 0.0f;
+        if (! std::isfinite(left.ic2eq)) left.ic2eq = 0.0f;
+        outLowL = v2;
+        outBandL = v1;
+        outHighL = inL - k * v1 - v2;
+    }
+
+    if (right.bypass) {
+        outLowR = inR;
+        outBandR = 0.0f;
+        outHighR = 0.0f;
+    } else {
+        const float v3 = inR - right.ic2eq;
+        const float v1 = a1 * right.ic1eq + a2 * v3;
+        const float v2 = right.ic2eq + a2 * right.ic1eq + a3 * v3;
+        right.ic1eq = 2.0f * v1 - right.ic1eq;
+        right.ic2eq = 2.0f * v2 - right.ic2eq;
+        if (! std::isfinite(right.ic1eq)) right.ic1eq = 0.0f;
+        if (! std::isfinite(right.ic2eq)) right.ic2eq = 0.0f;
+        outLowR = v2;
+        outBandR = v1;
+        outHighR = inR - k * v1 - v2;
+    }
+}
+
 void StarterInstrumentPlugin::Voice::clear() noexcept
 {
     active = false;
@@ -775,6 +863,7 @@ void StarterInstrumentPlugin::Voice::clear() noexcept
     envHoldSamples = 0;
     sfzFilterType = 0;
     satPrevInput = 0.0;
+    satPrevF = 0.0;
     satValid = false;
     filterL.reset();
     filterR.reset();
@@ -2824,14 +2913,23 @@ void StarterInstrumentPlugin::initialise(const te::PluginInitialisationInfo& inf
     spaceWritePos = 0;
     spaceLpL = 0.0f;
     spaceLpR = 0.0f;
+    spaceBufActive = false;
     tailSamplesLeft = 0;
     // dsp-spec 2: the echo taps are 59.2 ms and 87.0 ms, and the taps low-pass at 3.3 kHz, all from fs.
     spaceDelayLSamples = static_cast<float>(std::min(0.0592 * currentSampleRate, kSpaceBufSize - 2.0));
     spaceDelayRSamples = static_cast<float>(std::min(0.0870 * currentSampleRate, kSpaceBufSize - 2.0));
     spaceTapLpCoeff = static_cast<float>(1.0 - std::exp(-kTwoPi * 3300.0 / currentSampleRate));
     driveDcCoeff = std::exp(-kTwoPi * 7.0 / currentSampleRate);
+    cutoffAlpha = 1.0 - std::exp(-1.0 / (0.020 * currentSampleRate));
+    alpha20 = static_cast<float>(cutoffAlpha);
+    alpha10 = static_cast<float>(1.0 - std::exp(-1.0 / (0.010 * currentSampleRate)));
+    gateStep = static_cast<float>(1.0 / std::max(1.0, 0.010 * currentSampleRate));
+    smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.008 * currentSampleRate)));
     drivePrevInL = 0.0;
     drivePrevInR = 0.0;
+    drivePrevFL = 0.0;
+    drivePrevFR = 0.0;
+    drivePrevFGain = -1.0;
     driveDcInL = driveDcOutL = driveDcInR = driveDcOutR = 0.0;
     driveGateMix = 0.0f;
     filterGateMix = 0.0f;
@@ -3829,6 +3927,7 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
 
 void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                                                 const SfzBank* bank,
+                                                std::uint32_t bankGeneration,
                                                 const BlockParams& params,
                                                 float pitchBendRatio,
                                                 float modWheelAmount,
@@ -3839,7 +3938,6 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 {
     const double invSr = invSampleRate;
     v.elapsedSeconds += invSr;
-    const auto bankGeneration = publishedBankGeneration.load(std::memory_order_acquire);
 
     tests::countVoiceSample();
 
@@ -3928,11 +4026,12 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float gain1 = partialFadeGain(freq, currentSampleRate);
             const float gain2 = partialFadeGain(freq * 2.0, currentSampleRate);
             const float gain7 = partialFadeGain(freq * 7.0, currentSampleRate);
-            const float tineMod = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * (0.20f + 1.15f * velBright) * tineEnv * gain7;
+            const float sinPhase2 = static_cast<float>(std::sin(v.phase2 * kTwoPi));
+            const float tineMod = sinPhase2 * (0.20f + 1.15f * velBright) * tineEnv * gain7;
             const float bodyMod = static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.18f + 0.55f * v.velocity) * bodyModEnv * gain2;
 
             const float carrier = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(tineMod + bodyMod))) * gain1;
-            const float tineClick = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.14f * velBright * tineEnv * gain7;
+            const float tineClick = sinPhase2 * 0.14f * velBright * tineEnv * gain7;
             const float tremolo = 1.0f - (0.35f * modWheelAmount * (0.5f - 0.5f * tremoloLfo));
             const float amp = v.envLevel * velocityGain(v.velocity, 0.80f) * 0.42f * tremolo;
 
@@ -4024,8 +4123,8 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                                      + 180.0f * tremoloLfo;
             float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
             float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-            v.filterL.process(oscL, filterOpen, 1.15f, srF, lpL, bpL, hpL);
-            v.filterR.process(oscR, filterOpen, 1.15f, srF, lpR, bpR, hpR);
+            TptSvf::processStereo(v.filterL, v.filterR, oscL, oscR, filterOpen, 1.15f, srF,
+                                  lpL, bpL, hpL, lpR, bpR, hpR);
 
             const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.34f;
             sampleL = lpL * amp;
@@ -4047,9 +4146,11 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                     const float body = static_cast<float>(std::sin(v.phase1 * kTwoPi));
                     const float click = v.nextNoise() * static_cast<float>(std::exp(-v.elapsedSeconds * 420.0)) * 0.25f;
                     const double kickIn = static_cast<double>((body * 1.35f + click) * v.envLevel);
-                    const double kickShaped = v.satValid ? adaaTanhAverage(v.satPrevInput, kickIn)
+                    const double kickF = lnCoshD(kickIn);
+                    const double kickShaped = v.satValid ? adaaTanhCached(v.satPrevInput, v.satPrevF, kickIn, kickF)
                                                          : std::tanh(kickIn);
                     v.satPrevInput = kickIn;
+                    v.satPrevF = kickF;
                     v.satValid = true;
                     drumMono = static_cast<float>(kickShaped) * 0.72f * velGain;
                     break;
@@ -4283,8 +4384,11 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                                           * partialFadeGain(freq * 5.0, currentSampleRate);
             const float reedRaw = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(modSignal)));
             const double reedIn = static_cast<double>(reedRaw) * (1.15 + 0.95 * static_cast<double>(velDrive));
-            const double reedShaped = v.satValid ? adaaTanhAverage(v.satPrevInput, reedIn) : std::tanh(reedIn);
+            const double reedF = lnCoshD(reedIn);
+            const double reedShaped = v.satValid ? adaaTanhCached(v.satPrevInput, v.satPrevF, reedIn, reedF)
+                                                 : std::tanh(reedIn);
             v.satPrevInput = reedIn;
+            v.satPrevF = reedF;
             v.satValid = true;
             const float driven = static_cast<float>(reedShaped);
             const float tremolo = 1.0f - (0.30f * (0.25f + 0.75f * modWheelAmount) * (0.5f - 0.5f * tremoloLfo));
@@ -4378,8 +4482,8 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float cutoffHz = 520.0f + 2400.0f * v.envLevel * (0.4f + 0.6f * v.velocity) + 2800.0f * modWheelAmount;
             float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
             float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-            v.filterL.process(leftIn, cutoffHz, 1.05f, srF, lpL, bpL, hpL);
-            v.filterR.process(rightIn, cutoffHz, 1.05f, srF, lpR, bpR, hpR);
+            TptSvf::processStereo(v.filterL, v.filterR, leftIn, rightIn, cutoffHz, 1.05f, srF,
+                                  lpL, bpL, hpL, lpR, bpR, hpR);
 
             const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.32f;
             sampleL = lpL * amp;
@@ -4408,8 +4512,8 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float cutoffHz = 480.0f + (1600.0f + 3600.0f * v.velocity) * envOpen + 1800.0f * modWheelAmount;
             float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
             float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-            v.filterL.process(rawL, cutoffHz, 1.45f, srF, lpL, bpL, hpL);
-            v.filterR.process(rawR, cutoffHz, 1.45f, srF, lpR, bpR, hpR);
+            TptSvf::processStereo(v.filterL, v.filterR, rawL, rawR, cutoffHz, 1.45f, srF,
+                                  lpL, bpL, hpL, lpR, bpR, hpR);
 
             const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.36f;
             sampleL = lpL * amp;
@@ -4488,8 +4592,8 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float cutoffHz = 900.0f + 2200.0f * v.envLevel * (0.35f + 0.65f * v.velocity) + 1800.0f * modWheelAmount;
             float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
             float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-            v.filterL.process(bowL, cutoffHz, 0.85f, srF, lpL, bpL, hpL);
-            v.filterR.process(bowR, cutoffHz, 0.85f, srF, lpR, bpR, hpR);
+            TptSvf::processStereo(v.filterL, v.filterR, bowL, bowR, cutoffHz, 0.85f, srF,
+                                  lpL, bpL, hpL, lpR, bpR, hpR);
 
             const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.30f;
             sampleL = lpL * amp;
@@ -4517,8 +4621,8 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float cutoffHz = 450.0f + (1400.0f + 3400.0f * v.velocity * v.velocity) * bloom;
             float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
             float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-            v.filterL.process(brassL, cutoffHz, 1.30f, srF, lpL, bpL, hpL);
-            v.filterR.process(brassR, cutoffHz, 1.30f, srF, lpR, bpR, hpR);
+            TptSvf::processStereo(v.filterL, v.filterR, brassL, brassR, cutoffHz, 1.30f, srF,
+                                  lpL, bpL, hpL, lpR, bpR, hpR);
 
             const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.34f;
             sampleL = lpL * amp * v.panLeft * 1.41421356f;
@@ -4761,11 +4865,6 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                    || (std::abs(filterEnvAmt) > 0.005f);
     const bool driveWanted = effDrive > 0.005f;
 
-    const double cutoffAlpha = 1.0 - std::exp(-1.0 / (0.020 * currentSampleRate));
-    const float alpha20 = static_cast<float>(cutoffAlpha);
-    const float alpha10 = static_cast<float>(1.0 - std::exp(-1.0 / (0.010 * currentSampleRate)));
-    const float gateStep = static_cast<float>(1.0 / std::max(1.0, 0.010 * currentSampleRate));
-
     // Snap to the targets on prepare and reset, and while the instrument is silent, so nothing glides
     // when playback starts.
     const auto snapToTargets = [&]() noexcept {
@@ -4790,6 +4889,9 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         snapToTargets();
         drivePrevInL = 0.0;
         drivePrevInR = 0.0;
+        drivePrevFL = 0.0;
+        drivePrevFR = 0.0;
+        drivePrevFGain = -1.0;
         driveDcInL = driveDcOutL = driveDcInR = driveDcOutR = 0.0;
         masterFilterL.reset();
         masterFilterR.reset();
@@ -4855,8 +4957,8 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     float* outL = fc.destBuffer->getWritePointer(0, startSample);
     float* outR = (numChannels > 1) ? fc.destBuffer->getWritePointer(1, startSample) : nullptr;
+    const auto bankGeneration = publishedBankGeneration.load(std::memory_order_acquire);
 
-    const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.008 * currentSampleRate)));
     const float srF = static_cast<float>(currentSampleRate);
 
     // A gate's crossfade moves toward 0 or 1 by one 10 ms step per sample.
@@ -4899,6 +5001,7 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         int activeVoiceCount = 0;
         bool anyFreeVibratoVoice = false;
         bool anyTremoloVoice = false;
+        bool anyElectricPianoVoice = false;
         for (int vi = 0; vi < static_cast<int>(voices.size()); ++vi) {
             const auto& v = voices[static_cast<std::size_t>(vi)];
             if (v.active) {
@@ -4909,10 +5012,11 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     || v.mode == VoiceMode::polySawPad
                     || v.mode == VoiceMode::ensembleStrings)
                     anyFreeVibratoVoice = true;
-                if (v.mode == VoiceMode::electricPiano
-                    || v.mode == VoiceMode::analogPad
-                    || v.mode == VoiceMode::wurliReed
-                    || v.mode == VoiceMode::drawbarOrgan)
+                if (v.mode == VoiceMode::electricPiano)
+                    anyElectricPianoVoice = true;
+                else if (v.mode == VoiceMode::analogPad
+                         || v.mode == VoiceMode::wurliReed
+                         || v.mode == VoiceMode::drawbarOrgan)
                     anyTremoloVoice = true;
             }
         }
@@ -4990,7 +5094,9 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 return static_cast<float>(std::sin(lfoPhase * kTwoPi));
             }();
             const float effectiveVibMod = modWheelSmoothed + (lfoTarget == 1 ? depthS * 0.85f : 0.0f);
-            const bool tremoloNeeded = anyTremoloVoice || (lfoTarget == 2 && depthS != 0.0f);
+            const bool tremoloNeeded = anyTremoloVoice
+                                       || (anyElectricPianoVoice && modWheelSmoothed != 0.0f)
+                                       || (lfoTarget == 2 && depthS != 0.0f);
             const float tremoloLfo = tremoloNeeded
                                          ? static_cast<float>(std::sin(lfoPhase * kTwoPi * (lfoTarget == 2 ? 1.0 : 0.72)))
                                          : 0.0f;
@@ -5014,7 +5120,7 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     // over 5 ms (or its off_mode time), and then the voice is deactivated (dsp-spec 4).
                     float voiceL = 0.0f;
                     float voiceR = 0.0f;
-                    renderVoiceSample(v, bank, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, voiceL, voiceR);
+                    renderVoiceSample(v, bank, bankGeneration, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, voiceL, voiceR);
                     const float fadeGain = chokeFadeCurve(v.fadeGain);
                     sumL += voiceL * fadeGain;
                     sumR += voiceR * fadeGain;
@@ -5022,7 +5128,7 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     if (v.fadeGain <= 0.0f)
                         deactivateVoice(v);
                 } else {
-                    renderVoiceSample(v, bank, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, sumL, sumR);
+                    renderVoiceSample(v, bank, bankGeneration, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, sumL, sumR);
                 }
 
                 if (!v.active) {
@@ -5058,8 +5164,19 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             const double dryInR = static_cast<double>(sumR);
             if (driveGateMix > 0.0f) {
                 const double outScale = std::sqrt(std::sqrt(1.0 + driveG * driveG)) / driveG;
-                const double shapedL = adaaTanhAverage(driveG * drivePrevInL, driveG * dryInL) * outScale;
-                const double shapedR = adaaTanhAverage(driveG * drivePrevInR, driveG * dryInR) * outScale;
+                if (driveG != drivePrevFGain) {
+                    drivePrevFL = lnCoshD(driveG * drivePrevInL);
+                    drivePrevFR = lnCoshD(driveG * drivePrevInR);
+                    drivePrevFGain = driveG;
+                }
+                const double u1L = driveG * dryInL;
+                const double u1R = driveG * dryInR;
+                const double f1L = lnCoshD(u1L);
+                const double f1R = lnCoshD(u1R);
+                const double shapedL = adaaTanhCached(driveG * drivePrevInL, drivePrevFL, u1L, f1L) * outScale;
+                const double shapedR = adaaTanhCached(driveG * drivePrevInR, drivePrevFR, u1R, f1R) * outScale;
+                drivePrevFL = f1L;
+                drivePrevFR = f1R;
                 driveDcOutL = shapedL - driveDcInL + driveDcCoeff * driveDcOutL;
                 driveDcInL = shapedL;
                 driveDcOutR = shapedR - driveDcInR + driveDcCoeff * driveDcOutR;
@@ -5073,6 +5190,7 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 driveDcInR = dryInR;
                 driveDcOutL = dryInL;
                 driveDcOutR = dryInR;
+                drivePrevFGain = -1.0;
             }
             drivePrevInL = dryInL;
             drivePrevInR = dryInR;
@@ -5095,8 +5213,8 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 }
                 float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
                 float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
-                masterFilterL.process(sumL, dynCut, filterQ, srF, lpL, bpL, hpL);
-                masterFilterR.process(sumR, dynCut, filterQ, srF, lpR, bpR, hpR);
+                TptSvf::processStereo(masterFilterL, masterFilterR, sumL, sumR, dynCut, filterQ, srF,
+                                      lpL, bpL, hpL, lpR, bpR, hpR);
                 const float filteredL = (filterType == 1) ? bpL : ((filterType == 2) ? hpL : lpL);
                 const float filteredR = (filterType == 1) ? bpR : ((filterType == 2) ? hpR : lpR);
                 sumL += (filteredL - sumL) * filterGateMix;
@@ -5117,7 +5235,8 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
             // Space echo (dsp-spec 2): taps at 59.2 ms (left) and 87.0 ms (right), low-passed at 3.3 kHz. The
             // feedback is one continuous function of the mix, so no threshold changes the loop.
-            {
+            if (spaceS != 0.0f || effSpaceMix != 0.0f) {
+                spaceBufActive = true;
                 const float tapL = readEchoTap(spaceBufL, spaceWritePos, spaceDelayLSamples);
                 const float tapR = readEchoTap(spaceBufR, spaceWritePos, spaceDelayRSamples);
                 spaceLpL += spaceTapLpCoeff * (tapL - spaceLpL);
@@ -5131,6 +5250,13 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 const float wetScale = spaceS * 0.65f;
                 sumL = sumL * (1.0f - spaceS * 0.25f) + tapL * wetScale;
                 sumR = sumR * (1.0f - spaceS * 0.25f) + tapR * wetScale;
+            } else if (spaceBufActive) {
+                spaceBufL.fill(0.0f);
+                spaceBufR.fill(0.0f);
+                spaceLpL = 0.0f;
+                spaceLpR = 0.0f;
+                spaceWritePos = 0;
+                spaceBufActive = false;
             }
 
             sumL *= expressionSmoothed;

@@ -75,8 +75,21 @@ private:
         }
     };
 
-    float processStage(SvfStage& stage, float input, float g, float k, int mode) noexcept;
-    float driveSample(int channel, float input, double driveGain) noexcept;
+    struct SvfCoeffs {
+        float a1 = 0.0f;
+        float a2 = 0.0f;
+        float a3 = 0.0f;
+    };
+
+    static SvfCoeffs makeSvfCoeffs(float g, float k) noexcept
+    {
+        const float a1 = 1.0f / (1.0f + g * (g + k));
+        const float a2 = g * a1;
+        return { a1, a2, g * a2 };
+    }
+
+    float processStage(SvfStage& stage, float input, const SvfCoeffs& coeffs, float k, int mode) noexcept;
+    float driveSample(int channel, float input, double driveGain, double driveScale) noexcept;
 
     te::AutomatableParameter::Ptr modeParam;
     te::AutomatableParameter::Ptr slopeParam;
@@ -93,6 +106,7 @@ private:
     juce::CachedValue<float> mixValue;
 
     double audioSampleRate = 48000.0;
+    float smoothAlpha = 0.0f;
     float smoothedCutoffHz = 2400.0f;
     float smoothedResonance = 0.18f;
     float smoothedDrive = 0.0f;

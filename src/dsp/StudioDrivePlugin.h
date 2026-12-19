@@ -156,6 +156,8 @@ private:
     std::array<bool, 2> adaaValid { false, false };
     int adaaMode = -1;
     double adaaBias = -1.0;
+    bool skippedBypass = false;
+    int bypassWarmupRemaining = 0;
 
     // 8x oversampling and the latency-matched dry path.
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;

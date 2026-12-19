@@ -186,6 +186,31 @@ private:
 
     // Audio-thread DSP state (never accessed from other threads while processing)
     double audioSampleRate = 48000.0;
+    float cachedLimReleaseCoeff = 0.0f;
+    float cachedGateAttackCoeff = 0.0f;
+    float cachedGateReleaseCoeff = 0.0f;
+    float cachedSmoothCoeff = 0.0f;
+    int cachedGateHoldSamples = 1;
+
+    // Cached parameter-derived coefficients (recomputed only when raw atomics change).
+    bool paramCacheValid = false;
+    float lastGateThreshDb = 0.0f;
+    float lastCompThreshDb = 0.0f;
+    float lastCompRatio = 1.0f;
+    float lastCompAttackMs = 10.0f;
+    float lastCompReleaseMs = 100.0f;
+    float lastMakeupDb = 0.0f;
+    float lastCeilingDb = 0.0f;
+    float cachedGateOpenLinear = 0.0f;
+    float cachedGateCloseLinear = 0.0f;
+    float cachedCompSlope = 0.0f;
+    float cachedCompAttackCoeff = 0.0f;
+    float cachedCompReleaseCoeff = 0.0f;
+    float cachedMakeupLinear = 1.0f;
+    float cachedCompKneeStartLinear = 0.0f;
+    float cachedLimCeilingLin = 1.0f;
+    float cachedLimAttackCoeff = 0.0f;
+
     float gateGain = 1.0f;
     bool gateIsOpen = false;
     int gateHoldCounter = 0;

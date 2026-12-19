@@ -93,22 +93,32 @@ bool everyMeterIsQuarter(const te::TempoSequence& sequence)
     return true;
 }
 
-double engineToQuarter(const te::TempoSequence& sequence, double engineBeat)
-{
-    if (! std::isfinite(engineBeat) || everyMeterIsQuarter(sequence))
-        return engineBeat;
+struct MeterLookup {
+    bool allQuarter = true;
+    std::vector<MeterSegment> segments;
 
-    const auto segments = meterSegmentsOf(sequence);
-    std::size_t index = 0;
+    explicit MeterLookup(const te::TempoSequence& sequence)
+        : allQuarter(everyMeterIsQuarter(sequence))
+    {
+        if (! allQuarter)
+            segments = meterSegmentsOf(sequence);
+    }
 
-    for (std::size_t i = 0; i < segments.size(); ++i)
-        if (segments[i].startEngine <= engineBeat + 1.0e-12)
-            index = i;
+    double toQuarter(double engineBeat) const
+    {
+        if (! std::isfinite(engineBeat) || allQuarter)
+            return engineBeat;
 
-    const auto& segment = segments[index];
-    return segment.startQuarter
-           + (engineBeat - segment.startEngine) * 4.0 / static_cast<double>(segment.denominator);
-}
+        std::size_t index = 0;
+        for (std::size_t i = 0; i < segments.size(); ++i)
+            if (segments[i].startEngine <= engineBeat + 1.0e-12)
+                index = i;
+
+        const auto& segment = segments[index];
+        return segment.startQuarter
+               + (engineBeat - segment.startEngine) * 4.0 / static_cast<double>(segment.denominator);
+    }
+};
 
 
 bool writeAudioBuffer(const juce::File& destination,
@@ -485,18 +495,15 @@ bool ExportController::prepareBuffer(juce::AudioBuffer<float>& buffer,
         const auto measurements = analyzer.finish();
         if (measurements.integratedLufs > -99.0) {
             const double target = *settings.loudnessTargetLufs;
-            float gain = static_cast<float>(juce::Decibels::decibelsToGain(target - measurements.integratedLufs));
-
-            analysis::SignalAnalyzer peakAnalyzer(sampleRate, buffer.getNumChannels());
-            juce::AudioBuffer<float> temporary = buffer;
-            temporary.applyGain(gain);
-            peakAnalyzer.processBlock(temporary);
-            const auto peakMeasurements = peakAnalyzer.finish();
+            double gainDb = target - measurements.integratedLufs;
             const double ceiling = settings.peakCeilingDb <= 0.0 ? settings.peakCeilingDb : -1.0;
-            if (peakMeasurements.truePeakDb > ceiling)
-                gain *= static_cast<float>(juce::Decibels::decibelsToGain(ceiling - peakMeasurements.truePeakDb));
+            if (measurements.truePeakDb > -120.0) {
+                const double projectedTruePeakDb = measurements.truePeakDb + gainDb;
+                if (projectedTruePeakDb > ceiling)
+                    gainDb -= (projectedTruePeakDb - ceiling);
+            }
 
-            buffer.applyGain(gain);
+            buffer.applyGain(static_cast<float>(juce::Decibels::decibelsToGain(gainDb)));
         }
     } else if (settings.normalizePeak && peak > 1.0e-6f) {
         const float ceiling = static_cast<float>(juce::Decibels::decibelsToGain(
@@ -518,7 +525,8 @@ bool ExportController::prepareBuffer(juce::AudioBuffer<float>& buffer,
 ExportOutcome ExportController::writeSingle(const juce::File& destination,
                                             const juce::AudioBuffer<float>& buffer,
                                             double sampleRate,
-                                            const ExportSettings& settings)
+                                            const ExportSettings& settings,
+                                            bool measureOutput)
 {
     ExportOutcome outcome;
     juce::String error;
@@ -531,10 +539,12 @@ ExportOutcome ExportController::writeSingle(const juce::File& destination,
     outcome.success = true;
     outcome.files.push_back(destination);
 
-    const auto measured = analysis::measureFile(destination);
-    outcome.measured = measured.ok;
-    if (measured.ok)
-        outcome.metrics = measured.metrics;
+    if (measureOutput) {
+        const auto measured = analysis::measureFile(destination);
+        outcome.measured = measured.ok;
+        if (measured.ok)
+            outcome.metrics = measured.metrics;
+    }
 
     return outcome;
 }
@@ -754,7 +764,7 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
 
         const auto file = folder.getChildFile(juce::String(index + 1).paddedLeft('0', 2)
                                               + " " + safeName + formatExtension(settings.format));
-        auto one = writeSingle(file, buffer, sourceRate, stemSettings);
+        auto one = writeSingle(file, buffer, sourceRate, stemSettings, false);
         if (!one.success) {
             outcome.error = one.error;
             tempRoot.deleteRecursively();
@@ -762,8 +772,6 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
         }
 
         outcome.files.push_back(file);
-        outcome.metrics = one.metrics;
-        outcome.measured = one.measured;
         ++exported;
         ++index;
 
@@ -773,6 +781,12 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
 
     tempRoot.deleteRecursively();
     outcome.success = exported > 0;
+    if (outcome.success && ! outcome.files.empty()) {
+        const auto measured = analysis::measureFile(outcome.files.back());
+        outcome.measured = measured.ok;
+        if (measured.ok)
+            outcome.metrics = measured.metrics;
+    }
     if (!outcome.success && outcome.error.isEmpty())
         outcome.error = "No audio to export";
     return outcome;
@@ -833,23 +847,17 @@ struct MidiTickMap {
     }
 };
 
-/** Engine beat on the edit timeline to quarter beats from the edit start. */
-double quarterOfEngine(const te::Edit& edit, double engineBeat)
-{
-    return engineToQuarter(edit.tempoSequence, engineBeat);
-}
-
 /** Quarter beat of an engine beat as the region plays it. A region delay moves the event by the same
     seconds the engine's playback uses, and never before the file start. */
-double playedQuarter(const te::Edit& edit, double engineBeat, double delaySeconds)
+double playedQuarter(const te::Edit& edit, const MeterLookup& meters, double engineBeat, double delaySeconds)
 {
     if (delaySeconds == 0.0)
-        return quarterOfEngine(edit, engineBeat);
+        return meters.toQuarter(engineBeat);
 
     const double seconds = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(engineBeat)).inSeconds()
                            + delaySeconds;
     const double shifted = juce::jmax(0.0, seconds);
-    return quarterOfEngine(edit, edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(shifted)).inBeats());
+    return meters.toQuarter(edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(shifted)).inBeats());
 }
 
 /** Tempo and meter events of the conductor (track 0). Events before the range start are kept only as the
@@ -879,7 +887,8 @@ void placeConductorEvents(std::vector<TimedMessage>& out,
 }
 
 /** The conductor: a tempo at every tempo change, in quarter BPM, and a time signature at every meter change. */
-std::vector<TimedMessage> conductorEvents(const te::Edit& edit, const MidiTickMap& ticks)
+std::vector<TimedMessage> conductorEvents(const te::Edit& edit, const MeterLookup& meterLookup,
+                                          const MidiTickMap& ticks)
 {
     std::vector<std::pair<double, juce::MidiMessage>> tempos;
     for (int i = 0; i < edit.tempoSequence.getNumTempos(); ++i) {
@@ -890,7 +899,7 @@ std::vector<TimedMessage> conductorEvents(const te::Edit& edit, const MidiTickMa
         // The tempo is quarter BPM whatever the meter (an engine beat in x/8 is an eighth), so the
         // meta event is one quarter in microseconds.
         const int microseconds = juce::roundToInt(60000000.0 / tempo->getBpm());
-        tempos.emplace_back(quarterOfEngine(edit, tempo->getStartBeat().inBeats()),
+        tempos.emplace_back(meterLookup.toQuarter(tempo->getStartBeat().inBeats()),
                             juce::MidiMessage::tempoMetaEvent(microseconds));
     }
 
@@ -908,7 +917,7 @@ std::vector<TimedMessage> conductorEvents(const te::Edit& edit, const MidiTickMa
                 continue;
         }
 
-        meters.emplace_back(quarterOfEngine(edit, signature->getStartBeat().inBeats()),
+        meters.emplace_back(meterLookup.toQuarter(signature->getStartBeat().inBeats()),
                             juce::MidiMessage::timeSignatureMetaEvent(signature->numerator.get(),
                                                                       signature->denominator.get()));
     }
@@ -921,8 +930,8 @@ std::vector<TimedMessage> conductorEvents(const te::Edit& edit, const MidiTickMa
 
 /** The notes and controllers of one MIDI clip, on the channel given, at their file ticks. The playback
     offsets a region sets (transpose, velocity, delay) are applied as the playback applies them. */
-void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, te::MidiClip& clip, int channel,
-                   const MidiTickMap& ticks, int& noteCount)
+void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, const MeterLookup& meters,
+                   te::MidiClip& clip, int channel, const MidiTickMap& ticks, int& noteCount)
 {
     const int transpose = static_cast<int>(clip.state.getProperty(kMidiTransposeProp, 0));
     const int velocityOffset = static_cast<int>(clip.state.getProperty(kMidiVelocityProp, 0));
@@ -960,8 +969,8 @@ void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, te::Mid
         entry.velocity = velocityOffset != 0 ? juce::jlimit(1, 127, note->getVelocity() + velocityOffset)
                                              : note->getVelocity();
         entry.offVelocity = note->getNoteOffVelocity();
-        entry.startQuarter = playedQuarter(edit, startBeat, delaySeconds);
-        entry.endQuarter = playedQuarter(edit, endBeat, delaySeconds);
+        entry.startQuarter = playedQuarter(edit, meters, startBeat, delaySeconds);
+        entry.endQuarter = playedQuarter(edit, meters, endBeat, delaySeconds);
         notes.push_back(entry);
     }
 
@@ -992,7 +1001,7 @@ void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, te::Mid
     for (auto* controller : sequence.getControllerEvents()) {
         const int type = controller->getType();
         const int value = controller->getControllerValue();
-        const double quarter = playedQuarter(edit, controller->getEditBeats(clip).inBeats(), delaySeconds);
+        const double quarter = playedQuarter(edit, meters, controller->getEditBeats(clip).inBeats(), delaySeconds);
         if (! ticks.contains(quarter))
             continue;
 
@@ -1050,9 +1059,10 @@ bool ExportController::exportMidi(const juce::File& destination,
 
     const auto renderRange = resolveRange(range);
 
+    const MeterLookup meterLookup(edit.tempoSequence);
     const MidiTickMap ticks {
-        quarterOfEngine(edit, edit.tempoSequence.toBeats(renderRange.getStart()).inBeats()),
-        quarterOfEngine(edit, edit.tempoSequence.toBeats(renderRange.getEnd()).inBeats())
+        meterLookup.toQuarter(edit.tempoSequence.toBeats(renderRange.getStart()).inBeats()),
+        meterLookup.toQuarter(edit.tempoSequence.toBeats(renderRange.getEnd()).inBeats())
     };
 
     // One part per audio track with notes inside the range, in track order.
@@ -1080,7 +1090,7 @@ bool ExportController::exportMidi(const juce::File& destination,
 
         // Channel 1 for now: the channel depends on the drum rule and on the exported tracks before this one.
         for (auto* midi : clips)
-            addClipEvents(part.events, edit, *midi, 1, ticks, part.noteCount);
+            addClipEvents(part.events, edit, meterLookup, *midi, 1, ticks, part.noteCount);
 
         if (part.noteCount == 0)
             continue;
@@ -1106,7 +1116,7 @@ bool ExportController::exportMidi(const juce::File& destination,
     juce::MidiFile midi;
     midi.setTicksPerQuarterNote(kMidiTicksPerQuarter);
 
-    auto conductor = conductorEvents(edit, ticks);
+    auto conductor = conductorEvents(edit, meterLookup, ticks);
     conductor.push_back({ 0, metaOrder, juce::MidiMessage::textMetaEvent(3, "Conductor") });
     conductor.push_back({ ticks.endTick(), endOrder, juce::MidiMessage::endOfTrack() });
     midi.addTrack(toMidiSequence(std::move(conductor)));

@@ -342,18 +342,32 @@ std::vector<double> pickProbabilityPeaks(const std::vector<float>& rawValues,
     return accepted;
 }
 
-double medianOf(std::vector<double> values)
+double medianInPlace(std::vector<double>& values)
 {
     if (values.empty())
         return 0.0;
-    std::sort(values.begin(), values.end());
     const std::size_t n = values.size();
-    return (n % 2 == 1) ? values[n / 2] : 0.5 * (values[n / 2 - 1] + values[n / 2]);
+    const std::size_t mid = n / 2;
+    std::nth_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(mid), values.end());
+    const double upper = values[mid];
+    if (n % 2 == 1)
+        return upper;
+    const double lower = *std::max_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(mid));
+    return 0.5 * (lower + upper);
 }
 
-bool detectPercussiveSignal(const juce::AudioBuffer<float>& buffer, double sampleRate)
+double medianOf(std::vector<double> values)
 {
-    const auto mono = toMonoResampled(buffer, sampleRate, 16000.0);
+    return medianInPlace(values);
+}
+
+bool detectPercussiveSignal(const juce::AudioBuffer<float>& buffer, double sampleRate,
+                            const std::vector<float>* precomputed16k = nullptr)
+{
+    std::vector<float> ownedMono;
+    const auto& mono = precomputed16k != nullptr && ! precomputed16k->empty()
+                           ? *precomputed16k
+                           : (ownedMono = toMonoResampled(buffer, sampleRate, 16000.0));
     if (mono.size() < 2048)
         return false;
 
@@ -394,9 +408,13 @@ bool detectPercussiveSignal(const juce::AudioBuffer<float>& buffer, double sampl
     return crest > 5.5 && (quietRatio > 0.35 || zcrHz > 1800.0);
 }
 
-bool detectPolyphonicSignal(const juce::AudioBuffer<float>& buffer, double sampleRate)
+bool detectPolyphonicSignal(const juce::AudioBuffer<float>& buffer, double sampleRate,
+                            const std::vector<float>* precomputed22k = nullptr)
 {
-    const auto mono22k = toMonoResampled(buffer, sampleRate, kBasicPitchSampleRate);
+    std::vector<float> ownedMono22k;
+    const auto& mono22k = precomputed22k != nullptr && ! precomputed22k->empty()
+                              ? *precomputed22k
+                              : (ownedMono22k = toMonoResampled(buffer, sampleRate, kBasicPitchSampleRate));
     constexpr int kFftOrder = 12; // 4096 (~5.38 Hz bin resolution)
     constexpr int kFftSize = 1 << kFftOrder;
     constexpr int kHop = 2048;
@@ -525,6 +543,13 @@ std::vector<TranscribedNote> extractPolyphonicDsp(const std::vector<float>& mono
     constexpr int kMidiHi = 96;
     constexpr int kPitchCount = kMidiHi - kMidiLo + 1;
     const double binHz = kBasicPitchSampleRate / static_cast<double>(kFftSize);
+    std::array<std::array<int, 4>, kPitchCount> harmBins {};
+    for (int m = 0; m < kPitchCount; ++m) {
+        const double f0 = 440.0 * std::pow(2.0, static_cast<double>(kMidiLo + m - 69) / 12.0);
+        for (int h = 1; h <= 4; ++h)
+            harmBins[static_cast<std::size_t>(m)][static_cast<std::size_t>(h - 1)]
+                = static_cast<int>(std::llround((f0 * static_cast<double>(h)) / binHz));
+    }
 
     std::vector<float> activ(static_cast<std::size_t>(nFrames * kPitchCount), 0.0f);
     float globalPeak = 0.0f;
@@ -548,21 +573,21 @@ std::vector<TranscribedNote> extractPolyphonicDsp(const std::vector<float>& mono
         // Score candidate MIDI pitches via weighted harmonic comb (fundamental strong so octaves do not dominate).
         std::array<double, kPitchCount> scores {};
         double frameBest = 0.0;
+        constexpr std::array<double, 4> kHarmWeights { 1.0, 0.45, 0.25, 0.14 };
         for (int m = 0; m < kPitchCount; ++m) {
-            const double f0 = 440.0 * std::pow(2.0, static_cast<double>(kMidiLo + m - 69) / 12.0);
+            const auto& bins = harmBins[static_cast<std::size_t>(m)];
             double s = 0.0;
-            constexpr std::array<double, 4> kHarmWeights { 1.0, 0.45, 0.25, 0.14 };
-            for (int h = 1; h <= 4; ++h) {
-                const int b = static_cast<int>(std::llround((f0 * static_cast<double>(h)) / binHz));
+            for (int h = 0; h < 4; ++h) {
+                const int b = bins[static_cast<std::size_t>(h)];
                 if (b <= 0 || b >= kFftSize / 2 - 1)
                     continue;
                 const float local = std::max({ buf[static_cast<std::size_t>(b - 1)],
                                                buf[static_cast<std::size_t>(b)],
                                                buf[static_cast<std::size_t>(b + 1)] });
-                s += static_cast<double>(local) * kHarmWeights[static_cast<std::size_t>(h - 1)];
+                s += static_cast<double>(local) * kHarmWeights[static_cast<std::size_t>(h)];
             }
             // Fundamental presence gate avoids mistaking an empty sub-octave for a played bass note.
-            const int fb = static_cast<int>(std::llround(f0 / binHz));
+            const int fb = bins[0];
             const float fAmp = (fb > 0 && fb < kFftSize / 2 - 1)
                                    ? std::max({ buf[static_cast<std::size_t>(fb - 1)],
                                                 buf[static_cast<std::size_t>(fb)],
@@ -683,13 +708,13 @@ double AudioToMidiEngine::secondsToQuarterBeats(double seconds,
         return std::max(0.0, anchor + offset);
     }
 
-    for (std::size_t i = 0; i + 1 < beats.size(); ++i) {
-        if (seconds >= beats[i] && seconds <= beats[i + 1]) {
-            const double span = std::max(1.0e-4, beats[i + 1] - beats[i]);
-            const double frac = (seconds - beats[i]) / span;
-            const double beatStart = beats.front() * bpm / 60.0 + static_cast<double>(i) * quarterPerBeat;
-            return std::max(0.0, beatStart + frac * quarterPerBeat);
-        }
+    const auto it = std::upper_bound(beats.begin(), beats.end(), seconds);
+    if (it != beats.end()) {
+        const std::size_t i = static_cast<std::size_t>(std::distance(beats.begin(), it)) - 1;
+        const double span = std::max(1.0e-4, beats[i + 1] - beats[i]);
+        const double frac = (seconds - beats[i]) / span;
+        const double beatStart = beats.front() * bpm / 60.0 + static_cast<double>(i) * quarterPerBeat;
+        return std::max(0.0, beatStart + frac * quarterPerBeat);
     }
 
     const double base = beats.front() * bpm / 60.0
@@ -1316,18 +1341,20 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     }
 
     // Multi-frame octave slips (up to ~6 frames / ~100 ms), a common tracker error, fold back to their context.
+    std::vector<double> windowScratch;
+    windowScratch.reserve(64);
     for (std::size_t t = 0; t < T; ++t) {
         if ((t & 127u) == 0u && aborted())
             return {};
         if (raw[t] <= 0.0)
             continue;
-        std::vector<double> around;
+        windowScratch.clear();
         for (std::size_t k = t >= 12 ? t - 12 : 0; k <= std::min(T - 1, t + 12); ++k)
             if ((k + 3 < t || k > t + 3) && raw[k] > 0.0)
-                around.push_back(raw[k]);
-        if (around.size() < 6)
+                windowScratch.push_back(raw[k]);
+        if (windowScratch.size() < 6)
             continue;
-        const double diff = raw[t] - medianOf(around);
+        const double diff = raw[t] - medianInPlace(windowScratch);
         if (std::abs(std::abs(diff) - 12.0) < 0.9)
             raw[t] -= diff > 0.0 ? 12.0 : -12.0;
     }
@@ -1340,12 +1367,13 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     for (std::size_t t = 0; t < T; ++t) {
         if (raw[t] <= 0.0)
             continue;
-        std::vector<double> window { raw[t] };
+        windowScratch.clear();
+        windowScratch.push_back(raw[t]);
         for (int d = 1; d <= half && t >= static_cast<std::size_t>(d) && raw[t - static_cast<std::size_t>(d)] > 0.0; ++d)
-            window.push_back(raw[t - static_cast<std::size_t>(d)]);
+            windowScratch.push_back(raw[t - static_cast<std::size_t>(d)]);
         for (int d = 1; d <= half && t + static_cast<std::size_t>(d) < T && raw[t + static_cast<std::size_t>(d)] > 0.0; ++d)
-            window.push_back(raw[t + static_cast<std::size_t>(d)]);
-        centre[t] = medianOf(window);
+            windowScratch.push_back(raw[t + static_cast<std::size_t>(d)]);
+        centre[t] = medianInPlace(windowScratch);
     }
 
     std::vector<bool> inVibrato(T, false);
@@ -1480,13 +1508,12 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
             // Adaptive log-spectral flux peak
             double fluxCue = 0.0;
             if (hasFlux && fluxVals[t] >= fluxVals[t - 1] && fluxVals[t] >= fluxVals[t + 1]) {
-                std::vector<double> fWin;
+                windowScratch.clear();
                 const std::size_t fLo = t >= static_cast<std::size_t>(fluxHalf) ? t - static_cast<std::size_t>(fluxHalf) : 0;
                 const std::size_t fHi = std::min(T - 1, t + static_cast<std::size_t>(fluxHalf));
-                fWin.reserve(fHi - fLo + 1);
                 for (std::size_t k = fLo; k <= fHi; ++k)
-                    fWin.push_back(fluxVals[k]);
-                const double fMed = std::max(1.0e-3, medianOf(fWin));
+                    windowScratch.push_back(fluxVals[k]);
+                const double fMed = std::max(1.0e-3, medianInPlace(windowScratch));
                 const double norm = fluxVals[t] / fMed;
                 fluxCue = std::clamp((norm - 1.35) / 2.0, 0.0, 1.0);
             }
@@ -1613,13 +1640,29 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
     const double localDipRatio = 0.38 + 0.27 * split; // ~-5.8 dB at 0.5 with local +-150 ms side peaks
 
     std::vector<Segment> segments;
+    std::vector<double> suffixRmsMax;
+    const bool useLegacyWholeRunSplit = ! options.useOnsetCues && ! (options.useNeuralOnsets && hasNeuralOnset);
     for (const auto& run : runs) {
         if (aborted())
             return {};
+        const std::size_t runLen = run.end - run.start;
+        double prefixRmsMax = 0.0;
+        if (useLegacyWholeRunSplit && runLen > 0) {
+            suffixRmsMax.assign(runLen, 0.0);
+            double running = 0.0;
+            for (std::size_t idx = runLen; idx-- > 0;) {
+                running = std::max(running, frames[run.start + idx].rms);
+                suffixRmsMax[idx] = running;
+            }
+        }
         std::size_t cutStart = run.start;
+        std::size_t prefixUpTo = run.start;
         bool nextSplitFlag = false;
         const auto scanMin = (options.useNeuralOnsets && hasNeuralOnset) ? repeatMinFrames : minFrames;
         for (std::size_t t = run.start + scanMin; t + scanMin < run.end; ++t) {
+            if (useLegacyWholeRunSplit)
+                while (prefixUpTo < t)
+                    prefixRmsMax = std::max(prefixRmsMax, frames[prefixUpTo++].rms);
             if (t < cutStart + scanMin)
                 continue;
             const bool neuralPeak = options.useNeuralOnsets && hasNeuralOnset
@@ -1638,12 +1681,11 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
                                               && onsetStrength[t] > onsetStrength[t + 1]
                                               && (rmsValleyDepth[t] < 0.78 || onsetConfDip[t]);
                 acousticSplit = localRmsSplit || strongOnsetSplit;
-            } else if (! (options.useNeuralOnsets && hasNeuralOnset)) {
+            } else if (useLegacyWholeRunSplit) {
                 const double here = frames[t].rms;
                 if (here <= frames[t - 1].rms && here <= frames[t + 1].rms) {
-                    double before = 0.0, after = 0.0;
-                    for (std::size_t k = cutStart; k < t; ++k) before = std::max(before, frames[k].rms);
-                    for (std::size_t k = t + 1; k < run.end; ++k) after = std::max(after, frames[k].rms);
+                    const double before = prefixRmsMax;
+                    const double after = (t + 1 < run.end) ? suffixRmsMax[t + 1 - run.start] : 0.0;
                     acousticSplit = here < dipRatio * std::min(before, after);
                 }
             }
@@ -1651,6 +1693,8 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
                 segments.push_back({ cutStart, t, run.state, nextSplitFlag });
                 cutStart = t;
                 nextSplitFlag = true;
+                prefixRmsMax = 0.0;
+                prefixUpTo = t;
             }
         }
         segments.push_back({ cutStart, run.end, run.state, nextSplitFlag });
@@ -1694,12 +1738,13 @@ std::vector<TranscribedNote> AudioToMidiEngine::segmentMonophonicNotes(const std
             for (std::size_t k = seg.start + trim; k < seg.end - trim; ++k) {
                 if (raw[k] <= 0.0)
                     continue;
-                std::vector<double> win { raw[k] };
+                windowScratch.clear();
+                windowScratch.push_back(raw[k]);
                 for (int d = 1; d <= half && k >= seg.start + static_cast<std::size_t>(d) && raw[k - static_cast<std::size_t>(d)] > 0.0; ++d)
-                    win.push_back(raw[k - static_cast<std::size_t>(d)]);
+                    windowScratch.push_back(raw[k - static_cast<std::size_t>(d)]);
                 for (int d = 1; d <= half && k + static_cast<std::size_t>(d) < seg.end && raw[k + static_cast<std::size_t>(d)] > 0.0; ++d)
-                    win.push_back(raw[k + static_cast<std::size_t>(d)]);
-                middle.push_back(medianOf(win));
+                    windowScratch.push_back(raw[k + static_cast<std::size_t>(d)]);
+                middle.push_back(medianInPlace(windowScratch));
             }
         }
         int pitch = statePitch;
@@ -2020,14 +2065,18 @@ void populateBasicPitchOnsets(const juce::AudioBuffer<float>& audio,
                               double sampleRate,
                               const AudioToMidiOptions& options,
                               std::vector<PitchFrame>& frames,
-                              const std::function<bool()>& shouldAbort = {})
+                              const std::function<bool()>& shouldAbort = {},
+                              std::vector<float>* mono22kCache = nullptr)
 {
     if (! options.preferOnnx || ! options.useNeuralOnsets || frames.size() < 2)
         return;
 
     if (shouldAbort && shouldAbort())
         return;
-    const auto mono22k = toMonoResampled(audio, sampleRate, kBasicPitchSampleRate);
+    std::vector<float> ownedMono22k;
+    if (mono22kCache != nullptr && mono22kCache->empty())
+        *mono22kCache = toMonoResampled(audio, sampleRate, kBasicPitchSampleRate);
+    const auto& mono22k = mono22kCache != nullptr ? *mono22kCache : (ownedMono22k = toMonoResampled(audio, sampleRate, kBasicPitchSampleRate));
     const auto bp = runBasicPitchPosteriorgram(mono22k, options, false, shouldAbort);
     if ((shouldAbort && shouldAbort()) || ! bp.ok || bp.frameSec <= 0.0 || bp.totalFrames < 3)
         return;
@@ -2749,18 +2798,25 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
     if (cancelled())
         return result;
 
+    const auto ensureResampled = [&](std::vector<float>& dst, double targetRate) -> const std::vector<float>& {
+        if (dst.empty())
+            dst = toMonoResampled(audio, sampleRate, targetRate);
+        return dst;
+    };
+
+    std::vector<float> mono16k;
+    std::vector<float> mono22k;
+
     reportProgress(0.08f);
     result.beatGrid = analyseBeatGrid(audio, sampleRate, options, abortPredicate);
     if (cancelled())
         return result;
     reportProgress(0.28f);
 
-    std::vector<float> mono16k;
     bool pitchExtracted = false;
     AudioToMidiMode pitchMode = AudioToMidiMode::autoDetect;
     const auto extractPitchFor = [&](AudioToMidiMode m) {
-        if (mono16k.empty())
-            mono16k = toMonoResampled(audio, sampleRate, kSwiftF0SampleRate);
+        ensureResampled(mono16k, kSwiftF0SampleRate);
         result.pitchFrames = extractMonophonicPitch(mono16k, pitchOptionsFor(m, options),
                                                     &result.usedOnnx, &result.usedDirectMl, &result.backend,
                                                     abortPredicate);
@@ -2769,13 +2825,42 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
         pitchMode = m;
     };
 
+    const auto suggestModeCached = [&](const std::vector<PitchFrame>* framesPtr) {
+        ModeSuggestion suggestion;
+        const auto sustain = sustainShares(*framesPtr);
+        if (sustain.held < 0.35
+            || (detectPercussiveSignal(audio, sampleRate, &ensureResampled(mono16k, 16000.0))
+                && sustain.heldPitched < 0.3)) {
+            suggestion.mode = AudioToMidiMode::drumsPercussion;
+            suggestion.reason = "It sounds percussive, short hits that fade at once: try Drums / Beatbox.";
+            return suggestion;
+        }
+        if (detectPolyphonicSignal(audio, sampleRate, &ensureResampled(mono22k, kBasicPitchSampleRate))) {
+            suggestion.mode = AudioToMidiMode::polyphonic;
+            suggestion.reason = "It sounds like several notes at once: try Chords.";
+            return suggestion;
+        }
+        std::vector<double> pitches;
+        for (const auto& f : *framesPtr)
+            if (f.hz > 1.0 && f.confidence >= 0.5)
+                pitches.push_back(f.hz);
+        if (! pitches.empty() && medianInPlace(pitches) < 85.0) {
+            suggestion.mode = AudioToMidiMode::bassMonophonic;
+            suggestion.reason = "It sounds low and one note at a time: try Bass.";
+            return suggestion;
+        }
+        suggestion.mode = AudioToMidiMode::melodyMonophonic;
+        suggestion.reason = "It sounds like one voice: Voice / Hum fits.";
+        return suggestion;
+    };
+
     AudioToMidiMode mode = options.mode;
     if (mode == AudioToMidiMode::autoDetect) {
         extractPitchFor(AudioToMidiMode::melodyMonophonic);
         if (cancelled())
             return result;
         reportProgress(0.52f);
-        result.suggestion = suggestMode(audio, sampleRate, &result.pitchFrames);
+        result.suggestion = suggestModeCached(&result.pitchFrames);
         mode = result.suggestion.mode;
         if (cancelled())
             return result;
@@ -2806,7 +2891,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
         }
         reportProgress(0.52f);
         const auto pitchedOpts = pitchOptionsFor(mode, options);
-        populateBasicPitchOnsets(audio, sampleRate, pitchedOpts, result.pitchFrames, abortPredicate);
+        populateBasicPitchOnsets(audio, sampleRate, pitchedOpts, result.pitchFrames, abortPredicate, &mono22k);
         if (cancelled())
             return result;
         result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchedOpts, abortPredicate);
@@ -2819,7 +2904,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
     // the picked mode found almost nothing and the user needs a pointer.
     if (options.mode != AudioToMidiMode::autoDetect) {
         if (isMonophonicMode(mode)) {
-            result.suggestion = suggestMode(audio, sampleRate, &result.pitchFrames);
+            result.suggestion = suggestModeCached(&result.pitchFrames);
         } else if (result.notes.size() < 4) {
             const auto backend = result.backend;
             const bool onnx = result.usedOnnx, dml = result.usedDirectMl;
@@ -2829,7 +2914,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
             result.backend = backend;
             result.usedOnnx = onnx;
             result.usedDirectMl = dml;
-            result.suggestion = suggestMode(audio, sampleRate, &result.pitchFrames);
+            result.suggestion = suggestModeCached(&result.pitchFrames);
         } else {
             result.suggestion.mode = mode;
         }

@@ -94,6 +94,12 @@ void ChannelDynamicsPlugin::getChannelNames(juce::StringArray* ins, juce::String
 void ChannelDynamicsPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    cachedLimReleaseCoeff = timeMsToCoeff(50.0f, audioSampleRate);
+    cachedGateAttackCoeff = timeMsToCoeff(1.5f, audioSampleRate);
+    cachedGateReleaseCoeff = timeMsToCoeff(80.0f, audioSampleRate);
+    cachedGateHoldSamples = std::max(1, static_cast<int>(0.040 * audioSampleRate));
+    cachedSmoothCoeff = 1.0f - std::exp(-1.0f / std::max(1.0f, static_cast<float>(0.010 * audioSampleRate)));
+    paramCacheValid = false;
     bypassCrossfade.prepare(audioSampleRate, info.blockSizeSamples);
     reset();
 }
@@ -168,29 +174,77 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const bool compOn = compEnabled.load(std::memory_order_relaxed);
     const float compThresh = thresholdDb.load(std::memory_order_relaxed);
     const float compRatio = std::max(Limits::minRatio, ratio.load(std::memory_order_relaxed));
-    const float compSlope = 1.0f - (1.0f / compRatio);
-    const float compAttackCoeff = timeMsToCoeff(attackMs.load(std::memory_order_relaxed), audioSampleRate);
-    const float compReleaseCoeff = timeMsToCoeff(releaseMs.load(std::memory_order_relaxed), audioSampleRate);
-    const float makeupLinear = fastDbToGain(makeupDb.load(std::memory_order_relaxed));
+    const float compAttackMsVal = attackMs.load(std::memory_order_relaxed);
+    const float compReleaseMsVal = releaseMs.load(std::memory_order_relaxed);
+    const float makeupDbVal = makeupDb.load(std::memory_order_relaxed);
 
     const bool limOn = limiterEnabled.load(std::memory_order_relaxed);
-    const float limCeilingLin = fastDbToGain(ceilingDb.load(std::memory_order_relaxed));
-    const float limReleaseCoeff = timeMsToCoeff(50.0f, audioSampleRate);
-    // The limiter attacks over the preset's attack time (at least 0.1 ms), not in one sample.
-    const float limAttackCoeff = timeMsToCoeff(std::max(attackMs.load(std::memory_order_relaxed), Limits::minAttackMs),
-                                               audioSampleRate);
+    const float ceilingDbVal = ceilingDb.load(std::memory_order_relaxed);
 
+    if (! paramCacheValid || gateOpenThreshDb != lastGateThreshDb) {
+        lastGateThreshDb = gateOpenThreshDb;
+        cachedGateOpenLinear = fastDbToGain(gateOpenThreshDb);
+        cachedGateCloseLinear = fastDbToGain(gateCloseThreshDb);
+    }
+    if (! paramCacheValid || compThresh != lastCompThreshDb) {
+        lastCompThreshDb = compThresh;
+        cachedCompKneeStartLinear = fastDbToGain(compThresh - kHalfKneeDb);
+    }
+    if (! paramCacheValid || compRatio != lastCompRatio) {
+        lastCompRatio = compRatio;
+        cachedCompSlope = 1.0f - (1.0f / compRatio);
+    }
+    if (! paramCacheValid || compAttackMsVal != lastCompAttackMs) {
+        lastCompAttackMs = compAttackMsVal;
+        cachedCompAttackCoeff = timeMsToCoeff(compAttackMsVal, audioSampleRate);
+        // The limiter attacks over the preset's attack time (at least 0.1 ms), not in one sample.
+        cachedLimAttackCoeff = timeMsToCoeff(std::max(compAttackMsVal, Limits::minAttackMs), audioSampleRate);
+    }
+    if (! paramCacheValid || compReleaseMsVal != lastCompReleaseMs) {
+        lastCompReleaseMs = compReleaseMsVal;
+        cachedCompReleaseCoeff = timeMsToCoeff(compReleaseMsVal, audioSampleRate);
+    }
+    if (! paramCacheValid || makeupDbVal != lastMakeupDb) {
+        lastMakeupDb = makeupDbVal;
+        cachedMakeupLinear = fastDbToGain(makeupDbVal);
+    }
+    if (! paramCacheValid || ceilingDbVal != lastCeilingDb) {
+        lastCeilingDb = ceilingDbVal;
+        cachedLimCeilingLin = fastDbToGain(ceilingDbVal);
+    }
+    paramCacheValid = true;
+
+    const float compSlope = cachedCompSlope;
+    const float compAttackCoeff = cachedCompAttackCoeff;
+    const float compReleaseCoeff = cachedCompReleaseCoeff;
+    const float makeupLinear = cachedMakeupLinear;
+    const float limCeilingLin = cachedLimCeilingLin;
+    const float limReleaseCoeff = cachedLimReleaseCoeff;
+    const float limAttackCoeff = cachedLimAttackCoeff;
     const bool legacyPath = legacyMeteringPathForTest.load(std::memory_order_relaxed);
-    const float gateOpenLinear = fastDbToGain(gateOpenThreshDb);
-    const float gateCloseLinear = fastDbToGain(gateCloseThreshDb);
-    const float compKneeStartLinear = fastDbToGain(compThresh - kHalfKneeDb);
+    const float gateOpenLinear = cachedGateOpenLinear;
+    const float gateCloseLinear = cachedGateCloseLinear;
+    const float compKneeStartLinear = cachedCompKneeStartLinear;
+    const float gateAttackCoeff = cachedGateAttackCoeff;
+    const float gateReleaseCoeff = cachedGateReleaseCoeff;
+    const int gateHoldSamples = cachedGateHoldSamples;
+    const float smoothCoeff = cachedSmoothCoeff;
 
-    const float gateAttackCoeff = timeMsToCoeff(1.5f, audioSampleRate);
-    const float gateReleaseCoeff = timeMsToCoeff(80.0f, audioSampleRate);
-    const int gateHoldSamples = std::max(1, static_cast<int>(0.040 * audioSampleRate));
+    const bool smoothersSettled = gateOpenLinearSmoothed == gateOpenLinear
+                                  && gateCloseLinearSmoothed == gateCloseLinear
+                                  && compThreshDbSmoothed == compThresh
+                                  && compSlopeSmoothed == compSlope
+                                  && compKneeStartLinearSmoothed == compKneeStartLinear
+                                  && makeupGainSmoothed == makeupLinear
+                                  && limiterCeilingSmoothed == limCeilingLin
+                                  && (! legacyPath || (gateOpenDbSmoothed == gateOpenThreshDb
+                                                       && gateCloseDbSmoothed == gateCloseThreshDb));
 
-    // Continuous parameters and enable toggles glide over 10 ms per sample.
-    const float smoothCoeff = 1.0f - std::exp(-1.0f / std::max(1.0f, static_cast<float>(0.010 * audioSampleRate)));
+    if (! gateOn && gateGain == 1.0f && ! compOn && compEnableMix == 0.0f && ! limOn
+        && smoothersSettled && bypassCrossfade.isSettledEnabled(enabled)) {
+        gainReductionDb.store(0.0f, std::memory_order_relaxed);
+        return;
+    }
 
     float* ch0 = buffer.getWritePointer(0, startSample);
     float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
@@ -208,17 +262,20 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         float s0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
         float s1 = (ch1 != nullptr && std::isfinite(ch1[i])) ? ch1[i] : 0.0f;
 
-        // Glide continuous parameters once per sample: threshold, ratio and makeup for the
-        // compressor, the gate thresholds and the limiter ceiling.
-        gateOpenDbSmoothed = smoothParam(gateOpenDbSmoothed, gateOpenThreshDb, smoothCoeff);
-        gateCloseDbSmoothed = smoothParam(gateCloseDbSmoothed, gateCloseThreshDb, smoothCoeff);
-        gateOpenLinearSmoothed = smoothParam(gateOpenLinearSmoothed, gateOpenLinear, smoothCoeff);
-        gateCloseLinearSmoothed = smoothParam(gateCloseLinearSmoothed, gateCloseLinear, smoothCoeff);
-        compThreshDbSmoothed = smoothParam(compThreshDbSmoothed, compThresh, smoothCoeff);
-        compSlopeSmoothed = smoothParam(compSlopeSmoothed, compSlope, smoothCoeff);
-        compKneeStartLinearSmoothed = smoothParam(compKneeStartLinearSmoothed, compKneeStartLinear, smoothCoeff);
-        makeupGainSmoothed = smoothParam(makeupGainSmoothed, makeupLinear, smoothCoeff);
-        limiterCeilingSmoothed = smoothParam(limiterCeilingSmoothed, limCeilingLin, smoothCoeff);
+        // Glide continuous parameters once per sample while any target is still moving.
+        if (! smoothersSettled) {
+            if (legacyPath) {
+                gateOpenDbSmoothed = smoothParam(gateOpenDbSmoothed, gateOpenThreshDb, smoothCoeff);
+                gateCloseDbSmoothed = smoothParam(gateCloseDbSmoothed, gateCloseThreshDb, smoothCoeff);
+            }
+            gateOpenLinearSmoothed = smoothParam(gateOpenLinearSmoothed, gateOpenLinear, smoothCoeff);
+            gateCloseLinearSmoothed = smoothParam(gateCloseLinearSmoothed, gateCloseLinear, smoothCoeff);
+            compThreshDbSmoothed = smoothParam(compThreshDbSmoothed, compThresh, smoothCoeff);
+            compSlopeSmoothed = smoothParam(compSlopeSmoothed, compSlope, smoothCoeff);
+            compKneeStartLinearSmoothed = smoothParam(compKneeStartLinearSmoothed, compKneeStartLinear, smoothCoeff);
+            makeupGainSmoothed = smoothParam(makeupGainSmoothed, makeupLinear, smoothCoeff);
+            limiterCeilingSmoothed = smoothParam(limiterCeilingSmoothed, limCeilingLin, smoothCoeff);
+        }
 
         // 1. Noise Gate (hysteresis + hold + smooth attack/release)
         if (gateOn) {

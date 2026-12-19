@@ -517,6 +517,9 @@ public:
     void refreshFromEdit();
     void syncTrackControlsFromEdit();
     void setTrackInputPeak(int trackIndex, float peak);
+    void updateTrackInputPeaks(const AudioSession& session,
+                               const std::array<float, 32>& hwInPeaks,
+                               const std::array<bool, 32>& hwInClipped);
     void setEdit(te::Edit& newEdit);
 
     /** Tempo and signature lane support (add, move, delete change points). */
@@ -720,6 +723,7 @@ private:
     void syncHeaderControlStates(bool force = false);
     /** One widget's state from its track, shared by the full sync and the diff (item E-08). */
     void syncHeaderControlState(HeaderWidgets& widget, bool force);
+    void syncHeaderControlState(HeaderWidgets& widget, te::Track* track, bool force);
     /** Resets every displayed field of a widget from its track (plan 22 item E-08). */
     void updateHeaderWidgetFromTrack(HeaderWidgets& w);
     void rebuildTrackMeterBindings();

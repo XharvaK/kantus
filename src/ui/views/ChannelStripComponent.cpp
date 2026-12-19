@@ -752,6 +752,8 @@ void ChannelStripComponent::setTrack(te::AudioTrack* track)
         detachLevelMeasurer();
         audioTrack = track;
         folderTrack = nullptr;
+        cachedDynamicsPlugin = nullptr;
+        dynamicsPluginCacheValid = false;
         selectedSidechainTargetId = {};
         inputMeterActive = false;
         inputMeterStereo = false;
@@ -774,6 +776,8 @@ void ChannelStripComponent::setFolderTrack(te::FolderTrack* track)
         detachLevelMeasurer();
         folderTrack = track;
         audioTrack = nullptr;
+        cachedDynamicsPlugin = nullptr;
+        dynamicsPluginCacheValid = false;
         selectedSidechainTargetId = {};
         inputMeterActive = false;
         inputMeterStereo = false;
@@ -803,6 +807,8 @@ void ChannelStripComponent::setEdit(te::Edit& newEdit)
         audioTrack = nullptr;
         folderTrack = nullptr;
     }
+    cachedDynamicsPlugin = nullptr;
+    dynamicsPluginCacheValid = false;
     selectedSidechainTargetId = {};
     resetMeterClip();
     refreshFromTrack();
@@ -1321,6 +1327,11 @@ void ChannelStripComponent::refreshFromTrack()
     attachTrackColourListener();
     invalidateLabels();
     invalidateInsertEffects();
+    if (auto* list = getActivePluginList())
+        cachedDynamicsPlugin = list->findFirstPluginOfType<ChannelDynamicsPlugin>();
+    else
+        cachedDynamicsPlugin = nullptr;
+    dynamicsPluginCacheValid = true;
     sendPreviewLabelCache.valid = false;
     inputMeterProbeSettled = false;
 
@@ -1492,9 +1503,14 @@ ChannelEqPlugin* ChannelStripComponent::findChannelEq() const noexcept
 
 ChannelDynamicsPlugin* ChannelStripComponent::findChannelDynamics() const noexcept
 {
-    if (auto* list = getActivePluginList())
-        return list->findFirstPluginOfType<ChannelDynamicsPlugin>();
-    return nullptr;
+    if (! dynamicsPluginCacheValid) {
+        if (auto* list = getActivePluginList())
+            cachedDynamicsPlugin = list->findFirstPluginOfType<ChannelDynamicsPlugin>();
+        else
+            cachedDynamicsPlugin = nullptr;
+        dynamicsPluginCacheValid = true;
+    }
+    return cachedDynamicsPlugin.get();
 }
 
 te::Plugin* ChannelStripComponent::findSidechainTarget() const
@@ -2926,10 +2942,19 @@ void ChannelStripComponent::buildEqThumbnailPaths(const ChannelEqPlugin& eq, boo
     juce::Path curve;
     juce::Path fill;
 
-    for (int i = 0; i <= steps; ++i) {
+    const int count = steps + 1;
+    std::vector<float> freqs(static_cast<std::size_t>(count));
+    std::vector<float> mags(static_cast<std::size_t>(count), 0.0f);
+    for (int i = 0; i < count; ++i) {
         const float frac = static_cast<float>(i) / static_cast<float>(steps);
-        const float hz = kMinEqFreqHz * std::pow(kMaxEqFreqHz / kMinEqFreqHz, frac);
-        const float db = active ? std::clamp(eq.evaluateMagnitudeDb(hz), -kThumbEqRangeDb, kThumbEqRangeDb) : 0.0f;
+        freqs[static_cast<std::size_t>(i)] = kMinEqFreqHz * std::pow(kMaxEqFreqHz / kMinEqFreqHz, frac);
+    }
+    if (active)
+        eq.evaluateMagnitudeDbBatch(freqs.data(), mags.data(), count);
+
+    for (int i = 0; i < count; ++i) {
+        const float frac = static_cast<float>(i) / static_cast<float>(steps);
+        const float db = active ? std::clamp(mags[static_cast<std::size_t>(i)], -kThumbEqRangeDb, kThumbEqRangeDb) : 0.0f;
         const float x = eqF.getX() + padX + frac * plotW;
         const float y = midY - (db / kThumbEqRangeDb) * plotHalfH;
 

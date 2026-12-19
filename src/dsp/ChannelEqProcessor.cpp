@@ -269,14 +269,17 @@ void ChannelEqPlugin::reset()
     // Glides and coefficients jump to the current targets, so nothing sweeps when playback starts.
     coeffPhase = 0;
     for (int b = 0; b < numBands; ++b) {
-        auto& glide = glides[static_cast<size_t>(b)];
+        const auto idx = static_cast<size_t>(b);
+        auto& glide = glides[idx];
+        appliedBandRevisions[idx] = atomicBands[idx].revision.load(std::memory_order_acquire);
         const Band band = getBand(b);
+        cachedTargetBands[idx] = band;
         glide.setTargets(band);
         glide.snapToTargets();
         snapBandCoefficients(b, band.type);
-        appliedEnabled[static_cast<size_t>(b)] = band.enabled;
-        appliedTypes[static_cast<size_t>(b)] = band.type;
-        enableBlend[static_cast<size_t>(b)] = band.enabled ? 1.0f : 0.0f;
+        appliedEnabled[idx] = band.enabled;
+        appliedTypes[idx] = band.type;
+        enableBlend[idx] = band.enabled ? 1.0f : 0.0f;
     }
 
     clearSpectrumBuffer();
@@ -376,9 +379,14 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     // the coefficient objects are overwritten in place.
     for (int b = 0; b < numBands; ++b) {
         const auto idx = static_cast<size_t>(b);
-        const Band target = getBand(b);
+        const std::uint32_t rev = atomicBands[idx].revision.load(std::memory_order_acquire);
         auto& glide = glides[idx];
-        glide.setTargets(target);
+        if (rev != appliedBandRevisions[idx]) {
+            appliedBandRevisions[idx] = rev;
+            cachedTargetBands[idx] = getBand(b);
+            glide.setTargets(cachedTargetBands[idx]);
+        }
+        const Band& target = cachedTargetBands[idx];
 
         const bool justEnabled = target.enabled && !appliedEnabled[idx];
         if (target.type != appliedTypes[idx]) {
@@ -478,10 +486,13 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     const double a1 = 1.0 / (1.0 + now.g * (now.g + now.k));
                     const double a2 = now.g * a1;
                     const double a3 = now.g * a2;
+                    std::array<float*, maxChannels> chPtrs {};
+                    for (int ch = 0; ch < numChannels; ++ch)
+                        chPtrs[static_cast<size_t>(ch)] = buffer.getWritePointer(ch, startSample + pos);
                     for (int i = 0; i < count; ++i) {
                         const float blendNow = advanceBlend();
                         for (int ch = 0; ch < numChannels; ++ch) {
-                            float* x = buffer.getWritePointer(ch, startSample + pos);
+                            float* x = chPtrs[static_cast<size_t>(ch)];
                             auto& st = svfState[static_cast<size_t>(ch)][idx];
                             const double v0 = static_cast<double>(x[i]);
                             const double v3 = v0 - st.ic2;
@@ -498,6 +509,9 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 }
             } else {
                 // Moving: the coefficients step once per sample, shared by both channels.
+                std::array<float*, maxChannels> chPtrs {};
+                for (int ch = 0; ch < numChannels; ++ch)
+                    chPtrs[static_cast<size_t>(ch)] = buffer.getWritePointer(ch, startSample + pos);
                 for (int i = 0; i < count; ++i) {
                     if (rampLeft[idx] > 0) {
                         if (--rampLeft[idx] == 0) {
@@ -516,7 +530,7 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     const double a2 = now.g * a1;
                     const double a3 = now.g * a2;
                     for (int ch = 0; ch < numChannels; ++ch) {
-                        float* x = buffer.getWritePointer(ch, startSample + pos);
+                        float* x = chPtrs[static_cast<size_t>(ch)];
                         auto& st = svfState[static_cast<size_t>(ch)][idx];
                         const double v0 = static_cast<double>(x[i]);
                         const double v3 = v0 - st.ic2;
@@ -663,6 +677,35 @@ float ChannelEqPlugin::evaluateMagnitudeDb(float freqHz) const
 
     const double db = 10.0 * std::log10(std::max(totalMagSq, 1e-12));
     return static_cast<float>(std::clamp(db, -60.0, 36.0));
+}
+
+void ChannelEqPlugin::evaluateMagnitudeDbBatch(const float* freqsHz, float* outDb, int count) const
+{
+    if (freqsHz == nullptr || outDb == nullptr || count <= 0)
+        return;
+
+    const double sr = activeSampleRate.load(std::memory_order_relaxed);
+    const double safeSr = (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
+    const double maxFreq = std::min(static_cast<double>(Limits::maxFreqHz), safeSr * 0.49);
+
+    std::array<std::array<float, 6>, numBands> coeffs {};
+    int activeCount = 0;
+    for (int b = 0; b < numBands; ++b) {
+        const Band band = getBand(b);
+        if (! band.enabled)
+            continue;
+        coeffs[static_cast<size_t>(activeCount++)] = computeCoefficients(band, safeSr);
+    }
+
+    for (int i = 0; i < count; ++i) {
+        const double raw = std::isfinite(freqsHz[i]) ? static_cast<double>(freqsHz[i]) : 1000.0;
+        const double clampedFreq = std::clamp(raw, static_cast<double>(Limits::minFreqHz), maxFreq);
+        double totalMagSq = 1.0;
+        for (int b = 0; b < activeCount; ++b)
+            totalMagSq *= evaluateBiquadMagnitudeSq(coeffs[static_cast<size_t>(b)], clampedFreq, safeSr);
+        const double db = 10.0 * std::log10(std::max(totalMagSq, 1e-12));
+        outDb[i] = static_cast<float>(std::clamp(db, -60.0, 36.0));
+    }
 }
 
 void ChannelEqPlugin::getSpectrumDb(float* outBins, int numBins) const

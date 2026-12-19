@@ -97,7 +97,8 @@ void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (! bypassCrossfade.isSettledEnabled(enabled))
         bypassCrossfade.captureDry(buffer, startSample, numSamples, numChannels);
 
-    const float targetGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
+    const float effectiveDb = getEffectiveGainDb();
+    const float targetGain = effectiveDb == 0.0f ? 1.0f : juce::Decibels::decibelsToGain(effectiveDb);
     float* chPtrs[2] {
         buffer.getWritePointer(0, startSample),
         numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr

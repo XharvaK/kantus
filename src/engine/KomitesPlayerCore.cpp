@@ -871,59 +871,206 @@ struct KomitesPlayerCore::Impl
         if (numSamples <= 0)
             return;
 
-        if (trim.count <= 0 || originTimeline == KomitesListenHub::kNoTimeline
-            || (int) trimGains.size() < numSamples)
+        if (trim.count <= 0 || originTimeline == KomitesListenHub::kNoTimeline)
         {
             lastSectionTrimDb.store (0.0f, std::memory_order_release);
             return;
         }
 
-        bool active = false;
-        std::int64_t timeline = 0;
-        std::uint32_t lap = 0;
+        const int count = std::min (trim.count, SectionTrimTimeline::kMaxSegments);
+        const double ramp = (double) std::max (1, sectionTrimRampSamples);
+        const double half = 0.5 * ramp;
+        const bool writeRight = stereo && right != nullptr;
+        const auto streamEnd = streamStart + (std::int64_t) numSamples;
+        auto position = streamStart;
+        float lastDb = 0.0f;
 
-        for (int i = 0; i < numSamples; ++i)
+        while (position < streamEnd)
         {
-            mapFrame (streamStart + i, timeline, lap);
-            const float db = timeline == KomitesListenHub::kNoTimeline
-                                 ? 0.0f
-                                 : sectionTrimGainDbAt (trim, timeline);
-            trimGains[(std::size_t) i] = db;
+            auto split = streamEnd;
 
-            if (db != 0.0f)
-                active = true;
-        }
+            for (int i = 0; i < wrapCount; ++i)
+                if (wraps[(std::size_t) i].stream > position
+                    && wraps[(std::size_t) i].stream < split)
+                    split = wraps[(std::size_t) i].stream;
 
-        if (! active)
-        {
-            lastSectionTrimDb.store (0.0f, std::memory_order_release);
-            return;
-        }
+            std::int64_t tStart = 0;
+            std::uint32_t lap = 0;
+            mapFrame (position, tStart, lap);
 
-        float cachedDb = 0.0f;
-        float gain = 1.0f;
+            const auto runOffset = (int) (position - streamStart);
+            const auto runLen = (int) (split - position);
+            position = split;
 
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const float db = trimGains[(std::size_t) i];
-
-            if (db == 0.0f)
-                continue;
-
-            if (db != cachedDb)
+            if (tStart == KomitesListenHub::kNoTimeline || runLen <= 0)
             {
-                cachedDb = db;
-                gain = (float) std::pow (10.0, (double) db / 20.0);
+                lastDb = 0.0f;
+                continue;
             }
 
-            left[i] *= gain;
+            const auto tEnd = tStart + (std::int64_t) (runLen - 1);
+            int first = 0;
 
-            if (stereo && right != nullptr)
-                right[i] *= gain;
+            for (int high = count; first < high;)
+            {
+                const int mid = first + (high - first) / 2;
+
+                if ((double) trim.segments[(std::size_t) mid].end + half < (double) tStart)
+                    first = mid + 1;
+                else
+                    high = mid;
+            }
+
+            float flatDb = 0.0f;
+            int transitionCount = 0;
+            std::int64_t trBoundary = 0;
+            float trBefore = 0.0f;
+            float trAfter = 0.0f;
+
+            for (int i = std::max (0, first - 1); i < count; ++i)
+            {
+                const auto& segment = trim.segments[(std::size_t) i];
+
+                if ((double) segment.start - half > (double) tEnd)
+                    break;
+
+                if (tStart >= segment.start && tStart < segment.end)
+                    flatDb = segment.gainDb;
+
+                const auto checkBoundary = [&] (std::int64_t boundary, float before, float after)
+                {
+                    if (before == after)
+                        return;
+
+                    if ((double) boundary + half >= (double) tStart
+                        && (double) boundary - half <= (double) tEnd)
+                    {
+                        ++transitionCount;
+                        trBoundary = boundary;
+                        trBefore = before;
+                        trAfter = after;
+                    }
+                };
+
+                const float beforeStart = (i > 0
+                                           && trim.segments[(std::size_t) (i - 1)].end == segment.start)
+                                              ? trim.segments[(std::size_t) (i - 1)].gainDb
+                                              : 0.0f;
+                checkBoundary (segment.start, beforeStart, segment.gainDb);
+
+                const float afterEnd = (i + 1 < count
+                                        && trim.segments[(std::size_t) (i + 1)].start == segment.end)
+                                           ? trim.segments[(std::size_t) (i + 1)].gainDb
+                                           : 0.0f;
+                checkBoundary (segment.end, segment.gainDb, afterEnd);
+            }
+
+            if (transitionCount == 0)
+            {
+                lastDb = flatDb;
+
+                if (flatDb != 0.0f)
+                {
+                    const float gain = (float) std::pow (10.0, (double) flatDb / 20.0);
+
+                    for (int k = 0; k < runLen; ++k)
+                    {
+                        const int idx = runOffset + k;
+                        left[idx] *= gain;
+
+                        if (writeRight)
+                            right[idx] *= gain;
+                    }
+                }
+            }
+            else if (transitionCount == 1)
+            {
+                const double rStart = (double) trBoundary - half;
+                const double rEnd = (double) trBoundary + half;
+                const double slopeDbPerSample = ((double) trAfter - (double) trBefore) / ramp;
+                const double stepFactor = std::pow (10.0, slopeDbPerSample / 20.0);
+                const float gainBefore = trBefore == 0.0f
+                                             ? 1.0f
+                                             : (float) std::pow (10.0, (double) trBefore / 20.0);
+                const float gainAfter = trAfter == 0.0f
+                                            ? 1.0f
+                                            : (float) std::pow (10.0, (double) trAfter / 20.0);
+                bool rampStarted = false;
+                double rampGain = 1.0;
+
+                for (int k = 0; k < runLen; ++k)
+                {
+                    const double t = (double) (tStart + (std::int64_t) k);
+                    float gain = 1.0f;
+
+                    if (t < rStart)
+                    {
+                        lastDb = trBefore;
+                        gain = gainBefore;
+                    }
+                    else if (t > rEnd)
+                    {
+                        lastDb = trAfter;
+                        gain = gainAfter;
+                    }
+                    else
+                    {
+                        const double fraction = std::clamp ((t - rStart) / ramp, 0.0, 1.0);
+                        lastDb = (float) ((double) trBefore
+                                          + ((double) trAfter - (double) trBefore) * fraction);
+
+                        if (! rampStarted)
+                        {
+                            rampGain = std::pow (10.0, (double) lastDb / 20.0);
+                            rampStarted = true;
+                        }
+                        else
+                        {
+                            rampGain *= stepFactor;
+                        }
+
+                        gain = (float) rampGain;
+                    }
+
+                    if (gain != 1.0f)
+                    {
+                        const int idx = runOffset + k;
+                        left[idx] *= gain;
+
+                        if (writeRight)
+                            right[idx] *= gain;
+                    }
+                }
+            }
+            else
+            {
+                float cachedDb = 0.0f;
+                float gain = 1.0f;
+
+                for (int k = 0; k < runLen; ++k)
+                {
+                    const float db = sectionTrimGainDbAt (trim, tStart + (std::int64_t) k);
+                    lastDb = db;
+
+                    if (db == 0.0f)
+                        continue;
+
+                    if (db != cachedDb)
+                    {
+                        cachedDb = db;
+                        gain = (float) std::pow (10.0, (double) db / 20.0);
+                    }
+
+                    const int idx = runOffset + k;
+                    left[idx] *= gain;
+
+                    if (writeRight)
+                        right[idx] *= gain;
+                }
+            }
         }
 
-        lastSectionTrimDb.store (trimGains[(std::size_t) (numSamples - 1)],
-                                 std::memory_order_release);
+        lastSectionTrimDb.store (lastDb, std::memory_order_release);
     }
 
     void addGuideForStreamRange (const ChordGuideTimeline& guide, std::int64_t start, int count,
@@ -1724,6 +1871,8 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
         impl->inputCapture.write (inputInfo, impl->jamInputL.data(), impl->jamInputR.data());
     }
 
+    bool pushedAny = false;
+
     for (;;)
     {
         const auto frameStart = impl->origin + impl->nextInputFrame * impl->fdev;
@@ -1796,7 +1945,10 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
                            | (silent ? (std::uint32_t) kFlagSilentInput : 0u);
 
             if (client->pushInput (voice, impl->pushInterleaved.data(), header))
+            {
                 impl->counters.framesIn.fetch_add (1, std::memory_order_relaxed);
+                pushedAny = true;
+            }
             else
                 impl->counters.pushRefused.fetch_add (1, std::memory_order_relaxed);
 
@@ -1866,7 +2018,10 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
                        | (silent ? (std::uint32_t) kFlagSilentInput : 0u);
 
         if (client->pushInput (voice, impl->pushInterleaved.data(), header))
+        {
             impl->counters.framesIn.fetch_add (1, std::memory_order_relaxed);
+            pushedAny = true;
+        }
         else
             impl->counters.pushRefused.fetch_add (1, std::memory_order_relaxed);
 
@@ -1874,7 +2029,8 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
         impl->fedInputFrame = std::max (impl->fedInputFrame, impl->nextInputFrame);
     }
 
-    client->signalInput();
+    if (pushedAny)
+        client->signalInput();
 
     int popped = 0;
 

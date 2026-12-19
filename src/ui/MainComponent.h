@@ -853,9 +853,17 @@ private:
     bool lcdDragTransactionOpen = false;
 
     juce::String lastWindowTitle;
-    juce::String lastControlBarState;
+    bool hasControlBarTimerState = false;
+    bool lastControlBarPlaying = false;
+    bool lastControlBarRecording = false;
+    bool hasControlBarReadout = false;
+    double lastControlBarPositionSeconds = 0.0;
     juce::String lastControlBarReadout;
-    juce::String lastControlBarLcdState;
+    bool hasControlBarLcdState = false;
+    double lastControlBarBpm = 0.0;
+    int lastControlBarTimeSigNum = 4;
+    int lastControlBarTimeSigDen = 4;
+    juce::String lastControlBarMidiActivity;
     ControlBarTimerCounters controlBarTimerCounters;
     juce::Array<te::EditItemID> lastRegionInspectorClipIds;
     juce::int64 lastSafetyTickMs = 0;

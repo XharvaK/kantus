@@ -6,6 +6,7 @@
 #include "engine/KomitesPresets.h"
 #include "engine/MarkerController.h"
 #include "engine/UndoScope.h"
+#include "ui/TextFit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -39,24 +40,6 @@ juce::String energyTooltip()
 {
     return "Low plays sparser and softer, High busier and a little louder. Auto picks from the "
            "section's name.";
-}
-
-juce::String truncateEnd (const juce::Font& font, const juce::String& text, int maxWidth)
-{
-    if (maxWidth <= 0)
-        return {};
-
-    if (juce::GlyphArrangement::getStringWidth (font, text) <= static_cast<float> (maxWidth))
-        return text;
-
-    auto shortened = text;
-
-    while (shortened.isNotEmpty()
-           && juce::GlyphArrangement::getStringWidth (font, shortened + ellipsis())
-                  > static_cast<float> (maxWidth))
-        shortened = shortened.dropLastCharacters (1);
-
-    return shortened + ellipsis();
 }
 
 struct PillButton final : public juce::TextButton
@@ -320,6 +303,7 @@ void SectionBandView::Impl::refreshNow (bool force)
 
     const auto chords = ChordController::getChords (edit);
     std::vector<PlayerInfo> newPlayers;
+    juce::String playerStatesSignature;
 
     if (controller != nullptr)
     {
@@ -353,6 +337,12 @@ void SectionBandView::Impl::refreshNow (bool force)
                 {
                     info.energy = storedEnergy (*state, resolved);
                 }
+
+                playerStatesSignature << "p" << info.trackId << "={";
+                for (const auto& section : state->sections)
+                    playerStatesSignature << section.markerId << ":" << section.styleText << ":"
+                                          << (section.tacet ? "1" : "0") << ":" << section.energy << ",";
+                playerStatesSignature << "};";
             }
 
             newPlayers.push_back (std::move (info));
@@ -373,30 +363,10 @@ void SectionBandView::Impl::refreshNow (bool force)
 
     signature << "|p:";
 
-    if (controller != nullptr)
-    {
-        for (const auto& player : newPlayers)
-            signature << player.trackId << "," << player.name << "," << player.roleBadge << ";";
+    for (const auto& player : newPlayers)
+        signature << player.trackId << "," << player.name << "," << player.roleBadge << ";";
 
-        for (auto* track : controller->getPlayerTracks())
-        {
-            if (track == nullptr)
-                continue;
-
-            const auto state = controller->getState (*track);
-
-            if (! state.has_value())
-                continue;
-
-            signature << "p" << track->itemID.toString() << "={";
-
-            for (const auto& section : state->sections)
-                signature << section.markerId << ":" << section.styleText << ":"
-                          << (section.tacet ? "1" : "0") << ":" << section.energy << ",";
-
-            signature << "};";
-        }
-    }
+    signature << playerStatesSignature;
 
     if (! force && signature == lastSignature)
         return;
@@ -847,8 +817,7 @@ void SectionBandView::Impl::paintRows (juce::Graphics& g)
 
         g.setFont (nameFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_primary));
-        g.drawText (truncateEnd (nameFont, player.name, row.nameBounds.getWidth()), row.nameBounds,
-                    juce::Justification::centredLeft, false);
+        text_fit::drawSingleLine (g, player.name, row.nameBounds, juce::Justification::centredLeft);
 
         if (! row.badgeBounds.isEmpty())
         {
@@ -864,9 +833,9 @@ void SectionBandView::Impl::paintRows (juce::Graphics& g)
                                     norma::core::radius::xs, norma::core::border::width);
             g.setFont (badgeFont);
             g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-            g.drawText (truncateEnd (badgeFont, player.roleBadge, badgeRect.getWidth()
-                                                                        - 2 * px (norma::core::space::s2)),
-                        badgeRect, juce::Justification::centred, false);
+            text_fit::drawSingleLine (g, player.roleBadge,
+                                      badgeRect.reduced (px (norma::core::space::s2), 0),
+                                      juce::Justification::centred);
         }
     }
 }
@@ -1214,8 +1183,17 @@ void SectionBandView::lookAndFeelChanged()
     impl->refreshNow (true);
 }
 
+void SectionBandView::visibilityChanged()
+{
+    if (impl != nullptr && isVisible())
+        impl->refreshNow (true);
+}
+
 void SectionBandView::timerCallback()
 {
+    if (getParentComponent() != nullptr && ! isVisible())
+        return;
+
     impl->refreshNow();
 }
 

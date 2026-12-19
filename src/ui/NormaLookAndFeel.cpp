@@ -24,6 +24,51 @@ int px(float v) noexcept
     return static_cast<int>(std::lround(v));
 }
 
+int roleCacheIndex(norma::core::TextRole role, bool monospace) noexcept
+{
+    int idx = -1;
+    if (role.fontSize == norma::core::text::meta.fontSize
+        && role.fontWeight == norma::core::text::meta.fontWeight)
+        idx = 0;
+    else if (role.fontSize == norma::core::text::label.fontSize
+             && role.fontWeight == norma::core::text::label.fontWeight)
+        idx = 1;
+    else if (role.fontSize == norma::core::text::body.fontSize
+             && role.fontWeight == norma::core::text::body.fontWeight)
+        idx = 2;
+    else if (role.fontSize == norma::core::text::strong.fontSize
+             && role.fontWeight == norma::core::text::strong.fontWeight)
+        idx = 3;
+    else if (role.fontSize == norma::core::text::heading.fontSize
+             && role.fontWeight == norma::core::text::heading.fontWeight)
+        idx = 4;
+    else if (role.fontSize == norma::core::text::title.fontSize
+             && role.fontWeight == norma::core::text::title.fontWeight)
+        idx = 5;
+    else if (role.fontSize == norma::core::text::largeTitle.fontSize
+             && role.fontWeight == norma::core::text::largeTitle.fontWeight)
+        idx = 6;
+    else if (role.fontSize == norma::core::text::display.fontSize
+             && role.fontWeight == norma::core::text::display.fontWeight)
+        idx = 7;
+
+    if (idx < 0)
+        return -1;
+    return monospace ? (idx + 8) : idx;
+}
+
+juce::Font buildFontUncached(norma::core::TextRole role, bool monospace)
+{
+    const int styleFlags = role.fontWeight >= norma::core::font::weight::semibold
+                               ? juce::Font::bold
+                               : juce::Font::plain;
+    auto opts = juce::FontOptions()
+                    .withName(monospace ? kMonoFontName : kUiFontName)
+                    .withHeight(role.fontSize)
+                    .withStyleFlags(styleFlags);
+    return juce::Font(opts);
+}
+
 } // namespace
 
 AppearancePalette paletteFor(Appearance appearance) noexcept
@@ -77,7 +122,25 @@ Appearance appearanceFromName(const juce::String& name) noexcept
 
 NormaLookAndFeel::NormaLookAndFeel(const norma::kantus::ThemeColors& t,
                                    const norma::kantus::DawColors& d)
-    : themeColors(t), dawColors(d)
+    : themeColors(t), dawColors(d),
+      cachedFonts {
+          buildFontUncached(norma::core::text::meta, false),
+          buildFontUncached(norma::core::text::label, false),
+          buildFontUncached(norma::core::text::body, false),
+          buildFontUncached(norma::core::text::strong, false),
+          buildFontUncached(norma::core::text::heading, false),
+          buildFontUncached(norma::core::text::title, false),
+          buildFontUncached(norma::core::text::largeTitle, false),
+          buildFontUncached(norma::core::text::display, false),
+          buildFontUncached(norma::core::text::meta, true),
+          buildFontUncached(norma::core::text::label, true),
+          buildFontUncached(norma::core::text::body, true),
+          buildFontUncached(norma::core::text::strong, true),
+          buildFontUncached(norma::core::text::heading, true),
+          buildFontUncached(norma::core::text::title, true),
+          buildFontUncached(norma::core::text::largeTitle, true),
+          buildFontUncached(norma::core::text::display, true)
+      }
 {
     // Norma rule: text that does not fit is cut with an ellipsis, never squeezed (JUCE squeezes to 70 percent by default).
     juce::Font::setDefaultMinimumHorizontalScaleFactor(1.0f);
@@ -148,14 +211,10 @@ void NormaLookAndFeel::applyPaletteToColourIds()
 
 juce::Font NormaLookAndFeel::makeFont(norma::core::TextRole role, bool monospace) const
 {
-    const int styleFlags = role.fontWeight >= norma::core::font::weight::semibold
-                               ? juce::Font::bold
-                               : juce::Font::plain;
-    auto opts = juce::FontOptions()
-                    .withName(monospace ? kMonoFontName : kUiFontName)
-                    .withHeight(role.fontSize)
-                    .withStyleFlags(styleFlags);
-    return juce::Font(opts);
+    const int idx = roleCacheIndex(role, monospace);
+    if (idx >= 0)
+        return cachedFonts[static_cast<std::size_t>(idx)];
+    return buildFontUncached(role, monospace);
 }
 
 void NormaLookAndFeel::drawButtonBackground(juce::Graphics& g,
@@ -973,6 +1032,51 @@ juce::Font NormaLookAndFeel::getTextButtonFont(juce::TextButton&, int /*buttonHe
 juce::Font NormaLookAndFeel::getLabelFont(juce::Label&)
 {
     return makeFont(norma::core::text::body);
+}
+
+int roleCacheIndex(norma::core::TextRole role, bool monospace) noexcept
+{
+    int idx = -1;
+    if (role.fontSize == norma::core::text::meta.fontSize
+        && role.fontWeight == norma::core::text::meta.fontWeight)
+        idx = 0;
+    else if (role.fontSize == norma::core::text::label.fontSize
+             && role.fontWeight == norma::core::text::label.fontWeight)
+        idx = 1;
+    else if (role.fontSize == norma::core::text::body.fontSize
+             && role.fontWeight == norma::core::text::body.fontWeight)
+        idx = 2;
+    else if (role.fontSize == norma::core::text::strong.fontSize
+             && role.fontWeight == norma::core::text::strong.fontWeight)
+        idx = 3;
+    else if (role.fontSize == norma::core::text::heading.fontSize
+             && role.fontWeight == norma::core::text::heading.fontWeight)
+        idx = 4;
+    else if (role.fontSize == norma::core::text::title.fontSize
+             && role.fontWeight == norma::core::text::title.fontWeight)
+        idx = 5;
+    else if (role.fontSize == norma::core::text::largeTitle.fontSize
+             && role.fontWeight == norma::core::text::largeTitle.fontWeight)
+        idx = 6;
+    else if (role.fontSize == norma::core::text::display.fontSize
+             && role.fontWeight == norma::core::text::display.fontWeight)
+        idx = 7;
+
+    if (idx < 0)
+        return -1;
+    return monospace ? (idx + 8) : idx;
+}
+
+juce::Font buildFontUncached(norma::core::TextRole role, bool monospace)
+{
+    const int styleFlags = role.fontWeight >= norma::core::font::weight::semibold
+                               ? juce::Font::bold
+                               : juce::Font::plain;
+    auto opts = juce::FontOptions()
+                    .withName(monospace ? kMonoFontName : kUiFontName)
+                    .withHeight(role.fontSize)
+                    .withStyleFlags(styleFlags);
+    return juce::Font(opts);
 }
 
 } // namespace kantus
