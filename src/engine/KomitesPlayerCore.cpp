@@ -542,6 +542,13 @@ struct KomitesPlayerCore::Impl
     int lastWrittenTrim = 0;
     std::atomic<float> lastSectionTrimDb { 0.0f };
 
+    std::array<OwnPartsTimeline, 3> ownParts;
+    std::atomic<int> activeOwnParts { 0 };
+    std::atomic<int> readerOwnParts { -1 };
+    int lastWrittenOwnParts = 0;
+    std::atomic<bool> playsOverOwnParts { false };
+    std::atomic<bool> ownPartHeard { false };
+
     /** Set at each epoch reset; the first late section-change note shortly after the reset is
         the current-position set of a section the playhead landed in (for example a seek into a
         section), not a boundary it missed. */
@@ -789,6 +796,24 @@ struct KomitesPlayerCore::Impl
 
         timeline = originTimeline + (frameStart - origin);
         lap = 0;
+    }
+
+    /** The index of the first part ending after a timeline position; count when there is none. */
+    static int firstPartEndingAfter (const OwnPartsTimeline& own, std::int64_t timeline) noexcept
+    {
+        int first = 0;
+
+        for (int high = std::min (own.count, OwnPartsTimeline::kMaxParts); first < high;)
+        {
+            const int mid = first + (high - first) / 2;
+
+            if (own.parts[(std::size_t) mid].end <= timeline)
+                first = mid + 1;
+            else
+                high = mid;
+        }
+
+        return first;
     }
 
     float sectionTrimGainDbAt (const SectionTrimTimeline& trim, std::int64_t timeline) const noexcept
@@ -1560,6 +1585,62 @@ void KomitesPlayerCore::setSectionTrim (const SectionTrimTimeline& timeline) noe
     impl->activeTrim.store (next, std::memory_order_seq_cst);
 }
 
+void KomitesPlayerCore::setOwnParts (const OwnPartsTimeline& timeline) noexcept
+{
+    OwnPartsTimeline merged;
+    auto sorted = timeline;
+    sorted.count = std::clamp (sorted.count, 0, OwnPartsTimeline::kMaxParts);
+    std::sort (sorted.parts.begin(), sorted.parts.begin() + sorted.count,
+               [] (const OwnPartsTimeline::Part& a, const OwnPartsTimeline::Part& b)
+               {
+                   return a.start < b.start;
+               });
+
+    for (int i = 0; i < sorted.count; ++i)
+    {
+        const auto& part = sorted.parts[(std::size_t) i];
+
+        if (part.end <= part.start)
+            continue;
+
+        if (merged.count > 0 && part.start <= merged.parts[(std::size_t) (merged.count - 1)].end)
+        {
+            auto& last = merged.parts[(std::size_t) (merged.count - 1)];
+            last.end = std::max (last.end, part.end);
+        }
+        else
+        {
+            merged.parts[(std::size_t) merged.count++] = part;
+        }
+    }
+
+    const auto active = impl->activeOwnParts.load (std::memory_order_seq_cst);
+    const auto reader = impl->readerOwnParts.load (std::memory_order_seq_cst);
+    auto next = (impl->lastWrittenOwnParts + 1) % 3;
+
+    for (int tries = 0; tries < 3; ++tries)
+    {
+        if (next != active && next != reader)
+            break;
+
+        next = (next + 1) % 3;
+    }
+
+    impl->ownParts[(std::size_t) next] = merged;
+    impl->lastWrittenOwnParts = next;
+    impl->activeOwnParts.store (next, std::memory_order_seq_cst);
+}
+
+void KomitesPlayerCore::setPlaysOverOwnParts (bool on) noexcept
+{
+    impl->playsOverOwnParts.store (on, std::memory_order_release);
+}
+
+bool KomitesPlayerCore::isOwnPartHeard() const noexcept
+{
+    return impl->ownPartHeard.load (std::memory_order_acquire);
+}
+
 void KomitesPlayerCore::setFollowChords (bool on) noexcept
 {
     impl->followChords.store (on, std::memory_order_release);
@@ -1713,6 +1794,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     if (! live)
     {
         impl->liveArmed = false;
+        impl->ownPartHeard.store (false, std::memory_order_release);
 
         if (impl->liveMix > 0.0)
         {
@@ -1758,6 +1840,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     {
         impl->hasPlayed = false;
         impl->liveArmed = true;
+        impl->ownPartHeard.store (false, std::memory_order_release);
         impl->writeClock (impl->makeClock (stamp, false));
         return;
     }
@@ -2101,7 +2184,28 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     }
 
     const bool stereo = numChannels > 1;
-    const bool mixLive = impl->liveMix < 1.0;
+    int ownIndex = 0;
+
+    for (;;)
+    {
+        ownIndex = impl->activeOwnParts.load (std::memory_order_seq_cst);
+        impl->readerOwnParts.store (ownIndex, std::memory_order_seq_cst);
+
+        if (impl->activeOwnParts.load (std::memory_order_seq_cst) == ownIndex)
+            break;
+    }
+
+    // The change to a recorded part starts one crossfade early, so the part's first attack is whole.
+    const auto& own = impl->ownParts[(std::size_t) ownIndex];
+    const auto partLookahead = (std::int64_t) impl->crossfadeSamples;
+    const bool partsCount = block.playing && own.count > 0
+                            && stamp.timelineSample != KomitesListenHub::kNoTimeline
+                            && ! impl->playsOverOwnParts.load (std::memory_order_acquire);
+    int part = partsCount ? Impl::firstPartEndingAfter (own, stamp.timelineSample) : own.count;
+    const bool partsInBlock = partsCount && part < own.count
+                              && own.parts[(std::size_t) part].start
+                                     < stamp.timelineSample + block.numSamples + partLookahead;
+    const bool mixLive = impl->liveMix < 1.0 || partsInBlock;
 
     if (mixLive)
     {
@@ -2221,24 +2325,6 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
         }
     }
 
-    if (mixLive)
-    {
-        const auto step = 1.0 / (double) impl->crossfadeSamples;
-
-        for (int i = 0; i < block.numSamples; ++i)
-        {
-            const auto mix = std::min (1.0, impl->liveMix + step * (double) (i + 1));
-            channels[0][i] = (float) ((double) impl->dryL[(std::size_t) i] * (1.0 - mix)
-                                      + (double) channels[0][i] * mix);
-
-            if (stereo)
-                channels[1][i] = (float) ((double) impl->dryR[(std::size_t) i] * (1.0 - mix)
-                                          + (double) channels[1][i] * mix);
-        }
-
-        impl->liveMix = std::min (1.0, impl->liveMix + step * (double) block.numSamples);
-    }
-
     impl->lastWetCount = std::min (block.numSamples, impl->maxBlock);
 
     impl->applySectionTrim (channels[0], stereo ? channels[1] : nullptr, stereo,
@@ -2256,10 +2342,48 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     captureInfo.lap = stamp.lap;
     captureInfo.epoch = impl->audioEpoch;
     captureInfo.numSamples = block.numSamples;
+    captureInfo.covered = partsInBlock
+                          && own.parts[(std::size_t) part].start <= stamp.timelineSample
+                          && own.parts[(std::size_t) part].end >= stamp.timelineSample + block.numSamples;
+    impl->ownPartHeard.store (captureInfo.covered, std::memory_order_release);
     impl->capture.write (captureInfo, channels[0], stereo ? channels[1] : channels[0]);
 
     impl->applyDucking (channels[0], stereo ? channels[1] : nullptr, stereo, block.numSamples,
                         selection, blockStart);
+
+    // Last, so a recorded part is heard as it was recorded: no second trim, no ducking, the same
+    // as in a bounce. The capture above always holds the player alone.
+    if (mixLive)
+    {
+        const auto step = 1.0 / (double) std::max (1, impl->crossfadeSamples);
+        double mix = impl->liveMix;
+
+        for (int i = 0; i < block.numSamples; ++i)
+        {
+            bool inPart = false;
+
+            if (partsInBlock)
+            {
+                const auto timeline = stamp.timelineSample + i;
+
+                while (part < own.count && own.parts[(std::size_t) part].end <= timeline)
+                    ++part;
+
+                inPart = part < own.count
+                         && own.parts[(std::size_t) part].start <= timeline + partLookahead;
+            }
+
+            mix = inPart ? std::max (0.0, mix - step) : std::min (1.0, mix + step);
+            channels[0][i] = (float) ((double) impl->dryL[(std::size_t) i] * (1.0 - mix)
+                                      + (double) channels[0][i] * mix);
+
+            if (stereo)
+                channels[1][i] = (float) ((double) impl->dryR[(std::size_t) i] * (1.0 - mix)
+                                          + (double) channels[1][i] * mix);
+        }
+
+        impl->liveMix = mix;
+    }
 
     impl->playedUpTo = std::max (impl->playedUpTo, blockEnd);
     impl->hasPlayed = true;
@@ -2267,6 +2391,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     impl->renderedGuideLastBlock.store (guideRendered, std::memory_order_release);
     impl->readerGuide.store (-1, std::memory_order_seq_cst);
     impl->readerTrim.store (-1, std::memory_order_seq_cst);
+    impl->readerOwnParts.store (-1, std::memory_order_seq_cst);
     impl->readerSelection.store (-1, std::memory_order_seq_cst);
 }
 

@@ -13,6 +13,7 @@
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "tests/FakeKomitesEngine.h"
+#include "ui/KomitesUiModel.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -211,6 +212,7 @@ struct Rig
     std::vector<float> sourceR;
     std::vector<float> clipL;
     std::vector<float> clipR;
+    Signal clipSignal;
 
     int fakeStart = 0;
     std::uint64_t pushedStart = 0;
@@ -281,6 +283,10 @@ struct Rig
             float* sourceChannels[2] = { sourceL.data(), sourceR.data() };
             service.getHub()->write (source, stamp.stream, sourceChannels, 2, numSamples);
         }
+
+        // What the player's own clips put on the track before the player plays.
+        if (clipSignal)
+            clipSignal (timeline, clipL.data(), clipR.data(), numSamples);
 
         float* channels[2] = { clipL.data(), clipR.data() };
         core->process (channels, 2, KomitesPlayerCore::Block { timeline, numSamples, playing, false });
@@ -669,6 +675,73 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
                            && metadataObject->getProperty ("role").toString() == "bass"
                            && metadataObject->getProperty ("styleText").toString() == "bass groove"
                            && (int) metadataObject->getProperty ("seed") == 4242);
+
+                // The track's own clips put 440 Hz on it. How far is what you hear from that, over
+                // two seconds (past the first half second, so past any crossfade)?
+                const auto offFromClip = [&] (double fromSeconds, bool recording)
+                {
+                    controller->setTransportForTesting (true, recording);
+                    service->tickForTesting();
+                    controller->pumpCapture(); // the 100 ms timer has seen the clips before you press Play
+                    rig.clipSignal = sineAt (rig.rate, 440.0, 0.5f);
+                    const auto from = (std::int64_t) std::llround (fromSeconds * rig.rate);
+                    const auto heardFrom = rig.outL.size();
+                    rig.play (from, (std::int64_t) std::llround (2.0 * rig.rate),
+                              sineAt (rig.rate, 330.0, 0.5f));
+                    rig.clipSignal = nullptr;
+
+                    const auto settle = (std::size_t) std::llround (0.5 * rig.rate);
+                    float off = rig.outL.size() > heardFrom + settle ? 0.0f : -1.0f;
+
+                    for (auto i = heardFrom + settle; i < rig.outL.size(); ++i)
+                    {
+                        const auto timeline = from + (std::int64_t) (i - heardFrom);
+                        const auto clip = (float) (0.5 * std::sin (juce::MathConstants<double>::twoPi * 440.0
+                                                                   * (double) timeline / rig.rate));
+                        off = juce::jmax (off, std::abs (rig.outL[i] - clip));
+                    }
+
+                    return off;
+                };
+
+                // R is still on, as it is after recording.
+                const auto overTake = offFromClip (2.0, false);
+                check ("live-capture playback: a recorded take is heard, not new material over it (off by "
+                           + juce::String (overTake, 3) + ")",
+                       overTake >= 0.0f && overTake < 1.0e-3f);
+                komites::ui::TrackFacts heard;
+                heard.live = KomitesEngineService::PlayerLiveState::live;
+                heard.takeHeard = rig.core->isOwnPartHeard();
+                check ("live-capture playback: the badge says the take plays",
+                       komites::ui::trackStateFor (heard).text == "Plays its take");
+
+                rig.stopAndFinalise();
+                check ("live-capture playback: playing the take back leaves nothing new to keep",
+                       rig.folders (*player).size() == 1 && ! controller->hasPassToKeep (*player));
+
+                const auto pastTake = offFromClip (11.0, false);
+                check ("live-capture playback: after the take ends the player is heard again (off by "
+                           + juce::String (pastTake, 3) + ")",
+                       pastTake > 0.1f);
+                rig.stopAndFinalise();
+
+                for (auto* clip : player->getClips())
+                    clip->setMuted (true);
+
+                const auto overMuted = offFromClip (2.0, false);
+                check ("live-capture playback: a muted take lets the player be heard (off by "
+                           + juce::String (overMuted, 3) + ")",
+                       overMuted > 0.1f);
+                rig.stopAndFinalise();
+
+                for (auto* clip : player->getClips())
+                    clip->setMuted (false);
+
+                const auto recordingOver = offFromClip (2.0, true);
+                check ("live-capture playback: recording over a take, the player is heard (off by "
+                           + juce::String (recordingOver, 3) + ")",
+                       recordingOver > 0.1f);
+                rig.stopAndFinalise();
             }
         }
 

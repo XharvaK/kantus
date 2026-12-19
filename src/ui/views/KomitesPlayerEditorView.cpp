@@ -1745,6 +1745,11 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     current.facts.live = service != nullptr
                              ? service->getLiveState (trackIdString())
                              : KomitesEngineService::PlayerLiveState::off;
+    current.facts.takeHeard = false;
+
+    if (service != nullptr)
+        if (auto core = service->coreForTrack (trackIdString()))
+            current.facts.takeHeard = core->isOwnPartHeard();
 
     const auto capturingPass = controller->getCapturingPass (*track);
     current.facts.capturing = capturingPass.has_value();

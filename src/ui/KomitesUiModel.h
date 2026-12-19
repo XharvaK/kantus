@@ -89,6 +89,7 @@ struct TrackFacts {
     bool fallingBehind = false;      ///< late frames rose in the last 2 s while live
     bool listensToNothing = false;   ///< the player's selection is empty of sources
     bool frozen = false;             ///< frozen: it plays its render and is never live
+    bool takeHeard = false;          ///< live, but the playhead is in a recorded part, which is heard
 };
 
 /** The state word, first match wins:
@@ -96,6 +97,7 @@ struct TrackFacts {
       waiting                       ◐ "Waiting"              waiting   "Plays its takes until the engine is free"
       live, fallingBehind           ▲ "Falling behind"       warning   "Another app may be using the GPU"
       live, capturing               ● "Live · take 4"        live      "R on: every pass is a take"
+      live, takeHeard               ▶ "Plays its take"       neutral   "Live again after the take. Press R and Record to play over it"
       live, listensToNothing        ◇ "Listening to nothing" neutral   "Plays from the style alone"
       live                          ● "Live"                 live      "I on: you hear it play now"
       off, comped                   ✓ "Comped · 3 takes"     neutral

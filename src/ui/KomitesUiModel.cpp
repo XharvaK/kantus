@@ -166,6 +166,10 @@ Badge trackStateFor (const TrackFacts& facts)
                           Tone::live, "R on: every pass is a take");
     }
 
+    if (facts.live == LiveState::live && facts.takeHeard)
+        return makeBadge (takesGlyph(), "Plays its take", Tone::neutral,
+                          "Live again after the take. Press R and Record to play over it");
+
     if (facts.live == LiveState::live && facts.listensToNothing)
         return makeBadge (nothingGlyph(), "Listening to nothing", Tone::neutral,
                           "Plays from the style alone");

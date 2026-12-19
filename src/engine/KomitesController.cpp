@@ -749,6 +749,14 @@ struct KomitesController::Impl final : public juce::ChangeListener
     std::map<juce::String, std::unique_ptr<Pass>> keptPasses;
     std::map<juce::String, JamHistory> jamHistories;
 
+    struct OwnPartsSent
+    {
+        std::weak_ptr<KomitesPlayerCore> core;
+        std::vector<OwnPartsTimeline::Part> parts;
+    };
+
+    std::map<juce::String, OwnPartsSent> ownPartsSent;
+
     /** The last PlayerState sent to the service for each track: a state that differs (an undo,
         redo, reopen or reload) is sent again, and missing embeds are requested. */
     std::map<juce::String, PlayerState> lastSentStates;
@@ -1462,8 +1470,43 @@ struct KomitesController::Impl final : public juce::ChangeListener
         deletePassFile (pass);
     }
 
+    /** Tells the player where its own track holds recorded parts, when that changed. */
+    void sendOwnParts (te::AudioTrack& track, const std::shared_ptr<KomitesPlayerCore>& core, double rate)
+    {
+        std::vector<OwnPartsTimeline::Part> parts;
+
+        for (auto* clip : track.getClips())
+        {
+            if (clip == nullptr || clip->isMuted() || dynamic_cast<te::WaveAudioClip*> (clip) == nullptr)
+                continue;
+
+            const auto range = clip->getEditTimeRange();
+            parts.push_back ({ (std::int64_t) std::llround (range.getStart().inSeconds() * rate),
+                               (std::int64_t) std::llround (range.getEnd().inSeconds() * rate) });
+        }
+
+        auto& sent = ownPartsSent[track.itemID.toString()];
+
+        if (sent.core.lock() == core && sent.parts == parts)
+            return;
+
+        sent.core = core;
+        sent.parts = parts;
+
+        OwnPartsTimeline timeline;
+
+        for (const auto& part : parts)
+            if (timeline.count < OwnPartsTimeline::kMaxParts)
+                timeline.parts[(std::size_t) timeline.count++] = part;
+
+        core->setOwnParts (timeline);
+    }
+
     void dropStalePasses()
     {
+        for (auto it = ownPartsSent.begin(); it != ownPartsSent.end();)
+            it = findTrack (it->first) == nullptr ? ownPartsSent.erase (it) : std::next (it);
+
         for (auto it = passes.begin(); it != passes.end();)
         {
             if (findTrack (it->first) == nullptr)
@@ -1526,11 +1569,20 @@ struct KomitesController::Impl final : public juce::ChangeListener
             if (core == nullptr)
                 continue;
 
+            const bool recordingHere = playing && recording && project != nullptr
+                                       && project->isTrackArmed (*track);
+            core->setPlaysOverOwnParts (recordingHere);
+            sendOwnParts (*track, core, rate);
+
             auto& ring = core->getCaptureRing();
             KomitesCaptureRing::BlockInfo info;
 
             while (ring.read (info, drainL.data(), drainR.data(), kDrainCapacity))
             {
+                // A recorded part was heard here, so this is nothing to keep from the last pass.
+                if (info.covered && ! recordingHere)
+                    continue;
+
                 // Jam blocks carry no timeline position: they feed the jam history, not a pass.
                 if (info.timelineSample == KomitesListenHub::kNoTimeline)
                 {

@@ -8016,6 +8016,7 @@ bool ArrangeTimelineComponent::refreshKomitesFacts(bool force)
                 }
 
                 facts.fallingBehind = now - cached.lastLateFrameSeconds <= 3.0;
+                facts.takeHeard = core->isOwnPartHeard();
             }
         }
 

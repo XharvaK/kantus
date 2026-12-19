@@ -156,6 +156,8 @@ public:
         std::uint32_t lap = 0;
         std::uint32_t epoch = 0;
         int numSamples = 0;
+        /** The track's own recorded part was heard in place of this block. */
+        bool covered = false;
     };
 
     KomitesCaptureRing();
@@ -190,6 +192,19 @@ struct SectionTrimTimeline {
         float gainDb = 0.0f;
     };
     std::array<Segment, kMaxSegments> segments {};
+    int count = 0;
+};
+
+/** Where the player's own track holds recorded parts (timeline device samples). There the
+    listener hears the recording, as a bounce does; the player is heard in the gaps. */
+struct OwnPartsTimeline {
+    static constexpr int kMaxParts = 256;
+    struct Part {
+        std::int64_t start = 0;
+        std::int64_t end = 0; ///< exclusive
+        bool operator== (const Part&) const = default;
+    };
+    std::array<Part, kMaxParts> parts {};
     int count = 0;
 };
 
@@ -272,6 +287,12 @@ public:
     void setChordGuide (const ChordGuideTimeline& timeline) noexcept;
     /** The section energy trim timeline, copied into the same three-slot handshake. */
     void setSectionTrim (const SectionTrimTimeline& timeline) noexcept;
+    /** The track's recorded parts, copied into the same three-slot handshake. */
+    void setOwnParts (const OwnPartsTimeline& timeline) noexcept;
+    /** While the track records, the player is heard over its own recorded parts too. */
+    void setPlaysOverOwnParts (bool on) noexcept;
+    /** True while the track's recorded part is heard in place of the live player. */
+    bool isOwnPartHeard() const noexcept;
     void setFollowChords (bool on) noexcept;
     void setInteract (float amount) noexcept; ///< 0..1
     void setPresenceDip (bool on) noexcept;
