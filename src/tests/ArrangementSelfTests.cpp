@@ -5,6 +5,7 @@
 #include "engine/AutomationController.h"
 #include "engine/ChordController.h"
 #include "engine/CommandService.h"
+#include "engine/FreezeController.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
@@ -1726,6 +1727,202 @@ void testUndoRedoRestoreTempoMapAndProject(AudioSession& session, const CheckFn&
           moveOk && deleteOk && copyOk);
 }
 
+void testFrozenTrackRefusesSectionEdits(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    FreezeController freeze(edit);
+    juce::String freezeError;
+    const bool frozen = fixture.audioTrack != nullptr
+                        && freeze.freezeTrack(*fixture.audioTrack, true, false, &freezeError);
+    const juce::File frozenFile = frozen
+                                      ? FreezeController::getState(*fixture.audioTrack).file
+                                      : juce::File();
+
+    const auto before = canonicalText(edit, pc);
+    const auto moveResult = ArrangementController::moveSection(edit, pc, fixture.chorusId,
+                                                               fixture.verseId);
+    const bool moveRefused = !moveResult.ok && moveResult.errorCode == "trackFrozen"
+                             && canonicalText(edit, pc) == before;
+    const auto copyResult = ArrangementController::copySection(edit, pc, fixture.chorusId, 0);
+    const bool copyRefused = !copyResult.ok && copyResult.errorCode == "trackFrozen"
+                             && canonicalText(edit, pc) == before;
+    const auto deleteResult = ArrangementController::deleteSection(edit, pc, fixture.chorusId);
+    const bool deleteRefused = !deleteResult.ok && deleteResult.errorCode == "trackFrozen"
+                               && canonicalText(edit, pc) == before;
+
+    const bool unfrozen = frozen && freeze.unfreezeTrack(*fixture.audioTrack);
+    const bool movedAfter = unfrozen
+                            && ArrangementController::moveSection(edit, pc, fixture.chorusId,
+                                                                  fixture.verseId).ok;
+    if (frozenFile.existsAsFile())
+        frozenFile.deleteFile();
+
+    check("F101-1 a frozen track refuses section edits and stays whole",
+          frozen && moveRefused && copyRefused && deleteRefused && unfrozen && movedAfter);
+}
+
+void testRampInsideMovedSectionKeepsEnd(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    TempoMapController map(edit);
+    map.setTempoAtBeat(16.0, 100.0, 0.0f);
+    map.setTempoAtBeat(48.0, 140.0, TempoMapController::kStepCurve);
+
+    const auto beforeText = canonicalText(edit, pc);
+    const auto beforeMap = tempoMapText(edit);
+    const auto result = ArrangementController::moveSection(edit, pc, fixture.chorusId,
+                                                           fixture.verseId);
+    const auto afterText = canonicalText(edit, pc);
+    const auto afterMap = tempoMapText(edit);
+
+    TempoMapController after(edit);
+    const bool tempoOk = std::abs(after.getBpmAtBeat(48.0) - 100.0) <= 0.5
+                         && std::abs(after.getBpmAtBeat(64.0) - 120.0) <= 1.5
+                         && std::abs(after.getBpmAtBeat(79.9) - 140.0) <= 1.5
+                         && std::abs(after.getBpmAtBeat(88.0) - 140.0) <= 0.5;
+
+    check("F101-2 a ramp inside a moved section keeps its end tempo",
+          result.ok && tempoOk
+              && undoRedoRestoresWithMap(edit, pc, beforeText, beforeMap, afterText, afterMap));
+}
+
+void testRampEndingInAnotherTempoStopsAtItsOwn(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    TempoMapController map(edit);
+    map.setTempoAtBeat(16.0, 100.0, 0.0f);
+    map.setTempoAtBeat(48.0, 140.0, TempoMapController::kStepCurve);
+
+    const auto beforeText = canonicalText(edit, pc);
+    const auto beforeMap = tempoMapText(edit);
+    const auto result = ArrangementController::moveSection(edit, pc, fixture.verseId,
+                                                           fixture.introId);
+    const auto afterText = canonicalText(edit, pc);
+    const auto afterMap = tempoMapText(edit);
+
+    TempoMapController after(edit);
+    const bool tempoOk = std::abs(after.getBpmAtBeat(0.0) - 100.0) <= 0.5
+                         && std::abs(after.getBpmAtBeat(16.0) - 120.0) <= 2.0
+                         && std::abs(after.getBpmAtBeat(31.9) - 140.0) <= 2.0
+                         && std::abs(after.getBpmAtBeat(32.05) - 120.0) <= 0.5
+                         && after.getBpmAtBeat(31.9) >= after.getBpmAtBeat(31.5);
+
+    check("F101-3 a ramp that ends in another tempo stops at its own",
+          result.ok && tempoOk
+              && undoRedoRestoresWithMap(edit, pc, beforeText, beforeMap, afterText, afterMap));
+}
+
+void testSectionCutOutOfLongRampKeepsRising(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    TempoMapController map(edit);
+    map.setTempoAtBeat(0.0, 100.0, 0.0f);
+    map.setTempoAtBeat(80.0, 180.0, TempoMapController::kStepCurve);
+
+    struct Probe {
+        int markerId = 0;
+        double offset = 0.0;
+        double oldBpm = 0.0;
+    };
+    std::vector<Probe> probes;
+    const auto oldSections = ArrangementController::getSections(edit);
+    for (const auto& section : oldSections) {
+        for (double offset = 0.0; offset < section.endBeat - section.startBeat - 1.0e-6;
+             offset += 2.0) {
+            Probe probe;
+            probe.markerId = section.markerId;
+            probe.offset = offset;
+            probe.oldBpm = map.getBpmAtBeat(section.startBeat + offset);
+            probes.push_back(probe);
+        }
+    }
+
+    const auto beforeText = canonicalText(edit, pc);
+    const auto beforeMap = tempoMapText(edit);
+    const auto result = ArrangementController::moveSection(edit, pc, fixture.chorusId,
+                                                           fixture.verseId);
+    const auto afterText = canonicalText(edit, pc);
+    const auto afterMap = tempoMapText(edit);
+
+    TempoMapController after(edit);
+    const auto newSections = ArrangementController::getSections(edit);
+    bool tempoOk = !probes.empty();
+    for (const auto& probe : probes) {
+        double newStart = 0.0;
+        bool found = false;
+        for (const auto& section : newSections) {
+            if (section.markerId == probe.markerId) {
+                newStart = section.startBeat;
+                found = true;
+            }
+        }
+        if (!found || std::abs(after.getBpmAtBeat(newStart + probe.offset) - probe.oldBpm) > 2.0)
+            tempoOk = false;
+    }
+
+    check("F101-4 a section cut out of a long ramp keeps rising",
+          result.ok && tempoOk
+              && undoRedoRestoresWithMap(edit, pc, beforeText, beforeMap, afterText, afterMap));
+}
+
+void testRampAcrossUntouchedEdgesGainsNoPoints(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+
+    TempoMapController map(edit);
+    map.setTempoAtBeat(0.0, 100.0, 0.0f);
+    map.setTempoAtBeat(80.0, 180.0, TempoMapController::kStepCurve);
+
+    const auto beforePoints = map.getTempoPoints();
+    const auto beforeText = canonicalText(edit, pc);
+    const auto beforeMap = tempoMapText(edit);
+    const auto result = ArrangementController::insertSection(edit, pc, 0, 16.0);
+    const auto afterText = canonicalText(edit, pc);
+    const auto afterMap = tempoMapText(edit);
+
+    TempoMapController after(edit);
+    std::vector<TempoMapController::TempoPoint> beforeUpToChorusEnd;
+    for (const auto& point : beforePoints)
+        if (point.startBeat <= 80.0 + 1.0e-6)
+            beforeUpToChorusEnd.push_back(point);
+    std::vector<TempoMapController::TempoPoint> afterUpToChorusEnd;
+    for (const auto& point : after.getTempoPoints())
+        if (point.startBeat <= 80.0 + 1.0e-6)
+            afterUpToChorusEnd.push_back(point);
+
+    bool pointsOk = beforeUpToChorusEnd.size() == afterUpToChorusEnd.size()
+                    && !beforeUpToChorusEnd.empty();
+    if (pointsOk) {
+        for (std::size_t i = 0; i < beforeUpToChorusEnd.size(); ++i) {
+            const auto& a = beforeUpToChorusEnd[i];
+            const auto& b = afterUpToChorusEnd[i];
+            if (std::abs(a.startBeat - b.startBeat) > 1.0e-4
+                || std::abs(a.bpm - b.bpm) > 1.0e-4
+                || std::abs(a.curve - b.curve) > 1.0e-6f) {
+                pointsOk = false;
+            }
+        }
+    }
+
+    check("F101-5 a ramp across untouched edges gains no points",
+          result.ok && pointsOk
+              && undoRedoRestoresWithMap(edit, pc, beforeText, beforeMap, afterText, afterMap));
+}
+
 } // namespace
 
 void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
@@ -1760,6 +1957,11 @@ void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
     testCopiedSectionKeepsSameTempo(session, check);
     testPlainMapStaysUntouched(session, check);
     testUndoRedoRestoreTempoMapAndProject(session, check);
+    testFrozenTrackRefusesSectionEdits(session, check);
+    testRampInsideMovedSectionKeepsEnd(session, check);
+    testRampEndingInAnotherTempoStopsAtItsOwn(session, check);
+    testSectionCutOutOfLongRampKeepsRising(session, check);
+    testRampAcrossUntouchedEdgesGainsNoPoints(session, check);
 }
 
 } // namespace kantus::tests

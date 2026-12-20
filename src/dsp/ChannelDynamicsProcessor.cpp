@@ -242,6 +242,11 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     if (! gateOn && gateGain == 1.0f && ! compOn && compEnableMix == 0.0f && ! limOn
         && smoothersSettled && bypassCrossfade.isSettledEnabled(enabled)) {
+        gateIsOpen = false;
+        gateHoldCounter = 0;
+        compGrDb = 0.0f;
+        compHoldGrDb = 0.0f;
+        limiterEnv = 0.0f;
         gainReductionDb.store(0.0f, std::memory_order_relaxed);
         return;
     }

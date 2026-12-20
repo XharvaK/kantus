@@ -29,8 +29,8 @@ struct KomitesListenHub::Impl
 {
     struct Run
     {
-        std::int64_t start = 0;
-        std::int64_t end = 0;
+        std::atomic<std::int64_t> start { 0 };
+        std::atomic<std::int64_t> end { 0 };
     };
 
     struct Source
@@ -627,13 +627,14 @@ void KomitesListenHub::write (SourceId id, std::int64_t stream, const float* con
 
     if (previousEnd >= 0 && stream == previousEnd && runsWritten > 0)
     {
-        source->runs[(std::size_t) ((runsWritten - 1u) & kRunMask)].end = stream + numSamples;
+        source->runs[(std::size_t) ((runsWritten - 1u) & kRunMask)]
+            .end.store (stream + numSamples, std::memory_order_relaxed);
     }
     else
     {
         auto& run = source->runs[(std::size_t) (runsWritten & kRunMask)];
-        run.start = stream;
-        run.end = stream + numSamples;
+        run.start.store (stream, std::memory_order_relaxed);
+        run.end.store (stream + numSamples, std::memory_order_relaxed);
         source->runsWritten.store (runsWritten + 1u, std::memory_order_release);
     }
 
@@ -676,12 +677,14 @@ int KomitesListenHub::readAdd (SourceId id, std::int64_t stream, int numSamples,
     for (std::uint64_t i = 0; i < runCount; ++i)
     {
         const auto& run = source->runs[(std::size_t) ((runsWritten - 1u - i) & kRunMask)];
+        const auto runStart = run.start.load (std::memory_order_relaxed);
+        const auto runEnd = run.end.load (std::memory_order_relaxed);
 
-        if (run.end <= requestStart)
+        if (runEnd <= requestStart)
             break;
 
-        const auto from = std::max (requestStart, run.start);
-        const auto to = std::min (requestEnd, run.end);
+        const auto from = std::max (requestStart, runStart);
+        const auto to = std::min (requestEnd, runEnd);
 
         if (from >= to)
             continue;

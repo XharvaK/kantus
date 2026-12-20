@@ -1163,6 +1163,110 @@ void runNightDspSelfTests(AudioSession& session,
         check("P0-D2 erase drops a bank from both lists",
               goneFromBothWhileAlive && countsZero && stillGone);
     }
+
+    // F101-6: turning the limiter off for a while clears its detector, so an old peak
+    // does not duck the signal when the limiter comes back on.
+    {
+        auto plugin = createPlugin(*edit, ChannelDynamicsPlugin::xmlTypeName);
+        auto* dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+        bool ok = false;
+
+        if (dynamics != nullptr) {
+            ChannelDynamicsPlugin::Params limiterOn;
+            limiterOn.gateEnabled = false;
+            limiterOn.compEnabled = false;
+            limiterOn.limiterEnabled = true;
+            limiterOn.ceilingDb = -1.0f;
+
+            ChannelDynamicsPlugin::Params allOff;
+            allOff.gateEnabled = false;
+            allOff.compEnabled = false;
+            allOff.limiterEnabled = false;
+            allOff.ceilingDb = -1.0f;
+
+            dynamics->setEnabled(true);
+            dynamics->setParams(limiterOn);
+            dynamics->baseClassInitialise(kInitInfo);
+
+            const double twoPi = juce::MathConstants<double>::twoPi;
+            int cursor = 0;
+            auto runSine = [&](int totalSamples, double freqHz, float amplitude,
+                               bool measureRms) {
+                int remaining = totalSamples;
+                double inSq = 0.0;
+                double outSq = 0.0;
+                while (remaining > 0) {
+                    const int n = std::min(512, remaining);
+                    juce::AudioBuffer<float> buf(2, n);
+                    for (int i = 0; i < n; ++i) {
+                        const float s = amplitude * static_cast<float>(
+                            std::sin(twoPi * freqHz * static_cast<double>(cursor + i) / kSampleRate));
+                        buf.setSample(0, i, s);
+                        buf.setSample(1, i, s);
+                        if (measureRms)
+                            inSq += static_cast<double>(s) * s;
+                    }
+                    te::MidiMessageArray midi;
+                    const auto editRange = te::TimeRange(
+                        te::TimePosition::fromSamples(cursor, kSampleRate),
+                        te::TimePosition::fromSamples(cursor + n, kSampleRate));
+                    te::PluginRenderContext rc(&buf, 0, n, &midi, 0.0, editRange,
+                                               true, false, false, false);
+                    dynamics->applyToBuffer(rc);
+                    if (measureRms) {
+                        for (int i = 0; i < n; ++i) {
+                            const float out = buf.getSample(0, i);
+                            outSq += static_cast<double>(out) * out;
+                        }
+                    }
+                    cursor += n;
+                    remaining -= n;
+                }
+                if (!measureRms || inSq <= 0.0)
+                    return 1.0f;
+                return static_cast<float>(std::sqrt(outSq / inSq));
+            };
+
+            const float loudAmplitude = std::pow(10.0f, 12.0f / 20.0f);
+            runSine(9600, 1000.0, loudAmplitude, false);
+            dynamics->setParams(allOff);
+            runSine(9600, 1000.0, 0.1f, false);
+            dynamics->setParams(limiterOn);
+
+            const float ceilingLinear = std::pow(10.0f, -1.0f / 20.0f);
+            const float quietAmplitude = ceilingLinear * std::pow(10.0f, -12.0f / 20.0f);
+            const float ratio = runSine(240, 1000.0, quietAmplitude, true);
+            const float errorDb = 20.0f * std::log10(std::max(ratio, 1.0e-6f));
+            ok = std::abs(errorDb) <= 0.1f;
+
+            dynamics->baseClassDeinitialise();
+        }
+
+        if (plugin != nullptr)
+            plugin->deleteFromParent();
+
+        check("F101-6 the limiter forgets a peak while it is off", ok);
+    }
+
+    // F101-7: each 8-sample phaser control ramp ends on the next ramp's start coefficient.
+    {
+        bool ok = true;
+        const double pi = juce::MathConstants<double>::pi;
+        const float sweepOctaves = 2.0f;
+        for (const double rateHz : { 0.5, 5.0 }) {
+            const float increment = static_cast<float>(2.0 * pi * rateHz / kSampleRate);
+            for (int i = 0; i < 16; ++i) {
+                const float phase = static_cast<float>(2.0 * pi * static_cast<double>(i) / 16.0);
+                const auto ramp = StudioModulationPlugin::makePhaserRamp(phase, increment,
+                                                                         sweepOctaves, kSampleRate);
+                const auto next = StudioModulationPlugin::makePhaserRamp(
+                    phase + 8.0f * increment, increment, sweepOctaves, kSampleRate);
+                if (std::abs(ramp.start + 8.0f * ramp.step - next.start) > 1.0e-5f)
+                    ok = false;
+            }
+        }
+        check("F101-7 a phaser step ends where the next one starts", ok);
+    }
 }
 
 } // namespace kantus::tests

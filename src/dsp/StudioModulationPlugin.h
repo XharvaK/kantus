@@ -82,6 +82,13 @@ public:
     /** Rate in Hz for a sync division index at a tempo. */
     static double syncRateHz(int division, double bpm) noexcept;
 
+    struct PhaserRamp {
+        float start = 0.0f;
+        float step = 0.0f;
+    };
+    static PhaserRamp makePhaserRamp(float phase, float increment, float sweepOctaves,
+                                     double sampleRate) noexcept;
+
 private:
     static constexpr int kNumPhaserStages = 6;
     static constexpr float kMaxModDelaySeconds = 0.050f;

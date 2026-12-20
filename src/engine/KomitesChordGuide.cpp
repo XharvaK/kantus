@@ -6,6 +6,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -18,6 +19,18 @@ namespace te = tracktion;
 // UNVERIFIED tuning
 constexpr float kGuideRms = 0.0794f; // -22 dBFS
 constexpr double kToneMeanSquare = (1.0 + 0.0625) / 2.0;
+constexpr int kLutSize = 8192;
+constexpr int kLutMask = kLutSize - 1;
+struct TrigEntry { double s; double c; };
+const auto kTrigLut = [] {
+    std::array<TrigEntry, kLutSize + 1> table {};
+    for (int i = 0; i <= kLutSize; ++i)
+    {
+        const double angle = 6.28318530717958647692 * (double) i / (double) kLutSize;
+        table[(std::size_t) i] = { std::sin (angle), std::cos (angle) };
+    }
+    return table;
+}();
 
 constexpr float kGuideToneWeight (int index) noexcept
 {
@@ -173,7 +186,6 @@ void renderChordGuide (const ChordGuideTimeline& timeline, std::int64_t timeline
     const double frameSamples = std::max (1.0, std::round (0.040 * sampleRate));
     const double half = 0.5 * frameSamples;
     const double gainD = (double) gain;
-    constexpr double twoPi = 6.28318530717958647692;
 
     const auto renderContiguousRun = [&] (int runStart, int runEnd, std::int64_t gRunStart) noexcept
     {
@@ -220,18 +232,6 @@ void renderChordGuide (const ChordGuideTimeline& timeline, std::int64_t timeline
                 continue;
 
             const int numTones = std::min (segment.numTones, ChordGuideTimeline::kMaxTones);
-            constexpr int kLutSize = 8192;
-            constexpr int kLutMask = kLutSize - 1;
-            struct TrigEntry { double s; double c; };
-            static const auto kTrigLut = [] {
-                std::array<TrigEntry, kLutSize + 1> table {};
-                for (int i = 0; i <= kLutSize; ++i)
-                {
-                    const double angle = twoPi * (double) i / (double) kLutSize;
-                    table[(std::size_t) i] = { std::sin (angle), std::cos (angle) };
-                }
-                return table;
-            }();
 
             std::array<double, ChordGuideTimeline::kMaxTones> phaseStep {};
             std::array<double, ChordGuideTimeline::kMaxTones> toneWeights {};

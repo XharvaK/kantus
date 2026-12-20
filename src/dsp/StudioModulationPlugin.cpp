@@ -44,6 +44,16 @@ float currentParamValue(const te::AutomatableParameter::Ptr& parameter, float fa
     return parameter != nullptr ? parameter->getCurrentValue() : fallback;
 }
 
+float phaserAllpassCoeff(float phaseVal, float sweepOctaves, double sampleRate) noexcept
+{
+    const float sampleRateHz = static_cast<float>(sampleRate);
+    const float lfo = 0.5f + 0.5f * std::sin(phaseVal);
+    const float centre = 420.0f * std::pow(2.0f, lfo * sweepOctaves);
+    const float clamped = juce::jlimit(40.0f, sampleRateHz * 0.45f, centre);
+    const float tangent = std::tan(kPi * clamped / sampleRateHz);
+    return (tangent - 1.0f) / (tangent + 1.0f);
+}
+
 /** Beats per division, aligned with getSyncDivisionNames(): 1/4, 1/8, 1/8D, 1/16, 1/2. */
 const double kDivisionBeats[] = { 1.0, 0.5, 0.75, 0.25, 2.0 };
 
@@ -82,6 +92,21 @@ double StudioModulationPlugin::syncRateHz(int division, double bpm) noexcept
 
     const double seconds = kDivisionBeats[division] * 60.0 / bpm;
     return seconds > 0.0 ? 1.0 / seconds : 0.0;
+}
+
+StudioModulationPlugin::PhaserRamp StudioModulationPlugin::makePhaserRamp(float phase,
+                                                                          float increment,
+                                                                          float sweepOctaves,
+                                                                          double sampleRate) noexcept
+{
+    constexpr int kControlInterval = 8;
+    const float start = phaserAllpassCoeff(phase, sweepOctaves, sampleRate);
+    const float end = phaserAllpassCoeff(phase + increment * static_cast<float>(kControlInterval),
+                                         sweepOctaves, sampleRate);
+    PhaserRamp ramp;
+    ramp.start = start;
+    ramp.step = (end - start) / static_cast<float>(kControlInterval);
+    return ramp;
 }
 
 //==============================================================================
@@ -490,17 +515,8 @@ void StudioModulationPlugin::processPhaser(float* left, float* right, int numSam
 {
     const float lfoIncrement = kTwoPi * rateHz / static_cast<float>(audioSampleRate);
     const float channelOffset = stereoPhaseDeg * kPi / 180.0f;
-    const float sampleRateHz = static_cast<float>(audioSampleRate);
     const bool shareCoeff = (channelOffset == 0.0f && lfoPhase[0] == lfoPhase[1]);
     constexpr int kControlInterval = 8;
-
-    const auto computeAllpassCoeff = [sampleRateHz](float phaseVal, float sweepOctaves) noexcept {
-        const float lfo = 0.5f + 0.5f * std::sin(phaseVal);
-        const float centre = 420.0f * std::pow(2.0f, lfo * sweepOctaves);
-        const float clamped = juce::jlimit(40.0f, sampleRateHz * 0.45f, centre);
-        const float tangent = std::tan(kPi * clamped / sampleRateHz);
-        return (tangent - 1.0f) / (tangent + 1.0f);
-    };
 
     if (lastMode != 2) {
         phaserSamplesUntilUpdate = 0;
@@ -523,9 +539,6 @@ void StudioModulationPlugin::processPhaser(float* left, float* right, int numSam
         }
 
         if (phaserSamplesUntilUpdate <= 0) {
-            constexpr float invSpan = 1.0f / static_cast<float>(kControlInterval);
-            const float endOffset = lfoIncrement * static_cast<float>(kControlInterval - 1);
-
             for (int channel = 0; channel < 2; ++channel) {
                 const auto ch = static_cast<std::size_t>(channel);
                 if (channel == 1 && shareCoeff) {
@@ -533,10 +546,10 @@ void StudioModulationPlugin::processPhaser(float* left, float* right, int numSam
                     phaserCoeffStep[1] = phaserCoeffStep[0];
                 } else {
                     const float basePhase = lfoPhase[ch] + channelOffset * static_cast<float>(channel);
-                    const float cStart = computeAllpassCoeff(basePhase, sweepOctaves);
-                    const float cEnd = computeAllpassCoeff(basePhase + endOffset, sweepOctaves);
-                    phaserCoeffCurrent[ch] = cStart;
-                    phaserCoeffStep[ch] = (cEnd - cStart) * invSpan;
+                    const PhaserRamp ramp = makePhaserRamp(basePhase, lfoIncrement, sweepOctaves,
+                                                           audioSampleRate);
+                    phaserCoeffCurrent[ch] = ramp.start;
+                    phaserCoeffStep[ch] = ramp.step;
                 }
             }
             phaserSamplesUntilUpdate = kControlInterval;
