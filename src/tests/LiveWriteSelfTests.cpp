@@ -10,6 +10,9 @@
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
 #include "tests/FakeKomitesEngine.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/KomitesPlayerEditorView.h"
+#include "ui/views/SectionBandView.h"
 
 #include <cmath>
 #include <functional>
@@ -445,6 +448,79 @@ void runQueueChecks (const CheckFn& check)
            PartWriter::applyCommand (rig.session, juce::var (wrong))["error"].toString() == "no_such_section");
 }
 
+void runButtonChecks (const CheckFn& check)
+{
+    FakeKomitesEngine::Options options;
+    options.rendersHang = true;
+    Rig rig (true, options);
+
+    if (! rig.ready)
+    {
+        check ("live-write buttons: the rig is ready", false);
+        return;
+    }
+
+    rig.section (*rig.keys, rig.chorus, 0, true, -1);
+    NormaLookAndFeel laf;
+    SectionBandView view (rig.session, laf);
+    view.setSize (1400, 600);
+    view.setSelectedSection (rig.verse);
+    juce::String notice;
+    view.onNotice = [&notice] (const juce::String& text) { notice = text; };
+
+    const bool idle = view.getWriteButtonTextsForTesting() == juce::StringArray { "Write", "Write" }
+                      && view.getWriteAllTextForTesting() == "Write All Parts";
+    view.clickWriteForTesting (0);
+    const bool one = rig.writer.getNumParts() == 1 && view.getWriteButtonTextsForTesting()[0] != "Write"
+                     && view.getWriteButtonTextsForTesting()[1] == "Write";
+    view.clickWriteForTesting (0);
+    check ("live-write buttons: Write starts a player's part and a second click stops it",
+           idle && one && rig.writer.getNumParts() == 0 && view.getWriteButtonTextsForTesting()[0] == "Write");
+
+    view.clickWriteAllForTesting();
+    const bool both = rig.writer.getNumParts() == 2 && view.getWriteAllTextForTesting() == "Stop Writing";
+    const bool rendering = rig.waitFor ([&]
+    {
+        const auto status = rig.writer.getStatus (rig.bass->itemID.toString());
+        return status.has_value() && status->rendering;
+    });
+    view.refreshForTesting();
+    const auto texts = view.getWriteButtonTextsForTesting();
+    view.clickWriteAllForTesting();
+    check ("live-write buttons: Write All Parts asks every player, and stops them all ("
+               + texts.joinIntoString (", ") + ")",
+           both && rendering && texts[0].startsWith ("Writing ") && texts[0].endsWith (" %") && texts[1] == "Waiting"
+               && rig.writer.getNumParts() == 0 && notice.isEmpty());
+
+    view.setSelectedSection (rig.chorus);
+    const bool tacetRests = view.isWriteEnabledForTesting (0) && ! view.isWriteEnabledForTesting (1);
+    view.clickWriteAllForTesting();
+    check ("live-write buttons: a player that is Tacet in the section is left out",
+           tacetRests && rig.writer.getNumParts() == 1
+               && rig.writer.getStatus (rig.bass->itemID.toString()).has_value());
+    rig.writer.cancelAll();
+
+    // The player's own tab.
+    KomitesPlayerEditorView tab (rig.session, *rig.bass, laf);
+    tab.setSize (1400, 340);
+    auto& edit = rig.session.getEdit();
+    edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (9.0)));
+    tab.refreshForTesting();
+    const bool named = tab.getWriteButtonTextForTesting() == "Write Verse";
+    tab.clickWriteForTesting();
+    const bool started = rig.writer.getStatus (rig.bass->itemID.toString(), rig.place ("Verse")).has_value()
+                         && tab.getWriteButtonTextForTesting().contains ("Verse")
+                         && tab.getWriteButtonTextForTesting() != "Write Verse";
+    tab.clickWriteForTesting();
+    check ("live-write buttons: the player's tab writes the section at the playhead, and stops",
+           named && started && rig.writer.getNumParts() == 0 && tab.getWriteButtonTextForTesting() == "Write Verse");
+
+    // "Writing 100 %" fits its button.
+    const auto width = juce::GlyphArrangement::getStringWidth (laf.makeFont (norma::core::text::label), "Writing 100 %");
+    check ("live-write buttons: the longest text fits (" + juce::String (width, 1) + " px)",
+           width <= norma::core::space::s48 * 2.0f - 2.0f * norma::core::space::s4);
+}
+
 void runInterruptionChecks (const CheckFn& check)
 {
     // A quiet click only where nothing rhythmic plays.
@@ -572,6 +648,7 @@ void runLiveWriteSelfTests (const CheckFn& check)
 {
     runPartChecks (check);
     runQueueChecks (check);
+    runButtonChecks (check);
     runInterruptionChecks (check);
     runSharedBarsChecks (check);
 }

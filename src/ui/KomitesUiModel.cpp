@@ -824,18 +824,6 @@ bool applyKnob (KomitesController::PlayerState& state, Knob knob, int controller
     return false;
 }
 
-bool isKeepLastPassKey (const juce::KeyPress& key)
-{
-    const auto code = key.getKeyCode();
-    const auto mods = key.getModifiers();
-
-    return (code == 'R' || code == 'r')
-        && mods.isShiftDown()
-        && ! mods.isCtrlDown()
-        && ! mods.isAltDown()
-        && ! mods.isCommandDown();
-}
-
 //==================================================================================================
 std::array<SettingsField, 6> settingsFields (const KomitesEngineService::Settings& settings)
 {

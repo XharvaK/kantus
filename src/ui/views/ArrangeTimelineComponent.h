@@ -3,6 +3,7 @@
 #include "engine/AudioToMidiEngine.h"
 #include "engine/CommentStore.h"
 #include "engine/CycleStripModel.h"
+#include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
 #include "engine/ToolSettings.h"
 #include "ui/KantusIcons.h"
@@ -186,6 +187,10 @@ public:
     std::function<void(te::WaveAudioClip*)> onGeneratedAudioRequested;
     std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
     std::function<void(te::WaveAudioClip*)> onHumToBandRequested;
+    /** The track menu's Write Part: the player writes its part for that place. */
+    std::function<void(te::AudioTrack&, const komites::PartWriter::Place&)> onWritePartRequested;
+    /** The track menu's Freeze Track (true) and Unfreeze Track (false). */
+    std::function<void(te::AudioTrack&, bool freeze)> onFreezeRequested;
     /** Double-click on a Komites player's header (outside its name): open its dock tab. */
     std::function<void(te::AudioTrack&)> onKomitesPlayerHeaderDoubleClicked;
     /** The section menu's Rehearse Section item asks the host to start a rehearsal on that marker. */

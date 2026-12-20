@@ -14,6 +14,7 @@
 #include "engine/ProjectController.h"
 #include "tests/FakeKomitesEngine.h"
 #include "ui/KomitesUiModel.h"
+#include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -964,6 +965,79 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
             project.deleteTrack (*cyclePlayer);
             controller->pumpCapture();
         }
+    }
+
+    // 5e. The one Keep: when the transport stops, the main window offers what the players played.
+    {
+        std::vector<te::AudioTrack*> band { controller->createPlayer ("bass_slap", "Bass"),
+                                            controller->createPlayer ("drums_funk", "Drums"),
+                                            controller->createPlayer ("keys_rhodes", "Quiet") };
+        const bool made = band[0] != nullptr && band[1] != nullptr && band[2] != nullptr;
+        check ("live-capture keep bar: the players exist", made);
+
+        for (std::size_t i = 0; made && i < band.size(); ++i)
+        {
+            controller->setTransportForTesting (true, false);
+            project.setTrackMonitoring (*band[i], true);
+            service->tickForTesting();
+            Rig rig (session, *controller, fake, band[i]->itemID.toString());
+
+            if (rig.start (check))
+                rig.play (0, (std::int64_t) std::llround (3.0 * rig.rate),
+                          sineAt (rig.rate, 180.0, i == 2 ? 0.0f : 0.3f));
+
+            rig.stopAndFinalise();
+            project.setTrackMonitoring (*band[i], false);
+            service->tickForTesting();
+        }
+
+        if (made)
+        {
+            check ("live-capture keep bar: a pass has a length, a silent one has none",
+                   std::abs (controller->getPassSeconds (*band[0]) - 3.0) < 0.2
+                       && std::abs (controller->getPassSeconds (*band[1]) - 3.0) < 0.2
+                       && juce::exactlyEqual (controller->getPassSeconds (*band[2]), 0.0));
+
+            MainComponent mainView (session);
+            mainView.setHeadlessDialogMode (true);
+            mainView.setSize (1600, 1000);
+            const auto line = "Bass and Drums just played" + juce::String::fromUTF8 (" \xc2\xb7 ") + "Shift+R keeps";
+            const auto stopAfterPlaying = [&]
+            {
+                edit.getTransport().play (false);
+                mainView.runKeepBarTickForTest();
+                const bool hiddenWhilePlaying = mainView.getKeepBarTextForTest().isEmpty();
+                edit.getTransport().stop (false, false);
+                mainView.runKeepBarTickForTest();
+                return hiddenWhilePlaying;
+            };
+
+            mainView.runKeepBarTickForTest();
+            const bool quietBefore = mainView.getKeepBarTextForTest().isEmpty();
+            const bool offered = stopAfterPlaying() && mainView.getKeepBarTextForTest() == line;
+            check ("live-capture keep bar: stopping offers the players that played", quietBefore && offered);
+
+            // Play takes the offer away and the next stop brings it back.
+            const bool again = stopAfterPlaying() && mainView.getKeepBarTextForTest() == line;
+            const bool handled = mainView.keyPressed (juce::KeyPress ('R', juce::ModifierKeys::shiftModifier, 'R'));
+            const auto takesOf = [&project] (te::AudioTrack& track) { return (int) project.getTakeFolders (track).size(); };
+            check ("live-capture keep bar: Shift+R keeps every player's pass",
+                   again && handled && takesOf (*band[0]) == 1 && takesOf (*band[1]) == 1 && takesOf (*band[2]) == 0
+                       && mainView.getLastNoticeForTest() == "Kept a take of Bass and Drums.");
+
+            mainView.runKeepBarTickForTest();
+            check ("live-capture keep bar: a kept pass is offered no more", mainView.getKeepBarTextForTest().isEmpty());
+
+            const bool undone = undoManager.undo();
+            check ("live-capture keep bar: one undo takes both back",
+                   undone && takesOf (*band[0]) == 0 && takesOf (*band[1]) == 0);
+        }
+
+        for (auto* track : band)
+            if (track != nullptr)
+                project.deleteTrack (*track);
+
+        controller->pumpCapture();
     }
 
     // 5d. A slider gesture is one undo step.

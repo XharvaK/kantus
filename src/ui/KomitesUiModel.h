@@ -322,9 +322,6 @@ std::optional<Knob> knobForController (int controllerNumber); ///< 21..28, else 
     for L4's clip styles; Volume is the track fader; Send is the first send's level). */
 bool applyKnob (KomitesController::PlayerState& state, Knob knob, int controllerValue);
 
-/** Shift+R (no Ctrl, Alt or Cmd): Keep last pass on the selected player. */
-bool isKeepLastPassKey (const juce::KeyPress& key);
-
 //==================================================================================================
 // Settings page
 

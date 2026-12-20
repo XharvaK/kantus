@@ -34,7 +34,7 @@ struct NewTracksRequest {
     juce::String komitesStylePrompt;
     juce::String komitesRole;
     int komitesListenPreset = 0;  // 0 = Everything else, 1 = Live inputs, 2 = Recorded tracks, 3 = Nothing
-    bool komitesStartLive = true;
+    bool komitesStartLive = false;
     bool openKomitesEditor = true;
 
     // Software Instrument

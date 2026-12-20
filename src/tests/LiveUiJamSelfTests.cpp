@@ -378,7 +378,7 @@ void runLiveUiJamSelfTests (AudioSession& session,
 
             mainView.showNotice ({});
             const bool keepPressed = mainView.handleKomitesNoteForTest (10, 39, 100);
-            const bool keepReported = mainView.getLastNoticeForTest() == "nothing_played";
+            const bool keepReported = mainView.getLastNoticeForTest() == "Nothing played yet.";
 
             check ("live-ui jam: pad 38 toggles Tacet and only the pad notes on channel 10 are consumed",
                    tacetToggled && wrongChannel && otherNote && keepPressed && keepReported);

@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/FreezeController.h"
+#include "engine/PartWriter.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesListenHub.h"
@@ -242,7 +243,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void refreshListenPeaks();
     bool inputsUnchangedSinceBuild (const KomitesEngineService::Status& status,
                                     KomitesEngineService::PlayerLiveState live) const;
-    int currentSectionIndex() const;
     bool buildCurrent();
     void updateComponents();
     void updateEnabled();
@@ -278,17 +278,14 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void applyListenFirst (int bars);
     void applyResetFeel();
     void applyDetailsOpen (bool open);
-    void applySectionStyle (int markerId, const juce::String& text);
-    void applySectionTacet (int markerId, bool tacet);
-    void applySectionEnergy (int markerId, int energy);
-    void showSectionEnergyMenu (int markerId, juce::Component& target);
     void applyFollowChords (bool on);
     void showListenPresetMenu();
-    void keepLastNow (juce::String* errorOut);
+    void writeHere();
+    void writeAt (const PartWriter::Place& place);
+    void showWriteMenu();
+    void updateWriteButton();
     void convertToMidiNow (juce::String* errorOut);
     static juce::String convertErrorText (const juce::String& error);
-    static juce::String keepLastErrorText (const juce::String& error);
-    void freezeNow();
     te::WaveAudioClip* selectedTakeClip (int& takeNumber) const;
     int countMidiNotes (const juce::String& midiTrackId) const;
     int beatsPerBar() const;
@@ -299,12 +296,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void toggleListen (const juce::String& listenedTrackId);
     void setControlPercent (ui::Control control, float percent);
     void setStyleText (const juce::String& text);
-    bool clickKeepLast (juce::String& error);
-
-    // Sections
-    void updateSectionRows();
-    void setSectionStyle (int index, const juce::String& text);
-    void toggleSectionTacet (int index);
 
     // Ask Auris
     juce::String askBlockReason() const;
@@ -321,27 +312,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     float getClipWeight() const;
 
     //==============================================================================
-    struct SectionInfo
-    {
-        int markerId = 0;
-        double startBeat = 0.0;
-        double endBeat = 0.0;
-        juce::String name, rangeText, styleText;
-        juce::Array<int> tokens;
-        bool tacet = false;
-        int energy = -1;
-        bool currentSection = false;
-    };
-
-    struct SectionRow
-    {
-        int markerId = 0;
-        juce::TextEditor editor;
-        juce::TextButton energyButton;
-        juce::TextButton tacetButton { "Tacet" };
-        juce::Rectangle<int> rowBounds, nameBounds, editorBounds, energyBounds, tacetBounds;
-    };
-
     struct Current
     {
         bool active = false;
@@ -360,7 +330,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
         bool monitoring = false;
         bool liveSourceOn = false;
         bool frozen = false;
-        bool canKeepPass = false;
         bool cycling = false;
         int cycleFirstBar = 1;
         int cycleLastBar = 1;
@@ -368,13 +337,13 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
         int listenFirstBars = 0;
     } current;
 
-    enum class Tab { perform, sections, magenta };
+    enum class Tab { perform, magenta };
     Tab activeTab = Tab::perform;
     Tab builtTab = Tab::perform;
     Tab lastLayoutTab = Tab::perform;
-    std::array<juce::TextButton, 3> tabButtons;
+    std::array<juce::TextButton, 2> tabButtons;
+    juce::TextButton sectionsButton { "Sections" };
     juce::Rectangle<int> tabGroupBounds;
-    juce::Rectangle<int> sectionsCardBounds;
     juce::Rectangle<int> magentaLeftBounds;
     juce::Rectangle<int> magentaRightBounds;
     bool destroying = false;
@@ -383,9 +352,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void setActiveTab (Tab next);
     void applyTabVisibility();
     void paintCard (juce::Graphics& g, const juce::Rectangle<int>& bounds);
-    void paintSectionsTab (juce::Graphics& g);
     void paintMagentaTab (juce::Graphics& g);
-    void layoutSectionsTab (juce::Rectangle<int> inner);
     void layoutMagentaTab (juce::Rectangle<int> inner);
     void layoutControlCell (ControlRow& row, int x, int y, int width);
 
@@ -420,12 +387,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::TextButton savePresetButton { "Save as preset..." };
     std::array<TooltipArea, 12> stripAreas;
     std::array<juce::Rectangle<int>, 12> stripCellBounds;
-
-    // Sections (under Wander)
-    std::vector<SectionInfo> sections;
-    std::vector<std::unique_ptr<SectionRow>> sectionRows;
-    juce::String sectionsSignature;
-    juce::Rectangle<int> sectionsLabelBounds;
 
     // Clip styles (the well)
     ClipDropArea clipDrop;
@@ -483,12 +444,14 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::Rectangle<int> detailsHeadroomBounds, resetFeelBounds;
 
     // Takes
-    juce::TextButton keepLastButton { "Keep last pass" };
+    juce::TextButton writeButton { "Write Part" };
+    juce::TextButton writeMenuButton { glyphChevronDown() };
     juce::TextButton convertButton { "Convert to MIDI" };
-    juce::TextButton freezeButton { "Freeze" };
+    std::optional<PartWriter::Place> writePlace; ///< where the button writes, or is writing
+    bool writing = false;
     juce::Rectangle<int> takesLabelBounds, takesTitleBounds, takeRowsBounds;
     std::vector<juce::Rectangle<int>> takeRowBounds;
-    juce::Rectangle<int> keepLastBounds, convertBounds, freezeBounds;
+    juce::Rectangle<int> writeBounds, convertBounds;
 
     // Regions in body coordinates
     juce::Rectangle<int> playsRegion, listensRegion, feelRegion, takesRegion;
@@ -525,7 +488,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     int builtBodyWidth = 0;
     bool builtCapturing = false;
     int builtCapturingTake = 0;
-    int builtCurrentSection = -1;
     int timerTicksSinceBuild = 0;
     static constexpr int kBackstopTicks = 8;
 
@@ -569,8 +531,8 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     view.addAndMakeVisible (liveToggle);
     view.addAndMakeVisible (badgeArea);
 
-    const std::array<const char*, 3> tabNames { "Perform", "Sections", "Magenta" };
-    const std::array<Tab, 3> tabs { Tab::perform, Tab::sections, Tab::magenta };
+    const std::array<const char*, 2> tabNames { "Perform", "Magenta" };
+    const std::array<Tab, 2> tabs { Tab::perform, Tab::magenta };
     for (size_t i = 0; i < tabButtons.size(); ++i)
     {
         auto& btn = tabButtons[i];
@@ -583,6 +545,14 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
         btn.onClick = [this, target] { setActiveTab (target); };
         view.addAndMakeVisible (btn);
     }
+
+    sectionsButton.setTooltip ("Open the Sections tab: each section's style, energy and Tacet for every player");
+    sectionsButton.onClick = [this]
+    {
+        if (view.onSectionsRequested != nullptr)
+            view.onSectionsRequested();
+    };
+    view.addAndMakeVisible (sectionsButton);
 
     view.addAndMakeVisible (viewport);
     viewport.setViewedComponent (&body, false);
@@ -772,26 +742,17 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     body.addAndMakeVisible (timingPlus);
     body.addAndMakeVisible (resetFeelButton);
 
-    keepLastButton.setColour (juce::TextButton::buttonColourId,
-                              NormaLookAndFeel::colour (laf.theme().accent_fill));
-    keepLastButton.setColour (juce::TextButton::buttonOnColourId,
-                              NormaLookAndFeel::colour (laf.theme().accent_fill));
-    keepLastButton.setColour (juce::TextButton::textColourOffId,
-                              NormaLookAndFeel::colour (laf.theme().accent_onFill));
-    keepLastButton.setColour (juce::TextButton::textColourOnId,
-                              NormaLookAndFeel::colour (laf.theme().accent_onFill));
-    keepLastButton.onClick = [this]
-    {
-        juce::String error;
-        keepLastNow (&error);
+    body.addAndMakeVisible (writeButton);
+    body.addAndMakeVisible (writeMenuButton);
 
-        if (error.isNotEmpty() && view.onNotice != nullptr)
-            view.onNotice (keepLastErrorText (error));
-    };
-    body.addAndMakeVisible (keepLastButton);
+    writeButton.setConnectedEdges (juce::Button::ConnectedOnRight);
+    writeButton.onClick = [this] { writeHere(); };
+    writeMenuButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
+    writeMenuButton.setTooltip ("Choose where to write");
+    writeMenuButton.onClick = [this] { showWriteMenu(); };
 
     convertButton.setEnabled (false);
-    convertButton.setTooltip ("Keep a take first");
+    convertButton.setTooltip ("Write or keep a take first");
     convertButton.onClick = [this]
     {
         juce::String error;
@@ -801,11 +762,6 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
             view.onNotice (convertErrorText (error));
     };
     body.addAndMakeVisible (convertButton);
-
-    freezeButton.setClickingTogglesState (false);
-    freezeButton.setTooltip ("Render this player to audio and stop it going live");
-    freezeButton.onClick = [this] { freezeNow(); };
-    body.addAndMakeVisible (freezeButton);
 
     session.getEdit().getUndoManager().addChangeListener (this);
     refreshNow();
@@ -1112,167 +1068,6 @@ void KomitesPlayerEditorView::Impl::toggleListen (const juce::String& listenedTr
 }
 
 //==================================================================================================
-void KomitesPlayerEditorView::Impl::applySectionStyle (int markerId, const juce::String& text)
-{
-    if (refreshing || destroying)
-        return;
-
-    auto state = currentState();
-
-    if (! state.has_value())
-        return;
-
-    auto& list = state->sections;
-    auto found = std::find_if (list.begin(), list.end(),
-                               [markerId] (const KomitesController::SectionStyle& section)
-                               {
-                                   return section.markerId == markerId;
-                               });
-
-    if (found != list.end())
-    {
-        if (found->styleText == text)
-            return;
-
-        found->styleText = text;
-        found->styleTokens.clear();
-    }
-    else
-    {
-        if (text.isEmpty())
-            return;
-
-        KomitesController::SectionStyle section;
-        section.markerId = markerId;
-        section.styleText = text;
-        list.add (section);
-    }
-
-    applyState (*state, KomitesController::Undo::newStep, "Komites Section Style");
-}
-
-void KomitesPlayerEditorView::Impl::applySectionTacet (int markerId, bool tacet)
-{
-    if (refreshing || destroying)
-        return;
-
-    auto state = currentState();
-
-    if (! state.has_value())
-        return;
-
-    auto& list = state->sections;
-    auto found = std::find_if (list.begin(), list.end(),
-                               [markerId] (const KomitesController::SectionStyle& section)
-                               {
-                                   return section.markerId == markerId;
-                               });
-
-    if (found != list.end())
-    {
-        if (found->tacet == tacet)
-            return;
-
-        found->tacet = tacet;
-    }
-    else
-    {
-        KomitesController::SectionStyle section;
-        section.markerId = markerId;
-        section.tacet = tacet;
-        list.add (section);
-    }
-
-    applyState (*state, KomitesController::Undo::newStep, "Komites Section Style");
-}
-
-void KomitesPlayerEditorView::Impl::applySectionEnergy (int markerId, int energy)
-{
-    if (refreshing || destroying)
-        return;
-
-    auto state = currentState();
-
-    if (! state.has_value())
-        return;
-
-    const int value = energy < 0 ? -1 : juce::jlimit (0, 2, energy);
-    auto& list = state->sections;
-    auto found = std::find_if (list.begin(), list.end(),
-                               [markerId] (const KomitesController::SectionStyle& section)
-                               {
-                                   return section.markerId == markerId;
-                               });
-
-    if (found != list.end())
-    {
-        if (found->energy == value)
-            return;
-
-        found->energy = value;
-    }
-    else
-    {
-        KomitesController::SectionStyle section;
-        section.markerId = markerId;
-        section.energy = value;
-        list.add (section);
-    }
-
-    applyState (*state, KomitesController::Undo::newStep, "Section Energy");
-}
-
-void KomitesPlayerEditorView::Impl::showSectionEnergyMenu (int markerId, juce::Component& target)
-{
-    int current = -1;
-
-    for (const auto& section : sections)
-        if (section.markerId == markerId)
-        {
-            current = section.energy;
-            break;
-        }
-
-    juce::PopupMenu menu;
-    menu.addItem (1, ui::energyChoiceLabel (-1), true, current < 0);
-    menu.addItem (2, ui::energyChoiceLabel (0), true, current == 0);
-    menu.addItem (3, ui::energyChoiceLabel (1), true, current == 1);
-    menu.addItem (4, ui::energyChoiceLabel (2), true, current == 2);
-
-    auto safeView = juce::Component::SafePointer<KomitesPlayerEditorView> (&view);
-
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
-                        [safeView, this, markerId] (int result) mutable
-                        {
-                            if (safeView == nullptr || result == 0)
-                                return;
-
-                            switch (result)
-                            {
-                                case 1: applySectionEnergy (markerId, -1); break;
-                                case 2: applySectionEnergy (markerId, 0); break;
-                                case 3: applySectionEnergy (markerId, 1); break;
-                                case 4: applySectionEnergy (markerId, 2); break;
-                                default: break;
-                            }
-                        });
-}
-
-void KomitesPlayerEditorView::Impl::setSectionStyle (int index, const juce::String& text)
-{
-    if (index >= 0 && index < static_cast<int> (sections.size()))
-        applySectionStyle (sections[static_cast<size_t> (index)].markerId, text);
-}
-
-void KomitesPlayerEditorView::Impl::toggleSectionTacet (int index)
-{
-    if (index < 0 || index >= static_cast<int> (sections.size()))
-        return;
-
-    const auto& section = sections[static_cast<size_t> (index)];
-    applySectionTacet (section.markerId, ! section.tacet);
-}
-
 //==================================================================================================
 juce::String KomitesPlayerEditorView::Impl::askBlockReason() const
 {
@@ -1792,7 +1587,6 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     current.facts.listensToNothing = state->listensTo.contains (ui::kListenNothing);
     current.facts.fallingBehind = false;
     current.frozen = FreezeController::isFrozen (*track);
-    current.canKeepPass = controller->hasPassToKeep (*track);
 
     if (current.frozen)
         current.headroom.clear();
@@ -1848,52 +1642,6 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     current.cycleLastBar = lastBar;
     current.takesTitle = ui::takesTitle (cycling, {}, firstBar, lastBar);
 
-    // Arrangement sections (markers with a length), in order, with the player's style for each.
-    sections.clear();
-
-    const double playheadBeat =
-        edit.tempoSequence.toBeats (transport.getPosition()).inBeats();
-    const bool live = current.facts.live == KomitesEngineService::PlayerLiveState::live;
-
-    for (const auto& marker : MarkerController::getMarkers (edit))
-    {
-        if (marker.lengthBeats <= 0.0)
-            continue;
-
-        SectionInfo info;
-        info.markerId = marker.markerId;
-        info.startBeat = marker.startBeat;
-        info.endBeat = marker.startBeat + marker.lengthBeats;
-        info.name = marker.name;
-
-        const int perBar = beatsPerBar();
-        const int startBar = 1 + static_cast<int> (std::floor (juce::jmax (0.0, marker.startBeat) / perBar));
-        const int endBar = 1 + static_cast<int> (
-                                     std::floor (juce::jmax (0.0, marker.startBeat + marker.lengthBeats - 0.001)
-                                                 / perBar));
-        info.rangeText = "bars " + juce::String (startBar) + enDash()
-                         + juce::String (juce::jmax (startBar, endBar));
-
-        for (const auto& stored : state->sections)
-        {
-            if (stored.markerId != marker.markerId)
-                continue;
-
-            info.styleText = stored.styleText;
-            info.tokens = stored.styleTokens;
-            info.tacet = stored.tacet;
-            info.energy = stored.energy;
-            break;
-        }
-
-        info.currentSection = live && playheadBeat >= marker.startBeat
-                              && playheadBeat < marker.startBeat + marker.lengthBeats;
-        sections.push_back (std::move (info));
-    }
-
-    std::sort (sections.begin(), sections.end(),
-               [] (const SectionInfo& a, const SectionInfo& b) { return a.startBeat < b.startBeat; });
-
     auto hub = service != nullptr ? service->getHub() : nullptr;
 
     for (const auto& row : current.listenRows)
@@ -1944,20 +1692,11 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
                       + (current.monitoring ? "1" : "0") + "|" + (current.active ? "1" : "0")
                       + "|" + (current.frozen ? "1" : "0");
 
-    sectionsSignature.clear();
-
-    for (const auto& section : sections)
-        sectionsSignature += juce::String (section.markerId) + ":" + section.name + ":"
-                             + section.rangeText + ":" + section.styleText + ":"
-                             + (section.tacet ? "1" : "0") + ":" + juce::String (section.energy) + ":"
-                             + (section.currentSection ? "1" : "0") + ":"
-                             + juce::String (section.tokens.size()) + ";";
-
     playsSignature = state->role + "|" + state->styleText + "|" + tokens + "|"
                      + juce::String (state->nudge[0]) + "," + juce::String (state->nudge[1]) + ","
                      + juce::String (state->nudge[2]) + "|" + juce::String (state->wanderSeconds)
                      + "|" + (state->tighterStyle ? "1" : "0") + "|"
-                     + juce::String (state->styleLevels) + "|" + sectionsSignature + "|"
+                     + juce::String (state->styleLevels) + "|"
                      + state->styleClip + "|" + juce::String (state->clipWeight);
 
     listensSignature = current.presetLabel + "|" + current.footnote + "|" + current.listenCapNote
@@ -1992,7 +1731,6 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     builtBodyWidth = body.getWidth();
     builtCapturing = current.facts.capturing;
     builtCapturingTake = current.facts.capturingTake;
-    builtCurrentSection = currentSectionIndex();
     builtKeyValid = true;
 
     return true;
@@ -2004,6 +1742,7 @@ void KomitesPlayerEditorView::Impl::refreshNow (bool timerTick)
         return;
 
     const juce::ScopedValueSetter<bool> guard (refreshing, true);
+    updateWriteButton(); // follows the playhead, the cycle and the writer, so on every tick
 
     if (timerTick)
     {
@@ -2132,8 +1871,7 @@ bool KomitesPlayerEditorView::Impl::inputsUnchangedSinceBuild (
         || status.message != builtStatus.message)
         return false;
 
-    // The capture pass starts a moment after Record (the first drained block), and the
-    // playhead crosses sections without any revision: both are read here too.
+    // The capture pass starts a moment after Record (the first drained block).
     if (auto* track = findTrack())
         if (auto* controller = session.getKomitesController())
         {
@@ -2144,10 +1882,6 @@ bool KomitesPlayerEditorView::Impl::inputsUnchangedSinceBuild (
                 return false;
         }
 
-    if (live == KomitesEngineService::PlayerLiveState::live
-        && currentSectionIndex() != builtCurrentSection)
-        return false;
-
     return live == builtLiveState
            && session.getDocumentRevision() == builtDocumentRevision
            && session.getStateRevision() == builtStateRevision
@@ -2155,22 +1889,6 @@ bool KomitesPlayerEditorView::Impl::inputsUnchangedSinceBuild (
            && agentConnected == builtAgentConnected
            && agentWritable == builtAgentWritable
            && body.getWidth() == builtBodyWidth;
-}
-
-int KomitesPlayerEditorView::Impl::currentSectionIndex() const
-{
-    if (sections.empty())
-        return -1;
-
-    auto& edit = session.getEdit();
-    const double playheadBeat =
-        edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats();
-
-    for (size_t i = 0; i < sections.size(); ++i)
-        if (playheadBeat >= sections[i].startBeat && playheadBeat < sections[i].endBeat)
-            return static_cast<int> (i);
-
-    return -1;
 }
 
 void KomitesPlayerEditorView::Impl::refreshListenPeaks()
@@ -2234,13 +1952,6 @@ void KomitesPlayerEditorView::Impl::updateComponents()
 
     if (! active)
     {
-        for (auto& row : sectionRows)
-        {
-            row->editor.setVisible (false);
-            row->energyButton.setVisible (false);
-            row->tacetButton.setVisible (false);
-        }
-
         clipDrop.setVisible (false);
         removeClipButton.setVisible (false);
         clipWeightSlider.setVisible (false);
@@ -2270,8 +1981,6 @@ void KomitesPlayerEditorView::Impl::updateComponents()
 
     for (size_t i = 0; i < roleButtons.size(); ++i)
         styleSegment (roleButtons[i], ui::roleHas (current.state.role, static_cast<ui::RoleToggle> (i)));
-
-    styleSegment (freezeButton, current.frozen);
 
     if (! styleEditor.hasKeyboardFocus (true) && styleEditor.getText() != current.state.styleText)
         styleEditor.setText (current.state.styleText, false);
@@ -2383,15 +2092,18 @@ void KomitesPlayerEditorView::Impl::updateComponents()
                       (i == 0 && current.state.mirrorMode != "classic")
                           || (i == 1 && current.state.mirrorMode == "classic"));
 
-    const juce::String secTabLabel = sections.empty()
-                                         ? juce::String ("Sections")
-                                         : ("Sections (" + juce::String (static_cast<int> (sections.size())) + ")");
-    if (tabButtons[1].getButtonText() != secTabLabel)
-        tabButtons[1].setButtonText (secTabLabel);
-
-    const std::array<Tab, 3> tabs { Tab::perform, Tab::sections, Tab::magenta };
+    const std::array<Tab, 2> tabs { Tab::perform, Tab::magenta };
     for (size_t i = 0; i < tabButtons.size(); ++i)
         styleSegment (tabButtons[i], activeTab == tabs[i]);
+
+    if (coloursDirty)
+        for (auto* button : { &writeButton, &writeMenuButton })
+        {
+            button->setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (theme.accent_fill));
+            button->setColour (juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour (theme.accent_fill));
+            button->setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (theme.accent_onFill));
+            button->setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (theme.accent_onFill));
+        }
 
     coloursDirty = false;
 
@@ -2422,116 +2134,8 @@ void KomitesPlayerEditorView::Impl::updateComponents()
             askButton.setTooltip (reason);
     }
 
-    updateSectionRows();
     updateClipWidgets();
     applyTabVisibility();
-}
-
-void KomitesPlayerEditorView::Impl::updateSectionRows()
-{
-    const auto& theme = laf.theme();
-    bool structureChanged = sectionRows.size() != sections.size();
-
-    if (! structureChanged)
-    {
-        for (size_t i = 0; i < sections.size(); ++i)
-        {
-            if (sectionRows[i]->markerId != sections[i].markerId)
-            {
-                structureChanged = true;
-                break;
-            }
-        }
-    }
-
-    if (structureChanged)
-    {
-        sectionRows.clear();
-
-        for (const auto& info : sections)
-        {
-            auto row = std::make_unique<SectionRow>();
-            row->markerId = info.markerId;
-
-            row->editor.setMultiLine (false);
-            row->editor.setReturnKeyStartsNewLine (false);
-            row->editor.setSelectAllWhenFocused (true);
-            // Rows are compact: the label face, not the large one of the player's own style field.
-            row->editor.setFont (laf.makeFont (norma::core::text::label));
-            row->editor.setJustification (juce::Justification::centredLeft);
-            row->editor.setTextToShowWhenEmpty ("Player's style",
-                                                NormaLookAndFeel::colour (theme.text_tertiary));
-            row->editor.setTooltip ("This section's style");
-            row->editor.onReturnKey = [this, raw = row.get()]
-            {
-                applySectionStyle (raw->markerId, raw->editor.getText().trim());
-            };
-            row->editor.onFocusLost = [this, raw = row.get()]
-            {
-                applySectionStyle (raw->markerId, raw->editor.getText().trim());
-            };
-
-            row->energyButton.setClickingTogglesState (false);
-            row->energyButton.setTooltip ("Low plays sparser and softer, High busier and a little "
-                                          "louder. Auto picks from the section's name.");
-            row->energyButton.onClick = [this, raw = row.get()]
-            {
-                showSectionEnergyMenu (raw->markerId, raw->energyButton);
-            };
-
-            row->tacetButton.setClickingTogglesState (true);
-            row->tacetButton.setTooltip ("Silent in this section");
-            row->tacetButton.onClick = [this, raw = row.get()]
-            {
-                applySectionTacet (raw->markerId, raw->tacetButton.getToggleState());
-            };
-
-            body.addAndMakeVisible (row->editor);
-            body.addAndMakeVisible (row->energyButton);
-            body.addAndMakeVisible (row->tacetButton);
-            sectionRows.push_back (std::move (row));
-        }
-    }
-
-    for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i)
-    {
-        auto& row = *sectionRows[i];
-        const auto& info = sections[i];
-
-        if (row.editor.isVisible() != true)
-            row.editor.setVisible (true);
-
-        if (row.energyButton.isVisible() != true)
-            row.energyButton.setVisible (true);
-
-        if (row.tacetButton.isVisible() != true)
-            row.tacetButton.setVisible (true);
-
-        if (! row.editor.hasKeyboardFocus (true) && row.editor.getText() != info.styleText)
-        {
-            row.editor.setText (info.styleText, false);
-            row.editor.applyFontToAllText (laf.makeFont (norma::core::text::label));
-            row.editor.moveCaretToTop (false);
-        }
-
-        const auto energyText = ui::energyButtonText (info.energy, info.name);
-
-        if (row.energyButton.getButtonText() != energyText)
-            row.energyButton.setButtonText (energyText);
-
-        if (row.tacetButton.getToggleState() != info.tacet)
-            row.tacetButton.setToggleState (info.tacet, juce::dontSendNotification);
-
-        const bool on = info.tacet;
-        row.tacetButton.setColour (juce::TextButton::buttonColourId,
-                                   NormaLookAndFeel::colour (on ? theme.accent_fill : theme.surface_base));
-        row.tacetButton.setColour (juce::TextButton::buttonOnColourId,
-                                   NormaLookAndFeel::colour (theme.accent_fill));
-        row.tacetButton.setColour (juce::TextButton::textColourOffId,
-                                   NormaLookAndFeel::colour (on ? theme.accent_onFill : theme.text_secondary));
-        row.tacetButton.setColour (juce::TextButton::textColourOnId,
-                                   NormaLookAndFeel::colour (theme.accent_onFill));
-    }
 }
 
 void KomitesPlayerEditorView::Impl::updateClipWidgets()
@@ -2559,9 +2163,7 @@ void KomitesPlayerEditorView::Impl::updateEnabled()
 {
     const bool active = current.active;
     const bool hasTakes = current.facts.takeCount > 0;
-    const bool canKeepPass = current.canKeepPass;
-    const int enabledSignature = (active ? 1 : 0) | (current.frozen ? 2 : 0) | (hasTakes ? 4 : 0)
-                                 | (canKeepPass ? 8 : 0);
+    const int enabledSignature = (active ? 1 : 0) | (current.frozen ? 2 : 0) | (hasTakes ? 4 : 0);
 
     // refreshNow runs at 15 Hz: touch the buttons only when one of the inputs changed.
     if (enabledSignature == lastEnabledSignature)
@@ -2574,26 +2176,18 @@ void KomitesPlayerEditorView::Impl::updateEnabled()
     savePresetButton.setEnabled (false);
 
     convertButton.setEnabled (active && hasTakes);
-    keepLastButton.setEnabled (active && canKeepPass);
-    freezeButton.setEnabled (active);
     clipDrop.setEnabled (active);
 
     if (! active)
     {
         liveToggle.setTooltip ("This player was removed.");
         convertButton.setTooltip ("This player was removed.");
-        keepLastButton.setTooltip ("This player was removed.");
-        freezeButton.setTooltip ("This player was removed.");
         return;
     }
 
     liveToggle.setTooltip (current.frozen ? "Frozen: unfreeze to play live" : juce::String());
     convertButton.setTooltip (hasTakes ? "Make a MIDI track from the selected take"
-                                       : "Keep a take first");
-    keepLastButton.setTooltip (canKeepPass ? "Keep the last pass as a take"
-                                          : "Nothing played yet");
-    freezeButton.setTooltip (current.frozen ? "Unfreeze this player and let it play live"
-                                            : "Render this player to audio and stop it going live");
+                                       : "Write or keep a take first");
 }
 
 //==================================================================================================
@@ -2624,54 +2218,111 @@ void KomitesPlayerEditorView::Impl::bodyMouseUp (const juce::MouseEvent& e)
 }
 
 //==================================================================================================
-void KomitesPlayerEditorView::Impl::keepLastNow (juce::String* errorOut)
+//==================================================================================================
+void KomitesPlayerEditorView::Impl::updateWriteButton()
 {
-    juce::String error;
-
+    auto* writer = session.getPartWriter();
     auto* track = findTrack();
-    auto* controller = session.getKomitesController();
 
-    if (track == nullptr || controller == nullptr || ! current.active)
+    if (writer == nullptr || track == nullptr)
     {
-        error = "This player was removed.";
-
-        if (errorOut != nullptr)
-            *errorOut = error;
-
+        writeButton.setEnabled (false);
+        writeMenuButton.setEnabled (false);
         return;
     }
 
-    juce::String folderId;
-    int takeIndex = -1;
+    const auto status = writer->getStatus (trackIdString());
+    const bool frozen = FreezeController::isFrozen (*track);
+    writing = status.has_value();
+    writePlace = writing ? std::optional (status->place) : PartWriter::currentPlace (session.getEdit());
 
-    if (controller->keepLast (*track, error, &folderId, &takeIndex))
-    {
-        refreshNow();
-        notifyChanged();
+    const bool canWrite = writePlace.has_value() && ! frozen;
+    const auto text = writing ? PartWriter::describe (*status, true)
+                              : (writePlace.has_value() ? "Write " + writePlace->name : juce::String ("Write Part"));
+    const auto tip = writing ? juce::String ("Stop writing")
+                     : frozen ? juce::String ("Unfreeze this player to write a part")
+                     : canWrite ? "Magenta writes this player's part for " + writePlace->name
+                                      + " while you keep working, and adds it as a take (Shift+W)"
+                                : juce::String ("Add a section, a cycle range or a recording first");
 
-        if (view.onTakeKept != nullptr)
-            view.onTakeKept (folderId, takeIndex);
-    }
-    else if (errorOut != nullptr)
-    {
-        *errorOut = error;
-    }
+    if (writeButton.getButtonText() != text)
+        writeButton.setButtonText (text);
+
+    if (writeButton.getTooltip() != tip)
+        writeButton.setTooltip (tip);
+
+    writeButton.setEnabled (writing || canWrite);
+    writeMenuButton.setEnabled (canWrite || writing);
 }
 
-bool KomitesPlayerEditorView::Impl::clickKeepLast (juce::String& error)
+void KomitesPlayerEditorView::Impl::writeHere()
 {
-    const auto before = current.takeRows.size();
-    juce::String localError;
-    keepLastNow (&localError);
+    updateWriteButton();
 
-    if (localError.isNotEmpty() || current.takeRows.size() == before)
+    if (! writePlace.has_value())
+        return;
+
+    if (writing)
     {
-        error = localError.isNotEmpty() ? localError : "No pass to keep";
-        return false;
+        if (auto* writer = session.getPartWriter())
+            writer->cancel (trackIdString(), writePlace);
+
+        refreshNow();
+        return;
     }
 
-    error.clear();
-    return true;
+    writeAt (*writePlace);
+}
+
+void KomitesPlayerEditorView::Impl::writeAt (const PartWriter::Place& place)
+{
+    auto* writer = session.getPartWriter();
+    auto* track = findTrack();
+
+    if (writer == nullptr || track == nullptr)
+        return;
+
+    // The style field may still hold words that were not committed.
+    if (styleEditor.hasKeyboardFocus (true))
+        applyStyleText (styleEditor.getText().trim());
+
+    juce::String error;
+
+    if (! writer->write (*track, place, error) && view.onNotice != nullptr)
+        view.onNotice (error);
+
+    refreshNow();
+}
+
+void KomitesPlayerEditorView::Impl::showWriteMenu()
+{
+    auto* writer = session.getPartWriter();
+
+    if (writer == nullptr)
+        return;
+
+    const auto places = PartWriter::placesFor (session.getEdit());
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Write this player's part for");
+
+    for (int i = 0; i < (int) places.size(); ++i)
+    {
+        const auto& place = places[(std::size_t) i];
+
+        if (i > 0 && place.markerId == 0 && places[(std::size_t) (i - 1)].markerId != 0)
+            menu.addSeparator();
+
+        const bool busy = writer->getStatus (trackIdString(), place).has_value();
+        menu.addItem (i + 1, place.name, ! busy, busy);
+    }
+
+    juce::Component::SafePointer<KomitesPlayerEditorView> safeView (&view);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&writeMenuButton),
+                        [safeView, this, places] (int result)
+                        {
+                            if (safeView != nullptr && result > 0 && result <= (int) places.size())
+                                writeAt (places[(std::size_t) (result - 1)]);
+                        });
 }
 
 //==================================================================================================
@@ -2690,20 +2341,6 @@ juce::String KomitesPlayerEditorView::Impl::convertErrorText (const juce::String
         return "The take could not be turned into MIDI: " + error;
 
     return error.startsWith ("This player") ? error : juce::String ("The take could not be turned into MIDI.");
-}
-
-juce::String KomitesPlayerEditorView::Impl::keepLastErrorText (const juce::String& error)
-{
-    if (error == "nothing_played")
-        return "Nothing played yet.";
-
-    if (error == "could_not_write")
-        return "The pass could not be kept.";
-
-    if (error == "not_ready")
-        return "Open a project first.";
-
-    return error;
 }
 
 te::WaveAudioClip* KomitesPlayerEditorView::Impl::selectedTakeClip (int& takeNumber) const
@@ -2805,42 +2442,6 @@ void KomitesPlayerEditorView::Impl::convertToMidiNow (juce::String* errorOut)
         errorOut->clear();
 }
 
-void KomitesPlayerEditorView::Impl::freezeNow()
-{
-    auto* track = findTrack();
-    auto* controller = session.getKomitesController();
-
-    if (track == nullptr || controller == nullptr || ! current.active)
-        return;
-
-    // The main window renders in the background; freezing here would hold the message thread
-    // for the whole render. Unfreezing is quick, and tests without a window freeze in place.
-    if (! current.frozen && view.onFreezeRequested != nullptr)
-    {
-        view.onFreezeRequested (trackId.toString());
-        refreshNow();
-        return;
-    }
-
-    auto args = juce::var (new juce::DynamicObject());
-    args.getDynamicObject()->setProperty ("trackId", trackId.toString());
-    args.getDynamicObject()->setProperty ("on", ! current.frozen);
-
-    const auto reply = controller->applyCommand ("live.freeze", args);
-    auto* object = reply.getDynamicObject();
-
-    if (object == nullptr || ! (bool) object->getProperty ("ok"))
-    {
-        if (view.onNotice != nullptr)
-            view.onNotice (object != nullptr && object->getProperty ("message").toString().isNotEmpty()
-                               ? object->getProperty ("message").toString()
-                               : juce::String ("The player could not be frozen."));
-    }
-
-    refreshNow();
-    notifyChanged();
-}
-
 //==================================================================================================
 void KomitesPlayerEditorView::Impl::setDetailsOpen (bool open)
 {
@@ -2866,7 +2467,6 @@ void KomitesPlayerEditorView::Impl::applyTabVisibility()
 {
     const bool active = current.active;
     const bool isPerform = active && activeTab == Tab::perform;
-    const bool isSections = active && activeTab == Tab::sections;
     const bool isMagenta = active && activeTab == Tab::magenta;
     const bool hasClip = current.state.styleClip.isNotEmpty();
 
@@ -2885,15 +2485,9 @@ void KomitesPlayerEditorView::Impl::applyTabVisibility()
     for (int i = 0; i < listenChecks.size(); ++i)
         listenChecks[i]->setVisible (isPerform && i < current.listenRows.size());
 
-    keepLastButton.setVisible (isPerform);
+    writeButton.setVisible (isPerform);
+    writeMenuButton.setVisible (isPerform);
     convertButton.setVisible (isPerform);
-    freezeButton.setVisible (isPerform);
-
-    for (auto& row : sectionRows) {
-        row->editor.setVisible (isSections);
-        row->energyButton.setVisible (isSections);
-        row->tacetButton.setVisible (isSections);
-    }
 
     for (size_t i = 0; i < 3; ++i) {
         nudgeMinus[i].setVisible (isMagenta);
@@ -2963,14 +2557,12 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
     askButton.setBounds (place (area.removeFromRight (askW)));
     area.removeFromRight (gap);
 
-    const int tabW = px (norma::core::space::s48 * 4.8f);
+    sectionsButton.setBounds (place (area.removeFromRight (px (norma::core::space::s48 * 1.6f))));
+    area.removeFromRight (gap);
+    const int tabW = px (norma::core::space::s48 * 3.2f);
     tabGroupBounds = place (area.removeFromRight (tabW));
-    const int t0 = tabW / 3;
-    const int t1 = (tabW * 4) / 10;
-    const int t2 = tabW - t0 - t1;
-    tabButtons[0].setBounds (tabGroupBounds.getX(), tabGroupBounds.getY(), t0, buttonHeight);
-    tabButtons[1].setBounds (tabGroupBounds.getX() + t0, tabGroupBounds.getY(), t1, buttonHeight);
-    tabButtons[2].setBounds (tabGroupBounds.getX() + t0 + t1, tabGroupBounds.getY(), t2, buttonHeight);
+    tabButtons[0].setBounds (tabGroupBounds.withWidth (tabW / 2));
+    tabButtons[1].setBounds (tabGroupBounds.withTrimmedLeft (tabW / 2));
     area.removeFromRight (px (norma::core::space::s12));
 
     auto textWidth = [] (const juce::Font& font, const juce::String& text)
@@ -3003,29 +2595,12 @@ void KomitesPlayerEditorView::Impl::layoutBody()
     const int width = juce::jmax (minWidth, viewport.getMaximumVisibleWidth());
     const int availH = juce::jmax (px (norma::core::space::s48 * 5.2f), viewport.getHeight() - 2 * pad);
 
-    if (activeTab == Tab::sections)
-    {
-        playsRegion = {};
-        listensRegion = {};
-        feelRegion = {};
-        takesRegion = {};
-        magentaLeftBounds = {};
-        magentaRightBounds = {};
-        sectionsCardBounds = { pad, pad, width - 2 * pad, availH };
-        layoutSectionsTab (sectionsCardBounds.reduced (pad));
-        const int targetH = juce::jmax (viewport.getHeight(), sectionsCardBounds.getBottom() + pad);
-        if (body.getWidth() != width || body.getHeight() != targetH)
-            body.setSize (width, targetH);
-        return;
-    }
-
     if (activeTab == Tab::magenta)
     {
         playsRegion = {};
         listensRegion = {};
         feelRegion = {};
         takesRegion = {};
-        sectionsCardBounds = {};
         const int colW = std::max (1, (width - 2 * pad - gap) / 2);
         magentaLeftBounds = { pad, pad, colW, availH };
         magentaRightBounds = { pad + colW + gap, pad, width - 2 * pad - colW - gap, availH };
@@ -3038,7 +2613,6 @@ void KomitesPlayerEditorView::Impl::layoutBody()
     }
 
     // Tab 1: Zero-scroll Perform cockpit — 3 rounded columns (center stacked into two disjoint cards).
-    sectionsCardBounds = {};
     magentaLeftBounds = {};
     magentaRightBounds = {};
 
@@ -3267,63 +2841,22 @@ void KomitesPlayerEditorView::Impl::layoutTakes()
     takesLabelBounds = {};
     takesTitleBounds = { x, inner.getY(), width, labelH };
 
-    // Pinned footer: full-width Keep Last Pass + two-up Convert / Freeze.
-    auto footerBottom = inner.getBottom();
-    const int actionGap = px (norma::core::space::s6);
-    const int convertW = juce::jmax (1, (width - actionGap) * 62 / 100);
-    const int freezeW = juce::jmax (1, width - actionGap - convertW);
-    convertBounds = { x, footerBottom - ctrlMd, convertW, ctrlMd };
-    freezeBounds = { x + convertW + actionGap, footerBottom - ctrlMd, freezeW, ctrlMd };
+    // Pinned footer: Write with its place menu, then Convert.
+    convertBounds = { x, inner.getBottom() - ctrlMd, width, ctrlMd };
     convertButton.setBounds (convertBounds);
-    freezeButton.setBounds (freezeBounds);
-
-    keepLastBounds = { x, convertBounds.getY() - gap6 - ctrlMd, width, ctrlMd };
-    keepLastButton.setBounds (keepLastBounds);
+    writeBounds = { x, convertBounds.getY() - gap6 - ctrlMd, width, ctrlMd };
+    writeMenuButton.setBounds (writeBounds.withTrimmedLeft (width - ctrlMd));
+    writeButton.setBounds (writeBounds.withTrimmedRight (ctrlMd));
 
     takeRowBounds.clear();
     const int rowHeight = px (norma::core::size::controlSm);
     int y = inner.getY() + labelH + gap6;
-    const int maxY = keepLastBounds.getY() - gap6;
+    const int maxY = writeBounds.getY() - gap6;
     const int count = juce::jmax (1, current.takeRows.size());
     for (int i = 0; i < count && (y + rowHeight <= maxY || i == 0); ++i) {
         takeRowBounds.push_back ({ x, y, width, rowHeight });
         y += rowHeight + px (norma::core::space::s2);
     }
-}
-
-void KomitesPlayerEditorView::Impl::layoutSectionsTab (juce::Rectangle<int> inner)
-{
-    const int x = inner.getX();
-    const int width = inner.getWidth();
-    const int labelH = px (norma::core::text::meta.lineHeight);
-    const int ctrlMd = px (norma::core::size::controlMd);
-    const int gap = px (norma::core::space::s6);
-    int y = inner.getY();
-
-    sectionsLabelBounds = { x, y, width, labelH };
-    y += labelH + px (norma::core::space::s8);
-
-    const int tacetW = px (norma::core::space::s48 * 1.4f);
-    const int energyW = px (norma::core::space::s48 * 2.5f);
-    const int nameColW = px (norma::core::space::s48 * 3.2f);
-
-    for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i) {
-        auto& row = *sectionRows[i];
-        row.rowBounds = { x, y, width, ctrlMd };
-        auto r = row.rowBounds.reduced (px (norma::core::space::s4), 0);
-        row.tacetBounds = r.removeFromRight (tacetW);
-        r.removeFromRight (gap);
-        row.energyBounds = r.removeFromRight (energyW);
-        r.removeFromRight (gap);
-        row.nameBounds = r.removeFromLeft (juce::jmin (nameColW, r.getWidth() / 3));
-        row.editorBounds = r.withTrimmedLeft (gap);
-        row.editor.setBounds (row.editorBounds);
-        row.energyButton.setBounds (row.energyBounds);
-        row.tacetButton.setBounds (row.tacetBounds);
-        y += ctrlMd + gap;
-    }
-
-    sectionsCardBounds.setBottom (juce::jmax (sectionsCardBounds.getBottom(), y + px (norma::core::space::s8)));
 }
 
 void KomitesPlayerEditorView::Impl::layoutMagentaTab (juce::Rectangle<int>)
@@ -3617,11 +3150,6 @@ void KomitesPlayerEditorView::Impl::paintBody (juce::Graphics& g)
     // A meter or header repaint only touches one card: skip the others (U4-13).
     const auto clip = g.getClipBounds();
 
-    if (activeTab == Tab::sections) {
-        paintSectionsTab (g);
-        return;
-    }
-
     if (activeTab == Tab::magenta) {
         paintMagentaTab (g);
         return;
@@ -3749,50 +3277,6 @@ void KomitesPlayerEditorView::Impl::paintFeel (juce::Graphics& g)
         if (row.control == ui::Control::follow || row.control == ui::Control::style
             || row.control == ui::Control::variation || row.control == ui::Control::interact)
             paintControlRow (g, row);
-    }
-}
-
-void KomitesPlayerEditorView::Impl::paintSectionsTab (juce::Graphics& g)
-{
-    const auto& theme = laf.theme();
-    paintCard (g, sectionsCardBounds);
-    paintColumnLabel (g, sectionsLabelBounds, "SECTIONS");
-
-    if (sections.empty()) {
-        g.setFont (labelFont);
-        g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-        g.drawText ("Add arrangement sections (markers) above to steer style, energy, and silence per section.",
-                    sectionsCardBounds.reduced (px (norma::core::space::s16)),
-                    juce::Justification::centred, true);
-        return;
-    }
-
-    for (size_t i = 0; i < sectionRows.size() && i < sections.size(); ++i) {
-        const auto& row = *sectionRows[i];
-        const auto& info = sections[i];
-        if (row.rowBounds.isEmpty())
-            continue;
-
-        if (info.currentSection) {
-            g.setColour (NormaLookAndFeel::colour (theme.accent_fill));
-            g.fillRect (row.rowBounds.getX(), row.rowBounds.getY() + px (norma::core::space::s4),
-                        px (norma::core::focus::width),
-                        row.rowBounds.getHeight() - 2 * px (norma::core::space::s4));
-        }
-
-        auto nameArea = row.nameBounds;
-        const int rangeWidth = static_cast<int> (
-            std::ceil (juce::GlyphArrangement::getStringWidth (metaFont, info.rangeText))) + 2;
-        auto rangeArea = nameArea.removeFromRight (juce::jmin (rangeWidth, nameArea.getWidth()));
-
-        g.setFont (labelFont);
-        g.setColour (NormaLookAndFeel::colour (theme.text_primary));
-        g.drawText (middleTruncate (labelFont, info.name, nameArea.getWidth()), nameArea,
-                    juce::Justification::centredLeft, false);
-
-        g.setFont (metaFont);
-        g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-        g.drawText (info.rangeText, rangeArea, juce::Justification::centredRight, true);
     }
 }
 
@@ -4056,12 +3540,6 @@ void KomitesPlayerEditorView::setDetailsOpenForTesting (bool open)
     impl->setDetailsOpen (open);
 }
 
-void KomitesPlayerEditorView::scrollToSectionsForTesting()
-{
-    impl->setActiveTab (Impl::Tab::sections);
-    resized();
-}
-
 void KomitesPlayerEditorView::pressRoleForTesting (ui::RoleToggle which)
 {
     impl->applyRole (which);
@@ -4082,20 +3560,26 @@ void KomitesPlayerEditorView::toggleListenForTesting (const juce::String& listen
     impl->toggleListen (listenedTrackId);
 }
 
-bool KomitesPlayerEditorView::clickKeepLastForTesting (juce::String& error)
+juce::String KomitesPlayerEditorView::getWriteButtonTextForTesting() const
 {
-    return impl->clickKeepLast (error);
+    return impl->writeButton.getButtonText();
 }
 
-bool KomitesPlayerEditorView::isKeepLastEnabledForTesting() const
+bool KomitesPlayerEditorView::isWriteEnabledForTesting() const
 {
-    return impl->keepLastButton.isEnabled();
+    return impl->writeButton.isEnabled();
 }
 
-void KomitesPlayerEditorView::clickKeepLastButtonForTesting()
+void KomitesPlayerEditorView::clickWriteForTesting()
 {
-    if (impl->keepLastButton.onClick != nullptr)
-        impl->keepLastButton.onClick();
+    if (impl->writeButton.onClick != nullptr)
+        impl->writeButton.onClick();
+}
+
+void KomitesPlayerEditorView::clickSectionsForTesting()
+{
+    if (impl->sectionsButton.onClick != nullptr)
+        impl->sectionsButton.onClick();
 }
 
 void KomitesPlayerEditorView::refreshForTesting()
@@ -4144,63 +3628,6 @@ void KomitesPlayerEditorView::setAgentState (bool connected, bool writable)
     impl->agentConnected = connected;
     impl->agentWritable = writable;
     impl->refreshNow();
-}
-
-juce::StringArray KomitesPlayerEditorView::getSectionNamesForTesting() const
-{
-    juce::StringArray names;
-
-    for (const auto& section : impl->sections)
-        names.add (section.name);
-
-    return names;
-}
-
-juce::StringArray KomitesPlayerEditorView::getSectionBarRangesForTesting() const
-{
-    juce::StringArray ranges;
-
-    for (const auto& section : impl->sections)
-        ranges.add (section.rangeText);
-
-    return ranges;
-}
-
-bool KomitesPlayerEditorView::hasSectionListForTesting() const
-{
-    return impl->current.active && ! impl->sections.empty();
-}
-
-void KomitesPlayerEditorView::setSectionStyleForTesting (int index, const juce::String& text)
-{
-    impl->setSectionStyle (index, text);
-}
-
-void KomitesPlayerEditorView::toggleSectionTacetForTesting (int index)
-{
-    impl->toggleSectionTacet (index);
-}
-
-juce::String KomitesPlayerEditorView::getSectionEnergyButtonTextForTesting (int index) const
-{
-    if (index < 0 || index >= static_cast<int> (impl->sectionRows.size()))
-        return {};
-
-    return impl->sectionRows[static_cast<size_t> (index)]->energyButton.getButtonText();
-}
-
-int KomitesPlayerEditorView::getSectionEnergyForTesting (int index) const
-{
-    if (index < 0 || index >= static_cast<int> (impl->sections.size()))
-        return -1;
-
-    return impl->sections[static_cast<size_t> (index)].energy;
-}
-
-void KomitesPlayerEditorView::setSectionEnergyForTesting (int index, int energy)
-{
-    if (index >= 0 && index < static_cast<int> (impl->sections.size()))
-        impl->applySectionEnergy (impl->sections[static_cast<size_t> (index)].markerId, energy);
 }
 
 bool KomitesPlayerEditorView::isFollowChordsToggleOnForTesting() const
@@ -4271,21 +3698,6 @@ bool KomitesPlayerEditorView::clickConvertForTesting (juce::String& error)
 {
     impl->convertToMidiNow (&error);
     return error.isEmpty();
-}
-
-bool KomitesPlayerEditorView::isFreezeOnForTesting() const
-{
-    if (auto* track = impl->findTrack())
-        return FreezeController::isFrozen (*track);
-
-    return false;
-}
-
-bool KomitesPlayerEditorView::clickFreezeForTesting()
-{
-    const auto before = isFreezeOnForTesting();
-    impl->freezeNow();
-    return isFreezeOnForTesting() != before;
 }
 
 bool KomitesPlayerEditorView::isLiveEnabledForTesting() const

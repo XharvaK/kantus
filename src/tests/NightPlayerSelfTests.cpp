@@ -729,35 +729,6 @@ void runNightPlayerSelfTests (AudioSession& session,
     }
 
     //==============================================================================================
-    // A5-18: Keep last pass reports failure and is disabled when there is no pass.
-    //==============================================================================================
-    {
-        const auto tracksBefore = currentTracks();
-        auto* player = controller->createPlayer ("bass_slap");
-        check ("A5-18 keep: a player is created", player != nullptr);
-
-        if (player != nullptr)
-        {
-            NormaLookAndFeel laf;
-            KomitesPlayerEditorView view (session, *player, laf);
-            view.setSize (1400, 340);
-            view.refreshForTesting();
-
-            juce::StringArray notices;
-            view.onNotice = [&notices] (const juce::String& text) { notices.add (text); };
-
-            check ("A5-18 keep: Keep last pass is disabled with no pass to keep",
-                   ! view.isKeepLastEnabledForTesting());
-            view.clickKeepLastButtonForTesting();
-            check ("A5-18 keep: the failure gives a notice",
-                   ! notices.isEmpty() && notices[0] == "Nothing played yet.");
-        }
-
-        deleteNewTracks (tracksBefore);
-        controller->pumpCapture();
-    }
-
-    //==============================================================================================
     // A5-20: Jam history meta says only the last 2 minutes are kept.
     //==============================================================================================
     {
@@ -1084,10 +1055,14 @@ void runNightPlayerSelfTests (AudioSession& session,
             view.refreshForTesting();
 
             const auto headroomBefore = view.getHeadroomTextForTesting();
-            const bool frozen = view.clickFreezeForTesting();
+            auto* args = new juce::DynamicObject();
+            args->setProperty ("trackId", player->itemID.toString());
+            args->setProperty ("on", true);
+            controller->applyCommand ("live.freeze", juce::var (args));
+            const bool frozen = FreezeController::isFrozen (*player);
             view.refreshForTesting();
 
-            check ("GAP-1 freeze: the tab action freezes in one step named Freeze Player",
+            check ("GAP-1 freeze: live.freeze freezes in one step named Freeze Player",
                    frozen && FreezeController::isFrozen (*player)
                        && edit.getUndoManager().getUndoDescription() == "Freeze Player");
             check ("GAP-2 frozen header: the headroom line is hidden while frozen",

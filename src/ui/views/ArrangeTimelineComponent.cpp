@@ -4542,6 +4542,21 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         menu.addItem(1, "Duplicate Track", true);
     menu.addItem(2, "New Audio Track");
     menu.addItem(3, "New MIDI Track");
+    const bool isPlayer = isAudioTrack && komites::KomitesController::isPlayerTrack(*audioTrack);
+    const bool isFrozen = isAudioTrack && FreezeController::isFrozen(*audioTrack);
+    static constexpr int kFirstPlaceItem = 100;
+    const auto places = isPlayer ? komites::PartWriter::placesFor(*edit)
+                                 : std::vector<komites::PartWriter::Place>{};
+    if (isPlayer) {
+        juce::PopupMenu writeMenu;
+        for (std::size_t i = 0; i < places.size(); ++i) {
+            if (i > 0 && places[i].markerId == 0 && places[i - 1].markerId != 0)
+                writeMenu.addSeparator();
+            writeMenu.addItem(kFirstPlaceItem + static_cast<int>(i), places[i].name);
+        }
+        menu.addSeparator();
+        menu.addSubMenu("Write Part", writeMenu, !isFrozen && !places.empty());
+    }
     if (isAudioTrack && !isBus) {
         menu.addSeparator();
         menu.addItem(20, "Generated Audio from This...", hasWaveClip);
@@ -4564,6 +4579,8 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     }
     if (hasTakes)
         menu.addItem(6, "Flatten Vocal Take Folder");
+    if (isAudioTrack && !isBus)
+        menu.addItem(14, isFrozen ? "Unfreeze Track" : "Freeze Track");
     menu.addSeparator();
     menu.addItem(7, "Rename Track");
     menu.addSeparator();
@@ -4577,7 +4594,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
-                       [safeThis, tid](int result) {
+                       [safeThis, tid, places](int result) {
         if (safeThis == nullptr || safeThis->edit == nullptr || safeThis->controller == nullptr || result == 0)
             return;
 
@@ -4586,7 +4603,15 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         if (tr == nullptr)
             return;
 
-        if (result == 1) {
+        if (result >= kFirstPlaceItem) {
+            const auto index = static_cast<std::size_t>(result - kFirstPlaceItem);
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr);
+                at != nullptr && index < places.size() && self.onWritePartRequested)
+                self.onWritePartRequested(*at, places[index]);
+        } else if (result == 14) {
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr); at != nullptr && self.onFreezeRequested)
+                self.onFreezeRequested(*at, !FreezeController::isFrozen(*at));
+        } else if (result == 1) {
             if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
                 if (self.controller->duplicateTrack(*at) != nullptr) {
                     self.refreshFromEdit();

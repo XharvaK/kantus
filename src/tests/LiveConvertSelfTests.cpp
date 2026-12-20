@@ -516,7 +516,7 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
 
             check ("live-convert dock: Convert is disabled without takes",
                    ! view.isConvertEnabledForTesting()
-                       && view.getConvertTooltipForTesting() == "Keep a take first");
+                       && view.getConvertTooltipForTesting() == "Write or keep a take first");
 
             const auto wav = makeTempWav ("dock", makeBassLine());
             const bool took = wav.existsAsFile() && addTake (project, *player, wav, 0.0, 4.0);
@@ -537,11 +537,18 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
                        && notices[0].endsWith (" notes"));
 
             view.refreshForTesting();
-            const bool toggled = view.clickFreezeForTesting();
+            const auto setFrozen = [controller, player] (bool on)
+            {
+                auto* args = new juce::DynamicObject();
+                args->setProperty ("trackId", player->itemID.toString());
+                args->setProperty ("on", on);
+                controller->applyCommand ("live.freeze", juce::var (args));
+            };
+            setFrozen (true);
             view.refreshForTesting();
 
-            check ("live-convert dock: Freeze freezes the player",
-                   toggled && view.isFreezeOnForTesting());
+            check ("live-convert dock: a frozen player cannot write",
+                   FreezeController::isFrozen (*player) && ! view.isWriteEnabledForTesting());
 
             komites::ui::TrackFacts frozenFacts;
             frozenFacts.frozen = true;
@@ -553,7 +560,7 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
                        && view.getHeaderStateTextForTesting() == frozenBadge.full()
                        && frozenBadge.text == "Frozen");
 
-            view.clickFreezeForTesting();
+            setFrozen (false);
             view.refreshForTesting();
 
             check ("live-convert dock: unfreezing enables Live again",
@@ -631,10 +638,10 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
             MainComponent mainView (session);
             mainView.setHeadlessDialogMode (true);
             mainView.setSize (1600, 1000);
-            mainView.openKomitesPlayerEditorForTest (*player);
-
-            auto* dock = mainView.getKomitesPlayerEditorForTest();
-            const bool changedAtOnce = dock != nullptr && dock->clickFreezeForTesting();
+            auto* arrange = mainView.getArrangeViewForTest(); // the track menu's Freeze Track
+            if (arrange != nullptr && arrange->onFreezeRequested)
+                arrange->onFreezeRequested (*player, true);
+            const bool changedAtOnce = FreezeController::isFrozen (*player);
             const bool offLive = ! project.isTrackMonitoring (*player);
 
             const bool frozen = waitFor ([player]
@@ -645,7 +652,7 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
 
             check ("live-convert background freeze: the click returns before the render, off live"
                    " (took=" + juce::String (took ? 1 : 0) + ")",
-                   took && dock != nullptr && ! changedAtOnce && offLive);
+                   took && arrange != nullptr && ! changedAtOnce && offLive);
             check ("live-convert background freeze: the freeze lands and says so",
                    frozen && mainView.getLastNoticeForTest() == "Froze " + player->getName());
 

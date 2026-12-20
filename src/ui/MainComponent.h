@@ -233,6 +233,8 @@ public:
     HumToBandDialog* getHumToBandDialogForTest() const noexcept { return humToBandDialog; }
     /** Runs one rehearsal strip tick without waiting for the window timer. */
     void runRehearsalStripTickForTest() { updateRehearsalStrip(); }
+    void runKeepBarTickForTest() { updateKeepBar(); }
+    juce::String getKeepBarTextForTest() const { return keepBarText; }
     /** Forces the audio device notice state for a test or the device-notice screenshot. */
     void setAudioDeviceStateOverrideForTest(std::optional<AudioDeviceState> state,
                                             const AudioDeviceSnapshot& saved = {},
@@ -558,6 +560,11 @@ private:
     /** Freezes a track on a background thread (the menu's Freeze and the Komites tab's). A
         Komites player is taken off live first. Refuses while another freeze runs. */
     void freezeTrackInBackground(te::AudioTrack& track);
+    void unfreezeTrack(te::AudioTrack& track);
+    /** A player writes its part for a place in the background (PartWriter). */
+    void writePart(te::AudioTrack& track, const komites::PartWriter::Place& place);
+    void writePartHere();
+    void partFinished(const komites::PartWriter::Finished& done);
     void showAgentPillMenu();
     void updateKomitesPill();
     void showKomitesPillMenu();
@@ -576,7 +583,15 @@ private:
     void keepRehearsalLap();
     void startRehearsalForMarker(int markerId);
     void updateRehearsalStrip();
-    void showRehearsalStrip(const juce::String& text, bool withKeepAction);
+    /** The one Keep: the Keep bar, Shift+R, pad 39 and Record > Keep all land here. It keeps the
+        rehearsal's lap, the jam, the pass the players just played, the selected player's pass, or
+        the selected track's capture buffer, in that order. */
+    void keepNow();
+    void keepPasses(const juce::StringArray& trackIds);
+    /** Offers Keep at the bottom of the arrangement: while rehearsing, while jamming, and when
+        the transport stops after a live pass. */
+    void updateKeepBar();
+    void showKeepBar(const juce::String& text, bool withKeepAction);
     void showSnapshotMenu();
     void updateSnapshotPill();
     void selectTrack(int trackIndex);
@@ -899,6 +914,12 @@ private:
     bool lastSketchActive = false;
     bool rehearsalStripActive = false;
     juce::String rehearsalStripText;
+    bool rehearsalStripClosed = false;
+    juce::StringArray playedPassIds;      ///< players whose last pass the Keep bar offers
+    juce::int64 lookForPassesUntilMs = 0; ///< a pass is complete a moment after the stop
+    juce::String keepBarText;
+    bool keepBarClosed = false;
+    bool wasPlayingForKeepBar = false;
     std::unique_ptr<NoticeBanner> noticeBanner;
     std::optional<AudioDeviceState> forcedAudioDeviceState;
     AudioDeviceSnapshot forcedSavedAudioDevice;

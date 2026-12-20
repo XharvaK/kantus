@@ -278,7 +278,7 @@ bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String
 
     if (getStatus (trackId, place).has_value())
     {
-        error = player.getName() + " is already writing the " + place.name + ".";
+        error = player.getName() + " is already writing " + phraseFor (place) + ".";
         return false;
     }
 
@@ -870,13 +870,21 @@ juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args
     return result;
 }
 
-juce::String PartWriter::describe (const Status& status)
+juce::String PartWriter::describe (const Status& status, bool withPlace)
 {
     if (status.waiting)
-        return "Waiting";
+        return withPlace ? "Waiting to write " + status.place.name : juce::String ("Waiting");
 
-    return status.rendering ? "Writing " + juce::String (juce::roundToInt (100.0 * status.progress)) + " %"
-                            : juce::String ("Writing");
+    return "Writing" + (withPlace ? " " + status.place.name : juce::String())
+           + (status.rendering ? " " + juce::String (juce::roundToInt (100.0 * status.progress)) + " %" : juce::String());
+}
+
+juce::String PartWriter::phraseFor (const Place& place)
+{
+    if (place.markerId != 0)
+        return place.name;
+
+    return place.name == "Cycle" ? "the cycle range" : place.name == "Whole Song" ? "the whole song" : place.name;
 }
 
 PartWriter::Status PartWriter::statusOf (const Job& job) const
@@ -888,7 +896,10 @@ PartWriter::Status PartWriter::statusOf (const Job& job) const
     status.rendering = job.stage == Job::Stage::rendering && job.progress > 0.0;
 
     auto* service = session.getKomitesService();
-    status.waiting = (job.stage == Job::Stage::queued && editIsBusy())
+    const bool anotherFirst = ! status.rendering && job.stage <= Job::Stage::rendering
+                              && jobs.front().get() != &job && jobs.front()->stage <= Job::Stage::rendering;
+    status.waiting = anotherFirst
+                     || (job.stage == Job::Stage::queued && editIsBusy())
                      || (job.stage == Job::Stage::ready && session.getEdit().getTransport().isRecording())
                      || (job.stage == Job::Stage::rendering && service != nullptr && service->isRenderWaitingForPlayers());
     return status;

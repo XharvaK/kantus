@@ -1043,6 +1043,20 @@ private:
 
 } // namespace
 
+/** "Bass", "Bass and Keys", "Bass, Keys and Drums", or "5 players". */
+static juce::String joinNames(const juce::StringArray& names)
+{
+    if (names.size() > 3)
+        return juce::String(names.size()) + " players";
+
+    if (names.size() < 2)
+        return names[0];
+
+    auto first = names;
+    first.removeRange(names.size() - 1, 1);
+    return first.joinIntoString(", ") + " and " + names[names.size() - 1];
+}
+
 /** Non-blocking notice above the arrange area. Closes on Close, on a click or after a short timeout. */
 class NoticeBanner final : public juce::Component,
                            private juce::Timer {
@@ -1677,7 +1691,20 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
         return handleKomitesKnobEvent(event);
     });
     noticeBanner = std::make_unique<NoticeBanner>(laf);
+    noticeBanner->onStickyClosed = [this](const juce::String& text) {
+        if (text == rehearsalStripText) {
+            rehearsalStripClosed = true;
+        } else if (text == keepBarText) {
+            keepBarClosed = true;
+            playedPassIds.clear();
+            lookForPassesUntilMs = 0;
+        } else {
+            audioDeviceNoticeClosedText = text;
+        }
+    };
     addChildComponent(*noticeBanner);
+    if (auto* writer = session.getPartWriter())
+        writer->onFinished = [this](const komites::PartWriter::Finished& done) { partFinished(done); };
     session.getSketchController().onSketchReady = [this](te::EditItemID readyClipId) {
         if (auto* clip = te::findClipForID(session.getEdit(), readyClipId))
             if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
@@ -1722,6 +1749,8 @@ MainComponent::~MainComponent()
     session.removeListener(this);
     session.removeBackgroundWork(this);
     session.getSketchController().onSketchReady = {};
+    if (auto* writer = session.getPartWriter())
+        writer->onFinished = {};
     audioEditorWindow.reset();
     closeRecordingWindow();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
@@ -2167,9 +2196,12 @@ bool MainComponent::handleKomitesPadEvent(const AudioSession::MidiLearnEvent& ev
         return false;
 
     if (note == 39 && event.value != 0) {
-        if (auto* rehearsal = session.getRehearsalController();
-            rehearsal != nullptr && rehearsal->isActive()) {
-            keepRehearsalLap();
+        const auto* rehearsal = session.getRehearsalController();
+        const auto* service = session.getKomitesService();
+        if ((rehearsal != nullptr && rehearsal->isActive())
+            || (service != nullptr && service->isJam() && dockedJamView != nullptr)
+            || ! playedPassIds.isEmpty()) {
+            keepNow();
             return true;
         }
     }
@@ -2223,27 +2255,8 @@ bool MainComponent::handleKomitesPadEvent(const AudioSession::MidiLearnEvent& ev
             return false;
 
         case 39:
-            if (auto* service = session.getKomitesService();
-                service != nullptr && service->isJam() && dockedJamView != nullptr) {
-                dockedJamView->keepNow();
-                return true;
-            }
-
-            {
-                juce::String error;
-                juce::String folderId;
-
-                if (controller->keepLast(*player, error, &folderId)) {
-                    if (arrangeView != nullptr && folderId.isNotEmpty())
-                        arrangeView->setSelectedTakeFolderId(player->itemID, folderId);
-
-                    refresh();
-                } else if (error.isNotEmpty()) {
-                    showNotice(error);
-                }
-
-                return true;
-            }
+            keepPasses({ player->itemID.toString() });
+            return true;
 
         case 44:
             if (session.isPlaying())
@@ -3061,39 +3074,12 @@ void MainComponent::setupCommands()
          {},
          [this] { return session.getSketchController().isActive(); });
     bind("kantus.record.captureLastTake",
+         [this] { keepNow(); });
+    bind("kantus.record.writePart",
+         [this] { writePartHere(); },
          [this] {
-             if (auto* rehearsal = session.getRehearsalController();
-                 rehearsal != nullptr && rehearsal->isActive()) {
-                 keepRehearsalLap();
-                 return;
-             }
-
-             if (auto* komitesController = session.getKomitesController()) {
-                 if (auto* track = getSelectedTrack();
-                     track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
-                     juce::String error;
-                     juce::String folderId;
-
-                     if (komitesController->keepLast(*track, error, &folderId)) {
-                         if (arrangeView != nullptr) {
-                             arrangeView->refreshFromEdit();
-                             if (folderId.isNotEmpty())
-                                 arrangeView->setSelectedTakeFolderId(track->itemID, folderId);
-                         }
-                         syncFromSession();
-                     } else if (error.isNotEmpty()) {
-                         showNotice(error);
-                     }
-
-                     return;
-                 }
-             }
-
-             CommandService service(session);
-             const auto result = service.execute("record.captureLastTake", juce::var());
-             if (result.status == "rejected")
-                 showNotice("There is no take to capture.");
-             syncFromSession();
+             auto* track = getSelectedTrack();
+             return track != nullptr && komites::KomitesController::isPlayerTrack(*track);
          });
     bind("kantus.transport.toggleCycle",
          [this] { session.toggleCycle(); syncFromSession(); updateWindowTitle(); },
@@ -3650,24 +3636,8 @@ void MainComponent::setupCommands()
             freezeTrackInBackground(*track);
     }, unfrozenTrackSelected);
     bind("kantus.track.unfreeze", [this] {
-        if (auto* track = getSelectedTrack()) {
-            if (freezeController != nullptr && freezeController->isRunning()) {
-                if (!headlessDialogMode)
-                    juce::AlertWindow::showAsync(
-                        juce::MessageBoxOptions()
-                            .withIconType(juce::MessageBoxIconType::InfoIcon)
-                            .withTitle("Freeze in progress")
-                            .withMessage("Wait for the current freeze to finish, or cancel it first.")
-                            .withButton("OK", 1),
-                        nullptr);
-                return;
-            }
-
-            if (freezeController == nullptr)
-                freezeController = std::make_unique<FreezeController>(session.getEdit());
-            freezeController->unfreezeTrack(*track);
-            refreshAfterCommand();
-        }
+        if (auto* track = getSelectedTrack())
+            unfreezeTrack(*track);
     }, frozenTrackSelected);
     bind("kantus.track.cancelFreeze", [this] {
         if (freezeController != nullptr && freezeController->isRunning()) {
@@ -4606,6 +4576,15 @@ void MainComponent::setupSubViews()
     };
     arrangeView->onGeneratedAudioRequested = [this](te::WaveAudioClip* clip) {
         openRecordingWindow(clip, false);
+    };
+    arrangeView->onWritePartRequested = [this](te::AudioTrack& track, const komites::PartWriter::Place& place) {
+        writePart(track, place);
+    };
+    arrangeView->onFreezeRequested = [this](te::AudioTrack& track, bool freeze) {
+        if (freeze)
+            freezeTrackInBackground(track);
+        else
+            unfreezeTrack(track);
     };
     addAndMakeVisible(*arrangeView);
 
@@ -6549,14 +6528,10 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
 
         safeThis->repaint();
     };
-    dockedKomitesPlayerView->onTakeKept = [safeThis](const juce::String&, int) {
-        if (safeThis == nullptr)
-            return;
-
-        if (safeThis->arrangeView != nullptr)
-            safeThis->arrangeView->refreshFromEdit();
-
-        safeThis->repaint();
+    dockedKomitesPlayerView->onSectionsRequested = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->openSectionsTab(
+                safeThis->arrangeView != nullptr ? safeThis->arrangeView->getSelectedSectionId() : 0);
     };
     dockedKomitesPlayerView->onAskAuris = [safeThis](const juce::String& text, const juce::String& trackId) {
         if (safeThis != nullptr)
@@ -6565,14 +6540,6 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
     dockedKomitesPlayerView->onNotice = [safeThis](const juce::String& message) {
         if (safeThis != nullptr)
             safeThis->showNotice(message);
-    };
-    dockedKomitesPlayerView->onFreezeRequested = [safeThis](const juce::String& trackId) {
-        if (safeThis == nullptr)
-            return;
-
-        if (auto* player = dynamic_cast<te::AudioTrack*>(
-                te::findTrackForID(safeThis->session.getEdit(), te::EditItemID::fromString(trackId))))
-            safeThis->freezeTrackInBackground(*player);
     };
     pushAgentStateToKomitesView();
     dockedKomitesPlayerView->setLookAndFeel(&laf);
@@ -6685,6 +6652,70 @@ void MainComponent::freezeTrackInBackground(te::AudioTrack& track)
                                                                   : (error.isNotEmpty() ? error
                                                                                         : "Could not freeze " + name + "."));
                                   });
+}
+
+void MainComponent::unfreezeTrack(te::AudioTrack& track)
+{
+    if (freezeController != nullptr && freezeController->isRunning()) {
+        if (!headlessDialogMode)
+            juce::AlertWindow::showAsync(
+                juce::MessageBoxOptions()
+                    .withIconType(juce::MessageBoxIconType::InfoIcon)
+                    .withTitle("Freeze in progress")
+                    .withMessage("Wait for the current freeze to finish, or cancel it first.")
+                    .withButton("OK", 1),
+                nullptr);
+        return;
+    }
+
+    if (freezeController == nullptr)
+        freezeController = std::make_unique<FreezeController>(session.getEdit());
+
+    freezeController->unfreezeTrack(track);
+    refreshAfterCommand();
+}
+
+void MainComponent::writePart(te::AudioTrack& track, const komites::PartWriter::Place& place)
+{
+    auto* writer = session.getPartWriter();
+
+    if (writer == nullptr)
+        return;
+
+    juce::String error;
+    showNotice(writer->write(track, place, error)
+                   ? track.getName() + " is writing " + komites::PartWriter::phraseFor(place) + "."
+                   : error);
+}
+
+void MainComponent::writePartHere()
+{
+    auto* track = getSelectedTrack();
+
+    if (track == nullptr || !komites::KomitesController::isPlayerTrack(*track))
+        return;
+
+    if (const auto place = komites::PartWriter::currentPlace(session.getEdit()))
+        writePart(*track, *place);
+    else
+        showNotice("Add a section, a cycle range or a recording first.");
+}
+
+void MainComponent::partFinished(const komites::PartWriter::Finished& done)
+{
+    if (arrangeView != nullptr) {
+        arrangeView->refreshFromEdit();
+
+        if (done.folderId.isNotEmpty())
+            arrangeView->setSelectedTakeFolderId(te::EditItemID::fromString(done.trackId), done.folderId);
+    }
+
+    syncFromSession();
+
+    const auto where = komites::PartWriter::phraseFor(done.place);
+    showNotice(done.error.isEmpty()
+                   ? done.playerName + " wrote " + where + ", take " + juce::String(done.takeIndex + 1) + "."
+                   : done.playerName + " could not write " + where + ". " + done.error);
 }
 
 te::AudioTrack* MainComponent::resolveJamPlayer() const
@@ -7786,7 +7817,7 @@ void MainComponent::startRehearsalForMarker(int markerId)
     syncFromSession();
 }
 
-void MainComponent::showRehearsalStrip(const juce::String& text, bool withKeepAction)
+void MainComponent::showKeepBar(const juce::String& text, bool withKeepAction)
 {
     lastNoticeText = text;
 
@@ -7797,13 +7828,172 @@ void MainComponent::showRehearsalStrip(const juce::String& text, bool withKeepAc
         juce::Component::SafePointer<MainComponent> safeThis(this);
         noticeBanner->showSticky(text, "Keep", [safeThis] {
             if (safeThis != nullptr)
-                safeThis->keepRehearsalLap();
+                safeThis->keepNow();
         });
     } else {
         noticeBanner->showSticky(text, {}, {});
     }
 
     placeNoticeBanner();
+}
+
+void MainComponent::keepNow()
+{
+    if (auto* rehearsal = session.getRehearsalController(); rehearsal != nullptr && rehearsal->isActive()) {
+        keepRehearsalLap();
+        return;
+    }
+
+    if (auto* service = session.getKomitesService();
+        service != nullptr && service->isJam() && dockedJamView != nullptr) {
+        dockedJamView->keepNow();
+        return;
+    }
+
+    if (! playedPassIds.isEmpty()) {
+        keepPasses(std::exchange(playedPassIds, {}));
+        return;
+    }
+
+    if (auto* track = getSelectedTrack();
+        track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
+        keepPasses({ track->itemID.toString() });
+        return;
+    }
+
+    CommandService service(session);
+    const auto result = service.execute("record.captureLastTake", juce::var());
+    if (result.status == "rejected")
+        showNotice("There is nothing to keep yet.");
+    syncFromSession();
+}
+
+void MainComponent::keepPasses(const juce::StringArray& trackIds)
+{
+    auto* controller = session.getKomitesController();
+
+    if (controller == nullptr)
+        return;
+
+    auto& edit = session.getEdit();
+    juce::StringArray kept;
+    juce::String error;
+
+    {
+        std::optional<undo::BatchScope> batch; // every player's take in one undo step
+
+        if (trackIds.size() > 1) {
+            undo::beginTransaction(edit, "Keep Last Pass");
+            batch.emplace();
+        }
+
+        for (const auto& id : trackIds) {
+            auto* track = te::findAudioTrackForID(edit, te::EditItemID::fromString(id));
+            juce::String folderId;
+
+            if (track == nullptr || ! controller->keepLast(*track, error, &folderId))
+                continue;
+
+            kept.add(track->getName());
+
+            if (arrangeView != nullptr && folderId.isNotEmpty())
+                arrangeView->setSelectedTakeFolderId(track->itemID, folderId);
+        }
+    }
+
+    if (kept.isEmpty()) {
+        showNotice(error == "nothing_played" ? "Nothing played yet." : "The pass could not be kept.");
+        return;
+    }
+
+    undo::sealOpenTransaction(edit);
+
+    if (arrangeView != nullptr)
+        arrangeView->refreshFromEdit();
+
+    syncFromSession();
+    showNotice("Kept a take of " + joinNames(kept) + ".");
+}
+
+void MainComponent::updateKeepBar()
+{
+    updateRehearsalStrip();
+
+    auto* controller = session.getKomitesController();
+    auto* service = session.getKomitesService();
+    const auto* rehearsal = session.getRehearsalController();
+    const auto* writer = session.getPartWriter();
+    const bool rehearsing = rehearsal != nullptr && rehearsal->isActive();
+    const bool playing = session.isPlaying();
+    const auto now = juce::Time::currentTimeMillis();
+
+    if (controller == nullptr || service == nullptr)
+        return;
+
+    // A live pass is offered once the transport stops. A rehearsal keeps its own laps, and a
+    // part being written only pauses playback for a moment.
+    if (playing || rehearsing) {
+        playedPassIds.clear();
+        lookForPassesUntilMs = 0;
+    } else if (wasPlayingForKeepBar && (writer == nullptr || ! writer->hasPausedPlayback())) {
+        lookForPassesUntilMs = now + 1500;
+    }
+
+    wasPlayingForKeepBar = playing && ! rehearsing;
+
+    if (lookForPassesUntilMs != 0) {
+        playedPassIds.clear();
+
+        for (auto* track : controller->getPlayerTracks())
+            if (track != nullptr && controller->getPassSeconds(*track) >= 2.0)
+                playedPassIds.add(track->itemID.toString());
+
+        if (now >= lookForPassesUntilMs)
+            lookForPassesUntilMs = 0;
+    }
+
+    juce::StringArray names;
+
+    for (int i = playedPassIds.size(); --i >= 0;) {
+        auto* track = te::findAudioTrackForID(session.getEdit(), te::EditItemID::fromString(playedPassIds[i]));
+
+        if (track != nullptr && controller->hasPassToKeep(*track))
+            names.insert(0, track->getName());
+        else
+            playedPassIds.remove(i); // kept another way, or its player is gone
+    }
+
+    if (rehearsing)
+        return; // the rehearsal's line holds the bar
+
+    juce::String text;
+    bool canKeep = true;
+
+    if (service->isJam() && dockedJamView != nullptr)
+        text = dockedJamView->getKeepBarText(canKeep);
+    else if (! names.isEmpty())
+        text = joinNames(names) + " just played" + juce::String::fromUTF8(" \xc2\xb7 ") + "Shift+R keeps";
+
+    if (text.isEmpty()) {
+        if (keepBarText.isNotEmpty() && noticeBanner != nullptr && noticeBanner->isSticky()
+            && noticeBanner->getMessage() == keepBarText)
+            noticeBanner->dismiss();
+
+        keepBarText.clear();
+        keepBarClosed = false;
+        return;
+    }
+
+    if (keepBarClosed)
+        return;
+
+    // Another notice may hold the banner for a moment; the bar comes back once it is hidden.
+    const bool bannerNeedsShowing = noticeBanner == nullptr || ! noticeBanner->isVisible();
+
+    if (text != keepBarText || (! headlessDialogMode && bannerNeedsShowing)) {
+        keepBarText = text;
+        showKeepBar(text, canKeep);
+    }
 }
 
 void MainComponent::updateRehearsalStrip()
@@ -7820,6 +8010,7 @@ void MainComponent::updateRehearsalStrip()
             return;
 
         rehearsalStripActive = false;
+        rehearsalStripClosed = false;
         rehearsalStripText.clear();
         if (noticeBanner != nullptr && noticeBanner->isSticky())
             noticeBanner->dismiss();
@@ -7875,11 +8066,14 @@ void MainComponent::updateRehearsalStrip()
         return;
     }
 
+    if (rehearsalStripClosed)
+        return;
+
     // Another notice may hold the banner for a moment; the strip comes back once it is hidden.
     const bool bannerNeedsShowing = noticeBanner == nullptr || ! noticeBanner->isVisible();
     if (text != rehearsalStripText || (! headlessDialogMode && bannerNeedsShowing)) {
         rehearsalStripText = text;
-        showRehearsalStrip(text, withKeepAction);
+        showKeepBar(text, withKeepAction);
     }
 }
 
@@ -7910,13 +8104,6 @@ void MainComponent::updateAudioDeviceNotice()
         audioDeviceNoticeShownText.clear();
     } else if (shouldShow) {
         audioDeviceNoticeClosedText.clear();
-        if (noticeBanner != nullptr && ! noticeBanner->onStickyClosed) {
-            juce::Component::SafePointer<MainComponent> safeThis(this);
-            noticeBanner->onStickyClosed = [safeThis](const juce::String& closedText) {
-                if (safeThis != nullptr)
-                    safeThis->audioDeviceNoticeClosedText = closedText;
-            };
-        }
         if (! audioDeviceNoticeActive || audioDeviceNoticeShownText != text
             || noticeBanner == nullptr || ! noticeBanner->isVisible() || ! noticeBanner->isSticky()) {
             audioDeviceNoticeActive = true;
@@ -8956,37 +9143,6 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
         if (menuIndex >= 0) {
             menuBar.showMenu(menuIndex);
             return true;
-        }
-    }
-
-    // Shift+R keeps the last pass on a selected Komites player; ordinary tracks keep the
-    // capture command's own path below.
-    if (!textEditing && komites::ui::isKeepLastPassKey(key)) {
-        if (auto* rehearsal = session.getRehearsalController();
-            rehearsal != nullptr && rehearsal->isActive()) {
-            keepRehearsalLap();
-            return true;
-        }
-
-        if (auto* komitesController = session.getKomitesController()) {
-            if (auto* track = getSelectedTrack();
-                track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
-                juce::String error;
-                juce::String folderId;
-
-                if (komitesController->keepLast(*track, error, &folderId)) {
-                    if (arrangeView != nullptr) {
-                        arrangeView->refreshFromEdit();
-                        if (folderId.isNotEmpty())
-                            arrangeView->setSelectedTakeFolderId(track->itemID, folderId);
-                    }
-                    syncFromSession();
-                } else if (error.isNotEmpty()) {
-                    showNotice(error);
-                }
-
-                return true;
-            }
         }
     }
 
@@ -11414,7 +11570,7 @@ void MainComponent::timerCallback(){
         lastSketchActive = sketchActive;
     }
 
-    updateRehearsalStrip();
+    updateKeepBar();
 
     if (!headlessDialogMode && nowMs - lastAudioReconnectPollMs >= 2000) {
         lastAudioReconnectPollMs = nowMs;
@@ -11570,6 +11726,9 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         if (noticeBanner != nullptr && noticeBanner->isSticky())
             noticeBanner->dismiss();
     }
+    keepBarText.clear();
+    if (noticeBanner != nullptr && noticeBanner->isSticky())
+        noticeBanner->dismiss();
     debugFocusRing = false;
     debugTooltip = false;
     menuPreviewIndex = -1;
@@ -12426,8 +12585,11 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             selectTrack(te::getAudioTracks(edit).indexOf(player));
             openJamImpl(player);
 
-            if (dockedJamView != nullptr)
+            if (dockedJamView != nullptr) {
                 dockedJamView->refreshForTesting();
+                const juce::ScopedValueSetter<bool> showBar(headlessDialogMode, false);
+                updateKeepBar();
+            }
         }
 
         if (arrangeView != nullptr)
@@ -12440,7 +12602,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         lastKomitesPillTone = -1;
         updateKomitesPill();
         updateJamButton();
-    } else if (mode == "komites" || mode == "komites-details" || mode == "komites-sections"
+    } else if (mode == "komites" || mode == "komites-details"
                || mode == "komites-frozen") {
         // Screenshot demo: three ordinary tracks with short regions, two players, the bass
         // player's dock tab open and the pill reporting a ready engine.
@@ -12543,9 +12705,6 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             if (dockedKomitesPlayerView != nullptr) {
                 dockedKomitesPlayerView->setDetailsOpenForTesting(mode == "komites-details");
                 dockedKomitesPlayerView->refreshForTesting();
-
-                if (mode == "komites-sections")
-                    dockedKomitesPlayerView->scrollToSectionsForTesting();
             }
         }
 

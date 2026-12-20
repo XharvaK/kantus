@@ -971,7 +971,7 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
                 mainView.selectTrackForTest(te::getAudioTracks(f.edit).indexOf(f.player1));
 
                 const bool handled = mainView.keyPressed(shiftRKey());
-                ok = handled && mainView.getNoticeTextForTest() == "nothing_played";
+                ok = handled && mainView.getNoticeTextForTest() == "Nothing played yet.";
             }
         }
 

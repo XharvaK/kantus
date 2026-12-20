@@ -80,11 +80,16 @@ public:
     void cancel (const juce::String& trackId, std::optional<Place> place = std::nullopt);
     void cancelAll();
 
-    /** "Writing", "Writing 42 %" or "Waiting", for a button. */
-    static juce::String describe (const Status& status);
+    /** "Writing", "Writing 42 %" or "Waiting", for a button; with the place, "Writing Chorus 42 %". */
+    static juce::String describe (const Status& status, bool withPlace = false);
     std::optional<Status> getStatus (const juce::String& trackId) const; ///< the player's first part
     std::optional<Status> getStatus (const juce::String& trackId, const Place& place) const;
     int getNumParts() const noexcept { return (int) jobs.size(); }
+
+    /** "Chorus", "the cycle range" or "the whole song", inside a sentence. */
+    static juce::String phraseFor (const Place& place);
+    /** True while mixing has stopped the playback that will carry on afterwards. */
+    bool hasPausedPlayback() const noexcept { return resumeAt.has_value(); }
 
     /** Why the player's last part failed, in plain words; empty when it went well. */
     juce::String getLastError (const juce::String& trackId) const;

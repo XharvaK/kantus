@@ -1705,6 +1705,7 @@ public:
                || args.contains("--self-test-renderhash")
                || args.contains("--live-gpu-check")
                || args.contains("--imitate-check")
+               || args.contains("--write-check")
                || args.contains("--screenshot")
                || args.contains("--frame-probe")
                || args.contains("--measure")
@@ -1783,8 +1784,10 @@ public:
         }
 
 #if KANTUS_BUILD_TESTS
-        if (args.contains("--live-gpu-check") || args.contains("--imitate-check")) {
+        if (args.contains("--live-gpu-check") || args.contains("--imitate-check")
+            || args.contains("--write-check")) {
             const int code = args.contains("--imitate-check") ? kantus::tests::runImitateCheck(args)
+                             : args.contains("--write-check") ? kantus::tests::runWriteCheck(args)
                                                               : kantus::tests::runLiveGpuCheck(args);
             setApplicationReturnValue(code);
             quit();

@@ -264,8 +264,12 @@ public:
                    int* takeIndexOut = nullptr);
 
     /** True when keepLast has a pass to turn into a take (still playing or kept from the last
-        pass). The editor disables "Keep last pass" when false. */
+        pass). */
     bool hasPassToKeep (const te::AudioTrack& track) const;
+
+    /** How long the pass keepLast would keep played, in seconds; 0 without one, and for a pass
+        that stayed silent. The main window offers Keep by it when the transport stops. */
+    double getPassSeconds (const te::AudioTrack& track) const;
 
     /** Keeps the last `seconds` of the jam (30, 60 or 120 as the UI offers): writes the jam's
         summed input and the player's output as two WAVs in the project's audio folder and, in

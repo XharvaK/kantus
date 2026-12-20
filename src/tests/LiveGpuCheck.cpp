@@ -3,6 +3,7 @@
 #include "engine/AudioImitation.h"
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/ChordController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
@@ -10,6 +11,8 @@
 #include "engine/KomitesChordGuide.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPresets.h"
+#include "engine/MarkerController.h"
+#include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
 #include "engine/UserSettingsStore.h"
 
@@ -522,6 +525,103 @@ int runImitateCheck (const juce::StringArray& args)
         service->stopEngine();
 
     return placed ? 0 : 1;
+}
+
+int runWriteCheck (const juce::StringArray& args)
+{
+    const auto folder = juce::File::getCurrentWorkingDirectory();
+    const auto backing = folder.getChildFile (argAfter (args, "--write-check"));
+    const auto out = folder.getChildFile (argAfter (args, "--out").isNotEmpty() ? argAfter (args, "--out") : juce::String ("."));
+    const auto preset = argAfter (args, "--preset").isNotEmpty() ? argAfter (args, "--preset") : juce::String ("bass_slap");
+    const double bpm = argAfter (args, "--bpm").isNotEmpty() ? argAfter (args, "--bpm").getDoubleValue() : 120.0;
+
+    AudioSession session (false);
+    auto& project = session.getProjectController();
+    auto& edit = session.getEdit();
+    auto* controller = session.getKomitesController();
+    auto* writer = session.getPartWriter();
+
+    for (auto* track : te::getAudioTracks (edit))
+        project.deleteTrack (*track);
+
+    edit.tempoSequence.getTempo (0)->setBpm (bpm);
+    auto* track = project.addAudioTrack ("Backing");
+    auto* clip = track != nullptr && backing.existsAsFile() ? project.importAudioFile (*track, backing, 0.0) : nullptr;
+    auto* player = controller != nullptr ? controller->createPlayer (preset, "Player") : nullptr;
+
+    if (clip == nullptr || player == nullptr || writer == nullptr)
+    {
+        std::cout << "Could not read " << backing.getFullPathName() << std::endl;
+        return 1;
+    }
+
+    const double half = std::floor (clip->getLengthInBeats().inBeats() / 8.0) * 4.0; // whole bars
+    const auto verse = MarkerController::add (edit, "Verse", 0.0, half);
+    const auto chorus = MarkerController::add (edit, "Chorus", half, half);
+
+    const auto chords = juce::StringArray::fromTokens (argAfter (args, "--chords"), " ", {}); // one a bar
+
+    for (int bar = 0; ! chords.isEmpty() && bar * 4.0 < 2.0 * half; ++bar)
+        ChordController::addChord (edit, chords[bar % chords.size()], bar * 4.0, 4.0);
+
+    if (auto state = controller->getState (*player))
+    {
+        if (argAfter (args, "--as").isNotEmpty())
+            state->styleText = argAfter (args, "--as");
+
+        KomitesController::SectionStyle high;
+        high.markerId = chorus.markerId;
+        high.energy = 2;
+        state->sections.add (high);
+        controller->setState (*player, *state, KomitesController::Undo::newStep);
+    }
+
+    std::vector<PartWriter::Finished> finished;
+    writer->onFinished = [&finished] (const PartWriter::Finished& done) { finished.push_back (done); };
+    const auto startedAt = juce::Time::getMillisecondCounterHiRes();
+    const auto elapsed = [startedAt] { return (juce::Time::getMillisecondCounterHiRes() - startedAt) / 1000.0; };
+    juce::String error;
+    std::size_t asked = 0;
+
+    for (const auto& place : PartWriter::placesFor (edit))
+        if (place.markerId == verse.markerId || place.markerId == chorus.markerId)
+            asked += writer->write (*player, place, error) ? 1 : 0;
+
+    std::size_t told = 0;
+
+    while (asked == 2 && told < asked && elapsed() < 600.0)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+
+        for (; told < finished.size(); ++told)
+            std::cout << finished[told].place.name << ": "
+                      << (finished[told].error.isEmpty() ? juce::String ("placed a take") : "FAILED " + finished[told].error)
+                      << " after " << juce::roundToInt (elapsed()) << " s" << std::endl;
+    }
+
+    std::size_t written = 0;
+
+    for (const auto& done : finished)
+    {
+        const auto takes = project.getTakeFolder (*player, done.folderId);
+
+        if (done.error.isNotEmpty() || ! takes.has_value() || ! juce::isPositiveAndBelow (done.takeIndex, (int) takes->takes.size()))
+            continue;
+
+        const auto file = out.getChildFile (done.place.name.toLowerCase() + ".wav");
+        const auto& take = takes->takes[(std::size_t) done.takeIndex].audioFile;
+        file.deleteFile();
+        written += take.copyFileTo (file) ? 1 : 0;
+        take.deleteFile(); // this project is thrown away
+    }
+
+    writer->onFinished = nullptr;
+
+    if (auto* service = session.getKomitesService())
+        service->stopEngine();
+
+    std::cout << "Wrote " << written << " of 2 to " << out.getFullPathName() << " " << error << std::endl;
+    return written == 2 ? 0 : 1;
 }
 
 } // namespace kantus::tests

@@ -42,7 +42,7 @@ $AllViews = @(
     "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
     "focus", "tooltip", "alert", "arrange-default", "input-meter", "library-sf2", "composer",
     "new-tracks", "hum-to-band", "studio-filter", "synth-editor",
-    "komites", "komites-details", "komites-sections", "komites-frozen", "komites-states", "komites-pill", "komites-settings", "komites-jam"
+    "komites", "komites-details", "komites-frozen", "komites-states", "komites-pill", "komites-settings", "komites-jam"
 )
 $Menus = @("File", "Edit", "Track", "Navigate", "Record", "Mix", "View", "Window", "Help")
 

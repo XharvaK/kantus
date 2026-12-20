@@ -456,33 +456,44 @@ void runDockViewChecks (AudioSession& session,
         tempDir.deleteRecursively();
     }
 
-    // 8. Keep last pass.
+    // 8. Write: the button names the place it writes, and says why it cannot.
     {
-        auto* player = createPlayer();
+        for (const auto& leftover : MarkerController::getMarkers (edit))
+            MarkerController::remove (edit, leftover.markerId);
 
-        if (player == nullptr)
+        auto* player = createPlayer();
+        const auto verse = MarkerController::add (edit, "Verse", 16.0, 16.0);
+
+        if (player == nullptr || ! verse.ok)
         {
-            check ("live-ui: dock keep-last player exists", false);
+            check ("live-ui: dock write player exists", false);
         }
         else
         {
             {
                 KomitesPlayerEditorView view (session, *player, laf);
                 view.setSize (1400, 340);
+                edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (17.0)));
                 view.refreshForTesting();
+                const bool verseNamed = view.getWriteButtonTextForTesting() == "Write Verse"
+                                        && view.isWriteEnabledForTesting();
 
-                const auto takeCountBefore = view.getTakeRowTitlesForTesting().size();
-                juce::String error;
-                const bool kept = view.clickKeepLastForTesting (error);
+                bool sectionsAsked = false;
+                view.onSectionsRequested = [&sectionsAsked] { sectionsAsked = true; };
+                view.clickSectionsForTesting();
 
-                check ("live-ui: dock keep last on an idle player fails with a reason",
-                       ! kept && error.isNotEmpty()
-                           && view.getTakeRowTitlesForTesting().size() == takeCountBefore);
+                edit.getTransport().setPosition (te::TimePosition());
+                view.simulateTimerTickForTesting();
+                check ("live-ui: dock Write names the section at the playhead, else the whole song",
+                       verseNamed && view.getWriteButtonTextForTesting() == "Write Whole Song");
+                check ("live-ui: dock Sections asks for the Sections tab", sectionsAsked);
             }
 
             project.deleteTrack (*player);
             controller->pumpCapture();
         }
+
+        MarkerController::remove (edit, verse.markerId);
     }
 
     // 9. Removed track.
@@ -510,105 +521,6 @@ void runDockViewChecks (AudioSession& session,
                 check ("live-ui: dock removed player paints", snapshot.isValid());
             }
 
-            controller->pumpCapture();
-        }
-    }
-
-    // 10. Sections in the Plays column. Earlier suites can leave markers in the shared Edit
-    //     (phase2 leaves three), and these checks are about exactly the two added here.
-    for (const auto& leftover : MarkerController::getMarkers (edit))
-        MarkerController::remove (edit, leftover.markerId);
-    const auto introMarker = MarkerController::add (edit, "Intro", 0.0, 16.0);
-    const auto verseMarker = MarkerController::add (edit, "Verse", 16.0, 16.0);
-
-    {
-        auto* player = createPlayer();
-
-        if (player == nullptr || ! introMarker.ok || ! verseMarker.ok)
-        {
-            check ("live-ui: dock section player exists", false);
-        }
-        else
-        {
-            {
-                KomitesPlayerEditorView view (session, *player, laf);
-                view.setSize (1400, 340);
-                view.refreshForTesting();
-
-                check ("live-ui: dock sections list both with their bar ranges",
-                       view.hasSectionListForTesting()
-                           && view.getSectionNamesForTesting() == juce::StringArray { "Intro", "Verse" }
-                           && view.getSectionBarRangesForTesting()
-                                  == juce::StringArray { "bars 1" + enDash() + "4",
-                                                        "bars 5" + enDash() + "8" });
-
-                const auto markerId = verseMarker.markerId;
-                view.setSectionStyleForTesting (1, "wide strings");
-
-                auto state = controller->getState (*player);
-                bool stored = false;
-
-                if (state.has_value())
-                    for (const auto& section : state->sections)
-                        if (section.markerId == markerId)
-                            stored = section.styleText == "wide strings";
-
-                check ("live-ui: dock section style stores on its section", stored);
-
-                const bool undone = undoManager.undo();
-                auto back = controller->getState (*player);
-                bool gone = back.has_value();
-
-                if (back.has_value())
-                    for (const auto& section : back->sections)
-                        if (section.markerId == markerId && section.styleText.isNotEmpty())
-                            gone = false;
-
-                check ("live-ui: dock section style is one undo step", undone && gone);
-
-                view.refreshForTesting();
-                view.toggleSectionTacetForTesting (1);
-
-                auto tacetState = controller->getState (*player);
-                bool tacet = false;
-
-                if (tacetState.has_value())
-                    for (const auto& section : tacetState->sections)
-                        if (section.markerId == markerId)
-                            tacet = section.tacet;
-
-                check ("live-ui: dock section Tacet toggles the section", tacet);
-            }
-
-            project.deleteTrack (*player);
-            controller->pumpCapture();
-        }
-    }
-
-    MarkerController::remove (edit, introMarker.markerId);
-    MarkerController::remove (edit, verseMarker.markerId);
-
-    // 11. No sections: the list is absent.
-    {
-        auto* player = createPlayer();
-
-        if (player == nullptr)
-        {
-            check ("live-ui: dock no-sections player exists", false);
-        }
-        else
-        {
-            {
-                KomitesPlayerEditorView view (session, *player, laf);
-                view.setSize (1400, 340);
-                view.refreshForTesting();
-
-                check ("live-ui: dock has no section list without sections",
-                       ! view.hasSectionListForTesting()
-                           && view.getSectionNamesForTesting().isEmpty());
-            }
-
-            project.deleteTrack (*player);
             controller->pumpCapture();
         }
     }
@@ -950,15 +862,15 @@ void runPhase1L3Checks (AudioSession& session,
         {
 
             {
-                KomitesPlayerEditorView view (session, *player, laf);
-                view.setSize (1400, 340);
-                view.refreshForTesting();
+                SectionBandView view (session, laf);
+                view.setSize (1400, 600);
+                view.setSelectedSection (verse.markerId);
+                const int row = view.getPlayerNamesForTesting().indexOf (player->getName());
+                const auto energyText = [&view, row] { return view.getPlayerEnergyButtonTextsForTesting()[row]; };
 
-                const bool autoText = view.getSectionEnergyButtonTextForTesting (1)
-                                      == "Energy: Auto (Med)";
-                const bool initial = view.getSectionEnergyForTesting (1) == -1;
+                const bool autoText = energyText() == "Energy: Auto (Med)";
 
-                view.setSectionEnergyForTesting (1, 2);
+                view.chooseEnergyForPlayerForTesting (row, 2);
 
                 const auto state = controller->getState (*player);
                 bool storedHigh = false;
@@ -968,8 +880,7 @@ void runPhase1L3Checks (AudioSession& session,
                         if (section.markerId == verse.markerId)
                             storedHigh = section.energy == 2;
 
-                const bool highText = view.getSectionEnergyButtonTextForTesting (1)
-                                      == "Energy: High";
+                const bool highText = energyText() == "Energy: High";
                 const bool namedStep = undoManager.getUndoDescription() == "Section Energy";
 
                 const bool undone = undoManager.undo();
@@ -986,9 +897,8 @@ void runPhase1L3Checks (AudioSession& session,
                             backAuto = false;
                 }
 
-                ok = autoText && initial && storedHigh && highText && namedStep && undone
-                     && backAuto && view.getSectionEnergyForTesting (1) == -1
-                     && view.getSectionEnergyButtonTextForTesting (1) == "Energy: Auto (Med)";
+                ok = autoText && storedHigh && highText && namedStep && undone
+                     && backAuto && energyText() == "Energy: Auto (Med)";
             }
 
             if (player != nullptr)
@@ -2383,20 +2293,6 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
                    && state.variation == 0.9f && state.roleStrength == 2.0f
                    && state.mirror == 0.25f && state.coarseStyle == 0.1f
                    && state.fineStyle == 0.2f);
-    }
-
-    //==============================================================================================
-    // 20. Shift+R
-    //==============================================================================================
-    {
-        const auto shift = juce::ModifierKeys::shiftModifier;
-
-        check ("live-ui: Shift+R is Keep last pass",
-               ui::isKeepLastPassKey (juce::KeyPress ('R', shift, 'R'))
-                   && ui::isKeepLastPassKey (juce::KeyPress ('r', shift, 'r'))
-                   && ! ui::isKeepLastPassKey (juce::KeyPress ('R', 0, 'R'))
-                   && ! ui::isKeepLastPassKey (juce::KeyPress ('R', shift | juce::ModifierKeys::ctrlModifier, 'R'))
-                   && ! ui::isKeepLastPassKey (juce::KeyPress ('R', shift | juce::ModifierKeys::altModifier, 'R')));
     }
 
     //==============================================================================================

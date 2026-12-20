@@ -138,11 +138,10 @@ struct KomitesJamView::Impl final
 
     // Keep
     std::array<juce::TextButton, 3> spanButtons;
-    juce::TextButton keepButton;
     juce::ToggleButton tempoToggle { "Set the project tempo from the jam" };
     juce::Rectangle<int> keepRowBounds, keepLabelBounds, keepMetaBounds;
     std::array<juce::Rectangle<int>, 3> spanButtonBounds;
-    juce::Rectangle<int> keepButtonBounds, tempoBounds;
+    juce::Rectangle<int> tempoBounds;
 
     int spanIndex = 0;
     juce::String lastNotice;
@@ -199,17 +198,6 @@ KomitesJamView::Impl::Impl (KomitesJamView& owner, AudioSession& audioSession,
     spanButtons[0].setConnectedEdges (juce::Button::ConnectedOnRight);
     spanButtons[1].setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
     spanButtons[2].setConnectedEdges (juce::Button::ConnectedOnLeft);
-
-    keepButton.setColour (juce::TextButton::buttonColourId,
-                          colourOf (laf.theme().accent_fill));
-    keepButton.setColour (juce::TextButton::buttonOnColourId,
-                          colourOf (laf.theme().accent_fill));
-    keepButton.setColour (juce::TextButton::textColourOffId,
-                          colourOf (laf.theme().accent_onFill));
-    keepButton.setColour (juce::TextButton::textColourOnId,
-                          colourOf (laf.theme().accent_onFill));
-    keepButton.onClick = [this] { keepNow(); };
-    view.addAndMakeVisible (keepButton);
 
     tempoToggle.onClick = [this] { refreshNow(); };
     view.addAndMakeVisible (tempoToggle);
@@ -340,11 +328,6 @@ void KomitesJamView::Impl::updateComponents()
 
     if (active)
     {
-        const bool canKeep = current.overview.seconds >= kMinKeepSeconds;
-        keepButton.setButtonText ("Keep " + spanWord());
-        keepButton.setEnabled (canKeep);
-        keepButton.setTooltip (canKeep ? juce::String() : juce::String ("Nothing played yet"));
-
         for (size_t i = 0; i < spanButtons.size(); ++i)
             spanButtons[i].setToggleState (static_cast<int> (i) == spanIndex,
                                            juce::dontSendNotification);
@@ -379,7 +362,6 @@ void KomitesJamView::Impl::updateComponents()
             spanButtons[i].setVisible (true);
         }
 
-        keepButton.setVisible (true);
         tempoToggle.setVisible (true);
         newPlayerButton.setVisible (false);
 
@@ -398,7 +380,6 @@ void KomitesJamView::Impl::updateComponents()
         for (auto& button : spanButtons)
             button.setVisible (false);
 
-        keepButton.setVisible (false);
         tempoToggle.setVisible (false);
         newPlayerButton.setVisible (true);
     }
@@ -502,12 +483,6 @@ void KomitesJamView::Impl::layoutAll()
                                                              px (norma::core::size::controlMd));
         spanButtons[i].setBounds (spanButtonBounds[i]);
     }
-
-    keep.removeFromLeft (px (norma::core::space::s8));
-    keepButtonBounds = keep.removeFromLeft (px (norma::core::space::s48 * 2.5f))
-                           .withSizeKeepingCentre (px (norma::core::space::s48 * 2.5f),
-                                                   px (norma::core::size::controlMd));
-    keepButton.setBounds (keepButtonBounds);
 
     keep.removeFromLeft (px (norma::core::space::s12));
     tempoBounds = keep.withSizeKeepingCentre (keep.getWidth(),
@@ -923,6 +898,18 @@ bool KomitesJamView::keepNow()
     return impl->keepNow();
 }
 
+juce::String KomitesJamView::getKeepBarText (bool& canKeep) const
+{
+    const auto* track = impl->findTrack();
+    canKeep = track != nullptr && impl->current.overview.seconds >= Impl::kMinKeepSeconds;
+
+    if (track == nullptr)
+        return {};
+
+    return "Jamming with " + track->getName()
+           + (canKeep ? middleDot() + "Shift+R keeps the last " + impl->spanWord() : juce::String());
+}
+
 void KomitesJamView::paint (juce::Graphics& g)
 {
     impl->paintAll (g);
@@ -989,11 +976,6 @@ juce::String KomitesJamView::getHistoryMetaTextForTesting() const
 bool KomitesJamView::isNewPlayerButtonVisibleForTesting() const
 {
     return impl->newPlayerButton.isVisible();
-}
-
-juce::String KomitesJamView::getKeepButtonTextForTesting() const
-{
-    return impl->keepButton.getButtonText();
 }
 
 juce::String KomitesJamView::getLastNoticeForTesting() const

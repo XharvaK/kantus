@@ -121,8 +121,8 @@ int runUxAuditMainSelfTests(AudioSession& session,
         }
 
         registry.invoke("kantus.record.captureLastTake");
-        report("UX audit main: a failed Capture Last Take posts its notice text",
-               view.getLastNoticeForTest() == "There is no take to capture.");
+        report("UX audit main: a failed Keep posts its notice text",
+               view.getLastNoticeForTest() == "There is nothing to keep yet.");
     }
 
     // 4. The keyboard shortcut sheet lists every registry command.

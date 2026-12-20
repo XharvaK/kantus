@@ -595,6 +595,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
         std::vector<Segment> segments;
         std::vector<Run> runs;
         std::int64_t totalSamples = 0;
+        float peak = 0.0f; ///< the loudest sample so far
         bool recordedArmed = false;
         PlayerState state;
     };
@@ -1194,6 +1195,13 @@ struct KomitesController::Impl final : public juce::ChangeListener
         pass.runs.push_back (run);
         segment.samples += numSamples;
         pass.totalSamples += numSamples;
+
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            const auto range = juce::FloatVectorOperations::findMinAndMax (channels[channel], numSamples);
+            pass.peak = juce::jmax (pass.peak, -range.getStart(), range.getEnd());
+        }
+
         return true;
     }
 
@@ -2410,6 +2418,18 @@ bool KomitesController::hasPassToKeep (const te::AudioTrack& track) const
     };
 
     return check (impl->passes) || check (impl->keptPasses);
+}
+
+double KomitesController::getPassSeconds (const te::AudioTrack& track) const
+{
+    if (! hasPassToKeep (track))
+        return 0.0;
+
+    const auto trackId = track.itemID.toString();
+    const auto current = impl->passes.find (trackId);
+    const auto& pass = current != impl->passes.end() ? *current->second : *impl->keptPasses.at (trackId);
+
+    return pass.peak > 1.0e-3f && pass.rate > 0.0 ? (double) pass.totalSamples / pass.rate : 0.0;
 }
 
 AudioToMidiMode KomitesController::modeForRole (const juce::String& role)

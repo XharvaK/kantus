@@ -669,9 +669,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.record.sketch", "Sketch", "Record",
                     "Hum or sing an idea with the click off. Stop, and Kantus finds its tempo, chords and sections and builds a band around it.",
                     { key('V', juce::ModifierKeys::shiftModifier) }));
-    add(makeCommand("kantus.record.captureLastTake", "Capture Last Take", "Record",
-                    "Recover the last 60 seconds of audio or MIDI from the rolling capture buffer.",
+    add(makeCommand("kantus.record.captureLastTake", "Keep", "Record",
+                    "Keep what was just played: a rehearsal's lap, the last stretch of a jam, the players' last pass, or the last 60 seconds of audio or MIDI on the selected track.",
                     { key('R', juce::ModifierKeys::shiftModifier) }));
+    add(makeCommand("kantus.record.writePart", "Write Part", "Record",
+                    "The selected Komites player writes its part for the cycle range, the section at the playhead or the whole song while you keep working.",
+                    { key('W', juce::ModifierKeys::shiftModifier) }));
     add(makeCommand("kantus.transport.toggleCycle", "Cycle", "Record",
                     "Enable or disable the cycle range.", { key('C') }));
     add(makeCommand("kantus.cycle.setRange", "Set Cycle Range", "Record",

@@ -906,7 +906,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     setWantsKeyboardFocus(true);
 
     request.kind = options.initialKind;
-    request.komitesStartLive = true;
+    request.komitesStartLive = false;
     request.openKomitesEditor = true;
     request.trackCount = kMinTrackCount;
     request.inputChannel = 1;

@@ -25,4 +25,14 @@ int runLiveGpuCheck (const juce::StringArray& args);
     and copies the take it placed. Returns 0 when there is one. */
 int runImitateCheck (const juce::StringArray& args);
 
+/** Write This Part with the real engine, the app's whole path (also on demand only):
+
+      KantusTests.exe --write-check <backing.wav> [--bpm 120] [--preset bass_slap] [--as "..."]
+                      [--chords "C G Am F"] [--out <folder>]
+
+    Imports the backing, halves it into a Verse and a Chorus (Chorus energy High), has one player
+    write both, and copies the two takes to <out>/verse.wav and <out>/chorus.wav, each as long as
+    its section. Returns 0 when both are there. */
+int runWriteCheck (const juce::StringArray& args);
+
 } // namespace kantus::tests

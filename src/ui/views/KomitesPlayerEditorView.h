@@ -63,12 +63,6 @@ struct KomitesPlayerPaintCounters
         styleClip (project-relative when inside the folder) and clipWeight (0.5).
       - Nudge style: three small steppers "broad", "medium", "fine" (0..1023, wrapping) and a dice
         (rollNudge). Wander: Off | Slow | Fast. "Save as preset…" (disabled until L4).
-      - SECTIONS, under Wander (absent when the project has no markers with a length): one
-        controlMd row per section in arrangement order: its name and "bars a–b", a single-line
-        style field (placeholder "Player's style", committed as "Komites Section Style"), an
-        energy menu button ("Energy: Auto (Low)" / "Energy: Low", one undo step "Section
-        Energy"), and a Tacet toggle. The section holding the playhead shows a 2 px
-        accent_fill edge while live.
       - The 12-cell style strip (styleStrip): active cells in the player amber, the rest
         surface_raised; a tooltip per cell with its level and token.
     Listens to
@@ -95,11 +89,14 @@ struct KomitesPlayerPaintCounters
       - The title (takesTitle), one 28 px row per takeRows() entry (capturing rows on a
         record tint at 16 %, the in-comp row on surface_raised), a click selects that take
         in the track's take folder.
-      - "Keep last pass" is the one filled button (accent_fill / accent_onFill), Shift+R
-        anywhere in the main window does the same on the selected player. "Convert to MIDI"
-        (enabled once the player has a take, else disabled with "Keep a take first") turns the
-        selected take into a MIDI track below the player and reports "Made <name> MIDI from take
-        <n>: <count> notes". Beside it, "Freeze" renders the player and takes it off live; while
+      - "Write <place>" is the one filled button (accent_fill / accent_onFill): the player's part
+        for the cycle range, the section at the playhead or the whole song, written in the
+        background (PartWriter) and added as a take. It shows the progress, and a click then
+        stops it. The menu beside it picks another place. Shift+W does the same on the selected
+        player.
+      - "Convert to MIDI" (enabled once the player has a take) turns the selected take into a
+        MIDI track below the player and reports "Made <name> MIDI from take <n>: <count> notes".
+      - Keeping a pass is the main window's one Keep, and Freeze is in the track's menu. While
         frozen the header's Live toggle is disabled ("Frozen: unfreeze to play live") and the
         badge reads "Frozen".
 
@@ -108,7 +105,8 @@ struct KomitesPlayerPaintCounters
     - The view holds the track by its EditItemID and re-reads the state on every timer tick
       (15 Hz) and on the edit's change messages; it never caches a te::Track pointer across
       ticks. A deleted track paints "This player was removed." and disables everything.
-    - All writes go through KomitesController::setState / keepLast on the message thread.
+    - All writes go through KomitesController::setState and PartWriter on the message thread.
+    - Sections are edited in one place, the dock's Sections tab; the header's "Sections" opens it.
     - "Fresh start" sends a reset: it is the same as stop and play for this voice
       (KomitesEngineService::freshStart, L2 adds it).
     - Nothing here touches the audio thread or the engine client directly. */
@@ -127,16 +125,11 @@ public:
     /** Called after every change this view makes, so the arrange view repaints the header. */
     std::function<void()> onPlayerChanged;
 
-    /** Called when "Keep last pass" made a take, with the folder and take index. */
-    std::function<void (const juce::String& folderId, int takeIndex)> onTakeKept;
+    /** Called when the header's "Sections" is clicked. */
+    std::function<void()> onSectionsRequested;
 
     /** Called with a line for the main window's notice (a take turned into MIDI, a failure). */
     std::function<void (const juce::String& message)> onNotice;
-
-    /** Called when Freeze is clicked on a player that is not frozen, with its track id: the main
-        window takes it off live and renders in the background. Unset (tests), the tab freezes
-        on the spot through live.freeze. Unfreezing always happens on the spot. */
-    std::function<void (const juce::String& trackId)> onFreezeRequested;
 
     /** Called when "Ask Auris for 2 takes" is clicked, with the message and the player's track
         id (the main window turns it into a composer context chip). */
@@ -154,15 +147,14 @@ public:
     juce::StringArray getTakeRowTitlesForTesting() const;
     bool isDetailsOpenForTesting() const;
     void setDetailsOpenForTesting (bool open);
-    /** Scrolls the body so the Sections list is in view (screenshots). */
-    void scrollToSectionsForTesting();
     void pressRoleForTesting (ui::RoleToggle which);
     void setControlPercentForTesting (ui::Control control, float percent); ///< one gesture
     void setStyleTextForTesting (const juce::String& text);                ///< commits
     void toggleListenForTesting (const juce::String& trackId);
-    bool clickKeepLastForTesting (juce::String& error);
-    bool isKeepLastEnabledForTesting() const;
-    void clickKeepLastButtonForTesting();
+    juce::String getWriteButtonTextForTesting() const;
+    bool isWriteEnabledForTesting() const;
+    void clickWriteForTesting();
+    void clickSectionsForTesting();
     void refreshForTesting(); ///< one full refresh now
     void simulateTimerTickForTesting(); ///< one timer tick, with the cheap idle guard
     juce::String getStyleTextForTesting() const;
@@ -171,14 +163,6 @@ public:
     void resetPaintCountersForTesting() noexcept;
     juce::Rectangle<int> getListenMeterBoundsForTesting (int index) const;
 
-    juce::StringArray getSectionNamesForTesting() const;
-    juce::StringArray getSectionBarRangesForTesting() const;
-    bool hasSectionListForTesting() const;
-    void setSectionStyleForTesting (int index, const juce::String& text);
-    void toggleSectionTacetForTesting (int index);
-    juce::String getSectionEnergyButtonTextForTesting (int index) const;
-    int getSectionEnergyForTesting (int index) const;
-    void setSectionEnergyForTesting (int index, int energy);
     bool isFollowChordsToggleOnForTesting() const;
     juce::String getFollowChordsTooltipForTesting() const;
     void clickFollowChordsForTesting();
@@ -195,8 +179,6 @@ public:
     bool isConvertEnabledForTesting() const;
     juce::String getConvertTooltipForTesting() const;
     bool clickConvertForTesting (juce::String& error);
-    bool isFreezeOnForTesting() const;
-    bool clickFreezeForTesting();
     bool isLiveEnabledForTesting() const;
     juce::String getLiveTooltipForTesting() const;
 

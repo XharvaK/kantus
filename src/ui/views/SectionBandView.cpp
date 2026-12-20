@@ -3,8 +3,10 @@
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/CycleController.h"
+#include "engine/FreezeController.h"
 #include "engine/KomitesPresets.h"
 #include "engine/MarkerController.h"
+#include "engine/PartWriter.h"
 #include "engine/UndoScope.h"
 #include "ui/TextFit.h"
 
@@ -131,6 +133,7 @@ struct SectionBandView::Impl final
         juce::String trackId, name, roleBadge, styleText;
         int energy = -1;
         bool tacet = false;
+        bool frozen = false;
     };
 
     struct Pill
@@ -146,8 +149,9 @@ struct SectionBandView::Impl final
         juce::TextButton energyButton;
         juce::TextEditor styleEditor;
         juce::TextButton tacetButton { "Tacet" };
+        juce::TextButton writeButton { "Write" };
         juce::Rectangle<int> rowBounds, nameBounds, badgeBounds;
-        juce::Rectangle<int> energyBounds, styleBounds, tacetBounds;
+        juce::Rectangle<int> energyBounds, styleBounds, tacetBounds, writeBounds;
     };
 
     te::AudioTrack* findTrackById (const juce::String& trackId) const;
@@ -166,6 +170,11 @@ struct SectionBandView::Impl final
     void showEnergyMenu (const juce::String& trackId, juce::Component& target);
     void applyPlayerSectionStyle (const juce::String& trackId, const juce::String& text);
     void applyPlayerSectionTacet (const juce::String& trackId, bool tacet);
+    std::optional<PartWriter::Place> selectedPlace() const;
+    bool isWritingHere() const;
+    void updateWriteButtons();
+    void writePart (const juce::String& trackId);
+    void writeAllParts();
 
     const SectionInfo* selectedSection() const;
     const PlayerInfo* playerInfo (const juce::String& trackId) const;
@@ -193,11 +202,12 @@ struct SectionBandView::Impl final
 
     juce::TextButton loopButton { "Loop Section" };
     juce::TextButton rehearseButton { "Rehearse" };
+    juce::TextButton writeAllButton { "Write All Parts" };
     std::array<juce::TextButton, 4> energyAllButtons;
     std::array<juce::Rectangle<int>, 4> energyAllBounds;
 
     juce::Rectangle<int> pillsBounds, selectedLineBounds, chordsLineBounds;
-    juce::Rectangle<int> loopBounds, rehearseBounds, energyAllLabelBounds;
+    juce::Rectangle<int> loopBounds, rehearseBounds, writeAllBounds, energyAllLabelBounds;
     juce::Rectangle<int> emptyTextBounds;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Impl)
@@ -315,6 +325,7 @@ void SectionBandView::Impl::refreshNow (bool force)
             PlayerInfo info;
             info.trackId = track->itemID.toString();
             info.name = track->getName();
+            info.frozen = FreezeController::isFrozen (*track);
 
             const auto state = controller->getState (*track);
 
@@ -364,12 +375,16 @@ void SectionBandView::Impl::refreshNow (bool force)
     signature << "|p:";
 
     for (const auto& player : newPlayers)
-        signature << player.trackId << "," << player.name << "," << player.roleBadge << ";";
+        signature << player.trackId << "," << player.name << "," << player.roleBadge << ","
+                  << (player.frozen ? "f" : "") << ";";
 
     signature << playerStatesSignature;
 
     if (! force && signature == lastSignature)
+    {
+        updateWriteButtons(); // a part on its way moves without any change in the project
         return;
+    }
 
     lastSignature = signature;
     sections = std::move (newSections);
@@ -484,6 +499,7 @@ void SectionBandView::Impl::updateComponents()
 
     loopButton.setVisible (haveSections);
     rehearseButton.setVisible (haveSections);
+    writeAllButton.setVisible (havePlayers);
 
     if (coloursDirty)
     {
@@ -501,6 +517,11 @@ void SectionBandView::Impl::updateComponents()
             button->setColour (juce::TextButton::textColourOnId,
                                NormaLookAndFeel::colour (theme.text_primary));
         }
+
+        writeAllButton.setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (theme.accent_fill));
+        writeAllButton.setColour (juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour (theme.accent_fill));
+        writeAllButton.setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (theme.accent_onFill));
+        writeAllButton.setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (theme.accent_onFill));
     }
 
     loopButton.setEnabled (haveSections && selectedSection() != nullptr);
@@ -587,6 +608,10 @@ void SectionBandView::Impl::updateComponents()
             view.addAndMakeVisible (row->energyButton);
             view.addAndMakeVisible (row->styleEditor);
             view.addAndMakeVisible (row->tacetButton);
+
+            row->writeButton.setClickingTogglesState (false);
+            row->writeButton.onClick = [this, trackId = player.trackId] { writePart (trackId); };
+            view.addAndMakeVisible (row->writeButton);
             rows.push_back (std::move (row));
         }
     }
@@ -602,6 +627,7 @@ void SectionBandView::Impl::updateComponents()
             row.energyButton.setVisible (false);
             row.styleEditor.setVisible (false);
             row.tacetButton.setVisible (false);
+            row.writeButton.setVisible (false);
             continue;
         }
 
@@ -609,6 +635,7 @@ void SectionBandView::Impl::updateComponents()
         row.energyButton.setVisible (true);
         row.styleEditor.setVisible (true);
         row.tacetButton.setVisible (true);
+        row.writeButton.setVisible (true);
 
         const auto energyText = ui::energyButtonText (player.energy, section != nullptr ? section->name
                                                                                         : juce::String());
@@ -637,6 +664,70 @@ void SectionBandView::Impl::updateComponents()
     }
 
     coloursDirty = false;
+    updateWriteButtons();
+}
+
+std::optional<PartWriter::Place> SectionBandView::Impl::selectedPlace() const
+{
+    if (const auto* section = selectedSection())
+        return PartWriter::Place { section->name, section->startBeat, section->endBeat, section->markerId };
+
+    return std::nullopt;
+}
+
+bool SectionBandView::Impl::isWritingHere() const
+{
+    const auto* writer = session.getPartWriter();
+    const auto place = selectedPlace();
+
+    return writer != nullptr && place.has_value()
+           && std::any_of (players.begin(), players.end(), [&] (const PlayerInfo& player)
+                           { return writer->getStatus (player.trackId, *place).has_value(); });
+}
+
+void SectionBandView::Impl::updateWriteButtons()
+{
+    const auto* writer = session.getPartWriter();
+    const auto place = selectedPlace();
+
+    if (writer == nullptr || ! place.has_value())
+        return;
+
+    const auto apply = [] (juce::TextButton& button, const juce::String& text, const juce::String& tip, bool enabled)
+    {
+        if (button.getButtonText() != text)
+            button.setButtonText (text);
+
+        if (button.getTooltip() != tip)
+            button.setTooltip (tip);
+
+        button.setEnabled (enabled);
+    };
+
+    bool anyCanWrite = false;
+
+    for (std::size_t i = 0; i < rows.size() && i < players.size(); ++i)
+    {
+        const auto& player = players[i];
+        const auto status = writer->getStatus (player.trackId, *place);
+        const bool canWrite = ! player.tacet && ! player.frozen;
+        anyCanWrite = anyCanWrite || canWrite;
+
+        apply (rows[i]->writeButton,
+               status.has_value() ? PartWriter::describe (*status) : juce::String ("Write"),
+               status.has_value() ? juce::String ("Stop writing")
+               : player.frozen    ? juce::String ("Unfreeze this player to write a part")
+               : player.tacet     ? juce::String ("Silent in this section")
+                                  : "Magenta writes " + player.name + "'s part for " + place->name
+                                        + " while you keep working, and adds it as a take",
+               status.has_value() || canWrite);
+    }
+
+    const bool writing = isWritingHere();
+    apply (writeAllButton, writing ? "Stop Writing" : "Write All Parts",
+           writing ? "Stop every part on its way for this section"
+                   : "Magenta writes a part for every player in this section while you keep working",
+           writing || anyCanWrite);
 }
 
 //==================================================================================================
@@ -659,6 +750,7 @@ int SectionBandView::Impl::layoutAll()
     chordsLineBounds = {};
     loopBounds = {};
     rehearseBounds = {};
+    writeAllBounds = {};
     energyAllLabelBounds = {};
     emptyTextBounds = {};
 
@@ -679,10 +771,12 @@ int SectionBandView::Impl::layoutAll()
             row->energyButton.setBounds ({});
             row->styleEditor.setBounds ({});
             row->tacetButton.setBounds ({});
+            row->writeButton.setBounds ({});
         }
 
         loopButton.setBounds ({});
         rehearseButton.setBounds ({});
+        writeAllButton.setBounds ({});
         for (auto& button : energyAllButtons)
             button.setBounds ({});
 
@@ -733,6 +827,9 @@ int SectionBandView::Impl::layoutAll()
     rehearseBounds = { x + loopWidth + buttonGap, y, rehearseWidth, controlSm };
     loopButton.setBounds (loopBounds);
     rehearseButton.setBounds (rehearseBounds);
+    writeAllBounds = rehearseBounds.translated (rehearseWidth + buttonGap, 0)
+                         .withWidth (px (norma::core::space::s48 * 2.75f));
+    writeAllButton.setBounds (writeAllBounds);
     y += controlSm + px (norma::core::space::s16);
 
     if (players.empty())
@@ -749,6 +846,7 @@ int SectionBandView::Impl::layoutAll()
             row->energyButton.setBounds ({});
             row->styleEditor.setBounds ({});
             row->tacetButton.setBounds ({});
+            row->writeButton.setBounds ({});
         }
 
         return y + px (norma::core::space::s8) + emptyTextBounds.getHeight() + pad;
@@ -775,6 +873,7 @@ int SectionBandView::Impl::layoutAll()
     const int rowGap = px (norma::core::space::s4);
     const int tacetWidth = px (norma::core::space::s16 * 3.5f);
     const int energyWidth = px (norma::core::space::s16 * 6.5f);
+    const int writeWidth = px (norma::core::space::s48 * 2.0f); // fits "Writing 100 %"
     const int nameColumnWidth = px (norma::core::space::s48 * 3.0f);
     const int badgeWidth = px (norma::core::space::s48 * 1.25f);
 
@@ -783,6 +882,8 @@ int SectionBandView::Impl::layoutAll()
         auto& row = *rows[i];
         row.rowBounds = { x, y, width, controlMd };
         auto inner = row.rowBounds.reduced (px (norma::core::space::s4), 0);
+        row.writeBounds = inner.removeFromRight (writeWidth);
+        inner.removeFromRight (px (norma::core::space::s12));
         row.tacetBounds = inner.removeFromRight (tacetWidth);
         inner.removeFromRight (px (norma::core::space::s4));
         row.energyBounds = inner.removeFromRight (energyWidth);
@@ -794,6 +895,7 @@ int SectionBandView::Impl::layoutAll()
         row.energyButton.setBounds (row.energyBounds);
         row.styleEditor.setBounds (row.styleBounds);
         row.tacetButton.setBounds (row.tacetBounds);
+        row.writeButton.setBounds (row.writeBounds);
         y += controlMd + rowGap;
     }
 
@@ -937,6 +1039,61 @@ void SectionBandView::Impl::rehearseSelectedSection()
 {
     if (resolvedMarkerId > 0 && view.onRehearseSection != nullptr)
         view.onRehearseSection (resolvedMarkerId);
+}
+
+void SectionBandView::Impl::writePart (const juce::String& trackId)
+{
+    auto* writer = session.getPartWriter();
+    auto* track = findTrackById (trackId);
+    const auto place = selectedPlace();
+
+    if (writer == nullptr || track == nullptr || ! place.has_value())
+        return;
+
+    juce::String error;
+
+    if (writer->getStatus (trackId, *place).has_value())
+        writer->cancel (trackId, place);
+    else if (! writer->write (*track, *place, error) && view.onNotice != nullptr)
+        view.onNotice (error);
+
+    updateWriteButtons();
+}
+
+void SectionBandView::Impl::writeAllParts()
+{
+    auto* writer = session.getPartWriter();
+    const auto place = selectedPlace();
+
+    if (writer == nullptr || ! place.has_value())
+        return;
+
+    const bool stop = isWritingHere();
+    juce::String error;
+
+    // Drums and bass first: the others then have the groove to play with.
+    auto order = players;
+    std::stable_sort (order.begin(), order.end(), [] (const PlayerInfo& a, const PlayerInfo& b)
+    {
+        const auto rank = [] (const PlayerInfo& player)
+        {
+            return player.roleBadge.containsIgnoreCase ("drum") ? 0 : player.roleBadge.containsIgnoreCase ("bass") ? 1 : 2;
+        };
+        return rank (a) < rank (b);
+    });
+
+    for (const auto& player : order)
+    {
+        if (stop)
+            writer->cancel (player.trackId, place);
+        else if (auto* track = findTrackById (player.trackId); track != nullptr && ! player.tacet && ! player.frozen)
+            writer->write (*track, *place, error);
+    }
+
+    if (error.isNotEmpty() && view.onNotice != nullptr)
+        view.onNotice (error);
+
+    updateWriteButtons();
 }
 
 void SectionBandView::Impl::applyEnergyForAll (int energy)
@@ -1149,6 +1306,10 @@ SectionBandView::SectionBandView (AudioSession& session, NormaLookAndFeel& laf)
     impl->rehearseButton.onClick = [this] { impl->rehearseSelectedSection(); };
     addAndMakeVisible (impl->rehearseButton);
 
+    impl->writeAllButton.setClickingTogglesState (false);
+    impl->writeAllButton.onClick = [this] { impl->writeAllParts(); };
+    addAndMakeVisible (impl->writeAllButton);
+
     startTimer (100);
     impl->refreshNow (true);
 }
@@ -1348,6 +1509,38 @@ bool SectionBandView::isTacetOnForTesting (int playerIndex) const
         return false;
 
     return impl->players[static_cast<size_t> (playerIndex)].tacet;
+}
+
+juce::StringArray SectionBandView::getWriteButtonTextsForTesting() const
+{
+    juce::StringArray texts;
+
+    for (const auto& row : impl->rows)
+        texts.add (row->writeButton.getButtonText());
+
+    return texts;
+}
+
+bool SectionBandView::isWriteEnabledForTesting (int playerIndex) const
+{
+    return juce::isPositiveAndBelow (playerIndex, (int) impl->rows.size())
+           && impl->rows[(std::size_t) playerIndex]->writeButton.isEnabled();
+}
+
+void SectionBandView::clickWriteForTesting (int playerIndex)
+{
+    if (juce::isPositiveAndBelow (playerIndex, (int) impl->rows.size()))
+        impl->rows[(std::size_t) playerIndex]->writeButton.onClick();
+}
+
+juce::String SectionBandView::getWriteAllTextForTesting() const
+{
+    return impl->writeAllButton.getButtonText();
+}
+
+void SectionBandView::clickWriteAllForTesting()
+{
+    impl->writeAllButton.onClick();
 }
 
 void SectionBandView::clickLoopForTesting()

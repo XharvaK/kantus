@@ -184,7 +184,7 @@ void runLiveUiMainSelfTests(AudioSession& session,
             const auto shiftR = juce::KeyPress('R', juce::ModifierKeys::shiftModifier, 'R');
             const auto foldersBefore = session.getProjectController().getTakeFolders(*player);
             const bool handled = mainView.keyPressed(shiftR);
-            const bool reported = mainView.getLastNoticeForTest() == "nothing_played";
+            const bool reported = mainView.getLastNoticeForTest() == "Nothing played yet.";
             const auto foldersAfter = session.getProjectController().getTakeFolders(*player);
 
             check("live-ui main: Shift+R on a player calls keepLast and reports nothing played",
@@ -202,9 +202,9 @@ void runLiveUiMainSelfTests(AudioSession& session,
                 mainView.showNotice({});
                 const bool ordinaryHandled = mainView.keyPressed(shiftR);
                 const bool noticeOk = direct.status != "rejected"
-                                       || mainView.getLastNoticeForTest() == "There is no take to capture.";
+                                       || mainView.getLastNoticeForTest() == "There is nothing to keep yet.";
                 captureOk = ordinaryHandled && noticeOk
-                            && mainView.getLastNoticeForTest() != "nothing_played";
+                            && mainView.getLastNoticeForTest() != "Nothing played yet.";
             }
 
             check("live-ui main: Shift+R on an ordinary track still runs the capture command", captureOk);

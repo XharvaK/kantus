@@ -20,7 +20,7 @@ namespace kantus::komites {
 namespace te = tracktion;
 
 /** Komites Live L3b: the Jam dock tab. It shows who is heard, what the player is doing, the
-    last two minutes of both sides as peak lanes, and the Keep controls.
+    last two minutes of both sides as peak lanes, and how much of it Keep saves.
 
     Layout
     ------
@@ -37,8 +37,8 @@ namespace te = tracktion;
     track_player) over the last 120 s, the kept span shaded accent_fill at 16 %, and a mono time
     axis ("−2:00" ... "now").
 
-    Keep row: "Keep the last", 30 s | 1 min | 2 min, the accent "Keep ..." button, and the
-    project-tempo toggle. The keep adds an "Jam input" track above the player plus a take on the
+    Keep row: "Keep the last", 30 s | 1 min | 2 min, and the project-tempo toggle. The button
+    itself is the main window's one Keep bar (getKeepBarText, keepNow). The keep adds an "Jam input" track above the player plus a take on the
     player, in one undo step ("Keep Jam").
 
     The view holds the player by EditItemID, re-reads the state at 15 Hz, and paints only the
@@ -61,8 +61,12 @@ public:
     /** The span the Keep row offers: 30, 60 or 120 seconds. */
     double getKeepSeconds() const noexcept;
 
-    /** Keeps the jam now with the current span and tempo toggle (the Keep button and pad 39). */
+    /** Keeps the jam now with the current span and tempo toggle (the Keep bar, Shift+R, pad 39). */
     bool keepNow();
+
+    /** The Keep bar's line while jamming, and whether enough has played to keep; empty without
+        a player. */
+    juce::String getKeepBarText (bool& canKeep) const;
 
     /** Called by "End Jam"; the tab closes and Jam turns off in the main window. */
     std::function<void()> onJamEnded;
@@ -81,7 +85,6 @@ public:
     juce::String getEmptyTextForTesting() const;
     juce::String getHistoryMetaTextForTesting() const;
     bool isNewPlayerButtonVisibleForTesting() const;
-    juce::String getKeepButtonTextForTesting() const;
     juce::String getLastNoticeForTesting() const;
     void setKeepSecondsForTesting (double seconds);
     void setTempoToggleForTesting (bool on);
