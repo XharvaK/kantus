@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/KomitesController.h"
+#include "engine/LandingGate.h"
 
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -22,12 +23,19 @@ namespace kantus::komites {
     song) in the background, without a real-time pass, and the part lands as a take on its track.
 
     The player hears what it would hear live: the tracks it listens to, the chords when it follows
-    them, and the section's own style, energy and Tacet. It also hears the few seconds before the
-    part, so the part opens in the groove, and a quiet click where nothing rhythmic plays, so a
-    part over plain chords, or over nothing at all, still keeps the project's tempo.
+    them, and the section's own style, energy and Tacet. A player that listens to everything else
+    also hears the parts the other players already have there, which live it does not: that is how
+    the bass follows the drums when a whole band is written at once. It also hears the few seconds
+    before the part, so the part opens in the groove, and a quiet click where nothing rhythmic
+    plays, so a part over plain chords, or over nothing at all, still keeps the project's tempo.
 
     Writing again adds another take in the same folder, and the newest one plays. Several parts
-    can be asked for at once; they are written in order. Each is one undo step, "Write Part".
+    can be asked for at once; they are written in order, and a part that should hear an earlier
+    one waits for it to land. Each is one undo step, "Write Part".
+
+    Meanwhile the project stays the user's: a part follows its section when that moves, starts
+    over when the tempo or the sections under it change, and lands only when the LandingGate lets
+    it (never inside a drag, and never over a Redo the user still has).
 
     How a part is made
       1. The tracks are mixed offline (EditWorker). That needs the playback engine for a moment, so
@@ -46,7 +54,14 @@ public:
         double startBeat = 0.0;
         double endBeat = 0.0;
         int markerId = 0;  ///< the section, else 0
-        bool operator== (const Place&) const = default;
+
+        /** The same section, wherever it is now, or the same range. */
+        bool operator== (const Place& other) const
+        {
+            return markerId == other.markerId
+                   && (markerId != 0 || (name == other.name && juce::exactlyEqual (startBeat, other.startBeat)
+                                         && juce::exactlyEqual (endBeat, other.endBeat)));
+        }
     };
 
     /** A part on its way. */
@@ -56,6 +71,7 @@ public:
         double progress = 0.0; ///< 0..1 of the render
         bool rendering = false;
         bool waiting = false;  ///< for a recording or a jam to end, or for another part
+        bool held = false;     ///< ready, but adding it would take the user's Redo: see land()
     };
 
     struct Finished {
@@ -80,7 +96,11 @@ public:
     void cancel (const juce::String& trackId, std::optional<Place> place = std::nullopt);
     void cancelAll();
 
-    /** "Writing", "Writing 42 %" or "Waiting", for a button; with the place, "Writing Chorus 42 %". */
+    /** Adds a held part now; Redo goes. */
+    void land (const juce::String& trackId, const Place& place);
+
+    /** "Writing", "Writing 42 %", "Waiting" or, when held, "Add Part", for a button; with the place,
+        "Writing Chorus 42 %". */
     static juce::String describe (const Status& status, bool withPlace = false);
     std::optional<Status> getStatus (const juce::String& trackId) const; ///< the player's first part
     std::optional<Status> getStatus (const juce::String& trackId, const Place& place) const;
@@ -90,6 +110,9 @@ public:
     static juce::String phraseFor (const Place& place);
     /** True while mixing has stopped the playback that will carry on afterwards. */
     bool hasPausedPlayback() const noexcept { return resumeAt.has_value(); }
+    /** The user pressed Play or Stop meanwhile: nothing carries on by itself. True when something
+        would have. */
+    bool forgetPlayback() noexcept;
 
     /** Why the player's last part failed, in plain words; empty when it went well. */
     juce::String getLastError (const juce::String& trackId) const;
@@ -100,6 +123,8 @@ public:
 
     /** Runs for each part that was placed or failed; not for a cancelled one. */
     std::function<void (const Finished&)> onFinished;
+    /** Runs once for a part that is ready but held (see Status::held). */
+    std::function<void (const Finished&)> onHeld;
 
     void cancelAndWaitForEditWork() override;
 
@@ -113,6 +138,12 @@ private:
     void timerCallback() override { pump(); }
     bool isCurrent (const JobPtr& job) const;
     bool editIsBusy() const;
+    te::AudioTrack* playerOf (const Job& job) const;
+    bool prepare (Job& job, const te::AudioTrack& player, juce::String& error) const;
+    void followProject();
+    void tearDown (const JobPtr& job);
+    juce::Array<te::AudioTrack*> tracksHeard (const Job& job, const te::AudioTrack& player) const;
+    bool mustWaitForAnotherPart (const Job& job) const;
     void listen (const JobPtr& job);
     void render (const JobPtr& job);
     void resumePlayback();
@@ -127,6 +158,7 @@ private:
     std::unique_ptr<EditWorker> worker; ///< mixes one part or finishes one; never detached
     JobPtr working;
     std::optional<te::TimePosition> resumeAt; ///< playback the mixing interrupted
+    std::optional<te::TimePosition> restsAt;  ///< where it came to a stop
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (PartWriter)
 };

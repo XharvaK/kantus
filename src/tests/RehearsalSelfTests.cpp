@@ -1,16 +1,20 @@
 #include "tests/RehearsalSelfTests.h"
 
+#include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
 #include "engine/McpToolCatalog.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/RehearsalController.h"
 #include "engine/UndoScope.h"
 #include "ui/MainComponent.h"
 #include "ui/MainMenuModel.h"
 #include "ui/views/ArrangeTimelineComponent.h"
+
+#include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -325,6 +329,81 @@ juce::KeyPress altShiftRKey()
 juce::String middleDotText()
 {
     return juce::String::fromUTF8(" \xc2\xb7 ");
+}
+
+/** Records four laps on a MIDI track with a device of its own, with a note in the first
+    and the third. Returns the laps Kantus' takes say they are from. */
+juce::String recordLapsWithKeys()
+{
+    constexpr double rate = 48000.0;
+    constexpr int block = 480;
+    te::Engine engine(AppPaths::createPropertyStorage("Kantus Lap Test"), nullptr, nullptr);
+    PluginHostManager::registerBuiltInPluginTypes(engine);
+    te::test_utilities::EnginePlayer player(engine, { .sampleRate = rate, .blockSize = block, .inputChannels = 1,
+                                                      .outputChannels = 2, .inputNames = {}, .outputNames = {} });
+    const auto pump = [](int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); };
+    auto edit = te::Edit::createSingleTrackEdit(engine);
+    ProjectController project(engine, *edit);
+    auto* keys = project.addMidiTrack("Keys");
+    pump(50);
+
+    auto& transport = edit->getTransport();
+    transport.ensureContextAllocated();
+    te::InputDeviceInstance* hosted = nullptr;
+
+    for (auto* instance : edit->getAllInputDevices())
+        if (auto* midi = dynamic_cast<te::MidiInputDevice*>(&instance->getInputDevice()))
+            if (te::HostedAudioDeviceInterface::isHostedMidiInputDevice(*midi))
+                hosted = instance;
+
+    if (keys == nullptr || hosted == nullptr || ! hosted->setTarget(keys->itemID, true, nullptr, 0).has_value())
+        return "no input";
+
+    hosted->setRecordingEnabled(keys->itemID, true);
+
+    if (auto* device = dynamic_cast<te::MidiInputDevice*>(&hosted->getInputDevice()))
+        device->mergeRecordings = device->replaceExistingClips = false;
+
+    edit->dispatchPendingUpdatesSynchronously();
+    transport.setLoopRange({ te::TimePosition(), te::TimePosition::fromSeconds(2.5) }); // Tracktion wants over 2 s
+    transport.looping = true;
+    transport.setPosition(te::TimePosition());
+    transport.record(false, true);
+
+    juce::AudioBuffer<float> input(1, block);
+    input.clear();
+
+    for (int i = 0; i < 4 * 250; ++i)
+    {
+        juce::MidiBuffer midi;
+
+        for (const int lap : { 0, 2 })
+        {
+            if (i == lap * 250 + 30)
+                midi.addEvent(juce::MidiMessage::noteOn(1, 60 + lap, (juce::uint8) 100), 0);
+            if (i == lap * 250 + 50)
+                midi.addEvent(juce::MidiMessage::noteOff(1, 60 + lap), 0);
+        }
+
+        player.process(input, midi);
+    }
+
+    transport.stop(false, false);
+    pump(20);
+    juce::Array<te::Clip*> clips;
+
+    for (auto* clip : keys->getClips())
+        clips.add(clip);
+
+    project.ingestRecordedClips(*keys, clips, true, true);
+    juce::StringArray laps;
+
+    for (const auto& folder : project.getTakeFolders(*keys))
+        for (const auto& take : folder.takes)
+            laps.add(juce::JSON::parse(take.metadataJson)["lap"].toString());
+
+    transport.freePlaybackContext();
+    return laps.isEmpty() ? juce::String(clips.size()) + " clips, no takes" : laps.joinIntoString(" ");
 }
 
 } // namespace
@@ -642,6 +721,68 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         check("R1-8 takes after an existing folder map by the count before", ok);
+    }
+
+    // R1-8b: keys. A lap in which nothing was played has no take, so takes are found by lap.
+    {
+        RehearsalFixture f(session);
+        auto* keys = f.project.addMidiTrack("Rehearsal Keys");
+        RehearsalController::SpanRequest request;
+        request.section = "Verse";
+        request.preferredTrackIndex = te::getAudioTracks(f.edit).indexOf(keys);
+        using Overlap = ProjectController::OverlapRecordingMode;
+        const auto before = f.project.getOverlapMidiMode();
+        f.project.setOverlapMidiMode(Overlap::merge);
+        const bool merges = session.mergesMidiRecordings();
+        const auto started = f.rehearsal->start(request);
+        check("R1-8a while rehearsing every lap of keys is a take, also when recordings merge",
+              merges && started.ok && ! session.mergesMidiRecordings());
+        f.project.setOverlapMidiMode(before);
+        bool ok = f.valid() && keys != nullptr && started.ok && f.beginRehearsing() && f.driveToLap(4, 0.1);
+        int active = -1, takes = 0;
+
+        if (ok) {
+            // Laps 1, 3 and 4 hold notes.
+            auto& tempo = f.edit.tempoSequence;
+            auto clip = keys->insertMIDIClip("Keys", { tempo.toTime(te::BeatPosition::fromBeats(16.0)),
+                                                       tempo.toTime(te::BeatPosition::fromBeats(48.0)) }, nullptr);
+            auto& um = f.edit.getUndoManager();
+            clip->getSequence().addNote(60, te::BeatPosition(), te::BeatDuration::fromBeats(1.0), 100, 0, &um);
+            clip->getSequence().state.setProperty("kantusLap", 0, nullptr);
+
+            for (const int lap : { 2, 3 }) {
+                juce::MidiMessageSequence notes;
+                notes.addEvent(juce::MidiMessage::noteOn(1, 60 + lap, (juce::uint8) 100),
+                               clip->getPosition().getStart().inSeconds());
+                notes.addEvent(juce::MidiMessage::noteOff(1, 60 + lap),
+                               clip->getPosition().getStart().inSeconds() + 0.5);
+                notes.updateMatchedPairs();
+                clip->addTake(notes, te::MidiList::NoteAutomationType::none);
+                auto list = clip->state.getChildWithName(te::IDs::TAKES);
+                list.getChild(list.getNumChildren() - 1).setProperty("kantusLap", lap, nullptr);
+            }
+
+            ok = f.project.ingestRecordedClips(*keys, { clip.get() }, true, true);
+            const auto kept = f.rehearsal->keep(false); // early in lap 4: lap 3
+            f.fake.recording = false;
+            f.tickFinishing(10);
+            active = f.activeTakeIndex(*keys);
+
+            if (const auto folder = f.project.getTakeFolder(*keys, f.project.findOverlappingTakeFolderId(*keys, 16.0, 48.0)))
+                takes = static_cast<int>(folder->takes.size());
+
+            ok = ok && kept.ok && f.rehearsal->getStatus().last->keptLap == 3 && takes == 3 && active == 1;
+        }
+
+        check("R1-8b a keys track rehearses, and Keep finds its lap among the laps with notes (take "
+                  + juce::String(active + 1) + " of " + juce::String(takes) + started.message.fromFirstOccurrenceOf("Arm", true, false) + ")",
+              ok);
+    }
+
+    // R1-8c: keys really recorded over four laps, the second and fourth in silence.
+    {
+        const auto laps = recordLapsWithKeys();
+        check("R1-8c a recorded keys take knows its lap (" + laps + ")", laps == "0 2");
     }
 
     // R1-9

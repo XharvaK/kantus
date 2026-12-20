@@ -1193,10 +1193,23 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     }
 
     applyRecordingOverlapPolicyToDevices();
+    roll.reset();
+    keptNotes = {};
 
     documentRevision.fetch_add(1, std::memory_order_acq_rel);
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([this](Listener& l) { l.onEditReplaced(*edit); });
+}
+
+bool AudioSession::isRehearsing() const
+{
+    return rehearsalController != nullptr && rehearsalController->isActive();
+}
+
+bool AudioSession::mergesMidiRecordings() const
+{
+    return ! isRehearsing()
+           && projectController->getOverlapMidiMode() == ProjectController::OverlapRecordingMode::merge;
 }
 
 void AudioSession::applyRecordingOverlapPolicyToDevices()
@@ -1204,9 +1217,9 @@ void AudioSession::applyRecordingOverlapPolicyToDevices()
     if (engine == nullptr || projectController == nullptr)
         return;
 
-    const auto midiMode = projectController->getOverlapMidiMode();
-    const bool merge = (midiMode == ProjectController::OverlapRecordingMode::merge);
-    const bool replace = (midiMode == ProjectController::OverlapRecordingMode::replace);
+    const bool merge = mergesMidiRecordings();
+    const bool replace = ! isRehearsing()
+                         && projectController->getOverlapMidiMode() == ProjectController::OverlapRecordingMode::replace;
 
     for (const auto& midiDev : engine->getDeviceManager().getMidiInDevices()) {
         if (midiDev != nullptr) {
@@ -1774,9 +1787,12 @@ void AudioSession::togglePlay()
     auto& transport = edit->getTransport();
     // Read before stopping: the transport can move the playhead back when it stops.
     const double beatBeforeChange = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
+    getLastRoll(); // the last look before a stop
+    // While a part is being mixed playback only rests, so this press means stop.
+    const bool wasResting = partWriter != nullptr && partWriter->forgetPlayback();
     if (transport.isPlaying())
         transport.stop(false, false);
-    else {
+    else if (! wasResting) {
         if (sketchPreviewPlayer != nullptr)
             sketchPreviewPlayer->stop();
         transport.play(false);
@@ -1844,11 +1860,13 @@ void AudioSession::stop(bool returnToStartWhenStopped)
     auto& transport = edit->getTransport();
     // Read before stopping: the transport can move the playhead back when it stops.
     const double beatBeforeStop = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
+    getLastRoll();
+    const bool wasResting = partWriter != nullptr && partWriter->forgetPlayback();
     if (transport.isRecording())
         finishActiveRecording(true);
     else if (transport.isPlaying())
         transport.stop(false, false);
-    else if (returnToStartWhenStopped)
+    else if (returnToStartWhenStopped && ! wasResting)
         rewindToStart();
 
     syncAutomationTransport(beatBeforeStop);
@@ -1874,6 +1892,7 @@ void AudioSession::syncAutomationTransport(std::optional<double> stopBeat)
         return;
 
     automationTransportPlaying = playing;
+    getLastRoll();
 
     // A start reads the playhead it starts from. A stop uses the beat read before the transport
     // stopped when the caller has one, because stopping can move the playhead back.
@@ -1884,6 +1903,55 @@ void AudioSession::syncAutomationTransport(std::optional<double> stopBeat)
         automation.transportStarted(beat);
     else
         automation.transportStopped(stopBeat.value_or(beat));
+}
+
+std::optional<PlaybackRoll> AudioSession::getLastRoll()
+{
+    if (edit == nullptr || edit->isRendering())
+        return roll;
+
+    auto& transport = edit->getTransport();
+
+    if (! transport.isPlaying()) {
+        if (roll.has_value())
+            roll->playing = false;
+        return roll;
+    }
+
+    const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+    const double position = transport.getPosition().inSeconds();
+    const auto cycle = transport.looping ? std::optional<te::TimeRange>(transport.getLoopRange()) : std::nullopt;
+
+    // The same roll while the playhead is where time alone would have brought it. A still
+    // playhead is a device that has not started.
+    const bool carriesOn = roll.has_value() && roll->playing
+                           && (cycle == roll->cycle || ! roll->hasWrapped())
+                           && (juce::exactlyEqual(position, roll->position)
+                               || std::abs(roll->positionAt(now) - position) < 0.25);
+
+    if (! carriesOn)
+        roll = PlaybackRoll { now, now, position, position, cycle, true, false };
+
+    roll->endedAt = now;
+    roll->position = position;
+    roll->cycle = cycle;
+    roll->recorded = roll->recorded || transport.isRecording();
+    return roll;
+}
+
+double AudioSession::getRoundTripSeconds() const
+{
+    if (hardwareDevicesOpened && engine != nullptr)
+        if (auto* device = engine->getDeviceManager().deviceManager.getCurrentAudioDevice())
+            if (const double rate = device->getCurrentSampleRate(); rate > 0.0)
+                return (device->getInputLatencyInSamples() + device->getOutputLatencyInSamples()) / rate;
+
+    return 0.0;
+}
+
+double AudioSession::getKeptNotesUntil() const
+{
+    return edit != nullptr && te::findClipForID(*edit, keptNotes.clipId) != nullptr ? keptNotes.until : 0.0;
 }
 
 void AudioSession::rewindToStart()

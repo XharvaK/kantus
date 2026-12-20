@@ -4724,6 +4724,11 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                 info.midiNoteCount = entry.noteCount;
                 info.startBeat = entry.startBeat;
                 info.lengthBeats = entry.lengthBeats;
+
+                // Set by Tracktion's recorder (tracktion-midi-take-lap.patch).
+                if (const auto lap = entry.seq["kantusLap"]; ! lap.isVoid())
+                    info.metadataJson = "{\"lap\": " + juce::String(static_cast<int>(lap)) + "}";
+
                 targetFolderId = addTakeToRegionFolder(track, targetFolderId, info, TakeFolderKind::midi, false, false);
             }
 

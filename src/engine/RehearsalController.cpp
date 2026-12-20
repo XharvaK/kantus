@@ -38,8 +38,7 @@ int trackIndexFor(te::Edit& edit, const te::AudioTrack* track)
 bool isInputTrack(const te::AudioTrack& track)
 {
     return ! komites::KomitesController::isPlayerTrack(track)
-           && ! ProjectController::isAuxBusTrack(track)
-           && ! ProjectController::isMidiTrack(track);
+           && ! ProjectController::isAuxBusTrack(track);
 }
 
 bool isPlayerTrack(const te::AudioTrack& track)
@@ -301,10 +300,12 @@ RehearsalController::Result RehearsalController::start(const SpanRequest& reques
     for (auto* track : playerTracks)
         armTrack(track);
 
+    state = State::starting; // recording sets itself up for separate laps
     auto firstInput = findTrackById(edit, inputPlans.front().trackId);
     const int firstInputIndex = trackIndexFor(edit, firstInput);
     const bool started = hooks.startRecording ? hooks.startRecording(firstInputIndex) : false;
     if (! started) {
+        state = State::idle;
         restoreSnapshot();
         return { false, "could_not_start", "Recording could not start." };
     }
@@ -549,21 +550,32 @@ void RehearsalController::finalise()
             if (takeCount <= plan.baselineTakes)
                 return;
 
+            // A take that knows its lap is found by it: a lap in which you played no note has no
+            // take. Then the latest one before it is the nearest to what was heard.
             int chosenIndex = -1;
-            if (plan.isPlayer) {
+            {
+                int nearest = -1;
+                bool lapsKnown = false;
+
                 for (int i = plan.baselineTakes; i < takeCount; ++i) {
                     const auto parsed = juce::JSON::parse(folder->takes[static_cast<std::size_t>(i)].metadataJson);
                     if (auto* object = parsed.getDynamicObject()) {
                         const auto lapValue = object->getProperty("lap");
                         if (lapValue.isInt() || lapValue.isDouble()) {
                             const int metadataLap = static_cast<int>(static_cast<double>(lapValue));
+                            lapsKnown = true;
                             if (metadataLap == resolvedLap - 1) {
                                 chosenIndex = i;
                                 break;
                             }
+                            if (metadataLap < resolvedLap - 1)
+                                nearest = i;
                         }
                     }
                 }
+
+                if (chosenIndex < 0 && lapsKnown)
+                    chosenIndex = nearest >= 0 ? nearest : plan.baselineTakes;
             }
 
             if (chosenIndex < 0) {

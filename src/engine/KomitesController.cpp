@@ -596,6 +596,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
         std::vector<Run> runs;
         std::int64_t totalSamples = 0;
         float peak = 0.0f; ///< the loudest sample so far
+        double lastHeardAt = 0.0;
         bool recordedArmed = false;
         PlayerState state;
     };
@@ -1195,6 +1196,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
         pass.runs.push_back (run);
         segment.samples += numSamples;
         pass.totalSamples += numSamples;
+        pass.lastHeardAt = juce::Time::getMillisecondCounterHiRes() / 1000.0;
 
         for (int channel = 0; channel < 2; ++channel)
         {
@@ -2430,6 +2432,16 @@ double KomitesController::getPassSeconds (const te::AudioTrack& track) const
     const auto& pass = current != impl->passes.end() ? *current->second : *impl->keptPasses.at (trackId);
 
     return pass.peak > 1.0e-3f && pass.rate > 0.0 ? (double) pass.totalSamples / pass.rate : 0.0;
+}
+
+double KomitesController::getPassEndedAt (const te::AudioTrack& track) const
+{
+    if (! hasPassToKeep (track))
+        return 0.0;
+
+    const auto trackId = track.itemID.toString();
+    const auto current = impl->passes.find (trackId);
+    return (current != impl->passes.end() ? *current->second : *impl->keptPasses.at (trackId)).lastHeardAt;
 }
 
 AudioToMidiMode KomitesController::modeForRole (const juce::String& role)
@@ -4104,6 +4116,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                     part.getDynamicObject()->setProperty ("place", writing->place.name);
                     part.getDynamicObject()->setProperty ("progress", writing->progress);
                     part.getDynamicObject()->setProperty ("waiting", writing->waiting);
+                    part.getDynamicObject()->setProperty ("held", writing->held);
                     playerObject->setProperty ("writing", part);
                 }
 

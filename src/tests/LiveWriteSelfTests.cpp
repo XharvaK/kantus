@@ -1,9 +1,11 @@
 #include "tests/LiveWriteSelfTests.h"
 
+#include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
+#include "engine/LandingGate.h"
 #include "engine/MarkerController.h"
 #include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
@@ -590,6 +592,254 @@ void runInterruptionChecks (const CheckFn& check)
     }
 }
 
+/** Only the rig's own tracks: a new project brings a demo track along. */
+void keepOnlyTheBand (Rig& rig)
+{
+    for (auto* track : te::getAudioTracks (rig.session.getEdit()))
+        if (track != rig.backing && track != rig.bass && track != rig.keys)
+            rig.project.deleteTrack (*track);
+}
+
+double takeSeconds (Rig& rig, te::AudioTrack& track)
+{
+    const auto folders = rig.folders (track);
+    juce::AudioBuffer<float> audio;
+    double rate = 0.0;
+    return folders.size() == 1 && ! folders[0].takes.empty() && readWav (folders[0].takes.back().audioFile, audio, rate)
+               ? audio.getNumSamples() / rate : 0.0;
+}
+
+float takeLevel (Rig& rig, te::AudioTrack& track)
+{
+    const auto folders = rig.folders (track);
+    juce::AudioBuffer<float> audio;
+    double rate = 0.0;
+    return folders.size() == 1 && ! folders[0].takes.empty() && readWav (folders[0].takes.back().audioFile, audio, rate)
+               ? rmsOf (audio) : 0.0f;
+}
+
+/** Write All Parts: each player hears what the ones before it have just written. */
+void runBandChecks (const CheckFn& check)
+{
+    Rig rig;
+
+    if (! rig.ready)
+    {
+        check ("live-write band: the rig is ready", false);
+        return;
+    }
+
+    keepOnlyTheBand (rig);
+    rig.change (*rig.keys, [] (KomitesController::PlayerState& state) { state.listensTo.clear(); }); // Everything else
+    juce::String error;
+    rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+    rig.writer.write (*rig.keys, rig.place ("Verse"), error);
+    int bassTakes = -1;
+    rig.waitFor ([&]
+    {
+        if (rig.fake.rendersSeen().size() >= 2 && bassTakes < 0)
+            bassTakes = rig.folders (*rig.bass).empty() ? 0 : (int) rig.folders (*rig.bass)[0].takes.size();
+        return rig.finished.size() >= 2;
+    });
+    check ("live-write band: the next player starts once the part before it has landed", bassTakes == 1);
+
+    // The fake engine plays back what it heard: the keys hear the backing, and the bass playing it too.
+    const auto bassLevel = takeLevel (rig, *rig.bass), keysLevel = takeLevel (rig, *rig.keys);
+    check ("live-write band: and hears that part (" + juce::String (keysLevel / juce::jmax (1.0e-6f, bassLevel), 2) + "x)",
+           keysLevel > 1.3f * bassLevel);
+
+    // Everyone again, now with the bass listening to everything: the old keys part is on its way out.
+    rig.change (*rig.bass, [] (KomitesController::PlayerState& state) { state.listensTo.clear(); });
+    rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+    rig.writer.write (*rig.keys, rig.place ("Verse"), error);
+    const bool again = rig.waitForParts (4);
+    check ("live-write band: a part about to be rewritten is not heard",
+           again && std::abs (takeLevel (rig, *rig.bass) - bassLevel) < 0.1f * bassLevel);
+    rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+    check ("live-write band: alone, a player hears the parts the others have",
+           rig.waitForParts (5) && takeLevel (rig, *rig.bass) > 1.3f * bassLevel);
+}
+
+/** What you do to the project while a part is on its way. */
+void runMeanwhileChecks (const CheckFn& check)
+{
+    const auto startRig = [&check] (Rig& rig)
+    {
+        if (rig.ready)
+            keepOnlyTheBand (rig);
+        else
+            check ("live-write meanwhile: the rig is ready", false);
+        return rig.ready;
+    };
+
+    {
+        Rig rig;
+        juce::String error;
+        if (! startRig (rig))
+            return;
+
+        rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+        rig.session.getEdit().tempoSequence.getTempo (0)->setBpm (90.0);
+        const bool done = rig.waitForParts (1) && rig.finished[0].error.isEmpty();
+        const auto seconds = takeSeconds (rig, *rig.bass);
+        check ("live-write meanwhile: after a tempo change the part is in the new tempo (" + juce::String (seconds, 2) + " s)",
+               done && std::abs (seconds - 8.0 * 60.0 / 90.0) < 0.01);
+    }
+
+    // The same with the part already played, and only waiting to be placed.
+    {
+        Rig rig;
+        juce::String error;
+        if (! startRig (rig))
+            return;
+
+        bool dragging = false;
+        LandingGate::isDraggingForTest = [&dragging] { return dragging; };
+        rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+        rig.waitFor ([&] { return rig.fake.rendersSeen().size() == 1; });
+        dragging = true;
+        const bool ready = rig.waitFor ([&]
+        {
+            const auto status = rig.writer.getStatus (rig.bass->itemID.toString());
+            return status.has_value() && status->waiting;
+        });
+        rig.session.getEdit().tempoSequence.getTempo (0)->setBpm (90.0);
+        dragging = false;
+        const bool done = rig.waitForParts (1) && rig.finished[0].error.isEmpty();
+        LandingGate::isDraggingForTest = nullptr;
+        const auto seconds = takeSeconds (rig, *rig.bass);
+        check ("live-write meanwhile: a tempo change after the part was played has it played again ("
+                   + juce::String ((int) rig.fake.rendersSeen().size()) + " renders, " + juce::String (seconds, 2) + " s)",
+               ready && done && rig.fake.rendersSeen().size() == 2 && std::abs (seconds - 8.0 * 60.0 / 90.0) < 0.01);
+    }
+
+    {
+        Rig rig;
+        juce::String error;
+        if (! startRig (rig))
+            return;
+
+        rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+        const bool moved = ArrangementController::moveSection (rig.session.getEdit(), rig.project, rig.chorus, rig.verse).ok;
+        const bool done = rig.waitForParts (1) && rig.finished[0].error.isEmpty();
+        const auto folders = rig.folders (*rig.bass);
+        check ("live-write meanwhile: a part follows its section when it moves",
+               moved && done && folders.size() == 1 && std::abs (folders[0].startBeat - 16.0) < 1.0e-6);
+    }
+
+    {
+        Rig rig;
+        juce::String error;
+        if (! startRig (rig))
+            return;
+
+        auto& edit = rig.session.getEdit();
+        rig.settle (100); // what building the project left to do
+        undo::clearHistory (edit);
+        undo::beginTransaction (edit, "Rename");
+        rig.backing->setName ("Renamed");
+        rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+        edit.getUndoManager().undo();
+        int held = 0;
+        rig.writer.onHeld = [&held] (const PartWriter::Finished&) { ++held; };
+        rig.waitFor ([&] { return rig.fake.rendersSeen().size() == 1; });
+        rig.settle (600);
+        check ("live-write meanwhile: a part never takes your Redo away",
+               edit.getUndoManager().canRedo() && rig.finished.empty());
+        const auto status = rig.writer.getStatus (rig.bass->itemID.toString());
+        const bool offered = held == 1 && status.has_value() && status->held && PartWriter::describe (*status) == "Add Part";
+        rig.writer.land (rig.bass->itemID.toString(), rig.place ("Verse"));
+        check ("live-write meanwhile: it is offered once, and added when you say so",
+               offered && rig.waitForParts (1) && rig.finished[0].error.isEmpty() && rig.folders (*rig.bass).size() == 1);
+
+        // Undo from before you asked is yours to lose: you asked for the part after it.
+        edit.getUndoManager().undo();
+        rig.writer.write (*rig.keys, rig.place ("Verse"), error);
+        check ("live-write meanwhile: a Redo from before the request does not hold it up",
+               rig.waitForParts (2) && rig.finished[1].error.isEmpty() && held == 1);
+        rig.writer.onHeld = nullptr;
+    }
+
+    // A clip dragged while a part arrives stays one undo step.
+    {
+        Rig rig;
+        juce::String error;
+        if (! startRig (rig))
+            return;
+
+        auto& edit = rig.session.getEdit();
+        auto* clip = rig.backing->getClips().getFirst();
+        const auto start = clip->getPosition().getStart();
+        bool dragging = false;
+        LandingGate::isDraggingForTest = [&dragging] { return dragging; };
+        rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+        rig.waitFor ([&] { return rig.fake.rendersSeen().size() == 1; });
+        dragging = true;
+        undo::beginTransaction (edit, "Move");
+        clip->setStart (start + te::TimeDuration::fromSeconds (1.0), false, true);
+        // Short: without a real mouse button down Tracktion ends an undo step after 350 ms.
+        const auto isWaiting = [&]
+        {
+            const auto status = rig.writer.getStatus (rig.bass->itemID.toString());
+            return status.has_value() && status->waiting;
+        };
+        rig.waitFor (isWaiting, 300);
+        rig.settle (30);
+        const bool waited = rig.finished.empty() && isWaiting();
+        clip->setStart (start + te::TimeDuration::fromSeconds (2.0), false, true);
+        dragging = false;
+        const bool landed = rig.waitForParts (1) && rig.finished[0].error.isEmpty();
+        LandingGate::isDraggingForTest = nullptr;
+        edit.getUndoManager().undo(); // the part
+        const bool partGone = rig.folders (*rig.bass).empty();
+        edit.getUndoManager().undo(); // the whole drag
+        check ("live-write meanwhile: a part waits for a drag to end, and the drag stays one step",
+               waited && landed && partGone && std::abs ((clip->getPosition().getStart() - start).inSeconds()) < 1.0e-6);
+    }
+
+    // A section that goes takes its part along; a Stop during the mixing stays a stop.
+    {
+        Rig rig;
+        juce::String error;
+        if (! startRig (rig))
+            return;
+
+        rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+        MarkerController::remove (rig.session.getEdit(), rig.verse);
+        check ("live-write meanwhile: a part for a section that is gone says so",
+               rig.waitForParts (1) && rig.finished[0].error == "The section was removed." && rig.folders (*rig.bass).empty());
+
+        auto& transport = rig.session.getEdit().getTransport();
+        rig.session.togglePlay();
+        rig.writer.write (*rig.bass, rig.place ("Chorus"), error);
+        rig.waitFor ([&] { return rig.writer.hasPausedPlayback() && ! transport.isPlaying(); }, 3000);
+        rig.session.stop();
+        rig.waitForParts (2);
+        rig.settle (300);
+        check ("live-write meanwhile: Stop while a part is mixed stays a stop", ! transport.isPlaying());
+    }
+
+    {
+        Rig rig;
+        juce::String error;
+        if (! startRig (rig))
+            return;
+
+        auto& transport = rig.session.getEdit().getTransport();
+        transport.setPosition (te::TimePosition::fromSeconds (1.0));
+        rig.session.togglePlay();
+        const bool played = transport.isPlaying();
+        rig.writer.write (*rig.bass, rig.place ("Verse"), error);
+        const bool paused = rig.waitFor ([&] { return ! transport.isPlaying(); }, 3000);
+        transport.setPosition (te::TimePosition::fromSeconds (12.0));
+        const bool carriedOn = rig.waitFor ([&] { return transport.isPlaying(); }, 5000);
+        check ("live-write meanwhile: playback carries on from where you put the playhead ("
+                   + juce::String (transport.getPosition().inSeconds(), 1) + " s)",
+               played && paused && carriedOn && transport.getPosition().inSeconds() > 11.9);
+        transport.stop (false, false);
+    }
+}
+
 /** Takes kept over bars that already hold takes: one clip sounds, nothing is lost. */
 void runSharedBarsChecks (const CheckFn& check)
 {
@@ -650,6 +900,8 @@ void runLiveWriteSelfTests (const CheckFn& check)
     runQueueChecks (check);
     runButtonChecks (check);
     runInterruptionChecks (check);
+    runBandChecks (check);
+    runMeanwhileChecks (check);
     runSharedBarsChecks (check);
 }
 

@@ -1,9 +1,8 @@
 #pragma once
 
-#include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
-#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -20,8 +19,9 @@ namespace te = tracktion;
     start() copies the clip's audio to a temporary file, has the live engine render it
     (KomitesEngineService::startImitation), matches the level to the recording and places the
     result on a new track under it, in one undo step. Starting again from the same object adds
-    another take to that track, so versions can be compared. Message thread only. */
-class AudioImitation final
+    another take to that track, so versions can be compared. The result lands when the LandingGate
+    lets it: never inside a drag or a recording, and never over a Redo. Message thread only. */
+class AudioImitation final : private juce::Timer
 {
 public:
     enum class Source
@@ -40,7 +40,7 @@ public:
     };
 
     AudioImitation (AudioSession& session, te::EditItemID clipId);
-    ~AudioImitation(); ///< cancel()
+    ~AudioImitation() override; ///< cancel()
 
     AudioImitation (const AudioImitation&) = delete;
     AudioImitation& operator= (const AudioImitation&) = delete;
@@ -49,6 +49,9 @@ public:
     bool start (const Settings& settings, juce::String& error);
     void cancel();
     bool isRunning() const noexcept;
+    /** The result is ready, but adding it would take the user's Redo: land() adds it anyway. */
+    bool isHeld() const;
+    void land();
 
     /** 0..1 of the render; negative while the engine is still loading or the file is prepared. */
     double getProgress() const noexcept;
@@ -62,12 +65,16 @@ public:
     /** What a clip looks like: mostly hits or mostly a held pitch. A suggestion only. */
     static Source suggestSource (const juce::AudioBuffer<float>& audio, double sampleRate);
     static juce::String defaultPrompt (Source source);
+    /** Brings the audio to this RMS level. Where a few peaks would pass -1 dBFS, as a generated
+        kit's do, a look-ahead limiter holds just those. */
+    static void matchLevel (juce::AudioBuffer<float>& audio, float targetRms, double sampleRate);
 
 private:
     struct Job;
 
     void recordingReady (std::shared_ptr<Job> job);
     void renderReady (std::shared_ptr<Job> job);
+    void timerCallback() override; ///< waits with a finished result for the gate
     void place (std::shared_ptr<Job> job);
     void finish (const juce::String& error);
 

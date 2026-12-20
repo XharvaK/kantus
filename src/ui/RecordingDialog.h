@@ -61,6 +61,7 @@ private:
     AudioImitation::Source source = AudioImitation::Source::beatbox;
     bool statusIsError = false;
     bool shownRunning = false;
+    bool shownHeld = false;
     double shownProgress = -1.0;
     juce::Rectangle<int> progressBounds;
 

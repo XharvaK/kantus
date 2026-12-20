@@ -974,6 +974,7 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
                                             controller->createPlayer ("keys_rhodes", "Quiet") };
         const bool made = band[0] != nullptr && band[1] != nullptr && band[2] != nullptr;
         check ("live-capture keep bar: the players exist", made);
+        const double beforeTheyPlayed = juce::Time::getMillisecondCounterHiRes() / 1000.0;
 
         for (std::size_t i = 0; made && i < band.size(); ++i)
         {
@@ -1001,36 +1002,58 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
             MainComponent mainView (session);
             mainView.setHeadlessDialogMode (true);
             mainView.setSize (1600, 1000);
-            const auto line = "Bass and Drums just played" + juce::String::fromUTF8 (" \xc2\xb7 ") + "Shift+R keeps";
-            const auto stopAfterPlaying = [&]
+            const auto ending = " just played" + juce::String::fromUTF8 (" \xc2\xb7 ") + "Shift+R keeps";
+            const auto line = "Bass and Drums" + ending;
+            const auto stopAfterPlaying = [&] (bool theyPlayed)
             {
                 edit.getTransport().play (false);
                 mainView.runKeepBarTickForTest();
                 const bool hiddenWhilePlaying = mainView.getKeepBarTextForTest().isEmpty();
                 edit.getTransport().stop (false, false);
+
+                // The passes above were played block by block, before this transport ran.
+                if (auto roll = session.getLastRoll(); roll.has_value() && theyPlayed)
+                {
+                    roll->startedAt = beforeTheyPlayed;
+                    session.setRollForTest (roll);
+                }
+
                 mainView.runKeepBarTickForTest();
                 return hiddenWhilePlaying;
             };
 
             mainView.runKeepBarTickForTest();
             const bool quietBefore = mainView.getKeepBarTextForTest().isEmpty();
-            const bool offered = stopAfterPlaying() && mainView.getKeepBarTextForTest() == line;
+            const bool offered = stopAfterPlaying (true) && mainView.getKeepBarTextForTest() == line;
             check ("live-capture keep bar: stopping offers the players that played", quietBefore && offered);
 
-            // Play takes the offer away and the next stop brings it back.
-            const bool again = stopAfterPlaying() && mainView.getKeepBarTextForTest() == line;
+            // Play takes the offer away. A stop brings it back only for who played meanwhile.
+            check ("live-capture keep bar: a pass from before the last Play is not offered",
+                   stopAfterPlaying (false) && mainView.getKeepBarTextForTest().isEmpty());
+
+            // Your own notes join the players', in the same step.
+            auto* keys = project.addMidiTrack ("Own Keys");
+            project.setTrackArmed (*keys, true);
+            session.pushRetrospectiveMidiForTest (60, 100, true, 0.2);
+            session.pushRetrospectiveMidiForTest (60, 0, false, 0.1);
+            const bool again = stopAfterPlaying (true)
+                               && mainView.getKeepBarTextForTest() == "Bass, Drums and you" + ending;
             const bool handled = mainView.keyPressed (juce::KeyPress ('R', juce::ModifierKeys::shiftModifier, 'R'));
             const auto takesOf = [&project] (te::AudioTrack& track) { return (int) project.getTakeFolders (track).size(); };
-            check ("live-capture keep bar: Shift+R keeps every player's pass",
+            check ("live-capture keep bar: Shift+R keeps every player's pass and what you played",
                    again && handled && takesOf (*band[0]) == 1 && takesOf (*band[1]) == 1 && takesOf (*band[2]) == 0
-                       && mainView.getLastNoticeForTest() == "Kept a take of Bass and Drums.");
+                       && keys->getClips().size() == 1
+                       && mainView.getLastNoticeForTest() == "Kept a take of Bass and Drums, and what you played.");
 
             mainView.runKeepBarTickForTest();
             check ("live-capture keep bar: a kept pass is offered no more", mainView.getKeepBarTextForTest().isEmpty());
 
             const bool undone = undoManager.undo();
-            check ("live-capture keep bar: one undo takes both back",
-                   undone && takesOf (*band[0]) == 0 && takesOf (*band[1]) == 0);
+            check ("live-capture keep bar: one undo takes it all back",
+                   undone && takesOf (*band[0]) == 0 && takesOf (*band[1]) == 0 && keys->getClips().isEmpty());
+            session.clearRetrospectiveCapture();
+            session.setRollForTest ({});
+            project.deleteTrack (*keys);
         }
 
         for (auto* track : band)

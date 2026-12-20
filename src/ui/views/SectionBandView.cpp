@@ -715,7 +715,7 @@ void SectionBandView::Impl::updateWriteButtons()
 
         apply (rows[i]->writeButton,
                status.has_value() ? PartWriter::describe (*status) : juce::String ("Write"),
-               status.has_value() ? juce::String ("Stop writing")
+               status.has_value() ? juce::String (status->held ? "The part is ready. Adding it clears Redo." : "Stop writing")
                : player.frozen    ? juce::String ("Unfreeze this player to write a part")
                : player.tacet     ? juce::String ("Silent in this section")
                                   : "Magenta writes " + player.name + "'s part for " + place->name
@@ -1052,7 +1052,9 @@ void SectionBandView::Impl::writePart (const juce::String& trackId)
 
     juce::String error;
 
-    if (writer->getStatus (trackId, *place).has_value())
+    if (const auto status = writer->getStatus (trackId, *place); status.has_value() && status->held)
+        writer->land (trackId, *place);
+    else if (status.has_value())
         writer->cancel (trackId, place);
     else if (! writer->write (*track, *place, error) && view.onNotice != nullptr)
         view.onNotice (error);

@@ -8,6 +8,7 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
 #include "tests/FakeKomitesEngine.h"
 
@@ -656,6 +657,45 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
                            && countPluginsOfType<KomitesTapPlugin> (edit) == expectedTaps);
                 check ("live-service taps: syncing adds no undo step",
                        ! undoBefore && ! edit.getUndoManager().canUndo());
+
+                // Tracktion sorts a track's clips and plugins through the undo manager: an order it
+                // disagrees with would be put back on every tick, and take Redo each time.
+                {
+                    const auto settle = []
+                    {
+                        for (int i = 0; i < 10; ++i)
+                            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+                    };
+
+                    for (auto* track : { listened, player })
+                        track->insertMIDIClip ("Clip", { te::TimePosition::fromSeconds (4.0), te::TimePosition::fromSeconds (8.0) }, nullptr);
+
+                    service->syncEditPlugins();
+                    settle();
+                    kantus::undo::clearHistory (edit);
+                    kantus::undo::beginTransaction (edit, "Rename");
+                    listened->setName ("Renamed");
+                    edit.getUndoManager().undo();
+
+                    struct Moves final : juce::ValueTree::Listener
+                    {
+                        void valueTreeChildOrderChanged (juce::ValueTree&, int, int) override { ++count; }
+                        int count = 0;
+                    } moves;
+
+                    edit.state.addListener (&moves);
+
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        service->syncEditPlugins();
+                        settle();
+                    }
+
+                    edit.state.removeListener (&moves);
+                    check ("live-service taps: an ordered project is left alone, and Redo survives ("
+                               + juce::String (moves.count) + " moves)",
+                           moves.count == 0 && edit.getUndoManager().canRedo());
+                }
 
                 if (auto inserted = createPluginWithoutUndo (edit, KitPadFilterPlugin::xmlTypeName))
                 {

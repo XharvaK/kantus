@@ -211,6 +211,12 @@ void GeneratedAudioPanel::fillIdeas()
 
 void GeneratedAudioPanel::generate()
 {
+    if (imitation.isHeld())
+    {
+        imitation.land();
+        return;
+    }
+
     if (imitation.isRunning())
         return;
 
@@ -246,6 +252,7 @@ void GeneratedAudioPanel::updateRunning()
 {
     const bool running = imitation.isRunning();
     shownRunning = running;
+    shownHeld = false;
     closeButton.setButtonText (running ? "Stop" : "Close");
     generateButton.setButtonText (imitation.getTakeCount() > 0 ? "Try Again" : "Generate");
 
@@ -284,8 +291,21 @@ void GeneratedAudioPanel::timerCallback()
     const auto* service = session.getKomitesService();
     const auto status = service != nullptr ? service->getStatus() : komites::KomitesEngineService::Status{};
     auto progress = imitation.getProgress();
+    const bool held = imitation.isHeld();
 
-    if (status.state == State::starting || status.state == State::restarting)
+    if (held != shownHeld)
+    {
+        shownHeld = held;
+        generateButton.setButtonText (held ? "Add It" : imitation.getTakeCount() > 0 ? "Try Again" : "Generate");
+        generateButton.setEnabled (held);
+    }
+
+    if (held)
+    {
+        progress = 1.0;
+        setStatus ("It's ready. Adding it clears Redo.", false);
+    }
+    else if (status.state == State::starting || status.state == State::restarting)
     {
         progress = -1.0;
         setStatus ("Magenta is loading: " + juce::String (juce::roundToInt (status.progress * 100.0f))

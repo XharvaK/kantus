@@ -20,6 +20,7 @@
 #include "engine/CycleController.h"
 #include "engine/EvidenceRenderer.h"
 #include "engine/ExportController.h"
+#include "engine/LastTake.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
 #include "engine/MidiSequenceBatch.h"
@@ -2413,224 +2414,42 @@ CommandResult handleArrangeSetSnap(CommandService& service, const juce::var& arg
 CommandResult handleRecordCaptureLastTake(CommandService& service, const juce::var& args)
 {
     auto& session = service.getSession();
-    auto& edit = session.getEdit();
-    auto& controller = session.getProjectController();
+    te::AudioTrack* asked = nullptr;
 
-    te::AudioTrack* target = nullptr;
+    if (hasArg(args, "trackId")) {
+        asked = te::findAudioTrackForID(session.getEdit(),
+                                        te::EditItemID::fromString(argValue(args, "trackId").toString()));
 
-    if (hasArg(args, "trackId"))
-        target = te::findAudioTrackForID(edit,
-                                         te::EditItemID::fromString(argValue(args, "trackId").toString()));
-
-    if (target == nullptr) {
-        for (auto* track : te::getAudioTracks(edit)) {
-            if (track != nullptr && controller.isTrackArmed(*track)) {
-                target = track;
-                break;
-            }
-        }
+        if (asked == nullptr)
+            return rejectedResult("rejected.not_found", "No track has that id.");
     }
 
-    if (target == nullptr)
+    // Notes go to a MIDI track and audio to an audio track, never to a Komites player's.
+    const auto allowed = [asked](te::AudioTrack* track) { return asked == nullptr || track == asked ? track : nullptr; };
+    auto* notesTrack = allowed(LastTake::trackForNotes(session, asked));
+    auto* audioTrack = allowed(LastTake::trackForAudio(session, asked));
+
+    if (notesTrack == nullptr && audioTrack == nullptr)
         return rejectedResult("rejected.not_found", "No armed or requested track for the capture.");
 
-    const auto currentTime = edit.getTransport().getPosition();
-    const double currentBeat = edit.tempoSequence.toBeats(currentTime).inBeats();
-    const double bpm = edit.tempoSequence.getTempoAt(
-                            te::BeatPosition::fromBeats(juce::jmax(0.0, currentBeat))).getBpm();
-    const double secondsToBeats = bpm / 60.0;
-    const double nowSeconds = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+    const bool midi = notesTrack != nullptr && (audioTrack == nullptr || LastTake::hasNotes(session));
+    auto* target = midi ? notesTrack : audioTrack;
+    const auto taken = midi ? LastTake::keepNotes(session, *target) : LastTake::keepAudio(session, *target);
 
-    const auto midiEvents = session.captureRetrospectiveMidi(60.0);
-
-    if (!midiEvents.empty()) {
-        struct PendingNote {
-            double startSeconds = 0.0;
-            int velocity = 100;
-        };
-
-        struct CapturedNote {
-            double startSeconds = 0.0;
-            double lengthSeconds = 0.25;
-            int pitch = 60;
-            int velocity = 100;
-        };
-
-        std::map<int, PendingNote> pending;
-        std::vector<CapturedNote> notes;
-
-        for (const auto& event : midiEvents) {
-            if (event.noteOn) {
-                pending[event.pitch] = { event.seconds, event.velocity };
-                continue;
-            }
-
-            const auto found = pending.find(event.pitch);
-
-            if (found == pending.end())
-                continue;
-
-            CapturedNote note;
-            note.startSeconds = found->second.startSeconds;
-            note.lengthSeconds = juce::jmax(0.05, event.seconds - note.startSeconds);
-            note.pitch = event.pitch;
-            note.velocity = found->second.velocity;
-            notes.push_back(note);
-            pending.erase(found);
-        }
-
-        for (const auto& entry : pending) {
-            CapturedNote note;
-            note.startSeconds = entry.second.startSeconds;
-            note.pitch = entry.first;
-            note.velocity = entry.second.velocity;
-            notes.push_back(note);
-        }
-
-        if (!notes.empty()) {
-            double earliest = notes.front().startSeconds;
-            double latest = notes.front().startSeconds + notes.front().lengthSeconds;
-
-            for (const auto& note : notes) {
-                earliest = juce::jmin(earliest, note.startSeconds);
-                latest = juce::jmax(latest, note.startSeconds + note.lengthSeconds);
-            }
-
-            const double startBeat = juce::jmax(0.0, currentBeat
-                                                        - (nowSeconds - earliest) * secondsToBeats
-                                                        - 0.25);
-            const double endBeat = juce::jmax(startBeat + 1.0,
-                                              currentBeat - (nowSeconds - latest) * secondsToBeats
-                                                  + 0.25);
-
-            undo::beginTransaction(edit, "Capture Last Take");
-            auto clip = target->insertMIDIClip(
-                "Retro MIDI Take",
-                { edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat)),
-                  edit.tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat)) },
-                nullptr);
-
-            if (clip == nullptr)
-                return rejectedResult("rejected.no_op", "Could not create the retrospective MIDI clip.");
-
-            auto& um = edit.getUndoManager();
-            std::vector<MidiBatchNote> batchNotes;
-            batchNotes.reserve(notes.size());
-
-            for (const auto& note : notes) {
-                const double noteBeat = currentBeat
-                                        - (nowSeconds - note.startSeconds) * secondsToBeats;
-                const double lengthBeats = juce::jmax(0.05, note.lengthSeconds * secondsToBeats);
-                MidiBatchNote bn;
-                bn.pitch = juce::jlimit(0, 127, note.pitch);
-                bn.startBeat = juce::jmax(0.0, noteBeat - startBeat);
-                bn.lengthBeats = lengthBeats;
-                bn.velocity = juce::jlimit(1, 127, note.velocity);
-                bn.colour = 1;
-                batchNotes.push_back(bn);
-            }
-
-            MidiBatchWriteOptions opts;
-            opts.replaceNotes = true;
-            opts.replaceControllers = false;
-            opts.keepSysex = true;
-            writeMidiBatchToClip(*clip, batchNotes, {}, opts, &um);
-
-            session.notifySessionMutated();
-
-            auto readback = makeObject();
-            setProp(readback, "kind", "midi");
-            setProp(readback, "clipId", clip->itemID.toString());
-            setProp(readback, "trackId", target->itemID.toString());
-            setProp(readback, "noteCount", static_cast<int>(notes.size()));
-            setProp(readback, "startBeat", startBeat);
-
-            CommandResult result;
-            result.status = "applied_verified";
-            result.applied.add(appliedEntry("record.captureLastTake"));
-            result.readback = readback;
-            return result;
-        }
-    }
-
-    juce::AudioBuffer<float> audio;
-    double sampleRate = 48000.0;
-
-    if (!session.captureRetrospectiveAudio(audio, sampleRate) || audio.getNumSamples() <= 0)
-        return rejectedResult("rejected.no_op", "The retrospective audio buffer is empty.");
-
-    int firstSample = 0;
-    int lastSample = audio.getNumSamples() - 1;
-    const auto silentAt = [&audio](int index) {
-        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-            if (std::abs(audio.getSample(channel, index)) > 1.0e-5f)
-                return false;
-
-        return true;
-    };
-
-    while (firstSample <= lastSample && silentAt(firstSample))
-        ++firstSample;
-
-    while (lastSample >= firstSample && silentAt(lastSample))
-        --lastSample;
-
-    if (lastSample < firstSample)
-        return rejectedResult("rejected.no_op", "The retrospective buffer contains only silence.");
-
-    const int length = lastSample - firstSample + 1;
-    juce::AudioBuffer<float> trimmed(audio.getNumChannels(), length);
-
-    for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-        trimmed.copyFrom(channel, 0, audio, channel, firstSample, length);
-
-    const auto captureDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                .getChildFile("KantusRetroCapture");
-    captureDir.createDirectory();
-    const auto wav = captureDir.getChildFile("retro_" + juce::String(juce::Time::currentTimeMillis())
-                                             + ".wav");
-    wav.deleteFile();
-    juce::WavAudioFormat format;
-    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(wav);
-    std::unique_ptr<juce::AudioFormatWriter> writer(
-        format.createWriterFor(stream,
-                               juce::AudioFormatWriterOptions {}
-                                   .withSampleRate(sampleRate)
-                                   .withNumChannels(trimmed.getNumChannels())
-                                   .withBitsPerSample(24)));
-
-    if (writer == nullptr)
-        return rejectedResult("rejected.no_op", "Could not create the retrospective WAV.");
-
-    const bool written = writer->writeFromAudioSampleBuffer(trimmed, 0, length);
-    writer.reset();
-
-    if (! written)
-        return rejectedResult("rejected.no_op", "Could not write the retrospective WAV.");
-
-    const double startBeat = juce::jmax(0.0, currentBeat
-                                                - static_cast<double>(audio.getNumSamples() - firstSample)
-                                                      / sampleRate * secondsToBeats);
-    const double beats = static_cast<double>(length) / sampleRate * secondsToBeats;
-    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
-    const auto endTime = edit.tempoSequence.toTime(
-        te::BeatPosition::fromBeats(startBeat + juce::jmax(0.25, beats)));
-
-    undo::beginTransaction(edit, "Capture Last Take");
-    auto clip = target->insertWaveClip("Retro Audio Take", wav,
-                                       te::ClipPosition { { startTime, endTime }, {} }, false);
-
-    if (clip == nullptr)
-        return rejectedResult("rejected.no_op", "Could not create the retrospective audio clip.");
+    if (! taken.ok)
+        return rejectedResult("rejected.no_op", taken.message);
 
     session.notifySessionMutated();
 
     auto readback = makeObject();
-    setProp(readback, "kind", "audio");
-    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "kind", midi ? "midi" : "audio");
+    setProp(readback, "clipId", taken.clipId.toString());
     setProp(readback, "trackId", target->itemID.toString());
-    setProp(readback, "startBeat", startBeat);
-    setProp(readback, "lengthBeats", beats);
+    setProp(readback, "startBeat", taken.startBeat);
+    setProp(readback, "lengthBeats", taken.lengthBeats);
+
+    if (midi)
+        setProp(readback, "noteCount", taken.noteCount);
 
     CommandResult result;
     result.status = "applied_verified";

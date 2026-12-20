@@ -237,6 +237,31 @@ te::Plugin::Ptr createPluginWithoutUndo (te::Edit& edit, const juce::String& typ
     return edit.getPluginCache().createNewPlugin (state);
 }
 
+/** Puts a plugin before or after the track's other plugins, adding it when it is new. Only the
+    plugins count: a track's state also holds its clips and its output, and Tracktion sorts those
+    around the plugins through the undo manager. Asking for the very first or last place would have
+    the two undo each other on every tick, and each round takes the user's Redo. */
+void pinPlugin (juce::ValueTree& track, const juce::ValueTree& plugin, bool last)
+{
+    int first = -1, end = -1;
+
+    for (int i = 0; i < track.getNumChildren(); ++i)
+        if (const auto child = track.getChild (i); child.hasType (te::IDs::PLUGIN) && child != plugin)
+        {
+            first = first < 0 ? i : first;
+            end = i;
+        }
+
+    const int index = track.indexOf (plugin);
+
+    if (index < 0)
+        track.addChild (plugin, end < 0 ? -1 : last ? end + 1 : first, nullptr);
+    else if (end >= 0 && last && index < end)
+        track.moveChild (index, end, nullptr);
+    else if (end >= 0 && ! last && index > first)
+        track.moveChild (index, first, nullptr);
+}
+
 } // namespace
 
 //==============================================================================
@@ -1242,18 +1267,11 @@ struct KomitesEngineService::Impl
                 {
                     if (auto created = createPluginWithoutUndo (*edit, KomitesTapPlugin::xmlTypeName))
                         if (auto* plugin = dynamic_cast<KomitesTapPlugin*> (created.get()))
-                            list.state.addChild (plugin->state, -1, nullptr);
+                            pinPlugin (list.state, plugin->state, true);
                 }
-
-                taps = list.getPluginsOfType<KomitesTapPlugin>();
-
-                if (! taps.isEmpty())
+                else
                 {
-                    const int index = list.state.indexOf (taps.getFirst()->state);
-                    const int last = list.state.getNumChildren() - 1;
-
-                    if (index >= 0 && index != last)
-                        list.state.moveChild (index, last, nullptr);
+                    pinPlugin (list.state, taps.getFirst()->state, true);
                 }
             }
             else
@@ -1273,14 +1291,11 @@ struct KomitesEngineService::Impl
             {
                 if (auto created = createPluginWithoutUndo (*edit, KomitesPlayerPlugin::xmlTypeName))
                     if (auto* plugin = dynamic_cast<KomitesPlayerPlugin*> (created.get()))
-                        list.state.addChild (plugin->state, 0, nullptr);
+                        pinPlugin (list.state, plugin->state, false);
             }
             else
             {
-                const int index = list.state.indexOf (playerPlugin->state);
-
-                if (index > 0)
-                    list.state.moveChild (index, 0, nullptr);
+                pinPlugin (list.state, playerPlugin->state, false);
             }
         }
     }

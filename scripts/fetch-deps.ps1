@@ -173,6 +173,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-internal-bypass.patch"
         Why = "let self-crossfading built-in plugins process bypassed without a duplicate LatencyProcessor"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-midi-take-lap.patch"
+        Why = "mark each recorded MIDI take with the cycle lap it came from"
     }
 )
 

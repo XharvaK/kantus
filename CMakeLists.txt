@@ -240,6 +240,10 @@ add_library(kantus_core STATIC
     src/ui/SmartControlsPanel.cpp
     src/ui/KeyCommandsWindow.h
     src/ui/KeyCommandsWindow.cpp
+    src/engine/LandingGate.h
+    src/engine/LandingGate.cpp
+    src/engine/LastTake.h
+    src/engine/LastTake.cpp
     src/engine/UndoScope.h
     src/engine/UndoScope.cpp
     src/engine/AppPaths.h
@@ -582,6 +586,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveImitateSelfTests.cpp
     src/tests/LiveWriteSelfTests.h
     src/tests/LiveWriteSelfTests.cpp
+    src/tests/LastTakeSelfTests.h
+    src/tests/LastTakeSelfTests.cpp
     src/tests/LiveGpuCheck.h
     src/tests/LiveGpuCheck.cpp
     src/tests/LiveUiSelfTests.h

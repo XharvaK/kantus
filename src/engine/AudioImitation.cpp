@@ -5,6 +5,7 @@
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/EditWorker.h"
 #include "engine/KomitesEngineService.h"
+#include "engine/LandingGate.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
@@ -12,6 +13,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <deque>
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -47,7 +50,12 @@ struct AudioImitation::Job
     juce::File take;
     juce::String error;
     double progress = -1.0;
+    bool ready = false; ///< made, and waiting to be placed
     int renderId = 0;
+    LandingGate gate;
+    te::Clip::Ptr clip; ///< keeps a clip that is deleted while it is being read alive
+
+    explicit Job (te::Edit& edit) : gate (edit) {}
 
     ~Job()
     {
@@ -187,25 +195,22 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
     if (error.isNotEmpty())
         return false;
 
-    auto job = std::make_shared<Job>();
+    auto job = std::make_shared<Job> (session.getEdit());
     job->settings = settings;
     job->seed = takeCount + 1;
+    job->clip = clip;
     current = job;
 
     // Reading the clip can mean rendering it, so it stays off the message thread.
     juce::WeakReference<AudioImitation> weak (this);
     auto* edit = &session.getEdit();
-    const auto id = clipId;
 
-    worker = std::make_unique<EditWorker> ("Imitation input", [job, weak, edit, id]
+    worker = std::make_unique<EditWorker> ("Imitation input", [job, weak, edit, clip]
     {
         juce::AudioBuffer<float> audio;
         double rate = 0.0;
-        auto* wave = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (*edit, id));
 
-        if (wave == nullptr)
-            job->error = "The recording is no longer in the project.";
-        else if (AudioToMidiWorkflow::extractClipAudio (*edit, *wave, audio, rate, job->error,
+        if (AudioToMidiWorkflow::extractClipAudio (*edit, *clip, audio, rate, job->error,
                                                         [] { return juce::Thread::currentThreadShouldExit(); }))
         {
             job->recordingRms = rmsOf (audio);
@@ -242,6 +247,9 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
 
 void AudioImitation::recordingReady (std::shared_ptr<Job> job)
 {
+    worker.reset(); // it has read the clip
+    job->clip = nullptr;
+
     if (job->error.isNotEmpty())
     {
         finish (job->error);
@@ -299,14 +307,11 @@ void AudioImitation::renderReady (std::shared_ptr<Job> job)
             job->error = "Magenta's recording could not be read.";
         else
         {
-            const auto rms = rmsOf (audio);
-            const auto peak = audio.getMagnitude (0, audio.getNumSamples());
-
-            if (rms < 1.0e-5f)
+            if (rmsOf (audio) < 1.0e-5f)
                 job->error = "Magenta stayed silent. Try again, or hold it closer to your recording.";
             else
             {
-                audio.applyGain (std::min (job->recordingRms / rms, kPeakCeiling / peak));
+                matchLevel (audio, job->recordingRms, rate);
 
                 if (! writeFloatWav (job->take, audio, rate))
                     job->error = "Could not write the new audio into the project.";
@@ -316,11 +321,97 @@ void AudioImitation::renderReady (std::shared_ptr<Job> job)
         juce::MessageManager::callAsync ([job, weak]
         {
             if (auto* self = weak.get(); self != nullptr && self->current == job)
-                self->place (job);
+            {
+                job->ready = true;
+                self->startTimer (100);
+                self->timerCallback();
+            }
             else
                 job->take.deleteFile();
         });
     });
+}
+
+void AudioImitation::timerCallback()
+{
+    if (current == nullptr || ! current->ready)
+        stopTimer();
+    else if (current->gate.check (session.getEdit()) == LandingGate::Verdict::land)
+    {
+        stopTimer();
+        place (current);
+    }
+}
+
+bool AudioImitation::isHeld() const
+{
+    return current != nullptr && current->ready
+           && current->gate.check (session.getEdit()) == LandingGate::Verdict::held;
+}
+
+void AudioImitation::land()
+{
+    if (current == nullptr || ! current->ready)
+        return;
+
+    current->gate.allow();
+    timerCallback();
+}
+
+void AudioImitation::matchLevel (juce::AudioBuffer<float>& audio, float targetRms, double sampleRate)
+{
+    const int count = audio.getNumSamples();
+    const auto rms = rmsOf (audio);
+
+    if (rms <= 0.0f || count == 0)
+        return;
+
+    audio.applyGain (targetRms / rms);
+
+    if (audio.getMagnitude (0, count) <= kPeakCeiling)
+        return;
+
+    // The gain each sample needs, held from 1.5 ms before it, let go over 60 ms, then averaged
+    // over those 1.5 ms: smooth, and never above what any sample needs.
+    const int ahead = juce::jmax (1, (int) (0.0015 * sampleRate));
+    const auto release = (float) std::exp (-1.0 / (0.06 * sampleRate));
+    std::vector<float> need ((std::size_t) (count + ahead), 1.0f), gain ((std::size_t) count);
+
+    for (int i = 0; i < count; ++i)
+        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            need[(std::size_t) i] = juce::jmin (need[(std::size_t) i],
+                                                kPeakCeiling / juce::jmax (kPeakCeiling, std::abs (audio.getSample (channel, i))));
+
+    std::deque<int> lowest; // the indices of a window's falling minima
+    float held = 1.0f;
+
+    for (int i = 0, next = 0; i < count; ++i)
+    {
+        for (; next <= i + ahead && next < (int) need.size(); ++next)
+        {
+            while (! lowest.empty() && need[(std::size_t) lowest.back()] >= need[(std::size_t) next])
+                lowest.pop_back();
+
+            lowest.push_back (next);
+        }
+
+        while (lowest.front() < i)
+            lowest.pop_front();
+
+        held = juce::jmin (need[(std::size_t) lowest.front()], 1.0f - (1.0f - held) * release);
+        gain[(std::size_t) i] = held;
+    }
+
+    double sum = (double) ahead;
+
+    for (int i = 0; i < count; ++i)
+    {
+        sum += (double) gain[(std::size_t) i] - (i >= ahead ? (double) gain[(std::size_t) (i - ahead)] : 1.0);
+
+        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            audio.setSample (channel, i, juce::jlimit (-kPeakCeiling, kPeakCeiling,
+                                                       audio.getSample (channel, i) * (float) (sum / ahead)));
+    }
 }
 
 void AudioImitation::place (std::shared_ptr<Job> job)
@@ -411,9 +502,14 @@ void AudioImitation::cancel()
     if (current == nullptr)
         return;
 
-    const auto renderId = current->renderId;
-    current.reset();
+    const auto job = std::exchange (current, nullptr);
+    const auto renderId = job->renderId;
+    stopTimer();
     worker.reset(); // the project may be replaced as soon as this returns
+    job->clip = nullptr;
+
+    if (job->ready)
+        job->take.deleteFile();
 
     if (auto* service = session.getKomitesService())
         service->cancelRender (renderId);

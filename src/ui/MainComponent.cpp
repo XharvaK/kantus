@@ -1703,8 +1703,17 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
         }
     };
     addChildComponent(*noticeBanner);
-    if (auto* writer = session.getPartWriter())
+    if (auto* writer = session.getPartWriter()) {
         writer->onFinished = [this](const komites::PartWriter::Finished& done) { partFinished(done); };
+        writer->onHeld = [this](const komites::PartWriter::Finished& ready) {
+            showNotice(ready.playerName + "'s part for " + komites::PartWriter::phraseFor(ready.place)
+                           + " is ready. Adding it clears Redo.",
+                       "Add Part", [this, ready] {
+                           if (auto* partWriter = session.getPartWriter())
+                               partWriter->land(ready.trackId, ready.place);
+                       });
+        };
+    }
     session.getSketchController().onSketchReady = [this](te::EditItemID readyClipId) {
         if (auto* clip = te::findClipForID(session.getEdit(), readyClipId))
             if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
@@ -1750,7 +1759,7 @@ MainComponent::~MainComponent()
     session.removeBackgroundWork(this);
     session.getSketchController().onSketchReady = {};
     if (auto* writer = session.getPartWriter())
-        writer->onFinished = {};
+        writer->onFinished = writer->onHeld = {};
     audioEditorWindow.reset();
     closeRecordingWindow();
     dockedPlayerViewport.setViewedComponent(nullptr, false);
@@ -7850,25 +7859,59 @@ void MainComponent::keepNow()
         return;
     }
 
-    if (! playedPassIds.isEmpty()) {
-        keepPasses(std::exchange(playedPassIds, {}));
+    // What was played since Play was last pressed: the players that played, and you.
+    auto* selected = getSelectedTrack();
+    const bool youPlayed = LastTake::hasNewNotes(session);
+    auto* notesTrack = youPlayed ? LastTake::trackForNotes(session, selected) : nullptr;
+
+    if (const auto players = playersSincePlay(); ! players.isEmpty()) {
+        playedPassIds.clear();
+        keepPasses(players, notesTrack);
         return;
     }
 
-    if (auto* track = getSelectedTrack();
-        track != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
-        keepPasses({ track->itemID.toString() });
+    if (youPlayed && notesTrack == nullptr) {
+        showNotice("Arm or select the track you played on, then keep it.");
         return;
     }
+
+    if (! youPlayed && selected != nullptr && komites::KomitesController::isPlayerTrack(*selected)) {
+        keepPasses({ selected->itemID.toString() });
+        return;
+    }
+
+    auto* target = notesTrack != nullptr ? notesTrack : selected;
+    auto args = juce::var(new juce::DynamicObject());
+    if (target != nullptr
+        && (LastTake::trackForNotes(session, target) == target || LastTake::trackForAudio(session, target) == target))
+        args.getDynamicObject()->setProperty("trackId", target->itemID.toString());
 
     CommandService service(session);
-    const auto result = service.execute("record.captureLastTake", juce::var());
+    const auto result = service.execute("record.captureLastTake", args);
     if (result.status == "rejected")
         showNotice("There is nothing to keep yet.");
     syncFromSession();
 }
 
-void MainComponent::keepPasses(const juce::StringArray& trackIds)
+juce::StringArray MainComponent::playersSincePlay()
+{
+    juce::StringArray ids;
+    auto* controller = session.getKomitesController();
+    const auto roll = session.getLastRoll();
+
+    // A recording writes the armed players' takes by itself.
+    if (controller == nullptr || ! roll.has_value() || session.isRecording())
+        return ids;
+
+    for (auto* track : controller->getPlayerTracks())
+        if (track != nullptr && controller->getPassSeconds(*track) >= 2.0
+            && controller->getPassEndedAt(*track) >= roll->startedAt)
+            ids.add(track->itemID.toString());
+
+    return ids;
+}
+
+void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack)
 {
     auto* controller = session.getKomitesController();
 
@@ -7878,11 +7921,12 @@ void MainComponent::keepPasses(const juce::StringArray& trackIds)
     auto& edit = session.getEdit();
     juce::StringArray kept;
     juce::String error;
+    bool keptNotes = false;
 
     {
-        std::optional<undo::BatchScope> batch; // every player's take in one undo step
+        std::optional<undo::BatchScope> batch; // every player's take and your notes in one undo step
 
-        if (trackIds.size() > 1) {
+        if (trackIds.size() > 1 || notesTrack != nullptr) {
             undo::beginTransaction(edit, "Keep Last Pass");
             batch.emplace();
         }
@@ -7899,9 +7943,12 @@ void MainComponent::keepPasses(const juce::StringArray& trackIds)
             if (arrangeView != nullptr && folderId.isNotEmpty())
                 arrangeView->setSelectedTakeFolderId(track->itemID, folderId);
         }
+
+        if (notesTrack != nullptr)
+            keptNotes = LastTake::keepNotes(session, *notesTrack).ok;
     }
 
-    if (kept.isEmpty()) {
+    if (kept.isEmpty() && ! keptNotes) {
         showNotice(error == "nothing_played" ? "Nothing played yet." : "The pass could not be kept.");
         return;
     }
@@ -7912,7 +7959,8 @@ void MainComponent::keepPasses(const juce::StringArray& trackIds)
         arrangeView->refreshFromEdit();
 
     syncFromSession();
-    showNotice("Kept a take of " + joinNames(kept) + ".");
+    showNotice(kept.isEmpty() ? juce::String("Kept what you played.")
+                              : "Kept a take of " + joinNames(kept) + (keptNotes ? ", and what you played." : "."));
 }
 
 void MainComponent::updateKeepBar()
@@ -7926,6 +7974,7 @@ void MainComponent::updateKeepBar()
     const bool rehearsing = rehearsal != nullptr && rehearsal->isActive();
     const bool playing = session.isPlaying();
     const auto now = juce::Time::currentTimeMillis();
+    session.getLastRoll(); // a look often enough to notice a jump of the playhead
 
     if (controller == nullptr || service == nullptr)
         return;
@@ -7942,11 +7991,7 @@ void MainComponent::updateKeepBar()
     wasPlayingForKeepBar = playing && ! rehearsing;
 
     if (lookForPassesUntilMs != 0) {
-        playedPassIds.clear();
-
-        for (auto* track : controller->getPlayerTracks())
-            if (track != nullptr && controller->getPassSeconds(*track) >= 2.0)
-                playedPassIds.add(track->itemID.toString());
+        playedPassIds = playersSincePlay();
 
         if (now >= lookForPassesUntilMs)
             lookForPassesUntilMs = 0;
@@ -7972,7 +8017,10 @@ void MainComponent::updateKeepBar()
     if (service->isJam() && dockedJamView != nullptr)
         text = dockedJamView->getKeepBarText(canKeep);
     else if (! names.isEmpty())
-        text = joinNames(names) + " just played" + juce::String::fromUTF8(" \xc2\xb7 ") + "Shift+R keeps";
+        text = (! LastTake::hasNewNotes(session) ? joinNames(names)
+                : names.size() > 3               ? joinNames(names) + " and you"
+                                                 : names.joinIntoString(", ") + " and you")
+               + " just played" + juce::String::fromUTF8(" \xc2\xb7 ") + "Shift+R keeps";
 
     if (text.isEmpty()) {
         if (keepBarText.isNotEmpty() && noticeBanner != nullptr && noticeBanner->isSticky()

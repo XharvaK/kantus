@@ -6,6 +6,7 @@
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include "engine/LastTake.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/AudioDeviceSettings.h"
 
@@ -172,6 +173,9 @@ public:
 
     /** Syncs Tracktion MIDI input device overlap flags to the active Edit policy. */
     void applyRecordingOverlapPolicyToDevices();
+    /** A rehearsal chooses between laps, so each is a take, whatever the project's overlap setting. */
+    bool mergesMidiRecordings() const;
+    bool isRehearsing() const;
 
     juce::AudioDeviceManager& getJuceDeviceManager() noexcept;
     const juce::AudioDeviceManager& getJuceDeviceManager() const noexcept;
@@ -484,6 +488,16 @@ public:
     std::vector<RetrospectiveMidiEvent> captureRetrospectiveMidi(double maxSeconds = 60.0);
     void clearRetrospectiveCapture();
 
+    /** The last stretch of playback, looked at now; none before the first Play. The main window
+        looks often, so a jump of the playhead is noticed while it plays. */
+    std::optional<PlaybackRoll> getLastRoll();
+    /** How long the music takes to come out plus the playing to come in. 0 without a device. */
+    double getRoundTripSeconds() const;
+    /** Shift+R put the notes up to this moment in the song; 0 once that clip is gone. */
+    double getKeptNotesUntil() const;
+    void setKeptNotes(te::EditItemID clipId, double until) { keptNotes = { clipId, until }; }
+    void setRollForTest(std::optional<PlaybackRoll> newRoll) { roll = std::move(newRoll); }
+
     /** Headless hooks for the record.captureLastTake checks. */
     void pushRetrospectiveAudioForTest(int numSamples, float value);
     void pushRetrospectiveMidiForTest(int pitch, int velocity, bool noteOn, double secondsAgo);
@@ -743,6 +757,13 @@ private:
     juce::String lastUndoSignature;
     // Playback as last reported to the automation controller (Latch holds and Write passes).
     bool automationTransportPlaying = false;
+
+    struct KeptNotes {
+        te::EditItemID clipId;
+        double until = 0.0;
+    };
+    std::optional<PlaybackRoll> roll;
+    KeptNotes keptNotes;
     juce::String audioDeviceReport;
     juce::String pendingAudioNotice;
     std::atomic<bool> audioFallbackNoticePending { false };

@@ -587,7 +587,10 @@ private:
         rehearsal's lap, the jam, the pass the players just played, the selected player's pass, or
         the selected track's capture buffer, in that order. */
     void keepNow();
-    void keepPasses(const juce::StringArray& trackIds);
+    /** The players that played for 2 s or more since Play was last pressed. */
+    juce::StringArray playersSincePlay();
+    /** Keeps the players' passes, and your own notes on `notesTrack`, in one undo step. */
+    void keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack = nullptr);
     /** Offers Keep at the bottom of the arrangement: while rehearsing, while jamming, and when
         the transport stops after a live pass. */
     void updateKeepBar();

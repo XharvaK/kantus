@@ -2239,7 +2239,7 @@ void KomitesPlayerEditorView::Impl::updateWriteButton()
     const bool canWrite = writePlace.has_value() && ! frozen;
     const auto text = writing ? PartWriter::describe (*status, true)
                               : (writePlace.has_value() ? "Write " + writePlace->name : juce::String ("Write Part"));
-    const auto tip = writing ? juce::String ("Stop writing")
+    const auto tip = writing ? juce::String (status->held ? "The part is ready. Adding it clears Redo." : "Stop writing")
                      : frozen ? juce::String ("Unfreeze this player to write a part")
                      : canWrite ? "Magenta writes this player's part for " + writePlace->name
                                       + " while you keep working, and adds it as a take (Shift+W)"
@@ -2264,7 +2264,12 @@ void KomitesPlayerEditorView::Impl::writeHere()
 
     if (writing)
     {
-        if (auto* writer = session.getPartWriter())
+        auto* writer = session.getPartWriter();
+        const auto status = writer != nullptr ? writer->getStatus (trackIdString(), *writePlace) : std::nullopt;
+
+        if (status.has_value() && status->held)
+            writer->land (trackIdString(), *writePlace);
+        else if (status.has_value())
             writer->cancel (trackIdString(), writePlace);
 
         refreshNow();

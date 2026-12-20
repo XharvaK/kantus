@@ -5,7 +5,10 @@
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
+#include "engine/LandingGate.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
+#include "engine/WavFiles.h"
 #include "tests/FakeKomitesEngine.h"
 #include "ui/HumToBandDialog.h"
 #include "ui/MainComponent.h"
@@ -309,6 +312,34 @@ void runWorkflowChecks (const CheckFn& check)
     check ("live-imitate workflow: each try has its own seed",
            seen.size() == 2 && (int) seen[0]["seed"] != (int) seen[1]["seed"]);
 
+    // It waits for a drag, and is held where it would take a Redo.
+    for (int i = 0; i < 20; ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    undo::clearHistory (edit);
+    undo::beginTransaction (edit, "Rename");
+    rig.track->setName ("Renamed");
+    bool dragging = true;
+    LandingGate::isDraggingForTest = [&dragging] { return dragging; };
+    imitation.start (settings, startError);
+    const bool rendered = waitFor (rig.service, [&] { return rig.fake.rendersSeen().size() == 3 && ! rig.service.isRendering(); });
+    const auto settle = [&] (int ms)
+    {
+        const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        waitFor (rig.service, [until] { return juce::Time::getMillisecondCounter() >= until; });
+    };
+    settle (400);
+    const bool waited = answers == 2 && imitation.isRunning() && ! imitation.isHeld();
+    edit.getUndoManager().undo();
+    dragging = false;
+    settle (400);
+    check ("live-imitate workflow: it waits for a drag, then for your Redo",
+           rendered && waited && answers == 2 && imitation.isHeld() && edit.getUndoManager().canRedo());
+    imitation.land();
+    made = rig.trackAfterSource();
+    check ("live-imitate workflow: and lands when you say so",
+           answers == 3 && error.isEmpty() && made != nullptr && project.getTakeFolders (*made)[0].takes.size() == 3);
+    LandingGate::isDraggingForTest = nullptr;
+
     // Stopping at any point leaves the project alone.
     imitation.start (settings, startError);
     imitation.cancel();
@@ -322,8 +353,21 @@ void runWorkflowChecks (const CheckFn& check)
     }
     made = rig.trackAfterSource();
     check ("live-imitate workflow: a stopped one adds nothing",
-           answers == 2 && ! imitation.isRunning() && made != nullptr
-               && project.getTakeFolders (*made)[0].takes.size() == 2);
+           answers == 3 && ! imitation.isRunning() && made != nullptr
+               && project.getTakeFolders (*made)[0].takes.size() == 3);
+
+    // Deleted while it is being read: no crash, and it says so.
+    {
+        auto* second = project.importAudioFile (*rig.track, rig.folder.dir.getChildFile ("recording.wav"), 20.0);
+        check ("live-imitate workflow: a second recording is there", second != nullptr);
+        AudioImitation reading (rig.session, second->itemID);
+        juce::String said;
+        reading.onFinished = [&said] (juce::String e) { said = e; };
+        reading.start (settings, startError);
+        second->removeFromParent();
+        waitFor (rig.service, [&] { return said.isNotEmpty(); });
+        check ("live-imitate workflow: a recording deleted while it is read ends it with a reason", said.isNotEmpty());
+    }
 
     // Gone clip.
     const auto clipId = rig.clip->itemID;
@@ -332,6 +376,49 @@ void runWorkflowChecks (const CheckFn& check)
     startError.clear();
     check ("live-imitate workflow: a deleted recording is refused",
            ! orphan.start (settings, startError) && startError.isNotEmpty());
+}
+
+/** A generated kit is a few spikes over quiet hits: the spikes must not hold its level down. */
+void runLevelChecks (const CheckFn& check)
+{
+    juce::AudioBuffer<float> kit (2, (int) (4.0 * kRate));
+    juce::Random random (5);
+    kit.clear();
+
+    for (int hit = 0; hit < 16; ++hit)
+        for (int i = 0; i < 4800; ++i)
+        {
+            const float body = 0.06f * (random.nextFloat() * 2.0f - 1.0f) * (float) std::exp (-i / 1500.0);
+            const float spike = i < 12 ? (hit % 4 == 0 ? 0.9f : 0.45f) : 0.0f;
+            for (int channel = 0; channel < 2; ++channel)
+                kit.setSample (channel, hit * 12000 + i, spike + body);
+        }
+
+    auto soft = kit;
+    const float target = 4.0f * rmsOf (kit); // 12 dB up: the spikes alone would reach 3.6
+    AudioImitation::matchLevel (kit, target, kRate);
+    float bodyBefore = 0.0f, bodyAfter = 0.0f;
+
+    for (int i = 11000; i < 12000; ++i) // just before a hit: not yet held
+    {
+        bodyBefore += std::abs (soft.getSample (0, 24000 + 4000 + i - 11000));
+        bodyAfter += std::abs (kit.getSample (0, 24000 + 4000 + i - 11000));
+    }
+
+    check ("live-imitate level: a spiky kit gets its level, its peaks stay under -1 dBFS ("
+               + juce::String (bodyAfter / juce::jmax (1.0e-9f, bodyBefore), 2) + "x)",
+           kit.getMagnitude (0, kit.getNumSamples()) <= 0.8911f && bodyAfter > 2.6f * bodyBefore);
+
+    juce::AudioBuffer<float> tone (2, 48000);
+    for (int i = 0; i < 48000; ++i)
+        for (int channel = 0; channel < 2; ++channel)
+            tone.setSample (channel, i, 0.5f * (float) std::sin (0.05 * i));
+    const auto before = tone;
+    AudioImitation::matchLevel (tone, 0.5f * rmsOf (before), kRate);
+    float apart = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+        apart = juce::jmax (apart, std::abs (tone.getSample (0, i) - 0.5f * before.getSample (0, i)));
+    check ("live-imitate level: with room to spare it is plain gain", apart < 1.0e-5f);
 }
 
 void runChoiceChecks (const CheckFn& check)
@@ -433,6 +520,7 @@ void runLiveImitateSelfTests (const CheckFn& check)
 {
     runServiceChecks (check);
     runWorkflowChecks (check);
+    runLevelChecks (check);
     runChoiceChecks (check);
     runWindowChecks (check);
 }
