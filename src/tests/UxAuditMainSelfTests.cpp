@@ -120,6 +120,8 @@ int runUxAuditMainSelfTests(AudioSession& session,
                 controller.setTrackArmed(*track, false);
         }
 
+        // An earlier suite may have just played notes, which Keep would rightly put in the song.
+        session.clearRetrospectiveCapture();
         registry.invoke("kantus.record.captureLastTake");
         report("UX audit main: a failed Keep posts its notice text",
                view.getLastNoticeForTest() == "There is nothing to keep yet.");
