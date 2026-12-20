@@ -437,8 +437,8 @@ void GeneratedAudioPanel::resized()
 
 //==================================================================================================
 RecordingDialog::RecordingDialog (AudioSession& s, te::EditItemID clip, Section first, AudioToMidiMode mode,
-                                  bool band, NormaLookAndFeel& l, std::function<void()> changed, bool analyse)
-    : session (s), clipId (clip), midiMode (mode), withBand (band), laf (l), onChanged (std::move (changed)),
+                                  NormaLookAndFeel& l, std::function<void()> changed, bool analyse)
+    : session (s), clipId (clip), midiMode (mode), laf (l), onChanged (std::move (changed)),
       runAnalysisOnOpen (analyse), generated (s, clip, l, [this] { if (onChanged) onChanged(); })
 {
     generatedTab.setConnectedEdges (juce::Button::ConnectedOnRight);
@@ -469,7 +469,7 @@ void RecordingDialog::showSection (Section newSection)
 
     if (! showGenerated && midi == nullptr)
     {
-        midi = std::make_unique<HumToBandDialog> (session, clipId, midiMode, withBand, laf,
+        midi = std::make_unique<HumToBandDialog> (session, clipId, midiMode, laf,
                                                   [this] { if (onChanged) onChanged(); },
                                                   false, runAnalysisOnOpen);
         midiHeight = midi->getHeight();

@@ -5,6 +5,7 @@
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 #include "ui/KomitesSettingsPanel.h"
 #include "ui/KomitesUiModel.h"
 #include "ui/MainComponent.h"
@@ -108,8 +109,8 @@ void runLiveUiMainSelfTests(AudioSession& session,
 
     //==============================================================================================
     // 2b. The Control Bar fits a 1280 px window (Doc, overnight audit 2026-12-17): the starting
-    //     bar shows every item, and the words of the Komites pill, the agent pill and Jam fit
-    //     their slots in the button font, so nothing is squashed or cut.
+    //     bar shows every item, and the words of the Komites pill and the agent pill fit their
+    //     slots in the button font, so nothing is squashed or cut.
     //==============================================================================================
     {
         MainComponent mainView(session);
@@ -120,7 +121,6 @@ void runLiveUiMainSelfTests(AudioSession& session,
             mainView.resized();
             const bool all = mainView.getHiddenControlBarItemsForTest().isEmpty()
                              && !mainView.getControlBarItemBounds("masterVolume").isEmpty()
-                             && !mainView.getControlBarItemBounds("komitesJam").isEmpty()
                              && !mainView.getControlBarItemBounds("komitesLive").isEmpty()
                              && !mainView.getControlBarItemBounds("agentPresence").isEmpty();
             check("live-ui main: the starting Control Bar shows every item at " + juce::String(windowWidth) + " px",
@@ -164,7 +164,6 @@ void runLiveUiMainSelfTests(AudioSession& session,
         check("live-ui main: every agent pill text fits its slot",
               fits("agentPresence", "Agent: Off") && fits("agentPresence", "Agent: Read Only")
                   && fits("agentPresence", "Agent: Read and Write"));
-        check("live-ui main: the Jam text fits its slot", fits("komitesJam", "Jam"));
     }
 
     //==============================================================================================
@@ -269,6 +268,30 @@ void runLiveUiMainSelfTests(AudioSession& session,
             const bool ok = controller->getPlayerTracks().size() == before + 1
                             && selected != nullptr && KomitesController::isPlayerTrack(*selected);
             check("live-ui main: applyNewTracksRequest adds and selects a Komites player", ok);
+
+            // Drums and bass at once: the picked bass, the first drums, live, one undo step.
+            auto& edit = session.getEdit();
+            auto& undoManager = edit.getUndoManager();
+            undo::sealOpenTransaction(edit);
+            request.komitesDrumsAndBass = true;
+            request.komitesStartLive = true;
+            request.komitesStylePrompt = "picked bass, dry";
+            mainView.applyNewTracksRequest(request);
+            const auto players = controller->getPlayerTracks();
+            bool pair = players.size() == before + 3 && undoManager.getUndoDescription() == "New Drums and Bass";
+
+            if (pair) {
+                const auto drums = controller->getState(*players[before + 1]);
+                const auto bass = controller->getState(*players[before + 2]);
+                pair = drums.has_value() && bass.has_value() && drums->role == "drums" && bass->role == "bass"
+                       && bass->styleText == "picked bass, dry" && drums->styleText != bass->styleText
+                       && session.getProjectController().isTrackMonitoring(*players[before + 1])
+                       && session.getProjectController().isTrackMonitoring(*players[before + 2]);
+            }
+
+            check("live-ui main: New Tracks makes a drums and a bass player at once", pair);
+            undoManager.undo();
+            check("live-ui main: one undo removes both", controller->getPlayerTracks().size() == before + 1);
         }
     }
 

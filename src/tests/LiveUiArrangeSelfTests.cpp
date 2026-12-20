@@ -243,7 +243,15 @@ void runLiveUiArrangeSelfTests (AudioSession& session, const std::function<void 
                cardOk && familiesOk && selected && createOn && painted && acceptCount == 1
                    && accepted.kind == NewTracksRequest::Kind::komitesPlayer
                    && accepted.komitesPresetId == secondBassId
-                   && accepted.openKomitesEditor);
+                   && accepted.openKomitesEditor && ! accepted.komitesDrumsAndBass);
+
+        const bool shown = dialog.isDrumsAndBassShownForTest();
+        dialog.pressDrumsAndBassForTest();
+        const bool pair = acceptCount == 2 && accepted.komitesDrumsAndBass && accepted.komitesPresetId == secondBassId
+                          && ! dialog.getRequestForTest().komitesDrumsAndBass;
+        dialog.selectKindForTest (NewTracksRequest::Kind::audio);
+        check ("live-ui arrange: New Tracks has one button for drums and bass together, for players only",
+               shown && pair && ! dialog.isDrumsAndBassShownForTest());
     }
 
     // 5. Two players and their state words paint at both layout sizes.

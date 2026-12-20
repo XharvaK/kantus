@@ -79,7 +79,7 @@ After building, run hardware, UI, and self-test checks from the repository root:
 
 ## Roadmap Focus
 
-- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, open SFZ/SF2 + VST3 soundbank, audio to MIDI, and Komites Live: live players with takes, Jam, two players at once, section styles, Auris steering, converting takes to MIDI, and Hum to Band with live players.
+- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, open SFZ/SF2 + VST3 soundbank, audio to MIDI, and Komites Live: live players with takes, Jam, two players at once, section styles, Auris steering, converting takes to MIDI, and Song Sketch: a hum becomes a song with a live band.
 - **Up Next:** hands-on testing in real sessions, and the fixes it brings.
 
 ## Licensing

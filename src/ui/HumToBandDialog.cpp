@@ -49,7 +49,6 @@ void setUpNoteSlider(juce::Slider& slider, const juce::String& tooltip)
 HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
                                  te::EditItemID targetClipId,
                                  AudioToMidiMode initialMode,
-                                 bool focusBackingBand,
                                  NormaLookAndFeel& lookAndFeel,
                                  std::function<void()> onChangedCallback,
                                  bool sketchModeIn,
@@ -59,13 +58,12 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback)),
       sketchMode(sketchModeIn),
-      midiOnly(! focusBackingBand && ! sketchModeIn)
+      midiOnly(! sketchModeIn)
 {
     setSize(px(norma::core::space::s48 * 16.0f),
             px(norma::core::space::s48 * (midiOnly ? 10.6f : 12.8f)));
 
-    titleLabel.setText(sketchMode ? "Song Sketch" : midiOnly ? "Audio to MIDI" : "Hum to Band",
-                       juce::dontSendNotification);
+    titleLabel.setText(sketchMode ? "Song Sketch" : "Audio to MIDI", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(titleLabel);
 
@@ -411,7 +409,7 @@ AudioToMidiApplyOptions HumToBandDialog::buildApplyOptions(bool withBand, bool w
     applyOpts.buildBackingBand = withBand;
     applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
     applyOpts.asyncInstrumentLoad = true;
-    applyOpts.undoLabel = withBand ? "Hum to Band" : "Audio to MIDI";
+    applyOpts.undoLabel = withBand ? "Song Sketch" : "Audio to MIDI";
 
     if (withBand) {
         if (combinedBandToggle.getToggleState()) {
@@ -772,7 +770,8 @@ void HumToBandDialog::showResult(const AudioToMidiResult& res)
         }
     }
     if (status.isEmpty())
-        status.add("Ready. Check the notes, then apply MIDI or build a backing band.");
+        status.add(sketchMode ? "Ready. Check the notes, then create the sketch."
+                              : "Ready. Check the notes, then apply MIDI.");
     statusLabel.setText(status.joinIntoString(" "), juce::dontSendNotification);
     refreshSketchControls(res);
     repaint();
@@ -1148,7 +1147,7 @@ SketchApplyOptions HumToBandDialog::buildSketchApplyOptions() const
     options.writeSections = writeSectionsToggle.getToggleState();
     options.muteMelody = muteMelodyToggle.getToggleState();
     options.replaceStarterDemo = sketchMode;
-    options.undoLabel = sketchMode ? "Song Sketch" : "Hum to Band";
+    options.undoLabel = "Song Sketch";
     return options;
 }
 

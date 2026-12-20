@@ -1673,8 +1673,7 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     controlBarConfig = ControlBarModel::StateStore::read(session.getEdit().state);
     if (!ControlBarModel::StateStore::readIfPresent(session.getEdit().state).has_value())
         controlBarConfig = ControlBarModel::StateStore::readUserDefault();
-    // Komites Live and Jam are part of every bar; the headless default set keeps the Logic defaults.
-    controlBarConfig.setEnabled("komitesJam", true);
+    // Komites Live is part of every bar; the headless default set keeps the Logic defaults.
     controlBarConfig.setEnabled("komitesLive", true);
     syncFromSession();
     setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
@@ -1717,7 +1716,7 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     session.getSketchController().onSketchReady = [this](te::EditItemID readyClipId) {
         if (auto* clip = te::findClipForID(session.getEdit(), readyClipId))
             if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
-                openHumToBandWindow(wave, AudioToMidiMode::melodyMonophonic, false, true);
+                openSongSketchWindow(wave);
     };
     juce::Desktop::getInstance().addFocusChangeListener(this);
     startTimerHz(30);
@@ -2082,6 +2081,7 @@ void MainComponent::showKomitesPillMenu()
     if (playerSelected)
         menu.addItem(4, "Vary " + selected->getName());
     menu.addSeparator();
+    menu.addItem(5, session.isPlaying() ? "Jam (stop playback first)" : "Jam", ! session.isPlaying(), service->isJam());
     menu.addItem(3, "Komites Live Settings...");
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
@@ -2097,6 +2097,8 @@ void MainComponent::showKomitesPillMenu()
 
                            if (result == 1)
                                komitesService->stopEngine();
+                           else if (result == 5)
+                               safeThis->toggleJam();
                            else if (result == 2 && selectedTrackId.isNotEmpty())
                                komitesService->freshStart(selectedTrackId);
                            else if (result == 4 && selectedTrackId.isNotEmpty()) {
@@ -3780,7 +3782,12 @@ void MainComponent::setupCommands()
     bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); });
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
     bind("kantus.komites.settings", [this] { openKomitesSettings(); });
-    bind("kantus.komites.jam", [this] { toggleJam(); });
+    bind("kantus.komites.jam", [this] { toggleJam(); },
+         [this] { return session.getKomitesService() != nullptr && ! session.isPlaying(); },
+         [this] {
+             auto* service = session.getKomitesService();
+             return service != nullptr && service->isJam();
+         });
     bind("kantus.komites.vary",
          [this] {
              if (auto* track = getSelectedTrack();
@@ -4169,19 +4176,6 @@ void MainComponent::setupControls()
         updateKomitesPill();
     };
     addAndMakeVisible(komitesPillBtn);
-
-    jamBtn.setComponentID("kantus.komitesJam");
-    jamBtn.setButtonText("Jam");
-    jamBtn.setClickingTogglesState(false);
-    jamBtn.setWantsKeyboardFocus(true);
-    jamBtn.setTooltip("Jam with the transport stopped");
-    jamBtn.onClick = [this] { toggleJam(); };
-    jamBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(laf.theme().surface_raised));
-    jamBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(laf.theme().accent_fill));
-    jamBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(laf.theme().text_secondary));
-    jamBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(laf.theme().accent_onFill));
-    addChildComponent(jamBtn);
-    updateJamButton();
 
     snapshotBtn.setComponentID("kantus.mixSnapshots");
     snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching.");
@@ -4580,9 +4574,7 @@ void MainComponent::setupSubViews()
     arrangeView->onAudioToMidiRequested = [this](te::WaveAudioClip* clip, AudioToMidiMode mode) {
         openRecordingWindow(clip, true, mode);
     };
-    arrangeView->onHumToBandRequested = [this](te::WaveAudioClip* clip) {
-        openRecordingWindow(clip, true, AudioToMidiMode::melodyMonophonic, true);
-    };
+    arrangeView->onSongSketchRequested = [this](te::WaveAudioClip* clip) { openSongSketchWindow(clip); };
     arrangeView->onGeneratedAudioRequested = [this](te::WaveAudioClip* clip) {
         openRecordingWindow(clip, false);
     };
@@ -6369,16 +6361,16 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
 
         case NewTracksRequest::Kind::komitesPlayer: {
             auto* komitesController = session.getKomitesController();
-            auto* track = komitesController != nullptr
+            const auto create = [&](const juce::String& presetId, const juce::String& prompt, const juce::String& role) {
+                auto* track = komitesController != nullptr
                               ? komitesController->createPlayer(
-                                    request.komitesPresetId, {},
+                                    presetId, {},
                                     [&](komites::KomitesController::PlayerState& state) {
-                                        const auto prompt = request.komitesStylePrompt.trim();
                                         if (prompt.isNotEmpty() && prompt != state.styleText) {
                                             state.styleText = prompt;
                                             state.styleTokens.clear();
                                         }
-                                        state.role = request.komitesRole;
+                                        state.role = role;
 
                                         if (request.komitesListenPreset != 0) {
                                             juce::Array<komites::ui::ListenSource> sources;
@@ -6404,10 +6396,30 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                                     })
                               : nullptr;
 
-            if (track != nullptr) {
-                if (request.komitesStartLive)
+                if (track != nullptr && request.komitesStartLive)
                     controller.setTrackMonitoring(*track, true);
 
+                return track;
+            };
+
+            const auto prompt = request.komitesStylePrompt.trim();
+            te::AudioTrack* track = nullptr;
+
+            if (request.komitesDrumsAndBass) {
+                undo::beginTransaction(edit, "New Drums and Bass");
+                undo::BatchScope batch; // both players in one undo step
+
+                for (const auto& pick : drumsAndBassPicks(request.komitesPresetId)) {
+                    const juce::String presetId(pick.preset->id);
+                    track = create(presetId, presetId == request.komitesPresetId ? prompt : juce::String(), pick.role);
+                }
+
+                edit.getUndoManager().setCurrentTransactionName("New Drums and Bass");
+            } else {
+                track = create(request.komitesPresetId, prompt, request.komitesRole);
+            }
+
+            if (track != nullptr) {
                 selectTrack(te::getAudioTracks(edit).indexOf(track));
 
                 if (request.openKomitesEditor)
@@ -6770,7 +6782,6 @@ void MainComponent::toggleJam()
 
     service->setJam(true);
     openJamImpl(resolveJamPlayer());
-    updateJamButton();
 }
 
 void MainComponent::openJamImpl(te::AudioTrack* player)
@@ -6826,7 +6837,6 @@ void MainComponent::endJam()
         service->setJam(false);
 
     closeJamTab();
-    updateJamButton();
 }
 
 void MainComponent::closeJamTab()
@@ -6847,42 +6857,12 @@ void MainComponent::closeJamTab()
     repaint();
 }
 
-void MainComponent::updateJamButton()
-{
-    auto* service = session.getKomitesService();
-    const bool on = service != nullptr && service->isJam();
-    const bool playing = session.isPlaying();
-    const bool enabled = service != nullptr && !playing;
-    const int state = (on ? 1 : 0) | (playing ? 2 : 0) | (enabled ? 4 : 0);
-
-    if (state == lastJamButtonState)
-        return;
-
-    lastJamButtonState = state;
-    const auto& t = laf.theme();
-    const auto tooltip = playing ? juce::String("Stop the transport to jam")
-                                 : (on ? juce::String("End Jam")
-                                       : juce::String("Jam with the transport stopped"));
-
-    jamBtn.setToggleState(on, juce::dontSendNotification);
-    jamBtn.setEnabled(enabled);
-    jamBtn.setTooltip(tooltip);
-    jamBtn.setColour(juce::TextButton::buttonColourId,
-                     NormaLookAndFeel::colour(on ? t.accent_fill : t.surface_raised));
-    jamBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
-    jamBtn.setColour(juce::TextButton::textColourOffId,
-                     NormaLookAndFeel::colour(on ? t.accent_onFill : t.text_secondary));
-    jamBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
-}
-
 void MainComponent::followJamState()
 {
     auto* service = session.getKomitesService();
 
     if (service == nullptr)
         return;
-
-    updateJamButton();
 
     if (!service->isJam()) {
         if (jamTabActive)
@@ -7040,10 +7020,7 @@ void MainComponent::openStemSeparationWindow()
     window_chrome::setTitleBarDark(*stemSeparationWindow, laf.isDark());
 }
 
-void MainComponent::openHumToBandWindow(te::WaveAudioClip* clip,
-                                        AudioToMidiMode initialMode,
-                                        bool focusBackingBand,
-                                        bool sketchMode)
+void MainComponent::openSongSketchWindow(te::WaveAudioClip* clip)
 {
     if (clip == nullptr)
         return;
@@ -7051,12 +7028,12 @@ void MainComponent::openHumToBandWindow(te::WaveAudioClip* clip,
     closeRecordingWindow();
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    auto* content = new HumToBandDialog(session, clip->itemID, initialMode, focusBackingBand, laf,
+    auto* content = new HumToBandDialog(session, clip->itemID, AudioToMidiMode::melodyMonophonic, laf,
                                         [safeThis] {
                                             if (safeThis != nullptr)
                                                 safeThis->refreshAfterCommand();
                                         },
-                                        sketchMode,
+                                        true,
                                         ! headlessDialogMode);
     content->setLookAndFeel(&laf);
     humToBandDialog = content;
@@ -7067,11 +7044,10 @@ void MainComponent::openHumToBandWindow(te::WaveAudioClip* clip,
         return;
     }
 
-    showRecordingWindow(sketchMode ? "Song Sketch" : "Hum to Band", content);
+    showRecordingWindow("Song Sketch", content);
 }
 
-void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSection,
-                                        AudioToMidiMode midiMode, bool withBand)
+void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSection, AudioToMidiMode midiMode)
 {
     if (clip == nullptr)
         return;
@@ -7082,7 +7058,7 @@ void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSectio
     auto* content = new RecordingDialog(session, clip->itemID,
                                         midiSection ? RecordingDialog::Section::midi
                                                     : RecordingDialog::Section::generatedAudio,
-                                        midiMode, withBand, laf,
+                                        midiMode, laf,
                                         [safeThis] {
                                             if (safeThis != nullptr)
                                                 safeThis->refreshAfterCommand();
@@ -7460,7 +7436,6 @@ void MainComponent::newProject()
         safety.setProjectFile({});
         safety.markClean();
         safeThis->controlBarConfig = ControlBarModel::StateStore::readUserDefault();
-        safeThis->controlBarConfig.setEnabled("komitesJam", true);
         safeThis->controlBarConfig.setEnabled("komitesLive", true);
         ControlBarModel::StateStore::write(safeThis->session.getEdit().state,
                                            safeThis->controlBarConfig);
@@ -8277,7 +8252,6 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
         rightPane->setEdit(newEdit);
 
     controlBarConfig = ControlBarModel::StateStore::read(newEdit.state);
-    controlBarConfig.setEnabled("komitesJam", true);
     controlBarConfig.setEnabled("komitesLive", true);
     closeJamTab();
     resized();
@@ -9547,7 +9521,6 @@ void MainComponent::resized()
         masterVolumeSlider.setVisible(false);
 
     placeButton(listEditorsBtn, "listEditors");
-    placeButton(jamBtn, "komitesJam");
     placeButton(komitesPillBtn, "komitesLive");
     placeButton(agentPillBtn, "agentPresence");
     placeButton(snapshotBtn, "snapshots");
@@ -10157,7 +10130,7 @@ bool MainComponent::handleBlankSketchDrop(const juce::File& original)
         return true;
     }
 
-    openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+    openSongSketchWindow(clip);
     return true;
 }
 
@@ -10189,7 +10162,7 @@ void MainComponent::openSketchForDroppedClip(te::EditItemID clipId)
         }
     }
 
-    openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+    openSongSketchWindow(clip);
 }
 
 void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
@@ -10500,7 +10473,6 @@ juce::Button* MainComponent::controlBarButtonFor(const juce::String& id)
     if (id == "metronome") return &clickBtn;
     if (id == "tuner") return &tunerBtn;
     if (id == "listEditors") return &listEditorsBtn;
-    if (id == "komitesJam") return &jamBtn;
     if (id == "komitesLive") return &komitesPillBtn;
     if (id == "agentPresence") return &agentPillBtn;
     if (id == "snapshots") return &snapshotBtn;
@@ -10685,7 +10657,7 @@ void MainComponent::applyControlBarSegments()
         { "metronome", &clickBtn }, { "tuner", &tunerBtn },
         { "masterVolume", &masterVolumeSlider },
         { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn },
-        { "komitesJam", &jamBtn }, { "komitesLive", &komitesPillBtn }, { "agentPresence", &agentPillBtn },
+        { "komitesLive", &komitesPillBtn }, { "agentPresence", &agentPillBtn },
         { "snapshots", &snapshotBtn }
     };
 
@@ -11644,7 +11616,7 @@ void MainComponent::timerCallback(){
         pushAgentStateToKomitesView();
     }
 
-    // The Jam button and tab follow the service and the transport within one tick.
+    // The Jam tab follows the service and the transport within one tick.
     followJamState();
     if (nowMs - lastSafetyTickMs >= 1000) {
         lastSafetyTickMs = nowMs;
@@ -12649,8 +12621,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         lastKomitesPillText.clear();
         lastKomitesPillTone = -1;
         updateKomitesPill();
-        updateJamButton();
-    } else if (mode == "komites" || mode == "komites-details"
+    } else if (mode == "komites" || mode == "komites-details" || mode == "komites-advanced"
                || mode == "komites-frozen") {
         // Screenshot demo: three ordinary tracks with short regions, two players, the bass
         // player's dock tab open and the pill reporting a ready engine.
@@ -12751,7 +12722,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             openKomitesPlayerEditorImpl(*bass);
 
             if (dockedKomitesPlayerView != nullptr) {
-                dockedKomitesPlayerView->setDetailsOpenForTesting(mode == "komites-details");
+                dockedKomitesPlayerView->setDetailsOpenForTesting(mode == "komites-details" || mode == "komites-advanced");
+                dockedKomitesPlayerView->setAdvancedOpenForTesting(mode == "komites-advanced");
                 dockedKomitesPlayerView->refreshForTesting();
             }
         }
@@ -13075,7 +13047,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                     auto dlg = std::make_unique<RecordingDialog>(
                         session, clip->itemID,
                         asMidi ? RecordingDialog::Section::midi : RecordingDialog::Section::generatedAudio,
-                        AudioToMidiMode::melodyMonophonic, false, laf);
+                        AudioToMidiMode::melodyMonophonic, laf);
                     if (asMidi)
                         dlg->getMidiPanel()->waitForAnalysis();
                     if (mode == "generated-audio-busy")
@@ -13087,7 +13059,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             }
         }
     } else if (mode == "hum-to-band") {
-        // Screenshot demo: the Audio to MIDI dialog on a hummed phrase, analysed before capture.
+        // Screenshot demo: Song Sketch on a hummed phrase, analysed before capture.
         showLibrary = false;
         showInspector = true;
         showBottomPane = false;
@@ -13100,7 +13072,9 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
                     clip->setName("Hum Idea");
                     auto dlg = std::make_unique<HumToBandDialog>(session, clip->itemID,
-                                                                 AudioToMidiMode::melodyMonophonic, true, laf);
+                                                                 AudioToMidiMode::melodyMonophonic, laf,
+                                                                 std::function<void()> {}, true, false);
+                    dlg->startAnalysis();
                     dlg->waitForAnalysis();
                     screenshotOverlaySize = { dlg->getWidth(), dlg->getHeight() };
                     screenshotOverlay = std::move(dlg);

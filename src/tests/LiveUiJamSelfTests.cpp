@@ -312,7 +312,8 @@ void runLiveUiJamSelfTests (AudioSession& session,
     }
 
     //==============================================================================================
-    // 5. The Control Bar's Jam button: on, the tab present, and transport play ends both.
+    // 5. The Jam command: on, the tab present, and transport play ends both. It is in the menus,
+    //    not on the Control Bar.
     //==============================================================================================
     {
         auto* player = controller->createPlayer ("bass_slap");
@@ -325,29 +326,27 @@ void runLiveUiJamSelfTests (AudioSession& session,
             mainView.selectTrackForTest (te::getAudioTracks (edit).indexOf (player));
 
             auto* service = session.getKomitesService();
-            const bool barOk = ! mainView.getControlBarItemBounds ("komitesJam").isEmpty();
+            const auto& registry = mainView.getCommandRegistry();
+            const bool offBar = mainView.getControlBarItemBounds ("komitesJam").isEmpty()
+                                && ! registry.isChecked ("kantus.komites.jam");
 
-            mainView.clickJamButtonForTest();
+            mainView.toggleJamForTest();
             const bool onOk = service != nullptr && service->isJam()
                               && mainView.hasJamTabForTest()
-                              && mainView.getJamButtonTooltipForTest() == "End Jam";
+                              && registry.isChecked ("kantus.komites.jam");
 
             edit.getTransport().play (false);
             mainView.runJamFollowTickForTest();
             const bool offOk = service != nullptr && ! service->isJam()
                                && ! mainView.hasJamTabForTest();
-            const bool disabledOk = ! mainView.isJamButtonEnabledForTest()
-                                    && mainView.getJamButtonTooltipForTest()
-                                           == "Stop the transport to jam";
+            const bool disabledOk = ! registry.isEnabled ("kantus.komites.jam");
 
             edit.getTransport().stop (false, false);
             mainView.runJamFollowTickForTest();
-            const bool enabledOk = mainView.isJamButtonEnabledForTest()
-                                   && mainView.getJamButtonTooltipForTest()
-                                          == "Jam with the transport stopped";
+            const bool enabledOk = registry.isEnabled ("kantus.komites.jam");
 
-            check ("live-ui jam: the Jam button turns Jam on and transport play ends it",
-                   barOk && onOk && offOk && disabledOk && enabledOk);
+            check ("live-ui jam: the Jam command turns Jam on and transport play ends it",
+                   offBar && onOk && offOk && disabledOk && enabledOk);
         }
 
         edit.getTransport().stop (false, false);

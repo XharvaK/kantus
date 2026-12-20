@@ -930,6 +930,16 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     cancelButton.addShortcut(juce::KeyPress(juce::KeyPress::escapeKey));
     addAndMakeVisible(cancelButton);
 
+    drumsAndBassButton.setWantsKeyboardFocus(true);
+    drumsAndBassButton.setTooltip("Makes two players at once, one for drums and one for bass. "
+                                  "The style you picked plays its own part.");
+    drumsAndBassButton.onClick = [this] {
+        auto both = request;
+        both.komitesDrumsAndBass = true;
+        accept(both);
+    };
+    addChildComponent(drumsAndBassButton);
+
     request.patchId = idAt(options.patchIds, 0);
     request.audioPatchId = kAudioPatches[0].id;
     request.busSource = kBusSources[0].id;
@@ -1356,6 +1366,7 @@ void NewTracksDialog::updatePageVisibility()
     for (auto& btn : komitesFamilyButtons)
         btn->setVisible(komitesPlayer);
     komitesPicker->setVisible(komitesPlayer);
+    drumsAndBassButton.setVisible(komitesPlayer);
     komitesPromptLabel.setVisible(komitesPlayer);
     komitesStyleEditor.setVisible(komitesPlayer);
     komitesRoleLabel.setVisible(komitesPlayer);
@@ -1469,13 +1480,15 @@ void NewTracksDialog::syncBusPage()
 }
 
 //==============================================================================
-void NewTracksDialog::accept()
+void NewTracksDialog::accept() { accept(request); }
+
+void NewTracksDialog::accept(const NewTracksRequest& chosen)
 {
     if (! createEnabled())
         return;
 
     if (onAccept)
-        onAccept(request);
+        onAccept(chosen);
 
     dismissContainingWindow();
 }
@@ -1585,7 +1598,7 @@ void NewTracksDialog::applyThemeColours()
         box->setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_divider));
     }
 
-    for (auto* button : { &trackCountDown, &trackCountUp, &cancelButton,
+    for (auto* button : { &trackCountDown, &trackCountUp, &cancelButton, &drumsAndBassButton,
                           &komitesPreviewBtn, &komitesActionBtn }) {
         button->setColour(juce::TextButton::buttonColourId,
                           NormaLookAndFeel::colour(t.surface_raised));
@@ -1822,6 +1835,10 @@ void NewTracksDialog::resized()
     const int cancelWidth = px(norma::core::space::s48 * 2.0f);
     createButton->setBounds(footer.removeFromRight(primaryWidth));
     footer.removeFromRight(px(norma::core::space::s8));
+    if (request.kind == NewTracksRequest::Kind::komitesPlayer) {
+        drumsAndBassButton.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 4.0f)));
+        footer.removeFromRight(px(norma::core::space::s8));
+    }
     cancelButton.setBounds(footer.removeFromRight(cancelWidth));
     hintBounds = footer;
 

@@ -202,14 +202,11 @@ public:
     void noteComposerMode(int mode);
     bool isComposerPaneOpen() const;
     void openStemSeparationWindow();
-    void openHumToBandWindow(te::WaveAudioClip* clip,
-                             AudioToMidiMode initialMode = AudioToMidiMode::autoDetect,
-                             bool focusBackingBand = false,
-                             bool sketchMode = false);
+    /** Song Sketch: a hum or riff becomes MIDI, chords, sections and a band. */
+    void openSongSketchWindow(te::WaveAudioClip* clip);
     /** "Convert Audio": a recording into generated audio (the first section) or MIDI. */
     void openRecordingWindow(te::WaveAudioClip* clip, bool midiSection,
-                             AudioToMidiMode midiMode = AudioToMidiMode::melodyMonophonic,
-                             bool withBand = false);
+                             AudioToMidiMode midiMode = AudioToMidiMode::melodyMonophonic);
     void closeRecordingWindow();
     void showRecordingWindow(const juce::String& title, juce::Component* content);
     RecordingDialog* getRecordingDialogForTest() const noexcept { return recordingDialog; }
@@ -343,12 +340,9 @@ public:
     /** Runs the knob override as a MIDI Learn event would; true when consumed. */
     bool handleKomitesKnobForTest(int controllerNumber, int value);
     bool hasKomitesSettingsWindowForTest() const noexcept { return komitesSettingsWindow != nullptr; }
-    /** The Jam button, the Jam dock tab and the Launchkey pads. */
-    void clickJamButtonForTest() { toggleJam(); }
+    /** The Jam dock tab and the Launchkey pads. */
+    void toggleJamForTest() { toggleJam(); }
     bool hasJamTabForTest() const noexcept { return dockedJamView != nullptr; }
-    bool isJamButtonEnabledForTest() const noexcept { return jamBtn.isEnabled(); }
-    juce::String getJamButtonTextForTest() const { return jamBtn.getButtonText(); }
-    juce::String getJamButtonTooltipForTest() { return jamBtn.getTooltip(); }
     /** Runs one note through the knob override as MIDI Learn delivers it; true when consumed. */
     bool handleKomitesNoteForTest(int channel, int note, int velocity);
     /** One tick of the Jam follow: transport play ends Jam, the button and tab follow. */
@@ -578,7 +572,6 @@ private:
     void openJamImpl(te::AudioTrack* player);
     void closeJamTab();
     te::AudioTrack* resolveJamPlayer() const;
-    void updateJamButton();
     void followJamState();
     void keepRehearsalLap();
     void startRehearsalForMarker(int markerId);
@@ -776,8 +769,6 @@ private:
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     juce::TextButton agentPillBtn { "Agent: Off" };
     juce::TextButton komitesPillBtn { "Komites Live" };
-    juce::TextButton jamBtn { "Jam" };
-    int lastJamButtonState = -1;
     std::uint64_t lastKomitesLateFrames = 0;
     juce::int64 lastKomitesLateSampleMs = 0;
     std::uint64_t recentKomitesLateFrames = 0;

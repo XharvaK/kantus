@@ -344,7 +344,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     std::array<juce::TextButton, 2> tabButtons;
     juce::TextButton sectionsButton { "Sections" };
     juce::Rectangle<int> tabGroupBounds;
-    juce::Rectangle<int> magentaLeftBounds;
+    juce::Rectangle<int> magentaLeftBounds; ///< also the one card while Advanced is closed
     juce::Rectangle<int> magentaRightBounds;
     bool destroying = false;
 
@@ -354,6 +354,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void paintCard (juce::Graphics& g, const juce::Rectangle<int>& bounds);
     void paintMagentaTab (juce::Graphics& g);
     void layoutMagentaTab (juce::Rectangle<int> inner);
+    void layoutMagentaBasics();
+    void paintMagentaBasics (juce::Graphics& g);
+    void setAdvancedOpen (bool open);
     void layoutControlCell (ControlRow& row, int x, int y, int width);
 
     KomitesPlayerEditorView& view;
@@ -425,7 +428,8 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::ToggleButton tighterToggle { "Tighter style" };
     juce::ToggleButton followChordsToggle { "Follow Chords" };
     juce::ToggleButton linkToggle { "Link" };
-    juce::TextButton detailsButton;
+    juce::TextButton advancedButton;
+    inline static bool advancedOpen = false; ///< the Magenta tab shows everything; kept until Kantus quits
     std::array<juce::TextButton, 4> listenFirstButtons;
     std::array<juce::TextButton, 2> mirrorModeButtons;
     juce::TextButton cutoffMinus { "-" };
@@ -711,8 +715,9 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     linkToggle.onClick = [this] { applyStyleLink (linkToggle.getToggleState()); };
     body.addAndMakeVisible (linkToggle);
 
-    detailsButton.onClick = [this] { setDetailsOpen (! isDetailsOpen()); };
-    body.addAndMakeVisible (detailsButton);
+    advancedButton.onClick = [this] { setAdvancedOpen (! advancedOpen); };
+    body.addAndMakeVisible (advancedButton);
+    nudgeRoll.setTooltip ("Another shade of the same style. Alt+V also starts the player fresh.");
 
     for (size_t i = 0; i < listenFirstButtons.size(); ++i)
     {
@@ -1705,7 +1710,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
                     + juce::String (state->fineStyle) + "|" + (state->styleLink ? "1" : "0")
                     + "|" + (state->tighterStyle ? "1" : "0")
                     + "|" + (state->followChords ? "1" : "0")
-                    + "|" + (isDetailsOpen() ? "1" : "0") + "|" + state->mirrorMode + "|"
+                    + "|" + (isDetailsOpen() ? "1" : "0") + (advancedOpen ? "1" : "0") + "|" + state->mirrorMode + "|"
                     + juce::String (state->timingOffsetMs) + "|" + juce::String (state->cutoff) + "|"
                     + juce::String (current.listenFirstBars) + "|" + current.headroom;
     takesSignature = current.takesTitle + "|" + takes;
@@ -2076,11 +2081,10 @@ void KomitesPlayerEditorView::Impl::updateComponents()
     if (linkToggle.getToggleState() != current.state.styleLink)
         linkToggle.setToggleState (current.state.styleLink, juce::dontSendNotification);
 
-    const auto detailsText = isDetailsOpen() ? "Details " + glyphChevronDown()
-                                             : "Details " + glyphChevronRight();
+    const auto advancedText = "Advanced " + (advancedOpen ? glyphChevronDown() : glyphChevronRight());
 
-    if (detailsButton.getButtonText() != detailsText)
-        detailsButton.setButtonText (detailsText);
+    if (advancedButton.getButtonText() != advancedText)
+        advancedButton.setButtonText (advancedText);
 
     static constexpr int bars[] { 0, 1, 2, 4 };
 
@@ -2448,6 +2452,16 @@ void KomitesPlayerEditorView::Impl::convertToMidiNow (juce::String* errorOut)
 }
 
 //==================================================================================================
+void KomitesPlayerEditorView::Impl::setAdvancedOpen (bool open)
+{
+    advancedOpen = open;
+    hasLayoutKey = false;
+    applyTabVisibility();
+    refreshNow();
+    viewport.setViewPosition (0, 0);
+    body.repaint();
+}
+
 void KomitesPlayerEditorView::Impl::setDetailsOpen (bool open)
 {
     setActiveTab (open ? Tab::magenta : Tab::perform);
@@ -2473,6 +2487,7 @@ void KomitesPlayerEditorView::Impl::applyTabVisibility()
     const bool active = current.active;
     const bool isPerform = active && activeTab == Tab::perform;
     const bool isMagenta = active && activeTab == Tab::magenta;
+    const bool isAdvanced = isMagenta && advancedOpen;
     const bool hasClip = current.state.styleClip.isNotEmpty();
 
     for (auto& b : roleButtons)
@@ -2495,36 +2510,37 @@ void KomitesPlayerEditorView::Impl::applyTabVisibility()
     convertButton.setVisible (isPerform);
 
     for (size_t i = 0; i < 3; ++i) {
-        nudgeMinus[i].setVisible (isMagenta);
-        nudgePlus[i].setVisible (isMagenta);
-        wanderButtons[i].setVisible (isMagenta);
+        nudgeMinus[i].setVisible (isAdvanced);
+        nudgePlus[i].setVisible (isAdvanced);
+        wanderButtons[i].setVisible (isAdvanced);
     }
     nudgeRoll.setVisible (isMagenta);
-    savePresetButton.setVisible (isMagenta);
-    tighterToggle.setVisible (isMagenta);
+    savePresetButton.setVisible (isAdvanced);
+    tighterToggle.setVisible (isAdvanced);
     for (auto& b : listenFirstButtons)
-        b.setVisible (isMagenta);
-    linkToggle.setVisible (isMagenta);
-    fineSlider.setVisible (isMagenta && ! current.state.styleLink);
-    cutoffMinus.setVisible (isMagenta);
-    cutoffPlus.setVisible (isMagenta);
+        b.setVisible (isAdvanced);
+    linkToggle.setVisible (isAdvanced);
+    fineSlider.setVisible (isAdvanced && ! current.state.styleLink);
+    cutoffMinus.setVisible (isAdvanced);
+    cutoffPlus.setVisible (isAdvanced);
     for (auto& b : mirrorModeButtons)
-        b.setVisible (isMagenta);
+        b.setVisible (isAdvanced);
     timingMinus.setVisible (isMagenta);
     timingPlus.setVisible (isMagenta);
-    resetFeelButton.setVisible (isMagenta);
-    detailsButton.setVisible (false);
+    resetFeelButton.setVisible (isAdvanced);
+    advancedButton.setVisible (isMagenta);
 
     for (auto& row : controlRows) {
         const bool isPerformSlider = row.control == ui::Control::follow
                                      || row.control == ui::Control::style
                                      || row.control == ui::Control::variation
                                      || row.control == ui::Control::interact;
-        row.slider.setVisible (isPerformSlider ? isPerform : isMagenta);
+        row.slider.setVisible (isPerformSlider ? isPerform
+                                               : isAdvanced || (isMagenta && row.control == ui::Control::styleDetail));
     }
 
     for (auto& area : stripAreas)
-        area.setVisible (isPerform || isMagenta);
+        area.setVisible (isPerform || isAdvanced);
 }
 
 //==================================================================================================
@@ -2597,7 +2613,9 @@ void KomitesPlayerEditorView::Impl::layoutBody()
     const int gap = px (norma::core::space::s12);
     const int gapSm = px (norma::core::space::s8);
     const int minWidth = px (norma::core::space::s48 * 19.0f); // 912 px
-    const int width = juce::jmax (minWidth, viewport.getMaximumVisibleWidth());
+    const int visibleWidth = viewport.getMaximumVisibleWidth();
+    const bool basics = activeTab == Tab::magenta && ! advancedOpen; // three controls fit a narrow dock
+    const int width = basics ? visibleWidth : juce::jmax (minWidth, visibleWidth);
     const int availH = juce::jmax (px (norma::core::space::s48 * 5.2f), viewport.getHeight() - 2 * pad);
 
     if (activeTab == Tab::magenta)
@@ -2606,10 +2624,24 @@ void KomitesPlayerEditorView::Impl::layoutBody()
         listensRegion = {};
         feelRegion = {};
         takesRegion = {};
-        const int colW = std::max (1, (width - 2 * pad - gap) / 2);
-        magentaLeftBounds = { pad, pad, colW, availH };
-        magentaRightBounds = { pad + colW + gap, pad, width - 2 * pad - colW - gap, availH };
-        layoutMagentaTab ({});
+
+        if (advancedOpen)
+        {
+            const int colW = std::max (1, (width - 2 * pad - gap) / 2);
+            magentaLeftBounds = { pad, pad, colW, availH };
+            magentaRightBounds = { pad + colW + gap, pad, width - 2 * pad - colW - gap, availH };
+            layoutMagentaTab ({});
+        }
+        else
+        {
+            magentaLeftBounds = { pad, pad, width - 2 * pad, 0 };
+            magentaRightBounds = {};
+            layoutMagentaBasics();
+        }
+
+        const int advancedW = px (norma::core::space::s48 * 2.0f);
+        advancedButton.setBounds (juce::jmin (width, visibleWidth) - 2 * pad - advancedW, pad + px (norma::core::space::s4), advancedW,
+                                  px (norma::core::size::controlSm));
         const int targetH = juce::jmax (viewport.getHeight(),
                                         juce::jmax (magentaLeftBounds.getBottom(), magentaRightBounds.getBottom()) + pad);
         if (body.getWidth() != width || body.getHeight() != targetH)
@@ -2862,6 +2894,45 @@ void KomitesPlayerEditorView::Impl::layoutTakes()
         takeRowBounds.push_back ({ x, y, width, rowHeight });
         y += rowHeight + px (norma::core::space::s2);
     }
+}
+
+/** Style detail, Timing and Roll, side by side, each with a line that says what it does. */
+void KomitesPlayerEditorView::Impl::layoutMagentaBasics()
+{
+    const int pad = px (norma::core::space::s12);
+    const int gap = px (norma::core::space::s8);
+    const int colGap = px (norma::core::space::s32);
+    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int ctrlSm = px (norma::core::size::controlSm);
+    const int step = px (norma::core::space::s32);
+    const int x = magentaLeftBounds.getX() + pad;
+    const int colW = std::max (1, (magentaLeftBounds.getWidth() - 2 * pad - 2 * colGap) / 3);
+    const int top = magentaLeftBounds.getY() + gap + labelH + 2 * gap;
+    const int controlY = top + labelH + px (norma::core::space::s2);
+    const int noteY = controlY + ctrlSm + px (norma::core::space::s4);
+
+    for (auto& row : controlRows)
+        if (row.control == ui::Control::styleDetail)
+        {
+            int y = top;
+            layoutControlRow (row, x, colW, y);
+            row.descriptionBounds = { x, noteY, colW, labelH };
+        }
+
+    const int timingX = x + colW + colGap;
+    timingLabelBounds = { timingX, top, colW, labelH };
+    timingMinusBounds = { timingX, controlY, step, ctrlSm };
+    timingValueBounds = { timingMinusBounds.getRight(), controlY, px (norma::core::space::s48 * 1.5f), ctrlSm };
+    timingPlusBounds = { timingValueBounds.getRight(), controlY, step, ctrlSm };
+    timingMinus.setBounds (timingMinusBounds);
+    timingPlus.setBounds (timingPlusBounds);
+
+    const int rollX = timingX + colW + colGap;
+    nudgeLabelBounds = { rollX, top, colW, labelH };
+    diceBounds = { rollX, controlY, px (norma::core::space::s48 * 2.0f), ctrlSm };
+    nudgeRoll.setBounds (diceBounds);
+
+    magentaLeftBounds.setBottom (noteY + labelH + pad);
 }
 
 void KomitesPlayerEditorView::Impl::layoutMagentaTab (juce::Rectangle<int>)
@@ -3285,8 +3356,44 @@ void KomitesPlayerEditorView::Impl::paintFeel (juce::Graphics& g)
     }
 }
 
+void KomitesPlayerEditorView::Impl::paintMagentaBasics (juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    const int pad = px (norma::core::space::s12);
+    const int labelH = px (norma::core::text::meta.lineHeight);
+
+    paintCard (g, magentaLeftBounds);
+    paintColumnLabel (g, { magentaLeftBounds.getX() + pad, magentaLeftBounds.getY() + px (norma::core::space::s8),
+                           advancedButton.getX() - magentaLeftBounds.getX() - 2 * pad, labelH },
+                      "STYLE AND TIMING");
+
+    for (const auto& row : controlRows)
+        if (row.control == ui::Control::styleDetail)
+            paintControlRow (g, row);
+
+    const auto underControl = [labelH] (juce::Rectangle<int> label, juce::Rectangle<int> control)
+    {
+        return juce::Rectangle<int> (label.getX(), control.getBottom() + px (norma::core::space::s4), label.getWidth(), labelH);
+    };
+
+    paintValueRow (g, timingLabelBounds, {}, "Timing", {}, underControl (timingLabelBounds, timingMinusBounds),
+                   "Plays it earlier or later against the grid");
+    paintValueRow (g, nudgeLabelBounds, {}, "Vary the style", {}, underControl (nudgeLabelBounds, diceBounds),
+                   "Another shade of the same style");
+
+    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setColour (NormaLookAndFeel::colour (theme.text_primary));
+    g.drawText (juce::String (current.state.timingOffsetMs) + " ms", timingValueBounds, juce::Justification::centred, false);
+}
+
 void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
 {
+    if (! advancedOpen)
+    {
+        paintMagentaBasics (g);
+        return;
+    }
+
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
     const int pad = px (norma::core::space::s12);
@@ -3533,6 +3640,28 @@ juce::StringArray KomitesPlayerEditorView::getTakeRowTitlesForTesting() const
         titles.add (row.title);
 
     return titles;
+}
+
+void KomitesPlayerEditorView::setAdvancedOpenForTesting (bool open)
+{
+    impl->setAdvancedOpen (open);
+}
+
+juce::StringArray KomitesPlayerEditorView::getDockControlsForTesting() const
+{
+    juce::StringArray names;
+
+    for (auto* child : impl->body.getChildren())
+        if (child->isVisible() && ! child->getBounds().isEmpty()
+            && child->getRight() <= impl->viewport.getMaximumVisibleWidth())
+        {
+            if (auto* button = dynamic_cast<juce::Button*> (child))
+                names.add (button->getButtonText());
+            else if (dynamic_cast<juce::Slider*> (child) != nullptr)
+                names.add ("slider");
+        }
+
+    return names;
 }
 
 bool KomitesPlayerEditorView::isDetailsOpenForTesting() const

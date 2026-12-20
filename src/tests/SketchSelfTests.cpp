@@ -1458,7 +1458,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         MainComponent mainView(testSession);
         mainView.setHeadlessDialogMode(true);
         mainView.setSize(1600, 1000);
-        mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+        mainView.openSongSketchWindow(clip);
         auto* dialog = mainView.getHumToBandDialogForTest();
         bool ok = dialog != nullptr && dialog->isSketchMode();
         if (ok) {
@@ -1514,7 +1514,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             MainComponent mainView(testSession);
             mainView.setHeadlessDialogMode(true);
             mainView.setSize(1600, 1000);
-            mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+            mainView.openSongSketchWindow(clip);
             auto* dialog = mainView.getHumToBandDialogForTest();
             blankOk = dialog != nullptr && dialog->isSketchMode()
                       && dialog->isApplyTempoOnForTest()
@@ -1540,7 +1540,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             MainComponent mainView(testSession);
             mainView.setHeadlessDialogMode(true);
             mainView.setSize(1600, 1000);
-            mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+            mainView.openSongSketchWindow(clip);
             auto* dialog = mainView.getHumToBandDialogForTest();
             sectionsOk = dialog != nullptr && ! dialog->isWriteSectionsOnForTest()
                          && ! dialog->isWriteSectionsEnabledForTest()
@@ -1565,7 +1565,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         MainComponent mainView(testSession);
         mainView.setHeadlessDialogMode(true);
         mainView.setSize(1600, 1000);
-        mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+        mainView.openSongSketchWindow(clip);
         auto* dialog = mainView.getHumToBandDialogForTest();
         bool ok = dialog != nullptr && dialog->isSketchMode();
         if (ok) {
@@ -1603,7 +1603,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         MainComponent mainView(testSession);
         mainView.setHeadlessDialogMode(true);
         mainView.setSize(1600, 1000);
-        mainView.openHumToBandWindow(clip, AudioToMidiMode::melodyMonophonic, false, true);
+        mainView.openSongSketchWindow(clip);
         auto* dialog = mainView.getHumToBandDialogForTest();
         bool ok = dialog != nullptr && dialog->isSketchMode();
         if (ok) {

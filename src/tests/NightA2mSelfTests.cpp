@@ -1102,7 +1102,7 @@ void runNightA2mSelfTests(AudioSession& session,
         bool ok = humClip != nullptr;
 
         if (ok) {
-            HumToBandDialog dialog(local, humClip->itemID, AudioToMidiMode::melodyMonophonic, false, laf);
+            HumToBandDialog dialog(local, humClip->itemID, AudioToMidiMode::melodyMonophonic, laf);
             dialog.waitForAnalysis();
 
             const auto defaults = dialog.buildApplyOptionsForTests(true, true);

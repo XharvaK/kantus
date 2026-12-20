@@ -627,7 +627,7 @@ void runNightComposerSelfTests(AudioSession& session,
     {
         edit.getUndoManager().clearUndoHistory();
         const auto clipId = sharedClip->itemID;
-        HumToBandDialog dialog (session, clipId, AudioToMidiMode::melodyMonophonic, false, laf);
+        HumToBandDialog dialog (session, clipId, AudioToMidiMode::melodyMonophonic, laf);
         dialog.waitForAnalysis();
 
         AudioToMidiResult res;
@@ -677,7 +677,7 @@ void runNightComposerSelfTests(AudioSession& session,
     if (sharedClip != nullptr)
     {
         const auto clipId = sharedClip->itemID;
-        HumToBandDialog dialog (session, clipId, AudioToMidiMode::melodyMonophonic, false, laf);
+        HumToBandDialog dialog (session, clipId, AudioToMidiMode::melodyMonophonic, laf);
         dialog.setSize (900, 700);
         dialog.waitForAnalysis();
 
@@ -735,7 +735,7 @@ void runNightComposerSelfTests(AudioSession& session,
     {
         const auto clipId = sharedClip->itemID;
         const double startMs = juce::Time::getMillisecondCounterHiRes();
-        HumToBandDialog dialog (session, clipId, AudioToMidiMode::melodyMonophonic, false, laf);
+        HumToBandDialog dialog (session, clipId, AudioToMidiMode::melodyMonophonic, laf);
         const double elapsedMs = juce::Time::getMillisecondCounterHiRes() - startMs;
         dialog.waitForAnalysis();
 

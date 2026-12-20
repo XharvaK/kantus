@@ -81,6 +81,8 @@ struct KomitesPlayerPaintCounters
       - "Details ▸" expands in place: Role strength, Range, Tightness (one slider; a Link toggle
         shows a second "Fine" slider when unlinked, plus the split level 0..12), Memory, Mirror
         mode (Guided | Classic), Timing (a -60..60 ms stepper), and the headroom line again.
+      - Details is the Magenta tab. It opens with three controls (Style detail, Timing and Roll);
+        its Advanced button shows all of them.
       - "Reset feel" in the Details footer puts the preset's values back (one undo step);
         Interact returns to 0.6 and Follow Chords stays as it is.
       Slider drags apply at most 15 times a second and once more on mouse up, as one undo step
@@ -147,6 +149,8 @@ public:
     juce::StringArray getTakeRowTitlesForTesting() const;
     bool isDetailsOpenForTesting() const;
     void setDetailsOpenForTesting (bool open);
+    void setAdvancedOpenForTesting (bool open);
+    juce::StringArray getDockControlsForTesting() const; ///< the visible buttons' texts, and "slider"s
     void pressRoleForTesting (ui::RoleToggle which);
     void setControlPercentForTesting (ui::Control control, float percent); ///< one gesture
     void setStyleTextForTesting (const juce::String& text);                ///< commits

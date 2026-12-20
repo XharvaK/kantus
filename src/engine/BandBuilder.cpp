@@ -180,6 +180,18 @@ std::vector<BandPick> bandPicksForInstruments (const juce::StringArray& requeste
     return picks;
 }
 
+std::vector<BandPick> drumsAndBassPicks (const juce::String& chosenPresetId)
+{
+    auto picks = bandPicksForInstruments ({ "drums", "bass" });
+
+    if (const auto* chosen = komites::KomitesPresets::find (chosenPresetId))
+        for (auto& pick : picks)
+            if (pick.role == chosen->role)
+                pick.preset = chosen;
+
+    return picks;
+}
+
 int BandBuilder::voiceCount (komites::KomitesEngineService* service)
 {
     if (service != nullptr)

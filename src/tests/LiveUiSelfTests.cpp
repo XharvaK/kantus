@@ -400,10 +400,25 @@ void runDockViewChecks (AudioSession& session,
                 view.setDetailsOpenForTesting (true);
                 check ("live-ui: dock details open", view.isDetailsOpenForTesting());
 
+                view.setAdvancedOpenForTesting (false);
+                auto basics = view.getDockControlsForTesting();
+                const bool hasAdvanced = basics.size() == 5 && basics.joinIntoString ("|").contains ("Advanced")
+                                         && basics.contains ("slider") && basics.contains ("-")
+                                         && basics.contains ("+") && basics.contains ("Roll");
+                view.setAdvancedOpenForTesting (true);
+                const int everything = view.getDockControlsForTesting().size();
+                check ("live-ui: the Magenta tab has a style slider, timing and Roll, the rest is under Advanced ("
+                           + basics.joinIntoString (", ") + "; " + juce::String (everything) + " with Advanced)",
+                       hasAdvanced && everything >= 30);
+
                 view.setSize (1400, 340);
                 const auto wide = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
                 view.setSize (1000, 340);
                 const auto narrow = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
+                view.setAdvancedOpenForTesting (false);
+                view.setSize (780, 340);
+                check ("live-ui: the Magenta tab's three controls and Advanced fit a narrow dock",
+                       view.getDockControlsForTesting().size() == 5);
 
                 check ("live-ui: dock details paint at both widths",
                        wide.isValid() && narrow.isValid()

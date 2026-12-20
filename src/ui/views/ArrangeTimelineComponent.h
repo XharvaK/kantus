@@ -186,7 +186,7 @@ public:
     /** "Generated Audio from This...": Magenta plays the clip again as a real instrument. */
     std::function<void(te::WaveAudioClip*)> onGeneratedAudioRequested;
     std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
-    std::function<void(te::WaveAudioClip*)> onHumToBandRequested;
+    std::function<void(te::WaveAudioClip*)> onSongSketchRequested;
     /** The track menu's Write Part: the player writes its part for that place. */
     std::function<void(te::AudioTrack&, const komites::PartWriter::Place&)> onWritePartRequested;
     /** The track menu's Freeze Track (true) and Unfreeze Track (false). */

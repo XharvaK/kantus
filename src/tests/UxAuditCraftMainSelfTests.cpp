@@ -117,7 +117,7 @@ int runUxAuditCraftMainSelfTests(AudioSession& session,
         view.setControlBarConfig(ControlBarModel::Config::defaults());
     }
 
-    // 4b. The bar a project starts with (the defaults plus the Komites pill and Jam) hides
+    // 4b. The bar a project starts with (the defaults plus the Komites pill) hides
     //     nothing at 1600 wide; live-ui main checks it down to 1280. Below that, Master Volume
     //     goes to More first (the LCD stays centred, as in Logic).
     {
@@ -125,13 +125,12 @@ int runUxAuditCraftMainSelfTests(AudioSession& session,
         view.setHeadlessDialogMode(true);
         view.setSize(1600, 900);
         const auto config = view.getControlBarConfig();
-        check("the starting bar shows the Komites pill and Jam",
-              config.isEnabled("komitesLive") && config.isEnabled("komitesJam"));
+        check("the starting bar shows the Komites pill, and no Jam button",
+              config.isEnabled("komitesLive") && ControlBarModel::findSpec("komitesJam") == nullptr);
         check("the starting bar hides nothing at 1600 wide",
               view.getHiddenControlBarItemsForTest().isEmpty()
                   && view.getControlBarItemBounds("more").isEmpty()
-                  && !view.getControlBarItemBounds("komitesLive").isEmpty()
-                  && !view.getControlBarItemBounds("komitesJam").isEmpty());
+                  && !view.getControlBarItemBounds("komitesLive").isEmpty());
     }
 
     // 5. The LCD menu hit zone is at least 24 px in both directions.

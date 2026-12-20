@@ -86,7 +86,7 @@ public:
     enum class Section { generatedAudio, midi };
 
     RecordingDialog (AudioSession& session, te::EditItemID clipId, Section section,
-                     AudioToMidiMode midiMode, bool withBand, NormaLookAndFeel& laf,
+                     AudioToMidiMode midiMode, NormaLookAndFeel& laf,
                      std::function<void()> onChanged = {}, bool runAnalysisOnOpen = true);
     ~RecordingDialog() override;
 
@@ -106,7 +106,6 @@ private:
     AudioSession& session;
     te::EditItemID clipId;
     AudioToMidiMode midiMode;
-    bool withBand;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
     bool runAnalysisOnOpen;

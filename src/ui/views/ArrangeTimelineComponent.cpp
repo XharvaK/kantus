@@ -4560,13 +4560,12 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     if (isAudioTrack && !isBus) {
         menu.addSeparator();
         menu.addItem(20, "Generated Audio from This...", hasWaveClip);
+        menu.addItem(25, "Song Sketch from This...", hasWaveClip);
         juce::PopupMenu audioToMidiMenu;
         audioToMidiMenu.addItem(21, "Voice / Hum to MIDI...", hasWaveClip);
         audioToMidiMenu.addItem(22, "Bass to MIDI...", hasWaveClip);
         audioToMidiMenu.addItem(23, "Chords to MIDI...", hasWaveClip);
         audioToMidiMenu.addItem(24, "Drums / Beatbox to MIDI...", hasWaveClip);
-        audioToMidiMenu.addSeparator();
-        audioToMidiMenu.addItem(25, "Hum to Band (Backing Band)...", hasWaveClip);
         menu.addSubMenu("Audio to MIDI", audioToMidiMenu, hasWaveClip);
     }
     menu.addSeparator();
@@ -4648,8 +4647,8 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         } else if (result == 25) {
             if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
                 if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
-                    if (self.onHumToBandRequested)
-                        self.onHumToBandRequested(targetWave);
+                    if (self.onSongSketchRequested)
+                        self.onSongSketchRequested(targetWave);
                 }
             }
         } else if (result == 4 || result == 5 || result == 13) {
@@ -4791,13 +4790,12 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     menu.addSubMenu("Flex Time", flexMenu, waveClip != nullptr);
 
     menu.addItem(30, "Generated Audio from This...", waveClip != nullptr);
+    menu.addItem(35, "Song Sketch from This...", waveClip != nullptr);
     juce::PopupMenu audioToMidiMenu;
     audioToMidiMenu.addItem(31, "Voice / Hum to MIDI...", waveClip != nullptr);
     audioToMidiMenu.addItem(32, "Bass to MIDI...", waveClip != nullptr);
     audioToMidiMenu.addItem(33, "Chords to MIDI...", waveClip != nullptr);
     audioToMidiMenu.addItem(34, "Drums / Beatbox to MIDI...", waveClip != nullptr);
-    audioToMidiMenu.addSeparator();
-    audioToMidiMenu.addItem(35, "Hum to Band (Backing Band)...", waveClip != nullptr);
     menu.addSubMenu("Audio to MIDI", audioToMidiMenu, waveClip != nullptr);
 
     menu.addSeparator();
@@ -4901,8 +4899,8 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
             case 35: {
                 if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
                     if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
-                        if (self.onHumToBandRequested)
-                            self.onHumToBandRequested(targetWave);
+                        if (self.onSongSketchRequested)
+                            self.onSongSketchRequested(targetWave);
                     }
                 }
                 break;
@@ -4930,13 +4928,12 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
     if (hasWaveClip) {
         menu.addSeparator();
         menu.addItem(20, "Generated Audio from This...", true);
+        menu.addItem(25, "Song Sketch from This...", true);
         juce::PopupMenu audioToMidiMenu;
         audioToMidiMenu.addItem(21, "Voice / Hum to MIDI...", true);
         audioToMidiMenu.addItem(22, "Bass to MIDI...", true);
         audioToMidiMenu.addItem(23, "Chords to MIDI...", true);
         audioToMidiMenu.addItem(24, "Drums / Beatbox to MIDI...", true);
-        audioToMidiMenu.addSeparator();
-        audioToMidiMenu.addItem(25, "Hum to Band (Backing Band)...", true);
         menu.addSubMenu("Audio to MIDI", audioToMidiMenu, true);
     }
     menu.addSeparator();
@@ -4976,8 +4973,8 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
         } else if (result == 25) {
             if (auto* at = te::findAudioTrackForID(*self.edit, tid)) {
                 if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
-                    if (self.onHumToBandRequested)
-                        self.onHumToBandRequested(targetWave);
+                    if (self.onSongSketchRequested)
+                        self.onSongSketchRequested(targetWave);
                 }
             }
         } else if (result == 4) {

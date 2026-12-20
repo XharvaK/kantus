@@ -612,6 +612,35 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
         folder.deleteRecursively();
     }
 
+    // 9b. A cold start: the process runs, but says nothing yet. Python reading PyTorch from a cold
+    //     disk can hold its threads up for seconds, and a restart would only begin that again.
+    {
+        const auto folder = makeTempFolder ("KantusLiveColdStart");
+        KomitesEngineService service (session.getEngine(), folder.getChildFile ("settings.xml"));
+        service.setSettings (makeCompleteSettings (folder));
+
+        int factoryCalls = 0;
+        service.setLauncherFactoryForTesting ([&factoryCalls]
+        {
+            ++factoryCalls;
+            return std::make_unique<FakeLauncher> (60000);
+        });
+        service.ensureStarted();
+
+        const auto deadline = juce::Time::getMillisecondCounter() + 2600u;
+
+        while (juce::Time::getMillisecondCounter() < deadline)
+        {
+            service.tickForTesting();
+            juce::Thread::sleep (20);
+        }
+
+        check ("live-service cold start: a slow start is not taken for a crash",
+               factoryCalls == 1 && service.getStatus().state == KomitesEngineService::State::starting);
+        service.stopEngine();
+        folder.deleteRecursively();
+    }
+
     // 10. Taps.
     {
         auto& edit = session.getEdit();

@@ -507,11 +507,11 @@ void runWindowChecks (const CheckFn& check)
     check ("live-imitate window: the MIDI menu opens it on the MIDI section",
            dialog != nullptr && dialog->getSection() == Section::midi && dialog->getMidiPanel() != nullptr);
 
-    view.openRecordingWindow (rig.clip, true, AudioToMidiMode::melodyMonophonic, true);
-    dialog = view.getRecordingDialogForTest();
-    check ("live-imitate window: Hum to Band keeps its band controls",
-           dialog != nullptr && dialog->getMidiPanel() != nullptr
-               && dialog->getMidiPanel()->getTitleTextForTest() == "Hum to Band");
+    view.openSongSketchWindow (rig.clip);
+    auto* sketch = view.getHumToBandDialogForTest();
+    check ("live-imitate window: a band from a recording is Song Sketch, in a window of its own",
+           sketch != nullptr && view.getRecordingDialogForTest() == nullptr
+               && sketch->getTitleTextForTest() == "Song Sketch" && sketch->getCreateButtonTextForTest() == "Create Sketch");
 }
 
 } // namespace

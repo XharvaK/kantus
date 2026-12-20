@@ -22,7 +22,7 @@ class EditWorker;
 namespace te = tracktion;
 
 /**
-    Verification dialog for Audio-to-MIDI transcription and 1-click Hum-to-Band creation.
+    The MIDI section of the recording window, and Song Sketch: a hum becomes a song.
     Runs ONNX / DSP analysis asynchronously off the UI thread, renders a mini piano-roll
     and chord strip preview, and applies notes, tempo/rubato map, chords, and Komites
     backing tracks inside a single undoable step.
@@ -36,7 +36,6 @@ public:
     HumToBandDialog(AudioSession& session,
                     te::EditItemID clipId,
                     AudioToMidiMode initialMode,
-                    bool focusBackingBand,
                     NormaLookAndFeel& laf,
                     std::function<void()> onChanged = {},
                     bool sketchMode = false,
@@ -65,7 +64,7 @@ public:
 
     /** Test seam: install a result without running the audio analysis. */
     void setResultForTests(const AudioToMidiResult& result);
-    /** Test seam: the Hum to Band request the dialog would send with its current toggles. */
+    /** Test seam: the request the dialog would send with its current toggles. */
     AudioToMidiApplyOptions buildApplyOptionsForTests(bool withBand = true, bool writeChords = true) const;
     /** Test seam: sets the band toggles and applies the combined-player rules and note. */
     void setBandTogglesForTests(bool drumsOn, bool bassOn, bool combinedOn, bool keysOn, bool guitarOn);
@@ -156,7 +155,7 @@ private:
     bool settingChordsText = false;
     bool sketchMode = false;
     /** Audio to MIDI alone: no band, feel or song-section controls, and "Create MIDI Track" is
-        the main button. Hum to Band and Song Sketch keep them. */
+        the main button. Song Sketch has them. */
     bool midiOnly = false;
 
     std::shared_ptr<const juce::AudioBuffer<float>> previewAudio;

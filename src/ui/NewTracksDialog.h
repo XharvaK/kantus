@@ -36,6 +36,7 @@ struct NewTracksRequest {
     int komitesListenPreset = 0;  // 0 = Everything else, 1 = Live inputs, 2 = Recorded tracks, 3 = Nothing
     bool komitesStartLive = false;
     bool openKomitesEditor = true;
+    bool komitesDrumsAndBass = false; // a drums player and a bass player at once; the preset above plays its own part
 
     // Software Instrument
     juce::String patchId;         // library patch id, may be empty
@@ -116,6 +117,8 @@ public:
     NewTracksRequest getRequestForTest() const;
     void selectKindForTest(NewTracksRequest::Kind kind);
     void acceptForTest();     // runs the same validation and callback path as Create
+    void pressDrumsAndBassForTest() { drumsAndBassButton.onClick(); }
+    bool isDrumsAndBassShownForTest() const { return drumsAndBassButton.isVisible(); }
     bool isCreateEnabledForTest() const;
 
     /** Test seams for the Komites card and its preset picker. */
@@ -144,6 +147,7 @@ private:
     void updateCreateState();
     void applyThemeColours();
     void accept();
+    void accept(const NewTracksRequest& chosen);
     void cancel();
     void dismissContainingWindow();
 
@@ -225,6 +229,7 @@ private:
 
     std::unique_ptr<PrimaryButton> createButton;
     juce::TextButton cancelButton { "Cancel" };
+    juce::TextButton drumsAndBassButton { "Create Drums and Bass" };
 
     juce::Rectangle<int> titleBounds;
     juce::Rectangle<int> subtitleBounds;

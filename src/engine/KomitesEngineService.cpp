@@ -1935,7 +1935,11 @@ struct KomitesEngineService::Impl
 
             // A render's first compile can hold the engine's threads up for over a second, more
             // on a busy PC. No player is live then, and a dead process is still seen at once.
-            const int patienceMs = ! renders.empty() && renders.front().sent ? 15000 : 2000;
+            // A start is worse: Python says nothing until it has read itself from the disk, and
+            // loading PyTorch and the model holds its threads up again. A restart would only
+            // begin that anew, so a start gets a minute of silence.
+            const bool rendering = ! renders.empty() && renders.front().sent;
+            const int patienceMs = state == State::starting ? 60000 : rendering ? 15000 : 2000;
 
             if (! crashed && (state == State::starting || state == State::ready)
                 && now - lastHeartbeatMs > patienceMs)

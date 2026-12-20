@@ -17,7 +17,7 @@ class KomitesController;
 class KomitesEngineService;
 }
 
-/** One band member picked for Hum to Band: its pick id, role, preset and track name. */
+/** One band member: its pick id, role, preset and track name. */
 struct BandPick
 {
     juce::String id;      ///< "drums", "bass", "drums+bass", "keys" or "guitar"
@@ -28,6 +28,9 @@ struct BandPick
 
 /** Maps requested instrument names to unique band picks, in play order. Empty means drums and bass. */
 std::vector<BandPick> bandPicksForInstruments (const juce::StringArray& requested);
+
+/** A drums player and a bass player, drums first. A chosen preset plays its own part. */
+std::vector<BandPick> drumsAndBassPicks (const juce::String& chosenPresetId);
 
 /** Maps a requested instrument name to its band pick id. Unknown names play keys. */
 juce::String bandPickIdForInstrument (const juce::String& instrument);
