@@ -73,14 +73,31 @@ struct Fixture
         return times;
     }
 
-    juce::String capture (te::AudioTrack* track = nullptr)
+    /** The pitches on the keys track's newest clip, in order. */
+    std::vector<int> pitches()
+    {
+        std::vector<int> found;
+
+        if (auto* clip = keys->getClips().isEmpty() ? nullptr : dynamic_cast<te::MidiClip*> (keys->getClips().getLast()))
+            for (auto* note : clip->getSequence().getNotes())
+                found.push_back (note->getNoteNumber());
+
+        return found;
+    }
+
+    juce::var onTrack (te::AudioTrack* track)
     {
         auto args = juce::var (new juce::DynamicObject());
 
         if (track != nullptr)
             args.getDynamicObject()->setProperty ("trackId", track->itemID.toString());
 
-        const auto result = CommandService (session).execute ("record.captureLastTake", args);
+        return args;
+    }
+
+    juce::String capture (te::AudioTrack* track = nullptr)
+    {
+        const auto result = CommandService (session).execute ("record.captureLastTake", onTrack (track));
         return result.status == "rejected" ? juce::String ("rejected") : result.readback["kind"].toString();
     }
 
@@ -247,6 +264,135 @@ void runLastTakeSelfTests (const std::function<void (const juce::String&, bool)>
                    && jumped.has_value() && std::abs (jumped->startPosition - 20.0) < 0.1
                    && stopped.has_value() && ! stopped->playing && stopped->startedAt >= jumped->startedAt - 1.0e-9);
         transport.freePlaybackContext();
+    }
+
+    // Kept once, never twice; and what came after Stop has its own turn.
+    {
+        Fixture f;
+        f.play (60, 8.0);
+        f.roll (3.0, 7.0, 8.0, 15.0);
+        const auto first = f.capture (f.keys);
+        const auto second = CommandService (f.session).execute ("record.captureLastTake", f.onTrack (f.keys));
+        check ("last-take twice: a second Keep of the same notes adds nothing and says so",
+               first == "midi" && second.status == "rejected" && second.errorMessage == LastTake::alreadyInSong
+                   && f.keys->getClips().size() == 1);
+
+        f.session.getEdit().getUndoManager().undo();
+        check ("last-take twice: after Undo the same notes can be kept again",
+               f.keys->getClips().isEmpty() && f.capture (f.keys) == "midi" && f.keys->getClips().size() == 1);
+    }
+
+    {
+        Fixture f;
+        f.play (60, 8.0);
+        f.roll (3.0, 7.0, 8.0, 15.0, {}, true);
+        const bool nothing = f.capture (f.keys) == "rejected" && f.keys->getClips().isEmpty();
+        f.play (72, 1.0);
+        const auto after = f.capture (f.keys);
+        check ("last-take recorded: a recording's notes are never laid again, an idea after Stop is",
+               nothing && after == "midi" && f.pitches() == std::vector<int> { 72 });
+    }
+
+    {
+        Fixture f;
+        f.play (60, 20.0);
+        f.play (72, 4.0); // an idea, played after Stop
+        f.roll (15.0, 7.0, 8.0, 15.0);
+        f.session.getEdit().getTransport().setPosition (te::TimePosition::fromSeconds (30.0));
+        f.capture (f.keys);
+        const auto withMusic = f.pitches();
+        const bool more = LastTake::canKeepNotes (f.session);
+        f.capture (f.keys);
+        const auto times = f.noteTimes();
+        check ("last-take after Stop: first the pass where it was heard, then the idea at the playhead" + text (times),
+               withMusic == std::vector<int> { 60 } && more && f.pitches() == std::vector<int> { 72 }
+                   && near (times, { 30.0 }) && ! LastTake::canKeepNotes (f.session) && f.keys->getClips().size() == 2);
+    }
+
+    {
+        Fixture f;
+        f.session.pushRetrospectiveAudioForTest (96000, 0.2f);
+        f.roll (0.5, 6.0, 4.0, 10.0);
+        const bool offered = LastTake::hasNewAudio (f.session, f.audio);
+        const auto first = f.capture (f.audio);
+        const auto second = f.capture (f.audio);
+        check ("last-take audio twice: offered once, kept once",
+               offered && first == "audio" && second == "rejected" && f.audio->getClips().size() == 1
+                   && ! LastTake::hasNewAudio (f.session, f.audio));
+    }
+
+    {
+        Fixture f;
+        f.session.pushRetrospectiveAudioForTest (96000, 0.2f);  // played until Stop, 4 s ago
+        f.session.pushRetrospectiveAudioForTest (192000, 0.05f); // talking since
+        f.roll (4.0, 6.0, 4.0, 10.0);
+        f.capture (f.audio);
+        const double length = f.audio->getClips().isEmpty()
+                                  ? 0.0 : f.audio->getClips().getLast()->getPosition().getLength().inSeconds();
+        check ("last-take audio: what follows Stop by more than a ringing chord is left out (" + juce::String (length, 2) + " s)",
+               std::abs (length - 3.0) < 0.05);
+    }
+
+    {
+        Fixture f;
+        f.session.pushRetrospectiveAudioForTest (96000, 0.2f);  // recorded
+        f.session.pushRetrospectiveAudioForTest (96000, 0.004f); // the open mic since Stop, 2 s ago
+        f.roll (2.0, 6.0, 4.0, 10.0, {}, true);
+        const auto result = CommandService (f.session).execute ("record.captureLastTake", f.onTrack (f.audio));
+        check ("last-take recorded audio: the room after a recording is not laid as a take",
+               result.status == "rejected" && result.errorMessage == LastTake::alreadyInSong
+                   && f.audio->getClips().isEmpty());
+    }
+
+    {
+        Fixture f;
+        f.session.pushRetrospectiveAudioForTest (48000, 0.2f); // played without the music
+        const auto first = f.capture (f.audio);
+        f.session.pushRetrospectiveAudioForTest (24000, 0.004f); // then only the room
+        const auto second = f.capture (f.audio);
+        f.session.pushRetrospectiveAudioForTest (24000, 0.2f);
+        const auto third = f.capture (f.audio);
+        check ("last-take audio: a second press never lays the room, new playing is kept",
+               first == "audio" && second == "rejected" && third == "audio" && f.audio->getClips().size() == 2);
+    }
+
+    {
+        Fixture f;
+        f.session.pushRetrospectiveAudioForTest (96000, 0.02f); // an open mic, nobody playing
+        f.roll (0.5, 6.0, 4.0, 10.0);
+        check ("last-take audio: an open mic alone is not offered", ! LastTake::hasNewAudio (f.session, f.audio));
+    }
+
+    {
+        Fixture f;
+        std::vector<float> mic (48000, 0.1f), guitar (48000, 0.4f);
+        const float* channels[] { mic.data(), guitar.data() };
+        ProjectController::seedTrackInput (*f.audio, { 1, false }); // Input 2
+        f.session.appendRetrospectiveAudioBlock (channels, 2, 48000);
+        f.roll (0.0, 6.0, 4.0, 10.0);
+        f.capture (f.audio);
+        auto* clip = f.audio->getClips().isEmpty() ? nullptr
+                                                   : dynamic_cast<te::WaveAudioClip*> (f.audio->getClips().getLast());
+        juce::AudioBuffer<float> kept;
+        double rate = 0.0;
+        const bool read = clip != nullptr && readWav (clip->getOriginalFile(), kept, rate) && kept.getNumSamples() > 24000;
+        check ("last-take audio: a mono track keeps its own input, not both",
+               read && te::AudioFile (f.session.getEngine(), clip->getOriginalFile()).getNumChannels() == 1
+                   && std::abs (kept.getSample (0, 24000) - 0.4f) < 1.0e-4f);
+
+        if (clip != nullptr)
+            clip->getOriginalFile().deleteFile();
+    }
+
+    {
+        Fixture f;
+        f.play (60, 5.0);
+        f.roll (3.0, 7.0, 8.0, 15.0);
+        const bool before = LastTake::canKeepNotes (f.session);
+        f.session.forgetWhatWasPlayed();
+        check ("last-take new song: nothing from the old one is kept",
+               before && ! LastTake::canKeepNotes (f.session) && f.capture (f.keys) == "rejected"
+                   && f.keys->getClips().isEmpty());
     }
 }
 

@@ -446,6 +446,7 @@ add_library(kantus_core STATIC
     src/ui/UiSettingsFile.cpp
     src/ui/AppearanceSettings.h
     src/ui/AppearanceSettings.cpp
+    src/ui/ProjectFileNames.h
     src/ui/RecentProjects.h
     src/ui/RecentProjects.cpp
     src/ui/WindowChrome.h

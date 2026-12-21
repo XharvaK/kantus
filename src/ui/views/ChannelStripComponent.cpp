@@ -1080,7 +1080,7 @@ void ChannelStripComponent::rebuildLabels() const
     const int effectCount = static_cast<int>(insertEffects().size());
     labelCache.fxSummary = "FX (" + juce::String(effectCount) + ") +";
     const int extraCount = std::max(0, effectCount - layout.visibleFxSlots);
-    labelCache.extraFxSummary = juce::String(extraCount) + " more";
+    labelCache.extraFxSummary = extraCount > 0 ? juce::String(extraCount) + " more" : juce::String("+");
 
     labelCache.valid = true;
     ++paintCountersForTest().labelRebuilds;
@@ -1812,6 +1812,13 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
             o.fxRects[static_cast<std::size_t>(i)] = b.removeFromTop(ctrlSm);
             b.removeFromTop(gap2);
             ++fxRowsPlaced;
+        }
+
+        // Only one row fits: the first insert shares it with "N more", or with "+".
+        if (separateSlots && reservedFxSlots == 1 && fxCount > 0) {
+            auto& row = o.fxRects[0];
+            o.addFxRect = row.removeFromRight(fxCount > 1 ? px(norma::core::space::s32 + norma::core::space::s12) : ctrlSm);
+            row.removeFromRight(gap2);
         }
 
         if (more && separateSlots) {
@@ -2551,7 +2558,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     }
 
     if (layout.showSeparateAddFx && ! layout.addFxRect.isEmpty()) {
-        // Inserts that do not fit collapse into one faint "N more" slot.
+        // Inserts that do not fit collapse into one faint "N more" slot; with none hidden it adds one.
         paintSlot(layout.addFxRect,
                   stripLabels.extraFxSummary,
                   false,
@@ -4081,8 +4088,9 @@ void ChannelStripComponent::showAddFxMenu()
 
     const auto vstFx = pluginHost.getAvailableEffects();
 
-    // Compact mode with inserted FX opens the list of them, with Add at the bottom
-    if (!layout.showSeparateAddFx && !collectInsertEffects().empty())
+    // With inserts out of sight it opens the list of all of them, with Add at the bottom
+    const int inserted = static_cast<int>(collectInsertEffects().size());
+    if (layout.showSeparateAddFx ? inserted > layout.visibleFxSlots : inserted > 0)
         showFxMenu(buildFxListMenu(vstFx), vstFx);
     else
         showFxMenu(buildAddFxMenu(vstFx), vstFx);
@@ -5319,7 +5327,8 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
         return getFxSlotTooltip(static_cast<int>(zone) - static_cast<int>(HoverZone::fxSlot0));
 
     if (zone == HoverZone::addFx)
-        return "Add an effect.";
+        return static_cast<int>(collectInsertEffects().size()) > layout.visibleFxSlots
+                   ? "Show every effect on this track." : "Add an effect.";
 
     if (zone == HoverZone::sendPrePost) {
         auto* send = masterStrip ? nullptr : findPrimaryAuxSend();

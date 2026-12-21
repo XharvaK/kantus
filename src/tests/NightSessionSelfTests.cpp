@@ -2,6 +2,7 @@
 
 #include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
+#include "engine/LastTake.h"
 #include "engine/FreezeController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
@@ -790,7 +791,14 @@ void testG1DiscardRecording(const CheckCallback& check)
         feedBlocks(40);
         pumpMessages(20);
 
+        // You played over it: Shift+R must be able to bring that back once the pass is gone.
+        session.pushRetrospectiveAudioForTest(4800, 0.2f);
+        session.getLastRoll();
+        const bool takenWhileRecording = ! LastTake::hasNewAudio(session, track);
+
         const bool discarded = session.discardRecording();
+        check("G1 a discarded pass can still be kept with Shift+R",
+              takenWhileRecording && LastTake::hasNewAudio(session, track));
         const double beatAfter = beatPosition();
         const bool stopped = !session.isDiscardableRecordActive()
                              && !transport.isRecording() && !transport.isPlaying();

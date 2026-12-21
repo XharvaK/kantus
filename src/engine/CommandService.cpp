@@ -2432,7 +2432,7 @@ CommandResult handleRecordCaptureLastTake(CommandService& service, const juce::v
     if (notesTrack == nullptr && audioTrack == nullptr)
         return rejectedResult("rejected.not_found", "No armed or requested track for the capture.");
 
-    const bool midi = notesTrack != nullptr && (audioTrack == nullptr || LastTake::hasNotes(session));
+    const bool midi = notesTrack != nullptr && (audioTrack == nullptr || LastTake::canKeepNotes(session));
     auto* target = midi ? notesTrack : audioTrack;
     const auto taken = midi ? LastTake::keepNotes(session, *target) : LastTake::keepAudio(session, *target);
 

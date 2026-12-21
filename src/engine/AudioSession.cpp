@@ -1193,8 +1193,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     }
 
     applyRecordingOverlapPolicyToDevices();
-    roll.reset();
-    keptNotes = {};
+    forgetWhatWasPlayed();
 
     documentRevision.fetch_add(1, std::memory_order_acq_rel);
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
@@ -1913,6 +1912,7 @@ std::optional<PlaybackRoll> AudioSession::getLastRoll()
     auto& transport = edit->getTransport();
 
     if (! transport.isPlaying()) {
+        recordingSeen = false;
         if (roll.has_value())
             roll->playing = false;
         return roll;
@@ -1936,7 +1936,50 @@ std::optional<PlaybackRoll> AudioSession::getLastRoll()
     roll->position = position;
     roll->cycle = cycle;
     roll->recorded = roll->recorded || transport.isRecording();
+    noteWhatRecordingTakes(now);
     return roll;
+}
+
+void AudioSession::noteWhatRecordingTakes(double now)
+{
+    if (! edit->getTransport().isRecording() || projectController == nullptr) {
+        recordingSeen = false;
+        return;
+    }
+
+    if (! std::exchange(recordingSeen, true))
+        beforeRecording = recorded;
+
+    // Only what an armed track of yours takes. A Magenta track records its own playing.
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr || komites::KomitesController::isPlayerTrack(*track)
+            || ! projectController->isTrackArmed(*track))
+            continue;
+
+        if (ProjectController::isMidiTrack(*track))
+            recorded.notesUntil = now;
+        else
+            recorded.audioUntil = retrospectiveTotalSamples.load(std::memory_order_acquire);
+    }
+}
+
+void AudioSession::setRollForTest(std::optional<PlaybackRoll> newRoll)
+{
+    roll = std::move(newRoll);
+
+    if (roll.has_value() && roll->recorded) {
+        const double ago = juce::Time::getMillisecondCounterHiRes() / 1000.0 - roll->endedAt;
+        beforeRecording = recorded;
+        recorded = { roll->endedAt, retrospectiveTotalSamples.load() - std::llround(ago * retrospectiveSampleRate) };
+    }
+}
+
+void AudioSession::forgetWhatWasPlayed()
+{
+    roll.reset();
+    keptNotes = {};
+    keptAudio = {};
+    clearRetrospectiveCapture();
 }
 
 double AudioSession::getRoundTripSeconds() const
@@ -1949,9 +1992,36 @@ double AudioSession::getRoundTripSeconds() const
     return 0.0;
 }
 
-double AudioSession::getKeptNotesUntil() const
+double AudioSession::getNotesInSongUntil() const
 {
-    return edit != nullptr && te::findClipForID(*edit, keptNotes.clipId) != nullptr ? keptNotes.until : 0.0;
+    const bool kept = edit != nullptr && te::findClipForID(*edit, keptNotes.clipId) != nullptr;
+    return std::max(recorded.notesUntil, kept ? keptNotes.until : 0.0);
+}
+
+std::int64_t AudioSession::getAudioInSongUntil() const
+{
+    const bool kept = edit != nullptr && te::findClipForID(*edit, keptAudio.clipId) != nullptr;
+    return std::max(recorded.audioUntil, kept ? keptAudio.until : std::int64_t { 0 });
+}
+
+int AudioSession::getRetrospectiveChannel(int hardwareChannel) const
+{
+    int captured = hardwareChannel;
+
+    // The device hands over only its active inputs, one after the other.
+    if (hardwareDevicesOpened && engine != nullptr)
+        if (auto* device = engine->getDeviceManager().deviceManager.getCurrentAudioDevice()) {
+            const auto active = device->getActiveInputChannels();
+
+            if (! active[hardwareChannel])
+                return -1;
+
+            captured = 0;
+            for (int i = 0; i < hardwareChannel; ++i)
+                captured += active[i] ? 1 : 0;
+        }
+
+    return juce::isPositiveAndBelow(captured, static_cast<int>(retrospectiveRing.size())) ? captured : -1;
 }
 
 void AudioSession::rewindToStart()
@@ -2087,6 +2157,7 @@ bool AudioSession::discardRecording()
         return false;
 
     auto& transport = edit->getTransport();
+    getLastRoll(); // the last look before the stop
 
     // Restores the click and count-in state a manual count-in changed.
     cancelRecordGates();
@@ -2103,6 +2174,10 @@ bool AudioSession::discardRecording()
     // empty clip list on discard, so no clip, take or Undo action is ingested.
     transport.stop(true, false);
     transport.setPosition(recordReturnTime);
+
+    // Thrown away, so what you played is not in the song: Shift+R still brings it back.
+    if (roll.has_value() && std::exchange(roll->recorded, false))
+        recorded = beforeRecording;
 
     syncAutomationTransport();
     updateQuickPunchRollingState();
@@ -2962,7 +3037,8 @@ void AudioSession::appendRetrospectiveMidi(const juce::MidiMessage& message)
     writeRetrospectiveMidiEvent(event);
 }
 
-bool AudioSession::captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut)
+bool AudioSession::captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut,
+                                             std::int64_t* firstSampleOut)
 {
     const auto capacity = static_cast<std::int64_t>(retrospectiveRing[0].size());
 
@@ -3000,6 +3076,10 @@ bool AudioSession::captureRetrospectiveAudio(juce::AudioBuffer<float>& out, doub
 
     out.setSize(2, static_cast<int>(kept), true, false, true);
     sampleRateOut = retrospectiveSampleRate;
+
+    if (firstSampleOut != nullptr)
+        *firstSampleOut = total - kept;
+
     return true;
 }
 

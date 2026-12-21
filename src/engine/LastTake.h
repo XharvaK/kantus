@@ -31,8 +31,9 @@ struct PlaybackRoll
 };
 
 /** Shift+R for your own playing. The session always remembers the last minute; this puts what was
-    played since Play was last pressed on a track, where it was heard. Played without playback, it
-    goes to the playhead. Message thread. */
+    played since Play was last pressed on a track, where it was heard. What you played on your own,
+    after Stop or without Play, goes to the playhead, once the last roll's part is in the song.
+    Nothing is kept twice, and nothing a recording took is kept again. Message thread. */
 class LastTake
 {
 public:
@@ -46,11 +47,17 @@ public:
         double lengthBeats = 0.0;
     };
 
+    /** Why nothing was kept, when everything you played is in the song already. */
+    static constexpr const char* alreadyInSong = "That is already in the song.";
+
     /** True when you played notes since Play was last pressed that no recording and no earlier
         Keep put in the song. */
     static bool hasNewNotes (AudioSession& session);
-    /** True when the last minute holds notes at all. */
-    static bool hasNotes (AudioSession& session);
+    /** True when keepNotes has something to keep: those notes, or what you played on your own. */
+    static bool canKeepNotes (AudioSession& session);
+    /** True when `track`'s input clearly sounded since Play was last pressed, and that is not in
+        the song. Without a track, any input. It reads the whole minute: not for every tick. */
+    static bool hasNewAudio (AudioSession& session, const te::AudioTrack* track);
 
     /** The track your notes go to: `preferred` when it takes notes, else the first armed one.
         Never a Komites player's. */

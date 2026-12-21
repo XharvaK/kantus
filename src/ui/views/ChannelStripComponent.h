@@ -111,6 +111,8 @@ public:
     juce::Rectangle<int> getSendRingHitBoundsForTest() const noexcept { return layout.sendRingHitRect; }
     juce::Rectangle<int> getFxPowerHitBoundsForTest(int slotIdx) const;
     juce::Rectangle<int> getFxChevronHitBoundsForTest(int slotIdx) const;
+    /** The "N more" or "+" slot; empty when an empty insert slot does that job. */
+    juce::Rectangle<int> getAddFxBoundsForTest() const noexcept { return layout.addFxRect; }
     /** Bounds of one insert slot, for hover-repaint checks. */
     juce::Rectangle<int> getFxSlotBoundsForTest(int slotIdx) const noexcept
     {

@@ -1031,18 +1031,21 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
             check ("live-capture keep bar: a pass from before the last Play is not offered",
                    stopAfterPlaying (false) && mainView.getKeepBarTextForTest().isEmpty());
 
-            // Your own notes join the players', in the same step.
+            // Your own notes and your guitar join the players', in the same step.
             auto* keys = project.addMidiTrack ("Own Keys");
             project.setTrackArmed (*keys, true);
             session.pushRetrospectiveMidiForTest (60, 100, true, 0.2);
             session.pushRetrospectiveMidiForTest (60, 0, false, 0.1);
+            auto* guitar = project.addAudioTrack ("Own Guitar");
+            session.pushRetrospectiveAudioForTest (48000, 0.3f);
+            mainView.selectTrackForTest (te::getAudioTracks (edit).indexOf (guitar));
             const bool again = stopAfterPlaying (true)
                                && mainView.getKeepBarTextForTest() == "Bass, Drums and you" + ending;
             const bool handled = mainView.keyPressed (juce::KeyPress ('R', juce::ModifierKeys::shiftModifier, 'R'));
             const auto takesOf = [&project] (te::AudioTrack& track) { return (int) project.getTakeFolders (track).size(); };
             check ("live-capture keep bar: Shift+R keeps every player's pass and what you played",
                    again && handled && takesOf (*band[0]) == 1 && takesOf (*band[1]) == 1 && takesOf (*band[2]) == 0
-                       && keys->getClips().size() == 1
+                       && keys->getClips().size() == 1 && guitar->getClips().size() == 1
                        && mainView.getLastNoticeForTest() == "Kept a take of Bass and Drums, and what you played.");
 
             mainView.runKeepBarTickForTest();
@@ -1050,10 +1053,12 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
 
             const bool undone = undoManager.undo();
             check ("live-capture keep bar: one undo takes it all back",
-                   undone && takesOf (*band[0]) == 0 && takesOf (*band[1]) == 0 && keys->getClips().isEmpty());
+                   undone && takesOf (*band[0]) == 0 && takesOf (*band[1]) == 0 && keys->getClips().isEmpty()
+                       && guitar->getClips().isEmpty());
             session.clearRetrospectiveCapture();
             session.setRollForTest ({});
             project.deleteTrack (*keys);
+            project.deleteTrack (*guitar);
         }
 
         for (auto* track : band)

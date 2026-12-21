@@ -483,8 +483,12 @@ public:
     void appendRetrospectiveAudioBlock(const float* const* channels, int numChannels, int numSamples);
     void appendRetrospectiveMidi(const juce::MidiMessage& message);
 
-    /** Copies the retained audio, newest last. Returns the retained duration. */
-    bool captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut);
+    /** Copies the retained audio, newest last. False when there is none. `firstSampleOut` counts
+        every input sample since launch, so it still names the same moment at the next copy. */
+    bool captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut,
+                                   std::int64_t* firstSampleOut = nullptr);
+    /** Which captured channel holds a hardware input: 0, 1, or -1 when it is not captured. */
+    int getRetrospectiveChannel(int hardwareChannel) const;
     std::vector<RetrospectiveMidiEvent> captureRetrospectiveMidi(double maxSeconds = 60.0);
     void clearRetrospectiveCapture();
 
@@ -493,10 +497,15 @@ public:
     std::optional<PlaybackRoll> getLastRoll();
     /** How long the music takes to come out plus the playing to come in. 0 without a device. */
     double getRoundTripSeconds() const;
-    /** Shift+R put the notes up to this moment in the song; 0 once that clip is gone. */
-    double getKeptNotesUntil() const;
+    /** Everything you played up to here is in the song: a recording took it, or Shift+R kept it
+        and that clip is still there. Notes count in the roll's seconds, audio in input samples. */
+    double getNotesInSongUntil() const;
+    std::int64_t getAudioInSongUntil() const;
     void setKeptNotes(te::EditItemID clipId, double until) { keptNotes = { clipId, until }; }
-    void setRollForTest(std::optional<PlaybackRoll> newRoll) { roll = std::move(newRoll); }
+    void setKeptAudio(te::EditItemID clipId, std::int64_t until) { keptAudio = { clipId, until }; }
+    /** Another song: nothing has been played in it yet. */
+    void forgetWhatWasPlayed();
+    void setRollForTest(std::optional<PlaybackRoll> newRoll);
 
     /** Headless hooks for the record.captureLastTake checks. */
     void pushRetrospectiveAudioForTest(int numSamples, float value);
@@ -762,8 +771,21 @@ private:
         te::EditItemID clipId;
         double until = 0.0;
     };
+    struct KeptAudio {
+        te::EditItemID clipId;
+        std::int64_t until = 0;
+    };
+    /** Up to where recordings took your notes and your audio. */
+    struct Recorded {
+        double notesUntil = 0.0;
+        std::int64_t audioUntil = 0;
+    };
+    void noteWhatRecordingTakes(double now);
     std::optional<PlaybackRoll> roll;
     KeptNotes keptNotes;
+    KeptAudio keptAudio;
+    Recorded recorded, beforeRecording;
+    bool recordingSeen = false;
     juce::String audioDeviceReport;
     juce::String pendingAudioNotice;
     std::atomic<bool> audioFallbackNoticePending { false };

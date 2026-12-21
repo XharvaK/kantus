@@ -191,6 +191,39 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         report("UX audit labels mixer: FX list opens with inserted plugins and ends with Add", ok);
     }
 
+    // 5b. The docked mixer has room for one insert row: the others are never hidden without a word
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Labels FX Room");
+        bool ok = track != nullptr;
+        juce::StringArray seen;
+
+        for (int inserts = 0; ok && inserts <= 3; ++inserts) {
+            if (inserts > 0)
+                host.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName);
+
+            ChannelStripComponent strip(edit, host, pc, laf, false);
+            strip.setTrack(track);
+            strip.setSize(128, 368);
+            const int count = static_cast<int>(strip.collectInsertEffectsForTest().size());
+            const auto add = strip.getAddFxBoundsForTest();
+            const auto first = strip.getFxSlotBoundsForTest(0);
+            const bool hidden = count > 1 && strip.getFxSlotBoundsForTest(1).isEmpty();
+            seen.add(juce::String(count) + (hidden ? " hidden" : " shown") + " " + add.toString());
+
+            // With inserts, the row holds the first one and a slot beside it that opens the rest.
+            if (count > 0 && strip.getFxSlotBoundsForTest(1).isEmpty())
+                ok = add.getWidth() >= 24 && add.getHeight() >= 24 && add.getY() == first.getY()
+                     && add.getX() >= first.getRight() && first.getWidth() >= 24
+                     && strip.getTooltipAt(add.getCentre())
+                            == (hidden ? "Show every effect on this track." : "Add an effect.");
+            ok = ok && count == inserts;
+        }
+        report("UX audit labels mixer: a short strip says how many inserts it hides (" + seen.joinIntoString(", ") + ")", ok);
+    }
+
     // 6. The FX menu tick means the plugin is enabled; a bypassed plugin says (Bypassed)
     {
         auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());

@@ -7,6 +7,7 @@
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
 #include "ui/MainMenuModel.h"
+#include "ui/ProjectFileNames.h"
 #include "ui/RecentProjects.h"
 #include "ui/UiSettingsFile.h"
 #include "ui/views/MixerViewComponent.h"
@@ -394,6 +395,30 @@ int runUxAuditShellSelfTests(AudioSession& session,
                emptyFoundSubmenu && emptyLabels.size() == 1 && emptyLabels[0] == "No Recent Projects");
 
         beta.deleteRecursively();
+    }
+
+    // 7b. Save asks for a name in a window that takes a new one, and never lands inside a project.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusSaveNames_" + juce::Uuid().toString());
+        const auto song = folder.getChildFile("Song.kantus");
+        song.getChildFile("Audio").createDirectory();
+        const auto name = [](const juce::File& file) { return file.getFileName(); };
+
+        report("UX audit shell: the save window takes a name that does not exist yet",
+               (project_files::saveWindowFlags & juce::FileBrowserComponent::saveMode) != 0
+                   && (project_files::saveWindowFlags & juce::FileBrowserComponent::canSelectDirectories) == 0);
+        report("UX audit shell: Save suggests a free name, beside the open song or in the songs folder",
+               name(project_files::suggestedTarget(song, folder)) == "Song 2.kantus"
+                   && project_files::suggestedTarget(song, folder).getParentDirectory() == folder
+                   && project_files::suggestedTarget({}, folder) == folder.getChildFile("New Song.kantus"));
+        report("UX audit shell: a typed name keeps its dots and gets the ending once",
+               name(project_files::targetFor(folder.getChildFile("Take 1.2"))) == "Take 1.2.kantus"
+                   && name(project_files::targetFor(folder.getChildFile("Take.kantus"))) == "Take.kantus");
+        report("UX audit shell: a name typed inside an existing song means that song",
+               project_files::targetFor(song.getChildFile("Song.kantus")) == song
+                   && project_files::targetFor(song.getChildFile("Audio").getChildFile("x")) == song);
+        folder.deleteRecursively();
     }
 
     // 8. The Pop Out button is gone; the catch playhead command toggles the arrange view.

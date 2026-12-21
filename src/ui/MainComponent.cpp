@@ -4,6 +4,7 @@
 #include "engine/AppPaths.h"
 #include "engine/Profiling.h"
 #include "ui/FrameProbe.h"
+#include "ui/ProjectFileNames.h"
 #include "ui/RecentProjects.h"
 #include "ui/UiSettingsFile.h"
 #include "ui/UndoHistoryWindow.h"
@@ -3023,7 +3024,13 @@ void MainComponent::setupCommands()
          {},
          [this] { return session.isRecording(); });
     bind("kantus.record.discard",
-         [this] { session.discardRecording(); syncFromSession(); },
+         [this] {
+             if (session.discardRecording()
+                 && (LastTake::canKeepNotes(session)
+                     || LastTake::hasNewAudio(session, LastTake::trackForAudio(session, getSelectedTrack()))))
+                 showNotice("Recording thrown away. Shift+R brings back its last minute.");
+             syncFromSession();
+         },
          [this] { return session.isDiscardableRecordActive(); });
     bind("kantus.record.retry",
          [this] { session.retryRecording(); syncFromSession(); },
@@ -7243,25 +7250,19 @@ void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> o
         return;
     }
 
-    const auto existing = session.getSessionSafety().getProjectFile();
-    const auto suggested = existing != juce::File{}
-                               ? existing
-                               : recent_projects::projectsFolder(ui_settings::file())
-                                     .getChildFile("Session.kantus");
-
     projectFileChooser = std::make_unique<juce::FileChooser>(
-        "Save Kantus Project Bundle (.kantus)", suggested, "*.kantus");
+        "Save Song",
+        project_files::suggestedTarget(session.getSessionSafety().getProjectFile(),
+                                       recent_projects::projectsFolder(ui_settings::file())),
+        juce::String("*") + project_files::extension);
 
     projectFileChooser->launchAsync(
-        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories
-            | juce::FileBrowserComponent::warnAboutOverwriting,
+        project_files::saveWindowFlags,
         [onChosen = std::move(onChosen)](const juce::FileChooser& chooser) {
-            auto target = chooser.getResult();
-            if (target == juce::File{})
+            if (chooser.getResult() == juce::File{})
                 return; // cancelled: the caller must not continue
 
-            if (!target.getFileName().endsWithIgnoreCase(".kantus"))
-                target = target.withFileExtension(".kantus");
+            const auto target = project_files::targetFor(chooser.getResult());
 
             const bool nonEmptyExisting = target.existsAsFile()
                                           || (target.isDirectory()
@@ -7430,6 +7431,7 @@ void MainComponent::newProject()
             const ScopedDocumentRefresh guard(safeThis->inDocumentRefresh);
             safeThis->session.cancelAllBackgroundWork();
             safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
+            safeThis->session.forgetWhatWasPlayed();
         }
         // The new document has replaced the old one: drop the outgoing autosave and baseline.
         safety.discardUnsavedChanges();
@@ -7836,26 +7838,42 @@ void MainComponent::keepNow()
 
     // What was played since Play was last pressed: the players that played, and you.
     auto* selected = getSelectedTrack();
-    const bool youPlayed = LastTake::hasNewNotes(session);
-    auto* notesTrack = youPlayed ? LastTake::trackForNotes(session, selected) : nullptr;
+    const bool notesInRoll = LastTake::hasNewNotes(session);
+    auto* notesTrack = LastTake::canKeepNotes(session) ? LastTake::trackForNotes(session, selected) : nullptr;
+    auto* audioTrack = LastTake::trackForAudio(session, selected);
+    const bool audioInRoll = LastTake::hasNewAudio(session, audioTrack);
+    playedAudio = false;
+
+    if (! audioInRoll)
+        audioTrack = nullptr;
 
     if (const auto players = playersSincePlay(); ! players.isEmpty()) {
         playedPassIds.clear();
-        keepPasses(players, notesTrack);
+        keepPasses(players, notesInRoll ? notesTrack : nullptr, audioTrack,
+                   (notesInRoll && notesTrack == nullptr)
+                       || (audioInRoll && audioTrack == nullptr && ! notesInRoll));
         return;
     }
 
-    if (youPlayed && notesTrack == nullptr) {
+    if (notesInRoll && notesTrack == nullptr && audioTrack == nullptr) {
         showNotice("Arm or select the track you played on, then keep it.");
         return;
     }
 
-    if (! youPlayed && selected != nullptr && komites::KomitesController::isPlayerTrack(*selected)) {
+    if (notesTrack == nullptr && selected != nullptr && komites::KomitesController::isPlayerTrack(*selected)) {
         keepPasses({ selected->itemID.toString() });
         return;
     }
 
-    auto* target = notesTrack != nullptr ? notesTrack : selected;
+    if (notesInRoll && notesTrack != nullptr && audioTrack != nullptr) {
+        keepPasses({}, notesTrack, audioTrack); // you sang and played
+        return;
+    }
+
+    // What you sang with the music comes before the notes you tried after Stop.
+    auto* target = audioTrack != nullptr && ! notesInRoll ? audioTrack
+                   : notesTrack != nullptr                ? notesTrack
+                                                          : selected;
     auto args = juce::var(new juce::DynamicObject());
     if (target != nullptr
         && (LastTake::trackForNotes(session, target) == target || LastTake::trackForAudio(session, target) == target))
@@ -7863,9 +7881,18 @@ void MainComponent::keepNow()
 
     CommandService service(session);
     const auto result = service.execute("record.captureLastTake", args);
-    if (result.status == "rejected")
-        showNotice("There is nothing to keep yet.");
+    if (result.status != "rejected")
+        showNotice("Kept what you played." + keepAgainHint());
+    else
+        showNotice(result.errorMessage == LastTake::alreadyInSong ? result.errorMessage
+                                                                  : juce::String("There is nothing to keep yet."));
     syncFromSession();
+}
+
+juce::String MainComponent::keepAgainHint()
+{
+    return LastTake::canKeepNotes(session) ? " Press Shift+R again for what you played after Stop."
+                                           : juce::String();
 }
 
 juce::StringArray MainComponent::playersSincePlay()
@@ -7886,7 +7913,8 @@ juce::StringArray MainComponent::playersSincePlay()
     return ids;
 }
 
-void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack)
+void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack,
+                               te::AudioTrack* audioTrack, bool yoursHasNoTrack)
 {
     auto* controller = session.getKomitesController();
 
@@ -7896,12 +7924,12 @@ void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack
     auto& edit = session.getEdit();
     juce::StringArray kept;
     juce::String error;
-    bool keptNotes = false;
+    bool keptYours = false;
 
     {
-        std::optional<undo::BatchScope> batch; // every player's take and your notes in one undo step
+        std::optional<undo::BatchScope> batch; // every player's take and yours in one undo step
 
-        if (trackIds.size() > 1 || notesTrack != nullptr) {
+        if (trackIds.size() > 1 || notesTrack != nullptr || audioTrack != nullptr) {
             undo::beginTransaction(edit, "Keep Last Pass");
             batch.emplace();
         }
@@ -7920,10 +7948,13 @@ void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack
         }
 
         if (notesTrack != nullptr)
-            keptNotes = LastTake::keepNotes(session, *notesTrack).ok;
+            keptYours = LastTake::keepNotes(session, *notesTrack).ok;
+
+        if (audioTrack != nullptr)
+            keptYours = LastTake::keepAudio(session, *audioTrack).ok || keptYours;
     }
 
-    if (kept.isEmpty() && ! keptNotes) {
+    if (kept.isEmpty() && ! keptYours) {
         showNotice(error == "nothing_played" ? "Nothing played yet." : "The pass could not be kept.");
         return;
     }
@@ -7934,8 +7965,11 @@ void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack
         arrangeView->refreshFromEdit();
 
     syncFromSession();
-    showNotice(kept.isEmpty() ? juce::String("Kept what you played.")
-                              : "Kept a take of " + joinNames(kept) + (keptNotes ? ", and what you played." : "."));
+    const auto text = kept.isEmpty() ? juce::String("Kept what you played.")
+                                     : "Kept a take of " + joinNames(kept)
+                                           + (keptYours ? ", and what you played." : ".");
+    showNotice(text + (yoursHasNoTrack ? " Your own playing isn't in it: select its track and press Shift+R again."
+                                       : keepAgainHint()));
 }
 
 void MainComponent::updateKeepBar()
@@ -7958,9 +7992,14 @@ void MainComponent::updateKeepBar()
     // part being written only pauses playback for a moment.
     if (playing || rehearsing) {
         playedPassIds.clear();
+        playedAudio = false;
         lookForPassesUntilMs = 0;
     } else if (wasPlayingForKeepBar && (writer == nullptr || ! writer->hasPausedPlayback())) {
         lookForPassesUntilMs = now + 1500;
+
+        if (! controller->getPlayerTracks().isEmpty())
+            if (const auto* track = LastTake::trackForAudio(session, getSelectedTrack()))
+                playedAudio = LastTake::hasNewAudio(session, track);
     }
 
     wasPlayingForKeepBar = playing && ! rehearsing;
@@ -7992,9 +8031,9 @@ void MainComponent::updateKeepBar()
     if (service->isJam() && dockedJamView != nullptr)
         text = dockedJamView->getKeepBarText(canKeep);
     else if (! names.isEmpty())
-        text = (! LastTake::hasNewNotes(session) ? joinNames(names)
-                : names.size() > 3               ? joinNames(names) + " and you"
-                                                 : names.joinIntoString(", ") + " and you")
+        text = (! playedAudio && ! LastTake::hasNewNotes(session) ? joinNames(names)
+                : names.size() > 3                                ? joinNames(names) + " and you"
+                                                                  : names.joinIntoString(", ") + " and you")
                + " just played" + juce::String::fromUTF8(" \xc2\xb7 ") + "Shift+R keeps";
 
     if (text.isEmpty()) {

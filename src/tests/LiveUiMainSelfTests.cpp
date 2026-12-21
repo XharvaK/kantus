@@ -191,10 +191,12 @@ void runLiveUiMainSelfTests(AudioSession& session,
 
             auto* ordinary = addOrdinaryTrack(session, "Ordinary Capture Track");
             bool captureOk = ordinary != nullptr;
+            juce::String seen;
 
             if (ordinary != nullptr) {
                 mainView.selectTrackForTest(te::getAudioTracks(session.getEdit()).indexOf(ordinary));
 
+                session.forgetWhatWasPlayed(); // earlier suites played in this session
                 CommandService service(session);
                 const auto direct = service.execute("record.captureLastTake", juce::var());
 
@@ -202,11 +204,24 @@ void runLiveUiMainSelfTests(AudioSession& session,
                 const bool ordinaryHandled = mainView.keyPressed(shiftR);
                 const bool noticeOk = direct.status != "rejected"
                                        || mainView.getLastNoticeForTest() == "There is nothing to keep yet.";
+                seen = direct.status + " '" + direct.errorMessage + "' / '" + mainView.getLastNoticeForTest() + "'";
                 captureOk = ordinaryHandled && noticeOk
                             && mainView.getLastNoticeForTest() != "Nothing played yet.";
             }
 
-            check("live-ui main: Shift+R on an ordinary track still runs the capture command", captureOk);
+            check("live-ui main: Shift+R on an ordinary track still runs the capture command (" + seen + ")", captureOk);
+
+            if (ordinary != nullptr) {
+                session.pushRetrospectiveAudioForTest(24000, 0.2f);
+                mainView.keyPressed(shiftR);
+                const auto first = mainView.getLastNoticeForTest();
+                mainView.keyPressed(shiftR);
+                const auto second = mainView.getLastNoticeForTest();
+                check("live-ui main: Shift+R keeps your playing once, then says it is in the song",
+                      first == "Kept what you played." && second == "That is already in the song."
+                          && ordinary->getClips().size() == 1);
+                session.forgetWhatWasPlayed();
+            }
         }
     }
 

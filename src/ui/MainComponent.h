@@ -582,8 +582,12 @@ private:
     void keepNow();
     /** The players that played for 2 s or more since Play was last pressed. */
     juce::StringArray playersSincePlay();
-    /** Keeps the players' passes, and your own notes on `notesTrack`, in one undo step. */
-    void keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack = nullptr);
+    /** Keeps the players' passes, and your own notes and audio on their tracks, in one undo step.
+        `yoursHasNoTrack` says so in the notice when you played but nothing can take it. */
+    void keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack = nullptr,
+                    te::AudioTrack* audioTrack = nullptr, bool yoursHasNoTrack = false);
+    /** What another Shift+R would add, or nothing. */
+    juce::String keepAgainHint();
     /** Offers Keep at the bottom of the arrangement: while rehearsing, while jamming, and when
         the transport stops after a live pass. */
     void updateKeepBar();
@@ -910,6 +914,7 @@ private:
     juce::String rehearsalStripText;
     bool rehearsalStripClosed = false;
     juce::StringArray playedPassIds;      ///< players whose last pass the Keep bar offers
+    bool playedAudio = false;             ///< and whether your mic or guitar played with them
     juce::int64 lookForPassesUntilMs = 0; ///< a pass is complete a moment after the stop
     juce::String keepBarText;
     bool keepBarClosed = false;

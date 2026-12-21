@@ -667,7 +667,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     }
 
     savePresetButton.setEnabled (false);
-    savePresetButton.setTooltip ("Comes with L4");
+    savePresetButton.setTooltip ("Saving your own preset is not built yet.");
     body.addAndMakeVisible (savePresetButton);
 
     for (auto& area : stripAreas)
