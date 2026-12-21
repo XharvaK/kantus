@@ -24,6 +24,11 @@ int px (float value) noexcept
     return static_cast<int> (std::lround (value));
 }
 
+float pillRadius (juce::Rectangle<float> bounds)
+{
+    return std::min (bounds.getWidth(), bounds.getHeight()) * 0.5f;
+}
+
 juce::Colour token (std::uint32_t argb)
 {
     return NormaLookAndFeel::colour (argb);
@@ -188,7 +193,7 @@ public:
 
         g.setColour (! isEnabled() ? token (t.text_disabled)
                                    : (selected ? token (textToken) : token (t.text_secondary)));
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.drawText (getName(), getLocalBounds(), juce::Justification::centred, false);
 
         if (hasKeyboardFocus (true))
@@ -243,7 +248,7 @@ public:
         const auto& d = laf.daw();
         auto bounds = getLocalBounds().toFloat().reduced (0.5f);
         const bool round = glyph == Glyph::send || glyph == Glyph::stop;
-        const float radius = round ? norma::core::radius::full : norma::core::radius::sm;
+        const float radius = round ? pillRadius (bounds) : norma::core::radius::sm;
         const bool enabled = isEnabled();
 
         if (filled && enabled)
@@ -383,18 +388,18 @@ public:
         auto bounds = getLocalBounds().toFloat().reduced (0.5f);
 
         g.setColour (token (down ? t.state_selected : (highlighted ? t.state_hover : t.surface_overlay)));
-        g.fillRoundedRectangle (bounds, norma::core::radius::full);
+        g.fillRoundedRectangle (bounds, pillRadius (bounds));
         g.setColour (token (t.line_edge));
-        g.drawRoundedRectangle (bounds, norma::core::radius::full, norma::core::border::width);
+        g.drawRoundedRectangle (bounds, pillRadius (bounds), norma::core::border::width);
 
         g.setColour (token (highlighted ? t.text_primary : t.text_secondary));
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.drawText (getName(), getLocalBounds(), juce::Justification::centred, false);
 
         if (hasKeyboardFocus (true))
         {
             g.setColour (token (t.line_ring));
-            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), norma::core::radius::full,
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), pillRadius (bounds),
                                     norma::core::focus::width);
         }
     }
@@ -807,7 +812,7 @@ void ComposerComponent::paintTopBar (juce::Graphics& g)
             statusText = "Thinking... (" + formatElapsedText (bridge.getActiveTurnElapsedSeconds()) + ")";
 
         g.setColour (token (showThinking ? t.status_working : t.text_tertiary));
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.drawText (statusText, textArea, juce::Justification::centredLeft, true);
     }
 }
@@ -838,11 +843,11 @@ void ComposerComponent::paintBanner (juce::Graphics& g)
     {
         const auto actionBox = bannerActionRect.toFloat();
         g.setColour (token (actionBox.contains (mouse) ? t.state_hover : t.surface_raised));
-        g.fillRoundedRectangle (actionBox, norma::core::radius::full);
+        g.fillRoundedRectangle (actionBox, pillRadius (actionBox));
         g.setColour (token (t.accent_text).withAlpha (0.55f));
-        g.drawRoundedRectangle (actionBox.reduced (0.5f), norma::core::radius::full, norma::core::border::width);
+        g.drawRoundedRectangle (actionBox.reduced (0.5f), pillRadius (actionBox), norma::core::border::width);
         g.setColour (token (t.accent_text));
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.drawText ("Switch to RW", bannerActionRect, juce::Justification::centred, false);
     }
 
@@ -855,7 +860,7 @@ void ComposerComponent::paintBanner (juce::Graphics& g)
         }
 
         g.setColour (token (t.text_tertiary));
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.drawText (juce::String::charToString (static_cast<juce::juce_wchar> (0x00d7)),
                     bannerDismissRect, juce::Justification::centred, false);
     }
@@ -870,7 +875,7 @@ void ComposerComponent::paintBanner (juce::Graphics& g)
         textArea.setRight (bannerActionRect.getX() - px (norma::core::space::s6));
 
     g.setColour (token (t.text_secondary));
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.drawFittedText (bannerText, textArea, juce::Justification::centredLeft, 2);
 }
 
@@ -931,7 +936,7 @@ void ComposerComponent::layoutEverything()
 
         if (bannerShowsSwitchToRw)
         {
-            const auto meta = laf.makeFont (norma::core::text::meta);
+            const auto meta = laf.makeFont (norma::core::text::label);
             const int actionW = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (meta, "Switch to RW")))
                                 + px (norma::core::space::s16);
             const int actionH = px (norma::core::space::s24);
@@ -1039,7 +1044,7 @@ void ComposerComponent::layoutEverything()
     }
     else
     {
-        const auto meta = laf.makeFont (norma::core::text::meta);
+        const auto meta = laf.makeFont (norma::core::text::label);
         const int pillWidth = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (meta, "Jump to latest")))
                               + 2 * px (norma::core::space::s16);
         const int pillHeight = px (norma::core::space::s24);
@@ -1115,7 +1120,7 @@ ComposerComponent::AskLayout ComposerComponent::computeAskLayout (int width) con
     if (! askOptions.isEmpty())
         y += px (norma::core::space::s6);
 
-    const auto meta = laf.makeFont (norma::core::text::meta);
+    const auto meta = laf.makeFont (norma::core::text::label);
     const auto textWidth = [&meta] (const juce::String& text) {
         return static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (meta, text)))
                + px (norma::core::space::s8);
@@ -1216,7 +1221,7 @@ void ComposerComponent::layoutChipRects()
     if (contextChips.isEmpty() || chipRowRect.isEmpty())
         return;
 
-    const auto meta = laf.makeFont (norma::core::text::meta);
+    const auto meta = laf.makeFont (norma::core::text::label);
     const int gap = px (norma::core::space::s4);
     const int cap = juce::jmax (px (norma::core::space::s48),
                                 (chipRowRect.getWidth() - gap * (contextChips.size() - 1))
@@ -1387,10 +1392,10 @@ void ComposerComponent::timerCallback()
 juce::Font ComposerComponent::fontFor (const Token& item) const
 {
     if (item.type == Token::Type::chip)
-        return laf.makeFont (norma::core::text::meta);
+        return laf.makeFont (norma::core::text::label);
 
     if (item.code)
-        return laf.makeFont (norma::core::text::meta, true);
+        return laf.makeFont (norma::core::text::label, true);
 
     if (item.bold)
         return laf.makeFont (norma::core::text::strong);
@@ -1406,7 +1411,7 @@ juce::Font ComposerComponent::fontFor (const Token& item) const
 float ComposerComponent::measureToken (const Token& item) const
 {
     if (item.type == Token::Type::chip)
-        return juce::GlyphArrangement::getStringWidth (laf.makeFont (norma::core::text::meta), item.text)
+        return juce::GlyphArrangement::getStringWidth (laf.makeFont (norma::core::text::label), item.text)
                + 2.0f * px (norma::core::space::s6) + 2.0f;
 
     if (item.code)
@@ -1835,7 +1840,7 @@ int ComposerComponent::renderWorkingCard (juce::Graphics* g, int y, int width)
 
         const auto elapsed = formatElapsedText (bridge.getActiveTurnElapsedSeconds());
         const auto label = entityLabel() + " is thinking... (" + elapsed + ")";
-        const auto meta = laf.makeFont (norma::core::text::meta);
+        const auto meta = laf.makeFont (norma::core::text::label);
         const int hintWidth = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (meta, "Esc to cancel")))
                               + px (norma::core::space::s8);
 
@@ -1871,7 +1876,7 @@ int ComposerComponent::renderEmptyState (juce::Graphics* g, int width, int y)
         case Mode::stopped:   line = name + " is stopped."; break;
     }
 
-    int dy = renderWrapped (g, line, laf.makeFont (norma::core::text::meta), token (t.text_tertiary),
+    int dy = renderWrapped (g, line, laf.makeFont (norma::core::text::label), token (t.text_tertiary),
                             pagePad, y, contentWidth);
     dy += px (norma::core::space::s12);
 
@@ -1919,8 +1924,8 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
     const int contentWidth = juce::jmax (1, width - 2 * pagePad);
     const auto mouse = transcript != nullptr ? transcript->getMouseXYRelative().toFloat()
                                              : juce::Point<float> (-1000.0f, -1000.0f);
-    const auto metaFont = laf.makeFont (norma::core::text::meta);
-    const int headerHeight = px (norma::core::text::meta.lineHeight);
+    const auto metaFont = laf.makeFont (norma::core::text::label);
+    const int headerHeight = px (norma::core::text::label.lineHeight);
     const int copyPad = px (norma::core::space::s6);
     const bool isCopied = (copiedItemIndex == index && nowMs() < copiedUntilMs);
     const auto copyLabel = isCopied ? juce::String ("Copied") : juce::String ("Copy");
@@ -2044,7 +2049,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                 }
 
                 const auto sender = entityLabel();
-                const auto strongMeta = laf.makeFont (norma::core::text::meta);
+                const auto strongMeta = laf.makeFont (norma::core::text::label);
                 const int senderW = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (strongMeta, sender))) + 2;
                 const int maxHeaderRight = static_cast<int> (copyRect.getX()) - px (norma::core::space::s4);
 
@@ -2106,7 +2111,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                                      : ("Used " + juce::String (count)
                                         + (count == 1 ? " studio tool" : " studio tools"));
 
-            const int lineHeight = px (norma::core::text::meta.lineHeight);
+            const int lineHeight = px (norma::core::text::label.lineHeight);
             const int expandedHeight = item.expanded ? (count * lineHeight + px (norma::core::space::s4)) : 0;
             const int cardHeight = rowHeight + expandedHeight + px (norma::core::space::s4);
             const juce::Rectangle<float> card (static_cast<float> (pagePad), static_cast<float> (y),
@@ -2188,7 +2193,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                                                        - (retryW > 0 ? retryW + px (norma::core::space::s8) : 0));
             const auto colour = item.failed ? token (t.status_failed) : token (t.text_secondary);
             const int textHeight = renderWrapped (nullptr, item.text, metaFont, colour,
-                                                  0, 0, innerWidth, nullptr, px (norma::core::text::meta.lineHeight));
+                                                  0, 0, innerWidth, nullptr, px (norma::core::text::label.lineHeight));
             const int cardHeight = juce::jmax (px (norma::core::size::controlLg), textHeight + 2 * px (norma::core::space::s8));
 
             if (g != nullptr)
@@ -2211,7 +2216,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                 renderWrapped (g, item.text, metaFont, colour,
                                pagePad + cardPad + stripePad,
                                y + px (norma::core::space::s8),
-                               innerWidth, nullptr, px (norma::core::text::meta.lineHeight));
+                               innerWidth, nullptr, px (norma::core::text::label.lineHeight));
 
                 if (item.retryable)
                 {
@@ -2221,9 +2226,9 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                                                             static_cast<float> (retryW),
                                                             static_cast<float> (retryH));
                     g->setColour (token (retryRect.contains (mouse) ? t.state_hover : t.surface_raised));
-                    g->fillRoundedRectangle (retryRect, norma::core::radius::full);
+                    g->fillRoundedRectangle (retryRect, pillRadius (retryRect));
                     g->setColour (token (t.accent_text).withAlpha (0.6f));
-                    g->drawRoundedRectangle (retryRect.reduced (0.5f), norma::core::radius::full, norma::core::border::width);
+                    g->drawRoundedRectangle (retryRect.reduced (0.5f), pillRadius (retryRect), norma::core::border::width);
                     g->setColour (token (t.accent_text));
                     g->setFont (metaFont);
                     g->drawText ("Retry", retryRect.toNearestInt(), juce::Justification::centred, false);
@@ -2245,7 +2250,7 @@ int ComposerComponent::renderActionStrip (juce::Graphics* g, const Item& item, i
     const auto& t = laf.theme();
     const int rowHeight = px (norma::core::size::controlSm);
     const int pad = px (norma::core::space::s6);
-    const auto font = laf.makeFont (norma::core::text::meta);
+    const auto font = laf.makeFont (norma::core::text::label);
     const auto mouse = transcript != nullptr ? transcript->getMouseXYRelative().toFloat()
                                              : juce::Point<float> (-1000.0f, -1000.0f);
 
@@ -2340,8 +2345,8 @@ int ComposerComponent::renderMarkdown (juce::Graphics* g, const juce::String& ma
             case Block::Kind::codeBlock:
             {
                 const int pad = px (norma::core::space::s8);
-                const auto monoFont = laf.makeFont (norma::core::text::meta, true);
-                const int codeLineH = px (norma::core::text::meta.lineHeight) + 2;
+                const auto monoFont = laf.makeFont (norma::core::text::label, true);
+                const int codeLineH = px (norma::core::text::label.lineHeight) + 2;
                 const int codeW = juce::jmax (40, width - 2 * pad);
                 const int codeHeight = renderWrapped (nullptr, block.text, monoFont, token (t.text_primary),
                                                       0, 0, codeW, nullptr, codeLineH);
@@ -2418,7 +2423,7 @@ int ComposerComponent::renderFlow (juce::Graphics* g, const juce::String& text, 
 {
     const auto& t = laf.theme();
     const int lineHeight = px (norma::core::font::lineHeight::lg);
-    const int chipHeight = juce::jmax (px (norma::core::text::meta.lineHeight),
+    const int chipHeight = juce::jmax (px (norma::core::text::label.lineHeight),
                                        lineHeight - px (norma::core::space::s4));
 
     std::vector<Token> rawTokens;
@@ -2521,13 +2526,13 @@ int ComposerComponent::renderFlow (juce::Graphics* g, const juce::String& text, 
                                                static_cast<float> (chipHeight));
 
             g->setColour (token (chipsClickable && chip.contains (mouse) ? t.state_hover : t.surface_raised));
-            g->fillRoundedRectangle (chip, norma::core::radius::full);
+            g->fillRoundedRectangle (chip, pillRadius (chip));
 
             g->setColour (token (t.line_edge));
-            g->drawRoundedRectangle (chip.reduced (0.5f), norma::core::radius::full, norma::core::border::width);
+            g->drawRoundedRectangle (chip.reduced (0.5f), pillRadius (chip), norma::core::border::width);
 
             g->setColour (token (t.accent_text));
-            g->setFont (laf.makeFont (norma::core::text::meta));
+            g->setFont (laf.makeFont (norma::core::text::label));
             g->drawText (entry.token->text, chip.toNearestInt(), juce::Justification::centred, false);
 
             if (chipsClickable)
@@ -2723,7 +2728,7 @@ void ComposerComponent::paintComposer (juce::Graphics& g)
 
     if (! modeHintRect.isEmpty())
     {
-        const auto meta = laf.makeFont (norma::core::text::meta);
+        const auto meta = laf.makeFont (norma::core::text::label);
         const auto prefix = juce::String ("Read Only mode") + dotSeparator();
         const auto action = juce::String ("Switch to RW to edit");
         const int prefixW = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (meta, prefix))) + 2;
@@ -2747,7 +2752,7 @@ void ComposerComponent::paintComposer (juce::Graphics& g)
 
     if (! chipRowRect.isEmpty())
     {
-        const auto meta = laf.makeFont (norma::core::text::meta);
+        const auto meta = laf.makeFont (norma::core::text::label);
 
         for (const auto& entry : chipRemoveRects)
         {
@@ -2757,9 +2762,9 @@ void ComposerComponent::paintComposer (juce::Graphics& g)
                 continue;
 
             g.setColour (token (t.surface_overlay));
-            g.fillRoundedRectangle (rect.toFloat(), norma::core::radius::full);
+            g.fillRoundedRectangle (rect.toFloat(), pillRadius (rect.toFloat()));
             g.setColour (token (t.line_divider));
-            g.drawRoundedRectangle (rect.toFloat().reduced (0.5f), norma::core::radius::full, norma::core::border::width);
+            g.drawRoundedRectangle (rect.toFloat().reduced (0.5f), pillRadius (rect.toFloat()), norma::core::border::width);
 
             const int closeArea = px (norma::core::space::s16);
             auto text = rect.reduced (px (norma::core::space::s8), 0);
@@ -2813,7 +2818,7 @@ void ComposerComponent::paintAskCard (juce::Graphics& g)
     promptLayout.createLayout (prompt, static_cast<float> (askLayout.prompt.getWidth()));
     promptLayout.draw (g, askLayout.prompt.toFloat());
 
-    const auto meta = laf.makeFont (norma::core::text::meta);
+    const auto meta = laf.makeFont (norma::core::text::label);
     const auto mouse = getMouseXYRelative().toFloat();
 
     for (int i = 0; i < static_cast<int> (askLayout.options.size()); ++i)

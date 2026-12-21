@@ -444,7 +444,7 @@ void QuickSamplerView::setParamCellBounds(int index, juce::Rectangle<int> cell)
     auto& control = paramControls[static_cast<std::size_t>(index)];
     control.cellBounds = cell;
 
-    auto textArea = cell.removeFromTop(px(norma::core::text::meta.lineHeight));
+    auto textArea = cell.removeFromTop(px(norma::core::text::label.lineHeight));
     control.textBounds = textArea;
 
     // The track is drawn at the slider's centre, so a 24 px hit zone centred on it looks the same.
@@ -548,7 +548,7 @@ void QuickSamplerView::paint(juce::Graphics& g)
     if (pluginRef.get() != nullptr && sliceReadoutBounds.getWidth() > 0) {
         const auto text = sliceReadoutText();
 
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.drawText(text, sliceReadoutBounds, juce::Justification::centredRight, true);
     }
@@ -637,7 +637,7 @@ void QuickSamplerView::paintHeader(juce::Graphics& g)
                                    : NormaLookAndFeel::colour(theme.text_secondary);
     }
 
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.setColour(infoColour);
     g.drawText(info, infoBounds, juce::Justification::centredLeft, true);
 }
@@ -736,7 +736,7 @@ void QuickSamplerView::paintParameterCell(juce::Graphics& g, const ParamControl&
 {
     const auto& theme = laf.theme();
 
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
     g.drawText(control.label, control.textBounds, juce::Justification::centredLeft, false);
 

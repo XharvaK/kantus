@@ -109,7 +109,7 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
         row->name.setText("Macro " + juce::String(index), juce::dontSendNotification);
         addAndMakeVisible(row->name);
 
-        row->value.setFont(laf.makeFont(norma::core::text::meta));
+        row->value.setFont(laf.makeFont(norma::core::text::label));
         row->value.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_tertiary));
         row->value.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(row->value);

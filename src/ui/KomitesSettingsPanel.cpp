@@ -360,9 +360,9 @@ struct KomitesSettingsPanel::Impl
         const auto& t = laf.theme();
 
         styleLabel(engineHeading, "Engine", NormaLookAndFeel::colour(t.text_tertiary),
-                   norma::core::text::meta);
+                   norma::core::text::label);
         styleLabel(playersHeading, "Players", NormaLookAndFeel::colour(t.text_tertiary),
-                   norma::core::text::meta);
+                   norma::core::text::label);
         host().addAndMakeVisible(engineHeading);
         host().addAndMakeVisible(playersHeading);
 
@@ -415,11 +415,11 @@ struct KomitesSettingsPanel::Impl
         styleLabel(hardwareMonitoringDesc,
                    "You hear yourself on your audio interface. Players still hear armed tracks, "
                    "and Kantus does not play them back.",
-                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::meta);
+                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
         styleLabel(evenOutDesc,
                    "Off: players hear you as you play, loud and soft. On: Kantus evens out your "
                    "level for them.",
-                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::meta);
+                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
 
         for (auto* toggle : { &hardwareMonitoringToggle, &evenOutToggle })
         {
@@ -569,7 +569,7 @@ void KomitesSettingsPanel::paint(juce::Graphics& g)
     const auto& t = impl->laf.theme();
     const auto bounds = getLocalBounds().toFloat();
 
-    g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
     g.fillRoundedRectangle(bounds, norma::core::radius::md);
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
@@ -622,7 +622,7 @@ void KomitesSettingsPanel::resized()
 
     auto layoutToggleWithDescription = [&](juce::ToggleButton& toggle, juce::Label& description) {
         toggle.setBounds(area.removeFromTop(px(s32)).removeFromLeft(labelW + px(s48 * 2.0f)));
-        description.setBounds(area.removeFromTop(px(norma::core::text::meta.lineHeight)));
+        description.setBounds(area.removeFromTop(px(norma::core::text::label.lineHeight)));
         area.removeFromTop(px(s8));
     };
 

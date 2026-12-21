@@ -306,9 +306,9 @@ protected:
         const auto subtitleArea = juce::Rectangle<float>(bounds.getX() + pad,
                                                          subTop,
                                                          textWidth,
-                                                         norma::core::text::meta.lineHeight);
+                                                         norma::core::text::label.lineHeight);
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         text_fit::drawSingleLine(g, subtitle, subtitleArea.toNearestInt(),
                                  juce::Justification::centredLeft);
     }
@@ -384,8 +384,8 @@ public:
         const int lastRow = juce::jmin(totalRows - 1, (scrollPixels + bounds.getHeight()) / rowStride);
 
         const auto labelFont = dialog.laf.makeFont(norma::core::text::label);
-        const auto metaFont = dialog.laf.makeFont(norma::core::text::meta);
-        const auto playerAmber = NormaLookAndFeel::colour(d.track_player);
+        const auto metaFont = dialog.laf.makeFont(norma::core::text::label);
+        const auto playerInk = NormaLookAndFeel::colour(d.track_player);
 
         for (int r = firstRow; r <= lastRow; ++r) {
             for (int c = 0; c < 2; ++c) {
@@ -424,9 +424,9 @@ public:
                 auto roleRect = topRow.removeFromRight(badgeSide).withSizeKeepingCentre(badgeSide, badgeSide);
                 topRow.removeFromRight(px(norma::core::space::s4));
 
-                g.setColour(playerAmber.withAlpha(0.16f));
+                g.setColour(playerInk.withAlpha(0.16f));
                 g.fillRoundedRectangle(roleRect.toFloat(), norma::core::radius::xs);
-                g.setColour(playerAmber);
+                g.setColour(playerInk);
                 g.drawRoundedRectangle(roleRect.toFloat().reduced(norma::core::border::width * 0.5f),
                                        norma::core::radius::xs, norma::core::border::width);
                 g.setFont(metaFont);
@@ -791,7 +791,7 @@ private:
 };
 
 //==============================================================================
-/** The sheet's primary action: accent_fill with accent_onFill text, quiet when disabled. */
+/** The sheet's primary action, in the button's own colours, quiet when disabled. */
 class NewTracksDialog::PrimaryButton final : public juce::TextButton {
 public:
     PrimaryButton(NormaLookAndFeel& lookAndFeel, const juce::String& text)
@@ -810,7 +810,7 @@ public:
         const float radius = norma::core::radius::sm;
         const bool enabled = isEnabled();
 
-        g.setColour(NormaLookAndFeel::colour(enabled ? t.accent_fill : t.surface_chrome));
+        g.setColour(enabled ? findColour(juce::TextButton::buttonColourId) : NormaLookAndFeel::colour(t.surface_chrome));
         g.fillRoundedRectangle(bounds, radius);
 
         if (enabled) {
@@ -830,7 +830,7 @@ public:
                                    focused ? norma::core::focus::width : norma::core::border::width);
         }
 
-        g.setColour(NormaLookAndFeel::colour(enabled ? t.accent_onFill : t.text_disabled));
+        g.setColour(enabled ? findColour(juce::TextButton::textColourOffId) : NormaLookAndFeel::colour(t.text_disabled));
         g.setFont(laf.makeFont(norma::core::text::strong));
         g.drawFittedText(getButtonText(),
                          getLocalBounds().reduced(px(norma::core::space::s8), 0),
@@ -1020,7 +1020,7 @@ void NewTracksDialog::buildKindCards()
 void NewTracksDialog::addCaption(juce::Label& label, const juce::String& text)
 {
     label.setText(text, juce::dontSendNotification);
-    label.setFont(laf.makeFont(norma::core::text::meta));
+    label.setFont(laf.makeFont(norma::core::text::label));
     label.setJustificationType(juce::Justification::centredLeft);
     label.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(label);
@@ -1338,6 +1338,7 @@ void NewTracksDialog::setKind(NewTracksRequest::Kind kind)
     updatePageVisibility();
     updateCreateButtonLabel();
     updateCreateState();
+    applyThemeColours();
     resized();
     repaint();
 }
@@ -1565,7 +1566,7 @@ void NewTracksDialog::applyThemeColours()
     for (auto* label : { &instrumentPatchLabel, &trackCountLabel, &inputLabel, &inputModeLabel,
                          &audioPatchLabel, &busSourceLabel, &busEffectLabel,
                          &komitesPromptLabel, &komitesRoleLabel, &komitesListenLabel }) {
-        label->setFont(laf.makeFont(norma::core::text::meta));
+        label->setFont(laf.makeFont(norma::core::text::label));
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     }
 
@@ -1615,10 +1616,12 @@ void NewTracksDialog::applyThemeColours()
     }
 
     if (createButton != nullptr) {
+        // Magenta for a Magenta player, cyan for every track the user plays.
+        const bool isPlayer = request.kind == NewTracksRequest::Kind::komitesPlayer;
         createButton->setColour(juce::TextButton::buttonColourId,
-                                NormaLookAndFeel::colour(t.accent_fill));
+                                NormaLookAndFeel::colour(isPlayer ? laf.daw().ai_fill : t.accent_fill));
         createButton->setColour(juce::TextButton::textColourOffId,
-                                NormaLookAndFeel::colour(t.accent_onFill));
+                                NormaLookAndFeel::colour(isPlayer ? laf.daw().ai_onFill : t.accent_onFill));
     }
 
     for (auto& segment : { inputModeSegments.get(), busSourceSegments.get(), komitesRoleSegments.get() })
@@ -1636,17 +1639,17 @@ void NewTracksDialog::paint(juce::Graphics& g)
     const auto& t = laf.theme();
     const auto bounds = getLocalBounds().toFloat().reduced(norma::core::border::width * 0.5f);
 
-    g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
-    g.fillRoundedRectangle(bounds, norma::core::radius::lg);
+    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
+    g.fillRoundedRectangle(bounds, norma::core::radius::md);
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.drawRoundedRectangle(bounds, norma::core::radius::lg, norma::core::border::width);
+    g.drawRoundedRectangle(bounds, norma::core::radius::md, norma::core::border::width);
 
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::title));
     text_fit::drawSingleLine(g, "New Tracks", titleBounds, juce::Justification::centredLeft);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     text_fit::drawSingleLine(g, "Choose a track kind, then configure its settings.", subtitleBounds,
                              juce::Justification::centredLeft);
 
@@ -1668,7 +1671,7 @@ void NewTracksDialog::paint(juce::Graphics& g)
     }
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     text_fit::drawSingleLine(g, caption, settingsCaptionBounds, juce::Justification::centredLeft);
 
     // Live Magenta RealTime engine status banner on the Komites page.
@@ -1744,7 +1747,7 @@ void NewTracksDialog::paint(juce::Graphics& g)
                       dotSide, dotSide);
 
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         text_fit::drawSingleLine(g, text, inner, juce::Justification::centredLeft);
 
         if (progress >= 0.0f) {
@@ -1765,7 +1768,7 @@ void NewTracksDialog::paint(juce::Graphics& g)
                getWidth() - px(norma::core::space::s32), px(norma::core::border::width));
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     text_fit::drawSingleLine(g, "Enter creates, Esc cancels", hintBounds,
                              juce::Justification::centredLeft);
 }
@@ -1810,7 +1813,7 @@ void NewTracksDialog::resized()
     auto area = getLocalBounds().reduced(px(norma::core::space::s16));
 
     titleBounds = area.removeFromTop(px(norma::core::text::title.lineHeight));
-    subtitleBounds = area.removeFromTop(px(norma::core::text::meta.lineHeight));
+    subtitleBounds = area.removeFromTop(px(norma::core::text::label.lineHeight));
     area.removeFromTop(px(norma::core::space::s12));
 
     auto cardsRow = area.removeFromTop(kCardHeight);
@@ -1844,7 +1847,7 @@ void NewTracksDialog::resized()
 
     settingsCardBounds = area;
     auto inner = settingsCardBounds.reduced(px(norma::core::space::s12));
-    settingsCaptionBounds = inner.removeFromTop(px(norma::core::text::meta.lineHeight));
+    settingsCaptionBounds = inner.removeFromTop(px(norma::core::text::label.lineHeight));
     inner.removeFromTop(px(norma::core::space::s8));
 
     layoutKomitesPage(inner);
@@ -1910,7 +1913,7 @@ void NewTracksDialog::layoutKomitesPage(juce::Rectangle<int> area)
 
     // 5. Editable Magenta Style Prompt row.
     auto promptRow = area.removeFromBottom(ctrlMd);
-    komitesPromptLabel.setBounds(promptRow.removeFromLeft(px(norma::core::space::s48 * 1.7f)));
+    komitesPromptLabel.setBounds(promptRow.removeFromLeft(px(norma::core::space::s48 * 1.9f)));
     promptRow.removeFromLeft(gap4);
     komitesStyleEditor.setBounds(promptRow);
     area.removeFromBottom(gap6);

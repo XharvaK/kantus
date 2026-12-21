@@ -420,7 +420,7 @@ public:
 
         titleLabel.setText("List Editors", juce::dontSendNotification);
         titleLabel.setJustificationType(juce::Justification::centredLeft);
-        titleLabel.setFont(laf.makeFont(norma::core::text::meta));
+        titleLabel.setFont(laf.makeFont(norma::core::text::label));
         titleLabel.setVisible(false);
         addChildComponent(titleLabel);
 
@@ -2131,7 +2131,7 @@ void RightPaneHost::paint(juce::Graphics& g)
 {
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(laf.daw().pane_inspector));
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(0, 0, panePx(norma::core::border::width), getHeight());
 
     if (!headerTitleBounds.isEmpty()) {

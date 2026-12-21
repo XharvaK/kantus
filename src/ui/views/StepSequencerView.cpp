@@ -176,7 +176,7 @@ void StepSequencerView::paint(juce::Graphics& g)
     const int dotSize = px(norma::core::space::s4);
     const int repeatW = px(norma::core::space::s2);
     const int labelPad = px(norma::core::space::s4);
-    const auto metaFont = laf.makeFont(norma::core::text::meta);
+    const auto metaFont = laf.makeFont(norma::core::text::label);
 
     if (clip.intersects(layout.gutter)) {
         g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));

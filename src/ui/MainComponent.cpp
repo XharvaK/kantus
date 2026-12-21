@@ -357,7 +357,7 @@ constexpr float kMinArrangeWidth = norma::core::space::s48 * 6.0f + norma::core:
 constexpr float kDefaultDockHeight = norma::core::space::s48 * 8.75f;                        // 420 px
 constexpr float kMinDockHeight = norma::core::space::s48 * 2.0f;                             // 96 px
 constexpr float kDockSplitterHeight = norma::core::space::s24;                               // divider hit zone
-constexpr float kCommandPaletteWidth = 560.0f;
+constexpr float kCommandPaletteWidth = 720.0f;
 constexpr float kCommandPaletteHeight = 420.0f;
 
 const juce::Identifier kBottomDockNode { "KANTUS_BOTTOM_DOCK" };
@@ -727,17 +727,17 @@ public:
         g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
-        g.setFont(laf.makeFont(norma::core::text::heading));
+        g.setFont(laf.makeFont(norma::core::text::title));
         g.drawText("Keyboard Shortcuts", titleBounds, juce::Justification::centredLeft);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         const auto paletteKey = commandRegistry.shortcutText("kantus.view.commandPalette");
         g.drawText("Type to filter. Commands without a key run from the Command Palette"
                        + (paletteKey.isEmpty() ? juce::String() : " (" + paletteKey + ")") + ".",
                    hintBounds, juce::Justification::centredLeft);
 
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(separatorBounds);
     }
 
@@ -874,7 +874,7 @@ public:
 
         area.removeFromTop(px(norma::core::space::s8));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawFittedText("Windows vocal and MIDI workstation\nBuilt on JUCE 9.0.5, Tracktion Engine and the Norma design system",
                          area, juce::Justification::topLeft, 3);
     }
@@ -961,7 +961,7 @@ public:
     {
         const auto& t = laf.theme();
         const auto bounds = getLocalBounds().toFloat();
-        g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+        g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
         g.fillRoundedRectangle(bounds, norma::core::radius::md);
         g.setColour(NormaLookAndFeel::colour(t.line_edge));
         g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
@@ -970,10 +970,10 @@ public:
         auto area = getLocalBounds().reduced(px(norma::core::space::s16));
         auto header = area.removeFromTop(px(norma::core::space::s32));
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
-        g.setFont(laf.makeFont(norma::core::text::heading));
+        g.setFont(laf.makeFont(norma::core::text::title));
         g.drawText("Audio & MIDI Settings", header, juce::Justification::centredLeft);
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText("Choose the device, buffer size and MIDI inputs. Changes apply at once.",
                    area.removeFromTop(px(norma::core::font::lineHeight::xs)),
                    juce::Justification::centredLeft);
@@ -986,12 +986,12 @@ public:
                       static_cast<float>(statusRow.getCentreY()) - dotSize * 0.5f,
                       dotSize, dotSize);
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText(hasOutput ? "Audio output ready" : "No audio output. Choose an output below.",
                    statusRow.withTrimmedLeft(px(norma::core::space::s12)),
                    juce::Justification::centredLeft);
 
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(area.getX(), area.getY() + px(norma::core::space::s2),
                    area.getWidth(), px(norma::core::border::width));
     }
@@ -1343,7 +1343,7 @@ void ControlBarOutputMeter::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(bounds, norma::core::radius::xs);
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
                            norma::core::radius::xs,
                            norma::core::border::width);
@@ -1370,7 +1370,7 @@ void ControlBarOutputMeter::paint(juce::Graphics& g)
     drawBar(inner.getX() + barW + gap, counters.shownR);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawFittedText("OUT", labelArea.toNearestInt(), juce::Justification::centredLeft, 1);
 }
 
@@ -1441,7 +1441,7 @@ public:
 
         auto setupLabel = [this](juce::Label& lbl, const juce::String& text) {
             lbl.setText(text, juce::dontSendNotification);
-            lbl.setFont(laf.makeFont(norma::core::text::meta));
+            lbl.setFont(laf.makeFont(norma::core::text::label));
             lbl.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
             addAndMakeVisible(lbl);
         };
@@ -1799,11 +1799,11 @@ void MainComponent::applyThemeColours()
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
-    playBtn.setActiveColors(d.meterSafe, t.solid_onFill);
+    playBtn.setActiveColors(t.solid_fill, t.solid_onFill);
     recordBtn.setActiveColors(d.record, t.solid_onFill);
     cycleBtn.setActiveColors(d.cycle, t.solid_onFill);
     clickBtn.setActiveColors(t.accent_fill, t.accent_onFill);
-    lowLatencyBtn.setActiveColors(d.monitor, t.solid_onFill);
+    lowLatencyBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     libraryBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     inspectorBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     mixerBtn.setActiveColors(t.accent_fill, t.accent_onFill);
@@ -1972,10 +1972,9 @@ void MainComponent::updateAgentPill()
         agentPillBtn.setEnabled(true);
         const bool writable = composerView != nullptr
                               && composerView->getMode() == ComposerComponent::Mode::readWrite;
-        agentPillBtn.setButtonText(bridgeName + (writable ? ": Read and Write" : ": Read Only"));
-        agentPillBtn.setTooltip(bridgeName + " is connected through the studio bridge. "
-                                + (writable ? "It can change this project."
-                                            : "It can read this project only."));
+        agentPillBtn.setButtonText(bridgeName + (writable ? " is on" : " only looks"));
+        agentPillBtn.setTooltip(bridgeName + (writable ? " can change this song. One Undo takes a request back."
+                                                       : " can look at this song and answer, but not change it."));
         agentPillBtn.setColour(juce::TextButton::textColourOffId,
                                NormaLookAndFeel::colour(laf.theme().accent_text));
         return;
@@ -1983,8 +1982,8 @@ void MainComponent::updateAgentPill()
 
     if (loopbackServer == nullptr)
     {
-        agentPillBtn.setButtonText("Agent: Off");
-        agentPillBtn.setTooltip("No agent is connected.");
+        agentPillBtn.setButtonText("Auris is off");
+        agentPillBtn.setTooltip("Auris isn't connected.");
         agentPillBtn.setEnabled(false);
         return;
     }
@@ -1994,11 +1993,11 @@ void MainComponent::updateAgentPill()
     const bool attached = writeGranted
                           || loopbackServer->getConnectedClientCount() > 0
                           || loopbackServer->getLastClientName().isNotEmpty();
-    agentPillBtn.setButtonText(! attached ? "Agent: Off"
-                                          : (writeGranted ? "Agent: Read and Write" : "Agent: Read Only"));
-    agentPillBtn.setTooltip(! attached ? "No agent is connected."
-                                       : (writeGranted ? "The connected agent can change this project. Click for agent options."
-                                                       : "The connected agent can read this project only. Click for agent options."));
+    agentPillBtn.setButtonText(! attached ? "Auris is off"
+                                          : (writeGranted ? "Auris is on" : "Auris only looks"));
+    agentPillBtn.setTooltip(! attached ? "Auris isn't connected."
+                                       : (writeGranted ? "Auris can change this song. Click for more."
+                                                       : "Auris can look at this song and answer, but not change it. Click for more."));
     const auto& theme = laf.theme();
     agentPillBtn.setColour(juce::TextButton::textColourOffId,
                            NormaLookAndFeel::colour(attached ? theme.accent_text
@@ -2035,9 +2034,7 @@ void MainComponent::updateKomitesPill()
     lastKomitesPillTone = tone;
     komitesPillBtn.setButtonText(lastKomitesPillText);
     const auto baseTooltip = pill.badge.tooltip.isNotEmpty() ? pill.badge.tooltip : lastKomitesPillText;
-    komitesPillBtn.setTooltip(baseTooltip.containsIgnoreCase("Magenta")
-                                  ? baseTooltip
-                                  : (juce::String::fromUTF8("Magenta RealTime \xE2\x80\x94 ") + baseTooltip));
+    komitesPillBtn.setTooltip(baseTooltip);
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
@@ -4149,12 +4146,12 @@ void MainComponent::setupControls()
     };
 
     agentPillBtn.setComponentID("kantus.agentPresence");
-    agentPillBtn.setTooltip("No agent is connected.");
+    agentPillBtn.setTooltip("Auris isn't connected.");
     agentPillBtn.onClick = [this] { showAgentPillMenu(); };
     addAndMakeVisible(agentPillBtn);
 
     komitesPillBtn.setComponentID("kantus.komitesLive");
-    komitesPillBtn.setTooltip("Komites Live");
+    komitesPillBtn.setTooltip("Magenta");
     komitesPillBtn.onClick = [this] {
         auto* service = session.getKomitesService();
 
@@ -4326,6 +4323,7 @@ void MainComponent::setupControls()
     librarySearch.setWantsKeyboardFocus(true);
     librarySearch.setTooltip(labelWithShortcut(commandRegistry, "Filter patches by name", "kantus.view.searchLibrary"));
     librarySearch.setFont(laf.makeFont(norma::core::text::body));
+    librarySearch.setJustification(juce::Justification::centredLeft);
     librarySearch.onTextChange = [this] {
         cancelLibraryArrowLoad();
         libraryScrollOffset = 0;
@@ -5841,8 +5839,6 @@ void MainComponent::refreshLibraryCategories()
     }
 
     auto dotForCategory = [&](const juce::String& name) -> std::uint32_t {
-        if (name.containsIgnoreCase("Drum") || name.containsIgnoreCase("Beat"))
-            return d.track_player;
         if (name.containsIgnoreCase("Voice") || name.containsIgnoreCase("Vocal"))
             return d.track_audio;
         if (name.containsIgnoreCase("Mix") || name.containsIgnoreCase("Bus"))
@@ -6177,7 +6173,7 @@ bool MainComponent::previewLibraryRowForTest(int rowIndex)
 
 juce::String MainComponent::getLcdCaptionForTest(const juce::String& fieldId)
 {
-    const auto font = laf.makeFont(norma::core::text::meta).withExtraKerningFactor(0.08f);
+    const auto font = laf.makeFont(norma::core::text::label).withExtraKerningFactor(0.08f);
     return fittedLcdCaption(simpleLcdCaption(fieldId), font, lcdFieldBounds(fieldId).getWidth());
 }
 
@@ -10056,7 +10052,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(t.line_edge));
         g.drawRoundedRectangle(inlineEqOverlayFrameBounds.toFloat(),
                                norma::core::radius::md,
-                               norma::core::focus::width);
+                               norma::core::border::width);
     }
 
     if (debugTooltip) {
@@ -10544,12 +10540,12 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.drawRoundedRectangle(rf.reduced(nc::border::width * 0.5f), nc::radius::md, nc::border::width);
 
-    const auto bigFont = laf.makeFont(TextRole { nc::text::largeTitle.fontSize, nc::text::largeTitle.lineHeight,
+    const auto bigFont = laf.makeFont(TextRole { nc::text::title.fontSize, nc::text::title.lineHeight,
                                                  nc::font::weight::regular });
-    const auto valueFont = laf.makeFont(TextRole { nc::text::title.fontSize, nc::text::title.lineHeight,
+    const auto valueFont = laf.makeFont(TextRole { nc::text::heading.fontSize, nc::text::heading.lineHeight,
                                                    nc::font::weight::regular });
-    const auto labelFont = laf.makeFont(nc::text::meta).withExtraKerningFactor(0.08f);
-    const int labelH = px(nc::font::lineHeight::xs);
+    const auto labelFont = laf.makeFont(nc::text::label);
+    const int labelH = px(nc::text::meta.lineHeight);
 
     auto rows = [&](juce::Rectangle<int> field) {
         auto inner = field.reduced(0, px(nc::space::s2));
@@ -10942,7 +10938,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     const auto& d = laf.daw();
     g.setColour(NormaLookAndFeel::colour(d.pane_library));
     g.fillRect(area);
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(area.getRight() - px(norma::core::border::width), area.getY(),
                px(norma::core::border::width), area.getHeight());
 
@@ -10973,12 +10969,12 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                juce::Justification::centredLeft);
     if (loadingBank) {
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         const int pct = static_cast<int>(std::lround(std::clamp(activeStarter->getSfzLoadProgress(), 0.0f, 1.0f) * 100.0f));
         g.drawText("Loading " + juce::String(pct) + "%", header, juce::Justification::centredRight);
     } else {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         const int visibleCount = librarySf2BrowserActive
                                      ? static_cast<int>(librarySf2VisibleIndices.size())
                                      : static_cast<int>(visibleLibraryPatches.size());
@@ -11057,7 +11053,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
 
         auto labelArea = backRect.reduced(px(norma::core::space::s8), 0);
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.drawText("< Library", labelArea.removeFromLeft(px(norma::core::space::s48 + norma::core::space::s12)),
                    juce::Justification::centredLeft);
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
@@ -11114,7 +11110,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                         row.getCentreY() - dotSize * 0.5f,
                                                         dotSize, dotSize);
-            g.setColour(NormaLookAndFeel::colour(isLoadedPreset ? d.meterSafe : d.track_midi));
+            g.setColour(NormaLookAndFeel::colour(isLoadedPreset ? t.accent_text : d.track_midi));
             g.fillEllipse(dotRect);
 
             const auto code = juce::String(preset.bank).paddedLeft('0', 3)
@@ -11127,8 +11123,8 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                                          .withTrimmedRight(px(norma::core::space::s48 + norma::core::space::s8)),
                                      juce::Justification::centredLeft, true);
 
-            g.setColour(NormaLookAndFeel::colour(isLoadedPreset ? d.meterSafe : t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.setColour(NormaLookAndFeel::colour(isLoadedPreset ? t.accent_text : t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::label, true));
             g.drawText(code,
                        row.reduced(px(norma::core::space::s8), 0),
                        juce::Justification::centredRight);
@@ -11141,7 +11137,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     // Section label above the two-column Category | Patch lists.
     auto section = inner.removeFromTop(px(norma::core::font::lineHeight::xs));
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta).withExtraKerningFactor(0.06f));
+    g.setFont(laf.makeFont(norma::core::text::label).withExtraKerningFactor(0.06f));
     if (!libraryCategoryListBounds.isEmpty()) {
         g.drawText("CATEGORY", section.withLeft(libraryCategoryListBounds.getX()).withRight(libraryCategoryListBounds.getRight()),
                    juce::Justification::centredLeft);
@@ -11190,7 +11186,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             g.fillEllipse(dotR);
 
             const auto countText = juce::String(cat.count);
-            const auto countFont = laf.makeFont(norma::core::text::meta, true);
+            const auto countFont = laf.makeFont(norma::core::text::label, true);
             const int countPad = px(norma::core::space::s4);
             const int countGap = px(norma::core::space::s8);
             const int countW = juce::GlyphArrangement::getStringWidthInt(countFont, countText);
@@ -11268,7 +11264,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                     row.getCentreY() - dotSize * 0.5f,
                                                     dotSize, dotSize);
-        g.setColour(NormaLookAndFeel::colour(isRowActive ? d.meterSafe
+        g.setColour(NormaLookAndFeel::colour(isRowActive ? t.accent_text
                                                          : (libraryRow.isInstrument ? d.track_midi : d.track_audio)));
         g.fillEllipse(dotRect);
 
@@ -11310,7 +11306,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             }
         }
 
-        const auto metaFont = laf.makeFont(norma::core::text::meta);
+        const auto metaFont = laf.makeFont(norma::core::text::label);
         const int tagReserve = juce::GlyphArrangement::getStringWidthInt(metaFont, tag)
                                + px(norma::core::space::s16);
 
@@ -11337,7 +11333,7 @@ void MainComponent::paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> a
     const auto& d = laf.daw();
     g.setColour(NormaLookAndFeel::colour(d.pane_inspector));
     g.fillRect(area);
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(area.getRight() - px(norma::core::border::width), area.getY(),
                px(norma::core::border::width), area.getHeight());
 
@@ -11348,17 +11344,12 @@ void MainComponent::paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> a
     g.drawText("Inspector", header.removeFromTop(px(norma::core::font::lineHeight::md)), juce::Justification::centredLeft);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     const juce::String trackName = session.getTrackName(selectedTrackIndex);
     g.drawFittedText(trackName.isNotEmpty() ? trackName : "Track",
                      header,
                      juce::Justification::centredLeft,
                      1);
-
-    // A short accent rule under the header gives the panel a clear start edge.
-    auto rule = insp.withHeight(px(norma::core::border::width)).withWidth(px(norma::core::space::s24));
-    g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-    g.fillRect(rule);
 }
 
 void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area)
@@ -11368,7 +11359,7 @@ void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area
 
     g.setColour(NormaLookAndFeel::colour(d.pane_dock));
     g.fillRect(area);
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(area.getX(), area.getY(), area.getWidth(), px(norma::core::border::width));
 
     auto bar = area.removeFromTop(px(norma::core::space::s32 + norma::core::space::s2));

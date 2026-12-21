@@ -47,7 +47,7 @@ struct KomitesPlayerPaintCounters
       the first failing reason as its tooltip) · "Fresh start" · the Live toggle ("Live on" /
       "Live off": it is the track's I button).
     Four columns under it, s16 gaps and s16/s12 padding, each topped by a small caps label
-    (text::meta, text_tertiary): Plays 400 px · Listens to 340 px · Feel 320 px · Takes (the rest).
+    (text::label, text_tertiary): Plays 400 px · Listens to 340 px · Feel 320 px · Takes (the rest).
     Below 1280 px of width the Takes column moves under Feel's Details; below 1024 the columns
     scroll horizontally (the view never squeezes a column under its minimum).
 
@@ -63,7 +63,7 @@ struct KomitesPlayerPaintCounters
         styleClip (project-relative when inside the folder) and clipWeight (0.5).
       - Nudge style: three small steppers "broad", "medium", "fine" (0..1023, wrapping) and a dice
         (rollNudge). Wander: Off | Slow | Fast. "Save as preset…" (disabled until L4).
-      - The 12-cell style strip (styleStrip): active cells in the player amber, the rest
+      - The 12-cell style strip (styleStrip): active cells in the player magenta, the rest
         surface_raised; a tooltip per cell with its level and token.
     Listens to
       - The preset menu button at the right of the label (listenPresetLabel + " ▾"): Everything

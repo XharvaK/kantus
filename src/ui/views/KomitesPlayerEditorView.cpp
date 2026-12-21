@@ -2103,10 +2103,12 @@ void KomitesPlayerEditorView::Impl::updateComponents()
     if (coloursDirty)
         for (auto* button : { &writeButton, &writeMenuButton })
         {
-            button->setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (theme.accent_fill));
-            button->setColour (juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour (theme.accent_fill));
-            button->setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (theme.accent_onFill));
-            button->setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (theme.accent_onFill));
+            const auto fill = NormaLookAndFeel::colour (laf.daw().ai_fill);
+            const auto onFill = NormaLookAndFeel::colour (laf.daw().ai_onFill);
+            button->setColour (juce::TextButton::buttonColourId, fill);
+            button->setColour (juce::TextButton::buttonOnColourId, fill);
+            button->setColour (juce::TextButton::textColourOffId, onFill);
+            button->setColour (juce::TextButton::textColourOnId, onFill);
         }
 
     coloursDirty = false;
@@ -2563,7 +2565,7 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
         return r.withSizeKeepingCentre (r.getWidth(), juce::jmin (buttonHeight, r.getHeight()));
     };
 
-    // Amber player stripe on the leading edge.
+    // Magenta player stripe on the leading edge.
     area.removeFromLeft (px (norma::core::space::s4 + norma::core::space::s8));
 
     liveToggle.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 4.5f))));
@@ -2679,7 +2681,7 @@ void KomitesPlayerEditorView::Impl::layoutBody()
 
 void KomitesPlayerEditorView::Impl::layoutControlCell (ControlRow& row, int x, int y, int width)
 {
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
     row.labelBounds = { x, y, width / 2 + px (norma::core::space::s8), labelH };
     row.valueBounds = { x + width / 2, y, width - width / 2, labelH };
     row.descriptionBounds = {};
@@ -2689,7 +2691,7 @@ void KomitesPlayerEditorView::Impl::layoutControlCell (ControlRow& row, int x, i
 
 void KomitesPlayerEditorView::Impl::layoutControlRow (ControlRow& row, int x, int width, int& y)
 {
-    const int labelHeight = px (norma::core::text::meta.lineHeight);
+    const int labelHeight = px (norma::core::text::label.lineHeight);
     row.labelBounds = { x, y, width / 2, labelHeight };
     row.valueBounds = { x + width / 2, y, width / 2, labelHeight };
     y += labelHeight + px (norma::core::space::s2);
@@ -2717,7 +2719,7 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
     auto inner = playsRegion.reduced (px (norma::core::space::s12), px (norma::core::space::s8));
     const int x = inner.getX();
     const int width = inner.getWidth();
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
     const int ctrlSm = px (norma::core::size::controlSm);
     const int ctrlMd = px (norma::core::size::controlMd);
     const int gap4 = px (norma::core::space::s4);
@@ -2792,7 +2794,7 @@ void KomitesPlayerEditorView::Impl::layoutListens()
     const int x = inner.getX();
     const int width = inner.getWidth();
     int y = inner.getY();
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
     const int ctrlSm = px (norma::core::size::controlSm);
 
     const int presetW = px (norma::core::space::s48 * 2.5f);
@@ -2843,7 +2845,7 @@ int KomitesPlayerEditorView::Impl::layoutFeel()
     auto inner = feelRegion.reduced (px (norma::core::space::s12), px (norma::core::space::s8));
     const int x = inner.getX();
     const int width = inner.getWidth();
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
     const int gapX = px (norma::core::space::s12);
     const int gapY = px (norma::core::space::s6);
 
@@ -2871,7 +2873,7 @@ void KomitesPlayerEditorView::Impl::layoutTakes()
     auto inner = takesRegion.reduced (px (norma::core::space::s12), px (norma::core::space::s8));
     const int x = inner.getX();
     const int width = inner.getWidth();
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
     const int ctrlMd = px (norma::core::size::controlMd);
     const int gap6 = px (norma::core::space::s6);
 
@@ -2902,7 +2904,7 @@ void KomitesPlayerEditorView::Impl::layoutMagentaBasics()
     const int pad = px (norma::core::space::s12);
     const int gap = px (norma::core::space::s8);
     const int colGap = px (norma::core::space::s32);
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
     const int ctrlSm = px (norma::core::size::controlSm);
     const int step = px (norma::core::space::s32);
     const int x = magentaLeftBounds.getX() + pad;
@@ -2939,7 +2941,7 @@ void KomitesPlayerEditorView::Impl::layoutMagentaTab (juce::Rectangle<int>)
 {
     const int pad = px (norma::core::space::s12);
     const int gap = px (norma::core::space::s8);
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
     const int ctrlSm = px (norma::core::size::controlSm);
 
     // Left card: Style Exploration.
@@ -3093,7 +3095,7 @@ void KomitesPlayerEditorView::Impl::rebuildFonts()
 {
     headingFont = laf.makeFont (norma::core::text::heading);
     labelFont = laf.makeFont (norma::core::text::label);
-    metaFont = laf.makeFont (norma::core::text::meta);
+    metaFont = laf.makeFont (norma::core::text::label);
 }
 
 void KomitesPlayerEditorView::Impl::paintHeader (juce::Graphics& g)
@@ -3168,7 +3170,7 @@ void KomitesPlayerEditorView::Impl::paintColumnLabel (juce::Graphics& g,
                                                       const juce::Rectangle<int>& bounds,
                                                       const juce::String& text)
 {
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (NormaLookAndFeel::colour (laf.theme().text_tertiary));
     g.drawText (text, bounds, juce::Justification::centredLeft, true);
 }
@@ -3182,15 +3184,15 @@ void KomitesPlayerEditorView::Impl::paintValueRow (juce::Graphics& g,
                                                    const juce::String& description)
 {
     const auto& theme = laf.theme();
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText (label, labelBounds, juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (value, valueBounds, juce::Justification::centredRight, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText (description, descriptionBounds, juce::Justification::centredLeft, true);
 }
@@ -3301,7 +3303,7 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
         g.setColour (NormaLookAndFeel::colour (cell.active ? daw.track_player : theme.surface_raised));
         g.fillRoundedRectangle (rect, norma::core::radius::xs);
         g.setColour (NormaLookAndFeel::colour (cell.active ? theme.surface_sunken : theme.text_tertiary));
-        g.setFont (laf.makeFont (norma::core::text::meta, true));
+        g.setFont (laf.makeFont (norma::core::text::label, true));
         g.drawText (cell.token >= 0 ? juce::String (cell.token) : juce::String(),
                     stripCellBounds[i], juce::Justification::centred, false);
     }
@@ -3360,7 +3362,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaBasics (juce::Graphics& g)
 {
     const auto& theme = laf.theme();
     const int pad = px (norma::core::space::s12);
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
 
     paintCard (g, magentaLeftBounds);
     paintColumnLabel (g, { magentaLeftBounds.getX() + pad, magentaLeftBounds.getY() + px (norma::core::space::s8),
@@ -3381,7 +3383,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaBasics (juce::Graphics& g)
     paintValueRow (g, nudgeLabelBounds, {}, "Vary the style", {}, underControl (nudgeLabelBounds, diceBounds),
                    "Another shade of the same style");
 
-    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (juce::String (current.state.timingOffsetMs) + " ms", timingValueBounds, juce::Justification::centred, false);
 }
@@ -3398,7 +3400,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
     const auto& daw = laf.daw();
     const int pad = px (norma::core::space::s12);
     const int gap = px (norma::core::space::s8);
-    const int labelH = px (norma::core::text::meta.lineHeight);
+    const int labelH = px (norma::core::text::label.lineHeight);
 
     paintCard (g, magentaLeftBounds);
     paintCard (g, magentaRightBounds);
@@ -3419,7 +3421,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
         g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
         g.drawText (nudgeNames[i], nudgeNameBounds[i], juce::Justification::centredLeft, true);
-        g.setFont (laf.makeFont (norma::core::text::meta, true));
+        g.setFont (laf.makeFont (norma::core::text::label, true));
         g.setColour (NormaLookAndFeel::colour (theme.text_primary));
         g.drawText (juce::String (current.state.nudge[i]), nudgeValueBounds[i],
                     juce::Justification::centred, false);
@@ -3436,7 +3438,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
         g.setColour (NormaLookAndFeel::colour (cell.active ? daw.track_player : theme.surface_raised));
         g.fillRoundedRectangle (rect, norma::core::radius::xs);
         g.setColour (NormaLookAndFeel::colour (cell.active ? theme.surface_sunken : theme.text_tertiary));
-        g.setFont (laf.makeFont (norma::core::text::meta, true));
+        g.setFont (laf.makeFont (norma::core::text::label, true));
         g.drawText (cell.token >= 0 ? juce::String (cell.token) : juce::String(),
                     stripCellBounds[i], juce::Justification::centred, false);
     }
@@ -3456,7 +3458,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
         g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
         g.drawText ("Fine", fineLabelBounds, juce::Justification::centredLeft, true);
-        g.setFont (laf.makeFont (norma::core::text::meta, true));
+        g.setFont (laf.makeFont (norma::core::text::label, true));
         g.setColour (NormaLookAndFeel::colour (theme.text_primary));
         g.drawText (ui::formatValue (ui::Control::tightness, current.state.fineStyle), fineValueBounds,
                     juce::Justification::centredRight, true);
@@ -3465,7 +3467,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText ("Split", cutoffLabelBounds, juce::Justification::centredLeft, true);
-    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (juce::String (current.state.cutoff), cutoffValueBounds, juce::Justification::centred, false);
 
@@ -3473,12 +3475,12 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText ("Mirror mode", mirrorLabelBounds, juce::Justification::centredLeft, true);
     g.drawText ("Timing", timingLabelBounds, juce::Justification::centredLeft, true);
-    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (juce::String (current.state.timingOffsetMs) + " ms", timingValueBounds,
                 juce::Justification::centred, false);
 
-    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
     g.drawText (current.headroom, detailsHeadroomBounds, juce::Justification::centredLeft, true);
 }
@@ -3496,7 +3498,7 @@ void KomitesPlayerEditorView::Impl::paintTakes (juce::Graphics& g)
         const auto sep = separator();
         const int at = current.takesTitle.indexOf (sep);
         const auto head = (at < 0 ? current.takesTitle : current.takesTitle.substring (0, at)).toUpperCase();
-        const auto font = laf.makeFont (norma::core::text::meta);
+        const auto font = laf.makeFont (norma::core::text::label);
         paintColumnLabel (g, takesTitleBounds, head);
 
         if (at >= 0)
@@ -3512,7 +3514,7 @@ void KomitesPlayerEditorView::Impl::paintTakes (juce::Graphics& g)
 
     if (current.takeRows.isEmpty() && ! takeRowBounds.empty())
     {
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
         g.drawText ("No takes yet",
                     takeRowBounds.front(), juce::Justification::centredLeft, true);
@@ -3542,7 +3544,7 @@ void KomitesPlayerEditorView::Impl::paintTakes (juce::Graphics& g)
         g.setColour (NormaLookAndFeel::colour (theme.text_primary));
         g.drawText (row.title, rect, juce::Justification::centredLeft, true);
 
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
         g.drawText (row.note, rect, juce::Justification::centredRight, true);
     }

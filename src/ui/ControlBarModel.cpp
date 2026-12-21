@@ -77,8 +77,8 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         // default set stays the Logic defaults the control-bar checks pin down.
         // Widths chosen so a project's starting bar shows every item from a 1280 px window
         // with the LCD centred (control-bar and live-ui main check it).
-        { "komitesLive", "Komites Live", G::viewRight, unscaled(s48 * 2.5f), 2, false, true },
-        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 2.0f + s8), 2, true, true },
+        { "komitesLive", "Komites Live", G::viewRight, unscaled(s48 * 3.0f), 2, false, true },
+        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 2.5f + s8), 2, true, true },
         { "snapshots", "Mix Snapshots", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
     };
     return items;

@@ -272,16 +272,15 @@ void runUiSelfTests(const CheckFn& check)
 
             const auto& t = palette.theme;
             const auto& d = palette.daw;
-            const double audio = contrastRatio(t.accent_onFill, d.track_audio);
-            const double midi = contrastRatio(t.accent_onFill, d.track_midi);
-            if (audio < 4.5 || midi < 4.5) {
+            // The tempo and signature chips are filled with the time ink.
+            const double chip = contrastRatio(t.solid_onFill, d.cycle);
+            const double tab = contrastRatio(t.accent_onFill, t.accent_fill);
+            if (chip < 4.5 || tab < 4.5) {
                 lightChipsReadable = false;
-                failure = name + " chip on-fill " + juce::String(std::min(audio, midi), 2);
+                failure = name + " chip on-fill " + juce::String(std::min(chip, tab), 2);
             }
-            if (contrastRatio(t.text_primary, d.track_audio) >= 4.5
-                || contrastRatio(t.text_primary, d.track_midi) >= 4.5) {
+            if (contrastRatio(t.text_primary, d.cycle) >= 4.5)
                 oldTokenUnreadable = false;
-            }
         }
 
         const auto mainSource = sourceText("src/ui/MainComponent.cpp");
@@ -291,10 +290,7 @@ void runUiSelfTests(const CheckFn& check)
                                                    "juce::TextButton::textColourOnId", 500);
         const bool chipOnFill = sourceBlockContains(arrangeSource,
                                                     "void ArrangeTimelineComponent::paintTempoAndSignatureLanes",
-                                                    "getPerceivedBrightness", 4000)
-                                && sourceBlockContains(arrangeSource,
-                                                       "void ArrangeTimelineComponent::paintTempoAndSignatureLanes",
-                                                       "t.accent_onFill", 4000);
+                                                    "selected ? t.accent_onFill : t.solid_onFill", 4000);
         check("Audit32 7.2 light chip and active tab text uses the on-fill token",
               lightChipsReadable && oldTokenUnreadable && tabOnFill && chipOnFill);
         juce::ignoreUnused(failure);

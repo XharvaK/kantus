@@ -97,11 +97,11 @@ void setupStudioKnob(juce::Component& owner,
     slot.parameter = findParamById(plugin, paramId);
 
     slot.title.setText(shortLabel, juce::dontSendNotification);
-    slot.title.setFont(laf.makeFont(norma::core::text::meta));
+    slot.title.setFont(laf.makeFont(norma::core::text::label));
     slot.title.setJustificationType(juce::Justification::centred);
     owner.addAndMakeVisible(slot.title);
 
-    slot.readout.setFont(laf.makeFont(norma::core::text::meta, true));
+    slot.readout.setFont(laf.makeFont(norma::core::text::label, true));
     slot.readout.setJustificationType(juce::Justification::centred);
     owner.addAndMakeVisible(slot.readout);
 
@@ -314,9 +314,8 @@ void PluginHeaderBar::refreshFromPlugin()
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const bool active = p->isEnabled();
-    const auto onFill = laf.isDark() ? d.meterSafe : t.status_done;
     bypassButton.setButtonText(active ? "Active" : "Bypassed");
-    studio_ui::styleTogglePill(bypassButton, laf, active, onFill, t.solid_onFill);
+    studio_ui::styleTogglePill(bypassButton, laf, active, t.accent_fill, t.accent_onFill);
 
     abButton.setButtonText(showingB ? "B" : "A");
     studio_ui::styleTogglePill(abButton, laf, showingB, t.accent_fill, t.accent_onFill);
@@ -837,7 +836,6 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
-    const auto onFill = laf.isDark() ? d.meterSafe : t.status_done;
 
     for (int i = 0; i < kNumBands; ++i) {
         auto& btn = bandButtons[static_cast<std::size_t>(i)];
@@ -854,7 +852,7 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
     bandEnableButton.setButtonText(band.enabled ? "Band On" : "Band Off");
     bandEnableButton.setTooltip(band.enabled ? "Selected band is on. Click to turn it off."
                                              : "Selected band is off. Click to turn it on.");
-    styleTogglePill(bandEnableButton, laf, band.enabled, onFill, t.solid_onFill);
+    styleTogglePill(bandEnableButton, laf, band.enabled, t.accent_fill, t.accent_onFill);
 
     bandTypeBox.setSelectedId(std::clamp(band.type, 0, 4) + 1, juce::dontSendNotification);
     freqSlider.setValue(std::clamp(band.freqHz, kMinFreqHz, kMaxFreqHz), juce::dontSendNotification);
@@ -1053,7 +1051,7 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
         static constexpr float kGridFreqs[] = { 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f };
         static constexpr const char* kGridLabels[] = { "50", "100", "200", "500", "1k", "2k", "5k", "10k" };
 
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         for (int i = 0; i < 8; ++i) {
             const float x = freqToX(kGridFreqs[i]);
             g.setColour(NormaLookAndFeel::colour(t.line_divider));
@@ -1230,7 +1228,7 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
         // Draggable 8-band nodes
         const float nodeDia = norma::core::size::iconLg;
         const float nodeRadius = nodeDia * 0.5f;
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
 
         for (int i = 0; i < kNumBands; ++i) {
             auto band = p->getBand(i);
@@ -1316,7 +1314,7 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     }
 
     const bool isCut = (band.type == 1 || band.type == 2);
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
 
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.drawFittedText(freqReadoutText, freqReadoutBounds, juce::Justification::centredRight, 1);
@@ -1768,17 +1766,17 @@ void ChannelDynamicsEditorView::syncFromPlugin()
     const bool gateOn = p->isGateEnabled();
     gateEnableButton.setButtonText(gateOn ? "Gate On" : "Gate Off");
     gateEnableButton.setTooltip(gateOn ? "Gate is on. Click to turn it off." : "Gate is off. Click to turn it on.");
-    styleTogglePill(gateEnableButton, laf, gateOn, d.meterSafe, t.solid_onFill);
+    styleTogglePill(gateEnableButton, laf, gateOn, t.accent_fill, t.accent_onFill);
 
     const bool compOn = p->isCompEnabled();
     compEnableButton.setButtonText(compOn ? "Comp On" : "Comp Off");
     compEnableButton.setTooltip(compOn ? "Compressor is on. Click to turn it off." : "Compressor is off. Click to turn it on.");
-    styleTogglePill(compEnableButton, laf, compOn, d.meterSafe, t.solid_onFill);
+    styleTogglePill(compEnableButton, laf, compOn, t.accent_fill, t.accent_onFill);
 
     const bool limOn = p->isLimiterEnabled();
     limiterEnableButton.setButtonText(limOn ? "Limiter On" : "Limiter Off");
     limiterEnableButton.setTooltip(limOn ? "Limiter is on. Click to turn it off." : "Limiter is off. Click to turn it on.");
-    styleTogglePill(limiterEnableButton, laf, limOn, d.monitor, t.solid_onFill);
+    styleTogglePill(limiterEnableButton, laf, limOn, t.accent_fill, t.accent_onFill);
 
     gateThresholdRow.slider.setValue(p->getGateThresholdDb(), juce::dontSendNotification);
     compThresholdRow.slider.setValue(p->getThresholdDb(), juce::dontSendNotification);
@@ -2006,7 +2004,7 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
         g.drawFittedText(row.label, row.labelRect, juce::Justification::centredLeft, 1);
 
         g.setColour(NormaLookAndFeel::colour(enabled ? t.text_primary : t.text_disabled));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.drawFittedText(valueText, row.valueRect, juce::Justification::centredRight, 1);
     };
 
@@ -2029,7 +2027,7 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     if (! meterVisible)
         return;
 
-    // Gain Reduction Meter Well (top-down amber reduction bar)
+    // Gain Reduction Meter Well (top-down yellow reduction bar)
     const auto wellF = grWellBounds.toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(wellF, norma::core::radius::xs);
@@ -2055,7 +2053,7 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
 
     // Tabular GR readout
     g.setColour(NormaLookAndFeel::colour(grMagnitude > 0.1f ? d.meterWarn : t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawFittedText(grText, grValueBounds, juce::Justification::centred, 1);
 }
 
@@ -2189,7 +2187,7 @@ void UtilityTunerEditorView::syncFromPlugin()
                                      : juce::String::fromUTF8("\xc3\x98" " Normal"));
     polarityButton.setTooltip(inverted ? "Polarity is inverted. Click to restore normal polarity."
                                        : "Polarity is normal. Click to invert it.");
-    styleTogglePill(polarityButton, laf, inverted, d.monitor, t.solid_onFill);
+    styleTogglePill(polarityButton, laf, inverted, t.accent_fill, t.accent_onFill);
 
     const bool mono = p->getMonoSum();
     monoButton.setButtonText(mono ? "Mono Sum" : "Stereo");
@@ -2288,7 +2286,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
 
     const std::uint32_t tuneStateColor = !tunerValid
                                              ? t.text_tertiary
-                                             : (inTune ? d.meterSafe : (nearTune ? d.meterWarn : d.meterClip));
+                                             : (inTune ? t.status_done : (nearTune ? d.meterWarn : d.meterClip));
 
     const juce::String tuneWord = !tunerValid
                                       ? "Listening"
@@ -2302,7 +2300,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
 
     // Large Note Readout
     auto noteRow = inner.removeFromTop(px(norma::core::font::lineHeight::size3xl + norma::core::space::s6));
-    g.setColour(NormaLookAndFeel::colour(tunerValid ? (inTune ? d.meterSafe : t.text_primary) : t.text_disabled));
+    g.setColour(NormaLookAndFeel::colour(tunerValid ? (inTune ? t.status_done : t.text_primary) : t.text_disabled));
     g.setFont(laf.makeFont(norma::core::text::display));
     const juce::String noteStr = tunerValid
                                      ? UtilityTunerPlugin::midiNoteToName(tunerMidiNote)
@@ -2336,7 +2334,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
     const float centerX = gaugeTrack.getCentreX();
     const float halfTrackW = gaugeTrack.getWidth() * 0.5f;
     const float safeZoneHalfW = halfTrackW * (kInTuneThresholdCents / kMaxTunerCents);
-    g.setColour(NormaLookAndFeel::colour(d.meterSafe).withAlpha(0.18f));
+    g.setColour(NormaLookAndFeel::colour(t.status_done).withAlpha(0.18f));
     g.fillRect(centerX - safeZoneHalfW, gaugeTrack.getY() + norma::core::border::width,
                safeZoneHalfW * 2.0f, gaugeTrack.getHeight() - norma::core::border::width * 2.0f);
 
@@ -2353,7 +2351,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
     }
 
     // Center 0-cent hairline
-    g.setColour(NormaLookAndFeel::colour(inTune ? d.meterSafe : t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(inTune ? t.status_done : t.line_edge));
     g.fillRect(centerX - norma::core::border::width * 0.5f,
                gaugeTrack.getY() - norma::core::space::s2,
                norma::core::border::width,
@@ -2361,7 +2359,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
 
     // Scale labels (-50 cents, 0, +50 cents)
     auto scaleRow = inner.removeFromTop(px(norma::core::font::lineHeight::xs + norma::core::space::s4));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.drawFittedText("-50 cents", scaleRow, juce::Justification::centredLeft, 1);
     g.drawFittedText("0", scaleRow, juce::Justification::centred, 1);
@@ -2383,7 +2381,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
     g.setColour(NormaLookAndFeel::colour(isMono ? t.text_disabled : t.text_secondary));
     g.drawFittedText("Stereo Width", widthLabelBounds, juce::Justification::centredLeft, 1);
 
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.drawFittedText(formatSignedDb(static_cast<float>(gainSlider.getValue())),
                      gainValueBounds, juce::Justification::centredRight, 1);
@@ -2480,7 +2478,7 @@ DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
     };
     addAndMakeVisible(divisionBox);
 
-    readout.setFont(laf.makeFont(norma::core::text::meta));
+    readout.setFont(laf.makeFont(norma::core::text::label));
     readout.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(readout);
 
@@ -2787,7 +2785,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         row->value.setText(parameter->getCurrentValueAsString(), juce::dontSendNotification);
         row->lastNormalisedValue = parameter->getCurrentNormalisedValue();
         row->lastValueValid = true;
-        row->value.setFont(laf.makeFont(norma::core::text::meta));
+        row->value.setFont(laf.makeFont(norma::core::text::label));
         row->value.setJustificationType(juce::Justification::centredRight);
         content.addAndMakeVisible(row->value);
 
@@ -3220,7 +3218,7 @@ void StudioReverbEditorView::paint(juce::Graphics& g)
     }
 
     g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawText(reverbBadgeText, topText, juce::Justification::centredLeft);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
@@ -3436,7 +3434,7 @@ void TapeDelayEditorView::paint(juce::Graphics& g)
     const bool pp = pingPongButton.getToggleState();
 
     g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawText((pp ? "Ping-Pong" : "Stereo") + juce::String("  |  ") + syncDivisionBox.getText(),
                topText, juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
@@ -3696,7 +3694,7 @@ void StudioModulationEditorView::paint(juce::Graphics& g)
                             : 0;
 
     g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawText(StudioModulationPlugin::getModeNames()[modeIdx], topText, juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.drawText("Stereo offset " + juce::String(std::lround(phaseDeg)) + " deg",
@@ -3773,7 +3771,7 @@ TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
         row.title.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(row.title);
 
-        row.readout.setFont(laf.makeFont(norma::core::text::meta));
+        row.readout.setFont(laf.makeFont(norma::core::text::label));
         row.readout.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(row.readout);
 
@@ -3821,7 +3819,7 @@ TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
         loadIrButton.onClick = [this] { chooseImpulseResponse(); };
         addAndMakeVisible(loadIrButton);
 
-        impulseName.setFont(laf.makeFont(norma::core::text::meta));
+        impulseName.setFont(laf.makeFont(norma::core::text::label));
         impulseName.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(impulseName);
     }
@@ -3997,7 +3995,7 @@ void TracktionFxPanelView::resized()
 
         row.cellBounds = cell;
         row.title.setBounds(cell.removeFromTop(studio_ui::px(norma::core::text::label.lineHeight)));
-        row.readout.setBounds(cell.removeFromBottom(studio_ui::px(norma::core::text::meta.lineHeight)));
+        row.readout.setBounds(cell.removeFromBottom(studio_ui::px(norma::core::text::label.lineHeight)));
         row.slider.setBounds(cell.reduced(gap / 2));
     }
 

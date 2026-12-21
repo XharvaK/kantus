@@ -113,7 +113,7 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
     addAndMakeVisible(title);
 
     auto setupLabel = [this](juce::Label& label) {
-        label.setFont(laf.makeFont(norma::core::text::meta));
+        label.setFont(laf.makeFont(norma::core::text::label));
         label.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(label);
     };
@@ -145,7 +145,7 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
     addAndMakeVisible(startButton);
     addAndMakeVisible(cancelButton);
 
-    status.setFont(laf.makeFont(norma::core::text::meta));
+    status.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(status);
 
     progressBar.setPercentageDisplay(true);

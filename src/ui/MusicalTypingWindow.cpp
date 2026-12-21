@@ -650,7 +650,7 @@ void MusicalTypingWindow::updateHeaderBounds()
                               .withSizeKeepingCentre(px(norma::core::space::s48),
                                                      px(norma::core::size::controlSm)));
 
-    const auto font = laf.makeFont(norma::core::text::meta);
+    const auto font = laf.makeFont(norma::core::text::label);
     const int padding = px(norma::core::space::s12);
 
     // Right to left, the fixed readouts; whatever is left shows the playing track and is cut
@@ -718,7 +718,7 @@ void MusicalTypingWindow::paint(juce::Graphics& g)
     const auto& t = laf.theme();
     const auto bounds = getLocalBounds().toFloat().reduced(norma::core::border::width * 0.5f);
 
-    g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
     g.fillRoundedRectangle(bounds, norma::core::radius::md);
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.drawRoundedRectangle(bounds, norma::core::radius::md, norma::core::border::width);
@@ -730,7 +730,7 @@ void MusicalTypingWindow::paint(juce::Graphics& g)
 void MusicalTypingWindow::paintHeader(juce::Graphics& g)
 {
     const auto& t = laf.theme();
-    const auto font = laf.makeFont(norma::core::text::meta);
+    const auto font = laf.makeFont(norma::core::text::label);
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(px(norma::core::space::s8),
@@ -759,7 +759,7 @@ void MusicalTypingWindow::paintKeyboard(juce::Graphics& g)
 {
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-    const auto font = laf.makeFont(norma::core::text::meta);
+    const auto font = laf.makeFont(norma::core::text::label);
     const float radius = norma::core::radius::xs;
     const float labelHeight = norma::core::space::s16;
 

@@ -21,6 +21,8 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/KomitesController.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/AutomationController.h"
 #include "engine/AudioSession.h"
 #include "engine/PatchLibrary.h"
@@ -71,8 +73,8 @@ constexpr int kSettledProbeEvery = 8; // about 4 Hz from the 30 Hz meter tick
 constexpr float kMeterFloorDb = -60.0f;
 constexpr float kMeterCeilingDb = 6.0f;
 constexpr float kMeterSpanDb = kMeterCeilingDb - kMeterFloorDb; // 66 dB
-constexpr float kMeterWarnDb = -12.0f;                          // Green below this, amber above
-constexpr float kMeterClipDb = -3.0f;                           // Amber below this, red above
+constexpr float kMeterWarnDb = -12.0f;                          // Cyan below this, yellow above
+constexpr float kMeterClipDb = -3.0f;                           // Yellow below this, red above
 constexpr float kMeterWarnThreshold = (kMeterWarnDb - kMeterFloorDb) / kMeterSpanDb; // 48 / 66
 constexpr float kMeterClipThreshold = (kMeterClipDb - kMeterFloorDb) / kMeterSpanDb; // 57 / 66
 
@@ -250,11 +252,10 @@ public:
             g.fillRoundedRectangle(bounds, r);
         }
 
-        const auto borderCol = hasKeyboardFocus(true)
-                                   ? NormaLookAndFeel::colour(t.line_ring)
-                                   : NormaLookAndFeel::colour(t.line_edge);
-        g.setColour(borderCol);
-        g.drawRoundedRectangle(bounds, r, hasKeyboardFocus(true) ? norma::core::focus::width : norma::core::border::width);
+        if (hasKeyboardFocus(true)) {
+            g.setColour(NormaLookAndFeel::colour(t.line_ring));
+            g.drawRoundedRectangle(bounds, r, norma::core::focus::width);
+        }
 
         // NRM-COL-001: solid_onFill guarantees >=4.5:1 on bright active semantic colors in both dark & light themes
         const std::uint32_t fgToken = !isEnabled()
@@ -262,7 +263,7 @@ public:
                                           : (toggledOn ? t.solid_onFill
                                                        : (shouldDrawButtonAsHighlighted ? t.text_primary : t.text_secondary));
         g.setColour(NormaLookAndFeel::colour(fgToken));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawFittedText(getName(), getLocalBounds(), juce::Justification::centred, 1);
     }
 
@@ -331,12 +332,8 @@ public:
         const auto card = juce::Rectangle<float>(0.0f, 0.0f,
                                                  static_cast<float>(owner.getWidth()),
                                                  static_cast<float>(owner.getHeight()));
-        g.setColour(NormaLookAndFeel::colour(theme.surface_overlay));
+        g.setColour(NormaLookAndFeel::colour(owner.selected ? theme.surface_overlay : theme.surface_chrome));
         g.fillRoundedRectangle(card, norma::core::radius::md);
-        if (owner.selected) {
-            g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
-            g.fillRoundedRectangle(card, norma::core::radius::md);
-        }
 
         if (gainReduction)
             owner.paintGainReductionBar(g);
@@ -1453,7 +1450,9 @@ std::uint32_t ChannelStripComponent::stripeColour() const
                                : (track != nullptr ? classifyTrack(*track) : TrackKind::audio);
 
     switch (kind) {
-        case TrackKind::audio:  return d.track_audio;
+        case TrackKind::audio:
+            return track != nullptr && komites::KomitesController::isPlayerTrack(*track) ? d.track_player
+                                                                                        : d.track_audio;
         case TrackKind::midi:   return d.track_midi;
         case TrackKind::bus:    return d.track_bus;
         case TrackKind::master: return d.track_stack;
@@ -1817,7 +1816,7 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         // Only one row fits: the first insert shares it with "N more", or with "+".
         if (separateSlots && reservedFxSlots == 1 && fxCount > 0) {
             auto& row = o.fxRects[0];
-            o.addFxRect = row.removeFromRight(fxCount > 1 ? px(norma::core::space::s32 + norma::core::space::s12) : ctrlSm);
+            o.addFxRect = row.removeFromRight(fxCount > 1 ? px(norma::core::space::s48 + norma::core::space::s4) : ctrlSm);
             row.removeFromRight(gap2);
         }
 
@@ -2160,25 +2159,13 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     const auto& d = laf.daw();
     const auto card = getLocalBounds().toFloat();
 
-    // Card background: a floating panel above the chrome, not a fading wash.
-    g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+    // Card background, one step up when selected so the raised slots still show on it. The thin
+    // neutral line marks the selection; the ring is reserved for keyboard focus (UX-12).
+    g.setColour(NormaLookAndFeel::colour(selected ? t.surface_overlay : t.surface_chrome));
     g.fillRoundedRectangle(card, norma::core::radius::md);
 
-    if (selected) {
-        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
-        g.fillRoundedRectangle(card, norma::core::radius::md);
-
-        // Selection is the accent bar; the ring is reserved for keyboard focus (UX-12).
-        g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-        g.fillRoundedRectangle(juce::Rectangle<float>(card.getX() + norma::core::border::width,
-                                                      card.getY() + norma::core::space::s8,
-                                                      norma::core::focus::width,
-                                                      card.getHeight() - norma::core::space::s16),
-                               norma::core::radius::xs);
-    }
-
     const bool focusWithin = hasKeyboardFocus(true);
-    g.setColour(NormaLookAndFeel::colour(focusWithin ? t.line_ring : t.line_divider));
+    g.setColour(NormaLookAndFeel::colour(focusWithin ? t.line_ring : (selected ? t.line_edge : t.line_divider)));
     g.drawRoundedRectangle(card.reduced(norma::core::border::width * 0.5f),
                            norma::core::radius::md,
                            focusWithin ? norma::core::focus::width : norma::core::border::width);
@@ -2213,7 +2200,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
         g.fillRoundedRectangle(layout.automationPillRect.toFloat(), norma::core::radius::xs);
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawFittedText(automationText, layout.automationPillRect, juce::Justification::centred, 1);
     }
 
@@ -2283,12 +2270,12 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
             if (!eqActive) {
                 g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-                g.setFont(laf.makeFont(norma::core::text::meta));
+                g.setFont(laf.makeFont(norma::core::text::label));
                 g.drawFittedText("EQ Off", layout.eqRect, juce::Justification::centred, 1);
             }
         } else {
             g.setColour(NormaLookAndFeel::colour(hoverZone == HoverZone::eqThumb ? t.accent_text : t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.drawFittedText(hoverZone == HoverZone::eqThumb ? "+ EQ" : "EQ",
                              layout.eqRect, juce::Justification::centred, 1);
         }
@@ -2318,9 +2305,10 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.fillRoundedRectangle(rf, norma::core::radius::xs);
         }
 
-        const std::uint32_t restingEdge = active ? t.line_edge : d.slot_border;
+        // A filled slot shows by its fill; an empty one keeps the quiet outline.
         g.setColour(NormaLookAndFeel::colour(focused ? t.line_ring
-                                                     : (hovered ? t.line_edge : restingEdge)));
+                                                     : (hovered ? t.line_edge
+                                                                : (active ? t.line_divider : d.slot_border))));
         g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs,
                                focused ? norma::core::focus::width : norma::core::border::width);
@@ -2347,7 +2335,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                                           ? t.text_tertiary
                                           : (active ? t.text_primary : t.text_tertiary);
         g.setColour(NormaLookAndFeel::colour(fgToken));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         text_fit::drawSingleLine(g, text, textRect, juce::Justification::centred, true);
     };
 
@@ -2421,7 +2409,9 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                 g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
                 g.drawEllipse(dotRect, norma::core::border::width);
             } else {
-                g.setColour(NormaLookAndFeel::colour(d.meterSafe));
+                // Magenta where the AI plays, cyan for the effects the user added.
+                const bool isPlayer = dynamic_cast<const komites::KomitesPlayerPlugin*>(&plugin) != nullptr;
+                g.setColour(NormaLookAndFeel::colour(isPlayer ? d.track_player : d.track_audio));
                 g.fillEllipse(dotRect);
             }
             textRect.removeFromLeft(px(norma::core::space::s8));
@@ -2454,7 +2444,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         // Center sub-zone: plugin name
         g.setColour(NormaLookAndFeel::colour(bypassed ? t.text_tertiary : t.text_primary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         text_fit::drawSingleLine(g, displayName, textRect, juce::Justification::centredLeft, true);
     };
 
@@ -2539,7 +2529,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                                        norma::core::radius::xs,
                                        focused ? norma::core::focus::width : norma::core::border::width);
                 g.setColour(NormaLookAndFeel::colour(t.text_primary));
-                g.setFont(laf.makeFont(norma::core::text::meta));
+                g.setFont(laf.makeFont(norma::core::text::label));
                 text_fit::drawSingleLine(g, stripLabels.fxSummary,
                                          rect.reduced(px(norma::core::space::s4), 0),
                                          juce::Justification::centred, true);
@@ -2592,7 +2582,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         auto sendTextRect = layout.sendRect.reduced(px(norma::core::space::s4), 0);
 
-        // Visible circular Send Level Ring (daw.send cyan-teal) on right side of active send slot
+        // Visible circular Send Level Ring (daw.send) on right side of active send slot
         if (hasSend && send->gain != nullptr && !layout.sendRingRect.isEmpty()) {
             sendTextRect.setRight(layout.sendRingRect.getX() - px(norma::core::space::s2));
 
@@ -2623,7 +2613,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                                                                      juce::PathStrokeType::curved,
                                                                      juce::PathStrokeType::rounded));
 
-            // Active cyan-teal sweep arc: the path is reused, only its sweep changes.
+            // Active sweep arc: the path is reused, only its sweep changes.
             if (normLevel > 0.01f) {
                 sendRingValueArc.clear();
                 sendRingValueArc.addCentredArc(cx, cy, rad, rad, 0.0f, startAngle, valueAngle, true);
@@ -2643,7 +2633,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         }
 
         g.setColour(NormaLookAndFeel::colour(hasSend ? (send->isMute() ? t.text_disabled : t.text_primary) : t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         text_fit::drawSingleLine(g, auxSendReadout(), sendTextRect, juce::Justification::centred, true);
 
         // Pre / Post toggle button
@@ -2663,7 +2653,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                                    norma::core::radius::xs, norma::core::border::width);
 
             g.setColour(NormaLookAndFeel::colour(hasSend ? (isPre ? t.accent_onFill : t.text_secondary) : t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.drawFittedText(isPre ? "Pre" : "Post", layout.sendPrePostRect, juce::Justification::centred, 1);
         }
     }
@@ -2684,7 +2674,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         const bool keyed = stripLabels.sidechainKeyed;
         g.setColour(NormaLookAndFeel::colour(keyed ? t.text_primary : t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         text_fit::drawSingleLine(g, stripLabels.sidechain,
                                  layout.keyRect.reduced(px(norma::core::space::s4), 0),
                                  juce::Justification::centred, true);
@@ -2711,17 +2701,17 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         const auto badgeF = layout.rimsRect.toFloat();
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
         g.fillRoundedRectangle(badgeF, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
         g.drawRoundedRectangle(badgeF.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs, norma::core::border::width);
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawFittedText("Master", layout.rimsRect, juce::Justification::centred, 1);
     }
 
     // Pan tabular readout beside rotary knob
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawFittedText(panReadoutText(),
                      layout.panReadoutRect, juce::Justification::centredLeft, 1);
 
@@ -2761,7 +2751,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                                                         labelW,
                                                         labelH);
             g.setColour(NormaLookAndFeel::colour(isUnity ? t.text_secondary : t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.setFont(laf.makeFont(norma::core::text::label, true));
             g.drawFittedText(kScaleLabels[markIndex], labelRect, juce::Justification::centredRight, 1);
             lastLabelY = tickY;
         }
@@ -2775,7 +2765,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         paintGainReductionBar(g);
     // Bottom tabular dB readout
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawFittedText(faderReadoutText(),
                      layout.dbRect, juce::Justification::centred, 1);
 }
@@ -2798,7 +2788,7 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
         const auto wellF = layout.stereoMeterRect.toFloat();
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
         g.fillRoundedRectangle(wellF, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(hoverZone == HoverZone::meterWell && clipLatched ? d.meterClip : t.line_edge));
+        g.setColour(NormaLookAndFeel::colour(hoverZone == HoverZone::meterWell && clipLatched ? d.meterClip : t.line_divider));
         g.drawRoundedRectangle(wellF.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs, norma::core::border::width);
 
@@ -2839,7 +2829,7 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
                         g.fillRect(x, bottomY - h, width, h);
                     }
 
-                    // Band 2: Warn amber (-12 dB .. -3 dB)
+                    // Band 2: Warn yellow (-12 dB .. -3 dB)
                     if (clamped > kMeterWarnThreshold) {
                         const float warnTop = std::min(clamped, kMeterClipThreshold);
                         const float y0 = bottomY - totalH * warnTop;
@@ -2890,7 +2880,7 @@ void ChannelStripComponent::paintGainReductionBar(juce::Graphics& g)
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
-    // Slim Gain Reduction Bar (top-down amber indicator)
+    // Slim Gain Reduction Bar (top-down yellow indicator)
     if (!layout.grBarRect.isEmpty()) {
         const auto grF = layout.grBarRect.toFloat();
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken));

@@ -64,7 +64,9 @@ juce::Font buildFontUncached(norma::core::TextRole role, bool monospace)
                                : juce::Font::plain;
     auto opts = juce::FontOptions()
                     .withName(monospace ? kMonoFontName : kUiFontName)
-                    .withHeight(role.fontSize)
+                    // The token is the em size. withHeight() reads it as JUCE's ascent plus descent,
+                    // which draws every text a quarter smaller than the token says.
+                    .withPointHeight(role.fontSize)
                     .withStyleFlags(styleFlags);
     return juce::Font(opts);
 }
@@ -369,7 +371,7 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
                                                   std::max(norma::core::space::s4, area.getHeight() - norma::core::space::s4));
         g.setColour(colour(themeColors.surface_sunken));
         g.fillRoundedRectangle(track, norma::core::radius::xs);
-        g.setColour(colour(themeColors.line_edge));
+        g.setColour(colour(themeColors.line_divider));
         g.drawRoundedRectangle(track.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs,
                                norma::core::border::width);
@@ -407,54 +409,31 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
                        norma::core::border::width);
         }
 
-        // Sculpted Logic-style tall beveled vertical fader cap
+        // One flat light cap with a grip line: the brightest thing on the strip is what you grab.
         const float thumbY = std::clamp(sliderPos, area.getY() + halfCapH, area.getBottom() - halfCapH);
         const auto cap = juce::Rectangle<float>(area.getCentreX() - capW * 0.5f,
                                                 thumbY - halfCapH,
                                                 capW,
                                                 capH);
 
-        juce::ColourGradient capFill(colour(enabled ? themeColors.surface_raised : themeColors.surface_chrome),
-                                     cap.getX(), cap.getY(),
-                                     colour(themeColors.surface_chrome).darker(0.12f),
-                                     cap.getX(), cap.getBottom(), false);
-        g.setGradientFill(capFill);
+        g.setColour(colour(!enabled ? themeColors.text_disabled
+                                    : (active ? themeColors.solid_fill : themeColors.text_secondary)));
         g.fillRoundedRectangle(cap, norma::core::radius::xs);
 
-        // Top highlight and a thin bottom shadow make the cap sit above the slot.
-        const float bevelH = std::max(norma::core::space::s2, capH * 0.18f);
-        g.setColour(colour(themeColors.state_hover));
-        g.fillRoundedRectangle(cap.withHeight(bevelH), norma::core::radius::xs);
-        g.setColour(colour(themeColors.surface_sunken));
-        g.fillRect(cap.getX() + norma::core::border::width,
-                   cap.getBottom() - norma::core::border::width,
-                   cap.getWidth() - norma::core::border::width * 2.0f,
-                   norma::core::border::width);
-
-        // Recessed center grip line
-        const float gripInset = norma::core::space::s2;
+        const float gripInset = norma::core::space::s4;
         const float gripW = std::max(norma::core::space::s4, cap.getWidth() - gripInset * 2.0f);
-        g.setColour(colour(themeColors.surface_sunken));
-        g.fillRect(cap.getX() + gripInset,
-                   cap.getCentreY() - norma::core::space::s2 * 0.5f,
-                   gripW,
-                   norma::core::space::s2);
-        g.setColour(colour(enabled ? themeColors.text_secondary : themeColors.text_disabled));
-        g.fillRect(cap.getX() + gripInset,
+        g.setColour(colour(themeColors.solid_onFill));
+        g.fillRect(cap.getCentreX() - gripW * 0.5f,
                    cap.getCentreY() - norma::core::border::width * 0.5f,
                    gripW,
                    norma::core::border::width);
 
-        // Outer rim with hover/drag/focus highlight
-        const bool showRing = dragging || slider.hasKeyboardFocus(true);
-        const juce::Colour capRim = showRing
-                                        ? colour(themeColors.line_ring)
-                                        : (active ? colour(themeColors.text_secondary)
-                                                  : colour(themeColors.line_edge));
-        g.setColour(capRim);
-        g.drawRoundedRectangle(cap.reduced(norma::core::border::width * 0.5f),
-                               norma::core::radius::xs,
-                               showRing ? norma::core::focus::width : norma::core::border::width);
+        if (dragging || slider.hasKeyboardFocus(true)) {
+            g.setColour(colour(themeColors.line_ring));
+            g.drawRoundedRectangle(cap.expanded(norma::core::focus::offset),
+                                   norma::core::radius::xs,
+                                   norma::core::focus::width);
+        }
     } else {
         const float trackH = norma::core::space::s4;
         const auto track = juce::Rectangle<float>(area.getX(),
@@ -463,7 +442,7 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
                                                   trackH);
         g.setColour(colour(themeColors.surface_sunken));
         g.fillRoundedRectangle(track, norma::core::radius::xs);
-        g.setColour(colour(themeColors.line_edge));
+        g.setColour(colour(themeColors.line_divider));
         g.drawRoundedRectangle(track.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs,
                                norma::core::border::width);
@@ -612,23 +591,12 @@ void NormaLookAndFeel::drawRotarySlider(juce::Graphics& g,
     g.setColour(colour(themeColors.text_tertiary));
     g.strokePath(ticks, juce::PathStrokeType(norma::core::border::width));
 
-    // Recessed circular dial well + raised inner cap
-    const auto wellRect = juce::Rectangle<float>(cx - bodyRadius - norma::core::border::width,
-                                                 cy - bodyRadius - norma::core::border::width,
-                                                 (bodyRadius + norma::core::border::width) * 2.0f,
-                                                 (bodyRadius + norma::core::border::width) * 2.0f);
-    g.setColour(colour(themeColors.surface_sunken));
-    g.fillEllipse(wellRect);
-
+    // One flat dial
     const auto dialRect = juce::Rectangle<float>(cx - bodyRadius,
                                                  cy - bodyRadius,
                                                  bodyRadius * 2.0f,
                                                  bodyRadius * 2.0f);
-    juce::ColourGradient dialFill(colour(enabled ? themeColors.surface_raised : themeColors.surface_chrome),
-                                  cx, dialRect.getY(),
-                                  colour(themeColors.surface_chrome).darker(0.18f),
-                                  cx, dialRect.getBottom(), false);
-    g.setGradientFill(dialFill);
+    g.setColour(colour(enabled ? themeColors.surface_raised : themeColors.surface_chrome));
     g.fillEllipse(dialRect);
 
     // Crisp rim highlight on hover/drag/focus
@@ -676,7 +644,8 @@ void NormaLookAndFeel::drawComboBox(juce::Graphics& g,
     }
 
     const bool hasFocus = box.hasKeyboardFocus(true);
-    g.setColour(colour(hasFocus ? themeColors.line_ring : themeColors.line_edge));
+    // The fill and the chevron show the control; only focus draws a strong line.
+    g.setColour(colour(hasFocus ? themeColors.line_ring : themeColors.line_divider));
     g.drawRoundedRectangle(bounds, norma::core::radius::sm,
                            hasFocus ? norma::core::focus::width : norma::core::border::width);
 
@@ -706,12 +675,9 @@ void NormaLookAndFeel::drawMenuBarBackground(juce::Graphics& g,
                                              bool /*isMouseOverBar*/,
                                              juce::MenuBarComponent&)
 {
+    juce::ignoreUnused(width, height);
+    // No line below: the menu row and the control bar are one surface.
     g.fillAll(colour(themeColors.surface_chrome));
-    g.setColour(colour(themeColors.line_edge));
-    g.fillRect(0.0f,
-               static_cast<float>(height) - norma::core::border::width,
-               static_cast<float>(width),
-               norma::core::border::width);
 }
 
 void NormaLookAndFeel::drawMenuBarItem(juce::Graphics& g,
@@ -1029,9 +995,13 @@ juce::Font NormaLookAndFeel::getTextButtonFont(juce::TextButton&, int /*buttonHe
     return makeFont(norma::core::text::label);
 }
 
-juce::Font NormaLookAndFeel::getLabelFont(juce::Label&)
+juce::Font NormaLookAndFeel::getLabelFont(juce::Label& label)
 {
-    return makeFont(norma::core::text::body);
+    // A label that was given a font from makeFont() keeps it, so a window title is a title.
+    // Any other label still carries JUCE's own default and gets the body role.
+    const auto font = label.getFont();
+    const auto name = font.getTypefaceName();
+    return name == kUiFontName || name == kMonoFontName ? font : makeFont(norma::core::text::body);
 }
 
 int roleCacheIndex(norma::core::TextRole role, bool monospace) noexcept
@@ -1074,7 +1044,9 @@ juce::Font buildFontUncached(norma::core::TextRole role, bool monospace)
                                : juce::Font::plain;
     auto opts = juce::FontOptions()
                     .withName(monospace ? kMonoFontName : kUiFontName)
-                    .withHeight(role.fontSize)
+                    // The token is the em size. withHeight() reads it as JUCE's ascent plus descent,
+                    // which draws every text a quarter smaller than the token says.
+                    .withPointHeight(role.fontSize)
                     .withStyleFlags(styleFlags);
     return juce::Font(opts);
 }

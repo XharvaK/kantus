@@ -92,7 +92,7 @@ constexpr float kSignatureLaneH = kSpace20;                // 20 px Signature ch
 constexpr float kRulerBarH = kSpace20 + kSpace2;           // 22 px bar numbers band between the strips
 constexpr float kRulerBaseH = kRulerBarH + kCycleStripH;    // Cycle is always shown; the rest is optional
 constexpr float kCycleBarH = kIconSm - kSpace4;            // 10 px Cycle pill inside upper strip
-constexpr float kLaneChipH = kIconSm - kSpace4;            // 10 px change chip inside a lane
+constexpr float kLaneChipH = kSpace16;                     // 16 px change chip inside a lane
 constexpr float kLaneChipPad = kSpace6;
 constexpr float kLaneChipMinW = kSpace32;
 constexpr float kLaneChipMaxW = kSpace48 + kSpace20;
@@ -128,13 +128,7 @@ constexpr float kHorizontalWheelPanPx = kSpace48 * 2.0f;   // 96 px per wheel st
 
 // Opacity & signal ratios (not colors or pixel literals).
 constexpr float kAlphaBarGrid = 0.24f;
-constexpr float kAlphaClipFill = 0.22f;
-constexpr float kAlphaClipFillTop = 0.30f;
-constexpr float kAlphaClipFillBottom = 0.16f;
-constexpr float kAlphaClipHeader = 0.45f;
-constexpr float kAlphaClipHeaderTop = 0.55f;
-constexpr float kAlphaClipHeaderBottom = 0.38f;
-constexpr float kAlphaClipBorder = 0.78f;
+constexpr float kAlphaRegionFill = 0.36f;         // one flat ink for the whole region, name row included
 constexpr float kAlphaMutedFill = 0.55f;
 constexpr float kAlphaMutedWave = 0.40f;
 constexpr float kAlphaWaveform = 0.88f;
@@ -155,13 +149,9 @@ constexpr float kAlphaCompSplit = 0.6f;          // comp segment boundary inside
 constexpr float kAlphaTakeMidi = 0.8f;           // MIDI notes inside a take folder body
 constexpr float kAlphaTakeWaveform = 0.75f;      // audio take waveform inside a take folder
 constexpr float kAlphaTakeCentreLine = 0.4f;     // flat centre line of an empty take waveform
-constexpr float kAlphaMarkerChip = 0.85f;        // marker label chip
-constexpr float kAlphaChordBlock = 0.32f;        // chord name block in the chord lane
 constexpr float kAlphaRecordBlock = 0.32f;       // recording block on a track lane
 constexpr float kAlphaCurveLine = 0.75f;         // single automation value line
 constexpr float kAlphaSelectedLift = 0.06f;      // extra fill on a selected clip
-constexpr float kAlphaHeaderScale = 1.2f;        // take folder header fill, resting
-constexpr float kAlphaHeaderHoverScale = 1.45f;  // take folder header fill, hovered
 constexpr float kAlphaTakeHighlightScale = 1.6f; // comp swipe preview, relative to the marquee fill
 constexpr float kPeakDecayFactor = 0.82f;
 constexpr float kMinVisiblePeak = 0.005f;
@@ -558,8 +548,8 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     addAndMakeVisible(globalTracksBtn);
 
     automationBtn.setClickingTogglesState(true);
-    automationBtn.setActiveColorSources([](const NormaLookAndFeel& look) { return look.daw().cycle; },
-                                        [](const NormaLookAndFeel& look) { return look.theme().solid_onFill; });
+    automationBtn.setActiveColorSources([](const NormaLookAndFeel& look) { return look.theme().accent_fill; },
+                                        [](const NormaLookAndFeel& look) { return look.theme().accent_onFill; });
     automationBtn.setWantsKeyboardFocus(true);
     automationBtn.onClick = [this] { setAutomationVisible(automationBtn.getToggleState()); };
     addAndMakeVisible(automationBtn);
@@ -5700,7 +5690,7 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
                                      ? 4
                                      : (pixelsPerBeat * summaryBeatsPerBar < static_cast<double>(kSpace48) ? 2 : 1);
 
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         for (const auto& tick : ticks) {
             const float x = beatToX(tick.beat);
             if (x < static_cast<float>(barClip.getX()) - kSpace32 - kSpace16
@@ -5750,7 +5740,7 @@ void ArrangeTimelineComponent::paintTempoAndSignatureLanes(juce::Graphics& g,
     g.fillRect(tempoLane.getX(), tempoLane.getY(), tempoLane.getWidth(), px(kBorderW));
     g.fillRect(signatureLane.getX(), signatureLane.getY(), signatureLane.getWidth(), px(kBorderW));
 
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
 
     const double startBeat = std::max(0.0, scrollBeats);
     const double endBeat = scrollBeats + static_cast<double>(tempoLane.getWidth()) / std::max(1.0, pixelsPerBeat);
@@ -5762,7 +5752,7 @@ void ArrangeTimelineComponent::paintTempoAndSignatureLanes(juce::Graphics& g,
             return;
 
         auto lane = isTempo ? tempoLane : signatureLane;
-        const float textW = juce::GlyphArrangement::getStringWidth(laf.makeFont(norma::core::text::meta, true), text);
+        const float textW = juce::GlyphArrangement::getStringWidth(laf.makeFont(norma::core::text::label, true), text);
         const float chipW = std::min(kLaneChipMaxW,
                                      std::max(kLaneChipMinW, textW + kLaneChipPad * 2.0f));
         auto chip = juce::Rectangle<float>(x,
@@ -5771,16 +5761,11 @@ void ArrangeTimelineComponent::paintTempoAndSignatureLanes(juce::Graphics& g,
                                            kLaneChipH);
 
         g.setColour(NormaLookAndFeel::colour(selected ? t.accent_fill
-                                                      : (isTempo ? d.track_audio : d.track_midi)));
+                                                      : d.cycle));
         g.fillRoundedRectangle(chip, kRadiusXs);
 
-        // Unselected chip fills are dark; pick the token with the brighter on-fill text there.
-        const auto chipFill = NormaLookAndFeel::colour(isTempo ? d.track_audio : d.track_midi);
-        const std::uint32_t chipText = selected ? t.accent_onFill
-                                                : (chipFill.getPerceivedBrightness() > 0.5f
-                                                       ? t.text_primary
-                                                       : t.accent_onFill);
-        g.setColour(NormaLookAndFeel::colour(chipText));
+        // Tempo and time signature are both time, so both wear the yellow.
+        g.setColour(NormaLookAndFeel::colour(selected ? t.accent_onFill : t.solid_onFill));
         g.drawFittedText(text, chip.toNearestInt().reduced(px(kSpace2), 0),
                          juce::Justification::centredLeft, 1);
 
@@ -5820,7 +5805,7 @@ void ArrangeTimelineComponent::paintTempoAndSignatureLanes(juce::Graphics& g,
                    static_cast<float>(lane.getHeight()));
 
         const juce::String label = "Bar " + juce::String(tempoGrid::barNumberForBeat(sequence, dragCurrentBeat));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.drawText(label,
                    juce::Rectangle<int>(px(gx + kSpace4), lane.getY(), px(kSpace48), lane.getHeight()),
                    juce::Justification::centredLeft);
@@ -5857,7 +5842,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         if (row.kind == RowKind::arrangementLane) {
             g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
             g.fillRect(rowRect);
-            g.setColour(NormaLookAndFeel::colour(d.track_midi));
+            g.setColour(NormaLookAndFeel::colour(d.cycle));
             g.fillRect(rowRect.getX(), rowRect.getY(), gap4, rowRect.getHeight());
 
             auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
@@ -5956,7 +5941,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.setColour(NormaLookAndFeel::colour(isActiveInComp ? t.accent_fill : t.surface_raised));
             g.fillRoundedRectangle(badgeRect.toFloat(), kRadiusXs);
             g.setColour(NormaLookAndFeel::colour(isActiveInComp ? t.accent_onFill : t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.drawFittedText(isActiveInComp ? "Comp" : "Take", badgeRect, juce::Justification::centred, 1);
 
             const juce::String takeLabel = (row.takeIndex >= 0 && row.takeIndex < static_cast<int>(takes.size()))
@@ -5996,7 +5981,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         if (row.kind == RowKind::audioTrack) {
             auto numberArea = inner.removeFromLeft(px(kSpace16));
             g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.drawFittedText(juce::String(row.audioTrackIndex + 1),
                              numberArea.withHeight(ctrlSm), juce::Justification::centred, 1);
         }
@@ -6028,7 +6013,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         // Quiet type text: no box and no fill, just a small tertiary label before the buttons.
         {
             const juce::String badge = trackTypeBadge(*track);
-            const auto metaFont = laf.makeFont(norma::core::text::meta);
+            const auto metaFont = laf.makeFont(norma::core::text::label);
             const int badgeW = static_cast<int>(std::ceil(text_fit::widthOf(metaFont, badge)));
             topLine.removeFromRight(px(norma::core::space::s6));
             auto badgeArea = topLine.removeFromRight(badgeW + gap4);
@@ -6058,7 +6043,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         // never draws the old theme's font or widths.
         if (komitesHeader != nullptr
             && komitesHeader->badgeFontGeneration != komitesStyleGeneration) {
-            komitesHeader->badgeFont = laf.makeFont(norma::core::text::meta);
+            komitesHeader->badgeFont = laf.makeFont(norma::core::text::label);
             komitesHeader->badgeLabelFull = komitesHeader->badge.full();
             komitesHeader->badgeLabelCompact = komitesHeader->badge.glyph;
             komitesHeader->badgeTextWidthFull = static_cast<int>(std::ceil(
@@ -6074,7 +6059,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
         const auto komitesBadgeFont = komitesHeader != nullptr
                                           ? komitesHeader->badgeFont
-                                          : laf.makeFont(norma::core::text::meta);
+                                          : laf.makeFont(norma::core::text::label);
 
         if (komitesHeader != nullptr) {
             const bool wideBadge = headerHost.getWidth() >= px(kSpace48 * 4.5f);
@@ -6127,7 +6112,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
             const auto glyphs = komitesHeader->roleGlyphs;
             const int roleBox = px(kControlSm * 0.75f);
-            const auto glyphFont = laf.makeFont(norma::core::text::meta);
+            const auto glyphFont = laf.makeFont(norma::core::text::label);
             bool drewGlyph = false;
 
             for (int i = 0; i < glyphs.size(); ++i) {
@@ -6153,7 +6138,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 metaLine.removeFromLeft(px(kSpace6));
 
             g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             text_fit::drawSingleLine(g, komitesHeader->styleLine, metaLine,
                                      juce::Justification::centredLeft, true);
         }
@@ -6209,10 +6194,8 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
                 const std::uint32_t modeAccent = mode == AutomationController::Mode::off ? t.text_tertiary
                                                    : mode == AutomationController::Mode::read ? d.track_audio
-                                                   : mode == AutomationController::Mode::touch ? d.cycle
-                                                   : mode == AutomationController::Mode::latch ? d.monitor
-                                                   : d.record;
-                const auto pillFont = laf.makeFont(norma::core::text::meta, true);
+                                                   : d.record; // Touch, Latch and Write all record moves
+                const auto pillFont = laf.makeFont(norma::core::text::label, true);
                 const juce::String modeText = automationModePillLabel(mode, pillFont, modeRect.getWidth() - px(kSpace4));
 
                 g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
@@ -6224,10 +6207,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
                 g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
                 g.fillRoundedRectangle(scopeRect.toFloat(), kRadiusXs);
-                g.setColour(NormaLookAndFeel::colour(automationScope == AutomationScope::region ? d.track_midi
+                g.setColour(NormaLookAndFeel::colour(automationScope == AutomationScope::region ? t.accent_text
                                                                                                : t.text_secondary));
                 g.drawRoundedRectangle(scopeRect.toFloat(), kRadiusXs, kBorderW);
-                g.setFont(laf.makeFont(norma::core::text::meta, true));
+                g.setFont(laf.makeFont(norma::core::text::label, true));
                 g.drawFittedText(automationScopeName(automationScope == AutomationScope::region),
                                  scopeRect, juce::Justification::centred, 1);
             }
@@ -6235,7 +6218,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
         // Bottom row divider (suppressed around selected row, NRM-LAY-011)
         if (!isSelected && !nextIsSelected) {
-            g.setColour(NormaLookAndFeel::colour(t.line_edge));
+            g.setColour(NormaLookAndFeel::colour(t.line_divider));
             g.fillRect(rowRect.getX(), rowRect.getBottom() - divW, rowRect.getWidth(), divW);
         }
     }
@@ -6511,7 +6494,7 @@ void ArrangeTimelineComponent::paintUiHighlight(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
         g.fillRoundedRectangle(pill, kRadiusSm);
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.drawFittedText(uiHighlightLabel, pill.toNearestInt().reduced(px(kSpace4), 0),
                          juce::Justification::centredLeft, 1);
     }
@@ -6565,30 +6548,16 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
     const auto waveCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
                                : baseCol.withAlpha(kAlphaWaveform);
 
-    const float fillTop = muted ? kAlphaMutedFill
-                                : std::min(1.0f, kAlphaClipFillTop + (selected ? kAlphaSelectedLift : 0.0f));
-    const float fillBottom = muted ? kAlphaMutedFill
-                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? kAlphaSelectedLift : 0.0f));
-    juce::ColourGradient clipFill(baseCol.withAlpha(fillTop), clipF.getX(), clipF.getY(),
-                                  baseCol.withAlpha(fillBottom), clipF.getX(), clipF.getBottom(), false);
-    g.setGradientFill(clipFill);
+    g.setColour(baseCol.withAlpha(muted ? kAlphaMutedFill
+                                        : kAlphaRegionFill + (selected ? kAlphaSelectedLift : 0.0f)));
     g.fillRoundedRectangle(clipF, kRadiusSm);
 
-    // Flat-bottom rounded-top clip header
+    // The name sits on the region's own ink; only a muted region gets a separate name row.
     const auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
     if (muted) {
         g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
         g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
-    } else {
-        juce::ColourGradient headerFill(baseCol.withAlpha(kAlphaClipHeaderTop),
-                                        headerF.getX(), headerF.getY(),
-                                        baseCol.withAlpha(kAlphaClipHeaderBottom),
-                                        headerF.getX(), headerF.getBottom(), false);
-        g.setGradientFill(headerFill);
-        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
     }
-    g.setColour(NormaLookAndFeel::colour(muted ? t.line_divider : t.line_edge));
-    g.fillRect(headerF.getX(), headerF.getBottom() - kBorderW, headerF.getWidth(), kBorderW);
 
     g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
@@ -6694,9 +6663,10 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
         stroke.createDashedStroke(dashedPath, borderPath, dashes, 2);
         g.setColour(NormaLookAndFeel::colour(selected ? t.line_ring : t.line_edge));
         g.fillPath(dashedPath);
-    } else {
-        g.setColour(selected ? NormaLookAndFeel::colour(t.line_ring) : baseCol.withAlpha(kAlphaClipBorder));
-        g.drawRoundedRectangle(borderRect, kRadiusSm, selected ? kFocusW : kBorderW);
+    } else if (selected) {
+        // Near-white, so the selection shows on every ink, the user's own cyan included.
+        g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+        g.drawRoundedRectangle(borderRect, kRadiusSm, kFocusW);
     }
 
     // Subtle interactive handle highlights on hover
@@ -6778,30 +6748,16 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
     const auto noteCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
                                : baseCol.withAlpha(kAlphaWaveform);
 
-    const float fillTop = muted ? kAlphaMutedFill
-                                : std::min(1.0f, kAlphaClipFillTop + (selected ? kAlphaSelectedLift : 0.0f));
-    const float fillBottom = muted ? kAlphaMutedFill
-                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? kAlphaSelectedLift : 0.0f));
-    juce::ColourGradient clipFill(baseCol.withAlpha(fillTop), clipF.getX(), clipF.getY(),
-                                  baseCol.withAlpha(fillBottom), clipF.getX(), clipF.getBottom(), false);
-    g.setGradientFill(clipFill);
+    g.setColour(baseCol.withAlpha(muted ? kAlphaMutedFill
+                                        : kAlphaRegionFill + (selected ? kAlphaSelectedLift : 0.0f)));
     g.fillRoundedRectangle(clipF, kRadiusSm);
 
-    // Flat-bottom rounded-top clip header
+    // The name sits on the region's own ink; only a muted region gets a separate name row.
     const auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
     if (muted) {
         g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
         g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
-    } else {
-        juce::ColourGradient headerFill(baseCol.withAlpha(kAlphaClipHeaderTop),
-                                        headerF.getX(), headerF.getY(),
-                                        baseCol.withAlpha(kAlphaClipHeaderBottom),
-                                        headerF.getX(), headerF.getBottom(), false);
-        g.setGradientFill(headerFill);
-        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
     }
-    g.setColour(NormaLookAndFeel::colour(muted ? t.line_divider : t.line_edge));
-    g.fillRect(headerF.getX(), headerF.getBottom() - kBorderW, headerF.getWidth(), kBorderW);
 
     g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
@@ -6913,9 +6869,10 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
         stroke.createDashedStroke(dashedPath, borderPath, dashes, 2);
         g.setColour(NormaLookAndFeel::colour(selected ? t.line_ring : t.line_edge));
         g.fillPath(dashedPath);
-    } else {
-        g.setColour(selected ? NormaLookAndFeel::colour(t.line_ring) : baseCol.withAlpha(kAlphaClipBorder));
-        g.drawRoundedRectangle(borderRect, kRadiusSm, selected ? kFocusW : kBorderW);
+    } else if (selected) {
+        // Near-white, so the selection shows on every ink, the user's own cyan included.
+        g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+        g.drawRoundedRectangle(borderRect, kRadiusSm, kFocusW);
     }
 
     if (hoverClipId == clip.itemID && dragMode == DragMode::none) {
@@ -7461,23 +7418,27 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
         if (folderRect.getRight() < timelineBounds.getX() || folderRect.getX() > timelineBounds.getRight())
             continue;
 
-        // A Komites player's folders wear the player amber; every other track keeps its accent.
+        // A Komites player's folders wear the player magenta; every other track keeps its accent.
         const auto audioAccent = komites::KomitesController::isPlayerTrack(track) ? d.track_player
                                                                                   : d.track_audio;
         const auto col = NormaLookAndFeel::colour(
             folder.kind == ProjectController::TakeFolderKind::midi ? d.track_midi : audioAccent);
         const auto folderF = folderRect.toFloat();
 
-        g.setColour(col.withAlpha(kAlphaClipFill));
+        const bool isFolderSelected = (selectedTakeFolderTrackId == track.itemID && selectedTakeFolderId == folder.id);
+        g.setColour(col.withAlpha(kAlphaRegionFill + (isFolderSelected ? kAlphaSelectedLift : 0.0f)));
         g.fillRoundedRectangle(folderF, kRadiusSm);
 
+        // The folder is one flat ink like every region; its name row only shows under the mouse.
         const auto headerRect = getTakeFolderHeaderRect(folderRect);
         const auto headerF = headerRect.toFloat();
         const bool hoveredHeader = ((hoverTarget == HoverTarget::takeFolderHeader || hoverTarget == HoverTarget::takeFolderChooser)
                                     && hoverTrackId == track.itemID
                                     && hoverTakeFolderId == folder.id);
-        g.setColour(col.withAlpha(hoveredHeader ? kAlphaClipHeader * kAlphaHeaderHoverScale : kAlphaClipHeader * kAlphaHeaderScale));
-        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+        if (hoveredHeader) {
+            g.setColour(NormaLookAndFeel::colour(t.state_hover));
+            g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+        }
 
         const auto discRect = getTakeFolderDisclosureRect(headerRect).toFloat().withSizeKeepingCentre(kSpace8, kSpace8);
         paintDisclosureGlyph(g, discRect, folder.expanded, NormaLookAndFeel::colour(t.text_primary));
@@ -7491,8 +7452,6 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                                         || (previewMenuTrackId == track.itemID && previewMenuFolderId == folder.id);
             g.setColour(NormaLookAndFeel::colour(chooserHovered ? t.surface_overlay : t.surface_raised));
             g.fillRoundedRectangle(chooserRect.toFloat(), kRadiusXs);
-            g.setColour(NormaLookAndFeel::colour(t.line_edge));
-            g.drawRoundedRectangle(chooserRect.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
 
             juce::String pillLabel = "Comp";
             if (folder.activeTakeIndex >= 0 && folder.activeTakeIndex < static_cast<int>(folder.takes.size())) {
@@ -7512,7 +7471,7 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
             g.fillPath(dropTri);
 
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             text_fit::drawSingleLine(g, pillLabel,
                                      chooserRect.withTrimmedLeft(px(kSpace4)).withTrimmedRight(px(kSpace12)),
                                      juce::Justification::centredLeft, true);
@@ -7521,8 +7480,8 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
 
         const int remainW = headerRect.getRight() - textLeft - px(kSpace4);
         if (remainW >= px(kSpace32)) {
-            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.setFont(laf.makeFont(norma::core::text::label));
             const juce::String metaLabel = takeFolderCompLabel(track, folder);
             g.drawFittedText(metaLabel,
                              juce::Rectangle<int>(textLeft, headerRect.getY(), remainW, headerRect.getHeight()),
@@ -7575,9 +7534,10 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
             }
         }
 
-        const bool isFolderSelected = (selectedTakeFolderTrackId == track.itemID && selectedTakeFolderId == folder.id);
-        g.setColour(isFolderSelected ? NormaLookAndFeel::colour(t.line_ring) : col.withAlpha(kAlphaClipBorder));
-        g.drawRoundedRectangle(folderF.reduced(kBorderW * 0.5f), kRadiusSm, isFolderSelected ? kFocusW : kBorderW);
+        if (isFolderSelected) {
+            g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+            g.drawRoundedRectangle(folderF.reduced(kBorderW * 0.5f), kRadiusSm, kBorderW);
+        }
     }
 }
 
@@ -7732,14 +7692,14 @@ void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
         const auto markerCol = storedColor != 0 ? NormaLookAndFeel::colour(storedColor)
                                                 : defaultMarkerCol;
 
-        g.setColour(markerCol.withAlpha(kAlphaMarkerChip));
+        g.setColour(markerCol.withAlpha(kAlphaRegionFill));
         g.fillRoundedRectangle(rect.toFloat(), kRadiusXs);
 
         if (marker->getMarkerID() == selectedMarkerId) {
-            g.setColour(NormaLookAndFeel::colour(t.accent_text));
-            g.drawRoundedRectangle(rect.toFloat().reduced(kBorderW * 0.5f),
+            g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+            g.drawRoundedRectangle(rect.toFloat().reduced(kBorderW),
                                    kRadiusXs,
-                                   kBorderW * 2.0f);
+                                   kFocusW);
         }
 
         const auto note = marker->state.getProperty("kantusMarkerText").toString()
@@ -7748,8 +7708,8 @@ void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
         const auto chipText = markerName.isNotEmpty() && note.isNotEmpty()
                                   ? markerName + middotSep() + note
                                   : (markerName.isNotEmpty() ? markerName : note);
-        g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawFittedText(chipText,
                          rect.reduced(px(kSpace4), 0),
                          juce::Justification::centredLeft,
@@ -7771,9 +7731,9 @@ void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-    const auto defaultCol = NormaLookAndFeel::colour(d.track_midi);
+    const auto defaultCol = NormaLookAndFeel::colour(d.cycle);
     const auto markers = MarkerController::getMarkers(*edit);
-    const auto font = laf.makeFont(norma::core::text::meta);
+    const auto font = laf.makeFont(norma::core::text::label);
 
     for (std::size_t i = 0; i < markers.size(); ++i) {
         const auto& marker = markers[i];
@@ -7795,19 +7755,16 @@ void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
 
         // Each section in its marker's colour, as the marker lane draws it, so neighbours read apart.
         const auto sectionCol = marker.colorArgb != 0 ? juce::Colour(marker.colorArgb) : defaultCol;
-        g.setColour(sectionCol.withAlpha(kAlphaMarkerChip));
-        g.fillRoundedRectangle(block.toFloat(), kRadiusXs);
-        g.setColour(sectionCol);
-        g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
+        // One quiet block with a hairline gap to the next, like the regions below it.
+        g.setColour(sectionCol.withAlpha(kAlphaRegionFill));
+        g.fillRoundedRectangle(block.toFloat().withTrimmedRight(kBorderW), kRadiusXs);
 
         if (marker.markerId == selectedSectionId) {
-            g.setColour(NormaLookAndFeel::colour(t.accent_text));
-            g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f),
-                                   kRadiusXs,
-                                   kBorderW * 2.0f);
+            g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+            g.drawRoundedRectangle(block.toFloat().reduced(kBorderW), kRadiusXs, kFocusW);
         }
 
-        g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(font);
         const auto textArea = block.reduced(px(kSpace4), 0);
         g.drawText(text_fit::endEllipsis(marker.name, font, static_cast<float>(textArea.getWidth())),
@@ -7840,8 +7797,6 @@ void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
         return;
 
     const auto& t = laf.theme();
-    const auto& d = laf.daw();
-    const auto chordCol = NormaLookAndFeel::colour(d.track_midi);
     const int blockH = std::max(px(kSpace16), laneRect.getHeight() - px(kSpace8));
     const int blockY = laneRect.getY() + (laneRect.getHeight() - blockH) / 2;
     const int radius = px(kRadiusXs);
@@ -7862,10 +7817,9 @@ void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
         if (block.isEmpty())
             continue;
 
-        g.setColour(chordCol.withAlpha(kAlphaChordBlock));
+        // Neutral: chords are a map to read, and the three inks mark who made what.
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
         g.fillRoundedRectangle(block.toFloat(), static_cast<float>(radius));
-        g.setColour(chordCol);
-        g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f), static_cast<float>(radius), kBorderW);
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::label));
@@ -7958,7 +7912,7 @@ void ArrangeTimelineComponent::paintLiveRecordingClipBlock(juce::Graphics& g,
     }
 
     g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     text_fit::drawSingleLine(g, liveRecordLabel,
                              headerF.toNearestInt().reduced(px(kSpace6), 0),
                              juce::Justification::centredLeft, true);
@@ -8115,7 +8069,7 @@ bool ArrangeTimelineComponent::refreshKomitesFacts(bool force)
         // Cache the badge labels and their text widths; paint only picks one and adds the gap.
         if (badgeChangedThis || cached.badgeFontGeneration != komitesStyleGeneration) {
             if (cached.badgeFontGeneration != komitesStyleGeneration) {
-                cached.badgeFont = laf.makeFont(norma::core::text::meta);
+                cached.badgeFont = laf.makeFont(norma::core::text::label);
                 cached.badgeFontGeneration = komitesStyleGeneration;
             }
 
@@ -8215,12 +8169,12 @@ void ArrangeTimelineComponent::paintKomitesCapturingPassBlock(juce::Graphics& g,
     // The gradient colours and the label font change with the look, not with the pass.
     if (! facts->passGradientReady || facts->passFontGeneration != komitesStyleGeneration) {
         const auto fillCol = NormaLookAndFeel::colour(d.track_player);
-        facts->passGradient = juce::ColourGradient(fillCol.withAlpha(kAlphaClipFillTop), 0.0f, 0.0f,
-                                                   fillCol.withAlpha(kAlphaClipFillBottom), 0.0f, 1.0f,
+        facts->passGradient = juce::ColourGradient(fillCol.withAlpha(kAlphaRegionFill), 0.0f, 0.0f,
+                                                   fillCol.withAlpha(kAlphaRegionFill), 0.0f, 1.0f,
                                                    false);
         facts->passGradient.point1 = { rect.getX(), rect.getY() };
         facts->passGradient.point2 = { rect.getX(), rect.getBottom() };
-        facts->passFont = laf.makeFont(norma::core::text::meta);
+        facts->passFont = laf.makeFont(norma::core::text::label);
         facts->passGradientReady = true;
         facts->passFontGeneration = komitesStyleGeneration;
 
@@ -8340,24 +8294,21 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
                                    : ref.isPan ? "Pan"
                                    : ref.isTrim ? "Trim"
                                    : ref.name.substring(0, 4);
-    const auto badgeCol = ref.isVolume ? d.cycle
-                          : ref.isPan ? d.track_midi
-                          : ref.isTrim ? d.solo
-                          : d.track_audio;
+    const auto badgeCol = d.track_audio; // the user's own moves; the text says which control
 
     auto badgeRect = getAutomationBadgeBounds(laneRect);
     g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
     g.fillRoundedRectangle(badgeRect.toFloat(), kRadiusXs);
     g.setColour(NormaLookAndFeel::colour(badgeCol));
     g.drawRoundedRectangle(badgeRect.toFloat(), kRadiusXs, kBorderW);
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.drawFittedText(badgeText, badgeRect, juce::Justification::centred, 1);
 
     // Plugin parameters also show "Plugin name N / Parameter" in a pill beside the badge, so two
     // instances of one plugin can be told apart. Volume, Pan and Trim are clear from the badge.
     if (ref.isPluginParameter) {
         const auto title = automationParameterTitle(ref);
-        const auto titleFont = laf.makeFont(norma::core::text::meta);
+        const auto titleFont = laf.makeFont(norma::core::text::label);
         const int maxTitleW = std::max(0, (badgeRect.getX() - px(kSpace4) - laneRect.getX()) / 2);
         const int titleW = std::min(maxTitleW,
                                     static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(titleFont, title)))
@@ -8538,7 +8489,7 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
             g.setColour(NormaLookAndFeel::colour(t.line_edge));
             g.drawRoundedRectangle(pill.toFloat(), kRadiusXs, kBorderW);
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
-            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.setFont(laf.makeFont(norma::core::text::label, true));
             g.drawFittedText(AutomationController::formatParameterValue(ref, pt.val),
                              pill, juce::Justification::centred, 1);
         }
@@ -8901,7 +8852,7 @@ float ArrangeTimelineComponent::normalizedAutomationToY(float value, juce::Recta
 int ArrangeTimelineComponent::getAutomationModePillWidth() const
 {
     // Wide enough for the longest mode name in the pill font, with padding either side; never below 24 px.
-    const auto font = laf.makeFont(norma::core::text::meta, true);
+    const auto font = laf.makeFont(norma::core::text::label, true);
     float longest = 0.0f;
     for (const auto mode : { AutomationController::Mode::off, AutomationController::Mode::read,
                              AutomationController::Mode::touch, AutomationController::Mode::latch,
@@ -9113,7 +9064,7 @@ juce::String ArrangeTimelineComponent::getAutomationModePillTextForTest(te::Trac
     AutomationController automation(*edit);
     const int pillInnerWidth = getAutomationModePillBounds({}).getWidth() - px(kSpace4);
     return automationModePillLabel(automation.getTrackMode(track),
-                                   laf.makeFont(norma::core::text::meta, true), pillInnerWidth);
+                                   laf.makeFont(norma::core::text::label, true), pillInnerWidth);
 }
 
 juce::String ArrangeTimelineComponent::getAutomationModeTooltipForTest(te::Track& track) const
@@ -11978,7 +11929,7 @@ int ArrangeTimelineComponent::hitTestTempoPoint(juce::Point<int> pos) const
         return -1;
 
     TempoMapController map(*edit);
-    const auto font = laf.makeFont(norma::core::text::meta, true);
+    const auto font = laf.makeFont(norma::core::text::label, true);
     const auto points = map.getTempoPoints();
     for (int i = static_cast<int>(points.size()) - 1; i >= 0; --i) {
         const auto& point = points[static_cast<std::size_t>(i)];
@@ -11999,7 +11950,7 @@ int ArrangeTimelineComponent::hitTestSignaturePoint(juce::Point<int> pos) const
         return -1;
 
     TempoMapController map(*edit);
-    const auto font = laf.makeFont(norma::core::text::meta, true);
+    const auto font = laf.makeFont(norma::core::text::label, true);
     const auto points = map.getSignaturePoints();
     for (int i = static_cast<int>(points.size()) - 1; i >= 0; --i) {
         const auto& point = points[static_cast<std::size_t>(i)];

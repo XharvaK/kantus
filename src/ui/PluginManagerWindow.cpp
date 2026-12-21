@@ -301,13 +301,13 @@ bool PluginManagerWindow::triggerRowAction(int row, RowAction action)
 void PluginManagerWindow::paint(juce::Graphics& g)
 {
     const auto& theme = laf.theme();
-    g.fillAll(NormaLookAndFeel::colour(theme.surface_base));
+    g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
 
     auto titleStrip = getLocalBounds().removeFromTop(titleStripHeight());
     g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
     g.fillRect(titleStrip);
     g.setColour(NormaLookAndFeel::colour(theme.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::heading));
+    g.setFont(laf.makeFont(norma::core::text::title));
     g.drawText("Plugin Manager",
                titleStrip.reduced(px(norma::core::space::s16), 0),
                juce::Justification::centredLeft, true);
@@ -324,7 +324,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                    area.removeFromTop(px(norma::core::space::s24)),
                    juce::Justification::centred, true);
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText("Rescan All to look again.",
                    area,
                    juce::Justification::centred, true);
@@ -334,7 +334,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                               .withHeight(px(norma::core::space::s24));
         headerArea.removeFromLeft(px(norma::core::space::s8));
 
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.drawText("Plugin",
                    headerArea.removeFromLeft(columns.name).reduced(px(norma::core::space::s4), 0),
@@ -382,7 +382,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                                      area.removeFromLeft(columns.name).reduced(px(norma::core::space::s4), 0),
                                      juce::Justification::centredLeft, true);
 
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
             g.drawText(entry.vendor.isNotEmpty() ? entry.vendor : juce::String("Unknown vendor"),
                        area.removeFromLeft(columns.vendor).reduced(px(norma::core::space::s4), 0),
@@ -403,7 +403,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                                                   px(norma::core::space::s6));
             g.setColour(NormaLookAndFeel::colour(statusColour(entry, theme)));
             g.fillEllipse(dot.toFloat());
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.drawText(statusWord(entry), statusLine, juce::Justification::centredLeft, false);
 
             if (! entry.enabled) {
@@ -444,7 +444,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
 
     auto statusArea = getLocalBounds().reduced(px(norma::core::space::s16))
                           .removeFromBottom(px(norma::core::space::s24));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
 
     juce::String summary = statusMessage;

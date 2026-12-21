@@ -167,7 +167,7 @@ void KantusKnob::showValuePopup()
     label->setInterceptsMouseClicks(false, false);
     label->setJustificationType(juce::Justification::centred);
     applyValuePopupColours(*label);
-    label->setFont(laf.makeFont(norma::core::text::meta, true));
+    label->setFont(laf.makeFont(norma::core::text::label, true));
     label->setBorderSize(juce::BorderSize<int>(px(norma::core::space::s2),
                                                px(norma::core::space::s4),
                                                px(norma::core::space::s2),
@@ -210,7 +210,7 @@ void KantusKnob::updateValuePopup()
     const juce::String text = valueText();
     valuePopup->setText(text, juce::dontSendNotification);
 
-    const auto font = laf.makeFont(norma::core::text::meta, true);
+    const auto font = laf.makeFont(norma::core::text::label, true);
     const int width = std::max(px(norma::core::space::s48),
                                juce::GlyphArrangement::getStringWidthInt(font, text)
                                    + px(norma::core::space::s16));

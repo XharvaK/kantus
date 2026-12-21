@@ -83,10 +83,10 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
       laf(lookAndFeel)
 {
     titleLabel.setText("NOTES", juce::dontSendNotification);
-    titleLabel.setFont(laf.makeFont(norma::core::text::meta));
+    titleLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(titleLabel);
 
-    countLabel.setFont(laf.makeFont(norma::core::text::meta));
+    countLabel.setFont(laf.makeFont(norma::core::text::label));
     countLabel.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(countLabel);
 
@@ -694,7 +694,7 @@ void NotesPaneComponent::paintListBoxItem(int rowNumber,
              << (comment.replies.size() == 1 ? " reply" : " replies");
 
     g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.drawFittedText(meta, textArea.removeFromTop(px(norma::core::font::lineHeight::sm)),
                      juce::Justification::topLeft, 1);
 }

@@ -771,8 +771,8 @@ private:
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
-    juce::TextButton agentPillBtn { "Agent: Off" };
-    juce::TextButton komitesPillBtn { "Komites Live" };
+    juce::TextButton agentPillBtn { "Auris is off" };
+    juce::TextButton komitesPillBtn { "Magenta" };
     std::uint64_t lastKomitesLateFrames = 0;
     juce::int64 lastKomitesLateSampleMs = 0;
     std::uint64_t recentKomitesLateFrames = 0;

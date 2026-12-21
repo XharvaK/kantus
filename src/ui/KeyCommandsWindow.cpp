@@ -41,7 +41,7 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     setWantsKeyboardFocus(true);
 
     titleLabel.setText("Key Commands", juce::dontSendNotification);
-    titleLabel.setFont(laf.makeFont(norma::core::text::heading));
+    titleLabel.setFont(laf.makeFont(norma::core::text::title));
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
     addAndMakeVisible(titleLabel);
 
@@ -71,7 +71,7 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     table.getHeader().setStretchToFitActive(true);
     addAndMakeVisible(table);
 
-    statusLabel.setFont(laf.makeFont(norma::core::text::meta));
+    statusLabel.setFont(laf.makeFont(norma::core::text::label));
     statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_tertiary));
     statusLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(statusLabel);
@@ -379,7 +379,7 @@ bool KeyCommandsWindow::importMappingsJson(const juce::var& mappings, juce::Stri
 void KeyCommandsWindow::paint(juce::Graphics& g)
 {
     const auto& theme = laf.theme();
-    g.fillAll(NormaLookAndFeel::colour(theme.surface_base));
+    g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
     g.setColour(NormaLookAndFeel::colour(theme.line_edge));
     g.drawRect(getLocalBounds(), panePx(norma::core::border::width));
 }
@@ -554,7 +554,7 @@ void KeyCommandsWindow::paintRowBackground(juce::Graphics& g, int rowNumber, int
     else if (rowNumber % 2 == 1)
         g.fillAll(NormaLookAndFeel::colour(theme.surface_overlay));
     else
-        g.fillAll(NormaLookAndFeel::colour(theme.surface_base));
+        g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
 
     juce::ignoreUnused(width, height);
 }

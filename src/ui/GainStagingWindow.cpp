@@ -110,7 +110,7 @@ GainStagingWindow::GainStagingWindow(AudioSession& sessionToUse,
     summary.setJustificationType(juce::Justification::topLeft);
     addAndMakeVisible(summary);
 
-    status.setFont(laf.makeFont(norma::core::text::meta));
+    status.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(status);
 
     analyseButton.onClick = [this] { analyse(); };
@@ -286,7 +286,7 @@ void GainStagingWindow::paint(juce::Graphics& g)
 
     const int rowHeight = proposalRowHeight();
     const auto nameFont = laf.makeFont(norma::core::text::body);
-    const auto detailFont = laf.makeFont(norma::core::text::meta);
+    const auto detailFont = laf.makeFont(norma::core::text::label);
 
     auto area = rowsBounds;
 

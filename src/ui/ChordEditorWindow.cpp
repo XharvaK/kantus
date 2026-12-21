@@ -52,7 +52,7 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
 
     auto setupLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
-        label.setFont(laf.makeFont(norma::core::text::meta));
+        label.setFont(laf.makeFont(norma::core::text::label));
         addAndMakeVisible(label);
     };
     setupLabel(nameLabel, "Chord");
@@ -93,7 +93,7 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     addAndMakeVisible(updateButton);
     addAndMakeVisible(removeButton);
 
-    status.setFont(laf.makeFont(norma::core::text::meta));
+    status.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(status);
 
     list.setRowHeight(px(norma::core::space::s24));
@@ -397,7 +397,7 @@ void ChordEditorWindow::paintListBoxItem(int row, juce::Graphics& g, int width, 
     const int barNum = barBeat.bars + 1;
     const double beatNum = barBeat.beats.inBeats() + 1.0;
 
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
     g.drawText("Bar " + juce::String(barNum) + ":" + juce::String(beatNum, 1) + "  ·  "
                    + juce::String(chord.lengthBeats, 1) + " beats",

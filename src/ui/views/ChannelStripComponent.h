@@ -167,7 +167,7 @@ public:
     /** True when the strip name (or an FX slot) can take keyboard focus and is shown. */
     bool isNameKeyboardStopForTest() const;
     bool isFxSlotKeyboardStopForTest(int slotIdx) const;
-    /** Meter band for a level in dB: 0 safe green, 1 warn amber, 2 clip red. */
+    /** Meter band for a level in dB: 0 safe cyan, 1 warn yellow, 2 clip red. */
     static int meterBandForTest(float db) noexcept;
     juce::String getAutomationModeLabelForTests() const { return automationModeLabel(); }
     juce::PopupMenu buildFxListMenuForTests();

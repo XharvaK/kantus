@@ -131,6 +131,13 @@ void runNightDialogsSelfTests(AudioSession& session,
         bool liveInjectOk = false;
         bool detachOk = false;
 
+        // "MIDI follows the selected track" binds the real keyboard on purpose. It is off here, so
+        // what is left is what Musical Typing itself would bind.
+        const auto settingsBefore = ui_settings::file();
+        const juce::TemporaryFile followOffSettings(".xml");
+        ui_settings::setFileOverrideForTest(followOffSettings.getFile());
+        midi_follow::setOn(followOffSettings.getFile(), false);
+
         if (midiTrack != nullptr) {
             const int midiTrackIndex = te::getAudioTracks(edit).indexOf(midiTrack);
 
@@ -214,6 +221,7 @@ void runNightDialogsSelfTests(AudioSession& session,
             [[maybe_unused]] const bool deleted = controller.deleteTrack(*midiTrack);
         }
 
+        ui_settings::setFileOverrideForTest(settingsBefore);
         check("U4-01 selecting tracks with Musical Typing closed binds nothing", closedBindsNothing);
         check("U4-01 Musical Typing notes play via injectLiveMidiMessage and feed history", liveInjectOk);
         check("U4-01 closing Musical Typing detaches its target on every close path", detachOk);

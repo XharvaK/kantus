@@ -380,7 +380,7 @@ bool runScript(const juce::File& powershell,
 
     // No output pipe: the script prints a table, and a full pipe would block the child
     // before it exits. The exit code and the filesystem are the contract under test.
-    if (! process.start(command))
+    if (! process.start(command, 0))
         return false;
 
     if (! process.waitForProcessToFinish(120000)) {

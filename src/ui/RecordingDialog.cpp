@@ -52,7 +52,7 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     : session (s), laf (l), onChanged (std::move (changed)), imitation (s, clipId)
 {
     const auto labelFont = laf.makeFont (norma::core::text::label);
-    const auto metaFont = laf.makeFont (norma::core::text::meta);
+    const auto metaFont = laf.makeFont (norma::core::text::label);
     setUpLabel (sourceLabel, "This recording is", labelFont);
     setUpLabel (promptLabel, "Play it as", labelFont);
     setUpLabel (closenessLabel, "Closeness", labelFont);
@@ -355,8 +355,8 @@ void GeneratedAudioPanel::applyThemeColours()
         choice->setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (theme.accent_onFill));
     }
 
-    generateButton.setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (theme.accent_fill));
-    generateButton.setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (theme.accent_onFill));
+    generateButton.setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (laf.daw().ai_fill));
+    generateButton.setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (laf.daw().ai_onFill));
 }
 
 void GeneratedAudioPanel::paint (juce::Graphics& g)

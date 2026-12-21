@@ -56,16 +56,15 @@ bool isIntegerControl (Control control)
 Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLateFrames)
 {
     Pill pill;
-    // "Komites", not "Komites Live": the short words let the whole Control Bar fit 1280 px.
-    // `words` keeps the full form for Settings and the tooltip.
-    const auto prefix = juce::String ("Komites") + separator();
-    const auto longPrefix = juce::String ("Komites Live") + separator();
+    // The badge is short, so the whole Control Bar fits 1280 px. `words` is the full sentence
+    // for the settings and the tooltip.
+    const juce::String name ("Magenta");
 
     switch (status.state)
     {
         case KomitesEngineService::State::notSetUp:
-            pill.badge = makeBadge (offGlyph(), prefix + "not set up", Tone::neutral, status.message);
-            pill.words = longPrefix + "not set up";
+            pill.badge = makeBadge (offGlyph(), "Set up " + name, Tone::neutral, status.message);
+            pill.words = name + " isn't set up yet";
             pill.action = PillAction::openSettings;
             break;
 
@@ -73,14 +72,14 @@ Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLa
             if (status.message.isNotEmpty())
             {
                 // The reason is the tooltip: the whole message, not a two-word summary.
-                pill.badge = makeBadge (stoppedGlyph(), prefix + "stopped", Tone::failed, status.message);
-                pill.words = longPrefix + "stopped" + separator() + shortReason (status.message);
+                pill.badge = makeBadge (stoppedGlyph(), name + " stopped", Tone::failed, status.message);
+                pill.words = name + " stopped: " + shortReason (status.message);
                 pill.action = PillAction::retry;
             }
             else
             {
-                pill.badge = makeBadge (offGlyph(), prefix + "off", Tone::neutral, status.message);
-                pill.words = longPrefix + "off";
+                pill.badge = makeBadge (offGlyph(), name + " is off", Tone::neutral, status.message);
+                pill.words = name + " is off";
                 pill.action = PillAction::start;
             }
             break;
@@ -89,19 +88,19 @@ Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLa
         {
             const auto percent = juce::jlimit (0, 100, juce::roundToInt (status.progress * 100.0f));
             pill.badge = makeBadge (waitingGlyph(),
-                                    prefix + "starting " + juce::String (percent) + "%",
+                                    name + " " + juce::String (percent) + "%",
                                     Tone::waiting, status.message);
-            pill.words = longPrefix + "starting" + separator() + juce::String (percent) + "%";
+            pill.words = name + " is starting, " + juce::String (percent) + "%";
             pill.action = PillAction::showStatus;
             break;
         }
 
         case KomitesEngineService::State::restarting:
             pill.badge = makeBadge (waitingGlyph(),
-                                    prefix + "retry in "
+                                    name + " in "
                                         + juce::String (juce::roundToInt (status.retryInSeconds)) + " s",
                                     Tone::waiting, status.message);
-            pill.words = longPrefix + "restarting in "
+            pill.words = name + " starts again in "
                          + juce::String (juce::roundToInt (status.retryInSeconds)) + " s";
             pill.action = PillAction::showStatus;
             break;
@@ -111,15 +110,15 @@ Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLa
             {
                 const auto late = juce::String (recentLateFrames)
                                   + (recentLateFrames == 1 ? " late frame" : " late frames");
-                pill.badge = makeBadge (lateGlyph(), prefix + late, Tone::warning, status.message);
-                pill.words = longPrefix + late;
+                pill.badge = makeBadge (lateGlyph(), name + " is behind", Tone::warning, status.message);
+                pill.words = name + " can't keep up: " + late;
             }
             else
             {
                 const auto frameMs = status.p95FrameMs > 0.0f ? status.p95FrameMs : status.frameMs;
                 const auto ms = juce::String (juce::roundToInt (frameMs)) + " ms";
-                pill.badge = makeBadge (liveGlyph(), prefix + ms, Tone::live, status.message);
-                pill.words = longPrefix + "ready" + separator() + ms;
+                pill.badge = makeBadge (liveGlyph(), name + " ready", Tone::live, status.message);
+                pill.words = name + " is ready" + separator() + ms;
             }
             pill.action = PillAction::showStatus;
             break;
@@ -134,12 +133,12 @@ Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLa
 juce::String shortReason (const juce::String& message)
 {
     if (message.containsIgnoreCase ("out of memory"))
-        return "GPU memory";
+        return "the graphics card is full";
 
     if (message.containsIgnoreCase ("stopped three times"))
-        return "after 3 tries";
+        return "it failed 3 times";
 
-    return "engine error";
+    return "it ran into an error";
 }
 
 

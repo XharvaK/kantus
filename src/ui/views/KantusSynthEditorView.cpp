@@ -542,7 +542,7 @@ void KantusSynthEditorView::paintListBoxItem(int rowNumber, juce::Graphics& g, i
     g.drawFittedText(entry.title, textArea.removeFromLeft(width * 62 / 100), juce::Justification::centredLeft, 1);
 
     g.setColour(NormaLookAndFeel::colour(rowIsSelected ? t.accent_onFill : t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.drawFittedText(entry.category, textArea, juce::Justification::centredRight, 1);
 }
 
@@ -608,9 +608,8 @@ void KantusSynthEditorView::syncFromPlugin()
     }
 
     const bool active = p->isEnabled();
-    const auto onFill = laf.isDark() ? d.meterSafe : t.status_done;
     bypassButton.setButtonText(active ? "Active" : "Bypassed");
-    studio_ui::styleTogglePill(bypassButton, laf, active, onFill, t.solid_onFill);
+    studio_ui::styleTogglePill(bypassButton, laf, active, t.accent_fill, t.accent_onFill);
 
     for (std::size_t i = 0; i < tabButtons.size(); ++i)
         studio_ui::styleTogglePill(tabButtons[i], laf, static_cast<int>(activeTab) == static_cast<int>(i),
@@ -896,8 +895,8 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
     g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
 
     // Top bar title & divider
-    g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::heading, true));
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::heading));
     g.drawText("Kantus Synth", headerBounds.withWidth(studio_ui::px(norma::core::space::s48 * 2.3f)),
                juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
@@ -923,7 +922,7 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
             g.strokePath(arc, juce::PathStrokeType(
                 studio_ui::px(norma::core::border::width * 2.0f),
                 juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.setFont(laf.makeFont(norma::core::text::label, true));
             g.drawText(juce::String(juce::roundToInt(loadingIndicatorProgress * 100.0f)) + "%",
                        indicator, juce::Justification::centredLeft);
         }
@@ -954,7 +953,7 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
             g.drawFittedText(e.title, infoIn.removeFromTop(studio_ui::px(norma::core::space::s32)),
                              juce::Justification::centredLeft, 2);
             g.setColour(NormaLookAndFeel::colour(t.accent_text));
-            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.setFont(laf.makeFont(norma::core::text::label, true));
             g.drawText(e.category, infoIn.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs)),
                        juce::Justification::centredLeft);
             infoIn.removeFromTop(studio_ui::px(norma::core::space::s6));
@@ -973,7 +972,7 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
         auto padIn = morphPadBounds.reduced(studio_ui::px(norma::core::space::s12));
         auto padHdr = padIn.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs));
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.drawText("TRANSFORM PAD", padHdr, juce::Justification::centredLeft);
         padIn.removeFromTop(studio_ui::px(norma::core::space::s6));
 
@@ -1004,7 +1003,7 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
             g.drawRoundedRectangle(cellR, norma::core::radius::sm, norma::core::border::width);
 
             g.setColour(NormaLookAndFeel::colour(activeCell ? t.accent_text : t.text_secondary));
-            g.setFont(laf.makeFont(norma::core::text::meta, activeCell));
+            g.setFont(laf.makeFont(norma::core::text::label, activeCell));
             g.drawFittedText(cells[static_cast<std::size_t>(i)].name,
                              cellR.toNearestInt().reduced(studio_ui::px(norma::core::space::s4)),
                              juce::Justification::centred, 2);

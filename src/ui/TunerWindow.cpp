@@ -171,7 +171,7 @@ void TunerComponent::paint(juce::Graphics& g)
     auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s16));
     auto header = area.removeFromTop(juce::roundToInt(norma::core::space::s24));
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::heading));
+    g.setFont(laf.makeFont(norma::core::text::title));
     g.drawText("Tuner", header, juce::Justification::centredLeft);
 
     auto display = area.removeFromTop(juce::roundToInt(norma::core::space::s48 * 3.2f));
@@ -200,7 +200,7 @@ void TunerComponent::paint(juce::Graphics& g)
     const float needleX = centreX + std::sin(angle) * radius;
     const float needleY = centreY - std::cos(angle) * radius;
     g.setColour(NormaLookAndFeel::colour(readingValid
-                                             ? (std::abs(cents) < kInTuneCents ? d.meterSafe
+                                             ? (std::abs(cents) < kInTuneCents ? laf.theme().status_done
                                                                        : (std::abs(cents) < 20.0f
                                                                               ? d.meterWarn
                                                                               : d.meterClip))
@@ -223,7 +223,7 @@ void TunerComponent::paint(juce::Graphics& g)
                      1);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.drawFittedText(readingValid ? juce::String(frequencyHz, 2) + " Hz" : "No pitch",
                      display.reduced(juce::roundToInt(norma::core::space::s12)),
                      juce::Justification::bottomRight,

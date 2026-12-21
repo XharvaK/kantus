@@ -323,7 +323,7 @@ void StudioFilterEditorView::paint(juce::Graphics& g)
 
     const float cutoffHz = knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 2400.0f;
     g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawText(StudioFilterPlugin::getModeNames()[p->getCurrentMode()] + "  "
                    + StudioFilterPlugin::getSlopeNames()[p->getCurrentSlope()],
                topText, juce::Justification::centredLeft);
@@ -595,7 +595,7 @@ void StudioDriveEditorView::paint(juce::Graphics& g)
         }
 
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.drawText(driveModeText, topText, juce::Justification::centredLeft);
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.drawText(drivePercentText, topText, juce::Justification::centredRight);
@@ -698,11 +698,11 @@ MasterLimiterEditorView::MasterLimiterEditorView(MasterLimiterPlugin& plugin, No
         auto& slot = knobs[i];
         const auto& s = specs[i];
         slot.title.setText(s.title, juce::dontSendNotification);
-        slot.title.setFont(laf.makeFont(norma::core::text::meta));
+        slot.title.setFont(laf.makeFont(norma::core::text::label));
         slot.title.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(slot.title);
 
-        slot.readout.setFont(laf.makeFont(norma::core::text::meta, true));
+        slot.readout.setFont(laf.makeFont(norma::core::text::label, true));
         slot.readout.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(slot.readout);
 
@@ -872,12 +872,12 @@ void MasterLimiterEditorView::paint(juce::Graphics& g)
     inner.removeFromBottom(studio_ui::px(norma::core::space::s4));
 
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawText("Gain Reduction", topLabel, juce::Justification::centred);
 
     auto barArea = inner.withSizeKeepingCentre(studio_ui::px(norma::core::space::s24), inner.getHeight());
     const float grNorm = std::clamp(smoothedGrDb / 24.0f, 0.0f, 1.0f);
-    const std::uint32_t barCol = smoothedGrDb > 8.0f ? d.meterClip : (smoothedGrDb > 3.0f ? d.meterWarn : d.monitor);
+    const std::uint32_t barCol = smoothedGrDb > 8.0f ? d.meterClip : (smoothedGrDb > 3.0f ? d.meterWarn : d.meterSafe);
 
     const auto rf = barArea.toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_base));
@@ -1070,7 +1070,7 @@ void DeEsserEditorView::paint(juce::Graphics& g)
     const float filterPos = knobs[3].parameter != nullptr ? knobs[3].parameter->getCurrentNormalisedValue() : 0.55f;
 
     g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawText("Sibilance Detection Band", topText, juce::Justification::centredLeft);
 
     plot.removeFromTop(studio_ui::px(norma::core::space::s4));
@@ -1284,7 +1284,7 @@ void PitchShiftEditorView::paint(juce::Graphics& g)
     auto box = readoutBounds.reduced(studio_ui::px(norma::core::space::s12));
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.drawText("Transpose Shift", box.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs)),
                juce::Justification::centred);
 
@@ -1573,7 +1573,7 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
             auto lbl = labelsBottom.removeFromLeft(barW);
             drawStudioMeterBar(g, laf, col, normDb(levels[i]), i < 2 ? colForDb(levels[i]) : t.accent_fill);
             g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.drawText(barNames[i], lbl, juce::Justification::centred);
             barsArea.removeFromLeft(barGap);
             labelsBottom.removeFromLeft(barGap);
@@ -1593,7 +1593,7 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
                                norma::core::radius::sm, norma::core::border::width);
         auto c = b.reduced(studio_ui::px(norma::core::space::s8), studio_ui::px(norma::core::space::s4));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText(title, c.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs)),
                    juce::Justification::centredLeft);
         g.setColour(NormaLookAndFeel::colour(col));
@@ -1627,7 +1627,7 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
     auto ci = corrCard.reduced(studio_ui::px(norma::core::space::s8), studio_ui::px(norma::core::space::s4));
     auto cTop = ci.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs));
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.drawText("Phase Correlation", cTop, juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(snap.correlation < 0.0f ? d.meterClip : t.text_primary));
     g.drawText(correlationText, cTop, juce::Justification::centredRight);
@@ -2527,7 +2527,7 @@ void MidiUtilityPanelView::applyThemeColours()
     headerBar.applyThemeColours();
     summaryLabel.setColour(juce::Label::textColourId,
                            NormaLookAndFeel::colour(laf.theme().text_secondary));
-    summaryLabel.setFont(laf.makeFont(norma::core::text::meta));
+    summaryLabel.setFont(laf.makeFont(norma::core::text::label));
 
     for (int i = 0; i < comboCount; ++i) {
         comboTitles[static_cast<std::size_t>(i)].setColour(

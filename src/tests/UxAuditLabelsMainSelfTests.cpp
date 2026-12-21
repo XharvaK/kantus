@@ -199,8 +199,8 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
                registry.displayLabel("kantus.edit.normalizeClip") == "Normalize Region");
         report("UX audit labels main: the Autopunch button reads Autopunch",
                findButton(view, "Autopunch") != nullptr);
-        report("UX audit labels main: the agent pill starts as Agent: Off",
-               view.getAgentPillTextForTest() == "Agent: Off");
+        report("UX audit labels main: the agent pill starts as Auris is off",
+               view.getAgentPillTextForTest() == "Auris is off");
 
         juce::StringArray offenders;
         collectForbiddenWording(view, offenders);
@@ -292,7 +292,7 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
 
         view.answerAllowWriteForTest(1);
         report("UX audit labels main: confirming Allow Write grants write access",
-               server.hasWriteGrant() && view.getAgentPillTextForTest() == "Agent: Read and Write");
+               server.hasWriteGrant() && view.getAgentPillTextForTest() == "Auris is on");
 
         view.revokeAgentForTest();
         report("UX audit labels main: Revoke and Stop takes write access away", ! server.hasWriteGrant());

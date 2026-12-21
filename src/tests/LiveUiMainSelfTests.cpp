@@ -89,7 +89,7 @@ void runLiveUiMainSelfTests(AudioSession& session,
             service->setStatusOverrideForScreenshot(stopped);
             mainView.refreshKomitesPillForTest();
             const auto offText = mainView.getKomitesPillTextForTest();
-            ok = ok && offText.contains(juce::String("Komites") + middleDot() + "off");
+            ok = ok && offText.contains("Magenta is off");
 
             KomitesEngineService::Status ready;
             ready.state = KomitesEngineService::State::ready;
@@ -97,7 +97,7 @@ void runLiveUiMainSelfTests(AudioSession& session,
             service->setStatusOverrideForScreenshot(ready);
             mainView.refreshKomitesPillForTest();
             const auto readyText = mainView.getKomitesPillTextForTest();
-            ok = ok && readyText.contains(juce::String("Komites") + middleDot() + "29 ms");
+            ok = ok && readyText.contains("Magenta ready");
 
             ok = ok && !mainView.getControlBarItemBounds("komitesLive").isEmpty();
 
@@ -160,10 +160,10 @@ void runLiveUiMainSelfTests(AudioSession& session,
         bool pillFits = true;
         for (const auto& text : pillTexts)
             pillFits = pillFits && fits("komitesLive", text);
-        check("live-ui main: every Komites pill text fits its slot", pillFits);
-        check("live-ui main: every agent pill text fits its slot",
-              fits("agentPresence", "Agent: Off") && fits("agentPresence", "Agent: Read Only")
-                  && fits("agentPresence", "Agent: Read and Write"));
+        check("live-ui main: every Magenta pill text fits its slot", pillFits);
+        check("live-ui main: every Auris pill text fits its slot",
+              fits("agentPresence", "Auris is off") && fits("agentPresence", "Auris only looks")
+                  && fits("agentPresence", "Auris is on"));
     }
 
     //==============================================================================================

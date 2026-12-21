@@ -518,10 +518,10 @@ void SectionBandView::Impl::updateComponents()
                                NormaLookAndFeel::colour (theme.text_primary));
         }
 
-        writeAllButton.setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (theme.accent_fill));
-        writeAllButton.setColour (juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour (theme.accent_fill));
-        writeAllButton.setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (theme.accent_onFill));
-        writeAllButton.setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (theme.accent_onFill));
+        writeAllButton.setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (laf.daw().ai_fill));
+        writeAllButton.setColour (juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour (laf.daw().ai_fill));
+        writeAllButton.setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (laf.daw().ai_onFill));
+        writeAllButton.setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (laf.daw().ai_onFill));
     }
 
     loopButton.setEnabled (haveSections && selectedSection() != nullptr);
@@ -739,7 +739,7 @@ int SectionBandView::Impl::layoutAll()
     const int width = juce::jmax (0, area.getWidth() - 2 * pad);
     int y = area.getY() + pad;
 
-    const int metaLine = px (norma::core::text::meta.lineHeight);
+    const int metaLine = px (norma::core::text::label.lineHeight);
     const int labelLine = px (norma::core::text::label.lineHeight);
     const int bodyLine = px (norma::core::text::body.lineHeight);
     const int controlSm = px (norma::core::size::controlSm);
@@ -907,7 +907,7 @@ void SectionBandView::Impl::paintRows (juce::Graphics& g)
 {
     const auto& theme = laf.theme();
     const auto nameFont = laf.makeFont (norma::core::text::body);
-    const auto badgeFont = laf.makeFont (norma::core::text::meta);
+    const auto badgeFont = laf.makeFont (norma::core::text::label);
 
     for (size_t i = 0; i < rows.size() && i < players.size(); ++i)
     {
@@ -926,7 +926,7 @@ void SectionBandView::Impl::paintRows (juce::Graphics& g)
             const auto badgeRect = row.badgeBounds.reduced (px (norma::core::space::s2), 0)
                                        .withSizeKeepingCentre (row.badgeBounds.getWidth()
                                                                    - 2 * px (norma::core::space::s2),
-                                                               px (norma::core::text::meta.lineHeight
+                                                               px (norma::core::text::label.lineHeight
                                                                    + norma::core::space::s4));
             g.setColour (NormaLookAndFeel::colour (theme.surface_raised));
             g.fillRoundedRectangle (badgeRect.toFloat(), norma::core::radius::xs);
@@ -962,7 +962,7 @@ void SectionBandView::Impl::paintAll (juce::Graphics& g)
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (selectedLine, selectedLineBounds, juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText (chordsLine, chordsLineBounds, juce::Justification::centredLeft, true);
 

@@ -28,7 +28,7 @@ constexpr int kChannelTolerance = 4;
 /** Share of pixels allowed to differ, to absorb caret blink and meter movement. */
 constexpr double kMaxMismatchFraction = 0.005;
 
-constexpr int kPaletteWidth = 560;
+constexpr int kPaletteWidth = 720;
 constexpr int kPaletteHeight = 420;
 constexpr int kEqViewWidth = 640;
 constexpr int kEqViewHeight = 360;
@@ -271,7 +271,7 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
                bothRestored && ! undoManager.canUndo());
     }
 
-    // 8. Audit32 7.10: at the 1440 window size the palette is 560 px wide, and a short label
+    // 8. Audit32 7.10: at the 1440 window size the palette is 720 px wide, and a short label
     // leaves the description column the rest of the row so the whole description fits.
     {
         commands::CommandRegistry registry;

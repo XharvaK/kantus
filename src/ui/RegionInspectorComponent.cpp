@@ -73,10 +73,10 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
       onChanged(std::move(onChangedCallback))
 {
     headerLabel.setText("REGION", juce::dontSendNotification);
-    headerLabel.setFont(laf.makeFont(norma::core::text::meta));
+    headerLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(headerLabel);
 
-    typeLabel.setFont(laf.makeFont(norma::core::text::meta));
+    typeLabel.setFont(laf.makeFont(norma::core::text::label));
     typeLabel.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(typeLabel);
 
@@ -98,7 +98,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
 
     auto setupRowLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
-        label.setFont(laf.makeFont(norma::core::text::meta));
+        label.setFont(laf.makeFont(norma::core::text::label));
         label.setMinimumHorizontalScale(1.0f); // Cut with an ellipsis, never squeezed
         addAndMakeVisible(label);
     };
@@ -245,18 +245,18 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     };
 
     loopRowLabel.setText("Loop", juce::dontSendNotification);
-    loopRowLabel.setFont(laf.makeFont(norma::core::text::meta));
+    loopRowLabel.setFont(laf.makeFont(norma::core::text::label));
     loopRowLabel.setMinimumHorizontalScale(1.0f);
     addChildComponent(loopRowLabel);
     addChildComponent(loopButton);
 
-    timingLabel.setFont(laf.makeFont(norma::core::text::meta));
+    timingLabel.setFont(laf.makeFont(norma::core::text::label));
     timingLabel.setMinimumHorizontalScale(1.0f); // Cut with an ellipsis, never squeezed
     addAndMakeVisible(timingLabel);
 
     emptyLabel.setText("MIDI region. Notes, velocity and controllers are in the Piano Roll.",
                        juce::dontSendNotification);
-    emptyLabel.setFont(laf.makeFont(norma::core::text::meta));
+    emptyLabel.setFont(laf.makeFont(norma::core::text::label));
     emptyLabel.setJustificationType(juce::Justification::topLeft);
     emptyLabel.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(emptyLabel);

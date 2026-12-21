@@ -1783,7 +1783,7 @@ void PianoRollComponent::resized()
     const int quantBtnW = std::max(compactToolbar ? px(norma::core::space::s48)
                                                   : px(norma::core::space::s48 + norma::core::space::s16),
                                    quantizeTextW);
-    const int gridComboW = px(norma::core::space::s48 + norma::core::space::s12);
+    const int gridComboW = px(norma::core::space::s48 + norma::core::space::s32);
     const int gridLabelW = compactToolbar
                                ? 0
                                : gapTight + px(norma::core::space::s24 + norma::core::space::s4);
@@ -1943,7 +1943,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
         g.fillRect(gutter);
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawFittedText(label, gutter.reduced(px(norma::core::space::s4), 0),
                          juce::Justification::centredRight, 1);
         g.setColour(NormaLookAndFeel::colour(theme.line_divider));
@@ -1960,7 +1960,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
         g.fillRect(rulerCornerBounds);
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         juce::String cornerLabel = hasDrumNoteNames() ? "Drums" : "Keys";
         if (hoveredKeyNote >= kMinMidiNote && hoveredKeyNote <= kMaxMidiNote) {
             const auto drumName = getDrumNameForNote(hoveredKeyNote);
@@ -2057,7 +2057,7 @@ void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> ar
     }
 
     // Toolbar control labels
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
     if (!gridLabelBounds.isEmpty())
         g.drawText("Grid", gridLabelBounds, juce::Justification::centredRight, false);
@@ -2067,7 +2067,7 @@ void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> ar
         g.drawText("Scale", scaleLabelBounds, juce::Justification::centredRight, false);
 
     if (!swingReadoutBounds.isEmpty()) {
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.setColour(NormaLookAndFeel::colour(swingPercent > 0.5 ? theme.accent_text : theme.text_secondary));
         g.drawText(juce::String(static_cast<int>(std::lround(swingPercent))) + "%",
                    swingReadoutBounds,
@@ -2124,7 +2124,7 @@ void PianoRollComponent::paintRuler(juce::Graphics& g, juce::Rectangle<int> area
         const double startBeat = std::max(0.0, std::floor(scrollXBeats + leftPx * invPpb));
         const double endBeat = std::max(startBeat, scrollXBeats + rightPx * invPpb + 1.0);
 
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
 
         const double clipStartBeatOffset = (targetClip.get() != nullptr) ? targetClip.get()->getStartBeat().inBeats() : 0.0;
         std::vector<tempoGrid::BarInfo> bars;
@@ -2191,8 +2191,8 @@ void PianoRollComponent::paintPianoKeys(juce::Graphics& g, juce::Rectangle<int> 
     g.setColour(NormaLookAndFeel::colour(daw.piano_whiteKey));
     g.fillRect(area);
 
-    const auto metaFont = laf.makeFont(norma::core::text::meta, true);
-    const auto labelFont = laf.makeFont(norma::core::text::meta);
+    const auto metaFont = laf.makeFont(norma::core::text::label, true);
+    const auto labelFont = laf.makeFont(norma::core::text::label);
     const bool drumMode = hasDrumNoteNames();
     const float blackKeyW = static_cast<float>(area.getWidth()) * 0.62f;
 
@@ -2415,7 +2415,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         if (clip->hasValidSequence()) {
             const auto& notes = clip->getSequence().getNotes();
             hasAnyNotes = !notes.isEmpty();
-            const auto noteFont = laf.makeFont(norma::core::text::meta);
+            const auto noteFont = laf.makeFont(norma::core::text::label);
             g.setFont(noteFont);
 
             ensureNotePaintIndex();
@@ -2504,7 +2504,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
 
     // Restrained empty-state cue when the region exists but has no notes yet.
     if (targetClip.get() != nullptr && !hasAnyNotes) {
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         const auto hintRect = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));
         g.drawText("Double-click or Ctrl+Click to add notes",
@@ -2561,7 +2561,7 @@ void PianoRollComponent::paintVelocityLane(juce::Graphics& g, juce::Rectangle<in
         const auto scaleCol = gutterInner.removeFromRight(scaleColW);
         const auto titleCol = gutterInner;
 
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
         g.setColour(NormaLookAndFeel::colour(activeVelocityReadout >= 0 ? theme.accent_text : theme.text_secondary));
         const auto headerLabel = (activeVelocityReadout >= 0)
                                      ? juce::String(activeVelocityReadout)

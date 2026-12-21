@@ -897,12 +897,12 @@ void MixerViewComponent::paint(juce::Graphics& g)
 
     // Optional vertical divider between dock tabs and filter controls
     if (!dockTabDividerBounds.isEmpty()) {
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(dockTabDividerBounds);
     }
 
     // Header separator line
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(headerBounds.getX(),
                headerBounds.getBottom() - px(norma::core::border::width),
                headerBounds.getWidth(),
@@ -910,7 +910,7 @@ void MixerViewComponent::paint(juce::Graphics& g)
 
     // Divider between scrollable track rack and pinned Stereo Out master strip
     if (!masterDividerBounds.isEmpty()) {
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(masterDividerBounds);
     }
 }

@@ -59,9 +59,10 @@ void BounceDialog::PrimaryButton::paintButton(juce::Graphics& g,
     }
 
     const bool focused = hasKeyboardFocus(true);
-    g.setColour(NormaLookAndFeel::colour(focused ? t.line_ring : t.line_edge));
-    g.drawRoundedRectangle(bounds, radius,
-                           focused ? norma::core::focus::width : norma::core::border::width);
+    if (focused) {
+        g.setColour(NormaLookAndFeel::colour(t.line_ring));
+        g.drawRoundedRectangle(bounds, radius, norma::core::focus::width);
+    }
 
     g.setColour(isEnabled() ? findColour(juce::TextButton::textColourOffId)
                             : NormaLookAndFeel::colour(t.text_disabled));
@@ -188,11 +189,11 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     rangeEnd.onReturnKey = [this] { if (bounce.isEnabled()) bounce.triggerClick(); };
 
     rangeErrorLabel.setText(kRangeError, juce::dontSendNotification);
-    rangeErrorLabel.setFont(laf.makeFont(norma::core::text::meta));
+    rangeErrorLabel.setFont(laf.makeFont(norma::core::text::label));
     rangeErrorLabel.setVisible(false);
     addChildComponent(rangeErrorLabel);
 
-    cycleHintLabel.setFont(laf.makeFont(norma::core::text::meta));
+    cycleHintLabel.setFont(laf.makeFont(norma::core::text::label));
     if (cycleRangeText.isNotEmpty())
         cycleHintLabel.setText("Bounces only the cycle: " + cycleRangeText + ".",
                                juce::dontSendNotification);
@@ -479,12 +480,12 @@ void BounceDialog::paint(juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
     g.setColour(NormaLookAndFeel::colour(laf.theme().surface_chrome));
-    g.fillRoundedRectangle(bounds, norma::core::radius::sm);
+    g.fillRoundedRectangle(bounds, norma::core::radius::md);
     // A visible outline matters against the light canvas where the window
     // shadow alone does not separate the dialog.
     g.setColour(NormaLookAndFeel::colour(laf.theme().line_edge));
     g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
-                           norma::core::radius::sm, norma::core::border::width);
+                           norma::core::radius::md, norma::core::border::width);
 }
 
 void BounceDialog::resized()

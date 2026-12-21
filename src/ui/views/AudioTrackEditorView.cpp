@@ -775,7 +775,7 @@ void AudioTrackEditorView::applyThemeColours()
     const auto& t = laf.theme();
 
     for (auto* caption : { &gainCaption, &fadeInCaption, &fadeOutCaption }) {
-        caption->setFont(laf.makeFont(norma::core::text::meta));
+        caption->setFont(laf.makeFont(norma::core::text::label));
         caption->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
     }
 

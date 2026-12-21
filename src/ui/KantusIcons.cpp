@@ -622,22 +622,8 @@ juce::Image createKantusAppIcon(int sizePx)
     const auto squircle = full.reduced(inset);
     const float cornerRadius = fSide * 0.22f;
 
-    // Dark studio slate squircle with subtle depth gradient
-    juce::ColourGradient bgGrad(
-        NormaLookAndFeel::colour(t.surface_raised), squircle.getTopLeft(),
-        NormaLookAndFeel::colour(t.surface_sunken), squircle.getBottomLeft(),
-        false);
-    g.setGradientFill(bgGrad);
-    g.fillRoundedRectangle(squircle, cornerRadius);
-
-    // Subtle studio-blue acoustic aura in upper-right quadrant
-    juce::ColourGradient glowGrad(
-        NormaLookAndFeel::colour(t.accent_fill).withAlpha(0.38f),
-        juce::Point<float>(fSide * 0.72f, fSide * 0.26f),
-        NormaLookAndFeel::colour(t.accent_fill).withAlpha(0.0f),
-        juce::Point<float>(fSide * 0.22f, fSide * 0.80f),
-        true);
-    g.setGradientFill(glowGrad);
+    // Flat dark grey tile
+    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
     g.fillRoundedRectangle(squircle, cornerRadius);
 
     // Crisp outer rim
@@ -655,26 +641,24 @@ juce::Image createKantusAppIcon(int sizePx)
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.fillRoundedRectangle(stemRect, barR);
 
-    // Upper & lower dynamic chevron arms of the K in studio accent blue
+    // The arms of the K are two of the inks, magenta for the AI and cyan for the user, and the
+    // yellow dot is time.
     const float armStroke = std::max(norma::core::focus::width, fSide * 0.12f);
-    juce::Path kArms;
-    kArms.startNewSubPath(fSide * 0.71f, fSide * 0.24f);
-    kArms.lineTo(fSide * 0.44f, fSide * 0.50f);
-    kArms.lineTo(fSide * 0.73f, fSide * 0.76f);
+    const auto strokeArm = [&](float endY, std::uint32_t ink) {
+        juce::Path arm;
+        arm.startNewSubPath(fSide * 0.45f, fSide * 0.50f);
+        arm.lineTo(fSide * 0.72f, endY);
+        g.setColour(NormaLookAndFeel::colour(ink));
+        g.strokePath(arm, juce::PathStrokeType(armStroke,
+                                               juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
+    };
+    strokeArm(fSide * 0.76f, d.track_audio);
+    strokeArm(fSide * 0.24f, d.track_player);
 
-    juce::ColourGradient armGrad(
-        NormaLookAndFeel::colour(t.accent_text), juce::Point<float>(fSide * 0.72f, fSide * 0.24f),
-        NormaLookAndFeel::colour(t.accent_fill), juce::Point<float>(fSide * 0.44f, fSide * 0.76f),
-        false);
-    g.setGradientFill(armGrad);
-    g.strokePath(kArms, juce::PathStrokeType(armStroke,
-                                             juce::PathStrokeType::curved,
-                                             juce::PathStrokeType::rounded));
-
-    // Subtle precision waveform pulse accent dot at right apex
-    const float dotD = fSide * 0.11f;
-    g.setColour(NormaLookAndFeel::colour(d.send));
-    g.fillEllipse(fSide * 0.72f - dotD * 0.5f, fSide * 0.50f - dotD * 0.5f, dotD, dotD);
+    const float dotD = fSide * 0.13f;
+    g.setColour(NormaLookAndFeel::colour(d.cycle));
+    g.fillEllipse(fSide * 0.75f - dotD * 0.5f, fSide * 0.50f - dotD * 0.5f, dotD, dotD);
 
     return img;
 }
@@ -791,11 +775,7 @@ void VectorIconButton::paintButton(juce::Graphics& g,
     const auto shape = makeSegmentedPath(bounds, norma::core::radius::sm, segmentPos);
 
     const std::uint32_t bgToken = toggled ? activeBackground(t) : t.surface_raised;
-    juce::ColourGradient fill(NormaLookAndFeel::colour(bgToken).brighter(0.06f),
-                              bounds.getX(), bounds.getY(),
-                              NormaLookAndFeel::colour(bgToken).darker(0.10f),
-                              bounds.getX(), bounds.getBottom(), false);
-    g.setGradientFill(fill);
+    g.setColour(NormaLookAndFeel::colour(bgToken));
     g.fillPath(shape);
 
     if (shouldDrawButtonAsDown) {
@@ -807,9 +787,11 @@ void VectorIconButton::paintButton(juce::Graphics& g,
     }
 
     // Border & inner segmented dividers
-    const bool hasFocus = hasKeyboardFocus(true);
-    g.setColour(NormaLookAndFeel::colour(hasFocus ? t.line_ring : t.line_edge));
-    g.strokePath(shape, juce::PathStrokeType(hasFocus ? norma::core::focus::width : norma::core::border::width));
+    // Quiet at rest like every other button: the fill carries the shape, only focus draws a line.
+    if (hasKeyboardFocus(true)) {
+        g.setColour(NormaLookAndFeel::colour(t.line_ring));
+        g.strokePath(shape, juce::PathStrokeType(norma::core::focus::width));
+    }
 
     if (segmentPos == SegmentPos::middle || segmentPos == SegmentPos::right) {
         g.setColour(NormaLookAndFeel::colour(t.line_divider));

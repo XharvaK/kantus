@@ -97,7 +97,7 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
     setupLabel(inputLabel);
     setupLabel(predictedLabel);
 
-    status.setFont(laf.makeFont(norma::core::text::meta));
+    status.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(status);
 
     analyseButton.onClick = [this] { analyse(); };

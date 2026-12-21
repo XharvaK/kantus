@@ -598,8 +598,8 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
 
         const auto detailText = available ? item.detail : juce::String(kUnavailableDetail);
         const auto labelFont = laf.makeFont(norma::core::text::strong);
-        const auto detailFont = laf.makeFont(norma::core::text::meta);
-        const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
+        const auto detailFont = laf.makeFont(norma::core::text::label);
+        const auto shortcutFont = laf.makeFont(norma::core::text::label, true);
         const auto areas = splitPaletteRow(row, available, item.label, labelFont, detailText,
                                            item.shortcut, detailFont, shortcutFont);
 
@@ -638,7 +638,7 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
     if (totalMatchCount > count)
     {
         graphics.setColour(colour(theme.text_tertiary));
-        graphics.setFont(laf.makeFont(norma::core::text::meta));
+        graphics.setFont(laf.makeFont(norma::core::text::label));
         graphics.drawText("Showing " + juce::String(count) + " of "
                               + juce::String(totalMatchCount) + ". Type to narrow the list.",
                           capLine, juce::Justification::centredLeft, true);
@@ -664,8 +664,8 @@ bool CommandPaletteOverlay::detailTextFitsForTest(int index) const
                                           static_cast<int>(norma::core::size::row));
     const auto detailText = available ? item.detail : juce::String(kUnavailableDetail);
     const auto labelFont = laf.makeFont(norma::core::text::strong);
-    const auto detailFont = laf.makeFont(norma::core::text::meta);
-    const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
+    const auto detailFont = laf.makeFont(norma::core::text::label);
+    const auto shortcutFont = laf.makeFont(norma::core::text::label, true);
     const auto areas = splitPaletteRow(row, available, item.label, labelFont, detailText,
                                        item.shortcut, detailFont, shortcutFont);
 

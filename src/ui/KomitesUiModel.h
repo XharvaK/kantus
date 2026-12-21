@@ -19,7 +19,7 @@
       neutral   -> text_secondary          live    -> status_done
       recording -> record              waiting -> status_working
       warning   -> status_blocked          failed  -> status_failed
-    Komites players draw in the player amber (track_player); a capturing pass draws with a
+    Komites players draw in the player magenta (track_player); a capturing pass draws with a
     record edge.
 
     Glyphs are the mockup's: ● live, ◐ waiting/starting, ▲ late, ✕ stopped, ○ off, ✓ comped,
@@ -39,7 +39,7 @@ struct Badge {
 };
 
 //==================================================================================================
-// Control Bar pill ("Komites · 29 ms"), beside the agent pill.
+// Control Bar pill ("Magenta ready"), beside the Auris pill.
 
 enum class PillAction {
     none,
@@ -57,23 +57,24 @@ struct Pill {
 
 /** The pill for a service status. `recentLateFrames` is the late-frame count of the last
     10 seconds (the view keeps the window); above 0 it replaces "ready".
-      notSetUp                 ○ "Komites · not set up"     neutral  openSettings
-      stopped, no message      ○ "Komites · off"            neutral  start
-      stopped, with message    ✕ "Komites · stopped"        failed   retry
-      starting                 ◐ "Komites · starting 40%"   waiting  showStatus
-      restarting               ◐ "Komites · retry in 10 s"  waiting  showStatus
-      ready                    ● "Komites · 29 ms"          live     showStatus
-      ready, late in window    ▲ "Komites · 3 late frames"  warning  showStatus
-    "ms" is the engine's p95 frame time rounded to a whole ms (frameMs when p95 is 0).
-    "1 late frame" is singular. Every text fits the pill's Control Bar slot (live-ui main
+      notSetUp                 ○ "Set up Magenta"           neutral  openSettings
+      stopped, no message      ○ "Magenta is off"           neutral  start
+      stopped, with message    ✕ "Magenta stopped"          failed   retry
+      starting                 ◐ "Magenta 40%"              waiting  showStatus
+      restarting               ◐ "Magenta in 10 s"          waiting  showStatus
+      ready                    ● "Magenta ready"            live     showStatus
+      ready, late in window    ▲ "Magenta is behind"        warning  showStatus
+    Every text fits the pill's Control Bar slot (live-ui main
     checks it with the real font).
-    `words` is the full form the Settings page shows: "Komites Live · ready · 29 ms",
-    "Komites Live · stopped · GPU memory", "Komites Live · starting · 40%", "Komites Live ·
-    restarting in 10 s". The tooltip is the service's message when there is one, else `words`. */
+    `words` is the full sentence the settings show: "Magenta is ready · 29 ms", "Magenta
+    stopped: the graphics card is full", "Magenta is starting, 40%", "Magenta starts again in
+    10 s", "Magenta can't keep up: 3 late frames". "ms" is the engine's p95 frame time rounded
+    to a whole ms (frameMs when p95 is 0); "1 late frame" is singular. The tooltip is the service's message when there is one, else `words`. */
 Pill pillFor (const KomitesEngineService::Status& status, std::uint64_t recentLateFrames);
 
-/** A short reason for the stopped status: "GPU memory" when the message mentions out of memory
-    (any case), "after 3 tries" when it says the engine stopped three times, else "engine error". */
+/** A short reason for the stopped status: "the graphics card is full" when the message
+    mentions out of memory (any case), "it failed 3 times" when it says the engine stopped three
+    times, else "it ran into an error". */
 juce::String shortReason (const juce::String& message);
 
 

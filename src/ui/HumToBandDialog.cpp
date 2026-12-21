@@ -73,7 +73,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
             clipTitle = clip->getName();
 
     clipNameLabel.setText(clipTitle, juce::dontSendNotification);
-    clipNameLabel.setFont(laf.makeFont(norma::core::text::meta));
+    clipNameLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(clipNameLabel);
 
     modeLabel.setText("Mode", juce::dontSendNotification);
@@ -99,7 +99,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     addAndMakeVisible(reanalyzeButton);
 
     for (auto* badge : { &backendBadge, &tempoBadge, &keyBadge, &notesBadge }) {
-        badge->setFont(laf.makeFont(norma::core::text::meta));
+        badge->setFont(laf.makeFont(norma::core::text::label));
         badge->setJustificationType(juce::Justification::centred);
         addAndMakeVisible(badge);
     }
@@ -225,13 +225,13 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
         addAndMakeVisible(toggle);
     }
 
-    bandNoteLabel.setFont(laf.makeFont(norma::core::text::meta));
+    bandNoteLabel.setFont(laf.makeFont(norma::core::text::label));
     bandNoteLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(bandNoteLabel);
     syncBandToggles();
 
     statusLabel.setText("Ready", juce::dontSendNotification);
-    statusLabel.setFont(laf.makeFont(norma::core::text::meta));
+    statusLabel.setFont(laf.makeFont(norma::core::text::label));
     statusLabel.setJustificationType(juce::Justification::topLeft);
     statusLabel.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(statusLabel);
@@ -305,8 +305,11 @@ void HumToBandDialog::applyThemeColours()
     }
 
     auto& mainButton = midiOnly ? applyMidiButton : buildBandButton;
-    mainButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(theme.accent_fill));
-    mainButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(theme.accent_onFill));
+    // Magenta when it makes the players play, cyan when it only writes the user's own notes.
+    mainButton.setColour(juce::TextButton::buttonColourId,
+                         NormaLookAndFeel::colour(midiOnly ? theme.accent_fill : laf.daw().ai_fill));
+    mainButton.setColour(juce::TextButton::textColourOffId,
+                         NormaLookAndFeel::colour(midiOnly ? theme.accent_onFill : laf.daw().ai_onFill));
 
     // The Quantize value box follows the appearance like every other slider value box.
     quantizeSlider.setColour(juce::Slider::textBoxTextColourId, NormaLookAndFeel::colour(theme.text_primary));
@@ -1320,8 +1323,8 @@ void HumToBandDialog::paint(juce::Graphics& g)
     // Section bar: one block per proposed section above the chord strip. Audio to MIDI alone
     // writes no sections, so it shows none.
     if (! midiOnly) {
-        const auto sectionCol = NormaLookAndFeel::colour(laf.daw().track_midi);
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        const auto sectionCol = NormaLookAndFeel::colour(laf.daw().cycle);
+        g.setFont(laf.makeFont(norma::core::text::label));
         for (const auto& section : sections) {
             const double s0 = previewFirstDownbeat
                               + static_cast<double>(section.startBar) * previewBarLength;
@@ -1343,11 +1346,8 @@ void HumToBandDialog::paint(juce::Graphics& g)
                 continue;
             g.setColour(sectionCol.withAlpha(kSectionChipAlpha));
             g.fillRoundedRectangle(block, norma::core::radius::xs);
-            g.setColour(sectionCol);
-            g.drawRoundedRectangle(block.reduced(norma::core::border::width * 0.5f),
-                                   norma::core::radius::xs, norma::core::border::width);
-            g.setColour(NormaLookAndFeel::colour(theme.solid_onFill));
-            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.setColour(NormaLookAndFeel::colour(theme.text_primary));
+            g.setFont(laf.makeFont(norma::core::text::label));
             g.drawFittedText(section.name + " (" + juce::String(section.bars) + ")",
                              block.toNearestInt().reduced(px(norma::core::space::s4), 0),
                              juce::Justification::centredLeft, 1);
@@ -1371,7 +1371,7 @@ void HumToBandDialog::paint(juce::Graphics& g)
     }
 
     // Chord strip header badges.
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     const double gridBpm = res.beatGrid.bpm;
     for (const auto& c : res.inferredChords) {
         const double s0 = AudioToMidiEngine::quarterBeatsToSeconds(c.startBeat, res.beatGrid, gridBpm);
@@ -1382,7 +1382,7 @@ void HumToBandDialog::paint(juce::Graphics& g)
         const float w = std::max(norma::core::space::s24, xFor(s1) - x0 - norma::core::border::width * 2.0f);
         auto cell = juce::Rectangle<float>(x0, static_cast<float>(chordStrip.getY()) + norma::core::space::s2,
                                            w, static_cast<float>(chordStripH) - norma::core::space::s4);
-        g.setColour(NormaLookAndFeel::colour(laf.daw().track_player).withAlpha(0.22f));
+        g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
         g.fillRoundedRectangle(cell, norma::core::radius::xs);
         g.setColour(NormaLookAndFeel::colour(theme.text_primary));
         g.drawFittedText(c.name, cell.toNearestInt(), juce::Justification::centred, 1);
@@ -1481,7 +1481,7 @@ void HumToBandDialog::paint(juce::Graphics& g)
 
     // Min/Max pitch range hint in the corner.
     g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     g.drawText(midiNoteName(maxPitch),
                noteArea.withHeight(px(norma::core::space::s16)).reduced(px(norma::core::space::s4), 0),
                juce::Justification::topRight, false);
@@ -1592,7 +1592,7 @@ void HumToBandDialog::resized()
     previewBounds = area;
 
     // Note controls: three equal groups of label + slider, tighter inside a group than between groups.
-    const int labelW = px(norma::core::space::s48 + norma::core::space::s12);
+    const int labelW = px(norma::core::space::s48 + norma::core::space::s32);
     const int groupGap = px(norma::core::space::s24);
     const int groupW = (notesRow.getWidth() - groupGap * 2) / 3;
     auto sensGroup = notesRow.removeFromLeft(groupW);

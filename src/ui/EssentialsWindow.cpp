@@ -421,11 +421,11 @@ struct EssentialsWindow::Row final : public juce::Component {
                    juce::Justification::centredLeft, true);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText(item.role, area, juce::Justification::centredLeft, true);
 
         g.setColour(NormaLookAndFeel::colour(installed ? t.status_done : t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText(installed ? "INSTALLED" : "GET", stateArea, juce::Justification::centredRight, false);
     }
 
@@ -512,11 +512,11 @@ struct EssentialsWindow::PackRow final : public juce::Component {
                    juce::Justification::centredLeft, true);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText(pack.role, area, juce::Justification::centredLeft, true);
 
         g.setColour(NormaLookAndFeel::colour(installed ? t.status_done : t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setFont(laf.makeFont(norma::core::text::label));
         g.drawText(installed ? "INSTALLED" : "MISSING", stateArea, juce::Justification::centredRight, false);
     }
 
@@ -572,12 +572,12 @@ struct EssentialsWindow::HealthRow final : public juce::Component
                     juce::Justification::centredLeft, true);
 
         g.setColour (NormaLookAndFeel::colour (t.text_tertiary));
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.drawText (row.category + ", " + row.detail, area, juce::Justification::centredLeft, true);
 
         g.setColour (NormaLookAndFeel::colour (row.status == "ready" ? t.status_done
                                                                      : t.status_working));
-        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.setFont (laf.makeFont (norma::core::text::label));
         g.drawText (row.status == "ready" ? "READY" : "FALLBACK", stateArea,
                     juce::Justification::centredRight, false);
     }
@@ -636,7 +636,7 @@ EssentialsWindow::EssentialsWindow(const Options& options)
 
     subtitleLabel.setText("Zero-UAC user-space VST3 plugins and studio SFZ/IR packs. Rescans cleanly when finished.",
                           juce::dontSendNotification);
-    subtitleLabel.setFont(laf->makeFont(norma::core::text::meta));
+    subtitleLabel.setFont(laf->makeFont(norma::core::text::label));
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
     subtitleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(subtitleLabel);
@@ -664,7 +664,7 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     rescanButton.onClick = [this] { refreshInstalledStates(); };
     addAndMakeVisible(rescanButton);
 
-    statusLabel.setFont(laf->makeFont(norma::core::text::meta));
+    statusLabel.setFont(laf->makeFont(norma::core::text::label));
     statusLabel.setJustificationType(juce::Justification::centredLeft);
     statusLabel.setInterceptsMouseClicks(false, false);
     statusLabel.setMinimumHorizontalScale(1.0f);
@@ -756,7 +756,7 @@ void EssentialsWindow::paint(juce::Graphics& g)
 {
     const auto& t = laf->theme();
 
-    g.fillAll(NormaLookAndFeel::colour(t.surface_base));
+    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     const int dividerWidth = px(norma::core::border::width);
@@ -776,7 +776,7 @@ void EssentialsWindow::resized()
     const int buttonHeight = px(norma::core::size::controlLg);
 
     auto headerRow = area.removeFromTop(px(norma::core::text::title.lineHeight
-                                           + norma::core::text::meta.lineHeight
+                                           + norma::core::text::label.lineHeight
                                            + norma::core::space::s8));
     const int rescanWidth = px(norma::core::space::s48 * 1.75f);
     const int buttonGap = px(norma::core::space::s8);
@@ -787,7 +787,7 @@ void EssentialsWindow::resized()
     rescanButton.setBounds(buttonArea.withSizeKeepingCentre(rescanWidth, buttonHeight));
 
     titleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::title.lineHeight)));
-    subtitleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::meta.lineHeight)));
+    subtitleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::label.lineHeight)));
 
     area.removeFromTop(px(norma::core::space::s8));
     auto tabRow = area.removeFromTop(px(norma::core::size::controlSm));
@@ -798,7 +798,7 @@ void EssentialsWindow::resized()
 
     area.removeFromTop(px(norma::core::space::s12));
 
-    statusLabel.setBounds(area.removeFromBottom(px(norma::core::text::meta.lineHeight)));
+    statusLabel.setBounds(area.removeFromBottom(px(norma::core::text::label.lineHeight)));
     area.removeFromBottom(px(norma::core::space::s8));
 
     viewport.setBounds(area);

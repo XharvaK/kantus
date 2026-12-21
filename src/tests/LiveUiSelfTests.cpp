@@ -1363,11 +1363,11 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill not set up",
-               pill.badge.full() == off() + " Komites" + dot() + "not set up"
+               pill.badge.full() == off() + " Set up Magenta"
                    && pill.badge.glyph == off()
                    && pill.badge.tone == ui::Tone::neutral
                    && pill.action == ui::PillAction::openSettings
-                   && pill.words == juce::String ("Komites Live") + dot() + "not set up"
+                   && pill.words == "Magenta isn't set up yet"
                    && pill.badge.tooltip == pill.words);
     }
 
@@ -1377,7 +1377,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill stopped without a message",
-               pill.badge.full() == off() + " Komites" + dot() + "off"
+               pill.badge.full() == off() + " Magenta is off"
                    && pill.badge.tone == ui::Tone::neutral
                    && pill.action == ui::PillAction::start);
     }
@@ -1389,8 +1389,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill stopped with a message",
-               pill.badge.full() == stopped() + " Komites" + dot() + "stopped"
-                   && pill.words == juce::String ("Komites Live") + dot() + "stopped" + dot() + "GPU memory"
+               pill.badge.full() == stopped() + " Magenta stopped"
+                   && pill.words == "Magenta stopped: the graphics card is full"
                    && pill.badge.tone == ui::Tone::failed
                    && pill.action == ui::PillAction::retry
                    && pill.badge.tooltip == status.message);
@@ -1403,8 +1403,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill starting",
-               pill.badge.full() == waiting() + " Komites" + dot() + "starting 40%"
-                   && pill.words == juce::String ("Komites Live") + dot() + "starting" + dot() + "40%"
+               pill.badge.full() == waiting() + " Magenta 40%"
+                   && pill.words == "Magenta is starting, 40%"
                    && pill.badge.tone == ui::Tone::waiting
                    && pill.action == ui::PillAction::showStatus);
     }
@@ -1416,8 +1416,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill restarting",
-               pill.badge.full() == waiting() + " Komites" + dot() + "retry in 10 s"
-                   && pill.words == juce::String ("Komites Live") + dot() + "restarting in 10 s"
+               pill.badge.full() == waiting() + " Magenta in 10 s"
+                   && pill.words == "Magenta starts again in 10 s"
                    && pill.badge.tone == ui::Tone::waiting
                    && pill.action == ui::PillAction::showStatus);
     }
@@ -1430,10 +1430,10 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill ready falls back to frameMs",
-               pill.badge.full() == live() + " Komites" + dot() + "29 ms"
+               pill.badge.full() == live() + " Magenta ready"
                    && pill.badge.tone == ui::Tone::live
                    && pill.action == ui::PillAction::showStatus
-                   && pill.words == juce::String ("Komites Live") + dot() + "ready" + dot() + "29 ms"
+                   && pill.words == "Magenta is ready" + dot() + "29 ms"
                    && pill.badge.tooltip == pill.words);
     }
 
@@ -1445,7 +1445,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto pill = ui::pillFor (status, 0);
 
         check ("live-ui: pill ready rounds the p95 frame time",
-               pill.badge.full() == live() + " Komites" + dot() + "32 ms");
+               pill.badge.full() == live() + " Magenta ready"
+                   && pill.words == "Magenta is ready" + dot() + "32 ms");
     }
 
     {
@@ -1455,22 +1456,23 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto one = ui::pillFor (status, 1);
 
         check ("live-ui: pill late frames",
-               many.badge.full() == late() + " Komites" + dot() + "3 late frames"
+               many.badge.full() == late() + " Magenta is behind"
+                   && many.words == "Magenta can't keep up: 3 late frames"
                    && many.badge.tone == ui::Tone::warning
                    && many.action == ui::PillAction::showStatus
-                   && one.badge.full() == late() + " Komites" + dot() + "1 late frame");
+                   && one.words == "Magenta can't keep up: 1 late frame");
     }
 
     //==============================================================================================
     // 2. Short stopped reason (the full words in Settings)
     //==============================================================================================
-    check ("live-ui: short reason names GPU memory",
-           ui::shortReason ("CUDA out of memory. Try a smaller model.") == "GPU memory"
-               && ui::shortReason ("OUT OF MEMORY") == "GPU memory");
+    check ("live-ui: short reason names a full graphics card",
+           ui::shortReason ("CUDA out of memory. Try a smaller model.") == "the graphics card is full"
+               && ui::shortReason ("OUT OF MEMORY") == "the graphics card is full");
     check ("live-ui: short reason counts three tries",
-           ui::shortReason ("The engine stopped three times. Retry to start it again.") == "after 3 tries");
-    check ("live-ui: short reason falls back to engine error",
-           ui::shortReason ("socket closed") == "engine error");
+           ui::shortReason ("The engine stopped three times. Retry to start it again.") == "it failed 3 times");
+    check ("live-ui: short reason falls back to an error",
+           ui::shortReason ("socket closed") == "it ran into an error");
 
     //==============================================================================================
     // 3. Track state word

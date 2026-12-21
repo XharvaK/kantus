@@ -424,7 +424,7 @@ void KomitesJamView::Impl::layoutAll()
     const int labelW = px (norma::core::space::s48 * 2.5f);
 
     youRowBounds = body.removeFromTop (px (norma::core::text::body.lineHeight + norma::core::space::s4
-                                           + norma::core::text::meta.lineHeight));
+                                           + norma::core::text::label.lineHeight));
     body.removeFromTop (px (norma::core::space::s12));
     playerRowBounds = body.removeFromTop (px (norma::core::size::controlMd));
     body.removeFromTop (px (norma::core::space::s16));
@@ -444,7 +444,7 @@ void KomitesJamView::Impl::layoutAll()
     body.removeFromTop (px (norma::core::space::s12));
     keepRowBounds = body.removeFromTop (px (norma::core::size::controlMd));
     body.removeFromTop (px (norma::core::space::s8));
-    keepMetaBounds = body.removeFromTop (px (norma::core::text::meta.lineHeight));
+    keepMetaBounds = body.removeFromTop (px (norma::core::text::label.lineHeight));
 
     historyRegion = youLaneBounds.getUnion (playerLaneBounds).getUnion (axisBounds);
 
@@ -526,12 +526,12 @@ void KomitesJamView::Impl::paintHistory (juce::Graphics& g)
     g.drawText (historyLabelText(), historyLabelBounds,
                 juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_tertiary));
     g.drawText (historyMetaText(), historyMetaBounds,
                 juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_secondary));
     g.drawText ("You", youLaneBounds.withTrimmedRight (youLaneBounds.getWidth()
                                                        - px (norma::core::space::s48 * 2.5f)),
@@ -560,7 +560,7 @@ void KomitesJamView::Impl::paintHistory (juce::Graphics& g)
                current.overview.output, colourOf (daw.track_player));
 
     // The axis uses the mono meta face so the minus signs and digits line up.
-    g.setFont (laf.makeFont (norma::core::text::meta, true));
+    g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (colourOf (theme.text_tertiary));
 
     struct Tick { double seconds; juce::String label; };
@@ -644,7 +644,7 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
     g.setColour (colourOf (current.youAny ? theme.text_primary : theme.text_tertiary));
     g.drawText (current.youText, youTextBounds, juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_tertiary));
     g.drawText ("hum, sing, play", youMetaBounds, juce::Justification::centredLeft, true);
 
@@ -675,7 +675,7 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
     g.setColour (colourOf (theme.text_secondary));
     g.drawText ("Keep the last", keepLabelBounds, juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::meta));
+    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_tertiary));
     g.drawText ("Your part and the player's land at the playhead as two new tracks, "
                 "the player's as a take you can comp.",
