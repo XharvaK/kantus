@@ -516,7 +516,7 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
 
             check ("live-convert dock: Convert is disabled without takes",
                    ! view.isConvertEnabledForTesting()
-                       && view.getConvertTooltipForTesting() == "Write or keep a take first");
+                       && view.getConvertTooltipForTesting() == "Let it write a part, or keep a take, first");
 
             const auto wav = makeTempWav ("dock", makeBassLine());
             const bool took = wav.existsAsFile() && addTake (project, *player, wav, 0.0, 4.0);
@@ -533,7 +533,7 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
             check ("live-convert dock: Convert runs takeToMidi and shows the notice",
                    converted && error.isEmpty() && ! notices.isEmpty()
                        && notices[0].startsWith ("Made ")
-                       && notices[0].contains (" MIDI from take 1:")
+                       && notices[0].contains (" notes from take 1:")
                        && notices[0].endsWith (" notes"));
 
             view.refreshForTesting();
@@ -556,7 +556,7 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
 
             check ("live-convert dock: Freeze disables Live with its tooltip",
                    ! view.isLiveEnabledForTesting()
-                       && view.getLiveTooltipForTesting() == "Frozen: unfreeze to play live"
+                       && view.getLiveTooltipForTesting() == "Frozen. Unfreeze it to play live"
                        && view.getHeaderStateTextForTesting() == frozenBadge.full()
                        && frozenBadge.text == "Frozen");
 

@@ -171,7 +171,7 @@ void runPhase2UiSelfTests(AudioSession& session,
 
         check("Phase2Ui_MusicalTypingReadouts",
               typing.getOctaveReadoutForTest() == "Octave: C3 (Z / X)"
-                  && typing.getVelocityReadoutForTest() == "Vel: 98 (C / V)"
+                  && typing.getVelocityReadoutForTest() == "Loudness: 98 (C / V)"
                   && typing.getSustainReadoutForTest() == "Sustain: Off (Tab)"
                   && typing.getOctaveForTest() == 3
                   && typing.getVelocityForTest() == 98);
@@ -205,7 +205,7 @@ void runPhase2UiSelfTests(AudioSession& session,
         const int low = typing.getVelocityForTest();
 
         check("Phase2Ui_MusicalTypingVelocityClamp",
-              high == 127 && low == 16 && typing.getVelocityReadoutForTest() == "Vel: 16 (C / V)");
+              high == 127 && low == 16 && typing.getVelocityReadoutForTest() == "Loudness: 16 (C / V)");
     }
 
     // Tab sends CC64 127 on press and CC64 0 on release.

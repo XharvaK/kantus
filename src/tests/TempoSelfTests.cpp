@@ -442,7 +442,7 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
         check("Undo: add tempo", add.ok && addLabel && addUndo && addRedo);
 
         const auto setBpm = map.setTempoAtIndex(1, 96.0);
-        const bool bpmLabel = edit.getUndoManager().getUndoDescription() == "Edit Tempo";
+        const bool bpmLabel = edit.getUndoManager().getUndoDescription() == "Change Tempo";
         const bool bpmUndo = undo() && near(map.getBpmAtBeat(64.0), 100.0, 0.001);
         const bool bpmRedo = redo() && near(map.getBpmAtBeat(64.0), 96.0, 0.001);
         check("Undo: edit tempo", setBpm.ok && bpmLabel && bpmUndo && bpmRedo);
@@ -466,7 +466,7 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
         check("Undo: add signature", sigAdd.ok && sigAddLabel && sigAddUndo && sigAddRedo);
 
         const auto sigSet = map.setSignatureAtIndex(1, 6, 8);
-        const bool sigSetLabel = edit.getUndoManager().getUndoDescription() == "Edit Time Signature";
+        const bool sigSetLabel = edit.getUndoManager().getUndoDescription() == "Change Time Signature";
         const bool sigSetUndo = undo() && map.getSignatureAtBeat(64.0).numerator == 3;
         const bool sigSetRedo = redo() && map.getSignatureAtBeat(64.0).numerator == 6;
         check("Undo: edit signature", sigSet.ok && sigSetLabel && sigSetUndo && sigSetRedo);

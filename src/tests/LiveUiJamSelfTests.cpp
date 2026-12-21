@@ -151,7 +151,7 @@ void runLiveUiJamSelfTests (AudioSession& session,
 
         check ("live-ui jam: without a player the tab says what it needs",
                ! empty.hasPlayerForTesting()
-                   && empty.getEmptyTextForTesting() == "Jam needs a Komites player."
+                   && empty.getEmptyTextForTesting() == "To jam, add a Magenta player."
                    && empty.isNewPlayerButtonVisibleForTesting());
 
         auto* player = controller->createPlayer ("bass_slap");
@@ -212,13 +212,13 @@ void runLiveUiJamSelfTests (AudioSession& session,
 
             view.refreshForTesting();
             const bool noHistoryKept = view.clickKeepForTesting();
-            const bool nothingPlayed = notice == "Nothing played yet. Play or sing, then keep.";
+            const bool nothingPlayed = notice == "Nothing played yet. Play or sing first.";
 
             controller->injectJamHistoryForTesting (*player, tone (3.0, 220.0, 0.5f),
                                                     tone (3.0, 110.0, 0.4f), kRate);
             view.refreshForTesting();
             const bool shortKept = view.clickKeepForTesting();
-            const bool tooShort = notice == "Only 3 s played so far.";
+            const bool tooShort = notice == "Only 3 seconds played so far.";
 
             check ("live-ui jam: nothing_played and too_short give their notices",
                    ! noHistoryKept && nothingPlayed && ! shortKept && tooShort);

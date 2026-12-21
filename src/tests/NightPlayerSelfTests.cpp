@@ -742,7 +742,7 @@ void runNightPlayerSelfTests (AudioSession& session,
             KomitesJamView view (session, laf, player->itemID);
             check ("A5-20 jam meta: the history note names the 2 minute limit",
                    view.getHistoryMetaTextForTesting()
-                       == "the last 2 minutes are kept until you close Kantus");
+                       == "Kantus keeps the last 2 minutes until you close it");
         }
 
         deleteNewTracks (tracksBefore);

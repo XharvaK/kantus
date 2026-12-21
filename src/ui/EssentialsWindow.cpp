@@ -426,7 +426,7 @@ struct EssentialsWindow::Row final : public juce::Component {
 
         g.setColour(NormaLookAndFeel::colour(installed ? t.status_done : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText(installed ? "INSTALLED" : "GET", stateArea, juce::Justification::centredRight, false);
+        g.drawText(installed ? "Installed" : "Get", stateArea, juce::Justification::centredRight, false);
     }
 
     void resized() override
@@ -517,7 +517,7 @@ struct EssentialsWindow::PackRow final : public juce::Component {
 
         g.setColour(NormaLookAndFeel::colour(installed ? t.status_done : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText(installed ? "INSTALLED" : "MISSING", stateArea, juce::Justification::centredRight, false);
+        g.drawText(installed ? "Installed" : "Missing", stateArea, juce::Justification::centredRight, false);
     }
 
     void resized() override
@@ -578,7 +578,7 @@ struct EssentialsWindow::HealthRow final : public juce::Component
         g.setColour (NormaLookAndFeel::colour (row.status == "ready" ? t.status_done
                                                                      : t.status_working));
         g.setFont (laf.makeFont (norma::core::text::label));
-        g.drawText (row.status == "ready" ? "READY" : "FALLBACK", stateArea,
+        g.drawText (row.status == "ready" ? "Ready" : "Stand-in", stateArea,
                     juce::Justification::centredRight, false);
     }
 
@@ -593,7 +593,7 @@ class HealthScanThread final : public juce::Thread
 {
 public:
     explicit HealthScanThread (std::function<void (ContentHealthReport)> onDone)
-        : juce::Thread ("Kantus content health"), callback (std::move (onDone)) {}
+        : juce::Thread ("Sounds in the Library"), callback (std::move (onDone)) {}
 
     void run() override
     {
@@ -628,13 +628,13 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     setLookAndFeel(laf);
     setOpaque(true);
 
-    titleLabel.setText("Sound & Plugin Library", juce::dontSendNotification);
+    titleLabel.setText("Sounds and plugins", juce::dontSendNotification);
     titleLabel.setFont(laf->makeFont(norma::core::text::title));
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     titleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(titleLabel);
 
-    subtitleLabel.setText("Zero-UAC user-space VST3 plugins and studio SFZ/IR packs. Rescans cleanly when finished.",
+    subtitleLabel.setText("Free plugins and sounds that work well with Kantus. Kantus finds them by itself afterwards.",
                           juce::dontSendNotification);
     subtitleLabel.setFont(laf->makeFont(norma::core::text::label));
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
@@ -654,12 +654,12 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     addAndMakeVisible(soundPacksTabBtn);
     addAndMakeVisible(healthTabBtn);
 
-    installButton.setButtonText("Install Missing");
-    installButton.setTooltip("Download and install missing items without UAC prompts.");
+    installButton.setButtonText("Get what is missing");
+    installButton.setTooltip("Download and install everything you do not have yet.");
     installButton.onClick = [this] { runInstallScript(); };
     addAndMakeVisible(installButton);
 
-    rescanButton.setButtonText("Rescan");
+    rescanButton.setButtonText("Look again");
     rescanButton.setTooltip("Check again for installed plugins.");
     rescanButton.onClick = [this] { refreshInstalledStates(); };
     addAndMakeVisible(rescanButton);
@@ -739,8 +739,8 @@ void EssentialsWindow::setActiveTab(ActiveTab tab, bool refreshHealth)
     for (auto& row : healthRows)
         row->setVisible(showHealth);
 
-    installButton.setButtonText(showPlugins ? "Install Free Plugins"
-                                            : (showPacks ? "Download Sound Packs" : "Rescan Library"));
+    installButton.setButtonText(showPlugins ? "Get free plugins"
+                                            : (showPacks ? "Get sounds" : "Look again"));
     rescanButton.setVisible(showPlugins);
 
     if (showHealth && refreshHealth)
@@ -862,12 +862,12 @@ void EssentialsWindow::updateHeaderStatus()
 {
     if (activeTab == ActiveTab::health) {
         if (healthRows.empty()) {
-            setStatus("Scanning the content root in the background.",
+            setStatus("Looking through your sounds.",
                       &norma::kantus::ThemeColors::status_working);
         } else {
             setStatus(juce::String(healthReport.readyCount) + " ready, "
                           + juce::String(healthReport.fallbackCount)
-                          + " on the built-in voice. Content root: "
+                          + " use the built-in voice. Folder: "
                           + PatchLibrary::contentRoot().getFullPathName(),
                       &norma::kantus::ThemeColors::text_tertiary);
         }
@@ -877,7 +877,7 @@ void EssentialsWindow::updateHeaderStatus()
     if (activeTab == ActiveTab::soundPacks) {
         const int totalPacks = static_cast<int>(packRows.size());
         setStatus(juce::String(installedPacksCount) + " of " + juce::String(totalPacks)
-                      + " sound packs present. Folder: " + defaultSoundContentRoot().getFullPathName(),
+                      + " sound packs are here. Folder: " + defaultSoundContentRoot().getFullPathName(),
                   installedPacksCount == totalPacks && totalPacks > 0
                       ? &norma::kantus::ThemeColors::status_done
                       : &norma::kantus::ThemeColors::text_tertiary);
@@ -893,7 +893,7 @@ void EssentialsWindow::updateHeaderStatus()
 
     const juce::File activeInstallRoot = (vst3Root == defaultVst3Root()) ? userVst3Root() : vst3Root;
     setStatus(juce::String(installedCount) + " of " + juce::String(total)
-                  + " items installed. User VST3 root: " + activeInstallRoot.getFullPathName(),
+                  + " installed. Folder: " + activeInstallRoot.getFullPathName(),
               &norma::kantus::ThemeColors::text_tertiary);
 }
 
@@ -997,7 +997,7 @@ juce::String EssentialsWindow::installConfirmationMessage() const
 void EssentialsWindow::runInstallScript()
 {
     if (isScriptRunning()) {
-        setStatus("The installer is already running.", &norma::kantus::ThemeColors::status_working);
+        setStatus("It is already installing.", &norma::kantus::ThemeColors::status_working);
         return;
     }
 
@@ -1007,22 +1007,22 @@ void EssentialsWindow::runInstallScript()
     }
 
     if (! openScript) {
-        setStatus("Installing is disabled in this window.", &norma::kantus::ThemeColors::text_tertiary);
+        setStatus("Installing is off in this window.", &norma::kantus::ThemeColors::text_tertiary);
         return;
     }
 
     if (activeTab == ActiveTab::soundPacks) {
         const auto script = findFetchContentScript();
         if (! script.existsAsFile()) {
-            setStatus("The sound pack script (scripts/fetch-content.ps1) was not found.",
+            setStatus("The file that gets the sounds is missing: scripts/fetch-content.ps1",
                       &norma::kantus::ThemeColors::status_failed);
             return;
         }
         juce::Component::SafePointer<EssentialsWindow> safeThis(this);
-        confirmAction("Download Sound Packs & IRs",
-                      "Downloads curated CC0/permissive SFZ pianos, drums, GeneralUser GS SoundFont, and grooves into "
+        confirmAction("Get sounds",
+                      "Downloads free pianos, drums, a SoundFont and grooves into "
                           + defaultSoundContentRoot().getFullPathName() + ".",
-                      "Download Sound Packs",
+                      "Get sounds",
                       [safeThis, script] {
                           if (safeThis != nullptr)
                               safeThis->startFetchContentScript(script);
@@ -1032,15 +1032,15 @@ void EssentialsWindow::runInstallScript()
 
     const auto script = findInstallEssentialsScript();
     if (! script.existsAsFile()) {
-        setStatus("The free plugin installer was not found next to Kantus.", &norma::kantus::ThemeColors::status_failed);
+        setStatus("The file that gets the plugins is missing next to Kantus.", &norma::kantus::ThemeColors::status_failed);
         return;
     }
 
     juce::Component::SafePointer<EssentialsWindow> safeThis(this);
 
-    confirmAction("Install Free Plugins",
+    confirmAction("Get free plugins",
                   installConfirmationMessage(),
-                  "Download and Install",
+                  "Download and install",
                   [safeThis, script] {
                       if (safeThis != nullptr)
                           safeThis->startInstallScript(script);
@@ -1050,7 +1050,7 @@ void EssentialsWindow::runInstallScript()
 void EssentialsWindow::startInstallScript(const juce::File& script)
 {
     if (isScriptRunning()) {
-        setStatus("The installer is already running.", &norma::kantus::ThemeColors::status_working);
+        setStatus("It is already installing.", &norma::kantus::ThemeColors::status_working);
         return;
     }
 
@@ -1077,13 +1077,13 @@ void EssentialsWindow::startInstallScript(const juce::File& script)
     // JUCE starts the child with CREATE_NO_WINDOW on Windows, so PowerShell runs
     // without a console window, and the call returns immediately.
     if (! process->start(command)) {
-        setStatus("Could not start PowerShell.", &norma::kantus::ThemeColors::status_failed);
+        setStatus("PowerShell did not start.", &norma::kantus::ThemeColors::status_failed);
         return;
     }
 
     scriptProcess = std::move(process);
     installButton.setEnabled(false);
-    setStatus("Installer started. Downloads and copies run in the background; this page refreshes when it ends.",
+    setStatus("Installing. You can keep working. This page shows them when they are ready.",
               &norma::kantus::ThemeColors::status_working);
     startTimer(500);
 }
@@ -1108,13 +1108,13 @@ void EssentialsWindow::startFetchContentScript(const juce::File& script)
 
     auto process = std::make_unique<juce::ChildProcess>();
     if (! process->start(command)) {
-        setStatus("Could not start PowerShell.", &norma::kantus::ThemeColors::status_failed);
+        setStatus("PowerShell did not start.", &norma::kantus::ThemeColors::status_failed);
         return;
     }
 
     scriptProcess = std::move(process);
     installButton.setEnabled(false);
-    setStatus("Downloading sound packs in the background; this page refreshes when finished.",
+    setStatus("Downloading the sounds. You can keep working. This page shows them when they are ready.",
               &norma::kantus::ThemeColors::status_working);
     startTimer(500);
 }
@@ -1148,19 +1148,19 @@ void EssentialsWindow::timerCallback()
 
     if (exitCode == 0) {
         if (activeTab == ActiveTab::soundPacks) {
-            setStatus("Sound packs ready. " + juce::String(installedPacksCount) + " of "
+            setStatus("The sounds are ready. " + juce::String(installedPacksCount) + " of "
                           + juce::String(static_cast<int>(packRows.size())) + " installed.",
                       &norma::kantus::ThemeColors::status_done);
         } else {
-            setStatus("Installer finished. " + juce::String(installedCount) + " of "
+            setStatus("Done. " + juce::String(installedCount) + " of "
                           + juce::String(getItemCount()) + " items installed.",
                       &norma::kantus::ThemeColors::status_done);
         }
         if (onInstallCompleted)
             onInstallCompleted();
     } else {
-        setStatus("Installer exited with code " + juce::String(static_cast<int>(exitCode))
-                      + ". Check the install root and try again.",
+        setStatus("It stopped with code " + juce::String(static_cast<int>(exitCode))
+                      + ". Check the folder and try again.",
                   &norma::kantus::ThemeColors::status_failed);
     }
 }

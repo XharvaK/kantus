@@ -289,6 +289,8 @@ public:
     /** Installs or checks a modeless tool window stand-in by id ("mastering", "patternEditor", ...). */
     void setToolWindowForTest(const juce::String& id, std::unique_ptr<juce::DialogWindow> window);
     bool hasToolWindowForTest(const juce::String& id) const noexcept;
+    /** File > Import with these files, as if they were picked in the chooser. */
+    void importFilesForTest(const juce::StringArray& files) { importFiles(files, std::nullopt); }
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
     int getSelectedTrackIndexForTest() const noexcept { return selectedTrackIndex; }
     /** Test hook: runs the Save As path to a known file and waits for background completion. */
@@ -623,6 +625,12 @@ private:
     te::AudioTrack* getSelectedTrack() const;
     void refreshAfterCommand();
     bool handleBlankSketchDrop(const juce::File& file);
+    /** Imports files and says what could not be imported. Without a drop point they land at the playhead. */
+    void importFiles(const juce::StringArray& files, std::optional<juce::Point<int>> droppedAt);
+    /** File > Import Audio or MIDI: a file chooser, then importFiles at the playhead. */
+    void importFilesInteractive();
+    /** Opens the conversation with Auris and puts the cursor in its text field. */
+    void askAuris();
     void openSketchForDroppedClip(te::EditItemID clipId);
     void scanVst3Plugins();
     void installShortcutGuard(juce::Component& root);
@@ -711,7 +719,7 @@ private:
     bool librarySf2BrowserActive = false;
     juce::File librarySf2File;
     juce::String librarySf2BankTitle;
-    juce::String librarySf2Category = "All Presets";
+    juce::String librarySf2Category = "All Sounds";
     int selectedSf2PresetRow = 0;
     int hoveredSf2Row = -1;
     std::vector<soundfont::PresetInfo> librarySf2AllPresets;
@@ -756,21 +764,21 @@ private:
     VectorIconButton editorBtn { "Piano Roll", KantusIcon::pianoRoll, laf };
 
     // Transport
-    VectorIconButton rewindBtn { "Rewind", KantusIcon::fastRewind, laf };
+    VectorIconButton rewindBtn { "Back", KantusIcon::fastRewind, laf };
     VectorIconButton forwardBtn { "Forward", KantusIcon::fastForward, laf };
     VectorIconButton playBtn { "Play", KantusIcon::play, laf };
     VectorIconButton stopBtn { "Stop", KantusIcon::stop, laf };
     VectorIconButton recordBtn { "Record", KantusIcon::record, laf };
     VectorIconButton cycleBtn { "Cycle", KantusIcon::cycle, laf };
     VectorIconButton clickBtn { "Metronome", KantusIcon::metronome, laf };
-    VectorIconButton lowLatencyBtn { "Low Latency", KantusIcon::lowLatency, laf };
+    VectorIconButton lowLatencyBtn { "Low latency", KantusIcon::lowLatency, laf };
     VectorIconButton tunerBtn { "Tuner", KantusIcon::tuner, laf };
     juce::TextButton replaceBtn { "Replace" };
     juce::TextButton punchBtn { "Autopunch" };
     juce::TextButton countInBtn { "1234" };
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
-    VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
+    VectorIconButton listEditorsBtn { "Event lists", KantusIcon::listEditors, laf };
     juce::TextButton agentPillBtn { "Auris is off" };
     juce::TextButton komitesPillBtn { "Magenta" };
     std::uint64_t lastKomitesLateFrames = 0;
@@ -780,17 +788,17 @@ private:
     int lastKomitesPillTone = -1;
     juce::int64 lastKomitesPillTickMs = 0;
     juce::TextButton snapshotBtn { "A/B" };
-    VectorIconButton moreControlsBtn { "More Controls", KantusIcon::chevronDown, laf };
+    VectorIconButton moreControlsBtn { "More buttons", KantusIcon::chevronDown, laf };
     juce::StringArray hiddenControlBarItems;
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
 
     // Library pane action button
-    juce::TextButton scanVst3Btn { "Scan VST3 Plugins" };
+    juce::TextButton scanVst3Btn { "Look for New Plugins" };
     juce::TextEditor librarySearch;
     juce::ComboBox libraryViewBox;
     juce::ComboBox libraryCategoryBox;
-    juce::ToggleButton libraryLinkToggle { "Link to Selection" };
+    juce::ToggleButton libraryLinkToggle { "Match my track" };
     juce::TextButton libraryPreviewBtn { "Preview" };
     juce::String libraryCategory = "All";
     LibraryManifest::LibraryView libraryView = LibraryManifest::LibraryView::all;
@@ -801,10 +809,10 @@ private:
     // Bottom pane header tab buttons & embedded editors
     juce::TextButton bottomMixerTabBtn { "Mixer" };
     juce::TextButton bottomEditorTabBtn { "Piano Roll" };
-    juce::TextButton bottomPlayerTabBtn { "Komites" };
+    juce::TextButton bottomPlayerTabBtn { "Magenta player" };
     juce::TextButton bottomJamTabBtn { "Jam" };
     juce::TextButton bottomSectionsTabBtn { "Sections" };
-    juce::TextButton bottomAudioTabBtn { "Audio Track" };
+    juce::TextButton bottomAudioTabBtn { "Audio" };
     juce::Viewport dockedPlayerViewport;
     juce::Viewport dockedJamViewport;
     juce::Viewport dockedSectionsViewport;

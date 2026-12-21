@@ -481,7 +481,7 @@ void KomitesEngineClient::Impl::handleLine (const juce::String& line)
 
     const auto op = object->getProperty ("op").toString();
     const auto expectedVersionMessage =
-        juce::String ("The Komites engine is a different version. Update engine/komites_live.");
+        juce::String ("This is another version of Magenta. Update engine/komites_live.");
 
     {
         const juce::ScopedLock sl (statusLock);
@@ -713,7 +713,7 @@ bool KomitesEngineClient::openChannelsOnly (juce::String& error)
 {
     if (impl->mapping != nullptr || impl->pipe != INVALID_HANDLE_VALUE)
     {
-        error = "Komites channels are already open";
+        error = "Magenta is already connected";
         return false;
     }
 
@@ -802,7 +802,7 @@ bool KomitesEngineClient::openChannelsOnly (juce::String& error)
     impl->pipeThread = std::thread ([core]() { core->pipeThreadMain(); });
     return true;
 #else
-    error = "Komites requires Windows";
+    error = "Magenta needs Windows";
     return false;
 #endif
 }
@@ -841,7 +841,7 @@ bool KomitesEngineClient::start (const Paths& paths, juce::String& error, std::u
     if (! processLauncher->launch (commandLine, launchError))
     {
         stop();
-        error = launchError.isNotEmpty() ? launchError : "failed to launch the engine";
+        error = launchError.isNotEmpty() ? launchError : "the program did not start";
         return false;
     }
 
@@ -1044,7 +1044,7 @@ KomitesEngineClient::Status KomitesEngineClient::getStatus() const
     if (protocolFailed)
     {
         status.state = kStateFailed;
-        status.message = "The Komites engine is a different version. Update engine/komites_live.";
+        status.message = "This is another version of Magenta. Update engine/komites_live.";
     }
 
     if (impl->launcher != nullptr)

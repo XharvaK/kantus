@@ -52,7 +52,7 @@ int runUxAuditParityListSelfTests(AudioSession& session,
         host.setCellEditorTextForTest("90");
         const bool committed = host.commitCellEditForTest();
         const bool changed = std::abs(map.getBpmAtBeat(0.0) - 90.0) < 0.01;
-        const bool namedStep = um.getUndoDescription() == "Edit Tempo";
+        const bool namedStep = um.getUndoDescription() == "Change Tempo";
 
         um.undo();
         const bool undone = std::abs(map.getBpmAtBeat(0.0) - startBpm) < 0.01;

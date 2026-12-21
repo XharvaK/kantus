@@ -85,7 +85,7 @@ ResolvedSpan resolveSpan(AudioSession& session, const RehearsalController::SpanR
                                      });
         if (it == sections.end()) {
             span.error = "no_such_section";
-            span.message = "No arrangement section matches '" + juce::String(request.markerId) + "'.";
+            span.message = "No section matches '" + juce::String(request.markerId) + "'.";
             return span;
         }
         useSection(*it);
@@ -111,7 +111,7 @@ ResolvedSpan resolveSpan(AudioSession& session, const RehearsalController::SpanR
 
         if (! matched) {
             span.error = "no_such_section";
-            span.message = "No arrangement section matches '" + key + "'.";
+            span.message = "No section matches '" + key + "'.";
             return span;
         }
     } else if (request.startBeat.has_value() && request.endBeat.has_value()) {
@@ -612,7 +612,7 @@ void RehearsalController::finalise()
     // The restore (and turning the players off after Keep) joins the Keep step, so one undo
     // takes the rehearsal back; with nothing selected it gets a step of its own.
     if (tracksSelected == 0)
-        undo::beginTransaction(edit, "End Rehearsal");
+        undo::beginTransaction(edit, "Stop Rehearsing");
 
     restoreSnapshot();
 

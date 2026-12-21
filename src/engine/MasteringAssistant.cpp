@@ -119,7 +119,7 @@ bool MasteringAssistant::applyPlan(te::Edit& edit,
     }
 
     auto& um = edit.getUndoManager();
-    undo::beginTransaction(edit, "Apply Mastering Assistant");
+    undo::beginTransaction(edit, "Master the Song");
 
     removePlan(edit);
 

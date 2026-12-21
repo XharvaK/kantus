@@ -1064,8 +1064,8 @@ void runArrangeStackProjectionTests(const CheckFn& check)
     arrange.setSize(1400, 800);
     arrange.refreshFromEdit();
 
-    const bool badgesOk = arrange.getTrackTypeBadgeForTest(*midiStack) == "MIDI Sum"
-                          && arrange.getTrackTypeBadgeForTest(*audioStack) == "Sum"
+    const bool badgesOk = arrange.getTrackTypeBadgeForTest(*midiStack) == "MIDI stack"
+                          && arrange.getTrackTypeBadgeForTest(*audioStack) == "Stack"
                           && arrange.getTrackTypeBadgeForTest(*plainStack) == "Folder"
                           && arrange.getTrackTypeBadgeForTest(*conductor) == "MIDI";
 

@@ -58,8 +58,8 @@ private:
     juce::Label title;
     juce::Label summary;
     juce::Label status;
-    juce::TextButton analyseButton { "Analyse" };
-    juce::TextButton applyButton { "Apply" };
+    juce::TextButton analyseButton { "Listen" };
+    juce::TextButton applyButton { "Use these" };
 
     juce::Rectangle<int> rowsBounds;
 

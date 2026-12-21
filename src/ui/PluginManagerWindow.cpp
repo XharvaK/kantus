@@ -47,10 +47,10 @@ juce::String latencyText(int samples)
 juce::String statusWord(const PluginHostManager::ManagedPlugin& entry)
 {
     if (! entry.enabled)
-        return "Disabled";
+        return "Off";
     if (entry.hidden)
         return "Hidden";
-    return "Enabled";
+    return "On";
 }
 
 juce::uint32 statusColour(const PluginHostManager::ManagedPlugin& entry,
@@ -77,7 +77,7 @@ PluginManagerWindow::PluginManagerWindow(PluginHostManager& hostToUse,
     rescanAllButton.onClick = [this] { rescanAll(); };
     showHiddenButton.onClick = [this] {
         showHidden = ! showHidden;
-        showHiddenButton.setButtonText(showHidden ? "Hide Hidden" : "Show Hidden");
+        showHiddenButton.setButtonText(showHidden ? "Hide the hidden ones" : "Show the hidden ones");
         useTestEntries = false;
         refresh();
     };
@@ -124,7 +124,7 @@ void PluginManagerWindow::setEntriesForTest(std::vector<PluginHostManager::Manag
     // Keep the toolbar label honest when the fixture includes hidden rows.
     showHidden = std::any_of(entries.begin(), entries.end(),
                              [](const PluginHostManager::ManagedPlugin& entry) { return entry.hidden; });
-    showHiddenButton.setButtonText(showHidden ? "Hide Hidden" : "Show Hidden");
+    showHiddenButton.setButtonText(showHidden ? "Hide the hidden ones" : "Show the hidden ones");
     clampFirstVisibleRow();
     repaint();
 }
@@ -206,13 +206,13 @@ int PluginManagerWindow::getRowAt(int y) const
 void PluginManagerWindow::rescanAll()
 {
     if (host.isScanning()) {
-        setStatus("A VST3 scan is already running.");
+        setStatus("Kantus is already looking.");
         return;
     }
 
     useTestEntries = false;
     rescanAllButton.setEnabled(false);
-    setStatus("Scanning VST3 plugins...");
+    setStatus("Looking for plugins...");
 
     juce::Component::SafePointer<PluginManagerWindow> safeThis(this);
     host.startAsyncScan([safeThis](int count, bool complete) {
@@ -222,7 +222,7 @@ void PluginManagerWindow::rescanAll()
         if (complete) {
             safeThis->rescanAllButton.setEnabled(true);
             safeThis->useTestEntries = false;
-            safeThis->setStatus("Scan finished: " + juce::String(count)
+            safeThis->setStatus("Done: " + juce::String(count)
                                 + (count == 1 ? " plugin." : " plugins."));
             safeThis->refresh();
         }
@@ -265,7 +265,7 @@ bool PluginManagerWindow::triggerRowAction(int row, RowAction action)
         juce::String error;
 
         if (! host.setManagedPluginEnabled(entry.fileOrIdentifier, &error)) {
-            setStatus(error.isNotEmpty() ? error : "The plugin could not be re-enabled.");
+            setStatus(error.isNotEmpty() ? error : "The plugin could not be turned on again.");
             return false;
         }
     }
@@ -279,22 +279,22 @@ bool PluginManagerWindow::triggerRowAction(int row, RowAction action)
                     return;
 
                 if (typesFound < 0) {
-                    safeThis->setStatus("Rescan failed: "
+                    safeThis->setStatus("It did not work: "
                                         + (message.isNotEmpty() ? message
                                                                 : juce::String("unknown error")));
                 } else {
-                    safeThis->setStatus("Rescanned " + name + ": " + juce::String(typesFound)
+                    safeThis->setStatus("Looked again at " + name + ": " + juce::String(typesFound)
                                         + (typesFound == 1 ? " type." : " types."));
                 }
 
                 safeThis->useTestEntries = false;
                 safeThis->refresh();
             })) {
-        setStatus("A plugin rescan is already running.");
+        setStatus("Kantus is already looking at a plugin.");
         return false;
     }
 
-    setStatus("Rescanning " + entry.name + "...");
+    setStatus("Looking at " + entry.name + "...");
     return true;
 }
 
@@ -308,7 +308,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
     g.fillRect(titleStrip);
     g.setColour(NormaLookAndFeel::colour(theme.text_primary));
     g.setFont(laf.makeFont(norma::core::text::title));
-    g.drawText("Plugin Manager",
+    g.drawText("Plugins",
                titleStrip.reduced(px(norma::core::space::s16), 0),
                juce::Justification::centredLeft, true);
 
@@ -320,12 +320,12 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                                                      px(norma::core::space::s48));
         g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("No VST3 plugins have been scanned yet.",
+        g.drawText("No plugins yet.",
                    area.removeFromTop(px(norma::core::space::s24)),
                    juce::Justification::centred, true);
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText("Rescan All to look again.",
+        g.drawText("Press Look for plugins.",
                    area,
                    juce::Justification::centred, true);
     } else {
@@ -387,7 +387,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
             g.drawText(entry.vendor.isNotEmpty() ? entry.vendor : juce::String("Unknown vendor"),
                        area.removeFromLeft(columns.vendor).reduced(px(norma::core::space::s4), 0),
                        juce::Justification::centredLeft, true);
-            g.drawText(entry.category.isNotEmpty() ? entry.category : juce::String("Uncategorised"),
+            g.drawText(entry.category.isNotEmpty() ? entry.category : juce::String("No category"),
                        area.removeFromLeft(columns.category).reduced(px(norma::core::space::s4), 0),
                        juce::Justification::centredLeft, true);
             g.setColour(NormaLookAndFeel::colour(entry.latencySamples >= 0 ? theme.text_secondary
@@ -412,7 +412,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                                          juce::Justification::centredLeft, false);
             } else if (entry.hidden) {
                 g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-                g.drawText("Not in plugin browsers", statusArea,
+                g.drawText("Not shown in the menus", statusArea,
                            juce::Justification::centredLeft, true);
             }
 
@@ -427,10 +427,10 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                 g.drawRoundedRectangle(bounds.toFloat(), norma::core::radius::sm,
                                        px(norma::core::border::width));
 
-                juce::String label = "Rescan";
+                juce::String label = "Look again";
 
                 if (action == RowAction::enable)
-                    label = entry.enabled ? "Enabled" : "Enable";
+                    label = entry.enabled ? "On" : "Turn on";
                 else if (action == RowAction::hide)
                     label = entry.hidden ? "Show" : "Hide";
 
@@ -462,9 +462,9 @@ void PluginManagerWindow::paint(juce::Graphics& g)
     }
 
     if (summary.isEmpty()) {
-        summary = juce::String(enabledCount) + (enabledCount == 1 ? " plugin enabled, "
-                                                                  : " plugins enabled, ")
-                  + juce::String(disabledCount) + " disabled";
+        summary = juce::String(enabledCount) + (enabledCount == 1 ? " plugin on, "
+                                                                  : " plugins on, ")
+                  + juce::String(disabledCount) + " off";
 
         if (hiddenCount > 0)
             summary += ", " + juce::String(hiddenCount) + " hidden.";

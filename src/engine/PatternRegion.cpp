@@ -263,7 +263,7 @@ te::MidiClip* PatternRegion::createClip(te::Edit& edit, te::AudioTrack& track,
 
     if (clip == nullptr) {
         if (error != nullptr)
-            *error = "The engine could not create the pattern clip.";
+            *error = "The pattern region could not be made.";
 
         return nullptr;
     }

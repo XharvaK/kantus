@@ -191,7 +191,7 @@ public:
     // Players
 
     /** Adds a player track (named after the preset unless `name` is set) with the plugin first
-        and the state from the preset, one undo step "New Komites Player", and syncs the taps.
+        and the state from the preset, one undo step "New Magenta Player", and syncs the taps.
         It never starts the engine itself: the service does, once a player is in the project and
         only in the real app (KomitesEngineService::allowAutoStart). Returns null on failure. */
     te::AudioTrack* createPlayer (const juce::String& presetId, const juce::String& name = {},
@@ -207,10 +207,10 @@ public:
         endGesture()) when it is over. Anything else is a newStep. */
     enum class Undo { newStep, gestureStart, gestureContinue, gestureEnd };
 
-    /** Writes the state ("Change Komites Player"), re-embeds the style when its text changed,
+    /** Writes the state ("Change Magenta Player"), re-embeds the style when its text changed,
         and sends the controls when the player holds a voice. */
     bool setState (te::AudioTrack& track, const PlayerState& state, Undo undo = Undo::newStep,
-                    const juce::String& transactionName = "Change Komites Player");
+                    const juce::String& transactionName = "Change Magenta Player");
 
     /** Closes a gesture's undo step (for gestures that end without a last change). */
     void endGesture();
@@ -247,7 +247,7 @@ public:
         else the player's newest take. Runs the audio.toMidi perception and apply path with the
         mode modeForRole gives the player's role, keeps the played timing (no quantising), turns
         pitch bends on for monophonic modes, and leaves the tempo and chords untouched. One undo
-        step "Take to MIDI". Errors: "not_a_player", "no_takes". */
+        step "Take into Notes". Errors: "not_a_player", "no_takes". */
     bool takeToMidi (te::AudioTrack& player, te::WaveAudioClip* clip, juce::String& error,
                      juce::String* midiTrackIdOut = nullptr);
 

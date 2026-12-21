@@ -308,7 +308,7 @@ std::vector<ListEditorRow> ListEditorModel::build(const te::Edit& edit, const Op
                         row.clipId = clip->itemID;
                         auto regionName = clip->getName().trim();
                         if (regionName.isEmpty())
-                            regionName = "Untitled Region";
+                            regionName = "Region without a name";
 
                         row.cells = { track->getName(), regionName,
                                       formatBarBeat(edit, start), formatLength(end - start) };

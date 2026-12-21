@@ -197,7 +197,7 @@ TakeController::Result TakeController::applyCommand(te::Edit& edit,
         if (!controller.flattenTakeFolder(*targetTrack, folderId, 0.010))
             return Result::failure(commandId, "flattenFailed", "Failed to flatten take folder.");
 
-        return Result::success(commandId, "Flatten Take Folder", resolvedTrackIdx, folderId, -1);
+        return Result::success(commandId, "Turn Takes into Regions", resolvedTrackIdx, folderId, -1);
     }
 
     if (commandId == "kantus.take.renameComp") {

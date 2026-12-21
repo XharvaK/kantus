@@ -102,7 +102,7 @@ public:
         if (!controlFile.create().wasOk() && !controlFile.existsAsFile())
         {
             if (error != nullptr)
-                *error = "Could not create the stem sidecar control file";
+                *error = "The stem splitter did not start";
             return false;
         }
 
@@ -145,7 +145,7 @@ public:
             closeAll();
 
             if (error != nullptr)
-                *error = "Could not start the stem sidecar process";
+                *error = "The stem splitter did not start";
 
             return false;
         }
@@ -179,7 +179,7 @@ public:
             if (errRead != nullptr) CloseHandle (errRead);
 
             if (error != nullptr)
-                *error = "Could not start the stem sidecar process";
+                *error = "The stem splitter did not start";
 
             return false;
         }
@@ -192,7 +192,7 @@ public:
 #else
         juce::ignoreUnused (arguments);
         if (error != nullptr)
-            *error = "Could not start the stem sidecar process";
+            *error = "The stem splitter did not start";
         return false;
 #endif
     }
@@ -518,7 +518,7 @@ StemSeparationClient::Message StemSeparationClient::parseMessage (const juce::St
     {
         decoded.kind = Message::Kind::error;
         decoded.error = decoded.message.isNotEmpty() ? decoded.message
-                                                    : juce::String ("The stem sidecar reported an error");
+                                                    : juce::String ("The stem splitter reported an error");
     }
     else if (event.isNotEmpty())
     {
@@ -812,7 +812,7 @@ void StemSeparationClient::workerMain (JobOptions options,
 
     if (!sendCommandLine (separateLine))
     {
-        result.error = "Could not send the separation command to the sidecar";
+        result.error = "The stem splitter did not answer";
         deliverAsync (jobGeneration, result, {}, range);
         return;
     }
@@ -825,7 +825,7 @@ void StemSeparationClient::workerMain (JobOptions options,
 
     if (link == nullptr)
     {
-        result.error = "The stem sidecar is not running";
+        result.error = "The stem splitter is not running";
         deliverAsync (jobGeneration, result, {}, range);
         return;
     }
@@ -904,13 +904,13 @@ void StemSeparationClient::workerMain (JobOptions options,
                         if (message.ok && message.kind == Message::Kind::error)
                         {
                             result.error = message.error.isNotEmpty() ? message.error
-                                                                      : juce::String ("The stem sidecar failed");
+                                                                      : juce::String ("The stem splitter failed");
                             haveResult = true;
                         }
                     }
 
                     if (! haveResult)
-                        result.error = "The stem sidecar stopped before reporting a result";
+                        result.error = "The stem splitter stopped before it finished";
                     break;
                 }
 
@@ -996,7 +996,7 @@ void StemSeparationClient::workerMain (JobOptions options,
                 if (result.files.empty())
                 {
                     result.success = false;
-                    result.error = "The sidecar finished but produced no stem files";
+                    result.error = "The stem splitter finished but made no files";
                 }
                 else if (result.stems.isEmpty())
                 {
@@ -1010,7 +1010,7 @@ void StemSeparationClient::workerMain (JobOptions options,
 
             case Message::Kind::error:
                 result.error = message.error.isNotEmpty() ? message.error
-                                                          : juce::String ("The stem sidecar failed");
+                                                          : juce::String ("The stem splitter failed");
                 haveResult = true;
                 break;
 
@@ -1039,7 +1039,7 @@ void StemSeparationClient::workerMain (JobOptions options,
     if (result.success && result.files.empty())
     {
         result.success = false;
-        result.error = "The sidecar finished but produced no stem files";
+        result.error = "The stem splitter finished but made no files";
     }
 
     drainStderr();
@@ -1116,7 +1116,7 @@ bool StemSeparationClient::ensureTransport (const JobOptions& options,
     auto link = createProcessTransport (sessionControlFile);
     if (link == nullptr)
     {
-        error = "Could not create the stem sidecar transport";
+        error = "The stem splitter did not start";
         return false;
     }
 
@@ -1130,7 +1130,7 @@ bool StemSeparationClient::ensureTransport (const JobOptions& options,
     if (!link->begin (arguments, &launchError))
     {
         error = launchError.isNotEmpty() ? launchError
-                                         : juce::String ("Could not launch the stem sidecar");
+                                         : juce::String ("The stem splitter did not start");
         return false;
     }
 

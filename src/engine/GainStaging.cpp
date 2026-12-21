@@ -74,7 +74,7 @@ ClipNormalizeResult GainStaging::normalizeClip(te::WaveAudioClip& clip,
     result.predictedPeakDb = static_cast<float>(measured.metrics.samplePeakDb + targetGainDb);
     result.predictedTruePeakDb = static_cast<float>(measured.metrics.truePeakDb + targetGainDb);
 
-    undo::beginTransaction(clip.edit, "Normalize Clip");
+    undo::beginTransaction(clip.edit, "Normalize Region");
     clip.setGainDB(static_cast<float>(targetGainDb));
     result.success = true;
     return result;
@@ -122,7 +122,7 @@ bool GainStaging::apply(te::Edit& edit, const std::vector<TrackGainProposal>& pr
     if (proposals.empty())
         return false;
 
-    undo::beginTransaction(edit, "Gain Staging");
+    undo::beginTransaction(edit, "Balance the Levels");
 
     for (const auto& proposal : proposals) {
         auto* track = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, proposal.trackId));

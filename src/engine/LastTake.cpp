@@ -361,7 +361,7 @@ LastTake::Result LastTake::keepNotes (AudioSession& session, te::AudioTrack& tra
     for (auto& note : placed)
         note.startBeat -= startBeat;
 
-    undo::beginTransaction (edit, "Capture Last Take");
+    undo::beginTransaction (edit, "Keep What I Played");
     auto clip = track.insertMIDIClip ("Captured Take",
                                       { tempo.toTime (te::BeatPosition::fromBeats (startBeat)),
                                         tempo.toTime (te::BeatPosition::fromBeats (endBeat)) },
@@ -457,7 +457,7 @@ LastTake::Result LastTake::keepAudio (AudioSession& session, te::AudioTrack& tra
 
     const auto range = te::TimeRange (te::TimePosition::fromSeconds (start),
                                       te::TimeDuration::fromSeconds (take.getNumSamples() / rate));
-    undo::beginTransaction (edit, "Capture Last Take");
+    undo::beginTransaction (edit, "Keep What I Played");
     auto clip = track.insertWaveClip ("Captured Take", file, te::ClipPosition { range, {} }, false);
 
     if (clip == nullptr)

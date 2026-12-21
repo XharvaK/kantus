@@ -73,7 +73,7 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
 
         const bool stillOpen = palette.isOpen();
         const bool statusSet = palette.getStatusTextForTest()
-                               == "This command is not available right now.";
+                               == "This does not work right now.";
         palette.close();
 
         report("UX audit dialogs: palette keeps open and shows status for a disabled command",

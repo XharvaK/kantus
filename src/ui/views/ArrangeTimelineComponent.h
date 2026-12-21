@@ -446,6 +446,12 @@ public:
     int handleFileDrop(const juce::StringArray& files,
                        juce::Point<int> positionInThis,
                        juce::StringArray& failedFiles);
+    /** Imports audio or MIDI files at a beat. The first file goes to targetTrack when its kind fits;
+        every other file gets a track of its own. Fills failedFiles like handleFileDrop. */
+    int importFiles(const juce::StringArray& files,
+                    te::Track* targetTrack,
+                    double beat,
+                    juce::StringArray& failedFiles);
 
     void setPrimaryTool(PrimaryTool tool);
     PrimaryTool getPrimaryTool() const noexcept { return primaryTool; }
@@ -1015,7 +1021,7 @@ private:
     VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
     MenuComboButton snapBtn { "Snap: Beat", laf };
     MenuComboButton dragModeBtn { "Drag: Overlap", laf };
-    VectorIconButton catchBtn { "Catch Playhead", KantusIcon::play, laf };
+    VectorIconButton catchBtn { "Follow playhead", KantusIcon::play, laf };
     ShortcutTextProvider shortcutTextProvider;
     std::unique_ptr<VectorIconButton> primaryToolBtn;
     std::unique_ptr<VectorIconButton> secondaryToolBtn;

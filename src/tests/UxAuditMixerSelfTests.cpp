@@ -148,7 +148,7 @@ int runUxAuditMixerSelfTests(AudioSession& session,
             const auto undoAfter = edit.getUndoManager().getUndoDescription();
 
             ok = (undoBefore == undoAfter) && (track->pluginList.size() == pluginsBefore)
-                 && notice.contains("No effect matches");
+                 && notice.contains("There is no effect named");
         }
         report("UX audit mixer: quick add with no match leaves undo description unchanged", ok);
     }

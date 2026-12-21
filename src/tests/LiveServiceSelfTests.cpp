@@ -290,7 +290,7 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
         {
             auto broken = settings;
             broken.serverScript = folder.getChildFile ("absent-server.py");
-            expectMissing (broken, "the engine script", "the missing engine script");
+            expectMissing (broken, "the Magenta script", "the missing Magenta script");
         }
         {
             auto broken = settings;
@@ -602,7 +602,7 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
                status.state == KomitesEngineService::State::stopped && restartsSeen == 3);
         check ("live-service restart: the launcher was called four times", factoryCalls == 4);
         check ("live-service restart: the message says to retry",
-               status.message == "The engine stopped three times. Retry to start it again.");
+               status.message == "Magenta stopped three times. Click to start it again.");
 
         service.retry();
         check ("live-service restart: retry launches again at once",

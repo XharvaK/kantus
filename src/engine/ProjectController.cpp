@@ -601,7 +601,7 @@ te::AudioTrack* ProjectController::addAudioTrack(const juce::String& name)
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Add Audio Track");
+    undo::beginTransaction(*edit, "New Audio Track");
 
     auto newTrack = edit->insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(*edit), nullptr, true);
     if (newTrack == nullptr)
@@ -622,7 +622,7 @@ te::AudioTrack* ProjectController::addMidiTrack(const juce::String& name)
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Add MIDI Track");
+    undo::beginTransaction(*edit, "New Software Instrument");
 
     auto newTrack = edit->insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(*edit), nullptr, true);
     if (newTrack == nullptr)
@@ -644,7 +644,7 @@ te::AudioTrack* ProjectController::addAuxBusTrack(const juce::String& name, int 
 
     const int clampedBus = std::clamp(busNumber, 0, kMaxAuxBusCount - 1);
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Add Aux Bus");
+    undo::beginTransaction(*edit, "New Bus");
 
     auto newTrack = edit->insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(*edit), nullptr, true);
     if (newTrack == nullptr)
@@ -3797,7 +3797,7 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
     if (targets.empty())
         return;
 
-    undo::beginTransaction(*edit, "Split Clips at Playhead");
+    undo::beginTransaction(*edit, "Split at Playhead");
     for (auto& entry : targets) {
         if (entry.clip == nullptr)
             continue;
@@ -3841,7 +3841,7 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
     if (edit == nullptr)
         return nullptr;
 
-    undo::beginTransaction(*edit, "Duplicate Clip");
+    undo::beginTransaction(*edit, "Duplicate Region");
     const auto originalEnd = clip.getPosition().getEnd();
     auto dup = te::duplicateClip(clip);
     if (dup == nullptr)
@@ -3868,7 +3868,7 @@ void ProjectController::setClipFades(te::AudioClipBase& clip, double fadeInSec, 
         clampedOut *= scale;
     }
 
-    undo::beginTransaction(*edit, "Set Clip Fades");
+    undo::beginTransaction(*edit, "Set Region Fades");
     clip.setFadeIn(te::TimeDuration::fromSeconds(clampedIn));
     clip.setFadeOut(te::TimeDuration::fromSeconds(clampedOut));
 }
@@ -3993,7 +3993,7 @@ bool ProjectController::cutClips(const juce::Array<te::Clip*>& clips)
     if (toRemove.isEmpty())
         return false;
 
-    undo::beginTransaction(*edit, "Cut Clips");
+    undo::beginTransaction(*edit, "Cut Regions");
     for (auto& clipPtr : toRemove) {
         if (clipPtr != nullptr)
             clipPtr->removeFromParent();
@@ -4124,7 +4124,7 @@ std::vector<te::EditItemID> ProjectController::repeatClips(const juce::Array<te:
     if (targets.empty() || spanBeats <= kBeatEpsilon)
         return createdIds;
 
-    undo::beginTransaction(*edit, "Repeat Clips");
+    undo::beginTransaction(*edit, "Repeat Regions");
 
     for (const auto& src : targets) {
         const double newStartBeat = std::max(0.0, src.startBeat + spanBeats);
@@ -4216,7 +4216,7 @@ void ProjectController::toggleClipMute(const juce::Array<te::Clip*>& clips)
     if (targets.isEmpty())
         return;
 
-    undo::beginTransaction(*edit, "Mute/Unmute Clips");
+    undo::beginTransaction(*edit, "Mute Regions");
     for (auto& clipPtr : targets) {
         if (clipPtr != nullptr)
             clipPtr->setMuted(anyUnmuted);
@@ -4340,7 +4340,7 @@ te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& cli
         toRemove.add(te::MidiClip::Ptr(mc));
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Join MIDI Clips");
+    undo::beginTransaction(*edit, "Join Regions");
 
     auto merged = ownerTrack->insertMIDIClip(mergedName, te::TimeRange(minStart, maxEnd), nullptr);
     if (merged == nullptr)
@@ -4400,7 +4400,7 @@ void ProjectController::nudgeClips(const juce::Array<te::Clip*>& clips, double b
     if (targets.isEmpty())
         return;
 
-    undo::beginTransaction(*edit, "Nudge Clips");
+    undo::beginTransaction(*edit, "Nudge Regions");
     for (auto& clipPtr : targets) {
         if (clipPtr == nullptr)
             continue;
@@ -5200,7 +5200,7 @@ bool ProjectController::setOverlapAudioMode(OverlapRecordingMode mode)
         return false;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Change Audio Overlap Mode");
+    undo::beginTransaction(*edit, "When Recording over Audio");
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, &um);
     if (auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
@@ -5242,7 +5242,7 @@ bool ProjectController::setOverlapMidiMode(OverlapRecordingMode mode)
         return false;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Change MIDI Overlap Mode");
+    undo::beginTransaction(*edit, "When Recording over MIDI");
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, &um);
     if (auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
@@ -5787,7 +5787,7 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
         return false;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Flatten Take Folder");
+    undo::beginTransaction(*edit, "Turn Takes into Regions");
 
     const auto totalFolders = getTakeFolders(track).size();
     const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
@@ -5871,7 +5871,7 @@ bool ProjectController::deleteTakeFolder(te::AudioTrack& track, const juce::Stri
 
     const juce::String resolvedId = folderTree.getProperty(kFolderIdProp).toString();
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Delete Take Folder");
+    undo::beginTransaction(*edit, "Delete All Takes");
 
     // The folder plays through comp clips tagged with its id (older projects: untagged, when
     // the track has a single folder). They go with the folder. The take files stay on disk, so
@@ -6007,7 +6007,7 @@ bool ProjectController::shiftTakeFolder(te::AudioTrack& track, const juce::Strin
         return false;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Shift Take Folder");
+    undo::beginTransaction(*edit, "Move Takes");
 
     if (auto takesTree = folderTree.getChildWithName(kTakesListNode); takesTree.isValid()) {
         for (int i = 0; i < takesTree.getNumChildren(); ++i) {
@@ -6042,7 +6042,7 @@ juce::String ProjectController::copyTakeFolder(te::AudioTrack& track, const juce
         return {};
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Copy Take Folder");
+    undo::beginTransaction(*edit, "Copy Takes");
 
     auto foldersTree = track.state.getOrCreateChildWithName(kTakeFoldersNode, &um);
     const juce::String newId = generateNextTakeFolderId(foldersTree);
@@ -6167,7 +6167,7 @@ bool ProjectController::moveClipByPolicy(te::Clip& clip, double newStartBeat)
         te::BeatPosition::fromBeats(std::max(0.0, newStartBeat)));
     const auto newEnd = newStart + clip.getPosition().getLength();
 
-    undo::beginTransaction(*edit, "Move Clip");
+    undo::beginTransaction(*edit, "Move Region");
     clip.setStart(newStart, false, true);
 
     std::vector<te::Clip*> overlapping;
@@ -6272,7 +6272,7 @@ bool ProjectController::deleteClipByPolicy(te::Clip& clip)
     const auto removedEnd = clip.getPosition().getEnd();
     const auto removedLength = removedEnd - clip.getPosition().getStart();
 
-    undo::beginTransaction(*edit, "Delete Clip");
+    undo::beginTransaction(*edit, "Delete Region");
     clip.removeFromParent();
 
     if (policy == DragModePolicy::shuffleLeft) {
@@ -6304,7 +6304,7 @@ te::MidiClip* ProjectController::createAliasClip(te::MidiClip& source, double st
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Create Alias Clip");
+    undo::beginTransaction(*edit, "Make a Linked Copy");
 
     auto groupId = source.state.getProperty(kAliasGroupProp).toString();
 
@@ -6330,7 +6330,7 @@ bool ProjectController::convertAliasToReal(te::MidiClip& clip)
     if (edit == nullptr || ! isAliasClip(clip))
         return false;
 
-    undo::beginTransaction(*edit, "Convert Alias to Real Copy");
+    undo::beginTransaction(*edit, "Unlink Copy");
     clip.state.removeProperty(kAliasGroupProp, &edit->getUndoManager());
     return true;
 }

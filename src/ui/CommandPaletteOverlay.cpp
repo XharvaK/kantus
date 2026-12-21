@@ -20,8 +20,8 @@ namespace {
 
 constexpr std::size_t kMaxResults = 60;
 constexpr int kRowsPerWheelStep = 3;
-const char* const kUnavailableStatus = "This command is not available right now.";
-const char* const kUnavailableDetail = "Not available right now";
+const char* const kUnavailableStatus = "This does not work right now.";
+const char* const kUnavailableDetail = "Not right now";
 
 juce::String shortcutsText(const commands::CommandRegistry& registry, const juce::String& id)
 {
@@ -626,7 +626,7 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
     {
         graphics.setColour(colour(theme.text_tertiary));
         graphics.setFont(laf.makeFont(norma::core::text::body));
-        graphics.drawText("No matching commands, tracks, markers or plugins.",
+        graphics.drawText("Nothing matches.",
                           rows.removeFromTop(rowHeight),
                           juce::Justification::centred, true);
     }
@@ -640,7 +640,7 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
         graphics.setColour(colour(theme.text_tertiary));
         graphics.setFont(laf.makeFont(norma::core::text::label));
         graphics.drawText("Showing " + juce::String(count) + " of "
-                              + juce::String(totalMatchCount) + ". Type to narrow the list.",
+                              + juce::String(totalMatchCount) + ". Type to find yours.",
                           capLine, juce::Justification::centredLeft, true);
     }
 

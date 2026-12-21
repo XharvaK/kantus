@@ -1384,7 +1384,7 @@ void testSectionDeleteKey(AudioSession& session, const CheckFn& check)
 
     if (ok) {
         view.keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
-        ok = notice == "Cleared Verse. Press Delete again to remove the section."
+        ok = notice == "Cleared Verse. Press Delete again to delete the section too."
              && MarkerController::findMarker(edit, fixture.verseId) != nullptr
              && view.getSelectedSectionIdForTest() == fixture.verseId;
     }
@@ -1437,8 +1437,8 @@ void testSectionContextMenu(AudioSession& session, const CheckFn& check)
                 namesAtZero, sawSeparator, splitEnabledAtZero);
 
     bool ok = namesAtZero.size() == 4
-              && namesAtZero[0] == "Insert Section Before"
-              && namesAtZero[1] == "Double Section"
+              && namesAtZero[0] == "New Section Before"
+              && namesAtZero[1] == "Repeat Section"
               && namesAtZero[2] == "Split at Playhead"
               && namesAtZero[3] == "Clear Section"
               && sawSeparator
@@ -1465,7 +1465,7 @@ void testSectionContextMenu(AudioSession& session, const CheckFn& check)
              && std::abs(sections.back().endBeat - 112.0) <= 1.0e-3;
     }
 
-    check("A3-5 Chorus menu items, Split at Playhead state and Double Section action", ok);
+    check("A3-5 Chorus menu items, Split at Playhead state and Repeat Section action", ok);
 }
 
 void testSectionProtectedDrag(AudioSession& session, const CheckFn& check)

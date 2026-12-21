@@ -101,7 +101,7 @@ void runLiveUiArrangeSelfTests (AudioSession& session, const std::function<void 
 
         const bool playerOk = player != nullptr
                               && view.getTrackAccentColorForTest (*player) == laf.daw().track_player
-                              && view.getTrackTypeBadgeForTest (*player) == "Komites";
+                              && view.getTrackTypeBadgeForTest (*player) == "Magenta";
         const bool plainOk = plain != nullptr
                              && view.getTrackAccentColorForTest (*plain) == laf.daw().track_audio
                              && view.getTrackTypeBadgeForTest (*plain) == "Audio";
@@ -191,7 +191,7 @@ void runLiveUiArrangeSelfTests (AudioSession& session, const std::function<void 
             project.addTakeToRegionFolder (*player, {}, take, ProjectController::TakeFolderKind::audio);
 
             service->setLiveStateOverrideForScreenshot (trackId, KomitesEngineService::PlayerLiveState::off);
-            takesOk = wavs && view.getTrackStateBadgeForTest (*player).text == "Plays takes";
+            takesOk = wavs && view.getTrackStateBadgeForTest (*player).text == "Plays its takes";
 
             tempDir.deleteRecursively();
         }

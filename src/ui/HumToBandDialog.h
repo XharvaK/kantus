@@ -154,7 +154,7 @@ private:
     bool chordsEditedByUser = false;
     bool settingChordsText = false;
     bool sketchMode = false;
-    /** Audio to MIDI alone: no band, feel or song-section controls, and "Create MIDI Track" is
+    /** Audio to MIDI alone: no band, feel or song-section controls, and "Make the notes" is
         the main button. Song Sketch has them. */
     bool midiOnly = false;
 
@@ -176,22 +176,21 @@ private:
     juce::Label clipNameLabel;
     juce::Label modeLabel;
     juce::ComboBox modeBox;
-    juce::TextButton reanalyzeButton { "Re-Analyze" };
+    juce::TextButton reanalyzeButton { "Listen to it again" };
 
-    juce::Label backendBadge;
     juce::Label tempoBadge;
     juce::Label keyBadge;
     juce::Label notesBadge;
 
-    juce::TextButton halfTempoButton { "Half" };
-    juce::TextButton doubleTempoButton { "Double" };
-    juce::TextButton earlierButton { "Beat 1 Earlier" };
-    juce::TextButton laterButton { "Beat 1 Later" };
+    juce::TextButton halfTempoButton { "Half as fast" };
+    juce::TextButton doubleTempoButton { "Twice as fast" };
+    juce::TextButton earlierButton { "Beat 1 left" };
+    juce::TextButton laterButton { "Beat 1 right" };
     juce::Label feelLabel;
     juce::ComboBox feelBox;
-    juce::ToggleButton writeSectionsToggle { "Write Sections" };
-    juce::ToggleButton muteMelodyToggle { "Mute Melody Track" };
-    juce::TextButton previewButton { "Preview" };
+    juce::ToggleButton writeSectionsToggle { "Add sections" };
+    juce::ToggleButton muteMelodyToggle { "Keep my hum, silence the notes" };
+    juce::TextButton previewButton { "Listen" };
 
     juce::Rectangle<int> previewBounds;
 
@@ -225,23 +224,23 @@ private:
     juce::Label chordsLabel;
     juce::TextEditor chordsEditor;
 
-    juce::ToggleButton applyTempoToggle { "Adapt Project Tempo" };
-    juce::ToggleButton rubatoToggle { "Rubato Map" };
-    juce::ToggleButton applyChordsToggle { "Apply Chords" };
-    juce::ToggleButton pitchBendsToggle { "Pitch Bends" };
+    juce::ToggleButton applyTempoToggle { "Use this tempo for the song" };
+    juce::ToggleButton rubatoToggle { "Follow my tempo beat by beat" };
+    juce::ToggleButton applyChordsToggle { "Add the chords" };
+    juce::ToggleButton pitchBendsToggle { "Keep the slides" };
 
     juce::Label bandHeaderLabel;
     juce::ToggleButton drumsToggle { "Drums" };
     juce::ToggleButton bassToggle { "Bass" };
-    juce::ToggleButton combinedBandToggle { "Drums and bass as one player" };
+    juce::ToggleButton combinedBandToggle { "Drums and bass by one player" };
     juce::ToggleButton keysToggle { "Keys" };
     juce::ToggleButton guitarToggle { "Guitar" };
     juce::Label bandNoteLabel;
 
     juce::Label statusLabel;
     juce::TextButton cancelButton { "Cancel" };
-    juce::TextButton applyMidiButton { "Apply MIDI Only" };
-    juce::TextButton buildBandButton { "Create" };
+    juce::TextButton applyMidiButton { "Only the notes" };
+    juce::TextButton buildBandButton { "Make the song" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HumToBandDialog)
 };

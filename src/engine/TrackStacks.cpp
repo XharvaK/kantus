@@ -244,7 +244,7 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
     auto folder = edit.insertNewFolderTrack(insertPoint, nullptr, kind != Kind::folder);
 
     if (folder == nullptr) {
-        failWith(error, "The engine could not create the stack folder.");
+        failWith(error, "The group could not be made.");
         return nullptr;
     }
 
@@ -266,7 +266,7 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
 
         if (conductor == nullptr) {
             edit.deleteTrack(folder.get());
-            failWith(error, "The engine could not create the MIDI conductor.");
+            failWith(error, "The group could not be made.");
             return nullptr;
         }
 
@@ -318,7 +318,7 @@ bool TrackStacks::flattenStack(te::Edit& edit, te::FolderTrack& stack, juce::Str
 
     const auto kind = kindOf(&stack);
     auto& um = edit.getUndoManager();
-    undo::beginTransaction(edit, "Flatten Track Stack");
+    undo::beginTransaction(edit, "Ungroup");
 
     const te::EditItemID stackId = stack.itemID;
     auto* parent = stack.getParentFolderTrack();

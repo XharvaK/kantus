@@ -47,7 +47,7 @@ bool LowLatencyMigration::reEnableAll(te::Edit& edit, const Notice& notice)
         return false;
 
     auto& um = edit.getUndoManager();
-    undo::beginTransaction(edit, "Re-enable Plugins");
+    undo::beginTransaction(edit, "Turn Plugins On");
 
     bool changed = false;
     for (const auto& id : notice.pluginIds) {

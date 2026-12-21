@@ -7,6 +7,7 @@
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/ChannelStripComponent.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cmath>
@@ -27,6 +28,23 @@ juce::MouseEvent makeSearchFxMouseEvent(juce::Component& target, juce::Point<flo
 int searchFxPx(float value)
 {
     return static_cast<int>(std::lround(value));
+}
+
+bool writeImportWav(const juce::File& file)
+{
+    juce::AudioBuffer<float> audio(1, 24000);
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+        audio.setSample(0, i, 0.25f * std::sin(0.05f * static_cast<float>(i)));
+
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    if (stream == nullptr)
+        return false;
+    juce::WavAudioFormat format;
+    auto writer = format.createWriterFor(stream, juce::AudioFormatWriterOptions {}
+                                                     .withSampleRate(48000.0)
+                                                     .withNumChannels(1)
+                                                     .withBitsPerSample(16));
+    return writer != nullptr && writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
 }
 
 juce::TextEditor* findSearchFxEditor(juce::Component& panel)
@@ -298,6 +316,64 @@ int runUxAuditParityMainSelfTests(AudioSession& session,
                replaceApplied && overlapApplied && countInApplied
                && sessionController.getOverlapAudioMode() == overlapBefore
                && session.isReplaceRecording() == replaceBefore);
+    }
+
+    // File > Import: an empty selected track takes the file at the playhead; otherwise it gets a track.
+    {
+        auto& songEdit = session.getEdit();
+        auto& song = session.getProjectController();
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("kantus-import-" + juce::Uuid().toString());
+        const auto wav = folder.getChildFile("Riff.wav");
+        bool ok = folder.createDirectory().wasOk() && writeImportWav(wav);
+
+        auto* keys = song.addMidiTrack("Import Keys");
+        auto* target = song.addAudioTrack("Import Here");
+        ok = ok && keys != nullptr && target != nullptr
+             && keys->insertMIDIClip("Notes", { te::TimePosition(), te::TimePosition::fromSeconds(1.0) }, nullptr)
+                    != nullptr;
+
+        if (ok) {
+            MainComponent view(session);
+            view.setHeadlessDialogMode(true);
+            view.setSize(1440, 900);
+            songEdit.getTransport().setPosition(
+                songEdit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0)));
+            view.selectTrackForTest(te::getAudioTracks(songEdit).indexOf(target));
+
+            const int tracksBefore = te::getAudioTracks(songEdit).size();
+            view.importFilesForTest({ wav.getFullPathName() });
+            const bool onTarget = target->getClips().size() == 1
+                                  && std::abs(target->getClips()[0]->getStartBeat().inBeats() - 4.0) < 1.0e-3
+                                  && te::getAudioTracks(songEdit).size() == tracksBefore;
+
+            view.selectTrackForTest(te::getAudioTracks(songEdit).indexOf(target));
+            view.importFilesForTest({ wav.getFullPathName() });
+            const auto after = te::getAudioTracks(songEdit);
+            const bool onNewTrack = target->getClips().size() == 1 && after.size() == tracksBefore + 1;
+
+            report("UX audit parity main: Import fills an empty selected track at the playhead", onTarget);
+            report("UX audit parity main: Import never covers a region, it adds a track", onNewTrack);
+
+            if (after.size() > tracksBefore)
+                song.deleteTrack(*after.getLast());
+
+            const auto& registry = view.getCommandRegistry();
+            bool bound = true;
+            for (const char* id : { "kantus.file.import", "kantus.komites.newPlayer", "kantus.auris.ask",
+                                    "kantus.auris.settings" })
+                bound = bound && registry.find(id) != nullptr && ! registry.isPlaceholder(id);
+            report("UX audit parity main: Import, New Player, Ask Auris and Auris Settings are wired",
+                   bound && registry.shortcutText("kantus.auris.ask") == "Ctrl+Space");
+        } else {
+            report("UX audit parity main: Import could set up its song", false);
+        }
+
+        if (target != nullptr)
+            song.deleteTrack(*target);
+        if (keys != nullptr)
+            song.deleteTrack(*keys);
+        folder.deleteRecursively();
     }
 
     return failures;

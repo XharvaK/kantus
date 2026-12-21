@@ -657,7 +657,7 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
                           && dynamics->getSidechainSourceID() == source->itemID
                           && dynamics->getNumWires() > 0;
     const bool setOneStep = undoManager.getUndoDescriptions().size() == undoBefore + 1
-                            && undoManager.getUndoDescription() == "Set Sidechain Source";
+                            && undoManager.getUndoDescription() == "Set Sidechain";
 
     check("G05 plugin.sidechain.set wires the key as one undo step (status '"
               + setResult.status + "', label '" + undoManager.getUndoDescription()
@@ -711,7 +711,7 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
     const bool cleared = PluginHostManager::getPluginSidechainSourceName(*dynamics).isEmpty()
                          && ! dynamics->getSidechainSourceID().isValid();
     const bool clearOneStep = undoManager.getUndoDescriptions().size() == undoBeforeClear + 1
-                              && undoManager.getUndoDescription() == "Clear Sidechain Source";
+                              && undoManager.getUndoDescription() == "Clear Sidechain";
 
     const auto stateAfterClear = SessionStateSerializer::serializeTracks(
         edit, session.getProjectController());
@@ -1287,9 +1287,9 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
           countRackInstances(*track) == 1 && countReturnTracks(edit, pluginId) == 1);
 
     const auto undoLabel = edit.getUndoManager().getUndoDescription();
-    check("G02 the whole add is one undo step labelled Add Instrument Outputs (label: "
+    check("G02 the whole add is one undo step labelled Add Instrument Output Tracks (label: "
               + undoLabel + ")",
-          undoLabel == "Add Instrument Outputs");
+          undoLabel == "Add Instrument Output Tracks");
 
     // Mute one side at a time: the main render must carry bus 1 only and the return
     // render bus 2 only. The session template's music tracks are muted so each render

@@ -250,7 +250,7 @@ void PianoRollComponent::setupToolbarControls()
     gridCombo.addItem("1/8T", 5);
     gridCombo.addItem("1/16T", 6);
     gridCombo.setSelectedId(3, juce::dontSendNotification);
-    gridCombo.setTooltip("Grid quantization division");
+    gridCombo.setTooltip("How fine the grid is");
     gridCombo.setWantsKeyboardFocus(true);
     gridCombo.onChange = [this] { repaint(); };
     addAndMakeVisible(gridCombo);
@@ -264,7 +264,7 @@ void PianoRollComponent::setupToolbarControls()
     swingSlider.setRange(0.0, 100.0, 1.0);
     swingSlider.setValue(0.0, juce::dontSendNotification);
     swingSlider.setScrollWheelEnabled(false);
-    swingSlider.setTooltip("Quantize swing amount (0 to 100%)");
+    swingSlider.setTooltip("How much swing");
     swingSlider.setWantsKeyboardFocus(true);
     swingSlider.onValueChange = [this] {
         swingPercent = swingSlider.getValue();
@@ -289,7 +289,7 @@ void PianoRollComponent::setupToolbarControls()
                 scaleCombo.addItem(juce::String(rootNames[root]) + " " + mode, itemId++);
     }
     scaleCombo.setSelectedId(1, juce::dontSendNotification);
-    scaleCombo.setTooltip("Highlight notes belonging to a musical key and mode");
+    scaleCombo.setTooltip("Show which notes are in the key");
     scaleCombo.setWantsKeyboardFocus(true);
     scaleCombo.onChange = [this] {
         activeScaleIndex = std::max(0, scaleCombo.getSelectedId() - 1);
@@ -299,7 +299,7 @@ void PianoRollComponent::setupToolbarControls()
 
     velocityToggleBtn.setClickingTogglesState(true);
     velocityToggleBtn.setToggleState(showVelocityLane, juce::dontSendNotification);
-    velocityToggleBtn.setTooltip("Show or hide the bottom Velocity Lane");
+    velocityToggleBtn.setTooltip("Show how loud each note is");
     velocityToggleBtn.setWantsKeyboardFocus(true);
     velocityToggleBtn.onClick = [this] {
         showVelocityLane = velocityToggleBtn.getToggleState();
@@ -329,13 +329,13 @@ void PianoRollComponent::setupToolbarControls()
         addAndMakeVisible(button);
     };
 
-    setupLaneToggle(ccLaneBtn, showCcLane, "Show the MIDI CC lane below the velocity lane");
+    setupLaneToggle(ccLaneBtn, showCcLane, "Show the knobs and pedals you recorded");
     setupLaneToggle(autoLaneBtn, showAutomationLane,
-                    "Show the automation lane below the CC lane");
+                    "Show the automation");
 
     stepInputBtn.setClickingTogglesState(true);
     stepInputBtn.setToggleState(stepInputEnabled, juce::dontSendNotification);
-    stepInputBtn.setTooltip("Step input: each click adds one grid-length note and advances the cursor");
+    stepInputBtn.setTooltip("Step input: each key you play adds one note and moves on");
     stepInputBtn.setWantsKeyboardFocus(true);
     stepInputBtn.onClick = [this] { setStepInputEnabled(stepInputBtn.getToggleState()); };
     addAndMakeVisible(stepInputBtn);
@@ -402,9 +402,9 @@ void PianoRollComponent::refreshShortcutTooltips()
 {
     dockMixerTabBtn.setTooltip(withShortcutHint("Show the Mixer", shortcutHint("kantus.view.toggleMixer")));
     dockPianoRollTabBtn.setTooltip(withShortcutHint("Piano Roll", shortcutHint("kantus.view.togglePianoRoll")));
-    quantizeBtn.setTooltip(withShortcutHint("Quantize the selected notes, or every note in the region when none are selected",
+    quantizeBtn.setTooltip(withShortcutHint("Move the selected notes onto the grid, or all of them",
                                             shortcutHint("kantus.edit.quantize")));
-    popOutBtn.setTooltip(withShortcutHint("Open Piano Roll in a separate window",
+    popOutBtn.setTooltip(withShortcutHint("Open the Piano Roll in its own window",
                                           shortcutHint("kantus.window.pianoRollPopOut")));
 }
 
@@ -639,7 +639,7 @@ te::MidiClip* PianoRollComponent::ensureTargetClipForEditing()
     }
 
     // Auto-create a 4-bar MidiClip on the target track, measured through the tempo map
-    edit->getUndoManager().beginNewTransaction("Create MIDI Region");
+    edit->getUndoManager().beginNewTransaction("New MIDI Region");
     const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
     double defaultEndBeat = kDefaultClipBars * getBeatsPerBar();
     const auto defaultBars = tempoGrid::buildBars(edit->tempoSequence, 0.0, 1.0e12,
@@ -1062,7 +1062,7 @@ void PianoRollComponent::pasteAtPlayhead()
     const double pasteBaseBeat = quantizeBeat(rawRelBeat, false);
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Paste MIDI Notes");
+    um.beginNewTransaction("Paste Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     auto& seq = clip->getSequence();
@@ -1124,7 +1124,7 @@ void PianoRollComponent::repeatSelection()
     const double repeatOffset = std::max(getGridBeats(), maxEndBeat - minStartBeat);
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Repeat MIDI Notes");
+    um.beginNewTransaction("Repeat Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     clearSelection();
@@ -1168,7 +1168,7 @@ void PianoRollComponent::deleteSelectedNotes()
         return;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Delete MIDI Notes");
+    um.beginNewTransaction("Delete Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     auto& seq = clip->getSequence();
@@ -1208,7 +1208,7 @@ void PianoRollComponent::toggleMuteSelection()
     }
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction(anyUnmuted ? "Mute MIDI Notes" : "Unmute MIDI Notes");
+    um.beginNewTransaction(anyUnmuted ? "Mute Notes" : "Unmute Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     for (const auto& st : selectedNoteStates) {
@@ -1278,7 +1278,7 @@ void PianoRollComponent::transposeSelectedNotes(int semitoneDelta)
                                           kMaxMidiNote - maxPitch);
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Transpose MIDI Notes");
+    um.beginNewTransaction("Transpose Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     int previewPitch = -1;
@@ -1324,7 +1324,7 @@ void PianoRollComponent::nudgeSelectedNotes(double beatDelta)
     const double effectiveDelta = std::max(beatDelta, -minStartBeat);
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Nudge MIDI Notes");
+    um.beginNewTransaction("Nudge Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     double maxEndBeat = 0.0;
@@ -1371,7 +1371,7 @@ void PianoRollComponent::quantizeSelection()
         return;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Quantize MIDI Notes");
+    um.beginNewTransaction("Quantize Notes");
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     double maxEndBeat = 0.0;
@@ -1425,7 +1425,7 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
     juce::UndoManager* undo = nullptr;
     if (!startResizeDrag) {
         undo = &edit->getUndoManager();
-        undo->beginNewTransaction("Insert MIDI Note");
+        undo->beginNewTransaction("Add Note");
     }
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
@@ -1915,13 +1915,13 @@ void PianoRollComponent::paint(juce::Graphics& g)
             px(norma::core::space::s48 + norma::core::space::s16));
         g.setColour(NormaLookAndFeel::colour(theme.text_primary));
         g.setFont(laf.makeFont(norma::core::text::heading));
-        g.drawFittedText("Select a MIDI region to edit",
+        g.drawFittedText("No region selected",
                          empty.removeFromTop(px(norma::core::font::lineHeight::lg)),
                          juce::Justification::centred, 1);
         empty.removeFromTop(px(norma::core::space::s4));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText("Double-click a MIDI region in the arrange area.",
+        g.drawFittedText("Double-click a MIDI region above to see its notes.",
                          empty.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
                          juce::Justification::centredTop, 2);
     }
@@ -2040,13 +2040,13 @@ void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> ar
 
         badge.removeFromLeft(px(pipSize + norma::core::space::s6));
 
-        juce::String labelText = "No MIDI Track";
+        juce::String labelText = "No track";
         const auto sep = juce::String::fromUTF8(" \xc2\xb7 ");
         if (auto* clip = targetClip.get()) {
             const auto trackName = (clip->getAudioTrack() != nullptr) ? clip->getAudioTrack()->getName() : juce::String("MIDI");
             labelText = trackName + sep + clip->getName();
         } else if (auto* track = targetTrack.get()) {
-            labelText = track->getName() + sep + "Empty (draw to create)";
+            labelText = track->getName() + sep + "empty, draw to begin";
         }
 
         const auto font = laf.makeFont(norma::core::text::strong);
@@ -2507,7 +2507,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         g.setFont(laf.makeFont(norma::core::text::label));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         const auto hintRect = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));
-        g.drawText("Double-click or Ctrl+Click to add notes",
+        g.drawText("Double-click to add notes",
                    hintRect,
                    juce::Justification::bottomRight,
                    false);
@@ -2874,7 +2874,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
             // Alt+Drag on selected notes duplicates them in place (Logic Option+Drag workflow)
             if (!hitRightEdge && event.mods.isAltDown() && edit != nullptr) {
                 auto& um = edit->getUndoManager();
-                um.beginNewTransaction("Duplicate MIDI Notes");
+                um.beginNewTransaction("Duplicate Notes");
                 const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
 
                 std::vector<NoteSnapshot> origSnaps;
@@ -3089,10 +3089,10 @@ void PianoRollComponent::commitNoteGesture()
     // Put the notes back to their mouse-down state silently, then apply the final state as one undo step.
     restoreNoteGestureState();
 
-    const char* name = dragCreatesNote ? "Insert MIDI Note"
-                       : dragMode == DragMode::velocityEdit ? "Edit MIDI Velocity"
-                       : dragMode == DragMode::resizeNotes ? "Resize MIDI Notes"
-                                                           : "Move MIDI Notes";
+    const char* name = dragCreatesNote ? "Add Note"
+                       : dragMode == DragMode::velocityEdit ? "Change Velocity"
+                       : dragMode == DragMode::resizeNotes ? "Change Note Length"
+                                                           : "Move Notes";
     auto& um = edit->getUndoManager();
     um.beginNewTransaction(name);
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
@@ -3963,12 +3963,12 @@ void PianoRollComponent::showCcTypeMenu(juce::Point<int> screenPos)
         const char* label;
     };
     static constexpr CcChoice kChoices[] = {
-        { 1, "CC 1  Modulation" },
-        { 7, "CC 7  Channel Volume" },
-        { 10, "CC 10 Pan" },
-        { 11, "CC 11 Expression" },
-        { 64, "CC 64 Sustain Pedal" },
-        { 74, "CC 74 Filter Cutoff" }
+        { 1, "Modulation wheel (CC 1)" },
+        { 7, "Volume (CC 7)" },
+        { 10, "Pan (CC 10)" },
+        { 11, "Expression (CC 11)" },
+        { 64, "Sustain pedal (CC 64)" },
+        { 74, "Filter (CC 74)" }
     };
 
     juce::PopupMenu menu;
@@ -4003,7 +4003,7 @@ void PianoRollComponent::handleCcLaneClickOrDrag(juce::Point<float> pos)
     auto& seq = clip->getSequence();
     auto& um = edit->getUndoManager();
     if (!laneGestureStarted) {
-        um.beginNewTransaction("Edit MIDI CC");
+        um.beginNewTransaction("Change Controller");
         laneGestureStarted = true;
     }
 
@@ -4057,7 +4057,7 @@ void PianoRollComponent::deleteNearestCcPointAt(juce::Point<float> pos)
         return;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Delete MIDI CC");
+    um.beginNewTransaction("Delete Controller");
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     seq.removeControllerEvent(*nearest, &um);
     invalidateCcEventCache();

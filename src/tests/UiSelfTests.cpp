@@ -123,7 +123,7 @@ void runUiSelfTests(const CheckFn& check)
 
     // 2. Menu model: every item resolves to a registered command.
     const auto menu = menus::buildMainMenu();
-    check("Main menu defines the nine required top-level menus", menu.size() == 9);
+    check("Main menu defines the ten top-level menus", menu.size() == 10);
 
     const auto menuIds = menus::menuCommandIds();
     bool everyMenuIdRegistered = !menuIds.empty();
@@ -303,11 +303,11 @@ void runUiSelfTests(const CheckFn& check)
         const bool tempoLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
                                                "paintGlobalLaneLabel(g, laf, \"Tempo\"", offending);
         const bool signatureLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
-                                                   "paintGlobalLaneLabel(g, laf, \"Signature\"", offending);
+                                                   "paintGlobalLaneLabel(g, laf, \"Time signature\"", offending);
         const bool markerLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
-                                                "paintGlobalLaneLabel(g, laf, \"Marker\"", offending);
+                                                "paintGlobalLaneLabel(g, laf, \"Markers\"", offending);
         const bool chordLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
-                                               "paintGlobalLaneLabel(g, laf, \"Chord\"", offending);
+                                               "paintGlobalLaneLabel(g, laf, \"Chords\"", offending);
         const bool noUppercaseLabels = ! sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
                                                         "\"TEMPO\"", offending)
                                        && ! sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",

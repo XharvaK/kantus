@@ -1280,7 +1280,7 @@ bool AutomationController::convertRegionToTrack(te::Clip& clip, te::Track& track
     const double clipEnd = clipStart + clip.getLengthInBeats().inBeats();
     auto& curve = ref.parameter->getCurve();
     auto& um = undoManager();
-    undo::beginTransaction(edit, "Convert Region Automation to Track");
+    undo::beginTransaction(edit, "Move Automation to the Track");
 
     // The region overrides the track inside the clip, so user points there are
     // replaced by the converted region points instead of being mixed with them.
@@ -1336,7 +1336,7 @@ bool AutomationController::convertTrackToRegion(te::Clip& clip, te::Track& track
         return false;
 
     auto& um = undoManager();
-    undo::beginTransaction(edit, "Convert Track Automation to Region");
+    undo::beginTransaction(edit, "Move Automation to the Region");
     auto& curve = ref.parameter->getCurve();
 
     for (int i = curve.getNumPoints(); --i >= 0;) {

@@ -55,9 +55,9 @@ private:
     juce::Label inputLabel;
     juce::Label predictedLabel;
     juce::Label status;
-    juce::TextButton analyseButton { "Analyse" };
-    juce::TextButton applyButton { "Apply" };
-    juce::TextButton removeButton { "Remove" };
+    juce::TextButton analyseButton { "Listen" };
+    juce::TextButton applyButton { "Use this" };
+    juce::TextButton removeButton { "Take it off" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MasteringWindow)
 };

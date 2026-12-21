@@ -211,15 +211,15 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         record("Audit32 7.3 the Snap menu fits its longest label and the drag button left the toolbar",
                snapFits && dragIsOutOfTheToolbar);
 
-        auto* catchButton = findButtonWithTooltipPrefix(view, "Catch Playhead");
+        auto* catchButton = findButtonWithTooltipPrefix(view, "The view ");
         auto* catchIcon = catchButton != nullptr ? dynamic_cast<VectorIconButton*>(catchButton) : nullptr;
         const bool catchOk = catchIcon != nullptr
                              && catchIcon->getIcon() == KantusIcon::play
-                             && catchIcon->getButtonText() == "Catch Playhead"
-                             && catchIcon->getName() == "Catch Playhead"
+                             && catchIcon->getButtonText() == "Follow playhead"
+                             && catchIcon->getName() == "Follow playhead"
                              && catchIcon->getWidth() >= static_cast<int>(norma::core::space::s24)
-                             && catchIcon->getTooltip().startsWith("Catch Playhead");
-        record("Audit32 7.3 catch is an icon-only toggle named Catch Playhead", catchOk);
+                             && catchIcon->getTooltip().startsWith("The view ");
+        record("Audit32 7.3 catch is an icon-only toggle named Follow playhead", catchOk);
     }
 
     // UI34 B.3, revised in Phase 1.3: Snap stays a labelled toolbar menu and keeps the whole

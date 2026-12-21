@@ -67,7 +67,7 @@ void appendRecentProjects(juce::PopupMenu& menu, const RecentProjectsSource& rec
         *recent.shown = projects;
 
     if (projects.isEmpty()) {
-        menu.addItem(0, "No Recent Projects", false);
+        menu.addItem(0, "No songs yet", false);
         return;
     }
 
@@ -76,7 +76,7 @@ void appendRecentProjects(juce::PopupMenu& menu, const RecentProjectsSource& rec
         menu.addItem(kRecentProjectFirstItemId + index, labels[index]);
 
     menu.addSeparator();
-    menu.addItem(kRecentProjectClearItemId, "Clear Menu");
+    menu.addItem(kRecentProjectClearItemId, "Clear This List");
 }
 
 int appendEntries(const std::vector<MenuEntry>& entries,
@@ -119,7 +119,7 @@ int appendEntries(const std::vector<MenuEntry>& entries,
 
         juce::PopupMenu::Item item;
         item.itemID = itemIdForCommand(registry, spec->id);
-        item.text = registry.isPlaceholder(spec->id) ? registry.displayLabel(spec->id) + " (not available)"
+        item.text = registry.isPlaceholder(spec->id) ? registry.displayLabel(spec->id) + " (not ready yet)"
                                                      : registry.displayLabel(spec->id);
         item.isEnabled = registry.isEnabled(spec->id);
         item.isTicked = registry.isChecked(spec->id);
@@ -146,6 +146,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.file.save"),
         command("kantus.file.saveAs"),
         separator(),
+        command("kantus.file.import"),
         command("kantus.file.exportWav"),
         command("kantus.file.roughMix"),
         command("kantus.file.exportMidi"),
@@ -179,7 +180,6 @@ std::vector<MenuDefinition> buildMainMenu()
 
     menus.push_back({ "Track", {
         command("kantus.track.new"),
-        separator(),
         command("kantus.track.newAudio"),
         command("kantus.track.newMidi"),
         command("kantus.track.newQuickSampler"),
@@ -187,13 +187,17 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.track.duplicate"),
         separator(),
         command("kantus.track.chordEditor"),
+        command("kantus.transport.setTempo"),
+        command("kantus.transport.setTimeSignature"),
+        command("kantus.transport.addTempoChange"),
+        command("kantus.transport.addTimeSignatureChange"),
         separator(),
         command("kantus.track.freeze"),
         command("kantus.track.unfreeze"),
         command("kantus.track.cancelFreeze"),
         separator(),
-        command("kantus.track.delete"),
         command("kantus.track.rename"),
+        command("kantus.track.delete"),
         separator(),
         command("kantus.library.savePatch"),
         command("kantus.library.saveChannelStrip"),
@@ -208,6 +212,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.navigate.returnToStart"),
         command("kantus.navigate.previousBar"),
         command("kantus.navigate.nextBar"),
+        command("kantus.transport.typePosition"),
         separator(),
         command("kantus.navigate.zoomIn"),
         command("kantus.navigate.zoomOut"),
@@ -223,34 +228,43 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.transport.togglePlay"),
         command("kantus.transport.stop"),
         command("kantus.transport.toggleRecord"),
+        command("kantus.record.captureLastTake"),
         command("kantus.record.discard"),
         command("kantus.record.retry"),
-        command("kantus.record.rehearse"),
-        command("kantus.record.markRehearsalLap"),
-        command("kantus.record.captureLastTake"),
-        command("kantus.record.writePart"),
-        command("kantus.record.sketch"),
-        command("kantus.transport.toggleCycle"),
         separator(),
+        command("kantus.transport.toggleCycle"),
         command("kantus.record.toggleReplace"),
         command("kantus.punch.toggle"),
-        command("kantus.punch.setAllowQuickPunchIn"),
         command("kantus.punch.setLocatorsBySelection"),
-        command("kantus.record.toggleCountIn"),
-        command("kantus.record.settings"),
-        command("kantus.record.toggleMidiFollowsSelection"),
+        command("kantus.punch.setAllowQuickPunchIn"),
         separator(),
+        command("kantus.record.toggleCountIn"),
         command("kantus.transport.toggleMetronome"),
         command("kantus.transport.toggleMetronomeEmphasis"),
         command("kantus.transport.toggleMetronomeRecordingOnly"),
         separator(),
+        command("kantus.record.toggleMidiFollowsSelection"),
         command("kantus.transport.toggleLowLatency"),
         command("kantus.transport.panic"),
         separator(),
-        command("kantus.transport.setTempo"),
-        command("kantus.transport.setTimeSignature"),
-        command("kantus.transport.addTempoChange"),
-        command("kantus.transport.addTimeSignatureChange")
+        command("kantus.record.settings")
+    } });
+
+    menus.push_back({ "Magenta", {
+        command("kantus.record.sketch"),
+        command("kantus.komites.newPlayer"),
+        command("kantus.komites.jam"),
+        separator(),
+        command("kantus.record.writePart"),
+        command("kantus.komites.vary"),
+        command("kantus.record.rehearse"),
+        command("kantus.record.markRehearsalLap"),
+        separator(),
+        command("kantus.auris.ask"),
+        command("kantus.view.composer"),
+        command("kantus.auris.settings"),
+        separator(),
+        command("kantus.komites.settings")
     } });
 
     menus.push_back({ "Mix", {
@@ -258,10 +272,6 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.mix.insertDynamics"),
         command("kantus.mix.insertTuner"),
         command("kantus.mix.insertMelodyne"),
-        separator(),
-        command("kantus.plugin.addOutputs"),
-        command("kantus.plugin.removeOutputs"),
-        command("kantus.plugin.loadImpulse"),
         separator(),
         command("kantus.mix.masteringAssistant"),
         command("kantus.mix.gainStaging"),
@@ -271,8 +281,11 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.mix.snapshotSaveA"),
         command("kantus.mix.snapshotSaveB"),
         command("kantus.mix.snapshotToggleAb"),
-        separator(),
         command("kantus.mixer.dimSolo"),
+        separator(),
+        command("kantus.plugin.addOutputs"),
+        command("kantus.plugin.removeOutputs"),
+        command("kantus.plugin.loadImpulse"),
         command("kantus.mix.scanVst3")
     } });
 
@@ -283,18 +296,17 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.togglePianoRoll"),
         command("kantus.view.toggleLists"),
         command("kantus.view.smartControls"),
-        command("kantus.view.composer"),
-        command("kantus.view.toggleReviewComments"),
-        command("kantus.view.musicalTyping"),
-        command("kantus.view.customizeControlBar"),
-        separator(),
         command("kantus.view.automation"),
+        command("kantus.view.toggleReviewComments"),
+        separator(),
+        command("kantus.view.musicalTyping"),
         command("kantus.view.catchPlayhead"),
         command("kantus.view.searchLibrary"),
         command("kantus.library.health"),
+        command("kantus.view.customizeControlBar"),
         separator(),
         command("kantus.view.fullScreen"),
-        submenu("Screensets", {
+        submenu("Screen Layouts", {
             command("kantus.view.screensets"),
             separator(),
             command("kantus.view.screenset1"),
@@ -307,7 +319,7 @@ std::vector<MenuDefinition> buildMainMenu()
             command("kantus.view.screenset8"),
             command("kantus.view.screenset9")
         }),
-        submenu("Appearance", {
+        submenu("Colours", {
             command("kantus.view.appearanceSystem"),
             command("kantus.view.appearanceDark"),
             command("kantus.view.appearanceLight")
@@ -319,15 +331,12 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.window.pianoRollPopOut"),
         separator(),
         command("kantus.window.audioMidiSettings"),
-        command("kantus.komites.settings"),
-        command("kantus.komites.jam"),
-        separator(),
         command("kantus.plugin.manager")
     } });
 
     menus.push_back({ "Help", {
-        command("kantus.help.keyCommands"),
         command("kantus.help.keyboardShortcuts"),
+        command("kantus.help.keyCommands"),
         command("kantus.help.essentials"),
         separator(),
         command("kantus.help.about")

@@ -1,6 +1,7 @@
 #include "tests/CraftCheckSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "ui/NormaLookAndFeel.h"
 #include "ui/craft/CraftCheck.h"
 
 #include <algorithm>
@@ -86,6 +87,33 @@ int runCraftCheckSelfTests(AudioSession& session,
         const auto withTooltip = craft::detail::checkComponentTree(parent);
         record("Craft_TooltipOnIconButtonSilencesCheck",
                ! hasFinding(withTooltip.findings, "tooltip", "fail"));
+    }
+
+    // 4. A tick box that cuts its words fails text-fit; a tall label may wrap its words.
+    {
+        NormaLookAndFeel laf;
+        juce::Component parent;
+        parent.setLookAndFeel(&laf);
+        parent.setVisible(true);
+        parent.setBounds(0, 0, 400, 200);
+
+        juce::ToggleButton toggle { "Follow my tempo beat by beat" };
+        parent.addAndMakeVisible(toggle);
+        toggle.setBounds(0, 0, 100, 28);
+        const bool narrowFails = hasFinding(craft::detail::checkComponentTree(parent).findings, "text-fit", "fail");
+        toggle.setBounds(0, 0, laf.fittedWidth(toggle), 28);
+        const bool fittedPasses = ! hasFinding(craft::detail::checkComponentTree(parent).findings, "text-fit", "fail");
+        record("Craft_TickBoxTextMustFit", narrowFails && fittedPasses);
+
+        juce::Label label;
+        label.setText("A sentence that needs more than one line to be read whole", juce::dontSendNotification);
+        parent.addAndMakeVisible(label);
+        label.setBounds(0, 60, 220, 20);
+        const bool oneLineFails = hasFinding(craft::detail::checkComponentTree(parent).findings, "text-fit", "fail");
+        label.setBounds(0, 60, 220, 80);
+        const bool tallPasses = ! hasFinding(craft::detail::checkComponentTree(parent).findings, "text-fit", "fail");
+        record("Craft_TallLabelMayWrap", oneLineFails && tallPasses);
+        parent.setLookAndFeel(nullptr);
     }
 
     return failures;

@@ -72,7 +72,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
-    headerLabel.setText("REGION", juce::dontSendNotification);
+    headerLabel.setText("Region", juce::dontSendNotification);
     headerLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(headerLabel);
 
@@ -89,7 +89,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
 
     loopButton.setButtonText("Loop");
     loopButton.setClickingTogglesState(true);
-    loopButton.setTooltip("Repeat the region content when the region is lengthened");
+    loopButton.setTooltip("Repeat the region when you make it longer");
     loopButton.onClick = [this] { applyLoop(); };
     loopHitPad = std::make_unique<HitPad>(loopButton);
     loopHitPad->setTooltip(loopButton.getTooltip());
@@ -125,7 +125,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
         addAndMakeVisible(slider);
     };
 
-    setupSlider(gainSlider, "Region gain in dB", RegionController::minGainDb,
+    setupSlider(gainSlider, "Louder or softer, in dB", RegionController::minGainDb,
                 RegionController::maxGainDb, 0.1, norma::core::space::s48 * 1.25f);
     gainSlider.textFromValueFunction = [](double value) { return formatGain(value); };
     gainSlider.valueFromTextFunction = [](const juce::String& text) {
@@ -139,7 +139,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     };
 
     // Wide enough for the longest value, "-24 st", at the label font; narrower boxes squeeze it.
-    setupSlider(transposeSlider, "Region transpose in semitones",
+    setupSlider(transposeSlider, "Higher or lower, in semitones",
                 -RegionController::maxTransposeSemitones,
                 RegionController::maxTransposeSemitones, 1.0, norma::core::space::s48 * 1.25f);
     transposeSlider.textFromValueFunction = [this](double value) {
@@ -155,7 +155,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
             applyTranspose();
     };
 
-    setupSlider(fadeInSlider, "Fade in length in seconds", 0.0, 10.0, 0.01,
+    setupSlider(fadeInSlider, "Fade in, in seconds", 0.0, 10.0, 0.01,
                 norma::core::space::s48 * 1.1f);
     fadeInSlider.textFromValueFunction = [](double value) { return formatSeconds(value); };
     fadeInSlider.valueFromTextFunction = [](const juce::String& text) {
@@ -168,7 +168,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
             applyFades(!gestureActive);
     };
 
-    setupSlider(fadeOutSlider, "Fade out length in seconds", 0.0, 10.0, 0.01,
+    setupSlider(fadeOutSlider, "Fade out, in seconds", 0.0, 10.0, 0.01,
                 norma::core::space::s48 * 1.1f);
     fadeOutSlider.textFromValueFunction = [](double value) { return formatSeconds(value); };
     fadeOutSlider.valueFromTextFunction = [](const juce::String& text) {
@@ -183,20 +183,20 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
 
     // MIDI region rows, in Logic's order: Quantize, Q-Strength, Transpose, Velocity, Delay.
     setupRowLabel(quantizeLabel, "Quantize");
-    setupRowLabel(strengthLabel, "Q-Strength");
+    setupRowLabel(strengthLabel, "Strength");
     setupRowLabel(velocityLabel, "Velocity");
     setupRowLabel(delayLabel, "Delay");
 
     quantizeBox.addItemList(RegionController::midiQuantizeChoices(), 1);
     quantizeBox.addItem("*", quantizeMixedId);
-    quantizeBox.setTooltip("Quantize the region at playback; the stored notes stay untouched");
+    quantizeBox.setTooltip("Plays the notes on the grid. The notes themselves stay as they are");
     quantizeBox.onChange = [this] {
         if (!updating && quantizeBox.getSelectedId() != quantizeMixedId)
             applyMidiParams(0, true);
     };
     addAndMakeVisible(quantizeBox);
 
-    setupSlider(strengthSlider, "Q-Strength percent", 0.0, 100.0, 1.0,
+    setupSlider(strengthSlider, "How far the notes move to the grid", 0.0, 100.0, 1.0,
                 norma::core::space::s48 * 1.1f);
     strengthSlider.textFromValueFunction = [this](double value) {
         return midiMixed[1] ? juce::String("*") : juce::String(juce::roundToInt(value)) + "%";
@@ -211,7 +211,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
             applyMidiParams(1, !gestureActive);
     };
 
-    setupSlider(velocitySlider, "Velocity offset", -RegionController::maxMidiVelocityOffset,
+    setupSlider(velocitySlider, "Louder or softer", -RegionController::maxMidiVelocityOffset,
                 RegionController::maxMidiVelocityOffset, 1.0, norma::core::space::s48 * 1.1f);
     velocitySlider.textFromValueFunction = [this](double value) {
         return midiMixed[3] ? juce::String("*")
@@ -227,7 +227,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
             applyMidiParams(3, !gestureActive);
     };
 
-    setupSlider(delaySlider, "Delay in ticks at 960 per quarter note",
+    setupSlider(delaySlider, "Earlier or later, in ticks (960 in a quarter note)",
                 -RegionController::maxMidiDelayTicks, RegionController::maxMidiDelayTicks, 1.0,
                 norma::core::space::s48 * 1.35f);
     delaySlider.textFromValueFunction = [this](double value) {
@@ -477,8 +477,8 @@ void RegionInspectorComponent::refreshValues()
     updating = true;
 
     const int count = static_cast<int>(clips.size());
-    typeLabel.setText(count > 1 ? juce::String(count) + " REGIONS"
-                                : (info.isMidi ? "MIDI" : "AUDIO"),
+    typeLabel.setText(count > 1 ? juce::String(count) + " regions"
+                                : (info.isMidi ? "MIDI" : "Audio"),
                      juce::dontSendNotification);
     nameLabel.setText(info.name, juce::dontSendNotification);
     nameLabel.setEditable(count == 1, count == 1, false);

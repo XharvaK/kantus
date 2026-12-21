@@ -534,7 +534,7 @@ void runNightDialogsSelfTests(AudioSession& session,
         const auto font = laf.makeFont(norma::core::text::strong);
 
         bool linesFit = lines.size() >= 1 && lines.size() <= 2
-                        && lines.joinIntoString(" ") == "Software Instrument";
+                        && lines.joinIntoString(" ") == "Software instrument";
         for (const auto& line : lines)
             linesFit = linesFit && text_fit::widthOf(font, line) <= maxWidth + 0.5f;
 
@@ -598,14 +598,14 @@ void runNightDialogsSelfTests(AudioSession& session,
         {
             BounceDialog first(laf, true, "bars 1 to 4", {}, settingsFile);
             first.selectFormatChoiceForTest("MP3");
-            first.selectNormalizeChoiceForTest("Peak, -1 dBTP");
+            first.selectNormalizeChoiceForTest("Peaks at -1 dB");
             first.pressBounceForTest();
         }
 
         BounceDialog restored(laf, true, "bars 1 to 4", {}, settingsFile);
         const auto settings = restored.getSettings();
         const bool ok = restored.getFormatTextForTest() == "MP3"
-                        && restored.getNormalizeTextForTest() == "Peak, -1 dBTP"
+                        && restored.getNormalizeTextForTest() == "Peaks at -1 dB"
                         && settings.format == ExportSettings::Format::mp3
                         && settings.normalizePeak
                         && std::abs(settings.peakCeilingDb + 1.0) < 1.0e-9
@@ -619,7 +619,7 @@ void runNightDialogsSelfTests(AudioSession& session,
         const bool cycleShown = dialog.getSettings().rangeMode == ExportSettings::RangeMode::cycle
                                 && dialog.isCycleHintVisibleForTest()
                                 && dialog.getCycleHintTextForTest()
-                                       == "Bounces only the cycle: bars 9 to 16.";
+                                       == "Only the cycle: bars 9 to 16.";
         dialog.setRangeSelection(false);
         const bool hiddenWhole = ! dialog.isCycleHintVisibleForTest()
                                  && dialog.getSettings().rangeMode
@@ -844,7 +844,7 @@ void runNightDialogsSelfTests(AudioSession& session,
                 juce::PopupMenu::MenuItemIterator it(*addMenu, false);
                 while (it.next()) {
                     const auto& item = it.getItem();
-                    if (item.text == "MIDI FX" && item.subMenu != nullptr)
+                    if (item.text == "MIDI Effects" && item.subMenu != nullptr)
                         midiFxMenu = item.subMenu.get();
                 }
             }
@@ -861,7 +861,7 @@ void runNightDialogsSelfTests(AudioSession& session,
                         sawSeparator = true;
                         continue;
                     }
-                    if (item.text == "More MIDI FX" && item.subMenu != nullptr) {
+                    if (item.text == "More MIDI Effects" && item.subMenu != nullptr) {
                         separatorBeforeMore = sawSeparator;
                         moreMenu = item.subMenu.get();
                         topNames.add(item.text);
@@ -895,7 +895,7 @@ void runNightDialogsSelfTests(AudioSession& session,
                                && topNames[2] == "Velocity Processor" && topIds[2] == "475"
                                && topNames[3] == "Modifier" && topIds[3] == "476"
                                && topNames[4] == "Modulator" && topIds[4] == "477"
-                               && topNames[5] == "More MIDI FX"
+                               && topNames[5] == "More MIDI Effects"
                                && topIds.size() == 5
                                && separatorBeforeMore
                                && ! topNames.contains("MIDI Transposer")
@@ -1035,7 +1035,7 @@ void runNightDialogsSelfTests(AudioSession& session,
 
                 juce::MemoryBlock after;
                 const bool readAfter = commentsFile.loadFileAsData(after);
-                const auto expected = "2 saved comments are hidden. View > Show Review Comments shows them.";
+                const auto expected = "2 comments are hidden. View > Comments shows them.";
                 ok = opened && readBefore && readAfter && before == after
                      && view.getLastNoticeForTest().contains(expected);
             }

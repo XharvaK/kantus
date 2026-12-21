@@ -148,8 +148,8 @@ private:
     juce::TextButton filterAudioBtn { "Audio" };
     juce::TextButton filterMidiBtn { "MIDI" };
     juce::TextButton filterBusesBtn { "Buses" };
-    juce::TextButton addAuxBusBtn { "+ Aux" };
-    juce::TextButton popOutBtn { "Pop Out" };
+    juce::TextButton addAuxBusBtn { "+ Bus" };
+    juce::TextButton popOutBtn { "Own window" };
 
     juce::Viewport stripsViewport;
     std::unique_ptr<StripRackComponent> stripRack;

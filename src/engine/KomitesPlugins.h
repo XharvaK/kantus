@@ -46,13 +46,13 @@ public:
     ~KomitesTapPlugin() override;
 
     static const char* xmlTypeName; ///< "kantusKomitesTap"
-    static const char* getPluginName() noexcept { return "Komites Tap"; }
+    static const char* getPluginName() noexcept { return "Magenta Listener"; }
 
     juce::String getName() const override { return getPluginName(); }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName (int) override { return "Tap"; }
     juce::String getVendor() override { return "Kantus"; }
-    juce::String getSelectableDescription() override { return "Komites Live listen tap"; }
+    juce::String getSelectableDescription() override { return "Lets the Magenta players hear this track"; }
     bool canBeAddedToFolderTrack() override { return false; }
     bool canBeAddedToClip() override { return false; }
     bool canBeMoved() override { return false; }
@@ -124,13 +124,13 @@ public:
     ~KomitesPlayerPlugin() override;
 
     static const char* xmlTypeName; ///< "kantusKomitesPlayer"
-    static const char* getPluginName() noexcept { return "Komites Player"; }
+    static const char* getPluginName() noexcept { return "Magenta Player"; }
 
     juce::String getName() const override { return getPluginName(); }
     juce::String getPluginType() override { return xmlTypeName; }
-    juce::String getShortName (int) override { return "Komites"; }
+    juce::String getShortName (int) override { return "Magenta"; }
     juce::String getVendor() override { return "Kantus"; }
-    juce::String getSelectableDescription() override { return "Komites Live player"; }
+    juce::String getSelectableDescription() override { return "A Magenta player"; }
     bool canBeAddedToFolderTrack() override { return false; }
     bool canBeAddedToClip() override { return false; }
 

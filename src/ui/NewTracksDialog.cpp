@@ -46,8 +46,8 @@ struct BusSourceSpec {
 };
 
 constexpr BusSourceSpec kBusSources[] = {
-    { "Selected Tracks", "selected" },
-    { "All Tracks", "all" },
+    { "The selected tracks", "selected" },
+    { "Every track", "all" },
     { "None", "none" },
 };
 
@@ -850,7 +850,7 @@ public:
     NewTracksSheetWindow(juce::Colour background,
                          std::unique_ptr<NewTracksDialog> content,
                          juce::Component* centreAround)
-        : juce::DialogWindow("New Tracks", background, true, true)
+        : juce::DialogWindow("New track", background, true, true)
     {
         setUsingNativeTitleBar(false);
         setTitleBarButtonsRequired(0, false);
@@ -920,7 +920,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     buildAudioPage();
     buildBusPage();
 
-    createButton = std::make_unique<PrimaryButton>(laf, "Create");
+    createButton = std::make_unique<PrimaryButton>(laf, "Add");
     createButton->onClick = [this] { accept(); };
     createButton->addShortcut(juce::KeyPress(juce::KeyPress::returnKey));
     addAndMakeVisible(*createButton);
@@ -931,8 +931,8 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     addAndMakeVisible(cancelButton);
 
     drumsAndBassButton.setWantsKeyboardFocus(true);
-    drumsAndBassButton.setTooltip("Makes two players at once, one for drums and one for bass. "
-                                  "The style you picked plays its own part.");
+    drumsAndBassButton.setTooltip("Adds two players at once, one for drums and one for bass. "
+                                  "The one you picked plays too.");
     drumsAndBassButton.onClick = [this] {
         auto both = request;
         both.komitesDrumsAndBass = true;
@@ -995,13 +995,13 @@ void NewTracksDialog::buildKindCards()
     };
 
     const CardSpec specs[kKindCardCount] = {
-        { "Komites", "Live AI player (Magenta)", KantusIcon::komitesSpark,
+        { "Magenta player", "Plays with you", KantusIcon::komitesSpark,
           &norma::kantus::DawColors::track_player, NewTracksRequest::Kind::komitesPlayer },
-        { "Software Instrument", "Synth or sampler", KantusIcon::pianoRoll,
+        { "Software instrument", "Play it on your keys", KantusIcon::pianoRoll,
           &norma::kantus::DawColors::track_midi, NewTracksRequest::Kind::instrument },
-        { "Audio", "Record mic or line", KantusIcon::audioWaveform,
+        { "Audio", "Record yourself", KantusIcon::audioWaveform,
           &norma::kantus::DawColors::track_audio, NewTracksRequest::Kind::audio },
-        { "Aux / Bus", "Send and return", KantusIcon::busRouting,
+        { "Bus", "Share one effect", KantusIcon::busRouting,
           &norma::kantus::DawColors::track_bus, NewTracksRequest::Kind::bus },
     };
 
@@ -1063,11 +1063,11 @@ void NewTracksDialog::buildKomitesPage()
     komitesPicker = std::make_unique<PresetPicker>(*this);
     addAndMakeVisible(*komitesPicker);
 
-    addCaption(komitesPromptLabel, "Style Prompt");
+    addCaption(komitesPromptLabel, "What should it play?");
 
     komitesStyleEditor.setMultiLine(false);
     komitesStyleEditor.setReturnKeyStartsNewLine(false);
-    komitesStyleEditor.setTextToShowWhenEmpty("Describe the instrument and groove for Magenta...",
+    komitesStyleEditor.setTextToShowWhenEmpty("For example: warm upright bass, laid back",
                                               NormaLookAndFeel::colour(laf.theme().text_tertiary));
     komitesStyleEditor.onTextChange = [this] {
         request.komitesStylePrompt = komitesStyleEditor.getText();
@@ -1075,7 +1075,7 @@ void NewTracksDialog::buildKomitesPage()
     };
     addAndMakeVisible(komitesStyleEditor);
 
-    addCaption(komitesRoleLabel, "Role");
+    addCaption(komitesRoleLabel, "Its part");
 
     juce::StringArray roleLabels;
     for (const auto& r : kKomitesRoles)
@@ -1087,9 +1087,9 @@ void NewTracksDialog::buildKomitesPage()
     };
     addAndMakeVisible(*komitesRoleSegments);
 
-    addCaption(komitesListenLabel, "Listens to");
+    addCaption(komitesListenLabel, "What does it hear?");
     komitesListenBox.addItem("Everything else", 1);
-    komitesListenBox.addItem("Live inputs", 2);
+    komitesListenBox.addItem("My inputs only", 2);
     komitesListenBox.addItem("Recorded tracks", 3);
     komitesListenBox.addItem("Nothing", 4);
     komitesListenBox.setSelectedId(1, juce::dontSendNotification);
@@ -1173,10 +1173,10 @@ void NewTracksDialog::refreshKomitesEngineStatus()
         komitesActionBtn.setButtonText("Settings...");
         komitesActionBtn.setEnabled(options.onOpenKomitesSettings != nullptr);
     } else if (canRetry) {
-        komitesActionBtn.setButtonText("Retry");
+        komitesActionBtn.setButtonText("Try again");
         komitesActionBtn.setEnabled(options.onStartKomitesEngine != nullptr);
     } else {
-        komitesActionBtn.setButtonText("Start Engine");
+        komitesActionBtn.setButtonText("Start Magenta");
         komitesActionBtn.setEnabled(options.onStartKomitesEngine != nullptr);
     }
 
@@ -1227,10 +1227,10 @@ void NewTracksDialog::syncKomitesPage()
 
 void NewTracksDialog::buildInstrumentPage()
 {
-    addCaption(instrumentPatchLabel, "Default Patch");
-    addCaption(trackCountLabel, "Tracks");
+    addCaption(instrumentPatchLabel, "Sound");
+    addCaption(trackCountLabel, "How many");
 
-    fillCombo(instrumentPatchBox, options.patchNames, options.patchIds, request.patchId, "No patches");
+    fillCombo(instrumentPatchBox, options.patchNames, options.patchIds, request.patchId, "No sounds");
     instrumentPatchBox.onChange = [this] {
         request.patchId = idAt(options.patchIds, instrumentPatchBox.getSelectedId() - 1);
     };
@@ -1261,8 +1261,8 @@ void NewTracksDialog::buildInstrumentPage()
 void NewTracksDialog::buildAudioPage()
 {
     addCaption(inputLabel, "Input");
-    addCaption(inputModeLabel, "Channels");
-    addCaption(audioPatchLabel, "Patch");
+    addCaption(inputModeLabel, "Mono or stereo");
+    addCaption(audioPatchLabel, "Effects");
 
     juce::StringArray inputLabels;
     for (int i = 0; i < options.inputNames.size(); ++i)
@@ -1306,7 +1306,7 @@ void NewTracksDialog::buildAudioPage()
 
 void NewTracksDialog::buildBusPage()
 {
-    addCaption(busSourceLabel, "Source");
+    addCaption(busSourceLabel, "Gets sound from");
     addCaption(busEffectLabel, "Effect");
 
     juce::StringArray sourceNames;
@@ -1349,10 +1349,10 @@ void NewTracksDialog::updateCreateButtonLabel()
         return;
 
     switch (request.kind) {
-        case NewTracksRequest::Kind::komitesPlayer: createButton->setButtonText("Create Player"); break;
-        case NewTracksRequest::Kind::instrument: createButton->setButtonText("Create Instrument"); break;
-        case NewTracksRequest::Kind::audio: createButton->setButtonText("Create Audio Track"); break;
-        case NewTracksRequest::Kind::bus: createButton->setButtonText("Create Bus"); break;
+        case NewTracksRequest::Kind::komitesPlayer: createButton->setButtonText("Add player"); break;
+        case NewTracksRequest::Kind::instrument: createButton->setButtonText("Add instrument"); break;
+        case NewTracksRequest::Kind::audio: createButton->setButtonText("Add audio track"); break;
+        case NewTracksRequest::Kind::bus: createButton->setButtonText("Add bus"); break;
     }
 }
 
@@ -1582,7 +1582,7 @@ void NewTracksDialog::applyThemeColours()
                                  NormaLookAndFeel::colour(t.line_divider));
     komitesStyleEditor.setColour(juce::TextEditor::focusedOutlineColourId,
                                  NormaLookAndFeel::colour(t.line_ring));
-    komitesStyleEditor.setTextToShowWhenEmpty("Describe the instrument and groove for Magenta...",
+    komitesStyleEditor.setTextToShowWhenEmpty("For example: warm upright bass, laid back",
                                               NormaLookAndFeel::colour(t.text_tertiary));
 
     for (auto* toggle : { &libraryToggle, &monitorToggle, &recordToggle,
@@ -1646,11 +1646,11 @@ void NewTracksDialog::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::title));
-    text_fit::drawSingleLine(g, "New Tracks", titleBounds, juce::Justification::centredLeft);
+    text_fit::drawSingleLine(g, "New track", titleBounds, juce::Justification::centredLeft);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    text_fit::drawSingleLine(g, "Choose a track kind, then configure its settings.", subtitleBounds,
+    text_fit::drawSingleLine(g, "Who or what plays on it?", subtitleBounds,
                              juce::Justification::centredLeft);
 
     // Recessed settings panel enclosing the active kind's controls.
@@ -1664,10 +1664,10 @@ void NewTracksDialog::paint(juce::Graphics& g)
 
     juce::String caption;
     switch (request.kind) {
-        case NewTracksRequest::Kind::komitesPlayer: caption = "MAGENTA REALTIME PLAYER"; break;
-        case NewTracksRequest::Kind::instrument: caption = "SOFTWARE INSTRUMENT SETTINGS"; break;
-        case NewTracksRequest::Kind::audio: caption = "AUDIO TRACK SETTINGS"; break;
-        case NewTracksRequest::Kind::bus: caption = "AUX / BUS SETTINGS"; break;
+        case NewTracksRequest::Kind::komitesPlayer: caption = "Magenta player"; break;
+        case NewTracksRequest::Kind::instrument: caption = "Software instrument"; break;
+        case NewTracksRequest::Kind::audio: caption = "Audio track"; break;
+        case NewTracksRequest::Kind::bus: caption = "Bus"; break;
     }
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
@@ -1684,7 +1684,7 @@ void NewTracksDialog::paint(juce::Graphics& g)
 
         std::uint32_t dotToken = t.status_idle;
         const auto sep = juce::String::fromUTF8(" \xC2\xB7 ");
-        juce::String text = "Magenta RealTime" + sep + "Engine status unavailable";
+        juce::String text = "Magenta is not available";
         float progress = -1.0f;
 
         if (hasKomitesStatus) {
@@ -1693,30 +1693,28 @@ void NewTracksDialog::paint(juce::Graphics& g)
             switch (st.state) {
                 case komites::KomitesEngineService::State::ready: {
                     dotToken = t.status_done;
-                    const float ms = st.p95FrameMs > 0.0f ? st.p95FrameMs : st.frameMs;
-                    text = "Magenta RealTime" + sep + "Ready";
-                    if (ms > 0.0f)
-                        text += sep + juce::String(juce::roundToInt(ms)) + " ms";
-                    text += sep + juce::String(freeVoices) + "/"
-                            + juce::String(std::max(1, komitesStatus.maxVoices)) + " GPU voices free";
+                    text = "Magenta is ready" + sep
+                           + (freeVoices == 0   ? juce::String("no more players can play live")
+                              : freeVoices == 1 ? juce::String("one more player can play live")
+                                                : juce::String(freeVoices) + " players can play live");
                     break;
                 }
                 case komites::KomitesEngineService::State::starting: {
                     dotToken = t.status_working;
                     const int pct = juce::jlimit(0, 100, juce::roundToInt(st.progress * 100.0f));
-                    text = "Magenta RealTime" + sep + "Warming up " + juce::String(pct) + "%";
+                    text = "Magenta is starting, " + juce::String(pct) + "%";
                     progress = juce::jlimit(0.0f, 1.0f, st.progress);
                     break;
                 }
                 case komites::KomitesEngineService::State::restarting: {
                     dotToken = t.status_working;
-                    text = "Magenta RealTime" + sep + "Restarting in "
+                    text = "Magenta starts again in "
                            + juce::String(std::max(0, juce::roundToInt(st.retryInSeconds))) + " s";
                     break;
                 }
                 case komites::KomitesEngineService::State::notSetUp: {
                     dotToken = t.status_blocked;
-                    text = "Magenta RealTime" + sep + "Not configured";
+                    text = "Magenta isn't set up yet";
                     if (st.message.isNotEmpty())
                         text += sep + st.message;
                     break;
@@ -1724,11 +1722,10 @@ void NewTracksDialog::paint(juce::Graphics& g)
                 case komites::KomitesEngineService::State::stopped: {
                     if (st.message.isNotEmpty()) {
                         dotToken = t.status_failed;
-                        text = "Magenta RealTime" + sep + "Stopped" + sep + komites::ui::shortReason(st.message);
+                        text = "Magenta stopped: " + komites::ui::shortReason(st.message);
                     } else {
                         dotToken = t.status_idle;
-                        text = "Magenta RealTime" + sep + "Off" + sep
-                               + "starts automatically when you create a player";
+                        text = "Magenta is off" + sep + "it starts when you add a player";
                     }
                     break;
                 }
@@ -1769,7 +1766,7 @@ void NewTracksDialog::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    text_fit::drawSingleLine(g, "Enter creates, Esc cancels", hintBounds,
+    text_fit::drawSingleLine(g, "Enter adds it, Esc closes", hintBounds,
                              juce::Justification::centredLeft);
 }
 
@@ -1904,16 +1901,16 @@ void NewTracksDialog::layoutKomitesPage(juce::Rectangle<int> area)
 
     // 4. Role + Listens To row.
     auto routingRow = area.removeFromBottom(ctrlSm);
-    komitesRoleLabel.setBounds(routingRow.removeFromLeft(px(norma::core::space::s32 + norma::core::space::s4)));
+    komitesRoleLabel.setBounds(routingRow.removeFromLeft(laf.fittedWidth(komitesRoleLabel)));
     komitesRoleSegments->setBounds(routingRow.removeFromLeft(px(norma::core::space::s48 * 4.5f)));
     routingRow.removeFromLeft(px(norma::core::space::s16));
-    komitesListenLabel.setBounds(routingRow.removeFromLeft(px(norma::core::space::s48 * 1.4f)));
+    komitesListenLabel.setBounds(routingRow.removeFromLeft(laf.fittedWidth(komitesListenLabel)));
     komitesListenBox.setBounds(routingRow);
     area.removeFromBottom(gap6);
 
     // 5. Editable Magenta Style Prompt row.
     auto promptRow = area.removeFromBottom(ctrlMd);
-    komitesPromptLabel.setBounds(promptRow.removeFromLeft(px(norma::core::space::s48 * 1.9f)));
+    komitesPromptLabel.setBounds(promptRow.removeFromLeft(laf.fittedWidth(komitesPromptLabel)));
     promptRow.removeFromLeft(gap4);
     komitesStyleEditor.setBounds(promptRow);
     area.removeFromBottom(gap6);

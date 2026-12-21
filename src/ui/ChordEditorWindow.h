@@ -68,8 +68,8 @@ private:
     juce::Slider startSlider { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };
     juce::Slider lengthSlider { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };
     juce::TextButton addButton { "Add" };
-    juce::TextButton updateButton { "Update" };
-    juce::TextButton removeButton { "Remove" };
+    juce::TextButton updateButton { "Change" };
+    juce::TextButton removeButton { "Delete" };
     juce::ListBox list { "Chords", this };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChordEditorWindow)

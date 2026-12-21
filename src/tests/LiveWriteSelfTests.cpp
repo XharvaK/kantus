@@ -403,8 +403,8 @@ void runQueueChecks (const CheckFn& check)
 
     juce::String error;
     rig.section (*rig.keys, rig.verse, 0, true, -1);
-    check ("live-write queue: a player that is Tacet there says so instead of writing silence",
-           ! rig.writer.write (*rig.keys, rig.place ("Verse"), error) && error.contains ("Tacet")
+    check ("live-write queue: a player that is silent there says so instead of writing silence",
+           ! rig.writer.write (*rig.keys, rig.place ("Verse"), error) && error.contains ("stay silent")
                && rig.writer.getNumParts() == 0);
     check ("live-write queue: only a Komites player can write",
            ! rig.writer.write (*rig.backing, rig.place ("Verse"), error) && error.isNotEmpty());
@@ -471,7 +471,7 @@ void runButtonChecks (const CheckFn& check)
     view.onNotice = [&notice] (const juce::String& text) { notice = text; };
 
     const bool idle = view.getWriteButtonTextsForTesting() == juce::StringArray { "Write", "Write" }
-                      && view.getWriteAllTextForTesting() == "Write All Parts";
+                      && view.getWriteAllTextForTesting() == "Write every part";
     view.clickWriteForTesting (0);
     const bool one = rig.writer.getNumParts() == 1 && view.getWriteButtonTextsForTesting()[0] != "Write"
                      && view.getWriteButtonTextsForTesting()[1] == "Write";
@@ -480,7 +480,7 @@ void runButtonChecks (const CheckFn& check)
            idle && one && rig.writer.getNumParts() == 0 && view.getWriteButtonTextsForTesting()[0] == "Write");
 
     view.clickWriteAllForTesting();
-    const bool both = rig.writer.getNumParts() == 2 && view.getWriteAllTextForTesting() == "Stop Writing";
+    const bool both = rig.writer.getNumParts() == 2 && view.getWriteAllTextForTesting() == "Stop writing";
     const bool rendering = rig.waitFor ([&]
     {
         const auto status = rig.writer.getStatus (rig.bass->itemID.toString());
@@ -747,7 +747,7 @@ void runMeanwhileChecks (const CheckFn& check)
         check ("live-write meanwhile: a part never takes your Redo away",
                edit.getUndoManager().canRedo() && rig.finished.empty());
         const auto status = rig.writer.getStatus (rig.bass->itemID.toString());
-        const bool offered = held == 1 && status.has_value() && status->held && PartWriter::describe (*status) == "Add Part";
+        const bool offered = held == 1 && status.has_value() && status->held && PartWriter::describe (*status) == "Add the part";
         rig.writer.land (rig.bass->itemID.toString(), rig.place ("Verse"));
         check ("live-write meanwhile: it is offered once, and added when you say so",
                offered && rig.waitForParts (1) && rig.finished[0].error.isEmpty() && rig.folders (*rig.bass).size() == 1);

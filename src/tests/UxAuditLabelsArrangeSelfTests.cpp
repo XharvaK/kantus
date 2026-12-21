@@ -83,9 +83,9 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
         auto view = makeView(edit, controller, laf);
         check("UX audit labels arrange: automation button is named Automation",
               view->getAutomationButtonNameForTest() == "Automation");
-        check("UX audit labels arrange: catch button is the icon-only Catch Playhead toggle",
-              view->getCatchButtonLabelForTest() == "Catch Playhead"
-                  && view->getCatchButtonTooltipForTest().startsWith("Catch Playhead"));
+        check("UX audit labels arrange: catch button is the icon-only Follow playhead toggle",
+              view->getCatchButtonLabelForTest() == "Follow playhead"
+                  && view->getCatchButtonTooltipForTest().startsWith("The view "));
 
         const std::vector<std::pair<DragModePolicy, juce::String>> policies {
             { DragModePolicy::overlap, "Drag: Overlap" },
@@ -100,7 +100,7 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
             controller.setDragModePolicy(policy);
             auto policyView = makeView(edit, controller, laf);
             dragWords = dragWords && policyView->getDragModeButtonLabelForTest() == expected
-                        && policyView->getDragModeTooltipForTest().startsWith("Drag mode: ");
+                        && policyView->getDragModeTooltipForTest().startsWith("When regions meet: ");
         }
         check("UX audit labels arrange: drag mode button shows a word and a tooltip for every policy", dragWords);
     }
@@ -146,7 +146,7 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
         const bool scopeDefault = view->getAutomationScopePillTextForTest() == "Track";
         view->setAutomationScope(ArrangeTimelineComponent::AutomationScope::region);
         const bool scopeRegion = view->getAutomationScopePillTextForTest() == "Region"
-                                 && view->getAutomationScopeTooltipForTest().startsWith("Automation scope: Region.");
+                                 && view->getAutomationScopeTooltipForTest().startsWith("Automation belongs to: Region.");
         check("UX audit labels arrange: scope pill says Track or Region with a tooltip", scopeDefault && scopeRegion);
 
         const auto modeCentre = view->getAutomationPillCentreForTest(false);
@@ -154,7 +154,7 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
         check("UX audit labels arrange: hovering the automation pill gives its mode tooltip",
               view->getHeaderTooltipAtForTest(modeCentre).startsWith("Automation mode: "));
         check("UX audit labels arrange: hovering the scope pill gives its scope tooltip",
-              view->getHeaderTooltipAtForTest(scopeCentre).startsWith("Automation scope: "));
+              view->getHeaderTooltipAtForTest(scopeCentre).startsWith("Automation belongs to: "));
     }
 
     // 3. Track type badges use words; each has a tooltip.
@@ -171,13 +171,13 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
 
         const bool audioBadge = audio != nullptr && view->getTrackTypeBadgeForTest(*audio) == "Audio";
         const bool midiBadge = midi != nullptr && view->getTrackTypeBadgeForTest(*midi) == "MIDI";
-        const bool auxBadge = aux != nullptr && view->getTrackTypeBadgeForTest(*aux) == "Aux";
-        check("UX audit labels arrange: track badges read Audio, MIDI and Aux", audioBadge && midiBadge && auxBadge);
+        const bool auxBadge = aux != nullptr && view->getTrackTypeBadgeForTest(*aux) == "Bus";
+        check("UX audit labels arrange: track badges read Audio, MIDI and Bus", audioBadge && midiBadge && auxBadge);
 
         const bool badgeTips = audio != nullptr && midi != nullptr && aux != nullptr
                                && view->getTrackTypeBadgeTooltipForTest(*audio).isNotEmpty()
                                && view->getTrackTypeBadgeTooltipForTest(*midi).isNotEmpty()
-                               && view->getTrackTypeBadgeTooltipForTest(*aux).contains("Aux channel strip");
+                               && view->getTrackTypeBadgeTooltipForTest(*aux).startsWith("A bus:");
         check("UX audit labels arrange: every track badge has a tooltip", badgeTips);
     }
 
@@ -194,10 +194,10 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
         view->refreshFromEdit();
 
         check("UX audit labels arrange: no provider means no shortcut hint in the automation tooltip",
-              view->getAutomationButtonTooltipForTest() == "Toggle Timeline Automation");
+              view->getAutomationButtonTooltipForTest() == "Automation");
         check("UX audit labels arrange: no provider means no shortcut hint in a label",
-              view->getShortcutLabelForTest("Set Cycle to Selection", "kantus.edit.cycleToSelection")
-                  == "Set Cycle to Selection");
+              view->getShortcutLabelForTest("Cycle the Selection", "kantus.edit.cycleToSelection")
+                  == "Cycle the Selection");
 
         view->setShortcutTextProvider([](const juce::String& commandId) {
             if (commandId == "kantus.edit.cycleToSelection")
@@ -207,11 +207,11 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
             return juce::String();
         });
 
-        check("UX audit labels arrange: the provider feeds the Set Cycle to Selection hint",
-              view->getShortcutLabelForTest("Set Cycle to Selection", "kantus.edit.cycleToSelection")
-                  == "Set Cycle to Selection (Ctrl+U)");
+        check("UX audit labels arrange: the provider feeds the Cycle the Selection hint",
+              view->getShortcutLabelForTest("Cycle the Selection", "kantus.edit.cycleToSelection")
+                  == "Cycle the Selection (Ctrl+U)");
         check("UX audit labels arrange: a command the provider does not know gets no hint",
-              view->getAutomationButtonTooltipForTest() == "Toggle Timeline Automation");
+              view->getAutomationButtonTooltipForTest() == "Automation");
         check("UX audit labels arrange: the provider reaches the mute tooltip of a track",
               track != nullptr && view->getTrackMuteTooltipForTest(track->itemID) == "Mute Track (M)");
     }

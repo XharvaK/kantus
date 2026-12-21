@@ -44,7 +44,9 @@ const std::vector<juce::String>& allViewNames()
         "library", "library-v2", "library-empty", "smart-controls", "lists", "lists-regions", "lists-marker",
         "lists-tempo", "lists-signature", "palette", "customize", "controlbar-all",
         "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
-        "focus", "tooltip", "alert", "arrange-default"
+        "focus", "tooltip", "alert", "arrange-default", "input-meter", "composer", "new-tracks",
+        "hum-to-band", "studio-filter", "synth-editor", "komites", "komites-details", "komites-advanced",
+        "komites-frozen", "komites-states", "komites-pill", "komites-settings", "komites-jam"
     };
     return names;
 }
@@ -285,11 +287,24 @@ private:
             text = label->getText();
             font = label->getFont();
             available = label->getWidth() - label->getBorderSize().getLeftAndRight();
+            // A tall label wraps its text, so every line that fits gives the width again.
+            const double lines = std::floor((label->getHeight() - label->getBorderSize().getTopAndBottom())
+                                            / std::max(1.0f, font.getHeight()));
+            available *= std::max(1.0, lines);
         } else if (auto* button = dynamic_cast<juce::TextButton*>(&c)) {
             text = button->getButtonText();
             font = c.getLookAndFeel().getTextButtonFont(*button, button->getHeight());
             // NormaLookAndFeel::drawButtonText insets the text by space s6 on each side.
             available = button->getWidth() - 2.0 * std::round(norma::core::space::s6);
+        } else if (auto* toggle = dynamic_cast<juce::ToggleButton*>(&c)) {
+            const auto* laf = dynamic_cast<NormaLookAndFeel*>(&c.getLookAndFeel());
+            if (laf == nullptr)
+                return;
+            // NormaLookAndFeel::drawToggleButton starts the text after the box and a gap.
+            text = toggle->getButtonText();
+            font = laf->makeFont(norma::core::text::label);
+            available = toggle->getWidth() - norma::core::space::s4 - norma::core::size::iconMd
+                        - norma::core::space::s8;
         } else if (auto* box = dynamic_cast<juce::ComboBox*>(&c)) {
             text = box->getText();
             font = c.getLookAndFeel().getComboBoxFont(*box);
@@ -830,7 +845,7 @@ juce::StringArray listChecks()
 {
     juce::StringArray lines;
     lines.add("hit-target: Enabled buttons, sliders, combo boxes, text editors and editable labels that are narrower or shorter than 24 px (fail).");
-    lines.add("text-fit: Label, text button and combo box text wider than the space it is drawn in (fail).");
+    lines.add("text-fit: Label, text button, tick box and combo box text wider than the space it is drawn in (fail).");
     lines.add("contrast: Label and enabled text button text below 4.5:1 against the background it sits on, or below 3:1 for text 18 px or larger (fail).");
     lines.add("tooltip: Buttons whose visible text is empty or two characters or fewer, with no tooltip (fail).");
     lines.add("focus-reach: Enabled interactive components that want keyboard focus but are not reached by Tab (warn).");

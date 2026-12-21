@@ -63,10 +63,10 @@ struct KomitesSettingsPanel::Impl
     juce::Label rowsLabel;
     juce::TextButton rowsOne { "1" };
     juce::TextButton rowsTwo { "2" };
-    juce::ToggleButton startToggle { "Start with Kantus" };
-    juce::ToggleButton hardwareMonitoringToggle { "Hardware direct monitoring" };
+    juce::ToggleButton startToggle { "Start Magenta when a song uses it" };
+    juce::ToggleButton hardwareMonitoringToggle { "I listen to myself on my audio interface" };
     juce::Label hardwareMonitoringDesc;
-    juce::ToggleButton evenOutToggle { "Even out my level" };
+    juce::ToggleButton evenOutToggle { "Even out how loud I play" };
     juce::Label evenOutDesc;
 
     juce::Label logLabel;
@@ -151,7 +151,7 @@ struct KomitesSettingsPanel::Impl
 
             if (field.value.isEmpty()) {
                 // Every engine path is needed to start; an unset one says so.
-                const juce::String need = "Kantus needs this to start the engine";
+                const juce::String need = "Magenta needs this to start";
                 row.glyph.setText(needGlyph(), juce::dontSendNotification);
                 row.glyph.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.status_blocked));
                 row.label.setTooltip(need);
@@ -162,8 +162,8 @@ struct KomitesSettingsPanel::Impl
                 row.label.setTooltip({});
                 row.value.setTooltip(field.value);
             } else {
-                const juce::String problem = (field.isFolder ? "This folder does not exist: "
-                                                             : "This file does not exist: ") + field.value;
+                const juce::String problem = (field.isFolder ? "This folder is not there: "
+                                                             : "This file is not there: ") + field.value;
                 row.glyph.setText(failGlyph(), juce::dontSendNotification);
                 row.glyph.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.status_failed));
                 row.label.setTooltip(problem);
@@ -359,7 +359,7 @@ struct KomitesSettingsPanel::Impl
     {
         const auto& t = laf.theme();
 
-        styleLabel(engineHeading, "Engine", NormaLookAndFeel::colour(t.text_tertiary),
+        styleLabel(engineHeading, "Magenta", NormaLookAndFeel::colour(t.text_tertiary),
                    norma::core::text::label);
         styleLabel(playersHeading, "Players", NormaLookAndFeel::colour(t.text_tertiary),
                    norma::core::text::label);
@@ -383,18 +383,18 @@ struct KomitesSettingsPanel::Impl
             host().addAndMakeVisible(row.choose);
         }
 
-        styleLabel(voicesLabel, "Voices", NormaLookAndFeel::colour(t.text_secondary),
+        styleLabel(voicesLabel, "Players live at once", NormaLookAndFeel::colour(t.text_secondary),
                    norma::core::text::body);
-        styleLabel(rowsLabel, "Rows", NormaLookAndFeel::colour(t.text_secondary),
+        styleLabel(rowsLabel, "Quick style changes", NormaLookAndFeel::colour(t.text_secondary),
                    norma::core::text::body);
         styleButton(voiceOne);
         styleButton(voiceTwo);
         styleButton(rowsOne);
         styleButton(rowsTwo);
-        voiceTwo.setTooltip("Two players live at once, run together in one step on the GPU. "
-                            "Restarts the engine.");
-        rowsTwo.setTooltip("Two rows make Tighter style switch live; they take more GPU memory. "
-                           "With two players live at once, Tighter style waits until one stops.");
+        voiceTwo.setTooltip("Two players can play live at the same time. "
+                            "Magenta restarts.");
+        rowsTwo.setTooltip("With 2, \"Hold the style tighter\" works while a player plays. It takes more graphics memory. "
+                           "With two players live at once, it waits until one stops.");
 
         for (auto* button : { &voiceOne, &voiceTwo, &rowsOne, &rowsTwo })
             button->setClickingTogglesState(false);
@@ -410,14 +410,13 @@ struct KomitesSettingsPanel::Impl
         startToggle.setColour(juce::ToggleButton::tickDisabledColourId,
                               NormaLookAndFeel::colour(t.text_tertiary));
         startToggle.onClick = [this] { applyStartAtLaunch(startToggle.getToggleState()); };
-        startToggle.setTooltip("Start the engine with Kantus when a project has a Komites player");
+        startToggle.setTooltip("Magenta gets ready as soon as you open a song with a Magenta player");
 
         styleLabel(hardwareMonitoringDesc,
-                   "You hear yourself on your audio interface. Players still hear armed tracks, "
-                   "and Kantus does not play them back.",
+                   "You hear yourself from the interface, so Kantus does not play you back. The players still hear you.",
                    NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
         styleLabel(evenOutDesc,
-                   "Off: players hear you as you play, loud and soft. On: Kantus evens out your "
+                   "Off: the players hear your loud and soft playing as it is. On: Kantus evens out your "
                    "level for them.",
                    NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
 

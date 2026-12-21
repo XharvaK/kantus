@@ -14,7 +14,7 @@ const juce::Identifier kSourceProperty { "kantusMultiOutSource" };
 const juce::Identifier kBusProperty { "kantusMultiOutBus" };
 const juce::Identifier kRackProperty { "kantusMultiOutRack" };
 
-constexpr const char* kAddLabel = "Add Instrument Outputs";
+constexpr const char* kAddLabel = "Add Instrument Output Tracks";
 constexpr const char* kRemoveLabel = "Remove Instrument Outputs";
 
 juce::String busDisplayName(const MultiOutBus& bus)

@@ -491,13 +491,13 @@ void runWindowChecks (const CheckFn& check)
            hits != nullptr && hits->size() >= 6 && hits->size() <= 10 && (*hits)[0].size() == 3
                && sent[0]["role"].toString() == "drums");
     check ("live-imitate window: Generate makes the track and the button becomes Try Again",
-           ran && rig.numTracks() == before + 1 && panel.getGenerateTextForTest() == "Try Again"
+           ran && rig.numTracks() == before + 1 && panel.getGenerateTextForTest() == "Try again"
                && panel.getStatusTextForTest().startsWith ("Done"));
 
     dialog->showSection (Section::midi);
     auto* midi = dialog->getMidiPanel();
     check ("live-imitate window: the second section is Audio to MIDI alone",
-           midi != nullptr && midi->isVisible() && midi->getTitleTextForTest() == "Audio to MIDI" && ! panel.isVisible());
+           midi != nullptr && midi->isVisible() && midi->getTitleTextForTest() == "Turn into notes" && ! panel.isVisible());
     dialog->showSection (Section::generatedAudio);
     check ("live-imitate window: switching back keeps the MIDI section's work",
            panel.isVisible() && dialog->getMidiPanel() == midi && ! midi->isVisible());
@@ -511,7 +511,7 @@ void runWindowChecks (const CheckFn& check)
     auto* sketch = view.getHumToBandDialogForTest();
     check ("live-imitate window: a band from a recording is Song Sketch, in a window of its own",
            sketch != nullptr && view.getRecordingDialogForTest() == nullptr
-               && sketch->getTitleTextForTest() == "Song Sketch" && sketch->getCreateButtonTextForTest() == "Create Sketch");
+               && sketch->getTitleTextForTest() == "Make a song from your hum" && sketch->getCreateButtonTextForTest() == "Make the song");
 }
 
 } // namespace

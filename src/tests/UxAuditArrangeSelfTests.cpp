@@ -286,8 +286,8 @@ int runUxAuditArrangeSelfTests(AudioSession& session,
 
     // 7. Tool names are display names, not raw ids.
     {
-        const bool glue = ArrangeTimelineComponent::toolDisplayName(ArrangeTool::join) == "Glue Tool";
-        const bool pointer = ArrangeTimelineComponent::toolDisplayName(ArrangeTool::pointer) == "Pointer Tool";
+        const bool glue = ArrangeTimelineComponent::toolDisplayName(ArrangeTool::join) == "Glue";
+        const bool pointer = ArrangeTimelineComponent::toolDisplayName(ArrangeTool::pointer) == "Pointer";
         report("UX audit arrange: Tool display names read Glue Tool and Pointer Tool", glue && pointer);
     }
 

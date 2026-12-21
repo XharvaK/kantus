@@ -119,7 +119,7 @@ SketchController::Result SketchController::start(int preferredTrackIndex)
     auto& edit = session.getEdit();
     auto& project = session.getProjectController();
 
-    undo::beginTransaction(edit, "Sketch");
+    undo::beginTransaction(edit, "Hum a Song");
     {
         undo::BatchScope batch;
 
@@ -325,7 +325,7 @@ void SketchController::finish()
     bool ready = false;
     te::EditItemID readyClipId;
 
-    undo::beginTransaction(edit, "Finish Sketch");
+    undo::beginTransaction(edit, "Finish Humming");
     {
         undo::BatchScope batch;
         restoreSnapshot();

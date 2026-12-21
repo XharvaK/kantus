@@ -619,7 +619,7 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                                                                       "Set Region Automation")
                              && automation.addPoint(*pan, 20.0, 0.8f, "Add User Point B");
 
-                edit.getUndoManager().beginNewTransaction("Move Clip");
+                edit.getUndoManager().beginNewTransaction("Move Region");
                 clip->setStart(beatTime(edit, 4.0), false, true);
 
                 // After the three edits and the move.
@@ -998,7 +998,7 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                                   && trim != nullptr && nearly(trim->getTrimDb(), -2.0f, 1.0e-2f)
                                   && reverbPtr != nullptr
                                   && ! static_cast<bool>(reverbPtr->state.getProperty(te::IDs::enabled, true));
-            const bool oneStep = edit.getUndoManager().getUndoDescription().startsWith("Recall Snapshot A");
+            const bool oneStep = edit.getUndoManager().getUndoDescription().startsWith("Switch to Mix A");
             const bool toggled = snapshots.toggleAb("A", "B", true);
             const bool matchOk = toggled
                                  && snapshots.getActiveName() == "B"

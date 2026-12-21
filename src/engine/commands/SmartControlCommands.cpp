@@ -117,7 +117,7 @@ CommandResult handleSmartSet(CommandService& service, const juce::var& args)
     const float value = static_cast<float>(static_cast<double>(argValue(args, "value")));
     const auto name = argValue(args, "name").toString().trim();
 
-    undo::beginTransaction(edit, "Set Smart Control " + juce::String(macro));
+    undo::beginTransaction(edit, "Turn Knob " + juce::String(macro));
 
     if (name.isNotEmpty())
         SmartControls::setMacroName(edit, *track, macro, name, false);

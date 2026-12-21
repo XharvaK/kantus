@@ -313,7 +313,7 @@ bool KomitesEngineService::Settings::save (const juce::File& settingsFile) const
 bool KomitesEngineService::Settings::isComplete (juce::String& missing) const
 {
     if (! pythonExe.existsAsFile())           { missing = "the Python program"; return false; }
-    if (! serverScript.existsAsFile())        { missing = "the engine script"; return false; }
+    if (! serverScript.existsAsFile())        { missing = "the Magenta script"; return false; }
     if (! portDir.isDirectory())              { missing = "the Magenta RealTime folder"; return false; }
     if (! modelDir.isDirectory())             { missing = "the model folder"; return false; }
     if (! musicCocaDir.isDirectory())         { missing = "the MusicCoCa folder"; return false; }
@@ -983,7 +983,7 @@ struct KomitesEngineService::Impl
 
         if (state == State::stopped || state == State::notSetUp)
         {
-            finishRender (message.isNotEmpty() ? message : juce::String ("The engine is off."));
+            finishRender (message.isNotEmpty() ? message : juce::String ("Magenta is off."));
             return;
         }
 
@@ -1141,7 +1141,7 @@ struct KomitesEngineService::Impl
         // One the engine was already rendering died with it; one still waiting keeps waiting
         // for the next start.
         if (! renders.empty() && renders.front().sent)
-            finishRender ("The engine stopped before it finished.");
+            finishRender ("Magenta stopped before it finished.");
 
         if (client != nullptr)
         {
@@ -1170,7 +1170,7 @@ struct KomitesEngineService::Impl
             launcher = nullptr;
             state = State::stopped;
             readySinceMs = 0;
-            message = "The engine did not start: " + error;
+            message = "Magenta did not start: " + error;
             return;
         }
 
@@ -1206,9 +1206,9 @@ struct KomitesEngineService::Impl
             state = State::stopped;
 
             if (reason.isNotEmpty())
-                message = "The engine stopped three times: " + reason + ". Retry to start it again.";
+                message = "Magenta stopped three times: " + reason + ". Click to start it again.";
             else
-                message = "The engine stopped three times. Retry to start it again.";
+                message = "Magenta stopped three times. Click to start it again.";
 
             return;
         }
@@ -1218,9 +1218,9 @@ struct KomitesEngineService::Impl
         restartDueMs = nowMs() + (juce::int64) restartDelays[(std::size_t) restartsMade - 1];
 
         if (reason.isNotEmpty())
-            message = "The engine stopped: " + reason + ". Restarting.";
+            message = "Magenta stopped: " + reason + ". It starts again.";
         else
-            message = "The engine stopped; restarting.";
+            message = "Magenta stopped. It starts again.";
     }
 
     //==========================================================================================
@@ -2440,7 +2440,7 @@ bool KomitesEngineService::startWithChannelsOnlyForTesting (juce::String& error)
     if (! newClient->openChannelsOnly (error))
     {
         impl->state = State::stopped;
-        impl->message = "The engine channels did not open: " + error;
+        impl->message = "Magenta could not connect: " + error;
         return false;
     }
 

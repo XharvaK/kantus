@@ -123,10 +123,10 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
         addAndMakeVisible(btn);
     };
 
-    setupFilterBtn(filterAllBtn, "Show all audio, MIDI, and bus channels", TrackFilter::all);
-    setupFilterBtn(filterAudioBtn, "Show audio channels only", TrackFilter::audio);
-    setupFilterBtn(filterMidiBtn, "Show MIDI and instrument channels only", TrackFilter::midi);
-    setupFilterBtn(filterBusesBtn, "Show Aux and Bus channels only", TrackFilter::buses);
+    setupFilterBtn(filterAllBtn, "Show every track", TrackFilter::all);
+    setupFilterBtn(filterAudioBtn, "Show only audio tracks", TrackFilter::audio);
+    setupFilterBtn(filterMidiBtn, "Show only software instruments", TrackFilter::midi);
+    setupFilterBtn(filterBusesBtn, "Show only buses", TrackFilter::buses);
 
     // The four filters are one segmented control: only the outer ends stay round.
     filterAllBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
@@ -135,7 +135,7 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     filterBusesBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
 
     addAuxBusBtn.setWantsKeyboardFocus(true);
-    addAuxBusBtn.setTooltip("Add an aux channel strip that receives a new bus.");
+    addAuxBusBtn.setTooltip("Add a bus, so several tracks can share an effect.");
     addAuxBusBtn.onClick = [this] { addAuxBusTrack(); };
     addAndMakeVisible(addAuxBusBtn);
 
@@ -387,7 +387,7 @@ void MixerViewComponent::addAuxBusTrack()
         return;
 
     const int nextBus = projectController.allocateNextAuxBusNumber();
-    auto* newBus = projectController.addAuxBusTrack("Aux " + juce::String(nextBus + 1), nextBus);
+    auto* newBus = projectController.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
     if (newBus == nullptr)
         return;
 
@@ -495,7 +495,7 @@ void MixerViewComponent::refreshTracks()
     addAuxBusBtn.setEnabled(! auxBusesFull);
     addAuxBusBtn.setTooltip(auxBusesFull
                                 ? "All " + juce::String(ChannelStripComponent::kMaxAuxBusCount) + " buses are in use."
-                                : "Add an aux channel strip that receives a new bus.");
+                                : "Add a bus, so several tracks can share an effect.");
 
     const auto savedScrollPos = stripsViewport.getViewPosition();
 
@@ -631,16 +631,16 @@ void MixerViewComponent::refreshTracks()
 
     switch (activeFilter) {
         case TrackFilter::buses:
-            stripRack->setEmptyMessage("No aux channel strips yet. Click + Aux to create one.");
+            stripRack->setEmptyMessage("No buses yet. + Bus adds one.");
             break;
         case TrackFilter::midi:
-            stripRack->setEmptyMessage("No MIDI tracks in this project");
+            stripRack->setEmptyMessage("No software instruments yet");
             break;
         case TrackFilter::audio:
-            stripRack->setEmptyMessage("No audio tracks in this project");
+            stripRack->setEmptyMessage("No audio tracks yet");
             break;
         case TrackFilter::all:
-            stripRack->setEmptyMessage("No tracks in this project");
+            stripRack->setEmptyMessage("No tracks yet");
             break;
     }
 
@@ -834,22 +834,27 @@ void MixerViewComponent::resized()
         bar.removeFromLeft(gap8);
     }
 
-    // Right actions: [+ Aux] [Pop Out]
-    const int popOutW = px(norma::core::space::s48 + norma::core::space::s20);
-    popOutBtn.setBounds(bar.removeFromRight(popOutW).withSizeKeepingCentre(popOutW, ctrlSm));
-    bar.removeFromRight(gap8);
-
-    const int auxW = px(norma::core::space::s48 + norma::core::space::s32);
-    addAuxBusBtn.setBounds(bar.removeFromRight(auxW).withSizeKeepingCentre(auxW, ctrlSm));
-    bar.removeFromRight(gap8);
-
-    // Filter buttons: [All | Audio | MIDI | Buses] centered in middle when docked, scaled cleanly when narrow
+    // Right actions: [+ Bus] [Own window]
+    // A narrow bar gives up the button for the separate window first: the Window menu has it too.
     const int allW = px(norma::core::space::s48);
     const int audioW = px(norma::core::space::s48 + norma::core::space::s8);
     const int midiW = px(norma::core::space::s48 + norma::core::space::s4);
     const int busesW = px(norma::core::space::s48 + norma::core::space::s16);
     const int filterGroupW = allW + audioW + midiW + busesW;
+    const int popOutW = laf.fittedWidth(popOutBtn);
+    const int auxW = laf.fittedWidth(addAuxBusBtn);
+    const bool popOutFits = bar.getWidth() >= filterGroupW + popOutW + auxW + gap8 * 2;
 
+    popOutBtn.setVisible(popOutFits);
+    if (popOutFits) {
+        popOutBtn.setBounds(bar.removeFromRight(popOutW).withSizeKeepingCentre(popOutW, ctrlSm));
+        bar.removeFromRight(gap8);
+    }
+
+    addAuxBusBtn.setBounds(bar.removeFromRight(auxW).withSizeKeepingCentre(auxW, ctrlSm));
+    bar.removeFromRight(gap8);
+
+    // Filter buttons: [All | Audio | MIDI | Buses] centered in middle when docked, scaled cleanly when narrow
     const int availW = std::max(0, bar.getWidth());
     int aW = allW;
     int auW = audioW;

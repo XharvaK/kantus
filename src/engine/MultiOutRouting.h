@@ -23,7 +23,7 @@ struct MultiOutBus {
     output pins mirror the plugin's output channels. The instrument track keeps a
     RackInstance that returns the main bus; every extra bus gets its own return track whose
     RackInstance maps that bus' channels. The whole add and the whole remove are one undo
-    step each, labelled "Add Instrument Outputs" and "Remove Instrument Outputs".
+    step each, labelled "Add Instrument Output Tracks" and "Remove Instrument Outputs".
 */
 class MultiOutRouting final {
 public:

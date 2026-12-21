@@ -63,11 +63,11 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     setSize(px(norma::core::space::s48 * 16.0f),
             px(norma::core::space::s48 * (midiOnly ? 10.6f : 12.8f)));
 
-    titleLabel.setText(sketchMode ? "Song Sketch" : "Audio to MIDI", juce::dontSendNotification);
+    titleLabel.setText(sketchMode ? "Make a song from your hum" : "Turn into notes", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(titleLabel);
 
-    juce::String clipTitle = "Selected Audio Region";
+    juce::String clipTitle = "The selected recording";
     if (auto* clip = te::findClipForID(session.getEdit(), clipId))
         if (clip->getName().isNotEmpty())
             clipTitle = clip->getName();
@@ -76,7 +76,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     clipNameLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(clipNameLabel);
 
-    modeLabel.setText("Mode", juce::dontSendNotification);
+    modeLabel.setText("This recording is", juce::dontSendNotification);
     modeLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(modeLabel);
 
@@ -98,20 +98,19 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     };
     addAndMakeVisible(reanalyzeButton);
 
-    for (auto* badge : { &backendBadge, &tempoBadge, &keyBadge, &notesBadge }) {
+    for (auto* badge : { &tempoBadge, &keyBadge, &notesBadge }) {
         badge->setFont(laf.makeFont(norma::core::text::label));
         badge->setJustificationType(juce::Justification::centred);
         addAndMakeVisible(badge);
     }
-    backendBadge.setText("Backend: Initializing", juce::dontSendNotification);
-    tempoBadge.setText("Tempo: ...", juce::dontSendNotification);
-    keyBadge.setText("Key: ...", juce::dontSendNotification);
-    notesBadge.setText("Notes: 0", juce::dontSendNotification);
+    tempoBadge.setText("Tempo", juce::dontSendNotification);
+    keyBadge.setText("Key", juce::dontSendNotification);
+    notesBadge.setText("Notes", juce::dontSendNotification);
 
-    halfTempoButton.setTooltip("Halve the detected tempo.");
-    doubleTempoButton.setTooltip("Double the detected tempo.");
-    earlierButton.setTooltip("Move beat 1 one beat earlier.");
-    laterButton.setTooltip("Move beat 1 one beat later.");
+    halfTempoButton.setTooltip("The tempo is half of this.");
+    doubleTempoButton.setTooltip("The tempo is twice this.");
+    earlierButton.setTooltip("The song starts one beat earlier.");
+    laterButton.setTooltip("The song starts one beat later.");
     halfTempoButton.onClick = [this] { applyTempoFactor(0.5); };
     doubleTempoButton.onClick = [this] { applyTempoFactor(2.0); };
     earlierButton.onClick = [this] { applyDownbeatShift(-1); };
@@ -121,14 +120,14 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
         addAndMakeVisible(button);
     }
 
-    feelLabel.setText("Feel", juce::dontSendNotification);
+    feelLabel.setText("What should it feel like?", juce::dontSendNotification);
     feelLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(feelLabel);
-    feelBox.addItem("None", 1);
-    feelBox.addItem("Acoustic / Indie", 2);
-    feelBox.addItem("Warm Pop", 3);
-    feelBox.addItem("Lo-fi / Chill", 4);
-    feelBox.addItem("Funk / Groove", 5);
+    feelBox.addItem("Let Magenta decide", 1);
+    feelBox.addItem("Acoustic, indie", 2);
+    feelBox.addItem("Warm pop", 3);
+    feelBox.addItem("Lo-fi, chill", 4);
+    feelBox.addItem("Funk", 5);
     feelBox.addItem("Jazz", 6);
     feelBox.addItem("Cinematic", 7);
     feelBox.setSelectedId(1, juce::dontSendNotification);
@@ -143,23 +142,23 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     addAndMakeVisible(writeSectionsToggle);
 
     muteMelodyToggle.setToggleState(sketchMode, juce::dontSendNotification);
-    muteMelodyToggle.setTooltip("Keeps the MIDI melody silent so you hear your own voice.");
+    muteMelodyToggle.setTooltip("You hear your own voice. The notes stay silent on their track.");
     addAndMakeVisible(muteMelodyToggle);
 
     previewButton.onClick = [this] { togglePreview(); };
     addAndMakeVisible(previewButton);
 
-    sensitivityLabel.setText("Sensitivity", juce::dontSendNotification);
-    splitLabel.setText("Note Split", juce::dontSendNotification);
-    quantizeLabel.setText("Quantize", juce::dontSendNotification);
+    sensitivityLabel.setText("Catch quiet notes", juce::dontSendNotification);
+    splitLabel.setText("Split slides into notes", juce::dontSendNotification);
+    quantizeLabel.setText("Move to the grid", juce::dontSendNotification);
     for (auto* label : { &sensitivityLabel, &splitLabel, &quantizeLabel }) {
         label->setFont(laf.makeFont(norma::core::text::label));
         addAndMakeVisible(label);
     }
 
-    setUpNoteSlider(sensitivitySlider, "Higher lets quieter, less certain sounds become notes.");
-    setUpNoteSlider(splitSlider, "Higher splits pitch changes and repeated notes more readily. "
-                                 "Lower keeps slides and vibrato as one note.");
+    setUpNoteSlider(sensitivitySlider, "Higher: quiet sounds become notes too.");
+    setUpNoteSlider(splitSlider, "Higher: a slide becomes several notes. "
+                                 "Lower: a slide stays one note.");
     sensitivitySlider.onValueChange = [this] { requestResegment(); };
     splitSlider.onValueChange = [this] { requestResegment(); };
     addAndMakeVisible(sensitivitySlider);
@@ -173,7 +172,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     quantizeSlider.setRange(0.0, 100.0, 5.0);
     quantizeSlider.setValue(0.0, juce::dontSendNotification);
     quantizeSlider.setTextValueSuffix("%");
-    quantizeSlider.setTooltip("Moves note starts toward the project's 1/16 grid when applied. 0% keeps your timing.");
+    quantizeSlider.setTooltip("Moves the notes onto the grid. At 0% your own timing stays.");
     addAndMakeVisible(quantizeSlider);
 
     chordsLabel.setText("Chords", juce::dontSendNotification);
@@ -192,9 +191,9 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     // A sketch dropped on a blank project wants its own tempo.
     const bool blankSketch = sketchMode && SongSketch::isBlankForSketch(session.getEdit(), clipId);
     applyTempoToggle.setToggleState(blankSketch, juce::dontSendNotification);
-    applyTempoToggle.setTooltip("Set the project tempo (and meter) from this take. Off keeps the project's tempo.");
+    applyTempoToggle.setTooltip("The song takes the tempo of your hum.");
     rubatoToggle.setToggleState(false, juce::dontSendNotification);
-    rubatoToggle.setTooltip("With Adapt Project Tempo: follow the take's tempo beat by beat.");
+    rubatoToggle.setTooltip("The song slows down and speeds up with you.");
     applyChordsToggle.setToggleState(true, juce::dontSendNotification);
     pitchBendsToggle.setToggleState(true, juce::dontSendNotification);
 
@@ -210,7 +209,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     }
     rubatoToggle.setEnabled(applyTempoToggle.getToggleState());
 
-    bandHeaderLabel.setText("Komites players will play along with your hum.", juce::dontSendNotification);
+    bandHeaderLabel.setText("Who plays with you?", juce::dontSendNotification);
     bandHeaderLabel.setFont(laf.makeFont(norma::core::text::strong));
     addAndMakeVisible(bandHeaderLabel);
 
@@ -237,7 +236,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     addAndMakeVisible(statusLabel);
 
     if (sketchMode)
-        buildBandButton.setButtonText("Create Sketch");
+        buildBandButton.setButtonText("Make the song");
 
     cancelButton.onClick = [this] { closeDialog(); };
     applyMidiButton.onClick = [this] { applyMidiOnly(); };
@@ -251,7 +250,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     addAndMakeVisible(buildBandButton);
 
     if (midiOnly) {
-        applyMidiButton.setButtonText("Create MIDI Track");
+        applyMidiButton.setButtonText("Make the notes");
         for (juce::Component* c : { static_cast<juce::Component*>(&bandHeaderLabel), static_cast<juce::Component*>(&bandNoteLabel),
                                     static_cast<juce::Component*>(&drumsToggle), static_cast<juce::Component*>(&bassToggle),
                                     static_cast<juce::Component*>(&combinedBandToggle), static_cast<juce::Component*>(&keysToggle),
@@ -260,6 +259,8 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
                                     static_cast<juce::Component*>(&muteMelodyToggle), static_cast<juce::Component*>(&buildBandButton) })
             c->setVisible(false);
     }
+
+    resized(); // the labels have their words now, and the layout follows them
 
     updateNoteControls();
     applyThemeColours();
@@ -298,7 +299,7 @@ void HumToBandDialog::applyThemeColours()
     bandNoteLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
     statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
-    for (auto* badge : { &backendBadge, &tempoBadge, &keyBadge, &notesBadge }) {
+    for (auto* badge : { &tempoBadge, &keyBadge, &notesBadge }) {
         badge->setColour(juce::Label::backgroundColourId, NormaLookAndFeel::colour(theme.surface_raised));
         badge->setColour(juce::Label::outlineColourId, NormaLookAndFeel::colour(theme.line_divider));
         badge->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
@@ -347,10 +348,10 @@ void HumToBandDialog::updateNoteControls()
                                 static_cast<juce::Component*>(&sensitivityLabel), static_cast<juce::Component*>(&splitLabel) })
         c->setEnabled(mono);
 
-    const juce::String why = "Sensitivity and Note Split shape Voice / Hum and Bass notes; Chords and Drums find notes their own way.";
-    sensitivitySlider.setTooltip(mono ? "Higher lets quieter, less certain sounds become notes." : why);
-    splitSlider.setTooltip(mono ? "Higher splits pitch changes and repeated notes more readily. "
-                                  "Lower keeps slides and vibrato as one note."
+    const juce::String why = "This works for voice, hum and bass. Chords and drums find their notes another way.";
+    sensitivitySlider.setTooltip(mono ? "Higher: quiet sounds become notes too." : why);
+    splitSlider.setTooltip(mono ? "Higher: a slide becomes several notes. "
+                                  "Lower: a slide stays one note."
                                 : why);
 }
 
@@ -395,7 +396,7 @@ void HumToBandDialog::updateBandNote()
     if (guitarToggle.getToggleState())
         ++players;
 
-    bandNoteLabel.setText(players > 2 ? "Two players can play at once; the rest wait."
+    bandNoteLabel.setText(players > 2 ? "Two players can play live at once. The others wait."
                                       : juce::String(),
                           juce::dontSendNotification);
 }
@@ -412,7 +413,7 @@ AudioToMidiApplyOptions HumToBandDialog::buildApplyOptions(bool withBand, bool w
     applyOpts.buildBackingBand = withBand;
     applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
     applyOpts.asyncInstrumentLoad = true;
-    applyOpts.undoLabel = withBand ? "Song Sketch" : "Audio to MIDI";
+    applyOpts.undoLabel = withBand ? "Song from a Hum" : "Turn into Notes";
 
     if (withBand) {
         if (combinedBandToggle.getToggleState()) {
@@ -474,14 +475,14 @@ void HumToBandDialog::startAnalysis()
     auto* clip = te::findClipForID(session.getEdit(), clipId);
     auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip);
     if (waveClip == nullptr) {
-        statusLabel.setText("Audio clip is no longer available.", juce::dontSendNotification);
+        statusLabel.setText("The recording is gone.", juce::dontSendNotification);
         return;
     }
 
     const auto pos = waveClip->getPosition();
     const double lengthSec = pos.getLength().inSeconds();
     if (lengthSec <= 0.005) {
-        statusLabel.setText("Audio clip duration is empty.", juce::dontSendNotification);
+        statusLabel.setText("The recording is empty.", juce::dontSendNotification);
         return;
     }
 
@@ -504,7 +505,7 @@ void HumToBandDialog::startAnalysis()
     resultReady.store(false, std::memory_order_release);
     applyMidiButton.setEnabled(false);
     buildBandButton.setEnabled(false);
-    statusLabel.setText("Analyzing the take...", juce::dontSendNotification);
+    statusLabel.setText("Listening to your hum...", juce::dontSendNotification);
 
     juce::Component::SafePointer<HumToBandDialog> safeThis(this);
     auto analyzingFlag = std::make_shared<std::atomic<bool>>(true);
@@ -533,12 +534,12 @@ void HumToBandDialog::startAnalysis()
                                                                 clipAudio, clipSampleRate, extractError,
                                                                 [] { return juce::Thread::currentThreadShouldExit(); }))
                         extractError = extractError.isNotEmpty() ? extractError
-                                                                  : juce::String("Failed to extract clip audio.");
+                                                                  : juce::String("The recording could not be read.");
                 } else {
-                    extractError = "Audio clip is no longer available.";
+                    extractError = "The recording is gone.";
                 }
             } else {
-                extractError = "Audio clip is no longer available.";
+                extractError = "The recording is gone.";
             }
         }
 
@@ -552,7 +553,7 @@ void HumToBandDialog::startAnalysis()
                     res = AudioToMidiEngine::transcribeBuffer(clipAudio, clipSampleRate, opts, cancelPtr.get());
                 } else {
                     res.ok = false;
-                    res.error = extractError.isNotEmpty() ? extractError : juce::String("Failed to extract clip audio.");
+                    res.error = extractError.isNotEmpty() ? extractError : juce::String("The recording could not be read.");
                 }
             }
 
@@ -624,8 +625,8 @@ void HumToBandDialog::timerCallback()
     }
 
     if (! session.getSketchPreviewPlayer().isPlaying()
-        && previewButton.getButtonText() == "Stop Preview")
-        previewButton.setButtonText("Preview");
+        && previewButton.getButtonText() == "Stop")
+        previewButton.setButtonText("Listen");
 }
 
 void HumToBandDialog::requestResegment()
@@ -708,8 +709,7 @@ void HumToBandDialog::onWorkerCompleted()
     if (! snapshot.ok) {
         resultReady.store(false, std::memory_order_release);
         sections.clear();
-        backendBadge.setText("Backend: Failed", juce::dontSendNotification);
-        statusLabel.setText(snapshot.error.isNotEmpty() ? snapshot.error : "Transcription failed.",
+        statusLabel.setText(snapshot.error.isNotEmpty() ? snapshot.error : "Kantus could not hear notes in it.",
                             juce::dontSendNotification);
         repaint();
         return;
@@ -726,17 +726,13 @@ void HumToBandDialog::onWorkerCompleted()
 
 void HumToBandDialog::showResult(const AudioToMidiResult& res)
 {
-    const juce::String backendShort = res.backend.isNotEmpty()
-                                          ? res.backend
-                                          : (res.usedOnnx ? "ONNX" : "DSP");
-    backendBadge.setText(backendShort, juce::dontSendNotification);
     tempoBadge.setText(juce::String(res.beatGrid.bpm, 1) + " BPM "
                            + juce::String(res.beatGrid.numerator) + "/"
                            + juce::String(res.beatGrid.denominator),
                        juce::dontSendNotification);
     keyBadge.setText(res.keyEstimate.displayName.isNotEmpty()
                          ? res.keyEstimate.displayName
-                         : "Unknown Key",
+                         : "No clear key",
                      juce::dontSendNotification);
     const int noteCount = static_cast<int>(res.notes.size());
     notesBadge.setText(juce::String(noteCount) + (noteCount == 1 ? " note" : " notes"),
@@ -753,8 +749,8 @@ void HumToBandDialog::showResult(const AudioToMidiResult& res)
 
     juce::StringArray status;
     if (res.conditioning.channelUsed >= 0)
-        status.add(juce::String("Used the ") + (res.conditioning.channelUsed == 0 ? "left" : "right")
-                   + " channel; the other was much quieter.");
+        status.add(juce::String("Kantus used the ") + (res.conditioning.channelUsed == 0 ? "left" : "right")
+                   + " side. The other was much quieter.");
     if (res.diagnosis.isNotEmpty())
         status.add(res.diagnosis);
 
@@ -767,14 +763,14 @@ void HumToBandDialog::showResult(const AudioToMidiResult& res)
             const double ratio = projectBpm > 0.0 ? res.beatGrid.bpm / projectBpm : 1.0;
             const bool sameTempo = std::abs(ratio - 1.0) < 0.04 || std::abs(ratio - 2.0) < 0.08 || std::abs(ratio - 0.5) < 0.02;
             if (! sameTempo)
-                status.add("The take sounds like " + juce::String(juce::roundToInt(res.beatGrid.bpm))
-                           + " BPM and the project runs at " + juce::String(juce::roundToInt(projectBpm))
-                           + " BPM. If you sang without the click, tick Adapt Project Tempo.");
+                status.add("You hummed at about " + juce::String(juce::roundToInt(res.beatGrid.bpm))
+                           + " BPM and the song is at " + juce::String(juce::roundToInt(projectBpm))
+                           + " BPM. If you had no click, turn on \"Use this tempo for the song\".");
         }
     }
     if (status.isEmpty())
-        status.add(sketchMode ? "Ready. Check the notes, then create the sketch."
-                              : "Ready. Check the notes, then apply MIDI.");
+        status.add(sketchMode ? "Ready. Listen to it, then make the song."
+                              : "Ready. Listen to it, then make the notes.");
     statusLabel.setText(status.joinIntoString(" "), juce::dontSendNotification);
     refreshSketchControls(res);
     repaint();
@@ -885,8 +881,8 @@ void HumToBandDialog::stopPreview()
     previewGeneration->fetch_add(1u, std::memory_order_acq_rel);
     previewInFlight.store(false, std::memory_order_release);
     session.getSketchPreviewPlayer().stop();
-    if (previewButton.getButtonText() != "Preview")
-        previewButton.setButtonText("Preview");
+    if (previewButton.getButtonText() != "Listen")
+        previewButton.setButtonText("Listen");
 }
 
 void HumToBandDialog::startPreview()
@@ -905,11 +901,11 @@ void HumToBandDialog::startPreview()
     }
 
     if (audio == nullptr || humRate <= 0.0 || audio->getNumSamples() <= 0) {
-        statusLabel.setText("There is no audio to preview.", juce::dontSendNotification);
+        statusLabel.setText("There is nothing to listen to.", juce::dontSendNotification);
         return;
     }
     if (! res.ok) {
-        statusLabel.setText("There is no result to preview.", juce::dontSendNotification);
+        statusLabel.setText("There is nothing to listen to yet.", juce::dontSendNotification);
         return;
     }
 
@@ -937,11 +933,11 @@ void HumToBandDialog::startPreview()
                 juce::String error;
                 const double playRate = outputRate > 0.0 ? outputRate : renderRate;
                 if (previewer.play(rendered, playRate, &error)) {
-                    safeThis->previewButton.setButtonText("Stop Preview");
+                    safeThis->previewButton.setButtonText("Stop");
                 } else {
-                    safeThis->previewButton.setButtonText("Preview");
+                    safeThis->previewButton.setButtonText("Listen");
                     safeThis->statusLabel.setText(error.isNotEmpty() ? error
-                                                                     : juce::String("The preview could not play."),
+                                                                     : juce::String("It could not be played."),
                                                   juce::dontSendNotification);
                 }
             });
@@ -1060,7 +1056,7 @@ void HumToBandDialog::showSectionMenu(int index, juce::Point<int> localPos)
     if (canSplit)
         menu.addItem(7, "Split at Bar " + juce::String(barIndex0 + 1));
     if (canMerge)
-        menu.addItem(8, "Merge with Next");
+        menu.addItem(8, "Join with the Next One");
 
     juce::Component::SafePointer<HumToBandDialog> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
@@ -1109,13 +1105,13 @@ bool HumToBandDialog::mergeSectionForTest(int section)
 bool HumToBandDialog::pressTempoButtonForTest(const juce::String& label)
 {
     juce::TextButton* button = nullptr;
-    if (label == "Half")
+    if (label == "Half as fast")
         button = &halfTempoButton;
-    else if (label == "Double")
+    else if (label == "Twice as fast")
         button = &doubleTempoButton;
-    else if (label == "Beat 1 Earlier")
+    else if (label == "Beat 1 left")
         button = &earlierButton;
-    else if (label == "Beat 1 Later")
+    else if (label == "Beat 1 right")
         button = &laterButton;
     if (button == nullptr || ! button->isEnabled() || ! button->onClick)
         return false;
@@ -1150,7 +1146,7 @@ SketchApplyOptions HumToBandDialog::buildSketchApplyOptions() const
     options.writeSections = writeSectionsToggle.getToggleState();
     options.muteMelody = muteMelodyToggle.getToggleState();
     options.replaceStarterDemo = sketchMode;
-    options.undoLabel = "Song Sketch";
+    options.undoLabel = "Song from a Hum";
     return options;
 }
 
@@ -1162,7 +1158,7 @@ bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
     auto* clip = te::findClipForID(session.getEdit(), clipId);
     auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip);
     if (waveClip == nullptr) {
-        statusLabel.setText("Audio clip could not be resolved.", juce::dontSendNotification);
+        statusLabel.setText("The recording is gone.", juce::dontSendNotification);
         return false;
     }
 
@@ -1194,7 +1190,7 @@ bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
     }
 
     if (! applied) {
-        statusLabel.setText(error.isNotEmpty() ? error : "Apply failed.",
+        statusLabel.setText(error.isNotEmpty() ? error : "It did not work.",
                             juce::dontSendNotification);
         return false;
     }
@@ -1262,7 +1258,7 @@ void HumToBandDialog::paint(juce::Graphics& g)
 
         g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("Extracting notes, beats, and chords...",
+        g.drawText("Finding notes, beats and chords...",
                    previewBounds.withTrimmedTop(px(norma::core::space::s24)),
                    juce::Justification::centred, false);
         return;
@@ -1274,7 +1270,7 @@ void HumToBandDialog::paint(juce::Graphics& g)
         g.setFont(laf.makeFont(norma::core::text::body));
         const juce::String message = res.ok && res.diagnosis.isNotEmpty()
                                          ? res.diagnosis
-                                         : juce::String("No notes detected in this audio range.");
+                                         : juce::String("No notes found in this recording.");
         g.drawFittedText(message, previewBounds.reduced(px(norma::core::space::s24)),
                          juce::Justification::centred, 3);
         return;
@@ -1505,7 +1501,7 @@ void HumToBandDialog::resized()
     header.removeFromRight(gap8);
     modeBox.setBounds(header.removeFromRight(px(norma::core::space::s48 * 3.2f)).withSizeKeepingCentre(px(norma::core::space::s48 * 3.2f), ctrlMd));
     header.removeFromRight(gap8);
-    modeLabel.setBounds(header.removeFromRight(px(norma::core::space::s48)));
+    modeLabel.setBounds(header.removeFromRight(laf.fittedWidth(modeLabel)));
 
     clipNameLabel.setBounds(area.removeFromTop(px(norma::core::space::s16)));
     area.removeFromTop(gap8);
@@ -1513,9 +1509,7 @@ void HumToBandDialog::resized()
     // Badges row.
     auto badgeRow = area.removeFromTop(ctrlSm);
     const int badgeGap = px(norma::core::space::s8);
-    const int badgeW = std::max(px(norma::core::space::s48), (badgeRow.getWidth() - badgeGap * 3) / 4);
-    backendBadge.setBounds(badgeRow.removeFromLeft(badgeW));
-    badgeRow.removeFromLeft(badgeGap);
+    const int badgeW = std::max(px(norma::core::space::s48), (badgeRow.getWidth() - badgeGap * 2) / 3);
     tempoBadge.setBounds(badgeRow.removeFromLeft(badgeW));
     badgeRow.removeFromLeft(badgeGap);
     keyBadge.setBounds(badgeRow.removeFromLeft(badgeW));
@@ -1592,7 +1586,8 @@ void HumToBandDialog::resized()
     previewBounds = area;
 
     // Note controls: three equal groups of label + slider, tighter inside a group than between groups.
-    const int labelW = px(norma::core::space::s48 + norma::core::space::s32);
+    const int labelW = std::max({ laf.fittedWidth(sensitivityLabel), laf.fittedWidth(splitLabel),
+                                  laf.fittedWidth(quantizeLabel) });
     const int groupGap = px(norma::core::space::s24);
     const int groupW = (notesRow.getWidth() - groupGap * 2) / 3;
     auto sensGroup = notesRow.removeFromLeft(groupW);
@@ -1608,32 +1603,28 @@ void HumToBandDialog::resized()
     quantizeSlider.setBounds(quantGroup);
 
     // Chords row.
-    chordsLabel.setBounds(chordsRow.removeFromLeft(labelW));
+    chordsLabel.setBounds(chordsRow.removeFromLeft(laf.fittedWidth(chordsLabel) + gap8));
     chordsEditor.setBounds(chordsRow);
 
     // Timing & MIDI options row.
-    applyTempoToggle.setBounds(optionsRow.removeFromLeft(px(norma::core::space::s48 * 3.4f)));
-    const int toggleW = px(norma::core::space::s48 * 2.4f);
-    rubatoToggle.setBounds(optionsRow.removeFromLeft(toggleW));
-    applyChordsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
-    pitchBendsToggle.setBounds(optionsRow.removeFromLeft(toggleW));
+    for (auto* toggle : { &applyTempoToggle, &rubatoToggle, &applyChordsToggle, &pitchBendsToggle }) {
+        toggle->setBounds(optionsRow.removeFromLeft(laf.fittedWidth(*toggle)));
+        optionsRow.removeFromLeft(gap8);
+    }
 
     // Sketch toggles row.
-    writeSectionsToggle.setBounds(sketchOptionsRow.removeFromLeft(px(norma::core::space::s48 * 2.6f)));
+    writeSectionsToggle.setBounds(sketchOptionsRow.removeFromLeft(laf.fittedWidth(writeSectionsToggle)));
     sketchOptionsRow.removeFromLeft(gap8);
-    muteMelodyToggle.setBounds(sketchOptionsRow.removeFromLeft(px(norma::core::space::s48 * 3.4f)));
+    muteMelodyToggle.setBounds(sketchOptionsRow.removeFromLeft(laf.fittedWidth(muteMelodyToggle)));
 
     // Tempo buttons and feel row.
-    halfTempoButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 1.35f)));
-    tempoRow.removeFromLeft(gap8);
-    doubleTempoButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 1.35f)));
-    tempoRow.removeFromLeft(gap8);
-    earlierButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 2.2f)));
-    tempoRow.removeFromLeft(gap8);
-    laterButton.setBounds(tempoRow.removeFromLeft(px(norma::core::space::s48 * 2.2f)));
-    feelBox.setBounds(tempoRow.removeFromRight(px(norma::core::space::s48 * 3.0f)));
+    for (auto* button : { &halfTempoButton, &doubleTempoButton, &earlierButton, &laterButton }) {
+        button->setBounds(tempoRow.removeFromLeft(laf.fittedWidth(*button)));
+        tempoRow.removeFromLeft(gap8);
+    }
+    feelBox.setBounds(tempoRow.removeFromRight(px(norma::core::space::s48 * 3.2f)));
     tempoRow.removeFromRight(gap8);
-    feelLabel.setBounds(tempoRow.removeFromRight(px(norma::core::space::s48 * 0.9f)));
+    feelLabel.setBounds(tempoRow.removeFromRight(laf.fittedWidth(feelLabel)));
 
     // Band toggles: one row when they fit, otherwise two.
     const auto layBandRow = [&] (juce::Rectangle<int> row, int first, int lastExclusive) {

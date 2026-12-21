@@ -226,9 +226,9 @@ int runUxAuditAutomationLaneSelfTests(AudioSession& session,
         const auto offTip = view.getCatchButtonTooltipForTest();
 
         report("UX audit automation lane: catch tooltip says on while Catch Playhead is on",
-               onTip == "Catch Playhead: on. The view follows the playhead.");
+               onTip == "The view follows the playhead.");
         report("UX audit automation lane: catch tooltip says off while Catch Playhead is off",
-               offTip == "Catch Playhead: off. The view stays where you scroll.");
+               offTip == "The view stays where you scroll. Click to follow the playhead.");
     }
 
     return failures;

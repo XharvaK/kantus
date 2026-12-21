@@ -124,8 +124,8 @@ juce::String toggleRole (const juce::String& role, RoleToggle which);
 
 bool roleHas (const juce::String& role, RoleToggle which); ///< Auto: true only for autoRole
 
-/** "Komites · Slap Bass" from the preset's label, or "Komites · <style text>" when the text no
-    longer equals the preset's prompt; "Komites player" with neither. */
+/** "Magenta · Slap Bass" from the preset's label, or "Magenta · <style text>" when the text no
+    longer equals the preset's prompt; "Magenta player" with neither. */
 juce::String styleLine (const KomitesController::PlayerState& state);
 
 //==================================================================================================
@@ -233,7 +233,7 @@ inline const juce::String kListenNothing { "none" }; ///< listensTo == { kListen
 struct ListenSource {
     juce::String trackId;
     juce::String name;
-    bool isPlayer = false; ///< another Komites player (unticked under "Everything else")
+    bool isPlayer = false; ///< another Magenta player (unticked under "Everything else")
     bool isLive = false;   ///< monitoring a live input
 };
 

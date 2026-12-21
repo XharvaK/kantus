@@ -55,9 +55,9 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     const auto metaFont = laf.makeFont (norma::core::text::label);
     setUpLabel (sourceLabel, "This recording is", labelFont);
     setUpLabel (promptLabel, "Play it as", labelFont);
-    setUpLabel (closenessLabel, "Closeness", labelFont);
-    setUpLabel (freerLabel, "Freer, more of its own sound", metaFont);
-    setUpLabel (closerLabel, "Closer to what you did", metaFont);
+    setUpLabel (closenessLabel, "How close to your recording", labelFont);
+    setUpLabel (freerLabel, "Freer", metaFont);
+    setUpLabel (closerLabel, "Closer", metaFont);
     setUpLabel (statusLabel, {}, metaFont);
     closerLabel.setJustificationType (juce::Justification::centredRight);
     statusLabel.setJustificationType (juce::Justification::centredLeft);
@@ -88,7 +88,7 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     closenessSlider.setRange (0.0, 100.0, 1.0);
     closenessSlider.setValue (50.0, juce::dontSendNotification);
     closenessSlider.setDoubleClickReturnValue (true, 50.0);
-    closenessSlider.setTitle ("Closeness");
+    closenessSlider.setTitle ("How close to your recording");
     closenessSlider.setTooltip ("Closer keeps every hit or note, and more of your own sound with it. "
                                 "Freer sounds more like the instrument, and may add or drop things.");
     addAndMakeVisible (closenessSlider);
@@ -254,7 +254,7 @@ void GeneratedAudioPanel::updateRunning()
     shownRunning = running;
     shownHeld = false;
     closeButton.setButtonText (running ? "Stop" : "Close");
-    generateButton.setButtonText (imitation.getTakeCount() > 0 ? "Try Again" : "Generate");
+    generateButton.setButtonText (imitation.getTakeCount() > 0 ? "Try again" : "Play it");
 
     for (juce::Component* c : { (juce::Component*) &beatboxButton, (juce::Component*) &melodyButton,
                                 (juce::Component*) &promptEditor, (juce::Component*) &closenessSlider,
@@ -296,14 +296,14 @@ void GeneratedAudioPanel::timerCallback()
     if (held != shownHeld)
     {
         shownHeld = held;
-        generateButton.setButtonText (held ? "Add It" : imitation.getTakeCount() > 0 ? "Try Again" : "Generate");
+        generateButton.setButtonText (held ? "Add it" : imitation.getTakeCount() > 0 ? "Try again" : "Play it");
         generateButton.setEnabled (held);
     }
 
     if (held)
     {
         progress = 1.0;
-        setStatus ("It's ready. Adding it clears Redo.", false);
+        setStatus ("It's ready. If you add it, you can't redo what you undid.", false);
     }
     else if (status.state == State::starting || status.state == State::restarting)
     {

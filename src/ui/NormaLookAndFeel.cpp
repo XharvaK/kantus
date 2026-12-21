@@ -1,5 +1,7 @@
 #include "ui/NormaLookAndFeel.h"
 
+#include "ui/TextFit.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -691,8 +693,11 @@ void NormaLookAndFeel::drawMenuBarItem(juce::Graphics& g,
 {
     const auto pill = juce::Rectangle<int>(0, 0, width, height).toFloat().reduced(norma::core::space::s2, norma::core::space::s2);
 
+    // Everything Magenta and Auris do is in one menu, so its title carries their colour.
+    const bool aiMenu = itemText == "Magenta";
+
     if (isMenuOpen) {
-        g.setColour(colour(themeColors.accent_fill));
+        g.setColour(colour(aiMenu ? dawColors.ai_fill : themeColors.accent_fill));
         g.fillRoundedRectangle(pill, norma::core::radius::xs);
     } else if (isMouseOverItem) {
         g.setColour(colour(themeColors.state_selected));
@@ -700,8 +705,10 @@ void NormaLookAndFeel::drawMenuBarItem(juce::Graphics& g,
     }
 
     const std::uint32_t fgToken = isMenuOpen
-                                      ? themeColors.accent_onFill
-                                      : (isMouseOverItem ? themeColors.text_primary : themeColors.text_secondary);
+                                      ? (aiMenu ? dawColors.ai_onFill : themeColors.accent_onFill)
+                                      : (aiMenu ? dawColors.ai_text
+                                                : (isMouseOverItem ? themeColors.text_primary
+                                                                   : themeColors.text_secondary));
     g.setColour(colour(fgToken));
     g.setFont(getMenuBarFont(menuBar, itemIndex, itemText));
     g.drawFittedText(itemText,
@@ -884,7 +891,17 @@ void NormaLookAndFeel::getIdealPopupMenuItemSize(const juce::String& text,
     const auto font = getPopupMenuFont();
     const int minItemH = px(norma::core::size::controlMd);
     idealHeight = std::max(standardMenuItemHeight, minItemH);
-    idealWidth = juce::GlyphArrangement::getStringWidthInt(font, text)
+
+    // JUCE measures "name   shortcut" as one text. The shortcut is drawn in another font, so
+    // the two are measured apart, or a long pair cuts the name.
+    const int split = text.lastIndexOf("   ");
+    const auto name = split > 0 ? text.substring(0, split) : text;
+    int shortcutWidth = 0;
+    if (split > 0)
+        shortcutWidth = juce::GlyphArrangement::getStringWidthInt(makeFont(norma::core::text::meta, true),
+                                                                  text.substring(split + 3))
+                        + px(norma::core::space::s16);
+    idealWidth = juce::GlyphArrangement::getStringWidthInt(font, name) + shortcutWidth
                  + px(norma::core::space::s48 + norma::core::space::s20);
 }
 
@@ -988,6 +1005,25 @@ juce::Font NormaLookAndFeel::getAlertWindowMessageFont()
 juce::Font NormaLookAndFeel::getAlertWindowFont()
 {
     return makeFont(norma::core::text::label);
+}
+
+int NormaLookAndFeel::fittedWidth(const juce::TextButton& button) const
+{
+    const auto text = text_fit::widthOf(makeFont(norma::core::text::label), button.getButtonText());
+    return static_cast<int>(std::ceil(text)) + 2 * px(norma::core::space::s8);
+}
+
+int NormaLookAndFeel::fittedWidth(const juce::ToggleButton& toggle) const
+{
+    const auto text = text_fit::widthOf(makeFont(norma::core::text::label), toggle.getButtonText());
+    return static_cast<int>(std::ceil(text))
+           + px(norma::core::space::s4 + norma::core::size::iconMd + norma::core::space::s8 + norma::core::space::s4);
+}
+
+int NormaLookAndFeel::fittedWidth(const juce::Label& label) const
+{
+    return static_cast<int>(std::ceil(text_fit::widthOf(label.getFont(), label.getText())))
+           + label.getBorderSize().getLeftAndRight() + px(norma::core::space::s2);
 }
 
 juce::Font NormaLookAndFeel::getTextButtonFont(juce::TextButton&, int /*buttonHeight*/)

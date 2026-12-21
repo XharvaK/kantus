@@ -53,7 +53,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         { "mixer", "Mixer", G::viewLeft, ctrl, 0, true, false },
 
         // Transport, Logic default set.
-        { "rewind", "Rewind", G::transport, ctrl, 0, true, false },
+        { "rewind", "Back", G::transport, ctrl, 0, true, false },
         { "forward", "Forward", G::transport, ctrl, 0, true, false },
         { "stop", "Stop", G::transport, ctrl, 0, true, false },
         { "play", "Play", G::transport, ctrl, 0, true, false },
@@ -63,23 +63,23 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         // Modes and Functions. Replace, Autopunch and Low Latency are optional in Logic.
         { "replace", "Replace", G::modes, unscaled(s48 + s16), 3, false, false },
         { "punch", "Autopunch", G::modes, unscaled(s48 + s24), 3, false, false },
-        { "lowLatency", "Low Latency Mode", G::modes, ctrl, 4, false, false },
+        { "lowLatency", "Low latency", G::modes, ctrl, 4, false, false },
         { "countIn", "Count-in", G::modes, unscaled(s32 + s8), 0, true, true },
         { "metronome", "Metronome", G::modes, ctrl, 0, true, false },
         { "tuner", "Tuner", G::modes, ctrl, 2, false, false },
-        { "masterVolume", "Master Volume", G::modes, unscaled(s48 * 1.5f), 5, true, true },
-        { "outputMeter", "Output Meter", G::modes, unscaled(s48 * 1.8f), 5, false, true },
+        { "masterVolume", "Volume", G::modes, unscaled(s48 * 1.5f), 5, true, true },
+        { "outputMeter", "Level meter", G::modes, unscaled(s48 * 1.8f), 5, false, true },
 
         // View, right. Logic: List Editors, Note Pad, Project Files. Kantus adds
         // the loopback agent presence pill.
-        { "listEditors", "List Editors", G::viewRight, ctrl, 1, true, false },
+        { "listEditors", "Event lists", G::viewRight, ctrl, 1, true, false },
         // MainComponent adds the Komites pill to every project's bar (see setup), so the headless
         // default set stays the Logic defaults the control-bar checks pin down.
         // Widths chosen so a project's starting bar shows every item from a 1280 px window
         // with the LCD centred (control-bar and live-ui main check it).
-        { "komitesLive", "Komites Live", G::viewRight, unscaled(s48 * 3.0f), 2, false, true },
-        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 2.5f + s8), 2, true, true },
-        { "snapshots", "Mix Snapshots", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
+        { "komitesLive", "Magenta", G::viewRight, unscaled(s48 * 3.0f), 2, false, true },
+        { "agentPresence", "Auris", G::viewRight, unscaled(s48 * 2.5f + s8), 2, true, true },
+        { "snapshots", "Saved mixes", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
     };
     return items;
 }
@@ -298,11 +298,11 @@ juce::String ControlBarModel::lcdModeId(LcdMode mode)
 juce::String ControlBarModel::lcdModeName(LcdMode mode)
 {
     switch (mode) {
-        case LcdMode::beatsAndProject: return "Beats & Project";
-        case LcdMode::beatsAndTime: return "Beats & Time";
+        case LcdMode::beatsAndProject: return "Beats and song";
+        case LcdMode::beatsAndTime: return "Beats and clock";
         case LcdMode::beats: return "Beats";
-        case LcdMode::time: return "Time";
-        case LcdMode::custom: return "Custom";
+        case LcdMode::time: return "Clock";
+        case LcdMode::custom: return "Everything";
     }
     return {};
 }

@@ -2734,7 +2734,7 @@ void testSectionCommands (AudioSession& session, KomitesController& controller,
                    && state->sections[0].styleText == "command style");
 
         check ("live-sections: commands: one undo step named Komites Section Style",
-               undoManager.getUndoDescription() == "Komites Section Style");
+               undoManager.getUndoDescription() == "Section Style");
 
         check ("live-sections: commands: undo removes the section entry", undoManager.undo());
         state = controller.getState (*player);
@@ -2832,7 +2832,7 @@ void testSectionCommands (AudioSession& session, KomitesController& controller,
                    && state->sections[0].styleText == "created with the player");
 
         check ("live-sections: commands: live.create sections is one undo step",
-               undoManager.getUndoDescription() == "New Komites Player");
+               undoManager.getUndoDescription() == "New Magenta Player");
 
         check ("live-sections: commands: undo removes the created player", undoManager.undo());
         check ("live-sections: commands: the created track is gone",

@@ -1150,7 +1150,7 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
         ok = ok && bad.status == "rejected"
              && property(bad.readback, "error").toString() == "no_such_section"
              && property(bad.readback, "message").toString()
-                    == "No arrangement section matches 'Bridge'."
+                    == "No section matches 'Bridge'."
              && ArrangementController::getSections(edit).size() == 2
              && ChordController::getChords(edit).size() == chordsBefore
              && nearly(TempoMapController(edit).getBpmAtBeat(0.0), 96.0)
@@ -1376,7 +1376,7 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
             ok = ok && bad.status == "rejected"
                  && property(bad.readback, "error").toString() == "no_such_section"
                  && property(bad.readback, "message").toString()
-                        == "No arrangement section matches 'Bridge'."
+                        == "No section matches 'Bridge'."
                  && edit.getUndoManager().getUndoDescriptions().size() == undoAfterFirst;
         }
 
@@ -1396,7 +1396,7 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
             ok = ok && bad.status == "rejected"
                  && property(bad.readback, "error").toString() == "not_a_player"
                  && property(bad.readback, "message").toString()
-                        == "No Komites player matches trackId '" + plainTrackId + "'."
+                        == "No Magenta player matches trackId '" + plainTrackId + "'."
                  && edit.getUndoManager().getUndoDescriptions().size() == undoAfterFirst;
         }
 

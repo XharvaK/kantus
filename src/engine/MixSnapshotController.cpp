@@ -147,7 +147,7 @@ bool MixSnapshotController::save(const juce::String& name, std::optional<double>
     if (trimmed.isEmpty())
         return false;
 
-    undo::beginTransaction(edit, "Save Mix Snapshot " + trimmed);
+    undo::beginTransaction(edit, "Save Mix " + trimmed);
     auto* um = &edit.getUndoManager();
     auto snapshot = findOrCreateSnapshot(trimmed, um);
 
@@ -219,7 +219,7 @@ bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot, float
         return false;
 
     ProjectController controller(edit.engine, edit);
-    undo::beginTransaction(edit, "Recall Snapshot " + snapshot.getProperty(kNameProperty).toString());
+    undo::beginTransaction(edit, "Switch to Mix " + snapshot.getProperty(kNameProperty).toString());
     undo::BatchScope batch;
     auto* um = &edit.getUndoManager();
     std::vector<SnapshotParameterAction::Change> parameterChanges;
@@ -364,7 +364,7 @@ bool MixSnapshotController::remove(const juce::String& name)
     if (! snapshot.isValid())
         return false;
 
-    undo::beginTransaction(edit, "Delete Mix Snapshot " + name);
+    undo::beginTransaction(edit, "Delete Mix " + name);
     root.removeChild(snapshot, &edit.getUndoManager());
     return true;
 }
@@ -381,7 +381,7 @@ bool MixSnapshotController::rename(const juce::String& from, const juce::String&
     if (! snapshot.isValid() || to.trim().isEmpty())
         return false;
 
-    undo::beginTransaction(edit, "Rename Mix Snapshot");
+    undo::beginTransaction(edit, "Rename Mix");
     snapshot.setProperty(kNameProperty, to.trim(), &edit.getUndoManager());
     return true;
 }

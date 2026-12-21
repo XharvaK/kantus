@@ -210,11 +210,11 @@ private:
     juce::Label titleLabel;
     juce::Label subtitleLabel;
     juce::Label statusLabel;
-    juce::TextButton pluginsTabBtn { "Plugins (VST3)" };
-    juce::TextButton soundPacksTabBtn { "Sound Packs & IRs" };
-    juce::TextButton healthTabBtn { "Library Health" };
-    juce::TextButton installButton { "Run install script" };
-    juce::TextButton rescanButton { "Rescan" };
+    juce::TextButton pluginsTabBtn { "Plugins" };
+    juce::TextButton soundPacksTabBtn { "Sounds" };
+    juce::TextButton healthTabBtn { "What is missing" };
+    juce::TextButton installButton { "Install" };
+    juce::TextButton rescanButton { "Look again" };
     juce::Viewport viewport;
     juce::Component listContent;
     std::vector<std::unique_ptr<Row>> rows;

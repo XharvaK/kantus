@@ -18,7 +18,7 @@ struct KomitesSettingsCounters
     int statusTextUpdates = 0;
 };
 
-/** Komites Live L2: the "Komites Live Settings" page, shown in MainComponent's settings dialog
+/** Komites Live L2: the "Magenta settings" page, shown in MainComponent's settings dialog
     window (like Audio & MIDI Settings) from the pill's "not set up" action and from the menu.
     Every label and line comes from ui::KomitesUiModel; Norma tokens only.
 

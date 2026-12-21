@@ -92,7 +92,7 @@ private:
     juce::ComboBox bitrateBox;
     juce::TextEditor rangeStart;
     juce::TextEditor rangeEnd;
-    juce::ToggleButton stems { "Stems (one file per track)" };
+    juce::ToggleButton stems { "Also one file per track (stems)" };
     PrimaryButton bounce;
     juce::TextButton cancel { "Cancel" };
 

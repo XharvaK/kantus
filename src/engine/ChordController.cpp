@@ -24,7 +24,7 @@ te::ChordTrack* ChordController::ensureChordTrack(te::Edit& edit, bool beginTran
         return existing;
 
     if (beginTransaction)
-        undo::beginTransaction(edit, "Create Chord Track");
+        undo::beginTransaction(edit, "Add Chords");
 
     edit.ensureChordTrack();
     return edit.getChordTrack();
@@ -78,7 +78,7 @@ bool ChordController::setChord(te::Edit& edit,
     if (chordClip == nullptr)
         return false;
 
-    undo::beginTransaction(edit, "Edit Chord");
+    undo::beginTransaction(edit, "Change Chord");
 
     if (auto* generator = chordClip->getPatternGenerator()) {
         generator->setChordProgressionFromChordNames({ name.isNotEmpty() ? name : "C" });
@@ -100,7 +100,7 @@ bool ChordController::removeChord(te::Edit& edit, te::EditItemID clipId)
     if (clip == nullptr)
         return false;
 
-    undo::beginTransaction(edit, "Remove Chord");
+    undo::beginTransaction(edit, "Delete Chord");
     clip->removeFromParent();
     return true;
 }

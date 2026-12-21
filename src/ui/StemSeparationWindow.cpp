@@ -108,7 +108,7 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
                     .getChildFile("Kantus")
                     .getChildFile("Stems");
 
-    title.setText("Separate Stems (Demucs)", juce::dontSendNotification);
+    title.setText("Split audio into stems", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(title);
 
@@ -123,9 +123,9 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
     setupLabel(presetLabel);
     setupLabel(modelLabel);
 
-    presetBox.addItem("2 stems (vocals, instrumental)", 1);
-    presetBox.addItem("4 stems (drums, bass, other, vocals)", 2);
-    presetBox.addItem("6 stems (adds piano, guitar)", 3);
+    presetBox.addItem("2: voice and the rest", 1);
+    presetBox.addItem("4: voice, drums, bass and the rest", 2);
+    presetBox.addItem("6: also piano and guitar", 3);
     presetBox.setSelectedId(2, juce::dontSendNotification);
     addAndMakeVisible(presetBox);
 
@@ -315,16 +315,16 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
     };
 
     if (! pythonPath.existsAsFile()) {
-        return fail("Python executable not found. Run sidecar/stem-engine/setup.ps1, "
+        return fail("Python is missing. Run sidecar/stem-engine/setup.ps1, "
                     "set KANTUS_PYTHON, or choose python.exe.");
     }
 
     if (! scriptPath.existsAsFile()) {
-        return fail("Stem sidecar script not found: " + scriptPath.getFullPathName());
+        return fail("The stem splitter is missing: " + scriptPath.getFullPathName());
     }
 
     if (! outputDir.createDirectory()) {
-        return fail("Could not create the stem output folder: " + outputDir.getFullPathName());
+        return fail("This folder could not be made: " + outputDir.getFullPathName());
     }
 
     StemSeparationClient::Preset preset = StemSeparationClient::Preset::fourStems;
@@ -365,10 +365,10 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
         safeThis->progressBar.repaint();
         safeThis->stopTimer();
         safeThis->setStatus(result.success
-                                ? "Imported " + juce::String(result.files.size())
-                                      + " stem track(s)."
+                                ? "Added " + juce::String(result.files.size())
+                                      + " tracks."
                                 : (result.error.isNotEmpty() ? result.error
-                                                             : juce::String("Stem separation failed.")));
+                                                             : juce::String("It did not work.")));
 
         if (result.success && safeThis->onChanged)
             safeThis->onChanged();
@@ -377,14 +377,14 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
     juce::String startError;
 
     if (! client->start(pythonPath, scriptPath, preset, outputDir, &startError)) {
-        return fail(startError.isNotEmpty() ? startError : "Could not start the stem sidecar.");
+        return fail(startError.isNotEmpty() ? startError : "The stem splitter did not start.");
     }
 
     progress = 0.0;
     progressBar.repaint();
     startButton.setEnabled(false);
     cancelButton.setEnabled(true);
-    setStatus("Separating. The model stays loaded for five minutes after the job.");
+    setStatus("Splitting. This can take a few minutes.");
     startTimerHz(kJobTimerHz);
     return true;
 }
@@ -399,7 +399,7 @@ void StemSeparationWindow::cancelSeparation()
     cancelButton.setEnabled(false);
     progress = 0.0;
     progressBar.repaint();
-    setStatus("Cancelled. Temporary stems were removed.");
+    setStatus("Stopped. Nothing was added.");
 }
 
 void StemSeparationWindow::setPythonPathForTests(const juce::File& file)
@@ -451,7 +451,7 @@ void StemSeparationWindow::choosePython()
 void StemSeparationWindow::chooseOutputFolder()
 {
     chooser = std::make_unique<juce::FileChooser>(
-        "Choose the stem output folder",
+        "Choose a folder for the stems",
         outputDir.exists() ? outputDir : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
         juce::String());
 
@@ -476,14 +476,14 @@ void StemSeparationWindow::refreshPathLabels()
                                           ? pythonPath.getFullPathName()
                                           : juce::String("not found (setup.ps1 or KANTUS_PYTHON)")),
                         juce::dontSendNotification);
-    scriptLabel.setText("Sidecar  " + (scriptPath.existsAsFile()
+    scriptLabel.setText("Splitter  " + (scriptPath.existsAsFile()
                                            ? scriptPath.getFullPathName()
                                            : juce::String("not found: ") + scriptPath.getFullPathName()),
                         juce::dontSendNotification);
-    outputLabel.setText("Output  " + outputDir.getFullPathName(), juce::dontSendNotification);
+    outputLabel.setText("Folder  " + outputDir.getFullPathName(), juce::dontSendNotification);
 
     if (! pythonPath.existsAsFile() || ! scriptPath.existsAsFile())
-        setStatus("Set up the Demucs sidecar before running a separation.");
+        setStatus("Set up the stem splitter first (sidecar/stem-engine/setup.ps1).");
 }
 
 void StemSeparationWindow::setStatus(const juce::String& text)

@@ -188,7 +188,7 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
     if (settings.prompt.trim().isEmpty())
         error = "Say what it should sound like first.";
     else if (clip == nullptr)
-        error = "The recording is no longer in the project.";
+        error = "The recording is no longer in the song.";
     else if (service == nullptr)
         error = "Magenta is not available.";
 
@@ -291,7 +291,7 @@ void AudioImitation::renderReady (std::shared_ptr<Job> job)
 
     if (track == nullptr)
     {
-        finish ("The recording is no longer in the project.");
+        finish ("The recording is no longer in the song.");
         return;
     }
 
@@ -314,7 +314,7 @@ void AudioImitation::renderReady (std::shared_ptr<Job> job)
                 matchLevel (audio, job->recordingRms, rate);
 
                 if (! writeFloatWav (job->take, audio, rate))
-                    job->error = "Could not write the new audio into the project.";
+                    job->error = "The new audio could not be put in the song.";
             }
         }
 
@@ -422,7 +422,7 @@ void AudioImitation::place (std::shared_ptr<Job> job)
     auto* source = clip != nullptr ? dynamic_cast<te::AudioTrack*> (clip->getTrack()) : nullptr;
 
     if (job->error.isEmpty() && source == nullptr)
-        job->error = "The recording is no longer in the project.";
+        job->error = "The recording is no longer in the song.";
 
     if (job->error.isNotEmpty())
     {
@@ -438,7 +438,7 @@ void AudioImitation::place (std::shared_ptr<Job> job)
             target = track;
 
     {
-        undo::beginTransaction (edit, "Audio to Generated Audio");
+        undo::beginTransaction (edit, "Play It on Another Instrument");
         undo::BatchScope scope;
 
         if (target == nullptr)

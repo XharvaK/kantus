@@ -28,7 +28,7 @@ struct SketchApplyOptions
     bool writeSections = true;
     bool muteMelody = true;
     bool replaceStarterDemo = true;
-    juce::String undoLabel = "Song Sketch";
+    juce::String undoLabel = "Song from a Hum";
 };
 
 struct SketchApplyReceipt

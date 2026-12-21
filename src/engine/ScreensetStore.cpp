@@ -35,7 +35,7 @@ void ScreensetStore::save(te::Edit& edit, int index, const Screenset& screenset)
         return;
 
     auto& undoManager = edit.getUndoManager();
-    undo::beginTransaction(edit, "Save Screenset");
+    undo::beginTransaction(edit, "Save Screen Layout");
     auto root = edit.state.getChildWithName(kRoot);
 
     if (! root.isValid()) {

@@ -102,7 +102,7 @@ GainStagingWindow::GainStagingWindow(AudioSession& sessionToUse,
     setSize(juce::roundToInt(norma::core::space::s48 * 10.5f),
             juce::roundToInt(norma::core::space::s48 * 8.0f));
 
-    title.setText("Gain Staging", juce::dontSendNotification);
+    title.setText("Balance the levels", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(title);
 
@@ -172,7 +172,7 @@ void GainStagingWindow::analyse()
         cancelAndWaitForEditWork();
 
     if (! session.tryClaimRender()) {
-        status.setText("Another render is already running.", juce::dontSendNotification);
+        status.setText("A bounce is already running.", juce::dontSendNotification);
         return;
     }
 
@@ -189,7 +189,7 @@ void GainStagingWindow::analyse()
     analysing = true;
     analyseButton.setEnabled(false);
     applyButton.setEnabled(false);
-    status.setText("Analyzing tracks...", juce::dontSendNotification);
+    status.setText("Listening to every track...", juce::dontSendNotification);
 
     auto* sessionPtr = &session;
     auto alive = aliveToken;
@@ -227,30 +227,30 @@ void GainStagingWindow::apply()
         applyButton.setEnabled(false);
         // refreshLabels() rewrites the status line, so the result text comes after it.
         refreshLabels();
-        status.setText("Applied " + juce::String(count)
-                           + (count == 1 ? " gain change." : " gain changes."),
+        status.setText("Changed " + juce::String(count)
+                           + (count == 1 ? " fader." : " faders."),
                        juce::dontSendNotification);
 
         if (onChanged)
             onChanged();
     } else {
-        status.setText("Could not apply the gain proposals.", juce::dontSendNotification);
+        status.setText("The faders could not be changed.", juce::dontSendNotification);
     }
 }
 
 void GainStagingWindow::refreshLabels()
 {
     if (proposals.empty()) {
-        summary.setText("Measure the cycle range or the whole song to see a fader move per track.",
+        summary.setText("Kantus listens to the cycle or the whole song and suggests where each fader should be.",
                         juce::dontSendNotification);
-        status.setText("Target -18 LUFS, ceiling -1 dBTP. Nothing has changed yet.",
+        status.setText("Aims at -18 LUFS per track, peaks under -1 dB. Nothing has changed yet.",
                        juce::dontSendNotification);
     } else {
         summary.setText(juce::String(static_cast<int>(proposals.size()))
-                            + (proposals.size() == 1 ? " track measured." : " tracks measured.")
-                            + " Target -18 LUFS, ceiling -1 dBTP.",
+                            + (proposals.size() == 1 ? " track heard." : " tracks heard.")
+                            + " Aims at -18 LUFS, peaks under -1 dB.",
                         juce::dontSendNotification);
-        status.setText("Proposals only. Apply commits every move as one undo step.",
+        status.setText("Only suggestions so far. One Undo takes them all back.",
                        juce::dontSendNotification);
     }
 

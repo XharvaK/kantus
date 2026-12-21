@@ -85,8 +85,8 @@ private:
     int selectedRow = 0;
     juce::String statusMessage;
 
-    juce::TextButton rescanAllButton { "Rescan All" };
-    juce::TextButton showHiddenButton { "Show Hidden" };
+    juce::TextButton rescanAllButton { "Look for plugins" };
+    juce::TextButton showHiddenButton { "Show the hidden ones" };
     juce::Rectangle<int> rowsBounds;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginManagerWindow)

@@ -28,17 +28,17 @@ juce::String jamStyleWords (const KomitesController::PlayerState& state)
     if (const auto* preset = KomitesPresets::find (state.presetId))
         return juce::String::fromUTF8 (preset->prompt);
 
-    return "Komites player";
+    return "Magenta player";
 }
 
 juce::String historyLabelText()
 {
-    return "Always listening: the last 2 minutes";
+    return "Kantus keeps the last 2 minutes";
 }
 
 juce::String historyMetaText()
 {
-    return "the last 2 minutes are kept until you close Kantus";
+    return "Kantus keeps the last 2 minutes until you close it";
 }
 
 juce::String middleDot()
@@ -119,7 +119,7 @@ struct KomitesJamView::Impl final
     NormaLookAndFeel& laf;
 
     // Header
-    juce::TextButton endButton { "End Jam" };
+    juce::TextButton endButton { "Stop jamming" };
     juce::TextButton newPlayerButton;
     juce::Rectangle<int> headerBounds, headerRuleBounds, titleBounds, badgeBounds;
     juce::Rectangle<int> emptyTextBounds;
@@ -138,7 +138,7 @@ struct KomitesJamView::Impl final
 
     // Keep
     std::array<juce::TextButton, 3> spanButtons;
-    juce::ToggleButton tempoToggle { "Set the project tempo from the jam" };
+    juce::ToggleButton tempoToggle { "Use its tempo for the song" };
     juce::Rectangle<int> keepRowBounds, keepLabelBounds, keepMetaBounds;
     std::array<juce::Rectangle<int>, 3> spanButtonBounds;
     juce::Rectangle<int> tempoBounds;
@@ -167,7 +167,7 @@ KomitesJamView::Impl::Impl (KomitesJamView& owner, AudioSession& audioSession,
                             NormaLookAndFeel& lookAndFeel)
     : view (owner), session (audioSession), laf (lookAndFeel)
 {
-    newPlayerButton.setButtonText ("New Komites Player" + ellipsis());
+    newPlayerButton.setButtonText ("New player" + ellipsis());
 
     const std::array<const char*, 3> roleNames { "Bass", "Drums", "Other" };
     const std::array<const char*, 3> spanNames { "30 s", "1 min", "2 min" };
@@ -254,7 +254,7 @@ void KomitesJamView::Impl::buildCurrent()
     }
     else
     {
-        current.style = "Komites player";
+        current.style = "Magenta player";
     }
 
     if (auto* service = session.getKomitesService())
@@ -293,8 +293,8 @@ juce::String KomitesJamView::Impl::monitoredText (bool& any) const
         return parts.joinIntoString (", ");
 
     return hardwareMonitoring
-               ? juce::String ("Nothing heard. Arm a track (R) for the players to hear it.")
-               : juce::String ("Nothing monitored. Turn on I on a track to be heard.");
+               ? juce::String ("The players hear nothing. Press R on a track so they hear it.")
+               : juce::String ("The players hear nothing. Press I on a track so they hear it.");
 }
 
 juce::String KomitesJamView::Impl::roleWord() const
@@ -405,8 +405,9 @@ void KomitesJamView::Impl::layoutAll()
 
     auto header = headerBounds.reduced (px (norma::core::space::s16), 0);
     titleBounds = header.removeFromLeft (px (norma::core::space::s48 * 1.2f));
-    endButton.setBounds (header.removeFromRight (px (norma::core::space::s48 * 1.75f))
-                             .withSizeKeepingCentre (px (norma::core::space::s48 * 1.75f),
+    const int endW = laf.fittedWidth (endButton);
+    endButton.setBounds (header.removeFromRight (endW)
+                             .withSizeKeepingCentre (endW,
                                                      px (norma::core::size::controlMd)));
     badgeBounds = header.withTrimmedLeft (px (norma::core::space::s12));
 
@@ -607,14 +608,14 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
 
     g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.status_working));
-    g.drawText (solidDot() + " Jamming" + middleDot() + "transport stopped", badgeBounds,
+    g.drawText (solidDot() + " Jamming" + middleDot() + "the song is stopped", badgeBounds,
                 juce::Justification::centredLeft, true);
 
     if (! current.active)
     {
         g.setFont (laf.makeFont (norma::core::text::body));
         g.setColour (colourOf (theme.text_tertiary));
-        g.drawText ("Jam needs a Komites player.", emptyTextBounds,
+        g.drawText ("To jam, add a Magenta player.", emptyTextBounds,
                     juce::Justification::centredLeft, true);
         return;
     }
@@ -677,8 +678,8 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
 
     g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_tertiary));
-    g.drawText ("Your part and the player's land at the playhead as two new tracks, "
-                "the player's as a take you can comp.",
+    g.drawText ("What you both played goes to the playhead on two tracks, "
+                "the player's as a take.",
                 keepMetaBounds, juce::Justification::topLeft, true);
 }
 
@@ -832,10 +833,10 @@ bool KomitesJamView::Impl::keepNow()
         juce::String message;
 
         if (error == "nothing_played")
-            message = "Nothing played yet. Play or sing, then keep.";
+            message = "Nothing played yet. Play or sing first.";
         else if (error == "too_short")
             message = "Only " + juce::String (static_cast<int> (std::floor (current.overview.seconds)))
-                      + " s played so far.";
+                      + " seconds played so far.";
         else
             message = error;
 
@@ -857,7 +858,7 @@ bool KomitesJamView::Impl::keepNow()
         }
 
         if (! found)
-            message += middleDot() + "no steady tempo found";
+            message += middleDot() + "no steady tempo in it";
     }
 
     notify (message);
@@ -965,7 +966,7 @@ juce::String KomitesJamView::getPlayerTextForTesting() const
 
 juce::String KomitesJamView::getEmptyTextForTesting() const
 {
-    return impl->current.active ? juce::String() : juce::String ("Jam needs a Komites player.");
+    return impl->current.active ? juce::String() : juce::String ("To jam, add a Magenta player.");
 }
 
 juce::String KomitesJamView::getHistoryMetaTextForTesting() const

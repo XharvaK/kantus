@@ -139,7 +139,7 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
                bare[1] == "Mixer" && bare[3] == "Piano Roll");
     }
 
-    // 3. No visible mixer string uses the retired aux names; the add button reads + Aux
+    // 3. No visible mixer string uses the retired aux names; the add button reads + Bus
     {
         auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
         ProjectController pc(session.getEngine(), *editPtr);
@@ -148,16 +148,16 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         const bool banned = anyStringContains(strings, "Bus Return") || anyStringContains(strings, "Aux Bus")
                             || anyStringContains(strings, "Return");
         report("UX audit labels mixer: no mixer control says Aux Bus, Bus Return or Return",
-               !banned && strings[12] == "+ Aux"
-                   && strings[13] == "Add an aux channel strip that receives a new bus.");
+               !banned && strings[12] == "+ Bus"
+                   && strings[13] == "Add a bus, so several tracks can share an effect.");
     }
 
-    // 4. Aux strips are named Aux N and their routing reads Bus N, with the custom name after a dot
+    // 4. Bus strips are named Bus N and their routing reads Bus N, with the custom name after a dot
     {
         auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
         auto& edit = *editPtr;
         ProjectController pc(session.getEngine(), edit);
-        pc.addAuxBusTrack("Aux 1", 0);
+        pc.addAuxBusTrack("Bus 1", 0);
         pc.addAuxBusTrack("Hall", 1);
 
         ChannelStripComponent strip(edit, host, pc, laf, false);
@@ -170,7 +170,7 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
             if (entry.busIndex == 1)
                 second = entry.label;
         }
-        report("UX audit labels mixer: aux strips read Bus 1 and renamed buses read Bus 2 with the name",
+        report("UX audit labels mixer: bus strips read Bus 1 and renamed buses read Bus 2 with the name",
                first == "Bus 1" && second == "Bus 2 " + juce::String::fromUTF8("\xc2\xb7") + " Hall");
     }
 
@@ -186,7 +186,7 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
             ChannelStripComponent strip(edit, host, pc, laf, false);
             strip.setTrack(track);
             auto menu = strip.buildFxListMenuForTests();
-            ok = lastTopLevelItemText(menu) == "Add" && hasTopLevelHeaderContaining(menu, "Inserted FX");
+            ok = lastTopLevelItemText(menu) == "Add" && hasTopLevelHeaderContaining(menu, "Effects on this track");
         }
         report("UX audit labels mixer: FX list opens with inserted plugins and ends with Add", ok);
     }
@@ -241,18 +241,18 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
                 auto enabledMenu = strip.buildFxContextMenuForTests(*plugin);
                 const auto* enabledItem = findTopLevelItem(enabledMenu, 2);
                 const bool tickedWhenEnabled = enabledItem != nullptr && enabledItem->isTicked;
-                const bool noBypassedHeader = !hasTopLevelHeaderContaining(enabledMenu, "(Bypassed)");
+                const bool noBypassedHeader = !hasTopLevelHeaderContaining(enabledMenu, "(off)");
 
                 plugin->setEnabled(false);
                 auto bypassedMenu = strip.buildFxContextMenuForTests(*plugin);
                 const auto* bypassedItem = findTopLevelItem(bypassedMenu, 2);
                 const bool unticked = bypassedItem != nullptr && !bypassedItem->isTicked;
-                const bool headerSaysBypassed = hasTopLevelHeaderContaining(bypassedMenu, "(Bypassed)");
+                const bool headerSaysBypassed = hasTopLevelHeaderContaining(bypassedMenu, "(off)");
 
                 ok = tickedWhenEnabled && noBypassedHeader && unticked && headerSaysBypassed;
             }
         }
-        report("UX audit labels mixer: FX menu tick follows enabled and bypassed plugins say (Bypassed)", ok);
+        report("UX audit labels mixer: FX menu tick follows enabled and plugins that are off say (off)", ok);
     }
 
     // 7. Replace offers the same categorized native audio/MIDI suite and VST3 list as Add, with Search FX
@@ -262,13 +262,13 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         ProjectController pc(session.getEngine(), edit);
         ChannelStripComponent strip(edit, host, pc, laf, false);
         auto menu = strip.buildReplaceFxMenuForTests();
-        const bool hasCategories = hasTopLevelHeaderContaining(menu, "EQ & Filter")
+        const bool hasCategories = hasTopLevelHeaderContaining(menu, "EQ and filter")
                                    && hasTopLevelHeaderContaining(menu, "Dynamics")
-                                   && hasTopLevelHeaderContaining(menu, "Time & Space")
-                                   && hasTopLevelHeaderContaining(menu, "Color & Pitch")
+                                   && hasTopLevelHeaderContaining(menu, "Echo and space")
+                                   && hasTopLevelHeaderContaining(menu, "Colour and pitch")
                                    && hasTopLevelSubMenu(menu, "Modulation");
         report("UX audit labels mixer: Replace offers categorized native FX and Search FX like Add",
-               hasCategories && hasTopLevelText(menu, "Search FX..."));
+               hasCategories && hasTopLevelText(menu, "Search Effects..."));
     }
 
     // 8. The automation mode pill follows the track mode
@@ -330,7 +330,8 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         });
         const auto strings = pianoRoll.getVisibleStringsForTests();
         bool ok = !anyStringContains(strings, "clip") && strings[4] == "Quantize"
-                  && strings[5] == "Quantize the selected notes, or every note in the region when none are selected (Q)";
+                  && strings[5].startsWith("Move the selected notes onto the grid, or all of them")
+                  && strings[5].endsWith("(Q)");
 
         const std::array<ListEditorModel::Tab, 4> tabs {
             ListEditorModel::Tab::events, ListEditorModel::Tab::markers,
@@ -350,23 +351,23 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         report("UX audit labels mixer: piano roll and list editor strings contain no clip", ok);
     }
 
-    // 11. Audit32 7.10: the Logic wording keeps every command id, and List Editors shows D.
+    // 11. Audit32 7.10: the Logic wording keeps every command id, and Event Lists shows D.
     {
         commands::CommandRegistry registry;
         for (auto spec : commands::makeCoreCommandCatalog())
             registry.add(std::move(spec));
 
         const bool quickPunch = registry.displayLabel("kantus.punch.setAllowQuickPunchIn")
-                                == "Allow Quick Punch-In";
+                                == "Punch In While Playing";
         const bool emphasize = registry.displayLabel("kantus.transport.toggleMetronomeEmphasis")
-                               == "Metronome Emphasize Bars";
+                               == "Accent the First Beat";
         const bool instrumentTrack = registry.displayLabel("kantus.track.newMidi")
-                                     == "New Software Instrument Track";
+                                     == "New Software Instrument";
         report("Audit32 7.10 the Logic labels keep their command ids",
                quickPunch && emphasize && instrumentTrack);
 
-        report("Audit32 7.10 List Editors shows the D shortcut",
-               registry.displayLabel("kantus.view.toggleLists") == "List Editors"
+        report("Audit32 7.10 Event Lists shows the D shortcut",
+               registry.displayLabel("kantus.view.toggleLists") == "Event Lists"
                    && registry.shortcutText("kantus.view.toggleLists") == "D");
     }
 

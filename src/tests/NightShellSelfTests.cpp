@@ -869,7 +869,7 @@ void runNightShellSelfTests(AudioSession& session,
         const bool beforeInvoked = registry.invoke("kantus.marker.resize");
         check("U1-06 Resize Marker before the marker start shows the notice",
               beforeInvoked
-                  && view.getLastNoticeForTest() == "Move the playhead after the marker's start first.");
+                  && view.getLastNoticeForTest() == "Put the playhead after the start of the marker first.");
     }
 
     // ===== U1-07: LCD field commands switch a hidden field into view =====

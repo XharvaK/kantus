@@ -32,7 +32,7 @@ struct MenuDefinition {
     std::vector<MenuEntry> entries;
 };
 
-/** The window menu bar: File, Edit, Track, Navigate, Record, Mix, View, Window, Help. */
+/** The window menu bar: File, Edit, Track, Navigate, Record, Magenta, Mix, View, Window, Help. */
 std::vector<MenuDefinition> buildMainMenu();
 
 /**
@@ -64,7 +64,7 @@ public:
     void setRecentProjectsProvider(std::function<juce::Array<juce::File>()> provider);
     /** Called with the file a recent project item names. */
     void onRecentProjectChosen(std::function<void(const juce::File&)> callback);
-    /** Called by the Clear Menu item. */
+    /** Called by the Clear This List item. */
     void onClearRecentProjects(std::function<void()> callback);
 
     const commands::CommandRegistry& getRegistry() const noexcept { return registry; }

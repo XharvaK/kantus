@@ -123,7 +123,7 @@ int runUxSelfTests(AudioSession& session,
     };
 
     const juce::StringArray expectedMenus {
-        "File", "Edit", "Track", "Navigate", "Record", "Mix", "View", "Window", "Help"
+        "File", "Edit", "Track", "Navigate", "Record", "Magenta", "Mix", "View", "Window", "Help"
     };
 
     const auto& t = norma::kantus::dark::theme;
@@ -146,9 +146,9 @@ int runUxSelfTests(AudioSession& session,
         if (menuBar != nullptr && menuBar->getModel() != nullptr) {
             auto* model = menuBar->getModel();
             const auto names = model->getMenuBarNames();
-            report("Discoverability: menu bar has nine top level menus", names.size() == 9);
+            report("Discoverability: menu bar has ten top level menus", names.size() == 10);
 
-            report("Discoverability: menus are File, Edit, Track, Navigate, Record, Mix, View, Window, Help",
+            report("Discoverability: menus are File, Edit, Track, Navigate, Record, Magenta, Mix, View, Window, Help",
                    names == expectedMenus);
 
             int totalItems = 0;
@@ -168,17 +168,17 @@ int runUxSelfTests(AudioSession& session,
             // Selecting a menu item must reach the same command as the shortcut or a headless call.
             if (auto* mainModel = dynamic_cast<menus::MainMenuModel*>(model)) {
                 int libraryItemId = 0;
-                const auto viewMenu = model->getMenuForIndex(6, "View");
+                const auto viewMenu = model->getMenuForIndex(7, "View");
                 juce::PopupMenu::MenuItemIterator it(viewMenu);
                 while (it.next()) {
                     if (it.getItem().text == "Library")
                         libraryItemId = it.getItem().itemID;
                 }
                 const bool libraryBefore = view.isLibraryVisible();
-                mainModel->menuItemSelected(libraryItemId, 6);
+                mainModel->menuItemSelected(libraryItemId, 7);
                 report("Discoverability: selecting a menu item invokes its command",
                        libraryItemId > 0 && view.isLibraryVisible() != libraryBefore);
-                mainModel->menuItemSelected(libraryItemId, 6);
+                mainModel->menuItemSelected(libraryItemId, 7);
             }
         }
 

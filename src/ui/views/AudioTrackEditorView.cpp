@@ -110,20 +110,20 @@ AudioTrackEditorView::AudioTrackEditorView(te::Edit& editToUse,
     };
     fadeOutSlider.onDragEnd = [this] { finishGesture(); };
 
-    normalizeButton.setTooltip("Normalize the region to a -1 dBTP ceiling");
+    normalizeButton.setTooltip("Raise the region until it peaks at -1 dB");
     normalizeButton.onClick = [this] { normalizeRegion(); };
     addAndMakeVisible(normalizeButton);
 
     flexButton.setClickingTogglesState(false);
-    flexButton.setTooltip("Toggle Flex Time for this region");
+    flexButton.setTooltip("Turn Flex Time on or off");
     flexButton.onClick = [this] { toggleFlexMode(); };
     addAndMakeVisible(flexButton);
 
-    sliceButton.setTooltip("Split the region at its detected transients");
+    sliceButton.setTooltip("Cut the region at every hit");
     sliceButton.onClick = [this] { sliceAtTransients(); };
     addAndMakeVisible(sliceButton);
 
-    audioToMidiButton.setTooltip("Transcribe notes, tempo, chords, or build a backing band from this audio region");
+    audioToMidiButton.setTooltip("Turn this recording into notes or another instrument");
     audioToMidiButton.onClick = [this] {
         if (auto* wave = resolveWaveClip(); wave != nullptr && onAudioToMidiRequested)
             onAudioToMidiRequested(wave);
@@ -486,7 +486,7 @@ void AudioTrackEditorView::sliceAtTransients()
     const double offsetSeconds = getSourceOffsetSeconds();
     const double speed = getSpeedRatio();
 
-    undo::beginTransaction(edit, "Slice at Transients");
+    undo::beginTransaction(edit, "Cut at Every Hit");
 
     te::Clip* current = clip;
     int splits = 0;

@@ -9,7 +9,7 @@
 namespace kantus {
 namespace {
 
-const char* const kRangeError = "Enter a start and end beat, with the end after the start.";
+const char* const kRangeError = "Type where it starts and ends. The end comes after the start.";
 const char* const kBounceSettingsTag = "Bounce";
 
 int px(float value) noexcept
@@ -105,9 +105,9 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     setupLabel(formatLabel, "Format");
     setupLabel(depthLabel, "Bit depth");
     setupLabel(rateLabel, "Sample rate");
-    setupLabel(rangeLabel, "Range");
-    setupLabel(normalizeLabel, "Normalize");
-    setupLabel(bitrateLabel, "Bitrate");
+    setupLabel(rangeLabel, "What");
+    setupLabel(normalizeLabel, "Loudness");
+    setupLabel(bitrateLabel, "Quality");
     setupLabel(ditherLabel, "Dither");
     setupLabel(customRangeLabel, "Beats");
 
@@ -130,7 +130,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     depthBox.onChange = [this] { updateControlStates(); };
     addAndMakeVisible(depthBox);
 
-    rateBox.addItem("Project", 1);
+    rateBox.addItem("Same as the song", 1);
     rateBox.addItem("44.1 kHz", 2);
     rateBox.addItem("48 kHz", 3);
     rateBox.addItem("88.2 kHz", 4);
@@ -139,19 +139,19 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     rateBox.setSelectedId(1);
     addAndMakeVisible(rateBox);
 
-    rangeBox.addItem("Whole song", 1);
+    rangeBox.addItem("The whole song", 1);
     if (cycleAvailable)
-        rangeBox.addItem("Cycle", 2);
-    rangeBox.addItem("Selected region", 3);
-    rangeBox.addItem("Custom range", 4);
+        rangeBox.addItem("The cycle", 2);
+    rangeBox.addItem("The selected region", 3);
+    rangeBox.addItem("From beat to beat", 4);
     rangeBox.setSelectedId(1);
     rangeBox.onChange = [this] { updateControlStates(); };
     addAndMakeVisible(rangeBox);
 
-    normalizeBox.addItem("None", 1);
-    normalizeBox.addItem("Peak, -1 dBTP", 2);
-    normalizeBox.addItem("LUFS, -14", 3);
-    normalizeBox.addItem("LUFS, -16", 4);
+    normalizeBox.addItem("As it is", 1);
+    normalizeBox.addItem("Peaks at -1 dB", 2);
+    normalizeBox.addItem("As loud as streaming (-14 LUFS)", 3);
+    normalizeBox.addItem("A little quieter (-16 LUFS)", 4);
     normalizeBox.setSelectedId(1);
     addAndMakeVisible(normalizeBox);
 
@@ -162,7 +162,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     ditherBox.addItem("POW-r 3", 5);
     ditherBox.setSelectedId(2);
     ditherBox.setEnabled(false);
-    ditherBox.setTooltip("Noise shaping when reducing to 8 or 16 bit");
+    ditherBox.setTooltip("Hides the rounding when you save in 8 or 16 bit");
     addAndMakeVisible(ditherBox);
 
     bitrateBox.addItem("128 kbps", 1);
@@ -195,12 +195,12 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
 
     cycleHintLabel.setFont(laf.makeFont(norma::core::text::label));
     if (cycleRangeText.isNotEmpty())
-        cycleHintLabel.setText("Bounces only the cycle: " + cycleRangeText + ".",
+        cycleHintLabel.setText("Only the cycle: " + cycleRangeText + ".",
                                juce::dontSendNotification);
     cycleHintLabel.setVisible(false);
     addChildComponent(cycleHintLabel);
 
-    stems.setTooltip("Write one file per track, before master plugins");
+    stems.setTooltip("One file per track, before the effects on the Stereo Out");
     addAndMakeVisible(stems);
 
     restoreChoices();

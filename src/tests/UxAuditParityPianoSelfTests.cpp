@@ -405,7 +405,7 @@ int runUxAuditParityPianoSelfTests(AudioSession& session,
             roll.resized();
 
             auto* quantize = findTextButton(roll, "Quantize");
-            auto* swing = findSliderWithTooltip(roll, "Quantize swing amount");
+            auto* swing = findSliderWithTooltip(roll, "How much swing");
             const auto labelFont = fx.look.makeFont(norma::core::text::label);
             const bool quantizeFits = quantize != nullptr
                                       && quantize->getWidth() >= static_cast<int>(norma::core::space::s48)

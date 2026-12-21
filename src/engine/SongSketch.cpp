@@ -494,7 +494,7 @@ SketchApplyReceipt SongSketch::applySongSketch(AudioSession& session,
     }
 
     const juce::String label = options.undoLabel.trim().isNotEmpty() ? options.undoLabel
-                                                                     : juce::String("Song Sketch");
+                                                                     : juce::String("Song from a Hum");
 
     undo::beginTransaction(edit, label);
     {

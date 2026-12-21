@@ -224,7 +224,7 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
         check("J01 a panel knob moves the mapped parameters ("
                   + juce::String(volume->volume.get(), 4) + ")",
               nearValue(volume->volume.get(), 0.2f)
-                  && panel->getMacroNameForTest(1) == "Macro 1");
+                  && panel->getMacroNameForTest(1) == "Knob 1");
 
         const auto image = panel->createComponentSnapshot(panel->getLocalBounds(), true);
         const auto snapshot = juce::File::getSpecialLocation(juce::File::tempDirectory)
@@ -618,10 +618,10 @@ void runWaveS3SmartControlsChecks(const CheckFn& check)
     int mapBtnCount = 0;
     for (int i = 0; i < panel.getNumChildComponents(); ++i)
         if (auto* btn = dynamic_cast<juce::TextButton*>(panel.getChildComponent(i)))
-            if (btn->getButtonText() == "Map")
+            if (btn->getButtonText() == "Choose")
                 ++mapBtnCount;
 
-    check("SmartControls S3 stack folder is controllable and panel shows Map buttons",
+    check("SmartControls S3 stack folder is controllable and panel shows Choose buttons",
           controllableStack && mapBtnCount == SmartControls::kMacroCount);
 }
 

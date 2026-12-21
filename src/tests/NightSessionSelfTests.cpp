@@ -947,14 +947,14 @@ void testG1DiscardRecording(const CheckCallback& check)
         const bool specsOk = discardSpec != nullptr && retrySpec != nullptr
                              && hasShortcut(*discardSpec, ctrlPeriod)
                              && hasShortcut(*retrySpec, ctrlShiftR)
-                             && discardSpec->label == "Discard Recording and Return"
+                             && discardSpec->label == "Throw Away Recording"
                              && discardSpec->category == "Record"
                              && discardSpec->description
-                                    == "Stop, throw away the take being recorded and go back to where it started."
-                             && retrySpec->label == "Discard and Record Again"
+                                    == "Stop, throw away this recording and go back to where it started."
+                             && retrySpec->label == "Throw Away and Record Again"
                              && retrySpec->category == "Record"
                              && retrySpec->description
-                                    == "Throw away the take being recorded and record it again from the same place, with the count-in.";
+                                    == "Throw away this recording and record again from the same place, with the count-in.";
         const bool disabledStopped = !registry.isEnabled("kantus.record.discard")
                                      && !registry.isEnabled("kantus.record.retry");
         juce::String specsReason;
@@ -1156,10 +1156,10 @@ void testG3VaryPlayer(const CheckCallback& check)
     const juce::KeyPress altV('V',
                               juce::ModifierKeys(juce::ModifierKeys::altModifier), 0);
     const bool specOk = spec != nullptr
-                        && spec->label == "Vary Player"
-                        && spec->category == "Komites Live"
+                        && spec->label == "Try Another Version"
+                        && spec->category == "Magenta"
                         && spec->description
-                               == "Give the selected player a fresh take on its part: new nudges and a fresh start."
+                               == "The selected Magenta player tries its part another way."
                         && hasShortcut(*spec, altV);
 
     view.selectTrackForTest(0);
@@ -1182,7 +1182,7 @@ void testG3VaryPlayer(const CheckCallback& check)
         g3Reason << " key=" << juce::String(hasShortcut(*spec, altV) ? 1 : 0)
                  << " label=" << spec->label << " cat=" << spec->category;
 
-    check(withReason("G3 Vary Player exists with Alt+V and is enabled only on a player track",
+    check(withReason("G3 Try Another Version exists with Alt+V and is enabled only on a player track",
                      specOk && disabledOnNonPlayer && enabledOnPlayer, g3Reason),
           specOk && disabledOnNonPlayer && enabledOnPlayer);
 
@@ -1214,7 +1214,7 @@ void testG3VaryPlayer(const CheckCallback& check)
                                && nudgesAfter == expectedNudges
                                && nudgesAfter != nudgesBefore;
     const bool oneUndoStep = undoDescriptions.size() == 1
-                             && undoDescriptions[0] == "Vary Player";
+                             && undoDescriptions[0] == "Try Another Version";
 
     check("G3 Vary Player rolls the nudges and writes one Undo step named Vary Player",
           invoked && nudgesChanged && oneUndoStep);

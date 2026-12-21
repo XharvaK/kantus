@@ -164,7 +164,7 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
         view.setSize(1440, 900);
         const auto tempo = view.getLcdCaptionForTest("tempo");
         report("UX audit labels main: the Tempo LCD caption is the word or nothing",
-               tempo.isEmpty() || tempo == "TEMPO");
+               tempo.isEmpty() || tempo == "Tempo");
     }
 
     // 2. Shortcut hints come from the registry, and Bounce answers Ctrl+B.
@@ -189,10 +189,10 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
 
     // 3. Glossary wording in labels, menus and the window itself.
     {
-        report("UX audit labels main: Lists is called List Editors",
-               registry.displayLabel("kantus.view.toggleLists") == "List Editors");
-        report("UX audit labels main: an aux strip is a New Aux Channel Strip",
-               registry.displayLabel("kantus.track.newAuxBus") == "New Aux Channel Strip");
+        report("UX audit labels main: the lists are called Event Lists",
+               registry.displayLabel("kantus.view.toggleLists") == "Event Lists");
+        report("UX audit labels main: a bus strip is a New Bus",
+               registry.displayLabel("kantus.track.newAuxBus") == "New Bus");
         report("UX audit labels main: a tempo change is removed with Delete Tempo Change",
                registry.displayLabel("kantus.tempo.remove") == "Delete Tempo Change");
         report("UX audit labels main: Normalize Clip is Normalize Region",
@@ -204,7 +204,8 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
 
         juce::StringArray offenders;
         collectForbiddenWording(view, offenders);
-        report("UX audit labels main: no visible text in the main window breaks the glossary",
+        report("UX audit labels main: no visible text in the main window breaks the glossary ("
+                   + offenders.joinIntoString(" | ") + ")",
                offenders.isEmpty());
     }
 
@@ -229,7 +230,7 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
     view.setLibraryCategoryFilterForTest("All");
     report("UX audit labels main: Preview is disabled for a row that is not an instrument patch",
            !view.isLibraryPreviewEnabledForTest()
-               && view.getLibraryPreviewTooltipForTest() == "Select an instrument patch to preview.");
+               && view.getLibraryPreviewTooltipForTest() == "Select an instrument sound to hear it.");
 
     view.previewLibraryRowForTest(3);
     view.setLibraryCategoryFilterForTest("Acoustic Pianos");

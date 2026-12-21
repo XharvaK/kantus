@@ -28,7 +28,7 @@ void mixTextSignature(std::uint64_t& hash, const juce::String& text)
     }
 }
 
-constexpr const char* kNoTrackText = "Select a track to edit its Smart Controls.";
+constexpr const char* kNoTrackText = "Select a track to see its eight knobs.";
 
 } // namespace
 
@@ -52,7 +52,7 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
     tracksLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
     addAndMakeVisible(tracksLabel);
 
-    trackChooser.setTooltip("Track or summing stack whose Smart Controls are shown");
+    trackChooser.setTooltip("The track these knobs belong to");
     trackChooser.setColour(juce::ComboBox::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
     trackChooser.onChange = [this] {
         if (updating)
@@ -76,7 +76,7 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
         row->knob.setRange(0.0, 1.0, 0.001);
         row->knob.setValue(0.5, juce::dontSendNotification);
         row->knob.setDoubleClickReturnValue(true, 0.5);
-        row->knob.setTooltip("Smart Control " + juce::String(index));
+        row->knob.setTooltip("Knob " + juce::String(index));
         row->knob.onDragStart = [this, index] {
             gestureActive = false;
             if (auto* track = getSelectedTrack()) {
@@ -106,7 +106,7 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
         row->name.setFont(laf.makeFont(norma::core::text::label));
         row->name.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
         row->name.setJustificationType(juce::Justification::centred);
-        row->name.setText("Macro " + juce::String(index), juce::dontSendNotification);
+        row->name.setText("Knob " + juce::String(index), juce::dontSendNotification);
         addAndMakeVisible(row->name);
 
         row->value.setFont(laf.makeFont(norma::core::text::label));
@@ -114,8 +114,8 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
         row->value.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(row->value);
 
-        row->mapButton.setButtonText("Map");
-        row->mapButton.setTooltip("Assign parameters, rename macro, invert range, or MIDI Learn");
+        row->mapButton.setButtonText("Choose");
+        row->mapButton.setTooltip("Choose what this knob turns");
         row->mapButton.onClick = [this, rowPointer = row.get()] {
             openMacroMenu(*rowPointer, &rowPointer->mapButton);
         };
@@ -198,7 +198,7 @@ void SmartControlsPanel::resized()
 
         auto& row = *rows[static_cast<std::size_t>(slot)];
         auto headerRow = bounds.removeFromTop(panePx(norma::core::size::controlSm));
-        row.mapButton.setBounds(headerRow.removeFromRight(panePx(norma::core::space::s32 + norma::core::space::s8)));
+        row.mapButton.setBounds(headerRow.removeFromRight(laf.fittedWidth(row.mapButton)));
         headerRow.removeFromRight(panePx(norma::core::space::s4));
         row.name.setBounds(headerRow);
         row.value.setBounds(bounds.removeFromBottom(panePx(norma::core::space::s16)));
@@ -320,7 +320,7 @@ void SmartControlsPanel::updateRow(MacroRow& row)
     auto* track = getSelectedTrack();
 
     if (track == nullptr) {
-        row.name.setText("Macro " + juce::String(row.index), juce::dontSendNotification);
+        row.name.setText("Knob " + juce::String(row.index), juce::dontSendNotification);
         row.value.setText("", juce::dontSendNotification);
         return;
     }
@@ -335,7 +335,7 @@ void SmartControlsPanel::updateRow(MacroRow& row)
 
     row.name.setText(macro.name, juce::dontSendNotification);
     row.value.setText(juce::String(juce::roundToInt(macro.value * 100.0f)) + "%  /  "
-                          + juce::String(mapped) + " mapped",
+                          + juce::String(mapped) + " chosen",
                       juce::dontSendNotification);
 
     if (! gestureActive && ! row.knob.isMouseButtonDown()) {
@@ -357,7 +357,7 @@ void SmartControlsPanel::commitKnob(MacroRow& row)
         SmartControls::setMacroValue(*edit, *track, row.index, value);
     else
         SmartControls::applyMacroOnce(*edit, *track, row.index, value,
-                                      "Smart Control " + juce::String(row.index));
+                                      "Knob " + juce::String(row.index));
 
     updateRow(row);
 }
@@ -414,7 +414,7 @@ void SmartControlsPanel::setMacroValueForTest(int index, float value)
         return;
 
     SmartControls::applyMacroOnce(*edit, *track, index, value,
-                                  "Smart Control " + juce::String(index));
+                                  "Knob " + juce::String(index));
     refresh();
 }
 
@@ -447,16 +447,16 @@ void SmartControlsPanel::openMacroMenu(MacroRow& row, juce::Component* anchor)
         paramMenu.addItem(1000 + i, ref.getDisplayName(), true, alreadyMapped);
     }
     if (params.empty())
-        paramMenu.addItem(999, "No Automatable Parameters", false, false);
+        paramMenu.addItem(999, "Nothing to choose here", false, false);
 
     juce::PopupMenu menu;
-    menu.addSubMenu("Assign Parameter", paramMenu);
+    menu.addSubMenu("Turns", paramMenu);
     menu.addSeparator();
-    menu.addItem(1, "Rename Macro...");
-    menu.addItem(2, "Invert Mapped Range", !macro.mappings.empty());
-    menu.addItem(3, "MIDI Learn");
+    menu.addItem(1, "Rename...");
+    menu.addItem(2, "Turn the Other Way", !macro.mappings.empty());
+    menu.addItem(3, "Use a Knob on My Keyboard");
     menu.addSeparator();
-    menu.addItem(4, "Clear Macro Mappings", !macro.mappings.empty());
+    menu.addItem(4, "Clear", !macro.mappings.empty());
 
     const int macroIndex = row.index;
     const juce::String trackId = track->itemID.toString();
@@ -495,8 +495,8 @@ void SmartControlsPanel::openMacroMenu(MacroRow& row, juce::Component* anchor)
             juce::String err;
             if (MidiLearnController::instance().arm("smart", trackId, macroIndex, 0, &err)) {
                 if (panel.onStatus)
-                    panel.onStatus("MIDI Learn armed for Macro " + juce::String(macroIndex)
-                                   + ". Move a MIDI control to bind.");
+                    panel.onStatus("Listening for knob " + juce::String(macroIndex)
+                                   + ". Now turn a knob on your keyboard.");
             } else if (panel.onStatus && err.isNotEmpty()) {
                 panel.onStatus(err);
             }

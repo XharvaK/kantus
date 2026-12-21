@@ -420,7 +420,7 @@ CommandResult handleAudioToMidi(CommandService& service, const juce::var& args)
             applyOpts.bandGenre = opts.harmonyGenre;
             applyOpts.asyncInstrumentLoad = juce::MessageManager::existsAndIsCurrentThread()
                                             && ! boolArg(args, "syncInstrumentLoad", false);
-            applyOpts.undoLabel = "Audio to MIDI";
+            applyOpts.undoLabel = "Turn into Notes";
 
             receipt = AudioToMidiWorkflow::applyToEdit(servicePtr->getSession(),
                                                        findLiveWaveClip(*servicePtr, args), res, applyOpts);
@@ -787,7 +787,7 @@ CommandResult handleSongSketch(CommandService& service, const juce::var& args)
             sketchOptions.writeSections = boolArg(commandArgs, "writeSections", true);
             sketchOptions.muteMelody = boolArg(commandArgs, "muteMelody", true);
             sketchOptions.replaceStarterDemo = true;
-            sketchOptions.undoLabel = "Song Sketch";
+            sketchOptions.undoLabel = "Song from a Hum";
 
             auto& applyOptions = sketchOptions.apply;
             applyOptions.writeMidi = true;
@@ -841,7 +841,7 @@ CommandResult handleSongSketch(CommandService& service, const juce::var& args)
         commands::setProp(readback, "players", static_cast<int>(receipt.apply.bandTrackIds.size()));
         commands::setProp(readback, "melodyTrackId", receipt.apply.midiTrackId);
         commands::setProp(readback, "firstSectionBeat", receipt.firstSectionBeat);
-        commands::setProp(readback, "undo", juce::String("Song Sketch"));
+        commands::setProp(readback, "undo", juce::String("Song from a Hum"));
         commands::setProp(readback, "diagnosis", shaped.diagnosis);
         commands::setProp(readback, "noteCount", static_cast<int>(shaped.notes.size()));
         commands::setProp(readback, "applied", receipt.apply.toVar());

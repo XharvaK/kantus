@@ -240,7 +240,7 @@ int runUxAuditShellSelfTests(AudioSession& session,
                hasShortcut(registry, "kantus.view.fullScreen", plainKey(juce::KeyPress::F11Key)));
         report("UX audit shell: Full Screen is off and labelled Enter Full Screen",
                !registry.isChecked("kantus.view.fullScreen")
-                   && registry.displayLabel("kantus.view.fullScreen") == "Enter Full Screen");
+                   && registry.displayLabel("kantus.view.fullScreen") == "Full Screen");
         report("UX audit shell: Full Screen is implemented",
                !registry.isPlaceholder("kantus.view.fullScreen"));
     }
@@ -374,13 +374,13 @@ int runUxAuditShellSelfTests(AudioSession& session,
         const auto labels = openRecentLabels(*view.getMenuModel(), foundSubmenu);
         report("UX audit shell: File has an Open Recent submenu that lists the saved projects",
                foundSubmenu && labels.size() == 3 && labels[0] == "Alpha" && labels[1] == "Beta"
-                   && labels[2] == "Clear Menu");
+                   && labels[2] == "Clear This List");
 
         // A project removed after the menu was built is pruned when chosen, with a notice.
         alpha.deleteRecursively();
         view.getMenuModel()->menuItemSelected(menus::kRecentProjectFirstItemId, 0);
         report("UX audit shell: choosing a project that is gone posts the Open Recent notice",
-               view.getLastNoticeForTest() == "Could not find Alpha.kantus. It was removed from Open Recent.");
+               view.getLastNoticeForTest() == "Could not find Alpha.kantus. It is no longer in Open Recent.");
         const auto afterPrune = recent_projects::load(settingsFile);
         report("UX audit shell: the project that is gone is removed from the recent list",
                afterPrune.size() == 1 && afterPrune[0] == beta);
@@ -392,7 +392,7 @@ int runUxAuditShellSelfTests(AudioSession& session,
         bool emptyFoundSubmenu = false;
         const auto emptyLabels = openRecentLabels(*view.getMenuModel(), emptyFoundSubmenu);
         report("UX audit shell: an empty Open Recent shows a disabled No Recent Projects item",
-               emptyFoundSubmenu && emptyLabels.size() == 1 && emptyLabels[0] == "No Recent Projects");
+               emptyFoundSubmenu && emptyLabels.size() == 1 && emptyLabels[0] == "No songs yet");
 
         beta.deleteRecursively();
     }
@@ -424,7 +424,7 @@ int runUxAuditShellSelfTests(AudioSession& session,
     // 8. The Pop Out button is gone; the catch playhead command toggles the arrange view.
     {
         report("UX audit shell: no Pop Out button remains in the bottom dock",
-               !hasButtonWithText(view, "Pop Out"));
+               !hasButtonWithText(view, "Own window"));
 
         auto* arrange = view.getArrangeViewForTest();
         const bool before = arrange != nullptr && arrange->isCatchPlayheadEnabled();

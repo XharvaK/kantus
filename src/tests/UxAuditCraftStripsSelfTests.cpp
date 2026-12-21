@@ -165,7 +165,7 @@ int runUxAuditCraftStripsSelfTests(AudioSession& session,
             const bool captionsOk =
                 inspector.isMidiCardForTest()
                 && inspector.getRowCaptionsForTest().joinIntoString(",")
-                       == "Quantize,Q-Strength,Transpose,Velocity,Delay,Loop";
+                       == "Quantize,Strength,Transpose,Velocity,Delay,Loop";
             const bool mixedOk = inspector.isMidiRowMixedForTest(2)
                                  && inspector.getMidiRowTextForTest(2) == "*";
 

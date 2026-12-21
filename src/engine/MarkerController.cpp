@@ -318,9 +318,9 @@ MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, 
                              ? edit.tempoSequence.getTempoAt(start).getMatchingTimeSig().numerator.get()
                              : lengthBeats;
 
-    undo::beginTransaction(edit, "Resize Marker");
+    undo::beginTransaction(edit, "Change Marker Length");
     marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);
-    return Result::success("kantus.marker.resize", "Resize Marker", markerId, startBeat);
+    return Result::success("kantus.marker.resize", "Change Marker Length", markerId, startBeat);
 }
 
 double MarkerController::defaultSectionLength(const te::Edit& edit, double startBeat)
@@ -363,7 +363,7 @@ MarkerController::Result MarkerController::appendSection(te::Edit& edit)
     const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
     const auto length = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + lengthBeats)) - start;
 
-    undo::beginTransaction(edit, "Add Arrangement Section");
+    undo::beginTransaction(edit, "New Section");
 
     const int nextId = edit.getMarkerManager().getNextUniqueID();
     auto markerPtr = edit.getMarkerManager().createMarker(nextId, start, length, te::Clip::syncBarsBeats, nullptr);
@@ -373,7 +373,7 @@ MarkerController::Result MarkerController::appendSection(te::Edit& edit)
                                "Could not create the marker clip.");
 
     marker->setName(name);
-    return Result::success("kantus.marker.appendSection", "Add Arrangement Section",
+    return Result::success("kantus.marker.appendSection", "New Section",
                            marker->getMarkerID(), startBeat);
 }
 
@@ -418,11 +418,11 @@ MarkerController::Result MarkerController::moveBoundary(te::Edit& edit, int righ
         return Result::failure("kantus.marker.moveBoundary", "unknownMarker", "The boundary markers are gone.");
 
     const auto boundaryTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(snapped));
-    undo::beginTransaction(edit, "Move Arrangement Boundary");
+    undo::beginTransaction(edit, "Move Section Edge");
     leftMarker->setEnd(boundaryTime, true);
     rightMarker->setStart(boundaryTime, true, false);
 
-    return Result::success("kantus.marker.moveBoundary", "Move Arrangement Boundary",
+    return Result::success("kantus.marker.moveBoundary", "Move Section Edge",
                            right.markerId, snapped);
 }
 

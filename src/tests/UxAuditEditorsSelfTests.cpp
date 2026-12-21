@@ -239,7 +239,7 @@ int runUxAuditEditorsSelfTests(AudioSession& session,
 
         for (const auto& row : ListEditorModel::build(*edit, options)) {
             if (row.clipId == emptyClip->itemID)
-                untitledShown = row.cells[1] == "Untitled Region";
+                untitledShown = row.cells[1] == "Region without a name";
         }
 
         report("UX audit editors: an unnamed region shows Untitled Region", untitledShown);

@@ -46,7 +46,7 @@ juce::String choiceLabel(AppearanceChoice choice)
         case AppearanceChoice::system:
             break;
     }
-    return "System";
+    return "Same as Windows";
 }
 
 Appearance resolve(AppearanceChoice choice, bool systemIsDark) noexcept

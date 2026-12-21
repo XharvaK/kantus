@@ -418,7 +418,7 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
                        && state->styleText == preset->prompt && state->styleLevels == 6);
 
             check ("live-capture: the undo step is named New Komites Player",
-                   undoManager.getUndoDescription() == "New Komites Player");
+                   undoManager.getUndoDescription() == "New Magenta Player");
 
             const auto undoneId = player->itemID.toString();
             check ("live-capture: undo removes the whole player", undoManager.undo());

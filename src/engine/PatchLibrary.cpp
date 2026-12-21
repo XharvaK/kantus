@@ -1731,7 +1731,7 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     resolve (patch.audioFx, audioFx);
 
     if (beginTransaction)
-        undo::beginTransaction (edit, "Load Patch");
+        undo::beginTransaction (edit, "Load Sound");
 
     // The new chain goes in front of the old one and the old one is removed afterwards, so a
     // failed insertion leaves the track as it was. When keeping an existing instrument, insert

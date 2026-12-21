@@ -42,10 +42,10 @@ struct KomitesPlayerPaintCounters
     ------
     Header row, 40 px, a line_edge rule under it:
       name (text::heading) · style line (text_secondary) · state badge (its tone) · headroom line
-      (text_tertiary, tabular figures) · flexible space · "Ask Auris for 2 takes" (enabled with
+      (text_tertiary, tabular figures) · flexible space · "Ask Auris for two takes" (enabled with
       the agent connected in Read and Write, Cycle on and the player live; otherwise disabled,
-      the first failing reason as its tooltip) · "Fresh start" · the Live toggle ("Live on" /
-      "Live off": it is the track's I button).
+      the first failing reason as its tooltip) · "Start over" · the Live toggle ("Playing live" /
+      "Not live": it is the track's I button).
     Four columns under it, s16 gaps and s16/s12 padding, each topped by a small caps label
     (text::label, text_tertiary): Plays 400 px · Listens to 340 px · Feel 320 px · Takes (the rest).
     Below 1280 px of width the Takes column moves under Feel's Details; below 1024 the columns
@@ -57,12 +57,12 @@ struct KomitesPlayerPaintCounters
       - Style: a text field (Enter or focus loss commits; the controller re-embeds), chips from
         styleChips(role) under it (a click puts the chip's prompt in the field and commits).
       - "Sound like a clip" drop well (dashed line_edge, the ⤓ glyph): accepts a wav, aiff or flac
-        dropped on it. Empty it says "Drop audio here to sound like it"; set it shows the clip's
-        name, a "Words ↔ Clip" slider for clipWeight and a ✕ that falls back to words. A file
+        dropped on it. Empty it says "Drop a recording to sound like it"; set it shows the clip's
+        name, a "Your words ↔ This recording" slider for clipWeight and a ✕ that falls back to words. A file
         from outside the project is copied into `<project>/Komites Clips` first. It stores
         styleClip (project-relative when inside the folder) and clipWeight (0.5).
       - Nudge style: three small steppers "broad", "medium", "fine" (0..1023, wrapping) and a dice
-        (rollNudge). Wander: Off | Slow | Fast. "Save as preset…" (disabled until L4).
+        (rollNudge). Wander: Off | Slow | Fast. "Save as my sound…" (disabled until L4).
       - The 12-cell style strip (styleStrip): active cells in the player magenta, the rest
         surface_raised; a tooltip per cell with its level and token.
     Listens to
@@ -83,10 +83,10 @@ struct KomitesPlayerPaintCounters
         mode (Guided | Classic), Timing (a -60..60 ms stepper), and the headroom line again.
       - Details is the Magenta tab. It opens with three controls (Style detail, Timing and Roll);
         its Advanced button shows all of them.
-      - "Reset feel" in the Details footer puts the preset's values back (one undo step);
+      - "Back to normal" in the Details footer puts the preset's values back (one undo step);
         Interact returns to 0.6 and Follow Chords stays as it is.
       Slider drags apply at most 15 times a second and once more on mouse up, as one undo step
-      per gesture ("Change Komites Player"); the controller sends the controls.
+      per gesture ("Change Magenta Player"); the controller sends the controls.
     Takes
       - The title (takesTitle), one 28 px row per takeRows() entry (capturing rows on a
         record tint at 16 %, the in-comp row on surface_raised), a click selects that take
@@ -96,10 +96,10 @@ struct KomitesPlayerPaintCounters
         background (PartWriter) and added as a take. It shows the progress, and a click then
         stops it. The menu beside it picks another place. Shift+W does the same on the selected
         player.
-      - "Convert to MIDI" (enabled once the player has a take) turns the selected take into a
-        MIDI track below the player and reports "Made <name> MIDI from take <n>: <count> notes".
+      - "Turn into notes" (enabled once the player has a take) turns the selected take into a
+        MIDI track below the player and reports "Made <name> notes from take <n>: <count> notes".
       - Keeping a pass is the main window's one Keep, and Freeze is in the track's menu. While
-        frozen the header's Live toggle is disabled ("Frozen: unfreeze to play live") and the
+        frozen the header's Live toggle is disabled ("Frozen. Unfreeze it to play live") and the
         badge reads "Frozen".
 
     Behaviour
@@ -109,7 +109,7 @@ struct KomitesPlayerPaintCounters
       ticks. A deleted track paints "This player was removed." and disables everything.
     - All writes go through KomitesController::setState and PartWriter on the message thread.
     - Sections are edited in one place, the dock's Sections tab; the header's "Sections" opens it.
-    - "Fresh start" sends a reset: it is the same as stop and play for this voice
+    - "Start over" sends a reset: it is the same as stop and play for this voice
       (KomitesEngineService::freshStart, L2 adds it).
     - Nothing here touches the audio thread or the engine client directly. */
 class KomitesPlayerEditorView final : public juce::Component,
@@ -133,7 +133,7 @@ public:
     /** Called with a line for the main window's notice (a take turned into MIDI, a failure). */
     std::function<void (const juce::String& message)> onNotice;
 
-    /** Called when "Ask Auris for 2 takes" is clicked, with the message and the player's track
+    /** Called when "Ask Auris for two takes" is clicked, with the message and the player's track
         id (the main window turns it into a composer context chip). */
     std::function<void (const juce::String& text, const juce::String& trackId)> onAskAuris;
 

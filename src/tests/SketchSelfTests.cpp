@@ -662,7 +662,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         options.writeSections = true;
         options.muteMelody = true;
         options.replaceStarterDemo = true;
-        options.undoLabel = "Song Sketch";
+        options.undoLabel = "Song from a Hum";
         options.apply.writeMidi = true;
         options.apply.writePitchBends = false;
         options.apply.applyTempo = true;
@@ -677,7 +677,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                                  : SketchApplyReceipt();
         testSession.flushPendingDocumentChanges();
 
-        const bool undoLabelOk = edit.getUndoManager().getUndoDescription() == "Song Sketch";
+        const bool undoLabelOk = edit.getUndoManager().getUndoDescription() == "Song from a Hum";
         const bool demoGone = countStarterDemoClips(edit) == 0;
 
         const auto sections = ArrangementController::getSections(edit);
@@ -843,8 +843,8 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         const auto realResult = service.execute("audio.songSketch", realArgs);
         testSession.flushPendingDocumentChanges();
         const bool realOk = realResult.status == "applied_verified"
-                            && property(realResult.readback, "undo").toString() == "Song Sketch"
-                            && edit.getUndoManager().getUndoDescription() == "Song Sketch";
+                            && property(realResult.readback, "undo").toString() == "Song from a Hum"
+                            && edit.getUndoManager().getUndoDescription() == "Song from a Hum";
 
         auto* vocals = findAudioTrackByName(edit, "Vocals");
         auto* importedClip = vocals != nullptr ? findWaveClipInTrack(*vocals) : nullptr;
@@ -869,7 +869,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             const double tempoOne = edit.tempoSequence.getTempoAt(
                 te::BeatPosition::fromBeats(std::max(0.0, firstBeatOne))).getBpm();
             const bool oneOk = oneResult.status == "applied_verified"
-                               && property(oneResult.readback, "undo").toString() == "Song Sketch"
+                               && property(oneResult.readback, "undo").toString() == "Song from a Hum"
                                && bpmOne > 0.0;
 
             if (oneOk) {
@@ -1266,7 +1266,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         const bool clipTrimmed = takeClip != nullptr
                                  && std::abs(trimmedStartSeconds - (initialStartSeconds + 0.85)) <= 0.03;
         const bool callbackOk = readyCalled && takeClip != nullptr && readyId == takeClip->itemID;
-        const bool undoOk = edit.getUndoManager().getUndoDescription() == "Finish Sketch";
+        const bool undoOk = edit.getUndoManager().getUndoDescription() == "Finish Humming";
 
         check("S2-7 a finished sketch is trimmed and handed over",
               started.ok && wrote && takeClip != nullptr && restoredClick && restoredCountIn
@@ -1353,7 +1353,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         check("S2-8 a silent or short sketch is not handed over", silentOk && shortOk);
     }
 
-    // S3-1 Sketch is catalogued
+    // S3-1 Hum a Song is catalogued
     {
         commands::CommandRegistry registry;
         for (auto spec : commands::makeCoreCommandCatalog())
@@ -1370,10 +1370,10 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         const auto menuIds = menus::menuCommandIds();
         const bool inMenu = std::find(menuIds.begin(), menuIds.end(), juce::String("kantus.record.sketch"))
                             != menuIds.end();
-        const bool ok = spec != nullptr && spec->label == "Sketch"
-                        && spec->category == "Record" && hasShiftV
+        const bool ok = spec != nullptr && spec->label == "Hum a Song"
+                        && spec->category == "Magenta" && hasShiftV
                         && registry.shortcutClashes().empty() && inMenu;
-        check("S3-1 Sketch is catalogued", ok);
+        check("S3-1 Hum a Song is catalogued", ok);
     }
 
     // S3-2 Shift+V starts and stops a sketch
@@ -1404,7 +1404,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         const bool firstHandled = mainView.keyPressed(shiftVKey());
         const bool startOk = firstHandled && controller.isActive() && recording
                              && mainView.getNoticeTextForTest()
-                                    == "Sketching. Hum your idea, then press Shift+V or Space to stop.";
+                                    == "Listening. Hum your idea, then press Shift+V or Space to stop.";
 
         const bool secondHandled = mainView.keyPressed(shiftVKey());
         const bool stopOk = secondHandled && stopCalls == 1;
@@ -1436,8 +1436,8 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             testSession.getSketchController().onSketchReady(clip->itemID);
             auto* dialog = mainView.getHumToBandDialogForTest();
             ok = dialog != nullptr && dialog->isSketchMode()
-                 && dialog->getTitleTextForTest() == "Song Sketch"
-                 && dialog->getCreateButtonTextForTest() == "Create Sketch";
+                 && dialog->getTitleTextForTest() == "Make a song from your hum"
+                 && dialog->getCreateButtonTextForTest() == "Make the song";
         }
         check("S3-3 a ready sketch opens Song Sketch", ok);
     }
@@ -1481,10 +1481,10 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                                  && dialog->getSectionsForTest().size() == 2
                                  && dialog->getSectionsForTest()[1].bars == 8;
 
-            const bool halfOk = dialog->pressTempoButtonForTest("Half")
+            const bool halfOk = dialog->pressTempoButtonForTest("Half as fast")
                                 && dialog->getTempoBadgeTextForTest().contains("45");
             const auto beforeShift = dialog->getResult();
-            const bool laterOk = dialog->pressTempoButtonForTest("Beat 1 Later")
+            const bool laterOk = dialog->pressTempoButtonForTest("Beat 1 right")
                                  && beforeShift.beatGrid.beatSeconds.size() >= 2
                                  && std::abs(dialog->getResult().beatGrid.firstDownbeatSeconds
                                              - beforeShift.beatGrid.beatSeconds[1]) < 1.0e-6
@@ -1578,7 +1578,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             const auto sections = ArrangementController::getSections(edit);
             const double positionBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
             ok = applied
-                 && edit.getUndoManager().getUndoDescription() == "Song Sketch"
+                 && edit.getUndoManager().getUndoDescription() == "Song from a Hum"
                  && ! sections.empty()
                  && std::abs(positionBeat - 4.0) < 0.05
                  && testSession.isPlaying();
@@ -1615,13 +1615,13 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             dialog->waitForPreviewForTest();
             const bool refusedOk = dialog->getStatusText() == "No audio device for the preview."
                                    && ! player.isPlaying()
-                                   && dialog->getPreviewButtonTextForTest() == "Preview";
+                                   && dialog->getPreviewButtonTextForTest() == "Listen";
 
             player.setTestMode(true);
             dialog->pressPreviewForTest();
             dialog->waitForPreviewForTest();
             const bool playingOk = player.isPlaying()
-                                   && dialog->getPreviewButtonTextForTest() == "Stop Preview";
+                                   && dialog->getPreviewButtonTextForTest() == "Stop";
             player.stop();
             player.setTestMode(false);
             ok = refusedOk && playingOk;

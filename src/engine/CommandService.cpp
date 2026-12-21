@@ -1344,7 +1344,7 @@ CommandResult handleClipCreateMidi(CommandService& service, const juce::var& arg
     const auto name = hasArg(args, "name") ? argValue(args, "name").toString().trim()
                                            : juce::String("MIDI Clip");
 
-    undo::beginTransaction(edit, "Create MIDI Clip");
+    undo::beginTransaction(edit, "New MIDI Region");
 
     auto midiClip = track->insertMIDIClip(name.isNotEmpty() ? name : juce::String("MIDI Clip"),
                                           te::TimeRange(startTime, endTime),
@@ -4155,7 +4155,7 @@ CommandResult handleClipMove(CommandService& service, const juce::var& args)
     if (! std::isfinite(beat) || beat < 0.0)
         return badArgsResult("startBeat must be zero or greater", "startBeat");
 
-    undo::beginTransaction(edit, "Move Clip");
+    undo::beginTransaction(edit, "Move Region");
     clip->setStart(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat)), true, true);
 
     auto entry = appliedEntry("clip.move");
@@ -4186,7 +4186,7 @@ CommandResult handleClipTrim(CommandService& service, const juce::var& args)
     if (! std::isfinite(lengthBeats) || lengthBeats <= 0.0)
         return badArgsResult("lengthBeats must be positive", "lengthBeats");
 
-    undo::beginTransaction(edit, "Trim Clip");
+    undo::beginTransaction(edit, "Trim Region");
     clip->setEnd(edit.tempoSequence.toTime(
                      te::BeatPosition::fromBeats(clipStartBeatAt(edit, *clip) + lengthBeats)),
                  true);
@@ -4236,7 +4236,7 @@ CommandResult handleClipSplit(CommandService& service, const juce::var& args)
         return rejectedResult("rejected.bad_args", "The clip has no editable track.");
 
     const auto leftId = clip->itemID.toString();
-    undo::beginTransaction(edit, "Split Clip");
+    undo::beginTransaction(edit, "Split Region");
     auto* right = clipTrack->splitClip(*clip, edit.tempoSequence.toTime(te::BeatPosition::fromBeats(atBeat)));
 
     if (right == nullptr)
@@ -4270,7 +4270,7 @@ CommandResult handleClipDelete(CommandService& service, const juce::var& args)
     const auto clipId = clip->itemID.toString();
     auto* ownerTrack = clip->getTrack();
     const auto trackId = ownerTrack != nullptr ? ownerTrack->itemID.toString() : juce::String();
-    undo::beginTransaction(edit, "Delete Clip");
+    undo::beginTransaction(edit, "Delete Region");
     clip->removeFromParent();
 
     auto entry = appliedEntry("clip.delete");

@@ -82,7 +82,7 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     : edit(&editToUse),
       laf(lookAndFeel)
 {
-    titleLabel.setText("NOTES", juce::dontSendNotification);
+    titleLabel.setText("Comments", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::label));
     addAndMakeVisible(titleLabel);
 
@@ -109,9 +109,9 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     listBox.setOutlineThickness(0);
     addAndMakeVisible(listBox);
 
-    replyButton.setTooltip("Reply to the selected note with the text in the box below");
-    resolveButton.setTooltip("Resolve or reopen the selected note");
-    deleteButton.setTooltip("Delete the selected note");
+    replyButton.setTooltip("Answer the selected comment with the text below");
+    resolveButton.setTooltip("Mark the selected comment as done, or open it again");
+    deleteButton.setTooltip("Delete the selected comment");
     replyButton.onClick = [this] { replyFromComposer(); };
     resolveButton.onClick = [this] {
         const auto* comment = selectedComment();
@@ -146,7 +146,7 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     composer.addKeyListener(this);
 
     addButton.setEnabled(false);
-    addButton.setTooltip("Add a note with the text in the box.");
+    addButton.setTooltip("Add a comment with the text in the box.");
     addButton.onClick = [this] { submitComposer(); };
     addAndMakeVisible(addButton);
 
@@ -201,7 +201,7 @@ void NotesPaneComponent::applyThemeColours()
                        NormaLookAndFeel::colour(theme.line_ring));
     composer.setColour(juce::TextEditor::highlightColourId,
                        NormaLookAndFeel::colour(theme.accent_fill));
-    composer.setTextToShowWhenEmpty("Add a note", NormaLookAndFeel::colour(theme.text_tertiary));
+    composer.setTextToShowWhenEmpty("Add a comment", NormaLookAndFeel::colour(theme.text_tertiary));
 }
 
 void NotesPaneComponent::setEdit(te::Edit& newEdit)
@@ -476,8 +476,8 @@ bool NotesPaneComponent::deleteSelected()
     juce::Component::SafePointer<NotesPaneComponent> safeThis(this);
 
     // CommentStore has no undo, so the note is removed only after the user confirms.
-    confirmAction("Delete note",
-                  "Delete this note? This cannot be undone.",
+    confirmAction("Delete comment",
+                  "Delete this comment? You cannot undo this.",
                   "Delete",
                   [safeThis, id] {
                       if (safeThis != nullptr)
@@ -546,7 +546,7 @@ void NotesPaneComponent::updateButtonStates()
     resolveButton.setEnabled(hasSelection);
     deleteButton.setEnabled(hasSelection);
     addButton.setEnabled(hasText);
-    resolveButton.setButtonText(hasSelection && comment->status == "resolved" ? "Reopen" : "Resolve");
+    resolveButton.setButtonText(hasSelection && comment->status == "resolved" ? "Open again" : "Done");
 }
 
 void NotesPaneComponent::styleButton(juce::TextButton& button, bool primary)
@@ -573,10 +573,10 @@ void NotesPaneComponent::paint(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
 
-        const auto message = filter == Filter::open ? juce::String("No open notes")
+        const auto message = filter == Filter::open ? juce::String("No open comments")
                                                     : filter == Filter::resolved
-                                                          ? juce::String("No resolved notes")
-                                                          : juce::String("No notes yet");
+                                                          ? juce::String("Nothing is done yet")
+                                                          : juce::String("No comments yet");
         g.drawFittedText(message, listBox.getBounds(), juce::Justification::centred, 1);
     }
 }
@@ -687,7 +687,7 @@ void NotesPaneComponent::paintListBoxItem(int rowNumber,
     meta << "  " << capitalised(comment.anchorState);
 
     if (comment.status == "resolved")
-        meta << "  Resolved";
+        meta << "  Done";
 
     if (! comment.replies.empty())
         meta << "  " << juce::String(static_cast<int>(comment.replies.size()))

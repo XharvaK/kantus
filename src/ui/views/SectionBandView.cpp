@@ -40,7 +40,7 @@ juce::String ellipsis()
 
 juce::String energyTooltip()
 {
-    return "Low plays sparser and softer, High busier and a little louder. Auto picks from the "
+    return "Low plays less and softer, High more and a little louder. Auto goes by the "
            "section's name.";
 }
 
@@ -148,7 +148,7 @@ struct SectionBandView::Impl final
         juce::String trackId;
         juce::TextButton energyButton;
         juce::TextEditor styleEditor;
-        juce::TextButton tacetButton { "Tacet" };
+        juce::TextButton tacetButton { "Silent" };
         juce::TextButton writeButton { "Write" };
         juce::Rectangle<int> rowBounds, nameBounds, badgeBounds;
         juce::Rectangle<int> energyBounds, styleBounds, tacetBounds, writeBounds;
@@ -200,9 +200,9 @@ struct SectionBandView::Impl final
     std::vector<std::unique_ptr<Pill>> pills;
     std::vector<std::unique_ptr<PlayerRow>> rows;
 
-    juce::TextButton loopButton { "Loop Section" };
+    juce::TextButton loopButton { "Cycle it" };
     juce::TextButton rehearseButton { "Rehearse" };
-    juce::TextButton writeAllButton { "Write All Parts" };
+    juce::TextButton writeAllButton { "Write every part" };
     std::array<juce::TextButton, 4> energyAllButtons;
     std::array<juce::Rectangle<int>, 4> energyAllBounds;
 
@@ -397,7 +397,7 @@ void SectionBandView::Impl::refreshNow (bool force)
 
     if (sections.empty())
     {
-        emptyText = "Add sections in the arrangement lane to shape the band section by section.";
+        emptyText = "No sections yet. Drag in the lane above the tracks to add one, then tell each player how to play in it.";
     }
     else
     {
@@ -417,12 +417,12 @@ void SectionBandView::Impl::refreshNow (bool force)
             }
 
             chordsLine = names.isEmpty()
-                             ? juce::String ("Chords: No chords")
+                             ? juce::String ("No chords here")
                              : juce::String ("Chords: ") + names.joinIntoString (middleDot());
         }
 
         if (players.empty())
-            emptyText = "No Komites players yet. Add one to shape it section by section.";
+            emptyText = "No Magenta players yet. Add one, then tell it how to play in each section.";
     }
 
     updateComponents();
@@ -503,8 +503,8 @@ void SectionBandView::Impl::updateComponents()
 
     if (coloursDirty)
     {
-        loopButton.setTooltip ("Set the cycle range to this section");
-        rehearseButton.setTooltip ("Rehearse this section with the band");
+        loopButton.setTooltip ("Repeat this section");
+        rehearseButton.setTooltip ("Repeat this section with the players live and record every lap");
 
         for (auto* button : { &loopButton, &rehearseButton })
         {
@@ -586,9 +586,9 @@ void SectionBandView::Impl::updateComponents()
             row->styleEditor.setSelectAllWhenFocused (true);
             row->styleEditor.setFont (laf.makeFont (norma::core::text::label));
             row->styleEditor.setJustification (juce::Justification::centredLeft);
-            row->styleEditor.setTextToShowWhenEmpty ("Player's own style",
+            row->styleEditor.setTextToShowWhenEmpty ("As the player usually plays",
                                                      NormaLookAndFeel::colour (theme.text_tertiary));
-            row->styleEditor.setTooltip ("This player's style in the section");
+            row->styleEditor.setTooltip ("What it should play here, if it is something else");
             row->styleEditor.onReturnKey = [this, trackId = player.trackId, raw = row.get()]
             {
                 applyPlayerSectionStyle (trackId, raw->styleEditor.getText().trim());
@@ -599,7 +599,7 @@ void SectionBandView::Impl::updateComponents()
             };
 
             row->tacetButton.setClickingTogglesState (true);
-            row->tacetButton.setTooltip ("Silent in this section");
+            row->tacetButton.setTooltip ("Silent here");
             row->tacetButton.onClick = [this, trackId = player.trackId, raw = row.get()]
             {
                 applyPlayerSectionTacet (trackId, raw->tacetButton.getToggleState());
@@ -715,17 +715,17 @@ void SectionBandView::Impl::updateWriteButtons()
 
         apply (rows[i]->writeButton,
                status.has_value() ? PartWriter::describe (*status) : juce::String ("Write"),
-               status.has_value() ? juce::String (status->held ? "The part is ready. Adding it clears Redo." : "Stop writing")
-               : player.frozen    ? juce::String ("Unfreeze this player to write a part")
-               : player.tacet     ? juce::String ("Silent in this section")
+               status.has_value() ? juce::String (status->held ? "The part is ready. If you add it, you can't redo what you undid." : "Stop writing")
+               : player.frozen    ? juce::String ("Unfreeze this player first")
+               : player.tacet     ? juce::String ("Silent here")
                                   : "Magenta writes " + player.name + "'s part for " + place->name
                                         + " while you keep working, and adds it as a take",
                status.has_value() || canWrite);
     }
 
     const bool writing = isWritingHere();
-    apply (writeAllButton, writing ? "Stop Writing" : "Write All Parts",
-           writing ? "Stop every part on its way for this section"
+    apply (writeAllButton, writing ? "Stop writing" : "Write every part",
+           writing ? "Stop writing the parts of this section"
                    : "Magenta writes a part for every player in this section while you keep working",
            writing || anyCanWrite);
 }
@@ -971,7 +971,7 @@ void SectionBandView::Impl::paintAll (juce::Graphics& g)
 
     g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-    g.drawText ("Energy for all players:", energyAllLabelBounds,
+    g.drawText ("Everyone:", energyAllLabelBounds,
                 juce::Justification::centredLeft, true);
 
     paintRows (g);
@@ -1109,7 +1109,7 @@ void SectionBandView::Impl::applyEnergyForAll (int energy)
     bool changed = false;
 
     {
-        undo::beginTransaction (edit, "Section Energy (All Players)");
+        undo::beginTransaction (edit, "Section Energy, Everyone");
         undo::BatchScope batch;
 
         for (auto* track : controller->getPlayerTracks())
@@ -1126,7 +1126,7 @@ void SectionBandView::Impl::applyEnergyForAll (int energy)
                 continue;
 
             controller->setState (*track, *state, KomitesController::Undo::newStep,
-                                  "Section Energy (All Players)");
+                                  "Section Energy, Everyone");
             changed = true;
         }
     }
@@ -1235,7 +1235,7 @@ void SectionBandView::Impl::applyPlayerSectionStyle (const juce::String& trackId
         return;
 
     controller->setState (*track, *state, KomitesController::Undo::newStep,
-                          "Komites Section Style");
+                          "Section Style");
 
     if (view.onChanged != nullptr)
         view.onChanged();
@@ -1277,7 +1277,7 @@ void SectionBandView::Impl::applyPlayerSectionTacet (const juce::String& trackId
     }
 
     controller->setState (*track, *state, KomitesController::Undo::newStep,
-                          "Komites Section Style");
+                          "Section Style");
 
     if (view.onChanged != nullptr)
         view.onChanged();
@@ -1289,7 +1289,7 @@ void SectionBandView::Impl::applyPlayerSectionTacet (const juce::String& trackId
 SectionBandView::SectionBandView (AudioSession& session, NormaLookAndFeel& laf)
     : impl (std::make_unique<Impl> (*this, session, laf))
 {
-    const std::array<const char*, 4> energyNames { "Auto", "Low", "Med", "High" };
+    const std::array<const char*, 4> energyNames { "Auto", "Low", "Medium", "High" };
 
     for (size_t i = 0; i < impl->energyAllButtons.size(); ++i)
     {

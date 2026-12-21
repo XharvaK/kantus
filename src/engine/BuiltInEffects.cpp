@@ -206,13 +206,13 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
 
     if (ir == nullptr) {
         if (error != nullptr)
-            *error = "That plugin is not an impulse response loader.";
+            *error = "This plugin cannot load a reverb space.";
         return false;
     }
 
     if (! file.existsAsFile()) {
         if (error != nullptr)
-            *error = "No impulse response file at that path.";
+            *error = "This file is gone.";
         return false;
     }
 
@@ -220,7 +220,7 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
 
     if (extension != ".wav" && extension != ".flac") {
         if (error != nullptr)
-            *error = "Use a WAV or FLAC impulse response.";
+            *error = "Use a WAV or FLAC file.";
         return false;
     }
 
@@ -230,7 +230,7 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
 
     if (reader == nullptr || reader->lengthInSamples <= 0) {
         if (error != nullptr)
-            *error = "The impulse response could not be read.";
+            *error = "This file could not be read.";
         return false;
     }
 
@@ -240,7 +240,7 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
     if (reader->numChannels == 0 || reader->numChannels > kMaxIrChannels
         || reader->lengthInSamples > kMaxIrSamples) {
         if (error != nullptr)
-            *error = "The impulse response exceeds the supported channel or length limit.";
+            *error = "This file is too long or has too many channels.";
         return false;
     }
 
@@ -249,18 +249,18 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
 
     if (! reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true)) {
         if (error != nullptr)
-            *error = "The impulse response could not be read.";
+            *error = "This file could not be read.";
         return false;
     }
 
-    undo::beginTransaction(plugin.edit, "Load Impulse Response");
+    undo::beginTransaction(plugin.edit, "Load Reverb Space");
 
     // The buffer overload stores the impulse as FLAC in the plugin state, which is what
     // reloads it after a project load, so a WAV source survives a save and reload.
     if (! ir->loadImpulseResponse(std::move(buffer), reader->sampleRate,
                                   static_cast<int>(reader->bitsPerSample))) {
         if (error != nullptr)
-            *error = "The impulse response could not be loaded.";
+            *error = "This file could not be loaded.";
         return false;
     }
 

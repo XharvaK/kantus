@@ -30,7 +30,7 @@ const juce::Identifier kEnabledProp { "enabled" };
 
 juce::String defaultMacroName(int index)
 {
-    return "Macro " + juce::String(index);
+    return "Knob " + juce::String(index);
 }
 
 bool isValidMacroIndex(int index) noexcept
@@ -354,7 +354,7 @@ bool SmartControls::setMacroName(te::Edit& edit, te::Track& track, int index,
         return false;
 
     if (asOwnTransaction)
-        undo::beginTransaction(edit, "Rename Smart Control " + juce::String(index));
+        undo::beginTransaction(edit, "Rename Knob " + juce::String(index));
 
     auto node = ensureMacroNode(track, index, &edit.getUndoManager());
     const auto trimmed = name.trim();
@@ -381,7 +381,7 @@ bool SmartControls::mapParameter(te::Edit& edit, te::Track& track, int index,
     stored.maxNormalised = clamp01(stored.maxNormalised);
     stored.curve = clamp01(stored.curve);
 
-    undo::beginTransaction(edit, "Map Smart Control " + juce::String(index));
+    undo::beginTransaction(edit, "Choose for Knob " + juce::String(index));
     auto* undoManager = &edit.getUndoManager();
     auto node = ensureMacroNode(track, index, undoManager);
 
@@ -420,7 +420,7 @@ bool SmartControls::unmapParameter(te::Edit& edit, te::Track& track, int index,
     if (! node.isValid())
         return false;
 
-    undo::beginTransaction(edit, "Unmap Smart Control " + juce::String(index));
+    undo::beginTransaction(edit, "Clear for Knob " + juce::String(index));
     auto* undoManager = &edit.getUndoManager();
     bool removed = false;
 
@@ -446,7 +446,7 @@ bool SmartControls::clearMacro(te::Edit& edit, te::Track& track, int index)
     if (! node.isValid())
         return false;
 
-    undo::beginTransaction(edit, "Clear Smart Control " + juce::String(index));
+    undo::beginTransaction(edit, "Clear Knob " + juce::String(index));
     auto* undoManager = &edit.getUndoManager();
 
     for (int child = node.getNumChildren() - 1; child >= 0; --child)
@@ -460,7 +460,7 @@ bool SmartControls::clearMacro(te::Edit& edit, te::Track& track, int index)
 void SmartControls::beginGesture(te::Edit& edit, te::Track& track, int index)
 {
     juce::ignoreUnused(track);
-    undo::beginTransaction(edit, "Smart Control " + juce::String(index));
+    undo::beginTransaction(edit, "Knob " + juce::String(index));
 }
 
 bool SmartControls::setMacroValue(te::Edit& edit, te::Track& track, int index,
@@ -487,7 +487,7 @@ bool SmartControls::applyMacroOnce(te::Edit& edit, te::Track& track, int index,
         return false;
 
     const auto transaction = label.trim().isNotEmpty() ? label.trim()
-                                                       : "Smart Control " + juce::String(index);
+                                                       : "Knob " + juce::String(index);
     undo::beginTransaction(edit, transaction);
     const bool applied = setMacroValue(edit, track, index, normalisedValue);
     undo::sealOpenTransaction(edit);
@@ -631,7 +631,7 @@ bool SmartControls::applyPatchVar(te::Edit& edit, te::Track& track, const juce::
     if (entries == nullptr || entries->isEmpty())
         return false;
 
-    undo::beginTransaction(edit, "Load Smart Controls");
+    undo::beginTransaction(edit, "Load Knobs");
     auto* undoManager = &edit.getUndoManager();
     bool applied = false;
 

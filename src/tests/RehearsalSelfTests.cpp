@@ -810,7 +810,7 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
             request.preferredTrackIndex = f.inputIndex();
             const auto result = f.rehearsal->start(request);
             ok = ok && f.valid() && ! result.ok && result.error == "no_such_section"
-                 && result.message == "No arrangement section matches 'Chorus'."
+                 && result.message == "No section matches 'Chorus'."
                  && f.snapshotText() == before;
         }
 
@@ -1134,7 +1134,7 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
             ok = handled && status.state == State::rehearsing && status.markedLap == 2
                  && f.fake.stopCalls == 0
                  && mainView.getNoticeTextForTest()
-                        == "Marked lap 2. Keep playing; stopping makes it the take.";
+                        == "Marked lap 2. Play on. When you stop, this lap is the take.";
         }
 
         check("R2-3 Alt+Shift+R marks the lap", ok);
@@ -1156,7 +1156,7 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
 
             if (ok) {
                 mainView.runRehearsalStripTickForTest();
-                ok = mainView.getNoticeTextForTest() == "Rehearsal: count-in.";
+                ok = mainView.getNoticeTextForTest() == "Counting in.";
             }
 
             if (ok) {
@@ -1322,8 +1322,8 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
         };
 
         const bool specsOk = rehearse != nullptr && mark != nullptr
-            && rehearse->label == "Rehearse" && rehearse->category == "Record"
-            && mark->label == "Mark Rehearsal Lap" && mark->category == "Record"
+            && rehearse->label == "Rehearse the Cycle" && rehearse->category == "Magenta"
+            && mark->label == "Mark This Lap" && mark->category == "Magenta"
             && hasShortcut(rehearse, 'L', false, true)
             && hasShortcut(mark, 'R', true, true);
         const bool menuOk = inMenu("kantus.record.rehearse")

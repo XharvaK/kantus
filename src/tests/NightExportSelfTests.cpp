@@ -464,7 +464,7 @@ void runNightExportSelfTests(AudioSession& session,
         ScreensetStore::save(edit, 4, screenset);
         const bool dirtyAfter = safety.isDirty();
         const bool undoLabel = edit.getUndoManager().canUndo()
-                               && edit.getUndoManager().getUndoDescription() == "Save Screenset";
+                               && edit.getUndoManager().getUndoDescription() == "Save Screen Layout";
         const auto loaded = ScreensetStore::load(edit, 4);
         const bool savedOk = loaded.has_value() && loaded->inspectorOpen && loaded->mixerOpen
                              && std::abs(loaded->zoom - 48.0) < 1.0e-6;

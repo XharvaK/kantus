@@ -1589,7 +1589,7 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
 {
     if (! canPluginUseSidechain(plugin)) {
         if (error != nullptr)
-            *error = "That plugin has no sidechain input this build can feed.";
+            *error = "This plugin cannot listen to another track.";
         return false;
     }
 
@@ -1597,25 +1597,25 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
 
     if (source == nullptr) {
         if (error != nullptr)
-            *error = "No track or aux bus matches that key source.";
+            *error = "That track or bus is gone.";
         return false;
     }
 
     if (source == plugin.getOwnerTrack()) {
         if (error != nullptr)
-            *error = "A plugin cannot use its own track as its key.";
+            *error = "A plugin cannot listen to its own track.";
         return false;
     }
 
     if (auto* owner = dynamic_cast<te::AudioTrack*>(plugin.getOwnerTrack())) {
         if (keyChainReaches(edit, source, owner->itemID)) {
             if (error != nullptr)
-                *error = "That key would close a sidechain loop.";
+                *error = "These two tracks would listen to each other in a circle.";
             return false;
         }
     }
 
-    undo::beginTransaction(edit, "Set Sidechain Source");
+    undo::beginTransaction(edit, "Set Sidechain");
     undo::BatchScope batch;
 
     te::AudioTrack* engineSource = source;
@@ -1626,7 +1626,7 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
 
         if (keyBus < 0) {
             if (error != nullptr)
-                *error = "All 32 aux buses are in use, so a pre-fader key bus cannot be added.";
+                *error = "All 32 buses are in use, so the sound before the fader cannot be used.";
             return false;
         }
 
@@ -1637,7 +1637,7 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
                 edit.deleteTrack(busTrack);
 
             if (error != nullptr)
-                *error = "The pre-fader key bus could not be created.";
+                *error = "The sound before the fader could not be used.";
             return false;
         }
 
@@ -1667,7 +1667,7 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
 
 void PluginHostManager::clearPluginSidechainSource(te::Edit& edit, te::Plugin& plugin)
 {
-    undo::beginTransaction(edit, "Clear Sidechain Source");
+    undo::beginTransaction(edit, "Clear Sidechain");
     undo::BatchScope batch;
 
     releaseKeyAssignment(edit, plugin);

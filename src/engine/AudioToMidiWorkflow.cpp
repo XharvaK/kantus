@@ -338,7 +338,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         else if (options.applyTempo && options.applyChords && ! options.writeMidi)
             label = "Extract Tempo and Chords";
         else
-            label = "Audio to MIDI";
+            label = "Turn into Notes";
     }
 
     undo::beginTransaction(edit, label);
@@ -640,7 +640,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     if (receipt.chordsWritten > 0)
         parts.add(juce::String(receipt.chordsWritten) + " chord(s)");
     if (! receipt.bandTrackIds.isEmpty())
-        parts.add(juce::String(receipt.bandTrackIds.size()) + " Komites player(s)");
+        parts.add(juce::String(receipt.bandTrackIds.size()) + " Magenta player(s)");
     receipt.summary = parts.isEmpty() ? juce::String("Nothing written.")
                                       : juce::String("Applied ") + parts.joinIntoString(", ") + ".";
 

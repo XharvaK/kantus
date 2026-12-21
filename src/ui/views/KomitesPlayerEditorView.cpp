@@ -265,7 +265,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void fineSliderGestureEnded();
     void applyState (const KomitesController::PlayerState& state,
                      KomitesController::Undo undo = KomitesController::Undo::newStep,
-                     const juce::String& transactionName = "Change Komites Player");
+                     const juce::String& transactionName = "Change Magenta Player");
     void applyNudge (int index, int delta);
     void applyRollNudge();
     void applyTravel (ui::Wander wander);
@@ -368,9 +368,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::Viewport viewport;
 
     // Header
-    juce::TextButton askButton { "Ask Auris for 2 takes" };
-    juce::TextButton freshButton { "Fresh start" };
-    juce::ToggleButton liveToggle { "Live off" };
+    juce::TextButton askButton { "Ask Auris for two takes" };
+    juce::TextButton freshButton { "Start over" };
+    juce::ToggleButton liveToggle { "Not live" };
     TooltipArea badgeArea;
     juce::Rectangle<int> headerBounds, headerRuleBounds, nameBounds, styleBounds, badgeBounds;
     juce::Rectangle<int> headroomBounds;
@@ -385,9 +385,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     std::array<juce::Rectangle<int>, 5> chipBounds;
     std::array<juce::TextButton, 3> nudgeMinus;
     std::array<juce::TextButton, 3> nudgePlus;
-    juce::TextButton nudgeRoll { "Roll" };
+    juce::TextButton nudgeRoll { "Another" };
     std::array<juce::TextButton, 3> wanderButtons;
-    juce::TextButton savePresetButton { "Save as preset..." };
+    juce::TextButton savePresetButton { "Save as my sound..." };
     std::array<TooltipArea, 12> stripAreas;
     std::array<juce::Rectangle<int>, 12> stripCellBounds;
 
@@ -425,9 +425,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     bool fineGestureActive = false;
     double fineLastSentMs = 0.0;
     float fineLastSentValue = 0.0f;
-    juce::ToggleButton tighterToggle { "Tighter style" };
-    juce::ToggleButton followChordsToggle { "Follow Chords" };
-    juce::ToggleButton linkToggle { "Link" };
+    juce::ToggleButton tighterToggle { "Hold tighter" };
+    juce::ToggleButton followChordsToggle { "Follow chords" };
+    juce::ToggleButton linkToggle { "Both" };
     juce::TextButton advancedButton;
     inline static bool advancedOpen = false; ///< the Magenta tab shows everything; kept until Kantus quits
     std::array<juce::TextButton, 4> listenFirstButtons;
@@ -436,7 +436,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::TextButton cutoffPlus { "+" };
     juce::TextButton timingMinus { "-" };
     juce::TextButton timingPlus { "+" };
-    juce::TextButton resetFeelButton { "Reset feel" };
+    juce::TextButton resetFeelButton { "Back to normal" };
 
     juce::Rectangle<int> feelLabelBounds, tighterBounds, followChordsBounds, detailsToggleBounds;
     std::array<juce::Rectangle<int>, 4> listenFirstBounds;
@@ -448,9 +448,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::Rectangle<int> detailsHeadroomBounds, resetFeelBounds;
 
     // Takes
-    juce::TextButton writeButton { "Write Part" };
+    juce::TextButton writeButton { "Write a part" };
     juce::TextButton writeMenuButton { glyphChevronDown() };
-    juce::TextButton convertButton { "Convert to MIDI" };
+    juce::TextButton convertButton { "Turn into notes" };
     std::optional<PartWriter::Place> writePlace; ///< where the button writes, or is writing
     bool writing = false;
     juce::Rectangle<int> takesLabelBounds, takesTitleBounds, takeRowsBounds;
@@ -509,7 +509,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     const std::array<const char*, 4> roleNames { "Bass", "Drums", "Other", "Auto" };
     const std::array<const char*, 3> wanderNames { "Off", "Slow", "Fast" };
     const std::array<const char*, 4> listenFirstNames { "Off", "1 bar", "2 bars", "4 bars" };
-    const std::array<const char*, 2> mirrorModeNames { "Guided", "Classic" };
+    const std::array<const char*, 2> mirrorModeNames { "Steady", "Free" };
 
     for (size_t i = 0; i < roleButtons.size(); ++i)
         roleButtons[i].setButtonText (roleNames[i]);
@@ -535,7 +535,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     view.addAndMakeVisible (liveToggle);
     view.addAndMakeVisible (badgeArea);
 
-    const std::array<const char*, 2> tabNames { "Perform", "Magenta" };
+    const std::array<const char*, 2> tabNames { "Play", "All settings" };
     const std::array<Tab, 2> tabs { Tab::perform, Tab::magenta };
     for (size_t i = 0; i < tabButtons.size(); ++i)
     {
@@ -550,7 +550,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
         view.addAndMakeVisible (btn);
     }
 
-    sectionsButton.setTooltip ("Open the Sections tab: each section's style, energy and Tacet for every player");
+    sectionsButton.setTooltip ("Open Sections: how every player plays in each part of the song");
     sectionsButton.onClick = [this]
     {
         if (view.onSectionsRequested != nullptr)
@@ -564,7 +564,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     viewport.setScrollBarThickness (px (norma::core::space::s6));
 
     askButton.setEnabled (false);
-    askButton.setTooltip ("Auris is not connected");
+    askButton.setTooltip ("Auris isn't connected");
     askButton.onClick = [this] { askAurisNow(); };
 
     freshButton.onClick = [this]
@@ -631,7 +631,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     };
     body.addAndMakeVisible (clipDrop);
 
-    removeClipButton.setTooltip ("Use words only");
+    removeClipButton.setTooltip ("Take the recording away and use only words");
     removeClipButton.onClick = [this] { removeClip(); };
     removeClipButton.setVisible (false);
     body.addAndMakeVisible (removeClipButton);
@@ -667,7 +667,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     }
 
     savePresetButton.setEnabled (false);
-    savePresetButton.setTooltip ("Saving your own preset is not built yet.");
+    savePresetButton.setTooltip ("Not ready yet.");
     body.addAndMakeVisible (savePresetButton);
 
     for (auto& area : stripAreas)
@@ -707,7 +707,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     tighterToggle.onClick = [this] { applyTighterStyle (tighterToggle.getToggleState()); };
     body.addAndMakeVisible (tighterToggle);
 
-    followChordsToggle.setTooltip ("The player hears a soft guide of the Chord Track a beat early, "
+    followChordsToggle.setTooltip ("The player hears the song's chords softly, one beat early, "
                                    "so it changes chord on time. Only the player hears it.");
     followChordsToggle.onClick = [this] { applyFollowChords (followChordsToggle.getToggleState()); };
     body.addAndMakeVisible (followChordsToggle);
@@ -717,7 +717,7 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
 
     advancedButton.onClick = [this] { setAdvancedOpen (! advancedOpen); };
     body.addAndMakeVisible (advancedButton);
-    nudgeRoll.setTooltip ("Another shade of the same style. Alt+V also starts the player fresh.");
+    nudgeRoll.setTooltip ("Another version of the same style. Alt+V also starts the player over.");
 
     for (size_t i = 0; i < listenFirstButtons.size(); ++i)
     {
@@ -753,11 +753,11 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     writeButton.setConnectedEdges (juce::Button::ConnectedOnRight);
     writeButton.onClick = [this] { writeHere(); };
     writeMenuButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
-    writeMenuButton.setTooltip ("Choose where to write");
+    writeMenuButton.setTooltip ("Choose which part of the song");
     writeMenuButton.onClick = [this] { showWriteMenu(); };
 
     convertButton.setEnabled (false);
-    convertButton.setTooltip ("Write or keep a take first");
+    convertButton.setTooltip ("Let it write a part, or keep a take, first");
     convertButton.onClick = [this]
     {
         juce::String error;
@@ -864,7 +864,7 @@ void KomitesPlayerEditorView::Impl::showListenPresetMenu()
     juce::PopupMenu menu;
     menu.addItem (1, "Everything else");
     menu.addItem (2, "Recorded tracks");
-    menu.addItem (3, "Live inputs");
+    menu.addItem (3, "My inputs only");
     menu.addItem (4, "Nothing");
 
     auto safeView = juce::Component::SafePointer<KomitesPlayerEditorView> (&view);
@@ -1080,16 +1080,16 @@ juce::String KomitesPlayerEditorView::Impl::askBlockReason() const
         return "This player was removed.";
 
     if (! agentConnected)
-        return "Auris is not connected";
+        return "Auris isn't connected";
 
     if (! agentWritable)
-        return "Auris can only read: switch her to Read and Write";
+        return "Auris may only look. Allow changes first";
 
     if (! current.cycling)
-        return "Turn Cycle on over the bars for the takes";
+        return "Set the cycle over the bars you want";
 
     if (current.facts.live != KomitesEngineService::PlayerLiveState::live)
-        return "Turn the player live first (I)";
+        return "Let the player play live first (I)";
 
     return {};
 }
@@ -1135,13 +1135,13 @@ bool KomitesPlayerEditorView::Impl::acceptClipFile (const juce::File& file, juce
 
     if (! file.existsAsFile())
     {
-        error = "That file is not there";
+        error = "That file is gone";
         return false;
     }
 
     if (! file.hasFileExtension ("wav;aiff;aif;flac"))
     {
-        error = "Drop a wav, aiff or flac file";
+        error = "Drop a WAV, AIFF or FLAC file";
         return false;
     }
 
@@ -1166,7 +1166,7 @@ bool KomitesPlayerEditorView::Impl::acceptClipFile (const juce::File& file, juce
 
             if (clipsDir.createDirectory().failed())
             {
-                error = "Could not make the Komites Clips folder";
+                error = "The recording could not be put in the song's folder";
                 return false;
             }
 
@@ -1174,7 +1174,7 @@ bool KomitesPlayerEditorView::Impl::acceptClipFile (const juce::File& file, juce
 
             if (target == juce::File{} || ! file.copyFileTo (target))
             {
-                error = "Could not copy the clip into the project";
+                error = "The recording could not be copied into the song";
                 return false;
             }
         }
@@ -1349,7 +1349,7 @@ void KomitesPlayerEditorView::Impl::applyFollowChords (bool on)
             return;
 
         state->followChords = on;
-        applyState (*state, KomitesController::Undo::newStep, "Follow Chords");
+        applyState (*state, KomitesController::Undo::newStep, "Follow the Chords");
     }
 }
 
@@ -1538,7 +1538,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
 
     current.headroom = ui::headroomLine (status.p95FrameMs, blockMs, roundTripMs, status.lateFrames);
     current.listenCapNote = current.sources.size() + 1 > KomitesListenHub::kMaxSources
-                                ? "Players hear the first "
+                                ? "A player hears at most "
                                       + juce::String (KomitesListenHub::kMaxSources) + " tracks."
                                 : juce::String();
 
@@ -1947,7 +1947,7 @@ void KomitesPlayerEditorView::Impl::changeListenerCallback (juce::ChangeBroadcas
 void KomitesPlayerEditorView::Impl::updateComponents()
 {
     const bool active = current.active;
-    const juce::String liveText = current.monitoring ? "Live on" : "Live off";
+    const juce::String liveText = current.monitoring ? "Playing live" : "Not live";
 
     if (liveToggle.getButtonText() != liveText)
         liveToggle.setButtonText (liveText);
@@ -1992,6 +1992,7 @@ void KomitesPlayerEditorView::Impl::updateComponents()
 
     const auto chips = ui::styleChips (current.state.role);
 
+    bool chipsChanged = false;
     for (size_t i = 0; i < chipButtons.size(); ++i)
     {
         const bool shown = static_cast<int> (i) < chips.size();
@@ -2002,8 +2003,13 @@ void KomitesPlayerEditorView::Impl::updateComponents()
             chipButtons[i].setVisible (shown);
 
         if (shown && chipButtons[i].getButtonText() != label)
+        {
             chipButtons[i].setButtonText (label);
+            chipsChanged = true;
+        }
     }
+    if (chipsChanged)
+        layoutBody(); // each chip is as wide as its words
 
     const std::array<ui::Wander, 3> wanders { ui::Wander::off, ui::Wander::slow, ui::Wander::fast };
 
@@ -2081,7 +2087,7 @@ void KomitesPlayerEditorView::Impl::updateComponents()
     if (linkToggle.getToggleState() != current.state.styleLink)
         linkToggle.setToggleState (current.state.styleLink, juce::dontSendNotification);
 
-    const auto advancedText = "Advanced " + (advancedOpen ? glyphChevronDown() : glyphChevronRight());
+    const auto advancedText = "More " + (advancedOpen ? glyphChevronDown() : glyphChevronRight());
 
     if (advancedButton.getButtonText() != advancedText)
         advancedButton.setButtonText (advancedText);
@@ -2121,9 +2127,9 @@ void KomitesPlayerEditorView::Impl::updateComponents()
         juce::String tip = "Level " + juce::String (static_cast<int> (i) + 1) + separator();
 
         if (cell.token >= 0)
-            tip += "token " + juce::String (cell.token);
+            tip += "number " + juce::String (cell.token);
         else
-            tip += "not embedded";
+            tip += "not read yet";
 
         stripAreas[i].setTip (tip);
     }
@@ -2191,9 +2197,9 @@ void KomitesPlayerEditorView::Impl::updateEnabled()
         return;
     }
 
-    liveToggle.setTooltip (current.frozen ? "Frozen: unfreeze to play live" : juce::String());
-    convertButton.setTooltip (hasTakes ? "Make a MIDI track from the selected take"
-                                       : "Write or keep a take first");
+    liveToggle.setTooltip (current.frozen ? "Frozen. Unfreeze it to play live" : juce::String());
+    convertButton.setTooltip (hasTakes ? "Write the selected take down as notes on a new track"
+                                       : "Let it write a part, or keep a take, first");
 }
 
 //==================================================================================================
@@ -2244,12 +2250,12 @@ void KomitesPlayerEditorView::Impl::updateWriteButton()
 
     const bool canWrite = writePlace.has_value() && ! frozen;
     const auto text = writing ? PartWriter::describe (*status, true)
-                              : (writePlace.has_value() ? "Write " + writePlace->name : juce::String ("Write Part"));
-    const auto tip = writing ? juce::String (status->held ? "The part is ready. Adding it clears Redo." : "Stop writing")
-                     : frozen ? juce::String ("Unfreeze this player to write a part")
+                              : (writePlace.has_value() ? "Write " + writePlace->name : juce::String ("Write a part"));
+    const auto tip = writing ? juce::String (status->held ? "The part is ready. If you add it, you can't redo what you undid." : "Stop writing")
+                     : frozen ? juce::String ("Unfreeze this player first")
                      : canWrite ? "Magenta writes this player's part for " + writePlace->name
                                       + " while you keep working, and adds it as a take (Shift+W)"
-                                : juce::String ("Add a section, a cycle range or a recording first");
+                                : juce::String ("Add a section, set a cycle or record something first");
 
     if (writeButton.getButtonText() != text)
         writeButton.setButtonText (text);
@@ -2314,7 +2320,7 @@ void KomitesPlayerEditorView::Impl::showWriteMenu()
 
     const auto places = PartWriter::placesFor (session.getEdit());
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Write this player's part for");
+    menu.addSectionHeader ("Write its part for");
 
     for (int i = 0; i < (int) places.size(); ++i)
     {
@@ -2343,15 +2349,15 @@ juce::String KomitesPlayerEditorView::Impl::convertErrorText (const juce::String
         return "Keep a take first.";
 
     if (error == "not_a_player")
-        return "This track is not a Komites player.";
+        return "This track is not a Magenta player.";
 
     if (error == "not_ready")
-        return "Open a project first.";
+        return "Open a song first.";
 
     if (error.isNotEmpty() && ! error.containsChar ('_') && ! error.startsWith ("This player"))
-        return "The take could not be turned into MIDI: " + error;
+        return "The take could not be turned into notes: " + error;
 
-    return error.startsWith ("This player") ? error : juce::String ("The take could not be turned into MIDI.");
+    return error.startsWith ("This player") ? error : juce::String ("The take could not be turned into notes.");
 }
 
 te::WaveAudioClip* KomitesPlayerEditorView::Impl::selectedTakeClip (int& takeNumber) const
@@ -2434,13 +2440,13 @@ void KomitesPlayerEditorView::Impl::convertToMidiNow (juce::String* errorOut)
     if (! controller->takeToMidi (*track, clip, error, &midiTrackId))
     {
         if (errorOut != nullptr)
-            *errorOut = error.isNotEmpty() ? error : "The take could not be turned into MIDI.";
+            *errorOut = error.isNotEmpty() ? error : "The take could not be turned into notes.";
 
         return;
     }
 
     const auto count = countMidiNotes (midiTrackId);
-    const auto notice = "Made " + current.name + " MIDI from take " + juce::String (takeNumber > 0 ? takeNumber : 1)
+    const auto notice = "Made " + current.name + " notes from take " + juce::String (takeNumber > 0 ? takeNumber : 1)
                         + ": " + juce::String (count) + (count == 1 ? " note" : " notes");
 
     refreshNow();
@@ -2568,7 +2574,7 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
     // Magenta player stripe on the leading edge.
     area.removeFromLeft (px (norma::core::space::s4 + norma::core::space::s8));
 
-    liveToggle.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 4.5f))));
+    liveToggle.setBounds (place (area.removeFromRight (px (norma::core::space::s48 * 2.0f))));
     area.removeFromRight (gap);
     freshButton.setBounds (place (area.removeFromRight (px (norma::core::space::s16 * 5.0f))));
     area.removeFromRight (gap);
@@ -2576,7 +2582,7 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
                          ? px (norma::core::space::s16 * 9.5f)
                          : px (norma::core::space::s16 * 6.0f);
     askButton.setButtonText (view.getWidth() >= px (norma::core::space::s48 * 27.0f)
-                                 ? "Ask Auris for 2 takes" : "Ask Auris");
+                                 ? "Ask Auris for two takes" : "Ask Auris");
     askButton.setBounds (place (area.removeFromRight (askW)));
     area.removeFromRight (gap);
 
@@ -2746,12 +2752,21 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
     y += ctrlMd + gap4;
 
     chipsRowBounds = { x, y, width, ctrlSm };
-    const int chipGap = gap4;
-    const int chipW = juce::jmax (px (norma::core::space::s32), (width - 4 * chipGap) / 5);
-    for (size_t i = 0; i < chipButtons.size(); ++i) {
-        const int cw = (i + 1 == chipButtons.size()) ? (width - 4 * (chipW + chipGap)) : chipW;
-        chipBounds[i] = { x + static_cast<int> (i) * (chipW + chipGap), y, cw, ctrlSm };
-        chipButtons[i].setBounds (chipBounds[i]);
+    // Each chip gets the width of its words, and the room that is left is shared.
+    int chipsNatural = 0;
+    for (const auto& chip : chipButtons)
+        chipsNatural += laf.fittedWidth (chip);
+    const int chipCount = static_cast<int> (chipButtons.size());
+    const int chipGap = chipsNatural + gap4 * (chipCount - 1) <= width ? gap4 : px (norma::core::border::width);
+    const int chipSpare = width - chipGap * (chipCount - 1) - chipsNatural;
+    int chipX = x;
+    for (int i = 0; i < chipCount; ++i) {
+        auto& chip = chipButtons[static_cast<size_t> (i)];
+        const int chipW = i + 1 == chipCount ? x + width - chipX
+                                             : laf.fittedWidth (chip) + chipSpare / chipCount;
+        chipBounds[static_cast<size_t> (i)] = { chipX, y, chipW, ctrlSm };
+        chip.setBounds (chipBounds[static_cast<size_t> (i)]);
+        chipX += chipW + chipGap;
     }
     y += ctrlSm + gap6;
 
@@ -2760,7 +2775,7 @@ void KomitesPlayerEditorView::Impl::layoutPlays()
     if (dropBounds != dropDashedPathBounds)
         rebuildDropDashedPath();
     auto wellInner = dropBounds.reduced (gap4, 0);
-    clipRemoveBounds = wellInner.removeFromRight (px (norma::core::space::s20));
+    clipRemoveBounds = wellInner.removeFromRight (ctrlSm);
     removeClipButton.setBounds (clipRemoveBounds);
     y += ctrlMd + px (norma::core::space::s2);
 
@@ -2798,7 +2813,7 @@ void KomitesPlayerEditorView::Impl::layoutListens()
     const int ctrlSm = px (norma::core::size::controlSm);
 
     const int presetW = px (norma::core::space::s48 * 2.5f);
-    const int followW = px (norma::core::space::s48 * 2.2f);
+    const int followW = laf.fittedWidth (followChordsToggle);
     listensPresetBounds = { inner.getRight() - presetW, y, presetW, ctrlSm };
     listenPresetButton.setBounds (listensPresetBounds);
     followChordsBounds = { listensPresetBounds.getX() - px (norma::core::space::s8) - followW, y, followW, ctrlSm };
@@ -2954,14 +2969,14 @@ void KomitesPlayerEditorView::Impl::layoutMagentaTab (juce::Rectangle<int>)
         nudgeLabelBounds = { x, y, w, labelH };
         y += labelH + px (norma::core::space::s2);
         nudgeRowBounds = { x, y, w, ctrlSm };
-        const int diceW = px (norma::core::space::s48);
+        const int diceW = laf.fittedWidth (nudgeRoll);
         const int groupGap = px (norma::core::space::s6);
         const int groupW = juce::jmax (px (norma::core::space::s48 * 1.5f), (w - 2 * groupGap - diceW - groupGap) / 3);
         for (size_t i = 0; i < 3; ++i) {
             auto group = juce::Rectangle<int> (x + static_cast<int> (i) * (groupW + groupGap), y, groupW, ctrlSm);
             nudgeNameBounds[i] = group.removeFromLeft (px (norma::core::space::s32 + norma::core::space::s8));
-            nudgeMinus[i].setBounds (group.removeFromLeft (px (norma::core::space::s20)));
-            nudgePlus[i].setBounds (group.removeFromRight (px (norma::core::space::s20)));
+            nudgeMinus[i].setBounds (group.removeFromLeft (ctrlSm));
+            nudgePlus[i].setBounds (group.removeFromRight (ctrlSm));
             nudgeValueBounds[i] = group;
         }
         diceBounds = { x + w - diceW, y, diceW, ctrlSm };
@@ -3066,16 +3081,16 @@ void KomitesPlayerEditorView::Impl::layoutMagentaTab (juce::Rectangle<int>)
         // Bottom row across right card: Split + Timing + Reset feel.
         int by = juce::jmax (y0, y1);
         cutoffLabelBounds = { rx, by, px (norma::core::space::s32), ctrlSm };
-        cutoffMinusBounds = { cutoffLabelBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        cutoffMinusBounds = { cutoffLabelBounds.getRight(), by, ctrlSm, ctrlSm };
         cutoffValueBounds = { cutoffMinusBounds.getRight(), by, px (norma::core::space::s24), ctrlSm };
-        cutoffPlusBounds = { cutoffValueBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        cutoffPlusBounds = { cutoffValueBounds.getRight(), by, ctrlSm, ctrlSm };
         cutoffMinus.setBounds (cutoffMinusBounds);
         cutoffPlus.setBounds (cutoffPlusBounds);
 
         timingLabelBounds = { cutoffPlusBounds.getRight() + gap, by, px (norma::core::space::s48), ctrlSm };
-        timingMinusBounds = { timingLabelBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        timingMinusBounds = { timingLabelBounds.getRight(), by, ctrlSm, ctrlSm };
         timingValueBounds = { timingMinusBounds.getRight(), by, px (norma::core::space::s48), ctrlSm };
-        timingPlusBounds = { timingValueBounds.getRight(), by, px (norma::core::space::s20), ctrlSm };
+        timingPlusBounds = { timingValueBounds.getRight(), by, ctrlSm, ctrlSm };
         timingMinus.setBounds (timingMinusBounds);
         timingPlus.setBounds (timingPlusBounds);
 
@@ -3253,11 +3268,11 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
     const auto& daw = laf.daw();
 
     paintCard (g, playsRegion);
-    paintColumnLabel (g, playsLabelBounds, "SOUND & PROMPT");
+    paintColumnLabel (g, playsLabelBounds, "What it should play");
 
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Magenta style prompt", styleLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("In your words", styleLabelBounds, juce::Justification::centredLeft, true);
 
     auto well = dropBounds.toFloat();
     g.setColour (NormaLookAndFeel::colour (theme.surface_sunken));
@@ -3270,7 +3285,7 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
     {
         g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-        g.drawText (glyphDown() + "  Drop audio here to sound like it",
+        g.drawText (glyphDown() + "  Drop a recording to sound like it",
                     dropBounds.reduced (px (norma::core::space::s8), 0),
                     juce::Justification::centredLeft, true);
     }
@@ -3288,13 +3303,13 @@ void KomitesPlayerEditorView::Impl::paintPlays (juce::Graphics& g)
 
         g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-        g.drawText ("Words " + juce::String::fromUTF8 ("\xe2\x86\x94") + " Clip",
+        g.drawText ("Your words " + juce::String::fromUTF8 ("\xe2\x86\x94") + " This recording",
                     clipWeightLabelBounds, juce::Justification::centredLeft, true);
     }
 
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Style strip", stripLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("How it reads your words", stripLabelBounds, juce::Justification::centredLeft, true);
 
     for (size_t i = 0; i < stripCellBounds.size(); ++i)
     {
@@ -3315,7 +3330,7 @@ void KomitesPlayerEditorView::Impl::paintListens (juce::Graphics& g)
     const auto& theme = laf.theme();
 
     paintCard (g, listensRegion);
-    paintColumnLabel (g, listensLabelBounds, "LISTENS TO");
+    paintColumnLabel (g, listensLabelBounds, "What it hears");
 
     for (size_t i = 0; i < current.listenRows.size() && i < listenNoteBounds.size(); ++i)
     {
@@ -3349,7 +3364,7 @@ void KomitesPlayerEditorView::Impl::paintFeel (juce::Graphics& g)
 {
     ++counters.feelPaints;
     paintCard (g, feelRegion);
-    paintColumnLabel (g, feelLabelBounds, "FEEL");
+    paintColumnLabel (g, feelLabelBounds, "How it plays");
 
     for (const auto& row : controlRows) {
         if (row.control == ui::Control::follow || row.control == ui::Control::style
@@ -3367,7 +3382,7 @@ void KomitesPlayerEditorView::Impl::paintMagentaBasics (juce::Graphics& g)
     paintCard (g, magentaLeftBounds);
     paintColumnLabel (g, { magentaLeftBounds.getX() + pad, magentaLeftBounds.getY() + px (norma::core::space::s8),
                            advancedButton.getX() - magentaLeftBounds.getX() - 2 * pad, labelH },
-                      "STYLE AND TIMING");
+                      "Style and timing");
 
     for (const auto& row : controlRows)
         if (row.control == ui::Control::styleDetail)
@@ -3378,10 +3393,10 @@ void KomitesPlayerEditorView::Impl::paintMagentaBasics (juce::Graphics& g)
         return juce::Rectangle<int> (label.getX(), control.getBottom() + px (norma::core::space::s4), label.getWidth(), labelH);
     };
 
-    paintValueRow (g, timingLabelBounds, {}, "Timing", {}, underControl (timingLabelBounds, timingMinusBounds),
-                   "Plays it earlier or later against the grid");
-    paintValueRow (g, nudgeLabelBounds, {}, "Vary the style", {}, underControl (nudgeLabelBounds, diceBounds),
-                   "Another shade of the same style");
+    paintValueRow (g, timingLabelBounds, {}, "Earlier or later", {}, underControl (timingLabelBounds, timingMinusBounds),
+                   "Move its playing a little before or after the beat");
+    paintValueRow (g, nudgeLabelBounds, {}, "Another version", {}, underControl (nudgeLabelBounds, diceBounds),
+                   "The same style, played another way");
 
     g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
@@ -3407,14 +3422,14 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
 
     paintColumnLabel (g, { magentaLeftBounds.getX() + pad, magentaLeftBounds.getY() + gap,
                            magentaLeftBounds.getWidth() - 2 * pad, labelH },
-                      "STYLE EXPLORATION");
+                      "Explore the style");
     paintColumnLabel (g, { magentaRightBounds.getX() + pad, magentaRightBounds.getY() + gap,
                            magentaRightBounds.getWidth() - 2 * pad, labelH },
-                      "GUIDANCE & TIMING");
+                      "Guidance and timing");
 
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Nudge style", nudgeLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("Another version", nudgeLabelBounds, juce::Justification::centredLeft, true);
 
     static const std::array<juce::String, 3> nudgeNames { "broad", "medium", "fine" };
     for (size_t i = 0; i < nudgeNames.size(); ++i) {
@@ -3429,8 +3444,8 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
 
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Wander", wanderLabelBounds, juce::Justification::centredLeft, true);
-    g.drawText ("Style strip", stripLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("Drift by itself", wanderLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("How it reads your words", stripLabelBounds, juce::Justification::centredLeft, true);
 
     for (size_t i = 0; i < stripCellBounds.size(); ++i) {
         const auto& cell = stripCells[i];
@@ -3452,12 +3467,12 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
 
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-    g.drawText ("Listen first", listenFirstLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("Listen before playing", listenFirstLabelBounds, juce::Justification::centredLeft, true);
 
     if (fineLabelBounds.getWidth() > 0) {
         g.setFont (metaFont);
         g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-        g.drawText ("Fine", fineLabelBounds, juce::Justification::centredLeft, true);
+        g.drawText ("Fine part", fineLabelBounds, juce::Justification::centredLeft, true);
         g.setFont (laf.makeFont (norma::core::text::label, true));
         g.setColour (NormaLookAndFeel::colour (theme.text_primary));
         g.drawText (ui::formatValue (ui::Control::tightness, current.state.fineStyle), fineValueBounds,
@@ -3466,15 +3481,15 @@ void KomitesPlayerEditorView::Impl::paintMagentaTab (juce::Graphics& g)
 
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-    g.drawText ("Split", cutoffLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("Where they split", cutoffLabelBounds, juce::Justification::centredLeft, true);
     g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (juce::String (current.state.cutoff), cutoffValueBounds, juce::Justification::centred, false);
 
     g.setFont (metaFont);
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
-    g.drawText ("Mirror mode", mirrorLabelBounds, juce::Justification::centredLeft, true);
-    g.drawText ("Timing", timingLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("How it matches", mirrorLabelBounds, juce::Justification::centredLeft, true);
+    g.drawText ("Earlier or later", timingLabelBounds, juce::Justification::centredLeft, true);
     g.setFont (laf.makeFont (norma::core::text::label, true));
     g.setColour (NormaLookAndFeel::colour (theme.text_primary));
     g.drawText (juce::String (current.state.timingOffsetMs) + " ms", timingValueBounds,
@@ -3493,11 +3508,11 @@ void KomitesPlayerEditorView::Impl::paintTakes (juce::Graphics& g)
 
     paintCard (g, takesRegion);
 
-    // "TAKES" reads like the other column labels; a cycle's range follows it in quieter text.
+    // "Takes" reads like the other column labels; a cycle's range follows it in quieter text.
     {
         const auto sep = separator();
         const int at = current.takesTitle.indexOf (sep);
-        const auto head = (at < 0 ? current.takesTitle : current.takesTitle.substring (0, at)).toUpperCase();
+        const auto head = at < 0 ? current.takesTitle : current.takesTitle.substring (0, at);
         const auto font = laf.makeFont (norma::core::text::label);
         paintColumnLabel (g, takesTitleBounds, head);
 

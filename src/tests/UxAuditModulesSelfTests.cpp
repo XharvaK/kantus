@@ -48,7 +48,7 @@ int runUxAuditModulesSelfTests(const std::function<void(const juce::String&, boo
               appearance_settings::choiceFromName("sepia") == AppearanceChoice::system
                   && appearance_settings::choiceFromName("") == AppearanceChoice::system);
         check("UX audit modules: choice labels are System, Dark and Light",
-              appearance_settings::choiceLabel(AppearanceChoice::system) == "System"
+              appearance_settings::choiceLabel(AppearanceChoice::system) == "Same as Windows"
                   && appearance_settings::choiceLabel(AppearanceChoice::dark) == "Dark"
                   && appearance_settings::choiceLabel(AppearanceChoice::light) == "Light");
     }

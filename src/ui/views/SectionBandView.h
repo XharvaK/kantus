@@ -26,14 +26,14 @@ namespace te = tracktion;
         fill. A click selects the section; a double-click also moves the playhead to its
         start.
       - The selected section's line: "<Name>, bars <a>-<b>", then "Chords: Am . F . C . G"
-        (or "Chords: No chords"), then "Loop Section", "Rehearse" and "Write All Parts", which
+        (or "Chords: No chords"), then "Cycle it", "Rehearse" and "Write every part", which
         asks every player that plays here for a part (PartWriter) and reads "Stop Writing"
         while any is on its way.
-      - "Energy for all players:" and a four-button segment Auto | Low | Med | High. No button
+      - "Everyone:" and a four-button segment Auto | Low | Med | High. No button
         is lit while the players differ.
       - One controlMd row per Komites player: name and role badge (the preset's family, or
         Auto), an energy menu button, a section style field (placeholder "Player's own
-        style", committed as "Komites Section Style"), a Tacet toggle, and "Write", which has
+        style", committed as "Section Style"), a Silent toggle, and "Write", which has
         the player write this section in the background; it then shows the progress, and a
         click stops it.
       - Empty states, centred in text_secondary: no sections, or sections but no players.

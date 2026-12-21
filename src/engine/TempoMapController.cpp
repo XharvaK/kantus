@@ -37,12 +37,12 @@ bool clipFollowsBeats(te::Clip& clip)
 
 juce::String tempoLabel(bool merged)
 {
-    return merged ? juce::String("Edit Tempo") : juce::String("Add Tempo Change");
+    return merged ? juce::String("Change Tempo") : juce::String("Add Tempo Change");
 }
 
 juce::String signatureLabel(bool merged)
 {
-    return merged ? juce::String("Edit Time Signature") : juce::String("Add Time Signature Change");
+    return merged ? juce::String("Change Time Signature") : juce::String("Add Time Signature Change");
 }
 
 /** Keeps beat-anchored transport times synced across tempo/signature undo and redo. */
@@ -508,7 +508,7 @@ TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double
 
     const auto snapshot = captureMusicalPositions();
     const double pointBeat = tempo->getStartBeat().inBeats();
-    undo::beginTransaction(edit, "Edit Tempo");
+    undo::beginTransaction(edit, "Change Tempo");
     tempo->set(tempo->getStartBeat(), clampedBpm, appliedCurve, false);
     restoreMusicalPositions(snapshot);
 
@@ -643,14 +643,14 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
         undo::beginTransaction(edit, signatureLabel(false));
         auto inserted = edit.tempoSequence.insertTimeSig(toBeat(snappedBeat));
         if (inserted == nullptr)
-            return Result::failure(id, "insertFailed", "The engine refused the time signature change.");
+            return Result::failure(id, "insertFailed", "The time signature could not be changed here.");
 
         // The engine rounds to its own beat grid; make sure it did not land on
         // a neighbouring point, otherwise undo the insert instead of editing it.
         if (std::abs(inserted->getStartBeat().inBeats() - snappedBeat) > kBeatEpsilon) {
             edit.getUndoManager().undoCurrentTransactionOnly();
             return Result::failure(id, "insertFailed",
-                                   "The engine snapped the time signature change to a different beat.");
+                                   "The time signature moved to another beat, so nothing was changed.");
         }
 
         inserted->numerator = clampedNumerator;
@@ -691,7 +691,7 @@ TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, in
 
     const auto snapshot = captureMusicalPositions();
     const double signatureBeat = sig->getStartBeat().inBeats();
-    undo::beginTransaction(edit, "Edit Time Signature");
+    undo::beginTransaction(edit, "Change Time Signature");
     sig->numerator = clampedNumerator;
     sig->denominator = denominator;
     restoreMusicalPositions(snapshot);

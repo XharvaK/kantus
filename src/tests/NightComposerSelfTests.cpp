@@ -317,7 +317,7 @@ void runNightComposerSelfTests(AudioSession& session,
         composer.setDraftTextForTest ("hello agent");
         composer.sendCurrentDraftForTest();
 
-        const bool sendOfflineOk = composer.getBannerTextForTest() == "The agent is not connected."
+        const bool sendOfflineOk = composer.getBannerTextForTest() == "Auris isn't connected."
                                    && ! composer.isTurnRunningForTest()
                                    && composer.getDraftTextForTest() == "hello agent"
                                    && composer.getMessageCountForTest() == 0;
@@ -325,7 +325,7 @@ void runNightComposerSelfTests(AudioSession& session,
         composer.setLastPromptForTest ("previous prompt");
         composer.retryLastPrompt();
 
-        const bool retryOfflineOk = composer.getBannerTextForTest() == "The agent is not connected."
+        const bool retryOfflineOk = composer.getBannerTextForTest() == "Auris isn't connected."
                                     && ! composer.isTurnRunningForTest()
                                     && composer.getMessageCountForTest() == 0;
 

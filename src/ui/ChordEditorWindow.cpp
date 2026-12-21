@@ -46,7 +46,7 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     setSize(juce::roundToInt(norma::core::space::s48 * 9.0f),
             juce::roundToInt(norma::core::space::s48 * 7.5f));
 
-    title.setText("Chord Track", juce::dontSendNotification);
+    title.setText("Chords", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(title);
 
@@ -56,7 +56,7 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
         addAndMakeVisible(label);
     };
     setupLabel(nameLabel, "Chord");
-    setupLabel(startLabel, "Start beat");
+    setupLabel(startLabel, "Starts at beat");
     setupLabel(lengthLabel, "Length");
 
     nameEditor.setText("C", juce::dontSendNotification);
@@ -176,13 +176,13 @@ bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, dou
     const auto chord = name.trim();
 
     if (chord.isEmpty()) {
-        status.setText("Type a chord name.", juce::dontSendNotification);
+        status.setText("Type a chord, such as Am or C7.", juce::dontSendNotification);
         return false;
     }
 
     if (!chord.equalsIgnoreCase("N.C.") && !chord.equalsIgnoreCase("NC")
         && !ComposeEngine::parseChordSymbol(chord).has_value()) {
-        status.setText("Unrecognized chord symbol: " + chord, juce::dontSendNotification);
+        status.setText("Kantus does not know this chord: " + chord, juce::dontSendNotification);
         return false;
     }
 
@@ -190,7 +190,7 @@ bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, dou
     auto* clip = ChordController::addChord(edit, chord, startBeat, lengthBeats);
 
     if (clip == nullptr) {
-        status.setText("Could not create the chord.", juce::dontSendNotification);
+        status.setText("The chord could not be added.", juce::dontSendNotification);
         return false;
     }
 
@@ -214,22 +214,22 @@ bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double sta
     const auto chord = name.trim();
 
     if (chord.isEmpty()) {
-        status.setText("Type a chord name.", juce::dontSendNotification);
+        status.setText("Type a chord, such as Am or C7.", juce::dontSendNotification);
         return false;
     }
 
     if (!chord.equalsIgnoreCase("N.C.") && !chord.equalsIgnoreCase("NC")
         && !ComposeEngine::parseChordSymbol(chord).has_value()) {
-        status.setText("Unrecognized chord symbol: " + chord, juce::dontSendNotification);
+        status.setText("Kantus does not know this chord: " + chord, juce::dontSendNotification);
         return false;
     }
 
     auto& edit = session.getEdit();
     const auto info = chords[static_cast<std::size_t>(row)];
 
-    // setChord opens the "Edit Chord" undo transaction; the move below joins it.
+    // setChord opens the "Change Chord" undo transaction; the move below joins it.
     if (! ChordController::setChord(edit, info.clipId, chord, lengthBeats)) {
-        status.setText("Could not update the chord.", juce::dontSendNotification);
+        status.setText("The chord could not be changed.", juce::dontSendNotification);
         return false;
     }
 
@@ -243,7 +243,7 @@ bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double sta
 
     // refreshList() writes its own count line, so the result text comes after it.
     refreshList();
-    status.setText("Updated " + chord + ".", juce::dontSendNotification);
+    status.setText("Changed " + chord + ".", juce::dontSendNotification);
 
     if (onChanged)
         onChanged();
@@ -315,7 +315,7 @@ void ChordEditorWindow::refreshList()
     }
 
     if (chords.empty())
-        status.setText("No chords yet. Add one to create the chord track.",
+        status.setText("No chords yet. Add the first one, and the players follow it.",
                        juce::dontSendNotification);
     else
         status.setText(juce::String(static_cast<int>(chords.size()))

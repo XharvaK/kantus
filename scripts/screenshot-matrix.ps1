@@ -44,7 +44,7 @@ $AllViews = @(
     "new-tracks", "hum-to-band", "studio-filter", "synth-editor",
     "komites", "komites-details", "komites-advanced", "komites-frozen", "komites-states", "komites-pill", "komites-settings", "komites-jam"
 )
-$Menus = @("File", "Edit", "Track", "Navigate", "Record", "Mix", "View", "Window", "Help")
+$Menus = @("File", "Edit", "Track", "Navigate", "Record", "Magenta", "Mix", "View", "Window", "Help")
 
 if ($Views.Count -eq 0) { $Views = $AllViews }
 # Allow -Views a,b,c as one comma-joined argument, and the same for -Sizes and -Appearances.

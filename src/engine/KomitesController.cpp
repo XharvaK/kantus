@@ -1336,7 +1336,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
         const auto folder = joined.isNotEmpty() ? project->getTakeFolder (track, joined) : std::nullopt;
 
         ProjectController::TakeInfo info;
-        info.name = "Komites Take " + juce::String (folder.has_value() ? (int) folder->takes.size() + 1 : 1);
+        info.name = "Magenta Take " + juce::String (folder.has_value() ? (int) folder->takes.size() + 1 : 1);
         info.audioFile = file;
         info.startBeat = startBeat;
         info.lengthBeats = juce::jmax (endBeat - startBeat, 1.0e-6);
@@ -1377,7 +1377,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
 
         const bool lapMode = anyWrap && loop.looping && loop.end > loop.start;
 
-        undo::beginTransaction (*edit, "Record Komites Take(s)");
+        undo::beginTransaction (*edit, "Record Magenta Takes");
 
         juce::String folderId;
         int indexInFolder = 0;
@@ -1963,7 +1963,7 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     auto& edit = *impl->edit;
     auto& undoManager = edit.getUndoManager();
 
-    undo::beginTransaction (edit, "New Komites Player");
+    undo::beginTransaction (edit, "New Magenta Player");
 
     auto* track = impl->project->addAudioTrack (name.trim().isNotEmpty() ? name.trim()
                                                                         : juce::String (preset->label));
@@ -1991,7 +1991,7 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     if (auto plugin = edit.getPluginCache().createNewPlugin (pluginState))
         track->pluginList.insertPlugin (plugin, 0, nullptr);
 
-    undoManager.setCurrentTransactionName ("New Komites Player");
+    undoManager.setCurrentTransactionName ("New Magenta Player");
     undo::sealOpenTransaction (edit);
 
     impl->service.syncEditPlugins();
@@ -2573,7 +2573,7 @@ bool KomitesController::takeToMidi (te::AudioTrack& player, te::WaveAudioClip* c
         return false;
     }
 
-    undo::beginTransaction (edit, "Take to MIDI");
+    undo::beginTransaction (edit, "Take into Notes");
 
     AudioToMidiApplyReceipt receipt;
     juce::String applyError;
@@ -2600,7 +2600,7 @@ bool KomitesController::takeToMidi (te::AudioTrack& player, te::WaveAudioClip* c
         apply.applyChords = false;
         apply.targetTrackId = inserted->itemID.toString();
         apply.asyncInstrumentLoad = false;
-        apply.undoLabel = "Take to MIDI";
+        apply.undoLabel = "Take into Notes";
 
         receipt = AudioToMidiWorkflow::applyToEdit (impl->session, takeClip, result, apply);
 
@@ -3124,7 +3124,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
                 if (! resolveSection (*impl->edit, key.toString(), sectionStyle.markerId, sectionName))
                     return errorObject ("no_such_section",
-                                        "No arrangement section matches '" + key.toString() + "'.");
+                                        "No section matches '" + key.toString() + "'.");
 
                 if (entry->hasProperty ("style"))
                 {
@@ -3226,7 +3226,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         auto state = getState (*track);
 
         if (! state.has_value())
-            return errorObject ("unknown_track", "The track is not a Komites player.");
+            return errorObject ("unknown_track", "The track is not a Magenta player.");
 
         bool bad = false;
 
@@ -3469,7 +3469,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         auto state = track != nullptr ? getState (*track) : std::nullopt;
 
         if (! state.has_value())
-            return errorObject ("not_a_player", "No Komites player matches trackId '" + trackId + "'.");
+            return errorObject ("not_a_player", "No Magenta player matches trackId '" + trackId + "'.");
 
         const auto sectionKey = get ("section");
 
@@ -3481,7 +3481,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
         if (! resolveSection (*impl->edit, sectionKey.toString(), markerId, sectionName))
             return errorObject ("no_such_section",
-                                "No arrangement section matches '" + sectionKey.toString() + "'.");
+                                "No section matches '" + sectionKey.toString() + "'.");
 
         const bool clear = has ("clear") && get ("clear").isBool() && (bool) get ("clear");
 
@@ -3530,7 +3530,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         const bool changed = changeSectionStyle (*state, markerId, clear, style, tacet, energy);
 
         if (changed)
-            setState (*track, *state, Undo::newStep, "Komites Section Style");
+            setState (*track, *state, Undo::newStep, "Section Style");
 
         int appliedIndex = -1;
 
@@ -3617,7 +3617,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
             if (! resolveSection (*impl->edit, key.toString(), section.markerId, section.name))
                 return errorObject ("no_such_section",
-                                    "No arrangement section matches '" + key.toString() + "'.");
+                                    "No section matches '" + key.toString() + "'.");
 
             const auto playersVar = entry->getProperty ("players");
             auto* playersArray = playersVar.getArray();
@@ -3646,7 +3646,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
                 if (! state.has_value())
                     return errorObject ("not_a_player",
-                                        "No Komites player matches trackId '" + trackId + "'.");
+                                        "No Magenta player matches trackId '" + trackId + "'.");
 
                 ArrangePlayer player;
                 player.trackId = trackId;
@@ -3741,7 +3741,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
         if (! changedIds.empty())
         {
-            undo::beginTransaction (*impl->edit, "Live Arrange");
+            undo::beginTransaction (*impl->edit, "Players in Sections");
             undo::BatchScope scope;
 
             for (const auto& trackId : changedIds)
@@ -3751,10 +3751,10 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                 if (track == nullptr)
                     continue;
 
-                setState (*track, working[trackId], Undo::newStep, "Live Arrange");
+                setState (*track, working[trackId], Undo::newStep, "Players in Sections");
             }
 
-            impl->edit->getUndoManager().setCurrentTransactionName ("Live Arrange");
+            impl->edit->getUndoManager().setCurrentTransactionName ("Players in Sections");
         }
 
         juce::Array<juce::var> sectionResults;
@@ -3837,7 +3837,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
 
         if (! isPlayerTrack (*track))
-            return errorObject ("not_a_player", "The track is not a Komites player.");
+            return errorObject ("not_a_player", "The track is not a Magenta player.");
 
         te::WaveAudioClip* clip = nullptr;
         const auto clipId = get ("clipId").toString().trim();
@@ -3892,7 +3892,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
 
         if (! isPlayerTrack (*track))
-            return errorObject ("not_a_player", "The track is not a Komites player.");
+            return errorObject ("not_a_player", "The track is not a Magenta player.");
 
         const auto value = get ("on");
 

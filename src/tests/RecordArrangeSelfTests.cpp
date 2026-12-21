@@ -434,7 +434,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
                             && near(MarkerController::getMarkers(edit).front().startBeat, 16.0);
 
         const auto resized = MarkerController::resize(edit, id, 8.0);
-        const bool resizeOk = resized.ok && edit.getUndoManager().getUndoDescription() == "Resize Marker"
+        const bool resizeOk = resized.ok && edit.getUndoManager().getUndoDescription() == "Change Marker Length"
                               && near(MarkerController::getMarkers(edit).front().lengthBeats, 8.0);
 
         const auto removed = MarkerController::remove(edit, id);

@@ -16,7 +16,7 @@ class AudioSession;
 class HumToBandDialog;
 namespace te = tracktion;
 
-/** "Generated Audio": Magenta plays the recording again as the instrument you describe. */
+/** "As a new instrument": Magenta plays the recording again as the instrument you describe. */
 class GeneratedAudioPanel final : public juce::Component,
                                   private juce::Timer
 {
@@ -66,14 +66,14 @@ private:
     juce::Rectangle<int> progressBounds;
 
     juce::Label sourceLabel, promptLabel, closenessLabel, freerLabel, closerLabel, statusLabel;
-    juce::TextButton beatboxButton { "Beatbox or Taps" };
-    juce::TextButton melodyButton { "Hum or Singing" };
+    juce::TextButton beatboxButton { "Beatbox or taps" };
+    juce::TextButton melodyButton { "Hum or singing" };
     juce::TextEditor promptEditor;
     juce::OwnedArray<juce::TextButton> ideaButtons;
     juce::Slider closenessSlider;
-    juce::ToggleButton muteToggle { "Mute My Recording After" };
+    juce::ToggleButton muteToggle { "Silence my recording afterwards" };
     juce::TextButton closeButton { "Close" };
-    juce::TextButton generateButton { "Generate" };
+    juce::TextButton generateButton { "Play it" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GeneratedAudioPanel)
 };
@@ -111,8 +111,8 @@ private:
     bool runAnalysisOnOpen;
     Section section = Section::generatedAudio;
 
-    juce::TextButton generatedTab { "Generated Audio" };
-    juce::TextButton midiTab { "MIDI" };
+    juce::TextButton generatedTab { "As a new instrument" };
+    juce::TextButton midiTab { "As notes" };
     GeneratedAudioPanel generated;
     std::unique_ptr<HumToBandDialog> midi;
     int midiHeight = 0;

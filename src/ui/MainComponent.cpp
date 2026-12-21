@@ -210,11 +210,13 @@ juce::String labelWithShortcut(const commands::CommandRegistry& registry,
 juce::String simpleLcdCaption(const juce::String& fieldId)
 {
     if (fieldId == "time")
-        return "TIME";
+        return "Clock";
     if (fieldId == "tempo")
-        return "TEMPO";
+        return "Tempo";
     if (fieldId == "signature")
-        return "SIGNATURE";
+        return "Time";
+    if (fieldId == "position")
+        return "Bar and beat";
     return {};
 }
 
@@ -728,12 +730,12 @@ public:
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::title));
-        g.drawText("Keyboard Shortcuts", titleBounds, juce::Justification::centredLeft);
+        g.drawText("Shortcuts", titleBounds, juce::Justification::centredLeft);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
         const auto paletteKey = commandRegistry.shortcutText("kantus.view.commandPalette");
-        g.drawText("Type to filter. Commands without a key run from the Command Palette"
+        g.drawText("Type to find one. Commands without a key run from the menus"
                        + (paletteKey.isEmpty() ? juce::String() : " (" + paletteKey + ")") + ".",
                    hintBounds, juce::Justification::centredLeft);
 
@@ -889,12 +891,12 @@ public:
     MidiInputRowsComponent(juce::AudioDeviceManager& manager, NormaLookAndFeel& lookAndFeel)
         : deviceManager(manager)
     {
-        heading.setText("MIDI Inputs", juce::dontSendNotification);
+        heading.setText("MIDI keyboards", juce::dontSendNotification);
         heading.setFont(lookAndFeel.makeFont(norma::core::text::label));
         heading.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(lookAndFeel.theme().text_secondary));
         addAndMakeVisible(heading);
 
-        noInputsLabel.setText("No MIDI inputs found", juce::dontSendNotification);
+        noInputsLabel.setText("No MIDI keyboards found", juce::dontSendNotification);
         noInputsLabel.setFont(lookAndFeel.makeFont(norma::core::text::label));
         noInputsLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(lookAndFeel.theme().text_secondary));
         addChildComponent(noInputsLabel);
@@ -971,10 +973,10 @@ public:
         auto header = area.removeFromTop(px(norma::core::space::s32));
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::title));
-        g.drawText("Audio & MIDI Settings", header, juce::Justification::centredLeft);
+        g.drawText("Audio and MIDI settings", header, juce::Justification::centredLeft);
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText("Choose the device, buffer size and MIDI inputs. Changes apply at once.",
+        g.drawText("Choose your audio interface, buffer size and MIDI keyboards. Changes work at once.",
                    area.removeFromTop(px(norma::core::font::lineHeight::xs)),
                    juce::Justification::centredLeft);
 
@@ -987,7 +989,7 @@ public:
                       dotSize, dotSize);
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText(hasOutput ? "Audio output ready" : "No audio output. Choose an output below.",
+        g.drawText(hasOutput ? "Sound is ready" : "No sound comes out yet. Choose an output below.",
                    statusRow.withTrimmedLeft(px(norma::core::space::s12)),
                    juce::Justification::centredLeft);
 
@@ -1237,7 +1239,7 @@ private:
 class TunerDialogWindow final : public juce::DocumentWindow {
 public:
     TunerDialogWindow(juce::Colour background)
-        : juce::DocumentWindow("Kantus Tuner", background, juce::DocumentWindow::closeButton)
+        : juce::DocumentWindow("Tuner", background, juce::DocumentWindow::closeButton)
     {
     }
 
@@ -1262,7 +1264,7 @@ public:
           stems(stemsToUse),
           destination(destinationToUse)
     {
-        setStatusMessage(stems ? "Writing stems" : "Writing the bounce");
+        setStatusMessage(stems ? "Writing one file per track" : "Writing the file");
     }
 
     void run() override
@@ -1371,7 +1373,7 @@ void ControlBarOutputMeter::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label, true));
-    g.drawFittedText("OUT", labelArea.toNearestInt(), juce::Justification::centredLeft, 1);
+    g.drawFittedText("Out", labelArea.toNearestInt(), juce::Justification::centredLeft, 1);
 }
 
 /** Divider between the arrange and the bottom dock. Drag it to resize the dock, or focus it and press Up or Down. */
@@ -1488,7 +1490,7 @@ public:
         };
         addAndMakeVisible(rowRateBox);
 
-        convertButton.setButtonText("Convert to MIDI Region");
+        convertButton.setButtonText("Turn into MIDI region");
         convertButton.onClick = [this] { if (onConvert) onConvert(); };
         addAndMakeVisible(convertButton);
 
@@ -1707,8 +1709,8 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
         writer->onFinished = [this](const komites::PartWriter::Finished& done) { partFinished(done); };
         writer->onHeld = [this](const komites::PartWriter::Finished& ready) {
             showNotice(ready.playerName + "'s part for " + komites::PartWriter::phraseFor(ready.place)
-                           + " is ready. Adding it clears Redo.",
-                       "Add Part", [this, ready] {
+                           + " is ready. If you add it, you can't redo what you undid.",
+                       "Add part", [this, ready] {
                            if (auto* partWriter = session.getPartWriter())
                                partWriter->land(ready.trackId, ready.place);
                        });
@@ -1827,7 +1829,7 @@ void MainComponent::applyThemeColours()
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
     }
 
-    librarySearch.setTextToShowWhenEmpty("Search patches & tags...", NormaLookAndFeel::colour(t.text_tertiary));
+    librarySearch.setTextToShowWhenEmpty("Search sounds", NormaLookAndFeel::colour(t.text_tertiary));
     librarySearch.setColour(juce::TextEditor::backgroundColourId, juce::Colour());
     librarySearch.setColour(juce::TextEditor::outlineColourId, juce::Colour());
     librarySearch.setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.line_ring));
@@ -1952,7 +1954,7 @@ void MainComponent::askAurisFromPlayer(const juce::String& text, const juce::Str
 
     for (auto* track : te::getAudioTracks(session.getEdit()))
         if (track != nullptr && track->itemID.toString() == trackId) {
-            payloads.add("Komites player \"" + track->getName() + "\" (track id " + trackId + ")");
+            payloads.add("Magenta player \"" + track->getName() + "\" (track id " + trackId + ")");
             break;
         }
 
@@ -2074,13 +2076,13 @@ void MainComponent::showKomitesPillMenu()
 
     juce::PopupMenu menu;
     menu.addSectionHeader(pill.badge.full());
-    menu.addItem(1, "Stop engine");
-    menu.addItem(2, "Fresh start on the selected player", selectedLive);
+    menu.addItem(1, "Stop Magenta");
+    menu.addItem(2, "Selected player starts over", selectedLive);
     if (playerSelected)
-        menu.addItem(4, "Vary " + selected->getName());
+        menu.addItem(4, "Try another version of " + selected->getName());
     menu.addSeparator();
-    menu.addItem(5, session.isPlaying() ? "Jam (stop playback first)" : "Jam", ! session.isPlaying(), service->isJam());
-    menu.addItem(3, "Komites Live Settings...");
+    menu.addItem(5, session.isPlaying() ? "Jam (stop the song first)" : "Jam", ! session.isPlaying(), service->isJam());
+    menu.addItem(3, "Magenta Settings...");
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&komitesPillBtn),
@@ -2130,7 +2132,7 @@ bool MainComponent::varyPlayer(te::AudioTrack& track)
     for (std::size_t i = 0; i < rolled.size(); ++i)
         state->nudge[i] = rolled[i];
 
-    controller->setState(track, *state, komites::KomitesController::Undo::newStep, "Vary Player");
+    controller->setState(track, *state, komites::KomitesController::Undo::newStep, "Try Another Version");
     service->freshStart(track.itemID.toString());
     updateKomitesPill();
     return true;
@@ -2170,7 +2172,7 @@ bool MainComponent::handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& e
         const auto normalized = static_cast<float>(juce::jlimit(0, 127, event.value)) / 127.0f;
 
         if (newGesture)
-            session.getEdit().getUndoManager().beginNewTransaction("Komites Knob");
+            session.getEdit().getUndoManager().beginNewTransaction("Magenta Knob");
 
         switch (*knob) {
             case komites::ui::Knob::blend:
@@ -2301,18 +2303,18 @@ bool MainComponent::handleKomitesPadEvent(const AudioSession::MidiLearnEvent& ev
 void MainComponent::showAgentPillMenu()
 {
     juce::PopupMenu menu;
-    menu.addSectionHeader("Local agent attachment");
+    menu.addSectionHeader("Auris");
     const bool writeGranted = loopbackServer != nullptr && loopbackServer->hasWriteGrant();
     const bool attached = loopbackServer != nullptr
                           && (writeGranted
                               || loopbackServer->getConnectedClientCount() > 0
                               || loopbackServer->getLastClientName().isNotEmpty());
-    menu.addItem(1, "Read Only", loopbackServer != nullptr, ! writeGranted);
-    menu.addItem(2, "Allow Write", attached && ! writeGranted, writeGranted);
+    menu.addItem(1, "Only Look and Answer", loopbackServer != nullptr, ! writeGranted);
+    menu.addItem(2, "Change the Song", attached && ! writeGranted, writeGranted);
     menu.addSeparator();
-    menu.addItem(4, "Open Composer (Alt+C)", true, isComposerPaneOpen());
+    menu.addItem(4, "Conversation with Auris (Alt+C)", true, isComposerPaneOpen());
     menu.addSeparator();
-    menu.addItem(3, "Revoke and Stop", loopbackServer != nullptr);
+    menu.addItem(3, "Disconnect Auris", loopbackServer != nullptr);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&agentPillBtn),
@@ -2353,10 +2355,9 @@ void MainComponent::requestAllowAgentWrite()
     juce::Component::SafePointer<MainComponent> safeThis(this);
     juce::AlertWindow::showAsync(juce::MessageBoxOptions()
                                      .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                     .withTitle("Allow Write")
-                                     .withMessage("The connected agent will be able to change this project. "
-                                                  "Every change can be undone.")
-                                     .withButton("Allow Write", 1)
+                                     .withTitle("Let Auris change the song?")
+                                     .withMessage("Auris does what you ask at once. One Undo takes a request back.")
+                                     .withButton("Yes, allow changes", 1)
                                      .withButton("Cancel", 0),
                                  [safeThis](int result) {
                                      if (safeThis != nullptr)
@@ -2392,7 +2393,7 @@ void MainComponent::showSnapshotMenu()
 {
     MixSnapshotController snapshots(session.getEdit());
     juce::PopupMenu menu;
-    menu.addSectionHeader("Mix snapshots");
+    menu.addSectionHeader("Saved mixes");
     const auto active = snapshots.getActiveName();
     const auto list = snapshots.list();
 
@@ -2408,15 +2409,15 @@ void MainComponent::showSnapshotMenu()
     }
 
     if (list.empty())
-        menu.addItem(1, "No snapshots yet", false, false);
+        menu.addItem(1, "No saved mixes yet", false, false);
 
     menu.addSeparator();
     const int saveAId = 1001;
     const int saveBId = 1002;
     const int abId = 1003;
-    menu.addItem(saveAId, "Save Current as A");
-    menu.addItem(saveBId, "Save Current as B");
-    menu.addItem(abId, "Toggle A/B (loudness matched)", list.size() >= 2);
+    menu.addItem(saveAId, "Save as Mix A");
+    menu.addItem(saveBId, "Save as Mix B");
+    menu.addItem(abId, "Switch Mix A and B (same loudness)", list.size() >= 2);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&snapshotBtn),
@@ -2446,13 +2447,13 @@ void MainComponent::updateSnapshotPill()
     snapshotBtn.setButtonText(active.isNotEmpty() ? ("Mix " + active) : "A/B");
 
     if (active == "A")
-        snapshotBtn.setTooltip("Mix snapshot A is playing. Click to hear B.");
+        snapshotBtn.setTooltip("Mix A is playing. Click to hear Mix B.");
     else if (active == "B")
-        snapshotBtn.setTooltip("Mix snapshot B is playing. Click to hear A.");
+        snapshotBtn.setTooltip("Mix B is playing. Click to hear Mix A.");
     else if (active.isNotEmpty())
-        snapshotBtn.setTooltip("Mix snapshot " + active + " is playing. Click for the snapshot list.");
+        snapshotBtn.setTooltip("Mix " + active + " is playing. Click to see the saved mixes.");
     else
-        snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching.");
+        snapshotBtn.setTooltip("Save two mixes and compare them at the same loudness.");
 }
 
 void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
@@ -2505,17 +2506,17 @@ void MainComponent::scanVst3Plugins()
     if (host.isScanning())
         return;
 
-    scanVst3Btn.setButtonText("Scanning VST3...");
+    scanVst3Btn.setButtonText("Looking for plugins...");
     juce::Component::SafePointer<MainComponent> safeThis(this);
     host.startAsyncScan([safeThis](int count, bool done) {
         if (safeThis == nullptr)
             return;
         if (done) {
-            safeThis->scanVst3Btn.setButtonText("Get More Sounds (" + juce::String(count) + ")");
+            safeThis->scanVst3Btn.setButtonText("Get more sounds (" + juce::String(count) + ")");
             safeThis->rebuildLibraryRows();
             safeThis->syncFromSession();
         } else {
-            safeThis->scanVst3Btn.setButtonText("Scanning (" + juce::String(count) + ")...");
+            safeThis->scanVst3Btn.setButtonText("Looking for plugins (" + juce::String(count) + ")...");
         }
     });
 }
@@ -2589,6 +2590,7 @@ void MainComponent::setupCommands()
     bind("kantus.file.openProject", [this] { openProjectInteractive(); });
     bind("kantus.file.save", [this] { saveProjectInteractive(); });
     bind("kantus.file.saveAs", [this] { saveProjectAsInteractive(); });
+    bind("kantus.file.import", [this] { importFilesInteractive(); });
     bind("kantus.file.exportWav", [this] { exportWavInteractive(); });
     bind("kantus.file.roughMix", [this] { runRoughMix(); });
     bind("kantus.file.exportMidi", [this] {
@@ -2634,11 +2636,11 @@ void MainComponent::setupCommands()
                     juce::MessageBoxOptions()
                         .withIconType(written ? juce::MessageBoxIconType::InfoIcon
                                               : juce::MessageBoxIconType::WarningIcon)
-                        .withTitle(written ? "MIDI exported" : "MIDI export failed")
-                        .withMessage(written ? ("Wrote " + target.getFullPathName())
+                        .withTitle(written ? "MIDI saved" : "MIDI not saved")
+                        .withMessage(written ? ("Saved " + target.getFullPathName())
                                              : (error.isNotEmpty()
                                                     ? error
-                                                    : juce::String("The MIDI file was not written.")))
+                                                    : juce::String("The MIDI file could not be saved.")))
                         .withButton("OK", 1),
                     nullptr);
             });
@@ -2725,7 +2727,7 @@ void MainComponent::setupCommands()
                 if (result.success)
                     refreshAfterCommand();
                 else
-                    noteDialogRequest("edit.normalizeFailed", "Could not normalize the region.");
+                    noteDialogRequest("edit.normalizeFailed", "The region could not be normalized.");
 
                 break;
             }
@@ -2845,14 +2847,14 @@ void MainComponent::setupCommands()
     });
     bind("kantus.track.newAudio", [this, selectNewTrack] {
         auto& edit = session.getEdit();
-        edit.getUndoManager().beginNewTransaction("Add Audio Track");
+        edit.getUndoManager().beginNewTransaction("New Audio Track");
         auto* track = session.getProjectController().addAudioTrack("Audio " + juce::String(te::getAudioTracks(edit).size() + 1));
         selectNewTrack(track);
         refreshAfterCommand();
     });
     bind("kantus.track.newMidi", [this, selectNewTrack] {
         auto& edit = session.getEdit();
-        edit.getUndoManager().beginNewTransaction("Add MIDI Track");
+        edit.getUndoManager().beginNewTransaction("New Software Instrument");
         auto* track = session.getProjectController().addMidiTrack("Inst " + juce::String(te::getAudioTracks(edit).size() + 1));
 
         if (track != nullptr) {
@@ -2869,7 +2871,7 @@ void MainComponent::setupCommands()
             if (!surgeInserted) {
                 host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0);
                 if (!surgeHintShown) {
-                    noteDialogRequest("essentials.surge", "Surge XT is not installed, so the starter synth was used.");
+                    noteDialogRequest("essentials.surge", "Surge XT is not installed, so this track uses the built-in synth.");
                     surgeHintShown = true;
                 }
             }
@@ -2894,8 +2896,8 @@ void MainComponent::setupCommands()
     bind("kantus.track.newAuxBus", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         const int bus = session.getProjectController().allocateNextAuxBusNumber();
-        edit.getUndoManager().beginNewTransaction("New Aux Channel Strip");
-        auto* track = session.getProjectController().addAuxBusTrack("Aux " + juce::String(bus + 1), bus);
+        edit.getUndoManager().beginNewTransaction("New Bus");
+        auto* track = session.getProjectController().addAuxBusTrack("Bus " + juce::String(bus + 1), bus);
         selectNewTrack(track);
         refreshAfterCommand();
     }, [this] {
@@ -2943,10 +2945,10 @@ void MainComponent::setupCommands()
 
         if (result.status.startsWith("applied") && path.isNotEmpty()) {
             rebuildLibraryRows();
-            showNotice("Saved " + (channelStrip ? juce::String("channel strip") : juce::String("patch"))
+            showNotice("Saved " + (channelStrip ? juce::String("effects") : juce::String("sound"))
                        + " to " + path);
         } else {
-            showNotice("The patch could not be saved.");
+            showNotice("The sound could not be saved.");
         }
     };
 
@@ -3066,7 +3068,7 @@ void MainComponent::setupCommands()
              }
 
              showNotice("Marked lap " + juce::String(lap)
-                        + ". Keep playing; stopping makes it the take.");
+                        + ". Play on. When you stop, this lap is the take.");
          },
          [this] {
              auto* rehearsal = session.getRehearsalController();
@@ -3082,7 +3084,7 @@ void MainComponent::setupCommands()
              }
              const auto result = sketch.start(selectedTrackIndex);
              if (result.ok)
-                 showNotice("Sketching. Hum your idea, then press Shift+V or Space to stop.");
+                 showNotice("Listening. Hum your idea, then press Shift+V or Space to stop.");
              else if (result.message.isNotEmpty())
                  showNotice(result.message);
          },
@@ -3211,7 +3213,7 @@ void MainComponent::setupCommands()
                 || id == "kantus.marker.cycleToMarker") {
                 const auto markers = MarkerController::getMarkers(session.getEdit());
                 if (markers.empty()) {
-                    showNotice("There are no markers in this project.");
+                    showNotice("This song has no markers yet.");
                     return;
                 }
                 const double playhead = session.getEdit().tempoSequence
@@ -3236,7 +3238,7 @@ void MainComponent::setupCommands()
                     obj->setProperty("startBeat", playhead);
                 } else if (id == "kantus.marker.resize") {
                     if (playhead + 1.0e-4 < chosen->startBeat) {
-                        showNotice("Move the playhead after the marker's start first.");
+                        showNotice("Put the playhead after the start of the marker first.");
                         return;
                     }
                     obj->setProperty("lengthBeats", juce::jmax(0.0, playhead - chosen->startBeat));
@@ -3292,7 +3294,7 @@ void MainComponent::setupCommands()
          [this] { return getPeer() != nullptr; },
          isFullScreen);
     commandRegistry.bindLabel("kantus.view.fullScreen", [isFullScreen] {
-        return isFullScreen() ? juce::String("Exit Full Screen") : juce::String("Enter Full Screen");
+        return isFullScreen() ? juce::String("Leave Full Screen") : juce::String("Full Screen");
     });
 
     for (int index = 1; index <= ScreensetStore::kCount; ++index) {
@@ -3412,7 +3414,7 @@ void MainComponent::setupCommands()
                     juce::AlertWindow::showAsync(
                         juce::MessageBoxOptions()
                             .withIconType(juce::MessageBoxIconType::InfoIcon)
-                            .withTitle("Melodyne not found")
+                            .withTitle("Melodyne is not installed")
                             .withMessage("Install Melodyne as a VST3, or select an audio region "
                                          "to open Melodyne's ARA editor.")
                             .withButton("OK", 1),
@@ -3479,7 +3481,7 @@ void MainComponent::setupCommands()
         if (impulse == nullptr)
             return;
 
-        auto chooser = std::make_shared<juce::FileChooser>("Load Impulse Response", juce::File{},
+        auto chooser = std::make_shared<juce::FileChooser>("Load a reverb space", juce::File{},
                                                            "*.wav;*.flac");
         const auto pluginId = impulse->itemID.toString();
         juce::Component::SafePointer<MainComponent> safeThis(this);
@@ -3513,7 +3515,7 @@ void MainComponent::setupCommands()
                          juce::roundToInt(norma::core::space::s48 * 15.0f));
 
         pluginManagerWindow = std::make_unique<InfoDialogWindow>(
-            "Plugin Manager",
+            "Plugins",
             NormaLookAndFeel::colour(laf.theme().surface_chrome),
             [this] { pluginManagerWindow.reset(); });
         pluginManagerWindow->setLookAndFeel(&laf);
@@ -3695,7 +3697,7 @@ void MainComponent::setupCommands()
         auto* contentPtr = content.get();
 
         auto dialog = std::make_unique<InfoDialogWindow>(
-            "Kantus Essentials",
+            "Get sounds and plugins",
             NormaLookAndFeel::colour(laf.theme().surface_chrome),
             [this] { essentialsWindow.reset(); });
         juce::Component::SafePointer<EssentialsWindow> safeContent(contentPtr);
@@ -3736,7 +3738,7 @@ void MainComponent::setupCommands()
         content->setLookAndFeel(&laf);
 
         masteringWindow = std::make_unique<InfoDialogWindow>(
-            "Mastering Assistant",
+            "Master the song",
             NormaLookAndFeel::colour(laf.theme().surface_chrome),
             [this] { masteringWindow.reset(); });
         masteringWindow->setLookAndFeel(&laf);
@@ -3765,7 +3767,7 @@ void MainComponent::setupCommands()
         content->setLookAndFeel(&laf);
 
         gainStagingWindow = std::make_unique<InfoDialogWindow>(
-            "Gain Staging",
+            "Balance the levels",
             NormaLookAndFeel::colour(laf.theme().surface_chrome),
             [this] { gainStagingWindow.reset(); });
         gainStagingWindow->setLookAndFeel(&laf);
@@ -3786,6 +3788,15 @@ void MainComponent::setupCommands()
     bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); });
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
     bind("kantus.komites.settings", [this] { openKomitesSettings(); });
+    bind("kantus.komites.newPlayer",
+         [this] { openNewTracksSheet(NewTracksRequest::Kind::komitesPlayer); },
+         [this] { return session.getKomitesService() != nullptr; });
+    bind("kantus.auris.ask", [this] { askAuris(); });
+    bind("kantus.auris.settings", [this] {
+        askAuris();
+        if (composerView != nullptr && isComposerPaneOpen() && ! headlessDialogMode)
+            composerView->showSettingsMenu();
+    });
     bind("kantus.komites.jam", [this] { toggleJam(); },
          [this] { return session.getKomitesService() != nullptr && ! session.isPlaying(); },
          [this] {
@@ -3848,14 +3859,14 @@ void MainComponent::showPatternEditor()
             }
 
     if (selected == nullptr) {
-        showNotice("Select a pattern region to edit its steps.");
+        showNotice("Select a pattern region first.");
         return;
     }
 
     const auto pattern = PatternRegion::patternOf(*selected);
 
     if (! pattern.has_value()) {
-        showNotice("The selected clip is not a pattern region.");
+        showNotice("The selected region is not a pattern region.");
         return;
     }
 
@@ -3938,7 +3949,7 @@ void MainComponent::showPatternEditor()
     };
 
     patternEditorWindow = std::make_unique<InfoDialogWindow>(
-        "Pattern Editor",
+        "Pattern",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] { patternEditorWindow.reset(); });
 
@@ -3968,7 +3979,7 @@ void MainComponent::showKeyCommandsWindow()
     sheet->setSize(width, height);
 
     keyCommandsWindow = std::make_unique<InfoDialogWindow>(
-        "Key Commands",
+        "Change shortcuts",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] { keyCommandsWindow.reset(); });
 
@@ -3991,7 +4002,7 @@ void MainComponent::showKeyboardShortcutsWindow()
     sheet->setLookAndFeel(&laf);
 
     shortcutsWindow = std::make_unique<InfoDialogWindow>(
-        "Keyboard Shortcuts",
+        "Shortcuts",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] { shortcutsWindow.reset(); });
 
@@ -4070,7 +4081,7 @@ void MainComponent::promptForMarkerRename(int markerId)
     if (marker == nullptr)
         return;
 
-    auto* window = new juce::AlertWindow("Rename Marker", "Type a new name for the marker.",
+    auto* window = new juce::AlertWindow("Rename marker", "What should this marker be called?",
                                          juce::MessageBoxIconType::NoIcon);
     window->addTextEditor("name", marker->getName(), "Name");
     window->addButton("Rename", 1, juce::KeyPress(juce::KeyPress::returnKey));
@@ -4131,11 +4142,11 @@ void MainComponent::setupControls()
         configureButton(btn, tooltip);
     };
 
-    configureControlBarToggle(libraryBtn, labelWithShortcut(commandRegistry, "Library browser", "kantus.view.toggleLibrary"));
+    configureControlBarToggle(libraryBtn, labelWithShortcut(commandRegistry, "Library", "kantus.view.toggleLibrary"));
     configureControlBarToggle(inspectorBtn, labelWithShortcut(commandRegistry, "Inspector", "kantus.view.toggleInspector"));
     configureControlBarToggle(mixerBtn, labelWithShortcut(commandRegistry, "Mixer", "kantus.view.toggleMixer"));
     configureControlBarToggle(editorBtn, labelWithShortcut(commandRegistry, "Piano Roll", "kantus.view.togglePianoRoll"));
-    configureControlBarToggle(listEditorsBtn, "List Editors: Event, Marker, Tempo and Signature lists");
+    configureControlBarToggle(listEditorsBtn, "Events, markers, tempo and time signature as lists");
     libraryBtn.onClick = [this] { toggleLibraryPane(); };
     inspectorBtn.onClick = [this] { toggleInspectorPane(); };
     mixerBtn.onClick = [this] { toggleMixerPane(); };
@@ -4182,23 +4193,23 @@ void MainComponent::setupControls()
     addAndMakeVisible(komitesPillBtn);
 
     snapshotBtn.setComponentID("kantus.mixSnapshots");
-    snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching.");
+    snapshotBtn.setTooltip("Save two mixes and compare them at the same loudness.");
     snapshotBtn.onClick = [this] { showSnapshotMenu(); };
     addChildComponent(snapshotBtn);
 
-    configureButton(rewindBtn, labelWithShortcut(commandRegistry, "Rewind one bar", "kantus.navigate.previousBar"));
+    configureButton(rewindBtn, labelWithShortcut(commandRegistry, "Back one bar", "kantus.navigate.previousBar"));
     configureButton(forwardBtn, labelWithShortcut(commandRegistry, "Forward one bar", "kantus.navigate.nextBar"));
-    configureButton(playBtn, labelWithShortcut(commandRegistry, "Play / Stop", "kantus.transport.togglePlay"));
-    configureButton(stopBtn, "Stop (click again to return to project start)");
+    configureButton(playBtn, labelWithShortcut(commandRegistry, "Play or stop", "kantus.transport.togglePlay"));
+    configureButton(stopBtn, "Stop. Click again to go to the start");
     configureButton(recordBtn, labelWithShortcut(commandRegistry, "Record", "kantus.transport.toggleRecord"));
     configureButton(cycleBtn, labelWithShortcut(commandRegistry, "Cycle", "kantus.transport.toggleCycle"));
-    configureButton(clickBtn, labelWithShortcut(commandRegistry, "Metronome Click", "kantus.transport.toggleMetronome"));
-    configureButton(lowLatencyBtn, "Low Latency Monitoring Mode: bypasses latency-heavy plugins while recording");
-    configureButton(replaceBtn, "Replace recording over the overlapped part of a region");
-    configureButton(punchBtn, "Autopunch: record only inside the Autopunch locators (independent of cycle)");
-    configureButton(countInBtn, "Count-in before recording. Click for values.");
+    configureButton(clickBtn, labelWithShortcut(commandRegistry, "Metronome", "kantus.transport.toggleMetronome"));
+    configureButton(lowLatencyBtn, "Low latency: rests the slow plugins while you record");
+    configureButton(replaceBtn, "Replace: new recordings replace what is under them");
+    configureButton(punchBtn, "Autopunch: record only between the two Autopunch points");
+    configureButton(countInBtn, "Count in before recording. Click to choose how long.");
 
-    moreControlsBtn.setTooltip("More controls");
+    moreControlsBtn.setTooltip("More buttons");
     moreControlsBtn.setWantsKeyboardFocus(true);
     moreControlsBtn.onClick = [this] { showControlBarOverflowMenu(); };
     moreControlsBtn.addMouseListener(this, false);
@@ -4249,7 +4260,7 @@ void MainComponent::setupControls()
         syncFromSession();
     };
 
-    tunerBtn.setTooltip("Instrument tuner");
+    tunerBtn.setTooltip("Tuner");
     tunerBtn.setWantsKeyboardFocus(true);
     tunerBtn.onClick = [this] { commandRegistry.invoke("kantus.view.toggleTuner"); };
     addChildComponent(tunerBtn);
@@ -4307,9 +4318,9 @@ void MainComponent::setupControls()
     addChildComponent(*outputMeter);
 
     // Footer Sound & Plugin Library Manager link button
-    scanVst3Btn.setButtonText("Get More Sounds...");
+    scanVst3Btn.setButtonText("Get more sounds...");
     scanVst3Btn.setWantsKeyboardFocus(true);
-    scanVst3Btn.setTooltip("Open Sound & Plugin Library Manager (VST3 plugins and SFZ/IR packs)");
+    scanVst3Btn.setTooltip("Get free sounds and plugins for Kantus");
     scanVst3Btn.onClick = [this] { commandRegistry.invoke("kantus.help.essentials"); };
     addChildComponent(scanVst3Btn);
 
@@ -4321,7 +4332,7 @@ void MainComponent::setupControls()
     addChildComponent(libraryKeyTarget);
 
     librarySearch.setWantsKeyboardFocus(true);
-    librarySearch.setTooltip(labelWithShortcut(commandRegistry, "Filter patches by name", "kantus.view.searchLibrary"));
+    librarySearch.setTooltip(labelWithShortcut(commandRegistry, "Find a sound by name", "kantus.view.searchLibrary"));
     librarySearch.setFont(laf.makeFont(norma::core::text::body));
     librarySearch.setJustification(juce::Justification::centredLeft);
     librarySearch.onTextChange = [this] {
@@ -4346,7 +4357,7 @@ void MainComponent::setupControls()
     addChildComponent(librarySearch);
 
     clearSearchBtn.setWantsKeyboardFocus(true);
-    clearSearchBtn.setTooltip("Show every patch again");
+    clearSearchBtn.setTooltip("Show every sound again");
     clearSearchBtn.onClick = [this] {
         commandRegistry.invoke("kantus.view.clearLibrarySearch");
         librarySearch.grabKeyboardFocus();
@@ -4371,7 +4382,7 @@ void MainComponent::setupControls()
     };
     addChildComponent(libraryViewBox);
 
-    libraryLinkToggle.setTooltip("Follow the selected track's type in the Library");
+    libraryLinkToggle.setTooltip("Show the sounds that fit the selected track");
     libraryLinkToggle.setToggleState(libraryLinkToSelection, juce::dontSendNotification);
     libraryLinkToggle.onClick = [this] {
         libraryLinkToSelection = libraryLinkToggle.getToggleState();
@@ -4380,7 +4391,7 @@ void MainComponent::setupControls()
     };
     addChildComponent(libraryLinkToggle);
 
-    libraryCategoryBox.setTooltip("Library category");
+    libraryCategoryBox.setTooltip("Kind of sound");
     libraryCategoryBox.onChange = [this] {
         libraryScrollOffset = 0;
         if (librarySf2BrowserActive) {
@@ -4395,7 +4406,7 @@ void MainComponent::setupControls()
     refreshLibraryCategories();
 
     libraryPreviewBtn.setWantsKeyboardFocus(true);
-    libraryPreviewBtn.setTooltip("Load the selected patch on the selected track and play a note.");
+    libraryPreviewBtn.setTooltip("Load the selected sound on the selected track and play a note.");
     libraryPreviewBtn.onClick = [this] { previewSelectedLibraryRow(); };
     addChildComponent(libraryPreviewBtn);
 
@@ -4637,7 +4648,7 @@ void MainComponent::setupSubViews()
             const auto selected = arrangeView != nullptr ? arrangeView->getSelectedClipsSnapshot()
                                                          : juce::Array<te::Clip*>{};
             if (selected.isEmpty())
-                return { "Selection (none)", "Selected regions: none." };
+                return { "Selection (nothing selected)", "Selected regions: none." };
 
             int minBar = 999999;
             int maxBar = 1;
@@ -4727,7 +4738,7 @@ void MainComponent::setupSubViews()
 
     agentBridge->setToolHandler([this](const juce::String& op, const juce::var& args) {
         if (composerView != nullptr && composerView->getMode() == ComposerComponent::Mode::stopped)
-            return makeBridgeReply("rejected.mode", "studio_stopped", "The studio STOP is active.");
+            return makeBridgeReply("rejected.mode", "studio_stopped", "Auris is stopped.");
 
         if (op == "capabilities.writeOverview")
             return writeOverviewCapability(CapabilityExporter::defaultRoot(), args);
@@ -4738,7 +4749,7 @@ void MainComponent::setupSubViews()
         if (! readOnlyOp && composerView != nullptr
             && composerView->getMode() != ComposerComponent::Mode::readWrite) {
             composerView->notifyWriteBlockedInReadOnly(op);
-            return makeBridgeReply("rejected.mode", "read_only", "The studio is in read only mode.");
+            return makeBridgeReply("rejected.mode", "read_only", "Auris may only look and answer.");
         }
 
         CommandService service(session);
@@ -5072,7 +5083,7 @@ bool MainComponent::loadLibraryRowOnNewTrack(int rowIndex)
     auto& edit = session.getEdit();
     auto& project = session.getProjectController();
 
-    undo::beginBatchTransaction(edit, "New Track with Patch");
+    undo::beginBatchTransaction(edit, "New Track with This Sound");
     undo::BatchScope scope;
 
     auto* track = instrumentLike
@@ -5100,8 +5111,8 @@ void MainComponent::showLibraryRowMenu(int rowIndex)
     juce::Component::SafePointer<MainComponent> safeThis(this);
     juce::PopupMenu menu;
     menu.addSectionHeader(libraryRows[static_cast<std::size_t>(rowIndex)].name);
-    menu.addItem(1, "New Track with Patch");
-    menu.addItem(2, "Replace Patch");
+    menu.addItem(1, "New Track with This Sound");
+    menu.addItem(2, "Replace the Sound");
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
                        [safeThis, rowIndex](int result) {
                            if (safeThis == nullptr)
@@ -5315,7 +5326,7 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
 {
     auto* track = getTrackAt(selectedTrackIndex);
     if (track == nullptr) {
-        showNotice("Select a track to load a patch.");
+        showNotice("Select a track first, then the sound.");
         return false;
     }
 
@@ -5364,11 +5375,11 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
     // Replace Mode's type rule: an instrument only lands on a Software Instrument track and an
     // effects patch only on an audio track. A loop imports to either.
     if (instrumentLike && ! targetIsMidi) {
-        showNotice("Select a Software Instrument track to load an instrument patch.");
+        showNotice("Select a software instrument track to load this sound.");
         return false;
     }
     if (effectLike && targetIsMidi) {
-        showNotice("Select an audio track to load an effects patch.");
+        showNotice("Select an audio track to load these effects.");
         return false;
     }
 
@@ -5382,7 +5393,7 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
     std::optional<undo::BatchScope> batchScope;
 
     if (! undo::isBatchActive()) {
-        undo::beginBatchTransaction(session.getEdit(), "Load Patch");
+        undo::beginBatchTransaction(session.getEdit(), "Load Sound");
         batchScope.emplace();
     }
 
@@ -5534,8 +5545,8 @@ void MainComponent::chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr s
             juce::AlertWindow::showAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::WarningIcon)
-                    .withTitle("Could not read SoundFont")
-                    .withMessage(error.isNotEmpty() ? error : "This file has no presets.")
+                    .withTitle("The SoundFont could not be read")
+                    .withMessage(error.isNotEmpty() ? error : "This file has no sounds in it.")
                     .withButton("OK", 1),
                 nullptr);
         }
@@ -5613,7 +5624,7 @@ void MainComponent::openLibrarySf2Browser(const juce::File& sf2File,
     librarySf2BrowserActive = true;
     librarySf2File = sf2File;
     librarySf2BankTitle = bankTitle;
-    librarySf2Category = "All Presets";
+    librarySf2Category = "All Sounds";
     libraryScrollOffset = 0;
     hoveredSf2Row = -1;
 
@@ -5633,7 +5644,7 @@ void MainComponent::openLibrarySf2Browser(const juce::File& sf2File,
     }
 
     libraryCategoryBox.clear(juce::dontSendNotification);
-    libraryCategoryBox.addItem("All Presets", 1);
+    libraryCategoryBox.addItem("All Sounds", 1);
     for (int i = 0; i < presentCategories.size(); ++i)
         libraryCategoryBox.addItem(presentCategories[i], i + 2);
     libraryCategoryBox.setSelectedId(1, juce::dontSendNotification);
@@ -5645,7 +5656,7 @@ void MainComponent::openLibrarySf2Browser(const juce::File& sf2File,
     }
 
     librarySearch.setText({}, false);
-    librarySearch.setTextToShowWhenEmpty("Search presets", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    librarySearch.setTextToShowWhenEmpty("Search sounds", NormaLookAndFeel::colour(laf.theme().text_tertiary));
     updateLibrarySf2Filter();
 
     selectedSf2PresetRow = 0;
@@ -5680,7 +5691,7 @@ void MainComponent::closeLibrarySf2Browser()
     hoveredSf2Row = -1;
 
     librarySearch.setText({}, false);
-    librarySearch.setTextToShowWhenEmpty("Search patches & tags...", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    librarySearch.setTextToShowWhenEmpty("Search sounds", NormaLookAndFeel::colour(laf.theme().text_tertiary));
     refreshLibraryCategories();
     updateLibraryFilter();
 }
@@ -5695,7 +5706,7 @@ void MainComponent::updateLibrarySf2Filter()
         const auto& preset = librarySf2AllPresets[static_cast<std::size_t>(i)];
         const auto gmCat = sf2GmCategoryForPreset(preset);
 
-        if (librarySf2Category != "All Presets" && librarySf2Category != "All"
+        if (librarySf2Category != "All Sounds" && librarySf2Category != "All"
             && !gmCat.equalsIgnoreCase(librarySf2Category))
             continue;
 
@@ -5730,7 +5741,7 @@ void MainComponent::applySf2PresetFromBrowser(int filteredIndex)
 
     auto* track = getTrackAt(selectedTrackIndex);
     if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
-        showNotice("Select a Software Instrument track to load a SoundFont preset.");
+        showNotice("Select a software instrument track to load this sound.");
         return;
     }
 
@@ -5759,7 +5770,7 @@ void MainComponent::applySf2PresetFromBrowser(int filteredIndex)
         if (safeThis == nullptr)
             return;
         if (!loaded)
-            safeThis->showNotice("The selected SoundFont preset could not be loaded.");
+            safeThis->showNotice("This sound could not be loaded.");
         safeThis->syncFromSession();
         safeThis->repaint(safeThis->libraryBounds);
     });
@@ -5939,25 +5950,25 @@ juce::String MainComponent::getLibraryPreviewBlockReason() const
     if (librarySf2BrowserActive) {
         if (selectedSf2PresetRow < 0
             || selectedSf2PresetRow >= static_cast<int>(librarySf2VisibleIndices.size()))
-            return "Select a SoundFont preset to preview.";
+            return "Select a sound to hear it.";
 
         const auto* track = getTrackAt(selectedTrackIndex);
         if (track == nullptr || !ProjectController::isMidiTrack(*track))
-            return "Select an instrument track to preview.";
+            return "Select a software instrument track to hear it.";
 
         return {};
     }
 
     if (selectedPatchIndex < 0 || selectedPatchIndex >= static_cast<int>(libraryRows.size()))
-        return "Select an instrument patch to preview.";
+        return "Select an instrument sound to hear it.";
 
     const auto& row = libraryRows[static_cast<std::size_t>(selectedPatchIndex)];
     if (!row.isInstrument || row.missing)
-        return "Select an instrument patch to preview.";
+        return "Select an instrument sound to hear it.";
 
     const auto* track = getTrackAt(selectedTrackIndex);
     if (track == nullptr || !ProjectController::isMidiTrack(*track))
-        return "Select an instrument track to preview.";
+        return "Select a software instrument track to hear it.";
 
     return {};
 }
@@ -5966,7 +5977,7 @@ void MainComponent::updateLibraryPreviewState()
 {
     const auto reason = getLibraryPreviewBlockReason();
     libraryPreviewBtn.setEnabled(reason.isEmpty());
-    libraryPreviewBtn.setTooltip(reason.isEmpty() ? "Load the selected patch on the selected track and play a note."
+    libraryPreviewBtn.setTooltip(reason.isEmpty() ? "Load the selected sound on the selected track and play a note."
                                                   : reason);
 }
 
@@ -6526,6 +6537,14 @@ void MainComponent::toggleComposerPane()
     repaint();
 }
 
+void MainComponent::askAuris()
+{
+    if (! isComposerPaneOpen())
+        toggleComposerPane();
+    else if (composerView != nullptr)
+        composerView->focusInput();
+}
+
 void MainComponent::openKomitesPlayerEditor(te::AudioTrack& track)
 {
     if (headlessDialogMode) {
@@ -6644,8 +6663,8 @@ void MainComponent::freezeTrackInBackground(te::AudioTrack& track)
             juce::AlertWindow::showAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::InfoIcon)
-                    .withTitle("Freeze in progress")
-                    .withMessage("Wait for the current freeze to finish, or cancel it first.")
+                    .withTitle("Freezing")
+                    .withMessage("Wait until this freeze is done, or stop it first.")
                     .withButton("OK", 1),
                 nullptr);
         return;
@@ -6685,8 +6704,8 @@ void MainComponent::unfreezeTrack(te::AudioTrack& track)
             juce::AlertWindow::showAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::InfoIcon)
-                    .withTitle("Freeze in progress")
-                    .withMessage("Wait for the current freeze to finish, or cancel it first.")
+                    .withTitle("Freezing")
+                    .withMessage("Wait until this freeze is done, or stop it first.")
                     .withButton("OK", 1),
                 nullptr);
         return;
@@ -6722,7 +6741,7 @@ void MainComponent::writePartHere()
     if (const auto place = komites::PartWriter::currentPlace(session.getEdit()))
         writePart(*track, *place);
     else
-        showNotice("Add a section, a cycle range or a recording first.");
+        showNotice("Add a section, set a cycle or record something first.");
 }
 
 void MainComponent::partFinished(const komites::PartWriter::Finished& done)
@@ -6981,7 +7000,7 @@ void MainComponent::openChordEditor()
     content->setLookAndFeel(&laf);
 
     chordEditorWindow = std::make_unique<InfoDialogWindow>(
-        "Chord Track",
+        "Chords",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] { chordEditorWindow.reset(); });
     chordEditorWindow->setLookAndFeel(&laf);
@@ -7012,7 +7031,7 @@ void MainComponent::openStemSeparationWindow()
     content->setLookAndFeel(&laf);
 
     stemSeparationWindow = std::make_unique<InfoDialogWindow>(
-        "Separate Stems",
+        "Split audio into stems",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] { stemSeparationWindow.reset(); });
     stemSeparationWindow->setLookAndFeel(&laf);
@@ -7047,7 +7066,7 @@ void MainComponent::openSongSketchWindow(te::WaveAudioClip* clip)
         return;
     }
 
-    showRecordingWindow("Song Sketch", content);
+    showRecordingWindow("Make a song from your hum", content);
 }
 
 void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSection, AudioToMidiMode midiMode)
@@ -7272,9 +7291,9 @@ void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> o
 
             const auto options = juce::MessageBoxOptions()
                 .withIconType(juce::MessageBoxIconType::QuestionIcon)
-                .withTitle("Replace project")
+                .withTitle("Replace this song?")
                 .withMessage("A file or folder named \"" + target.getFileName()
-                             + "\" already exists. Replace it?")
+                             + "\" is already there.")
                 .withButton("Replace", 1)
                 .withButton("Cancel", 0);
 
@@ -7359,9 +7378,9 @@ void MainComponent::showSaveFailure(const juce::File& target)
     juce::AlertWindow::showAsync(
         juce::MessageBoxOptions()
             .withIconType(juce::MessageBoxIconType::WarningIcon)
-            .withTitle("Save failed")
-            .withMessage("Kantus could not write the project file:\n\n" + target.getFullPathName()
-                         + "\n\nThe project on disk was not changed.")
+            .withTitle("Not saved")
+            .withMessage("Kantus could not save the song here:\n\n" + target.getFullPathName()
+                         + "\n\nThe song you saved before is unchanged.")
             .withButton("OK", 1),
         nullptr);
 }
@@ -7393,7 +7412,7 @@ void MainComponent::confirmDiscardChanges(const juce::String& actionLabel, std::
         .withTitle("Unsaved changes")
         .withMessage("Save changes to \"" + getProjectDisplayName() + "\" before " + actionLabel + "?")
         .withButton("Save", 1)
-        .withButton("Do not save", 2)
+        .withButton("Don't save", 2)
         .withButton("Cancel", 0);
 
     juce::AlertWindow::showAsync(options, [safeThis, onProceed = std::move(onProceed)](int result) {
@@ -7450,7 +7469,7 @@ void MainComponent::chooseAndOpenProject()
     }
 
     projectFileChooser = std::make_unique<juce::FileChooser>(
-        "Open Kantus Project Bundle (.kantus)",
+        "Open song",
         recent_projects::projectsFolder(ui_settings::file()),
         "*.kantus;*.tracktionedit");
 
@@ -7513,7 +7532,7 @@ bool MainComponent::openProjectFile(const juce::File& target)
         return true;
     }
 
-    showNotice("Could not open " + target.getFileName() + ". The current project is still open.");
+    showNotice("Could not open " + target.getFileName() + ". This song stays open.");
     return false;
 }
 
@@ -7521,7 +7540,7 @@ void MainComponent::openRecentProject(const juce::File& target)
 {
     if (! target.exists()) {
         recent_projects::remove(ui_settings::file(), target);
-        showNotice("Could not find " + target.getFileName() + ". It was removed from Open Recent.");
+        showNotice("Could not find " + target.getFileName() + ". It is no longer in Open Recent.");
         return;
     }
 
@@ -7554,12 +7573,12 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
 
     const auto options = juce::MessageBoxOptions()
         .withIconType(juce::MessageBoxIconType::QuestionIcon)
-        .withTitle("Recover autosave")
+        .withTitle("Bring back unsaved work?")
         .withMessage("An autosave newer than the project was found for \"" + projectName + "\".\n\nAutosave time: "
                      + info.autosaveTime.formatted("%Y-%m-%d %H:%M:%S")
                      + "\n\nRecover the autosave?")
-        .withButton("Recover", 1)
-        .withButton("Discard", 2);
+        .withButton("Bring it back", 1)
+        .withButton("Throw it away", 2);
 
     juce::AlertWindow::showAsync(options, [safeThis, info, projectName, afterChoice = std::move(afterChoice)](int result) {
         if (safeThis == nullptr)
@@ -7569,7 +7588,7 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
 
         if (result == 1) {
             if (! safeThis->recoverAutosave(info))
-                safeThis->showNotice("Could not open " + projectName + ". The current project is still open.");
+                safeThis->showNotice("Could not open " + projectName + ". This song stays open.");
         } else {
             if (info.autosaveFile.isDirectory())
                 info.autosaveFile.deleteRecursively();
@@ -7634,7 +7653,7 @@ void MainComponent::reopenLastProjectOnStartup()
     const auto projectName = target.getFileNameWithoutExtension();
 
     if (openProjectFile(target))
-        showNotice("Opened " + projectName + ". Press Ctrl+N for a new blank project.");
+        showNotice("Opened " + projectName + ". Ctrl+N starts a new song.");
 }
 
 void MainComponent::requestApplicationQuit()
@@ -7664,7 +7683,7 @@ void MainComponent::requestApplicationQuit()
         .withTitle("Unsaved changes")
         .withMessage("Save changes to \"" + getProjectDisplayName() + "\" before closing?")
         .withButton("Save", 1)
-        .withButton("Do not save", 2)
+        .withButton("Don't save", 2)
         .withButton("Cancel", 0);
 
     juce::AlertWindow::showAsync(options, [safeThis](int result) {
@@ -7951,7 +7970,7 @@ void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack
     }
 
     if (kept.isEmpty() && ! keptYours) {
-        showNotice(error == "nothing_played" ? "Nothing played yet." : "The pass could not be kept.");
+        showNotice(error == "nothing_played" ? "Nothing played yet." : "It could not be kept.");
         return;
     }
 
@@ -8104,7 +8123,7 @@ void MainComponent::updateRehearsalStrip()
     bool withKeepAction = true;
 
     if (status.state == RehearsalController::State::starting) {
-        text = "Rehearsal: count-in.";
+        text = "Counting in.";
     } else if (status.state == RehearsalController::State::finishing) {
         text = "Keeping the take.";
         withKeepAction = false;
@@ -8170,7 +8189,7 @@ void MainComponent::updateAudioDeviceNotice()
 
             if (noticeBanner != nullptr) {
                 juce::Component::SafePointer<MainComponent> safeThis(this);
-                noticeBanner->showSticky(text, "Audio & MIDI Settings", [safeThis] {
+                noticeBanner->showSticky(text, "Audio and MIDI settings", [safeThis] {
                     if (safeThis != nullptr)
                         safeThis->commandRegistry.invoke("kantus.window.audioMidiSettings");
                 });
@@ -8398,7 +8417,7 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
         suggested.getParentDirectory().createDirectory();
 
     projectFileChooser = std::make_unique<juce::FileChooser>(
-        stems ? "Bounce Stems to Folder" : "Bounce " + ExportController::formatName(effective.format),
+        stems ? "Choose a folder for the files" : "Bounce " + ExportController::formatName(effective.format),
         stems ? suggested.getParentDirectory() : suggested,
         stems ? juce::String() : "*" + extension);
 
@@ -8436,7 +8455,7 @@ void MainComponent::runBounceToTarget(const ExportSettings& effective,
 
     // One render at a time: the agent's render and the async export share this claim.
     if (! session.tryClaimRender()) {
-        showNotice("A render is already running. Wait for it or cancel it.");
+        showNotice("A bounce is already running. Wait for it or stop it.");
         return;
     }
 
@@ -8558,8 +8577,8 @@ juce::String MainComponent::hiddenReviewCommentsNotice(int count)
     if (count <= 0)
         return {};
     if (count == 1)
-        return "1 saved comment is hidden. View > Show Review Comments shows it.";
-    return juce::String(count) + " saved comments are hidden. View > Show Review Comments shows them.";
+        return "1 comment is hidden. View > Comments shows it.";
+    return juce::String(count) + " comments are hidden. View > Comments shows them.";
 }
 
 void MainComponent::updatePaneButtonStates()
@@ -8604,7 +8623,7 @@ void MainComponent::updatePaneButtonStates()
                                      && komites::KomitesController::isPlayerTrack(*playerTabTrack);
     bottomPlayerTabBtn.setEnabled(hasKomitesSelection);
     bottomPlayerTabBtn.setTooltip(hasKomitesSelection ? juce::String()
-                                                      : juce::String("Select a Komites player"));
+                                                      : juce::String("Select a Magenta player"));
     bottomAudioTabBtn.setToggleState(activeBottomTab == BottomTab::audioTrack, juce::dontSendNotification);
 
     if (mixerView != nullptr && mixerPopOutWindow == nullptr)
@@ -8642,8 +8661,8 @@ void MainComponent::syncFromSession()
 
     replaceBtn.setToggleState(session.isReplaceRecording(), juce::dontSendNotification);
     replaceBtn.setTooltip(session.isReplaceRecording()
-                              ? "Replace: on. New recordings replace the regions under them."
-                              : "Replace: off. New recordings do not replace the regions under them.");
+                              ? "Replace is on. New recordings replace the regions under them."
+                              : "Replace is off. New recordings leave the regions under them alone.");
     punchBtn.setToggleState(session.isPunchEnabled(), juce::dontSendNotification);
 
     const auto countIn = session.getCountInMode();
@@ -8792,17 +8811,17 @@ void MainComponent::showLegacyLowLatencyNotice()
     juce::StringArray names;
     for (const auto& name : notice.pluginNames)
         names.add(name);
-    const auto message = "These plugins were saved bypassed. Low Latency mode may have caused this.\n\n"
+    const auto message = "These plugins were off when the song was saved. Low Latency Mode may have turned them off.\n\n"
                          + names.joinIntoString("\n")
-                         + "\n\nRe-enable All restores them as one undo step.";
+                         + "\n\nOne Undo takes this back.";
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     juce::AlertWindow::showAsync(
         juce::MessageBoxOptions()
             .withIconType(juce::MessageBoxIconType::WarningIcon)
-            .withTitle("Plugins saved bypassed")
+            .withTitle("Turn these plugins on again?")
             .withMessage(message)
-            .withButton("Re-enable All", 1)
+            .withButton("Turn on", 1)
             .withButton("Keep", 0),
         [safeThis](int result) {
             if (safeThis == nullptr)
@@ -8905,7 +8924,7 @@ void MainComponent::openKomitesSettings()
     panel->setLookAndFeel(&laf);
 
     komitesSettingsWindow = std::make_unique<SettingsDialogWindow>(
-        "Komites Live Settings",
+        "Magenta settings",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] {
             komitesSettingsWindow.reset();
@@ -8940,7 +8959,7 @@ void MainComponent::openAudioMidiSettings()
     session.setAudioSettingsWindowOpen(true);
 
     settingsWindow = std::make_unique<SettingsDialogWindow>(
-        "Audio & MIDI Settings",
+        "Audio and MIDI settings",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] {
             session.setAudioSettingsWindowOpen(false);
@@ -8978,7 +8997,7 @@ public:
         setLookAndFeel(&laf);
 
         heading.setFont(laf.makeFont(norma::core::text::heading));
-        heading.setText("Record Settings", juce::dontSendNotification);
+        heading.setText("Recording settings", juce::dontSendNotification);
         heading.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
         addAndMakeVisible(heading);
 
@@ -9060,8 +9079,8 @@ void MainComponent::showRecordSettings()
     auto& controller = session.getProjectController();
     const auto& edit = session.getEdit();
 
-    const juce::StringArray audioModes { "Take Folder", "Replace", "New Track" };
-    const juce::StringArray midiModes { "Take Folder", "Merge", "Replace", "New Track" };
+    const juce::StringArray audioModes { "Keep both as takes", "Replace", "On a new track" };
+    const juce::StringArray midiModes { "Keep both as takes", "Add to the notes", "Replace", "On a new track" };
     const juce::StringArray countInModes { "Off", "1 bar", "2 bars", "3 bars", "4 bars",
                                            "5 bars", "6 bars", "1 beat", "2 beats" };
     const juce::StringArray onOff { "Off", "On" };
@@ -9092,11 +9111,11 @@ void MainComponent::showRecordSettings()
         countInIndex = countIn.beats >= 2 ? 8 : 7;
 
     const std::vector<RecordSettingsPanel::Row> rows {
-        { "audioOverlap", "Audio overlap", audioModes, audioIndex },
-        { "midiOverlap", "MIDI overlap", midiModes, midiIndex },
+        { "audioOverlap", "When I record over audio", audioModes, audioIndex },
+        { "midiOverlap", "When I record over MIDI", midiModes, midiIndex },
         { "countIn", "Count-in", countInModes, countInIndex },
-        { "replace", "Replace recording", onOff, session.isReplaceRecording() ? 1 : 0 },
-        { "autoInput", "Auto Input Monitoring", onOff,
+        { "replace", "Always replace", onOff, session.isReplaceRecording() ? 1 : 0 },
+        { "autoInput", "Hear armed tracks", onOff,
           RecordController::isAutoInputMonitoringEnabled(edit) ? 1 : 0 },
     };
 
@@ -9189,13 +9208,14 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     const auto mods = key.getModifiers();
     const int kc = key.getKeyCode();
 
-    // Window menu bar: F10 focuses it, Alt plus the menu mnemonic opens a menu.
+    // Window menu bar: F10 focuses it, Alt plus the menu mnemonic opens a menu. The letters stay
+    // clear of the Alt shortcuts (Alt+V tries another version, Alt+C opens the conversation).
     if (kc == juce::KeyPress::F10Key && !mods.isCommandDown()) {
         menuBar.showMenu(0);
         return true;
     }
     if (mods.isAltDown() && !mods.isCommandDown() && !mods.isShiftDown()) {
-        static const juce::String kMenuMnemonics("FETNRMVWH");
+        static const juce::String kMenuMnemonics("FETNRGMIWH");
         const int menuIndex = kMenuMnemonics.indexOfChar(juce::CharacterFunctions::toUpperCase(key.getTextCharacter()));
         if (menuIndex >= 0) {
             menuBar.showMenu(menuIndex);
@@ -9288,7 +9308,7 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
 
     if (event.eventComponent == &clickBtn && event.mods.isPopupMenu()) {
         juce::PopupMenu menu;
-        menu.addItem(1, "Emphasise Bars", true, session.isMetronomeEmphasisingBars());
+        menu.addItem(1, "Accent the First Beat", true, session.isMetronomeEmphasisingBars());
         menu.addItem(2, "Only While Recording", true, session.isMetronomeRecordingOnly());
 
         juce::Component::SafePointer<MainComponent> safeThis(this);
@@ -10086,7 +10106,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(t.accent_fill));
         g.drawRoundedRectangle(dropArea, norma::core::radius::sm, norma::core::focus::width);
         g.setFont(laf.makeFont(norma::core::text::strong));
-        g.drawFittedText("Drop audio or MIDI to import",
+        g.drawFittedText("Drop audio or MIDI here",
                          getLocalBounds().reduced(px(norma::core::space::s12)),
                          juce::Justification::centred,
                          1);
@@ -10204,6 +10224,37 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
 {
     fileDropActive = false;
     repaint();
+    importFiles(files, juce::Point<int>(x, y));
+}
+
+void MainComponent::importFilesInteractive()
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("kantus.file.import");
+        return;
+    }
+
+    projectFileChooser = std::make_unique<juce::FileChooser>(
+        "Import audio or MIDI",
+        juce::File::getSpecialLocation(juce::File::userMusicDirectory),
+        "*.wav;*.aiff;*.aif;*.flac;*.mp3;*.m4a;*.aac;*.ogg;*.oga;*.caf;*.w64;*.mid;*.midi");
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    projectFileChooser->launchAsync(
+        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+            | juce::FileBrowserComponent::canSelectMultipleItems,
+        [safeThis](const juce::FileChooser& chooser) {
+            juce::StringArray files;
+            for (const auto& file : chooser.getResults())
+                files.add(file.getFullPathName());
+
+            if (safeThis != nullptr && ! files.isEmpty())
+                safeThis->importFiles(files, std::nullopt);
+        });
+}
+
+void MainComponent::importFiles(const juce::StringArray& files, std::optional<juce::Point<int>> droppedAt)
+{
 
     // One voice memo dropped on a blank project goes straight to Vocals and Song Sketch.
     if (files.size() == 1 && arrangeView != nullptr) {
@@ -10236,11 +10287,22 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
         return;
     }
 
-    const auto local = juce::Point<int>(x, y);
-    juce::Point<int> dropPoint;
+    juce::StringArray failedFiles;
+    int accepted = 0;
 
-    if (arrangeBounds.contains(local)) {
-        dropPoint = arrangeView->getLocalPoint(this, local);
+    if (! droppedAt.has_value()) {
+        // From the menu: an empty selected track takes the first file, so no region is ever covered.
+        const double playheadBeat = te::toBeats(session.getEdit().getTransport().getPosition(),
+                                                session.getEdit().tempoSequence).inBeats();
+        auto* selected = getSelectedTrack();
+        auto* target = selected != nullptr && selected->getClips().isEmpty()
+                               && ! komites::KomitesController::isPlayerTrack(*selected)
+                               && ! ProjectController::isAuxBusTrack(*selected)
+                           ? selected
+                           : nullptr;
+        accepted = arrangeView->importFiles(files, target, playheadBeat, failedFiles);
+    } else if (arrangeBounds.contains(*droppedAt)) {
+        accepted = arrangeView->handleFileDrop(files, arrangeView->getLocalPoint(this, *droppedAt), failedFiles);
     } else {
         // Dropped on the mixer, inspector, library or transport: use the playhead
         // position on the first visible lane so the musical position still lands
@@ -10249,12 +10311,11 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
         const double playheadBeat = te::toBeats(session.getEdit().getTransport().getPosition(),
                                                 session.getEdit().tempoSequence).inBeats();
         const int xInCanvas = juce::roundToInt(arrangeView->getBeatXInCanvas(playheadBeat));
-        dropPoint = { juce::jlimit(canvas.getX(), canvas.getRight(), xInCanvas),
-                      canvas.getY() + juce::roundToInt(norma::core::space::s16) };
+        const juce::Point<int> dropPoint { juce::jlimit(canvas.getX(), canvas.getRight(), xInCanvas),
+                                           canvas.getY() + juce::roundToInt(norma::core::space::s16) };
+        accepted = arrangeView->handleFileDrop(files, dropPoint, failedFiles);
     }
 
-    juce::StringArray failedFiles;
-    const int accepted = arrangeView->handleFileDrop(files, dropPoint, failedFiles);
     if (accepted > 0)
         refreshAfterCommand();
 
@@ -10283,7 +10344,7 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
             const auto clipId = clip->itemID;
             juce::Component::SafePointer<MainComponent> safeThis(this);
             showNotice("Build a song sketch from \"" + dropped.getFileNameWithoutExtension() + "\"?",
-                       "Song Sketch",
+                       "Make a song from your hum",
                        [safeThis, clipId] {
                            if (safeThis != nullptr)
                                safeThis->openSketchForDroppedClip(clipId);
@@ -10587,53 +10648,39 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
         struct Piece {
             juce::String text;
             std::uint32_t colour;
-            juce::String label;
         };
         std::vector<Piece> pieces {
-            { parts.barPadding, t.text_disabled, {} },
-            { parts.bar, t.text_primary, "BAR" },
-            { ".", t.text_tertiary, {} },
-            { parts.beat, t.text_primary, "BEAT" },
+            { parts.barPadding, t.text_disabled },
+            { parts.bar, t.text_primary },
+            { ".", t.text_tertiary },
+            { parts.beat, t.text_primary },
         };
         if (full) {
-            pieces.push_back({ ".", t.text_tertiary, {} });
-            pieces.push_back({ parts.division, t.text_primary, "DIV" });
-            pieces.push_back({ ".", t.text_tertiary, {} });
-            pieces.push_back({ parts.tick, t.text_primary, "TICK" });
+            pieces.push_back({ ".", t.text_tertiary });
+            pieces.push_back({ parts.division, t.text_primary });
+            pieces.push_back({ ".", t.text_tertiary });
+            pieces.push_back({ parts.tick, t.text_primary });
         }
 
         auto [valueRow, labelRow] = rows(field);
-        // A little air after each dot keeps the BAR and BEAT labels apart, as on Logic's LCD.
-        const float dotGap = static_cast<float>(px(full ? nc::space::s12 : nc::space::s6));
+        const float dotGap = static_cast<float>(px(nc::space::s4));
         float total = 0.0f;
         for (const auto& piece : pieces)
             total += juce::GlyphArrangement::getStringWidth(bigFont, piece.text) + (piece.text == "." ? dotGap : 0.0f);
         float x = static_cast<float>(field.getCentreX()) - total * 0.5f;
-        for (std::size_t i = 0; i < pieces.size(); ++i) {
-            const auto& piece = pieces[i];
+        for (const auto& piece : pieces) {
             const float w = juce::GlyphArrangement::getStringWidth(bigFont, piece.text);
             const auto box = juce::Rectangle<float>(x, static_cast<float>(valueRow.getY()),
                                                     w, static_cast<float>(valueRow.getHeight()));
             g.setFont(bigFont);
             g.setColour(NormaLookAndFeel::colour(piece.colour));
             g.drawText(piece.text, box, juce::Justification::centredBottom, false);
-            if (piece.label.isNotEmpty()) {
-                // The bar label spans the dim padding too, so it centres under all three digits.
-                auto labelBox = box;
-                if (piece.label == "BAR" && i > 0)
-                    labelBox = labelBox.withLeft(labelBox.getX()
-                                                 - juce::GlyphArrangement::getStringWidth(bigFont, pieces[i - 1].text));
-                const float labelW = juce::GlyphArrangement::getStringWidth(labelFont, piece.label)
-                                     + static_cast<float>(px(nc::space::s4));
-                labelBox = juce::Rectangle<float>(labelBox.getCentreX() - labelW * 0.5f,
-                                                  static_cast<float>(labelRow.getY()),
-                                                  labelW, static_cast<float>(labelRow.getHeight()));
-                g.setFont(labelFont);
-                g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-                g.drawText(piece.label, labelBox, juce::Justification::centred, false);
-            }
             x += w + (piece.text == "." ? dotGap : 0.0f);
         }
+        g.setFont(labelFont);
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.drawText(fittedLcdCaption(simpleLcdCaption("position"), labelFont, labelRow.getWidth()),
+                   labelRow, juce::Justification::centred, false);
     }
 
     // Time
@@ -10667,7 +10714,7 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
         g.drawFittedText(midi.isNotEmpty() ? midi : "--", valueRow, juce::Justification::centredBottom, 1, 1.0f);
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(labelFont);
-        g.drawFittedText("MIDI IN", labelRow, juce::Justification::centred, 1, 1.0f);
+        g.drawFittedText("MIDI in", labelRow, juce::Justification::centred, 1, 1.0f);
     }
 
     // Display menu chevron
@@ -10745,7 +10792,7 @@ void MainComponent::showLcdMenu()
         menu.addItem(static_cast<int>(i) + 1, ControlBarModel::lcdModeName(modes[i]), true,
                      controlBarConfig.lcdMode == modes[i]);
     menu.addSeparator();
-    menu.addItem(100, "Customize Control Bar and Display...");
+    menu.addItem(100, "Choose Top Bar Buttons...");
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(lcdFieldBounds("menu"))),
@@ -10765,7 +10812,7 @@ void MainComponent::showLcdMenu()
 void MainComponent::showControlBarContextMenu()
 {
     juce::PopupMenu menu;
-    menu.addItem(1, "Customize Control Bar and Display...");
+    menu.addItem(1, "Choose Top Bar Buttons...");
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options(), [safeThis](int result) {
         if (safeThis != nullptr && result == 1)
@@ -10893,10 +10940,10 @@ private:
     std::function<void(const ControlBarModel::Config&)> onChange;
     std::vector<std::pair<ControlBarModel::Group, std::unique_ptr<juce::ToggleButton>>> toggles;
     juce::ComboBox lcdMode;
-    juce::TextButton applyDefaults { "Apply Defaults" };
-    juce::TextButton saveDefault { "Save As Default" };
-    juce::TextButton revert { "Revert" };
-    const std::array<juce::String, 4> headers { "View", "Transport", "Display", "Modes and Functions" };
+    juce::TextButton applyDefaults { "Back to normal" };
+    juce::TextButton saveDefault { "Always like this" };
+    juce::TextButton revert { "Undo changes" };
+    const std::array<juce::String, 4> headers { "View", "Transport", "Display", "Modes" };
     std::array<juce::Rectangle<int>, 4> headerBounds {};
 };
 
@@ -10921,7 +10968,7 @@ void MainComponent::showCustomizeControlBar()
     content->setLookAndFeel(&laf);
 
     customizeWindow = std::make_unique<InfoDialogWindow>(
-        "Customize Control Bar and Display",
+        "Choose top bar buttons",
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
         [this] { customizeWindow.reset(); });
     customizeWindow->setLookAndFeel(&laf);
@@ -10964,7 +11011,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     auto header = inner.removeFromTop(px(norma::core::space::s24));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::heading));
-    g.drawText(librarySf2BrowserActive ? "SoundFont Presets" : "Library",
+    g.drawText(librarySf2BrowserActive ? "SoundFont Sounds" : "Library",
                header.removeFromLeft(header.getWidth() * 3 / 5),
                juce::Justification::centredLeft);
     if (loadingBank) {
@@ -10981,7 +11028,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const int totalCount = librarySf2BrowserActive
                                    ? static_cast<int>(librarySf2AllPresets.size())
                                    : static_cast<int>(libraryRows.size());
-        const juce::String unit = librarySf2BrowserActive ? " presets" : " patches";
+        const juce::String unit = " sounds";
         const juce::String countText = (visibleCount == totalCount)
                                            ? juce::String(totalCount) + unit
                                            : juce::String(visibleCount) + " of " + juce::String(totalCount);
@@ -11066,12 +11113,12 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             auto empty = inner.reduced(px(norma::core::space::s4), 0);
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::strong));
-            g.drawFittedText("No presets match", empty.removeFromTop(px(norma::core::space::s24)),
+            g.drawFittedText("No sound matches", empty.removeFromTop(px(norma::core::space::s24)),
                              juce::Justification::centredLeft, 1);
             empty.removeFromTop(px(norma::core::space::s4));
             g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
             g.setFont(laf.makeFont(norma::core::text::body));
-            g.drawFittedText("Try another category or clear search.",
+            g.drawFittedText("Try another kind, or clear the search.",
                              empty.removeFromTop(px(norma::core::space::s32)),
                              juce::Justification::topLeft, 2);
             return;
@@ -11139,12 +11186,12 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label).withExtraKerningFactor(0.06f));
     if (!libraryCategoryListBounds.isEmpty()) {
-        g.drawText("CATEGORY", section.withLeft(libraryCategoryListBounds.getX()).withRight(libraryCategoryListBounds.getRight()),
+        g.drawText("Kind", section.withLeft(libraryCategoryListBounds.getX()).withRight(libraryCategoryListBounds.getRight()),
                    juce::Justification::centredLeft);
-        g.drawText("PATCH", section.withLeft(libraryListBounds.getX()).withRight(libraryListBounds.getRight()),
+        g.drawText("Sound", section.withLeft(libraryListBounds.getX()).withRight(libraryListBounds.getRight()),
                    juce::Justification::centredLeft);
     } else {
-        g.drawText("PATCHES AND CONTENT", section, juce::Justification::centredLeft);
+        g.drawText("Sounds", section, juce::Justification::centredLeft);
     }
     inner.removeFromTop(px(norma::core::space::s4));
 
@@ -11210,14 +11257,14 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         auto empty = (libraryListBounds.isEmpty() ? inner : libraryListBounds).reduced(px(norma::core::space::s4), 0);
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::strong));
-        g.drawFittedText("No patches match", empty.removeFromTop(px(norma::core::space::s24)),
+        g.drawFittedText("No sound matches", empty.removeFromTop(px(norma::core::space::s24)),
                          juce::Justification::centredLeft, 1);
         empty.removeFromTop(px(norma::core::space::s4));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
         const int total = static_cast<int>(libraryRows.size());
         const juce::String hint = "Clear the search field to see all " + juce::String(total)
-                                  + (total == 1 ? " patch." : " patches.");
+                                  + (total == 1 ? " sound." : " sounds.");
         g.drawFittedText(hint,
                          empty.removeFromTop(px(norma::core::space::s32)),
                          juce::Justification::topLeft, 2);
@@ -11370,12 +11417,12 @@ void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area
     if (activeBottomTab == BottomTab::sessionPlayer && dockedKomitesPlayerView == nullptr) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("Select a Komites player to edit it here.",
+        g.drawText("Select a Magenta player to see it here.",
                    area, juce::Justification::centred);
     } else if (activeBottomTab == BottomTab::audioTrack && dockedAudioView == nullptr) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("Double-click an Audio region in Arrange to view waveform, gain, and fades here.",
+        g.drawText("Double-click an audio region to see its waveform, gain and fades here.",
                    area, juce::Justification::centred);
     }
 }
@@ -11476,7 +11523,7 @@ bool MainComponent::loseLcdEditFocusForTest()
 juce::String MainComponent::getTooltip()
 {
     if (lcdFieldBounds("time").contains(lastMousePosition))
-        return "Time: the playhead in hours, minutes and seconds.";
+        return "Where the playhead is, in hours, minutes and seconds.";
     if (lcdTempoBounds.contains(lastMousePosition))
         return "Click to type a tempo. Drag up or down to change it.";
     if (lcdFieldBounds("position").contains(lastMousePosition))
@@ -13121,11 +13168,11 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         selectTrack(0);
 
         auto alert = std::make_unique<juce::AlertWindow>(
-            "Save failed",
-            "Kantus could not write the project file:\n\n"
+            "Not saved",
+            "Kantus could not save the song here:\n\n"
                 + juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                       .getChildFile("Kantus").getChildFile("Song.kantus").getFullPathName()
-                + "\n\nThe project on disk was not changed.",
+                + "\n\nThe song you saved before is unchanged.",
             juce::MessageBoxIconType::WarningIcon);
         alert->setAlwaysOnTop(false);
         alert->addButton("OK", 1);
@@ -13356,10 +13403,10 @@ void MainComponent::showScreensetsMenu()
 
     for (int index = 1; index <= ScreensetStore::kCount; ++index) {
         juce::PopupMenu sub;
-        sub.addItem((index - 1) * 2 + 1, "Save Screenset " + juce::String(index));
-        sub.addItem((index - 1) * 2 + 2, "Recall Screenset " + juce::String(index),
+        sub.addItem((index - 1) * 2 + 1, "Save Screen Layout " + juce::String(index));
+        sub.addItem((index - 1) * 2 + 2, "Use Screen Layout " + juce::String(index),
                     ScreensetStore::has(session.getEdit(), index));
-        menu.addSubMenu("Screenset " + juce::String(index), sub);
+        menu.addSubMenu("Screen Layout " + juce::String(index), sub);
     }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);

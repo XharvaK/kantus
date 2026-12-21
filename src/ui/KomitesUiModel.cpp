@@ -148,47 +148,46 @@ Badge trackStateFor (const TrackFacts& facts)
     using LiveState = KomitesEngineService::PlayerLiveState;
 
     if (facts.frozen)
-        return makeBadge (frozenGlyph(), "Frozen", Tone::neutral, "Unfreeze to play live");
+        return makeBadge (frozenGlyph(), "Frozen", Tone::neutral, "Unfreeze it to play live");
 
     if (facts.live == LiveState::waiting)
         return makeBadge (waitingGlyph(), "Waiting", Tone::waiting,
-                          "Plays its takes until the engine is free");
+                          "Two players already play live. This one plays its takes until one stops");
 
     if (facts.live == LiveState::live && facts.fallingBehind)
-        return makeBadge (lateGlyph(), "Falling behind", Tone::warning,
-                          "Another app may be using the GPU");
+        return makeBadge (lateGlyph(), "Can't keep up", Tone::warning,
+                          "Another program may be using the graphics card");
 
     if (facts.live == LiveState::live && facts.capturing)
     {
         const auto take = facts.capturingTake > 0 ? facts.capturingTake : facts.takeCount + 1;
         return makeBadge (liveGlyph(), juce::String ("Live") + separator() + "take " + juce::String (take),
-                          Tone::live, "R on: every pass is a take");
+                          Tone::live, "Recording: every lap becomes a take");
     }
 
     if (facts.live == LiveState::live && facts.takeHeard)
         return makeBadge (takesGlyph(), "Plays its take", Tone::neutral,
-                          "Live again after the take. Press R and Record to play over it");
+                          "It plays live again after the take. To play over the take, press R and record");
 
     if (facts.live == LiveState::live && facts.listensToNothing)
-        return makeBadge (nothingGlyph(), "Listening to nothing", Tone::neutral,
-                          "Plays from the style alone");
+        return makeBadge (nothingGlyph(), "Hears nothing", Tone::neutral,
+                          "It plays from its description alone");
 
     if (facts.live == LiveState::live)
-        return makeBadge (liveGlyph(), "Live", Tone::live, "I on: you hear it play now");
+        return makeBadge (liveGlyph(), "Live", Tone::live, "It plays along now");
 
     if (facts.comped)
     {
         const auto count = facts.takeCount;
         return makeBadge (compedGlyph(),
-                          juce::String ("Comped") + separator() + juce::String (count)
-                              + (count == 1 ? " take" : " takes"),
+                          "Mix of " + juce::String (count) + (count == 1 ? " take" : " takes"),
                           Tone::neutral, {});
     }
 
     if (facts.takeCount > 0)
-        return makeBadge (takesGlyph(), "Plays takes", Tone::neutral, "I off: plays what you kept");
+        return makeBadge (takesGlyph(), "Plays its takes", Tone::neutral, "It plays what you kept. Press I to play live");
 
-    return makeBadge (offGlyph(), "No takes yet", Tone::neutral, "Turn on I to hear it play");
+    return makeBadge (offGlyph(), "No takes yet", Tone::neutral, "Press I to hear it play, or let it write its part");
 }
 
 //==================================================================================================
@@ -262,31 +261,31 @@ juce::String styleLine (const KomitesController::PlayerState& state)
     if (const auto* preset = KomitesPresets::find (state.presetId))
     {
         if (state.styleText.isEmpty() || state.styleText == preset->prompt)
-            return juce::String ("Komites") + separator() + preset->label;
+            return juce::String ("Magenta") + separator() + preset->label;
 
-        return juce::String ("Komites") + separator() + state.styleText;
+        return juce::String ("Magenta") + separator() + state.styleText;
     }
 
     if (state.styleText.isNotEmpty())
-        return juce::String ("Komites") + separator() + state.styleText;
+        return juce::String ("Magenta") + separator() + state.styleText;
 
-    return "Komites player";
+    return "Magenta player";
 }
 
 //==================================================================================================
 const std::array<ControlSpec, 10>& allControls()
 {
     static const std::array<ControlSpec, 10> specs {{
-        { Control::follow, "follow", "Follow", "How closely it plays off what it hears", 0.0f, 3.0f, 0.6f },
-        { Control::style, "style", "Style", "How firmly it keeps to the style", 0.0f, 4.0f, 1.4f },
-        { Control::variation, "variation", "Variation", "How far each pass strays", 0.6f, 1.4f, 1.0f },
-        { Control::mirror, "mirror", "Mirror", "Leans toward the style it hears, or away from it", -1.0f, 1.0f, 0.0f },
-        { Control::roleStrength, "roleStrength", "Role strength", "How strictly it keeps to its part", 0.0f, 6.0f, 3.6f },
-        { Control::range, "range", "Range", "How many choices it weighs for each note", 5.0f, 100.0f, 30.0f },
-        { Control::tightness, "tightness", "Tightness", "How hard Tighter style pulls toward the preset", -1.0f, 1.0f, -0.7f },
-        { Control::memory, "memory", "Memory", "How much it leans on its own recent playing", 0.5f, 1.0f, 1.0f },
-        { Control::styleDetail, "styleDetail", "Style detail", "Loose to exact: how much of the style it uses", 1.0f, 12.0f, 6.0f },
-        { Control::interact, "interact", "Interact", "How much the player makes room for you. It turns down a little while your live input plays.", 0.0f, 1.0f, 0.6f },
+        { Control::follow, "follow", "Follow", "Left: does its own thing. Right: locks to what it hears", 0.0f, 3.0f, 0.6f },
+        { Control::style, "style", "Style", "How firmly it keeps to the description", 0.0f, 4.0f, 1.4f },
+        { Control::variation, "variation", "Surprise", "Left: steady. Right: something new every time", 0.6f, 1.4f, 1.0f },
+        { Control::mirror, "mirror", "Match the band", "Right: plays in the style it hears. Left: avoids that style", -1.0f, 1.0f, 0.0f },
+        { Control::roleStrength, "roleStrength", "Stay in role", "How strictly it keeps to its part, such as bass or drums", 0.0f, 6.0f, 3.6f },
+        { Control::range, "range", "Freedom", "How freely it chooses each note", 5.0f, 100.0f, 30.0f },
+        { Control::tightness, "tightness", "Hold tighter", "How strongly \"Hold the style tighter\" pulls", -1.0f, 1.0f, -0.7f },
+        { Control::memory, "memory", "Memory", "How much it remembers of what it just played", 0.5f, 1.0f, 1.0f },
+        { Control::styleDetail, "styleDetail", "Detail", "How closely it reads the description", 1.0f, 12.0f, 6.0f },
+        { Control::interact, "interact", "Room for me", "Left: keeps playing. Right: steps back while you play", 0.0f, 1.0f, 0.6f },
     }};
 
     return specs;
@@ -346,7 +345,7 @@ juce::String formatValue (Control control, float value)
             if (value == 0.0f)
                 return "Off";
 
-            return juce::String (value < 0.0f ? "Away " : "Toward ")
+            return juce::String (value < 0.0f ? "Avoid " : "Match ")
                  + juce::String (juce::roundToInt (std::abs (value) * 100.0f)) + "%";
 
         case Control::styleDetail:
@@ -409,7 +408,7 @@ juce::String energyChoiceLabel (int energy)
     switch (energy)
     {
         case 0:  return "Low";
-        case 1:  return "Med";
+        case 1:  return "Medium";
         case 2:  return "High";
         default: return "Auto (from the section name)";
     }
@@ -417,7 +416,7 @@ juce::String energyChoiceLabel (int energy)
 
 juce::String energyButtonText (int energy, const juce::String& sectionName)
 {
-    static constexpr const char* names[] { "Low", "Med", "High" };
+    static constexpr const char* names[] { "Low", "Medium", "High" };
 
     if (energy < 0)
         return juce::String ("Energy: Auto (")
@@ -566,7 +565,7 @@ juce::Array<ListenRow> listenRows (const juce::Array<ListenSource>& sources,
         row.name = source.name;
 
         if (source.isLive)
-            row.note = "live mic";
+            row.note = "you, live";
         else if (source.isPlayer)
             row.note = "player";
 
@@ -664,20 +663,20 @@ juce::String listenPresetLabel (const juce::Array<ListenSource>& sources,
         return "Recorded tracks";
 
     if (listensTo == listensToFor (ListenPreset::liveOnly, sources))
-        return "Live inputs";
+        return "My inputs only";
 
     return "Custom";
 }
 
 juce::String listenFootnote (bool liveSourceOn, double roundTripMs, bool evenOutLevel)
 {
-    const juce::String levelSentence = evenOutLevel ? "Level into the model is set for you."
-                                                    : "Players hear your level as it is.";
+    const juce::String levelSentence = evenOutLevel ? "Kantus sets how loud the players hear you."
+                                                    : "The players hear you as loud as you play.";
 
     if (! liveSourceOn)
         return levelSentence;
 
-    return juce::String ("Live mic round trip ")
+    return juce::String ("Your sound takes ")
          + juce::String (juce::roundToInt (roundTripMs)) + " ms, compensated. "
          + levelSentence;
 }
@@ -705,7 +704,7 @@ juce::Array<TakeRow> takeRows (const juce::Array<TakeFacts>& takes)
         else if (take.inComp)
         {
             row.glyph = inCompGlyph();
-            row.note = "in the comp";
+            row.note = "playing now";
         }
         else
         {
@@ -838,11 +837,11 @@ std::array<SettingsField, 6> settingsFields (const KomitesEngineService::Setting
     };
 
     return {{
-        make ("pythonExe", "Python program", settings.pythonExe, false),
-        make ("serverScript", "Engine script", settings.serverScript, false),
-        make ("portDir", "Magenta RealTime folder", settings.portDir, true),
+        make ("pythonExe", "Python", settings.pythonExe, false),
+        make ("serverScript", "Magenta script", settings.serverScript, false),
+        make ("portDir", "Magenta folder", settings.portDir, true),
         make ("modelDir", "Model folder", settings.modelDir, true),
-        make ("musicCocaDir", "MusicCoCa folder", settings.musicCocaDir, true),
+        make ("musicCocaDir", "Style model folder", settings.musicCocaDir, true),
         make ("cacheDir", "Cache folder", settings.cacheDir, true),
     }};
 }

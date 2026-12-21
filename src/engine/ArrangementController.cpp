@@ -1306,7 +1306,7 @@ ArrangementController::Result ArrangementController::insertSection(te::Edit& edi
 
     const int markerCountBefore = static_cast<int>(MarkerController::getMarkers(edit).size());
 
-    undo::beginTransaction(edit, "Insert Section");
+    undo::beginTransaction(edit, "New Section Before");
     undo::BatchScope batch;
     normaliseMarkers(edit);
 
@@ -1354,7 +1354,7 @@ ArrangementController::Result ArrangementController::doubleSection(te::Edit& edi
     if (!refused.ok)
         return refused;
 
-    undo::beginTransaction(edit, "Double Section");
+    undo::beginTransaction(edit, "Repeat Section");
     undo::BatchScope batch;
     normaliseMarkers(edit);
 

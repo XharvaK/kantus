@@ -6,7 +6,9 @@
 #include "ui/CommandPaletteOverlay.h"
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
+#include "ui/MainMenuModel.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/TextFit.h"
 #include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -302,13 +304,41 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
 
         const bool descriptionPresent = bounceIndex >= 0
                                         && items[static_cast<std::size_t>(bounceIndex)].detail
-                                               .contains("Bounce the project");
+                                               .contains("Turn the song, the cycle or a region into an audio file.");
         const bool fits = descriptionPresent && newProjectIndex >= 0
                           && palette.detailTextFitsForTest(bounceIndex)
                           && palette.detailTextFitsForTest(newProjectIndex);
         palette.close();
 
         report("Audit32 7.10 palette descriptions are whole at the 1440 window size", fits);
+    }
+
+    // Every menu row is wide enough for its name and its shortcut side by side.
+    {
+        NormaLookAndFeel look;
+        commands::CommandRegistry registry;
+        for (auto spec : commands::makeCoreCommandCatalog())
+            registry.add(std::move(spec));
+
+        juce::StringArray cut;
+        for (const auto& id : menus::menuCommandIds()) {
+            const auto name = registry.displayLabel(id);
+            const auto shortcut = registry.shortcutText(id);
+            if (shortcut.isEmpty())
+                continue;
+
+            int width = 0;
+            int height = 0;
+            look.getIdealPopupMenuItemSize(name + "   " + shortcut, false, 0, width, height);
+            const float needed = text_fit::widthOf(look.getPopupMenuFont(), name)
+                                 + text_fit::widthOf(look.makeFont(norma::core::text::meta, true), shortcut)
+                                 + 2.0f * (norma::core::space::s4 + norma::core::space::s6)
+                                 + norma::core::space::s20 + 2.0f * norma::core::space::s8;
+            if (static_cast<float>(width) < needed)
+                cut.add(name);
+        }
+        report("UX audit craft laf: every menu row shows its whole name and shortcut (" + cut.joinIntoString(", ") + ")",
+               cut.isEmpty());
     }
 
     return failures;

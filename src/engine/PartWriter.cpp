@@ -311,7 +311,7 @@ bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String
 
     if (! KomitesController::isPlayerTrack (player) || ! state.has_value() || session.getKomitesService() == nullptr)
     {
-        error = "Only a Komites player can write a part.";
+        error = "Only a Magenta player can write a part.";
         return false;
     }
 
@@ -417,8 +417,8 @@ bool PartWriter::prepare (Job& work, const te::AudioTrack& player, juce::String&
 
     if (! plays)
     {
-        error = player.getName() + (place.markerId != 0 ? " is set to Tacet in the " + place.name + "."
-                                                        : juce::String (" is set to Tacet."));
+        error = player.getName() + (place.markerId != 0 ? " is set to stay silent in the " + place.name + "."
+                                                        : juce::String (" is set to stay silent."));
         return false;
     }
 
@@ -834,7 +834,7 @@ void PartWriter::finishAudio (const JobPtr& job)
             if (rmsOf (part) < 1.0e-5f)
                 job->error = job->playerName + " stayed silent here. Try again.";
             else if (! writeFloatWav (job->take, part, kRate))
-                job->error = "Could not write the part into the project.";
+                job->error = "The part could not be put in the song.";
         }
 
         juce::MessageManager::callAsync ([job, weak]
@@ -886,7 +886,7 @@ void PartWriter::place (const JobPtr& job)
         const auto existing = project.getTakeFolder (
             *player, project.findOverlappingTakeFolderId (*player, job->place.startBeat, job->place.endBeat,
                                                           ProjectController::TakeFolderKind::audio));
-        info.name = "Komites Take " + juce::String (existing.has_value() ? (int) existing->takes.size() + 1 : 1);
+        info.name = "Magenta Take " + juce::String (existing.has_value() ? (int) existing->takes.size() + 1 : 1);
 
         undo::beginTransaction (edit, "Write Part");
         {
@@ -1045,7 +1045,7 @@ juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args
                 place = candidate;
 
         if (! place.has_value())
-            return reply (false, "no_such_section", "No arrangement section matches '" + key + "'.");
+            return reply (false, "no_such_section", "No section matches '" + key + "'.");
     }
     else if (args.hasProperty ("startBeat") && args.hasProperty ("endBeat"))
     {
@@ -1074,7 +1074,7 @@ juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args
 juce::String PartWriter::describe (const Status& status, bool withPlace)
 {
     if (status.held)
-        return withPlace ? "Add Part to " + status.place.name : juce::String ("Add Part");
+        return withPlace ? "Add the part to " + status.place.name : juce::String ("Add the part");
 
     if (status.waiting)
         return withPlace ? "Waiting to write " + status.place.name : juce::String ("Waiting");

@@ -62,6 +62,11 @@ public:
 
     juce::Font makeFont(norma::core::TextRole role, bool monospace = false) const;
 
+    /** The width a control needs to show its whole text: a button, a tick box or a label. */
+    int fittedWidth(const juce::TextButton& button) const;
+    int fittedWidth(const juce::ToggleButton& toggle) const;
+    int fittedWidth(const juce::Label& label) const;
+
     void drawButtonBackground(juce::Graphics& g,
                               juce::Button& button,
                               const juce::Colour& backgroundColour,

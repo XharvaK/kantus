@@ -188,7 +188,7 @@ private:
     juce::Rectangle<int> komitesFilterRowBounds;
     KomitesSheetStatus komitesStatus;
     bool hasKomitesStatus = false;
-    juce::TextButton komitesActionBtn { "Start Engine" };
+    juce::TextButton komitesActionBtn { "Start Magenta" };
     juce::String activeKomitesFamily { "All" };
     std::vector<std::unique_ptr<juce::TextButton>> komitesFamilyButtons;
     std::unique_ptr<PresetPicker> komitesPicker;
@@ -198,15 +198,15 @@ private:
     std::unique_ptr<SegmentControl> komitesRoleSegments;
     juce::Label komitesListenLabel;
     juce::ComboBox komitesListenBox;
-    juce::TextButton komitesPreviewBtn { "Play preview" };
-    juce::ToggleButton komitesStartLiveToggle { "Start Live (I on)" };
-    juce::ToggleButton komitesOpenToggle { "Open player dock" };
+    juce::TextButton komitesPreviewBtn { "Listen" };
+    juce::ToggleButton komitesStartLiveToggle { "Play live at once" };
+    juce::ToggleButton komitesOpenToggle { "Show its panel" };
 
     // Software Instrument page
     juce::Label instrumentPatchLabel;
     juce::Label trackCountLabel;
     juce::ComboBox instrumentPatchBox;
-    juce::ToggleButton libraryToggle { "Open Library Pane" };
+    juce::ToggleButton libraryToggle { "Show the Library" };
     juce::TextButton trackCountDown { "-" };
     juce::TextButton trackCountUp { "+" };
     juce::Label trackCountValue;
@@ -218,8 +218,8 @@ private:
     juce::ComboBox inputBox;
     std::unique_ptr<SegmentControl> inputModeSegments;
     juce::ComboBox audioPatchBox;
-    juce::ToggleButton monitorToggle { "Input Monitoring" };
-    juce::ToggleButton recordToggle { "Record Enable" };
+    juce::ToggleButton monitorToggle { "Hear the input" };
+    juce::ToggleButton recordToggle { "Ready to record" };
 
     // Aux / Bus page
     juce::Label busSourceLabel;
@@ -229,7 +229,7 @@ private:
 
     std::unique_ptr<PrimaryButton> createButton;
     juce::TextButton cancelButton { "Cancel" };
-    juce::TextButton drumsAndBassButton { "Create Drums and Bass" };
+    juce::TextButton drumsAndBassButton { "Add drums and bass" };
 
     juce::Rectangle<int> titleBounds;
     juce::Rectangle<int> subtitleBounds;

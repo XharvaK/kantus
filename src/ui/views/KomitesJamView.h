@@ -25,7 +25,7 @@ namespace te = tracktion;
     Layout
     ------
     Header bar (size::bar, surface_chrome, a line_edge rule under it): "Jam", the state badge
-    "● Jamming · transport stopped" in status_working, and "End Jam" at the right.
+    "● Jamming · the song is stopped" in status_working, and "Stop jamming" at the right.
 
     You row and Player row (controlMd * 2 high, a space::s48 * 2.5 label column):
       - You: the monitored non-player tracks as "Name · Input 1", or the line saying nothing is
@@ -43,7 +43,7 @@ namespace te = tracktion;
 
     The view holds the player by EditItemID, re-reads the state at 15 Hz, and paints only the
     history strip and the live glyph when they change. Without a Komites player it shows only
-    the header, "Jam needs a Komites player." and the New Tracks button. */
+    the header, "To jam, add a Magenta player." and the New Tracks button. */
 class KomitesJamView final : public juce::Component,
                              private juce::Timer
 {
@@ -68,9 +68,9 @@ public:
         a player. */
     juce::String getKeepBarText (bool& canKeep) const;
 
-    /** Called by "End Jam"; the tab closes and Jam turns off in the main window. */
+    /** Called by "Stop jamming"; the tab closes and Jam turns off in the main window. */
     std::function<void()> onJamEnded;
-    /** Called by "New Komites Player…". */
+    /** Called by "New player…". */
     std::function<void()> onNewPlayer;
     /** Called after every change this view makes, so the arrange view and dock repaint. */
     std::function<void()> onChanged;

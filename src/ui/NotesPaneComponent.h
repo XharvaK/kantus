@@ -117,11 +117,11 @@ private:
     juce::Label titleLabel;
     juce::Label countLabel;
     juce::TextButton openButton { "Open" };
-    juce::TextButton resolvedButton { "Resolved" };
+    juce::TextButton resolvedButton { "Done" };
     juce::TextButton allButton { "All" };
     juce::ListBox listBox { "Comments", this };
-    juce::TextButton replyButton { "Reply" };
-    juce::TextButton resolveButton { "Resolve" };
+    juce::TextButton replyButton { "Answer" };
+    juce::TextButton resolveButton { "Done" };
     juce::TextButton deleteButton { "Delete" };
     juce::TextEditor composer;
     juce::TextButton addButton { "Add" };

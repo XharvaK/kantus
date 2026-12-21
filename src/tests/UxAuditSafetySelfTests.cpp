@@ -115,7 +115,7 @@ int runUxAuditSafetySelfTests(AudioSession& session,
         notes.deleteSelected();
 
         const bool askedFirst = asked == 1
-                                && askedMessage == "Delete this note? This cannot be undone."
+                                && askedMessage == "Delete this comment? You cannot undo this."
                                 && notes.getVisibleCommentCount() == before;
 
         if (pendingDelete)

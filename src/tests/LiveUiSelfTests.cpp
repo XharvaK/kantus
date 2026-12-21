@@ -402,12 +402,12 @@ void runDockViewChecks (AudioSession& session,
 
                 view.setAdvancedOpenForTesting (false);
                 auto basics = view.getDockControlsForTesting();
-                const bool hasAdvanced = basics.size() == 5 && basics.joinIntoString ("|").contains ("Advanced")
+                const bool hasAdvanced = basics.size() == 5 && basics.joinIntoString ("|").contains ("More")
                                          && basics.contains ("slider") && basics.contains ("-")
-                                         && basics.contains ("+") && basics.contains ("Roll");
+                                         && basics.contains ("+") && basics.contains ("Another");
                 view.setAdvancedOpenForTesting (true);
                 const int everything = view.getDockControlsForTesting().size();
-                check ("live-ui: the Magenta tab has a style slider, timing and Roll, the rest is under Advanced ("
+                check ("live-ui: the Magenta tab has a style slider, timing and Another, the rest is under All settings ("
                            + basics.joinIntoString (", ") + "; " + juce::String (everything) + " with Advanced)",
                        hasAdvanced && everything >= 30);
 
@@ -563,13 +563,13 @@ void runDockViewChecks (AudioSession& session,
                 view.setAgentState (false, false);
                 check ("live-ui: Ask Auris needs a connection",
                        ! view.isAskAurisEnabledForTesting()
-                           && view.getAskAurisTooltipForTesting() == "Auris is not connected");
+                           && view.getAskAurisTooltipForTesting() == "Auris isn't connected");
 
                 view.setAgentState (true, false);
                 check ("live-ui: Ask Auris needs Read and Write",
                        ! view.isAskAurisEnabledForTesting()
                            && view.getAskAurisTooltipForTesting()
-                                  == "Auris can only read: switch her to Read and Write");
+                                  == "Auris may only look. Allow changes first");
 
                 view.setAgentState (true, true);
                 transport.looping = false;
@@ -578,7 +578,7 @@ void runDockViewChecks (AudioSession& session,
                 check ("live-ui: Ask Auris needs Cycle on",
                        ! view.isAskAurisEnabledForTesting()
                            && view.getAskAurisTooltipForTesting()
-                                  == "Turn Cycle on over the bars for the takes");
+                                  == "Set the cycle over the bars you want");
 
                 transport.setLoopRange ({ edit.tempoSequence.toTime (te::BeatPosition::fromBeats (16.0)),
                                           edit.tempoSequence.toTime (te::BeatPosition::fromBeats (32.0)) });
@@ -587,7 +587,7 @@ void runDockViewChecks (AudioSession& session,
 
                 check ("live-ui: Ask Auris needs the player live",
                        ! view.isAskAurisEnabledForTesting()
-                           && view.getAskAurisTooltipForTesting() == "Turn the player live first (I)");
+                           && view.getAskAurisTooltipForTesting() == "Let the player play live first (I)");
 
                 service->setLiveStateOverrideForScreenshot (
                     playerId, KomitesEngineService::PlayerLiveState::live);
@@ -835,7 +835,7 @@ void runPhase1L3Checks (AudioSession& session,
 
                 const bool tooltipOk =
                     view.getFollowChordsTooltipForTesting()
-                    == "The player hears a soft guide of the Chord Track a beat early, so it changes "
+                    == "The player hears the song's chords softly, one beat early, so it changes "
                        "chord on time. Only the player hears it.";
 
                 view.clickFollowChordsForTesting();
@@ -843,7 +843,7 @@ void runPhase1L3Checks (AudioSession& session,
                 const auto after = controller->getState (*drums);
                 const bool turnedOn = after.has_value() && after->followChords
                                       && view.isFollowChordsToggleOnForTesting()
-                                      && undoManager.getUndoDescription() == "Follow Chords";
+                                      && undoManager.getUndoDescription() == "Follow the Chords";
 
                 const bool undone = undoManager.undo();
                 view.refreshForTesting();
@@ -883,7 +883,7 @@ void runPhase1L3Checks (AudioSession& session,
                 const int row = view.getPlayerNamesForTesting().indexOf (player->getName());
                 const auto energyText = [&view, row] { return view.getPlayerEnergyButtonTextsForTesting()[row]; };
 
-                const bool autoText = energyText() == "Energy: Auto (Med)";
+                const bool autoText = energyText() == "Energy: Auto (Medium)";
 
                 view.chooseEnergyForPlayerForTesting (row, 2);
 
@@ -913,7 +913,7 @@ void runPhase1L3Checks (AudioSession& session,
                 }
 
                 ok = autoText && storedHigh && highText && namedStep && undone
-                     && backAuto && energyText() == "Energy: Auto (Med)";
+                     && backAuto && energyText() == "Energy: Auto (Medium)";
             }
 
             if (player != nullptr)
@@ -1041,7 +1041,7 @@ void runPhase1L3Checks (AudioSession& session,
 
                 const bool oneStep =
                     undoManager.getUndoDescriptions().size() == stepsBefore + 1
-                    && undoManager.getUndoDescription() == "Section Energy (All Players)";
+                    && undoManager.getUndoDescription() == "Section Energy, Everyone";
                 const bool litHigh = view.getLitEnergyForAllForTesting() == 2;
 
                 const bool undone = undoManager.undo();
@@ -1108,7 +1108,7 @@ void runPhase1L3Checks (AudioSession& session,
 
                 const bool styleStep =
                     undoManager.getUndoDescriptions().size() == stepsBefore + 1
-                    && undoManager.getUndoDescription() == "Komites Section Style";
+                    && undoManager.getUndoDescription() == "Section Style";
 
                 view.refreshForTesting();
                 view.toggleTacetForTesting (0);
@@ -1123,7 +1123,7 @@ void runPhase1L3Checks (AudioSession& session,
 
                 const bool tacetStep =
                     undoManager.getUndoDescriptions().size() == stepsBefore + 2
-                    && undoManager.getUndoDescription() == "Komites Section Style";
+                    && undoManager.getUndoDescription() == "Section Style";
                 const bool tacetView = view.isTacetOnForTesting (0);
 
                 ok = styleStored && styleStep && tacetStored && tacetStep && tacetView;
@@ -1255,14 +1255,14 @@ void runPhase1L3Checks (AudioSession& session,
                                     highItemId = choice.itemID;
                             }
                         }
-                        else if (item.text == "Show Band for This Section")
+                        else if (item.text == "How the Players Play Here")
                         {
                             foundBand = true;
                         }
                     }
 
                     ok = foundEnergy && foundBand && highItemId > 0
-                         && choices == juce::StringArray { "Auto", "Low", "Med", "High" };
+                         && choices == juce::StringArray { "Auto", "Low", "Medium", "High" };
 
                     if (ok)
                     {
@@ -1287,7 +1287,7 @@ void runPhase1L3Checks (AudioSession& session,
 
                         const bool oneStep =
                             undoManager.getUndoDescriptions().size() == stepsBefore + 1
-                            && undoManager.getUndoDescription() == "Section Energy (All Players)";
+                            && undoManager.getUndoDescription() == "Section Energy, Everyone";
 
                         const bool undone = undoManager.undo();
                         bool noneHigh = true;
@@ -1331,7 +1331,7 @@ void runPhase1L3Checks (AudioSession& session,
 
         const bool noSections =
             view.getEmptyTextForTesting()
-            == "Add sections in the arrangement lane to shape the band section by section.";
+            == "No sections yet. Drag in the lane above the tracks to add one, then tell each player how to play in it.";
 
         const auto verse = MarkerController::add (edit, "Verse", 0.0, 16.0);
         view.refreshForTesting();
@@ -1339,7 +1339,7 @@ void runPhase1L3Checks (AudioSession& session,
         const bool noPlayers =
             verse.ok
             && view.getEmptyTextForTesting()
-                   == "No Komites players yet. Add one to shape it section by section.";
+                   == "No Magenta players yet. Add one, then tell it how to play in each section.";
 
         check ("L3-9 the empty states", noSections && noPlayers);
         clearMarkers();
@@ -1470,7 +1470,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
            ui::shortReason ("CUDA out of memory. Try a smaller model.") == "the graphics card is full"
                && ui::shortReason ("OUT OF MEMORY") == "the graphics card is full");
     check ("live-ui: short reason counts three tries",
-           ui::shortReason ("The engine stopped three times. Retry to start it again.") == "it failed 3 times");
+           ui::shortReason ("Magenta stopped three times. Click to start it again.") == "it failed 3 times");
     check ("live-ui: short reason falls back to an error",
            ui::shortReason ("socket closed") == "it ran into an error");
 
@@ -1488,7 +1488,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: track state frozen wins over live and capturing",
                badge.full() == juce::String::fromUTF8 ("\xe2\x96\xa0") + " Frozen"
                    && badge.tone == ui::Tone::neutral
-                   && badge.tooltip == "Unfreeze to play live");
+                   && badge.tooltip == "Unfreeze it to play live");
     }
 
     {
@@ -1499,7 +1499,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: track state waiting",
                badge.full() == waiting() + " Waiting"
                    && badge.tone == ui::Tone::waiting
-                   && badge.tooltip == "Plays its takes until the engine is free");
+                   && badge.tooltip == "Two players already play live. This one plays its takes until one stops");
     }
 
     {
@@ -1511,9 +1511,9 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto badge = ui::trackStateFor (facts);
 
         check ("live-ui: track state falling behind wins over capturing",
-               badge.full() == late() + " Falling behind"
+               badge.full() == late() + " Can't keep up"
                    && badge.tone == ui::Tone::warning
-                   && badge.tooltip == "Another app may be using the GPU");
+                   && badge.tooltip == "Another program may be using the graphics card");
     }
 
     {
@@ -1526,7 +1526,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: track state capturing uses capturingTake",
                badge.full() == live() + " Live" + dot() + "take 4"
                    && badge.tone == ui::Tone::live
-                   && badge.tooltip == "R on: every pass is a take");
+                   && badge.tooltip == "Recording: every lap becomes a take");
     }
 
     {
@@ -1547,9 +1547,9 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto badge = ui::trackStateFor (facts);
 
         check ("live-ui: track state listening to nothing",
-               badge.full() == nothing() + " Listening to nothing"
+               badge.full() == nothing() + " Hears nothing"
                    && badge.tone == ui::Tone::neutral
-                   && badge.tooltip == "Plays from the style alone");
+                   && badge.tooltip == "It plays from its description alone");
     }
 
     {
@@ -1560,7 +1560,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: track state live",
                badge.full() == live() + " Live"
                    && badge.tone == ui::Tone::live
-                   && badge.tooltip == "I on: you hear it play now");
+                   && badge.tooltip == "It plays along now");
     }
 
     {
@@ -1572,9 +1572,9 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto one = ui::trackStateFor (facts);
 
         check ("live-ui: track state comped",
-               three.full() == comped() + " Comped" + dot() + "3 takes"
+               three.full() == comped() + " Mix of 3 takes"
                    && three.tone == ui::Tone::neutral
-                   && one.full() == comped() + " Comped" + dot() + "1 take");
+                   && one.full() == comped() + " Mix of 1 take");
     }
 
     {
@@ -1583,9 +1583,9 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto badge = ui::trackStateFor (facts);
 
         check ("live-ui: track state plays takes",
-               badge.full() == takes() + " Plays takes"
+               badge.full() == takes() + " Plays its takes"
                    && badge.tone == ui::Tone::neutral
-                   && badge.tooltip == "I off: plays what you kept");
+                   && badge.tooltip == "It plays what you kept. Press I to play live");
     }
 
     {
@@ -1594,7 +1594,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: track state no takes yet",
                badge.full() == off() + " No takes yet"
                    && badge.tone == ui::Tone::neutral
-                   && badge.tooltip == "Turn on I to hear it play");
+                   && badge.tooltip == "Press I to hear it play, or let it write its part");
     }
 
     //==============================================================================================
@@ -1705,9 +1705,9 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto neither = ui::styleLine (state);
 
         check ("live-ui: style line names the preset, the text or the player",
-               fromPreset == juce::String ("Komites") + dot() + "Slap Bass"
-                   && fromText == juce::String ("Komites") + dot() + "a style of my own"
-                   && neither == "Komites player");
+               fromPreset == juce::String ("Magenta") + dot() + "Slap Bass"
+                   && fromText == juce::String ("Magenta") + dot() + "a style of my own"
+                   && neither == "Magenta player");
     }
 
     //==============================================================================================
@@ -1725,20 +1725,20 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
             "range", "tightness", "memory", "styleDetail", "interact",
         };
         const juce::StringArray labels {
-            "Follow", "Style", "Variation", "Mirror", "Role strength",
-            "Range", "Tightness", "Memory", "Style detail", "Interact",
+            "Follow", "Style", "Surprise", "Match the band", "Stay in role",
+            "Freedom", "Hold tighter", "Memory", "Detail", "Room for me",
         };
         const juce::StringArray descriptions {
-            "How closely it plays off what it hears",
-            "How firmly it keeps to the style",
-            "How far each pass strays",
-            "Leans toward the style it hears, or away from it",
-            "How strictly it keeps to its part",
-            "How many choices it weighs for each note",
-            "How hard Tighter style pulls toward the preset",
-            "How much it leans on its own recent playing",
-            "Loose to exact: how much of the style it uses",
-            "How much the player makes room for you. It turns down a little while your live input plays.",
+            "Left: does its own thing. Right: locks to what it hears",
+            "How firmly it keeps to the description",
+            "Left: steady. Right: something new every time",
+            "Right: plays in the style it hears. Left: avoids that style",
+            "How strictly it keeps to its part, such as bass or drums",
+            "How freely it chooses each note",
+            "How strongly \"Hold the style tighter\" pulls",
+            "How much it remembers of what it just played",
+            "How closely it reads the description",
+            "Left: keeps playing. Right: steps back while you play",
         };
 
         bool tableOk = true;
@@ -1832,8 +1832,8 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
 
     check ("live-ui: formatValue mirror",
            ui::formatValue (ui::Control::mirror, 0.0f) == "Off"
-               && ui::formatValue (ui::Control::mirror, -0.4f) == "Away 40%"
-               && ui::formatValue (ui::Control::mirror, 0.4f) == "Toward 40%");
+               && ui::formatValue (ui::Control::mirror, -0.4f) == "Avoid 40%"
+               && ui::formatValue (ui::Control::mirror, 0.4f) == "Match 40%");
 
     check ("live-ui: formatValue style detail and range",
            ui::formatValue (ui::Control::styleDetail, 6.0f) == "6 of 12"
@@ -2062,7 +2062,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
 
         const juce::StringArray ids { "drums", "vocal", "keys", "hum", "player" };
         const juce::StringArray names { "Drums", "Vocal", "Keys", "Hum", "Bass player" };
-        const juce::StringArray notes { "", "live mic", "", "", "player" };
+        const juce::StringArray notes { "", "you, live", "", "", "player" };
         const bool on[] { true, true, true, true, false };
 
         bool ok = rows.size() == 5;
@@ -2126,7 +2126,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: listen preset labels",
                ui::listenPresetLabel (sources, everything) == "Everything else"
                    && ui::listenPresetLabel (sources, recorded) == "Recorded tracks"
-                   && ui::listenPresetLabel (sources, liveOnly) == "Live inputs"
+                   && ui::listenPresetLabel (sources, liveOnly) == "My inputs only"
                    && ui::listenPresetLabel (sources, nothing) == "Nothing"
                    && ui::listenPresetLabel (sources, custom) == "Custom");
     }
@@ -2136,10 +2136,10 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
     //==============================================================================================
     check ("live-ui: listen footnote",
            ui::listenFootnote (true, 11.0, true)
-               == "Live mic round trip 11 ms, compensated. Level into the model is set for you."
-               && ui::listenFootnote (false, 11.0, true) == "Level into the model is set for you."
+               == "Your sound takes 11 ms, compensated. Kantus sets how loud the players hear you."
+               && ui::listenFootnote (false, 11.0, true) == "Kantus sets how loud the players hear you."
                && ui::listenFootnote (false, 11.0, false)
-                      == "Players hear your level as it is.");
+                      == "The players hear you as loud as you play.");
 
     //==============================================================================================
     // 17. Takes
@@ -2170,7 +2170,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
             ok = rows[0].glyph == live() && rows[0].title == "Take 4"
                  && rows[0].note == "capturing" && rows[0].tone == ui::Tone::recording
                  && rows[1].glyph == inComp() && rows[1].title == "Take 3"
-                 && rows[1].note == "in the comp" && rows[1].tone == ui::Tone::neutral
+                 && rows[1].note == "playing now" && rows[1].tone == ui::Tone::neutral
                  && rows[2].glyph == off() && rows[2].title == "Take 2"
                  && rows[2].note == "kept, verse" && rows[2].tone == ui::Tone::neutral
                  && rows[3].glyph == off() && rows[3].title == "Take 1"
@@ -2334,11 +2334,11 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto fields = ui::settingsFields (settings);
         const auto pathOk = madeRoot && madeFile && madeFolder;
 
-        const bool orderOk = fields[0].id == "pythonExe" && fields[0].label == "Python program"
-                          && fields[1].id == "serverScript" && fields[1].label == "Engine script"
-                          && fields[2].id == "portDir" && fields[2].label == "Magenta RealTime folder"
+        const bool orderOk = fields[0].id == "pythonExe" && fields[0].label == "Python"
+                          && fields[1].id == "serverScript" && fields[1].label == "Magenta script"
+                          && fields[2].id == "portDir" && fields[2].label == "Magenta folder"
                           && fields[3].id == "modelDir" && fields[3].label == "Model folder"
-                          && fields[4].id == "musicCocaDir" && fields[4].label == "MusicCoCa folder"
+                          && fields[4].id == "musicCocaDir" && fields[4].label == "Style model folder"
                           && fields[5].id == "cacheDir" && fields[5].label == "Cache folder";
 
         const bool okOk = fields[0].ok && ! fields[1].ok && fields[2].ok

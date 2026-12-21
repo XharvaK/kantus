@@ -282,7 +282,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
     auto* controller = session.getKomitesController();
 
     if (controller == nullptr)
-        return errorObj ("not_ready", "The Komites controller is not available.");
+        return errorObj ("not_ready", "Magenta is not available.");
 
     auto& edit = session.getEdit();
     auto& project = session.getProjectController();
@@ -584,7 +584,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
 
                 if (! found)
                     return errorObj ("no_such_section",
-                                     "No arrangement section matches '" + request.name + "'.");
+                                     "No section matches '" + request.name + "'.");
             }
         }
     }
@@ -649,7 +649,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
             return errorObj ("bad_value", "tempo must be a number from 30 to 300.");
     }
 
-    undo::beginTransaction (edit, "Live Band");
+    undo::beginTransaction (edit, "New Band");
     undo::BatchScope scope;
 
     int sectionsCreated = 0;
@@ -705,7 +705,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
         }
 
         if (! infos.empty()
-            && ChordController::replaceChordsInRange (edit, infos, 0.0, rangeEnd, "Live Band"))
+            && ChordController::replaceChordsInRange (edit, infos, 0.0, rangeEnd, "New Band"))
             chordsWritten = static_cast<int> (infos.size());
     }
 
@@ -829,7 +829,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
 
             if (stateChanged)
                 controller->setState (*matchTrack, state,
-                                      komites::KomitesController::Undo::newStep, "Live Band");
+                                      komites::KomitesController::Undo::newStep, "New Band");
 
             if (stateChanged || nameChanged)
                 updatedNames.add (matchTrack->getName());
@@ -907,7 +907,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
     }
 
     if (undo::hasOpenTransaction (edit.getUndoManager()))
-        edit.getUndoManager().setCurrentTransactionName ("Live Band");
+        edit.getUndoManager().setCurrentTransactionName ("New Band");
 
     const int voices = voiceCount (service);
     juce::String summary;

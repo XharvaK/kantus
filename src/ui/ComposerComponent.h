@@ -58,6 +58,8 @@ public:
     Mode getMode() const noexcept;
     void setMode (Mode, bool notifyBridge);
     void focusInput();
+    /** Opens the menu behind the gear button. */
+    void showSettingsMenu() { showGearMenu(); }
     /** Sends `text` as if it were typed and sent here, with these context payloads. */
     void sendPromptFromApp (const juce::String& text, const juce::StringArray& contextPayloads);
     void notifyWriteBlockedInReadOnly (const juce::String& op);

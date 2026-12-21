@@ -40,12 +40,12 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
 
-    titleLabel.setText("Key Commands", juce::dontSendNotification);
+    titleLabel.setText("Change shortcuts", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
     addAndMakeVisible(titleLabel);
 
-    search.setTextToShowWhenEmpty("Search commands", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    search.setTextToShowWhenEmpty("Find a command", NormaLookAndFeel::colour(laf.theme().text_tertiary));
     search.setFont(laf.makeFont(norma::core::text::label));
     search.setColour(juce::TextEditor::backgroundColourId,
                      NormaLookAndFeel::colour(laf.theme().surface_overlay));
@@ -66,7 +66,7 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     table.setColour(juce::TableListBox::outlineColourId,
                     NormaLookAndFeel::colour(laf.theme().line_edge));
     table.getHeader().addColumn("Command", 1, 300, 160, -1, juce::TableHeaderComponent::defaultFlags);
-    table.getHeader().addColumn("Category", 2, 120, 80, -1, juce::TableHeaderComponent::defaultFlags);
+    table.getHeader().addColumn("Menu", 2, 120, 80, -1, juce::TableHeaderComponent::defaultFlags);
     table.getHeader().addColumn("Shortcut", 3, 180, 100, -1, juce::TableHeaderComponent::defaultFlags);
     table.getHeader().setStretchToFitActive(true);
     addAndMakeVisible(table);
@@ -76,7 +76,7 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     statusLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(statusLabel);
 
-    assignButton.setTooltip("Assign a new key to the selected command");
+    assignButton.setTooltip("Choose another key for the selected command");
     assignButton.onClick = [this] {
         if (getSelectedRow() == nullptr) {
             setStatus("Select a command first.");
@@ -89,7 +89,7 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     };
     addAndMakeVisible(assignButton);
 
-    clearButton.setTooltip("Return the selected command to its catalog shortcut");
+    clearButton.setTooltip("Give the selected command its usual shortcut back");
     clearButton.onClick = [this] {
         auto* row = getSelectedRow();
         if (row == nullptr) {
@@ -107,10 +107,10 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     };
     addAndMakeVisible(clearButton);
 
-    importButton.setTooltip("Load key mappings from a JSON file");
+    importButton.setTooltip("Load shortcuts from a file");
     importButton.onClick = [this] {
         fileChooser = std::make_unique<juce::FileChooser>(
-            "Import Key Commands",
+            "Import shortcuts",
             juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                 .getChildFile("Kantus-KeyCommands.json"),
             "*.json");
@@ -137,10 +137,10 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     };
     addAndMakeVisible(importButton);
 
-    exportButton.setTooltip("Save the key mappings as a JSON file");
+    exportButton.setTooltip("Save your shortcuts in a file");
     exportButton.onClick = [this] {
         fileChooser = std::make_unique<juce::FileChooser>(
-            "Export Key Commands",
+            "Export shortcuts",
             juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                 .getChildFile("Kantus-KeyCommands.json"),
             "*.json");
@@ -161,7 +161,7 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
                                              safe->exportMappingsJson(), true)))
                                          safe->setStatus("Exported " + file.getFileName() + ".");
                                      else
-                                         safe->setStatus("The mappings could not be written.");
+                                         safe->setStatus("The file could not be saved.");
                                  });
     };
     addAndMakeVisible(exportButton);
@@ -196,22 +196,22 @@ bool KeyCommandsWindow::remap(const juce::String& commandId, const juce::KeyPres
     };
 
     if (registry.find(commandId) == nullptr)
-        return fail("That command is not in the registry.");
+        return fail("Kantus does not know this command.");
 
     if (key.getKeyCode() == 0)
-        return fail("That key cannot be assigned.");
+        return fail("This key cannot be used.");
 
     const auto conflict = findConflict(registry, key, commandId);
 
     if (conflict.isNotEmpty())
-        return fail(commands::CommandRegistry::keyPressToText(key) + " is already used by "
+        return fail(commands::CommandRegistry::keyPressToText(key) + " already belongs to "
                     + commandLabel(registry, conflict) + ".");
 
     if (! registry.setKeyMapping(commandId, key))
-        return fail("The key could not be assigned to "
+        return fail("The key could not be given to "
                     + commandLabel(registry, commandId) + ".");
 
-    const auto assigned = commands::CommandRegistry::keyPressToText(key) + " assigned to "
+    const auto assigned = commands::CommandRegistry::keyPressToText(key) + " is now the key for "
                           + commandLabel(registry, commandId) + ".";
 
     juce::String saveWarning;
@@ -241,12 +241,12 @@ bool KeyCommandsWindow::clearMapping(const juce::String& commandId, juce::String
     };
 
     if (registry.find(commandId) == nullptr)
-        return fail("That command is not in the registry.");
+        return fail("Kantus does not know this command.");
 
     if (! registry.clearKeyMapping(commandId))
-        return fail("That command already uses its catalog shortcut.");
+        return fail("This command already has its usual shortcut.");
 
-    setStatus(commandLabel(registry, commandId) + " returned to its catalog shortcut.");
+    setStatus(commandLabel(registry, commandId) + " has its usual shortcut again.");
     saveMappings(nullptr);
     rebuildRows();
 
@@ -289,7 +289,7 @@ bool KeyCommandsWindow::saveMappings(juce::String* warning)
 {
     if (settingsFile == juce::File{}) {
         if (warning != nullptr)
-            *warning = "No settings file is set.";
+            *warning = "There is no settings file.";
 
         return false;
     }
@@ -313,7 +313,7 @@ bool KeyCommandsWindow::saveMappings(juce::String* warning)
         });
 
     if (! saved && warning != nullptr)
-        *warning = "The settings file could not be written.";
+        *warning = "The settings could not be saved.";
 
     return saved;
 }
@@ -322,7 +322,7 @@ bool KeyCommandsWindow::loadMappings(juce::String* warning)
 {
     if (settingsFile == juce::File{}) {
         if (warning != nullptr)
-            *warning = "No settings file is set.";
+            *warning = "There is no settings file.";
 
         return false;
     }
@@ -338,12 +338,12 @@ bool KeyCommandsWindow::loadMappings(juce::String* warning)
 
     if (! registry.importKeyMappings(juce::var(object.release()))) {
         if (warning != nullptr)
-            *warning = "The saved mappings name an unknown command or a conflicting key.";
+            *warning = "Your saved shortcuts name an unknown command, or use one key twice.";
 
         return false;
     }
 
-    setStatus("Key mappings loaded.");
+    setStatus("Your shortcuts are loaded.");
     rebuildRows();
 
     if (onMappingsChanged)
@@ -361,12 +361,12 @@ bool KeyCommandsWindow::importMappingsJson(const juce::var& mappings, juce::Stri
 {
     if (! registry.importKeyMappings(mappings)) {
         if (warning != nullptr)
-            *warning = "The file names an unknown command or a conflicting key.";
+            *warning = "The file names an unknown command, or uses one key twice.";
 
         return false;
     }
 
-    setStatus("Key mappings imported.");
+    setStatus("Shortcuts imported.");
     saveMappings(nullptr);
     rebuildRows();
 
@@ -421,7 +421,7 @@ bool KeyCommandsWindow::keyPressed(const juce::KeyPress& key)
 
     if (key.getKeyCode() == juce::KeyPress::escapeKey) {
         capturingKey = false;
-        setStatus("Assign cancelled.");
+        setStatus("Nothing changed.");
         return true;
     }
 

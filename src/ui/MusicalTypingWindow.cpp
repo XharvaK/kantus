@@ -598,7 +598,7 @@ juce::Colour MusicalTypingWindow::velocityColour() const
 juce::String MusicalTypingWindow::playingReadout() const
 {
     return "Playing: "
-           + (targetTrackName.isNotEmpty() ? targetTrackName : juce::String("No target track"));
+           + (targetTrackName.isNotEmpty() ? targetTrackName : juce::String("No track selected"));
 }
 
 juce::String MusicalTypingWindow::octaveReadout() const
@@ -608,7 +608,7 @@ juce::String MusicalTypingWindow::octaveReadout() const
 
 juce::String MusicalTypingWindow::velocityReadout() const
 {
-    return "Vel: " + juce::String(velocity) + " (C / V)";
+    return "Loudness: " + juce::String(velocity) + " (C / V)";
 }
 
 juce::String MusicalTypingWindow::sustainReadout() const

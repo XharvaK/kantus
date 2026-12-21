@@ -102,8 +102,8 @@ juce::String middleEllipsis(const juce::Font& font, const juce::String& text, in
     return best > 0 ? build(best) : ellipsis;
 }
 
-constexpr const char* kLockedPositionText = "The first tempo or time signature stays at bar 1. Edit its value instead.";
-constexpr const char* kNoLongerText = "That event is no longer in its region.";
+constexpr const char* kLockedPositionText = "The first one always stays at bar 1. Change its value instead.";
+constexpr const char* kNoLongerText = "That event is gone.";
 
 /** The Position cell of a row kind; the primary value cell is what Return edits. */
 int positionCellOf(ListEditorRow::Kind kind)
@@ -388,7 +388,7 @@ public:
         tempoTab.onClick = [this] { selectTab(Tab::tempo); };
         signatureTab.onClick = [this] { selectTab(Tab::signature); };
 
-        levelButton.setTooltip("Regions lists the project; Events lists the selected MIDI region");
+        levelButton.setTooltip("Regions shows the whole song. Events shows the selected MIDI region.");
         levelButton.onClick = [this] {
             setEventLevel(eventLevel == ListEditorModel::EventLevel::regions
                               ? ListEditorModel::EventLevel::events
@@ -418,7 +418,7 @@ public:
         table.getHeader().setLookAndFeel(&headerLook);
         addAndMakeVisible(table);
 
-        titleLabel.setText("List Editors", juce::dontSendNotification);
+        titleLabel.setText("Event lists", juce::dontSendNotification);
         titleLabel.setJustificationType(juce::Justification::centredLeft);
         titleLabel.setFont(laf.makeFont(norma::core::text::label));
         titleLabel.setVisible(false);
@@ -671,11 +671,11 @@ public:
 
         if (activeTab == Tab::events) {
             if (eventLevel == ListEditorModel::EventLevel::events && currentMidiClip() == nullptr)
-                message = "Select a MIDI region, or double-click a region, to list its events.";
+                message = "Double-click a MIDI region to see its notes here.";
             else if (eventLevel == ListEditorModel::EventLevel::regions)
-                message = "No regions in this project.";
+                message = "No regions yet.";
         } else if (activeTab == Tab::markers) {
-            message = "No markers. Press + to add one at the playhead.";
+            message = "No markers yet. + adds one at the playhead.";
         }
 
         if (message.isEmpty())
@@ -1090,7 +1090,7 @@ private:
                                      : "Add a note at the playhead";
                     addBlocked = "Select a MIDI region first";
                 } else {
-                    addBlocked = "Double-click a MIDI region to list its events";
+                    addBlocked = "Double-click a MIDI region first";
                 }
                 break;
             case Tab::markers:
@@ -1126,7 +1126,7 @@ private:
                                     : addBlocked.isNotEmpty() ? addBlocked : "Nothing to add here");
 
         const juce::String deleteBlocked = lockedFirstRow
-                                               ? "The first tempo and signature cannot be deleted."
+                                               ? "The first one cannot be deleted."
                                                : "Select a row to delete it";
 
         deleteButton.setEnabled(canDelete);
@@ -1409,7 +1409,7 @@ private:
             case ListEditorRow::Kind::marker: {
                 if (columnId == 1) {
                     if (text.trim().isEmpty()) {
-                        reason = "Enter a marker name.";
+                        reason = "Type a name.";
                         return CellOutcome::invalid;
                     }
 
@@ -1418,7 +1418,7 @@ private:
                 }
 
                 if (!ListEditorModel::isPlainNumber(text)) {
-                    reason = "Enter a length in beats, zero or more.";
+                    reason = "Type a length in beats, 0 or more.";
                     return CellOutcome::invalid;
                 }
 
@@ -1441,7 +1441,7 @@ private:
                     int pitch = 0;
 
                     if (!parsePitchText(text, pitch)) {
-                        reason = "Enter a pitch from 0 to 127 or a note name such as C3.";
+                        reason = "Type a note such as C3, or a number from 0 to 127.";
                         return CellOutcome::invalid;
                     }
 
@@ -1454,7 +1454,7 @@ private:
                     int velocity = 0;
 
                     if (!parseWholeNumber(text, 1, 127, velocity)) {
-                        reason = "Enter a velocity from 1 to 127.";
+                        reason = "Type a number from 1 to 127.";
                         return CellOutcome::invalid;
                     }
 
@@ -1464,7 +1464,7 @@ private:
                 }
 
                 if (!ListEditorModel::isPlainNumber(text) || text.trim().getDoubleValue() <= 0.0) {
-                    reason = "Enter a length in beats, greater than zero.";
+                    reason = "Type a length in beats, more than 0.";
                     return CellOutcome::invalid;
                 }
 
@@ -1484,7 +1484,7 @@ private:
                 int value = 0;
 
                 if (!parseWholeNumber(text, 0, 127, value)) {
-                    reason = "Enter a value from 0 to 127.";
+                    reason = "Type a number from 0 to 127.";
                     return CellOutcome::invalid;
                 }
 
@@ -1498,7 +1498,7 @@ private:
                 const double bpm = text.trim().getDoubleValue();
 
                 if (!ListEditorModel::isPlainNumber(text) || !TempoMapController::isValidBpm(bpm)) {
-                    reason = "Enter a tempo from " + juce::String(TempoMapController::kMinBpm, 0)
+                    reason = "Type a tempo from " + juce::String(TempoMapController::kMinBpm, 0)
                              + " to " + juce::String(TempoMapController::kMaxBpm, 0) + " BPM.";
                     return CellOutcome::invalid;
                 }
@@ -1521,7 +1521,7 @@ private:
                                    && TempoMapController::isValidDenominator(denominator);
 
                 if (!valid) {
-                    reason = "Enter a time signature such as 4/4, with a denominator of 1, 2, 4, 8, 16 or 32.";
+                    reason = "Type a time signature such as 4/4 or 6/8.";
                     return CellOutcome::invalid;
                 }
 
@@ -1788,7 +1788,7 @@ private:
 
         if ((row.kind == ListEditorRow::Kind::tempo || row.kind == ListEditorRow::Kind::signature)
             && row.index == 0) {
-            notify("The first tempo or time signature cannot be deleted. Edit its value instead.");
+            notify("The first one cannot be deleted. Change its value instead.");
             return;
         }
 
@@ -1865,7 +1865,7 @@ private:
     juce::String cellError;
 
     ListHeaderLookAndFeel headerLook;
-    juce::TableListBox table { "List Editors", nullptr };
+    juce::TableListBox table { "Event lists", nullptr };
     juce::TextButton eventTab { "Event" };
     juce::TextButton markerTab { "Marker" };
     juce::TextButton tempoTab { "Tempo" };
@@ -1964,7 +1964,7 @@ RightPaneHost::RightPaneHost(te::Edit& initialEdit,
     smartControlsPanel = std::make_unique<SmartControlsPanel>(initialEdit, controller, lookAndFeel);
     addChildComponent(*smartControlsPanel);
 
-    closeButton.setTooltip("Close the right pane");
+    closeButton.setTooltip("Close");
     closeButton.onClick = [this] { closePane(); };
     addAndMakeVisible(closeButton);
 
@@ -2137,12 +2137,12 @@ void RightPaneHost::paint(juce::Graphics& g)
     if (!headerTitleBounds.isEmpty()) {
         const auto active = effectivePane();
         const juce::String title = active == Pane::notes
-                                       ? "Notes"
+                                       ? "Comments"
                                        : (active == Pane::composer
-                                              ? "Composer"
+                                              ? "Auris"
                                               : (active == Pane::smartControls
                                                      ? "Smart Controls"
-                                                     : "List Editors"));
+                                                     : "Event lists"));
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::heading));
         g.drawText(title, headerTitleBounds, juce::Justification::centredLeft);

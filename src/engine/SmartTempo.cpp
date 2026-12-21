@@ -356,7 +356,7 @@ bool SmartTempo::conformClip(te::WaveAudioClip& clip, const Analysis& analysis,
         return false;
     }
 
-    undo::beginTransaction(clip.edit, "Conform Clip");
+    undo::beginTransaction(clip.edit, "Fit Region to Tempo");
     clip.getLoopInfo().setBpm(analysis.bpm, clip.getWaveInfo());
     clip.setAutoTempo(true);
 

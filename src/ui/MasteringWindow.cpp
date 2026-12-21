@@ -85,7 +85,7 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
     setSize(juce::roundToInt(norma::core::space::s48 * 10.5f),
             juce::roundToInt(norma::core::space::s48 * 7.5f));
 
-    title.setText("Mastering Assistant", juce::dontSendNotification);
+    title.setText("Master the song", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
     addAndMakeVisible(title);
 
@@ -167,7 +167,7 @@ void MasteringWindow::analyse()
         cancelAndWaitForEditWork();
 
     if (! session.tryClaimRender()) {
-        status.setText("Another render is already running.", juce::dontSendNotification);
+        status.setText("A bounce is already running.", juce::dontSendNotification);
         return;
     }
 
@@ -186,7 +186,7 @@ void MasteringWindow::analyse()
     applyButton.setEnabled(false);
     // Remove must not edit the same Edit the worker is rendering.
     removeButton.setEnabled(false);
-    status.setText("Analyzing mix...", juce::dontSendNotification);
+    status.setText("Listening to the mix...", juce::dontSendNotification);
 
     auto* sessionPtr = &session;
     auto alive = aliveToken;
@@ -220,23 +220,23 @@ void MasteringWindow::apply()
     if (MasteringAssistant::applyPlan(session.getEdit(), session.getPluginHostManager(), plan, &error)) {
         // refreshLabels() rewrites the status line, so the result text comes after it.
         refreshLabels();
-        status.setText("Applied. " + juce::String(plan.predictedLufs, 1) + " LUFS predicted.",
+        status.setText("Done. " + juce::String(plan.predictedLufs, 1) + " LUFS expected.",
                        juce::dontSendNotification);
         if (onChanged)
             onChanged();
     } else {
-        status.setText(error.isNotEmpty() ? error : "Could not apply the plan",
+        status.setText(error.isNotEmpty() ? error : "This could not be used",
                        juce::dontSendNotification);
     }
 }
 
 void MasteringWindow::remove()
 {
-    session.getEdit().getUndoManager().beginNewTransaction("Remove Mastering Assistant");
+    session.getEdit().getUndoManager().beginNewTransaction("Remove Mastering");
     const bool removed = MasteringAssistant::removePlan(session.getEdit());
     plan = {};
     refreshLabels();
-    status.setText(removed ? "Mastering plugins and gain removed." : "Nothing to remove.",
+    status.setText(removed ? "The mastering is gone." : "Nothing to remove.",
                    juce::dontSendNotification);
 
     if (removed && onChanged)
@@ -257,12 +257,12 @@ void MasteringWindow::refreshLabels()
                                    + juce::String(plan.predictedLufs, 1) + " LUFS, "
                                    + juce::String(plan.predictedTruePeak, 1) + " dBTP",
                                juce::dontSendNotification);
-        status.setText("Plan ready. Nothing has changed yet.", juce::dontSendNotification);
+        status.setText("Ready. Nothing has changed yet.", juce::dontSendNotification);
     } else {
-        inputLabel.setText("No measurement yet.", juce::dontSendNotification);
-        predictedLabel.setText("Analyse the cycle or the whole song to build a plan.",
+        inputLabel.setText("Not listened yet.", juce::dontSendNotification);
+        predictedLabel.setText("Kantus listens to the cycle or the whole song, then suggests a final EQ and loudness.",
                                juce::dontSendNotification);
-        status.setText("No AI, no cloud. Measurement plus rules.", juce::dontSendNotification);
+        status.setText("Measured on this PC. No AI.", juce::dontSendNotification);
     }
 
     applyButton.setEnabled(plan.valid);

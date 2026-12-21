@@ -1120,7 +1120,7 @@ void runNightA2mSelfTests(AudioSession& session,
             const bool noteOk = dialog.buildApplyOptionsForTests(true, true).bandInstruments
                                     == juce::StringArray { "drums+bass", "keys", "guitar" }
                                 && dialog.getBandNoteTextForTests()
-                                       == "Two players can play at once; the rest wait.";
+                                       == "Two players can play live at once. The others wait.";
 
             ok = defaultOk && combinedOk && noteOk;
         }

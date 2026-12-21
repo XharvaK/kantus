@@ -90,8 +90,8 @@ private:
     juce::TextEditor search;
     juce::TableListBox table;
     juce::Label statusLabel;
-    juce::TextButton assignButton { "Assign" };
-    juce::TextButton clearButton { "Clear" };
+    juce::TextButton assignButton { "Change" };
+    juce::TextButton clearButton { "Usual key" };
     juce::TextButton importButton { "Import..." };
     juce::TextButton exportButton { "Export..." };
 
