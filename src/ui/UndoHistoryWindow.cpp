@@ -156,13 +156,15 @@ bool UndoHistoryWindow::jumpToIndex(int index)
         // below reads the final state once.
         juce::ScopedValueSetter<bool> ignore(ignoreChanges, true);
 
-        while (depth > target && undoManager.undo())
-            --depth;
+        undo::step(*edit, [&] {
+            while (depth > target && undoManager.undo())
+                --depth;
 
-        while (depth < target && undoManager.redo())
-            ++depth;
+            while (depth < target && undoManager.redo())
+                ++depth;
 
-        undo::bringSettingsBack(*edit);
+            return true;
+        });
     }
 
     refresh();

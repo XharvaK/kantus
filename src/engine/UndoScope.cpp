@@ -2,6 +2,8 @@
 
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <set>
+
 namespace kantus {
 
 namespace te = tracktion;
@@ -234,25 +236,46 @@ void sealOpenTransaction(te::Edit& edit)
     }
 }
 
-void bringSettingsBack(te::Edit& edit)
+namespace {
+void forEachParameter(te::Edit& edit, const std::function<void(te::AutomatableParameter&)>& use)
 {
-    // A setting that follows a curve or a modulator takes its value from there.
-    const auto bringBack = [](te::AutomatableParameter* parameter) {
-        if (parameter != nullptr && ! parameter->isAutomationActive())
-            parameter->updateFromAttachedValue();
-    };
-
     for (auto* plugin : te::getAllPlugins(edit, true))
         if (plugin != nullptr)
             for (auto* parameter : plugin->getAutomatableParameters())
-                bringBack(parameter);
+                if (parameter != nullptr)
+                    use(*parameter);
 
     for (auto* track : te::getAllTracks(edit)) {
         auto* holder = dynamic_cast<te::MacroParameterElement*>(track);
         if (auto* list = holder != nullptr ? holder->getMacroParameterList() : nullptr)
             for (auto* macro : list->getMacroParameters())
-                bringBack(macro);
+                if (macro != nullptr)
+                    use(*macro);
     }
+}
+} // namespace
+
+bool step(te::Edit& edit, const std::function<bool()>& undoOrRedo)
+{
+    // Only compared later, never followed: the step may take their effects away.
+    std::set<const te::AutomatableParameter*> hadCurve;
+    forEachParameter(edit, [&hadCurve](te::AutomatableParameter& parameter) {
+        if (parameter.hasAutomationPoints())
+            hadCurve.insert(&parameter);
+    });
+
+    const bool worked = undoOrRedo();
+
+    const auto position = edit.getTransport().getPosition();
+    forEachParameter(edit, [&hadCurve, position](te::AutomatableParameter& parameter) {
+        if (parameter.hasAutomationPoints())
+            return; // the curve says
+        if (hadCurve.count(&parameter) > 0)
+            parameter.updateToFollowCurve(position); // without points this is the value set by hand
+        else if (! parameter.isAutomationActive())
+            parameter.updateFromAttachedValue();
+    });
+    return worked;
 }
 
 bool hasOpenTransaction(const juce::UndoManager& undoManager) noexcept

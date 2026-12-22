@@ -523,6 +523,10 @@ private:
     mutable int auxSendLabelBus = 0;
     mutable bool auxSendLabelMuted = false;
     mutable float auxSendLabelGain = 0.0f;
+    /** An instrument's samples arrive later than the instrument, and its name on the strip with them. */
+    enum class SamplesState { none, loading, missing, ready };
+    SamplesState instrumentSamplesState() const;
+    mutable SamplesState labelSamplesState = SamplesState::none;
     const LabelCache& labels() const;
     void rebuildLabels() const;
     void invalidateLabels() noexcept { labelCache.valid = false; }

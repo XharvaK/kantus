@@ -2278,31 +2278,6 @@ void ProjectController::nameTrackAfterSound(te::AudioTrack& track, const juce::S
     track.state.setProperty(kNamedAfterSoundProp, free, &edit->getUndoManager());
 }
 
-void ProjectController::syncVolumePanParametersFromState()
-{
-    if (edit == nullptr)
-        return;
-
-    auto syncVolumePlugin = [](te::VolumeAndPanPlugin* vol) {
-        if (vol == nullptr)
-            return;
-        syncParamFromCachedValue(vol->volParam, vol->volume);
-        syncParamFromCachedValue(vol->panParam, vol->pan);
-    };
-
-    for (auto* track : te::getAudioTracks(*edit)) {
-        if (track == nullptr)
-            continue;
-        syncVolumePlugin(track->getVolumePlugin());
-        for (auto* plugin : track->pluginList) {
-            if (auto* send = dynamic_cast<te::AuxSendPlugin*>(plugin))
-                syncParamFromCachedValue(send->gain, send->gainLevel);
-        }
-    }
-
-    syncVolumePlugin(edit->getMasterVolumePlugin().get());
-}
-
 void ProjectController::recalculatePlayInStopEnabled()
 {
     if (edit == nullptr)
@@ -3760,9 +3735,7 @@ bool ProjectController::undo()
     if (edit == nullptr || !edit->getUndoManager().canUndo())
         return false;
 
-    edit->undo();
-    undo::bringSettingsBack(*edit);
-    syncVolumePanParametersFromState();
+    undo::step(*edit, [this] { edit->undo(); return true; });
     return true;
 }
 
@@ -3772,9 +3745,7 @@ bool ProjectController::redo()
     if (edit == nullptr || !edit->getUndoManager().canRedo())
         return false;
 
-    edit->redo();
-    undo::bringSettingsBack(*edit);
-    syncVolumePanParametersFromState();
+    undo::step(*edit, [this] { edit->redo(); return true; });
     return true;
 }
 
@@ -3783,9 +3754,7 @@ void ProjectController::undoCurrentTransactionOnly()
     if (edit == nullptr)
         return;
 
-    edit->getUndoManager().undoCurrentTransactionOnly();
-    undo::bringSettingsBack(*edit);
-    syncVolumePanParametersFromState();
+    undo::step(*edit, [this] { return edit->getUndoManager().undoCurrentTransactionOnly(); });
 }
 
 bool ProjectController::canUndo() const

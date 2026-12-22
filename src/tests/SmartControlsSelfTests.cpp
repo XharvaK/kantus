@@ -477,6 +477,31 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
                   + juce::String(undone, 1) + " -> " + juce::String(redone, 1) + ")",
               nearValue(dragged, 90.0f) && nearValue(undone, driveStart) && nearValue(redone, 90.0f)
                   && nearValue(drive->getCurrentValue(), driveStart));
+
+        // A setting that followed a curve goes back to where it was set by hand, for good, and the
+        // way forward stays open.
+        AutomationController automation(edit);
+        for (auto* setting : { volume->volParam.get(), drive }) {
+            const float byHand = setting->getCurrentValue();
+            undo::sealOpenTransaction(edit);
+            automation.addPoint(*setting, 0.0, 0.3f);
+            undo::sealOpenTransaction(edit);
+            setting->updateToFollowCurve(te::TimePosition());
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(40);
+            const float followed = setting->getCurrentValue();
+            controller.undo();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(40);
+            const float back = setting->getCurrentValue();
+            controller.redo();
+            const bool curveAgain = setting->hasAutomationPoints();
+            controller.undo();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(40);
+            setting->updateFromAttachedValue();
+            check("J01 undoing an automation point puts " + setting->getParameterName() + " back (" + juce::String(byHand, 3) + " -> "
+                      + juce::String(followed, 3) + " -> " + juce::String(back, 3) + ")",
+                  ! nearValue(followed, byHand) && nearValue(back, byHand) && curveAgain
+                      && ! setting->hasAutomationPoints() && nearValue(setting->getCurrentValue(), byHand));
+        }
     }
 
     checkLinkedSettings(session, *track, check);

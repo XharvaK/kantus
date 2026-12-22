@@ -902,6 +902,10 @@ void ChannelStripComponent::updateMeterLevelsInternal(float peakL, float peakR, 
     if (perf.enabled)
         ++perf.meterTicks;
 
+    // This runs all the time, so it is also what notices that the samples have arrived.
+    if (instrumentSamplesState() != labelSamplesState)
+        repaint();
+
     const float rawL = std::max(0.0f, peakL);
     const float rawR = std::max(0.0f, peakR);
     const float rawDbL = rawL > 0.0f ? juce::Decibels::gainToDecibels(rawL, kMeterFloorDb) : kMeterFloorDb;
@@ -1001,6 +1005,16 @@ ChannelStripComponent::PaintCounters& ChannelStripComponent::paintCountersForTes
     return counters;
 }
 
+ChannelStripComponent::SamplesState ChannelStripComponent::instrumentSamplesState() const
+{
+    const auto* starter = dynamic_cast<StarterInstrumentPlugin*>(findTrackInstrument());
+    if (starter == nullptr)
+        return SamplesState::none;
+    if (starter->isSfzLoaded())
+        return SamplesState::ready;
+    return starter->isBankLoading() ? SamplesState::loading : starter->isSfzMissing() ? SamplesState::missing : SamplesState::none;
+}
+
 const ChannelStripComponent::LabelCache& ChannelStripComponent::labels() const
 {
     // The automation mode is a single track property that can change from the arrange
@@ -1023,6 +1037,11 @@ const ChannelStripComponent::LabelCache& ChannelStripComponent::labels() const
                                    && edit->getTransport().isPlayContextActive();
     if (playContextActive != labelPlayContextActive) {
         labelPlayContextActive = playContextActive;
+        labelCache.valid = false;
+    }
+
+    if (const auto samples = instrumentSamplesState(); samples != labelSamplesState) {
+        labelSamplesState = samples;
         labelCache.valid = false;
     }
 
@@ -5213,6 +5232,8 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
                     const juce::File missing(starter->getSfzPath());
                     return "Missing: " + missing.getFileName();
                 }
+                if (starter->isBankLoading())
+                    return "Loading...";
                 const auto presets = StarterInstrumentPlugin::getPresetNames();
                 const int idx = starter->getPreset();
                 if (idx >= 0 && idx < presets.size())
