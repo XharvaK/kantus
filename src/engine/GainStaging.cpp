@@ -1,13 +1,28 @@
 #include "engine/GainStaging.h"
 
 #include "engine/AudioAnalysis.h"
+#include "engine/KomitesController.h"
 #include "engine/ProjectController.h"
+#include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 
 #include <cmath>
+#include <map>
 
 namespace kantus {
 namespace {
+
+constexpr double kTopOfFaderDb = 6.0;
+
+bool hasWord(const juce::String& text, std::initializer_list<const char*> words)
+{
+    const auto tokens = juce::StringArray::fromTokens(text.toLowerCase(), " -_/,.()0123456789", "");
+    for (const auto* word : words)
+        for (const auto& token : tokens)
+            if (token == word || token == juce::String(word) + "s")
+                return true;
+    return false;
+}
 
 double dbGainToScale(double db)
 {
@@ -80,6 +95,46 @@ ClipNormalizeResult GainStaging::normalizeClip(te::WaveAudioClip& clip,
     return result;
 }
 
+MixPlace GainStaging::placeOf(te::AudioTrack& track)
+{
+    auto words = track.getName();
+
+    if (komites::KomitesController::isPlayerTrack(track)) {
+        const auto state = komites::KomitesController::PlayerState::fromValueTree(
+            track.state.getChildWithName(komites::KomitesController::kStateNode));
+        if (state.role == "bass")
+            return MixPlace::bass;
+        if (state.role.contains("drums"))
+            return MixPlace::drums;
+        if (hasWord(words, { "pad", "string", "choir", "ambient", "atmosphere", "texture", "drone" }))
+            return MixPlace::behind;
+        return MixPlace::around;
+    }
+
+    // "Bass drum" is a drum, "backing vocals" are no lead.
+    if (hasWord(words, { "backing", "background", "bv", "pad", "string", "choir", "ambient", "atmosphere", "texture", "drone" }))
+        return MixPlace::behind;
+    if (hasWord(words, { "drum", "kit", "beat", "percussion", "perc", "kick", "snare", "hat", "tom", "cymbal", "shaker", "clap", "loop" }))
+        return MixPlace::drums;
+    if (hasWord(words, { "bass", "sub", "808" }))
+        return MixPlace::bass;
+    if (hasWord(words, { "voice", "vocal", "vox", "sing", "singer", "hum", "rap", "lead", "melody", "solo", "you" }))
+        return MixPlace::voice;
+    return MixPlace::around;
+}
+
+double GainStaging::levelOf(MixPlace place) noexcept
+{
+    switch (place) {
+        case MixPlace::voice:  return 0.0;
+        case MixPlace::drums:  return -1.5;
+        case MixPlace::bass:   return -2.5;
+        case MixPlace::around: return -5.0;
+        case MixPlace::behind: return -8.0;
+    }
+    return 0.0;
+}
+
 std::vector<TrackGainProposal> GainStaging::propose(te::Edit& edit,
                                                     te::TimeRange range,
                                                     double targetLufs,
@@ -89,29 +144,64 @@ std::vector<TrackGainProposal> GainStaging::propose(te::Edit& edit,
     std::vector<TrackGainProposal> proposals;
     const auto report = analysis::measureEdit(edit, range, true, {}, nullptr, cancelFlag);
 
-    for (const auto& bus : report.tracks) {
-        if (bus.metrics.integratedLufs <= -99.0)
-            continue;
+    // The pads of a kit and the layers of a stack are balanced already: they move as one.
+    struct Group {
+        double energy = 0.0;
+        double peakDb = -100.0;
+        double faderDb = -100.0; ///< of its highest fader
+        MixPlace place = MixPlace::around;
+        std::vector<const analysis::BusMeasurement*> members;
+    };
+    std::vector<Group> groups;
+    std::map<te::EditItemID, std::size_t> stacks;
+    if (! analysis::runOnMessageThread([&] {
+            for (const auto& bus : report.tracks) {
+                auto* track = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, te::EditItemID::fromVar(bus.id)));
+                if (track == nullptr || bus.metrics.integratedLufs <= -99.0)
+                    continue;
 
-        TrackGainProposal proposal;
-        proposal.trackId = te::EditItemID::fromVar(bus.id);
-        proposal.name = bus.name;
-        proposal.integratedLufs = bus.metrics.integratedLufs;
-        proposal.truePeakDb = bus.metrics.truePeakDb;
+                auto* stack = TrackStacks::findMidiSummingStackForTrack(*track);
+                std::size_t index = groups.size();
+                if (stack != nullptr)
+                    index = stacks.try_emplace(stack->itemID, index).first->second;
+                if (index == groups.size()) {
+                    groups.emplace_back();
+                    groups.back().place = placeOf(*track);
+                    if (stack != nullptr && hasWord(stack->getName(), { "drum", "kit", "beat" }))
+                        groups.back().place = MixPlace::drums;
+                }
 
-        double delta = targetLufs - bus.metrics.integratedLufs;
-        delta = juce::jlimit(-18.0, 18.0, delta);
+                auto& group = groups[index];
+                group.energy += std::pow(10.0, bus.metrics.integratedLufs / 10.0);
+                group.peakDb = std::max(group.peakDb, bus.metrics.truePeakDb);
+                if (auto* volume = track->getVolumePlugin())
+                    group.faderDb = std::max(group.faderDb, static_cast<double>(volume->getVolumeDb()));
+                group.members.push_back(&bus);
+            }
+        }, cancelFlag))
+        return proposals;
 
-        const double predictedPeak = bus.metrics.truePeakDb + delta;
-        if (predictedPeak > ceilingDb) {
-            delta -= predictedPeak - ceilingDb;
-            proposal.clipped = true;
+    const auto moveOf = [targetLufs](const Group& group) {
+        return targetLufs + levelOf(group.place) - 10.0 * std::log10(group.energy);
+    };
+    double tooHigh = 0.0;
+    for (const auto& group : groups)
+        tooHigh = std::max({ tooHigh, group.peakDb + moveOf(group) - ceilingDb, group.faderDb + moveOf(group) - kTopOfFaderDb });
+
+    for (const auto& group : groups) {
+        const double delta = moveOf(group) - tooHigh;
+
+        for (const auto* bus : group.members) {
+            TrackGainProposal proposal;
+            proposal.trackId = te::EditItemID::fromVar(bus->id);
+            proposal.name = bus->name;
+            proposal.integratedLufs = bus->metrics.integratedLufs;
+            proposal.truePeakDb = bus->metrics.truePeakDb;
+            proposal.deltaDb = delta;
+            proposal.predictedLufs = bus->metrics.integratedLufs + delta;
+            proposal.predictedTruePeakDb = bus->metrics.truePeakDb + delta;
+            proposals.push_back(proposal);
         }
-
-        proposal.deltaDb = delta;
-        proposal.predictedLufs = bus.metrics.integratedLufs + delta;
-        proposal.predictedTruePeakDb = bus.metrics.truePeakDb + delta;
-        proposals.push_back(proposal);
     }
 
     return proposals;
@@ -151,7 +241,6 @@ juce::var GainStaging::toVar(const std::vector<TrackGainProposal>& proposals)
         object->setProperty("deltaDb", proposal.deltaDb);
         object->setProperty("predictedLufs", proposal.predictedLufs);
         object->setProperty("predictedTruePeakDb", proposal.predictedTruePeakDb);
-        object->setProperty("clipped", proposal.clipped);
         array.add(juce::var(object));
     }
     return juce::var(array);

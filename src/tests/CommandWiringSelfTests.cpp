@@ -342,8 +342,8 @@ void runCommandWiringSelfTests(AudioSession& session,
     const bool midiExportRan = registry.invoke("kantus.file.exportMidi");
     const bool midiExportRequested = view.hasDialogRequest("kantus.file.exportMidi");
     view.clearDialogRequests();
-    const bool gainStagingRan = registry.invoke("kantus.mix.gainStaging");
-    const bool gainStagingRequested = view.hasDialogRequest("gainStaging");
+    const bool finishRan = registry.invoke("kantus.mix.finishSong");
+    const bool finishRequested = view.hasDialogRequest("finishSong");
     view.clearDialogRequests();
     const bool chordRan = registry.invoke("kantus.track.chordEditor");
     const bool chordRequested = view.getArrangeViewForTest()->isTypingChords();
@@ -355,8 +355,7 @@ void runCommandWiringSelfTests(AudioSession& session,
     check("Wiring: Open Project and Bounce request their file dialogs",
           openRan && openRequested && exportRan && exportRequested);
     check("Wiring: Export MIDI requests its file dialog", midiExportRan && midiExportRequested);
-    check("Wiring: Gain Staging requests its window",
-          gainStagingRan && gainStagingRequested);
+    check("Wiring: Balance and Master requests its window", finishRan && finishRequested);
     check("Wiring: Type Chords opens the field in the Chords lane", chordRan && chordRequested);
     check("Wiring: Separate Stems requests its window", stemsRan && stemsRequested);
 

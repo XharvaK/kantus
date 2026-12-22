@@ -61,10 +61,9 @@
 #include "ui/AskLineComponent.h"
 #include "ui/AurisCard.h"
 #include "ui/AurisSettings.h"
-#include "ui/GainStagingWindow.h"
+#include "ui/FinishSongWindow.h"
 #include "ui/HumToBandDialog.h"
 #include "ui/RecordingDialog.h"
-#include "ui/MasteringWindow.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/PluginManagerWindow.h"
 #include "ui/RegionInspectorComponent.h"
@@ -1699,7 +1698,7 @@ std::vector<juce::ResizableWindow*> MainComponent::topLevelToolWindows() const
         settingsWindow.get(), komitesSettingsWindow.get(), builtInPluginWindow.get(), patternEditorWindow.get(),
         keyCommandsWindow.get(), shortcutsWindow.get(), aboutWindow.get(), customizeWindow.get(),
         essentialsWindow.get(), audioEditorWindow.get(), stemSeparationWindow.get(),
-        humToBandWindow.get(), bounceWindow.get(), masteringWindow.get(), gainStagingWindow.get(),
+        humToBandWindow.get(), bounceWindow.get(), finishSongWindow.get(),
         pluginManagerWindow.get()
     };
 }
@@ -4114,45 +4113,25 @@ void MainComponent::setupCommands()
     };
     bind("kantus.help.essentials", [showEssentials] { showEssentials(false); });
     bind("kantus.library.health", [showEssentials] { showEssentials(true); });
-    bind("kantus.mix.masteringAssistant", [this] {
+    bind("kantus.mix.finishSong", [this] {
         if (headlessDialogMode) {
-            noteDialogRequest("masteringAssistant");
+            noteDialogRequest("finishSong");
             return;
         }
 
-        if (masteringWindow != nullptr) {
-            masteringWindow->toFront(true);
+        if (finishSongWindow != nullptr) {
+            finishSongWindow->toFront(true);
             return;
         }
 
         juce::Component::SafePointer<MainComponent> safeThis(this);
-        auto* content = new MasteringWindow(session, laf, [safeThis] {
+        auto* content = new FinishSongWindow(session, laf, [safeThis] {
             if (safeThis != nullptr)
                 safeThis->refreshAfterCommand();
         });
         content->setLookAndFeel(&laf);
-
-        masteringWindow = openToolWindow("Master the song", content, [this] { masteringWindow.reset(); });
-    });
-    bind("kantus.mix.gainStaging", [this] {
-        if (headlessDialogMode) {
-            noteDialogRequest("gainStaging");
-            return;
-        }
-
-        if (gainStagingWindow != nullptr) {
-            gainStagingWindow->toFront(true);
-            return;
-        }
-
-        juce::Component::SafePointer<MainComponent> safeThis(this);
-        auto* content = new GainStagingWindow(session, laf, [safeThis] {
-            if (safeThis != nullptr)
-                safeThis->refreshAfterCommand();
-        });
-        content->setLookAndFeel(&laf);
-
-        gainStagingWindow = openToolWindow("Balance the levels", content, [this] { gainStagingWindow.reset(); });
+        finishSongWindow = openToolWindow("Balance and master", content, [this] { finishSongWindow.reset(); });
+        content->listen();
     });
     bind("kantus.mix.separateStems", [this] { openStemSeparationWindow(); });
     bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });    bind("kantus.view.clearLibrarySearch", [this] {
@@ -4458,8 +4437,7 @@ void MainComponent::setToolWindowForTest(const juce::String& id, std::unique_ptr
     else if (id == "stemSeparation") stemSeparationWindow = std::move(window);
     else if (id == "humToBand") humToBandWindow = std::move(window);
     else if (id == "bounce") bounceWindow = std::move(window);
-    else if (id == "mastering") masteringWindow = std::move(window);
-    else if (id == "gainStaging") gainStagingWindow = std::move(window);
+    else if (id == "finishSong") finishSongWindow = std::move(window);
     else if (id == "pluginManager") pluginManagerWindow = std::move(window);
 }
 
@@ -4478,8 +4456,7 @@ bool MainComponent::hasToolWindowForTest(const juce::String& id) const noexcept
     if (id == "stemSeparation") return stemSeparationWindow != nullptr;
     if (id == "humToBand") return humToBandWindow != nullptr;
     if (id == "bounce") return bounceWindow != nullptr;
-    if (id == "mastering") return masteringWindow != nullptr;
-    if (id == "gainStaging") return gainStagingWindow != nullptr;
+    if (id == "finishSong") return finishSongWindow != nullptr;
     if (id == "pluginManager") return pluginManagerWindow != nullptr;
     return false;
 }
@@ -8944,8 +8921,7 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
     inlineEqOverlayView.reset();
     builtInPluginWindow.reset();
     tunerWindow.reset();
-    masteringWindow.reset();
-    gainStagingWindow.reset();
+    finishSongWindow.reset();
     patternEditorWindow.reset();
 
     auto& newEdit = session.getEdit();

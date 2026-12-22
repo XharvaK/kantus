@@ -952,8 +952,7 @@ private:
     RecordingDialog* recordingDialog = nullptr; // lives in humToBandWindow, or headless below
     std::unique_ptr<RecordingDialog> headlessRecordingDialog;
     std::unique_ptr<juce::DialogWindow> bounceWindow;
-    std::unique_ptr<juce::DialogWindow> masteringWindow;
-    std::unique_ptr<juce::DialogWindow> gainStagingWindow;
+    std::unique_ptr<juce::DialogWindow> finishSongWindow;
     std::unique_ptr<juce::DialogWindow> pluginManagerWindow;
     std::unique_ptr<FreezeController> freezeController;
     std::unique_ptr<juce::DocumentWindow> tunerWindow;

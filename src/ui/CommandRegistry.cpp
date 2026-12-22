@@ -812,10 +812,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Open or close the tuner."));
     add(makeCommand("kantus.help.essentials", "Get Sounds and Plugins...", "Help",
                     "Get free sounds and plugins that work well with Kantus."));
-    add(makeCommand("kantus.mix.masteringAssistant", "Master the Song...", "Mix",
-                    "Kantus measures the song, suggests a final EQ and loudness, and you decide."));
-    add(makeCommand("kantus.mix.gainStaging", "Balance the Levels...", "Mix",
-                    "Kantus measures every track and suggests where each fader should be. One Undo takes it back."));
+    add(makeCommand("kantus.mix.finishSong", "Balance and Master...", "Mix",
+                    "Kantus listens to the song and suggests the faders, the tone and the loudness. You decide."));
     add(makeCommand("kantus.mix.separateStems", "Split Audio into Stems...", "Mix",
                     "Split a finished recording into voice, drums, bass and the rest."));
 

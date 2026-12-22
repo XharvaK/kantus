@@ -432,10 +432,8 @@ add_library(kantus_core STATIC
     src/ui/EssentialsWindow.cpp
     src/ui/BounceDialog.h
     src/ui/BounceDialog.cpp
-    src/ui/MasteringWindow.h
-    src/ui/MasteringWindow.cpp
-    src/ui/GainStagingWindow.h
-    src/ui/GainStagingWindow.cpp
+    src/ui/FinishSongWindow.h
+    src/ui/FinishSongWindow.cpp
     src/ui/StemSeparationWindow.h
     src/ui/StemSeparationWindow.cpp
     src/ui/HumToBandDialog.h

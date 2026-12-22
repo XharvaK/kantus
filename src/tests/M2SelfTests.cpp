@@ -8,6 +8,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/ChordController.h"
+#include "engine/UndoScope.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
@@ -23,7 +24,7 @@
 #include "engine/UserSettingsStore.h"
 #include "ui/MainComponent.h"
 #include "ui/ControlBarModel.h"
-#include "ui/GainStagingWindow.h"
+#include "ui/FinishSongWindow.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -1137,19 +1138,68 @@ void runM2SelfTests(AudioSession& session,
             check("GainStage_ApplyAndUndo", false);
         }
 
+        // The voice in front, then drums and bass, then what is around them, whatever they were.
         {
+            AudioSession song(false);
+            auto& mix = song.getEdit();
+            auto& tracks = song.getProjectController();
+            tracks.resetToEmptyProject(song.getPluginHostManager());
+            const auto add = [&](const char* name, double hz, float level) {
+                auto* one = tracks.addAudioTrack(name);
+                const auto file = testRoot.getChildFile("M2Mix" + juce::String(name).removeCharacters(" ") + ".wav");
+                writeSignalWav(file, makeSine(hz, level, 4.0));
+                if (one != nullptr)
+                    tracks.importAudioFile(*one, file, 0.0);
+                return one;
+            };
+            auto* voice = add("Voice", 1000.0, 0.05f);
+            auto* drums = add("Drum Kit", 1000.0, 0.4f);
+            auto* bass = add("Bass", 1000.0, 0.2f);
+            auto* keys = add("Warm Keys", 1000.0, 0.3f);
+            auto* strings = add("Strings", 1000.0, 0.3f);
+
+            const auto loudness = [&](te::AudioTrack* one) {
+                for (const auto& proposal : GainStaging::propose(mix, { te::TimePosition(), te::TimePosition::fromSeconds(4.0) }))
+                    if (one != nullptr && proposal.trackId == one->itemID)
+                        return proposal.predictedLufs;
+                return -200.0;
+            };
+            // The voice needs more than its fader has, so the others come down.
+            const double front = loudness(voice);
+            double rises = 0.0;
+            for (const auto& proposal : GainStaging::propose(mix, { te::TimePosition(), te::TimePosition::fromSeconds(4.0) }))
+                rises = std::max(rises, proposal.deltaDb);
+            const auto near = [](double a, double b) { return std::abs(a - b) < 0.3; };
+            check("GainStage_EveryTrackAtItsPlace (" + juce::String(loudness(voice), 1) + ", " + juce::String(loudness(drums), 1)
+                      + ", " + juce::String(loudness(bass), 1) + ", " + juce::String(loudness(keys), 1) + ", " + juce::String(loudness(strings), 1) + ")",
+                  near(rises, 6.0) && near(loudness(drums), front - 1.5) && near(loudness(bass), front - 2.5)
+                      && near(loudness(keys), front - 5.0) && near(loudness(strings), front - 8.0));
+
             NormaLookAndFeel laf;
-            GainStagingWindow window(session, laf);
-            window.setSize(504, 384);
-            window.analyse();
-            window.waitForAnalysisForTest();
-            const bool proposed = window.getProposalCount() > 0;
-            check(proposed
-                      ? juce::String("GainStage_WindowBuildsAndProposes")
-                      : ("GainStage_WindowBuildsAndProposes (analysing="
-                         + juce::String(window.isAnalysing() ? "1" : "0")
-                         + ", count=" + juce::String(window.getProposalCount()) + ")"),
-                  proposed);
+            int changes = 0;
+            FinishSongWindow window(song, laf, [&changes] { ++changes; });
+            check("Finish_ItWaitsToBeTold", ! window.isListening() && window.getFinishButtonForTest().getButtonText() == "Listen");
+            undo::clearHistory(mix);
+            window.listen();
+            window.waitForListeningForTest();
+            check("Finish_ItSaysWhichFadersMove (" + juce::String(window.getNumMoves()) + ", "
+                      + mix.getUndoManager().getUndoDescriptions().joinIntoString("/") + ", " + window.getFinishButtonForTest().getButtonText() + ")",
+                  window.getNumMoves() == 5 && ! window.hasPlan() && changes == 0 && ! mix.getUndoManager().canUndo()
+                      && window.getFinishButtonForTest().getButtonText() == "Balance and master");
+
+            window.getFinishButtonForTest().onClick();
+            window.waitForListeningForTest();
+            check("Finish_OneButtonBalancesAndMasters (" + window.getStatusForTest() + ")",
+                  changes == 2 && window.getNumMoves() == 0 && MasteringAssistant::isApplied(mix)
+                      && window.getTakeOffButtonForTest().isVisible() && window.getStatusForTest() == "Done. Undo takes it back."
+                      && window.getFinishButtonForTest().getButtonText() == "Close");
+
+            window.listen();
+            window.waitForListeningForTest();
+            check("Finish_ABalancedSongGoesStraightToTheMaster (" + juce::String(window.getNumMoves()) + ")",
+                  window.getNumMoves() == 0 && window.hasPlan() && window.getFinishButtonForTest().getButtonText() == "Master it");
+            window.takeMasterOff();
+            check("Finish_TheMasterComesOff", ! MasteringAssistant::isApplied(mix) && ! window.getTakeOffButtonForTest().isVisible());
         }
 
         const int masterBefore = edit.getMasterPluginList().size();
@@ -1560,9 +1610,9 @@ void runM2SelfTests(AudioSession& session,
         view.setSize(1440, 900);
         view.setHeadlessDialogMode(true);
         view.clearDialogRequests();
-        const bool invoked = view.getCommandRegistry().invoke("kantus.mix.masteringAssistant");
+        const bool invoked = view.getCommandRegistry().invoke("kantus.mix.finishSong");
         check("Mastering_EditorBuildsHeadless",
-              invoked && view.hasDialogRequest("masteringAssistant"));
+              invoked && view.hasDialogRequest("finishSong"));
     }
 
 }

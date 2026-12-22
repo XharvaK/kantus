@@ -13,7 +13,7 @@
 #include "ui/EssentialsWindow.h"
 #include "ui/MainComponent.h"
 #include "ui/MainMenuModel.h"
-#include "ui/MasteringWindow.h"
+#include "ui/FinishSongWindow.h"
 #include "ui/MusicalTypingWindow.h"
 #include "ui/NewTracksDialog.h"
 #include "ui/NormaLookAndFeel.h"
@@ -405,14 +405,15 @@ void runNightDialogsSelfTests(AudioSession& session,
 
         if (applied) {
             {
-                MasteringWindow window(session, laf);
-                enabledBefore = window.isRemoveButtonEnabledForTest();
+                FinishSongWindow window(session, laf);
+                auto& takeOff = window.getTakeOffButtonForTest();
+                enabledBefore = takeOff.isVisible() && takeOff.isEnabled();
 
-                window.analyse();
-                disabledDuring = ! window.isRemoveButtonEnabledForTest();
+                window.listen();
+                disabledDuring = window.isListening() && ! takeOff.isEnabled();
 
-                window.waitForAnalysisForTest();
-                restoredAfter = window.isRemoveButtonEnabledForTest();
+                window.waitForListeningForTest();
+                restoredAfter = takeOff.isEnabled();
             }
 
             edit.getUndoManager().beginNewTransaction("Remove Mastering Assistant");

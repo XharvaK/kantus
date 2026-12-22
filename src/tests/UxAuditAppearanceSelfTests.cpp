@@ -8,13 +8,12 @@
 #include "ui/BounceDialog.h"
 #include "ui/CardPicker.h"
 #include "ui/EssentialsWindow.h"
-#include "ui/GainStagingWindow.h"
+#include "ui/FinishSongWindow.h"
 #include "ui/KantusIcons.h"
 #include "ui/KantusKnob.h"
 #include "ui/KeyCommandsWindow.h"
 #include "ui/KomitesSettingsPanel.h"
 #include "ui/MainComponent.h"
-#include "ui/MasteringWindow.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/RegionInspectorComponent.h"
@@ -256,12 +255,9 @@ int runUxAuditAppearanceSelfTests(AudioSession& session,
               return std::make_unique<EssentialsWindow>(options);
           },
           760, 620 },
-        { "GainStagingWindow",
-          [&session](NormaLookAndFeel& laf) { return std::make_unique<GainStagingWindow>(session, laf); },
-          504, 384 },
-        { "MasteringWindow",
-          [&session](NormaLookAndFeel& laf) { return std::make_unique<MasteringWindow>(session, laf); },
-          504, 360 },
+        { "FinishSongWindow",
+          [&session](NormaLookAndFeel& laf) { return std::make_unique<FinishSongWindow>(session, laf); },
+          456, 300 },
         { "SmartControlsPanel",
           [&edit, &controller](NormaLookAndFeel& laf) { return std::make_unique<SmartControlsPanel>(edit, controller, laf); },
           336, 420 },
@@ -308,7 +304,7 @@ int runUxAuditAppearanceSelfTests(AudioSession& session,
         for (const char* id : { "kantus.edit.undoHistory", "kantus.komites.settings", "kantus.help.keyCommands",
                                 "kantus.help.keyboardShortcuts", "kantus.help.about", "kantus.help.essentials",
                                 "kantus.window.audioMidiSettings", "kantus.view.customizeControlBar", "kantus.view.toggleTuner",
-                                "kantus.mix.masteringAssistant", "kantus.mix.gainStaging", "kantus.plugin.manager",
+                                "kantus.mix.finishSong", "kantus.plugin.manager",
                                 "kantus.file.exportWav", "kantus.record.sketch", "kantus.pattern.new",
                                 "kantus.pattern.edit", "kantus.window.mixerPopOut", "kantus.window.pianoRollPopOut",
                                 "kantus.view.smartControls" })

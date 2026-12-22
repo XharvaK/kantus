@@ -115,7 +115,7 @@ constexpr Example kUnderstood[] {
     { "record vocals", "Add an audio track \"Vocals\", ready to record" },
     { "add a guitar track", "Add an audio track \"Guitar\", ready to record" },
     { "let me hum a tune", "Hum a song" },
-    { "master my song", "Master the song" },
+    { "master my song", "Balance and master the song" },
     { "Undo that", "Undo" },
     { "turn on the metronome", "Turn the metronome on" },
 };
