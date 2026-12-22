@@ -1,5 +1,6 @@
 #include "engine/AutomationController.h"
 
+#include "engine/KomitesPlugins.h"
 #include "dsp/TrimProcessor.h"
 #include "engine/UndoScope.h"
 
@@ -89,7 +90,8 @@ bool isInternalParameterPlugin(const te::Plugin* plugin)
            || dynamic_cast<const te::LevelMeterPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxSendPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxReturnPlugin*>(plugin) != nullptr
-           || dynamic_cast<const TrimPlugin*>(plugin) != nullptr;
+           || dynamic_cast<const TrimPlugin*>(plugin) != nullptr
+           || komites::isListenerPlugin(plugin);
 }
 
 /** Sets bypass on all three curves of a clip curve modifier. Returns true when anything changed. */

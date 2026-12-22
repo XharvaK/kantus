@@ -31,16 +31,6 @@ juce::String jamStyleWords (const KomitesController::PlayerState& state)
     return "Magenta player";
 }
 
-juce::String historyLabelText()
-{
-    return "Kantus keeps the last 2 minutes";
-}
-
-juce::String historyMetaText()
-{
-    return "Kantus keeps the last 2 minutes until you close it";
-}
-
 juce::String middleDot()
 {
     return juce::String::fromUTF8 (" \xc2\xb7 ");
@@ -71,6 +61,16 @@ juce::Colour colourOf (std::uint32_t token)
     return NormaLookAndFeel::colour (token);
 }
 
+juce::String memoryText() { return "Kantus keeps the last 2 minutes until you stop."; }
+juce::String emptyText() { return "To jam, add a Magenta player."; }
+
+void joinSegments (juce::Button& left, juce::Button& middle, juce::Button& right)
+{
+    left.setConnectedEdges (juce::Button::ConnectedOnRight);
+    middle.setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    right.setConnectedEdges (juce::Button::ConnectedOnLeft);
+}
+
 } // namespace
 
 //==================================================================================================
@@ -83,81 +83,67 @@ struct KomitesJamView::Impl final
     static constexpr double kWindowSeconds = 120.0;
     static constexpr double kMinKeepSeconds = 1.0;
 
-    te::AudioTrack* findTrack() const;
-    void buildCurrent();
-    void updateComponents();
+    /** One player: its words, its lane and the buttons for its part. */
+    struct PlayerRow
+    {
+        te::EditItemID id;
+        juce::String name, style, role;
+        KomitesEngineService::PlayerLiveState live = KomitesEngineService::PlayerLiveState::off;
+        std::vector<float> peaks;
+
+        std::array<std::unique_ptr<juce::TextButton>, 3> roleButtons;
+        juce::Rectangle<int> bounds, nameBounds, detailBounds, laneBounds;
+    };
+
+    juce::Array<te::AudioTrack*> findPlayers() const;
+    void refreshNow();
+    void syncRows (const juce::Array<te::AudioTrack*>& players);
+    void styleButtons();
+    void styleSegment (juce::TextButton& button, bool on);
     void layoutAll();
+    int neededHeight() const;
     void paintAll (juce::Graphics& g);
     void paintLane (juce::Graphics& g, juce::Rectangle<int> bounds,
                     const std::vector<float>& values, juce::Colour colour);
-    void paintHistory (juce::Graphics& g);
-    void refreshNow();
+    void paintRowWords (juce::Graphics& g, juce::Rectangle<int> name, juce::Rectangle<int> detail,
+                        const juce::String& title, const juce::String& state, juce::Colour stateColour,
+                        const juce::String& words);
+    void paintAxis (juce::Graphics& g);
     void notify (const juce::String& text);
     bool keepNow();
-    void applyRole (ui::RoleToggle which);
+    void applyRole (te::EditItemID player, ui::RoleToggle which);
     void applySpan (int index);
-    juce::String monitoredText (bool& any) const;
-    juce::String roleWord() const;
-    juce::String spanWord() const;
+    juce::String heardText (bool& any) const;
     double spanSeconds() const;
-    te::WaveAudioClip* findJamInputClip() const;
-
-    struct Current
-    {
-        bool active = false;
-        juce::String name, style, role;
-        KomitesEngineService::PlayerLiveState live = KomitesEngineService::PlayerLiveState::off;
-        juce::String youText;
-        bool youAny = false;
-        KomitesController::JamOverview overview;
-    };
-
-    Current current;
+    juce::String spanWord() const;
+    /** What Keep takes now: the chosen span, or all there is when less has played. */
+    double keepSeconds() const { return std::min (spanSeconds(), seconds); }
+    bool keepsAll() const { return seconds < spanSeconds(); }
 
     KomitesJamView& view;
     AudioSession& session;
     NormaLookAndFeel& laf;
 
-    // Header
+    std::vector<std::unique_ptr<PlayerRow>> rows;
+    juce::String youText;
+    bool youAny = false;
+    std::vector<float> youPeaks;
+    double seconds = 0.0;
+
     juce::TextButton endButton { "Stop jamming" };
     juce::TextButton newPlayerButton;
-    juce::Rectangle<int> headerBounds, headerRuleBounds, titleBounds, badgeBounds;
-    juce::Rectangle<int> emptyTextBounds;
+    juce::Rectangle<int> headerBounds, headerRuleBounds, titleBounds, badgeBounds, emptyTextBounds;
 
-    // You and Player rows
-    std::array<juce::TextButton, 3> roleButtons;
-    juce::Rectangle<int> youRowBounds, playerRowBounds;
-    juce::Rectangle<int> youLabelBounds, youTextBounds, youMetaBounds;
-    juce::Rectangle<int> playerLabelBounds, playerTextBounds, liveBounds, roleBounds;
-    std::array<juce::Rectangle<int>, 3> roleButtonBounds;
+    juce::Rectangle<int> cardBounds, lanesBounds, axisBounds;
+    juce::Rectangle<int> youBounds, youNameBounds, youDetailBounds, youLaneBounds;
 
-    // History
-    juce::Rectangle<int> historyLabelBounds, historyMetaBounds;
-    juce::Rectangle<int> youLaneBounds, playerLaneBounds, laneOverviewBounds, axisBounds;
-    juce::Rectangle<int> historyRegion;
-
-    // Keep
     std::array<juce::TextButton, 3> spanButtons;
     juce::ToggleButton tempoToggle { "Use its tempo for the song" };
-    juce::Rectangle<int> keepRowBounds, keepLabelBounds, keepMetaBounds;
-    std::array<juce::Rectangle<int>, 3> spanButtonBounds;
-    juce::Rectangle<int> tempoBounds;
+    juce::Rectangle<int> keepLabelBounds, keepMetaBounds;
 
     int spanIndex = 0;
     juce::String lastNotice;
-
-    // Change tracking, so only what moved repaints.
-    bool lastActive = false;
-    bool hasRefreshed = false;
-    bool lastCanKeep = false;
-    int lastSpanIndex = -1;
-    juce::Rectangle<int> lastLayoutBounds;
-    juce::String lastYouText, lastName, lastStyle, lastRole;
-    int lastLive = -1;
-    double lastSeconds = -1.0;
-    std::uint64_t lastInputHash = 0, lastOutputHash = 0;
     bool refreshing = false;
-    bool coloursDirty = true;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Impl)
 };
@@ -167,39 +153,16 @@ KomitesJamView::Impl::Impl (KomitesJamView& owner, AudioSession& audioSession,
                             NormaLookAndFeel& lookAndFeel)
     : view (owner), session (audioSession), laf (lookAndFeel)
 {
-    newPlayerButton.setButtonText ("New player" + ellipsis());
-
-    const std::array<const char*, 3> roleNames { "Bass", "Drums", "Other" };
-    const std::array<const char*, 3> spanNames { "30 s", "1 min", "2 min" };
-
-    for (size_t i = 0; i < roleButtons.size(); ++i)
-    {
-        roleButtons[i].setButtonText (roleNames[i]);
-        roleButtons[i].setClickingTogglesState (false);
-        view.addAndMakeVisible (roleButtons[i]);
-    }
-
-    roleButtons[0].setConnectedEdges (juce::Button::ConnectedOnRight);
-    roleButtons[1].setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
-    roleButtons[2].setConnectedEdges (juce::Button::ConnectedOnLeft);
-
-    roleButtons[0].onClick = [this] { applyRole (ui::RoleToggle::bass); };
-    roleButtons[1].onClick = [this] { applyRole (ui::RoleToggle::drums); };
-    roleButtons[2].onClick = [this] { applyRole (ui::RoleToggle::other); };
+    static constexpr std::array<const char*, 3> spanNames { "30 s", "1 min", "2 min" };
 
     for (size_t i = 0; i < spanButtons.size(); ++i)
     {
         spanButtons[i].setButtonText (spanNames[i]);
-        spanButtons[i].setClickingTogglesState (false);
         spanButtons[i].onClick = [this, i] { applySpan (static_cast<int> (i)); };
         view.addAndMakeVisible (spanButtons[i]);
     }
 
-    spanButtons[0].setConnectedEdges (juce::Button::ConnectedOnRight);
-    spanButtons[1].setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
-    spanButtons[2].setConnectedEdges (juce::Button::ConnectedOnLeft);
-
-    tempoToggle.onClick = [this] { refreshNow(); };
+    joinSegments (spanButtons[0], spanButtons[1], spanButtons[2]);
     view.addAndMakeVisible (tempoToggle);
 
     endButton.onClick = [this]
@@ -209,6 +172,7 @@ KomitesJamView::Impl::Impl (KomitesJamView& owner, AudioSession& audioSession,
     };
     view.addAndMakeVisible (endButton);
 
+    newPlayerButton.setButtonText ("New player" + ellipsis());
     newPlayerButton.onClick = [this]
     {
         if (view.onNewPlayer != nullptr)
@@ -217,7 +181,6 @@ KomitesJamView::Impl::Impl (KomitesJamView& owner, AudioSession& audioSession,
     view.addAndMakeVisible (newPlayerButton);
 
     view.startTimerHz (15);
-    refreshNow();
 }
 
 KomitesJamView::Impl::~Impl()
@@ -226,87 +189,78 @@ KomitesJamView::Impl::~Impl()
 }
 
 //==================================================================================================
-te::AudioTrack* KomitesJamView::Impl::findTrack() const
+juce::Array<te::AudioTrack*> KomitesJamView::Impl::findPlayers() const
 {
-    if (! view.trackId.isValid())
-        return nullptr;
-
-    return dynamic_cast<te::AudioTrack*> (te::findTrackForID (session.getEdit(), view.trackId));
-}
-
-void KomitesJamView::Impl::buildCurrent()
-{
-    current = Current();
-
-    auto* track = findTrack();
     auto* controller = session.getKomitesController();
 
-    if (track == nullptr || controller == nullptr || ! KomitesController::isPlayerTrack (*track))
-        return;
+    if (controller == nullptr)
+        return {};
 
-    current.active = true;
-    current.name = track->getName();
+    auto players = controller->getJamPlayers();
 
-    if (const auto state = controller->getState (*track))
-    {
-        current.role = state->role;
-        current.style = jamStyleWords (*state);
-    }
-    else
-    {
-        current.style = "Magenta player";
-    }
+    // Nobody is live (the engine is off, say): the player the tab was opened with.
+    if (players.isEmpty() && view.trackId.isValid())
+        if (auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (session.getEdit(), view.trackId)))
+            if (KomitesController::isPlayerTrack (*track))
+                players.add (track);
 
-    if (auto* service = session.getKomitesService())
-        current.live = service->getLiveState (track->itemID.toString());
-
-    current.overview = controller->getJamOverview (*track, kBins);
-    current.youText = monitoredText (current.youAny);
+    return players;
 }
 
-juce::String KomitesJamView::Impl::monitoredText (bool& any) const
+void KomitesJamView::Impl::syncRows (const juce::Array<te::AudioTrack*>& players)
 {
-    any = false;
+    bool same = static_cast<int> (rows.size()) == players.size();
 
+    for (int i = 0; same && i < players.size(); ++i)
+        same = rows[static_cast<size_t> (i)]->id == players.getUnchecked (i)->itemID;
+
+    if (same)
+        return;
+
+    rows.clear();
+
+    for (auto* track : players)
+    {
+        auto row = std::make_unique<PlayerRow>();
+        row->id = track->itemID;
+
+        static constexpr std::array<const char*, 3> names { "Bass", "Drums", "Other" };
+
+        for (size_t i = 0; i < names.size(); ++i)
+        {
+            auto button = std::make_unique<juce::TextButton> (names[i]);
+            button->onClick = [this, id = row->id, i] { applyRole (id, static_cast<ui::RoleToggle> (i)); };
+            view.addAndMakeVisible (*button);
+            row->roleButtons[i] = std::move (button);
+        }
+
+        joinSegments (*row->roleButtons[0], *row->roleButtons[1], *row->roleButtons[2]);
+        rows.push_back (std::move (row));
+    }
+
+    styleButtons();
+}
+
+juce::String KomitesJamView::Impl::heardText (bool& any) const
+{
     juce::StringArray parts;
     auto& project = session.getProjectController();
-    auto* service = session.getKomitesService();
-    const bool hardwareMonitoring = service != nullptr
-                                    && service->getSettings().hardwareMonitoring;
 
-    for (auto* track : te::getAudioTracks (session.getEdit()))
-    {
-        if (track == nullptr || KomitesController::isPlayerTrack (*track))
-            continue;
-
-        if (! project.isTrackMonitoring (*track)
-            && ! (hardwareMonitoring && project.isTrackArmed (*track)))
-            continue;
-
-        parts.add (track->getName() + middleDot()
-                   + project.describeTrackInput (project.getTrackInput (*track)));
-    }
+    if (auto* controller = session.getKomitesController())
+        for (auto* track : controller->getJamInputTracks())
+            parts.add (track->getName() + middleDot()
+                       + project.describeTrackInput (project.getTrackInput (*track)));
 
     any = ! parts.isEmpty();
 
     if (any)
         return parts.joinIntoString (", ");
 
-    return hardwareMonitoring
+    auto* service = session.getKomitesService();
+
+    return service != nullptr && service->getSettings().hardwareMonitoring
                ? juce::String ("The players hear nothing. Press R on a track so they hear it.")
                : juce::String ("The players hear nothing. Press I on a track so they hear it.");
-}
-
-juce::String KomitesJamView::Impl::roleWord() const
-{
-    if (ui::roleHas (current.role, ui::RoleToggle::bass))
-        return "Bass";
-    if (ui::roleHas (current.role, ui::RoleToggle::drums))
-        return "Drums";
-    if (ui::roleHas (current.role, ui::RoleToggle::other))
-        return "Other";
-
-    return "Auto";
 }
 
 double KomitesJamView::Impl::spanSeconds() const
@@ -322,181 +276,226 @@ juce::String KomitesJamView::Impl::spanWord() const
 }
 
 //==================================================================================================
-void KomitesJamView::Impl::updateComponents()
+void KomitesJamView::Impl::refreshNow()
 {
-    const bool active = current.active;
+    if (refreshing)
+        return;
 
-    if (active)
+    const juce::ScopedValueSetter<bool> guard (refreshing, true);
+
+    const auto rowCount = rows.size();
+    const auto players = findPlayers();
+    syncRows (players);
+
+    auto* controller = session.getKomitesController();
+    auto* service = session.getKomitesService();
+
+    bool wordsChanged = rowCount != rows.size();
+    auto set = [&wordsChanged] (auto& value, auto next)
     {
-        for (size_t i = 0; i < spanButtons.size(); ++i)
-            spanButtons[i].setToggleState (static_cast<int> (i) == spanIndex,
-                                           juce::dontSendNotification);
+        wordsChanged = wordsChanged || value != next;
+        value = std::move (next);
+    };
 
-        const auto& theme = laf.theme();
-        auto styleSegment = [this, &theme] (juce::TextButton& button, bool on)
-        {
-            const bool changed = coloursDirty || button.getToggleState() != on;
-            button.setToggleState (on, juce::dontSendNotification);
+    KomitesController::JamBand band;
 
-            if (! changed)
-                return;
+    if (controller != nullptr)
+        band = controller->getJamBand (players, kBins);
 
-            button.setColour (juce::TextButton::buttonColourId,
-                              colourOf (on ? theme.accent_fill : theme.surface_base));
-            button.setColour (juce::TextButton::buttonOnColourId, colourOf (theme.accent_fill));
-            button.setColour (juce::TextButton::textColourOffId,
-                              colourOf (on ? theme.accent_onFill : theme.text_secondary));
-            button.setColour (juce::TextButton::textColourOnId, colourOf (theme.accent_onFill));
-        };
+    bool any = false;
+    set (youText, heardText (any));
+    set (youAny, any);
 
-        for (size_t i = 0; i < roleButtons.size(); ++i)
-        {
-            styleSegment (roleButtons[i],
-                          ui::roleHas (current.role, static_cast<ui::RoleToggle> (i)));
-            roleButtons[i].setVisible (true);
-        }
-
-        for (size_t i = 0; i < spanButtons.size(); ++i)
-        {
-            styleSegment (spanButtons[i], static_cast<int> (i) == spanIndex);
-            spanButtons[i].setVisible (true);
-        }
-
-        tempoToggle.setVisible (true);
-        newPlayerButton.setVisible (false);
-
-        if (coloursDirty)
-        {
-            endButton.setColour (juce::TextButton::buttonColourId, colourOf (theme.surface_raised));
-            endButton.setColour (juce::TextButton::textColourOffId, colourOf (theme.text_secondary));
-            newPlayerButton.setColour (juce::TextButton::buttonColourId, colourOf (theme.surface_raised));
-            newPlayerButton.setColour (juce::TextButton::textColourOffId, colourOf (theme.text_secondary));
-        }
-    }
-    else
+    for (int i = 0; i < players.size(); ++i)
     {
-        for (auto& button : roleButtons)
-            button.setVisible (false);
-        for (auto& button : spanButtons)
-            button.setVisible (false);
+        auto& row = *rows[static_cast<size_t> (i)];
+        const auto& track = *players.getUnchecked (i);
+        const auto state = controller->getState (track);
 
-        tempoToggle.setVisible (false);
-        newPlayerButton.setVisible (true);
+        set (row.name, track.getName());
+        set (row.style, state ? jamStyleWords (*state) : juce::String ("Magenta player"));
+        set (row.role, state ? state->role : juce::String());
+
+        if (service != nullptr)
+            set (row.live, service->getLiveState (track.itemID.toString()));
+
+        for (size_t part = 0; part < row.roleButtons.size(); ++part)
+            styleSegment (*row.roleButtons[part], ui::roleHas (row.role, static_cast<ui::RoleToggle> (part)));
     }
 
-    if (coloursDirty)
+    bool lanesChanged = youPeaks != band.input || ! juce::approximatelyEqual (seconds, band.seconds);
+
+    for (size_t i = 0; i < rows.size(); ++i)
     {
-        const auto& theme = laf.theme();
-        endButton.setColour (juce::TextButton::buttonColourId, colourOf (theme.surface_raised));
-        endButton.setColour (juce::TextButton::textColourOffId, colourOf (theme.text_secondary));
-        newPlayerButton.setColour (juce::TextButton::buttonColourId, colourOf (theme.surface_raised));
-        newPlayerButton.setColour (juce::TextButton::textColourOffId, colourOf (theme.text_secondary));
-        coloursDirty = false;
+        lanesChanged = lanesChanged || rows[i]->peaks != band.players[i];
+        rows[i]->peaks = std::move (band.players[i]);
     }
+
+    youPeaks = std::move (band.input);
+    seconds = band.seconds;
+
+    const bool hasPlayers = ! rows.empty();
+
+    for (auto& button : spanButtons)
+        button.setVisible (hasPlayers);
+
+    tempoToggle.setVisible (hasPlayers);
+
+    if (rowCount != rows.size())
+    {
+        layoutAll();
+
+        if (view.onHeightChanged != nullptr)
+            view.onHeightChanged();
+    }
+
+    if (wordsChanged)
+        view.repaint();
+    else if (lanesChanged)
+        view.repaint (lanesBounds);
+}
+
+void KomitesJamView::Impl::styleSegment (juce::TextButton& button, bool on)
+{
+    const auto& theme = laf.theme();
+    button.setToggleState (on, juce::dontSendNotification);
+    button.setColour (juce::TextButton::buttonColourId, colourOf (on ? theme.accent_fill : theme.surface_base));
+    button.setColour (juce::TextButton::buttonOnColourId, colourOf (theme.accent_fill));
+    button.setColour (juce::TextButton::textColourOffId, colourOf (on ? theme.accent_onFill : theme.text_secondary));
+    button.setColour (juce::TextButton::textColourOnId, colourOf (theme.accent_onFill));
+}
+
+void KomitesJamView::Impl::styleButtons()
+{
+    const auto& theme = laf.theme();
+
+    for (auto* button : { &endButton, &newPlayerButton })
+    {
+        button->setColour (juce::TextButton::buttonColourId, colourOf (theme.surface_raised));
+        button->setColour (juce::TextButton::textColourOffId, colourOf (theme.text_secondary));
+    }
+
+    for (size_t i = 0; i < spanButtons.size(); ++i)
+        styleSegment (spanButtons[i], static_cast<int> (i) == spanIndex);
+
+    for (auto& row : rows)
+        for (size_t part = 0; part < row->roleButtons.size(); ++part)
+            styleSegment (*row->roleButtons[part], ui::roleHas (row->role, static_cast<ui::RoleToggle> (part)));
 }
 
 //==================================================================================================
+namespace {
+
+const int kLaneHeight = px (norma::core::space::s32 + norma::core::space::s4);
+const int kLaneGap = px (norma::core::space::s6);
+const int kWordsWidth = px (norma::core::space::s48 * 4.0f);
+const int kPartWidth = px (norma::core::space::s48 * 3.0f);
+
+} // namespace
+
+int KomitesJamView::Impl::neededHeight() const
+{
+    return px (norma::core::size::bar) + px (norma::core::space::s12) * 3
+           + (static_cast<int> (rows.size()) + 1) * (kLaneHeight + kLaneGap)
+           + px (norma::core::size::controlSm) + px (norma::core::size::controlMd)
+           + px (norma::core::space::s8) + px (norma::core::text::label.lineHeight)
+           + px (norma::core::space::s8);
+}
+
 void KomitesJamView::Impl::layoutAll()
 {
     auto area = view.getLocalBounds();
+    const int control = px (norma::core::size::controlMd);
 
     headerBounds = area.removeFromTop (px (norma::core::size::bar));
     headerRuleBounds = headerBounds.removeFromBottom (px (norma::core::border::width));
 
     auto header = headerBounds.reduced (px (norma::core::space::s16), 0);
     titleBounds = header.removeFromLeft (px (norma::core::space::s48 * 1.2f));
-    const int endW = laf.fittedWidth (endButton);
-    endButton.setBounds (header.removeFromRight (endW)
-                             .withSizeKeepingCentre (endW,
-                                                     px (norma::core::size::controlMd)));
+
+    auto placeRight = [&] (juce::TextButton& button)
+    {
+        const int w = laf.fittedWidth (button);
+        button.setBounds (header.removeFromRight (w).withSizeKeepingCentre (w, control));
+        header.removeFromRight (px (norma::core::space::s8));
+    };
+
+    placeRight (endButton);
+
+    if (! rows.empty())
+        placeRight (newPlayerButton);
+
     badgeBounds = header.withTrimmedLeft (px (norma::core::space::s12));
 
     auto body = area.reduced (px (norma::core::space::s16), px (norma::core::space::s12));
 
-    if (! current.active)
+    if (rows.empty())
     {
-        emptyTextBounds = body.removeFromTop (px (norma::core::text::body.lineHeight * 2.0f));
+        emptyTextBounds = body.removeFromTop (px (norma::core::text::body.lineHeight * 1.5f));
         body.removeFromTop (px (norma::core::space::s8));
-        newPlayerButton.setBounds (body.removeFromTop (px (norma::core::size::controlMd))
-                                       .removeFromLeft (px (norma::core::space::s48 * 4.0f)));
+        const int w = laf.fittedWidth (newPlayerButton);
+        newPlayerButton.setBounds (body.removeFromTop (control).removeFromLeft (w));
         return;
     }
 
-    const int labelW = px (norma::core::space::s48 * 2.5f);
+    cardBounds = body.withHeight ((static_cast<int> (rows.size()) + 1) * (kLaneHeight + kLaneGap)
+                                  + px (norma::core::size::controlSm));
 
-    youRowBounds = body.removeFromTop (px (norma::core::text::body.lineHeight + norma::core::space::s4
-                                           + norma::core::text::label.lineHeight));
+    auto placeRow = [&] (juce::Rectangle<int>& name, juce::Rectangle<int>& detail, juce::Rectangle<int>& lane)
+    {
+        auto row = body.removeFromTop (kLaneHeight);
+        body.removeFromTop (kLaneGap);
+
+        auto words = row.removeFromLeft (kWordsWidth).withTrimmedRight (px (norma::core::space::s12));
+        const int nameHeight = px (norma::core::text::body.lineHeight);
+        const int detailHeight = px (norma::core::text::label.lineHeight);
+        words = words.withSizeKeepingCentre (words.getWidth(), std::min (words.getHeight(), nameHeight + detailHeight));
+        name = words.removeFromTop (nameHeight);
+        detail = words;
+
+        const auto part = row.removeFromRight (kPartWidth);
+        lane = row.withTrimmedRight (px (norma::core::space::s12));
+        return part;
+    };
+
+    placeRow (youNameBounds, youDetailBounds, youLaneBounds);
+
+    for (auto& row : rows)
+    {
+        const auto part = placeRow (row->nameBounds, row->detailBounds, row->laneBounds)
+                              .withSizeKeepingCentre (kPartWidth, control);
+
+        for (int i = 0; i < 3; ++i)
+            row->roleButtons[static_cast<size_t> (i)]->setBounds (
+                part.withX (part.getX() + part.getWidth() * i / 3).withWidth (part.getWidth() / 3));
+    }
+
+    axisBounds = body.removeFromTop (px (norma::core::size::controlSm))
+                     .withX (youLaneBounds.getX()).withWidth (youLaneBounds.getWidth());
+    lanesBounds = youLaneBounds.getUnion (rows.back()->laneBounds);
     body.removeFromTop (px (norma::core::space::s12));
-    playerRowBounds = body.removeFromTop (px (norma::core::size::controlMd));
-    body.removeFromTop (px (norma::core::space::s16));
-    historyLabelBounds = body.removeFromTop (px (norma::core::text::label.lineHeight));
-    {
-        // The note follows the label on the same line, a gap after the label's own width.
-        const auto labelFont = laf.makeFont (norma::core::text::label);
-        const int labelTextW = (int) std::ceil (juce::GlyphArrangement::getStringWidth (
-            labelFont, historyLabelText()));
-        historyMetaBounds = historyLabelBounds.withTrimmedLeft (labelTextW + px (norma::core::space::s12));
-    }
+
+    auto keep = body.removeFromTop (control);
+    keepLabelBounds = keep.removeFromLeft (kWordsWidth);
+
+    for (auto& button : spanButtons)
+        button.setBounds (keep.removeFromLeft (px (norma::core::space::s48)));
+
+    keep.removeFromLeft (px (norma::core::space::s16));
+    tempoToggle.setBounds (keep);
+
     body.removeFromTop (px (norma::core::space::s8));
-    youLaneBounds = body.removeFromTop (px (norma::core::space::s32 + norma::core::space::s4));
-    body.removeFromTop (px (norma::core::space::s4));
-    playerLaneBounds = body.removeFromTop (px (norma::core::space::s32 + norma::core::space::s4));
-    axisBounds = body.removeFromTop (px (norma::core::size::controlSm)).withTrimmedLeft (labelW);
-    body.removeFromTop (px (norma::core::space::s12));
-    keepRowBounds = body.removeFromTop (px (norma::core::size::controlMd));
-    body.removeFromTop (px (norma::core::space::s8));
-    keepMetaBounds = body.removeFromTop (px (norma::core::text::label.lineHeight));
-
-    historyRegion = youLaneBounds.getUnion (playerLaneBounds).getUnion (axisBounds);
-
-    auto you = youRowBounds;
-    youLabelBounds = you.removeFromLeft (labelW);
-    youTextBounds = you.removeFromTop (px (norma::core::text::body.lineHeight
-                                           + norma::core::space::s4));
-    youMetaBounds = you;
-
-    auto player = playerRowBounds;
-    playerLabelBounds = player.removeFromLeft (labelW);
-    roleBounds = player.removeFromRight (px (norma::core::space::s48 * 3.0f));
-    liveBounds = player.removeFromRight (px (norma::core::space::s48 * 1.5f));
-    playerTextBounds = player;
-
-    roleBounds = roleBounds.withSizeKeepingCentre (roleBounds.getWidth(),
-                                                  px (norma::core::size::controlMd));
-
-    for (size_t i = 0; i < roleButtonBounds.size(); ++i)
-    {
-        roleButtonBounds[i] = roleBounds.withX (roleBounds.getX()
-                                                + roleBounds.getWidth() * static_cast<int> (i) / 3)
-                                           .withWidth (roleBounds.getWidth() / 3);
-        roleButtons[i].setBounds (roleButtonBounds[i]);
-    }
-
-    laneOverviewBounds = youLaneBounds.getUnion (playerLaneBounds).withTrimmedLeft (labelW);
-
-    auto keep = keepRowBounds;
-    keepLabelBounds = keep.removeFromLeft (labelW);
-
-    for (size_t i = 0; i < spanButtonBounds.size(); ++i)
-    {
-        auto segment = keep.removeFromLeft (px (norma::core::space::s48));
-        spanButtonBounds[i] = segment.withSizeKeepingCentre (segment.getWidth(),
-                                                             px (norma::core::size::controlMd));
-        spanButtons[i].setBounds (spanButtonBounds[i]);
-    }
-
-    keep.removeFromLeft (px (norma::core::space::s12));
-    tempoBounds = keep.withSizeKeepingCentre (keep.getWidth(),
-                                              px (norma::core::size::controlMd));
-    tempoToggle.setBounds (tempoBounds);
+    keepMetaBounds = body.removeFromTop (px (norma::core::text::label.lineHeight)).withTrimmedLeft (kWordsWidth);
 }
 
 //==================================================================================================
 void KomitesJamView::Impl::paintLane (juce::Graphics& g, juce::Rectangle<int> bounds,
                                       const std::vector<float>& values, juce::Colour colour)
 {
-    if (values.empty() || bounds.isEmpty())
-        return;
+    // A hairline, so the time before someone played still reads as a lane.
+    g.setColour (colourOf (laf.theme().line_divider));
+    g.fillRect (bounds.getX(), bounds.getCentreY(), bounds.getWidth(),
+                juce::jmax (1, px (norma::core::border::width)));
 
     g.setColour (colour);
     const int count = static_cast<int> (values.size());
@@ -517,76 +516,51 @@ void KomitesJamView::Impl::paintLane (juce::Graphics& g, juce::Rectangle<int> bo
     }
 }
 
-void KomitesJamView::Impl::paintHistory (juce::Graphics& g)
+void KomitesJamView::Impl::paintRowWords (juce::Graphics& g, juce::Rectangle<int> name,
+                                          juce::Rectangle<int> detail, const juce::String& title,
+                                          const juce::String& state, juce::Colour stateColour,
+                                          const juce::String& words)
 {
     const auto& theme = laf.theme();
-    const auto& daw = laf.daw();
+    g.setFont (laf.makeFont (norma::core::text::body));
+    g.setColour (colourOf (theme.text_primary));
+    g.drawText (title, name, juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (colourOf (theme.text_secondary));
-    g.drawText (historyLabelText(), historyLabelBounds,
-                juce::Justification::centredLeft, true);
+    const auto font = laf.makeFont (norma::core::text::label);
+    g.setFont (font);
 
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (colourOf (theme.text_tertiary));
-    g.drawText (historyMetaText(), historyMetaBounds,
-                juce::Justification::centredLeft, true);
-
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (colourOf (theme.text_secondary));
-    g.drawText ("You", youLaneBounds.withTrimmedRight (youLaneBounds.getWidth()
-                                                       - px (norma::core::space::s48 * 2.5f)),
-                juce::Justification::centredLeft, true);
-    g.drawText (roleWord(), playerLaneBounds.withTrimmedRight (
-                                playerLaneBounds.getWidth()
-                                - px (norma::core::space::s48 * 2.5f)),
-                juce::Justification::centredLeft, true);
-
-    auto lanes = youLaneBounds.getUnion (playerLaneBounds);
-    const double fraction = juce::jlimit (0.0, 1.0, spanSeconds() / kWindowSeconds);
-    const int shadeW = px (static_cast<float> (laneOverviewBounds.getWidth() * fraction));
-    g.setColour (colourOf (theme.accent_fill).withAlpha (0.16f));
-    g.fillRect (juce::Rectangle<int> (laneOverviewBounds.getRight() - shadeW,
-                                      lanes.getY(), shadeW, lanes.getHeight()));
-
-    // A hairline down each lane's middle, so the span before the jam began still reads as a lane.
-    g.setColour (colourOf (theme.line_divider));
-    for (const auto& lane : { youLaneBounds, playerLaneBounds })
-        g.fillRect (laneOverviewBounds.getX(), lane.getCentreY(), laneOverviewBounds.getWidth(),
-                    juce::jmax (1, px (norma::core::border::width)));
-
-    paintLane (g, youLaneBounds.withTrimmedLeft (px (norma::core::space::s48 * 2.5f)),
-               current.overview.input, colourOf (theme.text_secondary));
-    paintLane (g, playerLaneBounds.withTrimmedLeft (px (norma::core::space::s48 * 2.5f)),
-               current.overview.output, colourOf (daw.track_player));
-
-    // The axis uses the mono meta face so the minus signs and digits line up.
-    g.setFont (laf.makeFont (norma::core::text::label, true));
-    g.setColour (colourOf (theme.text_tertiary));
-
-    struct Tick { double seconds; juce::String label; };
-    const juce::String minus = minusSign();
-    const std::array<Tick, 5> ticks { Tick { -120.0, minus + "2:00" },
-                                      Tick { -90.0, minus + "1:30" },
-                                      Tick { -60.0, minus + "1:00" },
-                                      Tick { -30.0, minus + "0:30" },
-                                      Tick { 0.0, "now" } };
-
-    for (const auto& tick : ticks)
+    if (state.isNotEmpty())
     {
-        const int x = axisBounds.getX()
-                      + px (static_cast<float> (axisBounds.getWidth())
-                            * static_cast<float> ((tick.seconds + kWindowSeconds) / kWindowSeconds));
+        const int w = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (font, state)));
+        g.setColour (stateColour);
+        g.drawText (state, detail.removeFromLeft (w), juce::Justification::centredLeft, false);
+        detail.removeFromLeft (px (norma::core::space::s6));
+    }
+
+    g.setColour (colourOf (theme.text_tertiary));
+    g.drawText (words, detail, juce::Justification::centredLeft, true);
+}
+
+void KomitesJamView::Impl::paintAxis (juce::Graphics& g)
+{
+    // The mono face, so the minus signs and digits line up.
+    g.setFont (laf.makeFont (norma::core::text::label, true));
+    g.setColour (colourOf (laf.theme().text_tertiary));
+
+    for (int step = 0; step <= 4; ++step)
+    {
+        const int secondsAgo = 120 - step * 30;
+        const auto label = secondsAgo == 0
+                               ? juce::String ("now")
+                               : minusSign() + juce::String (secondsAgo / 60) + ":"
+                                     + juce::String (secondsAgo % 60).paddedLeft ('0', 2);
         const int w = px (norma::core::space::s48);
-        auto label = juce::Rectangle<int> (x - w / 2, axisBounds.getY(), w, axisBounds.getHeight());
-
-        if (label.getX() < axisBounds.getX())
-            label.setX (axisBounds.getX());
-
-        if (label.getRight() > axisBounds.getRight())
-            label.setRight (axisBounds.getRight());
-
-        g.drawText (tick.label, label, juce::Justification::centred, false);
+        const int x = axisBounds.getX() + axisBounds.getWidth() * step / 4;
+        const auto justification = step == 0 ? juce::Justification::centredLeft
+                                 : step == 4 ? juce::Justification::centredRight
+                                             : juce::Justification::centred;
+        const int left = step == 0 ? x : step == 4 ? x - w : x - w / 2;
+        g.drawText (label, left, axisBounds.getY(), w, axisBounds.getHeight(), justification, false);
     }
 }
 
@@ -606,158 +580,76 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
     g.setColour (colourOf (theme.text_primary));
     g.drawText ("Jam", titleBounds, juce::Justification::centredLeft, true);
 
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (colourOf (theme.status_working));
-    g.drawText (solidDot() + " Jamming" + middleDot() + "the song is stopped", badgeBounds,
-                juce::Justification::centredLeft, true);
+    {
+        const auto font = laf.makeFont (norma::core::text::label);
+        const auto badge = solidDot() + " Jamming" + middleDot() + "the song is stopped";
+        auto area = badgeBounds;
+        g.setFont (font);
+        g.setColour (colourOf (theme.status_working));
+        g.drawText (badge, area.removeFromLeft (static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (font, badge)))),
+                    juce::Justification::centredLeft, true);
+        area.removeFromLeft (px (norma::core::space::s16));
+        g.setColour (colourOf (theme.text_tertiary));
+        g.drawText (memoryText(), area, juce::Justification::centredLeft, true);
+    }
 
-    if (! current.active)
+    if (rows.empty())
     {
         g.setFont (laf.makeFont (norma::core::text::body));
-        g.setColour (colourOf (theme.text_tertiary));
-        g.drawText ("To jam, add a Magenta player.", emptyTextBounds,
-                    juce::Justification::centredLeft, true);
+        g.setColour (colourOf (theme.text_secondary));
+        g.drawText (emptyText(), emptyTextBounds, juce::Justification::centredLeft, true);
         return;
     }
 
-    // Wrap You / Player summary and the 2-minute History in rounded surface_base cards.
-    auto drawCard = [&theme] (juce::Graphics& gfx, juce::Rectangle<int> bounds)
     {
-        if (bounds.isEmpty())
-            return;
-        const auto f = bounds.toFloat().expanded (static_cast<float> (px (norma::core::space::s8)),
-                                                  static_cast<float> (px (norma::core::space::s6)));
-        gfx.setColour (colourOf (theme.surface_base));
-        gfx.fillRoundedRectangle (f, norma::core::radius::md);
-        gfx.setColour (colourOf (theme.line_divider));
-        gfx.drawRoundedRectangle (f, norma::core::radius::md, norma::core::border::width);
-    };
+        const auto card = cardBounds.toFloat().expanded (static_cast<float> (norma::core::space::s8),
+                                                         static_cast<float> (norma::core::space::s4));
+        g.setColour (colourOf (theme.surface_base));
+        g.fillRoundedRectangle (card, norma::core::radius::md);
+        g.setColour (colourOf (theme.line_divider));
+        g.drawRoundedRectangle (card, norma::core::radius::md, norma::core::border::width);
+    }
 
-    drawCard (g, youRowBounds.getUnion (playerRowBounds));
-    drawCard (g, historyLabelBounds.getUnion (historyRegion));
+    // The part Keep takes.
+    const int kept = px (static_cast<float> (lanesBounds.getWidth() * spanSeconds() / kWindowSeconds));
+    g.setColour (colourOf (theme.accent_fill).withAlpha (0.16f));
+    g.fillRect (lanesBounds.withLeft (lanesBounds.getRight() - kept));
 
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (colourOf (theme.text_secondary));
-    g.drawText ("You", youLabelBounds, juce::Justification::centredLeft, true);
-    g.drawText ("Player", playerLabelBounds, juce::Justification::centredLeft, true);
+    paintRowWords (g, youNameBounds, youDetailBounds, "You", {}, {}, youAny ? youText : juce::String ("hum, sing, play"));
+    paintLane (g, youLaneBounds, youPeaks, colourOf (theme.accent_fill));
 
-    g.setFont (laf.makeFont (norma::core::text::body));
-    g.setColour (colourOf (current.youAny ? theme.text_primary : theme.text_tertiary));
-    g.drawText (current.youText, youTextBounds, juce::Justification::centredLeft, true);
+    if (! youAny)
+    {
+        g.setFont (laf.makeFont (norma::core::text::label));
+        g.setColour (colourOf (theme.status_working));
+        g.drawText (youText, youLaneBounds, juce::Justification::topLeft, true);
+    }
 
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (colourOf (theme.text_tertiary));
-    g.drawText ("hum, sing, play", youMetaBounds, juce::Justification::centredLeft, true);
+    for (const auto& row : rows)
+    {
+        using Live = KomitesEngineService::PlayerLiveState;
+        const auto state = row->live == Live::live ? solidDot() + " live"
+                         : row->live == Live::waiting ? hollowDot() + " waiting"
+                                                      : hollowDot() + " off";
+        const auto colour = row->live == Live::live ? theme.status_done
+                          : row->live == Live::waiting ? theme.status_working
+                                                       : theme.text_tertiary;
+        paintRowWords (g, row->nameBounds, row->detailBounds, row->name, state, colourOf (colour), row->style);
+        paintLane (g, row->laneBounds, row->peaks, colourOf (daw.track_player));
+    }
 
-    g.setFont (laf.makeFont (norma::core::text::body));
-    g.setColour (colourOf (theme.text_primary));
-    g.drawText (current.name + middleDot() + current.style, playerTextBounds,
-                juce::Justification::centredLeft, true);
-
-    const auto liveColour = current.live == KomitesEngineService::PlayerLiveState::live
-                                ? colourOf (theme.status_done)
-                                : (current.live == KomitesEngineService::PlayerLiveState::waiting
-                                       ? colourOf (theme.status_working)
-                                       : colourOf (theme.text_tertiary));
-    juce::String liveText = hollowDot() + " off";
-
-    if (current.live == KomitesEngineService::PlayerLiveState::live)
-        liveText = solidDot() + " live";
-    else if (current.live == KomitesEngineService::PlayerLiveState::waiting)
-        liveText = hollowDot() + " waiting";
-
-    g.setFont (laf.makeFont (norma::core::text::label));
-    g.setColour (liveColour);
-    g.drawText (liveText, liveBounds, juce::Justification::centredLeft, true);
-
-    paintHistory (g);
+    paintAxis (g);
 
     g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_secondary));
     g.drawText ("Keep the last", keepLabelBounds, juce::Justification::centredLeft, true);
-
-    g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (colourOf (theme.text_tertiary));
-    g.drawText ("What you both played goes to the playhead on two tracks, "
-                "the player's as a take.",
-                keepMetaBounds, juce::Justification::topLeft, true);
+    g.drawText (rows.size() == 1 ? "Keep puts what you both played into the song, at the playhead."
+                                 : "Keep puts what all of you played into the song, at the playhead.",
+                keepMetaBounds, juce::Justification::centredLeft, true);
 }
 
 //==================================================================================================
-void KomitesJamView::Impl::refreshNow()
-{
-    if (refreshing)
-        return;
-
-    const juce::ScopedValueSetter<bool> guard (refreshing, true);
-
-    buildCurrent();
-
-    auto peakHash = [](const std::vector<float>& peaks) {
-        std::uint64_t hash = 1469598103934665603ull ^ static_cast<std::uint64_t> (peaks.size());
-
-        for (const float peak : peaks) {
-            hash ^= static_cast<std::uint64_t> (std::lround (peak * 1.0e6f));
-            hash *= 1099511628211ull;
-        }
-
-        return hash;
-    };
-
-    const std::uint64_t inputHash = peakHash (current.overview.input);
-    const std::uint64_t outputHash = peakHash (current.overview.output);
-    const bool activeChanged = current.active != lastActive;
-    const bool rowsChanged = activeChanged || current.youText != lastYouText
-                             || current.name != lastName || current.style != lastStyle
-                             || current.role != lastRole;
-    const bool historyChanged = current.overview.seconds != lastSeconds
-                                || inputHash != lastInputHash
-                                || outputHash != lastOutputHash;
-    const bool liveChanged = static_cast<int> (current.live) != lastLive;
-
-    const bool canKeep = current.overview.seconds >= kMinKeepSeconds;
-    const bool componentsDirty = ! hasRefreshed || rowsChanged || activeChanged || liveChanged
-                                 || canKeep != lastCanKeep || spanIndex != lastSpanIndex
-                                 || coloursDirty;
-    const auto viewBounds = view.getLocalBounds();
-    const bool layoutDirty = ! hasRefreshed || activeChanged || rowsChanged
-                             || viewBounds != lastLayoutBounds;
-
-    lastActive = current.active;
-    hasRefreshed = true;
-    lastCanKeep = canKeep;
-    lastSpanIndex = spanIndex;
-    lastLayoutBounds = viewBounds;
-    lastYouText = current.youText;
-    lastName = current.name;
-    lastStyle = current.style;
-    lastRole = current.role;
-    lastLive = static_cast<int> (current.live);
-    lastSeconds = current.overview.seconds;
-    lastInputHash = inputHash;
-    lastOutputHash = outputHash;
-
-    if (componentsDirty)
-        updateComponents();
-    if (layoutDirty)
-        layoutAll();
-
-    if (activeChanged)
-    {
-        view.repaint();
-        return;
-    }
-
-    if (rowsChanged)
-        view.repaint (youRowBounds.getUnion (playerRowBounds));
-
-    if (historyChanged)
-        view.repaint (historyRegion);
-
-    if (liveChanged && ! rowsChanged)
-        view.repaint (liveBounds);
-}
-
 void KomitesJamView::Impl::notify (const juce::String& text)
 {
     lastNotice = text;
@@ -766,96 +658,72 @@ void KomitesJamView::Impl::notify (const juce::String& text)
         view.onNotice (text);
 }
 
-void KomitesJamView::Impl::applyRole (ui::RoleToggle which)
+void KomitesJamView::Impl::applyRole (te::EditItemID player, ui::RoleToggle which)
 {
-    if (auto* track = findTrack())
-        if (auto* controller = session.getKomitesController())
-            if (auto state = controller->getState (*track))
-            {
-                state->role = ui::toggleRole (state->role, which);
-                controller->setState (*track, *state, KomitesController::Undo::newStep);
+    auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (session.getEdit(), player));
+    auto* controller = session.getKomitesController();
 
-                if (view.onChanged != nullptr)
-                    view.onChanged();
+    if (track == nullptr || controller == nullptr)
+        return;
 
-                refreshNow();
-            }
+    if (auto state = controller->getState (*track))
+    {
+        state->role = ui::toggleRole (state->role, which);
+        controller->setState (*track, *state, KomitesController::Undo::newStep);
+
+        if (view.onChanged != nullptr)
+            view.onChanged();
+
+        refreshNow();
+    }
 }
 
 void KomitesJamView::Impl::applySpan (int index)
 {
     spanIndex = juce::jlimit (0, 2, index);
+    styleButtons();
     refreshNow();
-}
-
-te::WaveAudioClip* KomitesJamView::Impl::findJamInputClip() const
-{
-    te::AudioTrack* above = nullptr;
-
-    for (auto* track : te::getAudioTracks (session.getEdit()))
-    {
-        if (track == nullptr)
-            continue;
-
-        if (track->itemID == view.trackId)
-            break;
-
-        if (track->getName() == "Jam input")
-            above = track;
-    }
-
-    if (above == nullptr)
-        return nullptr;
-
-    for (auto* clip : above->getClips())
-        if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
-            return wave;
-
-    return nullptr;
+    view.repaint();
 }
 
 bool KomitesJamView::Impl::keepNow()
 {
-    if (! current.active)
-        return false;
+    refreshNow();
 
-    auto* track = findTrack();
     auto* controller = session.getKomitesController();
 
-    if (track == nullptr || controller == nullptr)
+    if (rows.empty() || controller == nullptr)
         return false;
 
-    const double seconds = spanSeconds();
-    juce::String error;
-
-    if (! controller->keepJam (*track, seconds, error))
+    if (seconds < kMinKeepSeconds)
     {
-        juce::String message;
+        notify ("Nothing played yet. Play or sing first.");
+        return false;
+    }
 
-        if (error == "nothing_played")
-            message = "Nothing played yet. Play or sing first.";
-        else if (error == "too_short")
-            message = "Only " + juce::String (static_cast<int> (std::floor (current.overview.seconds)))
-                      + " seconds played so far.";
-        else
-            message = error;
+    const bool all = keepsAll();
+    const double span = keepSeconds();
+    juce::String error;
+    KomitesController::KeptJam kept;
 
-        notify (message);
+    if (! controller->keepJam (findPlayers(), span, error, &kept))
+    {
+        notify (error == "nothing_played" ? "Nothing played yet. Play or sing first."
+                                          : "Kantus could not save the jam. Is the disk full?");
         refreshNow();
         return false;
     }
 
-    juce::String message = "Kept the last " + spanWord() + " of the jam";
+    auto message = all ? "Kept all " + juce::String (static_cast<int> (std::floor (span))) + " s of the jam"
+                       : "Kept the last " + spanWord() + " of the jam";
 
     if (tempoToggle.getToggleState())
     {
         bool found = false;
 
-        if (auto* clip = findJamInputClip())
-        {
-            if (const auto analysis = SmartTempo::analyseClip (*clip, 4))
+        if (kept.input != nullptr)
+            if (const auto analysis = SmartTempo::analyseClip (*kept.input, 4))
                 found = analysis->ok && SmartTempo::applyProjectTempo (session.getEdit(), *analysis);
-        }
 
         if (! found)
             message += middleDot() + "no steady tempo in it";
@@ -876,6 +744,8 @@ KomitesJamView::KomitesJamView (AudioSession& session, NormaLookAndFeel& laf,
     : impl (std::make_unique<Impl> (*this, session, laf)), trackId (playerId)
 {
     setOpaque (true);
+    impl->styleButtons();
+    impl->refreshNow();
 }
 
 KomitesJamView::~KomitesJamView() = default;
@@ -887,6 +757,11 @@ void KomitesJamView::setPlayer (te::EditItemID playerId)
 
     trackId = playerId;
     impl->refreshNow();
+}
+
+int KomitesJamView::getNeededHeight() const
+{
+    return impl->neededHeight();
 }
 
 double KomitesJamView::getKeepSeconds() const noexcept
@@ -901,14 +776,20 @@ bool KomitesJamView::keepNow()
 
 juce::String KomitesJamView::getKeepBarText (bool& canKeep) const
 {
-    const auto* track = impl->findTrack();
-    canKeep = track != nullptr && impl->current.overview.seconds >= Impl::kMinKeepSeconds;
+    canKeep = ! impl->rows.empty() && impl->seconds >= Impl::kMinKeepSeconds;
 
-    if (track == nullptr)
+    if (impl->rows.empty())
         return {};
 
-    return "Jamming with " + track->getName()
-           + (canKeep ? middleDot() + "Shift+R keeps the last " + impl->spanWord() : juce::String());
+    const auto& rows = impl->rows;
+    const auto who = rows.size() == 1 ? rows[0]->name
+                   : rows.size() == 2 ? rows[0]->name + " and " + rows[1]->name
+                                      : juce::String (rows.size()) + " players";
+
+    return "Jamming with " + who
+           + (! canKeep ? juce::String()
+                        : middleDot() + (impl->keepsAll() ? juce::String ("Shift+R keeps it all")
+                                                          : "Shift+R keeps the last " + impl->spanWord()));
 }
 
 void KomitesJamView::paint (juce::Graphics& g)
@@ -926,7 +807,7 @@ void KomitesJamView::lookAndFeelChanged()
     if (impl == nullptr)
         return;
 
-    impl->coloursDirty = true;
+    impl->styleButtons();
     impl->refreshNow();
     repaint();
 }
@@ -948,30 +829,31 @@ void KomitesJamView::timerCallback()
 //==================================================================================================
 bool KomitesJamView::hasPlayerForTesting() const noexcept
 {
-    return impl->current.active;
+    return ! impl->rows.empty();
 }
 
 juce::String KomitesJamView::getYouTextForTesting() const
 {
-    return impl->current.youText;
+    return impl->youText;
 }
 
-juce::String KomitesJamView::getPlayerTextForTesting() const
+juce::String KomitesJamView::getPlayerTextForTesting (int row) const
 {
-    if (! impl->current.active)
+    if (! juce::isPositiveAndBelow (row, static_cast<int> (impl->rows.size())))
         return {};
 
-    return impl->current.name + middleDot() + impl->current.style;
+    const auto& player = *impl->rows[static_cast<size_t> (row)];
+    return player.name + middleDot() + player.style;
 }
 
 juce::String KomitesJamView::getEmptyTextForTesting() const
 {
-    return impl->current.active ? juce::String() : juce::String ("To jam, add a Magenta player.");
+    return impl->rows.empty() ? emptyText() : juce::String();
 }
 
 juce::String KomitesJamView::getHistoryMetaTextForTesting() const
 {
-    return historyMetaText();
+    return memoryText();
 }
 
 bool KomitesJamView::isNewPlayerButtonVisibleForTesting() const
@@ -986,20 +868,12 @@ juce::String KomitesJamView::getLastNoticeForTesting() const
 
 void KomitesJamView::setKeepSecondsForTesting (double seconds)
 {
-    int index = 0;
-
-    if (seconds >= 90.0)
-        index = 2;
-    else if (seconds >= 45.0)
-        index = 1;
-
-    impl->applySpan (index);
+    impl->applySpan (seconds >= 90.0 ? 2 : seconds >= 45.0 ? 1 : 0);
 }
 
 void KomitesJamView::setTempoToggleForTesting (bool on)
 {
     impl->tempoToggle.setToggleState (on, juce::dontSendNotification);
-    impl->refreshNow();
 }
 
 bool KomitesJamView::clickKeepForTesting()
@@ -1007,25 +881,25 @@ bool KomitesJamView::clickKeepForTesting()
     return impl->keepNow();
 }
 
-const KomitesController::JamOverview& KomitesJamView::getOverviewForTesting() const
+const std::vector<float>& KomitesJamView::getLaneForTesting (int row) const
 {
-    return impl->current.overview;
+    return row == 0 ? impl->youPeaks : impl->rows[static_cast<size_t> (row - 1)]->peaks;
 }
 
-int KomitesJamView::getOverviewBinsForTesting() const noexcept
+double KomitesJamView::getSecondsForTesting() const noexcept
 {
-    return static_cast<int> (impl->current.overview.input.size());
+    return impl->seconds;
 }
 
 juce::StringArray KomitesJamView::getRowLabelTextsForTesting() const
 {
     juce::StringArray labels;
 
-    if (impl->current.active)
-    {
+    if (! impl->rows.empty())
         labels.add ("You");
-        labels.add ("Player");
-    }
+
+    for (const auto& row : impl->rows)
+        labels.add (row->name);
 
     return labels;
 }
@@ -1034,11 +908,11 @@ std::vector<juce::Rectangle<int>> KomitesJamView::getRowLabelBoundsForTesting() 
 {
     std::vector<juce::Rectangle<int>> bounds;
 
-    if (impl->current.active)
-    {
-        bounds.push_back (impl->youLabelBounds);
-        bounds.push_back (impl->playerLabelBounds);
-    }
+    if (! impl->rows.empty())
+        bounds.push_back (impl->youNameBounds);
+
+    for (const auto& row : impl->rows)
+        bounds.push_back (row->nameBounds);
 
     return bounds;
 }

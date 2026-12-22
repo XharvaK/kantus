@@ -86,7 +86,7 @@ private:
     juce::String statusMessage;
 
     juce::TextButton rescanAllButton { "Look for plugins" };
-    juce::TextButton showHiddenButton { "Show the hidden ones" };
+    juce::TextButton showHiddenButton { "Show hidden ones" };
     juce::Rectangle<int> rowsBounds;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginManagerWindow)

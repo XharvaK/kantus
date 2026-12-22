@@ -25,8 +25,8 @@ public:
     void resized() override;
     void lookAndFeelChanged() override;
 
-    /** Adds a chord through the same path the Add button uses. */
-    bool addChord(const juce::String& name, double startBeat, double lengthBeats);
+    /** Adds one chord, or several one after another ("C Am F G"), in one undo step. */
+    bool addChord(const juce::String& names, double startBeat, double lengthBeats);
     /** Renames, moves and resizes the selected chord in one undo step. */
     bool updateSelectedChord(const juce::String& name, double startBeat, double lengthBeats);
     bool removeChordAt(int index);
@@ -42,6 +42,11 @@ public:
     void timerTickForTest() { timerCallback(); }
 
 private:
+public:
+    /** Puts the keyboard in the chord field. */
+    void focusName() { nameEditor.grabKeyboardFocus(); }
+
+private:
     void applyThemeColours();
     int getNumRows() override;
     void paintListBoxItem(int row, juce::Graphics& g, int width, int height,
@@ -50,6 +55,8 @@ private:
     void timerCallback() override;
     void loadSelectedChordIntoEditors();
     void clearEditors();
+    /** The end of the last chord, where the next one goes. */
+    double nextFreeBeat() const;
 
     AudioSession& session;
     NormaLookAndFeel& laf;
@@ -59,7 +66,6 @@ private:
     const te::Edit* observedEdit = nullptr;
     std::uint64_t chordSignature = 0;
 
-    juce::Label title;
     juce::Label nameLabel;
     juce::Label startLabel;
     juce::Label lengthLabel;

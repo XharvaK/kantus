@@ -42,6 +42,8 @@ private:
     void applyThemeColours();
     void refreshLabels();
     void clampFirstVisibleProposal();
+    /** As tall as its rows, up to a dozen; more rows scroll. */
+    void fitHeight();
 
     AudioSession& session;
     NormaLookAndFeel& laf;
@@ -55,7 +57,6 @@ private:
     std::unique_ptr<WorkerThread> workerThread;
     bool analysing = false;
 
-    juce::Label title;
     juce::Label summary;
     juce::Label status;
     juce::TextButton analyseButton { "Listen" };

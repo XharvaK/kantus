@@ -19,31 +19,23 @@ namespace kantus::komites {
 
 namespace te = tracktion;
 
-/** Komites Live L3b: the Jam dock tab. It shows who is heard, what the player is doing, the
-    last two minutes of both sides as peak lanes, and how much of it Keep saves.
+/** Komites Live L3b: the Jam dock tab. It shows who is heard, who plays, the last two minutes of
+    everyone as peak lanes, and how much of it Keep saves.
 
-    Layout
-    ------
-    Header bar (size::bar, surface_chrome, a line_edge rule under it): "Jam", the state badge
-    "● Jamming · the song is stopped" in status_working, and "Stop jamming" at the right.
+    Header bar: "Jam", the state in status_working, what Kantus remembers, "New player…" and
+    "Stop jamming".
 
-    You row and Player row (controlMd * 2 high, a space::s48 * 2.5 label column):
-      - You: the monitored non-player tracks as "Name · Input 1", or the line saying nothing is
-        monitored, with "hum, sing, play" under it.
-      - Player: name · style line, the live glyph and word (● live / ○ waiting / ○ off), and the
-        Bass | Drums | Other segments.
+    One row for you and one for every player that jams (KomitesController::getJamPlayers): name
+    over a line of words, the lane over the last 120 s (you in accent_fill, players in
+    track_player), and the Bass | Drums | Other segments. The span Keep takes is shaded over all
+    lanes, with a mono time axis under them.
 
-    History strip: the title and meta lines, two peak lanes (You in text_secondary, the player in
-    track_player) over the last 120 s, the kept span shaded accent_fill at 16 %, and a mono time
-    axis ("−2:00" ... "now").
+    Keep row: "Keep the last", 30 s | 1 min | 2 min, and the tempo toggle. When less has played,
+    Keep takes all of it. The button itself is the main window's one Keep bar (getKeepBarText,
+    keepNow); KomitesController::keepJam says where everything goes.
 
-    Keep row: "Keep the last", 30 s | 1 min | 2 min, and the project-tempo toggle. The button
-    itself is the main window's one Keep bar (getKeepBarText, keepNow). The keep adds an "Jam input" track above the player plus a take on the
-    player, in one undo step ("Keep Jam").
-
-    The view holds the player by EditItemID, re-reads the state at 15 Hz, and paints only the
-    history strip and the live glyph when they change. Without a Komites player it shows only
-    the header, "To jam, add a Magenta player." and the New Tracks button. */
+    The view re-reads the state at 15 Hz and repaints only what changed. While nobody is live it
+    shows the player it was opened with; without one, "To jam, add a Magenta player." */
 class KomitesJamView final : public juce::Component,
                              private juce::Timer
 {
@@ -57,6 +49,10 @@ public:
 
     te::EditItemID getPlayerId() const noexcept { return trackId; }
     void setPlayer (te::EditItemID playerId);
+
+    /** The height that shows every row without scrolling; onHeightChanged says when it changes. */
+    int getNeededHeight() const;
+    std::function<void()> onHeightChanged;
 
     /** The span the Keep row offers: 30, 60 or 120 seconds. */
     double getKeepSeconds() const noexcept;
@@ -81,7 +77,7 @@ public:
     // Test seams (live-ui)
     bool hasPlayerForTesting() const noexcept;
     juce::String getYouTextForTesting() const;
-    juce::String getPlayerTextForTesting() const;
+    juce::String getPlayerTextForTesting (int row = 0) const;
     juce::String getEmptyTextForTesting() const;
     juce::String getHistoryMetaTextForTesting() const;
     bool isNewPlayerButtonVisibleForTesting() const;
@@ -89,8 +85,9 @@ public:
     void setKeepSecondsForTesting (double seconds);
     void setTempoToggleForTesting (bool on);
     bool clickKeepForTesting();
-    const KomitesController::JamOverview& getOverviewForTesting() const;
-    int getOverviewBinsForTesting() const noexcept;
+    /** The peaks of your lane (0) or a player's (1 and up). */
+    const std::vector<float>& getLaneForTesting (int row) const;
+    double getSecondsForTesting() const noexcept;
     juce::StringArray getRowLabelTextsForTesting() const;
     std::vector<juce::Rectangle<int>> getRowLabelBoundsForTesting() const;
     void refreshForTesting();

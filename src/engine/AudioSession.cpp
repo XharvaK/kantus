@@ -306,6 +306,16 @@ juce::File recordingFolderForEdit(te::Edit& edit, const juce::File& unsavedRoot)
 
 class KantusEngineBehaviour final : public te::EngineBehaviour {
 public:
+    /** The engine stops at 4 plugins on the master and 16 on a track, without a word. The
+        master strip starts with an EQ, and "Master the song" adds three more. */
+    te::EditLimits getEditLimits() override
+    {
+        te::EditLimits limits;
+        limits.maxNumMasterPlugins = 16;
+        limits.maxPluginsOnTrack = 32;
+        return limits;
+    }
+
     KantusEngineBehaviour(const std::atomic<int>& threadOverride,
                           const std::atomic<bool>& lowLatencyGraphFlag,
                           bool openDeviceManager,
@@ -2826,26 +2836,51 @@ float AudioSession::consumeInputPeak() const noexcept
     return peak;
 }
 
-float AudioSession::getMasterPeakL() const noexcept
+void AudioSession::setTunerInput(int inputChannel, bool stereo) noexcept
 {
-    if (attachedMasterLevels != nullptr) {
-        const float linear = levelDbToLinear(masterLevelClient.getAndClearAudioLevel(0).dB);
-        lastMasterPeakL.store(linear, std::memory_order_relaxed);
-        return linear;
-    }
-    return outputLevelMeter != nullptr ? static_cast<float>(outputLevelMeter->getCurrentLevel()) : 0.0f;
+    tunerIsStereo.store(stereo, std::memory_order_relaxed);
+    tunerChannel.store(inputChannel, std::memory_order_release);
 }
 
-float AudioSession::getMasterPeakR() const noexcept
+PitchTracker::Reading AudioSession::readTuner() noexcept
 {
+    if (tunerChannel.load(std::memory_order_relaxed) < 0)
+        return {};
+
+    if (engine != nullptr)
+        tunerPitch.setSampleRate(engine->getDeviceManager().getSampleRate());
+
+    return tunerPitch.read();
+}
+
+std::pair<float, float> AudioSession::getMasterPeaks() noexcept
+{
+    // Tracktion makes a new playback context when the graph or the sound card changes.
+    if (edit != nullptr)
+        if (auto* context = edit->getTransport().getCurrentPlaybackContext();
+            context != nullptr && attachedMasterLevels.get() != &context->masterLevels)
+            attachMasterLevelClient();
+
+    float left = 0.0f, right = 0.0f;
     if (attachedMasterLevels != nullptr) {
-        const float linear = (masterLevelClient.getNumChannelsUsed() > 1)
-                                 ? levelDbToLinear(masterLevelClient.getAndClearAudioLevel(1).dB)
-                                 : lastMasterPeakL.load(std::memory_order_relaxed);
-        lastMasterPeakR.store(linear, std::memory_order_relaxed);
-        return linear;
+        left = levelDbToLinear(masterLevelClient.getAndClearAudioLevel(0).dB);
+        right = masterLevelClient.getNumChannelsUsed() > 1
+                    ? levelDbToLinear(masterLevelClient.getAndClearAudioLevel(1).dB)
+                    : left;
+    } else if (outputLevelMeter != nullptr) {
+        left = right = static_cast<float>(outputLevelMeter->getCurrentLevel());
     }
-    return outputLevelMeter != nullptr ? static_cast<float>(outputLevelMeter->getCurrentLevel()) : 0.0f;
+
+    // Reading clears the measurer, and more than one meter reads it: what each of them sees is the
+    // last peak, falling at the meters' own speed.
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const auto fall = static_cast<float>(std::pow(0.82, std::max(0.0, now - masterPeaksReadAt) * 0.03));
+    masterPeaksReadAt = now;
+    left = std::max(left, lastMasterPeakL.load(std::memory_order_relaxed) * fall);
+    right = std::max(right, lastMasterPeakR.load(std::memory_order_relaxed) * fall);
+    lastMasterPeakL.store(left < 0.001f ? 0.0f : left, std::memory_order_relaxed);
+    lastMasterPeakR.store(right < 0.001f ? 0.0f : right, std::memory_order_relaxed);
+    return { left, right };
 }
 
 float AudioSession::getOutputPeak() const noexcept
@@ -3212,6 +3247,11 @@ void AudioSession::recordInputMeterPeaks(
 {
     if (inputChannelData == nullptr || numSamples <= 0)
         return;
+
+    if (const int first = tunerChannel.load(std::memory_order_acquire); first >= 0 && first < numInputChannels) {
+        const bool pair = tunerIsStereo.load(std::memory_order_relaxed) && first + 1 < numInputChannels;
+        tunerPitch.write(inputChannelData[first], pair ? inputChannelData[first + 1] : nullptr, numSamples);
+    }
 
     const int meterChannels = std::min(numInputChannels, kMaxInputMeterChannels);
     for (int ch = 0; ch < meterChannels; ++ch) {

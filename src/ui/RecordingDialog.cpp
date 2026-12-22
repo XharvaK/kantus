@@ -355,8 +355,7 @@ void GeneratedAudioPanel::applyThemeColours()
         choice->setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (theme.accent_onFill));
     }
 
-    generateButton.setColour (juce::TextButton::buttonColourId, NormaLookAndFeel::colour (laf.daw().ai_fill));
-    generateButton.setColour (juce::TextButton::textColourOffId, NormaLookAndFeel::colour (laf.daw().ai_onFill));
+    laf.makeMain (generateButton, true);
 }
 
 void GeneratedAudioPanel::paint (juce::Graphics& g)

@@ -39,6 +39,11 @@ int KomitesTapInputOffset::take (std::int64_t callbackKey, int numSamples) noexc
 const char* KomitesTapPlugin::xmlTypeName = "kantusKomitesTap";
 const char* KomitesPlayerPlugin::xmlTypeName = "kantusKomitesPlayer";
 
+bool isListenerPlugin (const te::Plugin* plugin) noexcept
+{
+    return dynamic_cast<const KomitesTapPlugin*> (plugin) != nullptr;
+}
+
 //==============================================================================
 KomitesTapPlugin::KomitesTapPlugin (te::PluginCreationInfo info) : te::Plugin (info) {}
 KomitesTapPlugin::~KomitesTapPlugin() { notifyListenersOfDeletion(); }

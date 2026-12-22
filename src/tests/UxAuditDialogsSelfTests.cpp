@@ -133,19 +133,13 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
 
         report("UX audit dialogs: Undo History refreshes after a new transaction", listed);
 
-        // Audit32 7.7: the content component carries the window chrome itself: a title strip
-        // above the rows and a one-pixel frame in the theme's edge token.
+        // The window's own title bar names it, so the list has no second heading and no frame.
         history.setVisible(true);
         const auto snapshot = history.createComponentSnapshot(history.getLocalBounds());
-        const auto& theme = laf.theme();
-        const auto edge = NormaLookAndFeel::colour(theme.line_edge);
-        const auto strip = NormaLookAndFeel::colour(theme.surface_raised);
-        const bool framed = ! snapshot.isNull()
-                            && snapshot.getPixelAt(0, 0) == edge
-                            && snapshot.getPixelAt(snapshot.getWidth() - 1,
-                                                   snapshot.getHeight() - 1) == edge;
-        const bool titled = ! snapshot.isNull() && snapshot.getPixelAt(2, 2) == strip;
-        report("Audit32 7.7 Undo History draws a title strip and a one-pixel border", framed && titled);
+        const auto ground = NormaLookAndFeel::colour(laf.theme().surface_base);
+        report("UX audit dialogs: Undo History repeats no heading and draws no frame",
+               ! snapshot.isNull() && snapshot.getPixelAt(0, 0) == ground && snapshot.getPixelAt(2, 2) == ground
+                   && snapshot.getPixelAt(snapshot.getWidth() - 1, snapshot.getHeight() - 1) == ground);
     }
 
     // 4. Notes: Reply posts the composer text once and clears the composer.

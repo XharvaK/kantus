@@ -25,13 +25,9 @@ NewTracksOptions makePopulatedOptions()
 {
     NewTracksOptions options;
 
-    options.patchNames = { "None", "Studio Grand" };
-    options.patchIds = { "", "studio.grand" };
-
-    options.inputNames = { "Input 1 (Mono)", "Input 2 (Mono)" };
-
-    options.busEffectNames = { "Empty", "Studio Room Reverb", "Plate", "Tape Delay" };
-    options.busEffectIds = { "", "room", "plate", "delay" };
+    options.sounds = { { "", "Pianos", "Built-in piano", "" }, { "studio.grand", "Pianos", "Studio Grand", "" } };
+    options.voiceEffects = { { "vocal.warm", "", "Warm voice", "" } };
+    options.inputs = { { "Input 1", 1, false }, { "Input 2", 2, false }, { "Input 1-2", 1, true } };
 
     return options;
 }
@@ -113,7 +109,7 @@ void runPhase2UiSelfTests(AudioSession& session,
         NewTracksOptions emptyOptions;
         NewTracksDialog dialog(emptyOptions, laf, nullptr);
 
-        bool built = dialog.getWidth() == 768 && dialog.getHeight() == 540;
+        bool built = dialog.getWidth() == 768 && dialog.getHeight() == 640;
 
         for (const auto kind : { NewTracksRequest::Kind::instrument,
                                  NewTracksRequest::Kind::audio,

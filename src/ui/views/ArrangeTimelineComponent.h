@@ -1159,6 +1159,14 @@ private:
     // Live recording & playhead auto-scroll tracking
     bool wasRecording = false;
     double recordStartBeat = 0.0;
+
+    /** What the microphone gave so far, for the waveform of the take being recorded. */
+    struct LiveTakeLevel {
+        double beat = 0.0;
+        float level = 0.0f;
+    };
+    void addLiveTakeLevel(te::EditItemID trackId, float level);
+    std::unordered_map<std::uint64_t, std::vector<LiveTakeLevel>> liveTakeLevels;
     double lastPlayheadBeat = 0.0;
     std::uint32_t idleSyncCounter = 0;
 

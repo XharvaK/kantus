@@ -1,21 +1,25 @@
 #pragma once
 
-#include <tracktion_engine/tracktion_engine.h>
+#include "engine/ProjectController.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
+
 namespace kantus {
 
-namespace te = tracktion;
-
-class UtilityTunerPlugin;
+class AudioSession;
 class NormaLookAndFeel;
 
-/** Large single-purpose instrument tuner window content. */
+/** The tuner. It listens to the audio interface itself, so it works with monitoring off and adds
+    nothing to the song. */
 class TunerComponent final : public juce::Component,
                              private juce::Timer {
 public:
-    TunerComponent(UtilityTunerPlugin& tuner, NormaLookAndFeel& laf);
+    /** chooseInput says which input to listen to; it's asked again and again, so the tuner follows the
+        selected track. */
+    TunerComponent(AudioSession& session, NormaLookAndFeel& laf,
+                   std::function<ProjectController::TrackInput()> chooseInput);
     ~TunerComponent() override;
 
     void paint(juce::Graphics& g) override;
@@ -30,6 +34,8 @@ public:
     void timerCallbackForTest() { timerCallback(); }
     bool isTimerRunningForTest() const { return isTimerRunning(); }
     bool hasReadingForTest() const noexcept { return readingValid; }
+    float getFrequencyForTest() const noexcept { return frequencyHz; }
+    juce::String getInputNameForTest() const { return ProjectController::describeTrackInput(input); }
     int getTimerIntervalForTest() const { return getTimerInterval(); }
     /** Feeds the poll a reading without an audio device (P4 finding U3-09). */
     void setTunerReadingForTest(bool valid, float freqHz);
@@ -51,14 +57,15 @@ public:
 
 private:
     void timerCallback() override;
+    void followInput();
     void updateNoteFromFrequency();
     void requestRepaint();
     juce::String noteNameForReading(int midiNote, float cents) const;
 
-    // Keeps the plugin alive when it leaves its track, so the poll below can never dangle.
-    te::Plugin::Ptr plugin;
-    UtilityTunerPlugin* tuner = nullptr;
+    AudioSession& session;
     NormaLookAndFeel& laf;
+    std::function<ProjectController::TrackInput()> chooseInput;
+    ProjectController::TrackInput input;
     juce::Slider referenceSlider;
     double referenceHz = 440.0;
 

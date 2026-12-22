@@ -11,10 +11,10 @@ namespace {
 
 constexpr float kRowsPerWheelUnit = 8.0f;
 
-/** Height of the title strip above the rows. */
-int titleStripHeight() noexcept
+/** Room above the first row. */
+int topMargin() noexcept
 {
-    return static_cast<int>(norma::core::space::s32);
+    return static_cast<int>(norma::core::space::s8);
 }
 
 } // namespace
@@ -106,21 +106,21 @@ juce::String UndoHistoryWindow::getRowText(int row) const
 
 juce::Rectangle<int> UndoHistoryWindow::getRowBounds(int row) const
 {
-    return { 0, titleStripHeight() + (row - firstVisibleRow) * rowHeight, getWidth(), rowHeight };
+    return { 0, topMargin() + (row - firstVisibleRow) * rowHeight, getWidth(), rowHeight };
 }
 
 int UndoHistoryWindow::getRowAt(int y) const
 {
-    if (y < titleStripHeight())
+    if (y < topMargin())
         return -1;
 
-    const int row = firstVisibleRow + (y - titleStripHeight()) / juce::jmax(1, rowHeight);
+    const int row = firstVisibleRow + (y - topMargin()) / juce::jmax(1, rowHeight);
     return (row >= 0 && row < static_cast<int>(entries.size())) ? row : -1;
 }
 
 int UndoHistoryWindow::getVisibleRowCount() const
 {
-    return juce::jmax(1, (getHeight() - titleStripHeight()) / juce::jmax(1, rowHeight));
+    return juce::jmax(1, (getHeight() - topMargin()) / juce::jmax(1, rowHeight));
 }
 
 void UndoHistoryWindow::clampFirstVisibleRow()
@@ -178,21 +178,11 @@ void UndoHistoryWindow::paint(juce::Graphics& g)
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
     auto content = getLocalBounds();
-    const auto titleStrip = content.removeFromTop(titleStripHeight());
-
-    // The content component carries the window's own chrome: a title strip and a frame.
-    g.setColour(NormaLookAndFeel::colour(t.surface_raised));
-    g.fillRect(titleStrip);
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::heading));
-    g.drawText("Undo History",
-               titleStrip.reduced(static_cast<int>(norma::core::space::s8), 0),
-               juce::Justification::centredLeft, true);
 
     if (entries.size() < 2) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("No changes yet.", content, juce::Justification::centred, true);
+        g.drawText("Nothing to undo yet.", content, juce::Justification::centred, true);
     } else {
         g.setFont(laf.makeFont(norma::core::text::label));
         const int visibleRows = getVisibleRowCount();
@@ -223,13 +213,10 @@ void UndoHistoryWindow::paint(juce::Graphics& g)
                                                          ? t.text_primary
                                                          : t.text_secondary));
 
-            g.drawText(getRowText(row), bounds.reduced(static_cast<int>(norma::core::space::s8), 0),
+            g.drawText(getRowText(row), bounds.reduced(static_cast<int>(norma::core::space::s16), 0),
                        juce::Justification::centredLeft, true);
         }
     }
-
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.drawRect(getLocalBounds(), static_cast<int>(norma::core::border::width));
 }
 
 void UndoHistoryWindow::resized()

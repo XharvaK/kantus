@@ -88,6 +88,9 @@ public:
                                               ProjectController& controller,
                                               int busIndex);
 
+    /** Puts one of those three effects on a bus, fully wet. */
+    static void addBusEffect(te::Edit& edit, te::AudioTrack& bus, int effect);
+
     /** Rows for the aux bus menus: buses 1 to 4 plus every bus in use, then a New Bus row. */
     std::vector<AuxBusMenuEntry> getAuxBusMenuEntries() const;
 

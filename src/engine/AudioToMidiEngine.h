@@ -236,6 +236,8 @@ public:
     }
 
     static double secondsToQuarterBeats(double seconds, const BeatGridAnalysis& grid, double fallbackBpm = 120.0);
+    /** The whole number next to a tempo, when it fits a recording this long just as well. */
+    static double tidyBpm(double bpm, double durationSeconds);
     /** The inverse of secondsToQuarterBeats: a beat on the detected grid back to seconds in the take. */
     static double quarterBeatsToSeconds(double quarterBeats, const BeatGridAnalysis& grid, double fallbackBpm = 120.0);
     static int hzToMidi(double hz) noexcept;

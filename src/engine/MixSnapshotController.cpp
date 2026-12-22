@@ -2,6 +2,7 @@
 
 #include "dsp/TrimProcessor.h"
 #include "engine/AutomationController.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 
@@ -35,7 +36,8 @@ bool isSnapshotInternalPlugin(const te::Plugin* plugin)
            || dynamic_cast<const te::LevelMeterPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxSendPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxReturnPlugin*>(plugin) != nullptr
-           || dynamic_cast<const TrimPlugin*>(plugin) != nullptr;
+           || dynamic_cast<const TrimPlugin*>(plugin) != nullptr
+           || komites::isListenerPlugin(plugin);
 }
 
 /** One undoable parameter sweep, local to snapshot recall. */

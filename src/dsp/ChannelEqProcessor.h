@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/BypassCrossfade.h"
+#include "dsp/MasteringChain.h"
 
 #include <juce_dsp/juce_dsp.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -69,6 +70,8 @@ public:
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
     bool shouldSanitiseOutput() const noexcept override { return false; }
     bool canProcessBypassedInternally() const noexcept override { return true; }
+    /** Left out only of a render that measures the song without its mastering. */
+    bool isDisabled() override { return mastering_chain::ScopedLeaveOut::leavesOut(*this); }
 
     void initialise(const te::PluginInitialisationInfo& info) override;
     void deinitialise() override;

@@ -51,9 +51,10 @@ private:
     std::unique_ptr<WorkerThread> workerThread;
     bool analysing = false;
 
-    juce::Label title;
-    juce::Label inputLabel;
-    juce::Label predictedLabel;
+    juce::Label loudnessLabel;
+    juce::ComboBox loudnessBox;
+    juce::Label summary;
+    juce::Label details;
     juce::Label status;
     juce::TextButton analyseButton { "Listen" };
     juce::TextButton applyButton { "Use this" };

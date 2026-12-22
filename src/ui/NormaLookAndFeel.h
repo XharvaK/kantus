@@ -67,6 +67,14 @@ public:
     void fillTextEditorBackground(juce::Graphics& g, int width, int height, juce::TextEditor& editor) override;
     void drawTextEditorOutline(juce::Graphics& g, int width, int height, juce::TextEditor& editor) override;
 
+    /** The one button a window is for: filled with the accent, or with magenta when Magenta or Auris
+        does the work. Call it again when the theme changes. */
+    void makeMain(juce::TextButton& button, bool isAi = false) const;
+    /** Back to an ordinary button, when another one becomes the main one. */
+    static void makePlain(juce::TextButton& button);
+    /** Places a window's buttons from the right edge, the first one outermost, each as wide as its words. */
+    void placeButtons(juce::Rectangle<int> row, std::initializer_list<juce::TextButton*> fromTheRight) const;
+
     /** A slider that sets something Magenta does is filled with the AI's magenta, not with the accent. */
     static void setAi(juce::Slider& slider, bool isAi) { slider.getProperties().set("ai", isAi); }
 
@@ -75,6 +83,9 @@ public:
     int fittedWidth(const juce::ToggleButton& toggle) const;
     int fittedWidth(const juce::Label& label) const;
 
+    void drawTableHeaderColumn(juce::Graphics& g, juce::TableHeaderComponent& header, const juce::String& columnName,
+                               int columnId, int width, int height, bool isMouseOver, bool isMouseDown,
+                               int columnFlags) override;
     void drawButtonBackground(juce::Graphics& g,
                               juce::Button& button,
                               const juce::Colour& backgroundColour,

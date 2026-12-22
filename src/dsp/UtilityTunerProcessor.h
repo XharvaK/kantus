@@ -1,10 +1,10 @@
 #pragma once
 
 #include "dsp/BypassCrossfade.h"
+#include "dsp/PitchTracker.h"
 
 #include <tracktion_engine/tracktion_engine.h>
 
-#include <array>
 #include <atomic>
 #include <cstdint>
 
@@ -15,12 +15,7 @@ namespace te = tracktion;
 /** Built-in Utility & Vocal Pitch Tuner Tracktion Engine plugin. */
 class UtilityTunerPlugin final : public te::Plugin {
 public:
-    struct TunerReading {
-        bool valid = false;
-        float freqHz = 0.0f;
-        int midiNote = 69;
-        float centsOffset = 0.0f;
-    };
+    using TunerReading = PitchTracker::Reading;
 
     explicit UtilityTunerPlugin(te::PluginCreationInfo info);
     ~UtilityTunerPlugin() override;
@@ -67,14 +62,14 @@ public:
     bool isMonoSum() const noexcept { return getMonoSum(); }
     void setMonoSum(bool mono);
 
-    /** Lock-free vocal pitch tracker readout using YIN autocorrelation + parabolic refinement. */
-    TunerReading getTunerReading() const noexcept;
+    /** The pitch of what comes in, while a reader is active. */
+    TunerReading getTunerReading() const noexcept { return pitch.read(); }
 
     /** The pitch ring is written only while at least one tuner view or test reader is active (P1 D-17). */
     void acquireTunerReader() noexcept { tunerReaders.fetch_add(1, std::memory_order_relaxed); }
     void releaseTunerReader() noexcept { tunerReaders.fetch_sub(1, std::memory_order_relaxed); }
     bool isTunerActive() const noexcept { return tunerReaders.load(std::memory_order_relaxed) > 0; }
-    std::uint32_t getPitchWritePosForTest() const noexcept { return pitchWritePos.load(std::memory_order_relaxed); }
+    std::uint32_t getPitchWritePosForTest() const noexcept { return pitch.getWritePosForTest(); }
 
     /** Formats a MIDI note number (0..127) as scientific pitch name (e.g. 69 -> "A4"). */
     static juce::String midiNoteToName(int midiNote);
@@ -83,12 +78,9 @@ protected:
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& prop) override;
 
 private:
-    static constexpr int kPitchBufferSize = 4096;
-
     void writeAllToValueTree(juce::UndoManager* um);
     void loadFromValueTree(const juce::ValueTree& sourceTree);
     void setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um);
-    void clearPitchBuffer() noexcept;
 
     std::atomic<float> gainDb { 0.0f };
     std::atomic<bool> polarityInvert { false };
@@ -97,14 +89,11 @@ private:
 
     // Audio-thread smoothing state
     double audioSampleRate = 48000.0;
-    std::atomic<double> activeSampleRate { 48000.0 };
     float smoothAlpha = 0.004158f;
     float smoothedGainLinear = 1.0f;
     float smoothedWidth = 1.0f;
 
-    // Lock-free mono analysis ring buffer for autocorrelation pitch tracker
-    std::array<std::atomic<float>, kPitchBufferSize> pitchRing;
-    std::atomic<std::uint32_t> pitchWritePos { 0 };
+    PitchTracker pitch;
     std::atomic<int> tunerReaders { 0 };
 
     bool updatingValueTree = false;

@@ -178,6 +178,10 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     setColour(juce::ToggleButton::textColourId, colour(themeColors.text_secondary));
     setColour(juce::ToggleButton::tickColourId, colour(themeColors.accent_text));
     setColour(juce::ToggleButton::tickDisabledColourId, colour(themeColors.text_disabled));
+    setColour(juce::TableHeaderComponent::backgroundColourId, colour(themeColors.surface_chrome));
+    setColour(juce::TableHeaderComponent::textColourId, colour(themeColors.text_tertiary));
+    setColour(juce::TableHeaderComponent::outlineColourId, colour(themeColors.line_divider));
+    setColour(juce::TableHeaderComponent::highlightColourId, colour(themeColors.state_hover));
     setColour(juce::ComboBox::backgroundColourId, colour(themeColors.surface_raised));
     setColour(juce::ComboBox::textColourId, colour(themeColors.text_primary));
     setColour(juce::ComboBox::outlineColourId, colour(themeColors.line_edge));
@@ -279,6 +283,7 @@ void NormaLookAndFeel::drawButtonText(juce::Graphics& g,
                                 : (isOn
                                        ? button.findColour(juce::TextButton::textColourOnId)
                                        : ((shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown)
+                                                  && ! button.getProperties().contains("main")
                                               ? colour(themeColors.text_primary)
                                               : button.findColour(juce::TextButton::textColourOffId)));
     g.setColour(fg);
@@ -287,6 +292,21 @@ void NormaLookAndFeel::drawButtonText(juce::Graphics& g,
                      button.getLocalBounds().reduced(px(norma::core::space::s6), 0),
                      juce::Justification::centred,
                      1);
+}
+
+void NormaLookAndFeel::drawTableHeaderColumn(juce::Graphics& g, juce::TableHeaderComponent&,
+                                             const juce::String& columnName, int, int width, int height,
+                                             bool isMouseOver, bool isMouseDown, int)
+{
+    if (isMouseOver || isMouseDown) {
+        g.setColour(colour(themeColors.state_hover));
+        g.fillRect(0, 0, width, height);
+    }
+
+    g.setColour(colour(themeColors.text_tertiary));
+    g.setFont(makeFont(norma::core::text::label));
+    g.drawText(columnName, juce::Rectangle<int>(0, 0, width, height).reduced(px(norma::core::space::s8), 0),
+               juce::Justification::centredLeft, true);
 }
 
 void NormaLookAndFeel::drawToggleButton(juce::Graphics& g,
@@ -350,6 +370,37 @@ void NormaLookAndFeel::makeField(juce::TextEditor& editor)
     editor.setColour(juce::TextEditor::backgroundColourId, kTransparentFill);
     editor.setJustification(juce::Justification::centredLeft);
     editor.setIndents(static_cast<int>(norma::core::space::s8), 0);
+}
+
+void NormaLookAndFeel::makeMain(juce::TextButton& button, bool isAi) const
+{
+    const auto fill = colour(isAi ? dawColors.ai_fill : themeColors.accent_fill);
+    const auto text = colour(isAi ? dawColors.ai_onFill : themeColors.accent_onFill);
+    button.getProperties().set("main", true);
+    button.setColour(juce::TextButton::buttonColourId, fill);
+    button.setColour(juce::TextButton::buttonOnColourId, fill);
+    button.setColour(juce::TextButton::textColourOffId, text);
+    button.setColour(juce::TextButton::textColourOnId, text);
+}
+
+void NormaLookAndFeel::makePlain(juce::TextButton& button)
+{
+    button.getProperties().remove("main");
+    for (const int id : { juce::TextButton::buttonColourId, juce::TextButton::buttonOnColourId,
+                          juce::TextButton::textColourOffId, juce::TextButton::textColourOnId })
+        button.removeColour(id);
+}
+
+void NormaLookAndFeel::placeButtons(juce::Rectangle<int> row, std::initializer_list<juce::TextButton*> fromTheRight) const
+{
+    for (auto* button : fromTheRight) {
+        if (button == nullptr || ! button->isVisible())
+            continue;
+        const int width = std::max(px(norma::core::space::s48 * 1.75f),
+                                   fittedWidth(*button) + px(norma::core::space::s16));
+        button->setBounds(row.removeFromRight(width));
+        row.removeFromRight(px(norma::core::space::s8));
+    }
 }
 
 void NormaLookAndFeel::fillTextEditorBackground(juce::Graphics& g, int width, int height, juce::TextEditor& editor)

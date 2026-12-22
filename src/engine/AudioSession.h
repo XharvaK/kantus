@@ -9,6 +9,7 @@
 #include "engine/LastTake.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/AudioDeviceSettings.h"
+#include "dsp/PitchTracker.h"
 
 #include <array>
 #include <atomic>
@@ -334,6 +335,11 @@ public:
     void consumeHardwareInputPeaks(std::array<float, kMaxInputMeterChannels>& peaksOut,
                                    std::array<bool, kMaxInputMeterChannels>& clippedOut) const noexcept;
 
+    /** The tuner listens to this hardware input itself, so it works with monitoring off and adds
+        nothing to the song. Channel -1 turns it off. */
+    void setTunerInput(int inputChannel, bool stereo) noexcept;
+    PitchTracker::Reading readTuner() noexcept;
+
     /** Maps hardware input peaks/clips to a track's input intent when R or I is enabled. */
     InputChannelReading readTrackInputLevel(
         const te::AudioTrack& track,
@@ -343,11 +349,9 @@ public:
     /** Reads the live input level (0.0 .. 1.0+). */
     float consumeInputPeak() const noexcept;
 
-    /** Reads the live stereo master bus left peak level (0.0 .. 1.0+). */
-    float getMasterPeakL() const noexcept;
-
-    /** Reads the live stereo master bus right peak level (0.0 .. 1.0+). */
-    float getMasterPeakR() const noexcept;
+    /** The master bus's peaks, left and right (0.0 .. 1.0+), falling the way a meter falls.
+        Message thread. Any number of meters can read them. */
+    std::pair<float, float> getMasterPeaks() noexcept;
 
     /** Reads the live hardware output level (0.0 .. 1.0+). */
     float getOutputPeak() const noexcept;
@@ -766,13 +770,17 @@ private:
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
     mutable std::array<std::atomic<float>, kMaxInputMeterChannels> inputChannelPeaks {};
+    PitchTracker tunerPitch;
+    std::atomic<int> tunerChannel { -1 };
+    std::atomic<bool> tunerIsStereo { false };
     mutable std::array<std::atomic<bool>, kMaxInputMeterChannels> inputChannelClipped {};
     void recordInputMeterPeaks(const float* const* inputChannelData, int numInputChannels, int numSamples) noexcept;
 
-    mutable te::LevelMeasurer::Client masterLevelClient;
+    te::LevelMeasurer::Client masterLevelClient;
     juce::WeakReference<te::LevelMeasurer> attachedMasterLevels;
-    mutable std::atomic<float> lastMasterPeakL { 0.0f };
-    mutable std::atomic<float> lastMasterPeakR { 0.0f };
+    std::atomic<float> lastMasterPeakL { 0.0f };
+    std::atomic<float> lastMasterPeakR { 0.0f };
+    double masterPeaksReadAt = 0.0;
 
     std::atomic<bool> lowLatencyEnabled { false };
     LowLatencyMigration::Notice legacyLowLatencyNotice;

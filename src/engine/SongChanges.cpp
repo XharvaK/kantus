@@ -212,6 +212,7 @@ SongPicture SongPicture::take(te::Edit& edit, const ProjectController& controlle
             } else if (dynamic_cast<te::AuxSendPlugin*>(plugin) != nullptr) {
                 plugin->state.writeToStream(sends);
             } else if (dynamic_cast<te::LevelMeterPlugin*>(plugin) == nullptr
+                       && ! komites::isListenerPlugin(plugin)
                        && dynamic_cast<komites::KomitesPlayerPlugin*>(plugin) == nullptr) {
                 one.effects[plugin->itemID.toString()]
                     = { plugin->getName(), plugin->isSynth(), hashOf(plugin->state, { te::IDs::AUTOMATIONCURVE }) };

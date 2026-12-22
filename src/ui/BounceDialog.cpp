@@ -4,12 +4,13 @@
 #include "engine/UserSettingsStore.h"
 #include "ui/UiSettingsFile.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace kantus {
 namespace {
 
-const char* const kRangeError = "Type where it starts and ends. The end comes after the start.";
+const char* const kRangeError = "Type the first bar and the last one.";
 const char* const kBounceSettingsTag = "Bounce";
 
 int px(float value) noexcept
@@ -17,60 +18,18 @@ int px(float value) noexcept
     return static_cast<int>(std::lround(value));
 }
 
-/** Reads a plain beat number such as "4" or "12.5". Empty, partial and malformed text is rejected. */
-bool parseBeat(const juce::String& text, double& beat)
+/** Reads a bar number, 1 or more. 0 for anything else. */
+int parseBar(const juce::String& text)
 {
     const auto trimmed = text.trim();
-
-    if (! trimmed.containsAnyOf("0123456789") || ! trimmed.containsOnly("0123456789.")
-        || trimmed.removeCharacters("0123456789").length() > 1)
-        return false;
-
-    beat = trimmed.getDoubleValue();
-    return true;
+    return trimmed.isNotEmpty() && trimmed.containsOnly("0123456789") ? trimmed.getIntValue() : 0;
 }
+
+enum RangeChoice { wholeSongChoice = 1, cycleChoice, regionChoice, barsChoice };
+constexpr int kNoDither = 1;
+constexpr int kLastDitheredDepth = 2; // 8 and 16 bit
 
 } // namespace
-
-BounceDialog::PrimaryButton::PrimaryButton(NormaLookAndFeel& lookAndFeel, const juce::String& text)
-    : juce::TextButton(text),
-      laf(lookAndFeel)
-{
-}
-
-void BounceDialog::PrimaryButton::paintButton(juce::Graphics& g,
-                                              bool shouldDrawButtonAsHighlighted,
-                                              bool shouldDrawButtonAsDown)
-{
-    const auto& t = laf.theme();
-    const auto bounds = getLocalBounds().toFloat().reduced(norma::core::border::width * 0.5f);
-    const float radius = norma::core::radius::sm;
-
-    g.setColour(isEnabled() ? findColour(juce::TextButton::buttonColourId)
-                            : NormaLookAndFeel::colour(t.surface_chrome));
-    g.fillRoundedRectangle(bounds, radius);
-
-    if (shouldDrawButtonAsDown) {
-        g.setColour(NormaLookAndFeel::colour(t.state_selected));
-        g.fillRoundedRectangle(bounds, radius);
-    } else if (shouldDrawButtonAsHighlighted) {
-        g.setColour(NormaLookAndFeel::colour(t.state_hover));
-        g.fillRoundedRectangle(bounds, radius);
-    }
-
-    const bool focused = hasKeyboardFocus(true);
-    if (focused) {
-        g.setColour(NormaLookAndFeel::colour(t.line_ring));
-        g.drawRoundedRectangle(bounds, radius, norma::core::focus::width);
-    }
-
-    g.setColour(isEnabled() ? findColour(juce::TextButton::textColourOffId)
-                            : NormaLookAndFeel::colour(t.text_disabled));
-    g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawFittedText(getButtonText(),
-                     getLocalBounds().reduced(static_cast<int>(norma::core::space::s6), 0),
-                     juce::Justification::centred, 1);
-}
 
 BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
                            bool cycleIsAvailable,
@@ -87,15 +46,8 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     : laf(lookAndFeel),
       onBounce(std::move(callback)),
       cycleAvailable(cycleIsAvailable),
-      settingsFile(std::move(settingsFileToUse)),
-      bounce(lookAndFeel, "Bounce...")
+      settingsFile(std::move(settingsFileToUse))
 {
-    setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 8.0f));
-
-    title.setText("Bounce", juce::dontSendNotification);
-    title.setFont(laf.makeFont(norma::core::text::title));
-    addAndMakeVisible(title);
-
     auto setupLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::label));
@@ -109,7 +61,9 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     setupLabel(normalizeLabel, "Loudness");
     setupLabel(bitrateLabel, "Quality");
     setupLabel(ditherLabel, "Dither");
-    setupLabel(customRangeLabel, "Beats");
+    setupLabel(customRangeLabel, "From bar");
+    setupLabel(customRangeTo, "to bar");
+    customRangeTo.setJustificationType(juce::Justification::centred);
 
     formatBox.addItem("WAV", 1);
     formatBox.addItem("AIFF", 2);
@@ -139,12 +93,12 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     rateBox.setSelectedId(1);
     addAndMakeVisible(rateBox);
 
-    rangeBox.addItem("The whole song", 1);
+    rangeBox.addItem("The whole song", wholeSongChoice);
     if (cycleAvailable)
-        rangeBox.addItem("The cycle", 2);
-    rangeBox.addItem("The selected region", 3);
-    rangeBox.addItem("From beat to beat", 4);
-    rangeBox.setSelectedId(1);
+        rangeBox.addItem("The cycle", cycleChoice);
+    rangeBox.addItem("The selected region", regionChoice);
+    rangeBox.addItem("Some bars", barsChoice);
+    rangeBox.setSelectedId(wholeSongChoice);
     rangeBox.onChange = [this] { updateControlStates(); };
     addAndMakeVisible(rangeBox);
 
@@ -155,36 +109,30 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     normalizeBox.setSelectedId(1);
     addAndMakeVisible(normalizeBox);
 
-    ditherBox.addItem("None", 1);
-    ditherBox.addItem("TPDF", 2);
-    ditherBox.addItem("POW-r 1", 3);
-    ditherBox.addItem("POW-r 2", 4);
-    ditherBox.addItem("POW-r 3", 5);
+    ditherBox.addItem("None", kNoDither);
+    ditherBox.addItem("Standard (TPDF)", 2);
+    ditherBox.addItem("Shaped, light (POW-r 1)", 3);
+    ditherBox.addItem("Shaped, medium (POW-r 2)", 4);
+    ditherBox.addItem("Shaped, strong (POW-r 3)", 5);
     ditherBox.setSelectedId(2);
-    ditherBox.setEnabled(false);
     ditherBox.setTooltip("Hides the rounding when you save in 8 or 16 bit");
     addAndMakeVisible(ditherBox);
 
     bitrateBox.addItem("128 kbps", 1);
     bitrateBox.addItem("192 kbps", 2);
     bitrateBox.addItem("256 kbps", 3);
-    bitrateBox.addItem("320 kbps", 4);
-    bitrateBox.addItem("VBR", 5);
+    bitrateBox.addItem("320 kbps, the best", 4);
+    bitrateBox.addItem("As much as the music needs (VBR)", 5);
     bitrateBox.setSelectedId(4);
-    bitrateBox.setEnabled(false);
     addAndMakeVisible(bitrateBox);
 
-    rangeStart.setTextToShowWhenEmpty("start beat", NormaLookAndFeel::colour(
-                                                       laf.theme().text_tertiary));
-    rangeEnd.setTextToShowWhenEmpty("end beat", NormaLookAndFeel::colour(
-                                                   laf.theme().text_tertiary));
-    NormaLookAndFeel::makeField(rangeStart);
-    NormaLookAndFeel::makeField(rangeEnd);
-    rangeStart.setInputRestrictions(10, "0123456789.");
-    rangeEnd.setInputRestrictions(10, "0123456789.");
-    addChildComponent(rangeStart);
-    addChildComponent(rangeEnd);
-    customRangeLabel.setVisible(false);
+    rangeStart.setTitle("First bar");
+    rangeEnd.setTitle("Last bar");
+    for (auto* field : { &rangeStart, &rangeEnd }) {
+        NormaLookAndFeel::makeField(*field);
+        field->setInputRestrictions(5, "0123456789");
+        addChildComponent(field);
+    }
     rangeStart.onTextChange = [this] { updateControlStates(); };
     rangeEnd.onTextChange = [this] { updateControlStates(); };
     rangeStart.onReturnKey = [this] { if (bounce.isEnabled()) bounce.triggerClick(); };
@@ -220,7 +168,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
 
     cancel.onClick = [this] {
         if (auto* dialog = findParentComponentOfClass<juce::DialogWindow>())
-            dialog->closeButtonPressed();
+            dialog->closeButtonPressed(); // deletes this window
     };
     cancel.addShortcut(juce::KeyPress(juce::KeyPress::escapeKey));
     addAndMakeVisible(cancel);
@@ -323,13 +271,13 @@ void BounceDialog::selectNormalizeChoiceForTest(const juce::String& itemText)
 
 void BounceDialog::setRangeSelection(bool useCycle)
 {
-    rangeBox.setSelectedId(useCycle && cycleAvailable ? 2 : 1, juce::dontSendNotification);
+    rangeBox.setSelectedId(useCycle && cycleAvailable ? cycleChoice : wholeSongChoice, juce::dontSendNotification);
     updateControlStates();
 }
 
 void BounceDialog::setCustomRange(const juce::String& startText, const juce::String& endText)
 {
-    rangeBox.setSelectedId(4, juce::dontSendNotification);
+    rangeBox.setSelectedId(barsChoice, juce::dontSendNotification);
     rangeStart.setText(startText, false);
     rangeEnd.setText(endText, false);
     updateControlStates();
@@ -337,40 +285,60 @@ void BounceDialog::setCustomRange(const juce::String& startText, const juce::Str
 
 bool BounceDialog::customRangeIsValid() const
 {
-    double startBeat = 0.0;
-    double endBeat = 0.0;
-    return parseBeat(rangeStart.getText(), startBeat)
-           && parseBeat(rangeEnd.getText(), endBeat)
-           && endBeat > startBeat;
+    const int first = parseBar(rangeStart.getText());
+    return first > 0 && parseBar(rangeEnd.getText()) >= first;
 }
 
 void BounceDialog::updateControlStates()
 {
-    const int formatId = formatBox.getSelectedId();
-    const bool lossy = formatId == 4 || formatId == 5;
-    const int depthId = depthBox.getSelectedId();
-    const bool canDither = ! lossy && depthId <= 2;
-    const bool customRange = rangeBox.getSelectedId() == 4;
+    const bool customRange = rangeBox.getSelectedId() == barsChoice;
+    const bool cycleHint = rangeBox.getSelectedId() == cycleChoice && cycleHintLabel.getText().isNotEmpty();
 
-    depthBox.setEnabled(! lossy);
-    bitrateBox.setEnabled(lossy);
-    ditherBox.setEnabled(canDither);
+    // A range without two sensible bars cannot bounce.
+    const bool customValid = ! customRange || customRangeIsValid();
+    bounce.setEnabled(customValid);
 
-    // A 24-bit or float bounce never dithers, even after switching back from
-    // MP3, where the control was disabled.
-    if (! canDither)
-        ditherBox.setSelectedId(1, juce::dontSendNotification);
+    // Only what counts for this format shows: a quality for MP3 and M4A, a bit depth for the
+    // others, and dither where the bit depth loses something.
+    const auto rows = visibleRows();
+    for (auto* label : { &rangeLabel, &customRangeLabel, &formatLabel, &depthLabel, &ditherLabel, &bitrateLabel,
+                         &rateLabel, &normalizeLabel })
+        label->setVisible(std::any_of(rows.begin(), rows.end(), [label](const auto& row) { return row.first == label; }));
+    for (juce::Component* control : std::initializer_list<juce::Component*> { &depthBox, &ditherBox, &bitrateBox })
+        control->setVisible(std::any_of(rows.begin(), rows.end(), [control](const auto& row) { return row.second == control; }));
 
     rangeStart.setVisible(customRange);
     rangeEnd.setVisible(customRange);
-    customRangeLabel.setVisible(customRange);
-    cycleHintLabel.setVisible(rangeBox.getSelectedId() == 2 && cycleHintLabel.getText().isNotEmpty());
-
-    // A Custom range with unreadable or reversed beats cannot bounce.
-    const bool customValid = ! customRange || customRangeIsValid();
+    customRangeTo.setVisible(customRange);
     rangeErrorLabel.setVisible(customRange && ! customValid);
-    bounce.setEnabled(customValid);
+    cycleHintLabel.setVisible(cycleHint);
+
+    const int notes = rangeErrorLabel.isVisible() || cycleHint ? 1 : 0;
+    const int rowStep = px(norma::core::size::controlMd + norma::core::space::s8);
+    const int height = 2 * px(norma::core::space::s16) + (static_cast<int>(rows.size()) + 2) * rowStep
+                       + notes * px(norma::core::space::s20) + px(norma::core::space::s8);
+    setSize(px(norma::core::space::s48 * 9.0f), height);
     resized();
+}
+
+std::vector<std::pair<juce::Label*, juce::Component*>> BounceDialog::visibleRows()
+{
+    const int formatId = formatBox.getSelectedId();
+    const bool lossy = formatId == 4 || formatId == 5;
+
+    std::vector<std::pair<juce::Label*, juce::Component*>> rows { { &rangeLabel, &rangeBox } };
+    if (rangeBox.getSelectedId() == barsChoice)
+        rows.push_back({ &customRangeLabel, nullptr });
+    rows.push_back({ &formatLabel, &formatBox });
+    if (lossy)
+        rows.push_back({ &bitrateLabel, &bitrateBox });
+    else
+        rows.push_back({ &depthLabel, &depthBox });
+    if (! lossy && depthBox.getSelectedId() <= kLastDitheredDepth)
+        rows.push_back({ &ditherLabel, &ditherBox });
+    rows.push_back({ &rateLabel, &rateBox });
+    rows.push_back({ &normalizeLabel, &normalizeBox });
+    return rows;
 }
 
 void BounceDialog::lookAndFeelChanged()
@@ -383,19 +351,13 @@ void BounceDialog::applyThemeColours()
 {
     const auto& theme = laf.theme();
 
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
-
     for (auto* label : { &formatLabel, &depthLabel, &rateLabel, &rangeLabel, &normalizeLabel,
-                         &bitrateLabel, &ditherLabel, &customRangeLabel, &cycleHintLabel })
+                         &bitrateLabel, &ditherLabel, &customRangeLabel, &customRangeTo, &cycleHintLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
     rangeErrorLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.status_failed));
 
-    // The primary action carries the accent fill; Cancel keeps the theme's neutral button.
-    bounce.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(theme.accent_fill));
-    bounce.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(theme.accent_fill));
-    bounce.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(theme.accent_onFill));
-    bounce.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(theme.accent_onFill));
+    laf.makeMain(bounce);
 }
 
 ExportSettings BounceDialog::getSettings() const
@@ -453,26 +415,27 @@ ExportSettings BounceDialog::getSettings() const
         settings.peakCeilingDb = -1.0;
     }
 
-    settings.dither = settings.ditherMode != ExportSettings::DitherMode::none
-                      && settings.bitDepth <= 16;
+    // The other formats and depths round nothing away, whatever the hidden box says.
+    const bool lossy = settings.format == ExportSettings::Format::mp3 || settings.format == ExportSettings::Format::aacM4a;
+    if (lossy || settings.bitDepth > 16)
+        settings.ditherMode = ExportSettings::DitherMode::none;
+    settings.dither = settings.ditherMode != ExportSettings::DitherMode::none;
     settings.stems = stems.getToggleState();
     switch (rangeBox.getSelectedId()) {
-        case 1: settings.rangeMode = ExportSettings::RangeMode::wholeSong; break;
-        case 2: settings.rangeMode = ExportSettings::RangeMode::cycle; break;
-        case 3: settings.rangeMode = ExportSettings::RangeMode::selection; break;
-        case 4: settings.rangeMode = ExportSettings::RangeMode::selection; break;
+        case wholeSongChoice: settings.rangeMode = ExportSettings::RangeMode::wholeSong; break;
+        case cycleChoice: settings.rangeMode = ExportSettings::RangeMode::cycle; break;
+        case regionChoice: settings.rangeMode = ExportSettings::RangeMode::selection; break;
+        case barsChoice: settings.rangeMode = ExportSettings::RangeMode::selection; break;
         default: settings.rangeMode = ExportSettings::RangeMode::autoDetect; break;
     }
 
-    const double startBeat = rangeStart.getText().getDoubleValue();
-    const double endBeat = rangeEnd.getText().getDoubleValue();
-
-    // Custom beats only apply to Custom range; leaving values in the fields
-    // must not silently override Whole song or Cycle.
-    if (rangeBox.getSelectedId() == 4 && endBeat > startBeat) {
+    // The bars count only while "Some bars" is chosen; numbers left in the fields must not
+    // override the whole song or the cycle.
+    if (rangeBox.getSelectedId() == barsChoice && customRangeIsValid()) {
+        const auto start = [this](int bar) { return beatAtBar ? beatAtBar(bar) : (bar - 1) * 4.0; };
         settings.useNumericRange = true;
-        settings.rangeStartBeat = startBeat;
-        settings.rangeEndBeat = endBeat;
+        settings.rangeStartBeat = start(parseBar(rangeStart.getText()));
+        settings.rangeEndBeat = start(parseBar(rangeEnd.getText()) + 1);
     }
 
     return settings;
@@ -480,66 +443,40 @@ ExportSettings BounceDialog::getSettings() const
 
 void BounceDialog::paint(juce::Graphics& g)
 {
-    const auto bounds = getLocalBounds().toFloat();
-    g.setColour(NormaLookAndFeel::colour(laf.theme().surface_chrome));
-    g.fillRoundedRectangle(bounds, norma::core::radius::md);
-    // A visible outline matters against the light canvas where the window
-    // shadow alone does not separate the dialog.
-    g.setColour(NormaLookAndFeel::colour(laf.theme().line_edge));
-    g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
-                           norma::core::radius::md, norma::core::border::width);
+    g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
 }
 
 void BounceDialog::resized()
 {
     auto area = getLocalBounds().reduced(px(norma::core::space::s16));
-    title.setBounds(area.removeFromTop(px(norma::core::space::s32)));
-    area.removeFromTop(px(norma::core::space::s8));
+    const int rowH = px(norma::core::size::controlMd);
+    const int gap = px(norma::core::space::s8);
+    const int labelW = px(norma::core::space::s48 * 2.0f);
 
-    const int rowH = px(norma::core::space::s24);
-    const int labelW = px(norma::core::space::s48 * 2.4f);
+    laf.placeButtons(area.removeFromBottom(rowH), { &bounce, &cancel });
 
-    auto place = [&](juce::Label& label, juce::Component& control) {
+    for (const auto& [label, control] : visibleRows()) {
         auto row = area.removeFromTop(rowH);
-        label.setBounds(row.removeFromLeft(labelW));
-        control.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 3.4f)));
-        area.removeFromTop(px(norma::core::space::s4));
-    };
+        label->setBounds(row.removeFromLeft(labelW));
 
-    place(formatLabel, formatBox);
-    place(depthLabel, depthBox);
-    place(rateLabel, rateBox);
-    place(bitrateLabel, bitrateBox);
-    place(rangeLabel, rangeBox);
-
-    if (cycleHintLabel.isVisible()) {
-        cycleHintLabel.setBounds(area.removeFromTop(rowH));
-        area.removeFromTop(px(norma::core::space::s4));
-    }
-
-    if (rangeBox.getSelectedId() == 4) {
-        auto rangeRow = area.removeFromTop(rowH);
-        customRangeLabel.setBounds(rangeRow.removeFromLeft(labelW));
-        rangeStart.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
-        rangeRow.removeFromLeft(px(norma::core::space::s4));
-        rangeEnd.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
-        area.removeFromTop(px(norma::core::space::s4));
-
-        if (rangeErrorLabel.isVisible()) {
-            rangeErrorLabel.setBounds(area.removeFromTop(rowH));
-            area.removeFromTop(px(norma::core::space::s4));
+        if (control != nullptr) {
+            control->setBounds(row);
+        } else {
+            const int field = px(norma::core::space::s48 * 1.5f);
+            rangeStart.setBounds(row.removeFromLeft(field));
+            customRangeTo.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.25f)));
+            rangeEnd.setBounds(row.removeFromLeft(field));
         }
+
+        // What the choice means, right under it.
+        auto& note = rangeErrorLabel.isVisible() ? rangeErrorLabel : cycleHintLabel;
+        const auto* noteRow = rangeErrorLabel.isVisible() ? &customRangeLabel : &rangeLabel;
+        if (note.isVisible() && label == noteRow)
+            note.setBounds(area.removeFromTop(px(norma::core::space::s20)).withTrimmedLeft(labelW));
+        area.removeFromTop(gap);
     }
 
-    place(normalizeLabel, normalizeBox);
-    place(ditherLabel, ditherBox);
-    stems.setBounds(area.removeFromTop(rowH));
-    area.removeFromTop(px(norma::core::space::s8));
-
-    auto buttons = area.removeFromBottom(px(norma::core::size::controlMd));
-    bounce.setBounds(buttons.removeFromRight(px(norma::core::space::s48 * 2.2f)));
-    buttons.removeFromRight(px(norma::core::space::s8));
-    cancel.setBounds(buttons.removeFromRight(px(norma::core::space::s48 * 1.8f)));
+    stems.setBounds(area.removeFromTop(rowH).withTrimmedLeft(labelW));
 }
 
 } // namespace kantus

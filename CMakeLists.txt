@@ -160,6 +160,7 @@ add_library(kantus_core STATIC
     src/dsp/ChannelDynamicsProcessor.h
     src/dsp/MasterLimiterProcessor.h
     src/dsp/UtilityTunerProcessor.h
+    src/dsp/PitchTracker.cpp
     src/dsp/UtilityTunerProcessor.cpp
     src/dsp/StarterInstrumentPlugin.h
     src/dsp/SoundFontLoader.h
@@ -478,6 +479,7 @@ add_library(kantus_core STATIC
     src/ui/craft/CraftCheck.h
     src/ui/craft/CraftCheck.cpp
     src/ui/NewTracksDialog.h
+    src/ui/CardPicker.cpp
     src/ui/NewTracksDialog.cpp
     src/ui/MusicalTypingWindow.h
     src/ui/MusicalTypingWindow.cpp
@@ -511,6 +513,7 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiBenchmark.cpp
     src/engine/HumHarmonizer.h
     src/engine/HumHarmonizer.cpp
+    src/engine/SungRhythm.cpp
 )
 
 # Instrumented DSP sources compiled with KANTUS_DSP_OP_COUNTERS=0 in Kantus and 1 in KantusTests (P1 D-04).
@@ -617,10 +620,14 @@ set(KANTUS_TEST_SOURCES
     src/tests/LastTakeSelfTests.cpp
     src/tests/LiveGpuCheck.h
     src/tests/LiveGpuCheck.cpp
+    src/tests/Walkthrough.h
+    src/tests/Walkthrough.cpp
     src/tests/LiveUiSelfTests.h
     src/tests/LiveUiSelfTests.cpp
     src/tests/LiveUiMainSelfTests.h
     src/tests/LiveUiMainSelfTests.cpp
+    src/tests/FirstStepsSelfTests.h
+    src/tests/FirstStepsSelfTests.cpp
     src/tests/LiveUiJamSelfTests.h
     src/tests/LiveUiJamSelfTests.cpp
     src/tests/LiveUiArrangeSelfTests.h

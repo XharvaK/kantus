@@ -207,7 +207,6 @@ private:
     NormaLookAndFeel* laf = nullptr;
     ActiveTab activeTab = ActiveTab::plugins;
 
-    juce::Label titleLabel;
     juce::Label subtitleLabel;
     juce::Label statusLabel;
     juce::TextButton pluginsTabBtn { "Plugins" };

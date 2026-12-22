@@ -67,23 +67,13 @@ juce::AudioBuffer<float> clicks (double seconds, double bpm, float amplitude)
     return buffer;
 }
 
-te::AudioTrack* jamInputAbove (te::Edit& edit, const te::AudioTrack& player)
+te::AudioTrack* trackNamed (te::Edit& edit, const juce::String& name)
 {
-    te::AudioTrack* above = nullptr;
-
     for (auto* track : te::getAudioTracks (edit))
-    {
-        if (track == nullptr)
-            continue;
+        if (track != nullptr && track->getName() == name)
+            return track;
 
-        if (track->itemID == player.itemID)
-            break;
-
-        if (track->getName() == "Jam input")
-            above = track;
-    }
-
-    return above;
+    return nullptr;
 }
 
 } // namespace
@@ -121,23 +111,21 @@ void runLiveUiJamSelfTests (AudioSession& session,
             view.setSize (680, 440);
             view.refreshForTesting();
 
-            const auto& overview = view.getOverviewForTesting();
-            bool emptyLeft = overview.input.size() == static_cast<size_t> (kBins)
-                             && overview.output.size() == static_cast<size_t> (kBins);
+            const auto& you = view.getLaneForTesting (0);
+            const auto& answer = view.getLaneForTesting (1);
+            bool emptyLeft = you.size() == static_cast<size_t> (kBins)
+                             && answer.size() == static_cast<size_t> (kBins);
 
             for (int i = 0; emptyLeft && i < 30; ++i)
-                emptyLeft = overview.input[static_cast<size_t> (i)] == 0.0f
-                            && overview.output[static_cast<size_t> (i)] == 0.0f;
+                emptyLeft = you[static_cast<size_t> (i)] == 0.0f
+                            && answer[static_cast<size_t> (i)] == 0.0f;
 
-            const bool dataRight = ! emptyLeft ? false
-                                               : overview.input[30] > 0.0f
-                                                     && overview.input[kBins - 1] > 0.0f
-                                                     && overview.output[kBins - 1] > 0.0f;
-            const bool secondsOk = std::abs (overview.seconds - 90.0) < 0.6;
+            const bool dataRight = emptyLeft && you[30] > 0.0f && you[kBins - 1] > 0.0f
+                                   && answer[kBins - 1] > 0.0f;
+            const bool secondsOk = std::abs (view.getSecondsForTesting() - 90.0) < 0.6;
 
             check ("live-ui jam: the strip shows 30 empty slices on the left at 120 bins",
-                   view.getOverviewBinsForTesting() == kBins && emptyLeft && dataRight
-                       && secondsOk);
+                   emptyLeft && dataRight && secondsOk);
         }
     }
 
@@ -187,8 +175,7 @@ void runLiveUiJamSelfTests (AudioSession& session,
             rowsOk = view.hasPlayerForTesting()
                      && you.contains ("Vocal") && you.contains ("Input 1")
                      && playerText.contains (player->getName())
-                     && playerText.contains (style)
-                     && ! view.isNewPlayerButtonVisibleForTesting();
+                     && playerText.contains (style);
         }
 
         check ("live-ui jam: the You row lists Vocal and the Player row its name and style",
@@ -196,7 +183,7 @@ void runLiveUiJamSelfTests (AudioSession& session,
     }
 
     //==============================================================================================
-    // 3. Keep: one undo step, the Jam input track and a take of exactly the span.
+    // 3. Keep: one undo step, a region on the track you sing on and a take of exactly the span.
     //==============================================================================================
     {
         auto* player = controller->createPlayer ("bass_slap");
@@ -218,10 +205,12 @@ void runLiveUiJamSelfTests (AudioSession& session,
                                                     tone (3.0, 110.0, 0.4f), kRate);
             view.refreshForTesting();
             const bool shortKept = view.clickKeepForTesting();
-            const bool tooShort = notice == "Only 3 seconds played so far.";
+            const auto shortTakes = project.getTakeFolders (*player);
 
-            check ("live-ui jam: nothing_played and too_short give their notices",
-                   ! noHistoryKept && nothingPlayed && ! shortKept && tooShort);
+            check ("live-ui jam: nothing played says so, and 3 seconds are kept whole",
+                   ! noHistoryKept && nothingPlayed && shortKept && notice == "Kept all 3 s of the jam"
+                       && shortTakes.size() == 1 && shortTakes[0].takes.size() == 1);
+            edit.getUndoManager().undo();
 
             controller->injectJamHistoryForTesting (*player, tone (90.0, 220.0, 0.5f),
                                                     tone (90.0, 110.0, 0.4f), kRate);
@@ -232,10 +221,11 @@ void runLiveUiJamSelfTests (AudioSession& session,
 
             const bool kept = view.clickKeepForTesting();
             const auto foldersAfter = project.getTakeFolders (*player);
-            auto* input = jamInputAbove (edit, *player);
+            auto* vocal = trackNamed (edit, "Vocal"); // monitored, empty and clean since check 2
 
-            bool trackOk = kept && input != nullptr
-                           && te::getAudioTracks (edit).size() == tracksBefore + 1;
+            bool trackOk = kept && vocal != nullptr && vocal->getClips().size() == 1
+                           && std::abs (vocal->getClips().getFirst()->getPosition().getLength().inSeconds() - 30.0) < 0.01
+                           && te::getAudioTracks (edit).size() == tracksBefore;
             bool takeOk = foldersAfter.size() == foldersBefore.size() + 1;
 
             if (takeOk) {
@@ -257,26 +247,18 @@ void runLiveUiJamSelfTests (AudioSession& session,
             const bool noticeOk = notice == "Kept the last 30 s of the jam";
             const bool undoOk = edit.getUndoManager().getUndoDescription() == "Keep Jam";
 
-            check ("live-ui jam: Keep 30 s adds the Jam input track and a 30 s take in one step",
+            check ("live-ui jam: Keep 30 s adds a region on Vocal and a 30 s take in one step",
                    trackOk && takeOk && noticeOk && undoOk);
 
-            // Keep the id, not the track: the undo deletes the track object.
-            const auto inputId = input != nullptr ? input->itemID : te::EditItemID();
             edit.getUndoManager().undo();
 
             const int tracksAfterUndo = te::getAudioTracks (edit).size();
             const int foldersAfterUndo = static_cast<int> (project.getTakeFolders (*player).size());
-            bool inputStillThere = false;
-
-            for (auto* track : te::getAudioTracks (edit))
-                if (inputId.isValid() && track->itemID == inputId)
-                    inputStillThere = true;
-
             const bool undone = tracksAfterUndo == tracksBefore
                                  && foldersAfterUndo == static_cast<int> (foldersBefore.size())
-                                 && ! inputStillThere;
+                                 && vocal != nullptr && vocal->getClips().isEmpty();
 
-            check ("live-ui jam: one undo removes the Jam input track and its take", undone);
+            check ("live-ui jam: one undo removes the region and the take", undone);
         }
     }
 
@@ -397,7 +379,7 @@ void runLiveUiJamSelfTests (AudioSession& session,
             auto fits = [&view, &laf]() {
                 const auto texts = view.getRowLabelTextsForTesting();
                 const auto bounds = view.getRowLabelBoundsForTesting();
-                const auto font = laf.makeFont (norma::core::text::label);
+                const auto font = laf.makeFont (norma::core::text::body);
                 bool ok = texts.size() == static_cast<int> (bounds.size()) && ! texts.isEmpty();
 
                 for (int i = 0; ok && i < texts.size(); ++i)

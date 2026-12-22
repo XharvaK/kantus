@@ -286,6 +286,26 @@ std::vector<GridTick> buildTicks(const te::TempoSequence& sequence,
     return ticks;
 }
 
+/** At most two decimals, and none when it's whole. */
+static juce::String shortNumber(double value)
+{
+    auto text = juce::String(value, 2);
+    return text.trimCharactersAtEnd("0").trimCharactersAtEnd(".");
+}
+
+juce::String describeLength(double beats)
+{
+    const auto number = shortNumber(beats);
+    return number + (number == "1" ? " beat" : " beats");
+}
+
+juce::String describeBeat(const te::TempoSequence& sequence, double beat)
+{
+    const double within = std::max(0.0, beat - barStartBeatForBeat(sequence, beat));
+    const auto bar = "Bar " + juce::String(barNumberForBeat(sequence, beat));
+    return within < 0.005 ? bar : bar + ", beat " + shortNumber(within + 1.0);
+}
+
 juce::String formatBarsBeatsTicks(const te::TempoSequence& sequence, double beat)
 {
     const double clamped = std::max(0.0, beat);

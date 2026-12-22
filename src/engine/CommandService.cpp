@@ -32,6 +32,7 @@
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/AurisRequests.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/RegionController.h"
 #include "engine/RenderThreading.h"
 #include "engine/ScoreLinter.h"
@@ -3711,7 +3712,8 @@ CommandResult handleStateSummary(CommandService& service, const juce::var&)
         {
             if (plugin == nullptr
                 || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
-                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr)
+                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr
+                || komites::isListenerPlugin(plugin))
                 continue;
 
             ++pluginCount;
@@ -6073,7 +6075,8 @@ juce::String destructiveSummary(const CommandService& service,
             {
                 if (plugin == nullptr
                     || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
-                    || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr)
+                    || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr
+                || komites::isListenerPlugin(plugin))
                     continue;
 
                 ++pluginCount;

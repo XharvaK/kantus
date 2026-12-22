@@ -1,0 +1,390 @@
+#include "tests/FirstStepsSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/AudioToMidiEngine.h"
+#include "engine/HumHarmonizer.h"
+#include "engine/KomitesController.h"
+#include "engine/KomitesEngineService.h"
+#include "engine/MarkerController.h"
+#include "engine/ProjectController.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "engine/SungRhythm.h"
+#include "ui/MainComponent.h"
+#include "ui/NewTracksDialog.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/KomitesJamView.h"
+
+#include <array>
+#include <cmath>
+
+namespace kantus::tests {
+namespace {
+
+namespace te = tracktion;
+
+//==============================================================================
+struct Tune
+{
+    const char* name;
+    const char* key;
+    int beatsPerBar;
+    double pickup; // beats before the first bar line
+    double bpm;
+    const char* notes; // pitch:beats
+};
+
+// Traditional tunes, each at a tempo people sing it.
+constexpr std::array<Tune, 16> kTunes { {
+    { "Twinkle Twinkle", "C Major", 4, 0, 100, "C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2" },
+    { "Ode to Joy", "C Major", 4, 0, 116, "E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:.5 C4:2" },
+    { "Frere Jacques", "F Major", 4, 0, 108, "F4:1 G4:1 A4:1 F4:1 F4:1 G4:1 A4:1 F4:1 A4:1 Bb4:1 C5:2 A4:1 Bb4:1 C5:2" },
+    { "Jingle Bells", "G Major", 4, 0, 132, "B4:1 B4:1 B4:2 B4:1 B4:1 B4:2 B4:1 D5:1 G4:1.5 A4:.5 B4:4" },
+    { "When the Saints", "C Major", 4, 3, 124, "C4:1 E4:1 F4:1 G4:5 C4:1 E4:1 F4:1 G4:5 C4:1 E4:1 F4:1 G4:2 E4:2 C4:2 E4:2 D4:4" },
+    { "Greensleeves", "A Minor", 3, 1, 108, "A4:1 C5:2 D5:1 E5:1.5 F5:.5 E5:1 D5:2 B4:1 G4:1.5 A4:.5 B4:1 C5:2 A4:1 A4:1.5 G#4:.5 A4:1 B4:2 G#4:1 E4:2" },
+    { "Auld Lang Syne", "F Major", 4, 1, 92, "C4:1 F4:1.5 F4:.5 F4:1 A4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 F4:.5 A4:1 C5:1 D5:3 D5:1 C5:1.5 A4:.5 A4:1 F4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 D4:.5 D4:1 C4:1 F4:3" },
+    { "Amazing Grace", "G Major", 3, 1, 84, "D4:1 G4:2 B4:.5 G4:.5 B4:2 A4:1 G4:2 E4:1 D4:2 D4:1 G4:2 B4:.5 G4:.5 B4:2 A4:1 D5:5" },
+    { "Silent Night", "C Major", 3, 0, 72, "G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3" },
+    { "Happy Birthday", "F Major", 3, 1, 84, "C4:.75 C4:.25 D4:1 C4:1 F4:1 E4:2 C4:.75 C4:.25 D4:1 C4:1 G4:1 F4:2 C4:.75 C4:.25 C5:1 A4:1 F4:1 E4:1 D4:1 Bb4:.75 Bb4:.25 A4:1 F4:1 G4:1 F4:2" },
+    { "Mary Had a Little Lamb", "C Major", 4, 0, 92, "E4:1 D4:1 C4:1 D4:1 E4:1 E4:1 E4:2 D4:1 D4:1 D4:2 E4:1 G4:1 G4:2 E4:1 D4:1 C4:1 D4:1 E4:1 E4:1 E4:1 E4:1 D4:1 D4:1 E4:1 D4:1 C4:4" },
+    { "God Rest Ye Merry", "E Minor", 4, 1, 100, "E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3" },
+    { "Korobeiniki", "A Minor", 4, 0, 116, "E5:1 B4:.5 C5:.5 D5:1 C5:.5 B4:.5 A4:1 A4:.5 C5:.5 E5:1 D5:.5 C5:.5 B4:1.5 C5:.5 D5:1 E5:1 C5:1 A4:1 A4:2" },
+    { "Oh Susanna", "C Major", 4, 1, 124, "C4:.5 D4:.5 E4:1 G4:1 G4:1.5 A4:.5 G4:1 E4:1 C4:1.5 D4:.5 E4:1 E4:1 D4:1 C4:1 D4:3" },
+    { "Kumbaya", "C Major", 3, 0, 84, "C4:1 E4:1 G4:1 G4:1.5 A4:.5 A4:1 G4:3 C4:1 E4:1 G4:1 G4:1.5 F4:.5 E4:1 D4:3 C4:1 E4:1 G4:1 G4:1.5 A4:.5 A4:1 G4:3 F4:1 E4:1 C4:1 D4:1 D4:1 C4:3" },
+    { "Uskudar'a Gider Iken", "A Minor", 4, 0, 100, "E4:1 E4:.5 F4:.5 D4:1 E4:1 A4:1 A4:1 B4:1 C5:1 B4:1 A4:1 G4:.5 F4:.5 E4:3 E4:1 F4:.5 G4:.5 F4:1 E4:1 D4:1 E4:.5 F4:.5 E4:1 D4:1 C4:1 B3:1 A3:3" },
+} };
+
+constexpr double kLead = 0.4;
+
+/** The tune as someone sings it: every note up to 15 ms early or late, and short of its length. */
+std::vector<TranscribedNote> sing(const Tune& tune, std::int64_t seed)
+{
+    juce::Random random(seed);
+    std::vector<TranscribedNote> notes;
+    const double beat = 60.0 / tune.bpm;
+    double at = 0.0;
+
+    for (const auto& word : juce::StringArray::fromTokens(tune.notes, " ", {})) {
+        static const juce::StringArray names { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "Bb", "B" };
+        const auto pitch = word.upToFirstOccurrenceOf(":", false, false);
+        const double beats = word.fromFirstOccurrenceOf(":", false, false).getDoubleValue();
+
+        TranscribedNote note;
+        note.pitch = 12 * (pitch.getLastCharacters(1).getIntValue() + 1) + names.indexOf(pitch.dropLastCharacters(1));
+        note.startSeconds = kLead + at * beat + (random.nextDouble() - 0.5) * 0.03;
+        note.durationSeconds = beats * beat * 0.9;
+        note.startBeat = at;
+        note.lengthBeats = beats * 0.9;
+        note.confidence = 1.0;
+        notes.push_back(note);
+        at += beats;
+    }
+
+    return notes;
+}
+
+//==============================================================================
+/** Puts the song back the way a check found it. */
+struct TrackCleaner
+{
+    explicit TrackCleaner(AudioSession& s) : session(s), before(te::getAudioTracks(s.getEdit())) {}
+
+    ~TrackCleaner()
+    {
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            if (! before.contains(track))
+                session.getProjectController().deleteTrack(*track);
+    }
+
+    juce::Array<te::AudioTrack*> added() const
+    {
+        juce::Array<te::AudioTrack*> tracks;
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            if (! before.contains(track))
+                tracks.add(track);
+        return tracks;
+    }
+
+    AudioSession& session;
+    juce::Array<te::AudioTrack*> before;
+};
+
+juce::AudioBuffer<float> tone(double seconds, float level)
+{
+    juce::AudioBuffer<float> buffer(2, static_cast<int>(seconds * 48000.0));
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+        for (int channel = 0; channel < 2; ++channel)
+            buffer.setSample(channel, i, (i / 100) % 2 == 0 ? level : -level);
+    return buffer;
+}
+
+} // namespace
+
+//==============================================================================
+void runSungRhythmSelfTests(const CheckFn& check)
+{
+    for (size_t i = 0; i < kTunes.size(); ++i) {
+        const auto& tune = kTunes[i];
+        const auto notes = sing(tune, static_cast<std::int64_t>(i) + 1);
+        const auto key = HumHarmonizer::detectKey(notes);
+        const auto rhythm = findSungRhythm(notes);
+
+        check("Sung " + juce::String(tune.name) + ": the key is " + tune.key,
+              key.displayName == tune.key);
+
+        const double bar = 60.0 / tune.bpm * tune.beatsPerBar;
+        const bool tempo = rhythm && std::abs(60.0 / rhythm->beatSeconds / tune.bpm - 1.0) < 0.02;
+        const bool meter = rhythm && rhythm->beatsPerBar == tune.beatsPerBar;
+        const double off = rhythm ? std::remainder(rhythm->firstBarSeconds - kLead - tune.pickup * 60.0 / tune.bpm, bar) : bar;
+
+        check("Sung " + juce::String(tune.name) + ": the tempo and the bar lines are right",
+              tempo && meter && std::abs(off) < 0.12);
+    }
+
+    {
+        const auto notes = sing(kTunes[0], 1);
+        const auto hinted = findSungRhythm(notes, 50.0);
+        check("A tempo the user typed keeps the reading near it",
+              hinted && std::abs(60.0 / hinted->beatSeconds - 50.0) < 5.0);
+        check("Four notes are too few to read a beat from",
+              ! findSungRhythm({ notes.begin(), notes.begin() + 4 }));
+    }
+
+    {
+        // Notes that fall anywhere have no beat, and Kantus says so instead of making one up.
+        juce::Random random(5);
+        std::vector<TranscribedNote> notes;
+        double at = 0.3;
+        for (int i = 0; i < 14; ++i) {
+            TranscribedNote note;
+            note.pitch = 60 + random.nextInt(12);
+            note.startSeconds = at;
+            note.durationSeconds = 0.2;
+            at += 0.21 + 1.3 * random.nextDouble();
+            notes.push_back(note);
+        }
+        const auto rhythm = findSungRhythm(notes);
+        BeatGridAnalysis grid;
+        grid.bpm = 97.0;
+        if (rhythm)
+            useSungRhythm(*rhythm, at, grid);
+        check("Notes without a beat never give a tempo outside what people sing",
+              grid.bpm >= 40.0 && grid.bpm <= 220.0);
+    }
+}
+
+//==============================================================================
+void runFirstStepsSelfTests(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+    auto& undoManager = edit.getUndoManager();
+
+    MainComponent view(session);
+    view.setHeadlessDialogMode(true);
+    view.setSize(1600, 1000);
+
+    //==========================================================================
+    // New track: what the sheet asks for is what arrives, as one undo step.
+    {
+        TrackCleaner cleaner(session);
+        const int before = te::getAudioTracks(edit).size();
+
+        NewTracksRequest request;
+        request.kind = NewTracksRequest::Kind::instrument;
+        request.trackCount = 3;
+        view.applyNewTracksRequest(request);
+
+        const auto tracks = cleaner.added();
+        bool named = tracks.size() == 3, playable = named;
+        juce::StringArray names;
+        for (auto* track : tracks) {
+            named = named && track->getName().startsWith(StarterInstrumentPlugin::getPresetNames()[0]) && names.addIfNotAlreadyThere(track->getName());
+            bool synth = false;
+            for (auto* plugin : track->pluginList)
+                synth = synth || (plugin != nullptr && plugin->isSynth());
+            playable = playable && synth;
+        }
+        check("New track: three instruments are named after their sound, each name once", named);
+        check("New track: every new instrument makes sound without a library", playable);
+
+        undoManager.undo();
+        check("New track: one undo takes all three away", te::getAudioTracks(edit).size() == before);
+    }
+
+    {
+        TrackCleaner cleaner(session);
+        auto* automatic = project.addMidiTrack();
+        auto* mine = project.addMidiTrack("My lead");
+
+        if (automatic != nullptr && mine != nullptr) {
+            project.nameTrackAfterSound(*automatic, "Warm Pad");
+            const bool first = automatic->getName() == "Warm Pad";
+            project.nameTrackAfterSound(*automatic, "Glass Bells");
+            const bool second = automatic->getName() == "Glass Bells";
+            automatic->setName("Chorus pad");
+            project.nameTrackAfterSound(*automatic, "Warm Pad");
+            project.nameTrackAfterSound(*mine, "Warm Pad");
+            check("Track names: a track follows its sound until someone names it",
+                  first && second && automatic->getName() == "Chorus pad" && mine->getName() == "My lead");
+        } else {
+            check("Track names: a track follows its sound until someone names it", false);
+        }
+    }
+
+    //==========================================================================
+    // A bus gets its sound from the track that was selected, and its effect hears it.
+    {
+        TrackCleaner cleaner(session);
+        auto* voice = project.addAudioTrack("Voice");
+        auto* other = project.addAudioTrack("Guitar");
+        const int before = te::getAudioTracks(edit).size();
+        view.selectTrackForTest(te::getAudioTracks(edit).indexOf(voice));
+
+        NewTracksRequest request;
+        request.kind = NewTracksRequest::Kind::bus;
+        request.busSource = "selected";
+        request.busEffect = "room";
+        view.applyNewTracksRequest(request);
+
+        te::AudioTrack* bus = nullptr;
+        for (auto* track : te::getAudioTracks(edit))
+            if (ProjectController::isAuxBusTrack(*track) && ! cleaner.before.contains(track))
+                bus = track;
+
+        bool fed = false, ordered = false;
+        if (bus != nullptr && voice != nullptr && other != nullptr) {
+            auto* send = voice->pluginList.findFirstPluginOfType<te::AuxSendPlugin>();
+            auto* back = bus->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
+            fed = send != nullptr && back != nullptr && send->getBusNumber() == back->busNumber.get()
+                  && std::abs(send->getGainDb() + 12.0f) < 0.1f
+                  && other->pluginList.findFirstPluginOfType<te::AuxSendPlugin>() == nullptr;
+
+            const int at = bus->pluginList.indexOf(back);
+            const int fader = bus->pluginList.indexOf(bus->getVolumePlugin());
+            ordered = at >= 0 && fader > at + 1; // return, effect, fader
+        }
+        check("New bus: only the selected track feeds it, at -12 dB", fed);
+        check("New bus: its effect sits after the return, so it hears the sends", ordered);
+
+        undoManager.undo();
+        check("New bus: one undo takes the bus and the send away",
+              te::getAudioTracks(edit).size() == before && voice != nullptr
+                  && voice->pluginList.findFirstPluginOfType<te::AuxSendPlugin>() == nullptr);
+    }
+
+    //==========================================================================
+    // The bar numbers stay visible when the lanes above them come on with an undo or a new song.
+    if (auto* arrange = view.getArrangeViewForTest()) {
+        const bool shown = MarkerController::areGlobalTracksVisible(edit);
+        auto childBounds = [arrange] {
+            std::vector<juce::Rectangle<int>> bounds;
+            for (auto* child : arrange->getChildren())
+                bounds.push_back(child->getBounds());
+            return bounds;
+        };
+        bool fits = true;
+        for (const bool visible : { ! shown, shown }) {
+            MarkerController::setGlobalTracksVisible(edit, visible);
+            arrange->refreshFromEdit();
+            const auto after = childBounds();
+            arrange->resized();
+            fits = fits && after == childBounds();
+        }
+        check("Arrange: the ruler makes room at once when the lanes above it come and go", fits);
+    }
+
+    //==========================================================================
+    // Keeping a jam with two players and you.
+    auto* players = session.getKomitesController();
+    auto* service = session.getKomitesService();
+    check("Jam: the player controller and its service exist", players != nullptr && service != nullptr);
+
+    if (players == nullptr || service == nullptr)
+        return;
+
+    service->setDeviceFormat(48000.0, 512);
+    TrackCleaner cleaner(session);
+    auto* you = project.addAudioTrack("Me");
+    auto* drums = players->createPlayer("drums_funk");
+    auto* bass = players->createPlayer("bass_slap");
+    check("Jam: a track and two players exist", you != nullptr && drums != nullptr && bass != nullptr);
+
+    if (you == nullptr || drums == nullptr || bass == nullptr)
+        return;
+
+    ProjectController::seedTrackInput(*you, { 0, false });
+    project.setTrackMonitoring(*you, true);
+
+    using Live = komites::KomitesEngineService::PlayerLiveState;
+    service->setLiveStateOverrideForScreenshot(drums->itemID.toString(), Live::live);
+    service->setLiveStateOverrideForScreenshot(bass->itemID.toString(), Live::live);
+
+    const auto jamming = players->getJamPlayers();
+    check("Jam: everyone who is live jams, in track order",
+          jamming.size() == 2 && jamming.contains(drums) && jamming.contains(bass)
+              && players->getJamInputTracks() == juce::Array<te::AudioTrack*> { you });
+
+    // The drums have played 8 s, the bass 8 s with a silent player input of its own.
+    players->injectJamHistoryForTesting(*drums, tone(8.0, 0.4f), tone(8.0, 0.3f), 48000.0);
+    players->injectJamHistoryForTesting(*bass, tone(8.0, 0.4f), tone(8.0, 0.2f), 48000.0);
+
+    NormaLookAndFeel laf;
+    komites::KomitesJamView jam(session, laf, {});
+    jam.setSize(900, jam.getNeededHeight());
+    juce::String notice;
+    jam.onNotice = [&notice](const juce::String& text) { notice = text; };
+    jam.refreshForTesting();
+
+    bool canKeep = false;
+    const auto bar = jam.getKeepBarText(canKeep);
+    juce::StringArray lanes;
+    lanes.add("You");
+    for (auto* player : jamming)
+        lanes.add(player->getName());
+    check("Jam tab: one lane for you and one for each player", jam.getRowLabelTextsForTesting() == lanes);
+    check("Jam tab: the Keep bar names both players and says it keeps all of a short jam",
+          canKeep && lanes.size() == 3 && bar.contains(lanes[1] + " and " + lanes[2]) && bar.contains("keeps it all"));
+
+    const int tracksBefore = te::getAudioTracks(edit).size();
+    const bool kept = jam.keepNow();
+    const auto takesOf = [&project](te::AudioTrack& track) {
+        const auto folders = project.getTakeFolders(track);
+        return folders.size() == 1 ? static_cast<int>(folders[0].takes.size()) : 0;
+    };
+    check("Jam: Keep puts you on your own track and gives both players a take",
+          kept && notice == "Kept all 8 s of the jam" && te::getAudioTracks(edit).size() == tracksBefore
+              && you->getClips().size() == 1 && takesOf(*drums) == 1 && takesOf(*bass) == 1);
+
+    if (auto* clip = you->getClips().getFirst())
+        check("Jam: what is kept is as long as the jam",
+              std::abs(clip->getPosition().getLength().inSeconds() - 8.0) < 0.01);
+
+    jam.keepNow();
+    check("Jam: a second Keep at the same place leaves the first one alone",
+          te::getAudioTracks(edit).size() == tracksBefore + 1 && you->getClips().size() == 1
+              && takesOf(*drums) == 2 && takesOf(*bass) == 2);
+
+    undoManager.undo();
+    undoManager.undo();
+    check("Jam: each Keep is one undo step",
+          te::getAudioTracks(edit).size() == tracksBefore && you->getClips().isEmpty()
+              && project.getTakeFolders(*drums).empty() && project.getTakeFolders(*bass).empty());
+
+    // A silent player and a coloured voice: no empty take, and nothing goes on the track twice.
+    players->injectJamHistoryForTesting(*bass, tone(8.0, 0.4f), tone(8.0, 0.0f), 48000.0);
+    you->getVolumePlugin()->setVolumeDb(-6.0f);
+    juce::String error;
+    komites::KomitesController::KeptJam result;
+    const bool again = players->keepJam(jamming, 5.0, error, &result);
+    check("Jam: a player that stayed silent gets no take",
+          again && result.takes == 1 && project.getTakeFolders(*bass).empty());
+    check("Jam: a voice that Kantus made quieter goes on a new track, not back through its fader",
+          result.input != nullptr && result.input->getTrack() != you && you->getClips().isEmpty());
+    undoManager.undo();
+
+    for (auto* player : { drums, bass })
+        service->setLiveStateOverrideForScreenshot(player->itemID.toString(), Live::off);
+}
+
+} // namespace kantus::tests

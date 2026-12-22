@@ -61,7 +61,7 @@
       live.toMidi   {trackId, clipId?}                    -> {midiTrackId, noteCount, mode}
       live.freeze   {trackId, on}                         -> {ok, frozen}
       live.jam      {on}                                  -> {jam}
-      live.jamKeep  {trackId, seconds}                    -> {ok}
+      live.jamKeep  {trackId?, seconds?}                  -> {ok, seconds}
       live.status   {}                                    -> engine status, jam and players
 
     Every write is one undo step. Players and Auris only ever add takes; nothing overwrites. */
@@ -273,11 +273,9 @@ public:
     /** When that pass last played (juce::Time::getMillisecondCounterHiRes() seconds), 0 without one. */
     double getPassEndedAt (const te::AudioTrack& track) const;
 
-    /** Keeps the last `seconds` of the jam (30, 60 or 120 as the UI offers): writes the jam's
-        summed input and the player's output as two WAVs in the project's audio folder and, in
-        one undo step "Keep Jam", adds an audio track "Jam input" right above the player with
-        the input as a region at the playhead, plus the player's output as a take on the player
-        track at the playhead. Both regions start at the playhead and have the same length.
+    /** Keeps the last `seconds` of one player's jam: what the player heard and what it answered,
+        as two WAVs in the project's audio folder. Both regions start at the playhead and have
+        the same length; where they go is described at the band's keepJam below.
         Errors: "nothing_played" when no jam was captured, "too_short" when less than `seconds`
         is held (nothing is added then). */
     bool keepJam (te::AudioTrack& player, double seconds, juce::String& error);
@@ -294,6 +292,36 @@ public:
     };
 
     JamOverview getJamOverview (const te::AudioTrack& player, int bins) const;
+
+    /** The tracks you play on in a jam: the ones the players hear live. */
+    juce::Array<te::AudioTrack*> getJamInputTracks() const;
+
+    /** The players that jam now: live, or waiting for the engine. In track order. */
+    juce::Array<te::AudioTrack*> getJamPlayers() const;
+
+    /** The same overview for a band. All lanes end at the same moment; a player that joined late
+        has an empty start. `players` holds one lane per player asked for, in the same order. */
+    struct JamBand
+    {
+        std::vector<float> input;
+        std::vector<std::vector<float>> players;
+        double seconds = 0.0; ///< how far back the longest-playing player goes
+    };
+
+    JamBand getJamBand (const juce::Array<te::AudioTrack*>& players, int bins) const;
+
+    /** Keeps the last `seconds` of a jam with several players, in one undo step "Keep Jam". What
+        you played goes on your own track when nothing stands there yet and nothing coloured it
+        on its way to the players; otherwise on a track "Jam input" above the first player. Each
+        player gets a take. Whoever stayed silent gets nothing. Errors as keepJam's. */
+    struct KeptJam
+    {
+        te::WaveAudioClip* input = nullptr; ///< what you played, null when you were silent
+        int takes = 0;
+    };
+
+    bool keepJam (const juce::Array<te::AudioTrack*>& players, double seconds, juce::String& error,
+                  KeptJam* kept = nullptr);
 
     /** Replaces the player's jam history with these buffers (mono is used for both sides),
         starting at stream 0. For tests and the komites-jam screenshot. */

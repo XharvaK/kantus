@@ -717,6 +717,21 @@ struct KomitesController::Impl final : public juce::ChangeListener
 
             return peak;
         }
+
+        /** Stream [from, from + count) into `buffer`, silent where this side has nothing. */
+        void copyTo (juce::AudioBuffer<float>& buffer, std::int64_t from, int count) const
+        {
+            buffer.clear();
+
+            const auto first = std::max (from, startStream);
+            const auto n = (int) (std::min (from + count, endStream()) - first);
+
+            if (n <= 0)
+                return;
+
+            buffer.copyFrom (0, (int) (first - from), left.data() + (first - startStream), n);
+            buffer.copyFrom (1, (int) (first - from), right.data() + (first - startStream), n);
+        }
     };
 
     struct JamHistory
@@ -726,12 +741,17 @@ struct KomitesController::Impl final : public juce::ChangeListener
 
         bool empty() const noexcept { return ! input.hasData && ! output.hasData; }
 
-        std::int64_t available() const noexcept
+        /** Where the player and what it heard both have audio: [first, second). */
+        std::pair<std::int64_t, std::int64_t> range() const noexcept
         {
-            if (! input.hasData || ! output.hasData)
-                return 0;
+            if (! input.hasData)
+                return { output.startStream, output.endStream() };
 
-            return std::min (input.size(), output.size());
+            if (! output.hasData)
+                return { input.startStream, input.endStream() };
+
+            return { std::max (input.startStream, output.startStream),
+                     std::min (input.endStream(), output.endStream()) };
         }
 
         void clear()
@@ -740,6 +760,115 @@ struct KomitesController::Impl final : public juce::ChangeListener
             output.clear();
         }
     };
+
+    /** The last two minutes of a jam with these players. */
+    struct JamSpan
+    {
+        double rate = 48000.0;
+        std::int64_t end = 0;  ///< the newest stream position
+        std::int64_t held = 0; ///< samples before it, from the player that has played longest
+        const JamSeries* input = nullptr;      ///< what you played
+        std::vector<const JamSeries*> outputs; ///< one per player, null without any
+    };
+
+    JamSpan jamSpanOf (const juce::Array<te::AudioTrack*>& tracks) const
+    {
+        JamSpan jam;
+        std::int64_t start = 0;
+        bool any = false;
+
+        for (auto* track : tracks)
+        {
+            const auto found = track != nullptr ? jamHistories.find (track->itemID.toString()) : jamHistories.end();
+
+            if (found == jamHistories.end() || found->second.empty())
+            {
+                jam.outputs.push_back (nullptr);
+                continue;
+            }
+
+            const auto& history = found->second;
+            jam.outputs.push_back (history.output.hasData ? &history.output : nullptr);
+
+            const auto [from, to] = history.range();
+            start = any ? std::min (start, from) : from;
+
+            if (! any || to > jam.end)
+            {
+                jam.end = to;
+                jam.rate = history.input.hasData ? history.input.rate : history.output.rate;
+            }
+
+            any = true;
+        }
+
+        jam.held = any ? juce::jlimit<std::int64_t> (0, (std::int64_t) std::ceil (121.0 * jam.rate), jam.end - start) : 0;
+
+        // Every player keeps what it heard. Yours alone is what a player heard that listens to
+        // no other player; of those, the one that heard the most of you.
+        const auto all = te::getAudioTracks (*edit);
+        std::pair<bool, float> best { false, -1.0f };
+
+        for (auto* track : tracks)
+        {
+            const auto found = track != nullptr ? jamHistories.find (track->itemID.toString()) : jamHistories.end();
+
+            if (found == jamHistories.end() || ! found->second.input.hasData)
+                continue;
+
+            bool onlyYou = true;
+
+            for (auto* heard : KomitesController::tracksHeardBy (*track, all))
+                onlyYou = onlyYou && ! KomitesController::isPlayerTrack (*heard);
+
+            const auto& input = found->second.input;
+            const std::pair<bool, float> score { onlyYou, input.peakOver (jam.end - jam.held, jam.end) };
+
+            if (score > best)
+            {
+                best = score;
+                jam.input = &input;
+            }
+        }
+
+        return jam;
+    }
+
+    /** Your own track, when what the players heard can go straight onto it: it is the only one
+        you play on, it is an audio track with nothing there yet, and Kantus did not colour the
+        sound on its way (the raw input, or a clean strip with its fader at 0 dB). */
+    te::AudioTrack* ownTrackForJam (const juce::Array<te::AudioTrack*>& inputs, te::TimeRange range) const
+    {
+        if (inputs.size() != 1)
+            return nullptr;
+
+        auto* track = inputs.getFirst();
+
+        if (track->state["kantusTrackKind"].toString() != "audio" || ProjectController::isAuxBusTrack (*track))
+            return nullptr;
+
+        for (auto* clip : track->getClips())
+            if (clip != nullptr && clip->getPosition().time.overlaps (range))
+                return nullptr;
+
+        if (! project->isTrackMonitoring (*track))
+            return track;
+
+        for (auto* plugin : track->pluginList)
+        {
+            if (plugin == nullptr || ! plugin->isEnabled() || isListenerPlugin (plugin)
+                || dynamic_cast<te::LevelMeterPlugin*> (plugin) != nullptr
+                || dynamic_cast<te::AuxSendPlugin*> (plugin) != nullptr)
+                continue;
+
+            auto* fader = dynamic_cast<te::VolumeAndPanPlugin*> (plugin);
+
+            if (fader == nullptr || std::abs (fader->getVolumeDb()) > 0.1f || std::abs (fader->getPan()) > 0.01f)
+                return nullptr;
+        }
+
+        return track;
+    }
 
     static constexpr int kDrainCapacity = 16384;
 
@@ -2640,44 +2769,79 @@ void KomitesController::takeOffLiveForFreeze (te::AudioTrack& player)
 KomitesController::JamOverview KomitesController::getJamOverview (const te::AudioTrack& player,
                                                                   int bins) const
 {
+    auto band = getJamBand ({ const_cast<te::AudioTrack*> (&player) }, bins);
+
     JamOverview overview;
-    bins = std::max (1, bins);
-    overview.input.assign ((std::size_t) bins, 0.0f);
-    overview.output.assign ((std::size_t) bins, 0.0f);
-
-    const auto found = impl->jamHistories.find (player.itemID.toString());
-
-    if (found == impl->jamHistories.end() || found->second.empty())
-        return overview;
-
-    const auto& history = found->second;
-    const auto& in = history.input;
-    const auto& out = history.output;
-    const double rate = in.hasData ? in.rate : out.rate;
-
-    // Both sides end where keepJam cuts them: the shorter side's end.
-    std::int64_t newest = 0;
-
-    if (in.hasData && out.hasData)
-        newest = std::min (in.endStream(), out.endStream());
-    else
-        newest = in.hasData ? in.endStream() : out.endStream();
-
-    const auto span = (std::int64_t) std::llround (120.0 * rate);
-    const auto windowStart = newest - span;
-
-    for (int b = 0; b < bins; ++b)
-    {
-        const auto from = windowStart + span * b / bins;
-        const auto to = windowStart + span * (b + 1) / bins;
-        overview.input[(std::size_t) b] = in.peakOver (from, std::min (to, newest));
-        overview.output[(std::size_t) b] = out.peakOver (from, std::min (to, newest));
-    }
-
-    const auto held = in.hasData && out.hasData ? history.available()
-                                                 : (in.hasData ? in.size() : out.size());
-    overview.seconds = rate > 0.0 ? (double) held / rate : 0.0;
+    overview.input = std::move (band.input);
+    overview.output = std::move (band.players.front());
+    overview.seconds = band.seconds;
     return overview;
+}
+
+juce::Array<te::AudioTrack*> KomitesController::getJamInputTracks() const
+{
+    juce::Array<te::AudioTrack*> tracks;
+
+    if (impl->edit == nullptr || impl->project == nullptr)
+        return tracks;
+
+    const bool monitorsOnTheSoundCard = impl->service.getSettings().hardwareMonitoring;
+
+    for (auto* track : te::getAudioTracks (*impl->edit))
+        if (track != nullptr && ! isPlayerTrack (*track)
+            && (impl->project->isTrackMonitoring (*track)
+                || (monitorsOnTheSoundCard && impl->project->isTrackArmed (*track))))
+            tracks.add (track);
+
+    return tracks;
+}
+
+juce::Array<te::AudioTrack*> KomitesController::getJamPlayers() const
+{
+    juce::Array<te::AudioTrack*> players;
+
+    for (auto* track : impl->playerTracks())
+        if (track != nullptr
+            && impl->service.getLiveState (track->itemID.toString()) != KomitesEngineService::PlayerLiveState::off)
+            players.add (track);
+
+    return players;
+}
+
+KomitesController::JamBand KomitesController::getJamBand (const juce::Array<te::AudioTrack*>& players,
+                                                          int bins) const
+{
+    bins = std::max (1, bins);
+
+    JamBand band;
+    band.input.assign ((std::size_t) bins, 0.0f);
+    band.players.assign ((std::size_t) players.size(), std::vector<float> ((std::size_t) bins, 0.0f));
+
+    const auto jam = impl->jamSpanOf (players);
+
+    if (jam.held <= 0)
+        return band;
+
+    const auto span = (std::int64_t) std::llround (120.0 * jam.rate);
+    const auto windowStart = jam.end - span;
+
+    auto fill = [&] (const Impl::JamSeries* series, std::vector<float>& lane)
+    {
+        if (series == nullptr)
+            return;
+
+        for (int b = 0; b < bins; ++b)
+            lane[(std::size_t) b] = series->peakOver (windowStart + span * b / bins,
+                                                      std::min (windowStart + span * (b + 1) / bins, jam.end));
+    };
+
+    fill (jam.input, band.input);
+
+    for (int i = 0; i < players.size(); ++i)
+        fill (jam.outputs[(std::size_t) i], band.players[(std::size_t) i]);
+
+    band.seconds = (double) jam.held / jam.rate;
+    return band;
 }
 
 void KomitesController::injectJamHistoryForTesting (const te::AudioTrack& player,
@@ -2705,6 +2869,12 @@ void KomitesController::injectJamHistoryForTesting (const te::AudioTrack& player
 
 bool KomitesController::keepJam (te::AudioTrack& player, double seconds, juce::String& error)
 {
+    return keepJam ({ &player }, seconds, error);
+}
+
+bool KomitesController::keepJam (const juce::Array<te::AudioTrack*>& players, double seconds,
+                                 juce::String& error, KeptJam* kept)
+{
     error.clear();
 
     if (impl->edit == nullptr || impl->project == nullptr)
@@ -2716,19 +2886,15 @@ bool KomitesController::keepJam (te::AudioTrack& player, double seconds, juce::S
     // Take what the cores wrote since the last pump, so the newest blocks are in the history.
     impl->pump();
 
-    const auto trackId = player.itemID.toString();
-    auto found = impl->jamHistories.find (trackId);
+    const auto jam = impl->jamSpanOf (players);
 
-    if (found == impl->jamHistories.end() || found->second.empty())
+    if (jam.held <= 0)
     {
         error = "nothing_played";
         return false;
     }
 
-    auto& history = found->second;
-    const auto hub = impl->service.getHub();
-    const double rate = hub != nullptr ? hub->getSampleRate() : 48000.0;
-    const auto required = (std::int64_t) std::llround (seconds * rate);
+    const auto required = (std::int64_t) std::llround (seconds * jam.rate);
 
     if (required <= 0)
     {
@@ -2736,95 +2902,96 @@ bool KomitesController::keepJam (te::AudioTrack& player, double seconds, juce::S
         return false;
     }
 
-    if (history.available() < required)
+    if (jam.held < required)
     {
         error = "too_short";
         return false;
     }
 
-    // Both regions are cut at the same stream position, so they line up sample for sample.
-    const auto commonEnd = std::min (history.input.endStream(), history.output.endStream());
-    const auto fromStream = commonEnd - required;
-    const auto inputOffset = fromStream - history.input.startStream;
-    const auto outputOffset = fromStream - history.output.startStream;
-
-    if (inputOffset < 0 || outputOffset < 0)
-    {
-        error = "too_short";
-        return false;
-    }
+    // Everything is cut at the same stream position, so it lines up sample for sample.
+    const auto from = jam.end - required;
 
     auto& edit = *impl->edit;
+    juce::Array<juce::File> files;
 
-    // Both files go to the project's recording folder (the same folder takes use). The engine
-    // behaviour's name is taken from the track's take counter and is the same for two calls in
-    // a row, so pick two distinct names in that folder instead.
-    const auto folder = edit.engine.getEngineBehaviour()
-                            .getFileForNewAudioRecording (player, ".wav")
-                            .getParentDirectory();
-    const auto inputFile = folder.getChildFile ("Jam input.wav").getNonexistentSibling (false);
-    const auto outputFile = folder.getChildFile ("Jam output.wav").getNonexistentSibling (false);
-
-    auto writeSlice = [] (const juce::File& file, const Impl::JamSeries& series,
-                          std::int64_t offset, std::int64_t count, double sampleRate)
+    // All files go to the project's recording folder (the same folder takes use).
+    auto write = [&] (const Impl::JamSeries& series, te::AudioTrack& track, const juce::String& name)
     {
-        auto writer = createFloatWriter (file, sampleRate);
+        const auto file = edit.engine.getEngineBehaviour().getFileForNewAudioRecording (track, ".wav")
+                              .getSiblingFile (juce::File::createLegalFileName (name) + ".wav")
+                              .getNonexistentSibling (false);
+        files.add (file);
 
-        if (writer == nullptr)
-            return false;
+        auto writer = createFloatWriter (file, jam.rate);
+        bool ok = writer != nullptr;
+        juce::AudioBuffer<float> chunk (2, 2048);
 
-        bool ok = true;
-        auto at = offset;
-
-        while (ok && at < offset + count)
+        for (auto at = from; ok && at < jam.end; at += chunk.getNumSamples())
         {
-            const auto n = (int) std::min<std::int64_t> (2048, offset + count - at);
-            const float* channels[2] = { series.left.data() + at, series.right.data() + at };
-            ok = writer->writeFromFloatArrays (channels, 2, n);
-            at += n;
+            const auto n = (int) std::min<std::int64_t> (chunk.getNumSamples(), jam.end - at);
+            series.copyTo (chunk, at, n);
+            ok = writer->writeFromAudioSampleBuffer (chunk, 0, n);
         }
 
-        writer->flush();
-        return ok;
+        if (writer != nullptr)
+            writer->flush();
+
+        return ok ? file : juce::File();
     };
 
-    if (! writeSlice (inputFile, history.input, inputOffset, required, rate)
-        || ! writeSlice (outputFile, history.output, outputOffset, required, rate))
+    const auto isAudible = [&] (const Impl::JamSeries* series)
     {
-        inputFile.deleteFile();
-        outputFile.deleteFile();
-        error = "could_not_write";
-        return false;
-    }
+        return series != nullptr && series->peakOver (from, jam.end) > 0.001f;
+    };
 
     const auto playhead = edit.getTransport().getPosition();
-    const auto duration = te::TimeDuration::fromSeconds ((double) required / rate);
+    const auto duration = te::TimeDuration::fromSeconds ((double) required / jam.rate);
+    const te::TimeRange range { playhead, playhead + duration };
     const auto startBeat = edit.tempoSequence.toBeats (playhead).inBeats();
-    const auto lengthBeats = juce::jmax (edit.tempoSequence.toBeats (playhead + duration).inBeats()
-                                             - startBeat,
+    const auto lengthBeats = juce::jmax (edit.tempoSequence.toBeats (range.getEnd()).inBeats() - startBeat,
                                          1.0e-6);
 
+    KeptJam result;
+    bool ok = true;
     undo::beginTransaction (edit, "Keep Jam");
 
-    auto inserted = edit.insertNewAudioTrack (te::TrackInsertPoint (player, true), nullptr, true);
-    bool ok = inserted != nullptr;
-
-    if (ok)
+    if (isAudible (jam.input))
     {
-        inserted->setName ("Jam input");
-        inserted->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio",
-                                     &edit.getUndoManager());
-        ok = inserted->insertWaveClip ("Jam input", inputFile,
-                                       te::ClipPosition { { playhead, playhead + duration }, {} },
-                                       false)
-             != nullptr;
+        auto* track = impl->ownTrackForJam (getJamInputTracks(), range);
+        juce::String name = "Jam";
+
+        if (track == nullptr)
+        {
+            name = "Jam input";
+
+            if (auto inserted = edit.insertNewAudioTrack (te::TrackInsertPoint (*players.getFirst(), true), nullptr, true))
+            {
+                inserted->setName (name);
+                inserted->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio", &edit.getUndoManager());
+                track = inserted.get();
+            }
+        }
+
+        const auto file = track != nullptr ? write (*jam.input, *track, "Jam input") : juce::File();
+
+        if (file != juce::File())
+            result.input = track->insertWaveClip (name, file, te::ClipPosition { range, {} }, false).get();
+
+        ok = result.input != nullptr;
     }
 
-    if (ok)
+    for (int i = 0; ok && i < players.size(); ++i)
     {
+        const auto* output = jam.outputs[(std::size_t) i];
+
+        if (! isAudible (output))
+            continue;
+
+        auto& player = *players.getUnchecked (i);
+
         ProjectController::TakeInfo info;
         info.name = "Jam";
-        info.audioFile = outputFile;
+        info.audioFile = write (*output, player, "Jam " + player.getName());
         info.startBeat = startBeat;
         info.lengthBeats = lengthBeats;
 
@@ -2833,20 +3000,33 @@ bool KomitesController::keepJam (te::AudioTrack& player, double seconds, juce::S
         metadata->setProperty ("seconds", seconds);
         info.metadataJson = juce::JSON::toString (juce::var (metadata), true);
 
-        ok = impl->project->addTakeInPlace (player, info, ProjectController::TakeFolderKind::audio).isNotEmpty();
+        ok = info.audioFile != juce::File()
+             && impl->project->addTakeInPlace (player, info, ProjectController::TakeFolderKind::audio).isNotEmpty();
+        result.takes += ok ? 1 : 0;
     }
 
     undo::sealOpenTransaction (edit);
 
     if (! ok)
     {
-        // Undo whatever half of the pair went in, so nothing points at the files below.
+        // Undo whatever part of the jam went in, so nothing points at the files below.
         edit.getUndoManager().undo();
-        inputFile.deleteFile();
-        outputFile.deleteFile();
+
+        for (const auto& file : files)
+            file.deleteFile();
+
         error = "could_not_write";
         return false;
     }
+
+    if (result.input == nullptr && result.takes == 0)
+    {
+        error = "nothing_played";
+        return false;
+    }
+
+    if (kept != nullptr)
+        *kept = result;
 
     // Keep the history: a keep copies the span, it does not consume it, so the same span can
     // be kept again.
@@ -3960,24 +4140,32 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
     if (commandId == "live.jamKeep")
     {
+        // Without a trackId, everyone who jams; without seconds, all there is.
         const auto trackId = get ("trackId").toString().trim();
-        auto* track = impl->findTrack (trackId);
+        juce::Array<te::AudioTrack*> players;
 
-        if (track == nullptr)
+        if (trackId.isEmpty())
+            players = getJamPlayers();
+        else if (auto* track = impl->findTrack (trackId))
+            players.add (track);
+        else
             return errorObject ("unknown_track", "No track matches trackId '" + trackId + "'.");
 
         const auto secondsValue = get ("seconds");
+        const double held = getJamBand (players, 1).seconds;
+        const double seconds = varIsNumber (secondsValue) ? (double) secondsValue : std::min (120.0, held);
 
-        if (! varIsNumber (secondsValue))
-            return errorObject ("bad_value", "live.jamKeep needs seconds.");
+        if (held <= 0.0)
+            return errorObject ("nothing_played");
 
         juce::String error;
 
-        if (! keepJam (*track, (double) secondsValue, error))
+        if (! keepJam (players, seconds, error))
             return errorObject (error.isNotEmpty() ? error : "nothing_played");
 
         auto result = makeObject();
         result.getDynamicObject()->setProperty ("ok", true);
+        result.getDynamicObject()->setProperty ("seconds", seconds);
         return result;
     }
 

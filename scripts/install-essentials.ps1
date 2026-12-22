@@ -77,7 +77,7 @@ $Items = @(
     @{
         Id = 'surge-xt'
         Name = 'Surge XT'
-        Role = 'Tier 1, workhorse hybrid synthesizer'
+        Role = 'A synth for almost everything'
         Kind = 'auto'
         Page = 'https://surge-synthesizer.github.io/'
         Hints = @('Surge XT.vst3')
@@ -93,7 +93,7 @@ $Items = @(
     @{
         Id = 'dexed'
         Name = 'Dexed'
-        Role = 'Tier 1, FM synthesizer (classic DX7 EP, bells, bass)'
+        Role = 'Electric pianos, bells and basses of the DX7'
         Kind = 'auto'
         Page = 'https://asb2m10.github.io/dexed/'
         Hints = @('Dexed.vst3')
@@ -105,7 +105,7 @@ $Items = @(
     @{
         Id = 'ob-xf'
         Name = 'OB-Xf'
-        Role = 'Tier 1, analog poly synthesizer (OB-Xd family)'
+        Role = 'Warm eighties pads and brass'
         Kind = 'auto'
         Page = 'https://github.com/surge-synthesizer/OB-Xf'
         Hints = @('OB-Xf.vst3')
@@ -117,7 +117,7 @@ $Items = @(
     @{
         Id = 'shortcircuit-xt'
         Name = 'Shortcircuit XT'
-        Role = 'Tier 1, multi-sampler and drum kit host (SFZ, SF2, WAV)'
+        Role = 'Plays your own samples and drum kits'
         Kind = 'auto'
         Page = 'https://github.com/surge-synthesizer/shortcircuit-xt'
         Hints = @('Shortcircuit XT.vst3')
@@ -132,7 +132,7 @@ $Items = @(
     @{
         Id = 'odin2'
         Name = 'Odin 2'
-        Role = 'Tier 1, dual-oscillator analog synth (official v2.4.1 installer)'
+        Role = 'A big synth with many filters'
         Kind = 'guided'
         Page = 'https://github.com/TheWaveWarden/odin2'
         Hints = @('Odin2*.vst3')
@@ -143,7 +143,7 @@ $Items = @(
     @{
         Id = 'nam'
         Name = 'Neural Amp Modeler'
-        Role = 'Tier 1, neural guitar and amp modeler'
+        Role = 'Real guitar amps, from free models'
         Kind = 'guided'
         Page = 'https://github.com/sdatkinson/NeuralAmpModelerPlugin/releases'
         Hints = @('NeuralAmpModeler*.vst3')
@@ -154,7 +154,7 @@ $Items = @(
     @{
         Id = 'vital'
         Name = 'Vital Basic'
-        Role = 'Tier 2, spectral warping wavetable synth'
+        Role = 'Modern wavetable sounds. Needs a free account.'
         Kind = 'guided'
         Page = 'https://vital.audio/'
         Hints = @('Vital.vst3')
@@ -165,7 +165,7 @@ $Items = @(
     @{
         Id = 'decent-sampler'
         Name = 'Decent Sampler'
-        Role = 'Tier 2, free sample player for Decent Sampler and SFZ packs'
+        Role = 'Plays hundreds of free sampled instruments'
         Kind = 'guided'
         Page = 'https://www.decentsamples.com/product/decent-sampler-plugin/'
         Hints = @('DecentSampler*.vst3')
@@ -176,7 +176,7 @@ $Items = @(
     @{
         Id = 'sforzando'
         Name = 'sforzando'
-        Role = 'Tier 2, SFZ and SF2 player from Plogue'
+        Role = 'Plays SFZ and SF2 sounds'
         Kind = 'guided'
         Page = 'https://www.plogue.com/downloads.html'
         Hints = @('sforzando*.vst3')
@@ -187,7 +187,7 @@ $Items = @(
     @{
         Id = 'tyrell-n6'
         Name = 'Tyrell N6'
-        Role = 'Tier 2, free analog synth from u-he'
+        Role = 'A classic analog synth'
         Kind = 'guided'
         Page = 'https://u-he.com/products/tyrelln6/'
         Hints = @('TyrellN6*.vst3')
@@ -198,7 +198,7 @@ $Items = @(
     @{
         Id = 'mt-power-drum-kit-2'
         Name = 'MT Power Drum Kit 2'
-        Role = 'Tier 2, free acoustic drum kit with patterns'
+        Role = 'A rock drum kit with ready beats'
         Kind = 'guided'
         Page = 'https://www.powerdrumkit.com/'
         Hints = @('MT-PowerDrumKit*.vst3')
@@ -207,53 +207,9 @@ $Items = @(
         Detail = 'Official product page, free download.'
     },
     @{
-        Id = 'bbcso-discover'
-        Name = 'BBC Symphony Orchestra Discover'
-        Role = 'Tier 2, free orchestral section library (Spitfire account)'
-        Kind = 'guided'
-        Page = 'https://www.spitfireaudio.com/products/bbc-symphony-orchestra-discover'
-        Hints = @('BBC Symphony Orchestra*.vst3')
-        Provider = 'guided'
-        Releases = 'https://www.spitfireaudio.com/products/bbc-symphony-orchestra-discover'
-        Detail = 'Free with a Spitfire Audio account. Replaces Spitfire LABS in the pack.'
-    },
-    @{
-        Id = 'sinefactory'
-        Name = 'SINEfactory'
-        Role = 'Tier 2, free SINE player instruments (Orchestral Tools account)'
-        Kind = 'guided'
-        Page = 'https://www.orchestraltools.com/sinefactory'
-        Hints = @('SINEfactory*.vst3')
-        Provider = 'guided'
-        Releases = 'https://www.orchestraltools.com/sinefactory'
-        Detail = 'Free with an Orchestral Tools account.'
-    },
-    @{
-        Id = 'komplete-start'
-        Name = 'Komplete Start'
-        Role = 'Tier 2, free Komplete bundle (Native Instruments account)'
-        Kind = 'guided'
-        Page = 'https://www.native-instruments.com/products/komplete-start'
-        Hints = @('Kontakt*.vst3')
-        Provider = 'guided'
-        Releases = 'https://www.native-instruments.com/products/komplete-start'
-        Detail = 'Free with a Native Instruments account. Installs Kontakt and the free instruments.'
-    },
-    @{
-        Id = 'halion-sonic-7'
-        Name = 'HALion Sonic 7'
-        Role = 'Tier 2, free sample player (Steinberg ID)'
-        Kind = 'guided'
-        Page = 'https://www.steinberg.net/vst-instruments/halion/'
-        Hints = @('HALion Sonic*.vst3')
-        Provider = 'guided'
-        Releases = 'https://www.steinberg.net/vst-instruments/halion/'
-        Detail = 'Free with a Steinberg ID. HALion Sonic 7 SE is the free tier.'
-    },
-    @{
         Id = 'tal-noisemaker'
         Name = 'TAL-NoiseMaker'
-        Role = 'Tier 2, virtual analog synth, legacy v4.7.0'
+        Role = 'A simple analog synth'
         Kind = 'guided'
         Page = 'https://tal-software.com/products/tal-noisemaker'
         Hints = @('TAL-NoiseMaker*.vst3')
@@ -264,7 +220,7 @@ $Items = @(
     @{
         Id = 'valhalla-supermassive'
         Name = 'Valhalla Supermassive'
-        Role = 'Tier 2, expansive ambient reverbs and space delays'
+        Role = 'Huge reverbs and echoes'
         Kind = 'guided'
         Page = 'https://valhalladsp.com/shop/reverb/valhalla-supermassive/'
         Hints = @('ValhallaSupermassive*.vst3')

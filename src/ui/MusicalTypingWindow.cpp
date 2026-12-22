@@ -15,7 +15,8 @@ int px(float value) noexcept
 }
 
 // The palette geometry fixed by the brief, expressed on the Norma 8 point grid.
-constexpr int kPaletteWidth = static_cast<int>(norma::core::space::s32 * 17.5f);   // 560
+constexpr int kPaletteWidth = static_cast<int>(norma::core::space::s32 * 21.0f);   // 672
+constexpr const char* kPitchModReadout = "Bend: 1 / 2   Wheel: 3 to 8";
 constexpr int kPaletteHeight = static_cast<int>(norma::core::space::s8 * 24.5f);   // 196
 
 constexpr int kMidiChannel = 1;
@@ -597,8 +598,7 @@ juce::Colour MusicalTypingWindow::velocityColour() const
 
 juce::String MusicalTypingWindow::playingReadout() const
 {
-    return "Playing: "
-           + (targetTrackName.isNotEmpty() ? targetTrackName : juce::String("No track selected"));
+    return targetTrackName.isNotEmpty() ? targetTrackName : juce::String("No track selected");
 }
 
 juce::String MusicalTypingWindow::octaveReadout() const
@@ -660,7 +660,7 @@ void MusicalTypingWindow::updateHeaderBounds()
         return strip.removeFromRight(width);
     };
 
-    pitchModBounds = takeForText("1/2 Pitch \xc2\xb7 3-8 Mod");
+    pitchModBounds = takeForText(kPitchModReadout);
     sustainBounds = takeForText(sustainReadout());
     velocityBounds = takeForText(velocityReadout());
     octaveBounds = takeForText(octaveReadout());
@@ -738,10 +738,10 @@ void MusicalTypingWindow::paintHeader(juce::Graphics& g)
                getWidth() - px(norma::core::space::s16),
                px(norma::core::border::width));
 
-    g.setFont(font);
-
+    g.setFont(laf.makeFont(norma::core::text::strong));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     text_fit::drawSingleLine(g, playingReadout(), playingBounds, juce::Justification::centredLeft);
+    g.setFont(font);
 
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
     text_fit::drawSingleLine(g, octaveReadout(), octaveBounds, juce::Justification::centredLeft);
@@ -751,7 +751,7 @@ void MusicalTypingWindow::paintHeader(juce::Graphics& g)
     text_fit::drawSingleLine(g, sustainReadout(), sustainBounds, juce::Justification::centredLeft);
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    text_fit::drawSingleLine(g, "1/2 Pitch \xc2\xb7 3-8 Mod", pitchModBounds,
+    text_fit::drawSingleLine(g, kPitchModReadout, pitchModBounds,
                              juce::Justification::centredLeft);
 }
 

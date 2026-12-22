@@ -35,6 +35,8 @@
 namespace kantus {
 
 const juce::Identifier ProjectController::kTrackKindProp { "kantusTrackKind" };
+/** The name a track got from its sound; the track follows its sound while it still has this name. */
+static const juce::Identifier kNamedAfterSoundProp { "kantusNamedAfterSound" };
 const juce::Identifier ProjectController::kFormatVersionProp { "kantusFormatVersion" };
 const juce::Identifier ProjectController::kBusNumberProp { "kantusBusNumber" };
 const juce::Identifier ProjectController::kTrackArmedProp { "kantusTrackArmed" };
@@ -929,7 +931,7 @@ int ProjectController::allocateNextAuxBusNumber() const
     return kMaxAuxBusCount - 1;
 }
 
-void ProjectController::resetToEmptyProject(PluginHostManager& host)
+void ProjectController::resetToEmptyProject(PluginHostManager& host, FirstTracks firstTracks)
 {
     if (edit == nullptr)
         return;
@@ -985,8 +987,8 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
     edit->getTransport().looping = false;
     edit->getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
 
-    // Rebuild clean 2-track Audio + MIDI studio template.
-    edit->ensureNumberOfAudioTracks(2);
+    if (firstTracks == FirstTracks::audioAndMidi)
+        edit->ensureNumberOfAudioTracks(2);
     const auto audioTracks = te::getAudioTracks(*edit);
 
     if (audioTracks.size() >= 1) {
@@ -2223,6 +2225,57 @@ void ProjectController::setAuxSendGainDb(te::AuxSendPlugin& send, float db)
     const float position = te::decibelsToVolumeFaderPosition(juce::jlimit(-100.0f, 12.0f, db));
     send.state.setProperty(te::IDs::auxSendSliderPos, position, &edit->getUndoManager());
     syncParamFromCachedValue(send.gain, send.gainLevel);
+}
+
+te::AuxSendPlugin* ProjectController::sendTrackToBus(te::AudioTrack& track, int busNumber, float db)
+{
+    if (edit == nullptr)
+        return nullptr;
+
+    auto* send = track.getAuxSendPlugin(-1, te::AuxPosition::byBus);
+    if (send == nullptr) {
+        auto plugin = edit->getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {});
+        send = dynamic_cast<te::AuxSendPlugin*>(plugin.get());
+        if (send == nullptr)
+            return nullptr;
+
+        auto* fader = track.getVolumePlugin();
+        track.pluginList.insertPlugin(plugin, fader != nullptr ? track.pluginList.indexOf(fader) + 1
+                                                               : track.pluginList.size(), nullptr);
+        setAuxSendGainDb(*send, db);
+    }
+    send->busNumber = busNumber;
+    return send;
+}
+
+juce::String ProjectController::freeTrackName(const juce::String& name, const te::Track* except) const
+{
+    juce::StringArray taken;
+    if (edit != nullptr)
+        for (auto* track : te::getAllTracks(*edit))
+            if (track != nullptr && track != except)
+                taken.add(track->getName());
+
+    auto free = name;
+    for (int number = 2; taken.contains(free, true); ++number)
+        free = name + " " + juce::String(number);
+    return free;
+}
+
+void ProjectController::nameTrackAfterSound(te::AudioTrack& track, const juce::String& sound)
+{
+    if (edit == nullptr || sound.isEmpty())
+        return;
+
+    const auto name = track.getName();
+    const auto plain = name.trimCharactersAtEnd("0123456789").trimEnd();
+    const bool numbered = plain == "Inst" || plain == "MIDI";
+    if (name.isNotEmpty() && ! numbered && name != track.state.getProperty(kNamedAfterSoundProp).toString())
+        return;
+
+    const auto free = freeTrackName(sound, &track);
+    track.setName(free);
+    track.state.setProperty(kNamedAfterSoundProp, free, &edit->getUndoManager());
 }
 
 void ProjectController::syncVolumePanParametersFromState()

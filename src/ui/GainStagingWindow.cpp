@@ -11,6 +11,7 @@ namespace kantus {
 namespace {
 
 constexpr float kRowsPerWheelUnit = 8.0f;
+constexpr int kMostRows = 12;
 
 int px(float value) noexcept
 {
@@ -99,13 +100,9 @@ GainStagingWindow::GainStagingWindow(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
-    setSize(juce::roundToInt(norma::core::space::s48 * 10.5f),
-            juce::roundToInt(norma::core::space::s48 * 8.0f));
+    fitHeight();
 
-    title.setText("Balance the levels", juce::dontSendNotification);
-    title.setFont(laf.makeFont(norma::core::text::title));
-    addAndMakeVisible(title);
-
+    summary.setMinimumHorizontalScale(1.0f);
     summary.setFont(laf.makeFont(norma::core::text::body));
     summary.setJustificationType(juce::Justification::topLeft);
     addAndMakeVisible(summary);
@@ -121,6 +118,7 @@ GainStagingWindow::GainStagingWindow(AudioSession& sessionToUse,
 
     applyThemeColours();
     refreshLabels();
+    resized();
     session.addBackgroundWork(this);
 }
 
@@ -130,6 +128,12 @@ GainStagingWindow::~GainStagingWindow()
     activeRequestId->fetch_add(1, std::memory_order_acq_rel);
     cancelAndWaitForEditWork();
     session.removeBackgroundWork(this);
+}
+
+void GainStagingWindow::fitHeight()
+{
+    const int rows = juce::jmin(kMostRows, static_cast<int>(proposals.size()));
+    setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 3.5f) + rows * proposalRowHeight());
 }
 
 void GainStagingWindow::cancelAndWaitForEditWork()
@@ -161,8 +165,10 @@ void GainStagingWindow::applyThemeColours()
 {
     const auto& theme = laf.theme();
 
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
-    summary.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+    summary.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    // First it listens, then there is something to use.
+    laf.makeMain(proposals.empty() ? analyseButton : applyButton);
+    NormaLookAndFeel::makePlain(proposals.empty() ? applyButton : analyseButton);
     status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 }
 
@@ -172,7 +178,7 @@ void GainStagingWindow::analyse()
         cancelAndWaitForEditWork();
 
     if (! session.tryClaimRender()) {
-        status.setText("A bounce is already running.", juce::dontSendNotification);
+        status.setText("Wait until the bounce is done.", juce::dontSendNotification);
         return;
     }
 
@@ -240,19 +246,20 @@ void GainStagingWindow::apply()
 
 void GainStagingWindow::refreshLabels()
 {
+    applyThemeColours();
+
     if (proposals.empty()) {
-        summary.setText("Kantus listens to the cycle or the whole song and suggests where each fader should be.",
+        summary.setText("Kantus listens to every track and suggests where its fader should be, so that they all start "
+                        "equally loud.",
                         juce::dontSendNotification);
-        status.setText("Aims at -18 LUFS per track, peaks under -1 dB. Nothing has changed yet.",
-                       juce::dontSendNotification);
+        status.setText({}, juce::dontSendNotification);
     } else {
-        summary.setText(juce::String(static_cast<int>(proposals.size()))
-                            + (proposals.size() == 1 ? " track heard." : " tracks heard.")
-                            + " Aims at -18 LUFS, peaks under -1 dB.",
+        summary.setText("This brings every track to -18 LUFS, with no peak above -1 dB.",
                         juce::dontSendNotification);
-        status.setText("Only suggestions so far. One Undo takes them all back.",
-                       juce::dontSendNotification);
+        status.setText("Nothing has changed yet.", juce::dontSendNotification);
     }
+
+    fitHeight();
 
     clampFirstVisibleProposal();
     repaint();
@@ -306,33 +313,25 @@ void GainStagingWindow::paint(juce::Graphics& g)
         g.drawText(proposal.name.isNotEmpty() ? proposal.name : juce::String("Track"),
                    textArea, juce::Justification::centredLeft, true);
 
-        const auto detail = juce::String(proposal.integratedLufs, 1) + " to "
-                            + juce::String(proposal.predictedLufs, 1) + " LUFS  "
-                            + (proposal.deltaDb >= 0.0 ? "+" : "")
-                            + juce::String(proposal.deltaDb, 1) + " dB"
-                            + (proposal.clipped ? "  (ceiling)" : "");
-
+        // What the fader does, and why it stops short when the peaks are in the way.
         g.setFont(detailFont);
-        g.setColour(NormaLookAndFeel::colour(proposal.clipped ? theme.accent_fill
-                                                              : theme.text_secondary));
-        g.drawText(detail, textArea, juce::Justification::centredRight, true);
+        g.drawText((proposal.deltaDb >= 0.0 ? "+" : "") + juce::String(proposal.deltaDb, 1) + " dB",
+                   textArea.removeFromRight(px(norma::core::space::s48 * 1.25f)), juce::Justification::centredRight, true);
+        g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
+        g.drawText("from " + juce::String(proposal.integratedLufs, 1) + " to "
+                       + juce::String(proposal.predictedLufs, 1) + " LUFS" + (proposal.clipped ? ", held by its peaks" : ""),
+                   textArea, juce::Justification::centredRight, true);
     }
 }
 
 void GainStagingWindow::resized()
 {
     auto area = getLocalBounds().reduced(px(norma::core::space::s16));
-    title.setBounds(area.removeFromTop(px(norma::core::space::s32)));
-    area.removeFromTop(px(norma::core::space::s8));
-    summary.setBounds(area.removeFromTop(px(norma::core::space::s24)));
-    area.removeFromTop(px(norma::core::space::s8));
-    status.setBounds(area.removeFromBottom(px(norma::core::space::s24)));
-
-    auto buttons = area.removeFromBottom(px(norma::core::size::controlMd));
+    laf.placeButtons(area.removeFromBottom(px(norma::core::size::controlMd)), { &applyButton, &analyseButton });
     area.removeFromBottom(px(norma::core::space::s8));
-    analyseButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
-    buttons.removeFromLeft(px(norma::core::space::s8));
-    applyButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
+    status.setBounds(area.removeFromBottom(px(norma::core::space::s20)));
+    summary.setBounds(area.removeFromTop(px(norma::core::space::s20 * 2.0f)));
+    area.removeFromTop(px(norma::core::space::s4));
 
     rowsBounds = area;
     clampFirstVisibleProposal();

@@ -1,0 +1,20 @@
+{"steps":[
+ {"click":"Add a track"},{"wait":400},
+ {"run":"kantus.file.exportWav"},{"wait":600},{"shot":"01-bounce"},{"list":"01-bounce"},{"key":"escape"},{"wait":300},{"shot":"01b-after-escape"},
+ {"run":"kantus.window.audioMidiSettings"},{"wait":600},{"shot":"02-audio"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.help.keyCommands"},{"wait":600},{"shot":"03-keys"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.record.settings"},{"wait":600},{"shot":"04-recording"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.komites.settings"},{"wait":600},{"shot":"05-magenta"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.auris.settings"},{"wait":600},{"shot":"06-auris"},{"list":"06-auris"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.view.toggleTuner"},{"wait":600},{"shot":"07-tuner"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.edit.undoHistory"},{"wait":600},{"shot":"08-history"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.track.chordEditor"},{"wait":600},{"shot":"09-chords"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.mix.masteringAssistant"},{"wait":600},{"shot":"10-mastering"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.mix.gainStaging"},{"wait":600},{"shot":"11-gain"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.mix.separateStems"},{"wait":600},{"shot":"12-stems"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.plugin.manager"},{"wait":600},{"shot":"13-plugins"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.help.essentials"},{"wait":600},{"shot":"14-essentials"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.help.keyboardShortcuts"},{"wait":600},{"shot":"15-shortcuts"},{"key":"escape"},{"wait":300},
+ {"run":"kantus.help.about"},{"wait":600},{"shot":"16-about"},{"key":"escape"},{"wait":300},
+ {"shot":"17-all-closed"}
+]}

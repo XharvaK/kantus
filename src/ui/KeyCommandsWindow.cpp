@@ -40,11 +40,6 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
 
-    titleLabel.setText("Change shortcuts", juce::dontSendNotification);
-    titleLabel.setFont(laf.makeFont(norma::core::text::title));
-    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
-    addAndMakeVisible(titleLabel);
-
     search.setTextToShowWhenEmpty("Find a command", NormaLookAndFeel::colour(laf.theme().text_tertiary));
     search.setFont(laf.makeFont(norma::core::text::label));
     NormaLookAndFeel::makeField(search);
@@ -71,17 +66,9 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     statusLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(statusLabel);
 
-    assignButton.setTooltip("Choose another key for the selected command");
-    assignButton.onClick = [this] {
-        if (getSelectedRow() == nullptr) {
-            setStatus("Select a command first.");
-            return;
-        }
-
-        capturingKey = true;
-        grabKeyboardFocus();
-        setStatus("Press a key for " + commandLabel(registry, getSelectedRow()->id) + ".");
-    };
+    laf.makeMain(assignButton);
+    assignButton.setTooltip("Choose another key for the selected command. Double-click does the same.");
+    assignButton.onClick = [this] { beginKeyCapture(); };
     addAndMakeVisible(assignButton);
 
     clearButton.setTooltip("Give the selected command its usual shortcut back");
@@ -371,40 +358,48 @@ bool KeyCommandsWindow::importMappingsJson(const juce::var& mappings, juce::Stri
     return true;
 }
 
+void KeyCommandsWindow::beginKeyCapture()
+{
+    auto* row = getSelectedRow();
+    if (row == nullptr) {
+        setStatus("Select a command first.");
+        return;
+    }
+
+    capturingKey = true;
+    grabKeyboardFocus();
+    setStatus("Press the new key for " + commandLabel(registry, row->id) + ", or Escape to keep the old one.");
+    table.repaint();
+}
+
+void KeyCommandsWindow::cellDoubleClicked(int rowNumber, int, const juce::MouseEvent&)
+{
+    selectRowForTest(rowNumber);
+    beginKeyCapture();
+}
+
 void KeyCommandsWindow::paint(juce::Graphics& g)
 {
-    const auto& theme = laf.theme();
-    g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
-    g.setColour(NormaLookAndFeel::colour(theme.line_edge));
-    g.drawRect(getLocalBounds(), panePx(norma::core::border::width));
+    g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
 }
 
 void KeyCommandsWindow::resized()
 {
-    auto area = getLocalBounds().reduced(panePx(norma::core::space::s12));
-
-    auto title = area.removeFromTop(panePx(norma::core::space::s32));
-    titleLabel.setBounds(title);
-
-    area.removeFromTop(panePx(norma::core::space::s4));
+    auto area = getLocalBounds().reduced(panePx(norma::core::space::s16));
     search.setBounds(area.removeFromTop(panePx(norma::core::size::controlMd)));
     area.removeFromTop(panePx(norma::core::space::s8));
 
     auto buttons = area.removeFromBottom(panePx(norma::core::size::controlMd));
-    area.removeFromBottom(panePx(norma::core::space::s6));
-    statusLabel.setBounds(area.removeFromBottom(panePx(norma::core::space::s16)));
-    area.removeFromBottom(panePx(norma::core::space::s6));
+    area.removeFromBottom(panePx(norma::core::space::s8));
+    statusLabel.setBounds(area.removeFromBottom(panePx(norma::core::space::s20)));
+    area.removeFromBottom(panePx(norma::core::space::s4));
 
-    const int buttonWidth = panePx(norma::core::space::s48 * 2.0f + norma::core::space::s8);
-    const int gap = panePx(norma::core::space::s6);
-    assignButton.setBounds(buttons.removeFromLeft(buttonWidth));
-    buttons.removeFromLeft(gap);
-    clearButton.setBounds(buttons.removeFromLeft(buttonWidth));
-    buttons.removeFromLeft(gap);
-    buttons.removeFromRight(0);
-    exportButton.setBounds(buttons.removeFromRight(buttonWidth));
-    buttons.removeFromRight(gap);
-    importButton.setBounds(buttons.removeFromRight(buttonWidth));
+    // The file buttons keep to the left, away from the two that change a key.
+    for (auto* button : { &importButton, &exportButton }) {
+        button->setBounds(buttons.removeFromLeft(laf.fittedWidth(*button) + panePx(norma::core::space::s16)));
+        buttons.removeFromLeft(panePx(norma::core::space::s8));
+    }
+    laf.placeButtons(buttons, { &assignButton, &clearButton });
 
     table.setBounds(area);
 }
@@ -416,6 +411,7 @@ bool KeyCommandsWindow::keyPressed(const juce::KeyPress& key)
 
     if (key.getKeyCode() == juce::KeyPress::escapeKey) {
         capturingKey = false;
+        table.repaint();
         setStatus("Nothing changed.");
         return true;
     }
@@ -568,7 +564,7 @@ void KeyCommandsWindow::paintCell(juce::Graphics& g, int rowNumber, int columnId
     switch (columnId) {
         case 1: text = row.label; break;
         case 2: text = row.category; break;
-        case 3: text = row.shortcut; break;
+        case 3: text = capturingKey && rowIsSelected ? juce::String("Press a key") : row.shortcut; break;
         default: break;
     }
 
@@ -580,7 +576,8 @@ void KeyCommandsWindow::paintCell(juce::Graphics& g, int rowNumber, int columnId
         g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
 
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawFittedText(text, 0, 0, width, height, juce::Justification::centredLeft, 1);
+    g.drawFittedText(text, juce::Rectangle<int>(0, 0, width, height).reduced(panePx(norma::core::space::s8), 0),
+                     juce::Justification::centredLeft, 1);
 }
 
 void KeyCommandsWindow::selectedRowsChanged(int lastRowSelected)

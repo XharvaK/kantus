@@ -170,7 +170,11 @@ bool renderRangeToCallback(tracktion::Edit& edit,
                            double sampleRate = 48000.0,
                            int blockSize = 512,
                            const std::atomic<bool>* cancelFlag = nullptr,
-                           const std::function<bool()>& shouldAbort = {});
+                           const std::function<bool()>& shouldAbort = {},
+                           bool withoutMastering = false);
+
+/** Runs the work on the message thread and waits for it. False when it was cancelled first. */
+bool runOnMessageThread(std::function<void()> work, const std::atomic<bool>* cancelFlag = nullptr);
 
 /** Human-readable report used by `--measure` and the master strip. */
 juce::String formatChecksAsJsonLines(const std::vector<CheckResult>& results);

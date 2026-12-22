@@ -1,0 +1,39 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+namespace kantus::tests {
+
+/** Uses the real app window the way a person does, on demand only (never part of --self-test):
+
+      KantusTests.exe --walk <script.json> <output folder>
+
+    The app runs in a throwaway settings folder without a sound card: a simulated audio thread
+    plays in real time and the microphone is a WAV file. Every step goes through the window's own
+    mouse, keyboard, focus and menu handling. scripts/walk.ps1 starts it on a Windows desktop of
+    its own, so no window appears on the screen and nothing takes the focus.
+
+    The script is { "size": [1440, 900], "steps": [ ... ] } with one action per step:
+      { "shot": "name" }            a picture of every open window
+      { "list": "name" }            the visible controls with their text and place
+      { "state": "name" }           the session as Auris sees it
+      { "click": "Text", "nth": 0, "right": false, "double": false, "hold": 0 }
+      { "at": [x, y], "to": [x, y], "right": false, "double": false, "ctrl": false, "shift": false }
+      { "key": "ctrl + z" }         a key as JUCE describes it
+      { "type": "text" }            into the field that has the focus
+      { "item": "Menu item" }       in the open menu; opens a submenu too
+      { "run": "kantus.command" }   a command by its id
+      { "do": "clip.move", "with": { } }  a command of the command service
+      { "mic": "file.wav" }         the microphone hears this from now on, once
+      { "drop": ["file"], "on": [x, y] }   files dropped on the window
+      { "sound": true }             whether anything is heard over the next 0.7 s
+      { "magenta": true }           a stand-in Magenta that plays back what it hears
+      { "auris": { } }              one message from Auris, as the bridge sends it
+      { "hear": "file.wav", "notes": false }   prints the tempo, bars, key and chords Kantus finds in it
+      { "wait": 500 }               milliseconds
+      { "until": "Text", "for": 10000 }   until a control with this text can be used
+    Every step may have "note", which is printed. A step that can't be done prints FAIL and the
+    walk goes on. Returns the number of failed steps. */
+int runWalkthrough(const juce::StringArray& args);
+
+} // namespace kantus::tests

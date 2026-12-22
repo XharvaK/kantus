@@ -31,7 +31,7 @@ constexpr Note kNotes[] = {
     { "live.toMidi", "Turns a player's take into notes on a new MIDI track. Without clipId it takes the player's active take." },
     { "live.freeze", "Fixes a player's part as audio, so it no longer needs Magenta. on: false makes it a player again." },
     { "live.jam", "Lets the players answer the user's live input while the song is stopped." },
-    { "live.jamKeep", "Keeps the last seconds of a jam: the input on a track of its own, the player's answer as a take." },
+    { "live.jamKeep", "Keeps the last seconds of a jam in one step: what the user played on their track, and each player's answer as a take. Without trackId it keeps every player that jams, without seconds all there is, up to two minutes." },
     { "live.status", "Says whether Magenta is ready, and every player's track, preset, style and state. Read it before promising sound." },
 
     { "section.list", "Every section with its markerId, name, start and end, in song order." },

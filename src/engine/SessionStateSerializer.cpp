@@ -8,6 +8,7 @@
 #include "engine/AudioSession.h"
 #include "engine/ComposeEngine.h"
 #include "engine/FreezeController.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/MarkerController.h"
 #include "engine/MultiOutRouting.h"
 #include "engine/PluginHostManager.h"
@@ -428,7 +429,8 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         for (auto* plugin : track->pluginList) {
             if (plugin == nullptr
                 || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
-                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr) {
+                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr
+                || komites::isListenerPlugin(plugin)) {
                 continue;
             }
             const juce::String pluginId = plugin->itemID.toString();
@@ -537,7 +539,8 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
             if (plugin == nullptr
                 || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
                 || dynamic_cast<te::VCAPlugin*>(plugin) != nullptr
-                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr) {
+                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr
+                || komites::isListenerPlugin(plugin)) {
                 continue;
             }
             const juce::String pluginId = plugin->itemID.toString();
@@ -600,6 +603,7 @@ juce::var SessionStateSerializer::serializeMixer(const te::Edit& edit, const Pro
             if (plugin == nullptr
                 || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
                 || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr
+                || komites::isListenerPlugin(plugin)
                 || dynamic_cast<te::AuxReturnPlugin*>(plugin) != nullptr) {
                 continue;
             }
@@ -656,6 +660,7 @@ juce::var SessionStateSerializer::serializeMixer(const te::Edit& edit, const Pro
                 || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
                 || dynamic_cast<te::VCAPlugin*>(plugin) != nullptr
                 || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr
+                || komites::isListenerPlugin(plugin)
                 || dynamic_cast<te::AuxReturnPlugin*>(plugin) != nullptr) {
                 continue;
             }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/KomitesEngineService.h"
+#include "ui/CardPicker.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -39,16 +40,15 @@ struct NewTracksRequest {
     bool komitesDrumsAndBass = false; // a drums player and a bass player at once; the preset above plays its own part
 
     // Software Instrument
-    juce::String patchId;         // library patch id, may be empty
-    bool openLibraryPane = false;
+    juce::String patchId;         // library patch id; empty is the piano that is built in
     int trackCount = 1;           // 1..16
 
     // Audio
     int inputChannel = 1;         // 1-based hardware input
     bool stereoInput = false;
-    juce::String audioPatchId;    // "dry", "broadcast", "cleanGuitar"
+    juce::String audioPatchId;    // library patch id of the effects, may be empty
     bool inputMonitoring = false;
-    bool recordEnable = false;
+    bool recordEnable = true;
 
     // Aux / Bus
     juce::String busSource;       // "selected", "all", "none"
@@ -62,16 +62,23 @@ struct KomitesSheetStatus {
 };
 
 /**
-    The choices the New Tracks sheet offers. The app fills these from the library, the
-    artist styles and the hardware inputs, so the sheet itself never reads the engine.
-    Display arrays are index-parallel to their id arrays.
+    The choices the New Tracks sheet offers. The app fills these from the library and the
+    hardware inputs, so the sheet itself never reads the engine.
 */
 struct NewTracksOptions {
-    juce::StringArray patchNames;        // first entry "None" or "Auto (Style Match)"
-    juce::StringArray patchIds;          // "" for None, "__auto__" for auto style match
-    juce::StringArray inputNames;        // e.g. "Input 1 (Mono)"
-    juce::StringArray busEffectNames;    // "Empty", "Studio Room Reverb", ...
-    juce::StringArray busEffectIds;      // "", "room", "plate", "delay"
+    struct Input {
+        juce::String name;     // e.g. "Input 1"
+        int channel = 1;       // 1-based, the left one of a pair
+        bool stereo = false;
+    };
+
+    std::vector<CardChoice> sounds;       // the first one is chosen when the sheet opens
+    std::vector<CardChoice> voiceEffects; // the sheet itself adds "No effects"
+    std::vector<Input> inputs;
+
+    /** During a jam a new player plays at once, and the jam stays in view. */
+    bool forJam = false;
+
     /** The card the sheet opens on; the Jam tab's New Player asks for the Komites card. */
     NewTracksRequest::Kind initialKind = NewTracksRequest::Kind::instrument;
 
@@ -79,19 +86,13 @@ struct NewTracksOptions {
     std::function<KomitesSheetStatus()> getKomitesStatus;
     std::function<void()> onStartKomitesEngine;
     std::function<void()> onOpenKomitesSettings;
-
-    /** Plays a Komites preset's preview file. The session has no sample preview player yet, so
-        the sheet leaves this empty and the Play preview button only checks the file. */
-    std::function<void(const juce::File&)> playPreviewFile;
 };
 
 /**
     Logic-style New Tracks sheet.
 
     Four track kind cards across the top; below them the settings of the chosen kind. The
-    sheet holds a NewTracksRequest, so Create only needs to hand the value back. Create is
-    enabled exactly when the chosen kind has the fields it needs (an Audio track needs an
-    input channel).
+    sheet holds a NewTracksRequest, so Add only needs to hand the value back.
 
     Paint only reads Norma tokens: surface_overlay for the sheet, surface_raised for the
     cards, accent_fill for the selected card border, and the daw.track_* badge colours.
@@ -114,65 +115,54 @@ public:
     void resized() override;
     void lookAndFeelChanged() override;
 
-    NewTracksRequest getRequestForTest() const;
-    void selectKindForTest(NewTracksRequest::Kind kind);
-    void acceptForTest();     // runs the same validation and callback path as Create
+    NewTracksRequest getRequestForTest() const { return request; }
+    void selectKindForTest(NewTracksRequest::Kind kind) { setKind(kind); }
+    void acceptForTest() { accept(); } // the same path as Add
     void pressDrumsAndBassForTest() { drumsAndBassButton.onClick(); }
     bool isDrumsAndBassShownForTest() const { return drumsAndBassButton.isVisible(); }
     bool isCreateEnabledForTest() const;
 
-    /** Test seams for the Komites card and its preset picker. */
+    /** Test seams for the kind cards and the pickers below them. */
     NewTracksRequest::Kind getKindCardKindForTest(int cardIndex) const;
     bool isKindCardSelectedForTest(int cardIndex) const;
     juce::StringArray getKindCardTitleLinesForTest(int cardIndex) const;
     void selectKindCardForTest(int cardIndex);
-    juce::StringArray getKomitesFamilyHeadersForTest() const;
-    bool selectKomitesPresetForTest(const juce::String& presetId);
+    juce::StringArray getKomitesFamilyHeadersForTest() const { return komitesPicker.getGroups(); }
+    bool selectKomitesPresetForTest(const juce::String& presetId) { return selectKomitesPreset(presetId); }
+    CardPicker& getSoundPickerForTest() { return soundPicker; }
 
 private:
     class KindCard;
     class SegmentControl;
-    class PrimaryButton;
-    class PresetPicker;
 
     void buildKindCards();
     void buildKomitesPage();
     void buildInstrumentPage();
     void buildAudioPage();
     void buildBusPage();
-    void addCaption(juce::Label& label, const juce::String& text);
+    void addToPage(NewTracksRequest::Kind kind, juce::Component& component);
+    void addCaption(NewTracksRequest::Kind kind, juce::Label& label, const juce::String& text);
 
     void setKind(NewTracksRequest::Kind kind);
-    void updatePageVisibility();
     void updateCreateState();
     void applyThemeColours();
     void accept();
     void accept(const NewTracksRequest& chosen);
-    void cancel();
     void dismissContainingWindow();
-
-    /** Every offered id is required for Create; an empty list means the host offered nothing. */
-    bool createEnabled() const;
     void setTrackCount(int count);
-    void syncKomitesPage();
-    void syncInstrumentPage();
-    void syncAudioPage();
-    void syncBusPage();
+    void focusPicker();
+
+    /** Picks a player and takes over its words and its part; false for an unknown id. */
+    bool selectKomitesPreset(const juce::String& presetId);
 
     void layoutKomitesPage(juce::Rectangle<int> area);
     void layoutInstrumentPage(juce::Rectangle<int> area);
     void layoutAudioPage(juce::Rectangle<int> area);
     void layoutBusPage(juce::Rectangle<int> area);
+    void paintKomitesBanner(juce::Graphics& g);
 
     void timerCallback() override;
     void refreshKomitesEngineStatus();
-    void applyKomitesFamilyFilter(const juce::String& family);
-    void updateCreateButtonLabel();
-
-    /** Selects a preset in the picker and the request; false when the id is not in the list. */
-    bool selectKomitesPreset(const juce::String& presetId, bool updateList);
-    /** <the Kantus data folder>/komites/previews, where the preview WAVs live. */
-    static juce::File komitesPreviewDir();
 
     NormaLookAndFeel& laf;
     NewTracksOptions options;
@@ -181,62 +171,53 @@ private:
 
     std::array<std::unique_ptr<KindCard>, 4> kindCards;
     std::array<NewTracksRequest::Kind, 4> kindCardKinds {};
-    int hoveredCard = -1;
+    /** What shows for each kind, by the kind's number. */
+    std::array<std::vector<juce::Component*>, 4> pages;
+    std::vector<juce::Label*> captions;
 
-    // Komites player page (Magenta RealTime)
+    // Magenta player
     juce::Rectangle<int> komitesBannerBounds;
-    juce::Rectangle<int> komitesFilterRowBounds;
     KomitesSheetStatus komitesStatus;
     bool hasKomitesStatus = false;
     juce::TextButton komitesActionBtn { "Start Magenta" };
-    juce::String activeKomitesFamily { "All" };
-    std::vector<std::unique_ptr<juce::TextButton>> komitesFamilyButtons;
-    std::unique_ptr<PresetPicker> komitesPicker;
+    CardPicker komitesPicker;
     juce::Label komitesPromptLabel;
     juce::TextEditor komitesStyleEditor;
     juce::Label komitesRoleLabel;
     std::unique_ptr<SegmentControl> komitesRoleSegments;
     juce::Label komitesListenLabel;
     juce::ComboBox komitesListenBox;
-    juce::TextButton komitesPreviewBtn { "Listen" };
     juce::ToggleButton komitesStartLiveToggle { "Play live at once" };
     juce::ToggleButton komitesOpenToggle { "Show its panel" };
 
-    // Software Instrument page
-    juce::Label instrumentPatchLabel;
+    // Software instrument
+    CardPicker soundPicker;
     juce::Label trackCountLabel;
-    juce::ComboBox instrumentPatchBox;
-    juce::ToggleButton libraryToggle { "Show the Library" };
     juce::TextButton trackCountDown { "-" };
     juce::TextButton trackCountUp { "+" };
     juce::Label trackCountValue;
 
-    // Audio page
+    // Audio
     juce::Label inputLabel;
-    juce::Label inputModeLabel;
-    juce::Label audioPatchLabel;
     juce::ComboBox inputBox;
-    std::unique_ptr<SegmentControl> inputModeSegments;
-    juce::ComboBox audioPatchBox;
-    juce::ToggleButton monitorToggle { "Hear the input" };
     juce::ToggleButton recordToggle { "Ready to record" };
+    juce::ToggleButton monitorToggle { "Hear yourself through Kantus" };
+    juce::Label voiceLabel;
+    CardPicker voicePicker;
 
-    // Aux / Bus page
+    // Bus
     juce::Label busSourceLabel;
-    juce::Label busEffectLabel;
     std::unique_ptr<SegmentControl> busSourceSegments;
-    juce::ComboBox busEffectBox;
+    juce::Label busEffectLabel;
+    CardPicker busPicker;
 
-    std::unique_ptr<PrimaryButton> createButton;
+    std::unique_ptr<juce::TextButton> createButton;
     juce::TextButton cancelButton { "Cancel" };
     juce::TextButton drumsAndBassButton { "Add drums and bass" };
 
     juce::Rectangle<int> titleBounds;
     juce::Rectangle<int> subtitleBounds;
-    juce::Rectangle<int> settingsCardBounds;
-    juce::Rectangle<int> settingsCaptionBounds;
     juce::Rectangle<int> hintBounds;
-    int settingsDividerY = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NewTracksDialog)
 };

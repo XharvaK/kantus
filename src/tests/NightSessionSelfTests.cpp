@@ -1014,6 +1014,9 @@ void testG1DiscardRecording(const CheckCallback& check)
 
 void testG2LibraryArrowLoad(AudioSession& session, const CheckCallback& check)
 {
+    // Its own audio and MIDI track, whatever the suites before it left behind.
+    session.getProjectController().resetToEmptyProject(session.getPluginHostManager());
+
     MainComponent view(session);
     view.setSize(1440, 900);
     view.setHeadlessDialogMode(true);

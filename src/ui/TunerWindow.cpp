@@ -1,6 +1,7 @@
 #include "ui/TunerWindow.h"
 
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AudioSession.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <cmath>
@@ -28,13 +29,14 @@ TunerComponent::PaintCounters& TunerComponent::paintCountersForTest() noexcept
     return counters;
 }
 
-TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lookAndFeel)
-    : plugin(&tunerIn),
-      tuner(&tunerIn),
-      laf(lookAndFeel)
+TunerComponent::TunerComponent(AudioSession& sessionToUse, NormaLookAndFeel& lookAndFeel,
+                               std::function<ProjectController::TrackInput()> chooser)
+    : session(sessionToUse),
+      laf(lookAndFeel),
+      chooseInput(std::move(chooser))
 {
-    setSize(juce::roundToInt(norma::core::space::s48 * 8.5f),
-            juce::roundToInt(norma::core::space::s48 * 7.0f));
+    setSize(juce::roundToInt(norma::core::space::s48 * 8.0f),
+            juce::roundToInt(norma::core::space::s48 * 5.0f));
 
     referenceSlider.setRange(415.0, 466.0, 0.5);
     referenceSlider.setValue(referenceHz, juce::dontSendNotification);
@@ -43,7 +45,8 @@ TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lo
                                     juce::roundToInt(norma::core::space::s48 * 1.33f),
                                     juce::roundToInt(norma::core::space::s20));
     referenceSlider.setTextValueSuffix(" Hz");
-    referenceSlider.setTooltip("Reference pitch for A4");
+    referenceSlider.setTitle("A4 is");
+    referenceSlider.setTooltip("The pitch of A4. Most music uses 440 Hz.");
     referenceSlider.onValueChange = [this] {
         referenceHz = referenceSlider.getValue();
         updateNoteFromFrequency();
@@ -51,15 +54,26 @@ TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lo
     };
     addAndMakeVisible(referenceSlider);
 
-    tuner->acquireTunerReader();
+    followInput();
     startTimer(kActiveTimerIntervalMs);
 }
 
 TunerComponent::~TunerComponent()
 {
     stopTimer();
-    if (plugin != nullptr && tuner != nullptr)
-        tuner->releaseTunerReader();
+    session.setTunerInput(-1, false);
+}
+
+void TunerComponent::followInput()
+{
+    const auto wanted = chooseInput != nullptr ? chooseInput() : ProjectController::TrackInput { 0, false };
+
+    if (wanted.channel == input.channel && wanted.stereo == input.stereo)
+        return;
+
+    input = wanted;
+    session.setTunerInput(input.channel, input.stereo);
+    requestRepaint();
 }
 
 void TunerComponent::setReferenceHz(double hz)
@@ -86,25 +100,11 @@ void TunerComponent::timerCallback()
 {
     ++paintCountersForTest().timerTicks;
 
-    // Removing the plugin detaches its state from the track. The ref-counted pointer keeps the
-    // object itself alive, so check the owner list before reading it.
-    if (plugin == nullptr || tuner == nullptr || ! plugin->state.getParent().isValid())
-    {
-        stopTimer();
-        if (readingValid)
-        {
-            readingValid = false;
-            frequencyHz = 0.0f;
-            updateNoteFromFrequency();
-            requestRepaint();
-        }
-        return;
-    }
+    followInput();
 
     const auto reading = simulatedReadingActive
-                             ? UtilityTunerPlugin::TunerReading { simulatedReadingValid,
-                                                                  simulatedFrequencyHz, 69, 0.0f }
-                             : tuner->getTunerReading();
+                             ? PitchTracker::Reading { simulatedReadingValid, simulatedFrequencyHz, 69, 0.0f }
+                             : session.readTuner();
 
     // The dial and readout only change with a new validity or a frequency that moves the
     // displayed 0.01 Hz text (P4 finding U3-09).
@@ -171,8 +171,9 @@ void TunerComponent::paint(juce::Graphics& g)
     auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s16));
     auto header = area.removeFromTop(juce::roundToInt(norma::core::space::s24));
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::title));
-    g.drawText("Tuner", header, juce::Justification::centredLeft);
+    g.setFont(laf.makeFont(norma::core::text::body));
+    g.drawText("Listening to " + ProjectController::describeTrackInput(input) + ".", header,
+               juce::Justification::centredLeft);
 
     auto display = area.removeFromTop(juce::roundToInt(norma::core::space::s48 * 3.2f));
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
@@ -205,18 +206,19 @@ void TunerComponent::paint(juce::Graphics& g)
                                                                               ? d.meterWarn
                                                                               : d.meterClip))
                                              : t.text_disabled));
-    g.drawLine(centreX, centreY, needleX, needleY, norma::core::focus::width);
+    if (readingValid)
+        g.drawLine(centreX, centreY, needleX, needleY, norma::core::focus::width);
 
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::display));
-    g.drawFittedText(readingValid ? UtilityTunerPlugin::midiNoteToName(midiNote) : "--",
+    g.drawFittedText(readingValid ? UtilityTunerPlugin::midiNoteToName(midiNote) : juce::String(),
                      display.reduced(juce::roundToInt(norma::core::space::s12)),
                      juce::Justification::centredTop,
                      1);
 
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
     g.setFont(laf.makeFont(norma::core::text::body));
-    g.drawFittedText(readingValid ? noteNameForReading(midiNote, cents) : "Listening...",
+    g.drawFittedText(readingValid ? noteNameForReading(midiNote, cents) : juce::String("Play or sing a note."),
                      display.reduced(juce::roundToInt(norma::core::space::s12))
                          .withTrimmedTop(juce::roundToInt(norma::core::space::s48)),
                      juce::Justification::centredBottom,
@@ -224,10 +226,14 @@ void TunerComponent::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawFittedText(readingValid ? juce::String(frequencyHz, 2) + " Hz" : "No pitch",
+    g.drawFittedText(readingValid ? juce::String(frequencyHz, 1) + " Hz" : juce::String(),
                      display.reduced(juce::roundToInt(norma::core::space::s12)),
                      juce::Justification::bottomRight,
                      1);
+
+    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+    g.drawText("A4 is", referenceSlider.getBounds().withX(area.getX()).withRight(referenceSlider.getX()),
+               juce::Justification::centredLeft);
 }
 
 void TunerComponent::resized()
@@ -235,7 +241,8 @@ void TunerComponent::resized()
     auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s16));
     area.removeFromTop(juce::roundToInt(norma::core::space::s24 + norma::core::space::s48 * 3.2f
                                         + norma::core::space::s8));
-    referenceSlider.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s24)));
+    referenceSlider.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s24))
+                                  .withTrimmedLeft(juce::roundToInt(norma::core::space::s48)));
 }
 
 void TunerComponent::visibilityChanged()

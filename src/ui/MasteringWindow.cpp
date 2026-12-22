@@ -12,6 +12,7 @@ class MasteringWindow::WorkerThread final : public juce::Thread {
 public:
     WorkerThread(AudioSession* sessionIn,
                  te::TimeRange rangeIn,
+                 double targetLufsIn,
                  std::shared_ptr<std::atomic<bool>> aliveIn,
                  std::shared_ptr<std::atomic<std::uint64_t>> reqCounterIn,
                  std::uint64_t requestIdIn,
@@ -21,6 +22,7 @@ public:
         : juce::Thread("KantusMasteringWorker"),
           sessionPtr(sessionIn),
           actualRange(rangeIn),
+          targetLufs(targetLufsIn),
           alive(std::move(aliveIn)),
           reqCounter(std::move(reqCounterIn)),
           requestId(requestIdIn),
@@ -37,7 +39,7 @@ public:
             && alive->load(std::memory_order_acquire)
             && ! cancel->load(std::memory_order_acquire)
             && reqCounter->load(std::memory_order_acquire) == requestId) {
-            built = MasteringAssistant::buildPlan(sessionPtr->getEdit(), actualRange, "clean", -14.0, cancel.get());
+            built = MasteringAssistant::buildPlan(sessionPtr->getEdit(), actualRange, "clean", targetLufs, cancel.get());
         }
         sessionPtr->releaseRenderClaim();
         done->store(true, std::memory_order_release);
@@ -67,6 +69,7 @@ public:
 private:
     AudioSession* sessionPtr = nullptr;
     te::TimeRange actualRange;
+    double targetLufs = -14.0;
     std::shared_ptr<std::atomic<bool>> alive;
     std::shared_ptr<std::atomic<std::uint64_t>> reqCounter;
     std::uint64_t requestId = 0;
@@ -82,23 +85,33 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
-    setSize(juce::roundToInt(norma::core::space::s48 * 10.5f),
-            juce::roundToInt(norma::core::space::s48 * 7.5f));
+    setSize(juce::roundToInt(norma::core::space::s48 * 9.0f),
+            juce::roundToInt(norma::core::space::s48 * 5.5f));
 
-    title.setText("Master the song", juce::dontSendNotification);
-    title.setFont(laf.makeFont(norma::core::text::title));
-    addAndMakeVisible(title);
-
-    auto setupLabel = [this](juce::Label& label) {
-        label.setFont(laf.makeFont(norma::core::text::body));
-        label.setJustificationType(juce::Justification::topLeft);
-        addAndMakeVisible(label);
+    loudnessLabel.setText("How loud", juce::dontSendNotification);
+    loudnessLabel.setFont(laf.makeFont(norma::core::text::label));
+    addAndMakeVisible(loudnessLabel);
+    // Each id is its loudness in LUFS, without the minus sign.
+    loudnessBox.setTitle("How loud");
+    loudnessBox.addItem("Open and natural (-16 LUFS)", 16);
+    loudnessBox.addItem("As loud as streaming (-14 LUFS)", 14);
+    loudnessBox.addItem("Loud (-10 LUFS)", 10);
+    loudnessBox.setSelectedId(14, juce::dontSendNotification);
+    loudnessBox.onChange = [this] {
+        // What was suggested was for the other loudness.
+        if (plan.valid || analysing)
+            analyse();
     };
-    setupLabel(inputLabel);
-    setupLabel(predictedLabel);
+    addAndMakeVisible(loudnessBox);
 
+    summary.setFont(laf.makeFont(norma::core::text::body));
+    details.setFont(laf.makeFont(norma::core::text::label));
     status.setFont(laf.makeFont(norma::core::text::label));
-    addAndMakeVisible(status);
+    for (auto* label : { &summary, &details, &status }) {
+        label->setJustificationType(juce::Justification::topLeft);
+        label->setMinimumHorizontalScale(1.0f);
+        addAndMakeVisible(*label);
+    }
 
     analyseButton.onClick = [this] { analyse(); };
     applyButton.onClick = [this] { apply(); };
@@ -110,6 +123,7 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
 
     applyThemeColours();
     refreshLabels();
+    resized();
     session.addBackgroundWork(this);
 }
 
@@ -153,12 +167,13 @@ void MasteringWindow::applyThemeColours()
 {
     const auto& theme = laf.theme();
 
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
-
-    for (auto* label : { &inputLabel, &predictedLabel })
-        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
-
+    loudnessLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+    summary.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    details.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
     status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    // First it listens, then there is something to use.
+    laf.makeMain(plan.valid ? applyButton : analyseButton);
+    NormaLookAndFeel::makePlain(plan.valid ? analyseButton : applyButton);
 }
 
 void MasteringWindow::analyse()
@@ -167,7 +182,7 @@ void MasteringWindow::analyse()
         cancelAndWaitForEditWork();
 
     if (! session.tryClaimRender()) {
-        status.setText("A bounce is already running.", juce::dontSendNotification);
+        status.setText("Wait until the bounce is done.", juce::dontSendNotification);
         return;
     }
 
@@ -178,6 +193,7 @@ void MasteringWindow::analyse()
                                                  te::TimePosition::fromSeconds(0.0)
                                                      + session.getEdit().getLength());
 
+    const double targetLufs = -static_cast<double>(loudnessBox.getSelectedId());
     const auto requestId = activeRequestId->fetch_add(1, std::memory_order_acq_rel) + 1;
     cancelRequested->store(false, std::memory_order_release);
     workerDone->store(false, std::memory_order_release);
@@ -186,7 +202,7 @@ void MasteringWindow::analyse()
     applyButton.setEnabled(false);
     // Remove must not edit the same Edit the worker is rendering.
     removeButton.setEnabled(false);
-    status.setText("Listening to the mix...", juce::dontSendNotification);
+    status.setText("Listening to the song...", juce::dontSendNotification);
 
     auto* sessionPtr = &session;
     auto alive = aliveToken;
@@ -196,7 +212,7 @@ void MasteringWindow::analyse()
     juce::Component::SafePointer<MasteringWindow> safeThis(this);
 
     workerThread = std::make_unique<WorkerThread>(
-        sessionPtr, actualRange, alive, reqCounter, requestId, cancel, done, safeThis);
+        sessionPtr, actualRange, targetLufs, alive, reqCounter, requestId, cancel, done, safeThis);
     workerThread->startThread();
 }
 
@@ -220,12 +236,11 @@ void MasteringWindow::apply()
     if (MasteringAssistant::applyPlan(session.getEdit(), session.getPluginHostManager(), plan, &error)) {
         // refreshLabels() rewrites the status line, so the result text comes after it.
         refreshLabels();
-        status.setText("Done. " + juce::String(plan.predictedLufs, 1) + " LUFS expected.",
-                       juce::dontSendNotification);
+        status.setText("Done. Undo takes it back.", juce::dontSendNotification);
         if (onChanged)
             onChanged();
     } else {
-        status.setText(error.isNotEmpty() ? error : "This could not be used",
+        status.setText(error.isNotEmpty() ? error : "It could not be put on the song.",
                        juce::dontSendNotification);
     }
 }
@@ -236,7 +251,7 @@ void MasteringWindow::remove()
     const bool removed = MasteringAssistant::removePlan(session.getEdit());
     plan = {};
     refreshLabels();
-    status.setText(removed ? "The mastering is gone." : "Nothing to remove.",
+    status.setText(removed ? "The mastering is off." : "There is no mastering to take off.",
                    juce::dontSendNotification);
 
     if (removed && onChanged)
@@ -245,24 +260,20 @@ void MasteringWindow::remove()
 
 void MasteringWindow::refreshLabels()
 {
+    applyThemeColours();
+
     if (plan.valid) {
-        inputLabel.setText("Input  " + juce::String(plan.inputLufs, 1) + " LUFS, true peak "
-                               + juce::String(plan.inputTruePeak, 1) + " dBTP, LRA "
-                               + juce::String(plan.loudnessRange, 1) + " LU",
-                           juce::dontSendNotification);
-        predictedLabel.setText("Plan  gain " + juce::String(plan.gainDb, 1) + " dB, tilt "
-                                   + juce::String(plan.tiltDb, 1) + " dB, ratio "
-                                   + juce::String(plan.compressRatio, 1) + ", ceiling "
-                                   + juce::String(plan.ceilingDb, 1) + " dBTP\nPredicted "
-                                   + juce::String(plan.predictedLufs, 1) + " LUFS, "
-                                   + juce::String(plan.predictedTruePeak, 1) + " dBTP",
-                               juce::dontSendNotification);
-        status.setText("Ready. Nothing has changed yet.", juce::dontSendNotification);
+        summary.setText("The song is at " + juce::String(plan.inputLufs, 1) + " LUFS now. With this it comes out at "
+                            + juce::String(plan.predictedLufs, 1) + " LUFS.",
+                        juce::dontSendNotification);
+        details.setText(MasteringAssistant::describe(plan), juce::dontSendNotification);
+        status.setText("Nothing has changed yet.", juce::dontSendNotification);
     } else {
-        inputLabel.setText("Not listened yet.", juce::dontSendNotification);
-        predictedLabel.setText("Kantus listens to the cycle or the whole song, then suggests a final EQ and loudness.",
-                               juce::dontSendNotification);
-        status.setText("Measured on this PC. No AI.", juce::dontSendNotification);
+        summary.setText("Kantus listens to the cycle, or to the whole song when the cycle is off. Then it suggests "
+                        "the tone and the loudness of the finished song.",
+                        juce::dontSendNotification);
+        details.setText({}, juce::dontSendNotification);
+        status.setText({}, juce::dontSendNotification);
     }
 
     applyButton.setEnabled(plan.valid);
@@ -277,18 +288,16 @@ void MasteringWindow::paint(juce::Graphics& g)
 void MasteringWindow::resized()
 {
     auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s16));
-    title.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s32)));
-    area.removeFromTop(juce::roundToInt(norma::core::space::s8));
-    inputLabel.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s24)));
-    predictedLabel.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s48)));
-    status.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s24)));
-
-    auto buttons = area.removeFromBottom(juce::roundToInt(norma::core::size::controlMd));
-    analyseButton.setBounds(buttons.removeFromLeft(juce::roundToInt(norma::core::space::s48 * 2.0f)));
-    buttons.removeFromLeft(juce::roundToInt(norma::core::space::s8));
-    applyButton.setBounds(buttons.removeFromLeft(juce::roundToInt(norma::core::space::s48 * 1.5f)));
-    buttons.removeFromLeft(juce::roundToInt(norma::core::space::s8));
-    removeButton.setBounds(buttons.removeFromLeft(juce::roundToInt(norma::core::space::s48 * 1.7f)));
+    laf.placeButtons(area.removeFromBottom(juce::roundToInt(norma::core::size::controlMd)),
+                     { &applyButton, &analyseButton, &removeButton });
+    area.removeFromBottom(juce::roundToInt(norma::core::space::s8));
+    status.setBounds(area.removeFromBottom(juce::roundToInt(norma::core::space::s20)));
+    auto choice = area.removeFromTop(juce::roundToInt(norma::core::size::controlMd));
+    loudnessLabel.setBounds(choice.removeFromLeft(laf.fittedWidth(loudnessLabel) + juce::roundToInt(norma::core::space::s8)));
+    loudnessBox.setBounds(choice);
+    area.removeFromTop(juce::roundToInt(norma::core::space::s12));
+    summary.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s32 + norma::core::space::s8)));
+    details.setBounds(area);
 }
 
 } // namespace kantus

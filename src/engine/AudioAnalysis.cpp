@@ -1,5 +1,6 @@
 #include "engine/AudioAnalysis.h"
 
+#include "dsp/MasteringChain.h"
 #include "engine/AudioSession.h"
 #include "engine/ProjectController.h"
 #include "engine/RenderThreading.h"
@@ -633,7 +634,8 @@ bool renderTrackInMemory(te::Edit& edit,
                          int blockSize,
                          const std::atomic<bool>* cancelFlag = nullptr,
                          bool acquireRenderStatus = true,
-                         const std::function<bool()>& abortPredicate = {})
+                         const std::function<bool()>& abortPredicate = {},
+                         bool withoutMastering = false)
 {
     if (tracks.isEmpty() || !onBlock || range.getLength() <= te::TimeDuration::fromSeconds(0.0)
         || (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
@@ -700,6 +702,7 @@ bool renderTrackInMemory(te::Edit& edit,
             cnp.includeBypassedPlugins = false;
             cnp.allowClipSlots = edit.engine.getEngineBehaviour().areClipSlotsEnabled();
             cnp.tracksToProcessWhileMuted = sourceIds;
+            const mastering_chain::ScopedLeaveOut leaveOut(withoutMastering);
             graphNode = te::createNodeForEdit(edit, cnp);
         }, cancelFlag) || graphNode == nullptr)
     {
@@ -1079,10 +1082,16 @@ bool renderRangeToCallback(te::Edit& edit,
                            double sampleRate,
                            int blockSize,
                            const std::atomic<bool>* cancelFlag,
-                           const std::function<bool()>& shouldAbort)
+                           const std::function<bool()>& shouldAbort,
+                           bool withoutMastering)
 {
     return renderTrackInMemory(edit, tracks, useMasterPlugins, range, onBlock, sampleRate, blockSize,
-                               cancelFlag, true, shouldAbort);
+                               cancelFlag, true, shouldAbort, withoutMastering);
+}
+
+bool runOnMessageThread(std::function<void()> work, const std::atomic<bool>* cancelFlag)
+{
+    return runBlockingOnMessageThread(std::move(work), cancelFlag);
 }
 
 bool renderRangeToWav(te::Edit& edit,

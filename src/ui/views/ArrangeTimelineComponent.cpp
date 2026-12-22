@@ -16,6 +16,7 @@
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
 #include "engine/FreezeController.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/MarkerController.h"
 #include "engine/PunchController.h"
 #include "engine/SongSketch.h"
@@ -194,6 +195,12 @@ float dbToMeterNormalized(float db) noexcept
     return std::clamp((db + 60.0f) / 66.0f, 0.0f, 1.0f);
 }
 
+/** An input peak (0 to 1) on the same scale as the track's own level. */
+float peakToMeterNormalized(float peak) noexcept
+{
+    return dbToMeterNormalized(juce::Decibels::gainToDecibels(peak));
+}
+
 juce::Path makeTopRoundedRect(juce::Rectangle<float> r, float radius)
 {
     juce::Path p;
@@ -311,7 +318,8 @@ bool isAutomationInsertPlugin(const te::Plugin* plugin) noexcept
            && dynamic_cast<const te::LevelMeterPlugin*>(plugin) == nullptr
            && dynamic_cast<const te::AuxSendPlugin*>(plugin) == nullptr
            && dynamic_cast<const te::AuxReturnPlugin*>(plugin) == nullptr
-           && dynamic_cast<const TrimPlugin*>(plugin) == nullptr;
+           && dynamic_cast<const TrimPlugin*>(plugin) == nullptr
+           && !komites::isListenerPlugin(plugin);
 }
 
 /** The plugin's name, numbered "1", "2" in insert order when several plugins on its track share it. */
@@ -1823,6 +1831,12 @@ void ArrangeTimelineComponent::refreshFromEdit()
     rebuildRows();
     rebuildHeaderWidgets();
     rebuildTrackMeterBindings();
+
+    // The sections and tempo lanes come and go with the song (a new song, an undo), and the ruler
+    // makes room for them.
+    if (! rulerBounds.isEmpty() && rulerBounds.getHeight() != getRulerHeightForTest())
+        resized();
+
     layoutHeaderWidgets();
     syncHeaderControlStates(true);
     updateScrollBars();
@@ -1910,7 +1924,21 @@ void ArrangeTimelineComponent::updateTrackInputPeaks(const AudioSession& session
         slot = std::max(clamped, slot * kPeakDecayFactor);
         if (binding != nullptr)
             binding->inputPeak = std::max(clamped, binding->inputPeak * kPeakDecayFactor);
+        if (wasRecording)
+            addLiveTakeLevel(track->itemID, clamped);
     }
+}
+
+void ArrangeTimelineComponent::addLiveTakeLevel(te::EditItemID trackId, float level)
+{
+    const double beat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+    auto& levels = liveTakeLevels[trackId.getRawID()];
+
+    // Back at the start of the cycle: this is the next take.
+    if (! levels.empty() && beat < levels.back().beat)
+        levels.clear();
+
+    levels.push_back({ beat, level });
 }
 
 void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
@@ -3167,8 +3195,6 @@ void ArrangeTimelineComponent::toggleGlobalTracks()
     MarkerController::setGlobalTracksVisible(*edit, visible);
     globalTracksBtn.setToggleState(visible, juce::dontSendNotification);
     refreshFromEdit();
-    resized();
-    repaint();
 
     if (onEditChanged)
         onEditChanged();
@@ -6119,14 +6145,14 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             bool foundBinding = false;
             for (const auto& b : meterBindings) {
                 if (b.trackId == row.trackId) {
-                    peakL = std::max(b.peakL, b.inputPeak);
-                    peakR = std::max(b.peakR, b.inputPeak);
+                    peakL = std::max(b.peakL, peakToMeterNormalized(b.inputPeak));
+                    peakR = std::max(b.peakR, peakToMeterNormalized(b.inputPeak));
                     foundBinding = true;
                     break;
                 }
             }
             if (!foundBinding && row.audioTrackIndex >= 0 && row.audioTrackIndex < static_cast<int>(trackPeaks.size())) {
-                peakL = peakR = trackPeaks[static_cast<std::size_t>(row.audioTrackIndex)];
+                peakL = peakR = peakToMeterNormalized(trackPeaks[static_cast<std::size_t>(row.audioTrackIndex)]);
             }
 
             for (auto* hw : headerWidgets) {
@@ -7879,6 +7905,29 @@ void ArrangeTimelineComponent::paintLiveRecordingClipBlock(juce::Graphics& g,
         auto& p4 = arrangeP4Counters();
         if (p4.enabled)
             ++p4.recordLabelBuilds;
+    }
+
+    const auto found = liveTakeLevels.find(track.itemID.getRawID());
+    if (found != liveTakeLevels.end()) {
+        const auto body = rect.withTrimmedTop(headerF.getHeight()).reduced(0.0f, kSpace2);
+        const auto seen = g.getClipBounds().toFloat();
+        const auto& levels = found->second;
+        const auto beatBefore = [](const LiveTakeLevel& entry, double beat) { return entry.beat < beat; };
+        auto entry = std::lower_bound(levels.begin(), levels.end(), xToBeat(seen.getX()), beatBefore);
+        if (entry != levels.begin())
+            --entry;
+
+        g.setColour(recCol.withAlpha(kAlphaWaveform));
+        for (; entry != levels.end(); ++entry) {
+            // Each reading covers the time since the one before it.
+            const float right = beatToX(entry->beat);
+            const float left = entry == levels.begin() ? right - kBorderW : beatToX(std::prev(entry)->beat);
+            if (left > seen.getRight())
+                break;
+            const float height = std::max(kBorderW, entry->level * body.getHeight());
+            g.fillRect(juce::Rectangle<float>(std::max(x1, left), body.getCentreY() - height * 0.5f,
+                                              std::max(kBorderW, right - std::max(x1, left)), height));
+        }
     }
 
     g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
@@ -11463,7 +11512,8 @@ void ArrangeTimelineComponent::timerCallback()
         }
 
         if (bindingDirty)
-            markTrackMeterDirty(binding.trackId, std::max({ binding.peakL, binding.peakR, binding.inputPeak }));
+            markTrackMeterDirty(binding.trackId,
+                                std::max({ binding.peakL, binding.peakR, peakToMeterNormalized(binding.inputPeak) }));
     }
 
     for (std::size_t i = 0; i < trackPeaks.size(); ++i) {
@@ -11477,7 +11527,7 @@ void ArrangeTimelineComponent::timerCallback()
                     const bool hasBinding = std::any_of(meterBindings.begin(), meterBindings.end(),
                                                         [&](const TrackMeterBinding& b) { return b.trackId == row.trackId; });
                     if (! hasBinding)
-                        markTrackMeterDirty(row.trackId, peak);
+                        markTrackMeterDirty(row.trackId, peakToMeterNormalized(peak));
                     break;
                 }
             }
@@ -11490,6 +11540,7 @@ void ArrangeTimelineComponent::timerCallback()
     if (recordingNow && !wasRecording) {
         if (! forceRecordRepaintForTest)
             recordStartBeat = edit->tempoSequence.toBeats(edit->getTransport().getTimeWhenStarted()).inBeats();
+        liveTakeLevels.clear();
         needsRepaint = true;
         needsFullRepaint = true;
 
@@ -11499,9 +11550,16 @@ void ArrangeTimelineComponent::timerCallback()
         lastRecordPaintStartX = beatToX(recordStartBeat);
         lastRecordPaintX = beatToX(std::max(recordStartBeat, startPosBeats));
     } else if (!recordingNow && wasRecording) {
+        liveTakeLevels.clear();
         refreshFromEdit();
         if (onEditChanged)
             onEditChanged();
+
+        // The view followed the playhead; bring the start of the take back in sight.
+        if (recordStartBeat < scrollBeats) {
+            scrollBeats = std::max(0.0, recordStartBeat);
+            updateScrollBars();
+        }
         needsRepaint = true;
         needsFullRepaint = true;
     }

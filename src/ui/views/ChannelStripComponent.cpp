@@ -69,7 +69,8 @@ constexpr float kPeakDecayPerFrame = 0.014f;
 constexpr double kSendDragWriteIntervalMs = 1000.0 / 15.0;
 constexpr int kSettledProbeEvery = 8; // about 4 Hz from the 30 Hz meter tick
 
-// Meter well scale: linear in dB from the floor at the bottom to the ceiling at the top.
+// Meter levels are kept as 0..1, linear in dB from the floor to the ceiling. Only the painting
+// follows the fader's scale.
 constexpr float kMeterFloorDb = -60.0f;
 constexpr float kMeterCeilingDb = 6.0f;
 constexpr float kMeterSpanDb = kMeterCeilingDb - kMeterFloorDb; // 66 dB
@@ -194,7 +195,8 @@ bool isInternalUtilityPlugin(const te::Plugin* plugin) noexcept
            || dynamic_cast<const TrimPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxSendPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxReturnPlugin*>(plugin) != nullptr
-           || dynamic_cast<const te::VCAPlugin*>(plugin) != nullptr;
+           || dynamic_cast<const te::VCAPlugin*>(plugin) != nullptr
+           || komites::isListenerPlugin(plugin);
 }
 
 } // namespace
@@ -2815,33 +2817,47 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
             const float chGap = norma::core::border::width;
             const float chW = std::max(norma::core::border::width, (barRegion.getWidth() - chGap) * 0.5f);
 
+            // The meter reads against the fader's own scale beside it, so a peak of -6 dB stands
+            // at the -6 mark. The fader's scale ends above the well's floor: the last stretch is even.
+            const float bottomY = barRegion.getBottom();
+            const auto markHeight = [&](float db) {
+                const float faderPos = std::clamp(te::decibelsToVolumeFaderPosition(db), 0.0f, 1.0f);
+                return bottomY - static_cast<float>(layout.faderRect.getY())
+                       - volumeSlider.getPositionOfValue(static_cast<double>(faderPos));
+            };
+            const auto heightOf = [&](float level) {
+                const float db = kMeterFloorDb + std::clamp(level, 0.0f, 1.0f) * kMeterSpanDb;
+                constexpr float kLowestMarkDb = -48.0f;
+                const float height = db >= kLowestMarkDb
+                                         ? markHeight(db)
+                                         : markHeight(kLowestMarkDb) * (db - kMeterFloorDb) / (kLowestMarkDb - kMeterFloorDb);
+                return std::clamp(height, 0.0f, barRegion.getHeight());
+            };
+            const float warnHeight = heightOf(kMeterWarnThreshold);
+            const float clipHeight = heightOf(kMeterClipThreshold);
+
             auto paintSegmentedChannel = [&](float x, float level, float hold, float width) {
                 const float clamped = std::clamp(level, 0.0f, 1.0f);
-                const float totalH = barRegion.getHeight();
-                const float bottomY = barRegion.getBottom();
+                const float litHeight = heightOf(clamped);
 
                 if (clamped > 0.004f) {
                     // Band 1: Safe green (0.0 .. -12 dB)
-                    const float safeTop = std::min(clamped, kMeterWarnThreshold);
-                    if (safeTop > 0.004f) {
-                        const float h = totalH * safeTop;
-                        g.setColour(NormaLookAndFeel::colour(d.meterSafe));
-                        g.fillRect(x, bottomY - h, width, h);
-                    }
+                    const float safeHeight = std::min(litHeight, warnHeight);
+                    g.setColour(NormaLookAndFeel::colour(d.meterSafe));
+                    g.fillRect(x, bottomY - safeHeight, width, safeHeight);
 
                     // Band 2: Warn yellow (-12 dB .. -3 dB)
                     if (clamped > kMeterWarnThreshold) {
-                        const float warnTop = std::min(clamped, kMeterClipThreshold);
-                        const float y0 = bottomY - totalH * warnTop;
-                        const float y1 = bottomY - totalH * kMeterWarnThreshold;
+                        const float y0 = bottomY - std::min(litHeight, clipHeight);
+                        const float y1 = bottomY - warnHeight;
                         g.setColour(NormaLookAndFeel::colour(d.meterWarn));
                         g.fillRect(x, y0, width, std::max(norma::core::border::width, y1 - y0));
                     }
 
                     // Band 3: Clip red (> -3 dB)
                     if (clamped > kMeterClipThreshold) {
-                        const float y0 = bottomY - totalH * clamped;
-                        const float y1 = bottomY - totalH * kMeterClipThreshold;
+                        const float y0 = bottomY - litHeight;
+                        const float y1 = bottomY - clipHeight;
                         g.setColour(NormaLookAndFeel::colour(d.meterClip));
                         g.fillRect(x, y0, width, std::max(norma::core::border::width, y1 - y0));
                     }
@@ -2849,7 +2865,7 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
                     // Subtle LED segment dividers across lit region
                     const float segPitch = norma::core::space::s4;
                     g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
-                    for (float sy = bottomY - segPitch; sy > bottomY - totalH * clamped; sy -= segPitch) {
+                    for (float sy = bottomY - segPitch; sy > bottomY - litHeight; sy -= segPitch) {
                         g.fillRect(x, sy, width, norma::core::border::width);
                     }
                 }
@@ -2857,7 +2873,7 @@ void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
                 // Decaying peak-hold tick (daw.meterPeak)
                 const float clampedHold = std::clamp(hold, 0.0f, 1.0f);
                 if (clampedHold > 0.01f) {
-                    const float holdY = std::clamp(bottomY - totalH * clampedHold,
+                    const float holdY = std::clamp(bottomY - heightOf(clampedHold),
                                                    barRegion.getY(),
                                                    bottomY - norma::core::space::s2);
                     g.setColour(NormaLookAndFeel::colour(d.meterPeak));
@@ -4638,22 +4654,28 @@ void ChannelStripComponent::replaceFxWithQuickMatch(te::Plugin::Ptr plugin, cons
         onOpenPluginEditor(*replacement);
 }
 
+namespace {
+
+struct StudioBusSpec {
+    const char* name;
+    const char* pluginXmlType;
+    const char* presetName;
+    bool isReverb;
+};
+
+const std::array<StudioBusSpec, 3> kStudioBuses { {
+    { "Studio Room", StudioReverbPlugin::xmlTypeName, "Room for a Bus", true },
+    { "Vocal Plate", StudioReverbPlugin::xmlTypeName, "Plate for a Bus", true },
+    { "Stereo Tape Delay", TapeDelayPlugin::xmlTypeName, "Delay for a Bus", false }
+} };
+
+} // namespace
+
 te::AudioTrack* ChannelStripComponent::ensureStudioAuxBus(te::Edit& edit,
                                                             ProjectController& controller,
                                                             int busIndex)
 {
-    struct StudioBusSpec {
-        const char* name;
-        const char* pluginXmlType;
-        const char* presetName;
-        bool isReverb;
-    };
-    static const std::array<StudioBusSpec, 3> kSpecs { {
-        { "Studio Room", StudioReverbPlugin::xmlTypeName, "Room for a Bus", true },
-        { "Vocal Plate", StudioReverbPlugin::xmlTypeName, "Plate for a Bus", true },
-        { "Stereo Tape Delay", TapeDelayPlugin::xmlTypeName, "Delay for a Bus", false }
-    } };
-    if (busIndex < 0 || busIndex >= static_cast<int>(kSpecs.size()))
+    if (busIndex < 0 || busIndex >= static_cast<int>(kStudioBuses.size()))
         return nullptr;
 
     for (auto* track : te::getAudioTracks(edit)) {
@@ -4665,11 +4687,19 @@ te::AudioTrack* ChannelStripComponent::ensureStudioAuxBus(te::Edit& edit,
         }
     }
 
-    const auto& spec = kSpecs[static_cast<std::size_t>(busIndex)];
-    auto* busTrack = controller.addAuxBusTrack(spec.name, busIndex);
-    if (busTrack == nullptr)
-        return nullptr;
+    auto* busTrack = controller.addAuxBusTrack(kStudioBuses[static_cast<std::size_t>(busIndex)].name, busIndex);
+    if (busTrack != nullptr)
+        addBusEffect(edit, *busTrack, busIndex);
+    return busTrack;
+}
 
+void ChannelStripComponent::addBusEffect(te::Edit& edit, te::AudioTrack& bus, int effect)
+{
+    if (! juce::isPositiveAndBelow(effect, static_cast<int>(kStudioBuses.size())))
+        return;
+
+    const auto& spec = kStudioBuses[static_cast<std::size_t>(effect)];
+    auto* busTrack = &bus;
     if (auto plugin = edit.getPluginCache().createNewPlugin(spec.pluginXmlType, {})) {
         int insertIdx = busTrack->pluginList.size();
         if (auto* ret = busTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>()) {
@@ -4703,7 +4733,6 @@ te::AudioTrack* ChannelStripComponent::ensureStudioAuxBus(te::Edit& edit,
                 mix->setParameter(100.0f, juce::sendNotificationSync);
         }
     }
-    return busTrack;
 }
 
 void ChannelStripComponent::showAuxSendMenu()
@@ -4777,29 +4806,12 @@ void ChannelStripComponent::showAuxSendMenu()
                            }
 
                            if (busIdx >= 0) {
-                               safeThis->edit->getUndoManager().beginNewTransaction(
-                                   isStudioQuickBus ? "Send to Bus" : "Send to Bus");
+                               safeThis->edit->getUndoManager().beginNewTransaction("Send to Bus");
                                if (isStudioQuickBus)
                                    ensureStudioAuxBus(*safeThis->edit, safeThis->projectController, busIdx);
 
-                               auto* existing = safeThis->findPrimaryAuxSend();
-                               if (existing == nullptr) {
-                                   if (auto p = safeThis->edit->getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {})) {
-                                       // Default Post-Fader: insert right after VolumeAndPanPlugin
-                                       int insertIdx = safeTrack->pluginList.size();
-                                       if (auto* vol = safeTrack->getVolumePlugin()) {
-                                           const int vIdx = safeTrack->pluginList.indexOf(vol);
-                                           if (vIdx >= 0)
-                                               insertIdx = vIdx + 1;
-                                       }
-                                       safeTrack->pluginList.insertPlugin(p, insertIdx, nullptr);
-                                       existing = dynamic_cast<te::AuxSendPlugin*>(p.get());
-                                       if (existing != nullptr)
-                                           safeThis->projectController.setAuxSendGainDb(*existing, isStudioQuickBus ? -12.0f : -6.0f);
-                                   }
-                               }
-                               if (existing != nullptr)
-                                   existing->busNumber = busIdx;
+                               safeThis->projectController.sendTrackToBus(*safeTrack, busIdx,
+                                                                          isStudioQuickBus ? -12.0f : -6.0f);
 
                                safeThis->refreshFromTrack();
                                safeThis->notifyListChanged();

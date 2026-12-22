@@ -381,7 +381,6 @@ void runNightDialogsSelfTests(AudioSession& session,
         request.kind = NewTracksRequest::Kind::audio;
         request.inputChannel = 1;
         request.stereoInput = true;
-        request.audioPatchId = "dry";
         request.recordEnable = false;
         request.inputMonitoring = false;
 

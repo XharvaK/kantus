@@ -1345,6 +1345,28 @@ std::vector<const PatchInfo*> PatchLibrary::listPatches (const juce::String& cat
     return results;
 }
 
+juce::String soundGroupName (const juce::String& category)
+{
+    static const std::pair<const char*, const char*> names[] {
+        { "Acoustic Pianos", "Pianos" },
+        { "Electric Pianos", "Electric pianos" },
+        { "Organs and Clavinets", "Organs" },
+        { "Synthesizer", "Synths" },
+        { "Strings and Orchestral", "Strings" },
+        { "Brass and Winds", "Brass and winds" },
+        { "Drum Kit", "Drums" },
+        { "Electronic Drum Kit", "Electronic drums" },
+        { "Mix and Bus Chains", "Mix and buses" },
+        { "User", "My sounds" },
+    };
+
+    for (const auto& [from, to] : names)
+        if (category == from)
+            return to;
+
+    return category;
+}
+
 const PatchInfo* PatchLibrary::findPatch (const juce::String& id) const
 {
     ensureLoaded();

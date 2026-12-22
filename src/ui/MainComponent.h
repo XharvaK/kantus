@@ -191,6 +191,9 @@ public:
     /** Opens the Komites Live settings page in its own window, like Audio & MIDI Settings. */
     void openKomitesSettings();
     void toggleTuner();
+    /** Opens a small window around the content, which it owns. onClosed runs on its close button and on Escape. */
+    std::unique_ptr<juce::DialogWindow> openToolWindow(const juce::String& title, juce::Component* content,
+                                                       std::function<void()> onClosed, bool resizable = false);
     /** Hosts the Komites player's dock tab for this track (the Player tab). */
     void openKomitesPlayerEditor(te::AudioTrack& track);
     /** Opens the Sections dock tab; markerId > 0 selects that section. */
@@ -198,6 +201,10 @@ public:
     void openAudioEditor(te::WaveAudioClip* audioClip);
     void openChordEditor();
     /** Opens the Logic-style New Tracks sheet and applies what Doc chooses. */
+    /** Loads a library patch; false for an unknown id or when it failed, which it says itself. */
+    bool loadPatchOnTrack(te::AudioTrack& track, const juce::String& patchId);
+    /** A software instrument track with this patch, or with the built-in piano, named after its sound. */
+    te::AudioTrack* addInstrumentTrack(const juce::String& patchId);
     void openNewTracksSheet(NewTracksRequest::Kind initialKind = NewTracksRequest::Kind::instrument);
     void applyNewTracksRequest(const NewTracksRequest& request);
     /** Opens or closes the composer pane (Alt+C). */
@@ -278,6 +285,7 @@ public:
         return commandRegistry.setKeyMapping(id, key);
     }
     AskLineComponent& getAskLine() const noexcept { return *askLine; }
+    AgentBridgeClient& getAgentBridgeForTest() const noexcept { return *agentBridge; }
     AurisCard& getAurisCard() const noexcept { return *aurisCard; }
     AurisWork& getAurisWork() const noexcept { return *aurisWork; }
     NextSteps& getNextSteps() const noexcept { return *nextSteps; }
@@ -391,6 +399,8 @@ public:
     void checkForRecoveryOnStartup();
     /** Reopens the first recent project at launch when the Startup setting is on. */
     void reopenLastProjectOnStartup();
+    /** What Kantus shows when it opens without a song: the start screen. */
+    void startEmptySong();
 
     /** Quits the application after the unsaved changes prompt (Save / Do not save / Cancel). */
     void requestApplicationQuit();
@@ -487,6 +497,9 @@ public:
 
     /** KeyListener policy: Space always drives the transport while a button or slider has focus. */
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
+    /** Listens to the window's keys too, for the moments when nothing in it has the keyboard. */
+    void parentHierarchyChanged() override;
+    juce::Component::SafePointer<juce::Component> keyWindow;
 
 private:
     enum class BottomTab { mixer, editor, sessionPlayer, audioTrack, jam, sections };
@@ -886,8 +899,6 @@ private:
     juce::String aurisActivity;
     std::unique_ptr<ChannelEqEditorView> inlineEqOverlayView;
 
-    float smoothedInputPeak = 0.0f;
-    float smoothedMasterPeak = 0.0f;
 
     std::unique_ptr<juce::DialogWindow> settingsWindow;
     std::unique_ptr<juce::DialogWindow> komitesSettingsWindow;
@@ -961,7 +972,6 @@ private:
     bool quitPromptActive = false;
     bool recoveryPromptActive = false;
     bool headlessDialogMode = false;
-    bool surgeHintShown = false;
     juce::StringArray dialogRequests;
     juce::String lastNoticeText;
     std::function<void()> currentNoticeAction;

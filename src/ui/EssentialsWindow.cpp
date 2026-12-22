@@ -113,25 +113,25 @@ juce::File resolveSoundPackMarker(const juce::String& relativePath)
 const std::vector<SoundContentPack>& soundContentPacks()
 {
     static const std::vector<SoundContentPack> packs {
-        { "Salamander Grand Piano V3", "88-key 16-layer stereo acoustic grand (SFZ)",
+        { "Salamander Grand Piano V3", "A detailed concert grand",
           "Pianos/SalamanderGrandPiano/Salamander Grand Piano V3.sfz",
           "https://github.com/sfzinstruments/SalamanderGrandPiano" },
-        { "Splendid Grand Piano", "Expressive 4-layer concert grand (SFZ)",
+        { "Splendid Grand Piano", "A lighter, brighter grand",
           "Pianos/SplendidGrandPiano/Splendid Grand Piano.sfz",
           "https://github.com/sfzinstruments/SplendidGrandPiano" },
-        { "Black Pearl Drumkit", "Tight studio acoustic drum kit (SFZ)",
+        { "Black Pearl Drumkit", "A tight studio drum kit",
           "Drums/AVLDrumkits/BLACK_PEARL_2023_repack/Black_Pearl_2023_repack.sfz",
           "https://www.bandshed.net/sounds/AVLDrumkits_SFZ/BLACK_PEARL_2023_repack.zip" },
-        { "Red Zeppelin Drumkit", "Big room rock acoustic drum kit (SFZ)",
+        { "Red Zeppelin Drumkit", "A big rock drum kit",
           "Drums/AVLDrumkits/RED_ZEPPELIN_2023_repack/Red_Zeppelin_2023_repack.sfz",
           "https://www.bandshed.net/sounds/AVLDrumkits_SFZ/RED_ZEPPELIN_2023_repack.zip" },
-        { "Salamander Drumkit", "Open-room multi-sampled drum kit (SFZ)",
+        { "Salamander Drumkit", "A natural drum kit in an open room",
           "Drums/SalamanderDrumkit",
           "https://archive.org/download/SalamanderDrumkit/" },
-        { "TR-808 Fischer Kit", "Classic analog drum machine samples & SFZ maps",
+        { "TR-808 Fischer Kit", "The classic drum machine",
           "Drums/TR808_Fischer/sfz-tr808-fischer/TR808.sfz",
           "https://github.com/jlearman/sounds-tr808-fischer" },
-        { "GeneralUser GS SoundFont", "Full GM SoundBank (piano, strings, brass, synths, kits)",
+        { "GeneralUser GS SoundFont", "A bit of everything: strings, brass, synths and kits",
           "GM/GeneralUserGS/GeneralUser-GS.sf2",
           "https://schristiancollins.com/generaluser.php" }
     };
@@ -144,114 +144,86 @@ const std::vector<EssentialsItem>& essentialsItems()
     // Keep in step with scripts/install-essentials.ps1: same names, same hints.
     static const std::vector<EssentialsItem> items {
         { "Surge XT",
-          "Tier 1, workhorse hybrid synthesizer",
+          "A synth for almost everything",
           "https://surge-synthesizer.github.io/",
           "Surge XT.vst3",
           true },
 
         { "Dexed",
-          "Tier 1, FM synthesizer (classic DX7 EP, bells, bass)",
+          "Electric pianos, bells and basses of the DX7",
           "https://asb2m10.github.io/dexed/",
           "Dexed.vst3",
           true },
 
         { "OB-Xf",
-          "Tier 1, analog poly synthesizer (OB-Xd family)",
+          "Warm eighties pads and brass",
           "https://github.com/surge-synthesizer/OB-Xf",
           "OB-Xf.vst3",
           true },
 
         { "Shortcircuit XT",
-          "Tier 1, multi-sampler and drum kit host (SFZ, SF2, WAV)",
+          "Plays your own samples and drum kits",
           "https://github.com/surge-synthesizer/shortcircuit-xt",
           "Shortcircuit XT.vst3",
           true },
 
         { "Odin 2",
-          "Tier 1, dual-oscillator analog synth (official v2.4.1 installer)",
+          "A big synth with many filters",
           "https://github.com/TheWaveWarden/odin2",
           "Odin2*.vst3",
           false,
           EssentialsKind::guided },
 
         { "Neural Amp Modeler",
-          "Tier 1, neural guitar and amp modeler",
+          "Real guitar amps, from free models",
           "https://github.com/sdatkinson/NeuralAmpModelerPlugin/releases",
           "NeuralAmpModeler*.vst3",
           false,
           EssentialsKind::guided },
 
         { "Vital Basic",
-          "Tier 2, spectral warping wavetable synth",
+          "Modern wavetable sounds. Needs a free account.",
           "https://vital.audio/",
           "Vital.vst3",
           false,
           EssentialsKind::guided },
 
         { "Decent Sampler",
-          "Tier 2, free sample player for Decent Sampler and SFZ packs",
+          "Plays hundreds of free sampled instruments",
           "https://www.decentsamples.com/product/decent-sampler-plugin/",
           "DecentSampler*.vst3",
           false,
           EssentialsKind::guided },
 
         { "sforzando",
-          "Tier 2, SFZ and SF2 player from Plogue",
+          "Plays SFZ and SF2 sounds",
           "https://www.plogue.com/downloads.html",
           "sforzando*.vst3",
           false,
           EssentialsKind::guided },
 
         { "Tyrell N6",
-          "Tier 2, free analog synth from u-he",
+          "A classic analog synth",
           "https://u-he.com/products/tyrelln6/",
           "TyrellN6*.vst3",
           false,
           EssentialsKind::guided },
 
         { "MT Power Drum Kit 2",
-          "Tier 2, free acoustic drum kit with patterns",
+          "A rock drum kit with ready beats",
           "https://www.powerdrumkit.com/",
           "MT-PowerDrumKit*.vst3",
           false,
           EssentialsKind::guided },
 
-        { "BBC Symphony Orchestra Discover",
-          "Tier 2, free orchestral section library (Spitfire account)",
-          "https://www.spitfireaudio.com/products/bbc-symphony-orchestra-discover",
-          "BBC Symphony Orchestra*.vst3",
-          false,
-          EssentialsKind::guided },
-
-        { "SINEfactory",
-          "Tier 2, free SINE player instruments (Orchestral Tools account)",
-          "https://www.orchestraltools.com/sinefactory",
-          "SINEfactory*.vst3",
-          false,
-          EssentialsKind::guided },
-
-        { "Komplete Start",
-          "Tier 2, free Komplete bundle (Native Instruments account)",
-          "https://www.native-instruments.com/products/komplete-start",
-          "Kontakt*.vst3",
-          false,
-          EssentialsKind::guided },
-
-        { "HALion Sonic 7",
-          "Tier 2, free sample player (Steinberg ID)",
-          "https://www.steinberg.net/vst-instruments/halion/",
-          "HALion Sonic*.vst3",
-          false,
-          EssentialsKind::guided },
-
         { "TAL-NoiseMaker",
-          "Tier 2, virtual analog synth, legacy v4.7.0",
+          "A simple analog synth",
           "https://tal-software.com/products/tal-noisemaker",
           "TAL-NoiseMaker*.vst3",
           false,
           EssentialsKind::guided },
         { "Valhalla Supermassive",
-          "Tier 2, expansive ambient reverbs and space delays",
+          "Huge reverbs and echoes",
           "https://valhalladsp.com/shop/reverb/valhalla-supermassive/",
           "ValhallaSupermassive*.vst3",
           false,
@@ -372,6 +344,7 @@ struct EssentialsWindow::Row final : public juce::Component {
           openUrl(std::move(onOpenUrl))
     {
         getButton.setButtonText("Get");
+        getButton.setTooltip("Opens the maker's page in your browser");
         getButton.onClick = [this] {
             if (openUrl)
                 openUrl(item.url);
@@ -426,7 +399,8 @@ struct EssentialsWindow::Row final : public juce::Component {
 
         g.setColour(NormaLookAndFeel::colour(installed ? t.status_done : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText(installed ? "Installed" : "Get", stateArea, juce::Justification::centredRight, false);
+        if (installed)
+            g.drawText("Installed", stateArea, juce::Justification::centredRight, false);
     }
 
     void resized() override
@@ -446,8 +420,6 @@ struct EssentialsWindow::Row final : public juce::Component {
 
         installed = shouldBeInstalled;
         getButton.setButtonText(installed ? "Website" : "Get");
-        getButton.setTooltip(installed ? juce::String("Open the developer's website in your browser.")
-                                       : juce::String());
         repaint();
     }
 
@@ -468,7 +440,8 @@ struct EssentialsWindow::PackRow final : public juce::Component {
           laf(lookAndFeel),
           openUrl(std::move(onOpenUrl))
     {
-        getButton.setButtonText("Source");
+        getButton.setButtonText("Website");
+        getButton.setTooltip("Opens the maker's page in your browser");
         getButton.onClick = [this] {
             if (openUrl)
                 openUrl(pack.url);
@@ -517,7 +490,7 @@ struct EssentialsWindow::PackRow final : public juce::Component {
 
         g.setColour(NormaLookAndFeel::colour(installed ? t.status_done : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText(installed ? "Installed" : "Missing", stateArea, juce::Justification::centredRight, false);
+        g.drawText(installed ? "Installed" : "Not here yet", stateArea, juce::Justification::centredRight, false);
     }
 
     void resized() override
@@ -546,10 +519,11 @@ struct EssentialsWindow::PackRow final : public juce::Component {
 
 //==============================================================================
 /** One content health row: the patch, its engine state and the reason. */
-struct EssentialsWindow::HealthRow final : public juce::Component
+struct EssentialsWindow::HealthRow final : public juce::Component,
+                                           public juce::SettableTooltipClient
 {
     HealthRow (const ContentHealthRow& rowToShow, const NormaLookAndFeel& lookAndFeel)
-        : row (rowToShow), laf (lookAndFeel) {}
+        : row (rowToShow), laf (lookAndFeel) { setTooltip (row.detail); }
 
     void paint (juce::Graphics& g) override
     {
@@ -573,7 +547,8 @@ struct EssentialsWindow::HealthRow final : public juce::Component
 
         g.setColour (NormaLookAndFeel::colour (t.text_tertiary));
         g.setFont (laf.makeFont (norma::core::text::label));
-        g.drawText (row.category + ", " + row.detail, area, juce::Justification::centredLeft, true);
+        g.drawText (row.status == "ready" ? row.category : row.category + ". Its samples are not here, so Kantus plays its own sound.",
+                    area, juce::Justification::centredLeft, true);
 
         g.setColour (NormaLookAndFeel::colour (row.status == "ready" ? t.status_done
                                                                      : t.status_working));
@@ -628,15 +603,8 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     setLookAndFeel(laf);
     setOpaque(true);
 
-    titleLabel.setText("Sounds and plugins", juce::dontSendNotification);
-    titleLabel.setFont(laf->makeFont(norma::core::text::title));
-    titleLabel.setJustificationType(juce::Justification::centredLeft);
-    titleLabel.setInterceptsMouseClicks(false, false);
-    addAndMakeVisible(titleLabel);
-
-    subtitleLabel.setText("Free plugins and sounds that work well with Kantus. Kantus finds them by itself afterwards.",
-                          juce::dontSendNotification);
-    subtitleLabel.setFont(laf->makeFont(norma::core::text::label));
+    subtitleLabel.setText("All free, and Kantus finds them by itself afterwards.", juce::dontSendNotification);
+    subtitleLabel.setFont(laf->makeFont(norma::core::text::body));
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
     subtitleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(subtitleLabel);
@@ -772,24 +740,12 @@ void EssentialsWindow::resized()
     const int margin = px(norma::core::space::s20);
     auto area = getLocalBounds().reduced(margin);
 
-    const int buttonWidth = px(norma::core::space::s48 * 3 + norma::core::space::s16);
-    const int buttonHeight = px(norma::core::size::controlLg);
+    auto headerRow = area.removeFromTop(px(norma::core::size::controlMd));
+    laf->placeButtons(headerRow, { &installButton, &rescanButton });
+    subtitleLabel.setBounds(headerRow.withRight((rescanButton.isVisible() ? rescanButton : installButton).getX()
+                                                - px(norma::core::space::s8)));
 
-    auto headerRow = area.removeFromTop(px(norma::core::text::title.lineHeight
-                                           + norma::core::text::label.lineHeight
-                                           + norma::core::space::s8));
-    const int rescanWidth = px(norma::core::space::s48 * 1.75f);
-    const int buttonGap = px(norma::core::space::s8);
-    auto buttonArea = headerRow.removeFromRight(buttonWidth + buttonGap + rescanWidth);
-    installButton.setBounds(buttonArea.removeFromRight(buttonWidth)
-                                .withSizeKeepingCentre(buttonWidth, buttonHeight));
-    buttonArea.removeFromRight(buttonGap);
-    rescanButton.setBounds(buttonArea.withSizeKeepingCentre(rescanWidth, buttonHeight));
-
-    titleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::title.lineHeight)));
-    subtitleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::label.lineHeight)));
-
-    area.removeFromTop(px(norma::core::space::s8));
+    area.removeFromTop(px(norma::core::space::s12));
     auto tabRow = area.removeFromTop(px(norma::core::size::controlSm));
     const int tabW = px(norma::core::space::s48 * 2 + norma::core::space::s32);
     pluginsTabBtn.setBounds(tabRow.removeFromLeft(tabW));
@@ -867,8 +823,8 @@ void EssentialsWindow::updateHeaderStatus()
         } else {
             setStatus(juce::String(healthReport.readyCount) + " ready, "
                           + juce::String(healthReport.fallbackCount)
-                          + " use the built-in voice. Folder: "
-                          + PatchLibrary::contentRoot().getFullPathName(),
+                          + (healthReport.fallbackCount == 1 ? " plays with the built-in sound until its samples are here."
+                                                             : " play with the built-in sound until their samples are here."),
                       &norma::kantus::ThemeColors::text_tertiary);
         }
         return;
@@ -877,7 +833,7 @@ void EssentialsWindow::updateHeaderStatus()
     if (activeTab == ActiveTab::soundPacks) {
         const int totalPacks = static_cast<int>(packRows.size());
         setStatus(juce::String(installedPacksCount) + " of " + juce::String(totalPacks)
-                      + " sound packs are here. Folder: " + defaultSoundContentRoot().getFullPathName(),
+                      + " sound packs are here.",
                   installedPacksCount == totalPacks && totalPacks > 0
                       ? &norma::kantus::ThemeColors::status_done
                       : &norma::kantus::ThemeColors::text_tertiary);
@@ -887,13 +843,11 @@ void EssentialsWindow::updateHeaderStatus()
     const int total = getItemCount();
 
     if (total > 0 && installedCount == total) {
-        setStatus("All " + juce::String(total) + " items installed.", &norma::kantus::ThemeColors::status_done);
+        setStatus("You have all " + juce::String(total) + ".", &norma::kantus::ThemeColors::status_done);
         return;
     }
 
-    const juce::File activeInstallRoot = (vst3Root == defaultVst3Root()) ? userVst3Root() : vst3Root;
-    setStatus(juce::String(installedCount) + " of " + juce::String(total)
-                  + " installed. Folder: " + activeInstallRoot.getFullPathName(),
+    setStatus("You have " + juce::String(installedCount) + " of " + juce::String(total) + ".",
               &norma::kantus::ThemeColors::text_tertiary);
 }
 
@@ -914,8 +868,7 @@ void EssentialsWindow::applyThemeColours()
 {
     const auto& t = laf->theme();
 
-    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
-    subtitleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+    subtitleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
 
     for (auto* tab : { &pluginsTabBtn, &soundPacksTabBtn, &healthTabBtn }) {
         tab->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
@@ -923,9 +876,7 @@ void EssentialsWindow::applyThemeColours()
         tab->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
     }
 
-    installButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.accent_fill));
-    installButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.accent_onFill));
-    installButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+    laf->makeMain(installButton);
 
     rescanButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
     rescanButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
@@ -952,7 +903,7 @@ void EssentialsWindow::setAppearance(Appearance newAppearance)
 void EssentialsWindow::openItemUrl(const juce::String& url)
 {
     if (! openLinks) {
-        setStatus("Link opening is disabled in this window. The page is " + url,
+        setStatus("Links are off in this window. The page is " + url,
                   &norma::kantus::ThemeColors::text_tertiary);
         return;
     }
@@ -960,7 +911,7 @@ void EssentialsWindow::openItemUrl(const juce::String& url)
     if (juce::URL(url).launchInDefaultBrowser())
         setStatus("Opened " + url, &norma::kantus::ThemeColors::text_secondary);
     else
-        setStatus("Could not open a browser. The page is " + url, &norma::kantus::ThemeColors::status_failed);
+        setStatus("The browser did not open. The page is " + url, &norma::kantus::ThemeColors::status_failed);
 }
 
 //==============================================================================
@@ -980,17 +931,17 @@ juce::String EssentialsWindow::installConfirmationMessage() const
     juce::String message;
 
     if (downloads.isEmpty() && pages.isEmpty())
-        message << "All of these plugins are already installed, so nothing is downloaded.\n\n";
+        message << "You already have all of them.\n\n";
 
     if (! downloads.isEmpty())
-        message << "Download and install from GitHub (" << installerHosts << "): "
+        message << "Kantus downloads these from GitHub (" << installerHosts << ") and installs them: "
                 << downloads.joinIntoString(", ") << ".\n\n";
 
     if (! pages.isEmpty())
-        message << "These need a manual download. Kantus opens their official pages in your browser: "
+        message << "These you download yourself. Kantus opens their pages in your browser: "
                 << pages.joinIntoString(", ") << ".\n\n";
 
-    message << "Plugins already installed are skipped. Kantus runs a PowerShell script to do this.";
+    message << "What you already have stays as it is. Kantus runs a PowerShell script to do this.";
     return message;
 }
 
@@ -1020,7 +971,7 @@ void EssentialsWindow::runInstallScript()
         }
         juce::Component::SafePointer<EssentialsWindow> safeThis(this);
         confirmAction("Get sounds",
-                      "Downloads free pianos, drums, a SoundFont and grooves into "
+                      "Kantus downloads free pianos, drum kits, other instruments and grooves into "
                           + defaultSoundContentRoot().getFullPathName() + ".",
                       "Get sounds",
                       [safeThis, script] {
@@ -1077,7 +1028,7 @@ void EssentialsWindow::startInstallScript(const juce::File& script)
     // JUCE starts the child with CREATE_NO_WINDOW on Windows, so PowerShell runs
     // without a console window, and the call returns immediately.
     if (! process->start(command)) {
-        setStatus("PowerShell did not start.", &norma::kantus::ThemeColors::status_failed);
+        setStatus("The download did not start.", &norma::kantus::ThemeColors::status_failed);
         return;
     }
 
@@ -1108,7 +1059,7 @@ void EssentialsWindow::startFetchContentScript(const juce::File& script)
 
     auto process = std::make_unique<juce::ChildProcess>();
     if (! process->start(command)) {
-        setStatus("PowerShell did not start.", &norma::kantus::ThemeColors::status_failed);
+        setStatus("The download did not start.", &norma::kantus::ThemeColors::status_failed);
         return;
     }
 
@@ -1149,11 +1100,11 @@ void EssentialsWindow::timerCallback()
     if (exitCode == 0) {
         if (activeTab == ActiveTab::soundPacks) {
             setStatus("The sounds are ready. " + juce::String(installedPacksCount) + " of "
-                          + juce::String(static_cast<int>(packRows.size())) + " installed.",
+                          + juce::String(static_cast<int>(packRows.size())) + " are here.",
                       &norma::kantus::ThemeColors::status_done);
         } else {
             setStatus("Done. " + juce::String(installedCount) + " of "
-                          + juce::String(getItemCount()) + " items installed.",
+                          + juce::String(getItemCount()) + " are here.",
                       &norma::kantus::ThemeColors::status_done);
         }
         if (onInstallCompleted)
@@ -1204,7 +1155,11 @@ void EssentialsWindow::applyContentHealth(ContentHealthReport report)
 
     const bool showHealth = (activeTab == ActiveTab::health);
 
-    for (const auto& source : healthReport.rows)
+    // What is missing comes first.
+    auto ordered = healthReport.rows;
+    std::stable_partition(ordered.begin(), ordered.end(), [](const auto& row) { return row.status != "ready"; });
+
+    for (const auto& source : ordered)
     {
         auto row = std::make_unique<HealthRow>(source, *laf);
         row->setVisible(showHealth);

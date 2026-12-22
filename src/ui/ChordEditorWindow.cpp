@@ -2,6 +2,8 @@
 
 #include "engine/AudioSession.h"
 #include "engine/ComposeEngine.h"
+#include "engine/TempoGrid.h"
+#include "engine/UndoScope.h"
 
 #include <cmath>
 
@@ -12,6 +14,19 @@ namespace {
 int px(float value) noexcept
 {
     return static_cast<int>(std::lround(value));
+}
+
+/** Empty when Kantus knows the chord, else what to tell the user. */
+juce::String problemWith(const juce::String& chord)
+{
+    if (chord.isEmpty())
+        return "Type a chord, such as Am or C7.";
+
+    if (chord.equalsIgnoreCase("N.C.") || chord.equalsIgnoreCase("NC")
+        || ComposeEngine::parseChordSymbol(chord).has_value())
+        return {};
+
+    return "Kantus doesn't know the chord " + chord + ".";
 }
 
 std::uint64_t chordSignatureOf(const std::vector<ChordController::ChordInfo>& list)
@@ -46,20 +61,19 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     setSize(juce::roundToInt(norma::core::space::s48 * 9.0f),
             juce::roundToInt(norma::core::space::s48 * 7.5f));
 
-    title.setText("Chords", juce::dontSendNotification);
-    title.setFont(laf.makeFont(norma::core::text::title));
-    addAndMakeVisible(title);
-
     auto setupLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::label));
         addAndMakeVisible(label);
     };
-    setupLabel(nameLabel, "Chord");
-    setupLabel(startLabel, "Starts at beat");
-    setupLabel(lengthLabel, "Length");
+    setupLabel(nameLabel, "Chord, or several");
+    setupLabel(startLabel, "Starts at");
+    setupLabel(lengthLabel, "Lasts");
 
-    nameEditor.setText("C", juce::dontSendNotification);
+    nameEditor.setTitle("Chord");
+    // Escape closes the window from here too.
+    nameEditor.onEscapeKey = [this] { getTopLevelComponent()->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)); };
+    nameEditor.setTooltip("One chord, such as Am, or several one after another: C Am F G");
     // Enter in the name field updates the selected chord, or adds one when none is selected.
     nameEditor.onReturnKey = [this] {
         if (updateButton.isEnabled())
@@ -70,16 +84,39 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     nameEditor.setFont(laf.makeFont(norma::core::text::body));
     addAndMakeVisible(nameEditor);
 
-    startSlider.setRange(0.0, 512.0, 1.0);
+    startSlider.setTitle("Starts at");
+    startSlider.setRange(0.0, 4096.0, 1.0);
+    startSlider.textFromValueFunction = [this](double beat) {
+        return tempoGrid::describeBeat(session.getEdit().tempoSequence, beat);
+    };
+    // A typed number is a bar; "3 2" or "3.2" is bar 3, beat 2.
+    startSlider.valueFromTextFunction = [this](const juce::String& text) {
+        const auto numbers = juce::StringArray::fromTokens(text.retainCharacters("0123456789 ,."), " ,.", {});
+        juce::Array<int> found;
+        for (const auto& number : numbers)
+            if (number.isNotEmpty())
+                found.add(number.getIntValue());
+        if (found.isEmpty())
+            return startSlider.getValue();
+        return tempoGrid::beatForBarNumber(session.getEdit().tempoSequence, juce::jmax(1, found[0]))
+               + (found.size() > 1 ? juce::jmax(0, found[1] - 1) : 0);
+    };
     startSlider.setValue(0.0, juce::dontSendNotification);
     addAndMakeVisible(startSlider);
 
+    lengthSlider.setTitle("Lasts");
     lengthSlider.setRange(1.0, 64.0, 1.0);
+    lengthSlider.textFromValueFunction = tempoGrid::describeLength;
     lengthSlider.setValue(4.0, juce::dontSendNotification);
     addAndMakeVisible(lengthSlider);
 
     addButton.onClick = [this] {
-        addChord(nameEditor.getText(), startSlider.getValue(), lengthSlider.getValue());
+        // Ready for the next chord: it starts where this one ends.
+        if (addChord(nameEditor.getText(), startSlider.getValue(), lengthSlider.getValue())) {
+            list.deselectAllRows();
+            startSlider.setValue(nextFreeBeat(), juce::dontSendNotification);
+            nameEditor.grabKeyboardFocus();
+        }
     };
     updateButton.onClick = [this] {
         updateSelectedChord(nameEditor.getText(), startSlider.getValue(), lengthSlider.getValue());
@@ -103,6 +140,10 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     applyThemeColours();
     observedEdit = &session.getEdit();
     refreshList();
+    startSlider.setValue(nextFreeBeat(), juce::dontSendNotification);
+    startSlider.updateText();
+    lengthSlider.updateText();
+    resized();
     startTimer(250);
 }
 
@@ -116,7 +157,7 @@ void ChordEditorWindow::applyThemeColours()
 {
     const auto& theme = laf.theme();
 
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    laf.makeMain(addButton);
 
     for (auto* label : { &nameLabel, &startLabel, &lengthLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
@@ -141,59 +182,72 @@ void ChordEditorWindow::paint(juce::Graphics& g)
 void ChordEditorWindow::resized()
 {
     auto area = getLocalBounds().reduced(px(norma::core::space::s16));
-    title.setBounds(area.removeFromTop(px(norma::core::space::s32)));
-    area.removeFromTop(px(norma::core::space::s8));
+    const int gap = px(norma::core::space::s8);
+    const int field = px(norma::core::size::controlMd);
 
-    auto inputRow = area.removeFromTop(px(norma::core::space::s32));
-    nameLabel.setBounds(inputRow.removeFromLeft(px(norma::core::space::s48 * 0.8f)));
-    nameEditor.setBounds(inputRow.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
-    inputRow.removeFromLeft(px(norma::core::space::s8));
-    startLabel.setBounds(inputRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-    startSlider.setBounds(inputRow.removeFromLeft(px(norma::core::space::s48 * 1.4f)));
-    inputRow.removeFromLeft(px(norma::core::space::s8));
-    lengthLabel.setBounds(inputRow.removeFromLeft(px(norma::core::space::s48 * 0.9f)));
-    lengthSlider.setBounds(inputRow.removeFromLeft(px(norma::core::space::s48 * 1.3f)));
+    // Three fields side by side, each under its name.
+    auto names = area.removeFromTop(px(norma::core::space::s20));
+    auto fields = area.removeFromTop(field);
+    const int startWidth = px(norma::core::space::s48 * 2.8f);
+    const int lengthWidth = px(norma::core::space::s48 * 2.0f);
+    const int nameWidth = fields.getWidth() - startWidth - lengthWidth - 2 * gap;
 
-    area.removeFromTop(px(norma::core::space::s8));
+    const auto place = [&](juce::Label& label, juce::Component& control, int width) {
+        label.setBounds(names.removeFromLeft(width).withTrimmedBottom(px(norma::core::space::s2)));
+        control.setBounds(fields.removeFromLeft(width));
+        names.removeFromLeft(gap);
+        fields.removeFromLeft(gap);
+    };
+    place(nameLabel, nameEditor, nameWidth);
+    place(startLabel, startSlider, startWidth);
+    place(lengthLabel, lengthSlider, lengthWidth);
+    for (auto* slider : { &startSlider, &lengthSlider })
+        slider->setTextBoxStyle(juce::Slider::TextBoxLeft, false,
+                                slider->getWidth() - px(norma::core::space::s24), field);
 
-    auto buttons = area.removeFromBottom(px(norma::core::size::controlMd));
-    addButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-    buttons.removeFromLeft(px(norma::core::space::s8));
-    updateButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
-    buttons.removeFromLeft(px(norma::core::space::s8));
-    removeButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
-    status.setBounds(area.removeFromBottom(px(norma::core::space::s24)));
-
-    area.removeFromBottom(px(norma::core::space::s8));
+    area.removeFromTop(px(norma::core::space::s12));
+    laf.placeButtons(area.removeFromBottom(field), { &addButton, &updateButton, &removeButton });
+    area.removeFromBottom(gap);
+    status.setBounds(area.removeFromBottom(px(norma::core::space::s20)));
+    area.removeFromBottom(px(norma::core::space::s4));
     list.setBounds(area);
 }
 
-bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, double lengthBeats)
+double ChordEditorWindow::nextFreeBeat() const
 {
-    const auto chord = name.trim();
+    double end = 0.0;
+    for (const auto& chord : chords)
+        end = std::max(end, chord.startBeat + chord.lengthBeats);
+    return end;
+}
 
-    if (chord.isEmpty()) {
-        status.setText("Type a chord, such as Am or C7.", juce::dontSendNotification);
-        return false;
-    }
+bool ChordEditorWindow::addChord(const juce::String& text, double startBeat, double lengthBeats)
+{
+    auto names = juce::StringArray::fromTokens(text, " ,|", {});
+    names.removeEmptyStrings();
+    if (names.isEmpty())
+        names.add({});
 
-    if (!chord.equalsIgnoreCase("N.C.") && !chord.equalsIgnoreCase("NC")
-        && !ComposeEngine::parseChordSymbol(chord).has_value()) {
-        status.setText("Kantus does not know this chord: " + chord, juce::dontSendNotification);
-        return false;
-    }
+    for (const auto& name : names)
+        if (const auto problem = problemWith(name); problem.isNotEmpty()) {
+            status.setText(problem, juce::dontSendNotification);
+            return false;
+        }
 
     auto& edit = session.getEdit();
-    auto* clip = ChordController::addChord(edit, chord, startBeat, lengthBeats);
+    undo::beginBatchTransaction(edit, names.size() == 1 ? "Add Chord" : "Add Chords");
+    const undo::BatchScope batch;
 
-    if (clip == nullptr) {
-        status.setText("The chord could not be added.", juce::dontSendNotification);
-        return false;
-    }
+    for (int i = 0; i < names.size(); ++i)
+        if (ChordController::addChord(edit, names[i], startBeat + i * lengthBeats, lengthBeats) == nullptr) {
+            refreshList();
+            status.setText("The chord could not be added.", juce::dontSendNotification);
+            return false;
+        }
 
     // refreshList() writes its own count line, so the result text comes after it.
     refreshList();
-    status.setText("Added " + chord + ".", juce::dontSendNotification);
+    status.setText("Added " + names.joinIntoString(", ") + ".", juce::dontSendNotification);
 
     if (onChanged)
         onChanged();
@@ -210,14 +264,8 @@ bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double sta
 
     const auto chord = name.trim();
 
-    if (chord.isEmpty()) {
-        status.setText("Type a chord, such as Am or C7.", juce::dontSendNotification);
-        return false;
-    }
-
-    if (!chord.equalsIgnoreCase("N.C.") && !chord.equalsIgnoreCase("NC")
-        && !ComposeEngine::parseChordSymbol(chord).has_value()) {
-        status.setText("Kantus does not know this chord: " + chord, juce::dontSendNotification);
+    if (const auto problem = problemWith(chord); problem.isNotEmpty()) {
+        status.setText(problem, juce::dontSendNotification);
         return false;
     }
 
@@ -259,7 +307,7 @@ bool ChordEditorWindow::removeChordAt(int index)
 
     if (removed) {
         refreshList();
-        status.setText("Chord removed.", juce::dontSendNotification);
+        status.setText("Deleted " + info.name + ".", juce::dontSendNotification);
 
         if (onChanged)
             onChanged();
@@ -312,7 +360,7 @@ void ChordEditorWindow::refreshList()
     }
 
     if (chords.empty())
-        status.setText("No chords yet. Add the first one, and the players follow it.",
+        status.setText("No chords yet. Magenta players follow the chords you add.",
                        juce::dontSendNotification);
     else
         status.setText(juce::String(static_cast<int>(chords.size()))
@@ -360,8 +408,7 @@ void ChordEditorWindow::loadSelectedChordIntoEditors()
 void ChordEditorWindow::clearEditors()
 {
     nameEditor.setText({}, juce::dontSendNotification);
-    startSlider.setValue(0.0, juce::dontSendNotification);
-    lengthSlider.setValue(1.0, juce::dontSendNotification);
+    startSlider.setValue(nextFreeBeat(), juce::dontSendNotification);
 }
 
 int ChordEditorWindow::getNumRows()
@@ -389,16 +436,12 @@ void ChordEditorWindow::paintListBoxItem(int row, juce::Graphics& g, int width, 
     g.drawText(chord.name, area.removeFromLeft(px(norma::core::space::s48 * 1.5f)),
                juce::Justification::centredLeft, true);
 
-    const auto barBeat = session.getEdit().tempoSequence.toBarsAndBeats(
-        session.getEdit().tempoSequence.toTime(te::BeatPosition::fromBeats(chord.startBeat)));
-    const int barNum = barBeat.bars + 1;
-    const double beatNum = barBeat.beats.inBeats() + 1.0;
-
     g.setFont(laf.makeFont(norma::core::text::label));
     g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
-    g.drawText("Bar " + juce::String(barNum) + ":" + juce::String(beatNum, 1) + "  ·  "
-                   + juce::String(chord.lengthBeats, 1) + " beats",
-               area, juce::Justification::centredRight, true);
+    g.drawText(tempoGrid::describeLength(chord.lengthBeats), area.removeFromRight(px(norma::core::space::s48 * 1.5f)),
+               juce::Justification::centredRight, true);
+    g.drawText(tempoGrid::describeBeat(session.getEdit().tempoSequence, chord.startBeat), area,
+               juce::Justification::centredLeft, true);
 }
 
 bool ChordEditorWindow::selectChordRowForTest(int row)

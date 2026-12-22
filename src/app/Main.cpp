@@ -103,6 +103,7 @@
 #include "tests/LiveWriteSelfTests.h"
 #include "tests/LiveServiceSelfTests.h"
 #include "tests/LiveUiSelfTests.h"
+#include "tests/FirstStepsSelfTests.h"
 #include "tests/LiveUiJamSelfTests.h"
 #include "tests/LiveUiMainSelfTests.h"
 #include "tests/LiveUiArrangeSelfTests.h"
@@ -114,6 +115,7 @@
 #include "engine/UndoScope.h"
 #if KANTUS_BUILD_TESTS
 #include "tests/AuditBatchFSelfTests.h"
+#include "tests/Walkthrough.h"
 #include "tests/AuditLowSelfTests.h"
 #include "tests/DmdSpikeSelfTests.h"
 #include "tests/McpSelfTests.h"
@@ -1368,6 +1370,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::tests::runLiveUiJamSelfTests(session, check);
         kantus::tests::runLiveUiArrangeSelfTests(session, check);
     }
+    if (shouldRun("sung-rhythm")) kantus::tests::runSungRhythmSelfTests(check);
+    if (shouldRun("first-steps")) kantus::tests::runFirstStepsSelfTests(session, check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("dsp-contract")) kantus::tests::runDspContractSelfTests(session, check);
 
@@ -1713,6 +1717,7 @@ public:
                || args.contains("--self-test-instruments")
                || args.contains("--self-test-dmd")
                || args.contains("--self-test-renderhash")
+               || args.contains("--walk")
                || args.contains("--live-gpu-check")
                || args.contains("--imitate-check")
                || args.contains("--write-check")
@@ -1794,6 +1799,13 @@ public:
         }
 
 #if KANTUS_BUILD_TESTS
+        if (args.contains("--walk")) {
+            const int code = kantus::tests::runWalkthrough(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
         if (args.contains("--live-gpu-check") || args.contains("--imitate-check")
             || args.contains("--write-check")) {
             const int code = args.contains("--imitate-check") ? kantus::tests::runImitateCheck(args)
@@ -2187,6 +2199,7 @@ public:
             kantus::window_chrome::setTitleBarDark(*this, kantus::isDarkAppearance(appearance));
 
             if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent())) {
+                content->startEmptySong();
                 content->checkForRecoveryOnStartup();
 #if ! KANTUS_BUILD_TESTS
                 content->reopenLastProjectOnStartup();

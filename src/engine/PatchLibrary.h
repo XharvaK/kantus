@@ -116,6 +116,9 @@ struct PatchInfo {
     juce::var smartControls;
 };
 
+/** A category's short name on a button or in a list: "Organs and Clavinets" is "Organs". */
+juce::String soundGroupName(const juce::String& category);
+
 /** Options for saving a track as a user patch. */
 struct SavePatchOptions {
     juce::String name;

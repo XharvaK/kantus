@@ -99,8 +99,8 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
-    setSize(juce::roundToInt(norma::core::space::s48 * 11.0f),
-            juce::roundToInt(norma::core::space::s48 * 8.5f));
+    setSize(juce::roundToInt(norma::core::space::s48 * 9.5f),
+            juce::roundToInt(norma::core::space::s48 * 6.5f));
 
     scriptPath = findSidecarScript();
     pythonPath = findPython(scriptPath, session);
@@ -108,40 +108,51 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
                     .getChildFile("Kantus")
                     .getChildFile("Stems");
 
-    title.setText("Split audio into stems", juce::dontSendNotification);
-    title.setFont(laf.makeFont(norma::core::text::title));
-    addAndMakeVisible(title);
+    summary.setFont(laf.makeFont(norma::core::text::body));
+    summary.setJustificationType(juce::Justification::topLeft);
+    summary.setMinimumHorizontalScale(1.0f);
+    summary.setText("Kantus splits the cycle, or the whole song when the cycle is off, and puts every part on a new track.",
+                    juce::dontSendNotification);
+    addAndMakeVisible(summary);
 
-    auto setupLabel = [this](juce::Label& label) {
+    auto prepareLabel = [this](juce::Label& label, const juce::String& text) {
+        label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::label));
         label.setJustificationType(juce::Justification::centredLeft);
+        label.setMinimumHorizontalScale(1.0f);
         addAndMakeVisible(label);
     };
-    setupLabel(pythonLabel);
-    setupLabel(scriptLabel);
-    setupLabel(outputLabel);
-    setupLabel(presetLabel);
-    setupLabel(modelLabel);
+    prepareLabel(presetLabel, "Into");
+    prepareLabel(modelLabel, "Quality");
+    prepareLabel(outputLabel, "Saved in");
+    prepareLabel(outputPath, {});
+    prepareLabel(setupLabel, {});
 
-    presetBox.addItem("2: voice and the rest", 1);
-    presetBox.addItem("4: voice, drums, bass and the rest", 2);
-    presetBox.addItem("6: also piano and guitar", 3);
+    presetBox.setTitle("Into");
+    presetBox.addItem("Voice and the rest", 1);
+    presetBox.addItem("Voice, drums, bass and the rest", 2);
+    presetBox.addItem("Voice, drums, bass, piano, guitar and the rest", 3);
     presetBox.setSelectedId(2, juce::dontSendNotification);
     addAndMakeVisible(presetBox);
 
-    modelBox.addItem("htdemucs", 1);
-    modelBox.addItem("htdemucs_ft (fine-tuned, slower)", 2);
+    // The six-part split has one model only, so the choice is greyed out there.
+    presetBox.onChange = [this] { modelBox.setEnabled(presetBox.getSelectedId() != 3); };
+
+    modelBox.setTitle("Quality");
+    modelBox.addItem("Good", 1);
+    modelBox.addItem("Better, four times slower", 2);
     modelBox.setSelectedId(1, juce::dontSendNotification);
     addAndMakeVisible(modelBox);
 
     choosePythonButton.onClick = [this] { choosePython(); };
     chooseOutputButton.onClick = [this] { chooseOutputFolder(); };
-    addAndMakeVisible(choosePythonButton);
+    addChildComponent(choosePythonButton);
     addAndMakeVisible(chooseOutputButton);
 
     startButton.onClick = [this] { startSeparation(); };
     cancelButton.onClick = [this] { cancelSeparation(); };
     cancelButton.setEnabled(false);
+    choosePythonButton.setTooltip("The python.exe that has the splitter's packages");
     addAndMakeVisible(startButton);
     addAndMakeVisible(cancelButton);
 
@@ -149,7 +160,7 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
     addAndMakeVisible(status);
 
     progressBar.setPercentageDisplay(true);
-    addAndMakeVisible(progressBar);
+    addChildComponent(progressBar);
 
     applyThemeColours();
     refreshPathLabels();
@@ -165,10 +176,13 @@ void StemSeparationWindow::applyThemeColours()
 {
     const auto& theme = laf.theme();
 
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    for (auto* label : { &summary, &outputPath, &setupLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
 
-    for (auto* label : { &pythonLabel, &scriptLabel, &outputLabel, &presetLabel, &modelLabel })
+    for (auto* label : { &outputLabel, &presetLabel, &modelLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+
+    laf.makeMain(startButton);
 
     status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 }
@@ -198,45 +212,30 @@ void StemSeparationWindow::paint(juce::Graphics& g)
 void StemSeparationWindow::resized()
 {
     auto area = getLocalBounds().reduced(px(norma::core::space::s16));
-    title.setBounds(area.removeFromTop(px(norma::core::space::s32)));
-    area.removeFromTop(px(norma::core::space::s8));
+    const int row = px(norma::core::size::controlMd);
+    const int gap = px(norma::core::space::s8);
 
-    auto pathRow = area.removeFromTop(px(norma::core::space::s24));
-    pythonLabel.setBounds(pathRow.removeFromLeft(px(norma::core::space::s48 * 5.2f)));
-    choosePythonButton.setBounds(pathRow.removeFromRight(px(norma::core::space::s48 * 2.2f)));
+    laf.placeButtons(area.removeFromBottom(row), { &startButton, &cancelButton, &choosePythonButton });
+    summary.setBounds(area.removeFromTop(px(norma::core::space::s20 * 2.0f)));
+    area.removeFromTop(gap);
 
-    area.removeFromTop(px(norma::core::space::s4));
+    if (setupLabel.isVisible())
+        setupLabel.setBounds(area.removeFromTop(px(norma::core::space::s48)));
 
-    auto scriptRow = area.removeFromTop(px(norma::core::space::s24));
-    scriptLabel.setBounds(scriptRow);
+    const auto next = [&](juce::Label& label) {
+        auto line = area.removeFromTop(row);
+        area.removeFromTop(gap);
+        label.setBounds(line.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
+        return line;
+    };
+    presetBox.setBounds(next(presetLabel));
+    modelBox.setBounds(next(modelLabel));
+    auto folder = next(outputLabel);
+    chooseOutputButton.setBounds(folder.removeFromRight(laf.fittedWidth(chooseOutputButton) + gap));
+    outputPath.setBounds(folder);
 
-    area.removeFromTop(px(norma::core::space::s4));
-
-    auto outputRow = area.removeFromTop(px(norma::core::space::s24));
-    outputLabel.setBounds(outputRow.removeFromLeft(px(norma::core::space::s48 * 5.2f)));
-    chooseOutputButton.setBounds(outputRow.removeFromRight(px(norma::core::space::s48 * 2.2f)));
-
-    area.removeFromTop(px(norma::core::space::s8));
-
-    auto presetRow = area.removeFromTop(px(norma::core::space::s24));
-    presetLabel.setBounds(presetRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-    presetBox.setBounds(presetRow);
-
-    area.removeFromTop(px(norma::core::space::s4));
-
-    auto modelRow = area.removeFromTop(px(norma::core::space::s24));
-    modelLabel.setBounds(modelRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-    modelBox.setBounds(modelRow);
-
-    area.removeFromTop(px(norma::core::space::s8));
+    status.setBounds(area.removeFromTop(px(norma::core::space::s20)));
     progressBar.setBounds(area.removeFromTop(px(norma::core::space::s16)));
-    area.removeFromTop(px(norma::core::space::s8));
-    status.setBounds(area.removeFromTop(px(norma::core::space::s24)));
-
-    auto buttons = area.removeFromBottom(px(norma::core::size::controlMd));
-    startButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.3f)));
-    buttons.removeFromLeft(px(norma::core::space::s8));
-    cancelButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
 }
 
 void StemSeparationWindow::timerCallback()
@@ -257,6 +256,8 @@ void StemSeparationWindow::timerCallback()
         progress = newProgress;
         requestProgressRepaint();
     }
+
+    progressBar.setVisible(running);
 
     if (running) {
         if (startButton.isEnabled())
@@ -315,8 +316,8 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
     };
 
     if (! pythonPath.existsAsFile()) {
-        return fail("Python is missing. Run sidecar/stem-engine/setup.ps1, "
-                    "set KANTUS_PYTHON, or choose python.exe.");
+        return fail("Python is missing. Run setup.ps1 in Kantus's sidecar\\stem-engine folder, "
+                    "or choose python.exe.");
     }
 
     if (! scriptPath.existsAsFile()) {
@@ -362,11 +363,11 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
         safeThis->startButton.setEnabled(true);
         safeThis->cancelButton.setEnabled(false);
         safeThis->progress = result.success ? 1.0 : 0.0;
-        safeThis->progressBar.repaint();
+        safeThis->progressBar.setVisible(false);
         safeThis->stopTimer();
         safeThis->setStatus(result.success
-                                ? "Added " + juce::String(result.files.size())
-                                      + " tracks."
+                                ? "Done: " + juce::String(result.files.size())
+                                      + " new tracks. Undo takes them back."
                                 : (result.error.isNotEmpty() ? result.error
                                                              : juce::String("It did not work.")));
 
@@ -381,7 +382,7 @@ bool StemSeparationWindow::startSeparation(juce::String* error)
     }
 
     progress = 0.0;
-    progressBar.repaint();
+    progressBar.setVisible(true);
     startButton.setEnabled(false);
     cancelButton.setEnabled(true);
     setStatus("Splitting. This can take a few minutes.");
@@ -398,7 +399,7 @@ void StemSeparationWindow::cancelSeparation()
     startButton.setEnabled(true);
     cancelButton.setEnabled(false);
     progress = 0.0;
-    progressBar.repaint();
+    progressBar.setVisible(false);
     setStatus("Stopped. Nothing was added.");
 }
 
@@ -472,18 +473,23 @@ void StemSeparationWindow::chooseOutputFolder()
 
 void StemSeparationWindow::refreshPathLabels()
 {
-    pythonLabel.setText("Python  " + (pythonPath.existsAsFile()
-                                          ? pythonPath.getFullPathName()
-                                          : juce::String("not found (setup.ps1 or KANTUS_PYTHON)")),
-                        juce::dontSendNotification);
-    scriptLabel.setText("Splitter  " + (scriptPath.existsAsFile()
-                                           ? scriptPath.getFullPathName()
-                                           : juce::String("not found: ") + scriptPath.getFullPathName()),
-                        juce::dontSendNotification);
-    outputLabel.setText("Folder  " + outputDir.getFullPathName(), juce::dontSendNotification);
+    outputPath.setText(outputDir.getFullPathName(), juce::dontSendNotification);
+    outputPath.setTooltip(outputDir.getFullPathName());
 
-    if (! pythonPath.existsAsFile() || ! scriptPath.existsAsFile())
-        setStatus("Set up the stem splitter first (sidecar/stem-engine/setup.ps1).");
+    // What the splitter itself needs shows only while something is missing.
+    const bool ready = isSetUp();
+    setupLabel.setText(ready ? juce::String()
+                             : juce::String("The splitter isn't set up yet. Run setup.ps1 in Kantus's sidecar\\stem-engine "
+                                            "folder once, or choose the python.exe that has it."),
+                       juce::dontSendNotification);
+    setupLabel.setVisible(! ready);
+    choosePythonButton.setVisible(! ready);
+    resized();
+}
+
+bool StemSeparationWindow::isSetUp() const
+{
+    return pythonPath.existsAsFile() && scriptPath.existsAsFile();
 }
 
 void StemSeparationWindow::setStatus(const juce::String& text)

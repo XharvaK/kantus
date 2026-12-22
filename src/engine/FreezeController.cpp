@@ -2,6 +2,7 @@
 
 #include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
 
@@ -343,7 +344,8 @@ juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioT
     hasher.feedDouble(std::round(edit.engine.getDeviceManager().getSampleRate() * 1000.0));
 
     for (auto* plugin : track.pluginList) {
-        if (plugin == nullptr)
+        // Magenta's listener comes and goes with the engine and never changes the sound.
+        if (plugin == nullptr || komites::isListenerPlugin(plugin))
             continue;
 
         // The fader and the level meter sit after the pre-fader point, so their settings
@@ -512,11 +514,12 @@ void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stat
     }
 
     // The fader and the meter stay live: the frozen clip must still be audible through the
-    // strip at its current level. A sourceOnly freeze keeps the whole chain live because
+    // strip at its current level, and the Magenta players must still hear it. A sourceOnly freeze keeps the whole chain live because
     // only the source was replaced (plan 22 item 2H-B03).
     auto staysLive = [](const te::Plugin& plugin) {
         return dynamic_cast<const te::VolumeAndPanPlugin*>(&plugin) != nullptr
-               || dynamic_cast<const te::LevelMeterPlugin*>(&plugin) != nullptr;
+               || dynamic_cast<const te::LevelMeterPlugin*>(&plugin) != nullptr
+               || komites::isListenerPlugin(&plugin);
     };
 
     if (! state.sourceOnly) {

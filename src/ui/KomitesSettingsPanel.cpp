@@ -53,16 +53,14 @@ struct KomitesSettingsPanel::Impl
     KomitesEngineService& service;
     NormaLookAndFeel& laf;
 
-    juce::Label engineHeading;
-    juce::Label playersHeading;
+    juce::Label filesHeading;
     std::array<PathRow, 6> pathRows;
 
     juce::Label voicesLabel;
     juce::TextButton voiceOne { "1" };
     juce::TextButton voiceTwo { "2" };
-    juce::Label rowsLabel;
-    juce::TextButton rowsOne { "1" };
-    juce::TextButton rowsTwo { "2" };
+    juce::ToggleButton tighterToggle { "Allow \"Hold the style tighter\" while a player plays" };
+    juce::Label tighterDesc;
     juce::ToggleButton startToggle { "Start Magenta when a song uses it" };
     juce::ToggleButton hardwareMonitoringToggle { "I listen to myself on my audio interface" };
     juce::Label hardwareMonitoringDesc;
@@ -185,8 +183,7 @@ struct KomitesSettingsPanel::Impl
             logGlyph.setText(okGlyph(), juce::dontSendNotification);
             logGlyph.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.status_done));
         } else {
-            logGlyph.setText(failGlyph(), juce::dontSendNotification);
-            logGlyph.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.status_failed));
+            logGlyph.setText({}, juce::dontSendNotification); // Magenta writes it when it starts
         }
     }
 
@@ -195,8 +192,7 @@ struct KomitesSettingsPanel::Impl
         const auto& settings = service.getSettings();
         voiceOne.setToggleState(settings.voices <= 1, juce::dontSendNotification);
         voiceTwo.setToggleState(settings.voices > 1, juce::dontSendNotification);
-        rowsOne.setToggleState(settings.rows <= 1, juce::dontSendNotification);
-        rowsTwo.setToggleState(settings.rows > 1, juce::dontSendNotification);
+        tighterToggle.setToggleState(settings.rows > 1, juce::dontSendNotification);
         startToggle.setToggleState(settings.startAtLaunch, juce::dontSendNotification);
         hardwareMonitoringToggle.setToggleState(settings.hardwareMonitoring,
                                                 juce::dontSendNotification);
@@ -359,12 +355,9 @@ struct KomitesSettingsPanel::Impl
     {
         const auto& t = laf.theme();
 
-        styleLabel(engineHeading, "Magenta", NormaLookAndFeel::colour(t.text_tertiary),
-                   norma::core::text::label);
-        styleLabel(playersHeading, "Players", NormaLookAndFeel::colour(t.text_tertiary),
-                   norma::core::text::label);
-        host().addAndMakeVisible(engineHeading);
-        host().addAndMakeVisible(playersHeading);
+        styleLabel(filesHeading, "Where Magenta's files are", NormaLookAndFeel::colour(t.text_primary),
+                   norma::core::text::strong);
+        host().addAndMakeVisible(filesHeading);
 
         for (auto& row : pathRows) {
             styleLabel(row.label, {}, NormaLookAndFeel::colour(t.text_secondary),
@@ -385,24 +378,19 @@ struct KomitesSettingsPanel::Impl
 
         styleLabel(voicesLabel, "Players live at once", NormaLookAndFeel::colour(t.text_secondary),
                    norma::core::text::body);
-        styleLabel(rowsLabel, "Quick style changes", NormaLookAndFeel::colour(t.text_secondary),
-                   norma::core::text::body);
         styleButton(voiceOne);
         styleButton(voiceTwo);
-        styleButton(rowsOne);
-        styleButton(rowsTwo);
+        voiceOne.setConnectedEdges(juce::Button::ConnectedOnRight);
+        voiceTwo.setConnectedEdges(juce::Button::ConnectedOnLeft);
         voiceTwo.setTooltip("Two players can play live at the same time. "
                             "Magenta restarts.");
-        rowsTwo.setTooltip("With 2, \"Hold the style tighter\" works while a player plays. It takes more graphics memory. "
-                           "With two players live at once, it waits until one stops.");
 
-        for (auto* button : { &voiceOne, &voiceTwo, &rowsOne, &rowsTwo })
+        for (auto* button : { &voiceOne, &voiceTwo })
             button->setClickingTogglesState(false);
 
         voiceOne.onClick = [this] { applyVoices(1); };
         voiceTwo.onClick = [this] { applyVoices(2); };
-        rowsOne.onClick = [this] { applyRows(1); };
-        rowsTwo.onClick = [this] { applyRows(2); };
+        tighterToggle.onClick = [this] { applyRows(tighterToggle.getToggleState() ? 2 : 1); };
         startToggle.setColour(juce::ToggleButton::textColourId,
                               NormaLookAndFeel::colour(t.text_secondary));
         startToggle.setColour(juce::ToggleButton::tickColourId,
@@ -412,6 +400,9 @@ struct KomitesSettingsPanel::Impl
         startToggle.onClick = [this] { applyStartAtLaunch(startToggle.getToggleState()); };
         startToggle.setTooltip("Magenta gets ready as soon as you open a song with a Magenta player");
 
+        styleLabel(tighterDesc,
+                   "Takes more graphics memory. With two players live at once, it waits until one stops.",
+                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
         styleLabel(hardwareMonitoringDesc,
                    "You hear yourself from the interface, so Kantus does not play you back. The players still hear you.",
                    NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
@@ -420,7 +411,7 @@ struct KomitesSettingsPanel::Impl
                    "level for them.",
                    NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
 
-        for (auto* toggle : { &hardwareMonitoringToggle, &evenOutToggle })
+        for (auto* toggle : { &tighterToggle, &hardwareMonitoringToggle, &evenOutToggle })
         {
             toggle->setColour(juce::ToggleButton::textColourId,
                               NormaLookAndFeel::colour(t.text_secondary));
@@ -439,10 +430,9 @@ struct KomitesSettingsPanel::Impl
         host().addAndMakeVisible(voicesLabel);
         host().addAndMakeVisible(voiceOne);
         host().addAndMakeVisible(voiceTwo);
-        host().addAndMakeVisible(rowsLabel);
-        host().addAndMakeVisible(rowsOne);
-        host().addAndMakeVisible(rowsTwo);
         host().addAndMakeVisible(startToggle);
+        host().addAndMakeVisible(tighterToggle);
+        host().addAndMakeVisible(tighterDesc);
         host().addAndMakeVisible(hardwareMonitoringToggle);
         host().addAndMakeVisible(hardwareMonitoringDesc);
         host().addAndMakeVisible(evenOutToggle);
@@ -465,7 +455,8 @@ struct KomitesSettingsPanel::Impl
         styleLabel(statusLine, {}, NormaLookAndFeel::colour(t.text_secondary),
                    norma::core::text::body);
         styleButton(checkBtn);
-        styleButton(doneBtn);
+        checkBtn.setTooltip("Starts Magenta once, to see that everything is in place");
+        laf.makeMain(doneBtn);
         checkBtn.onClick = [this] {
             const auto state = service.getStatus().state;
 
@@ -552,8 +543,9 @@ KomitesSettingsPanel::KomitesSettingsPanel(KomitesEngineService& service, NormaL
     : impl(std::make_unique<Impl>(*this, service, laf))
 {
     setLookAndFeel(&laf);
-    setSize(px(s48 * 13.3f), px(s48 * 13.4f));
+    setSize(px(s48 * 13.0f), px(s48 * 11.5f));
     impl->build();
+    resized();
     startTimerHz(1);
 }
 
@@ -566,86 +558,60 @@ KomitesSettingsPanel::~KomitesSettingsPanel()
 void KomitesSettingsPanel::paint(juce::Graphics& g)
 {
     const auto& t = impl->laf.theme();
-    const auto bounds = getLocalBounds().toFloat();
+    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
 
-    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
-    g.fillRoundedRectangle(bounds, norma::core::radius::md);
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
-                           norma::core::radius::md, norma::core::border::width);
+    // The choices are above the line, the setup that rarely changes is below it.
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(px(s16), impl->filesHeading.getY() - px(s8), getWidth() - 2 * px(s16), px(norma::core::border::width));
 }
 
 void KomitesSettingsPanel::resized()
 {
     auto area = getLocalBounds().reduced(px(s16));
-    const int headingH = px(s24);
-    const int rowH = px(s32);
+    const int rowH = px(norma::core::size::controlMd);
     const int labelW = px(s48 * 3.75f);
-    const int chooseW = px(s48 * 2.0f);
+    const int chooseW = impl->laf.fittedWidth(impl->logChoose) + px(s16);
     const int glyphW = px(s24);
     const int gap = px(s8);
+    const int indent = px(s24 + s2);
 
-    auto layoutPathRow = [&](juce::Rectangle<int> row, Impl::PathRow& widgets) {
-        widgets.label.setBounds(row.removeFromLeft(labelW));
-        widgets.choose.setBounds(row.removeFromRight(chooseW).reduced(0, px(s2)));
-        row.removeFromRight(gap);
-        widgets.glyph.setBounds(row.removeFromRight(glyphW));
-        row.removeFromRight(gap);
-        widgets.value.setBounds(row);
+    auto footer = area.removeFromBottom(rowH);
+    impl->laf.placeButtons(footer, { &impl->doneBtn, &impl->checkBtn });
+    impl->statusLine.setBounds(footer.withRight(impl->checkBtn.getX() - gap));
+
+    auto voices = area.removeFromTop(rowH);
+    impl->voicesLabel.setBounds(voices.removeFromLeft(labelW));
+    impl->voiceOne.setBounds(voices.removeFromLeft(px(s48)));
+    impl->voiceTwo.setBounds(voices.removeFromLeft(px(s48)));
+    area.removeFromTop(gap);
+
+    const auto layoutToggle = [&](juce::ToggleButton& toggle, juce::Label* description) {
+        toggle.setBounds(area.removeFromTop(px(s24)).withWidth(impl->laf.fittedWidth(toggle)));
+        if (description != nullptr)
+            description->setBounds(area.removeFromTop(px(norma::core::text::label.lineHeight)).withTrimmedLeft(indent));
+        area.removeFromTop(gap);
     };
+    layoutToggle(impl->startToggle, nullptr);
+    layoutToggle(impl->tighterToggle, &impl->tighterDesc);
+    layoutToggle(impl->hardwareMonitoringToggle, &impl->hardwareMonitoringDesc);
+    layoutToggle(impl->evenOutToggle, &impl->evenOutDesc);
 
-    impl->engineHeading.setBounds(area.removeFromTop(headingH));
+    area.removeFromTop(gap);
+    impl->filesHeading.setBounds(area.removeFromTop(px(s24)));
 
-    for (auto& row : impl->pathRows) {
-        layoutPathRow(area.removeFromTop(rowH), row);
-        area.removeFromTop(px(s4));
-    }
-
-    area.removeFromTop(px(s12));
-    impl->playersHeading.setBounds(area.removeFromTop(headingH));
-
-    auto layoutSegmented = [&](juce::Rectangle<int> row, juce::Label& label,
-                               juce::TextButton& first, juce::TextButton& second) {
-        label.setBounds(row.removeFromLeft(labelW));
-        first.setBounds(row.removeFromLeft(px(s48)).reduced(0, px(s2)));
-        second.setBounds(row.removeFromLeft(px(s48)).reduced(0, px(s2)));
-    };
-
-    layoutSegmented(area.removeFromTop(rowH), impl->voicesLabel, impl->voiceOne, impl->voiceTwo);
-    area.removeFromTop(px(s4));
-    layoutSegmented(area.removeFromTop(rowH), impl->rowsLabel, impl->rowsOne, impl->rowsTwo);
-    area.removeFromTop(px(s4));
-
-    auto toggleRow = area.removeFromTop(px(s32));
-    impl->startToggle.setBounds(toggleRow.removeFromLeft(labelW + px(s48 * 2.0f)));
-
-    auto layoutToggleWithDescription = [&](juce::ToggleButton& toggle, juce::Label& description) {
-        toggle.setBounds(area.removeFromTop(px(s32)).removeFromLeft(labelW + px(s48 * 2.0f)));
-        description.setBounds(area.removeFromTop(px(norma::core::text::label.lineHeight)));
-        area.removeFromTop(px(s8));
-    };
-
-    area.removeFromTop(px(s8));
-    layoutToggleWithDescription(impl->hardwareMonitoringToggle, impl->hardwareMonitoringDesc);
-    layoutToggleWithDescription(impl->evenOutToggle, impl->evenOutDesc);
-
-    area.removeFromTop(px(s4));
-    {
+    const auto layoutPath = [&](juce::Label& label, juce::Label& value, juce::Label& glyph, juce::TextButton& choose) {
         auto row = area.removeFromTop(rowH);
-        impl->logLabel.setBounds(row.removeFromLeft(labelW));
-        impl->logChoose.setBounds(row.removeFromRight(chooseW).reduced(0, px(s2)));
+        area.removeFromTop(px(s4));
+        label.setBounds(row.removeFromLeft(labelW));
+        choose.setBounds(row.removeFromRight(chooseW));
         row.removeFromRight(gap);
-        impl->logGlyph.setBounds(row.removeFromRight(glyphW));
+        glyph.setBounds(row.removeFromRight(glyphW));
         row.removeFromRight(gap);
-        impl->logValue.setBounds(row);
-    }
-
-    auto footer = getLocalBounds().reduced(px(s16)).removeFromBottom(px(norma::core::size::controlMd));
-    impl->doneBtn.setBounds(footer.removeFromRight(px(s48 * 2.0f)));
-    footer.removeFromRight(gap);
-    impl->checkBtn.setBounds(footer.removeFromRight(px(s48 * 2.0f)));
-    footer.removeFromRight(gap);
-    impl->statusLine.setBounds(footer);
+        value.setBounds(row);
+    };
+    for (auto& row : impl->pathRows)
+        layoutPath(row.label, row.value, row.glyph, row.choose);
+    layoutPath(impl->logLabel, impl->logValue, impl->logGlyph, impl->logChoose);
     impl->refreshRows(); // paths are cut to the new widths
 }
 

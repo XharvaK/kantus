@@ -1,0 +1,630 @@
+#include "tests/Walkthrough.h"
+
+#include "engine/AgentBridgeClient.h"
+#include "engine/AppPaths.h"
+#include "engine/AudioToMidiEngine.h"
+#include "engine/AudioSession.h"
+#include "engine/CommandService.h"
+#include "engine/KomitesEngineService.h"
+#include "engine/PatchLibrary.h"
+#include "tests/FakeKomitesEngine.h"
+#include "ui/MainComponent.h"
+#include "ui/NormaLookAndFeel.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <atomic>
+#include <iostream>
+#include <mutex>
+#include <typeinfo>
+
+namespace kantus::tests {
+
+namespace {
+
+void say(const juce::String& line)
+{
+    std::cout << line << std::endl;
+}
+
+/** The sound card: calls the session in real time and lets the microphone hear a WAV file. */
+class SimulatedSoundCard final : private juce::Thread {
+public:
+    explicit SimulatedSoundCard(AudioSession& sessionToDrive)
+        : juce::Thread("Simulated sound card"), session(sessionToDrive)
+    {
+    }
+
+    ~SimulatedSoundCard() override { stopThread(2000); }
+
+    bool start()
+    {
+        juce::String error;
+        if (! session.startHostedAudio(kRate, kBlock, &error)) {
+            say("FAIL sound card: " + error);
+            return false;
+        }
+
+        startThread(juce::Thread::Priority::highest);
+        return true;
+    }
+
+    bool hear(const juce::File& file)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+        if (reader == nullptr || reader->sampleRate != kRate)
+            return false;
+
+        juce::AudioBuffer<float> next(static_cast<int>(reader->numChannels),
+                                      static_cast<int>(reader->lengthInSamples));
+        reader->read(&next, 0, next.getNumSamples(), 0, true, true);
+
+        const std::lock_guard sl(lock);
+        microphone = std::move(next);
+        position = 0;
+        return true;
+    }
+
+    /** The loudest sample that came out since the last call. */
+    float takePeak() { return peak.exchange(0.0f); }
+
+private:
+    void run() override
+    {
+        juce::AudioBuffer<float> buffer(2, kBlock);
+        juce::MidiBuffer midi;
+        const auto begin = juce::Time::getMillisecondCounterHiRes();
+
+        for (juce::int64 block = 0; ! threadShouldExit(); ++block) {
+            buffer.clear();
+            {
+                const std::lock_guard sl(lock);
+                const int left = microphone.getNumSamples() - position;
+                if (const int n = juce::jmin(left, kBlock); n > 0) {
+                    buffer.copyFrom(0, 0, microphone, 0, position, n);
+                    position += n;
+                }
+            }
+
+            midi.clear();
+            session.processHostedBlock(buffer, midi);
+            peak = juce::jmax(peak.load(), buffer.getMagnitude(0, kBlock));
+
+            const auto due = begin + 1000.0 * static_cast<double>(block + 1) * kBlock / kRate;
+            if (const auto ahead = due - juce::Time::getMillisecondCounterHiRes(); ahead > 1.0)
+                wait(static_cast<int>(ahead));
+        }
+    }
+
+    static constexpr double kRate = 48000.0;
+    static constexpr int kBlock = 480;
+
+    AudioSession& session;
+    std::mutex lock;
+    juce::AudioBuffer<float> microphone;
+    int position = 0;
+    std::atomic<float> peak { 0.0f };
+};
+
+class WalkWindow final : public juce::DocumentWindow {
+public:
+    WalkWindow(MainComponent* content, int width, int height)
+        : DocumentWindow("Kantus", juce::Colours::black, DocumentWindow::allButtons)
+    {
+        setUsingNativeTitleBar(true);
+        setContentOwned(content, true);
+        setContentComponentSize(width, height);
+        setTopLeftPosition(0, 40);
+        setVisible(true);
+        toFront(true);
+    }
+
+    void closeButtonPressed() override {}
+};
+
+class Walker final {
+public:
+    Walker(AudioSession& sessionToUse, MainComponent& mainView, SimulatedSoundCard& soundCard,
+           const juce::File& outputFolder)
+        : session(sessionToUse), main(mainView), card(soundCard), out(outputFolder)
+    {
+    }
+
+    int walk(const juce::var& steps, const juce::File& scriptFolder)
+    {
+        int failures = 0;
+        int number = 0;
+
+        for (const auto& step : *steps.getArray()) {
+            ++number;
+            const auto started = juce::Time::getMillisecondCounterHiRes();
+            const auto problem = take(step, scriptFolder);
+            pump(step.hasProperty("shot") || step.hasProperty("list") ? 1 : 120);
+
+            const auto label = juce::String(number).paddedLeft(' ', 3) + "  "
+                               + juce::JSON::toString(step, true).substring(0, 160);
+            if (problem.isNotEmpty())
+                ++failures;
+
+            say((problem.isEmpty() ? "ok   " : "FAIL ") + label
+                + (problem.isEmpty() ? juce::String() : "  -> " + problem)
+                + "  (" + juce::String(juce::Time::getMillisecondCounterHiRes() - started, 0) + " ms)");
+        }
+
+        return failures;
+    }
+
+private:
+    static void pump(int milliseconds)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(milliseconds);
+    }
+
+    static juce::String textOf(juce::Component& c)
+    {
+        if (auto* button = dynamic_cast<juce::Button*>(&c); button != nullptr && button->getButtonText().isNotEmpty())
+            return button->getButtonText();
+        if (auto* label = dynamic_cast<juce::Label*>(&c))
+            return label->getText();
+        if (auto* editor = dynamic_cast<juce::TextEditor*>(&c))
+            return editor->getText();
+        if (auto* box = dynamic_cast<juce::ComboBox*>(&c))
+            return box->getText();
+        return {};
+    }
+
+    static juce::String focusName()
+    {
+        auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        return focused == nullptr ? juce::String("nothing") : titleOf(*focused);
+    }
+
+    static juce::String titleOf(juce::Component& c)
+    {
+        if (c.getTitle().isNotEmpty())
+            return c.getTitle();
+        if (auto* handler = c.getAccessibilityHandler(); handler != nullptr && handler->getTitle().isNotEmpty())
+            return handler->getTitle();
+        return c.getName();
+    }
+
+    static std::vector<juce::Component*> windowsFrontToBack()
+    {
+        std::vector<juce::Component*> windows;
+        auto& desktop = juce::Desktop::getInstance();
+        for (int i = desktop.getNumComponents(); --i >= 0;)
+            if (auto* c = desktop.getComponent(i); c->isVisible() && ! c->getBounds().isEmpty())
+                windows.push_back(c);
+        return windows;
+    }
+
+    static void collect(juce::Component& c, std::vector<juce::Component*>& found)
+    {
+        if (! c.isVisible() || c.getBounds().isEmpty())
+            return;
+        found.push_back(&c);
+        for (auto* child : c.getChildren())
+            collect(*child, found);
+    }
+
+    static bool isOnTop(juce::Component& c)
+    {
+        auto* top = c.getTopLevelComponent();
+        auto* hit = top->getComponentAt(top->getLocalPoint(&c, c.getLocalBounds().getCentre()));
+        return hit != nullptr && (hit == &c || c.isParentOf(hit) || hit->isParentOf(&c));
+    }
+
+    /** The nth visible control with this text: the exact words first, then a control that contains them. */
+    static juce::Component* find(const juce::String& text, int nth)
+    {
+        for (const bool exact : { true, false }) {
+            int seen = 0;
+            for (auto* window : windowsFrontToBack()) {
+                std::vector<juce::Component*> all;
+                collect(*window, all);
+                for (auto* c : all) {
+                    const auto shown = textOf(*c), title = titleOf(*c);
+                    const bool matches = exact ? shown == text || title == text
+                                               : shown.containsIgnoreCase(text) || title.containsIgnoreCase(text);
+                    if (matches && isOnTop(*c) && seen++ == nth)
+                        return c;
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    static juce::ModifierKeys modifiersOf(const juce::var& step)
+    {
+        int flags = 0;
+        if (step["ctrl"])
+            flags |= juce::ModifierKeys::ctrlModifier;
+        if (step["shift"])
+            flags |= juce::ModifierKeys::shiftModifier;
+        if (step["alt"])
+            flags |= juce::ModifierKeys::altModifier;
+        return juce::ModifierKeys(flags);
+    }
+
+    /** One press at a place in a window, dragged to a second place when there is one. */
+    static juce::String press(juce::Component& window, juce::Point<float> from, std::optional<juce::Point<float>> to,
+                              const juce::var& step)
+    {
+        const juce::Component::SafePointer<juce::Component> safeWindow(&window);
+        if (window.getPeer() == nullptr)
+            return "that window has no place on the screen";
+
+        const auto keys = modifiersOf(step);
+        const auto button = keys.withFlags(step["right"] ? juce::ModifierKeys::rightButtonModifier
+                                                         : juce::ModifierKeys::leftButtonModifier);
+        const auto send = [&](juce::Point<float> at, juce::ModifierKeys mods) {
+            if (safeWindow == nullptr || safeWindow->getPeer() == nullptr)
+                return;
+            juce::ModifierKeys::currentModifiers = mods;
+            safeWindow->getPeer()->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse, at, mods, 1.0f, 0.0f,
+                                                    juce::Time::currentTimeMillis());
+        };
+
+        for (int i = step["double"] ? 2 : 1; --i >= 0;) {
+            send(from, keys);
+            send(from, button);
+
+            if (to.has_value()) {
+                for (int part = 1; part <= 12; ++part) {
+                    pump(12);
+                    send(from + (*to - from) * (static_cast<float>(part) / 12.0f), button);
+                }
+            } else if (const int hold = step["hold"]; hold > 0) {
+                pump(hold);
+            }
+
+            send(to.value_or(from), keys);
+        }
+
+        juce::ModifierKeys::currentModifiers = {};
+        return {};
+    }
+
+    static juce::String click(const juce::var& step)
+    {
+        auto* target = find(step["click"].toString(), step["nth"]);
+        if (target == nullptr)
+            return "nothing with this text can be clicked";
+        if (! target->isEnabled())
+            return "it is there but can't be used";
+
+        auto* window = target->getTopLevelComponent();
+        return press(*window, window->getLocalPoint(target, target->getLocalBounds().getCentre()).toFloat(), {}, step);
+    }
+
+    juce::String pressAt(const juce::var& step) const
+    {
+        const auto place = [](const juce::var& v) {
+            return juce::Point<float>(static_cast<float>(v[0]), static_cast<float>(v[1]));
+        };
+
+        auto* window = main.getTopLevelComponent();
+        std::optional<juce::Point<float>> to;
+        if (step.hasProperty("to"))
+            to = place(step["to"]);
+        return press(*window, place(step["at"]), to, step);
+    }
+
+    juce::String key(const juce::String& description) const
+    {
+        const auto keyPress = juce::KeyPress::createFromDescription(description);
+        if (! keyPress.isValid())
+            return "not a key";
+
+        auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        auto* peer = focused != nullptr ? focused->getPeer() : main.getPeer();
+        if (peer == nullptr)
+            return "no window takes keys";
+
+        juce::ModifierKeys::currentModifiers = keyPress.getModifiers();
+        const bool used = peer->handleKeyPress(keyPress);
+        juce::ModifierKeys::currentModifiers = {};
+        return used ? juce::String() : "nobody used this key";
+    }
+
+    static juce::String type(const juce::String& text)
+    {
+        auto* editor = dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent());
+        if (editor == nullptr)
+            return "no field has the focus";
+        editor->insertTextAtCaret(text);
+        return {};
+    }
+
+    static juce::String chooseItem(const juce::String& text)
+    {
+        for (auto* window : windowsFrontToBack()) {
+            if (! juce::String(typeid(*window).name()).contains("MenuWindow"))
+                continue;
+
+            std::vector<juce::Component*> all;
+            collect(*window, all);
+            for (auto* c : all) {
+                auto* handler = c->getAccessibilityHandler();
+                if (handler == nullptr || handler->getRole() != juce::AccessibilityRole::menuItem
+                    || handler->getTitle() != text)
+                    continue;
+                return handler->getActions().invoke(juce::AccessibilityActionType::press)
+                               || handler->getActions().invoke(juce::AccessibilityActionType::showMenu)
+                           ? juce::String()
+                           : "this item can't be used now";
+            }
+        }
+
+        return "no open menu has this item";
+    }
+
+    juce::String picture(const juce::String& name) const
+    {
+        juce::Rectangle<int> area;
+        auto windows = windowsFrontToBack();
+        std::reverse(windows.begin(), windows.end());
+        for (auto* window : windows)
+            area = area.getUnion(window->getScreenBounds());
+
+        juce::Image image(juce::Image::RGB, area.getWidth(), area.getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics g(image);
+            for (auto* window : windows) {
+                const auto place = window->getScreenBounds() - area.getPosition();
+                g.drawImageAt(window->createComponentSnapshot(window->getLocalBounds()), place.getX(), place.getY());
+                if (window != main.getTopLevelComponent()) {
+                    // Windows draws the title bar, so a snapshot leaves it out: a caption stands in for it.
+                    auto frame = place;
+                    if (auto* titled = dynamic_cast<juce::DocumentWindow*>(window);
+                        titled != nullptr && titled->isUsingNativeTitleBar()) {
+                        const auto bar = place.withHeight(24).translated(0, -24);
+                        g.setColour(juce::Colours::black);
+                        g.fillRect(bar);
+                        g.setColour(juce::Colours::lightgrey);
+                        g.setFont(juce::Font(juce::FontOptions(14.0f)));
+                        g.drawText(window->getName(), bar.reduced(8, 0), juce::Justification::centredLeft);
+                        frame = place.getUnion(bar);
+                    }
+                    g.setColour(juce::Colours::grey);
+                    g.drawRect(frame.expanded(1), 1);
+                }
+            }
+        }
+
+        const auto file = out.getChildFile(name + ".png");
+        file.deleteFile();
+        juce::FileOutputStream stream(file);
+        return stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream) ? juce::String()
+                                                                                           : "the picture was not written";
+    }
+
+    juce::String listControls(const juce::String& name) const
+    {
+        juce::StringArray lines { "The keyboard goes to: " + focusName() };
+        for (auto* window : windowsFrontToBack()) {
+            lines.add("== " + window->getName() + " " + window->getScreenBounds().toString());
+            std::vector<juce::Component*> all;
+            collect(*window, all);
+            for (auto* c : all) {
+                const auto text = textOf(*c), title = titleOf(*c);
+                if (text.isEmpty() && title.isEmpty())
+                    continue;
+                lines.add((c->isEnabled() ? "  " : "- ") + (text.isNotEmpty() ? "\"" + text + "\"" : juce::String())
+                          + (title.isNotEmpty() && title != text ? " [" + title + "]" : juce::String()) + "  "
+                          + window->getLocalArea(c, c->getLocalBounds()).toString()
+                          + (isOnTop(*c) ? "" : "  covered"));
+            }
+        }
+
+        return out.getChildFile(name + ".txt").replaceWithText(lines.joinIntoString("\n")) ? juce::String()
+                                                                                        : "the list was not written";
+    }
+
+    juce::String take(const juce::var& step, const juce::File& scriptFolder)
+    {
+        if (step.hasProperty("shot"))
+            return picture(step["shot"].toString());
+        if (step.hasProperty("list"))
+            return listControls(step["list"].toString());
+        if (step.hasProperty("click"))
+            return click(step);
+        if (step.hasProperty("at"))
+            return pressAt(step);
+        if (step.hasProperty("key"))
+            return key(step["key"].toString());
+        if (step.hasProperty("type"))
+            return type(step["type"].toString());
+        if (step.hasProperty("item"))
+            return chooseItem(step["item"].toString());
+
+        if (step.hasProperty("run"))
+            return main.getCommandRegistry().invoke(step["run"].toString()) ? juce::String()
+                                                                           : "the command did nothing";
+
+        if (step.hasProperty("do")) {
+            CommandService service(session);
+            // "trackId": "selected" stands for the track that is selected now.
+            auto with = step["with"].clone();
+            if (with["trackId"].toString() == "selected") {
+                const auto tracks = te::getAudioTracks(session.getEdit());
+                if (const auto* track = tracks[main.getSelectedTrackIndexForTest()])
+                    with.getDynamicObject()->setProperty("trackId", track->itemID.toString());
+            }
+            const auto result = service.execute(step["do"].toString(), with, {}, {}, false, true);
+            return result.errorCode.isEmpty() ? juce::String() : result.errorMessage;
+        }
+
+        if (step.hasProperty("mic"))
+            return card.hear(scriptFolder.getChildFile(step["mic"].toString())) ? juce::String()
+                                                                                : "not a 48 kHz recording";
+
+        if (step.hasProperty("drop")) {
+            juce::StringArray files;
+            for (const auto& file : *step["drop"].getArray())
+                files.add(scriptFolder.getChildFile(file.toString()).getFullPathName());
+            if (! main.isInterestedInFileDrag(files))
+                return "the window doesn't take these files";
+            const auto at = step["on"].isArray() ? juce::Point<int>(step["on"][0], step["on"][1])
+                                                 : main.getLocalBounds().getCentre();
+            main.filesDropped(files, at.x, at.y);
+            return {};
+        }
+
+        if (step.hasProperty("auris")) {
+            main.getAgentBridgeForTest().injectLineForTest(juce::JSON::toString(step["auris"], true));
+            return {};
+        }
+
+        if (step.hasProperty("hear"))
+            return hear(scriptFolder.getChildFile(step["hear"].toString()), step["notes"]);
+
+        if (step.hasProperty("magenta"))
+            return startMagenta();
+
+        if (step.hasProperty("sound"))
+            return checkSound(step["sound"]);
+
+        if (step.hasProperty("state"))
+            return out.getChildFile(step["state"].toString() + ".json")
+                           .replaceWithText(juce::JSON::toString(CommandService(session).getState()))
+                       ? juce::String()
+                       : "the state was not written";
+
+        if (step.hasProperty("wait")) {
+            pump(step["wait"]);
+            return {};
+        }
+
+        if (step.hasProperty("until")) {
+            const auto deadline = juce::Time::getMillisecondCounter()
+                                  + static_cast<juce::uint32>(static_cast<int>(step.getProperty("for", 10000)));
+            const auto isThere = [&] {
+                const auto* target = find(step["until"].toString(), 0);
+                return target != nullptr && target->isEnabled();
+            };
+            while (! isThere()) {
+                if (juce::Time::getMillisecondCounter() > deadline)
+                    return "it never showed";
+                pump(50);
+            }
+            return {};
+        }
+
+        return step.hasProperty("note") ? juce::String() : "not a step";
+    }
+
+    juce::String checkSound(bool expected)
+    {
+        card.takePeak();
+        pump(700);
+        const auto level = card.takePeak();
+        return (level > 0.001f) == expected ? juce::String()
+                                            : "the loudest sample was " + juce::String(level, 5);
+    }
+
+    /** Prints what Kantus finds in a sung recording. */
+    static juce::String hear(const juce::File& file, bool withNotes)
+    {
+        const auto found = AudioToMidiEngine::transcribeAudioFile(file);
+        if (! found.ok)
+            return found.error;
+
+        const auto& grid = found.beatGrid;
+        juce::StringArray chords, downbeats;
+        for (const auto& chord : found.inferredChords)
+            chords.add(chord.name + "@" + juce::String(chord.startBeat, 1));
+        for (const double at : grid.downbeatSeconds)
+            downbeats.add(juce::String(at, 2));
+        say("      " + file.getFileNameWithoutExtension() + ": " + juce::String(grid.bpm, 2) + " bpm, "
+            + juce::String(grid.numerator) + "/" + juce::String(grid.denominator) + ", "
+            + found.keyEstimate.displayName + " (" + juce::String(found.keyEstimate.confidence, 2) + "), "
+            + juce::String(static_cast<int>(found.notes.size())) + " notes, bars at " + downbeats.joinIntoString(" ")
+            + ", " + chords.joinIntoString(" "));
+
+        if (withNotes) {
+            juce::StringArray notes;
+            for (const auto& note : found.notes)
+                notes.add(juce::String(note.startSeconds, 3) + "+" + juce::String(note.durationSeconds, 3) + ":" + juce::String(note.pitch));
+            say("      notes " + notes.joinIntoString(" "));
+        }
+        return {};
+    }
+
+    /** Magenta that only plays back what it hears, without a graphics card. */
+    juce::String startMagenta()
+    {
+        auto* service = session.getKomitesService();
+        if (service == nullptr)
+            return "there is no Magenta in this session";
+
+        juce::String error;
+        if (! service->startWithChannelsOnlyForTesting(error))
+            return error;
+
+        auto* client = service->getClient();
+        if (client == nullptr
+            || ! magenta.start(client->getMappingName(), client->getEventName(), client->getPipeName(), {}, error))
+            return error;
+        return {};
+    }
+
+    AudioSession& session;
+    MainComponent& main;
+    SimulatedSoundCard& card;
+    juce::File out;
+    FakeKomitesEngine magenta;
+};
+
+} // namespace
+
+int runWalkthrough(const juce::StringArray& args)
+{
+    const int index = args.indexOf("--walk");
+    if (index < 0 || index + 2 >= args.size()) {
+        say("Usage: KantusTests --walk <script.json> <output folder>");
+        return 2;
+    }
+
+    const auto here = juce::File::getCurrentWorkingDirectory();
+    const auto scriptFile = here.getChildFile(args[index + 1].unquoted());
+    const auto out = here.getChildFile(args[index + 2].unquoted());
+    const auto script = juce::JSON::parse(scriptFile);
+    if (! script["steps"].isArray()) {
+        say("The script has no steps: " + scriptFile.getFullPathName());
+        return 2;
+    }
+
+    out.createDirectory();
+
+    const AppPaths::ScopedTestSandbox sandbox;
+    PatchLibrary::setUserPatchesRootForTests(sandbox.root());
+
+    AudioSession session(false);
+    SimulatedSoundCard card(session);
+    auto* view = new MainComponent(session, Appearance::dark);
+    const int width = script["size"].isArray() ? static_cast<int>(script["size"][0]) : 1440;
+    const int height = script["size"].isArray() ? static_cast<int>(script["size"][1]) : 900;
+    auto window = std::make_unique<WalkWindow>(view, width, height);
+
+    if (! card.start())
+        return 1;
+
+    view->startEmptySong();
+    view->grabKeyboardFocus();
+    if (! view->hasKeyboardFocus(true))
+        say("Note: the window did not get the keyboard.");
+
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(600);
+    const int failures = Walker(session, *view, card, out).walk(script["steps"], scriptFile.getParentDirectory());
+    say(failures == 0 ? "Every step worked." : juce::String(failures) + " steps failed.");
+
+    window.reset();
+    PatchLibrary::setUserPatchesRootForTests({});
+    return failures;
+}
+
+} // namespace kantus::tests

@@ -90,8 +90,8 @@ public:
     const te::Edit& getEdit() const noexcept { return *edit; }
 
     // Track CRUD & management
-    te::AudioTrack* addAudioTrack(const juce::String& name);
-    te::AudioTrack* addMidiTrack(const juce::String& name);
+    te::AudioTrack* addAudioTrack(const juce::String& name = {});
+    te::AudioTrack* addMidiTrack(const juce::String& name = {});
     /** Creates an Aux Bus track hosting an AuxReturnPlugin for the given Tracktion bus index (0-based by default). */
     te::AudioTrack* addAuxBusTrack(const juce::String& name, int busNumber);
     te::FolderTrack* createTrackStack(const juce::Array<te::Track*>& tracks, bool summing, const juce::String& name);
@@ -114,7 +114,10 @@ public:
     int allocateNextAuxBusNumber() const;
 
     // Project templates / resets
-    void resetToEmptyProject(PluginHostManager& host);
+    /** What a song without content starts with: no track at all (the start screen shows), or one audio
+        and one MIDI track with their usual effects. */
+    enum class FirstTracks { none, audioAndMidi };
+    void resetToEmptyProject(PluginHostManager& host, FirstTracks firstTracks = FirstTracks::audioAndMidi);
     void resetToStarterDemo(PluginHostManager& host);
 
     // Canonical Arm / Input Monitoring helpers
@@ -228,6 +231,13 @@ public:
     void setMasterVolumeNormalized(float normalized);
     void setMasterPan(float pan);
     void setAuxSendGainDb(te::AuxSendPlugin& send, float db);
+    /** Sends a track to a bus after its fader. A track with a send keeps it, and only its bus changes. */
+    te::AuxSendPlugin* sendTrackToBus(te::AudioTrack& track, int busNumber, float db);
+
+    /** This name, with a number after it when another track has it already. */
+    juce::String freeTrackName(const juce::String& name, const te::Track* except = nullptr) const;
+    /** Names a track after its sound, unless the user has given it a name. */
+    void nameTrackAfterSound(te::AudioTrack& track, const juce::String& sound);
 
     // Pre-fader Trim stage (hidden internal plugin)
     TrimPlugin* findTrackTrim(te::Track& track) const;

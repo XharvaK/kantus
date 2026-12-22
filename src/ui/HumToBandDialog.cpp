@@ -486,12 +486,8 @@ void HumToBandDialog::applyThemeColours()
     chordsEditor.setTextToShowWhenEmpty("C | Am | F | G", hint);
     feelEditor.setTextToShowWhenEmpty("slow and heavy, late at night", hint);
 
-    auto& mainButton = midiOnly ? applyMidiButton : buildBandButton;
     // Magenta when it makes the players play, cyan when it only writes the user's own notes.
-    mainButton.setColour(juce::TextButton::buttonColourId,
-                         NormaLookAndFeel::colour(midiOnly ? theme.accent_fill : laf.daw().ai_fill));
-    mainButton.setColour(juce::TextButton::textColourOffId,
-                         NormaLookAndFeel::colour(midiOnly ? theme.accent_onFill : laf.daw().ai_onFill));
+    laf.makeMain(midiOnly ? applyMidiButton : buildBandButton, ! midiOnly);
 
     // The Quantize value box follows the appearance like every other slider value box.
     quantizeSlider.setColour(juce::Slider::textBoxTextColourId, NormaLookAndFeel::colour(theme.text_primary));

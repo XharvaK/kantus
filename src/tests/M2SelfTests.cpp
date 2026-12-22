@@ -32,9 +32,11 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <vector>
 
 namespace kantus::tests {
 
@@ -941,35 +943,58 @@ void runM2SelfTests(AudioSession& session,
         check("Tuner_DetectsSineWithinOneCent", detected);
     }
 
-    // Audit32 1.6: the tuner window stops polling when its plugin leaves the track.
+    // The tuner window hears the audio interface itself: monitoring may be off, and the song stays as it was.
     {
-        auto* track = session.getProjectController().addAudioTrack("Audit32 Tuner Window");
-        te::Plugin::Ptr plugin;
+        auto& edit = session.getEdit();
+        auto& undo = edit.getUndoManager();
+        undo.beginNewTransaction();
+        const auto before = edit.state.createCopy();
+        const auto undoBefore = undo.getUndoDescription();
+        const auto rate = session.getEngine().getDeviceManager().getSampleRate();
 
-        if (track != nullptr) {
-            plugin = session.getEdit().getPluginCache().createNewPlugin(
-                UtilityTunerPlugin::xmlTypeName, {});
+        const auto play = [&session, rate](int channel, float hz) {
+            constexpr int block = 512;
+            std::array<std::vector<float>, 2> in { std::vector<float>(block), std::vector<float>(block) };
+            std::array<std::vector<float>, 2> out { std::vector<float>(block), std::vector<float>(block) };
+            const float* ins[] { in[0].data(), in[1].data() };
+            float* outs[] { out[0].data(), out[1].data() };
+            for (int i = 0; i < 40; ++i) {
+                for (int n = 0; n < block; ++n)
+                    in[static_cast<std::size_t>(channel)][static_cast<std::size_t>(n)]
+                        = 0.3f * std::sin(juce::MathConstants<float>::twoPi * hz
+                                          * static_cast<float>(i * block + n) / static_cast<float>(rate));
+                session.simulateAudioCallbackForTest(ins, 2, outs, 2, block);
+            }
+        };
 
-            if (plugin != nullptr)
-                track->pluginList.insertPlugin(plugin, -1, nullptr);
-        }
-
-        auto* tuner = dynamic_cast<UtilityTunerPlugin*>(plugin.get());
-        bool ok = false;
-
-        if (tuner != nullptr) {
-            NormaLookAndFeel tunerLaf;
-            TunerComponent component(*tuner, tunerLaf);
-            const bool polling = component.isTimerRunningForTest();
-            plugin->deleteFromParent();
+        NormaLookAndFeel tunerLaf;
+        ProjectController::TrackInput wanted { 0, false };
+        bool heardFirst = false, deafToOther = false, heardSecond = false;
+        juce::String secondName;
+        {
+            TunerComponent component(session, tunerLaf, [&wanted] { return wanted; });
+            play(0, 220.0f);
             component.timerCallbackForTest();
-            ok = polling && ! component.isTimerRunningForTest() && ! component.hasReadingForTest();
+            heardFirst = component.hasReadingForTest() && std::abs(component.getFrequencyForTest() - 220.0f) < 0.5f;
+
+            // Another input than the one it listens to says nothing.
+            play(1, 330.0f);
+            component.timerCallbackForTest();
+            deafToOther = ! component.hasReadingForTest();
+
+            // It follows the selected track's input.
+            wanted = { 1, false };
+            component.timerCallbackForTest();
+            play(1, 330.0f);
+            component.timerCallbackForTest();
+            heardSecond = component.hasReadingForTest() && std::abs(component.getFrequencyForTest() - 330.0f) < 0.5f;
+            secondName = component.getInputNameForTest();
         }
-
-        check("Audit32 1.6 tuner window stops when its plugin is removed", ok);
-
-        if (track != nullptr)
-            session.getProjectController().deleteTrack(*track);
+        check("The tuner hears its input with monitoring off", heardFirst);
+        check("The tuner hears only the input it listens to, and follows the track (" + secondName + ")",
+              deafToOther && heardSecond && secondName.contains("2"));
+        check("The tuner adds nothing to the song and nothing to undo",
+              edit.state.isEquivalentTo(before) && undo.getUndoDescription() == undoBefore);
     }
 
     // M3c: the chord track editor adds and removes chords through the real controls.
@@ -1110,7 +1135,7 @@ void runM2SelfTests(AudioSession& session,
             edit.undo();
             const int masterAfterUndo = edit.getMasterPluginList().size();
             check("Master_ApplyThenUndoRestoresChain",
-                  applied && tagged && masterAfterApply >= masterBefore + 2
+                  applied && tagged && masterAfterApply == masterBefore + 3
                       && masterAfterUndo == masterBefore
                       && !MasteringAssistant::isApplied(edit));
 
@@ -1126,8 +1151,9 @@ void runM2SelfTests(AudioSession& session,
                 edit, session.getPluginHostManager(), plan, &secondError);
 
             const double gainAfterReapply = master ? master->getVolumeDb() : 0.0;
-            const bool notDoubled = std::abs((gainAfterReapply - gainBefore)
-                                             - static_cast<double>(plan.gainDb)) < 0.05;
+            // The loudness is inside the chain, before its limiter; the fader stays where it was.
+            const bool faderStays = std::abs(gainAfterReapply - gainBefore) < 0.05;
+            const bool notDoubled = edit.getMasterPluginList().size() == masterBefore + 3;
 
             edit.getUndoManager().beginNewTransaction("Remove Mastering Assistant");
             const bool removed = MasteringAssistant::removePlan(edit);
@@ -1135,11 +1161,66 @@ void runM2SelfTests(AudioSession& session,
             const bool gainRestored = std::abs(gainAfterRemove - gainBefore) < 0.05;
 
             check("Master_ReapplyAndRemoveKeepGain",
-                  firstApplied && secondApplied && removed && notDoubled
+                  firstApplied && secondApplied && removed && notDoubled && faderStays
                       && gainRestored && !MasteringAssistant::isApplied(edit));
         } else {
             check("Master_ApplyThenUndoRestoresChain", false);
             check("Master_ReapplyAndRemoveKeepGain", false);
+        }
+    }
+
+    // The mastering is measured, not guessed: a beat with a dull, heavy bass under it.
+    {
+        AudioSession own(false);
+        auto& edit = own.getEdit();
+        auto& controller = own.getProjectController();
+        const auto song = testRoot.getChildFile("M2MasterSong.wav");
+        {
+            constexpr double rate = 48000.0;
+            juce::AudioBuffer<float> audio(2, static_cast<int>(rate * 8.0));
+            juce::Random random(12345);
+            float dull = 0.0f;
+            for (int i = 0; i < audio.getNumSamples(); ++i) {
+                const double t = i / rate;
+                const double inBeat = std::fmod(t, 0.5);
+                dull += 0.02f * (random.nextFloat() * 2.0f - 1.0f - dull);
+                const auto value = static_cast<float>(0.10 * std::sin(juce::MathConstants<double>::twoPi * 82.0 * t)
+                                                      + 0.35 * std::exp(-inBeat * 30.0) * std::sin(juce::MathConstants<double>::twoPi * 180.0 * t))
+                                   + 0.25f * dull;
+                audio.setSample(0, i, value);
+                audio.setSample(1, i, value);
+            }
+            writeSignalWav(song, audio);
+        }
+        auto* track = controller.addAudioTrack("M2 Master Song");
+        const bool placed = track != nullptr && controller.importAudioFile(*track, song, 0.0) != nullptr;
+        const te::TimeRange range(te::TimePosition(), te::TimePosition::fromSeconds(8.0));
+        auto fader = edit.getMasterVolumePlugin();
+        if (fader != nullptr)
+            fader->setVolumeDb(-3.0f);
+
+        for (const double target : { -16.0, -10.0 }) {
+            const auto plan = MasteringAssistant::buildPlan(edit, range, "clean", target);
+            juce::String error;
+            const bool applied = MasteringAssistant::applyPlan(edit, own.getPluginHostManager(), plan, &error);
+            const auto heard = analysis::measureEdit(edit, range, false).master.metrics;
+            const auto again = MasteringAssistant::buildPlan(edit, range, "clean", target);
+            const auto text = " (target " + juce::String(target, 0) + ": from " + juce::String(plan.inputLufs, 2) + ", said "
+                              + juce::String(plan.predictedLufs, 2) + ", came out at " + juce::String(heard.integratedLufs, 2)
+                              + ", peak " + juce::String(heard.truePeakDb, 2) + ", bass " + juce::String(plan.lowShelfDb, 2)
+                              + ", treble " + juce::String(plan.highShelfDb, 2) + ", again " + juce::String(again.gainDb - plan.gainDb, 3)
+                              + (plan.heldBack ? ", held back)" : ")");
+            check("Master_ComesOutAsLoudAsItSaid" + text,
+                  placed && applied && std::abs(heard.integratedLufs - plan.predictedLufs) < 0.3);
+            check("Master_ReachesTheTargetOrSaysWhyNot" + text,
+                  plan.heldBack || std::abs(heard.integratedLufs - target) < 0.4);
+            check("Master_NoPeakAboveOneDbUnderFull" + text, heard.truePeakDb <= -0.9);
+            check("Master_ABassHeavySongGetsLessBass" + text, plan.lowShelfDb < -0.2f && plan.highShelfDb >= 0.0f);
+            check("Master_ListeningAgainFindsTheSamePlan" + text,
+                  again.valid && std::abs(again.gainDb - plan.gainDb) < 0.1f
+                      && std::abs(again.inputLufs - plan.inputLufs) < 0.05);
+            check("Master_LeavesTheMasterFaderAlone" + text,
+                  fader != nullptr && std::abs(fader->getVolumeDb() + 3.0f) < 0.05f);
         }
     }
 

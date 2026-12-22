@@ -91,6 +91,9 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KomitesTapPlugin)
 };
 
+/** The tap is plumbing, like the level meter: no list of a track's effects shows or counts it. */
+bool isListenerPlugin (const te::Plugin* plugin) noexcept;
+
 /** Listens to one wave input device instance on the device callback thread and pushes its raw
     input into a hub source for a track that Kantus does not monitor. Its source id is set from
     the message thread; an invalid id pushes nothing. No allocation, lock or logging on the

@@ -309,43 +309,32 @@ void runP4MixerSelfTests(AudioSession& session,
 
     // U3-09: the tuner repaints only on a changed reading and slows down when idle.
     {
-        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
-        auto& e = *edit;
-        ProjectController pc(session.getEngine(), e);
+        TunerComponent component(session, laf, [] { return ProjectController::TrackInput { 0, false }; });
+        auto& counters = TunerComponent::paintCountersForTest();
+        counters.reset();
+        component.setTunerReadingForTest(false, 0.0f);
 
-        auto* track = pc.addAudioTrack("P4 tuner");
-        auto plugin = e.getPluginCache().createNewPlugin(UtilityTunerPlugin::xmlTypeName, {});
-        auto* tuner = dynamic_cast<UtilityTunerPlugin*>(plugin.get());
-        bool ok = (track != nullptr && tuner != nullptr);
+        component.timerCallbackForTest();
+        component.timerCallbackForTest();
+        const bool idleQuiet = counters.repaintRequests == 0;
 
-        if (ok) {
-            track->pluginList.insertPlugin(plugin, -1, nullptr);
-            TunerComponent component(*tuner, laf);
-            auto& counters = TunerComponent::paintCountersForTest();
-            counters.reset();
-
+        for (int i = 0; i < 20; ++i)
             component.timerCallbackForTest();
-            component.timerCallbackForTest();
-            const bool idleQuiet = counters.repaintRequests == 0;
+        const bool slowed = component.getTimerIntervalForTest() == 250;
 
-            for (int i = 0; i < 20; ++i)
-                component.timerCallbackForTest();
-            const bool slowed = component.getTimerIntervalForTest() == 250;
+        component.setTunerReadingForTest(true, 440.0f);
+        component.timerCallbackForTest();
+        const bool resumed = component.getTimerIntervalForTest() == 66;
+        const int afterChange = counters.repaintRequests;
 
-            component.setTunerReadingForTest(true, 440.0f);
-            component.timerCallbackForTest();
-            const bool resumed = component.getTimerIntervalForTest() == 66;
-            const int afterChange = counters.repaintRequests;
+        component.timerCallbackForTest();
+        const bool stable = counters.repaintRequests == afterChange;
 
-            component.timerCallbackForTest();
-            const bool stable = counters.repaintRequests == afterChange;
+        component.setTunerReadingForTest(true, 441.0f);
+        component.timerCallbackForTest();
+        const bool changed = counters.repaintRequests == afterChange + 1;
 
-            component.setTunerReadingForTest(true, 441.0f);
-            component.timerCallbackForTest();
-            const bool changed = counters.repaintRequests == afterChange + 1;
-
-            ok = idleQuiet && slowed && resumed && afterChange == 1 && stable && changed;
-        }
+        const bool ok = idleQuiet && slowed && resumed && afterChange == 1 && stable && changed;
 
         check("P4 mixer: the tuner repaints on a changed reading and slows when idle", ok);
     }

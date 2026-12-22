@@ -230,8 +230,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
 
     list.push_back({ "live.jamKeep", "Keep the Jam", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
-                                    { "seconds", numberSchema(0.0) } },
-                                  { "trackId", "seconds" }),
+                                    { "seconds", numberSchema(0.0) } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleLiveCommand(service, "live.jamKeep", args);

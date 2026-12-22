@@ -72,6 +72,8 @@ private:
     void rebuildRows();
     void refreshTable();
     void setStatus(const juce::String& text);
+    /** The next key press becomes the selected command's key. */
+    void beginKeyCapture();
     void assignCapturedKey(const juce::KeyPress& key);
     Row* getSelectedRow();
 
@@ -80,13 +82,13 @@ private:
                             bool rowIsSelected) override;
     void paintCell(juce::Graphics& g, int rowNumber, int columnId, int width, int height,
                    bool rowIsSelected) override;
+    void cellDoubleClicked(int rowNumber, int columnId, const juce::MouseEvent& event) override;
     void selectedRowsChanged(int lastRowSelected) override;
 
     commands::CommandRegistry& registry;
     juce::File settingsFile;
     NormaLookAndFeel& laf;
 
-    juce::Label titleLabel;
     juce::TextEditor search;
     juce::TableListBox table;
     juce::Label statusLabel;

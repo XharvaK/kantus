@@ -86,5 +86,10 @@ std::vector<GridTick> buildTicks(const te::TempoSequence&,
 */
 juce::String formatBarsBeatsTicks(const te::TempoSequence&, double beat);
 
+/** The place in words: "Bar 3", or "Bar 3, beat 2" off the bar line. */
+juce::String describeBeat(const te::TempoSequence&, double beat);
+/** A length in words: "1 beat", "2.5 beats". */
+juce::String describeLength(double beats);
+
 } // namespace tempoGrid
 } // namespace kantus

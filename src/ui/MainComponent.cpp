@@ -12,6 +12,7 @@
 #include "ui/NextSteps.h"
 #include "ui/HearBeforeVeil.h"
 #include "ui/WindowChrome.h"
+#include "ui/WindowChromeUtils.h"
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
@@ -501,35 +502,6 @@ bool writeScreenshotHumWav(const juce::File& file)
 }
 
 
-class SettingsDialogWindow final : public juce::DialogWindow {
-public:
-    SettingsDialogWindow(const juce::String& title,
-                         juce::Colour bg,
-                         std::function<void()> onCloseCallback)
-        : juce::DialogWindow(title, bg, true, true),
-          onClose(std::move(onCloseCallback))
-    {
-    }
-
-    void closeButtonPressed() override
-    {
-        if (onClose)
-            onClose();
-    }
-
-    bool keyPressed(const juce::KeyPress& key) override
-    {
-        if (key == juce::KeyPress::escapeKey) {
-            closeButtonPressed();
-            return true;
-        }
-        return juce::DialogWindow::keyPressed(key);
-    }
-
-private:
-    std::function<void()> onClose;
-};
-
 class DetachedPaneWindow final : public juce::DocumentWindow {
 public:
     DetachedPaneWindow(const juce::String& title,
@@ -574,15 +546,14 @@ private:
     std::function<void()> onClose;
 };
 
-/** Small owned-content dialog used by the Help menu. Escape closes it. */
-class InfoDialogWindow final : public juce::DialogWindow {
+/** Every small window of Kantus: the system's title bar in Kantus's colours. Escape closes it. */
+class ToolWindow final : public juce::DialogWindow {
 public:
-    InfoDialogWindow(const juce::String& title,
-                     juce::Colour bg,
-                     std::function<void()> onCloseCallback)
-        : juce::DialogWindow(title, bg, true, true),
+    ToolWindow(const juce::String& title, juce::Colour background, std::function<void()> onCloseCallback)
+        : juce::DialogWindow(title, background, true, true),
           onClose(std::move(onCloseCallback))
     {
+        setUsingNativeTitleBar(true);
     }
 
     void closeButtonPressed() override
@@ -600,6 +571,8 @@ public:
         return juce::DialogWindow::keyPressed(key);
     }
 
+    std::function<void()> onActivated;
+
 protected:
     void activeWindowStatusChanged() override
     {
@@ -607,9 +580,6 @@ protected:
         if (isActiveWindow() && onActivated)
             onActivated();
     }
-
-public:
-    std::function<void()> onActivated;
 
 private:
     std::function<void()> onClose;
@@ -670,9 +640,9 @@ public:
                 continue;
             }
 
-            const auto keysFont = laf.makeFont(norma::core::text::label, true);
+            const auto keysFont = laf.makeFont(norma::core::text::label);
             const int keysWidth = juce::jmin(getWidth() / 2,
-                                             juce::GlyphArrangement::getStringWidthInt(keysFont, row.right)
+                                             static_cast<int>(std::ceil(text_fit::widthOf(keysFont, row.right)))
                                                  + px(norma::core::space::s12));
             auto labelArea = rowRect;
             const auto keysArea = labelArea.removeFromRight(keysWidth);
@@ -682,7 +652,7 @@ public:
             g.drawFittedText(row.left, labelArea.withTrimmedRight(px(norma::core::space::s12)),
                              juce::Justification::centredLeft, 1);
 
-            g.setColour(NormaLookAndFeel::colour(row.isPlaceholder ? t.text_disabled : t.text_primary));
+            g.setColour(NormaLookAndFeel::colour(row.isPlaceholder ? t.text_disabled : t.accent_text));
             g.setFont(keysFont);
             g.drawFittedText(row.right, keysArea.withTrimmedRight(px(norma::core::space::s6)),
                              juce::Justification::centredRight, 1);
@@ -718,26 +688,32 @@ public:
         searchBox.addKeyListener(this);
         addAndMakeVisible(searchBox);
 
+        changeButton.onClick = [this] {
+            if (onChangeKeys)
+                onChangeKeys();
+        };
+        addAndMakeVisible(changeButton);
+
         viewport.setViewedComponent(&list, false);
         viewport.setScrollBarsShown(true, false);
         addAndMakeVisible(viewport);
 
         rebuildRows();
+        resized();
     }
+
+    /** Opens the window where the keys are changed. */
+    std::function<void()> onChangeKeys;
 
     void paint(juce::Graphics& g) override
     {
         const auto& t = laf.theme();
         g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
 
-        g.setColour(NormaLookAndFeel::colour(t.text_primary));
-        g.setFont(laf.makeFont(norma::core::text::title));
-        g.drawText("Shortcuts", titleBounds, juce::Justification::centredLeft);
-
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
         const auto paletteKey = commandRegistry.shortcutText("kantus.view.commandPalette");
-        g.drawText("Type to find one. Commands without a key run from the menus and the ask line"
+        g.drawText("A command without a key runs from its menu or from the ask line"
                        + (paletteKey.isEmpty() ? juce::String() : " (" + paletteKey + ")") + ".",
                    hintBounds, juce::Justification::centredLeft);
 
@@ -748,11 +724,12 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced(px(norma::core::space::s20), px(norma::core::space::s16));
-        titleBounds = area.removeFromTop(px(norma::core::space::s32));
+        auto top = area.removeFromTop(px(norma::core::size::controlMd));
+        laf.placeButtons(top, { &changeButton });
+        searchBox.setBounds(top.withRight(changeButton.getX() - px(norma::core::space::s8)));
+        area.removeFromTop(px(norma::core::space::s4));
         hintBounds = area.removeFromTop(px(norma::core::space::s20));
-        area.removeFromTop(px(norma::core::space::s12));
-        searchBox.setBounds(area.removeFromTop(px(norma::core::size::controlMd)));
-        area.removeFromTop(px(norma::core::space::s12));
+        area.removeFromTop(px(norma::core::space::s8));
         separatorBounds = area.removeFromTop(px(norma::core::border::width));
         area.removeFromTop(px(norma::core::space::s12));
         viewport.setBounds(area);
@@ -792,7 +769,8 @@ private:
 
     void updateListLayout()
     {
-        list.setSize(viewport.getMaximumVisibleWidth(), list.getContentHeight());
+        // The scrollbar's place is kept free, so it never covers the keys.
+        list.setSize(viewport.getWidth() - viewport.getScrollBarThickness(), list.getContentHeight());
     }
 
     void rebuildRows()
@@ -848,8 +826,8 @@ private:
     NormaLookAndFeel& laf;
     ShortcutSheetList list;
     juce::TextEditor searchBox;
+    juce::TextButton changeButton { "Change shortcuts..." };
     juce::Viewport viewport;
-    juce::Rectangle<int> titleBounds;
     juce::Rectangle<int> hintBounds;
     juce::Rectangle<int> separatorBounds;
 };
@@ -859,7 +837,7 @@ class AboutKantusComponent final : public juce::Component {
 public:
     explicit AboutKantusComponent(NormaLookAndFeel& lookAndFeel) : laf(lookAndFeel)
     {
-        setSize(px(norma::core::space::s48 * 8.0f), px(norma::core::space::s48 * 4.5f));
+        setSize(px(norma::core::space::s48 * 9.5f), px(norma::core::space::s48 * 3.0f));
     }
 
     void paint(juce::Graphics& g) override
@@ -879,8 +857,9 @@ public:
         area.removeFromTop(px(norma::core::space::s8));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawFittedText("Windows vocal and MIDI workstation\nBuilt on JUCE 9.0.5, Tracktion Engine and the Norma design system",
-                         area, juce::Justification::topLeft, 3);
+        g.drawFittedText("A music studio where Magenta plays with you and Auris does what you ask.\n"
+                         "Made with JUCE 9, Tracktion Engine, Magenta RealTime and Norma.",
+                         area, juce::Justification::topLeft, 4);
     }
 
 private:
@@ -939,6 +918,34 @@ private:
     std::vector<std::unique_ptr<juce::ToggleButton>> rows;
 };
 
+/** JUCE's own words in the audio settings and the text fields' menu, in the words Kantus uses. */
+void usePlainWordsForJuce()
+{
+    juce::LocalisedStrings::setCurrentMappings(new juce::LocalisedStrings(
+        "language: English\n"
+        "countries: us gb\n"
+        "\n"
+        "\"Audio device type:\" = \"Driver\"\n"
+        "\"Device:\" = \"Audio interface\"\n"
+        "\"Output:\" = \"Output\"\n"
+        "\"Input:\" = \"Input\"\n"
+        "\"Active output channels:\" = \"Outputs in use\"\n"
+        "\"Active input channels:\" = \"Inputs in use\"\n"
+        "\"Sample rate:\" = \"Sample rate\"\n"
+        "\"Audio buffer size:\" = \"Buffer\"\n"
+        "\"MIDI Output:\" = \"MIDI goes out to\"\n"
+        "\"none\" = \"Nothing\"\n"
+        "\"Test\" = \"Play a tone\"\n"
+        "\"Control Panel\" = \"Driver settings\"\n"
+        "\"Plays a test tone\" = \"Plays a short tone, to hear that it works\"\n"
+        "\"Opens the device's own control panel\" = \"Opens the settings of the interface's own driver\"\n"
+        "\"Reset Device\" = \"Restart the interface\"\n"
+        "\"(no audio output channels found)\" = \"(no outputs)\"\n"
+        "\"(no audio input channels found)\" = \"(no inputs)\"\n"
+        "\"Error when trying to open audio device!\" = \"The audio interface did not open\"\n",
+        false));
+}
+
 /** Shared Audio and MIDI settings panel used by the dialog and the screenshot harness. */
 class SettingsPanelComponent final : public juce::Component {
 public:
@@ -964,23 +971,8 @@ public:
     void paint(juce::Graphics& g) override
     {
         const auto& t = laf.theme();
-        const auto bounds = getLocalBounds().toFloat();
-        g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
-        g.fillRoundedRectangle(bounds, norma::core::radius::md);
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
-        g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
-                               norma::core::radius::md, norma::core::border::width);
-
+        g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
         auto area = getLocalBounds().reduced(px(norma::core::space::s16));
-        auto header = area.removeFromTop(px(norma::core::space::s32));
-        g.setColour(NormaLookAndFeel::colour(t.text_primary));
-        g.setFont(laf.makeFont(norma::core::text::title));
-        g.drawText("Audio and MIDI settings", header, juce::Justification::centredLeft);
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText("Choose your audio interface, buffer size and MIDI keyboards. Changes work at once.",
-                   area.removeFromTop(px(norma::core::font::lineHeight::xs)),
-                   juce::Justification::centredLeft);
 
         const bool hasOutput = deviceManager.getCurrentAudioDevice() != nullptr;
         auto statusRow = area.removeFromTop(px(norma::core::space::s24));
@@ -991,7 +983,8 @@ public:
                       dotSize, dotSize);
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawText(hasOutput ? "Sound is ready" : "No sound comes out yet. Choose an output below.",
+        g.drawText(hasOutput ? "Sound is ready. What you change here works at once."
+                             : "No sound comes out yet. Choose your audio interface below.",
                    statusRow.withTrimmedLeft(px(norma::core::space::s12)),
                    juce::Justification::centredLeft);
 
@@ -1003,12 +996,9 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced(px(norma::core::space::s16));
-        area.removeFromTop(px(norma::core::space::s32)
-                           + px(norma::core::font::lineHeight::xs)
-                           + px(norma::core::space::s24)
-                           + px(norma::core::space::s6));
-        midiRows.setBounds(area.removeFromBottom(midiRows.getPreferredHeight()));
-        selector.setBounds(area);
+        area.removeFromTop(px(norma::core::space::s24) + px(norma::core::space::s6));
+        selector.setBounds(area.withHeight(std::max(area.getHeight(), selector.getHeight())));
+        placeMidiRows();
 
         // JUCE sizes each selector label from the font it measured at attach time, so
         // some labels end up narrower than the font they draw with. Widen each label to
@@ -1039,7 +1029,39 @@ public:
         widen(widen, *this);
     }
 
+    /** The selector is as tall as the interface needs; the keyboards follow it. */
+    void childBoundsChanged(juce::Component* child) override
+    {
+        if (child == &selector)
+            placeMidiRows();
+    }
+
 private:
+    void placeMidiRows()
+    {
+        const int pad = px(norma::core::space::s16);
+        // JUCE writes "<< Nothing >>" for no device.
+        const auto sayNothing = [](juce::Component* control) {
+            auto* box = dynamic_cast<juce::ComboBox*>(control);
+            if (box == nullptr || box->indexOfItemId(-1) < 0)
+                return;
+            const bool chosen = box->getSelectedId() == -1;
+            box->changeItemText(-1, "Nothing");
+            if (chosen)
+                box->setText("Nothing", juce::dontSendNotification);
+        };
+        for (auto* child : selector.getChildren()) {
+            sayNothing(child);
+            for (auto* control : child->getChildren())
+                sayNothing(control);
+        }
+
+        midiRows.setBounds(pad, selector.getBottom() + px(norma::core::space::s8), getWidth() - 2 * pad,
+                           midiRows.getPreferredHeight());
+        if (const int wanted = midiRows.getBottom() + pad; wanted != getHeight())
+            setSize(getWidth(), wanted);
+    }
+
     NormaLookAndFeel& laf;
     juce::AudioDeviceManager& deviceManager;
     juce::AudioDeviceSelectorComponent selector;
@@ -1047,6 +1069,13 @@ private:
 };
 
 } // namespace
+
+/** What the typing keys play: an instrument's name, or what to do when there is none. */
+static juce::String typingTargetName(const te::AudioTrack* track)
+{
+    return track != nullptr && ProjectController::isMidiTrack(*track) ? track->getName()
+                                                                      : juce::String("Select an instrument");
+}
 
 /** "Bass", "Bass and Keys", "Bass, Keys and Drums", or "5 players". */
 static juce::String joinNames(const juce::StringArray& names)
@@ -1238,22 +1267,6 @@ private:
     bool stickyNotice = false;
 };
 
-class TunerDialogWindow final : public juce::DocumentWindow {
-public:
-    TunerDialogWindow(juce::Colour background)
-        : juce::DocumentWindow("Tuner", background, juce::DocumentWindow::closeButton)
-    {
-    }
-
-    std::function<void()> onClose;
-
-    void closeButtonPressed() override
-    {
-        if (onClose)
-            onClose();
-    }
-};
-
 class BounceProgressThread final : public juce::ThreadWithProgressWindow {
 public:
     BounceProgressThread(ExportController& exporterToUse,
@@ -1311,7 +1324,6 @@ ControlBarOutputMeter::ControlBarOutputMeter(AudioSession& sessionToUse, NormaLo
       laf(lookAndFeel)
 {
     setInterceptsMouseClicks(false, false);
-    updateShownLevels(session.getMasterPeakL(), session.getMasterPeakR());
     startTimerHz(30);
 }
 
@@ -1321,7 +1333,8 @@ void ControlBarOutputMeter::timerCallback()
     if (! isShowing())
         return;
 
-    updateShownLevels(session.getMasterPeakL(), session.getMasterPeakR());
+    const auto [left, right] = session.getMasterPeaks();
+    updateShownLevels(left, right);
 }
 
 void ControlBarOutputMeter::updateShownLevels(float left, float right)
@@ -1462,18 +1475,20 @@ public:
             addAndMakeVisible(s);
         };
 
-        setupLabel(velLabel, "Vel");
+        setupLabel(velLabel, "Loudness");
         setupSlider(velSlider, 1.0, 127.0, 1.0);
-        setupLabel(gateLabel, "Gate");
+        setupLabel(gateLabel, "Note length");
         setupSlider(gateSlider, 0.1, 2.0, 0.05);
-        setupLabel(probLabel, "Prob");
+        setupLabel(probLabel, "Chance");
         setupSlider(probSlider, 0.0, 100.0, 1.0);
-        setupLabel(ratchetLabel, "Ratch");
+        probSlider.setTextValueSuffix("%");
+        probSlider.setTooltip("How often this step plays");
+        setupLabel(ratchetLabel, "Notes in the step");
         setupSlider(ratchetSlider, 1.0, 8.0, 1.0);
-        setupLabel(repeatLabel, "Rep");
+        setupLabel(repeatLabel, "Repeat");
         setupSlider(repeatSlider, 0.0, 8.0, 1.0);
 
-        setupLabel(rowLenLabel, "Len");
+        setupLabel(rowLenLabel, "Steps in the row");
         for (int len : { 4, 8, 12, 16, 32, 64 })
             rowLenBox.addItem(juce::String(len), len);
         rowLenBox.onChange = [this] {
@@ -1482,7 +1497,7 @@ public:
         };
         addAndMakeVisible(rowLenBox);
 
-        setupLabel(rowRateLabel, "Rate");
+        setupLabel(rowRateLabel, "One step is");
         int rateId = 1;
         for (const char* rate : { "1/4", "1/8", "1/16", "1/32" })
             rowRateBox.addItem(rate, rateId++);
@@ -1549,30 +1564,32 @@ public:
         auto area = getLocalBounds().reduced(px(norma::core::space::s12));
         auto bottom = area.removeFromBottom(px(norma::core::size::controlMd));
         area.removeFromBottom(px(norma::core::space::s6));
-        auto inspector = area.removeFromBottom(px(norma::core::size::controlMd));
+        auto inspector = area.removeFromBottom(px(norma::core::space::s20) + px(norma::core::size::controlMd));
         area.removeFromBottom(px(norma::core::space::s8));
 
-        convertButton.setBounds(bottom.removeFromRight(px(norma::core::space::s48 * 5.0f)));
+        laf.placeButtons(bottom, { &convertButton });
 
-        const int lblW = px(norma::core::space::s32 + norma::core::space::s4);
-        const int sliderW = px(norma::core::space::s48 * 2.5f);
-        const int gap = px(norma::core::space::s6);
-        auto placeSlider = [&](juce::Label& l, juce::Slider& s) {
-            l.setBounds(inspector.removeFromLeft(lblW));
-            s.setBounds(inspector.removeFromLeft(sliderW));
-            inspector.removeFromLeft(gap);
+        // Every control stands under its name: the chosen step on the left, its row on the right.
+        const int gap = px(norma::core::space::s12);
+        const int rowControlW = px(norma::core::space::s48 * 2.0f);
+        const auto place = [&](juce::Rectangle<int> cell, juce::Label& label, juce::Component& control) {
+            label.setBounds(cell.removeFromTop(px(norma::core::space::s20)));
+            control.setBounds(cell);
         };
-        placeSlider(velLabel, velSlider);
-        placeSlider(gateLabel, gateSlider);
-        placeSlider(probLabel, probSlider);
-        placeSlider(ratchetLabel, ratchetSlider);
-        placeSlider(repeatLabel, repeatSlider);
+        place(inspector.removeFromRight(rowControlW), rowRateLabel, rowRateBox);
+        inspector.removeFromRight(gap);
+        place(inspector.removeFromRight(rowControlW), rowLenLabel, rowLenBox);
 
-        rowLenLabel.setBounds(inspector.removeFromLeft(lblW));
-        rowLenBox.setBounds(inspector.removeFromLeft(px(norma::core::space::s48 + norma::core::space::s12)));
-        inspector.removeFromLeft(gap);
-        rowRateLabel.setBounds(inspector.removeFromLeft(lblW));
-        rowRateBox.setBounds(inspector.removeFromLeft(px(norma::core::space::s48 + norma::core::space::s16)));
+        const std::pair<juce::Label*, juce::Slider*> stepControls[] { { &velLabel, &velSlider },
+                                                                      { &gateLabel, &gateSlider },
+                                                                      { &probLabel, &probSlider },
+                                                                      { &ratchetLabel, &ratchetSlider },
+                                                                      { &repeatLabel, &repeatSlider } };
+        const int sliderW = inspector.getWidth() / static_cast<int>(std::size(stepControls)) - gap;
+        for (const auto& [label, slider] : stepControls) {
+            place(inspector.removeFromLeft(sliderW), *label, *slider);
+            inspector.removeFromLeft(gap);
+        }
 
         sequencer.setBounds(area);
     }
@@ -1634,6 +1651,7 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     setLookAndFeel(&laf);
     // Alerts, progress windows and callouts without a parent take the default look.
     juce::LookAndFeel::setDefaultLookAndFeel(&laf);
+    usePlainWordsForJuce();
     // Everything in the window is painted by this component or an opaque child.
     setOpaque(true);
     setWantsKeyboardFocus(true);
@@ -1747,6 +1765,8 @@ MainComponent::~MainComponent()
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     juce::Desktop::getInstance().removeDarkModeSettingListener(this);
     juce::Desktop::getInstance().removeFocusChangeListener(this);
+    if (keyWindow != nullptr)
+        keyWindow->removeKeyListener(this);
     session.setKnobOverride({});
     session.setScreenshotProvider({});
     session.setAudioSettingsWindowOpen(false);
@@ -1871,7 +1891,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     sendLookAndFeelChange();
     applyThemeColours();
 
-    // Native windows: the background follows the live theme, and the title bar follows dark or light.
+    // The background and the title bar of every window follow the theme.
     const auto chrome = NormaLookAndFeel::colour(laf.theme().surface_chrome);
     const bool dark = laf.isDark();
     window_chrome::setTitleBarDark(*this, dark);
@@ -1882,7 +1902,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     for (auto* window : topLevelToolWindows()) {
         if (window != nullptr) {
             window->setBackgroundColour(chrome);
-            window_chrome::setTitleBarDark(*window, dark);
+            applyKantusWindowChrome(*window, laf);
             window->sendLookAndFeelChange();
             window->repaint();
         }
@@ -3285,29 +3305,7 @@ void MainComponent::setupCommands()
     bind("kantus.track.newMidi", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         edit.getUndoManager().beginNewTransaction("New Software Instrument");
-        auto* track = session.getProjectController().addMidiTrack("Inst " + juce::String(te::getAudioTracks(edit).size() + 1));
-
-        if (track != nullptr) {
-            auto& host = session.getPluginHostManager();
-            const auto instruments = host.getAvailableInstruments();
-            bool surgeInserted = false;
-            for (const auto& description : instruments) {
-                if (description.name.containsIgnoreCase("Surge XT")) {
-                    surgeInserted = host.insertVst3OnTrack(*track, description, 0) != nullptr;
-                    break;
-                }
-            }
-
-            if (!surgeInserted) {
-                host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0);
-                if (!surgeHintShown) {
-                    noteDialogRequest("essentials.surge", "Surge XT is not installed, so this track uses the built-in synth.");
-                    surgeHintShown = true;
-                }
-            }
-        }
-
-        selectNewTrack(track);
+        selectNewTrack(addInstrumentTrack({}));
         refreshAfterCommand();
     });
     bind("kantus.track.newQuickSampler", [this, selectNewTrack] {
@@ -3984,17 +3982,7 @@ void MainComponent::setupCommands()
         content->setSize(juce::roundToInt(norma::core::space::s48 * 24.0f),
                          juce::roundToInt(norma::core::space::s48 * 15.0f));
 
-        pluginManagerWindow = std::make_unique<InfoDialogWindow>(
-            "Plugins",
-            NormaLookAndFeel::colour(laf.theme().surface_chrome),
-            [this] { pluginManagerWindow.reset(); });
-        pluginManagerWindow->setLookAndFeel(&laf);
-        pluginManagerWindow->setContentOwned(content.release(), true);
-        pluginManagerWindow->centreAroundComponent(this, pluginManagerWindow->getWidth(),
-                                                  pluginManagerWindow->getHeight());
-        pluginManagerWindow->setResizable(true, false);
-        pluginManagerWindow->setVisible(true);
-        window_chrome::setTitleBarDark(*pluginManagerWindow, laf.isDark());
+        pluginManagerWindow = openToolWindow("Plugins", content.release(), [this] { pluginManagerWindow.reset(); }, true);
     });
     bind("kantus.mix.setMasterVolume", [this] {
         session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
@@ -4128,7 +4116,7 @@ void MainComponent::setupCommands()
             refreshAfterCommand();
         }
     }, [this] { return freezeController != nullptr && freezeController->isRunning(); });
-    bind("kantus.view.toggleTuner", [this] { toggleTuner(); }, selectedTrackEnabled);
+    bind("kantus.view.toggleTuner", [this] { toggleTuner(); });
     auto showEssentials = [this](bool healthTab) {
         if (essentialsWindow != nullptr) {
             essentialsWindow->toFront(true);
@@ -4162,23 +4150,14 @@ void MainComponent::setupCommands()
                          juce::roundToInt(norma::core::space::s48 * 11.0f));
         auto* contentPtr = content.get();
 
-        auto dialog = std::make_unique<InfoDialogWindow>(
-            "Get sounds and plugins",
-            NormaLookAndFeel::colour(laf.theme().surface_chrome),
-            [this] { essentialsWindow.reset(); });
+        essentialsWindow = openToolWindow("Get sounds and plugins", content.release(),
+                                          [this] { essentialsWindow.reset(); }, true);
         juce::Component::SafePointer<EssentialsWindow> safeContent(contentPtr);
-        dialog->onActivated = [safeContent] {
-            if (safeContent != nullptr)
-                safeContent->refreshInstalledStates();
-        };
-        essentialsWindow = std::move(dialog);
-        essentialsWindow->setLookAndFeel(&laf);
-        essentialsWindow->setContentOwned(content.release(), true);
-        essentialsWindow->centreAroundComponent(this, essentialsWindow->getWidth(),
-                                               essentialsWindow->getHeight());
-        essentialsWindow->setResizable(true, false);
-        essentialsWindow->setVisible(true);
-        window_chrome::setTitleBarDark(*essentialsWindow, laf.isDark());
+        if (auto* window = dynamic_cast<ToolWindow*>(essentialsWindow.get()))
+            window->onActivated = [safeContent] {
+                if (safeContent != nullptr)
+                    safeContent->refreshInstalledStates();
+            };
 
         if (healthTab)
             contentPtr->showContentHealth();
@@ -4203,16 +4182,7 @@ void MainComponent::setupCommands()
         });
         content->setLookAndFeel(&laf);
 
-        masteringWindow = std::make_unique<InfoDialogWindow>(
-            "Master the song",
-            NormaLookAndFeel::colour(laf.theme().surface_chrome),
-            [this] { masteringWindow.reset(); });
-        masteringWindow->setLookAndFeel(&laf);
-        masteringWindow->setContentOwned(content, true);
-        masteringWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-        masteringWindow->setResizable(false, false);
-        masteringWindow->setVisible(true);
-        window_chrome::setTitleBarDark(*masteringWindow, laf.isDark());
+        masteringWindow = openToolWindow("Master the song", content, [this] { masteringWindow.reset(); });
     });
     bind("kantus.mix.gainStaging", [this] {
         if (headlessDialogMode) {
@@ -4232,16 +4202,7 @@ void MainComponent::setupCommands()
         });
         content->setLookAndFeel(&laf);
 
-        gainStagingWindow = std::make_unique<InfoDialogWindow>(
-            "Balance the levels",
-            NormaLookAndFeel::colour(laf.theme().surface_chrome),
-            [this] { gainStagingWindow.reset(); });
-        gainStagingWindow->setLookAndFeel(&laf);
-        gainStagingWindow->setContentOwned(content, true);
-        gainStagingWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-        gainStagingWindow->setResizable(false, false);
-        gainStagingWindow->setVisible(true);
-        window_chrome::setTitleBarDark(*gainStagingWindow, laf.isDark());
+        gainStagingWindow = openToolWindow("Balance the levels", content, [this] { gainStagingWindow.reset(); });
     });
     bind("kantus.mix.separateStems", [this] { openStemSeparationWindow(); });
     bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });    bind("kantus.view.clearLibrarySearch", [this] {
@@ -4413,17 +4374,23 @@ void MainComponent::showPatternEditor()
         refreshAfterCommand();
     };
 
-    patternEditorWindow = std::make_unique<InfoDialogWindow>(
-        "Pattern",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { patternEditorWindow.reset(); });
+    patternEditorWindow = openToolWindow("Pattern", content, [this] { patternEditorWindow.reset(); }, true);
+}
 
-    patternEditorWindow->setLookAndFeel(&laf);
-    patternEditorWindow->setContentOwned(content, true);
-    patternEditorWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-    patternEditorWindow->setResizable(true, true);
-    patternEditorWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*patternEditorWindow, laf.isDark());
+std::unique_ptr<juce::DialogWindow> MainComponent::openToolWindow(const juce::String& title,
+                                                                 juce::Component* content,
+                                                                 std::function<void()> onClosed,
+                                                                 bool resizable)
+{
+    auto window = std::make_unique<ToolWindow>(title, NormaLookAndFeel::colour(laf.theme().surface_chrome),
+                                               std::move(onClosed));
+    window->setLookAndFeel(&laf);
+    window->setContentOwned(content, true);
+    window->setResizable(resizable, false);
+    window->centreAroundComponent(this, window->getWidth(), window->getHeight());
+    window->setVisible(true);
+    applyKantusWindowChrome(*window, laf);
+    return window;
 }
 
 void MainComponent::showKeyCommandsWindow()
@@ -4443,17 +4410,7 @@ void MainComponent::showKeyCommandsWindow()
     const int height = px(norma::core::space::s48 * 12.0f);
     sheet->setSize(width, height);
 
-    keyCommandsWindow = std::make_unique<InfoDialogWindow>(
-        "Change shortcuts",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { keyCommandsWindow.reset(); });
-
-    keyCommandsWindow->setLookAndFeel(&laf);
-    keyCommandsWindow->setContentOwned(sheet, true);
-    keyCommandsWindow->centreAroundComponent(this, width, height);
-    keyCommandsWindow->setResizable(true, true);
-    keyCommandsWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*keyCommandsWindow, laf.isDark());
+    keyCommandsWindow = openToolWindow("Change shortcuts", sheet, [this] { keyCommandsWindow.reset(); }, true);
 }
 
 void MainComponent::showKeyboardShortcutsWindow()
@@ -4465,19 +4422,10 @@ void MainComponent::showKeyboardShortcutsWindow()
 
     auto* sheet = new ShortcutSheetComponent(commandRegistry, laf);
     sheet->setLookAndFeel(&laf);
+    sheet->onChangeKeys = [this] { showKeyCommandsWindow(); };
 
-    shortcutsWindow = std::make_unique<InfoDialogWindow>(
-        "Shortcuts",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { shortcutsWindow.reset(); });
-
-    shortcutsWindow->setLookAndFeel(&laf);
-    shortcutsWindow->setContentOwned(sheet, true);
-    shortcutsWindow->centreAroundComponent(this, sheet->getWidth(), sheet->getHeight());
-    shortcutsWindow->setResizable(true, true);
-    shortcutsWindow->setVisible(true);
+    shortcutsWindow = openToolWindow("Shortcuts", sheet, [this] { shortcutsWindow.reset(); }, true);
     sheet->focusSearch();
-    window_chrome::setTitleBarDark(*shortcutsWindow, laf.isDark());
 }
 
 int MainComponent::getShortcutSheetRowCountForTest()
@@ -4576,17 +4524,7 @@ void MainComponent::showAboutWindow()
     auto* about = new AboutKantusComponent(laf);
     about->setLookAndFeel(&laf);
 
-    aboutWindow = std::make_unique<InfoDialogWindow>(
-        "About Kantus",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { aboutWindow.reset(); });
-
-    aboutWindow->setLookAndFeel(&laf);
-    aboutWindow->setContentOwned(about, true);
-    aboutWindow->centreAroundComponent(this, about->getWidth(), about->getHeight());
-    aboutWindow->setResizable(false, false);
-    aboutWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*aboutWindow, laf.isDark());
+    aboutWindow = openToolWindow("About Kantus", about, [this] { aboutWindow.reset(); });
 }
 
 void MainComponent::setupControls()
@@ -5398,7 +5336,7 @@ void MainComponent::selectTrack(int trackIndex)
     // Musical Typing follows the selected track only while the palette is open.
     if (musicalTyping != nullptr && musicalTyping->isOpen()) {
         session.setMusicalTypingTargetTrack(track);
-        musicalTyping->setTargetTrackName(track != nullptr ? track->getName() : juce::String());
+        musicalTyping->setTargetTrackName(typingTargetName(track));
     }
 
     // The Jam tab falls back to the most recently selected player this session.
@@ -5803,6 +5741,8 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
             return false;
         }
         activePatchId = patch->id;
+        if (isInst)
+            session.getProjectController().nameTrackAfterSound(*track, patch->name);
         syncFromSession();
         repaint(libraryBounds);
         return true;
@@ -6685,30 +6625,52 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
         showNotice(plugin.getName() + " has no editor window.");
 }
 
+namespace {
+
+/** The sound a new software instrument starts with. */
+juce::String starterSoundName()
+{
+    return StarterInstrumentPlugin::getPresetNames()[0];
+}
+
+CardChoice soundCard(const PatchInfo& patch)
+{
+    // What the sound is like, without the words that are in its name already.
+    static const juce::StringArray notWords { "sf2", "freepats", "ep", "fm", "min9", "trigger", "vocal" };
+    juce::StringArray words;
+    if (! patch.name.containsIgnoreCase(patch.subcategory))
+        words.add(patch.subcategory.toLowerCase());
+    for (const auto& tag : patch.tags)
+        if (! patch.name.containsIgnoreCase(tag) && ! words.joinIntoString(" ").contains(tag) && ! notWords.contains(tag))
+            words.add(tag == "lofi" ? juce::String("lo-fi") : tag == "eighty" ? juce::String("eighties") : tag);
+
+    const auto detail = words.joinIntoString(", ", 0, 4);
+    return { patch.id, soundGroupName(patch.category), patch.name,
+             detail.substring(0, 1).toUpperCase() + detail.substring(1) };
+}
+
+} // namespace
+
 void MainComponent::openNewTracksSheet(NewTracksRequest::Kind initialKind)
 {
     NewTracksOptions options;
     options.initialKind = initialKind;
+    options.forJam = session.getKomitesService() != nullptr && session.getKomitesService()->isJam();
 
-    options.patchNames.add("Auto (Style Match)");
-    options.patchIds.add("__auto__");
-    options.patchNames.add("None");
-    options.patchIds.add({});
-
-    PatchLibrary& library = patchLibrary;
-    for (const auto* patch : library.listPatches({}, {}, "instrument")) {
-        if (patch == nullptr)
-            continue;
-
-        options.patchNames.add(patch->category + juce::String::fromUTF8(" \xc2\xb7 ") + patch->name);
-        options.patchIds.add(patch->id);
+    options.sounds.push_back({ {}, soundGroupName("Electric Pianos"), starterSoundName(),
+                               "Built in, ready at once" });
+    for (const auto* patch : patchLibrary.listPatches({}, {}, "instrument"))
+        options.sounds.push_back(soundCard(*patch));
+    for (const auto* patch : patchLibrary.listPatches({}, {}, "audio")) {
+        auto card = soundCard(*patch);
+        card.group.clear();
+        options.voiceEffects.push_back(std::move(card));
     }
 
-    // The Mono/Stereo segment sets stereo on the chosen input, so no separate stereo row is needed.
-    options.inputNames = { "Input 1 (Mono)", "Input 2 (Mono)" };
-    options.busEffectNames = { "Empty", "Studio Room Reverb", "Vocal Plate Reverb",
-                               "Stereo Tape Delay" };
-    options.busEffectIds = { {}, "room", "plate", "delay" };
+    const int inputs = session.getProjectController().getHardwareInputChannelCount();
+    for (const bool stereo : { false, true })
+        for (int channel = 0; channel + (stereo ? 1 : 0) < inputs; channel += stereo ? 2 : 1)
+            options.inputs.push_back({ ProjectController::describeTrackInput({ channel, stereo }), channel + 1, stereo });
 
     if (auto* service = session.getKomitesService()) {
         options.getKomitesStatus = [this]() -> KomitesSheetStatus {
@@ -6743,58 +6705,59 @@ void MainComponent::openNewTracksSheet(NewTracksRequest::Kind initialKind)
                             });
 }
 
+bool MainComponent::loadPatchOnTrack(te::AudioTrack& track, const juce::String& patchId)
+{
+    const auto* patch = patchLibrary.findPatch(patchId);
+    if (patch == nullptr)
+        return false;
+
+    juce::String error;
+    const bool loaded = patchLibrary.loadPatchInto(session.getEdit(), track, *patch, &error);
+    if (! loaded && error.isNotEmpty())
+        showNotice(error);
+    return loaded;
+}
+
+te::AudioTrack* MainComponent::addInstrumentTrack(const juce::String& patchId)
+{
+    auto& controller = session.getProjectController();
+    auto* track = controller.addMidiTrack();
+    if (track == nullptr)
+        return nullptr;
+
+    const auto* patch = patchLibrary.findPatch(patchId);
+    if (patch == nullptr || ! loadPatchOnTrack(*track, patchId)) {
+        session.getPluginHostManager().insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0);
+        patch = nullptr;
+    }
+    controller.nameTrackAfterSound(*track, patch != nullptr ? patch->name : starterSoundName());
+    return track;
+}
+
 void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
 {
     auto& edit = session.getEdit();
     auto& controller = session.getProjectController();
 
-    const int existing = te::getAudioTracks(edit).size();
-
-    auto loadPatchOn = [this](te::AudioTrack& track, const juce::String& patchId) {
-        if (patchId.isEmpty() || patchId == "__auto__")
-            return;
-
-        PatchLibrary& library = patchLibrary;
-        const auto* patch = library.findPatch(patchId);
-        juce::String error;
-
-        if (patch != nullptr && ! library.loadPatchInto(session.getEdit(), track, *patch, &error)
-            && error.isNotEmpty())
-            showNotice(error);
-    };
-
-    auto makeInstrumentTrack = [&](const juce::String& name, const juce::String& patchId) {
-        auto* track = controller.addMidiTrack(name);
-        if (track == nullptr)
-            return track;
-
-        if (patchId.isNotEmpty() && patchId != "__auto__") {
-            loadPatchOn(*track, patchId);
-        } else {
-            session.getPluginHostManager().insertBuiltInOnTrack(*track,
-                                                               StarterInstrumentPlugin::xmlTypeName, 0);
-        }
-
-        return track;
-    };
-
     switch (request.kind) {
         case NewTracksRequest::Kind::instrument: {
             const int count = juce::jlimit(1, 16, request.trackCount);
+            undo::beginBatchTransaction(edit, count > 1 ? "New Software Instruments" : "New Software Instrument");
+            undo::BatchScope batch;
 
-            for (int i = 0; i < count; ++i) {
-                const auto name = "Inst " + juce::String(existing + i + 1);
-                if (auto* track = makeInstrumentTrack(name, request.patchId))
-                    selectTrack(te::getAudioTracks(edit).indexOf(track));
-            }
-
-            if (request.openLibraryPane && ! showLibrary)
-                toggleLibraryPane();
+            te::AudioTrack* last = nullptr;
+            for (int i = 0; i < count; ++i)
+                if (auto* track = addInstrumentTrack(request.patchId))
+                    last = track;
+            if (last != nullptr)
+                selectTrack(te::getAudioTracks(edit).indexOf(last));
             break;
         }
 
         case NewTracksRequest::Kind::audio: {
-            auto* track = controller.addAudioTrack("Audio " + juce::String(existing + 1));
+            undo::beginBatchTransaction(edit, "New Audio Track");
+            undo::BatchScope batch;
+            auto* track = controller.addAudioTrack();
 
             if (track != nullptr) {
                 // Input first, then arm and monitor, so the track is armed on the input the sheet
@@ -6811,7 +6774,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                 if (request.inputMonitoring)
                     controller.setTrackMonitoring(*track, true);
 
-                loadPatchOn(*track, request.audioPatchId == "dry" ? juce::String() : request.audioPatchId);
+                loadPatchOnTrack(*track, request.audioPatchId);
                 selectTrack(te::getAudioTracks(edit).indexOf(track));
             }
             break;
@@ -6887,20 +6850,27 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
         }
 
         case NewTracksRequest::Kind::bus: {
-            const int bus = controller.allocateNextAuxBusNumber();
-            auto* track = controller.addAuxBusTrack("Bus " + juce::String(bus + 1), bus);
+            static const juce::StringArray effectIds { "room", "plate", "delay" };
+            static const juce::StringArray effectNames { "Room", "Plate", "Tape Delay" };
+            const int effect = effectIds.indexOf(request.busEffect);
 
-            if (track != nullptr) {
-                if (request.busEffect == "room" || request.busEffect == "plate") {
-                    session.getPluginHostManager().insertBuiltInOnTrack(*track,
-                                                                        "kantusStudioReverb", 0);
-                } else if (request.busEffect == "delay") {
-                    session.getPluginHostManager().insertBuiltInOnTrack(*track,
-                                                                        "kantusTapeDelay", 0);
-                }
+            undo::beginBatchTransaction(edit, "New Bus");
+            undo::BatchScope batch;
+            auto* selected = getSelectedTrack();
+            const int number = controller.allocateNextAuxBusNumber();
+            const auto name = effect >= 0 ? effectNames[effect] : "Bus " + juce::String(number + 1);
+            auto* bus = controller.addAuxBusTrack(controller.freeTrackName(name), number);
+            if (bus == nullptr)
+                break;
 
-                selectTrack(te::getAudioTracks(edit).indexOf(track));
-            }
+            ChannelStripComponent::addBusEffect(edit, *bus, effect);
+
+            for (auto* track : te::getAudioTracks(edit))
+                if (! ProjectController::isAuxBusTrack(*track)
+                    && (request.busSource == "all" || (request.busSource == "selected" && track == selected)))
+                    controller.sendTrackToBus(*track, number, -12.0f);
+
+            selectTrack(te::getAudioTracks(edit).indexOf(bus));
             break;
         }
 
@@ -6939,7 +6909,7 @@ void MainComponent::toggleMusicalTyping()
 
     const auto* track = getSelectedTrack();
     session.setMusicalTypingActive(true, track);
-    musicalTyping->setTargetTrackName(track != nullptr ? track->getName() : juce::String());
+    musicalTyping->setTargetTrackName(typingTargetName(track));
     musicalTyping->showOver(this);
 }
 
@@ -7411,6 +7381,10 @@ void MainComponent::openJamImpl(te::AudioTrack* player)
         if (safeThis != nullptr)
             safeThis->showNotice(message);
     };
+    dockedJamView->onHeightChanged = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->resized();
+    };
     dockedJamView->onChanged = [safeThis] {
         if (safeThis == nullptr)
             return;
@@ -7480,6 +7454,11 @@ void MainComponent::followJamState()
     // Jam started from the command, the MCP tool or a pad: the tab follows it.
     if (!jamTabActive)
         openJamImpl(resolveJamPlayer());
+
+    // The first player of the jam, or another one when that player is gone.
+    if (dockedJamView != nullptr && te::findTrackForID(session.getEdit(), dockedJamView->getPlayerId()) == nullptr)
+        if (auto* player = resolveJamPlayer())
+            dockedJamView->setPlayer(player->itemID);
 
     if (session.isPlaying()) {
         service->setJam(false);
@@ -7583,16 +7562,8 @@ void MainComponent::openChordEditor()
     });
     content->setLookAndFeel(&laf);
 
-    chordEditorWindow = std::make_unique<InfoDialogWindow>(
-        "Chords",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { chordEditorWindow.reset(); });
-    chordEditorWindow->setLookAndFeel(&laf);
-    chordEditorWindow->setContentOwned(content, true);
-    chordEditorWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-    chordEditorWindow->setResizable(false, false);
-    chordEditorWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*chordEditorWindow, laf.isDark());
+    chordEditorWindow = openToolWindow("Chords", content, [this] { chordEditorWindow.reset(); });
+    content->focusName();
 }
 
 void MainComponent::openStemSeparationWindow()
@@ -7614,16 +7585,7 @@ void MainComponent::openStemSeparationWindow()
     });
     content->setLookAndFeel(&laf);
 
-    stemSeparationWindow = std::make_unique<InfoDialogWindow>(
-        "Split audio into stems",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { stemSeparationWindow.reset(); });
-    stemSeparationWindow->setLookAndFeel(&laf);
-    stemSeparationWindow->setContentOwned(content, true);
-    stemSeparationWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-    stemSeparationWindow->setResizable(false, false);
-    stemSeparationWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*stemSeparationWindow, laf.isDark());
+    stemSeparationWindow = openToolWindow("Split audio into stems", content, [this] { stemSeparationWindow.reset(); });
 }
 
 void MainComponent::openSongSketchWindow(te::WaveAudioClip* clip)
@@ -7716,14 +7678,7 @@ void MainComponent::closeRecordingWindow()
 
 void MainComponent::showRecordingWindow(const juce::String& title, juce::Component* content)
 {
-    humToBandWindow = std::make_unique<InfoDialogWindow>(
-        title, NormaLookAndFeel::colour(laf.theme().surface_chrome), [this] { closeRecordingWindow(); });
-    humToBandWindow->setLookAndFeel(&laf);
-    humToBandWindow->setContentOwned(content, true);
-    humToBandWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-    humToBandWindow->setResizable(true, true);
-    humToBandWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*humToBandWindow, laf.isDark());
+    humToBandWindow = openToolWindow(title, content, [this] { closeRecordingWindow(); }, true);
 }
 
 void MainComponent::toggleTuner()
@@ -7733,36 +7688,18 @@ void MainComponent::toggleTuner()
         return;
     }
 
-    auto* track = getSelectedTrack();
-    if (track == nullptr)
-        return;
-
-    auto* tuner = track->pluginList.findFirstPluginOfType<UtilityTunerPlugin>();
-    if (tuner == nullptr) {
-        if (auto plugin = session.getPluginHostManager().insertBuiltInOnTrack(
-                *track, UtilityTunerPlugin::xmlTypeName))
-            tuner = dynamic_cast<UtilityTunerPlugin*>(plugin.get());
-    }
-
-    if (tuner == nullptr)
-        return;
-
-    auto window = std::make_unique<TunerDialogWindow>(
-        NormaLookAndFeel::colour(laf.theme().surface_chrome));
-    window->setUsingNativeTitleBar(true);
-    window->setContentOwned(new TunerComponent(*tuner, laf), true);
-    window->setResizable(false, false);
-    window->centreWithSize(juce::roundToInt(norma::core::space::s48 * 8.5f),
-                           juce::roundToInt(norma::core::space::s48 * 7.0f));
-    window->setVisible(true);
-
+    // The selected track's input, or the first one when that track has none.
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    window->onClose = [safeThis] {
+    auto chooseInput = [safeThis] {
+        ProjectController::TrackInput input;
         if (safeThis != nullptr)
-            safeThis->tunerWindow.reset();
+            if (auto* track = safeThis->getSelectedTrack())
+                input = safeThis->session.getProjectController().getTrackInput(*track);
+        return input.isNone() ? ProjectController::TrackInput { 0, false } : input;
     };
 
-    tunerWindow = std::move(window);
+    tunerWindow = openToolWindow("Tuner", new TunerComponent(session, laf, chooseInput),
+                                 [this] { tunerWindow.reset(); });
 }
 
 void MainComponent::popOutMixerWindow()
@@ -8037,23 +7974,29 @@ void MainComponent::confirmDiscardChanges(const juce::String& actionLabel, std::
     });
 }
 
+void MainComponent::startEmptySong()
+{
+    const ScopedDocumentRefresh guard(inDocumentRefresh);
+    // Stop freezes, exports and render jobs before the tracks they read are deleted.
+    session.cancelAllBackgroundWork();
+    session.getProjectController().resetToEmptyProject(session.getPluginHostManager(),
+                                                       ProjectController::FirstTracks::none);
+    session.forgetWhatWasPlayed();
+    session.getSessionSafety().markClean();
+    refreshViewsAfterDocumentChange(true);
+}
+
 void MainComponent::newProject()
 {
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    confirmDiscardChanges("creating a new project", [safeThis] {
+    confirmDiscardChanges("starting a new one", [safeThis] {
         if (safeThis == nullptr)
             return;
 
         auto& safety = safeThis->session.getSessionSafety();
         // Any save still in flight belongs to the old document.
         safety.bumpSessionGeneration();
-        // Stop freezes, exports and render jobs before the tracks they read are deleted.
-        {
-            const ScopedDocumentRefresh guard(safeThis->inDocumentRefresh);
-            safeThis->session.cancelAllBackgroundWork();
-            safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
-            safeThis->session.forgetWhatWasPlayed();
-        }
+        safeThis->startEmptySong();
         // The new document has replaced the old one: drop the outgoing autosave and baseline.
         safety.discardUnsavedChanges();
         safety.setProjectFile({});
@@ -8987,17 +8930,14 @@ void MainComponent::exportWavInteractive()
                                              safeThis->runBounce(settings, stems);
                                      });
     content->setLookAndFeel(&laf);
+    content->beatAtBar = [safeThis](int bar) {
+        if (safeThis == nullptr)
+            return (bar - 1) * 4.0;
+        const auto& sequence = safeThis->session.getEdit().tempoSequence;
+        return sequence.toBeats(sequence.toTime(te::tempo::BarsAndBeats { bar - 1, te::BeatDuration() })).inBeats();
+    };
 
-    bounceWindow = std::make_unique<InfoDialogWindow>(
-        "Bounce",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { bounceWindow.reset(); });
-    bounceWindow->setLookAndFeel(&laf);
-    bounceWindow->setContentOwned(content, true);
-    bounceWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-    bounceWindow->setResizable(false, false);
-    bounceWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*bounceWindow, laf.isDark());
+    bounceWindow = openToolWindow("Bounce", content, [this] { bounceWindow.reset(); });
 }
 
 void MainComponent::runBounce(const ExportSettings& settings, bool stems)
@@ -9559,28 +9499,16 @@ void MainComponent::openKomitesSettings()
     auto* panel = new komites::KomitesSettingsPanel(*service, laf);
     panel->setLookAndFeel(&laf);
 
-    komitesSettingsWindow = std::make_unique<SettingsDialogWindow>(
-        "Magenta settings",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] {
-            komitesSettingsWindow.reset();
-            updateKomitesPill();
-        });
-
     panel->onDone = [safeThis = juce::Component::SafePointer<MainComponent>(this)] {
         juce::MessageManager::callAsync([safeThis] {
             if (safeThis != nullptr && safeThis->komitesSettingsWindow != nullptr)
                 safeThis->komitesSettingsWindow->closeButtonPressed();
         });
     };
-
-    komitesSettingsWindow->setLookAndFeel(&laf);
-    komitesSettingsWindow->setContentOwned(panel, true);
-    komitesSettingsWindow->centreAroundComponent(this, panel->getWidth(), panel->getHeight());
-    komitesSettingsWindow->setResizable(true, true);
-    komitesSettingsWindow->setVisible(true);
-    if (laf.isDark())
-        window_chrome::setTitleBarDark(*komitesSettingsWindow, laf.isDark());
+    komitesSettingsWindow = openToolWindow("Magenta settings", panel, [this] {
+            komitesSettingsWindow.reset();
+            updateKomitesPill();
+        }, true);
 }
 
 void MainComponent::openAudioMidiSettings()
@@ -9594,22 +9522,11 @@ void MainComponent::openAudioMidiSettings()
     panel->setLookAndFeel(&laf);
     session.setAudioSettingsWindowOpen(true);
 
-    settingsWindow = std::make_unique<SettingsDialogWindow>(
-        "Audio and MIDI settings",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] {
+    settingsWindow = openToolWindow("Audio and MIDI settings", panel, [this] {
             session.setAudioSettingsWindowOpen(false);
             settingsWindow.reset();
             syncFromSession();
-        });
-
-    settingsWindow->setLookAndFeel(&laf);
-    settingsWindow->setContentOwned(panel, true);
-    settingsWindow->centreAroundComponent(this, panel->getWidth(), panel->getHeight());
-    settingsWindow->setResizable(true, true);
-    settingsWindow->setVisible(true);
-    if (laf.isDark())
-        window_chrome::setTitleBarDark(*settingsWindow, laf.isDark());
+        }, true);
 }
 
 namespace {
@@ -9645,8 +9562,13 @@ public:
             label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
             addAndMakeVisible(label);
 
+            labelWidth = std::max(labelWidth, laf.fittedWidth(*label));
+            for (const auto& item : row.items)
+                boxWidth = std::max(boxWidth, text_fit::widthOf(laf.makeFont(norma::core::text::label), item));
+
             const int index = boxes.size();
             auto* box = boxes.add(new juce::ComboBox(row.key));
+            box->setTitle(row.label);
             box->addItemList(row.items, 1);
             box->setSelectedItemIndex(row.selected, juce::dontSendNotification);
             box->onChange = [this, index] {
@@ -9661,7 +9583,8 @@ public:
         const int headingH = px(norma::core::font::lineHeight::lg);
         const int rowH = px(norma::core::size::controlMd);
         const int rowCount = static_cast<int>(rows.size());
-        setSize(px(norma::core::space::s48 * 6.0f),
+        // Room for the longest choice, the arrow and the box's own margins.
+        setSize(2 * pad + labelWidth + gap + static_cast<int>(std::ceil(boxWidth)) + px(norma::core::space::s48),
                 2 * pad + headingH + gap + rowCount * (rowH + gap));
     }
 
@@ -9679,7 +9602,6 @@ public:
     {
         const int gap = px(norma::core::space::s8);
         const int rowH = px(norma::core::size::controlMd);
-        const int labelW = px(norma::core::space::s48 * 3.0f);
 
         auto area = getLocalBounds().reduced(px(norma::core::space::s12));
         heading.setBounds(area.removeFromTop(px(norma::core::font::lineHeight::lg)));
@@ -9687,7 +9609,7 @@ public:
 
         for (int i = 0; i < boxes.size(); ++i) {
             auto row = area.removeFromTop(rowH);
-            labels[i]->setBounds(row.removeFromLeft(labelW));
+            labels[i]->setBounds(row.removeFromLeft(labelWidth));
             row.removeFromLeft(gap);
             boxes[i]->setBounds(row);
             area.removeFromTop(gap);
@@ -9701,6 +9623,8 @@ private:
     juce::StringArray keys;
     juce::OwnedArray<juce::Label> labels;
     juce::OwnedArray<juce::ComboBox> boxes;
+    int labelWidth = 0;
+    float boxWidth = 0.0f;
 };
 
 } // namespace
@@ -9867,8 +9791,24 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     return false;
 }
 
+void MainComponent::parentHierarchyChanged()
+{
+    auto* window = getTopLevelComponent();
+    if (window == this || window == keyWindow.getComponent())
+        return;
+    if (keyWindow != nullptr)
+        keyWindow->removeKeyListener(this);
+    keyWindow = window;
+    window->addKeyListener(this);
+}
+
 bool MainComponent::keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent)
 {
+    if (originatingComponent == keyWindow.getComponent()) {
+        const auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        return (focused == nullptr || focused == originatingComponent) && keyPressed(key);
+    }
+
     if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
         return false;
 
@@ -10467,7 +10407,7 @@ void MainComponent::resized()
         if (dockedJamView != nullptr) {
             dockedJamViewport.setBounds(dockContent);
             const int vpW = std::max(dockContent.getWidth() - dockedJamViewport.getScrollBarThickness(), 680);
-            const int vpH = std::max(dockContent.getHeight(), px(norma::core::space::s48 * 9.0f));
+            const int vpH = std::max(dockContent.getHeight(), dockedJamView->getNeededHeight());
             dockedJamView->setBounds(0, 0, vpW, vpH);
         } else {
             dockedJamViewport.setBounds({});
@@ -11520,6 +11460,9 @@ public:
         addAndMakeVisible(applyDefaults);
         addAndMakeVisible(revert);
         addAndMakeVisible(saveDefault);
+        laf.makeMain(saveDefault);
+        saveDefault.setTooltip("New songs start with these buttons too");
+        applyDefaults.setTooltip("The buttons Kantus came with");
 
         refresh();
         setSize(px(norma::core::space::s48 * 13.0f), px(norma::core::space::s48 * 6.5f));
@@ -11539,11 +11482,7 @@ public:
     {
         auto area = getLocalBounds().reduced(px(norma::core::space::s16));
         auto footer = area.removeFromBottom(px(norma::core::size::controlMd));
-        revert.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.0f)));
-        footer.removeFromRight(px(norma::core::space::s8));
-        saveDefault.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.5f)));
-        footer.removeFromRight(px(norma::core::space::s8));
-        applyDefaults.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+        laf.placeButtons(footer, { &saveDefault, &revert, &applyDefaults });
         area.removeFromBottom(px(norma::core::space::s12));
 
         const int columnW = area.getWidth() / 4;
@@ -11618,16 +11557,7 @@ void MainComponent::showCustomizeControlBar()
     });
     content->setLookAndFeel(&laf);
 
-    customizeWindow = std::make_unique<InfoDialogWindow>(
-        "Choose top bar buttons",
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { customizeWindow.reset(); });
-    customizeWindow->setLookAndFeel(&laf);
-    customizeWindow->setContentOwned(content, true);
-    customizeWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-    customizeWindow->setResizable(false, false);
-    customizeWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*customizeWindow, laf.isDark());
+    customizeWindow = openToolWindow("Choose top bar buttons", content, [this] { customizeWindow.reset(); });
 }
 
 void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> area)
@@ -12400,10 +12330,7 @@ void MainComponent::timerCallback(){
     std::array<bool, AudioSession::kMaxInputMeterChannels> hwInClipped {};
     session.consumeHardwareInputPeaks(hwInPeaks, hwInClipped);
 
-    const float rawIn = session.consumeInputPeak();
-    const float rawOut = session.getOutputPeak();
-    smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
-    smoothedMasterPeak = std::max(rawOut, smoothedMasterPeak * 0.82f);
+    const auto [masterL, masterR] = session.getMasterPeaks();
 
     if (showInspector && inspectorTrackStrip != nullptr) {
         if (auto* selectedAudio = inspectorTrackStrip->getTrack()) {
@@ -12415,10 +12342,10 @@ void MainComponent::timerCallback(){
         }
     }
     if (showInspector && inspectorMasterStrip != nullptr) {
-        inspectorMasterStrip->setMeterLevels(smoothedMasterPeak, smoothedMasterPeak, 0.0f);
+        inspectorMasterStrip->setMeterLevels(masterL, masterR, 0.0f);
     }
     if (mixerView != nullptr && mixerView->isVisible()) {
-        mixerView->updateMeters(session, hwInPeaks, hwInClipped, smoothedMasterPeak, smoothedMasterPeak);
+        mixerView->updateMeters(session, hwInPeaks, hwInClipped, masterL, masterR);
     }
     if (arrangeView != nullptr && arrangeView->isVisible()) {
         arrangeView->updateTrackInputPeaks(session, hwInPeaks, hwInClipped);
@@ -13791,9 +13718,6 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showBottomPane = false;
         selectTrack(0);
         NewTracksOptions options;
-        options.patchNames = { "Auto (Style Match)", "Studio Grand", "Warm Electric Piano" };
-        options.patchIds = { "__auto__", "ap.studio_grand", "ep.classic_suitcase_rhodes" };
-        options.inputNames = { "Input 1 (Mono)", "Input 2 (Mono)" };
         options.getKomitesStatus = []() -> KomitesSheetStatus {
             KomitesSheetStatus st;
             st.engine.state = komites::KomitesEngineService::State::ready;
@@ -13805,10 +13729,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         auto dlg = std::make_unique<NewTracksDialog>(std::move(options), laf, [](const NewTracksRequest&) {});
         dlg->selectKindForTest(NewTracksRequest::Kind::komitesPlayer);
         dlg->selectKomitesPresetForTest("bass_slap");
-        const int dlgW = juce::roundToInt(norma::core::space::s48 * 16.0f);
-        const int dlgH = juce::roundToInt(norma::core::space::s20 * 27.0f);
-        dlg->setSize(dlgW, dlgH);
-        screenshotOverlaySize = { dlgW, dlgH };
+        screenshotOverlaySize = { dlg->getWidth(), dlg->getHeight() };
         screenshotOverlay = std::move(dlg);
         addAndMakeVisible(*screenshotOverlay);
     } else if (mode == "generated-audio" || mode == "generated-audio-busy" || mode == "audio-to-midi") {
@@ -14168,22 +14089,6 @@ void MainComponent::showScreensetsMenu()
     });
 }
 
-class UndoHistoryDocumentWindow final : public juce::DocumentWindow {
-public:
-    UndoHistoryDocumentWindow(const juce::String& title, juce::Colour background)
-        : juce::DocumentWindow(title, background, juce::DocumentWindow::closeButton)
-    {
-    }
-
-    std::function<void()> onClose;
-
-    void closeButtonPressed() override
-    {
-        if (onClose)
-            onClose();
-    }
-};
-
 void MainComponent::showUndoHistoryWindow()
 {
     if (undoHistoryWindow != nullptr) {
@@ -14192,22 +14097,12 @@ void MainComponent::showUndoHistoryWindow()
         return;
     }
 
-    auto window = std::make_unique<UndoHistoryDocumentWindow>(
-        "Undo History", NormaLookAndFeel::colour(laf.theme().surface_chrome));
     auto* history = new UndoHistoryWindow(session.getEdit(), laf);
     history->onJumped = [this] { refreshAfterCommand(); };
-    window->setUsingNativeTitleBar(true);
-    window->setContentOwned(history, true);
-    window->setResizable(true, false);
-    window->setSize(420, 380);
-    window->centreWithSize(420, 380);
-    window->onClose = [this] {
+    undoHistoryWindow = openToolWindow("Undo history", history, [this] {
         if (undoHistoryWindow != nullptr)
             undoHistoryWindow->setVisible(false);
-    };
-    window->setVisible(true);
-    window_chrome::setTitleBarDark(*window, laf.isDark());
-    undoHistoryWindow = std::move(window);
+    }, true);
 }
 
 } // namespace kantus

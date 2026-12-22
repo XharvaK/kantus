@@ -76,10 +76,6 @@ void testListMatchesPlan(const CheckFn& check)
         "sforzando",
         "Tyrell N6",
         "MT Power Drum Kit 2",
-        "BBC Symphony Orchestra Discover",
-        "SINEfactory",
-        "Komplete Start",
-        "HALion Sonic 7",
         "TAL-NoiseMaker",
         "Valhalla Supermassive"
     };
@@ -171,7 +167,7 @@ void testWindowBuildsHeadless(const CheckFn& check, const juce::File& testRoot)
 
     check("Essentials_WindowBuildsHeadless",
           itemCount == static_cast<int>(essentialsItems().size())
-              && itemCount == 17
+              && itemCount == 13
               && firstSize
               && secondSize
               && window.getVst3Root() == root
@@ -248,8 +244,12 @@ void testScriptMatchesItems(const CheckFn& check, const juce::File& testRoot)
     check("F-04 the C++ list and the script list are in sync (C++: " + cppNames.joinIntoString(", ")
               + " | script: " + scriptNames.joinIntoString(", ") + ")",
           scriptNames == cppNames);
-    check("F-04 no Essentials item is named Spitfire LABS",
-          ! cppNames.contains("Spitfire LABS") && ! scriptNames.contains("Spitfire LABS"));
+    // Doc's rule: instruments load inside Kantus. Players locked to their maker's account or app stay out.
+    bool noLockedPlayer = true;
+    for (const auto* locked : { "Spitfire LABS", "BBC Symphony Orchestra Discover", "SINEfactory", "Komplete Start",
+                                "HALion Sonic 7" })
+        noLockedPlayer = noLockedPlayer && ! cppNames.contains(locked) && ! scriptNames.contains(locked);
+    check("F-04 no Essentials item needs its maker's own app or account to play", noLockedPlayer);
 
     check("F-04 Surge XT is pinned to the stable 1.3.4 pluginsonly zip from releases-xt",
           text.contains("surge-xt-win64-1.3.4-pluginsonly.zip")
@@ -273,10 +273,6 @@ void testScriptMatchesItems(const CheckFn& check, const juce::File& testRoot)
 void testGuidedItems(const CheckFn& check, const juce::File& testRoot)
 {
     const char* expected[] {
-        "BBC Symphony Orchestra Discover",
-        "SINEfactory",
-        "Komplete Start",
-        "HALion Sonic 7",
         "Vital Basic",
         "TAL-NoiseMaker"
     };

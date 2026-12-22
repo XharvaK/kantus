@@ -29,7 +29,10 @@ public:
     void lookAndFeelChanged() override;
 
     void setRangeSelection(bool useCycle);
-    /** Selects Custom range and fills the beat fields, then validates them. */
+    /** Where a bar starts, in beats. The app gives the song's own bars; without it a bar has four beats. */
+    std::function<double(int bar)> beatAtBar;
+
+    /** Selects "Some bars" and fills in the first and the last bar, then validates them. */
     void setCustomRange(const juce::String& startText, const juce::String& endText);
     ExportSettings getSettings() const;
 
@@ -46,23 +49,10 @@ public:
     void pressBounceForTest();
 
 private:
-    /** The dialog's primary action: accent fill and on-fill text. The theme draws a plain
-        TextButton in a neutral fill, so this button paints itself from the theme tokens. */
-    class PrimaryButton final : public juce::TextButton
-    {
-    public:
-        PrimaryButton(NormaLookAndFeel& lookAndFeel, const juce::String& text);
-        void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted,
-                         bool shouldDrawButtonAsDown) override;
-
-    private:
-        NormaLookAndFeel& laf;
-
-        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PrimaryButton)
-    };
-
     void applyThemeColours();
     bool customRangeIsValid() const;
+    /** The rows that count for the chosen format and range, top to bottom. */
+    std::vector<std::pair<juce::Label*, juce::Component*>> visibleRows();
     void saveChoices() const;
     void restoreChoices();
     juce::File resolvedSettingsFile() const;
@@ -72,7 +62,6 @@ private:
     bool cycleAvailable = false;
     juce::File settingsFile;
 
-    juce::Label title;
     juce::Label formatLabel;
     juce::Label depthLabel;
     juce::Label rateLabel;
@@ -81,6 +70,7 @@ private:
     juce::Label bitrateLabel;
     juce::Label ditherLabel;
     juce::Label customRangeLabel;
+    juce::Label customRangeTo;
     juce::Label rangeErrorLabel;
     juce::Label cycleHintLabel;
     juce::ComboBox formatBox;
@@ -93,7 +83,7 @@ private:
     juce::TextEditor rangeStart;
     juce::TextEditor rangeEnd;
     juce::ToggleButton stems { "Also one file per track (stems)" };
-    PrimaryButton bounce;
+    juce::TextButton bounce { "Bounce..." };
     juce::TextButton cancel { "Cancel" };
 
     void updateControlStates();

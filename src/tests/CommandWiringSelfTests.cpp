@@ -302,11 +302,12 @@ void runCommandWiringSelfTests(AudioSession& session,
     for (auto* track : te::getAudioTracks(edit))
         probeGone = probeGone && track->getName() != "Wiring Reset Probe";
 
-    const bool templateRebuilt = trackCount(edit) == 2;
+    // A new song has no tracks: the start screen offers the first one.
+    const bool startsEmpty = trackCount(edit) == 0;
     const bool newNoPrompt = !view.hasDialogRequest("kantus.prompt.unsavedChanges");
 
     check("Wiring: New Project resets a clean session without a prompt",
-          newRan && tracksBeforeNew > 2 && probeGone && templateRebuilt && newNoPrompt
+          newRan && tracksBeforeNew > 0 && probeGone && startsEmpty && newNoPrompt
               && safety.getProjectFile() == juce::File{});
 
     controller.addAudioTrack("Wiring Dirty");

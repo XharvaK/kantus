@@ -16,19 +16,15 @@ int px(float value) noexcept
     return static_cast<int>(std::lround(value));
 }
 
-int titleStripHeight() noexcept
-{
-    return px(norma::core::space::s32);
-}
-
 int rowHeight() noexcept
 {
     return px(norma::core::space::s32 + norma::core::space::s8);
 }
 
+/** Wide enough for "Look again". */
 int actionWidth() noexcept
 {
-    return px(norma::core::space::s48);
+    return px(norma::core::space::s48 * 1.6f);
 }
 
 int actionGap() noexcept
@@ -39,9 +35,23 @@ int actionGap() noexcept
 juce::String latencyText(int samples)
 {
     if (samples < 0)
-        return "Not measured";
+        return "Not known";
 
-    return juce::String(samples) + " smp";
+    return samples == 0 ? juce::String("None") : juce::String(samples) + " samples";
+}
+
+/** "Instrument|Synth" and "Fx|Reverb" in plain words: "Synth", "Reverb". */
+juce::String kindText(const juce::String& category)
+{
+    auto parts = juce::StringArray::fromTokens(category, "|", {});
+    parts.removeEmptyStrings();
+    if (parts.isEmpty())
+        return "Not known";
+
+    if (parts.size() > 1)
+        return parts[1];
+
+    return parts[0].equalsIgnoreCase("Fx") ? juce::String("Effect") : parts[0];
 }
 
 juce::String statusWord(const PluginHostManager::ManagedPlugin& entry)
@@ -63,6 +73,9 @@ juce::uint32 statusColour(const PluginHostManager::ManagedPlugin& entry,
     return theme.status_done;
 }
 
+const char* const kShowHidden = "Show hidden ones";
+const char* const kDontShowHidden = "Leave out hidden ones";
+
 } // namespace
 
 PluginManagerWindow::PluginManagerWindow(PluginHostManager& hostToUse,
@@ -77,8 +90,9 @@ PluginManagerWindow::PluginManagerWindow(PluginHostManager& hostToUse,
     rescanAllButton.onClick = [this] { rescanAll(); };
     showHiddenButton.onClick = [this] {
         showHidden = ! showHidden;
-        showHiddenButton.setButtonText(showHidden ? "Hide the hidden ones" : "Show the hidden ones");
+        showHiddenButton.setButtonText(showHidden ? kDontShowHidden : kShowHidden);
         useTestEntries = false;
+        resized();
         refresh();
     };
 
@@ -124,7 +138,7 @@ void PluginManagerWindow::setEntriesForTest(std::vector<PluginHostManager::Manag
     // Keep the toolbar label honest when the fixture includes hidden rows.
     showHidden = std::any_of(entries.begin(), entries.end(),
                              [](const PluginHostManager::ManagedPlugin& entry) { return entry.hidden; });
-    showHiddenButton.setButtonText(showHidden ? "Hide the hidden ones" : "Show the hidden ones");
+    showHiddenButton.setButtonText(showHidden ? kDontShowHidden : kShowHidden);
     clampFirstVisibleRow();
     repaint();
 }
@@ -146,7 +160,7 @@ juce::String PluginManagerWindow::getRowText(int row) const
         return {};
 
     const auto& entry = entries[static_cast<std::size_t>(row)];
-    auto text = entry.name + " | " + entry.vendor + " | " + entry.category + " | "
+    auto text = entry.name + " | " + entry.vendor + " | " + kindText(entry.category) + " | "
                 + latencyText(entry.latencySamples) + " | " + statusWord(entry);
 
     if (! entry.enabled && entry.disabledReason.isNotEmpty())
@@ -186,7 +200,8 @@ juce::Rectangle<int> PluginManagerWindow::getActionBounds(int row, RowAction act
     auto actions = rowBounds.removeFromRight(getColumns(rowsBounds.getWidth()).actions);
 
     const int top = actions.getCentreY() - px(norma::core::size::controlSm) / 2;
-    const int index = action == RowAction::rescan ? 0 : (action == RowAction::enable ? 1 : 2);
+    // "Turn on" comes first: most rows don't have it, and the other two stay together.
+    const int index = action == RowAction::enable ? 0 : (action == RowAction::rescan ? 1 : 2);
 
     return { actions.getX() + index * (actionWidth() + actionGap()),
              top,
@@ -283,8 +298,7 @@ bool PluginManagerWindow::triggerRowAction(int row, RowAction action)
                                         + (message.isNotEmpty() ? message
                                                                 : juce::String("unknown error")));
                 } else {
-                    safeThis->setStatus("Looked again at " + name + ": " + juce::String(typesFound)
-                                        + (typesFound == 1 ? " type." : " types."));
+                    safeThis->setStatus(typesFound > 0 ? name + " works." : "Nothing usable in " + name + ".");
                 }
 
                 safeThis->useTestEntries = false;
@@ -302,18 +316,6 @@ void PluginManagerWindow::paint(juce::Graphics& g)
 {
     const auto& theme = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
-
-    auto titleStrip = getLocalBounds().removeFromTop(titleStripHeight());
-    g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
-    g.fillRect(titleStrip);
-    g.setColour(NormaLookAndFeel::colour(theme.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::title));
-    g.drawText("Plugins",
-               titleStrip.reduced(px(norma::core::space::s16), 0),
-               juce::Justification::centredLeft, true);
-
-    g.setColour(NormaLookAndFeel::colour(theme.line_edge));
-    g.drawRect(getLocalBounds(), px(norma::core::border::width));
 
     if (entries.empty()) {
         auto area = rowsBounds.withSizeKeepingCentre(rowsBounds.getWidth(),
@@ -339,16 +341,16 @@ void PluginManagerWindow::paint(juce::Graphics& g)
         g.drawText("Plugin",
                    headerArea.removeFromLeft(columns.name).reduced(px(norma::core::space::s4), 0),
                    juce::Justification::centredLeft, false);
-        g.drawText("Vendor",
+        g.drawText("Made by",
                    headerArea.removeFromLeft(columns.vendor).reduced(px(norma::core::space::s4), 0),
                    juce::Justification::centredLeft, false);
-        g.drawText("Category",
+        g.drawText("Kind",
                    headerArea.removeFromLeft(columns.category).reduced(px(norma::core::space::s4), 0),
                    juce::Justification::centredLeft, false);
-        g.drawText("Latency",
+        g.drawText("Delay",
                    headerArea.removeFromLeft(columns.latency).reduced(px(norma::core::space::s4), 0),
                    juce::Justification::centredLeft, false);
-        g.drawText("Status",
+        g.drawText("State",
                    headerArea.reduced(px(norma::core::space::s4), 0),
                    juce::Justification::centredLeft, false);
 
@@ -384,10 +386,10 @@ void PluginManagerWindow::paint(juce::Graphics& g)
 
             g.setFont(laf.makeFont(norma::core::text::label));
             g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
-            g.drawText(entry.vendor.isNotEmpty() ? entry.vendor : juce::String("Unknown vendor"),
+            g.drawText(entry.vendor.isNotEmpty() ? entry.vendor : juce::String("Not known"),
                        area.removeFromLeft(columns.vendor).reduced(px(norma::core::space::s4), 0),
                        juce::Justification::centredLeft, true);
-            g.drawText(entry.category.isNotEmpty() ? entry.category : juce::String("No category"),
+            g.drawText(kindText(entry.category),
                        area.removeFromLeft(columns.category).reduced(px(norma::core::space::s4), 0),
                        juce::Justification::centredLeft, true);
             g.setColour(NormaLookAndFeel::colour(entry.latencySamples >= 0 ? theme.text_secondary
@@ -397,12 +399,14 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                        juce::Justification::centredLeft, true);
 
             auto statusArea = area.removeFromLeft(columns.status).reduced(px(norma::core::space::s4), 0);
-            auto statusLine = statusArea.removeFromTop(rowHeight() / 2);
+            const bool hasReason = ! entry.enabled || entry.hidden;
+            auto statusLine = hasReason ? statusArea.removeFromTop(rowHeight() / 2) : statusArea;
             auto dot = statusLine.removeFromLeft(px(norma::core::space::s8))
                            .withSizeKeepingCentre(px(norma::core::space::s6),
                                                   px(norma::core::space::s6));
             g.setColour(NormaLookAndFeel::colour(statusColour(entry, theme)));
             g.fillEllipse(dot.toFloat());
+            statusLine.removeFromLeft(px(norma::core::space::s4));
             g.setFont(laf.makeFont(norma::core::text::label));
             g.drawText(statusWord(entry), statusLine, juce::Justification::centredLeft, false);
 
@@ -417,26 +421,26 @@ void PluginManagerWindow::paint(juce::Graphics& g)
             }
 
             for (auto action : { RowAction::rescan, RowAction::enable, RowAction::hide }) {
-                const auto bounds = getActionBounds(row, action);
-                const bool enabledAction = action != RowAction::enable || ! entry.enabled;
+                if (action == RowAction::enable && entry.enabled)
+                    continue;
 
-                g.setColour(NormaLookAndFeel::colour(isHovered ? theme.state_hover
-                                                               : theme.surface_sunken));
+                const auto bounds = getActionBounds(row, action);
+
+                g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
                 g.fillRoundedRectangle(bounds.toFloat(), norma::core::radius::sm);
-                g.setColour(NormaLookAndFeel::colour(theme.line_edge));
+                g.setColour(NormaLookAndFeel::colour(theme.line_divider));
                 g.drawRoundedRectangle(bounds.toFloat(), norma::core::radius::sm,
                                        px(norma::core::border::width));
 
                 juce::String label = "Look again";
 
                 if (action == RowAction::enable)
-                    label = entry.enabled ? "On" : "Turn on";
+                    label = "Turn on";
                 else if (action == RowAction::hide)
                     label = entry.hidden ? "Show" : "Hide";
 
                 g.setFont(laf.makeFont(norma::core::text::label));
-                g.setColour(NormaLookAndFeel::colour(enabledAction ? theme.text_secondary
-                                                                   : theme.text_disabled));
+                g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
                 g.drawText(label, bounds, juce::Justification::centred, false);
             }
         }
@@ -462,12 +466,12 @@ void PluginManagerWindow::paint(juce::Graphics& g)
     }
 
     if (summary.isEmpty()) {
-        summary = juce::String(enabledCount) + (enabledCount == 1 ? " plugin on, "
-                                                                  : " plugins on, ")
-                  + juce::String(disabledCount) + " off";
+        summary = juce::String(enabledCount) + (enabledCount == 1 ? " plugin" : " plugins");
 
+        if (disabledCount > 0)
+            summary += ", " + juce::String(disabledCount) + " off";
         if (hiddenCount > 0)
-            summary += ", " + juce::String(hiddenCount) + " hidden.";
+            summary += ", " + juce::String(hiddenCount) + " hidden";
     }
 
     g.drawText(summary, statusArea, juce::Justification::centredLeft, true);
@@ -475,13 +479,12 @@ void PluginManagerWindow::paint(juce::Graphics& g)
 
 void PluginManagerWindow::resized()
 {
-    auto content = getLocalBounds();
-    content.removeFromTop(titleStripHeight());
-    content = content.reduced(px(norma::core::space::s16));
+    auto content = getLocalBounds().reduced(px(norma::core::space::s16));
 
     auto toolbar = content.removeFromTop(px(norma::core::size::controlMd));
-    rescanAllButton.setBounds(toolbar.removeFromLeft(px(norma::core::space::s48 * 2.5f)));
-    showHiddenButton.setBounds(toolbar.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+    const int padding = px(norma::core::space::s16);
+    rescanAllButton.setBounds(toolbar.removeFromLeft(laf.fittedWidth(rescanAllButton) + padding));
+    showHiddenButton.setBounds(toolbar.removeFromRight(laf.fittedWidth(showHiddenButton) + padding));
 
     content.removeFromTop(px(norma::core::space::s8));
     content.removeFromTop(px(norma::core::space::s24));

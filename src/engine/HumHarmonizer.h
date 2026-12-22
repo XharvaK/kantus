@@ -24,18 +24,19 @@ struct HarmonizerOptions
     double chordsPerBar = 1.0; // 0.5, 1.0, or 2.0
     juce::String genre = "pop";
     double harmonicDensity = 0.5; // 0 = minimal changes, 1 = frequent functional substitutions
+    double firstBarBeat = 0.0; // where a bar starts, so chords change on the bar lines
 };
 
 /**
-    Deterministic C++20 duration- and beat-weighted key detector and Viterbi HMM harmonizer
+    Deterministic key detector (the notes' likelihood in each key) and Viterbi HMM harmonizer
     for monophonic transcribed melodies and hummed lines. Supports standard 4/4, 3/4, 6/8 as well
     as non-isochronous / world modes (Hijaz, Phrygian, Dorian, 7/8, 9/8).
 */
 class HumHarmonizer final
 {
 public:
-    static KeyEstimate detectKey(const std::vector<TranscribedNote>& notes,
-                                 double beatsPerBar = 4.0);
+    /** The key that makes these notes most likely; its confidence is how likely, 0 to 1. */
+    static KeyEstimate detectKey(const std::vector<TranscribedNote>& notes);
 
     static std::vector<DetectedChord> harmonize(const std::vector<TranscribedNote>& notes,
                                                 double totalBeats,

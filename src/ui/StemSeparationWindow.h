@@ -69,6 +69,8 @@ private:
     void choosePython();
     void chooseOutputFolder();
     void refreshPathLabels();
+    /** True when the splitter and its Python are there. */
+    bool isSetUp() const;
     void setStatus(const juce::String& text);
     void requestProgressRepaint();
 
@@ -82,19 +84,19 @@ private:
     juce::File scriptPath;
     juce::File outputDir;
 
-    juce::Label title;
-    juce::Label pythonLabel;
-    juce::Label scriptLabel;
-    juce::Label outputLabel;
+    juce::Label summary;
     juce::Label presetLabel;
     juce::Label modelLabel;
+    juce::Label outputLabel;
+    juce::Label outputPath;
+    juce::Label setupLabel;
     juce::Label status;
     juce::ComboBox presetBox;
     juce::ComboBox modelBox;
     juce::TextButton choosePythonButton { "Choose Python..." };
-    juce::TextButton chooseOutputButton { "Choose Folder..." };
-    juce::TextButton startButton { "Start" };
-    juce::TextButton cancelButton { "Cancel" };
+    juce::TextButton chooseOutputButton { "Change..." };
+    juce::TextButton startButton { "Split" };
+    juce::TextButton cancelButton { "Stop" };
     double progress = 0.0;
     juce::ProgressBar progressBar { progress };
 
