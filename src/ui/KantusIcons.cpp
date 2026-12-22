@@ -565,6 +565,17 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             break;
         }
 
+        case KantusIcon::songLanes: {
+            // Two section blocks above two track lines.
+            p.addRoundedRectangle(x + w * 0.12f, y + h * 0.18f, w * 0.32f, h * 0.24f, w * 0.05f);
+            p.addRoundedRectangle(x + w * 0.56f, y + h * 0.18f, w * 0.32f, h * 0.24f, w * 0.05f);
+            for (const float yy : { 0.62f, 0.82f }) {
+                p.startNewSubPath(pt(0.12f, yy));
+                p.lineTo(pt(0.88f, yy));
+            }
+            break;
+        }
+
         case KantusIcon::tuner: {
             // Tuning fork: two prongs merging into a stem and a base.
             p.startNewSubPath(pt(0.35f, 0.16f));

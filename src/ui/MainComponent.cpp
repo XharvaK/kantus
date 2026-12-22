@@ -3610,56 +3610,99 @@ void MainComponent::setupCommands()
     });
     bind("kantus.record.settings", [this] { showRecordSettings(); });
 
-    auto hasMarkers = [this] { return ! MarkerController::getMarkers(session.getEdit()).empty(); };
+    // Rename, move and delete act on the last flag at or before the playhead; the sections have
+    // their own lane for that. Cycle takes whichever of the two is nearest.
+    auto nearestBefore = [this](const std::vector<MarkerController::MarkerInfo>& markers) {
+        const double playhead = session.getEdit().tempoSequence
+                                    .toBeats(session.getEdit().getTransport().getPosition()).inBeats();
+        MarkerController::MarkerInfo chosen = markers.front();
+        for (const auto& marker : markers)
+            if (marker.startBeat <= playhead + 1.0e-4)
+                chosen = marker;
+        return chosen;
+    };
+    auto applyMarkerCommand = [this](const juce::String& id, const juce::var& args) {
+        const auto result = MarkerController::applyCommand(session, id, args);
+        if (result.ok)
+            refreshAfterCommand();
+        else if (result.message.isNotEmpty())
+            showNotice(result.message);
+    };
+    auto hasFlags = [this] { return ! MarkerController::getFlags(session.getEdit()).empty(); };
+    auto hasSections = [this] { return ! MarkerController::getSectionMarkers(session.getEdit()).empty(); };
 
     for (const auto& id : MarkerController::getCommandIds()) {
-        const bool needsMarker = id == "kantus.marker.rename" || id == "kantus.marker.move"
-                                 || id == "kantus.marker.resize" || id == "kantus.marker.remove";
-        bind(id, [this, id] {
-            juce::var args;
-            if (id == "kantus.marker.rename" || id == "kantus.marker.move"
-                || id == "kantus.marker.resize" || id == "kantus.marker.remove"
-                || id == "kantus.marker.cycleToMarker") {
-                const auto markers = MarkerController::getMarkers(session.getEdit());
-                if (markers.empty()) {
-                    showNotice("This song has no markers yet.");
+        if (id == "kantus.marker.add") {
+            bind(id, [this, id, applyMarkerCommand] {
+                auto args = std::make_unique<juce::DynamicObject>();
+                args->setProperty("kind", "marker");
+                // The new flag has to show, so the lanes above the tracks open with it.
+                MarkerController::setGlobalTracksVisible(session.getEdit(), true);
+                applyMarkerCommand(id, juce::var(args.release()));
+            });
+            continue;
+        }
+
+        if (id == "kantus.marker.resize") {
+            bind(id, [this] {
+                auto& edit = session.getEdit();
+                const double playhead = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+                const auto sections = MarkerController::getSectionMarkers(edit);
+                int chosen = -1;
+                for (int i = 0; i < static_cast<int>(sections.size()); ++i)
+                    if (sections[static_cast<std::size_t>(i)].startBeat < playhead - 1.0e-4)
+                        chosen = i;
+
+                if (chosen < 0) {
+                    showNotice(sections.empty() ? "This song has no sections yet."
+                                                : "Put the playhead after the start of the section first.");
                     return;
                 }
-                const double playhead = session.getEdit().tempoSequence
-                                            .toBeats(session.getEdit().getTransport().getPosition()).inBeats();
-                const auto* chosen = &markers.front();
-                for (const auto& marker : markers) {
-                    if (marker.startBeat <= playhead + 1.0e-4)
-                        chosen = &marker;
+
+                const bool last = chosen + 1 == static_cast<int>(sections.size());
+                const auto result = last ? MarkerController::moveLastSectionEnd(edit, playhead)
+                                         : MarkerController::moveBoundary(
+                                               edit, sections[static_cast<std::size_t>(chosen) + 1].markerId, playhead);
+                if (result.ok) {
+                    session.notifySessionMutated();
+                    refreshAfterCommand();
+                } else {
+                    showNotice(result.message);
                 }
+            }, hasSections);
+            continue;
+        }
+
+        const bool needsFlag = id == "kantus.marker.rename" || id == "kantus.marker.move"
+                               || id == "kantus.marker.remove";
+        bind(id, [this, id, needsFlag, nearestBefore, applyMarkerCommand] {
+            juce::var args;
+            if (needsFlag || id == "kantus.marker.cycleToMarker") {
+                const auto markers = needsFlag ? MarkerController::getFlags(session.getEdit())
+                                               : MarkerController::getMarkers(session.getEdit());
+                if (markers.empty()) {
+                    showNotice(needsFlag ? "This song has no markers yet."
+                                         : "This song has no sections or markers yet.");
+                    return;
+                }
+                const auto chosen = nearestBefore(markers);
                 if (id == "kantus.marker.rename") {
                     if (headlessDialogMode) {
                         noteDialogRequest("kantus.marker.rename");
                         return;
                     }
-                    promptForMarkerRename(chosen->markerId);
+                    promptForMarkerRename(chosen.markerId);
                     return;
                 }
                 auto obj = std::make_unique<juce::DynamicObject>();
-                obj->setProperty("markerId", chosen->markerId);
-                obj->setProperty("index", static_cast<int>(chosen - markers.data()));
-                if (id == "kantus.marker.move") {
-                    obj->setProperty("startBeat", playhead);
-                } else if (id == "kantus.marker.resize") {
-                    if (playhead + 1.0e-4 < chosen->startBeat) {
-                        showNotice("Put the playhead after the start of the marker first.");
-                        return;
-                    }
-                    obj->setProperty("lengthBeats", juce::jmax(0.0, playhead - chosen->startBeat));
-                }
+                obj->setProperty("markerId", chosen.markerId);
+                if (id == "kantus.marker.move")
+                    obj->setProperty("startBeat", session.getEdit().tempoSequence
+                                                      .toBeats(session.getEdit().getTransport().getPosition()).inBeats());
                 args = juce::var(obj.release());
             }
-            const auto result = MarkerController::applyCommand(session, id, args);
-            if (result.ok)
-                refreshAfterCommand();
-            else if (result.message.isNotEmpty())
-                showNotice(result.message);
-        }, needsMarker ? std::function<bool()>(hasMarkers) : std::function<bool()>{});
+            applyMarkerCommand(id, args);
+        }, needsFlag ? std::function<bool()>(hasFlags) : std::function<bool()>{});
     }
 
     for (int markerNumber = 1; markerNumber <= 9; ++markerNumber) {
@@ -12415,8 +12458,12 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             MarkerController::add(session.getEdit(), "Intro", 0.0, 4.0);
             MarkerController::add(session.getEdit(), "Verse", 8.0, 8.0);
             MarkerController::add(session.getEdit(), "Chorus", 20.0, 8.0);
-            markers = MarkerController::getMarkers(session.getEdit());
+            markers = MarkerController::getSectionMarkers(session.getEdit());
         }
+
+        const auto flag = MarkerController::add(session.getEdit(), "Guitar comes in", 10.0, 0.0,
+                                                MarkerController::Kind::flag);
+        MarkerController::add(session.getEdit(), "Fill", 24.0, 0.0, MarkerController::Kind::flag);
 
         const std::array<juce::uint32, 3> colours {
             laf.daw().cycle, laf.daw().record, laf.daw().track_midi
@@ -12429,7 +12476,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         }
 
         if (! markers.empty() && arrangeView != nullptr) {
-            arrangeView->setSelectedMarkerIdForTest(markers.front().markerId);
+            arrangeView->setSelectedMarkerIdForTest(flag.markerId);
             arrangeView->refreshFromEdit();
         }
     } else if (mode == "sections") {

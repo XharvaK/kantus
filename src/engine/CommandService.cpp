@@ -2499,34 +2499,26 @@ CommandResult handleMarkerAdd(CommandService& service, const juce::var& args)
     if (! std::isfinite(beat) || beat < 0.0)
         return badArgsResult("beat must be a non-negative finite number", "beat");
 
-    // One transaction covers the marker track (if it does not exist yet) and the
-    // marker itself, so marker.add is exactly one undo step.
-    undo::beginTransaction(edit, "Add Marker");
-    edit.ensureMarkerTrack();
+    const bool flag = argValue(args, "kind").toString() == "marker";
+    const auto added = MarkerController::add(edit, name, beat, 0.0,
+                                             flag ? MarkerController::Kind::flag : MarkerController::Kind::section);
 
-    if (edit.getMarkerTrack() == nullptr)
-        return rejectedResult("rejected.bad_args", "Could not create the marker track");
+    if (! added.ok)
+        return rejectedResult("rejected.bad_args", added.message);
 
-    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat));
-    auto markerPtr = edit.getMarkerManager().createMarker(edit.getMarkerManager().getNextUniqueID(),
-                                                          startTime,
-                                                          te::TimeDuration(),
-                                                          te::Clip::syncBarsBeats,
-                                                          nullptr);
-    auto* marker = dynamic_cast<te::MarkerClip*>(markerPtr.get());
+    if (flag)
+        MarkerController::setGlobalTracksVisible(edit, true);
 
-    if (marker == nullptr)
-        return rejectedResult("rejected.bad_args", "Could not create the marker");
-
-    marker->setName(name);
-
+    const auto kind = juce::String(flag ? "marker" : "section");
     auto entry = appliedEntry("marker.add");
-    setProp(entry, "markerId", marker->getMarkerID());
-    setProp(entry, "name", marker->getName());
+    setProp(entry, "markerId", added.markerId);
+    setProp(entry, "name", name);
+    setProp(entry, "kind", kind);
 
     auto readback = makeObject();
-    setProp(readback, "markerId", marker->getMarkerID());
-    setProp(readback, "name", marker->getName());
+    setProp(readback, "markerId", added.markerId);
+    setProp(readback, "name", name);
+    setProp(readback, "kind", kind);
     setProp(readback, "startBeat", beat);
 
     CommandResult result;
@@ -3745,6 +3737,7 @@ CommandResult handleStateSummary(CommandService& service, const juce::var&)
         auto entry = makeObject();
         setProp(entry, "id", marker.markerId);
         setProp(entry, "name", marker.name);
+        setProp(entry, "kind", marker.kind == MarkerController::Kind::flag ? "marker" : "section");
         setProp(entry, "startBeat", marker.startBeat);
         setProp(entry, "lengthBeats", marker.lengthBeats);
         addToArray(markers, entry);
@@ -7040,9 +7033,11 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleUiClearHighlight(service, {});
                      } });
 
-    list.push_back({ "marker.add", "Add Marker", "reversible", "document",
+    // A section is a stretch of the song the players read; a marker is only a flag at one place.
+    list.push_back({ "marker.add", "Add Section or Marker", "reversible", "document",
                      withAnyOf(objectSchema({
                                    { "name", stringSchema(1) },
+                                   { "kind", enumSchema("string", { "section", "marker" }) },
                                    { "beat", numberSchema(0.0) },
                                    { "bar", integerSchema(1) },
                                    { "tick", integerSchema(0, 959) },
@@ -7692,7 +7687,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      false,
                      false });
 
-    list.push_back({ "marker.rename", "Rename Marker", "reversible", "document",
+    list.push_back({ "marker.rename", "Rename Section or Marker", "reversible", "document",
                      objectSchema({
                                       { "markerId", integerSchema(1) },
                                       { "name", stringSchema(1) }
@@ -7732,14 +7727,14 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerGotoNumber(service, args);
                      } });
 
-    list.push_back({ "marker.setLaneVisible", "Show or Hide Marker Lane", "reversible", "document",
+    list.push_back({ "marker.setLaneVisible", "Show or Hide Markers", "reversible", "document",
                      objectSchema({ { "visible", booleanSchema() } }, { "visible" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMarkerSetLaneVisible(service, args);
                      } });
 
-    list.push_back({ "marker.move", "Move Marker", "reversible", "document",
+    list.push_back({ "marker.move", "Move Section or Marker", "reversible", "document",
                      withAnyOf(objectSchema({
                                    { "markerId", integerSchema(1) },
                                    { "start", positionUnionSchema() },
@@ -7792,7 +7787,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerCycleTo(service, args);
                      } });
 
-    list.push_back({ "marker.list", "List Markers", "read", "document",
+    list.push_back({ "marker.list", "List Sections and Markers", "read", "document",
                      objectSchema({}),
                      [](CommandService& service, const juce::var& args)
                      {

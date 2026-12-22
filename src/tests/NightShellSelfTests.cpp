@@ -851,26 +851,35 @@ void runNightShellSelfTests(AudioSession& session,
               disabledWithoutMarkers);
 
         auto& edit = testSession.getEdit();
-        const bool added = MarkerController::add(edit, "U1 Marker", 4.0).ok;
+        const bool added = MarkerController::add(edit, "U1 Marker", 4.0, 0.0, MarkerController::Kind::flag).ok;
         testSession.setPositionBeats(8.0);
         const bool moveInvoked = registry.invoke("kantus.marker.move");
         auto markers = MarkerController::getMarkers(edit);
         const bool moved = moveInvoked && markers.size() == 1
-                           && std::abs(markers.front().startBeat - 8.0) < 0.01;
+                           && std::abs(markers.front().startBeat - 8.0) < 0.01
+                           && ! registry.isEnabled("kantus.marker.resize");
 
+        // The marker is only a place; a section has an end to set.
+        const bool sectionAdded = MarkerController::add(edit, "U1 Section", 8.0, 16.0).ok;
         testSession.setPositionBeats(12.0);
         const bool resizeInvoked = registry.invoke("kantus.marker.resize");
-        markers = MarkerController::getMarkers(edit);
-        const bool resized = resizeInvoked && markers.size() == 1
+        markers = MarkerController::getSectionMarkers(edit);
+        const bool resized = sectionAdded && resizeInvoked && markers.size() == 1
                              && std::abs(markers.front().lengthBeats - 4.0) < 0.01;
-        check("U1-06 Move Marker and Resize Marker change the chosen marker at the playhead",
+        check("U1-06 Move Marker moves the marker to the playhead and End Section at Playhead ends the section there",
               added && moved && resized);
+
+        const bool flagInvoked = registry.invoke("kantus.marker.add");
+        check("U1-06 Add Marker puts a flag at the playhead and opens the lanes, and the sections stay as they were",
+              flagInvoked && MarkerController::getFlags(edit).size() == 2
+                  && MarkerController::getSectionMarkers(edit).size() == 1
+                  && MarkerController::areGlobalTracksVisible(edit));
 
         testSession.setPositionBeats(2.0);
         const bool beforeInvoked = registry.invoke("kantus.marker.resize");
-        check("U1-06 Resize Marker before the marker start shows the notice",
+        check("U1-06 End Section at Playhead before the first section shows the notice",
               beforeInvoked
-                  && view.getLastNoticeForTest() == "Put the playhead after the start of the marker first.");
+                  && view.getLastNoticeForTest() == "Put the playhead after the start of the section first.");
     }
 
     // ===== U1-07: LCD field commands switch a hidden field into view =====

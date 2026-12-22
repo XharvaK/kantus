@@ -526,7 +526,7 @@ struct KomitesEngineService::Impl
                     {
                         const auto state = KomitesController::PlayerState::fromValueTree (tree);
                         trim = buildSectionTrimTimeline (*edit, state,
-                                                         MarkerController::getMarkers (*edit),
+                                                         MarkerController::getSectionMarkers (*edit),
                                                          deviceRate);
                     }
                 }
@@ -1601,7 +1601,7 @@ struct KomitesEngineService::Impl
         const auto beat = te::toBeats (te::TimePosition::fromSeconds ((double) clock.blockTimeline / rate),
                                        edit->tempoSequence).inBeats();
         const auto effective = KomitesController::effectiveStyleAt (
-            state, MarkerController::getMarkers (*edit), beat, hub->getLoop().looping, clock.lap);
+            state, MarkerController::getSectionMarkers (*edit), beat, hub->getLoop().looping, clock.lap);
 
         if (effective.from == KomitesController::EffectiveStyle::From::player)
             return message;
@@ -1682,7 +1682,7 @@ struct KomitesEngineService::Impl
         if (! anyLive)
             return;
 
-        const auto markers = MarkerController::getMarkers (*edit);
+        const auto markers = MarkerController::getSectionMarkers (*edit);
 
         for (auto& entry : players)
         {
@@ -2480,7 +2480,7 @@ void KomitesEngineService::setReadyStableDelayForTesting (int ms)
 juce::String KomitesEngineService::sectionsFingerprintForTesting (
     const te::Edit& edit, const KomitesController::PlayerState& state)
 {
-    return sectionsFingerprint (edit, state, MarkerController::getMarkers (edit));
+    return sectionsFingerprint (edit, state, MarkerController::getSectionMarkers (edit));
 }
 
 int KomitesEngineService::chordGuideSegmentCountForTesting() const

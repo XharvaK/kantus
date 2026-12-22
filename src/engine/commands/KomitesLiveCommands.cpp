@@ -56,7 +56,7 @@ juce::var roleSchema()
                                             "drums+other", "bass+drums+other" });
 }
 
-/** An arrangement section, named (case-insensitive) or numbered as marker.list gives it. */
+/** An arrangement section, named (case-insensitive) or numbered as section.list gives it. */
 juce::var sectionSchema()
 {
     using namespace commands;

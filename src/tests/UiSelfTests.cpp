@@ -304,8 +304,8 @@ void runUiSelfTests(const CheckFn& check)
                                                "paintGlobalLaneLabel(g, laf, \"Tempo\"", offending);
         const bool signatureLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
                                                    "paintGlobalLaneLabel(g, laf, \"Time signature\"", offending);
-        const bool markerLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
-                                                "paintGlobalLaneLabel(g, laf, \"Markers\"", offending);
+        const bool sectionsLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
+                                                  "paintGlobalLaneLabel(g, laf, \"Sections\"", offending);
         const bool chordLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
                                                "paintGlobalLaneLabel(g, laf, \"Chords\"", offending);
         const bool noUppercaseLabels = ! sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
@@ -317,7 +317,7 @@ void runUiSelfTests(const CheckFn& check)
                                  && sourceBlockContains(arrangeSource, "void paintGlobalLaneLabel",
                                                         "norma::core::text::strong", 400);
         check("Audit32 7.8 global track labels use one token and weight in title case",
-              tempoLabel && signatureLabel && markerLabel && chordLabel && noUppercaseLabels && sharedStyle);
+              tempoLabel && signatureLabel && sectionsLabel && chordLabel && noUppercaseLabels && sharedStyle);
         juce::ignoreUnused(offending);
     }
 

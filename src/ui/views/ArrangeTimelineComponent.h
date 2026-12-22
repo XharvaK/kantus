@@ -153,7 +153,7 @@ public:
         signatureLane,
         ruler,
         takeLane,
-        markerLane,
+        sectionsLane,
         automationPoint,
         flexMarker,
         clip,
@@ -239,14 +239,13 @@ public:
 
     // Canvas probing for headless visual self-tests (component coordinates).
     juce::Rectangle<int> getTimelineCanvasBounds() const noexcept { return timelineBounds; }
-    juce::Rectangle<int> getMarkerLaneBounds() const noexcept;
-    juce::Rectangle<int> getMarkerHeaderBounds() const noexcept;
-    juce::Rectangle<int> getMarkerAddBounds() const noexcept;
-    juce::Rectangle<int> getMarkerHideBounds() const noexcept;
-    enum class MarkerHeaderControl { none, add, hide };
-    MarkerHeaderControl hitTestMarkerHeaderControl(juce::Point<int> pos) const;
-    juce::Rectangle<int> getMarkerChipRect(const te::MarkerClip& marker) const;
+    /** The strip of the Sections lane that holds the marker flags; empty while the song shows none. */
+    juce::Rectangle<int> getMarkerFlagStripBounds() const noexcept;
+    /** A flag's chip in the strip, or a section's block. */
+    juce::Rectangle<int> getMarkerChipRect(te::MarkerClip& marker) const;
+    /** The Sections lane: the flag strip, when there is one, above the section blocks. */
     juce::Rectangle<int> getArrangementLaneBounds() const noexcept;
+    juce::Rectangle<int> getSectionBlocksBounds() const noexcept;
     juce::Rectangle<int> getArrangementHeaderBounds() const noexcept;
     juce::Rectangle<int> getArrangementAddBounds() const noexcept;
     juce::Rectangle<int> getChordLaneBounds() const noexcept;
@@ -342,7 +341,8 @@ public:
     void commitMarkerRenameForTest(const juce::String& name);
     bool isMarkerRenameActiveForTest() const noexcept { return markerRenameEditor != nullptr; }
     void deleteSelectedMarkerForTest();
-    juce::String getMarkerHeaderLabelForTest() const { return "Marker"; }
+    juce::PopupMenu buildMarkerMenuForTest(int markerId) const { return buildMarkerMenu(markerId); }
+    void handleMarkerMenuResultForTest(int markerId, double clickBeat, int itemId) { handleMarkerMenuResult(markerId, clickBeat, itemId); }
 
     /** Comment pins at the top of the canvas, reloaded from comments.jsonl. */
     void refreshComments();
@@ -595,7 +595,7 @@ public:
     void modifierKeysChanged(const juce::ModifierKeys& modifiers) override;
 
 private:
-    enum class RowKind { audioTrack, folderStack, midiConductor, takeLane, arrangementLane, markerLane, chordLane };
+    enum class RowKind { audioTrack, folderStack, midiConductor, takeLane, arrangementLane, chordLane };
 
     struct DisplayRow {
         RowKind kind = RowKind::audioTrack;
@@ -683,7 +683,6 @@ private:
         arrangementBoundary,
         arrangementSection,
         markerMove,
-        markerResize,
         punchCreate,
         punchMove,
         punchResizeLeft,
@@ -773,8 +772,18 @@ private:
     void showClipContextMenu(te::Clip& clip, juce::Point<int> screenPos);
     void showEmptyTimelineContextMenu(te::AudioTrack* track, double clickBeat, juce::Point<int> screenPos);
     void showRulerContextMenu(juce::Point<int> screenPos);
-    void showMarkerLaneContextMenu(te::MarkerClip* hitMarker, double snappedBeat, juce::Point<int> screenPos);
-    te::MarkerClip* findMarkerClipAt(juce::Point<int> pos, const DisplayRow& row) const;
+    /** The menu of a flag, or of an empty place in the Sections lane when markerId is 0. */
+    juce::PopupMenu buildMarkerMenu(int markerId) const;
+    void handleMarkerMenuResult(int markerId, double clickBeat, int itemId);
+    void showMarkerMenu(int markerId, double clickBeat, juce::Point<int> screenPos);
+    void addMarkerFlagAt(double beat);
+    void goToMarker(int markerId);
+    void cycleMarker(int markerId);
+    te::MarkerClip* findMarkerFlagAt(juce::Point<int> pos) const;
+    /** The height of the sections, the flags above them left out. */
+    bool isOnSectionBlocks(int y) const noexcept;
+    /** Where the dragged flag would land: it keeps the distance to the pointer it was picked up with. */
+    double markerDragTargetBeat() const;
     void insertBlankMidiRegionOnTrack(te::AudioTrack& track, double startBeat);
     void launchImportAudioChooser(te::EditItemID targetTrackId, double insertBeat);
     bool applyToolAt(ArrangeTool tool, juce::Point<int> pos, bool ignoreSnap);
@@ -825,13 +834,14 @@ private:
                        const juce::String& folderId,
                        int takeIndex,
                        juce::Rectangle<int> laneRect);
-    void paintMarkerLane(juce::Graphics& g,
-                         te::MarkerTrack& track,
-                         juce::Rectangle<int> laneRect);
+    void paintMarkerFlags(juce::Graphics& g, juce::Rectangle<int> laneRect);
     void paintArrangementLane(juce::Graphics& g, juce::Rectangle<int> laneRect);
     juce::Rectangle<int> getArrangementSectionRect(double startBeat, double endBeat) const;
     int findArrangementSectionAt(juce::Point<int> pos) const;
+    /** The section whose start is under the pointer, or 0. */
     int findArrangementBoundaryNear(juce::Point<int> pos) const;
+    /** The last section when its end is under the pointer, or 0. */
+    int findLastSectionEndNear(juce::Point<int> pos) const;
     juce::PopupMenu buildArrangementSectionMenu(int markerId) const;
     void handleArrangementSectionMenuResult(int markerId, int itemId);
     void setEnergyForAllPlayers(int markerId, int energy);
@@ -1035,7 +1045,7 @@ private:
     // Top-left toolbar controls
     juce::TextButton addTrackBtn { "+ New track" };
     VectorIconButton duplicateTrackBtn { "Duplicate Track Settings", KantusIcon::duplicate, laf };
-    juce::TextButton globalTracksBtn { "G" };
+    VectorIconButton globalTracksBtn { "Song Lanes", KantusIcon::songLanes, laf };
     VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
     MenuComboButton snapBtn { "Snap: Beat", laf };
     MenuComboButton dragModeBtn { "Drag: Overlap", laf };
@@ -1249,10 +1259,11 @@ private:
     int selectedSectionId = 0;
     int activeMarkerId = -1;
     int activeArrangementBoundaryId = -1;
+    bool draggingLastSectionEnd = false;
+    double sectionMenuBeat = -1.0;
     int arrangementSectionDropBeforeId = 0;
     double arrangementSectionDropBeat = 0.0;
     double markerDragInitialStart = 0.0;
-    double markerDragInitialLength = 0.0;
     std::unique_ptr<juce::TextEditor> markerRenameEditor;
     int renamingMarkerId = -1;
 

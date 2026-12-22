@@ -83,8 +83,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "kantus.library.health", "kantus.library.savePatch",
                                   "kantus.library.saveChannelStrip" }));
 
-        list.push_back(makeTool("kantus.marker", "Markers",
-                                "Add, list, rename, move, resize or remove markers, rearrange arrangement sections with their music, and navigate between them.",
+        list.push_back(makeTool("kantus.marker", "Sections and Markers",
+                                "Add, list, rename, move, resize or remove sections and markers, rearrange sections with their music, and navigate between them. A section is a stretch of the song the players read; a marker is a flag at one place.",
                                 { "marker.add", "marker.list", "marker.rename", "marker.move",
                                   "marker.resize", "marker.remove", "marker.gotoNext",
                                   "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",

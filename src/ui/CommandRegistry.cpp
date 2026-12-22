@@ -555,21 +555,21 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
 
     // Markers
     add(makeCommand("kantus.marker.add", "Add Marker", "Navigate",
-                    "Add a marker at the playhead."));
+                    "Put a yellow flag at the playhead, to find this place again."));
     add(makeCommand("kantus.marker.rename", "Rename Marker", "Navigate",
                     "Give a marker another name."));
     add(makeCommand("kantus.marker.move", "Move Marker", "Navigate",
                     "Move a marker."));
-    add(makeCommand("kantus.marker.resize", "Change Marker Length", "Navigate",
-                    "Make a marker longer or shorter."));
+    add(makeCommand("kantus.marker.resize", "End Section at Playhead", "Navigate",
+                    "Make the section at the playhead end there."));
     add(makeCommand("kantus.marker.remove", "Delete Marker", "Navigate",
                     "Delete a marker."));
     add(makeCommand("kantus.marker.gotoNext", "Next Marker", "Navigate",
-                    "Go to the next marker."));
+                    "Go to the next marker or section."));
     add(makeCommand("kantus.marker.gotoPrevious", "Previous Marker", "Navigate",
-                    "Go to the previous marker."));
-    add(makeCommand("kantus.marker.cycleToMarker", "Cycle This Marker", "Navigate",
-                    "Set the cycle from this marker to the next one."));
+                    "Go to the marker or section before."));
+    add(makeCommand("kantus.marker.cycleToMarker", "Cycle This Section", "Navigate",
+                    "Set the cycle to the section at the playhead, or from a marker to the next one."));
 
     for (int index = 1; index <= 9; ++index) {
         add(makeCommand("kantus.marker.goto" + juce::String(index),
@@ -578,8 +578,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                         { key('0' + index, ctrlAlt) }));
     }
 
-    add(makeCommand("kantus.view.toggleMarkerLane", "Sections and Markers", "View",
-                    "Show or hide the sections and markers above the tracks."));
+    add(makeCommand("kantus.view.toggleMarkerLane", "Markers in the Sections Lane", "View",
+                    "Show or hide the yellow marker flags above the sections."));
 
     add(makeCommand("kantus.view.toggleGlobalTracks", "Song Lanes (Sections, Chords, Tempo)", "View",
                     "Show or hide the lanes above the tracks: sections, chords, tempo and time signature.", { key('G') }));

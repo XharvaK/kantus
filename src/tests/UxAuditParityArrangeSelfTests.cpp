@@ -325,7 +325,8 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
         view.setSize(1024, 680);
         view.resized();
 
-        const auto marker = MarkerController::add(edit, "UX audit parity marker", 8.0);
+        const auto marker = MarkerController::add(edit, "UX audit parity marker", 8.0, 0.0,
+                                                   MarkerController::Kind::flag);
         view.refreshFromEdit();
         view.resized();
         auto* markerClip = marker.ok ? MarkerController::findMarker(edit, marker.markerId) : nullptr;

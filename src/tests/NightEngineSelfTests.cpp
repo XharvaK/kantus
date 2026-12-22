@@ -1219,7 +1219,7 @@ void runNightEngineSelfTests (AudioSession& session,
     // A5-22: the hello handshake checks the shared header's protocol version.
     {
         const juce::String expectedMessage =
-            "The Komites engine is a different version. Update engine/komites_live.";
+            "This is another version of Magenta. Update engine/komites_live.";
 
         {
             KomitesEngineClient client (1);

@@ -262,7 +262,7 @@ void SectionBandView::Impl::refreshNow (bool force)
 
     std::vector<SectionInfo> newSections;
 
-    for (const auto& marker : MarkerController::getMarkers (edit))
+    for (const auto& marker : MarkerController::getSectionMarkers (edit))
     {
         if (marker.lengthBeats <= 0.0)
             continue;

@@ -223,7 +223,7 @@ void runPass1DefectSelfTests(AudioSession& session,
                   && modPlugin != nullptr && drivePlugin != nullptr);
     }
 
-    // 7. Right-clicking inside the marker lane must classify as markerLane, never emptyTimeline
+    // 7. Right-clicking inside the Sections lane must classify as sectionsLane, never emptyTimeline
     {
         EditFixture fixture(session.getEngine());
         auto& edit = fixture.get();
@@ -233,12 +233,12 @@ void runPass1DefectSelfTests(AudioSession& session,
         arrange.setSize(1024, 680);
         arrange.resized();
 
-        const auto markerLane = arrange.getMarkerLaneBounds();
-        const auto target = arrange.classifyRightClickTarget(markerLane.getCentre());
+        const auto sectionsLane = arrange.getArrangementLaneBounds();
+        const auto target = arrange.classifyRightClickTarget(sectionsLane.getCentre());
 
-        check("Pass1_MarkerLaneRightClickIsolated",
-              !markerLane.isEmpty()
-                  && target == ArrangeTimelineComponent::RightClickTarget::markerLane);
+        check("Pass1_SectionsLaneRightClickIsolated",
+              !sectionsLane.isEmpty()
+                  && target == ArrangeTimelineComponent::RightClickTarget::sectionsLane);
     }
 
     // 8. Plain folder stack volume slider must drive its VCAPlugin

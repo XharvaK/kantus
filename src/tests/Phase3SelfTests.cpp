@@ -165,7 +165,7 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
     // change is one undo step. The Text column is exposed by the model too.
     {
         removeAllMarkers(edit);
-        const auto added = MarkerController::add(edit, "Colour Marker", 1.0);
+        const auto added = MarkerController::add(edit, "Colour Marker", 1.0, 0.0, MarkerController::Kind::flag);
         const int markerId = added.markerId;
         const juce::uint32 colour = 0xff3b82f6u;
         const juce::String notes = "First line\nSecond line";
@@ -211,7 +211,8 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
             const auto* loadedMarker = findMarkerByName(loadedMarkers, "Colour Marker");
             persisted = loadedMarker != nullptr
                         && loadedMarker->colorArgb == colour
-                        && loadedMarker->text == notes;
+                        && loadedMarker->text == notes
+                        && loadedMarker->kind == MarkerController::Kind::flag;
         }
 
         // The marker edits above are direct (human) changes, so the agent undo needs force (audit L7).
@@ -269,39 +270,39 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
         MarkerController::setLaneVisible(edit, true);
     }
 
-    // 3B. Marker lane header, chip selection, inline rename, delete and hide.
+    // 3B. Marker flags stand in the Sections lane: chip selection, inline rename, delete and hide.
     {
         removeAllMarkers(edit);
         MarkerController::setGlobalTracksVisible(edit, true);
         MarkerController::setLaneVisible(edit, true);
-        const auto added = MarkerController::add(edit, "Lane Marker", 3.0, 2.0);
-        const int markerId = added.markerId;
+        const auto section = MarkerController::add(edit, "Lane Section", 0.0, 32.0);
 
         NormaLookAndFeel look;
         ArrangeTimelineComponent arrange(edit, session.getProjectController(), look);
         arrange.setSize(1440, 800);
         arrange.refreshFromEdit();
 
-        const auto lane = arrange.getMarkerLaneBounds();
-        const auto header = arrange.getMarkerHeaderBounds();
-        const auto addRect = arrange.getMarkerAddBounds();
-        const auto hideRect = arrange.getMarkerHideBounds();
-        const bool headerOk = ! lane.isEmpty()
-                              && ! header.isEmpty()
-                              && ! addRect.isEmpty()
-                              && ! hideRect.isEmpty()
-                              && arrange.hitTestMarkerHeaderControl(addRect.getCentre())
-                                     == ArrangeTimelineComponent::MarkerHeaderControl::add
-                              && arrange.hitTestMarkerHeaderControl(hideRect.getCentre())
-                                     == ArrangeTimelineComponent::MarkerHeaderControl::hide
-                              && arrange.getMarkerHeaderLabelForTest() == "Marker";
+        const int plainHeight = arrange.getArrangementLaneBounds().getHeight();
+        const bool noStrip = plainHeight > 0 && arrange.getMarkerFlagStripBounds().isEmpty();
+
+        const auto added = MarkerController::add(edit, "Lane Marker", 3.0, 0.0, MarkerController::Kind::flag);
+        const int markerId = added.markerId;
+        arrange.refreshFromEdit();
+
+        const auto lane = arrange.getArrangementLaneBounds();
+        const auto strip = arrange.getMarkerFlagStripBounds();
+        const auto blocks = arrange.getSectionBlocksBounds();
+        const bool stripOk = ! strip.isEmpty() && lane.contains(strip) && lane.contains(blocks)
+                             && ! strip.intersects(blocks) && blocks.getHeight() == plainHeight;
 
         auto* marker = MarkerController::findMarker(edit, markerId);
         const auto chip = marker != nullptr ? arrange.getMarkerChipRect(*marker)
                                             : juce::Rectangle<int>{};
+        auto* sectionClip = MarkerController::findMarker(edit, section.markerId);
+        const auto block = sectionClip != nullptr ? arrange.getMarkerChipRect(*sectionClip)
+                                                  : juce::Rectangle<int>{};
         arrange.setSelectedMarkerIdForTest(markerId);
-        const bool chipOk = marker != nullptr
-                            && ! chip.isEmpty()
+        const bool chipOk = strip.contains(chip) && blocks.contains(block.getCentre())
                             && arrange.getSelectedMarkerIdForTest() == markerId;
 
         arrange.beginMarkerRenameForTest(markerId);
@@ -311,24 +312,25 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
         const bool renameOk = editing && renamed != nullptr
                               && renamed->getName() == "Renamed Lane Marker";
 
-        arrange.deleteSelectedMarkerForTest();
-        const bool deleteOk = MarkerController::findMarker(edit, markerId) == nullptr;
-
         MarkerController::setLaneVisible(edit, false);
         arrange.refreshFromEdit();
-        const bool hiddenOk = arrange.getMarkerLaneBounds().isEmpty()
-                              && arrange.getMarkerHeaderBounds().isEmpty();
+        const bool hiddenOk = arrange.getMarkerFlagStripBounds().isEmpty()
+                              && arrange.getArrangementLaneBounds().getHeight() == plainHeight;
         MarkerController::setLaneVisible(edit, true);
         arrange.refreshFromEdit();
-        const bool shownOk = ! arrange.getMarkerLaneBounds().isEmpty();
+        const bool shownOk = ! arrange.getMarkerFlagStripBounds().isEmpty();
 
-        check("Phase3_3B_MarkerLaneHasNoAudBadgeAndSupportsHide",
-              headerOk && chipOk && hiddenOk && shownOk);
-        check("Phase3_3B_MarkerClickSelectDragMoveResizeRename",
+        arrange.deleteSelectedMarkerForTest();
+        const bool deleteOk = MarkerController::findMarker(edit, markerId) == nullptr
+                              && MarkerController::findMarker(edit, section.markerId) != nullptr;
+
+        check("Phase3_3B_MarkerFlagsStandInTheSectionsLaneAndHide",
+              noStrip && stripOk && chipOk && hiddenOk && shownOk);
+        check("Phase3_3B_MarkerSelectRenameDelete",
               chipOk && renameOk && deleteOk);
     }
 
-    // 7.14. Global Tracks are hidden by default; G shows Tempo, Signature and Marker lanes.
+    // 7.14. Global Tracks are hidden by default; G shows the Tempo, Signature and Sections lanes.
     // The Autopunch strip takes height only while Autopunch is on.
     {
         auto localEdit = te::Edit::createSingleTrackEdit(session.getEngine());
@@ -349,14 +351,14 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
         const bool hiddenByDefault = ! MarkerController::areGlobalTracksVisible(*localEdit)
                                      && arrange.getTempoLaneBoundsForTest().isEmpty()
                                      && arrange.getSignatureLaneBoundsForTest().isEmpty()
-                                     && arrange.getMarkerLaneBounds().isEmpty()
+                                     && arrange.getArrangementLaneBounds().isEmpty()
                                      && arrange.getRulerHeightForTest() == baseRulerH;
 
         MarkerController::setGlobalTracksVisible(*localEdit, true);
         arrange.refreshFromEdit();
         const bool shown = ! arrange.getTempoLaneBoundsForTest().isEmpty()
                            && ! arrange.getSignatureLaneBoundsForTest().isEmpty()
-                           && ! arrange.getMarkerLaneBounds().isEmpty()
+                           && ! arrange.getArrangementLaneBounds().isEmpty()
                            && arrange.getRulerHeightForTest()
                                   == baseRulerH + static_cast<int>(norma::core::space::s20 * 2.0f);
 
@@ -370,7 +372,7 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
         arrange.refreshFromEdit();
         const bool punchOffAgain = arrange.getPunchStripBounds().isEmpty();
 
-        check("Audit32 7.14 Global Tracks are hidden by default and show Tempo, Signature and Marker",
+        check("Audit32 7.14 Global Tracks are hidden by default and show Tempo, Signature and Sections",
               hiddenByDefault && shown);
         check("Audit32 7.14 the Autopunch strip takes height only while Autopunch is on",
               punchOff && punchOn && punchOffAgain);

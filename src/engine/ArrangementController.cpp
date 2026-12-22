@@ -460,7 +460,7 @@ te::Clip* copyClipForSnapshot(te::Edit& edit, const ClipSnapshot& snapshot, int&
 void applySectionStyles(te::Edit& edit, const std::map<int, int>& copiedMarkers)
 {
     std::set<int> existingMarkers;
-    for (const auto& marker : MarkerController::getMarkers(edit))
+    for (const auto& marker : MarkerController::getSectionMarkers(edit))
         existingMarkers.insert(marker.markerId);
 
     auto& um = edit.getUndoManager();
@@ -1052,7 +1052,7 @@ bool sameSignaturePoints(const std::vector<TempoMapController::SignaturePoint>& 
 
 std::vector<ArrangementController::Section> ArrangementController::getSections(const te::Edit& edit)
 {
-    const auto markers = MarkerController::getMarkers(edit);
+    const auto markers = MarkerController::getSectionMarkers(edit);
     std::vector<Section> sections;
     sections.reserve(markers.size());
 
@@ -1304,7 +1304,7 @@ ArrangementController::Result ArrangementController::insertSection(te::Edit& edi
     if (!refused.ok)
         return refused;
 
-    const int markerCountBefore = static_cast<int>(MarkerController::getMarkers(edit).size());
+    const int markerCountBefore = static_cast<int>(MarkerController::getSectionMarkers(edit).size());
 
     undo::beginTransaction(edit, "New Section Before");
     undo::BatchScope batch;
@@ -1471,7 +1471,9 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
                       snapshot.contentStartBeat, delta);
             if (snapshot.isMarker && newMarkerId != 0) {
                 copiedMarkers[snapshot.markerId] = newMarkerId;
-                if (firstCopiedMarkerId == 0)
+                const auto* copied = dynamic_cast<const te::MarkerClip*>(newClip);
+                if (firstCopiedMarkerId == 0 && copied != nullptr
+                    && MarkerController::kindOf(*copied) == MarkerController::Kind::section)
                     firstCopiedMarkerId = newMarkerId;
             }
         }

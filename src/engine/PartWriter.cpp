@@ -391,7 +391,7 @@ bool PartWriter::prepare (Job& work, const te::AudioTrack& player, juce::String&
     const auto frames = std::max<std::int64_t> (kOutputLeadFrames, (leadSamples + kFrame - 1) / kFrame);
     job->front = frames * kFrame;
 
-    const auto markers = MarkerController::getMarkers (edit);
+    const auto markers = MarkerController::getSectionMarkers (edit);
     auto first = sectionFields (*state, markers, place.startBeat);
     bool plays = ! (bool) first->getProperty ("tacet");
     std::vector<double> boundaries;
@@ -1037,7 +1037,7 @@ juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args
     if (args.hasProperty ("section"))
     {
         const auto key = args["section"].toString().trim();
-        const auto markers = MarkerController::getMarkers (edit);
+        const auto markers = MarkerController::getSectionMarkers (edit);
         int markerId = 0;
 
         for (int i = 0; i < (int) markers.size() && markerId == 0; ++i)

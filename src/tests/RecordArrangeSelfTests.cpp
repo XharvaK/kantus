@@ -417,7 +417,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
         const auto added = MarkerController::add(edit, "Verse", 8.0);
         const bool addOk = added.ok
                            && SessionSafety::getUndoTransactionCount(edit) == before + 1
-                           && edit.getUndoManager().getUndoDescription() == "Add Marker";
+                           && edit.getUndoManager().getUndoDescription() == "New Section";
         const auto markersAfterAdd = MarkerController::getMarkers(edit);
         const bool storedOk = markersAfterAdd.size() == 1
                               && markersAfterAdd.front().name == "Verse"
@@ -426,19 +426,19 @@ void runRecordArrangeSelfTests(AudioSession& session,
 
         const int id = added.markerId;
         const auto renamed = MarkerController::rename(edit, id, "Chorus");
-        const bool renameOk = renamed.ok && edit.getUndoManager().getUndoDescription() == "Rename Marker"
+        const bool renameOk = renamed.ok && edit.getUndoManager().getUndoDescription() == "Rename Section"
                               && MarkerController::getMarkers(edit).front().name == "Chorus";
 
         const auto moved = MarkerController::move(edit, id, 16.0);
-        const bool moveOk = moved.ok && edit.getUndoManager().getUndoDescription() == "Move Marker"
+        const bool moveOk = moved.ok && edit.getUndoManager().getUndoDescription() == "Move Section"
                             && near(MarkerController::getMarkers(edit).front().startBeat, 16.0);
 
         const auto resized = MarkerController::resize(edit, id, 8.0);
-        const bool resizeOk = resized.ok && edit.getUndoManager().getUndoDescription() == "Change Marker Length"
+        const bool resizeOk = resized.ok && edit.getUndoManager().getUndoDescription() == "Change Section Length"
                               && near(MarkerController::getMarkers(edit).front().lengthBeats, 8.0);
 
         const auto removed = MarkerController::remove(edit, id);
-        const bool removeOk = removed.ok && edit.getUndoManager().getUndoDescription() == "Delete Marker"
+        const bool removeOk = removed.ok && edit.getUndoManager().getUndoDescription() == "Remove Section"
                               && MarkerController::getMarkers(edit).empty();
 
         edit.getUndoManager().undo();
@@ -644,13 +644,14 @@ void runRecordArrangeSelfTests(AudioSession& session,
         const bool filterOk = notesOnly.size() == 2 && controllersOnly.size() == 1;
 
         MarkerController::add(edit, "Intro", 0.0, 8.0);
+        MarkerController::add(edit, "Fill", 4.0, 0.0, MarkerController::Kind::flag);
 
         options.tab = ListEditorModel::Tab::markers;
         const auto markers = ListEditorModel::build(edit, options);
-        const bool markerOk = markers.size() == 1
-                              && markers[0].cells[0] == "Intro"
-                              && markers[0].cells[1] == "1.1"
-                              && markers[0].cells[2] == "8";
+        using Cells = std::array<juce::String, 6>;
+        const bool markerOk = markers.size() == 2
+                              && markers[0].cells == Cells { "Intro", "1.1", "8", "", "Section", "" }
+                              && markers[1].cells == Cells { "Fill", "2.1", "", "", "Marker", "" };
 
         options.tab = ListEditorModel::Tab::tempo;
         const auto tempo = ListEditorModel::build(edit, options);

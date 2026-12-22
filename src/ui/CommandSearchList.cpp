@@ -225,7 +225,7 @@ void CommandSearchList::rebuildItems()
         item.kind = Kind::marker;
         item.id = juce::String(marker.markerId);
         item.label = marker.name;
-        item.detail = "Marker at bar " + juce::String(
+        item.detail = juce::String(marker.kind == MarkerController::Kind::flag ? "Marker" : "Section") + " at bar " + juce::String(
             tempoGrid::barNumberForBeat(edit.tempoSequence, marker.startBeat));
         item.markerBeat = marker.startBeat;
         items.push_back(item);

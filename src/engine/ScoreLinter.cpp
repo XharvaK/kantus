@@ -586,11 +586,11 @@ TextSheet arrangementSheet(const te::Edit& edit, const SheetOptions& optionsIn)
     const int numerator = static_cast<int>(signature.numerator.get());
     const int denominator = static_cast<int>(signature.denominator.get());
 
-    // Sections come from markers; a project without markers is one song section.
+    // A project without sections is one song section.
     juce::Array<juce::var> sectionArray;
     juce::StringArray sectionLabels;
 
-    for (const auto& marker : MarkerController::getMarkers(edit)) {
+    for (const auto& marker : MarkerController::getSectionMarkers(edit)) {
         if (marker.startBeat + 1.0e-6 < rangeStart || marker.startBeat >= rangeEnd)
             continue;
 

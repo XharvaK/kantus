@@ -1436,11 +1436,9 @@ void testSectionContextMenu(AudioSession& session, const CheckFn& check)
     collectMenu(view.buildArrangementSectionMenuForTest(fixture.chorusId),
                 namesAtZero, sawSeparator, splitEnabledAtZero);
 
-    bool ok = namesAtZero.size() == 4
-              && namesAtZero[0] == "New Section Before"
-              && namesAtZero[1] == "Repeat Section"
-              && namesAtZero[2] == "Split at Playhead"
-              && namesAtZero[3] == "Clear Section"
+    bool ok = namesAtZero == juce::StringArray { "New Section Before", "Repeat Section", "Split at Playhead",
+                                                 "Go to Section", "Cycle Section", "Add Marker Here",
+                                                 "Clear Section" }
               && sawSeparator
               && ! splitEnabledAtZero;
 

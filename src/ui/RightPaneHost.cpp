@@ -675,7 +675,7 @@ public:
             else if (eventLevel == ListEditorModel::EventLevel::regions)
                 message = "No regions yet.";
         } else if (activeTab == Tab::markers) {
-            message = "No markers yet. + adds one at the playhead.";
+            message = "No sections or markers yet. + adds a marker at the playhead.";
         }
 
         if (message.isEmpty())
@@ -979,7 +979,10 @@ private:
         const auto widths = ListEditorModel::columnWidths(activeTab, eventLevel);
 
         for (int i = 0; i < titles.size(); ++i)
-            header.addColumn(titles[i], i + 1, widths[i], kListColumnMinWidth, -1);
+            // Whether a row is a section or a marker reads best right after its name.
+            header.addColumn(titles[i], i + 1, widths[i], kListColumnMinWidth, -1,
+                             juce::TableHeaderComponent::defaultFlags,
+                             activeTab == Tab::markers && titles[i] == "Kind" ? 1 : -1);
 
         // Removing the columns clears their sort marks, so put the view's sort back.
         header.setSortColumnId(sortColumnId, sortForwards);
@@ -1116,7 +1119,7 @@ private:
 
         switch (activeTab) {
             case Tab::events: deleteTooltip = "Delete the selected event"; break;
-            case Tab::markers: deleteTooltip = "Delete the selected marker"; break;
+            case Tab::markers: deleteTooltip = "Delete the selected marker, or the name and edges of a section"; break;
             case Tab::tempo: deleteTooltip = "Delete the selected tempo change"; break;
             case Tab::signature: deleteTooltip = "Delete the selected time signature"; break;
         }
@@ -1759,7 +1762,7 @@ private:
                 addedKind = ListEditorRow::Kind::note;
             }
         } else if (activeTab == Tab::markers) {
-            added = MarkerController::add(*edit, {}, beat).ok;
+            added = MarkerController::add(*edit, {}, beat, 0.0, MarkerController::Kind::flag).ok;
             addedKind = ListEditorRow::Kind::marker;
         } else if (activeTab == Tab::tempo) {
             TempoMapController map(*edit);

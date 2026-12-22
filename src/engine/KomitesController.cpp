@@ -3045,7 +3045,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         if (trimmed.isEmpty())
             return false;
 
-        const auto markers = MarkerController::getMarkers (edit);
+        const auto markers = MarkerController::getSectionMarkers (edit);
 
         if (trimmed.containsOnly ("0123456789"))
         {
@@ -4041,7 +4041,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             std::vector<MarkerController::MarkerInfo> markers;
 
             if (state.has_value() && impl->edit != nullptr)
-                markers = MarkerController::getMarkers (*impl->edit);
+                markers = MarkerController::getSectionMarkers (*impl->edit);
 
             if (state.has_value() && impl->edit != nullptr)
             {

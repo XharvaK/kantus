@@ -190,14 +190,15 @@ int runUxAuditEditorsSelfTests(AudioSession& session,
                                                                 ListEditorModel::EventLevel::regions);
         const auto markerWidths = ListEditorModel::columnWidths(ListEditorModel::Tab::markers,
                                                                 ListEditorModel::EventLevel::regions);
-        const bool markerTextVisible = markerTitles.size() == 4 && markerWidths.size() == 4
-                                       && markerTitles[3] == "Text" && markerWidths[3] > 0;
+        const bool markerTextVisible = markerTitles.size() == 5 && markerWidths.size() == 5
+                                       && markerTitles[3] == "Text" && markerWidths[3] > 0
+                                       && markerTitles[4] == "Kind" && markerWidths[4] > 0;
 
         report("UX audit editors: every list table has one width per column title",
                countsMatch);
         report("UX audit editors: every list column has a positive width",
                everyWidthPositive);
-        report("UX audit editors: the marker Text column has a visible width",
+        report("UX audit editors: the marker Text and Kind columns have a visible width",
                markerTextVisible);
     }
 

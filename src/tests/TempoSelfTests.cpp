@@ -1085,7 +1085,7 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
         const int oddX = juce::roundToInt(timeline.getBeatXInCanvas(18.5));
         const int evenX = juce::roundToInt(timeline.getBeatXInCanvas(22.5));
         const juce::Rectangle<int> lanes[] {
-            timeline.getMarkerLaneBounds(),
+            timeline.getArrangementLaneBounds(),
             timeline.getTrackLaneBounds(0),
             timeline.getTrackLaneBounds(1),
             timeline.getEmptyCanvasBounds()
@@ -1102,7 +1102,7 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
             const int evenRed = image.getPixelAt(evenX, y).getRed();
             everyRow = everyRow && (evenRed - oddRed >= 4);
         }
-        check("ArrangeZebra: every lane, marker lane and empty area carry the same 5 level band", everyRow);
+        check("ArrangeZebra: every lane, the Sections lane and the empty area carry the same 5 level band", everyRow);
     }
 }
 

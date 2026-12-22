@@ -26,10 +26,11 @@ constexpr int kEventChannelColumnW = kListColumnUnit * 7;
 constexpr int kEventNumberColumnW = kListColumnUnit * 7;
 constexpr int kEventValueColumnW = kListColumnUnit * 5;
 constexpr int kEventLengthColumnW = kListColumnUnit * 6;
-constexpr int kMarkerNameColumnW = kListColumnUnit * 13;
+constexpr int kMarkerNameColumnW = kListColumnUnit * 10;
 constexpr int kMarkerPositionColumnW = kListColumnUnit * 9;
-constexpr int kMarkerLengthColumnW = kListColumnUnit * 7;
-constexpr int kMarkerTextColumnW = kListColumnUnit * 9;
+constexpr int kMarkerLengthColumnW = kListColumnUnit * 6;
+constexpr int kMarkerTextColumnW = kListColumnUnit * 6;
+constexpr int kMarkerKindColumnW = kListColumnUnit * 7;
 constexpr int kMapPositionColumnW = kListColumnUnit * 15;
 constexpr int kMapValueColumnW = kListColumnUnit * 15;
 
@@ -78,7 +79,7 @@ juce::StringArray ListEditorModel::columnTitles(Tab tab, EventLevel level)
                 return { "Track", "Region", "Position", "Length" };
             return { "Position", "Status", "Channel", "Number", "Value", "Length" };
         case Tab::markers:
-            return { "Name", "Position", "Length", "Text" };
+            return { "Name", "Position", "Length", "Text", "Kind" };
         case Tab::tempo:
             return { "Position", "Tempo" };
         case Tab::signature:
@@ -150,7 +151,7 @@ juce::Array<int> ListEditorModel::columnWidths(Tab tab, EventLevel level)
                      kEventNumberColumnW, kEventValueColumnW, kEventLengthColumnW };
         case Tab::markers:
             return { kMarkerNameColumnW, kMarkerPositionColumnW,
-                     kMarkerLengthColumnW, kMarkerTextColumnW };
+                     kMarkerLengthColumnW, kMarkerTextColumnW, kMarkerKindColumnW };
         case Tab::tempo:
         case Tab::signature:
             return { kMapPositionColumnW, kMapValueColumnW };
@@ -377,8 +378,10 @@ std::vector<ListEditorRow> ListEditorModel::build(const te::Edit& edit, const Op
                 row.startBeat = marker.startBeat;
                 row.endBeat = marker.startBeat + marker.lengthBeats;
                 row.markerId = marker.markerId;
+                const bool flag = marker.kind == MarkerController::Kind::flag;
                 row.cells = { marker.name, formatBarBeat(edit, marker.startBeat),
-                              formatLength(marker.lengthBeats), marker.text };
+                              flag ? juce::String() : formatLength(marker.lengthBeats), marker.text,
+                              flag ? "Marker" : "Section" };
                 rows.push_back(std::move(row));
             }
             break;

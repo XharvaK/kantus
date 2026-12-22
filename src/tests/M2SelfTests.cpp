@@ -1348,10 +1348,10 @@ void runM2SelfTests(AudioSession& session,
             timeline.setSize(1400, 700);
 
             const auto lane = timeline.getChordLaneBounds();
-            const auto markerLane = timeline.getMarkerLaneBounds();
+            const auto sectionsLane = timeline.getArrangementLaneBounds();
 
             laneOk = visibleChord != nullptr && !lane.isEmpty()
-                     && (markerLane.isEmpty() || lane.getY() >= markerLane.getBottom());
+                     && lane.getY() >= sectionsLane.getBottom();
 
             if (laneOk) {
                 juce::Image image(juce::Image::ARGB, 1400, 700, true);

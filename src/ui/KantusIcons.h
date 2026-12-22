@@ -53,7 +53,8 @@ enum class KantusIcon {
     audioWaveform,
     busRouting,
     people,
-    folder
+    folder,
+    songLanes
 };
 
 /** Returns true if the icon is designed to be solid-filled by default rather than stroked. */
