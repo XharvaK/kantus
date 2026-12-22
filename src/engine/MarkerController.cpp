@@ -183,6 +183,17 @@ std::vector<MarkerController::MarkerInfo> MarkerController::getMarkers(const te:
         info.kind = kindOf(*marker);
         result.push_back(std::move(info));
     }
+
+    // A section lasts until the next one starts, however long its clip was made: the lane draws it
+    // so, and the players and the parts have to follow what the lane shows.
+    MarkerInfo* previous = nullptr;
+    for (auto& info : result) {
+        if (info.kind != Kind::section)
+            continue;
+        if (previous != nullptr)
+            previous->lengthBeats = info.startBeat - previous->startBeat;
+        previous = &info;
+    }
     return result;
 }
 
@@ -206,6 +217,21 @@ te::MarkerClip* MarkerController::findMarker(const te::Edit& edit, int markerId)
     return edit.getMarkerManager().getMarkerByID(markerId);
 }
 
+double MarkerController::endForNewSection(const te::Edit& edit, double startBeat)
+{
+    double endBeat = startBeat + defaultSectionLength(edit, startBeat);
+
+    for (const auto& section : getSectionMarkers(edit)) {
+        const double sectionEnd = section.startBeat + section.lengthBeats;
+        if (section.startBeat < startBeat && startBeat < sectionEnd - 1.0e-6)
+            endBeat = sectionEnd;
+        else if (section.startBeat > startBeat)
+            endBeat = std::min(endBeat, section.startBeat);
+    }
+
+    return endBeat;
+}
+
 MarkerController::Result MarkerController::add(te::Edit& edit,
                                                const juce::String& name,
                                                double startBeat,
@@ -226,9 +252,8 @@ MarkerController::Result MarkerController::add(te::Edit& edit,
 
     const double beat = std::max(0.0, startBeat);
     const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat));
-    const auto length = lengthBeats > 0.0 && ! flag
-                            ? edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat + lengthBeats)) - start
-                            : te::TimeDuration();
+    const double endBeat = lengthBeats > 0.0 ? beat + lengthBeats : endForNewSection(edit, beat);
+    const auto length = ! flag ? edit.tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat)) - start : te::TimeDuration();
     const auto count = static_cast<int>((flag ? getFlags(edit) : getSectionMarkers(edit)).size());
 
     const int nextId = edit.getMarkerManager().getNextUniqueID();
@@ -420,6 +445,17 @@ MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, 
     const double beats = lengthBeats <= 0.0
                              ? edit.tempoSequence.getTempoAt(start).getMatchingTimeSig().numerator.get()
                              : lengthBeats;
+
+    // A section ends where the next one starts, so that one's start moves along.
+    const auto sections = getSectionMarkers(edit);
+    for (std::size_t i = 0; i + 1 < sections.size(); ++i)
+        if (sections[i].markerId == markerId) {
+            auto result = moveBoundary(edit, sections[i + 1].markerId, startBeat + beats);
+            result.commandId = "kantus.marker.resize";
+            result.markerId = markerId;
+            result.startBeat = startBeat;
+            return result;
+        }
 
     undo::beginTransaction(edit, "Change Section Length");
     marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);

@@ -2423,8 +2423,10 @@ void testTacetBoundaries (SectionsRig& rig, const CheckFn& check)
     auto& fake = rig.fake;
     auto& player = *rig.player;
 
+    // A section lasts until the next one, so one bar of silence needs a section after it.
     const auto markerId = addMarker (edit, "Tacet Section", 8.0, 4.0);
-    check ("live-sections: tacet: the section marker exists", markerId != 0);
+    const auto afterId = addMarker (edit, "After the Tacet", 12.0, 4.0);
+    check ("live-sections: tacet: the section marker exists", markerId != 0 && afterId != 0);
 
     auto state = controller.getState (player);
     check ("live-sections: tacet: the player's state loads", state.has_value());

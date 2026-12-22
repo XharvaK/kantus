@@ -422,7 +422,8 @@ void runRecordArrangeSelfTests(AudioSession& session,
         const bool storedOk = markersAfterAdd.size() == 1
                               && markersAfterAdd.front().name == "Verse"
                               && near(markersAfterAdd.front().startBeat, 8.0)
-                              && near(markersAfterAdd.front().lengthBeats, 4.0);
+                              // Eight bars when nobody gives a length, as for a marker turned into a section.
+                              && near(markersAfterAdd.front().lengthBeats, 32.0);
 
         const int id = added.markerId;
         const auto renamed = MarkerController::rename(edit, id, "Chorus");
@@ -444,7 +445,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
         edit.getUndoManager().undo();
         const bool undoDelete = MarkerController::getMarkers(edit).size() == 1;
         edit.getUndoManager().undo();
-        const bool undoResize = near(MarkerController::getMarkers(edit).front().lengthBeats, 4.0);
+        const bool undoResize = near(MarkerController::getMarkers(edit).front().lengthBeats, 32.0);
         edit.getUndoManager().undo();
         const bool undoMove = near(MarkerController::getMarkers(edit).front().startBeat, 8.0);
         edit.getUndoManager().undo();

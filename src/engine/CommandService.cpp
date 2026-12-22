@@ -2508,8 +2508,8 @@ CommandResult handleMarkerAdd(CommandService& service, const juce::var& args)
     if (! added.ok)
         return rejectedResult("rejected.bad_args", added.message);
 
-    if (flag)
-        MarkerController::setGlobalTracksVisible(edit, true);
+    // What was just added has to show.
+    MarkerController::setGlobalTracksVisible(edit, true);
 
     const auto kind = juce::String(flag ? "marker" : "section");
     auto entry = appliedEntry("marker.add");

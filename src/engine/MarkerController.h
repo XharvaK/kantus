@@ -63,6 +63,10 @@ public:
     static Kind kindOf(const te::MarkerClip& marker);
     static te::MarkerClip* findMarker(const te::Edit& edit, int markerId);
 
+    /** Where a section that starts here ends when nobody says: with the section it stands in, or eight
+        bars on, and never past the next one. */
+    static double endForNewSection(const te::Edit& edit, double startBeat);
+
     /** A new flag also shows the flags again when they were hidden. */
     static Result add(te::Edit& edit, const juce::String& name, double startBeat, double lengthBeats = 0.0,
                       Kind kind = Kind::section);

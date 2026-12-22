@@ -6,6 +6,7 @@
 #include "engine/FreezeController.h"
 #include "engine/KomitesPresets.h"
 #include "engine/MarkerController.h"
+#include "engine/TempoGrid.h"
 #include "engine/PartWriter.h"
 #include "engine/UndoScope.h"
 #include "ui/TextFit.h"
@@ -272,13 +273,12 @@ void SectionBandView::Impl::refreshNow (bool force)
         info.name = marker.name;
         info.startBeat = marker.startBeat;
         info.endBeat = marker.startBeat + marker.lengthBeats;
-        info.firstBar = 1 + static_cast<int> (std::floor (juce::jmax (0.0, marker.startBeat) / perBar));
-        info.lastBar = 1 + static_cast<int> (
-                                  std::floor (juce::jmax (0.0, marker.startBeat + marker.lengthBeats - 0.001)
-                                              / perBar));
+        info.firstBar = tempoGrid::barNumberForBeat (edit.tempoSequence, juce::jmax (0.0, marker.startBeat));
+        info.lastBar = tempoGrid::barNumberForBeat (edit.tempoSequence, juce::jmax (0.0, marker.startBeat + marker.lengthBeats - 0.001));
         info.lastBar = juce::jmax (info.firstBar, info.lastBar);
         const int bars = juce::jmax (1, info.lastBar - info.firstBar + 1);
-        info.rangeText = "bars " + juce::String (info.firstBar) + enDash() + juce::String (info.lastBar);
+        info.rangeText = bars == 1 ? "bar " + juce::String (info.firstBar)
+                                   : "bars " + juce::String (info.firstBar) + enDash() + juce::String (info.lastBar);
         info.pillText = marker.name + "  " + juce::String (bars) + (bars == 1 ? " bar" : " bars");
         newSections.push_back (std::move (info));
     }
