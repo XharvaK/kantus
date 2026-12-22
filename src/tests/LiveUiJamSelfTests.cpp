@@ -169,7 +169,7 @@ void runLiveUiJamSelfTests (AudioSession& session,
 
                 if (style.isEmpty())
                     if (const auto* preset = KomitesPresets::find (state->presetId))
-                        style = juce::String::fromUTF8 (preset->prompt);
+                        style = preset->prompt;
             }
 
             rowsOk = view.hasPlayerForTesting()

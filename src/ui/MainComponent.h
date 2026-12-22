@@ -634,6 +634,11 @@ private:
     void showKomitesPillMenu();
     /** Gives a Komites player new nudges and a fresh start, one undo step. */
     bool varyPlayer(te::AudioTrack& track);
+    void openSoundWindow(te::AudioTrack& track);
+    void giveSound(te::EditItemID trackId, const juce::String& soundId);
+public:
+    void giveSoundForTest(te::EditItemID trackId, const juce::String& soundId) { giveSound(trackId, soundId); }
+private:
     bool handleKomitesKnobEvent(const AudioSession::MidiLearnEvent& event);
     bool handleKomitesPadEvent(const AudioSession::MidiLearnEvent& event);
     void openKomitesPlayerEditorImpl(te::AudioTrack& track);
@@ -955,6 +960,7 @@ private:
     std::unique_ptr<RecordingDialog> headlessRecordingDialog;
     std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<juce::DialogWindow> finishSongWindow;
+    std::unique_ptr<juce::DialogWindow> soundWindow;
     std::unique_ptr<juce::DialogWindow> pluginManagerWindow;
     std::unique_ptr<FreezeController> freezeController;
     std::unique_ptr<juce::DocumentWindow> tunerWindow;

@@ -778,6 +778,48 @@ Request rename(const juce::String& typed, const juce::String& s, const SongFacts
 }
 
 //==============================================================================
+/** The Magenta sound with exactly this name; the user's own go first. */
+const komites::KomitesPreset* soundCalled(const juce::String& words)
+{
+    const auto wanted = nameWords(words);
+    if (wanted.isEmpty())
+        return nullptr;
+    for (const auto* sound : komites::KomitesPresets::own())
+        if (nameWords(sound->label) == wanted)
+            return sound;
+    for (int i = 0; i < komites::KomitesPresets::count(); ++i)
+        if (const auto& sound = komites::KomitesPresets::all()[i]; nameWords(sound.label) == wanted)
+            return &sound;
+    return nullptr;
+}
+
+/** "change the bass to slap bass", "make the keys a dreamy music box". */
+Request otherSound(const juce::String& s, const SongFacts& facts)
+{
+    // A name may hold any of these small words: every place to split the sentence gets its turn.
+    const auto rest = fits(s, "(?:change|switch|swap|turn|make|give|set) (.+)");
+    if (! rest)
+        return {};
+    const auto words = split(rest[1]);
+    for (int i = 1; i < words.size(); ++i) {
+        auto who = words.joinIntoString(" ", 0, i);
+        auto what = replaceAll(words.joinIntoString(" ", i), "^(to|into|for|with|play|play like|sound like|be) ", "");
+        for (const auto* tail : { " sounds", " sound", "s" })
+            if (who.endsWith(tail) && Finder(facts).tracksFor(who).empty())
+                who = who.dropLastCharacters(juce::String(tail).length());
+        const auto* sound = soundCalled(what.endsWith(" sound") ? what.dropLastCharacters(6) : what);
+        if (sound == nullptr)
+            continue;
+        const auto tracks = Finder(facts).tracksFor(who);
+        if (tracks.size() != 1 || ! tracks[0].player)
+            continue;
+        auto request = change("Change the sound of " + tracks[0].name + " to " + sound->label, tracks[0].name + " plays " + sound->label + " now.",
+                              { { "live.set", object({ { "trackId", tracks[0].id }, { "preset", sound->id } }) } });
+        return request;
+    }
+    return {};
+}
+
 /** "a chill beat", "funky bass and keys at 96 bpm", "a band": Magenta players with a style. */
 Request players(const juce::String& s, const SongFacts& facts)
 {
@@ -822,6 +864,18 @@ Request players(const juce::String& s, const SongFacts& facts)
     const bool asked = related || (! words.isEmpty() && verbs.contains(words[0]));
     while (! words.isEmpty() && verbs.contains(words[0]))
         words.remove(0);
+
+    // A sound by its name. One word, such as "marimba", says as much about the style.
+    if (const auto* sound = asked && ! related ? soundCalled(join(words)) : nullptr;
+        sound != nullptr && (sound->own || nameWords(sound->label).size() > 1)) {
+        auto args = object({ { "players", juce::Array<juce::var> { object({ { "preset", sound->id } }) } }, { "mode", "add" } });
+        if (bpm >= 30.0 && bpm <= 300.0)
+            setProp(args, "tempo", bpm);
+        auto request = change("Add Magenta " + sound->label + (bpm > 0.0 ? ", at " + plainNumber(bpm) + " BPM" : juce::String()), {},
+                              { { "live.band", args } });
+        request.usesMagenta = true;
+        return request;
+    }
 
     // Words that place or limit the part need someone who understands the song.
     for (const auto& word : words)
@@ -949,6 +1003,7 @@ Request menuCommand(const juce::String& s, const SongFacts& facts)
         { "split stems|split into stems|separate stems|remove vocals|take out vocals|take vocals out|split audio|separate vocals", "kantus.mix.separateStems", "Split the audio into stems" },
         { "keep that|keep it|keep what i played|keep what i just played|capture that|capture it|save that take", "kantus.record.captureLastTake", "Keep what you just played" },
         { "try another|try another version|another version|another 1|different 1|something else|try something else", "kantus.komites.vary", "Try another version" },
+        { "change sound|change its sound|other sound|another sound|different sound|try another sound|show sounds|sounds", "kantus.komites.sound", "Change the sound of the Magenta track" },
         { "new pattern|add pattern|make pattern|drum pattern|add drum pattern|new drum pattern|make drum pattern|step sequencer|open step sequencer|drum grid|drum machine|program drums|write drums", "kantus.pattern.new", "Make a new pattern" },
         { "rewind", "kantus.navigate.returnToStart", "Go to the start" },
         { "audio settings|sound settings|midi settings|change audio interface", "kantus.window.audioMidiSettings", "Open the audio settings" },
@@ -1091,6 +1146,8 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
     if (auto request = loudness(s, facts))
         return request;
     if (auto request = goSomewhere(s, facts))
+        return request;
+    if (auto request = otherSound(s, facts))
         return request;
     if (auto request = rename(typed, s, facts))
         return request;

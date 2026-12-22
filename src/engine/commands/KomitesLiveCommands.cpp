@@ -121,6 +121,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
 
     list.push_back({ "live.set", "Change a Player", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
+                                    { "preset", stringSchema(1) },
                                     { "role", roleSchema() },
                                     { "style", stringSchema() },
                                     { "styleLevels", integerSchema(1, 12) },

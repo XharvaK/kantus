@@ -311,6 +311,8 @@ add_library(kantus_core STATIC
     src/engine/KomitesPlugins.cpp
     src/engine/KomitesPresets.h
     src/engine/KomitesPresets.cpp
+    src/engine/SoundPreviews.h
+    src/engine/SoundPreviews.cpp
     src/engine/KomitesEngineService.h
     src/engine/KomitesEngineService.cpp
     src/engine/KomitesController.h
@@ -434,6 +436,8 @@ add_library(kantus_core STATIC
     src/ui/BounceDialog.cpp
     src/ui/FinishSongWindow.h
     src/ui/FinishSongWindow.cpp
+    src/ui/SoundPicker.h
+    src/ui/SoundPicker.cpp
     src/ui/StemSeparationWindow.h
     src/ui/StemSeparationWindow.cpp
     src/ui/HumToBandDialog.h
@@ -627,6 +631,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveWriteSelfTests.cpp
     src/tests/PartFitSelfTests.h
     src/tests/PartFitSelfTests.cpp
+    src/tests/SoundListSelfTests.h
+    src/tests/SoundListSelfTests.cpp
     src/tests/LastTakeSelfTests.h
     src/tests/LastTakeSelfTests.cpp
     src/tests/LiveGpuCheck.h

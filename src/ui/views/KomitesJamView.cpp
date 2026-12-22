@@ -26,7 +26,7 @@ juce::String jamStyleWords (const KomitesController::PlayerState& state)
         return state.styleText;
 
     if (const auto* preset = KomitesPresets::find (state.presetId))
-        return juce::String::fromUTF8 (preset->prompt);
+        return preset->prompt;
 
     return "Magenta player";
 }

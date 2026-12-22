@@ -300,7 +300,7 @@ const std::array<ControlSpec, 10>& allControls()
         { Control::styleDetail, "styleDetail", "Read the description closely", "How closely it reads the description",
           1.0f, 12.0f, 6.0f, {}, {} },
         { Control::interact, "interact", "Step back for me", "How much it steps back while you play",
-          0.0f, 1.0f, 0.6f, "Keeps playing", "Steps back when I play" },
+          0.0f, 1.0f, 0.6f, "Keeps playing", "Leaves me room" },
     }};
 
     return specs;
@@ -712,8 +712,8 @@ juce::Array<TakeRow> takeRows (const juce::Array<TakeFacts>& takes)
 juce::Array<PresetGroup> presetGroups()
 {
     static const char* const familyOrder[] {
-        "Bass", "Drums", "Percussion", "Keys", "Guitar",
-        "Horns", "Synth", "Mallets", "World",
+        "Bass", "Drums", "Percussion", "Bass and drums", "Keys", "Guitar",
+        "Horns", "Synth", "Mallets", "World", "Whole band", "Textures",
     };
 
     const auto* presets = KomitesPresets::all();
@@ -737,19 +737,17 @@ juce::Array<PresetGroup> presetGroups()
     return groups;
 }
 
+juce::String soundName (const KomitesController::PlayerState& state)
+{
+    const auto* preset = KomitesPresets::find (state.presetId);
+    return preset != nullptr && state.styleClip.isEmpty() && (state.styleText.isEmpty() || state.styleText == preset->prompt)
+               ? preset->label
+               : juce::String ("Its own sound");
+}
+
 juce::String auditionLine (const KomitesPreset& preset)
 {
     return juce::String (preset.label) + separator() + preset.prompt;
-}
-
-std::optional<juce::File> previewFile (const juce::File& previewDir, const KomitesPreset& preset)
-{
-    const auto file = previewDir.getChildFile (juce::String (preset.id) + ".wav");
-
-    if (file.existsAsFile())
-        return file;
-
-    return std::nullopt;
 }
 
 //==================================================================================================

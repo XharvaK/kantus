@@ -21,9 +21,9 @@ struct Note {
 
 // Only what a name and its fields can't say: what happens, what comes back, what to do next.
 constexpr Note kNotes[] = {
-    { "live.create", "Adds one Magenta player: an audio track whose part Magenta plays. Give a preset from the list below, or a role with a style in plain words. It makes the track and nothing sounds yet: write a part with live.write, or let it play live with live.set." },
+    { "live.create", "Adds one Magenta player: an audio track whose part Magenta plays. Give a preset from the list below or one the user saved (live.status names those), or a role with a style in plain words. It makes the track and nothing sounds yet: write a part with live.write, or let it play live with live.set." },
     { "live.band", "Sets up a whole band in one step: players, tempo, sections, chords and one feel for all of them. The best start for \"make me a song like this\". update_or_create changes the players that fit and adds the missing ones; add always adds. chords are bars from bar 1, such as \"Dm7 | Bbmaj7 | Gm7 | A7 Dm7\", and are not repeated. sections are made only in a song that has none. The players it makes or changes write their parts at once, one after the other, for the whole song or for the cycle while it is on; they land as takes, and live.arrange right after still counts. live true lets them play along live instead, two at most." },
-    { "live.set", "Changes how a player plays. style is free text about instrument, playing and mood. live turns the player on or off while the song plays. follow says how closely it answers what it hears, variation how much it strays, styleAmount how firmly it keeps to its style. listensTo names the tracks it hears; an empty list means the whole song." },
+    { "live.set", "Changes how a player plays. preset gives it another sound from the list below, or one the user saved (live.status names those); the other values then change that. style is free text about instrument, playing and mood. live turns the player on or off while the song plays. follow says how closely it answers what it hears, variation how much it strays, styleAmount how firmly it keeps to its style. listensTo names the tracks it hears; an empty list means the whole song." },
     { "live.sectionStyle", "Gives a player another style in one section, or silence with tacet. clear takes the section's entry away again." },
     { "live.arrange", "Does what live.sectionStyle does for many sections and players at once, as one step. Use it for the shape of a whole song: who plays where, and how. Written parts keep playing as they were until live.write with changed true." },
     { "live.write", "Has the player write its part for a section, the cycle or a beat range, in the background, faster than playing it. Answers at once; the finished part lands on the player's track as a take. Writing again adds another take beside the first. style plays this one take in other words and leaves the player as it is: write twice with two styles for two versions to compare. changed true, without a place and with or without a trackId, writes just the bars that no longer fit since chords, styles, energy or tempo changed: use it after such a change to parts that are written. live.status tells how far it is. cancel stops it." },
@@ -32,7 +32,7 @@ constexpr Note kNotes[] = {
     { "live.freeze", "Fixes a player's part as audio, so it no longer needs Magenta. on: false makes it a player again." },
     { "live.jam", "Lets the players answer the user's live input while the song is stopped." },
     { "live.jamKeep", "Keeps the last seconds of a jam in one step: what the user played on their track, and each player's answer as a take. Without trackId it keeps every player that jams, without seconds all there is, up to two minutes." },
-    { "live.status", "Says whether Magenta is ready, and every player's track, preset, style and state. Read it before promising sound." },
+    { "live.status", "Says whether Magenta is ready, every player's track, preset, style and state, and the sounds the user saved. Read it before promising sound." },
 
     { "section.list", "Every section with its markerId, name, start and end, in song order." },
     { "section.move", "Moves a section with all its music in front of another one. beforeMarkerId 0 means the end of the song." },
@@ -260,7 +260,7 @@ juce::String presetList()
 
     for (int i = 0; i < komites::KomitesPresets::count(); ++i) {
         const auto& preset = komites::KomitesPresets::all()[i];
-        text << "- `" << preset.id << "`: " << preset.label << ", " << preset.role << ". "
+        text << "- `" << preset.id << "`: " << preset.label << ", " << (preset.role.isEmpty() ? juce::String("any part") : preset.role) << ". "
              << juce::String(preset.prompt) << "\n";
     }
 

@@ -19,6 +19,7 @@ int px(float value) noexcept
 
 constexpr int kSheetWidth = static_cast<int>(norma::core::space::s48 * 16.0f);   // 768
 constexpr int kSheetHeight = static_cast<int>(norma::core::space::s20 * 32.0f);  // 640
+constexpr int kTallSheetHeight = static_cast<int>(norma::core::space::s20 * 37.0f); // 740, where the window has room
 constexpr int kCardHeight = static_cast<int>(norma::core::space::s48 * 2.0f);    // 96
 constexpr int kKindCardCount = 4;
 constexpr int kMaxTrackCount = 16;
@@ -35,11 +36,16 @@ constexpr Choice kBusSources[] = {
     { "Nothing yet", "none" },
 };
 
+// The last one stands in for a part that isn't here.
 constexpr Choice kKomitesRoles[] = {
     { "Bass", "bass" },
     { "Drums", "drums" },
-    { "Other", "other" },
-    { "Auto", "" },
+    { "Chords and melody", "other" },
+    { "Bass and drums", "bass+drums" },
+    { "Bass, chords and melody", "bass+other" },
+    { "Drums, chords and melody", "drums+other" },
+    { "The whole band", "bass+drums+other" },
+    { "Whatever fits", "" },
 };
 
 template <std::size_t size>
@@ -425,7 +431,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     : laf(lookAndFeel),
       options(std::move(optionsIn)),
       onAccept(std::move(acceptCallback)),
-      komitesPicker(lookAndFeel),
+      komitesPicker(options.session, lookAndFeel),
       soundPicker(lookAndFeel),
       voicePicker(lookAndFeel),
       busPicker(lookAndFeel)
@@ -459,7 +465,7 @@ NewTracksDialog::NewTracksDialog(NewTracksOptions optionsIn,
     buildInstrumentPage();
     buildAudioPage();
     buildBusPage();
-    for (auto* picker : { &komitesPicker, &soundPicker, &voicePicker, &busPicker })
+    for (auto* picker : { &komitesPicker.getCards(), &soundPicker, &voicePicker, &busPicker })
         picker->onAccept = [this] { accept(); };
 
     refreshKomitesEngineStatus();
@@ -483,6 +489,10 @@ void NewTracksDialog::launch(juce::Component* parent,
 {
     auto content = std::make_unique<NewTracksDialog>(std::move(options), laf, std::move(onAccept));
     juce::Component::SafePointer<NewTracksDialog> sheet(content.get());
+
+    if (parent != nullptr)
+        content->setSize(kSheetWidth, juce::jlimit(kSheetHeight, kTallSheetHeight,
+                                                   parent->getHeight() - static_cast<int>(norma::core::space::s48 * 2.0f)));
 
     auto* window = new NewTracksSheetWindow(NormaLookAndFeel::colour(laf.theme().surface_overlay),
                                             std::move(content),
@@ -559,11 +569,6 @@ void NewTracksDialog::buildKomitesPage()
     };
     addChildComponent(komitesActionBtn);
 
-    std::vector<CardChoice> players;
-    for (const auto& group : komites::ui::presetGroups())
-        for (const auto* preset : group.presets)
-            players.push_back({ preset->id, group.family, preset->label, preset->prompt });
-    komitesPicker.setChoices(std::move(players));
     komitesPicker.onChoose = [this](const juce::String& id) { selectKomitesPreset(id); };
     addToPage(page, komitesPicker);
 
@@ -577,9 +582,10 @@ void NewTracksDialog::buildKomitesPage()
     addToPage(page, komitesStyleEditor);
 
     addCaption(page, komitesRoleLabel, "Its part");
-    komitesRoleSegments = std::make_unique<SegmentControl>(laf, labelsOf(kKomitesRoles), nextRadioGroupId());
-    komitesRoleSegments->onChange = [this](int index) { request.komitesRole = kKomitesRoles[index].id; };
-    addToPage(page, *komitesRoleSegments);
+    komitesRoleBox.setTitle("Its part");
+    komitesRoleBox.addItemList(labelsOf(kKomitesRoles), 1);
+    komitesRoleBox.onChange = [this] { request.komitesRole = kKomitesRoles[juce::jmax(0, komitesRoleBox.getSelectedItemIndex())].id; };
+    addToPage(page, komitesRoleBox);
 
     addCaption(page, komitesListenLabel, "What does it hear?");
     komitesListenBox.addItem("Everything else", 1);
@@ -624,7 +630,8 @@ bool NewTracksDialog::selectKomitesPreset(const juce::String& presetId)
     request.komitesStylePrompt = preset->prompt;
     request.komitesRole = preset->role;
     komitesStyleEditor.setText(request.komitesStylePrompt, juce::dontSendNotification);
-    komitesRoleSegments->select(indexOfId(kKomitesRoles, request.komitesRole, 3), false);
+    komitesRoleBox.setSelectedItemIndex(indexOfId(kKomitesRoles, request.komitesRole, static_cast<int>(std::size(kKomitesRoles)) - 1),
+                                        juce::dontSendNotification);
     updateCreateState();
     return true;
 }
@@ -635,6 +642,7 @@ void NewTracksDialog::buildInstrumentPage()
 
     if (! options.sounds.empty())
         request.patchId = options.sounds.front().id;
+    soundPicker.addSearch("Search the instruments");
     soundPicker.setChoices(options.sounds);
     soundPicker.choose(request.patchId);
     soundPicker.onChoose = [this](const juce::String& id) { request.patchId = id; };
@@ -787,7 +795,7 @@ void NewTracksDialog::setTrackCount(int count)
 
 void NewTracksDialog::focusPicker()
 {
-    for (auto* picker : { &komitesPicker, &soundPicker, &voicePicker, &busPicker })
+    for (auto* picker : { &komitesPicker.getCards(), &soundPicker, &voicePicker, &busPicker })
         if (picker->isShowing())
             picker->grabKeyboardFocus();
 }
@@ -882,8 +890,7 @@ void NewTracksDialog::applyThemeColours()
     createButton->setColour(juce::TextButton::textColourOffId,
                             NormaLookAndFeel::colour(isPlayer ? laf.daw().ai_onFill : t.accent_onFill));
 
-    for (auto* segments : { busSourceSegments.get(), komitesRoleSegments.get() })
-        segments->applyThemeColours();
+    busSourceSegments->applyThemeColours();
 }
 
 //==============================================================================
@@ -1037,7 +1044,7 @@ void NewTracksDialog::layoutKomitesPage(juce::Rectangle<int> area)
 
     auto routing = area.removeFromBottom(row);
     komitesRoleLabel.setBounds(routing.removeFromLeft(laf.fittedWidth(komitesRoleLabel)));
-    komitesRoleSegments->setBounds(routing.removeFromLeft(px(norma::core::space::s48 * 5.0f)));
+    komitesRoleBox.setBounds(routing.removeFromLeft(px(norma::core::space::s48 * 5.0f)));
     routing.removeFromLeft(px(norma::core::space::s16));
     komitesListenLabel.setBounds(routing.removeFromLeft(laf.fittedWidth(komitesListenLabel)));
     komitesListenBox.setBounds(routing);

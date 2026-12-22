@@ -519,6 +519,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::Rectangle<int> headerBounds, badgeBounds;
 
     // What it should play
+    juce::TextButton soundButton;
     juce::TextEditor styleEditor;
     std::array<juce::TextButton, 5> chipButtons;
     std::array<juce::String, 5> chipPrompts;
@@ -656,6 +657,14 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
     };
 
     //------------------------------------------------------------------ what it should play
+    soundButton.setTooltip ("Give it another sound, or save this one");
+    soundButton.onClick = [this]
+    {
+        if (view.onChooseSound != nullptr)
+            view.onChooseSound (trackIdString());
+    };
+    body.addAndMakeVisible (soundButton);
+
     styleEditor.setMultiLine (false);
     styleEditor.setReturnKeyStartsNewLine (false);
     styleEditor.setSelectAllWhenFocused (true);
@@ -1876,6 +1885,7 @@ void KomitesPlayerEditorView::Impl::updateComponents()
 
     //------------------------------------------------------------------ what it hears, how it plays, takes
     setText (listenPresetButton, current.presetLabel);
+    setText (soundButton, ui::soundName (current.state) + " " + glyphChevronDown());
     setOn (followChordsToggle, current.state.followChords);
     updateListenRows();
     updateTakeRows();
@@ -2305,7 +2315,7 @@ void KomitesPlayerEditorView::Impl::updateVisibility()
             component->setVisible (shown);
     };
 
-    show (player, { &styleEditor, &clipDrop, &listenPresetButton, &listenList.port, &followChordsToggle, &takeList.port,
+    show (player, { &soundButton, &styleEditor, &clipDrop, &listenPresetButton, &listenList.port, &followChordsToggle, &takeList.port,
                     &writeButton, &writeMenuButton, &convertButton });
     show (player && hasClip, { &removeClipButton, &clipWeightSlider });
 
@@ -2559,11 +2569,16 @@ std::array<int, 4> KomitesPlayerEditorView::Impl::layoutPlayer()
 
 int KomitesPlayerEditorView::Impl::layoutPlays()
 {
-    const auto area = startCard (0, "What " + current.name + " should play");
+    const auto area = startCard (0, "Its sound");
     const int x = area.getX(), width = area.getWidth();
     const int small = px (norma::core::size::controlSm), large = px (norma::core::size::controlLg);
     const int gap = px (norma::core::space::s8);
     int y = area.getY();
+
+    // The sound stands in the title's line, and the title gives way when both don't fit.
+    auto titleLine = captions[0].front().bounds;
+    soundButton.setBounds (titleLine.removeFromRight (juce::jmin (titleLine.getWidth() * 3 / 5, laf.fittedWidth (soundButton))));
+    captions[0].front().bounds = titleLine.withTrimmedRight (gap);
 
     styleEditor.setBounds (x, y, width, large);
     y += large + gap;
@@ -2619,7 +2634,7 @@ int KomitesPlayerEditorView::Impl::layoutPlays()
 
 int KomitesPlayerEditorView::Impl::layoutListens()
 {
-    const auto area = startCard (1, "What it hears");
+    const auto area = startCard (1, "It hears");
     const int small = px (norma::core::size::controlSm);
     const int rowHeight = px (norma::core::size::controlMd);
     const int gap = px (norma::core::space::s8);
@@ -2630,7 +2645,7 @@ int KomitesPlayerEditorView::Impl::layoutListens()
     // The choice of what to hear stands in the title's line.
     auto titleLine = captions[1].front().bounds;
     const int titleWidth = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (
-        laf.makeFont (norma::core::text::heading), captions[1].front().text))) + gap;
+        laf.makeFont (norma::core::text::heading), captions[1].front().text))) + gap / 2;
     const int presetWidth = juce::jmin (titleLine.getWidth() - titleWidth, laf.fittedWidth (listenPresetButton));
     listenPresetButton.setBounds (titleLine.removeFromRight (presetWidth));
     captions[1].front().bounds = titleLine;
@@ -3206,6 +3221,11 @@ void KomitesPlayerEditorView::simulateTimerTickForTesting()
 juce::String KomitesPlayerEditorView::getStyleTextForTesting() const
 {
     return impl->current.state.styleText;
+}
+
+juce::String KomitesPlayerEditorView::getSoundTextForTesting() const
+{
+    return impl->soundButton.getButtonText();
 }
 
 juce::String KomitesPlayerEditorView::getListenCapNoteForTesting() const

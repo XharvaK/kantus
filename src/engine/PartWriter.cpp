@@ -129,10 +129,7 @@ juce::DynamicObject::Ptr sectionFields (const KomitesController::PlayerState& st
     section has, stay as they are. */
 void playIn (KomitesController::PlayerState& state, const juce::String& style)
 {
-    state.styleText = style;
-    state.styleTokens.clear();
-    state.lowTokens.clear();
-    state.highTokens.clear();
+    state.useWords (style);
     state.styleClip = {};
 
     for (auto& section : state.sections)

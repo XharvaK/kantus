@@ -884,6 +884,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Choose what Auris may do, and connect again."));
     add(makeCommand("kantus.komites.jam", "Jam", "Magenta",
                     "Play with the Magenta players while the song is stopped."));
+    add(makeCommand("kantus.komites.sound", "Change Its Sound...", "Magenta",
+                    "Give the selected Magenta track another sound. Listen to them first, or save its own."));
     add(makeCommand("kantus.komites.vary", "Try Another Version", "Magenta",
                     "The selected Magenta player tries its part another way.",
                     { key('V', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));

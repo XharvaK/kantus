@@ -87,6 +87,9 @@ public:
     /** "Try another version": the main window does what its command does. */
     std::function<void (const juce::String& trackId)> onAnotherVersion;
 
+    /** The button with the sound's name: the main window opens the sounds. */
+    std::function<void (const juce::String& trackId)> onChooseSound;
+
     /** "Update bars 5 to 8" while bars of its take no longer fit the song, else empty. The main
         button says it then, and calls onUpdate. */
     std::function<juce::String (const juce::String& trackId)> getUpdateLabel;
@@ -110,6 +113,7 @@ public:
     void refreshForTesting(); ///< one full refresh now
     void simulateTimerTickForTesting(); ///< one timer tick, with the cheap idle guard
     juce::String getStyleTextForTesting() const;
+    juce::String getSoundTextForTesting() const;
     juce::String getListenCapNoteForTesting() const;
     const KomitesPlayerPaintCounters& getPaintCountersForTesting() const noexcept;
     void resetPaintCountersForTesting() noexcept;

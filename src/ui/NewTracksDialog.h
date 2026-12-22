@@ -3,6 +3,7 @@
 #include "engine/KomitesEngineService.h"
 #include "ui/CardPicker.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/SoundPicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -82,6 +83,9 @@ struct NewTracksOptions {
     /** The card the sheet opens on; the Jam tab's New Player asks for the Komites card. */
     NewTracksRequest::Kind initialKind = NewTracksRequest::Kind::instrument;
 
+    /** To listen to Magenta's sounds with; without it the cards have no listen button. */
+    AudioSession* session = nullptr;
+
     /** Live Magenta RealTime status and actions for the Komites creation page. */
     std::function<KomitesSheetStatus()> getKomitesStatus;
     std::function<void()> onStartKomitesEngine;
@@ -127,9 +131,11 @@ public:
     bool isKindCardSelectedForTest(int cardIndex) const;
     juce::StringArray getKindCardTitleLinesForTest(int cardIndex) const;
     void selectKindCardForTest(int cardIndex);
-    juce::StringArray getKomitesFamilyHeadersForTest() const { return komitesPicker.getGroups(); }
+    juce::StringArray getKomitesFamilyHeadersForTest() const { return const_cast<SoundPicker&>(komitesPicker).getCards().getGroups(); }
     bool selectKomitesPresetForTest(const juce::String& presetId) { return selectKomitesPreset(presetId); }
     CardPicker& getSoundPickerForTest() { return soundPicker; }
+    SoundPicker& getMagentaSoundsForTest() { return komitesPicker; }
+    juce::String getPartForTest() const { return komitesRoleBox.getText(); }
 
 private:
     class KindCard;
@@ -180,11 +186,11 @@ private:
     KomitesSheetStatus komitesStatus;
     bool hasKomitesStatus = false;
     juce::TextButton komitesActionBtn { "Start Magenta" };
-    CardPicker komitesPicker;
+    SoundPicker komitesPicker;
     juce::Label komitesPromptLabel;
     juce::TextEditor komitesStyleEditor;
     juce::Label komitesRoleLabel;
-    std::unique_ptr<SegmentControl> komitesRoleSegments;
+    juce::ComboBox komitesRoleBox;
     juce::Label komitesListenLabel;
     juce::ComboBox komitesListenBox;
     juce::Label komitesStartLabel;

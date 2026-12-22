@@ -107,6 +107,12 @@ constexpr Example kUnderstood[] {
     { "rename the drums to Big Kit", "Rename Drums to Big Kit" },
     { "call it Low End", "Rename Funky Bass to Low End" },
     { "make me a chill beat", "Add Magenta drums, chill" },
+    { "Add a dreamy music box", "Add Magenta Dreamy Music Box" },
+    { "give me the 303 acid bass at 124 bpm", "Add Magenta 303 Acid Bass, at 124 BPM" },
+    { "add late-night deep house", "Add Magenta Late-Night Deep House" },
+    { "change night rhodes to dreamy music box", "Change the sound of Night Rhodes to Dreamy Music Box" },
+    { "make the night rhodes a pulsing analog bass", "Change the sound of Night Rhodes to Pulsing Analog Bass" },
+    { "switch the Night Rhodes sound to Slap Bass", "Change the sound of Night Rhodes to Slap Bass" },
     { "add a funky slap bass at 96 bpm", "Add Magenta bass, funky slap, at 96 BPM" },
     { "I want a slow funk groove", "Add Magenta drums and bass, slow funk" },
     { "a jazz trio with drums, bass and electric piano", "Add Magenta drums, bass and keys, jazz trio electric piano" },
@@ -122,6 +128,9 @@ constexpr Example kUnderstood[] {
 
 /** These need someone who understands the song, or name nothing in it. */
 constexpr const char* kLeftAlone[] {
+    "late-night deep house",
+    "change guitar 1 to slap bass", // not a Magenta track
+    "change night rhodes to something softer",
     "make the chorus feel bigger", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
     "make the drums play half time in the verse", "tempo 900", "loop the bridge", "what key is this in",
     "why does the mix sound muddy", "copy the verse after the chorus", "louder", "the guitar", "drums", "make it better",

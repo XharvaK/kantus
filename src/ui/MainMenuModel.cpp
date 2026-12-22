@@ -258,6 +258,7 @@ std::vector<MenuDefinition> buildMainMenu()
         separator(),
         command("kantus.record.writePart"),
         command("kantus.komites.vary"),
+        command("kantus.komites.sound"),
         command("kantus.record.rehearse"),
         command("kantus.record.markRehearsalLap"),
         separator(),

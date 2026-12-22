@@ -362,15 +362,67 @@ KomitesController::PlayerState KomitesController::PlayerState::fromValueTree (co
 KomitesController::PlayerState KomitesController::PlayerState::fromPreset (const KomitesPreset& p)
 {
     PlayerState s;
-    s.presetId = p.id;
-    s.role = p.role;
-    s.styleText = p.prompt;
-    s.styleLevels = p.styleLevels;
+    s.useSound (p);
     s.follow = p.follow;
     s.styleAmount = p.styleAmount;
     s.variation = p.variation;
-    s.followChords = juce::String (p.role) != "drums";
     return s;
+}
+
+void KomitesController::PlayerState::useSound (const KomitesPreset& p)
+{
+    presetId = p.id;
+    role = p.role;
+    styleText = p.prompt;
+    styleLevels = p.styleLevels;
+    styleClip = {};
+    followChords = p.role != "drums";
+
+    // A sound of tokens has no words to add "sparse" or "driving" to, so its energy is in the
+    // variation alone (variationForEnergy).
+    styleTokens = p.tokens;
+    lowTokens = p.tokens;
+    highTokens = p.tokens;
+    energyBaseText = p.tokens.isEmpty() ? juce::String() : styleText;
+
+    if (p.own)
+    {
+        follow = p.follow;
+        styleAmount = p.styleAmount;
+        variation = p.variation;
+    }
+}
+
+void KomitesController::PlayerState::useWords (const juce::String& words)
+{
+    const auto* sound = KomitesPresets::find (presetId);
+    const bool isTheSound = sound != nullptr && ! sound->tokens.isEmpty() && words == sound->prompt;
+
+    if (sound != nullptr && ! sound->tokens.isEmpty())
+        styleLevels = isTheSound ? sound->styleLevels : KomitesPreset().styleLevels;
+
+    styleText = words;
+    styleTokens = isTheSound ? sound->tokens : juce::Array<int>();
+    lowTokens = styleTokens;
+    highTokens = styleTokens;
+    energyBaseText = isTheSound ? words : juce::String();
+}
+
+KomitesPreset KomitesController::PlayerState::toSound (const juce::String& name) const
+{
+    KomitesPreset sound;
+    sound.label = name.trim();
+    sound.role = role;
+    sound.prompt = styleText;
+    sound.styleLevels = styleLevels;
+    sound.follow = follow;
+    sound.styleAmount = styleAmount;
+    sound.variation = variation;
+
+    if (styleTokens.size() == 12)
+        sound.tokens = styleTokens;
+
+    return sound;
 }
 
 int KomitesController::autoEnergyForSectionName (const juce::String& name)
@@ -1047,7 +1099,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
 
     void requestMissingEmbeds (const juce::String& trackId, const PlayerState& state)
     {
-        if (state.styleText.isNotEmpty() && state.styleTokens.size() != 12)
+        if (state.needsWordsRead())
         {
             if (state.styleClip.isNotEmpty())
                 embedStyle (trackId, state.styleText, state.styleClip, state.clipWeight);
@@ -1055,9 +1107,7 @@ struct KomitesController::Impl final : public juce::ChangeListener
                 embed (trackId, state.styleText);
         }
 
-        if (state.styleText.isNotEmpty()
-            && (state.energyBaseText != state.styleText || state.lowTokens.size() != 12
-                || state.highTokens.size() != 12))
+        if (state.needsEnergyWordsRead())
         {
             embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 0);
             embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 2);
@@ -2077,6 +2127,12 @@ void KomitesController::setEdit (te::Edit& edit, ProjectController& project)
     impl->sweepStalePassFiles();
 }
 
+bool KomitesController::isNamedAfterItsSound (const te::AudioTrack& track, const PlayerState& state)
+{
+    const auto* preset = KomitesPresets::find (state.presetId);
+    return preset != nullptr && track.getName() == preset->label;
+}
+
 te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
                                                  const juce::String& name,
                                                  const std::function<void (PlayerState&)>& prepareState)
@@ -2084,7 +2140,7 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     if (impl->edit == nullptr || impl->project == nullptr)
         return nullptr;
 
-    const auto* preset = KomitesPresets::find (presetId);
+    const auto* preset = KomitesPresets::byIdOrName (presetId);
 
     if (preset == nullptr)
         return nullptr;
@@ -2127,9 +2183,15 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
 
     const auto trackId = track->itemID.toString();
     impl->service.sourceForTrack (trackId);
-    impl->embed (trackId, state.styleText);
-    impl->embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 0);
-    impl->embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 2);
+
+    if (state.needsWordsRead())
+        impl->embed (trackId, state.styleText);
+
+    if (state.needsEnergyWordsRead())
+    {
+        impl->embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 0);
+        impl->embedEnergyStyle (trackId, state.styleText, state.styleClip, state.clipWeight, 2);
+    }
 
     for (const auto& section : state.sections)
         if (section.styleText.isNotEmpty())
@@ -2176,7 +2238,7 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
 
     if (previous.has_value() && previous->styleText != updated.styleText
         && updated.styleTokens == previous->styleTokens)
-        updated.styleTokens.clear();
+        updated.useWords (updated.styleText);
 
     if (previous.has_value()
         && (previous->styleClip != updated.styleClip
@@ -2189,13 +2251,20 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
             || previous->styleClip != updated.styleClip
             || std::abs (previous->clipWeight - updated.clipWeight) > 1.0e-4f))
     {
-        if (updated.lowTokens == previous->lowTokens)
-            updated.lowTokens.clear();
+        // A new sound brings its own; anything else has to be read again.
+        const bool brought = updated.energyBaseText == updated.styleText
+                             && updated.lowTokens != previous->lowTokens && updated.highTokens != previous->highTokens;
 
-        if (updated.highTokens == previous->highTokens)
-            updated.highTokens.clear();
+        if (! brought)
+        {
+            if (updated.lowTokens == previous->lowTokens)
+                updated.lowTokens.clear();
 
-        updated.energyBaseText.clear();
+            if (updated.highTokens == previous->highTokens)
+                updated.highTokens.clear();
+
+            updated.energyBaseText.clear();
+        }
     }
 
     std::vector<int> sectionsToEmbed;
@@ -2280,11 +2349,14 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
     {
         if (updated.styleClip.isNotEmpty())
             impl->embedStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight);
-        else
+        else if (updated.styleTokens.size() != 12)
             impl->embed (trackId, updated.styleText);
 
-        impl->embedEnergyStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight, 0);
-        impl->embedEnergyStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight, 2);
+        if (updated.styleClip.isNotEmpty() || updated.needsEnergyWordsRead())
+        {
+            impl->embedEnergyStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight, 0);
+            impl->embedEnergyStyle (trackId, updated.styleText, updated.styleClip, updated.clipWeight, 2);
+        }
     }
 
     for (const auto index : sectionsToEmbed)
@@ -3376,10 +3448,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                 state.role = role;
 
             if (styleSet)
-            {
-                state.styleText = style;
-                state.styleTokens.clear();
-            }
+                state.useWords (style);
 
             for (const auto& sectionStyle : sectionStyles)
                 upsertSection (state, sectionStyle);
@@ -3415,6 +3484,22 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             return errorObject ("unknown_track", "The track is not a Magenta player.");
 
         bool bad = false;
+        juce::String newName;
+
+        // The sound first: the other values change what it brings.
+        if (has ("preset"))
+        {
+            const auto wanted = get ("preset").toString().trim();
+            const auto* preset = KomitesPresets::byIdOrName (wanted);
+
+            if (preset == nullptr)
+                return errorObject ("bad_value", "Unknown preset '" + wanted + "'.");
+
+            if (isNamedAfterItsSound (*track, *state))
+                newName = preset->label;
+
+            state->useSound (*preset);
+        }
 
         auto readFloat = [&] (const char* name, float& target, float minimum, float maximum)
         {
@@ -3638,6 +3723,9 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         }
 
         setState (*track, *state);
+
+        if (newName.isNotEmpty() && impl->project != nullptr)
+            impl->project->renameTrack (*track, newName);
 
         auto result = makeObject();
         result.getDynamicObject()->setProperty ("ok", true);
@@ -4198,6 +4286,17 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         engine.getDynamicObject()->setProperty ("lateFrames", (double) status.lateFrames);
         engine.getDynamicObject()->setProperty ("message", status.message);
 
+        juce::Array<juce::var> savedSounds;
+
+        for (const auto* sound : KomitesPresets::own())
+        {
+            auto saved = makeObject();
+            saved.getDynamicObject()->setProperty ("presetId", sound->id);
+            saved.getDynamicObject()->setProperty ("name", sound->label);
+            saved.getDynamicObject()->setProperty ("style", sound->prompt);
+            savedSounds.add (saved);
+        }
+
         juce::Array<juce::var> players;
 
         for (auto* track : impl->playerTracks())
@@ -4352,6 +4451,9 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             result.getDynamicObject()->setProperty ("partsBeingWritten", writer->getNumParts());
 
         result.getDynamicObject()->setProperty ("players", juce::var (players));
+
+        if (! savedSounds.isEmpty())
+            result.getDynamicObject()->setProperty ("savedSounds", juce::var (savedSounds));
         return result;
     }
 

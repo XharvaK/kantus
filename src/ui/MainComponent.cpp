@@ -67,6 +67,7 @@
 #include "ui/NotesPaneComponent.h"
 #include "ui/PluginManagerWindow.h"
 #include "ui/RegionInspectorComponent.h"
+#include "ui/SoundPicker.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/AudioTrackEditorView.h"
@@ -1698,7 +1699,7 @@ std::vector<juce::ResizableWindow*> MainComponent::topLevelToolWindows() const
         settingsWindow.get(), komitesSettingsWindow.get(), builtInPluginWindow.get(), patternEditorWindow.get(),
         keyCommandsWindow.get(), shortcutsWindow.get(), aboutWindow.get(), customizeWindow.get(),
         essentialsWindow.get(), audioEditorWindow.get(), stemSeparationWindow.get(),
-        humToBandWindow.get(), bounceWindow.get(), finishSongWindow.get(),
+        humToBandWindow.get(), bounceWindow.get(), finishSongWindow.get(), soundWindow.get(),
         pluginManagerWindow.get()
     };
 }
@@ -2420,6 +2421,63 @@ void MainComponent::showKomitesPillMenu()
 
                            safeThis->updateKomitesPill();
                        });
+}
+
+void MainComponent::openSoundWindow(te::AudioTrack& track)
+{
+    auto* controller = session.getKomitesController();
+    const auto state = controller != nullptr ? controller->getState(track) : std::nullopt;
+    if (! state.has_value())
+        return;
+
+    if (headlessDialogMode) {
+        noteDialogRequest("sound");
+        return;
+    }
+
+    soundWindow.reset();
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    const auto trackId = track.itemID;
+    auto* content = new SoundWindow(session, laf, track.getName(), state->presetId);
+    content->setLookAndFeel(&laf);
+    content->onUse = [safeThis, trackId](const juce::String& soundId) {
+        if (safeThis != nullptr)
+            safeThis->giveSound(trackId, soundId);
+    };
+    content->onAskForSound = [safeThis, trackId] {
+        if (safeThis != nullptr)
+            if (auto* at = te::findAudioTrackForID(safeThis->session.getEdit(), trackId))
+                if (const auto now = safeThis->session.getKomitesController()->getState(*at))
+                    return now->toSound(at->getName());
+        return komites::KomitesPreset {};
+    };
+    soundWindow = openToolWindow("Sound of " + track.getName(), content, [this] { soundWindow.reset(); }, true);
+}
+
+/** The track takes the sound's name too, when it still had the name of the one before. */
+void MainComponent::giveSound(te::EditItemID trackId, const juce::String& soundId)
+{
+    auto& edit = session.getEdit();
+    auto* controller = session.getKomitesController();
+    auto* track = te::findAudioTrackForID(edit, trackId);
+    const auto* sound = komites::KomitesPresets::find(soundId);
+    auto state = track != nullptr && controller != nullptr ? controller->getState(*track) : std::nullopt;
+    if (! state.has_value() || sound == nullptr)
+        return;
+
+    const bool hadItsName = komites::KomitesController::isNamedAfterItsSound(*track, *state);
+    state->useSound(*sound);
+
+    undo::beginTransaction(edit, "Change Sound");
+    {
+        undo::BatchScope batch;
+        controller->setState(*track, *state, komites::KomitesController::Undo::newStep, "Change Sound");
+        if (hadItsName)
+            session.getProjectController().renameTrack(*track, sound->label);
+    }
+    edit.getUndoManager().setCurrentTransactionName("Change Sound");
+    undo::sealOpenTransaction(edit);
+    refreshAfterCommand();
 }
 
 bool MainComponent::varyPlayer(te::AudioTrack& track)
@@ -4159,6 +4217,16 @@ void MainComponent::setupCommands()
              auto* service = session.getKomitesService();
              return service != nullptr && service->isJam();
          });
+    bind("kantus.komites.sound",
+         [this] {
+             if (auto* track = getSelectedTrack();
+                 track != nullptr && komites::KomitesController::isPlayerTrack(*track))
+                 openSoundWindow(*track);
+         },
+         [this] {
+             auto* track = getSelectedTrack();
+             return track != nullptr && komites::KomitesController::isPlayerTrack(*track);
+         });
     bind("kantus.komites.vary",
          [this] {
              if (auto* track = getSelectedTrack();
@@ -4438,6 +4506,7 @@ void MainComponent::setToolWindowForTest(const juce::String& id, std::unique_ptr
     else if (id == "humToBand") humToBandWindow = std::move(window);
     else if (id == "bounce") bounceWindow = std::move(window);
     else if (id == "finishSong") finishSongWindow = std::move(window);
+    else if (id == "sound") soundWindow = std::move(window);
     else if (id == "pluginManager") pluginManagerWindow = std::move(window);
 }
 
@@ -4457,6 +4526,7 @@ bool MainComponent::hasToolWindowForTest(const juce::String& id) const noexcept
     if (id == "humToBand") return humToBandWindow != nullptr;
     if (id == "bounce") return bounceWindow != nullptr;
     if (id == "finishSong") return finishSongWindow != nullptr;
+    if (id == "sound") return soundWindow != nullptr;
     if (id == "pluginManager") return pluginManagerWindow != nullptr;
     return false;
 }
@@ -6647,6 +6717,7 @@ void MainComponent::openNewTracksSheet(NewTracksRequest::Kind initialKind)
         for (int channel = 0; channel + (stereo ? 1 : 0) < inputs; channel += stereo ? 2 : 1)
             options.inputs.push_back({ ProjectController::describeTrackInput({ channel, stereo }), channel + 1, stereo });
 
+    options.session = &session;
     if (auto* service = session.getKomitesService()) {
         options.getKomitesStatus = [this]() -> KomitesSheetStatus {
             KomitesSheetStatus out;
@@ -6762,10 +6833,8 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                               ? komitesController->createPlayer(
                                     presetId, {},
                                     [&](komites::KomitesController::PlayerState& state) {
-                                        if (prompt.isNotEmpty() && prompt != state.styleText) {
-                                            state.styleText = prompt;
-                                            state.styleTokens.clear();
-                                        }
+                                        if (prompt.isNotEmpty() && prompt != state.styleText)
+                                            state.useWords(prompt);
                                         state.role = role;
 
                                         if (request.komitesListenPreset != 0) {
@@ -7127,6 +7196,11 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
         if (safeThis != nullptr)
             if (auto* at = te::findAudioTrackForID(safeThis->session.getEdit(), te::EditItemID::fromString(trackId)))
                 safeThis->varyPlayer(*at);
+    };
+    dockedKomitesPlayerView->onChooseSound = [safeThis](const juce::String& trackId) {
+        if (safeThis != nullptr)
+            if (auto* at = te::findAudioTrackForID(safeThis->session.getEdit(), te::EditItemID::fromString(trackId)))
+                safeThis->openSoundWindow(*at);
     };
     dockedKomitesPlayerView->getUpdateLabel = [safeThis](const juce::String& trackId) {
         return safeThis != nullptr && safeThis->magentaParts != nullptr ? safeThis->magentaParts->getUpdateLabelForPlayer(trackId)
@@ -8922,6 +8996,7 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
     builtInPluginWindow.reset();
     tunerWindow.reset();
     finishSongWindow.reset();
+    soundWindow.reset();
     patternEditorWindow.reset();
 
     auto& newEdit = session.getEdit();

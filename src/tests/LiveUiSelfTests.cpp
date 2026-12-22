@@ -2112,14 +2112,13 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
     {
         const auto groups = ui::presetGroups();
         const juce::StringArray families {
-            "Bass", "Drums", "Percussion", "Keys", "Guitar",
-            "Horns", "Synth", "Mallets", "World",
+            "Bass", "Drums", "Percussion", "Bass and drums", "Keys", "Guitar",
+            "Horns", "Synth", "Mallets", "World", "Whole band", "Textures",
         };
 
         bool ok = groups.size() == families.size();
         int total = 0;
-        int flatIndex = 0;
-        const auto* presets = KomitesPresets::all();
+        juce::StringArray seen;
 
         for (int i = 0; i < groups.size(); ++i)
         {
@@ -2129,17 +2128,19 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
             ok = ok && ! groups[i].presets.isEmpty();
             total += groups[i].presets.size();
 
+            const KomitesPreset* before = nullptr;
+
             for (const auto* preset : groups[i].presets)
             {
-                ok = ok && flatIndex < KomitesPresets::count() && preset == &presets[flatIndex]
-                        && juce::String (preset->family) == groups[i].family;
-                ++flatIndex;
+                ok = ok && juce::String (preset->family) == groups[i].family && (before == nullptr || before < preset)
+                        && seen.addIfNotAlreadyThere (preset->id);
+                before = preset;
             }
         }
 
-        ok = ok && total == KomitesPresets::count() && flatIndex == KomitesPresets::count();
+        ok = ok && total == KomitesPresets::count() && seen.size() == KomitesPresets::count();
 
-        check ("live-ui: preset groups cover every preset in table order", ok);
+        check ("live-ui: preset groups hold every preset once, in table order", ok);
     }
 
     {
@@ -2151,28 +2152,6 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
                        == juce::String ("Slap Bass") + dot() + "slap bass guitar, funky");
     }
 
-    {
-        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                .getChildFile ("kantus-live-ui-preview-" + juce::Uuid().toString());
-        const auto madeFolder = folder.createDirectory().wasOk();
-        const auto wav = folder.getChildFile ("bass_slap.wav");
-        const auto madeFile = wav.replaceWithText ("preview");
-
-        const auto* slap = KomitesPresets::find ("bass_slap");
-        const auto* electric = KomitesPresets::find ("bass_electric");
-
-        bool ok = madeFolder && madeFile && slap != nullptr && electric != nullptr;
-
-        if (ok)
-        {
-            const auto found = ui::previewFile (folder, *slap);
-            ok = ok && found.has_value() && found->getFullPathName() == wav.getFullPathName()
-                    && ! ui::previewFile (folder, *electric).has_value();
-        }
-
-        folder.deleteRecursively();
-        check ("live-ui: preview file finds <id>.wav", ok);
-    }
 
     //==============================================================================================
     // 19. Launchkey knobs

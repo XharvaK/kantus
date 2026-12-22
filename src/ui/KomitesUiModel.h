@@ -284,16 +284,16 @@ struct PresetGroup {
     juce::Array<const KomitesPreset*> presets;
 };
 
-/** Families in the order Bass, Drums, Percussion, Keys, Guitar, Horns, Synth, Mallets,
-    World, each with its presets in KomitesPresets order; a family with none is left out. Every
-    preset appears exactly once. */
+/** Families in the order Bass, Drums, Percussion, Bass and drums, Keys, Guitar, Horns, Synth,
+    Mallets, World, Whole band, Textures, each with its presets in KomitesPresets order; a family
+    with none is left out. Every built-in preset appears exactly once. */
 juce::Array<PresetGroup> presetGroups();
+
+/** The name of a player's sound; "Its own sound" once its words are no longer that sound's. */
+juce::String soundName (const KomitesController::PlayerState& state);
 
 /** The audition line under the picker: "<label> · <prompt>". */
 juce::String auditionLine (const KomitesPreset& preset);
-
-/** The preview file for a preset: <previewDir>/<id>.wav, or none when it does not exist. */
-std::optional<juce::File> previewFile (const juce::File& previewDir, const KomitesPreset& preset);
 
 //==================================================================================================
 // Launchkey knobs and keys

@@ -238,10 +238,7 @@ BandResult BandBuilder::createPlayers (te::Edit& edit, ProjectController& projec
                                                        state.role = member.role;
 
                                                    if (member.styleText.isNotEmpty())
-                                                   {
-                                                       state.styleText = member.styleText;
-                                                       state.styleTokens.clear();
-                                                   }
+                                                       state.useWords (member.styleText);
 
                                                    for (const auto& id : listensTo)
                                                        state.listensTo.addIfNotAlreadyThere (id);
@@ -382,7 +379,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
         }
         else
         {
-            const auto* preset = komites::KomitesPresets::find (presetId);
+            const auto* preset = komites::KomitesPresets::byIdOrName (presetId);
 
             if (preset == nullptr)
                 return "Unknown preset '" + presetId + "'.";
@@ -796,6 +793,9 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
 
             if (entry.explicitPreset && state.presetId != entry.presetId)
             {
+                if (const auto* sound = komites::KomitesPresets::find (entry.presetId))
+                    state.useSound (*sound);
+
                 state.presetId = entry.presetId;
                 presetChanged = true;
             }
@@ -826,8 +826,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
 
             if (styleSet && state.styleText != newStyle)
             {
-                state.styleText = newStyle;
-                state.styleTokens.clear();
+                state.useWords (newStyle);
             }
 
             if (hasListens)

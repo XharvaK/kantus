@@ -144,6 +144,20 @@ public:
         juce::ValueTree toValueTree() const;
         static PlayerState fromValueTree (const juce::ValueTree&);
         static PlayerState fromPreset (const KomitesPreset&);
+
+        /** Another sound for the same player: its part, words and tokens. What it hears and how it
+            plays stay, unless the sound was saved with its own amounts. */
+        void useSound (const KomitesPreset&);
+        /** Other words. The words of its own sound bring that sound back; any others are read. */
+        void useWords (const juce::String& words);
+        /** This player's sound as one to save. */
+        KomitesPreset toSound (const juce::String& name) const;
+        bool needsWordsRead() const { return styleText.isNotEmpty() && styleTokens.size() != 12; }
+        bool needsEnergyWordsRead() const
+        {
+            return styleText.isNotEmpty()
+                   && (energyBaseText != styleText || lowTokens.size() != 12 || highTokens.size() != 12);
+        }
     };
 
     /** What a player should play at one point: a lap style, a section's style or its own.
@@ -197,6 +211,9 @@ public:
         and the state from the preset, one undo step "New Magenta Player", and syncs the taps.
         It never starts the engine itself: the service does, once a player is in the project and
         only in the real app (KomitesEngineService::allowAutoStart). Returns null on failure. */
+    /** Whether the track still has the name its sound gave it. */
+    static bool isNamedAfterItsSound (const te::AudioTrack& track, const PlayerState& state);
+
     te::AudioTrack* createPlayer (const juce::String& presetId, const juce::String& name = {},
                                    const std::function<void (PlayerState&)>& prepareState = {});
 
