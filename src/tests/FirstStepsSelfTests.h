@@ -13,6 +13,6 @@ namespace kantus::tests {
 void runSungRhythmSelfTests(const CheckFn& check);
 
 /** The first things someone does in a new song: make a track, a bus or a band, and keep a jam. */
-void runFirstStepsSelfTests(AudioSession& session, const CheckFn& check);
+void runFirstStepsSelfTests(const CheckFn& check);
 
 } // namespace kantus::tests

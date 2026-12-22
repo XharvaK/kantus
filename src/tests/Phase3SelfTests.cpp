@@ -150,6 +150,51 @@ juce::Range<float> phase3LeadingRange(const juce::File& file, int samples)
     return buffer.findMinMax(0, 0, samples);
 }
 
+// A section lasts until the next one, for the lane and for whoever follows it (the players, Write a
+// Part). One added without a length gets eight bars, or the rest of the section it stands in.
+void testSectionLengths(const CheckFn& check)
+{
+    AudioSession own(false); // in 4/4 throughout
+    auto& edit = own.getEdit();
+    CommandService service(own);
+    MarkerController::setGlobalTracksVisible(edit, false);
+    const auto addSection = [&](const juce::String& name, double beat) {
+        auto args = makeObject();
+        setProp(args, "name", name);
+        setProp(args, "kind", "section");
+        setProp(args, "beat", beat);
+        return service.execute("marker.add", args).status == "applied_verified";
+    };
+    const auto lengths = [&edit] {
+        juce::StringArray text;
+        for (const auto& section : MarkerController::getSectionMarkers(edit))
+            text.add(juce::String(juce::roundToInt(section.lengthBeats)));
+        return text.joinIntoString(",");
+    };
+    const bool verse = addSection("Verse", 0.0) && lengths() == "32";
+    const bool chorus = addSection("Chorus", 16.0) && lengths() == "16,16";
+    const bool bridge = addSection("Bridge", 32.0) && lengths() == "16,16,32";
+    const bool same = [&] {
+        const auto drawn = ArrangementController::getSections(edit);
+        const auto stored = MarkerController::getSectionMarkers(edit);
+        bool equal = drawn.size() == stored.size();
+        for (std::size_t i = 0; equal && i < drawn.size(); ++i)
+            equal = std::abs(drawn[i].endBeat - drawn[i].startBeat - stored[i].lengthBeats) < 0.001;
+        return equal;
+    }();
+    // Auris makes the Verse two bars shorter: the Chorus starts there, and nothing is left between them.
+    auto shorter = makeObject();
+    setProp(shorter, "markerId", MarkerController::getSectionMarkers(edit).front().markerId);
+    setProp(shorter, "lengthBeats", 8.0);
+    const bool resized = service.execute("marker.resize", shorter).status == "applied_verified" && lengths() == "8,24,32";
+    edit.getUndoManager().undo();
+    check("Sections: a new length moves the start of the next section, and one Undo brings both back",
+          resized && lengths() == "16,16,32");
+
+    check("Sections: a section lasts until the next one for everybody" + (verse && chorus && bridge && same ? juce::String() : " " + lengths()),
+          verse && chorus && bridge && same && MarkerController::areGlobalTracksVisible(edit));
+}
+
 } // namespace
 
 void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
@@ -225,47 +270,7 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
               inMemory && jsonOk && saved && persisted && undoOk);
     }
 
-    // A section lasts until the next one, for the lane and for whoever follows it (the players, Write a
-    // Part). One added without a length gets eight bars, or the rest of the section it stands in.
-    {
-        removeAllMarkers(edit);
-        MarkerController::setGlobalTracksVisible(edit, false);
-        const auto addSection = [&](const juce::String& name, double beat) {
-            auto args = makeObject();
-            setProp(args, "name", name);
-            setProp(args, "kind", "section");
-            setProp(args, "beat", beat);
-            return service.execute("marker.add", args).status == "applied_verified";
-        };
-        const auto lengths = [&edit] {
-            juce::StringArray text;
-            for (const auto& section : MarkerController::getSectionMarkers(edit))
-                text.add(juce::String(juce::roundToInt(section.lengthBeats)));
-            return text.joinIntoString(",");
-        };
-        const bool verse = addSection("Verse", 0.0) && lengths() == "32";
-        const bool chorus = addSection("Chorus", 16.0) && lengths() == "16,16";
-        const bool bridge = addSection("Bridge", 32.0) && lengths() == "16,16,32";
-        const bool same = [&] {
-            const auto drawn = ArrangementController::getSections(edit);
-            const auto stored = MarkerController::getSectionMarkers(edit);
-            bool equal = drawn.size() == stored.size();
-            for (std::size_t i = 0; equal && i < drawn.size(); ++i)
-                equal = std::abs(drawn[i].endBeat - drawn[i].startBeat - stored[i].lengthBeats) < 0.001;
-            return equal;
-        }();
-        // Auris makes the Verse two bars shorter: the Chorus starts there, and nothing is left between them.
-        auto shorter = makeObject();
-        setProp(shorter, "markerId", MarkerController::getSectionMarkers(edit).front().markerId);
-        setProp(shorter, "lengthBeats", 8.0);
-        const bool resized = service.execute("marker.resize", shorter).status == "applied_verified" && lengths() == "8,24,32";
-        edit.getUndoManager().undo();
-        check("Sections: a new length moves the start of the next section, and one Undo brings both back",
-              resized && lengths() == "16,16,32");
-
-        check("Sections: a section lasts until the next one for everybody" + (verse && chorus && bridge && same ? juce::String() : " " + lengths()),
-              verse && chorus && bridge && same && MarkerController::areGlobalTracksVisible(edit));
-    }
+    testSectionLengths(check);
 
     // 3A. Number jump and lane visibility persist in the Edit state.
     {

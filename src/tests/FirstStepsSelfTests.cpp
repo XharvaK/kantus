@@ -174,8 +174,9 @@ void runSungRhythmSelfTests(const CheckFn& check)
 }
 
 //==============================================================================
-void runFirstStepsSelfTests(AudioSession& session, const CheckFn& check)
+void runFirstStepsSelfTests(const CheckFn& check)
 {
+    AudioSession session(false); // its own: these checks look at every track there is
     auto& edit = session.getEdit();
     auto& project = session.getProjectController();
     auto& undoManager = edit.getUndoManager();

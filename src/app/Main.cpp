@@ -1375,7 +1375,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::tests::runLiveUiArrangeSelfTests(session, check);
     }
     if (shouldRun("sung-rhythm")) kantus::tests::runSungRhythmSelfTests(check);
-    if (shouldRun("first-steps")) kantus::tests::runFirstStepsSelfTests(session, check);
+    if (shouldRun("first-steps")) kantus::tests::runFirstStepsSelfTests(check);
     if (shouldRun("record-over")) kantus::tests::runRecordOverSelfTests(check);
     if (shouldRun("round-trip")) kantus::tests::runRoundTripSelfTests(check);
     if (shouldRun("plain-request")) kantus::tests::runPlainRequestSelfTests(check);

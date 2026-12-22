@@ -3292,6 +3292,7 @@ void AudioSession::pushRetrospectiveAudioForTest(int numSamples, float value)
 
     std::vector<float> data(static_cast<std::size_t>(numSamples), value);
     const float* channels[2] { data.data(), data.data() };
+    blockClock.store({}); // it comes from no sound card, and is heard now
     writeRetrospectiveBlock(channels, 2, numSamples);
 }
 
