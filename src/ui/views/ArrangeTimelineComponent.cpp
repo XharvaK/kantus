@@ -123,6 +123,9 @@ constexpr float kTickBarH = kSpace8;
 constexpr float kTickBeatH = kSpace4;
 constexpr float kFlattenBtnW = kSpace48 + kSpace8;
 constexpr float kBadgeW = kSpace32 + kSpace4;
+
+/** Menu entries of addRecordingItems(), away from the numbers each menu uses itself. */
+enum RecordingItem { kPlayOnAnother = 300, kNotesFromHum, kNotesFromBass, kNotesFromChords, kNotesFromDrums, kMakeSong };
 constexpr float kMinClipPx = kSpace4;
 constexpr float kPlayheadCapHalfW = kSpace4;
 constexpr float kPlayheadCapH = kSpace8;
@@ -4533,7 +4536,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     const bool isStackFolder = TrackStacks::isStackFolder(&track);
     const bool isBus = (audioTrack != nullptr && ProjectController::isAuxBusTrack(*audioTrack));
     const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
-    const bool deletable = canDeleteTrack(track);
+    const bool deletable = ! te::TrackList::isFixedTrack(track.state);
     const bool hasWaveClip = (audioTrack != nullptr && !isBus
                               && findPrimaryWaveClipOnTrack(*audioTrack) != nullptr);
 
@@ -4575,16 +4578,9 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         menu.addSeparator();
         menu.addSubMenu("Write a Part", writeMenu, !isFrozen && !places.empty());
     }
-    if (isAudioTrack && !isBus) {
+    if (isAudioTrack && !isBus && (hasWaveClip || ! ProjectController::isMidiTrack(*audioTrack))) {
         menu.addSeparator();
-        menu.addItem(20, "Play It on Another Instrument...", hasWaveClip);
-        menu.addItem(25, "Make a Song from This...", hasWaveClip);
-        juce::PopupMenu audioToMidiMenu;
-        audioToMidiMenu.addItem(21, "Voice or Hum...", hasWaveClip);
-        audioToMidiMenu.addItem(22, "Bass...", hasWaveClip);
-        audioToMidiMenu.addItem(23, "Chords...", hasWaveClip);
-        audioToMidiMenu.addItem(24, "Drums or Beatbox...", hasWaveClip);
-        menu.addSubMenu("Turn into Notes", audioToMidiMenu, hasWaveClip);
+        addRecordingItems(menu, hasWaveClip);
     }
     menu.addSeparator();
     if (isStackFolder) {
@@ -4592,7 +4588,8 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     } else if (isAudioTrack && !isBus) {
         menu.addItem(4, "Group with One Fader");
         menu.addItem(5, "Group in a Folder");
-        menu.addItem(13, "Layer These Instruments", allMidiTargets);
+        if (allMidiTargets)
+            menu.addItem(13, "Layer These Instruments");
     }
     if (hasTakes)
         menu.addItem(6, "Turn Takes into Regions");
@@ -4646,29 +4643,9 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
             self.refreshFromEdit();
             if (self.onEditChanged)
                 self.onEditChanged();
-        } else if (result >= 20 && result <= 24) {
-            if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
-                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
-                    if (result == 20) {
-                        if (self.onGeneratedAudioRequested)
-                            self.onGeneratedAudioRequested(targetWave);
-                        return;
-                    }
-                    AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
-                    if (result == 22) mode = AudioToMidiMode::bassMonophonic;
-                    else if (result == 23) mode = AudioToMidiMode::polyphonic;
-                    else if (result == 24) mode = AudioToMidiMode::drumsPercussion;
-                    if (self.onAudioToMidiRequested)
-                        self.onAudioToMidiRequested(targetWave, mode);
-                }
-            }
-        } else if (result == 25) {
-            if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
-                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
-                    if (self.onSongSketchRequested)
-                        self.onSongSketchRequested(targetWave);
-                }
-            }
+        } else if (result >= kPlayOnAnother && result <= kMakeSong) {
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr))
+                self.useRecording(result, self.findPrimaryWaveClipOnTrack(*at));
         } else if (result == 4 || result == 5 || result == 13) {
             juce::Array<te::Track*> list;
             const auto selected = self.getMarqueeTracks();
@@ -4736,13 +4713,67 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
                 self.headerHost.repaint();
             }
         } else if (result == 11) {
-            if (self.canDeleteTrack(*tr) && self.controller->deleteTrack(*tr)) {
+            if (self.controller->deleteTrack(*tr)) {
                 self.refreshFromEdit();
                 if (self.onEditChanged)
                     self.onEditChanged();
             }
         }
     });
+}
+
+te::WaveAudioClip* ArrangeTimelineComponent::findPlayingTake(const te::AudioTrack& track,
+                                                             const ProjectController::TakeFolderInfo& folder) const
+{
+    const auto inUse = folder.activeTakeIndex >= 0 && folder.activeTakeIndex < static_cast<int>(folder.takes.size())
+                           ? folder.takes[static_cast<std::size_t>(folder.activeTakeIndex)].audioFile
+                           : juce::File();
+    te::WaveAudioClip* any = nullptr;
+    for (auto* clip : track.getClips()) {
+        auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+        if (wave == nullptr || wave->getStartBeat().inBeats() >= folder.endBeat - kBeatEpsilon
+            || wave->getEndBeat().inBeats() <= folder.startBeat + kBeatEpsilon)
+            continue;
+        if (wave->getSourceFileReference().getFile() == inUse)
+            return wave;
+        if (any == nullptr)
+            any = wave;
+    }
+    return any;
+}
+
+void ArrangeTimelineComponent::addRecordingItems(juce::PopupMenu& menu, bool hasRecording)
+{
+    menu.addItem(kPlayOnAnother, "Play It on Another Instrument...", hasRecording);
+    menu.addItem(kMakeSong, "Make a Song from This...", hasRecording);
+    juce::PopupMenu notes;
+    notes.addItem(kNotesFromHum, "Hum or Voice...");
+    notes.addItem(kNotesFromBass, "Bass...");
+    notes.addItem(kNotesFromChords, "Chords...");
+    notes.addItem(kNotesFromDrums, "Drums or Beatbox...");
+    menu.addSubMenu("Turn into Notes", notes, hasRecording);
+}
+
+bool ArrangeTimelineComponent::useRecording(int menuResult, te::WaveAudioClip* recording)
+{
+    if (menuResult < kPlayOnAnother || menuResult > kMakeSong)
+        return false;
+    if (recording == nullptr)
+        return true;
+
+    if (menuResult == kPlayOnAnother) {
+        if (onGeneratedAudioRequested)
+            onGeneratedAudioRequested(recording);
+    } else if (menuResult == kMakeSong) {
+        if (onSongSketchRequested)
+            onSongSketchRequested(recording);
+    } else if (onAudioToMidiRequested) {
+        onAudioToMidiRequested(recording, menuResult == kNotesFromBass     ? AudioToMidiMode::bassMonophonic
+                                          : menuResult == kNotesFromChords ? AudioToMidiMode::polyphonic
+                                          : menuResult == kNotesFromDrums  ? AudioToMidiMode::drumsPercussion
+                                                                           : AudioToMidiMode::melodyMonophonic);
+    }
+    return true;
 }
 
 void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<int> screenPos)
@@ -4783,7 +4814,8 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     menu.addSeparator();
     menu.addItem(7, withShortcutHint("Loop", "kantus.edit.toggleLoopRegions"), clip.canLoop(), isLooping);
     menu.addItem(8, withShortcutHint("Mute", "kantus.edit.toggleMuteRegions"), true, isMuted);
-    menu.addItem(9, withShortcutHint("Join Regions", "kantus.edit.joinRegions"), midiCountOnSameTrack >= 2);
+    if (isMidi)
+        menu.addItem(9, withShortcutHint("Join Regions", "kantus.edit.joinRegions"), midiCountOnSameTrack >= 2);
     menu.addItem(10, withShortcutHint("Cycle the Selection", "kantus.edit.cycleToSelection"));
     if (isMidi) {
         menu.addItem(11, "Open in Piano Roll");
@@ -4792,32 +4824,22 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
             menu.addItem(14, "Unlink This Copy");
     }
 
-
-    juce::PopupMenu flexMenu;
-    flexMenu.addItem(20, "Off", waveClip != nullptr, flexMode == FlexController::Mode::off);
-    flexMenu.addItem(21, "Monophonic", waveClip != nullptr,
-                     flexMode == FlexController::Mode::monophonic);
-    flexMenu.addItem(22, "Polyphonic", waveClip != nullptr,
-                     flexMode == FlexController::Mode::polyphonic);
-    flexMenu.addItem(23, "Slicing", waveClip != nullptr,
-                     flexMode == FlexController::Mode::slicing);
-    flexMenu.addItem(24, "Speed", waveClip != nullptr,
-                     flexMode == FlexController::Mode::speed);
-    flexMenu.addSeparator();
-    flexMenu.addItem(25, "Clear Flex Markers", waveClip != nullptr);
-    menu.addSubMenu("Flex Time", flexMenu, waveClip != nullptr);
-
-    menu.addItem(30, "Play It on Another Instrument...", waveClip != nullptr);
-    menu.addItem(35, "Make a Song from This...", waveClip != nullptr);
-    juce::PopupMenu audioToMidiMenu;
-    audioToMidiMenu.addItem(31, "Voice or Hum...", waveClip != nullptr);
-    audioToMidiMenu.addItem(32, "Bass...", waveClip != nullptr);
-    audioToMidiMenu.addItem(33, "Chords...", waveClip != nullptr);
-    audioToMidiMenu.addItem(34, "Drums or Beatbox...", waveClip != nullptr);
-    menu.addSubMenu("Turn into Notes", audioToMidiMenu, waveClip != nullptr);
+    if (waveClip != nullptr) {
+        juce::PopupMenu flexMenu;
+        flexMenu.addItem(20, "Off", true, flexMode == FlexController::Mode::off);
+        flexMenu.addItem(21, "Monophonic", true, flexMode == FlexController::Mode::monophonic);
+        flexMenu.addItem(22, "Polyphonic", true, flexMode == FlexController::Mode::polyphonic);
+        flexMenu.addItem(23, "Slicing", true, flexMode == FlexController::Mode::slicing);
+        flexMenu.addItem(24, "Speed", true, flexMode == FlexController::Mode::speed);
+        flexMenu.addSeparator();
+        flexMenu.addItem(25, "Clear Flex Markers");
+        menu.addSubMenu("Flex Time", flexMenu);
+        menu.addSeparator();
+        addRecordingItems(menu, true);
+    }
 
     menu.addSeparator();
-    menu.addItem(12, "Delete");
+    menu.addItem(12, withShortcutHint("Delete", "kantus.edit.delete"));
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
@@ -4890,40 +4912,9 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                 }
                 break;
             }
-            case 30: {
-                if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*self.edit, cid)))
-                    if (self.onGeneratedAudioRequested)
-                        self.onGeneratedAudioRequested(targetWave);
+            default:
+                self.useRecording(result, dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*self.edit, cid)));
                 break;
-            }
-            case 31:
-            case 32:
-            case 33:
-            case 34: {
-                if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
-                    if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
-                        AudioToMidiMode mode = AudioToMidiMode::autoDetect;
-                        if (result == 31) mode = AudioToMidiMode::melodyMonophonic;
-                        else if (result == 32) mode = AudioToMidiMode::bassMonophonic;
-                        else if (result == 33) mode = AudioToMidiMode::polyphonic;
-                        else if (result == 34) mode = AudioToMidiMode::drumsPercussion;
-
-                        if (self.onAudioToMidiRequested)
-                            self.onAudioToMidiRequested(targetWave, mode);
-                    }
-                }
-                break;
-            }
-            case 35: {
-                if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
-                    if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
-                        if (self.onSongSketchRequested)
-                            self.onSongSketchRequested(targetWave);
-                    }
-                }
-                break;
-            }
-            default: break;
         }
     });
 }
@@ -4944,18 +4935,13 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
     const bool isInstrument = hasTargetTrack && ProjectController::isMidiTrack(*track) && ! komites::KomitesController::isPlayerTrack(*track);
     if (isInstrument)
         menu.addItem(6, "New Pattern");
-    menu.addItem(2, "New Empty MIDI Region (4 Bars)", hasTargetTrack);
+    const bool isRecordingTrack = hasTargetTrack && ! ProjectController::isMidiTrack(*track) && ! komites::KomitesController::isPlayerTrack(*track);
+    if (! isRecordingTrack) // notes on an audio track have nothing to play them
+        menu.addItem(2, "New Empty MIDI Region (4 Bars)", hasTargetTrack);
     menu.addItem(3, "Import Audio...", hasTargetTrack);
     if (hasWaveClip) {
         menu.addSeparator();
-        menu.addItem(20, "Play It on Another Instrument...", true);
-        menu.addItem(25, "Make a Song from This...", true);
-        juce::PopupMenu audioToMidiMenu;
-        audioToMidiMenu.addItem(21, "Voice or Hum...", true);
-        audioToMidiMenu.addItem(22, "Bass...", true);
-        audioToMidiMenu.addItem(23, "Chords...", true);
-        audioToMidiMenu.addItem(24, "Drums or Beatbox...", true);
-        menu.addSubMenu("Turn into Notes", audioToMidiMenu, true);
+        addRecordingItems(menu, true);
     }
     menu.addSeparator();
     menu.addItem(4, "New Audio Track");
@@ -4978,29 +4964,9 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
                 self.onNewPatternRequested(*at, clickBeat);
         } else if (result == 3) {
             self.launchImportAudioChooser(tid, clickBeat);
-        } else if (result >= 20 && result <= 24) {
-            if (auto* at = te::findAudioTrackForID(*self.edit, tid)) {
-                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
-                    if (result == 20) {
-                        if (self.onGeneratedAudioRequested)
-                            self.onGeneratedAudioRequested(targetWave);
-                        return;
-                    }
-                    AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
-                    if (result == 22) mode = AudioToMidiMode::bassMonophonic;
-                    else if (result == 23) mode = AudioToMidiMode::polyphonic;
-                    else if (result == 24) mode = AudioToMidiMode::drumsPercussion;
-                    if (self.onAudioToMidiRequested)
-                        self.onAudioToMidiRequested(targetWave, mode);
-                }
-            }
-        } else if (result == 25) {
-            if (auto* at = te::findAudioTrackForID(*self.edit, tid)) {
-                if (auto* targetWave = self.findPrimaryWaveClipOnTrack(*at)) {
-                    if (self.onSongSketchRequested)
-                        self.onSongSketchRequested(targetWave);
-                }
-            }
+        } else if (result >= kPlayOnAnother && result <= kMakeSong) {
+            if (auto* at = te::findAudioTrackForID(*self.edit, tid))
+                self.useRecording(result, self.findPrimaryWaveClipOnTrack(*at));
         } else if (result == 4) {
             self.controller->addAudioTrack({});
             self.refreshFromEdit();
@@ -5073,27 +5039,6 @@ void ArrangeTimelineComponent::setTrackMonitoring(te::AudioTrack& track, bool mo
 {
     if (controller != nullptr)
         controller->setTrackMonitoring(track, monitoring);
-}
-
-bool ArrangeTimelineComponent::canDeleteTrack(const te::Track& track) const
-{
-    if (edit == nullptr || te::TrackList::isFixedTrack(track.state))
-        return false;
-
-    const int totalAudioTracks = te::getAudioTracks(*edit).size();
-    if (const auto* folder = dynamic_cast<const te::FolderTrack*>(&track)) {
-        int subAudioCount = 0;
-        for (auto* sub : folder->getAllSubTracks(true)) {
-            if (dynamic_cast<te::AudioTrack*>(sub) != nullptr)
-                ++subAudioCount;
-        }
-        return (totalAudioTracks - subAudioCount) >= 1;
-    }
-
-    if (dynamic_cast<const te::AudioTrack*>(&track) != nullptr)
-        return totalAudioTracks > 1;
-
-    return true;
 }
 
 bool ArrangeTimelineComponent::canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const
@@ -5441,10 +5386,11 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
                                                 timelineBounds.getBottom() - juce::roundToInt(lowerBandTop)));
 
         g.setColour(NormaLookAndFeel::colour(d.playhead));
+        const int lineBottom = startScreen.isVisible() ? rulerBounds.getBottom() : timelineBounds.getBottom(); // not across its cards
         g.fillRect(playheadX - kFocusW * 0.5f,
                    lowerBandTop,
                    kFocusW,
-                   static_cast<float>(timelineBounds.getBottom()) - lowerBandTop);
+                   static_cast<float>(lineBottom) - lowerBandTop);
 
         juce::Path cap;
         cap.addTriangle(playheadX - kPlayheadCapHalfW, lowerBandTop,
@@ -5931,7 +5877,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.fillRoundedRectangle(badgeRect.toFloat(), kRadiusXs);
             g.setColour(NormaLookAndFeel::colour(isActiveInComp ? t.accent_onFill : t.text_tertiary));
             g.setFont(laf.makeFont(norma::core::text::label));
-            g.drawFittedText(isActiveInComp ? "Comp" : "Take", badgeRect, juce::Justification::centred, 1);
+            g.drawFittedText(isActiveInComp ? "In use" : "Use", badgeRect, juce::Justification::centred, 1);
 
             const juce::String takeLabel = (row.takeIndex >= 0 && row.takeIndex < static_cast<int>(takes.size()))
                                                ? takes[static_cast<std::size_t>(row.takeIndex)].name
@@ -7085,6 +7031,10 @@ juce::PopupMenu ArrangeTimelineComponent::buildTakeFolderMenu(const ProjectContr
     menu.addItem(1002, "Turn Takes into Regions");
     menu.addItem(1003, "Rename This Comp...", !folder.compSegments.empty());
     menu.addSeparator();
+    if (folder.kind == ProjectController::TakeFolderKind::audio) {
+        addRecordingItems(menu, folder.activeTakeIndex >= 0);
+        menu.addSeparator();
+    }
     const bool hasActive = folder.activeTakeIndex >= 0
                            && folder.activeTakeIndex < static_cast<int>(folder.takes.size());
     menu.addItem(1004, hasActive ? "Delete Take " + juce::String(folder.activeTakeIndex + 1) : juce::String("Delete Take"),
@@ -7136,7 +7086,7 @@ void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
             return;
 
         const int tIdx = te::getAudioTracks(*self.edit).indexOf(at);
-        if (result >= 1 && result < 1000) {
+        if (result >= 1 && result < kPlayOnAnother) {
             const int takeIdx = result - 1;
             if (self.onTakeSelectRequested && tIdx >= 0) {
                 self.onTakeSelectRequested(tIdx, fid, takeIdx);
@@ -7174,6 +7124,9 @@ void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
                 }
                 self.beginCompRename(*at, *folderNow, activeSeg, screenPos);
             }
+        } else if (result >= kPlayOnAnother && result <= kMakeSong) {
+            if (const auto folderNow = self.controller->getTakeFolder(*at, fid))
+                self.useRecording(result, self.findPlayingTake(*at, *folderNow));
         } else if (result == 1004 || result == 1005 || result == 1006) {
             bool changed = false;
             if (result == 1004) {
@@ -9381,8 +9334,12 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
         return;
 
     if (row->kind == RowKind::takeLane) {
-        if (event.mods.isPopupMenu())
+        if (event.mods.isPopupMenu()) {
+            if (auto* at = te::findAudioTrackForID(*edit, row->trackId); at != nullptr && controller != nullptr)
+                if (const auto folder = controller->getTakeFolder(*at, row->takeFolderId))
+                    showTakeFolderChooserMenu(*at, *folder, event.getScreenPosition());
             return;
+        }
         if (auto* audioTrack = te::findAudioTrackForID(*edit, row->trackId); audioTrack != nullptr && controller != nullptr) {
             selectedTakeFolderTrackId = row->trackId;
             selectedTakeFolderId = row->takeFolderId;
@@ -9693,6 +9650,22 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 if (onTrackSelected)
                     onTrackSelected(selectedTrackIndex);
                 headerHost.repaint();
+            }
+
+            // A recording with takes is drawn over its regions, so it comes before them.
+            if (auto* at = te::findAudioTrackForID(*edit, row->trackId); at != nullptr && controller != nullptr) {
+                const juce::Rectangle<int> laneRect(timelineBounds.getX(),
+                                                    timelineBounds.getY() + row->yTop - px(static_cast<float>(verticalScrollPx)),
+                                                    timelineBounds.getWidth(), row->height);
+                for (const auto& folder : controller->getTakeFolders(*at))
+                    if (getTakeFolderRect(folder, laneRect).contains(pos)) {
+                        selectedTakeFolderTrackId = row->trackId;
+                        selectedTakeFolderId = folder.id;
+                        selectedTakeIndex = -1;
+                        showTakeFolderChooserMenu(*at, folder, event.getScreenPosition());
+                        repaint();
+                        return;
+                    }
             }
 
             juce::Rectangle<int> clipRect;
@@ -10016,11 +9989,6 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     selectedTakeFolderId = folder.id;
                     selectedTakeIndex = -1;
                     const int tIdx = te::getAudioTracks(*edit).indexOf(at);
-                    if (event.mods.isPopupMenu()) {
-                        showTakeFolderChooserMenu(*at, folder, event.getScreenPosition());
-                        repaint();
-                        return;
-                    }
                     if (onTakeFolderExpandRequested && tIdx >= 0) {
                         onTakeFolderExpandRequested(tIdx, folder.id, !folder.expanded);
                     } else {

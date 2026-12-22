@@ -306,6 +306,11 @@ private:
                 if (containsAll(nameWords(track.name), nameWords(words)))
                     found.push_back(track);
         }
+        if (found.empty()) {
+            for (const auto& track : facts.tracks)
+                if (containsAll(nameWords(track.plays), nameWords(words)))
+                    found.push_back(track);
+        }
 
         // One word for several tracks means them all only in the plural; else the selected one of them.
         const bool plural = words.endsWithChar('s') && ! words.endsWith("ss");
@@ -693,9 +698,23 @@ Request section(const juce::String& s, const SongFacts& facts)
     if (! caught)
         caught = fits(s, "(intro|verse|pre chorus|prechorus|chorus|hook|bridge|break|breakdown|build|build up|drop|solo|interlude|outro|ending)"
                          "(?: (\\d+))? (?:starts|begins|goes)(?: here)?(?: (?:at|from|in) bar (\\d+))?");
-    if (! caught)
-        return {};
-    const int bar = caught.has(3) ? caught[3].getIntValue() : facts.barForBeat(facts.playheadBeat);
+    std::optional<Section> after;
+    if (! caught) {
+        caught = fits(s, "(?:put|add|start|insert|make)(?: new)? "
+                         "(intro|verse|pre chorus|prechorus|chorus|hook|bridge|break|breakdown|build|build up|drop|solo|interlude|outro|ending)"
+                         "(?: (\\d+))? (?:right )?after (.+)");
+        if (! caught)
+            return {};
+        after = Finder(facts).sectionFor(caught[3]);
+        // A section already there would have to move, and that is more than starting one.
+        if (! after.has_value()
+            || std::any_of(facts.sections.begin(), facts.sections.end(),
+                           [&](const Section& other) { return std::abs(other.startBeat - after->endBeat) < 0.001; }))
+            return {};
+    }
+    const int bar = after.has_value() ? facts.barForBeat(after->endBeat)
+                    : caught.has(3)   ? caught[3].getIntValue()
+                                      : facts.barForBeat(facts.playheadBeat);
     if (bar < 1)
         return {};
     const auto name = capital(caught[1]) + (caught.has(2) ? " " + caught[2] : juce::String());
@@ -908,6 +927,19 @@ Request menuCommand(const juce::String& s, const SongFacts& facts)
     return {};
 }
 
+/** The kind of instrument on a track: the player's, or that of the sound it was given. */
+juce::String whatItPlays(AudioSession& session, te::AudioTrack& track)
+{
+    if (auto* players = session.getKomitesController())
+        if (const auto state = players->getState(track)) {
+            const auto* preset = komites::KomitesPresets::find(state->presetId);
+            return (preset != nullptr ? juce::String(preset->family) + " " : juce::String()) + (state->role == "other" ? juce::String() : state->role);
+        }
+    const auto sound = PatchLibrary::soundOnTrack(track);
+    const auto* patch = sound.isNotEmpty() ? PatchLibrary::shared().findPatch(sound) : nullptr;
+    return patch != nullptr ? patch->category + " " + patch->subcategory : juce::String();
+}
+
 } // namespace
 
 //==============================================================================
@@ -935,6 +967,7 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
             entry.volumeDb = volume->getVolumeDb();
             entry.pan = volume->getPan();
         }
+        entry.plays = whatItPlays(session, *track);
         facts.tracks.push_back(std::move(entry));
     }
 

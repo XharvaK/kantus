@@ -485,6 +485,16 @@ private:
             return {};
         }
 
+        if (step.hasProperty("save")) {
+            const auto song = out.getChildFile(step["save"].toString()).withFileExtension("kantus");
+            main.saveToFileForTest(song, true);
+            return song.exists() ? juce::String() : "nothing was saved";
+        }
+
+        if (step.hasProperty("open"))
+            return main.openProjectFileForTest(out.getChildFile(step["open"].toString()).withFileExtension("kantus"))
+                       ? juce::String() : "it did not open";
+
         if (step.hasProperty("auris")) {
             main.getAgentBridgeForTest().injectLineForTest(juce::JSON::toString(step["auris"], true));
             return {};

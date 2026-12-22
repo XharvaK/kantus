@@ -4339,6 +4339,7 @@ std::unique_ptr<juce::DialogWindow> MainComponent::openToolWindow(const juce::St
                                                std::move(onClosed));
     window->setLookAndFeel(&laf);
     window->setContentOwned(content, true);
+    window->addKeyListener(this);
     window->setResizable(resizable, false);
     window->centreAroundComponent(this, window->getWidth(), window->getHeight());
     // The tests make windows too, and nobody should see those.
@@ -4366,6 +4367,7 @@ void MainComponent::showKeyCommandsWindow()
     sheet->setSize(width, height);
 
     keyCommandsWindow = openToolWindow("Change shortcuts", sheet, [this] { keyCommandsWindow.reset(); }, true);
+    keyCommandsWindow->removeKeyListener(this); // here a key is something to choose
 }
 
 void MainComponent::showKeyboardShortcutsWindow()
@@ -7632,6 +7634,7 @@ void MainComponent::closeRecordingWindow()
 void MainComponent::showRecordingWindow(const juce::String& title, juce::Component* content)
 {
     humToBandWindow = openToolWindow(title, content, [this] { closeRecordingWindow(); }, true);
+    humToBandWindow->removeKeyListener(this); // it records and plays by itself
 }
 
 void MainComponent::toggleTuner()
@@ -7857,6 +7860,10 @@ void MainComponent::performSaveToFile(const juce::File& target, bool markSaved, 
         if (markSaved) {
             if (previousProject != target)
                 SessionSafety::deleteAutosaveForProject(previousProject);
+
+            // They were copied into the saved song.
+            if (previousProject == juce::File{})
+                CommentStore::setAsideUnsavedSong();
 
             SessionSafety::deleteAutosaveForProject(target);
             const auto untitled = SessionSafety::getAutosaveFileForProject({});
@@ -9806,7 +9813,21 @@ bool MainComponent::keyPressed(const juce::KeyPress& key, juce::Component* origi
         return (focused == nullptr || focused == originatingComponent) && keyPressed(key);
     }
 
-    if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
+    const bool textEditing = dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr;
+    const auto isUndoOrRedo = [](const commands::CommandSpec& spec) {
+        return spec.id == "kantus.edit.undo" || spec.id == "kantus.edit.redo";
+    };
+
+    // A small window in front keeps its single keys. Those with Ctrl or Alt (save, undo, play)
+    // work as in the main window, except where they would edit the regions behind it.
+    if (dynamic_cast<juce::ResizableWindow*>(originatingComponent) != nullptr
+        && dynamic_cast<DetachedPaneWindow*>(originatingComponent) == nullptr
+        && commandRegistry.handleKeyPress(key, false, [&](const commands::CommandSpec& spec) {
+               return spec.category != "Edit" || (isUndoOrRedo(spec) && ! textEditing);
+           }))
+        return true;
+
+    if (textEditing)
         return false;
 
     const bool controlLike = dynamic_cast<juce::Button*>(originatingComponent) != nullptr
@@ -9838,9 +9859,7 @@ bool MainComponent::keyPressed(const juce::KeyPress& key, juce::Component* origi
                              || dynamic_cast<DetachedPaneWindow*>(originatingComponent) != nullptr;
     if (viewContext) {
         const bool handled = commandRegistry.handleKeyPress(
-            key, true, [](const commands::CommandSpec& spec) {
-                return spec.category != "Edit" || spec.id == "kantus.edit.undo" || spec.id == "kantus.edit.redo";
-            });
+            key, true, [&](const commands::CommandSpec& spec) { return spec.category != "Edit" || isUndoOrRedo(spec); });
         if (handled)
             return true;
     }
@@ -11968,10 +11987,8 @@ void MainComponent::paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> a
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
     const juce::String trackName = session.getTrackName(selectedTrackIndex);
-    g.drawFittedText(trackName.isNotEmpty() ? trackName : "Track",
-                     header,
-                     juce::Justification::centredLeft,
-                     1);
+    text_fit::drawSingleLine(g, trackName.isNotEmpty() ? trackName : juce::String("No track"), header,
+                             juce::Justification::centredLeft, false);
 }
 
 void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area)

@@ -214,8 +214,18 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
         view.resized();
 
         const auto takes = addExpandedTakeFolder(controller, edit, "UX audit parity menu", tempDir);
-        const bool hasItems = takes.ok && view.buildTakeLaneMenuForTest(*takes.track, takes.folderId).getNumItems() >= 4;
-        report("UX audit parity arrange: The take lane menu lists the takes and the folder actions", hasItems);
+        juce::StringArray entries;
+        if (takes.ok) {
+            const auto menu = view.buildTakeLaneMenuForTest(*takes.track, takes.folderId);
+            for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
+                entries.add(item.getItem().text);
+        }
+        report("UX audit parity arrange: The take lane menu lists the takes and the folder actions",
+               entries.size() >= 4 && entries.contains("Turn Takes into Regions") && entries.contains("Delete All Takes"));
+        // A recording with takes is still a recording: what Kantus makes from one is here too.
+        report("UX audit parity arrange: The take menu also offers the band, another instrument and the notes",
+               entries.contains("Play It on Another Instrument...") && entries.contains("Make a Song from This...")
+                   && entries.contains("Turn into Notes"));
     }
 
     // 4. Hovering with the Pointer tool does not draw the scissors line; the Scissors tool does.

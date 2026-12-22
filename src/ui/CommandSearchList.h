@@ -33,6 +33,8 @@ public:
         Kind kind = Kind::command;
         juce::String id;
         juce::String label;
+        /** A command's own name when the label says more: "Undo" for "Undo Mute Bass". */
+        juce::String name;
         juce::String detail;
         /** The menu a command belongs to. It can be typed, and shows when there is no detail. */
         juce::String group;

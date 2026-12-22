@@ -27,6 +27,8 @@ namespace kantus::tests {
       { "mic": "file.wav" }         the microphone hears this from now on, once
       { "cc": [28, 64, 90] }        controller 28 from a MIDI keyboard, with these values
       { "drop": ["file"], "on": [x, y] }   files dropped on the window
+      { "save": "name" }            the song into the output folder, without asking where
+      { "open": "name" }            a song saved there
       { "sound": true }             whether anything is heard over the next 0.7 s
       { "magenta": true }           a stand-in Magenta that plays back what it hears
       { "auris": { } }              one message from Auris, as the bridge sends it

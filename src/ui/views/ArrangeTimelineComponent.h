@@ -774,6 +774,12 @@ private:
     void showSnapMenu();
     void showTrackContextMenu(te::Track& track, juce::Point<int> screenPos);
     void showClipContextMenu(te::Clip& clip, juce::Point<int> screenPos);
+    /** What Kantus can make from a recording: the same entries wherever one is right-clicked. */
+    static void addRecordingItems(juce::PopupMenu& menu, bool hasRecording);
+    /** Runs one of them. False when the choice was something else. */
+    bool useRecording(int menuResult, te::WaveAudioClip* recording);
+    /** The region that plays a recording with takes: the take in use, or whichever is there. */
+    te::WaveAudioClip* findPlayingTake(const te::AudioTrack& track, const ProjectController::TakeFolderInfo& folder) const;
     void showEmptyTimelineContextMenu(te::AudioTrack* track, double clickBeat, juce::Point<int> screenPos);
     void showRulerContextMenu(juce::Point<int> screenPos);
     /** The menu of a flag, or of an empty place in the Sections lane when markerId is 0. */
@@ -798,7 +804,6 @@ private:
     void setTrackArmed(te::AudioTrack& track, bool armed);
     bool isTrackMonitoring(const te::AudioTrack& track) const;
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
-    bool canDeleteTrack(const te::Track& track) const;
     bool canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const;
     te::WaveAudioClip* findPrimaryWaveClipOnTrack(const te::AudioTrack& track) const;
     juce::Rectangle<int> getTrackTitleRect(const DisplayRow& row) const;

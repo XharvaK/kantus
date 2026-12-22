@@ -98,6 +98,10 @@ int runAskLineSelfTests(AudioSession& session, const std::function<void(const ju
                score("new audio", audioTrack) > score("track new", audioTrack)
                    && score("track new", audioTrack) > score("guitar track", audioTrack)
                    && score("guitar track", audioTrack) >= 0);
+        auto undo = commandItem("Undo Mute Electric Bass", "Take back the last change.");
+        undo.name = "Undo";
+        report("a command's own name beats a longer one that begins with it",
+               score("undo", undo) > score("undo", commandItem("Undo History...", "See every change.")));
         report("one short word may leave letters out",
                score("bnc", bounce) >= 0 && score("bnc", bounce) < score("audio file", bounce));
         report("add finds what is called new, by name",

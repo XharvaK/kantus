@@ -19,6 +19,8 @@ struct SongFacts {
         bool soloed = false;
         float volumeDb = 0.0f;
         float pan = 0.0f;
+        /** What it plays, such as "Drums": people say that when the track is called "Acoustic Kit". */
+        juce::String plays;
     };
     struct Section {
         int id = 0;

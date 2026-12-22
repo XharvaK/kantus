@@ -410,6 +410,10 @@ bool AskLineComponent::handleKey(const juce::KeyPress& key)
         if (list.isOpen())
             list.activateSelected();
 
+        // Nothing knew these words: the next ones typed replace them.
+        if (list.isOpen() && list.filteredItems().empty())
+            input->selectAll();
+
         placeList();
         return true;
     }

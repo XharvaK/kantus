@@ -28,7 +28,8 @@ SongFacts smallSong()
                      { "2", "Funky Bass", true, false, false, 0.0f, 0.0f },
                      { "3", "Lead Vocals", false, true, false, -6.0f, 0.0f },
                      { "4", "Guitar 1", false, false, true, 0.0f, 0.0f },
-                     { "5", "Guitar 2", false, false, false, 0.0f, 0.0f } };
+                     { "5", "Guitar 2", false, false, false, 0.0f, 0.0f },
+                     { "6", "Night Rhodes", true, false, false, 0.0f, 0.0f, "Keys Electric Pianos" } };
     facts.sections = { { 1, "Intro", 0.0, 16.0 }, { 2, "Verse", 16.0, 48.0 }, { 3, "Chorus", 48.0, 80.0 }, { 4, "Verse", 80.0, 112.0 } };
     facts.selectedTrackId = "2";
     facts.tempo = 100.0;
@@ -65,6 +66,8 @@ constexpr Example kUnderstood[] {
     { "mute the drums", "Mute Drums" },
     { "unmute the vocals", "Unmute Lead Vocals" },
     { "solo guitar 2", "Solo Guitar 2" },
+    { "make the keys louder", "Make Night Rhodes 3 dB louder" },
+    { "mute the electric piano", "Mute Night Rhodes" },
     { "turn off all solos", "Turn every solo off" },
     { "unsolo everything", "Turn every solo off" },
     { "pan the drums hard left", "Pan Drums all the way left" },
@@ -85,6 +88,7 @@ constexpr Example kUnderstood[] {
     { "the chorus starts here", "Start the section \"Chorus\" at bar 9" },
     { "start the chorus here", "Start the section \"Chorus\" at bar 9" },
     { "new bridge at bar 29", "Start the section \"Bridge\" at bar 29" },
+    { "put an outro after the last verse", "Start the section \"Outro\" at bar 29" },
     { "rename the drums to Big Kit", "Rename Drums to Big Kit" },
     { "call it Low End", "Rename Funky Bass to Low End" },
     { "make me a chill beat", "Add Magenta drums, chill" },
@@ -107,7 +111,7 @@ constexpr const char* kLeftAlone[] {
     "make the drums play half time in the verse", "tempo 900", "loop the bridge", "what key is this in",
     "why does the mix sound muddy", "copy the verse after the chorus", "louder", "the guitar", "drums", "make it better",
     "turn the guitar down", "add chorus to the trumpet", "write lyrics about rain", "go to the bridge", "chord", "am", "add",
-    "delete the drums",
+    "delete the drums", "put a bridge after the chorus",
 };
 
 juce::var stepArg(const std::optional<PlainRequest>& request, int step, const char* name)

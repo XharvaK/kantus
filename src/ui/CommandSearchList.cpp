@@ -83,7 +83,14 @@ bool everyWordBegins(const juce::StringArray& wanted, const juce::StringArray& o
 bool isNamedBy(const juce::String& query, const CommandSearchList::Item& item)
 {
     const auto typed = query.trim();
-    return typed.length() >= kLettersThatNameACommand && item.label.startsWithIgnoreCase(typed);
+    return typed.length() >= kLettersThatNameACommand
+           && (item.label.startsWithIgnoreCase(typed) || item.name.startsWithIgnoreCase(typed));
+}
+
+/** True when the words typed are the whole name, with or without the dots of a window. */
+bool isExactlyNamed(const juce::String& typed, const CommandSearchList::Item& item)
+{
+    return typed.equalsIgnoreCase(item.name.trimCharactersAtEnd(".")) || typed.equalsIgnoreCase(item.label.trimCharactersAtEnd("."));
 }
 
 juce::String shortcutsText(const commands::CommandRegistry& registry, const juce::String& id)
@@ -176,6 +183,7 @@ void CommandSearchList::rebuildItems()
         item.kind = Kind::command;
         item.id = command.id;
         item.label = registry.displayLabel(command.id);
+        item.name = command.label;
         item.detail = command.description;
         item.group = command.category;
         item.shortcut = shortcutsText(registry, command.id);
@@ -297,6 +305,9 @@ int CommandSearchList::matchScore(const juce::String& query, const Item& item)
 
     if (typed.isEmpty())
         return 0;
+
+    if (isExactlyNamed(typed, item))
+        return 1100;
 
     if (item.label.startsWithIgnoreCase(typed))
         return 1000 - juce::jmin(400, item.label.length() - typed.length());

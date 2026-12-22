@@ -776,6 +776,19 @@ void runNightShellSelfTests(AudioSession& session,
         check("U1-02 Ctrl+Shift+P lists every command above the ask line",
               invoked && view.getAskLine().isListOpen());
     }
+    {
+        AudioSession testSession(false);
+        MainComponent view(testSession);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        juce::DialogWindow small("Small", juce::Colours::black, true, false);
+        const juce::KeyPress list('P', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0);
+        const juce::KeyPress cut('X', juce::ModifierKeys::commandModifier, 0);
+        const bool singleKept = ! view.keyPressed(juce::KeyPress('X'), &small);
+        const bool editKept = ! view.keyPressed(cut, &small);
+        check("U1-02 a small window in front passes keys with Ctrl on, and keeps single keys and region editing out",
+              singleKept && editKept && view.keyPressed(list, &small) && view.getAskLine().isListOpen());
+    }
 
     // ===== U1-03: marker edits refresh the list guard through the document revision =====
     {
