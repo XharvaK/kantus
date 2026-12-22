@@ -10,7 +10,17 @@ namespace {
 int px(float value) noexcept { return static_cast<int>(value); }
 
 constexpr int kClockHz = 2;
+constexpr int kLevelBars = 12;
 const char* const kKeyHints[] = { "Ctrl", "Space" };
+const char* const kHoldHint = "Hold";
+const char* const kTalkHint = "to talk";
+const char* const kNextWord = "Next";
+
+/** JUCE would type a space for Ctrl+Space. The window's own command handles it. */
+bool isCallKey(const juce::KeyPress& key)
+{
+    return key.isKeyCode(juce::KeyPress::spaceKey) && key.getModifiers().isCommandDown();
+}
 
 } // namespace
 
@@ -21,7 +31,7 @@ public:
 
     bool keyPressed(const juce::KeyPress& key) override
     {
-        return owner.handleKey(key) || juce::TextEditor::keyPressed(key);
+        return ! isCallKey(key) && (owner.handleKey(key) || juce::TextEditor::keyPressed(key));
     }
 
     void focusGained(FocusChangeType cause) override
@@ -56,6 +66,39 @@ private:
     AskLineComponent& owner;
 };
 
+/** Hold it to talk. */
+class AskLineComponent::MicrophoneButton final : public juce::Button {
+public:
+    explicit MicrophoneButton(AskLineComponent& ownerToUse) : juce::Button("Talk to Auris"), owner(ownerToUse)
+    {
+        setTooltip("Hold to talk to Auris");
+        setMouseClickGrabsKeyboardFocus(false);
+        onStateChange = [this] {
+            if (isDown() && owner.onMicrophonePressed)
+                owner.onMicrophonePressed();
+        };
+    }
+
+    void paintButton(juce::Graphics& g, bool highlighted, bool down) override
+    {
+        const auto& t = owner.laf.theme();
+        const bool listening = owner.talk == Talk::listening;
+        const auto area = getLocalBounds().toFloat();
+        g.setColour(NormaLookAndFeel::colour(listening           ? t.accent_fill
+                                             : highlighted || down ? t.state_hover
+                                                                   : t.surface_raised));
+        g.fillEllipse(area);
+        g.setColour(NormaLookAndFeel::colour(listening ? t.accent_onFill : t.text_primary));
+        g.strokePath(makeKantusIconPath(KantusIcon::microphone,
+                                        area.withSizeKeepingCentre(norma::core::size::iconMd, norma::core::size::iconMd)),
+                     juce::PathStrokeType(norma::core::focus::width, juce::PathStrokeType::curved,
+                                          juce::PathStrokeType::rounded));
+    }
+
+private:
+    AskLineComponent& owner;
+};
+
 //==============================================================================
 AskLineComponent::AskLineComponent(AudioSession& session, commands::CommandRegistry& registry,
                                    NormaLookAndFeel& lookAndFeel)
@@ -81,6 +124,10 @@ AskLineComponent::AskLineComponent(AudioSession& session, commands::CommandRegis
             onSettings(*markButton);
     };
     addAndMakeVisible(*markButton);
+
+    microphoneButton = std::make_unique<MicrophoneButton>(*this);
+    microphoneButton->setComponentID("kantus.askLine.microphone");
+    addAndMakeVisible(*microphoneButton);
 
     stopButton.setTooltip("Stop what Auris is doing");
     stopButton.onClick = [this] {
@@ -196,8 +243,53 @@ void AskLineComponent::timerCallback()
         repaint(pillBounds);
 }
 
+bool AskLineComponent::isMicrophoneHeld() const
+{
+    return microphoneButton->isDown();
+}
+
+void AskLineComponent::setTalk(Talk newTalk, float level)
+{
+    const bool changed = talk != newTalk;
+
+    if (! changed && juce::approximatelyEqual(voiceLevel, level))
+        return;
+
+    talk = newTalk;
+    voiceLevel = level;
+
+    if (changed)
+        resized();
+
+    repaint();
+}
+
+void AskLineComponent::takeSpokenWords(const juce::String& words)
+{
+    const auto typed = getText().trim();
+
+    if (typed.isEmpty() && state.canAsk() && ! state.switchedOff) {
+        lastWords = words;
+
+        if (onAsk)
+            onAsk(words);
+
+        return;
+    }
+
+    input->setText(typed.isEmpty() ? words : typed + " " + words, false);
+    input->moveCaretToEnd();
+    textEditorTextChanged(*input);
+}
+
 juce::String AskLineComponent::getPromptText() const
 {
+    if (talk == Talk::listening)
+        return "Listening. Let go to send.";
+
+    if (talk == Talk::writing)
+        return "Writing down what you said";
+
     return state.working && ! state.asking ? auris_words::progressFor(state) : auris_words::promptFor(state);
 }
 
@@ -286,11 +378,15 @@ bool AskLineComponent::handleKey(const juce::KeyPress& key)
     const auto code = key.getKeyCode();
     const bool plain = ! key.getModifiers().isAnyModifierKeyDown();
 
-    // JUCE would type a space for Ctrl+Space. The window's own command handles it.
-    if (code == juce::KeyPress::spaceKey && key.getModifiers().isCommandDown())
+    if (isCallKey(key))
         return false;
 
     if (key == juce::KeyPress(juce::KeyPress::escapeKey)) {
+        if (talk == Talk::writing && onForgetSpoken) {
+            onForgetSpoken();
+            return true;
+        }
+
         if (const auto text = getText().trim(); text.isNotEmpty())
             lastWords = text;
 
@@ -349,6 +445,74 @@ void AskLineComponent::placeList()
     list.setBounds(x, bottom - height, width, height);
 }
 
+void AskLineComponent::setNextSteps(const juce::StringArray& labels)
+{
+    nextButtons.clear();
+
+    for (int i = 0; i < labels.size(); ++i) {
+        auto* button = nextButtons.add(new juce::TextButton(labels[i]));
+        button->setComponentID("kantus.askLine.next." + juce::String(i));
+        button->setMouseClickGrabsKeyboardFocus(false);
+        button->onClick = [this, i] {
+            // The answer may take the buttons away, so nothing here runs after it.
+            juce::MessageManager::callAsync([safeThis = juce::Component::SafePointer<AskLineComponent>(this), i] {
+                if (safeThis != nullptr && safeThis->onNextStep)
+                    safeThis->onNextStep(i);
+            });
+        };
+        addAndMakeVisible(button);
+    }
+
+    resized();
+    repaint();
+}
+
+int AskLineComponent::getNumNextStepsShown() const noexcept
+{
+    int shown = 0;
+
+    for (const auto* button : nextButtons)
+        shown += button->isVisible() ? 1 : 0;
+
+    return shown;
+}
+
+/** Takes the room for the buttons from the right. The line keeps enough for a sentence. */
+void AskLineComponent::layoutNextSteps(juce::Rectangle<int>& area)
+{
+    const auto font = laf.makeFont(norma::core::text::label);
+    const int gap = px(norma::core::space::s8);
+    const int word = juce::GlyphArrangement::getStringWidthInt(font, kNextWord) + px(norma::core::space::s16) + gap;
+    int room = area.getWidth() - px(norma::core::space::s48 * 11.0f) - word;
+    int used = 0, fitting = 0;
+
+    for (auto* button : nextButtons) {
+        const int width = laf.fittedWidth(*button) + gap;
+        const bool fits = fitting == nextButtons.indexOf(button) && used + width <= room;
+        button->setVisible(fits);
+
+        if (fits) {
+            used += width;
+            ++fitting;
+        }
+    }
+
+    nextWordBounds = {};
+
+    if (fitting == 0)
+        return;
+
+    auto strip = area.removeFromRight(used + word);
+    strip.removeFromLeft(px(norma::core::space::s16));
+    nextWordBounds = strip.removeFromLeft(word - px(norma::core::space::s16) - gap);
+
+    for (int i = 0; i < fitting; ++i) {
+        strip.removeFromLeft(gap);
+        const int height = px(norma::core::size::controlLg);
+        nextButtons[i]->setBounds(strip.removeFromLeft(laf.fittedWidth(*nextButtons[i])).withSizeKeepingCentre(laf.fittedWidth(*nextButtons[i]), height));
+    }
+}
+
 int AskLineComponent::keyHintWidth() const
 {
     const auto font = laf.makeFont(norma::core::text::label);
@@ -356,6 +520,10 @@ int AskLineComponent::keyHintWidth() const
 
     for (const auto* key : kKeyHints)
         width += juce::GlyphArrangement::getStringWidthInt(font, key) + px(norma::core::space::s12 + norma::core::space::s6);
+
+    if (talk != Talk::unavailable)
+        width += juce::GlyphArrangement::getStringWidthInt(font, kHoldHint) + px(norma::core::space::s6)
+                 + juce::GlyphArrangement::getStringWidthInt(font, kTalkHint) + px(norma::core::space::s6);
 
     return width;
 }
@@ -366,10 +534,13 @@ void AskLineComponent::resized()
     const int control = px(norma::core::size::controlLg);
     markButton->setBounds(area.removeFromLeft(control).withSizeKeepingCentre(control, control));
     area.removeFromLeft(px(norma::core::space::s8));
+    layoutNextSteps(area);
     pillBounds = area;
 
     auto inside = area.reduced(px(norma::core::space::s6), px(norma::core::space::s6));
     inside.removeFromLeft(px(norma::core::space::s12));
+    microphoneButton->setBounds(inside.removeFromRight(inside.getHeight()));
+    inside.removeFromRight(px(norma::core::space::s8));
 
     for (auto* button : { &stopButton, &answerButton })
         if (button->isVisible()) {
@@ -393,39 +564,83 @@ void AskLineComponent::paint(juce::Graphics& g)
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(getLocalBounds().removeFromTop(px(norma::core::border::width)));
 
-    const bool active = input->hasKeyboardFocus(true) || state.working || state.asking;
+    if (! nextWordBounds.isEmpty()) {
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        g.drawText(kNextWord, nextWordBounds, juce::Justification::centredLeft, false);
+    }
+
+    const bool hearing = talk == Talk::listening || talk == Talk::writing;
+    const bool active = hearing || input->hasKeyboardFocus(true) || state.working || state.asking;
     const float line = active ? norma::core::focus::width : norma::core::border::width;
     const auto pill = pillBounds.toFloat().reduced(line * 0.5f);
     const float corner = pill.getHeight() * 0.5f;
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(pill, corner);
-    g.setColour(NormaLookAndFeel::colour(active ? laf.daw().track_player : t.line_edge));
+    // Cyan while it is the user's turn to speak.
+    g.setColour(NormaLookAndFeel::colour(hearing ? t.accent_text : active ? laf.daw().track_player : t.line_edge));
     g.drawRoundedRectangle(pill, corner, line);
 
     // The words sit under the field, so they show with the keyboard in it as well.
     if (getText().isEmpty()) {
         const bool alive = state.working || state.asking;
-        g.setColour(NormaLookAndFeel::colour(alive ? laf.daw().ai_text : t.text_secondary));
+        g.setColour(NormaLookAndFeel::colour(hearing ? t.accent_text : alive ? laf.daw().ai_text : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
         text_fit::drawSingleLine(g, getPromptText(),
                                  input->getBounds().withTrimmedLeft(px(norma::core::space::s2)),
                                  juce::Justification::centredLeft);
     }
 
-    if (! keyHintBounds.isEmpty() && getText().isEmpty() && ! input->hasKeyboardFocus(true)) {
-        const auto font = laf.makeFont(norma::core::text::label);
-        auto row = keyHintBounds;
+    if (keyHintBounds.isEmpty())
+        return;
 
-        for (const auto* key : kKeyHints) {
-            const int width = juce::GlyphArrangement::getStringWidthInt(font, key) + px(norma::core::space::s12);
-            const auto cap = row.removeFromLeft(width).withSizeKeepingCentre(width, px(norma::core::space::s20));
-            row.removeFromLeft(px(norma::core::space::s6));
-            g.setColour(NormaLookAndFeel::colour(t.surface_raised));
-            g.fillRoundedRectangle(cap.toFloat(), norma::core::radius::xs);
-            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-            g.setFont(font);
-            g.drawText(key, cap, juce::Justification::centred, false);
-        }
+    if (talk == Talk::listening)
+        paintVoiceLevel(g);
+    else if (! hearing && getText().isEmpty() && ! input->hasKeyboardFocus(true))
+        paintKeyHint(g);
+}
+
+void AskLineComponent::paintKeyHint(juce::Graphics& g) const
+{
+    const auto& t = laf.theme();
+    const auto font = laf.makeFont(norma::core::text::label);
+    auto row = keyHintBounds;
+    g.setFont(font);
+
+    if (talk != Talk::unavailable) {
+        const int width = juce::GlyphArrangement::getStringWidthInt(font, kHoldHint);
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.drawText(kHoldHint, row.removeFromLeft(width + px(norma::core::space::s6)), juce::Justification::centredLeft, false);
+    }
+
+    for (const auto* key : kKeyHints) {
+        const int width = juce::GlyphArrangement::getStringWidthInt(font, key) + px(norma::core::space::s12);
+        const auto cap = row.removeFromLeft(width).withSizeKeepingCentre(width, px(norma::core::space::s20));
+        row.removeFromLeft(px(norma::core::space::s6));
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+        g.fillRoundedRectangle(cap.toFloat(), norma::core::radius::xs);
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.drawText(key, cap, juce::Justification::centred, false);
+    }
+
+    if (talk != Talk::unavailable)
+        g.drawText(kTalkHint, row, juce::Justification::centredLeft, false);
+}
+
+/** A row of bars that light up from the left, so the user sees that the right microphone is on. */
+void AskLineComponent::paintVoiceLevel(juce::Graphics& g) const
+{
+    const auto& t = laf.theme();
+    const float width = norma::core::space::s4;
+    const float step = width + norma::core::space::s4;
+    const float height = norma::core::space::s16;
+    const auto row = keyHintBounds.toFloat();
+    float x = row.getRight() - norma::core::space::s6 - step * static_cast<float>(kLevelBars) + norma::core::space::s4;
+
+    for (int bar = 0; bar < kLevelBars; ++bar, x += step) {
+        const bool lit = voiceLevel * static_cast<float>(kLevelBars) > static_cast<float>(bar);
+        g.setColour(NormaLookAndFeel::colour(lit ? t.accent_text : t.line_divider));
+        g.fillRoundedRectangle(x, row.getCentreY() - height * 0.5f, width, height, norma::core::radius::xs);
     }
 }
 

@@ -167,6 +167,7 @@ WaitingAudio waitingAudio (AudioSession& session, const te::AudioTrack* track)
     }
 
     out.now = nowSeconds();
+    session.muteSpoken (out.heard, firstHeard);
     keepTracksInput (session, track, out.heard);
 
     const int size = out.heard.getNumSamples();

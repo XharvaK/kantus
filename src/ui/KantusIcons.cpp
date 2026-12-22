@@ -576,6 +576,18 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             break;
         }
 
+        case KantusIcon::microphone: {
+            // A capsule in its cradle on a short stand.
+            p.addRoundedRectangle(x + w * 0.36f, y + h * 0.10f, w * 0.28f, h * 0.46f, w * 0.14f);
+            p.startNewSubPath(pt(0.22f, 0.44f));
+            p.cubicTo(pt(0.22f, 0.80f), pt(0.78f, 0.80f), pt(0.78f, 0.44f));
+            p.startNewSubPath(pt(0.50f, 0.71f));
+            p.lineTo(pt(0.50f, 0.90f));
+            p.startNewSubPath(pt(0.34f, 0.90f));
+            p.lineTo(pt(0.66f, 0.90f));
+            break;
+        }
+
         case KantusIcon::tuner: {
             // Tuning fork: two prongs merging into a stem and a base.
             p.startNewSubPath(pt(0.35f, 0.16f));

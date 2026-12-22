@@ -38,7 +38,7 @@ $AllViews = @(
     "automation", "snapshots", "tools", "headers", "takes", "takes-expanded", "takes-menu",
     "region", "region-midi", "chords", "mixer", "eq", "pianoroll", "pianoroll-empty",
     "library", "library-v2", "library-empty", "smart-controls", "lists", "lists-regions", "lists-marker",
-    "lists-tempo", "lists-signature", "palette", "ask", "ask-working", "ask-answer", "ask-deletion", "ask-before", "customize", "controlbar-all",
+    "lists-tempo", "lists-signature", "palette", "ask", "ask-listening", "ask-next", "ask-working", "ask-answer", "ask-deletion", "ask-before", "customize", "controlbar-all",
     "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
     "focus", "tooltip", "alert", "arrange-default", "input-meter", "library-sf2", "composer",
     "new-tracks", "hum-to-band", "hum-fine-tune", "studio-filter", "synth-editor",

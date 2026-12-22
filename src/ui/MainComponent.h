@@ -47,6 +47,9 @@ class MusicalTypingWindow;
 class ComposerComponent;
 class BounceDialog;
 class AskLineComponent;
+class SpokenRequest;
+class NextSteps;
+struct NextStep;
 class AurisWork;
 class HearBeforeVeil;
 class AurisCard;
@@ -277,6 +280,7 @@ public:
     AskLineComponent& getAskLine() const noexcept { return *askLine; }
     AurisCard& getAurisCard() const noexcept { return *aurisCard; }
     AurisWork& getAurisWork() const noexcept { return *aurisWork; }
+    NextSteps& getNextSteps() const noexcept { return *nextSteps; }
     /** The conversation, so a test can play Auris's side without a connection. */
     ComposerComponent& getComposerForTest() const noexcept { return *composerView; }
     ChannelStripComponent* getInspectorMasterStripForTest() const noexcept
@@ -661,6 +665,11 @@ private:
     void importFilesInteractive();
     /** Puts the cursor in the ask line. */
     void askAuris();
+    void setUpSpokenRequest();
+    void showTalkState();
+    void setUpNextSteps();
+    void doNextStep(const NextStep& step);
+    komites::PartWriter::Place placeFor(const NextStep& step) const;
     void openSketchForDroppedClip(te::EditItemID clipId);
     void scanVst3Plugins();
     void installShortcutGuard(juce::Component& root);
@@ -868,6 +877,8 @@ private:
     std::unique_ptr<PianoRollComponent> pianoRollView;
     std::unique_ptr<RightPaneHost> rightPane;
     std::unique_ptr<AskLineComponent> askLine;
+    std::unique_ptr<SpokenRequest> spokenRequest;
+    std::unique_ptr<NextSteps> nextSteps;
     std::unique_ptr<AurisCard> aurisCard;
     std::unique_ptr<HearBeforeVeil> hearBeforeVeil;
     std::unique_ptr<AurisWork> aurisWork;

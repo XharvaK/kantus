@@ -3043,15 +3043,39 @@ void AudioSession::appendRetrospectiveMidi(const juce::MidiMessage& message)
     writeRetrospectiveMidiEvent(event);
 }
 
+void AudioSession::markSpoken(int channel, std::int64_t from, std::int64_t to)
+{
+    // What the ring no longer holds needs no mark.
+    const auto oldest = getInputSampleCount() - static_cast<std::int64_t>(retrospectiveRing[0].size());
+    std::erase_if(spoken, [oldest](const Spoken& range) { return range.to <= oldest; });
+
+    if (to > from)
+        spoken.push_back({ channel, from, to });
+}
+
+void AudioSession::muteSpoken(juce::AudioBuffer<float>& heard, std::int64_t firstSample) const
+{
+    const auto length = static_cast<std::int64_t>(heard.getNumSamples());
+
+    for (const auto& range : spoken) {
+        const auto from = juce::jlimit<std::int64_t>(0, length, range.from - firstSample);
+        const auto to = juce::jlimit<std::int64_t>(from, length, range.to - firstSample);
+
+        for (int channel = 0; channel < heard.getNumChannels(); ++channel)
+            if (range.channel < 0 || range.channel == channel)
+                heard.clear(channel, static_cast<int>(from), static_cast<int>(to - from));
+    }
+}
+
 bool AudioSession::captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut,
-                                             std::int64_t* firstSampleOut)
+                                             std::int64_t* firstSampleOut, std::int64_t notBefore)
 {
     const auto capacity = static_cast<std::int64_t>(retrospectiveRing[0].size());
 
     // The cleared marker is read before the total, so total >= cleared always holds.
     const auto cleared = retrospectiveClearedAt.load(std::memory_order_acquire);
     const auto total = retrospectiveTotalSamples.load(std::memory_order_acquire);
-    const auto count = std::min(total - cleared, capacity);
+    const auto count = std::min(total - std::max(cleared, notBefore), capacity);
 
     if (capacity <= 0 || count <= 0)
         return false;

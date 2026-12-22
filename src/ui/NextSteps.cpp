@@ -1,0 +1,329 @@
+#include "ui/NextSteps.h"
+
+#include <algorithm>
+
+namespace kantus {
+
+namespace {
+
+using Region = SongPicture::Region;
+
+struct Added {
+    juce::String id;
+    Region region;
+};
+
+double overlap(double startA, double endA, double startB, double endB)
+{
+    return std::max(0.0, std::min(endA, endB) - std::max(startA, startB));
+}
+
+/** True when the track has something in most of these bars. */
+bool playsIn(const SongPicture& song, const juce::String& trackId, double startBeat, double endBeat)
+{
+    double covered = 0.0;
+
+    for (const auto& [id, region] : song.regions)
+        if (region.trackId == trackId)
+            covered += overlap(region.startBeat, region.endBeat, startBeat, endBeat);
+
+    return covered > (endBeat - startBeat) * 0.5;
+}
+
+juce::StringArray playersIn(const SongPicture& song)
+{
+    juce::StringArray ids;
+
+    for (const auto& [id, track] : song.tracks)
+        if (track.player)
+            ids.add(id);
+
+    return ids;
+}
+
+juce::StringArray playersWithout(const SongPicture& song, double startBeat, double endBeat)
+{
+    auto ids = playersIn(song);
+
+    for (int i = ids.size(); --i >= 0;)
+        if (playsIn(song, ids[i], startBeat, endBeat))
+            ids.remove(i);
+
+    return ids;
+}
+
+juce::String nameOf(const SongPicture& song, const juce::String& trackId)
+{
+    const auto found = song.tracks.find(trackId);
+    return found != song.tracks.end() ? found->second.name : juce::String();
+}
+
+/** The most takes the track held in these bars. A single region is one. */
+int takesIn(const SongPicture& song, const juce::String& trackId, double startBeat, double endBeat)
+{
+    int most = 0;
+
+    for (const auto& [id, region] : song.regions)
+        if (region.trackId == trackId && overlap(region.startBeat, region.endBeat, startBeat, endBeat) > 0.0)
+            most = std::max({ most, region.takes, 1 });
+
+    return most;
+}
+
+/** Something that fills bars where its track had nothing, or one more take: the second one turns
+    the region into a take folder, which is another thing. Cutting, moving and renaming finish
+    nothing. */
+std::vector<Added> addedParts(const SongPicture& before, const SongPicture& now)
+{
+    std::vector<Added> added;
+
+    for (const auto& [id, region] : now.regions) {
+        const auto old = before.regions.find(id);
+        const bool isMore = old != before.regions.end()
+                                ? region.takes > old->second.takes
+                                : ! playsIn(before, region.trackId, region.startBeat, region.endBeat)
+                                      || region.takes > takesIn(before, region.trackId, region.startBeat, region.endBeat);
+
+        if (isMore && region.endBeat > region.startBeat)
+            added.push_back({ id, region });
+    }
+
+    return added;
+}
+
+const SongPicture::Mark* sectionAt(const SongPicture& song, double beat)
+{
+    for (const auto& section : song.sections)
+        if (beat >= section.beat - 1.0e-6 && beat < section.endBeat - 1.0e-6)
+            return &section;
+
+    return nullptr;
+}
+
+NextStep writeStep(juce::String label, juce::StringArray players, double startBeat, double endBeat, juce::String place)
+{
+    NextStep step;
+    step.label = std::move(label);
+    step.what = NextStep::Do::write;
+    step.trackIds = std::move(players);
+    step.startBeat = startBeat;
+    step.endBeat = endBeat;
+    step.placeName = std::move(place);
+    return step;
+}
+
+NextStep askStep(juce::String label, juce::String words)
+{
+    NextStep step;
+    step.label = std::move(label);
+    step.words = std::move(words);
+    return step;
+}
+
+using BarsFor = std::function<juce::String(double, double)>;
+
+/** "in bars 5 to 12" */
+juce::String inBars(const BarsFor& barsFor, double startBeat, double endBeat)
+{
+    const auto bars = barsFor(startBeat, endBeat);
+    return bars.isEmpty() ? juce::String() : " in " + bars.substring(0, 1).toLowerCase() + bars.substring(1);
+}
+
+/** The user recorded, played or imported something. */
+std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, bool aurisHere, const BarsFor& barsFor)
+{
+    std::vector<NextStep> steps;
+    const auto& region = part.region;
+    const auto track = nameOf(now, region.trackId);
+    const auto where = inBars(barsFor, region.startBeat, region.endBeat);
+
+    if (region.takes > 1) {
+        NextStep compare;
+        compare.label = "Compare the " + juce::String(region.takes) + " takes";
+        compare.what = NextStep::Do::compareTakes;
+        compare.trackIds.add(region.trackId);
+        compare.regionId = part.id;
+        steps.push_back(std::move(compare));
+    }
+
+    if (playersIn(now).isEmpty()) {
+        if (aurisHere)
+            steps.push_back(askStep("Add bass and drums",
+                                    "Add a bass player and a drummer that fit what I just recorded on \"" + track + "\"" + where
+                                        + ", and have them write their parts there."));
+    } else if (const auto silent = playersWithout(now, region.startBeat, region.endBeat); ! silent.isEmpty()) {
+        steps.push_back(writeStep(silent.size() == 1 ? "Let " + nameOf(now, silent[0]) + " play along"
+                                                     : juce::String("Let the players play along"),
+                                  silent, region.startBeat, region.endBeat, {}));
+    }
+
+    if (region.notes) {
+        if (aurisHere)
+            steps.push_back(askStep("Tighten the timing", "Tighten the timing of what I just played on \"" + track + "\"" + where
+                                                              + " a little. Keep the feel."));
+    } else if (region.takes <= 1) {
+        NextStep notes;
+        notes.label = "Turn it into notes";
+        notes.what = NextStep::Do::toNotes;
+        notes.trackIds.add(region.trackId);
+        notes.regionId = part.id;
+        steps.push_back(std::move(notes));
+    }
+
+    return steps;
+}
+
+/** Magenta finished a part. */
+std::vector<NextStep> afterMagenta(const SongPicture& now, const Added& part, bool aurisHere, const BarsFor& barsFor)
+{
+    std::vector<NextStep> steps;
+    const auto& region = part.region;
+    const auto player = nameOf(now, region.trackId);
+    const auto* here = sectionAt(now, region.startBeat);
+    steps.push_back(writeStep("Write another take", { region.trackId }, region.startBeat, region.endBeat,
+                              here != nullptr ? here->text : juce::String()));
+
+    if (aurisHere)
+        steps.push_back(askStep("Try it calmer", "Write another take for \"" + player + "\""
+                                                     + inBars(barsFor, region.startBeat, region.endBeat)
+                                                     + ", calmer and with more space. Leave the player's own style as it is."));
+
+    if (const auto* next = sectionAt(now, region.endBeat);
+        next != nullptr && ! playsIn(now, region.trackId, next->beat, next->endBeat))
+        steps.push_back(writeStep("Write " + next->text + " too", { region.trackId }, next->beat, next->endBeat, next->text));
+
+    return steps;
+}
+
+} // namespace
+
+std::vector<NextStep> nextStepsAfter(const SongPicture& before, const SongPicture& now, bool aurisHere, const BarsFor& barsFor)
+{
+    std::vector<NextStep> steps;
+    const auto added = addedParts(before, now);
+    const auto byPlayer = [&now](const Added& part) {
+        const auto track = now.tracks.find(part.region.trackId);
+        return track != now.tracks.end() && track->second.player;
+    };
+
+    // Several parts at once are a band that wrote, an import or a paste: one of them stands for all.
+    if (const auto own = std::find_if(added.begin(), added.end(), [&](const Added& part) { return ! byPlayer(part); });
+        own != added.end())
+        steps = afterRecording(now, *own, aurisHere, barsFor);
+    else if (added.size() == 1)
+        steps = afterMagenta(now, added.front(), aurisHere, barsFor);
+
+    if (steps.empty() && added.empty()) {
+        // Players that have nothing to play yet.
+        juce::StringArray fresh;
+        for (const auto& id : playersIn(now))
+            if (before.tracks.count(id) == 0)
+                fresh.add(id);
+
+        double songEnd = 0.0;
+        for (const auto& [id, region] : now.regions)
+            songEnd = std::max(songEnd, region.endBeat);
+        for (const auto& section : now.sections)
+            songEnd = std::max(songEnd, section.endBeat);
+
+        if (! fresh.isEmpty() && songEnd > 0.0)
+            steps.push_back(writeStep(fresh.size() == 1 ? "Write a part for " + nameOf(now, fresh[0])
+                                                        : juce::String("Write all their parts"),
+                                      fresh, 0.0, songEnd, "Whole Song"));
+
+        // A section nobody plays in yet.
+        if (fresh.isEmpty() && now.sections.size() > before.sections.size())
+            for (const auto& section : now.sections) {
+                const bool isNew = std::none_of(before.sections.begin(), before.sections.end(), [&section](const auto& old) {
+                    return old.text == section.text;
+                });
+                const auto silent = playersWithout(now, section.beat, section.endBeat);
+
+                if (isNew && ! silent.isEmpty()) {
+                    steps.push_back(writeStep("Write the parts for " + section.text, silent, section.beat, section.endBeat,
+                                              section.text));
+                    break;
+                }
+            }
+    }
+
+    if (steps.size() > static_cast<std::size_t>(NextSteps::maxSteps))
+        steps.resize(static_cast<std::size_t>(NextSteps::maxSteps));
+
+    return steps;
+}
+
+//==============================================================================
+NextSteps::NextSteps(Studio studioToUse) : studio(std::move(studioToUse)) {}
+
+void NextSteps::setEnabled(bool shouldSuggest)
+{
+    enabled = shouldSuggest;
+    started = false;
+    clear();
+}
+
+void NextSteps::songReplaced()
+{
+    started = false;
+    clear();
+}
+
+void NextSteps::clear()
+{
+    steps.clear();
+    show(false);
+}
+
+void NextSteps::show(bool quiet)
+{
+    const bool wasShown = ! shown.empty();
+    const bool replaced = quiet && ! steps.empty()
+                          && (shown.size() != steps.size()
+                              || ! std::equal(steps.begin(), steps.end(), shown.begin(),
+                                              [](const NextStep& a, const NextStep& b) {
+                                                  return a.label == b.label && a.regionId == b.regionId
+                                                         && a.trackIds == b.trackIds && a.words == b.words;
+                                              }));
+
+    if (quiet)
+        shown = steps;
+    else
+        shown.clear();
+
+    if (studio.changed && (replaced || wasShown != ! shown.empty()))
+        studio.changed();
+}
+
+void NextSteps::tick()
+{
+    if (! enabled)
+        return;
+
+    if (studio.isBusy()) {
+        show(false);
+        return;
+    }
+
+    const bool talking = studio.isAurisTalking();
+    const auto current = studio.signature();
+
+    if (! started || current != signature) {
+        auto now = studio.picture();
+        aurisHere = studio.isAurisHere();
+
+        // What Auris did has a card of its own, with its own buttons.
+        steps = started && ! talking ? nextStepsAfter(last, now, aurisHere, studio.barsFor) : std::vector<NextStep> {};
+        last = std::move(now);
+        signature = current;
+        started = true;
+    } else if (aurisHere && ! studio.isAurisHere()) {
+        // Auris left, and only what works without Auris stays.
+        aurisHere = false;
+        std::erase_if(steps, [](const NextStep& step) { return step.what == NextStep::Do::ask; });
+    }
+
+    show(! talking);
+}
+
+} // namespace kantus

@@ -129,6 +129,8 @@
 #include "tests/UxAuditEditorsSelfTests.h"
 #include "tests/UxAuditMixerSelfTests.h"
 #include "tests/AskLineSelfTests.h"
+#include "tests/SpokenRequestSelfTests.h"
+#include "tests/NextStepsSelfTests.h"
 #include "tests/AurisWorkSelfTests.h"
 #include "tests/UxAuditDialogsSelfTests.h"
 #include "tests/UxAuditPluginsSelfTests.h"
@@ -1258,6 +1260,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("ux-audit-editors")) kantus::tests::runUxAuditEditorsSelfTests(session, check);
     if (shouldRun("ux-audit-mixer")) kantus::tests::runUxAuditMixerSelfTests(session, check);
     if (shouldRun("ask-line")) kantus::tests::runAskLineSelfTests(session, check);
+    if (shouldRun("hold-to-talk")) kantus::tests::runSpokenRequestSelfTests(session, check);
+    if (shouldRun("next-steps")) kantus::tests::runNextStepsSelfTests(session, check);
     if (shouldRun("auris-work")) kantus::tests::runAurisWorkSelfTests(session, check);
     if (shouldRun("ux-audit-dialogs")) kantus::tests::runUxAuditDialogsSelfTests(session, check);
     if (shouldRun("ux-audit-plugins")) kantus::tests::runUxAuditPluginsSelfTests(session, check);

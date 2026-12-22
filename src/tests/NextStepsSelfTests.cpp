@@ -1,0 +1,324 @@
+#include "tests/NextStepsSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/ProjectController.h"
+#include "ui/AskLineComponent.h"
+#include "ui/AurisSettings.h"
+#include "ui/CommandRegistry.h"
+#include "ui/MainComponent.h"
+#include "ui/NextSteps.h"
+
+#include <cmath>
+#include <memory>
+
+namespace te = tracktion;
+
+namespace kantus::tests {
+
+namespace {
+
+using Do = NextStep::Do;
+
+juce::String bars(double startBeat, double endBeat)
+{
+    return "Bars " + juce::String(static_cast<int>(startBeat / 4.0) + 1) + " to " + juce::String(static_cast<int>(endBeat / 4.0));
+}
+
+/** A song made by hand: an own track, and players on request. */
+struct Song {
+    Song() { addTrack("1", "Guitar", false); }
+
+    void addTrack(const juce::String& id, const juce::String& name, bool player)
+    {
+        SongPicture::Track track;
+        track.name = name;
+        track.player = player;
+        picture.tracks[id] = track;
+    }
+
+    void addRegion(const juce::String& id, const juce::String& trackId, double start, double end, int takes = 0,
+                   bool notes = false, bool recording = true)
+    {
+        SongPicture::Region region;
+        region.trackId = trackId;
+        region.startBeat = start;
+        region.endBeat = end;
+        region.takes = takes;
+        region.notes = notes;
+        region.recording = recording;
+        picture.regions[id] = region;
+    }
+
+    void addSection(const juce::String& name, double start, double end) { picture.sections.push_back({ start, end, name }); }
+
+    SongPicture picture;
+};
+
+bool writeTone(const juce::File& file, double seconds)
+{
+    juce::AudioBuffer<float> tone(1, static_cast<int>(48000.0 * seconds));
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        tone.setSample(0, i, 0.2f * std::sin(static_cast<float>(i) * 0.05f));
+
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    if (stream == nullptr)
+        return false;
+
+    juce::WavAudioFormat format;
+    auto writer = format.createWriterFor(stream, juce::AudioFormatWriterOptions {}.withSampleRate(48000.0)
+                                                     .withNumChannels(1)
+                                                     .withBitsPerSample(16));
+    return writer != nullptr && writer->writeFromAudioSampleBuffer(tone, 0, tone.getNumSamples());
+}
+
+juce::StringArray labelsOf(const std::vector<NextStep>& steps)
+{
+    juce::StringArray labels;
+    for (const auto& step : steps)
+        labels.add(step.label);
+    return labels;
+}
+
+} // namespace
+
+int runNextStepsSelfTests(AudioSession& session, const std::function<void(const juce::String&, bool)>& check)
+{
+    int failures = 0;
+    const auto report = [&](const juce::String& what, bool ok, const juce::StringArray& got = {}) {
+        failures += ok ? 0 : 1;
+        check("Next steps: " + what + (ok || got.isEmpty() ? juce::String() : " (" + got.joinIntoString(" | ") + ")"), ok);
+    };
+    const auto after = [](const Song& before, const Song& now, bool aurisHere = true) {
+        return nextStepsAfter(before.picture, now.picture, aurisHere, bars);
+    };
+
+    {
+        const Song before;
+        auto now = before;
+        now.addRegion("10", "1", 16.0, 48.0);
+        const auto steps = after(before, now);
+        report("a first recording offers a band and notes",
+               labelsOf(steps) == juce::StringArray("Add bass and drums", "Turn it into notes"), labelsOf(steps));
+        report("the request names the track and the bars",
+               steps.size() == 2 && steps[0].what == Do::ask && steps[0].words.contains("\"Guitar\" in bars 5 to 12")
+                   && steps[1].what == Do::toNotes && steps[1].regionId == "10");
+        const auto alone = after(before, now, false);
+        report("without Auris only what works without Auris is offered",
+               labelsOf(alone) == juce::StringArray("Turn it into notes"), labelsOf(alone));
+    }
+
+    {
+        Song before;
+        before.addRegion("10", "1", 16.0, 48.0);
+        Song now;
+        now.addRegion("1/7", "1", 16.0, 48.0, 2);
+        const auto steps = after(before, now);
+        report("a second take offers to compare the takes",
+               ! steps.empty() && steps[0].label == "Compare the 2 takes" && steps[0].what == Do::compareTakes
+                   && steps[0].regionId == "1/7",
+               labelsOf(steps));
+
+        auto more = now;
+        more.picture.regions["1/7"].takes = 3;
+        report("and so does the third", labelsOf(after(now, more)).contains("Compare the 3 takes"), labelsOf(after(now, more)));
+    }
+
+    {
+        Song before;
+        before.addTrack("2", "Bass", true);
+        before.addTrack("3", "Drums", true);
+        before.addRegion("30", "3", 0.0, 32.0, 0, false, false);
+        auto now = before;
+        now.addRegion("10", "1", 0.0, 32.0, 0, true);
+        const auto steps = after(before, now);
+        report("players that are silent there can play along",
+               labelsOf(steps) == juce::StringArray("Let Bass play along", "Tighten the timing"), labelsOf(steps));
+        report("and only they", ! steps.empty() && steps[0].what == Do::write && steps[0].trackIds == juce::StringArray("2")
+                                    && steps[0].startBeat == 0.0 && steps[0].endBeat == 32.0);
+    }
+
+    {
+        Song before;
+        before.addTrack("2", "Bass", true);
+        before.addSection("Verse", 0.0, 32.0);
+        before.addSection("Chorus", 32.0, 64.0);
+        auto now = before;
+        now.addRegion("20", "2", 0.0, 32.0, 0, false, false);
+        const auto steps = after(before, now);
+        report("a part by Magenta offers another take, a calmer one and the next section",
+               labelsOf(steps) == juce::StringArray("Write another take", "Try it calmer", "Write Chorus too"), labelsOf(steps));
+        report("the other take goes to the same place",
+               steps.size() == 3 && steps[0].startBeat == 0.0 && steps[0].endBeat == 32.0 && steps[2].startBeat == 32.0);
+    }
+
+    {
+        Song before;
+        before.addRegion("10", "1", 0.0, 32.0);
+        auto now = before;
+        now.addTrack("2", "Bass", true);
+        now.addTrack("3", "Drums", true);
+        const auto steps = after(before, now);
+        report("a new band offers to write its parts",
+               steps.size() == 1 && steps[0].label == "Write all their parts" && steps[0].trackIds.size() == 2
+                   && steps[0].endBeat == 32.0,
+               labelsOf(steps));
+
+        auto longer = now;
+        longer.addRegion("20", "2", 0.0, 32.0, 0, false, false);
+        longer.addSection("Bridge", 32.0, 64.0);
+        auto base = longer;
+        base.picture.sections.clear();
+        const auto section = after(base, longer);
+        report("a new section offers its parts",
+               section.size() == 1 && section[0].label == "Write the parts for Bridge" && section[0].trackIds.size() == 2,
+               labelsOf(section));
+    }
+
+    {
+        Song before;
+        before.addRegion("10", "1", 0.0, 32.0);
+        auto cut = before;
+        cut.picture.regions["10"].endBeat = 16.0;
+        cut.addRegion("11", "1", 16.0, 32.0);
+        auto moved = before;
+        moved.picture.regions["10"].startBeat = 64.0;
+        moved.picture.regions["10"].endBeat = 96.0;
+        auto louder = before;
+        louder.picture.tracks["1"].volumeDb = -6.0f;
+        report("cutting, moving, mixing and undoing offer nothing",
+               after(before, cut).empty() && after(before, moved).empty() && after(before, louder).empty()
+                   && after(before, Song {}).empty());
+    }
+
+    {
+        Song song;
+        juce::String signature = "a";
+        bool busy = false, talking = false, here = true;
+        int changes = 0;
+        NextSteps::Studio studio;
+        studio.signature = [&signature] { return signature; };
+        studio.picture = [&song] { return song.picture; };
+        studio.isBusy = [&busy] { return busy; };
+        studio.isAurisTalking = [&talking] { return talking; };
+        studio.isAurisHere = [&here] { return here; };
+        studio.barsFor = bars;
+        studio.changed = [&changes] { ++changes; };
+        NextSteps next(std::move(studio));
+
+        song.addRegion("10", "1", 0.0, 32.0);
+        next.tick();
+        report("opening a song offers nothing", next.getShown().empty() && changes == 0);
+
+        busy = true;
+        song.addRegion("11", "1", 32.0, 64.0);
+        signature = "b";
+        next.tick();
+        report("nothing while the song plays or records", next.getShown().empty());
+
+        busy = false;
+        next.tick();
+        report("after Stop the steps are there", next.getShown().size() == 2 && changes == 1);
+        next.tick();
+        report("looking again changes nothing", next.getShown().size() == 2 && changes == 1);
+
+        busy = true;
+        next.tick();
+        const bool gone = next.getShown().empty();
+        busy = false;
+        next.tick();
+        report("Play hides them and Stop brings them back", gone && next.getShown().size() == 2 && changes == 3);
+
+        here = false;
+        next.tick();
+        report("when Auris leaves, only what works without Auris stays",
+               labelsOf(next.getShown()) == juce::StringArray("Turn it into notes"), labelsOf(next.getShown()));
+
+        here = true;
+        talking = true;
+        song.addRegion("12", "1", 64.0, 96.0);
+        signature = "c";
+        next.tick();
+        talking = false;
+        next.tick();
+        report("what Auris did offers nothing, since it has a card of its own", next.getShown().empty());
+
+        song.addRegion("13", "1", 96.0, 128.0);
+        signature = "d";
+        next.tick();
+        next.clear();
+        next.tick();
+        report("a chosen step takes the others away", next.getShown().empty());
+
+        next.setEnabled(false);
+        song.addRegion("14", "1", 128.0, 160.0);
+        signature = "e";
+        next.tick();
+        report("switched off, there are none", next.getShown().empty());
+        next.setEnabled(true);
+        next.tick();
+        report("and switching on starts from the song as it is", next.getShown().empty());
+    }
+
+    {
+        commands::CommandRegistry registry;
+        NormaLookAndFeel laf;
+        AskLineComponent line(session, registry, laf);
+        line.setBounds(0, 0, 1440, AskLineComponent::preferredHeight());
+        const int whole = line.getPillBounds().getWidth();
+        line.setNextSteps({ "Compare the 4 takes", "Add bass and drums", "Tighten the timing" });
+        report("three buttons fit beside the line at 1440",
+               line.getNumNextStepsShown() == 3 && line.getPillBounds().getWidth() < whole
+                   && line.getPillBounds().getRight() < line.getNextStepButton(0).getX()
+                   && line.getNextStepButton(2).getRight() <= line.getWidth());
+
+        line.setSize(900, AskLineComponent::preferredHeight());
+        report("a narrow window shows fewer, and the line keeps its room",
+               line.getNumNextStepsShown() < 3 && line.getPillBounds().getWidth() >= 500);
+
+        line.setNextSteps({});
+        report("without steps the line takes the room back", line.getNumNextStepsShown() == 0 && line.getPillBounds().getRight() > 880);
+    }
+
+    {
+        AudioSession own(false);
+        auto& project = own.getProjectController();
+        project.resetToEmptyProject(own.getPluginHostManager());
+        auto* guitar = project.addAudioTrack("Guitar");
+        MainComponent view(own);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1440, 900);
+        auto& next = view.getNextSteps();
+        next.setEnabled(true);
+        next.tick();
+
+        const juce::TemporaryFile tone(".wav");
+        const bool wrote = writeTone(tone.getFile(), 8.0);
+        auto* clip = guitar != nullptr && wrote ? project.importAudioFile(*guitar, tone.getFile(), 0.0) : nullptr;
+        next.tick();
+        auto& line = view.getAskLine();
+        report("in the window, a new recording puts its button beside the line",
+               clip != nullptr && line.getNumNextStepsShown() == 1
+                   && line.getNextStepButton(0).getButtonText() == "Turn it into notes",
+               labelsOf(next.getShown()));
+
+        if (line.getNumNextStepsShown() == 1 && line.onNextStep) {
+            line.onNextStep(0);
+            report("pressing it opens Convert Audio, and the button goes",
+                   view.getRecordingDialogForTest() != nullptr && line.getNumNextStepsShown() == 0);
+            view.closeRecordingWindow();
+        }
+    }
+
+    {
+        const juce::TemporaryFile settings(".xml");
+        const bool first = auris_settings::suggestsNext(settings.getFile());
+        auris_settings::setMayChange(settings.getFile(), false);
+        auris_settings::setSuggestsNext(settings.getFile(), false);
+        report("the switch is on at first, is remembered, and leaves the other one alone",
+               first && ! auris_settings::suggestsNext(settings.getFile()) && ! auris_settings::mayChange(settings.getFile()));
+    }
+
+    return failures;
+}
+
+} // namespace kantus::tests

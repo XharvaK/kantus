@@ -487,9 +487,18 @@ public:
     void appendRetrospectiveMidi(const juce::MidiMessage& message);
 
     /** Copies the retained audio, newest last. False when there is none. `firstSampleOut` counts
-        every input sample since launch, so it still names the same moment at the next copy. */
+        every input sample since launch, so it still names the same moment at the next copy.
+        `notBefore`, counted the same way, asks for less than all of it. */
     bool captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut,
-                                   std::int64_t* firstSampleOut = nullptr);
+                                   std::int64_t* firstSampleOut = nullptr, std::int64_t notBefore = 0);
+    /** How many input samples came in since launch. */
+    std::int64_t getInputSampleCount() const noexcept { return retrospectiveTotalSamples.load(std::memory_order_acquire); }
+    double getInputSampleRate() const noexcept { return retrospectiveSampleRate; }
+
+    /** The user spoke to Auris here, so it is no music. `channel` is a captured one, or -1 for both. */
+    void markSpoken(int channel, std::int64_t from, std::int64_t to);
+    /** Mutes what was spoken to Auris in a copy that starts at `firstSample`. */
+    void muteSpoken(juce::AudioBuffer<float>& heard, std::int64_t firstSample) const;
     /** Which captured channel holds a hardware input: 0, 1, or -1 when it is not captured. */
     int getRetrospectiveChannel(int hardwareChannel) const;
     std::vector<RetrospectiveMidiEvent> captureRetrospectiveMidi(double maxSeconds = 60.0);
@@ -788,6 +797,11 @@ private:
     std::optional<PlaybackRoll> roll;
     KeptNotes keptNotes;
     KeptAudio keptAudio;
+    struct Spoken {
+        int channel = -1;
+        std::int64_t from = 0, to = 0;
+    };
+    std::vector<Spoken> spoken;
     Recorded recorded, beforeRecording;
     bool recordingSeen = false;
     juce::String audioDeviceReport;

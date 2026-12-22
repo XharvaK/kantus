@@ -42,6 +42,24 @@ public:
     bool isListOpen() const noexcept { return list.isOpen(); }
 
     void setAurisState(const AurisState& newState);
+
+    /** Buttons for what to do next, to the right of the line. Those that don't fit are left out. */
+    void setNextSteps(const juce::StringArray& labels);
+    int getNumNextStepsShown() const noexcept;
+    juce::TextButton& getNextStepButton(int index) { return *nextButtons[index]; }
+    std::function<void(int index)> onNextStep;
+
+    enum class Talk {
+        unavailable, ///< nothing here turns speech into text
+        ready,
+        listening,
+        writing      ///< the words are being written down
+    };
+    /** Holding the key that calls the line talks. `level` is how loud the voice is, 0 to 1. */
+    void setTalk(Talk newTalk, float level = 0.0f);
+    Talk getTalk() const noexcept { return talk; }
+    /** What the user said: it goes to Auris at once, or waits in the line when it can't. */
+    void takeSpokenWords(const juce::String& words);
     const AurisState& getAurisState() const noexcept { return state; }
 
     /** Where the line stands, without the logo, so a card can line up with it. */
@@ -49,6 +67,11 @@ public:
 
     std::function<void(const juce::String& words)> onAsk;
     std::function<void()> onStop;
+    /** Escape while the words are being written down. */
+    std::function<void()> onForgetSpoken;
+    /** The microphone button went down. It talks for as long as it is held. */
+    std::function<void()> onMicrophonePressed;
+    bool isMicrophoneHeld() const;
     /** The question Auris asked waits in the conversation. */
     std::function<void()> onAnswer;
     std::function<void(juce::Component& source)> onSettings;
@@ -71,6 +94,7 @@ public:
 private:
     class Input;
     class MarkButton;
+    class MicrophoneButton;
 
     void timerCallback() override;
     void textEditorTextChanged(juce::TextEditor&) override;
@@ -82,15 +106,23 @@ private:
     void refreshAskRow();
     void refreshButtons();
     int keyHintWidth() const;
+    void layoutNextSteps(juce::Rectangle<int>& area);
+    void paintKeyHint(juce::Graphics& g) const;
+    void paintVoiceLevel(juce::Graphics& g) const;
 
     NormaLookAndFeel& laf;
     CommandSearchList list;
     std::unique_ptr<Input> input;
     std::unique_ptr<MarkButton> markButton;
+    std::unique_ptr<MicrophoneButton> microphoneButton;
+    juce::OwnedArray<juce::TextButton> nextButtons;
+    juce::Rectangle<int> nextWordBounds;
     juce::TextButton stopButton { "Stop" };
     juce::TextButton answerButton { "Answer" };
 
     AurisState state;
+    Talk talk = Talk::unavailable;
+    float voiceLevel = 0.0f;
     double workingSinceMs = 0.0;
     bool browsing = false;
     juce::String lastWords;

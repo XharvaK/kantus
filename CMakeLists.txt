@@ -244,6 +244,10 @@ add_library(kantus_core STATIC
     src/engine/LandingGate.cpp
     src/engine/LastTake.h
     src/engine/LastTake.cpp
+    src/engine/SpeechToText.h
+    src/engine/SpeechToText.cpp
+    src/engine/SpokenRequest.h
+    src/engine/SpokenRequest.cpp
     src/engine/UndoScope.h
     src/engine/UndoScope.cpp
     src/engine/AppPaths.h
@@ -377,6 +381,8 @@ add_library(kantus_core STATIC
     src/ui/AurisSettings.cpp
     src/ui/AskLineComponent.h
     src/ui/AskLineComponent.cpp
+    src/ui/NextSteps.h
+    src/ui/NextSteps.cpp
     src/ui/AurisCard.h
     src/ui/AurisCard.cpp
     src/ui/AurisWork.cpp
@@ -735,6 +741,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/UxAuditMixerSelfTests.cpp
     src/tests/AskLineSelfTests.h
     src/tests/AskLineSelfTests.cpp
+    src/tests/SpokenRequestSelfTests.h
+    src/tests/SpokenRequestSelfTests.cpp
+    src/tests/NextStepsSelfTests.h
+    src/tests/NextStepsSelfTests.cpp
     src/tests/AurisWorkSelfTests.h
     src/tests/AurisWorkSelfTests.cpp
     src/tests/UxAuditDialogsSelfTests.h

@@ -9,6 +9,7 @@
 #include "ui/UiSettingsFile.h"
 #include "ui/UndoHistoryWindow.h"
 #include "ui/AurisWork.h"
+#include "ui/NextSteps.h"
 #include "ui/HearBeforeVeil.h"
 #include "ui/WindowChrome.h"
 #include "dsp/ChannelDynamicsProcessor.h"
@@ -30,6 +31,7 @@
 #include "engine/LoopbackServer.h"
 #include "engine/UserSettingsStore.h"
 #include "engine/MarkerController.h"
+#include "engine/SpokenRequest.h"
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/KomitesController.h"
@@ -1782,6 +1784,8 @@ MainComponent::~MainComponent()
     commandRegistry.onBeforeCommand = nullptr;
     aurisWork.reset();
     hearBeforeVeil.reset();
+    nextSteps.reset();
+    spokenRequest.reset();
     askLine.reset();
     aurisCard.reset();
     arrangeView.reset();
@@ -1939,6 +1943,8 @@ void MainComponent::setupAskLine()
             toggleComposerPane();
     };
     askLine->onSettings = [this](juce::Component& source) { showAurisMenu(source); };
+    setUpSpokenRequest();
+    setUpNextSteps();
     askLine->onKeyboardFree = [this] {
         if (arrangeView != nullptr && arrangeView->isShowing())
             arrangeView->grabKeyboardFocus();
@@ -2683,7 +2689,7 @@ void MainComponent::showAurisMenu(juce::Component& source)
         return;
     }
 
-    enum Choice { mayChange = 1, conversation, askAgain, clearConversation, copyDetails, connect, disconnect,
+    enum Choice { mayChange = 1, suggestNext, conversation, askAgain, clearConversation, getHex, copyDetails, connect, disconnect,
                   localMayChange, localDisconnect };
 
     const bool connected = agentBridge != nullptr && agentBridge->isConnected();
@@ -2694,11 +2700,21 @@ void MainComponent::showAurisMenu(juce::Component& source)
     menu.addSectionHeader("Auris");
     menu.addItem(mayChange, "Auris May Change the Song", composerView != nullptr && ! switchedOff,
                  composerView != nullptr && composerView->getMode() == ComposerComponent::Mode::readWrite);
+    menu.addItem(suggestNext, "Suggest What to Do Next", nextSteps != nullptr, nextSteps != nullptr && nextSteps->isEnabled());
     menu.addSeparator();
     menu.addItem(conversation, "Conversation with Auris (Alt+C)", true, isComposerPaneOpen());
     menu.addItem(askAgain, "Ask the Last Thing Again", composerView != nullptr && connected && composerView->canAskAgain());
     menu.addItem(clearConversation, "Clear the Conversation", composerView != nullptr && composerView->hasConversation());
     menu.addSeparator();
+
+    // Installed since the last look, talking works from here on.
+    if (spokenRequest != nullptr) {
+        showTalkState();
+
+        if (! spokenRequest->isInstalled())
+            menu.addItem(getHex, "Get Hex, to Talk to Auris...");
+    }
+
     menu.addItem(copyDetails, "Copy Details for Troubleshooting", composerView != nullptr);
     menu.addItem(connect, "Connect Again");
     menu.addItem(disconnect, "Disconnect Auris", ! switchedOff);
@@ -2723,6 +2739,12 @@ void MainComponent::showAurisMenu(juce::Component& source)
                                    if (composer != nullptr)
                                        safeThis->setAurisMayChange(composer->getMode() != ComposerComponent::Mode::readWrite);
                                    break;
+                               case suggestNext:
+                                   if (auto* next = safeThis->nextSteps.get()) {
+                                       next->setEnabled(! next->isEnabled());
+                                       auris_settings::setSuggestsNext(ui_settings::file(), next->isEnabled());
+                                   }
+                                   break;
                                case conversation: safeThis->toggleComposerPane(); break;
                                case askAgain:
                                    if (composer != nullptr)
@@ -2732,6 +2754,7 @@ void MainComponent::showAurisMenu(juce::Component& source)
                                    if (composer != nullptr)
                                        composer->clearConversation();
                                    break;
+                               case getHex: juce::URL(HexSpeechToText::downloadPage).launchInDefaultBrowser(); break;
                                case copyDetails:
                                    if (composer != nullptr)
                                        juce::SystemClipboard::copyTextToClipboard(composer->diagnosticsText());
@@ -6964,6 +6987,154 @@ void MainComponent::askAuris()
 {
     if (askLine != nullptr)
         askLine->focusInput();
+
+    // Still held a moment later, the key talks.
+    if (spokenRequest != nullptr)
+        spokenRequest->press();
+}
+
+void MainComponent::setUpSpokenRequest()
+{
+    spokenRequest = std::make_unique<SpokenRequest>(session, std::make_unique<HexSpeechToText>());
+    spokenRequest->isKeyDown = [this] {
+        if (askLine->isMicrophoneHeld())
+            return true;
+
+        for (const auto& key : commandRegistry.effectiveShortcuts("kantus.auris.ask"))
+            if (juce::KeyPress::isKeyCurrentlyDown(key.getKeyCode()))
+                return true;
+
+        return false;
+    };
+    spokenRequest->onChange = [this] { showTalkState(); };
+    spokenRequest->onWords = [this](const juce::String& words) { askLine->takeSpokenWords(words); };
+    spokenRequest->onProblem = [this](const juce::String& problem) {
+        if (spokenRequest->isInstalled())
+            showNotice(problem);
+        else
+            showNotice(problem, "Get Hex", [] { juce::URL(HexSpeechToText::downloadPage).launchInDefaultBrowser(); });
+    };
+    askLine->onForgetSpoken = [this] { spokenRequest->cancel(); };
+    askLine->onMicrophonePressed = [this] { spokenRequest->press(); };
+    showTalkState();
+}
+
+void MainComponent::setUpNextSteps()
+{
+    NextSteps::Studio studio;
+    studio.signature = [this] { return undo::makeHistoryPositionSignature(session.getEdit().getUndoManager()); };
+    studio.picture = [this] { return SongPicture::take(session.getEdit(), session.getProjectController()); };
+    studio.isBusy = [this] {
+        const auto* writer = session.getPartWriter();
+        return session.isPlaying() || session.isRecording() || (writer != nullptr && writer->getNumParts() > 0);
+    };
+    studio.isAurisTalking = [this] {
+        return (composerView != nullptr && composerView->isTurnRunning()) || (aurisCard != nullptr && aurisCard->isVisible());
+    };
+    studio.isAurisHere = [this] {
+        const auto& state = askLine->getAurisState();
+        return state.connected && ! state.switchedOff && state.mayChange;
+    };
+    studio.barsFor = [this](double startBeat, double endBeat) { return barsFor(session.getEdit(), startBeat, endBeat); };
+    studio.changed = [this] {
+        juce::StringArray labels;
+
+        for (const auto& step : nextSteps->getShown())
+            labels.add(step.label);
+
+        askLine->setNextSteps(labels);
+    };
+    nextSteps = std::make_unique<NextSteps>(std::move(studio));
+    nextSteps->setEnabled(auris_settings::suggestsNext(ui_settings::file()));
+
+    askLine->onNextStep = [this](int index) {
+        const auto shown = nextSteps->getShown();
+
+        if (! juce::isPositiveAndBelow(index, static_cast<int>(shown.size())))
+            return;
+
+        nextSteps->clear();
+        doNextStep(shown[static_cast<std::size_t>(index)]);
+    };
+}
+
+void MainComponent::doNextStep(const NextStep& step)
+{
+    if (step.what == NextStep::Do::ask) {
+        sendToAuris(step.words, {});
+        return;
+    }
+
+    std::vector<te::AudioTrack*> tracks;
+
+    for (auto* track : te::getAudioTracks(session.getEdit()))
+        if (track != nullptr && step.trackIds.contains(track->itemID.toString()))
+            tracks.push_back(track);
+
+    if (tracks.empty())
+        return;
+
+    if (step.what == NextStep::Do::write) {
+        if (tracks.size() == 1) {
+            writePart(*tracks.front(), placeFor(step));
+            return;
+        }
+
+        juce::StringArray problems;
+        for (auto* track : tracks) {
+            juce::String error;
+            if (session.getPartWriter() == nullptr || ! session.getPartWriter()->write(*track, placeFor(step), error))
+                problems.addIfNotAlreadyThere(error);
+        }
+
+        showNotice(problems.isEmpty() ? "The players are writing " + komites::PartWriter::phraseFor(placeFor(step)) + "."
+                                      : problems.joinIntoString(" "));
+        return;
+    }
+
+    auto& track = *tracks.front();
+    const int index = te::getAudioTracks(session.getEdit()).indexOf(&track);
+    selectTrack(index);
+
+    if (arrangeView != nullptr) {
+        arrangeView->setSelectedTrackIndex(index);
+        arrangeView->scrollToTrack(index);
+    }
+
+    if (step.what == NextStep::Do::toNotes) {
+        openRecordingWindow(dynamic_cast<te::WaveAudioClip*>(te::findClipForID(session.getEdit(), te::EditItemID::fromString(step.regionId))), true);
+        return;
+    }
+
+    const auto folderId = step.regionId.fromFirstOccurrenceOf("/", false, false);
+    session.getProjectController().setTakeFolderExpanded(track, folderId, true);
+
+    if (arrangeView != nullptr) {
+        arrangeView->setSelectedTakeFolderId(track.itemID, folderId);
+        arrangeView->refreshFromEdit();
+    }
+}
+
+komites::PartWriter::Place MainComponent::placeFor(const NextStep& step) const
+{
+    // The section or the song itself when it is one of those, so the take follows it.
+    for (const auto& place : komites::PartWriter::placesFor(session.getEdit()))
+        if (place.name != "Cycle" && std::abs(place.startBeat - step.startBeat) < 0.01 && std::abs(place.endBeat - step.endBeat) < 0.01)
+            return place;
+
+    return { step.placeName, step.startBeat, step.endBeat, 0 };
+}
+
+void MainComponent::showTalkState()
+{
+    using Talk = AskLineComponent::Talk;
+    using State = SpokenRequest::State;
+    const auto state = spokenRequest->getState();
+    askLine->setTalk(state == State::listening          ? Talk::listening
+                     : state == State::writing          ? Talk::writing
+                     : spokenRequest->isInstalled()     ? Talk::ready
+                                                        : Talk::unavailable,
+                     spokenRequest->getLevel());
 }
 
 void MainComponent::openKomitesPlayerEditor(te::AudioTrack& track)
@@ -9233,6 +9404,9 @@ void MainComponent::onEditReplaced(te::Edit&)
 {
     if (aurisWork != nullptr)
         aurisWork->songReplaced();
+
+    if (nextSteps != nullptr)
+        nextSteps->songReplaced();
 
     lastRegionInspectorClipIds.clear();
     hasControlBarTimerState = false;
@@ -12173,6 +12347,10 @@ void MainComponent::timerCallback(){
 
         if (aurisWork != nullptr)
             aurisWork->tick();
+
+        // A drag changes the song many times a second, and is no finished work until it ends.
+        if (nextSteps != nullptr && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
+            nextSteps->tick();
     }
 
     // The Jam tab follows the service and the transport within one tick.
@@ -12410,6 +12588,21 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             state.connected = true;
             askLine->setAurisState(state);
             askLine->setTextForTest("add track");
+        }
+    } else if (mode == "ask-next") {
+        if (askLine != nullptr) {
+            AurisState state;
+            state.connected = true;
+            askLine->setAurisState(state);
+            askLine->setTalk(AskLineComponent::Talk::ready);
+            askLine->setNextSteps({ "Compare the 4 takes", "Add bass and drums", "Tighten the timing" });
+        }
+    } else if (mode == "ask-listening") {
+        if (askLine != nullptr) {
+            AurisState state;
+            state.connected = true;
+            askLine->setAurisState(state);
+            askLine->setTalk(AskLineComponent::Talk::listening, 0.6f);
         }
     } else if (mode == "ask-answer" || mode == "ask-deletion" || mode == "ask-before") {
         showAurisDemo(mode);

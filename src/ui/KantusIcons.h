@@ -54,7 +54,8 @@ enum class KantusIcon {
     busRouting,
     people,
     folder,
-    songLanes
+    songLanes,
+    microphone
 };
 
 /** Returns true if the icon is designed to be solid-filled by default rather than stroked. */

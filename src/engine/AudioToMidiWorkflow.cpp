@@ -633,16 +633,16 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
     receipt.ok = true;
     juce::StringArray parts;
-    if (receipt.noteCount > 0)
-        parts.add(juce::String(receipt.noteCount) + " MIDI notes");
-    if (receipt.tempoPointsWritten > 0)
-        parts.add(juce::String(receipt.tempoPointsWritten) + " tempo point(s)");
-    if (receipt.chordsWritten > 0)
-        parts.add(juce::String(receipt.chordsWritten) + " chord(s)");
-    if (! receipt.bandTrackIds.isEmpty())
-        parts.add(juce::String(receipt.bandTrackIds.size()) + " Magenta player(s)");
-    receipt.summary = parts.isEmpty() ? juce::String("Nothing written.")
-                                      : juce::String("Applied ") + parts.joinIntoString(", ") + ".";
+    const auto count = [&parts](int number, const juce::String& what) {
+        if (number > 0)
+            parts.add(juce::String(number) + " " + what + (number == 1 ? "" : "s"));
+    };
+    count(receipt.noteCount, "note");
+    count(receipt.tempoPointsWritten, "tempo change");
+    count(receipt.chordsWritten, "chord");
+    count(receipt.bandTrackIds.size(), "Magenta player");
+    receipt.summary = parts.isEmpty() ? juce::String("Nothing was added.")
+                                      : juce::String("Added ") + parts.joinIntoString(", ") + ".";
 
     if (! stagedNames.isEmpty())
         receipt.summary += juce::String(" ") + joinNames(stagedNames)

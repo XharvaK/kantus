@@ -497,6 +497,9 @@ void runDockViewChecks (AudioSession& session,
         for (const auto& leftover : MarkerController::getMarkers (edit))
             MarkerController::remove (edit, leftover.markerId);
 
+        // An earlier suite may have left the cycle on, and the cycle comes before the section.
+        edit.getTransport().looping = false;
+
         auto* player = createPlayer();
         const auto verse = MarkerController::add (edit, "Verse", 16.0, 16.0);
 
@@ -516,8 +519,9 @@ void runDockViewChecks (AudioSession& session,
 
                 edit.getTransport().setPosition (te::TimePosition());
                 view.simulateTimerTickForTesting();
-                check ("live-ui: dock Write names the section at the playhead, else the whole song",
-                       verseNamed && view.getWriteButtonTextForTesting() == "Write the whole song");
+                const auto elsewhere = view.getWriteButtonTextForTesting();
+                check ("live-ui: dock Write names the section at the playhead, else the whole song (" + elsewhere + ")",
+                       verseNamed && elsewhere == "Write the whole song");
             }
 
             project.deleteTrack (*player);
