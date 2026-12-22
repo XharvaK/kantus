@@ -41,7 +41,7 @@ $AllViews = @(
     "lists-tempo", "lists-signature", "palette", "ask", "ask-listening", "ask-next", "ask-working", "ask-answer", "ask-deletion", "ask-before", "customize", "controlbar-all",
     "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
     "focus", "tooltip", "alert", "arrange-default", "input-meter", "library-sf2", "composer",
-    "new-tracks", "hum-to-band", "hum-fine-tune", "studio-filter", "synth-editor",
+    "new-tracks", "hum-to-band", "hum-fine-tune", "convert-audio", "convert-audio-notes", "studio-filter", "synth-editor",
     "komites", "komites-all-settings", "komites-frozen", "komites-states", "komites-pill", "komites-settings", "komites-jam"
 )
 $Menus = @("File", "Edit", "Track", "Navigate", "Record", "Magenta", "Mix", "View", "Window", "Help")

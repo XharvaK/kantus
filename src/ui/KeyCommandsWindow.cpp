@@ -47,14 +47,9 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
 
     search.setTextToShowWhenEmpty("Find a command", NormaLookAndFeel::colour(laf.theme().text_tertiary));
     search.setFont(laf.makeFont(norma::core::text::label));
-    search.setColour(juce::TextEditor::backgroundColourId,
-                     NormaLookAndFeel::colour(laf.theme().surface_overlay));
+    NormaLookAndFeel::makeField(search);
     search.setColour(juce::TextEditor::textColourId,
                      NormaLookAndFeel::colour(laf.theme().text_primary));
-    search.setColour(juce::TextEditor::outlineColourId,
-                     NormaLookAndFeel::colour(laf.theme().line_edge));
-    search.setColour(juce::TextEditor::focusedOutlineColourId,
-                     NormaLookAndFeel::colour(laf.theme().accent_fill));
     search.onTextChange = [this] { rebuildRows(); };
     addAndMakeVisible(search);
 

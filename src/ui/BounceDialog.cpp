@@ -178,6 +178,8 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
                                                        laf.theme().text_tertiary));
     rangeEnd.setTextToShowWhenEmpty("end beat", NormaLookAndFeel::colour(
                                                    laf.theme().text_tertiary));
+    NormaLookAndFeel::makeField(rangeStart);
+    NormaLookAndFeel::makeField(rangeEnd);
     rangeStart.setInputRestrictions(10, "0123456789.");
     rangeEnd.setInputRestrictions(10, "0123456789.");
     addChildComponent(rangeStart);

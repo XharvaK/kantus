@@ -711,10 +711,8 @@ public:
 
         const auto& t = laf.theme();
         searchBox.setFont(laf.makeFont(norma::core::text::body));
-        searchBox.setColour(juce::TextEditor::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+        NormaLookAndFeel::makeField(searchBox);
         searchBox.setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
-        searchBox.setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
-        searchBox.setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.line_ring));
         searchBox.setTextToShowWhenEmpty("Search commands", NormaLookAndFeel::colour(t.text_tertiary));
         searchBox.onTextChange = [this] { rebuildRows(); };
         searchBox.addKeyListener(this);
@@ -13861,6 +13859,34 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                     dlg->waitForAnalysis();
                     dlg->pressFeelChipForTest(1);
                     dlg->setFineTuneOpen(mode == "hum-fine-tune");
+                    screenshotOverlaySize = { dlg->getWidth(), dlg->getHeight() };
+                    screenshotOverlay = std::move(dlg);
+                    addAndMakeVisible(*screenshotOverlay);
+                }
+            }
+        }
+    } else if (mode == "convert-audio" || mode == "convert-audio-notes") {
+        // Screenshot demo: both sections of Convert Audio on a hummed phrase.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        const auto dir = makeScreenshotTempDir("convert");
+        const auto wav = dir.getChildFile("Hum Idea " + dir.getParentDirectory().getFileName() + ".wav");
+        if (writeScreenshotHumWav(wav)) {
+            if (auto* track = getTrackAt(0)) {
+                if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
+                    clip->setName("Hum Idea");
+                    auto dlg = std::make_unique<RecordingDialog>(
+                        session, clip->itemID,
+                        mode == "convert-audio-notes" ? RecordingDialog::Section::midi
+                                                      : RecordingDialog::Section::generatedAudio,
+                        AudioToMidiMode::melodyMonophonic, laf, std::function<void()> {}, false);
+                    if (auto* notes = dlg->getMidiPanel()) {
+                        notes->startAnalysis();
+                        notes->waitForAnalysis();
+                    }
                     screenshotOverlaySize = { dlg->getWidth(), dlg->getHeight() };
                     screenshotOverlay = std::move(dlg);
                     addAndMakeVisible(*screenshotOverlay);

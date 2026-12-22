@@ -121,12 +121,9 @@ void ChordEditorWindow::applyThemeColours()
     for (auto* label : { &nameLabel, &startLabel, &lengthLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
-    nameEditor.setColour(juce::TextEditor::backgroundColourId,
-                         NormaLookAndFeel::colour(theme.surface_sunken));
+    NormaLookAndFeel::makeField(nameEditor);
     nameEditor.setColour(juce::TextEditor::textColourId,
                          NormaLookAndFeel::colour(theme.text_primary));
-    nameEditor.setColour(juce::TextEditor::outlineColourId,
-                         NormaLookAndFeel::colour(theme.line_divider));
 
     status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 

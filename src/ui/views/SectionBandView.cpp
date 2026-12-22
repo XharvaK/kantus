@@ -585,7 +585,7 @@ void SectionBandView::Impl::updateComponents()
             row->styleEditor.setReturnKeyStartsNewLine (false);
             row->styleEditor.setSelectAllWhenFocused (true);
             row->styleEditor.setFont (laf.makeFont (norma::core::text::label));
-            row->styleEditor.setJustification (juce::Justification::centredLeft);
+            NormaLookAndFeel::makeField (row->styleEditor);
             row->styleEditor.setTextToShowWhenEmpty ("As the player usually plays",
                                                      NormaLookAndFeel::colour (theme.text_tertiary));
             row->styleEditor.setTooltip ("What it should play here, if it is something else");

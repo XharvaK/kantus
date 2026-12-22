@@ -126,7 +126,7 @@ KantusSynthEditorView::KantusSynthEditorView(StarterInstrumentPlugin& plugin, No
         addAndMakeVisible(btn);
     }
 
-    searchBox.setTextToShowWhenEmpty("Filter voices, patches, SFZ/SF2...",
+    searchBox.setTextToShowWhenEmpty("Search sounds",
                                      NormaLookAndFeel::colour(laf.theme().text_tertiary));
     searchBox.setFont(laf.makeFont(norma::core::text::body));
     searchBox.onTextChange = [this] { rebuildFilteredSounds(); };
@@ -278,9 +278,8 @@ void KantusSynthEditorView::applyThemeColours()
         b->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
         b->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
     }
-    searchBox.setColour(juce::TextEditor::backgroundColourId, NormaLookAndFeel::colour(t.surface_sunken));
+    NormaLookAndFeel::makeField(searchBox);
     searchBox.setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
-    searchBox.setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
     soundListBox.setColour(juce::ListBox::backgroundColourId, NormaLookAndFeel::colour(t.surface_sunken));
     for (auto& k : macroKnobs)
         studio_ui::applyStudioKnobTheme(k, laf);
@@ -973,7 +972,7 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
         auto padHdr = padIn.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs));
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::label, true));
-        g.drawText("TRANSFORM PAD", padHdr, juce::Justification::centredLeft);
+        g.drawText("Transform pad", padHdr, juce::Justification::centredLeft);
         padIn.removeFromTop(studio_ui::px(norma::core::space::s6));
 
         const float mx = (p != nullptr && studio_ui::findParamById(*p, "morphX") != nullptr)

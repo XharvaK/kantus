@@ -55,7 +55,7 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     const auto metaFont = laf.makeFont (norma::core::text::label);
     setUpLabel (sourceLabel, "This recording is", labelFont);
     setUpLabel (promptLabel, "Play it as", labelFont);
-    setUpLabel (closenessLabel, "How close to your recording", labelFont);
+    setUpLabel (closenessLabel, "How close", labelFont);
     setUpLabel (freerLabel, "Freer", metaFont);
     setUpLabel (closerLabel, "Closer", metaFont);
     setUpLabel (statusLabel, {}, metaFont);
@@ -76,7 +76,7 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     addAndMakeVisible (melodyButton);
 
     promptEditor.setFont (laf.makeFont (norma::core::text::body));
-    promptEditor.setJustification (juce::Justification::centredLeft);
+    NormaLookAndFeel::makeField (promptEditor);
     promptEditor.setTitle ("Play it as");
     promptEditor.setTextToShowWhenEmpty ("An instrument, its sound, a vibe",
                                          NormaLookAndFeel::colour (laf.theme().text_tertiary));

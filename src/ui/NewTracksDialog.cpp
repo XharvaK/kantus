@@ -1574,14 +1574,9 @@ void NewTracksDialog::applyThemeColours()
     trackCountValue.setFont(laf.makeFont(norma::core::text::label));
 
     komitesStyleEditor.setFont(laf.makeFont(norma::core::text::label));
-    komitesStyleEditor.setColour(juce::TextEditor::backgroundColourId,
-                                 NormaLookAndFeel::colour(t.surface_sunken));
+    NormaLookAndFeel::makeField(komitesStyleEditor);
     komitesStyleEditor.setColour(juce::TextEditor::textColourId,
                                  NormaLookAndFeel::colour(t.text_primary));
-    komitesStyleEditor.setColour(juce::TextEditor::outlineColourId,
-                                 NormaLookAndFeel::colour(t.line_divider));
-    komitesStyleEditor.setColour(juce::TextEditor::focusedOutlineColourId,
-                                 NormaLookAndFeel::colour(t.line_ring));
     komitesStyleEditor.setTextToShowWhenEmpty("For example: warm upright bass, laid back",
                                               NormaLookAndFeel::colour(t.text_tertiary));
 

@@ -1343,17 +1343,22 @@ void runM2SelfTests(AudioSession& session,
             auto* visibleChord = ChordController::addChord(edit, "Am", 0.0, 4.0);
             auto& controller = session.getProjectController();
 
-            NormaLookAndFeel laf;
-            ArrangeTimelineComponent timeline(edit, controller, laf);
-            timeline.setSize(1400, 700);
+            // In dark and in light: a block that is too faint to see is not shown.
+            laneOk = visibleChord != nullptr;
+            lanePainted = true;
 
-            const auto lane = timeline.getChordLaneBounds();
-            const auto sectionsLane = timeline.getArrangementLaneBounds();
+            for (const auto appearance : { Appearance::dark, Appearance::light }) {
+                const auto palette = paletteFor(appearance);
+                NormaLookAndFeel laf(palette.theme, palette.daw);
+                ArrangeTimelineComponent timeline(edit, controller, laf);
+                timeline.setSize(1400, 700);
 
-            laneOk = visibleChord != nullptr && !lane.isEmpty()
-                     && lane.getY() >= sectionsLane.getBottom();
+                const auto lane = timeline.getChordLaneBounds();
+                laneOk = laneOk && !lane.isEmpty() && lane.getY() >= timeline.getArrangementLaneBounds().getBottom();
 
-            if (laneOk) {
+                if (!laneOk)
+                    break;
+
                 juce::Image image(juce::Image::ARGB, 1400, 700, true);
                 {
                     juce::Graphics g(image);
@@ -1367,11 +1372,11 @@ void runM2SelfTests(AudioSession& session,
 
                 const auto chordPixel = image.getPixelAt(chordX, y);
                 const auto emptyPixel = image.getPixelAt(emptyX, y);
-                lanePainted =
+                lanePainted = lanePainted &&
                     std::abs(chordPixel.getRed() - emptyPixel.getRed())
                         + std::abs(chordPixel.getGreen() - emptyPixel.getGreen())
                         + std::abs(chordPixel.getBlue() - emptyPixel.getBlue())
-                    > 12;
+                    > 36;
             }
 
             if (visibleChord != nullptr)

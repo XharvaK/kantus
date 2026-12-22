@@ -495,8 +495,7 @@ void runW0SelfTests(AudioSession& session,
         const bool reEnabled = LowLatencyMigration::reEnableAll(edit, notice);
         const bool allEnabled = !anyPluginDisabled(edit);
         const bool oneUndoStep = edit.getUndoManager().canUndo()
-                                 && edit.getUndoManager().getUndoDescription()
-                                        .containsIgnoreCase("Re-enable");
+                                 && edit.getUndoManager().getUndoDescription() == "Turn Plugins On";
 
         if (edit.getUndoManager().canUndo())
             edit.undo();

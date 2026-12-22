@@ -5960,7 +5960,8 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         }
 
         // Quiet type text: no box and no fill, just a small tertiary label before the buttons.
-        {
+        // The chord lane is already called that.
+        if (row.kind != RowKind::chordLane) {
             const juce::String badge = trackTypeBadge(*track);
             const auto metaFont = laf.makeFont(norma::core::text::label);
             const int badgeW = static_cast<int>(std::ceil(text_fit::widthOf(metaFont, badge)));
@@ -7784,8 +7785,11 @@ void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
             continue;
 
         // Neutral: chords are a map to read, and the three inks mark who made what.
-        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
-        g.fillRoundedRectangle(block.toFloat(), static_cast<float>(radius));
+        // The second layer sets the block off from the lane in the light version too.
+        for (const auto layer : { t.surface_raised, t.state_selected }) {
+            g.setColour(NormaLookAndFeel::colour(layer));
+            g.fillRoundedRectangle(block.toFloat(), static_cast<float>(radius));
+        }
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::label));
