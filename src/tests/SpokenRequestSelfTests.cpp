@@ -9,6 +9,8 @@
 
 #include <atomic>
 #include <cmath>
+#include <mutex>
+#include <string>
 #include <vector>
 
 namespace te = tracktion;
@@ -23,6 +25,7 @@ constexpr int kBlock = 480;
 class FakeSpeechToText final : public SpeechToText {
 public:
     bool isInstalled() const override { return installed; }
+    void prepare() override { ++timesPrepared; }
 
     Result transcribe(const juce::File& recording, const std::function<bool()>& shouldStop) override
     {
@@ -50,7 +53,124 @@ public:
     juce::File file;
     juce::AudioBuffer<float> heard;
     int channels = 0;
+    int timesPrepared = 0;
 };
+
+#if JUCE_WINDOWS
+/** Answers like Hex's speech service, inside this program. */
+class FakeHexServer final : private juce::Thread {
+public:
+    FakeHexServer() : juce::Thread("Fake Hex")
+    {
+        listener.createListener(0, "127.0.0.1");
+        startThread();
+    }
+
+    ~FakeHexServer() override
+    {
+        signalThreadShouldExit();
+        listener.close();
+        stopThread(5000);
+    }
+
+    int port() const { return listener.getBoundPort(); }
+
+    juce::StringArray getAsked() const
+    {
+        const std::lock_guard sl(lock);
+        return asked;
+    }
+
+    std::atomic<bool> hasModel { true };
+    std::atomic<bool> busy { false };
+    std::atomic<int> bodyBytes { 0 };
+    std::atomic<int> status { 200 };
+
+private:
+    void run() override
+    {
+        while (! threadShouldExit())
+            if (const std::unique_ptr<juce::StreamingSocket> caller { listener.waitForNextConnection() })
+                answer(*caller);
+    }
+
+    void answer(juce::StreamingSocket& caller)
+    {
+        std::string request;
+        std::size_t headEnd = std::string::npos;
+        std::size_t wanted = 0;
+        juce::String head;
+
+        while (headEnd == std::string::npos || request.size() < headEnd + 4 + wanted) {
+            char piece[4096];
+            if (caller.waitUntilReady(true, 2000) != 1)
+                return;
+            const int got = caller.read(piece, sizeof(piece), false);
+            if (got <= 0)
+                return;
+            request.append(piece, static_cast<std::size_t>(got));
+
+            if (headEnd == std::string::npos && (headEnd = request.find("\r\n\r\n")) != std::string::npos) {
+                head = juce::String(request.substr(0, headEnd));
+                wanted = static_cast<std::size_t>(head.fromFirstOccurrenceOf("Content-Length: ", false, true).getIntValue());
+            }
+        }
+
+        const auto line = head.upToFirstOccurrenceOf(" HTTP", false, false);
+        {
+            const std::lock_guard sl(lock);
+            asked.add(line);
+        }
+
+        // The stand-in's token ends with Hex's own switch for the graphics card.
+        if (! head.contains("Authorization: Bearer key1\r\n"))
+            return send(caller, 401, {});
+
+        if (line == "GET /models")
+            return send(caller, 200, juce::String(R"([{"id":"other","installed":true,"verified":true},{"id":"tiny_en","installed":MODEL,"verified":MODEL}])")
+                                         .replace("MODEL", hasModel ? "true" : "false"));
+
+        if (line.startsWith("POST /models/tiny_en/prepare"))
+            return send(caller, 200, "data: {\"type\":\"loading\"}\n\n: keep-alive\n\ndata: {\"type\":\"ok\"}\n\n");
+
+        while (busy && ! threadShouldExit())
+            juce::Thread::sleep(2);
+
+        bodyBytes = static_cast<int>(wanted);
+        send(caller, status, R"({"durationMs":900,"transcript":"Make the bass\r\nbusier. "})");
+    }
+
+    static void send(juce::StreamingSocket& caller, int code, const juce::String& body)
+    {
+        const auto text = "HTTP/1.1 " + juce::String(code) + " X\r\nConnection: close\r\n\r\n" + body;
+        caller.write(text.toRawUTF8(), static_cast<int>(text.getNumBytesAsUTF8()));
+    }
+
+    juce::StreamingSocket listener;
+    mutable std::mutex lock;
+    juce::StringArray asked;
+};
+
+/** Windows' own command line as the program: it prints the line that Hex prints and then waits, as Hex
+    does, until its input is closed. */
+HexSpeechToText::Setup standInFor(const FakeHexServer& server, const juce::File& settings)
+{
+    HexSpeechToText::Setup setup;
+    setup.program = juce::File::getSpecialLocation(juce::File::windowsSystemDirectory).getChildFile("cmd.exe");
+    setup.arguments = juce::String(R"(/d /s /c "echo {"type":"ready","url":"http://127.0.0.1:PORT","token":"key%GGML_DISABLE_VULKAN%"}& findstr x")")
+                          .replace("PORT", juce::String(server.port()));
+    setup.settings = settings;
+    return setup;
+}
+
+bool waitFor(const std::function<bool()>& condition)
+{
+    for (int i = 0; i < 1000 && ! condition(); ++i)
+        juce::Thread::sleep(5);
+
+    return condition();
+}
+#endif
 
 /** A session of its own, with a key and a clock the test moves by hand. */
 struct Bench {
@@ -127,29 +247,105 @@ int runSpokenRequestSelfTests(AudioSession& shared, const std::function<void(con
     };
 
     {
-        const auto fine = HexSpeechToText::resultFor(0, "Make the bass\r\nbusier.\r\n");
-        report("what Hex prints becomes one line of words", fine.words == "Make the bass busier." && fine.problem.isEmpty());
-        const auto silent = HexSpeechToText::resultFor(4, {});
+        const auto fine = HexSpeechToText::resultFor({ 200, R"({"transcript":" Make the bass\r\nbusier. "})" });
+        report("what Hex heard becomes one line of words", fine.words == "Make the bass busier." && fine.problem.isEmpty());
+        const auto silent = HexSpeechToText::resultFor({ 200, R"({"durationMs":1000,"transcript":""})" });
         report("Hex hearing no speech is said in plain words", silent.words.isEmpty() && silent.problem.contains("No words"));
-        const auto missing = HexSpeechToText::resultFor(1, "model-unavailable");
+        const auto missing = HexSpeechToText::resultFor({ 409, R"({"code":"model-not-ready"})" });
         report("a Hex without its speech model says what to do, not its own error",
-               missing.words.isEmpty() && missing.problem.contains("Open Hex once") && ! missing.problem.contains("model-un"));
-       #if JUCE_WINDOWS
-        // A stand-in from Windows that is called the same way: it prints the lines with that word.
-        const juce::TemporaryFile spoken(".txt");
-        spoken.getFile().replaceWithText("please transcribe\r\nand this\r\n");
-        HexSpeechToText standIn { juce::File::getSpecialLocation(juce::File::windowsSystemDirectory).getChildFile("findstr.exe") };
-        const auto printed = standIn.transcribe(spoken.getFile(), [] { return false; });
-        report("a program is run on the recording and its answer is read",
-               standIn.isInstalled() && printed.words == "please transcribe" && printed.problem.isEmpty());
-        spoken.getFile().replaceWithText("nothing");
-        report("a program that fails is a problem, not words",
-               standIn.transcribe(spoken.getFile(), [] { return false; }).problem.isNotEmpty());
-       #endif
-        HexSpeechToText nowhere { juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("no-hex-here.exe") };
+               missing.words.isEmpty() && missing.problem.contains("Open Hex once") && ! missing.problem.contains("model-not"));
+        const auto broken = HexSpeechToText::resultFor({ 200, R"({"durationMs":10)" });
+        const auto gone = HexSpeechToText::resultFor({});
+        report("half an answer or none is a problem, not silence",
+               broken.problem.contains("Try again") && ! broken.problem.contains("No words") && gone.problem == broken.problem);
+
+        juce::String token;
+        report("the line that says Hex is ready gives its port and key",
+               HexService::readyPort(R"({"type":"ready","url":"http://127.0.0.1:4711","token":"k"})", token) == 4711 && token == "k");
+        report("nothing but this computer is ever called",
+               HexService::readyPort(R"({"type":"ready","url":"http://10.0.0.7:4711","token":"k"})", token) == 0
+                   && HexService::readyPort("hello", token) == 0);
+
+        HexSpeechToText::Setup nowhere;
+        nowhere.program = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("no-hex-here.exe");
+        HexSpeechToText absent { nowhere };
+        absent.prepare();
         report("Hex that isn't there is not run",
-               ! nowhere.isInstalled() && nowhere.transcribe({}, [] { return false; }).problem.isNotEmpty());
+               ! absent.isInstalled() && ! absent.isReady() && absent.transcribe({}, [] { return false; }).problem.isNotEmpty());
     }
+
+   #if JUCE_WINDOWS
+    {
+        const auto never = [] { return false; };
+        const juce::TemporaryFile spoken(".wav"), settings(".json");
+        spoken.getFile().replaceWithText(juce::String::repeatedString("voice", 20000));
+        settings.getFile().replaceWithText(R"({"transcription":{"model":"tiny_en","language":"en"}})");
+        FakeHexServer server;
+
+        {
+            HexSpeechToText hex { standInFor(server, settings.getFile()) };
+            hex.prepare();
+            report("Hex loads its model while the user still talks",
+                   waitFor([&] { return hex.isReady(); }) && server.getAsked().size() == 2);
+            const auto first = hex.transcribe(spoken.getFile(), never);
+            const auto second = hex.transcribe(spoken.getFile(), never);
+            report("the recording is sent whole and its words come back",
+                   first.words == "Make the bass busier." && first.problem.isEmpty() && server.bodyBytes == 100000);
+            const juce::StringArray expected { "GET /models", "POST /models/tiny_en/prepare?language=en",
+                                               "POST /transcriptions?model=tiny_en&language=en",
+                                               "POST /transcriptions?model=tiny_en&language=en" };
+            report("the model is loaded once, on the processor, for all that is said", second.words == first.words && server.getAsked() == expected);
+
+            server.busy = true;
+            const double asked = juce::Time::getMillisecondCounterHiRes();
+            const auto dropped = hex.transcribe(spoken.getFile(), [asked] { return juce::Time::getMillisecondCounterHiRes() - asked > 100.0; });
+            server.busy = false;
+            report("Escape ends Hex's work at once",
+                   dropped.words.isEmpty() && dropped.problem.isEmpty() && ! hex.isReady()
+                       && juce::Time::getMillisecondCounterHiRes() - asked < 2000.0);
+            report("and the next words start it again", hex.transcribe(spoken.getFile(), never).words == first.words && hex.isReady());
+
+            server.status = 500;
+            report("a failure of Hex is a problem, not words", hex.transcribe(spoken.getFile(), never).problem.contains("Try again") && ! hex.isReady());
+            server.status = 200;
+        }
+
+        {
+            server.hasModel = false;
+            HexSpeechToText hex { standInFor(server, settings.getFile()) };
+            const int before = server.getAsked().size();
+            const auto result = hex.transcribe(spoken.getFile(), never);
+            report("a missing speech model is never downloaded without asking",
+                   result.problem.contains("Open Hex once") && server.getAsked().size() == before + 1);
+            server.hasModel = true;
+        }
+
+        {
+            auto setup = standInFor(server, settings.getFile());
+            setup.keepMs = 200;
+            HexSpeechToText hex { setup };
+            hex.prepare();
+            report("after a while without words Hex is ended", waitFor([&] { return hex.isReady(); }) && waitFor([&] { return ! hex.isReady(); }));
+        }
+    }
+
+    // For a look at the real thing by hand: the path of a recording, and Hex installed.
+    if (const juce::File recording(juce::SystemStats::getEnvironmentVariable("KANTUS_HEX_RECORDING", {})); recording.existsAsFile()) {
+        const auto now = [] { return juce::Time::getMillisecondCounterHiRes(); };
+        HexSpeechToText hex;
+        double started = now();
+        hex.prepare();
+        while (! hex.isReady() && now() - started < 60000.0)
+            juce::Thread::sleep(20);
+        check("Hex ready after " + juce::String((now() - started) / 1000.0, 1) + " s", hex.isReady());
+
+        for (int i = 0; i < 2; ++i) {
+            started = now();
+            const auto result = hex.transcribe(recording, [] { return false; });
+            check("Hex took " + juce::String((now() - started) / 1000.0, 1) + " s: " + result.words + result.problem, result.words.isNotEmpty());
+        }
+    }
+   #endif
 
     {
         Bench bench;
@@ -162,7 +358,8 @@ int runSpokenRequestSelfTests(AudioSession& shared, const std::function<void(con
         bench.request->tick();
         bench.letGo();
         report("a short press only calls the line",
-               bench.request->getState() == State::idle && bench.words.isEmpty() && bench.problems.isEmpty());
+               bench.request->getState() == State::idle && bench.words.isEmpty() && bench.problems.isEmpty()
+                   && bench.writer->timesPrepared == 0);
     }
 
     {
@@ -172,6 +369,7 @@ int runSpokenRequestSelfTests(AudioSession& shared, const std::function<void(con
         report("holding the key listens", bench.request->getState() == State::listening);
         bench.request->press();
         report("the key repeating changes nothing", bench.request->getState() == State::listening);
+        report("the writer gets ready while the user talks", bench.writer->timesPrepared == 1);
 
         bench.sound(0.02f, 0.2f, 100);
         bench.request->tick();

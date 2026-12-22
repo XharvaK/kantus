@@ -244,6 +244,8 @@ add_library(kantus_core STATIC
     src/engine/LandingGate.cpp
     src/engine/LastTake.h
     src/engine/LastTake.cpp
+    src/engine/HexService.h
+    src/engine/HexService.cpp
     src/engine/SpeechToText.h
     src/engine/SpeechToText.cpp
     src/engine/SpokenRequest.h

@@ -148,8 +148,10 @@ void SpokenRequest::tick()
                     fail("Talking to Auris needs Hex, a free program that writes down what you say.");
                 else if (session.isRecording())
                     fail("Auris can't listen while you record.");
-                else
+                else {
+                    writer->prepare();
                     setState(State::listening);
+                }
             }
             break;
 
