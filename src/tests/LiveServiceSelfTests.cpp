@@ -1,6 +1,7 @@
 #include "tests/LiveServiceSelfTests.h"
 
 #include "dsp/KitPadFilterPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/KomitesController.h"
@@ -218,8 +219,132 @@ private:
 } // namespace
 
 //==============================================================================
+namespace {
+
+/** A track with an effect that delays its sound, beside one without, in a song that plays: the
+    players' clock runs on, and they hear both tracks where they belong. */
+void testDelayedTrack (const CheckFn& check)
+{
+    constexpr double rate = 48000.0;
+    constexpr int block = 512;
+    constexpr int second = 48000;
+
+    const auto folder = makeTempFolder ("KantusDelayedTrack");
+    const auto file = folder.getChildFile ("clicks.wav");
+    {
+        juce::AudioBuffer<float> clicks (1, 4 * second);
+        clicks.clear();
+
+        for (int at = 1000; at < clicks.getNumSamples(); at += 9600)
+            clicks.setSample (0, at, 0.5f);
+
+        file.deleteFile();
+        std::unique_ptr<juce::OutputStream> stream (file.createOutputStream());
+        juce::WavAudioFormat wav;
+
+        if (stream != nullptr)
+            if (auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions()
+                                                               .withSampleRate (rate).withNumChannels (1).withBitsPerSample (24)))
+                writer->writeFromAudioSampleBuffer (clicks, 0, clicks.getNumSamples());
+    }
+
+    {
+        AudioSession hosted (false);
+        juce::String error;
+        const bool started = hosted.startHostedAudio (rate, block, &error);
+        auto& edit = hosted.getEdit();
+        auto& project = hosted.getProjectController();
+        auto* service = hosted.getKomitesService();
+        auto* controller = hosted.getKomitesController();
+        auto* plain = project.addAudioTrack ("Plain");
+        auto* driven = project.addAudioTrack ("Driven");
+        check ("live-service: delayed track: the song is set up",
+               started && service != nullptr && controller != nullptr && plain != nullptr && driven != nullptr);
+
+        if (! started || service == nullptr || controller == nullptr || plain == nullptr || driven == nullptr)
+            return;
+
+        const te::ClipPosition whole { { te::TimePosition(), te::TimePosition::fromSeconds (4.0) }, {} };
+        plain->insertWaveClip ("Clicks", file, whole, false);
+        driven->insertWaveClip ("Clicks", file, whole, false);
+        auto drive = edit.getPluginCache().createNewPlugin (StudioDrivePlugin::xmlTypeName, {});
+        driven->pluginList.insertPlugin (drive, 0, nullptr);
+        controller->createPlayer ("bass_slap");
+        service->tickForTesting();
+
+        auto& transport = edit.getTransport();
+        transport.setLoopRange ({ te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
+        transport.looping = true;
+        transport.setPosition (te::TimePosition());
+        edit.dispatchPendingUpdatesSynchronously();
+        service->tickForTesting();
+        transport.play (false);
+
+        const auto hub = service->getHub();
+        juce::AudioBuffer<float> buffer (2, block);
+        juce::MidiBuffer midi;
+
+        const auto run = [&] (int blocks)
+        {
+            for (int i = 0; i < blocks; ++i)
+            {
+                buffer.clear();
+                midi.clear();
+                hosted.processHostedBlock (buffer, midi);
+                waitFor ([] { return false; }, 4, true);
+            }
+        };
+
+        const auto clicksOf = [&] (te::AudioTrack& track, std::int64_t from, int count)
+        {
+            std::vector<float> left ((std::size_t) count, 0.0f), right ((std::size_t) count, 0.0f);
+            hub->readAdd (hub->findSource (track.itemID.toString()), from, count, 1.0f, left.data(), right.data());
+            std::vector<std::int64_t> found;
+
+            for (int i = 0; i + 200 < count; ++i)
+                if (std::abs (left[(std::size_t) i]) > 0.05f)
+                {
+                    const auto* top = std::max_element (left.data() + i, left.data() + i + 200,
+                                                        [] (float a, float b) { return std::abs (a) < std::abs (b); });
+                    found.push_back (from + (top - left.data()));
+                    i += 400;
+                }
+
+            return found;
+        };
+
+        run (20);
+        const auto early = hub->lastStampForTesting();
+        run (230);
+        const auto late = hub->lastStampForTesting();
+        const auto a = clicksOf (*plain, late.stream - second, second - 4000);
+        const auto b = clicksOf (*driven, late.stream - second, second - 4000);
+        std::int64_t apart = a.size() == b.size() && ! a.empty() ? 0 : 99999;
+
+        for (std::size_t i = 0; apart != 99999 && i < a.size(); ++i)
+            apart = std::max<std::int64_t> (apart, std::abs (a[i] - b[i]));
+
+        check ("live-service: delayed track: the drive reports a delay", drive != nullptr && drive->getLatencySeconds() > 0.0);
+        check ("live-service: delayed track: the clock runs on, also where the cycle starts over (epoch "
+                   + juce::String ((int) early.epoch) + " to " + juce::String ((int) late.epoch) + ", lap "
+                   + juce::String ((int) late.lap) + ")",
+               late.epoch == early.epoch && late.lap == 1 && late.stream - early.stream == 230 * block);
+        check ("live-service: delayed track: both tracks are heard at the same place ("
+                   + juce::String ((int) a.size()) + " and " + juce::String ((int) b.size()) + " clicks, "
+                   + juce::String (apart) + " samples apart)",
+               a.size() >= 4 && apart <= 2);
+        hosted.stopHostedAudio();
+    }
+
+    folder.deleteRecursively();
+}
+
+} // namespace
+
 void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
 {
+    testDelayedTrack (check);
+
     // 1. Settings round trip.
     {
         const auto folder = makeTempFolder ("KantusLiveSettings");

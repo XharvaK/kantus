@@ -46,7 +46,8 @@
     - Frame c is pushed in the first block where every selected source's writtenUpTo() has reached
       the frame's end (its live-shifted end for a live source). A source that is still behind once
       the player's own stream position has passed that end by one block (the current block's
-      length) counts as silence for its missing part, and the frame goes anyway. Several frames
+      length) and by the delay of the source's own effects counts as silence for its missing part,
+      and the frame goes anyway. Several frames
       may go in one block. signalInput() is called once per block after the pushes.
     - At a device rate other than 48 kHz the frame's Fdev samples are resampled to 1920 (stateful
       resampler per direction; its delay is compensated so placement stays exact).
@@ -101,7 +102,8 @@
     The ring is always filled while live (Keep last pass needs it without R); KomitesController
     drains it on the message thread. While jamming it also writes the summed input it fed to the
     engine (the selection's mix at the device rate, before resampling) into a second ring, with
-    the same stream positions and a kNoTimeline timeline.
+    the same stream positions and a kNoTimeline timeline. A live source is read rt later there
+    too, so this ring runs behind the first by as much.
 
     Threads
     -------

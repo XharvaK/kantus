@@ -152,6 +152,7 @@ struct Rig
 
     KomitesListenHub::SourceId src = -1;
     KomitesListenHub::SourceId mic = -1;
+    int srcDelay = 0; ///< the effects on the recorded source's track hand its sound over this late
 
     double rate = 48000.0;
     int maxBlock = 512;
@@ -259,7 +260,7 @@ struct Rig
         std::fill (clipR.begin(), clipR.begin() + numSamples, 0.0f);
 
         if (sourceSignal)
-            sourceSignal (timeline, srcL.data(), srcR.data(), numSamples);
+            sourceSignal (timeline - srcDelay, srcL.data(), srcR.data(), numSamples);
 
         if (micSignal)
             micSignal (timeline, micL.data(), micR.data(), numSamples);
@@ -283,7 +284,10 @@ struct Rig
             float* micChannels[2] = { micL.data(), micR.data() };
 
             if (src >= 0)
-                hub->write (src, stamp.stream, sourceChannels, 2, numSamples);
+            {
+                hub->setSourceDelay (src, srcDelay);
+                hub->write (src, stamp.stream - srcDelay, sourceChannels, 2, numSamples);
+            }
 
             if (mic >= 0)
                 hub->write (mic, stamp.stream, micChannels, 2, numSamples);
@@ -949,6 +953,78 @@ void testLiveSource (const CheckFn& check)
     check ("live-timing: live source: the mic is aligned with the stems",
            nonZero == 1 && found == impulse + 6 * 1920
            && rig.outL[(std::size_t) (impulse + 6 * 1920)] == 2.0f);
+}
+
+/** A source that lies further off than a block: a track whose effects delay it, a microphone behind
+    a slow sound card. The player waits for it, hears all of it, and answers on time. */
+void testSourcesFarBehind (const CheckFn& check)
+{
+    constexpr std::int64_t impulse = 48000 + 100;
+    constexpr std::int64_t expected = impulse + 6 * 1920;
+
+    struct Case
+    {
+        const char* name;
+        int block;
+        int delay;
+        std::int64_t rt;
+        bool playerFirst;
+    };
+
+    for (const auto& c : { Case { "a delay inside the block", 512, 100, 0, false },
+                           Case { "a delay of many blocks", 64, 1500, 0, true },
+                           Case { "the longest delay", 512, 3840, 0, true },
+                           Case { "a slow sound card", 512, 0, 2600, true },
+                           Case { "a slow sound card and a delay", 256, 700, 1200, true } })
+    {
+        const auto name = juce::String ("live-timing: far behind: ") + c.name;
+        Rig rig;
+
+        if (! rig.start (check, c.name, 48000.0, c.block, FakeKomitesEngine::Options {}, c.rt > 0))
+            return;
+
+        rig.srcDelay = c.delay;
+        rig.core->setRtSamples (c.rt);
+
+        // The microphone hums all the way, so a hole in what the player hears shows.
+        const auto mic = [&] (std::int64_t at, float* left, float* right, int count)
+        {
+            constant (0.25f) (at, left, right, count);
+            impulseAt (impulse + c.rt) (at, left, right, count);
+        };
+
+        rig.play (0, 144000, c.block, impulseAt (impulse), c.rt > 0 ? Signal (mic) : Signal {}, {},
+                  c.playerFirst);
+
+        const auto floor = c.rt > 0 ? 0.25f : 0.0f;
+        int holes = 0;
+
+        for (std::int64_t i = 48000; i < 140000; ++i)
+            holes += i != expected && rig.outL[(std::size_t) i] != floor ? 1 : 0;
+
+        check (name + ": the answer comes on time",
+               rig.outL[(std::size_t) expected] == (c.rt > 0 ? 2.0f : 1.0f));
+        check (name + ": the player hears it without holes (" + juce::String (holes) + ")", holes == 0);
+        check (name + ": and never goes on without it",
+               rig.core->getCounters().sourceTimeouts.load() == 0
+                   && rig.core->getCounters().lateFrames.load() == 0);
+    }
+
+    // At 44.1 kHz the resampler reads past the frame's end. The blocks end just there.
+    Rig rig;
+
+    if (! rig.start (check, "far behind 44.1 kHz", 44100.0, 441, FakeKomitesEngine::Options {}, false))
+        return;
+
+    rig.play (0, 132300, 441, constant (0.5f), {}, {});
+    float worst = 0.0f;
+
+    for (std::size_t i = 44100; i < 130000; ++i)
+        worst = std::max (worst, std::abs (rig.outL[i] - 0.5f));
+
+    check ("live-timing: far behind: 44.1 kHz: a steady sound stays steady (off by "
+               + juce::String (worst, 4) + ")",
+           worst < 0.005f);
 }
 
 void testNotLive (const CheckFn& check)
@@ -3389,6 +3465,7 @@ void runLiveTimingSelfTests (const CheckFn& check)
     testStopThenPlay (check);
     testRenderGuard (check);
     testLiveSource (check);
+    testSourcesFarBehind (check);
     testNotLive (check);
     testHubOnItsOwn (check);
     testResampler (check);

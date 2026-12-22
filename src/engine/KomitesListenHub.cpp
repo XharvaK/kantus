@@ -50,6 +50,7 @@ struct KomitesListenHub::Impl
         std::atomic<std::int64_t> inputKey { std::numeric_limits<std::int64_t>::min() };
         std::atomic<int> inputLength { 0 };
         std::atomic<bool> inputFeedOn { false };
+        std::atomic<int> delay { 0 };
         std::atomic<std::uint32_t> inputPushMs { 0 };
     };
 
@@ -72,7 +73,7 @@ struct KomitesListenHub::Impl
         std::uint64_t resetGen = 0;
     };
 
-    double sampleRate = 48000.0;
+    std::atomic<double> sampleRate { 48000.0 };
 
     std::atomic<bool> jamEnabled { false };
     std::atomic<std::uint32_t> jamGeneration { 0 };
@@ -106,6 +107,7 @@ struct KomitesListenHub::Impl
         source.inputKey.store (std::numeric_limits<std::int64_t>::min(), std::memory_order_relaxed);
         source.inputLength.store (0, std::memory_order_relaxed);
         source.inputFeedOn.store (false, std::memory_order_relaxed);
+        source.delay.store (0, std::memory_order_relaxed);
         source.inputPushMs.store (0, std::memory_order_relaxed);
     }
 
@@ -715,6 +717,25 @@ std::int64_t KomitesListenHub::writtenUpTo (SourceId id) const noexcept
 
     auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
     return source != nullptr ? source->newestEnd.load (std::memory_order_acquire) : -1;
+}
+
+void KomitesListenHub::setSourceDelay (SourceId id, int samples) noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return;
+
+    if (auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire))
+        source->delay.store (std::clamp (samples, 0, (int) (kMaxSourceDelaySeconds * impl->sampleRate)),
+                             std::memory_order_relaxed);
+}
+
+int KomitesListenHub::getSourceDelay (SourceId id) const noexcept
+{
+    if (id < 0 || id >= kMaxSources)
+        return 0;
+
+    const auto* source = impl->lookup[(std::size_t) id].load (std::memory_order_acquire);
+    return source != nullptr ? source->delay.load (std::memory_order_relaxed) : 0;
 }
 
 float KomitesListenHub::getPeak (SourceId id) const noexcept

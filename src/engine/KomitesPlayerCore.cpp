@@ -691,6 +691,7 @@ struct KomitesPlayerCore::Impl
     std::vector<float> outputR;
     std::vector<float> dryL;
     std::vector<float> dryR;
+    std::int64_t jamInputUpTo = 0; ///< the jam's input is captured up to here
     std::vector<float> jamInputL;
     std::vector<float> jamInputR;
     std::vector<float> lastWetL;
@@ -788,6 +789,7 @@ struct KomitesPlayerCore::Impl
         fadeInFrame = -1;
         gapActive = false;
         playedUpTo = stream;
+        jamInputUpTo = stream;
         wrapCount = 0;
         hasPlayed = false;
         duckDb = 0.0;
@@ -2013,17 +2015,34 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     if (jam)
     {
         // The jam's input: the same summed selection the frames carry, at the device rate and
-        // before the resampler, keyed by the same stream positions as the output capture.
-        const int inputCount = std::min (block.numSamples, impl->maxBlock);
-        readSources (blockStart, inputCount, impl->jamInputL.data(), impl->jamInputR.data());
+        // before the resampler, keyed by the same stream positions as the output capture. It is
+        // taken once every source that plays has written it: a live one is read rt ahead.
+        auto written = blockEnd;
 
-        KomitesCaptureRing::BlockInfo inputInfo;
-        inputInfo.stream = blockStart;
-        inputInfo.timelineSample = KomitesListenHub::kNoTimeline;
-        inputInfo.lap = 0;
-        inputInfo.epoch = impl->audioEpoch;
-        inputInfo.numSamples = inputCount;
-        impl->inputCapture.write (inputInfo, impl->jamInputL.data(), impl->jamInputR.data());
+        for (int i = 0; i < selection.count; ++i)
+        {
+            const auto id = selection.ids[(std::size_t) i];
+            const auto upTo = impl->hub.writtenUpTo (id);
+            const bool plays = upTo >= blockStart - impl->hub.getSourceDelay (id);
+
+            if (plays)
+                written = std::min (written, upTo - (impl->hub.isSourceLive (id) ? rt : 0));
+        }
+
+        while (impl->jamInputUpTo < written)
+        {
+            const auto inputCount = (int) std::min<std::int64_t> (written - impl->jamInputUpTo, impl->maxBlock);
+            readSources (impl->jamInputUpTo, inputCount, impl->jamInputL.data(), impl->jamInputR.data());
+
+            KomitesCaptureRing::BlockInfo inputInfo;
+            inputInfo.stream = impl->jamInputUpTo;
+            inputInfo.timelineSample = KomitesListenHub::kNoTimeline;
+            inputInfo.lap = 0;
+            inputInfo.epoch = impl->audioEpoch;
+            inputInfo.numSamples = inputCount;
+            impl->inputCapture.write (inputInfo, impl->jamInputL.data(), impl->jamInputR.data());
+            impl->jamInputUpTo += inputCount;
+        }
     }
 
     bool pushedAny = false;
@@ -2036,23 +2055,27 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
         if (frameStart >= blockEnd)
             break;
 
+        // A source that still plays has written this far once the block starts at `latest`.
+        // At other rates than the engine's, the resampler reads a little past the frame's end.
+        const auto readEnd = frameEnd + (passThroughInput ? 0 : impl->feedLookahead);
         bool ready = true;
+        auto latest = readEnd;
 
         for (int i = 0; i < selection.count; ++i)
         {
             const auto id = selection.ids[(std::size_t) i];
-            const auto required = frameEnd + (impl->hub.isSourceLive (id) ? rt : 0);
+            const auto required = readEnd + (impl->hub.isSourceLive (id) ? rt : 0);
 
             if (impl->hub.writtenUpTo (id) < required)
             {
                 ready = false;
-                break;
+                latest = std::max (latest, required + impl->hub.getSourceDelay (id));
             }
         }
 
         if (! ready)
         {
-            if (blockStart < frameEnd + (std::int64_t) block.numSamples)
+            if (blockStart < latest + (std::int64_t) block.numSamples)
                 break;
 
             impl->counters.sourceTimeouts.fetch_add (1, std::memory_order_relaxed);

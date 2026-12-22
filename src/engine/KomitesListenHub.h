@@ -71,6 +71,9 @@ public:
     static constexpr int kRunsPerSource = 32;
     /** Frames of one callback's raw input a source can hold. */
     static constexpr int kInputCapacity = 16384;
+    /** The longest effect delay a source is put right for: two of the engine's frames. A track
+        that is later than that is heard late by the rest. */
+    static constexpr double kMaxSourceDelaySeconds = 0.08;
 
     using SourceId = int; ///< 0..kMaxSources-1; -1 = none
 
@@ -184,6 +187,12 @@ public:
     /** The end of the newest run `id` wrote, or -1 before its first write. A player waits for
         this to pass a frame's end before it sends the frame (see KomitesPlayerCore). */
     std::int64_t writtenUpTo (SourceId id) const noexcept;
+
+    /** How far behind the block `id` writes, in samples: the delay of the effects on its track,
+        at most kMaxSourceDelaySeconds. The tap sets it with every block and writes that much
+        earlier in the stream, so the audio lies where it belongs in the song. */
+    void setSourceDelay (SourceId id, int samples) noexcept;
+    int getSourceDelay (SourceId id) const noexcept;
 
     /** Peak of the source's last block, 0..1+ (for "Listens to" meters in L2). Any thread. */
     float getPeak (SourceId id) const noexcept;

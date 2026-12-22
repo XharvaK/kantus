@@ -36,6 +36,29 @@ struct KomitesTapInputOffset
     int take (std::int64_t callbackKey, int numSamples) noexcept;
 };
 
+/** When a graph block starts in the song. Tracktion calls an effect with the time of the sound it
+    hands over, which is earlier than the block by the delay of the effects before it on the track.
+    The hub's clock is shared by all tracks, so it needs the block itself. Audio thread only. */
+class KomitesBlockStart
+{
+public:
+    struct Times
+    {
+        std::int64_t block = 0; ///< the block's start, device samples
+        int delay = 0;          ///< how much earlier the sound it carries belongs
+    };
+
+    /** From Plugin::prepareForNextBlock, which has the block's own time. */
+    void prepare (te::TimePosition start) noexcept;
+
+    /** For the block prepare() announced; without one, the time in `fc` is taken as it is. */
+    Times take (const te::PluginRenderContext& fc, double sampleRate) noexcept;
+
+private:
+    te::TimePosition prepared;
+    bool known = false;
+};
+
 /** Last on every listened track (after volume and pan, so post-fader). Each block it stamps the
     hub's clock and writes its audio into its source ring. Never alters the audio. Does nothing
     while Tracktion renders offline (an offline render must never move the live clock).
@@ -65,6 +88,7 @@ public:
     void initialise (const te::PluginInitialisationInfo&) override;
     void deinitialise() override;
     void reset() override {}
+    void prepareForNextBlock (te::TimePosition start) override { blockStart.prepare (start); }
     void applyToBuffer (const te::PluginRenderContext&) override;
 
     /** The source id in the hub, -1 when unregistered. */
@@ -87,6 +111,7 @@ private:
     std::atomic<int> sourceId { -1 };
     double sampleRate = 48000.0;
     KomitesTapInputOffset inputOffset; ///< audio thread only
+    KomitesBlockStart blockStart;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KomitesTapPlugin)
 };
@@ -146,6 +171,7 @@ public:
     void initialise (const te::PluginInitialisationInfo&) override;
     void deinitialise() override;
     void reset() override {}
+    void prepareForNextBlock (te::TimePosition start) override { blockStart.prepare (start); }
     void applyToBuffer (const te::PluginRenderContext&) override;
 
     /** The core, shared with KomitesEngineService (which sets its client, voice and live state).
@@ -164,6 +190,7 @@ private:
     std::atomic<KomitesListenHub*> hubForAudio { nullptr };
     std::atomic<int> sourceId { -1 };
     double sampleRate = 48000.0;
+    KomitesBlockStart blockStart;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KomitesPlayerPlugin)
 };

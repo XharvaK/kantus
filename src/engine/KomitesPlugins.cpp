@@ -5,17 +5,28 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace kantus::komites {
 
-namespace {
-
-std::int64_t blockTimelineStart (const te::PluginRenderContext& fc, double sampleRate) noexcept
+void KomitesBlockStart::prepare (te::TimePosition start) noexcept
 {
-    return (std::int64_t) std::llround (fc.editTime.getStart().inSeconds() * sampleRate);
+    prepared = start;
+    known = true;
 }
 
-} // namespace
+KomitesBlockStart::Times KomitesBlockStart::take (const te::PluginRenderContext& fc,
+                                                  double sampleRate) noexcept
+{
+    const auto samplesAt = [sampleRate] (te::TimePosition time)
+    {
+        return (std::int64_t) std::llround (time.inSeconds() * sampleRate);
+    };
+
+    const auto sound = samplesAt (fc.editTime.getStart());
+    const auto block = std::exchange (known, false) ? samplesAt (prepared) : sound;
+    return { block, (int) std::clamp<std::int64_t> (block - sound, 0, std::numeric_limits<int>::max()) };
+}
 
 std::int64_t komitesBlockStreamKey (te::Engine& engine, double sampleRate) noexcept
 {
@@ -108,16 +119,20 @@ void KomitesTapPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     if (numSamples <= 0)
         return;
 
-    const auto stamp = h->stamp (blockTimelineStart (fc, sampleRate), numSamples, fc.isPlaying,
-                                 key);
+    const auto time = blockStart.take (fc, sampleRate);
+    const auto stamp = h->stamp (time.block, numSamples, fc.isPlaying, key);
     const float* channels[2] { fc.destBuffer->getReadPointer (0) + start,
                                fc.destBuffer->getReadPointer (numChannels > 1 ? 1 : 0) + start };
     const auto id = sourceId.load (std::memory_order_acquire);
 
-    if (h->isInputFeedOn (id))
+    // The raw input is of this very moment, so with it the block stays where it is.
+    const bool withInput = h->isInputFeedOn (id);
+    h->setSourceDelay (id, withInput ? 0 : time.delay);
+
+    if (withInput)
         writeWithInput (*h, id, stamp.stream, key, inputStart, channels, numChannels, numSamples);
     else
-        h->write (id, stamp.stream, channels, numChannels, numSamples);
+        h->write (id, stamp.stream - h->getSourceDelay (id), channels, numChannels, numSamples);
 }
 
 void KomitesTapPlugin::writeWithInput (KomitesListenHub& hub, KomitesListenHub::SourceId id,
@@ -234,7 +249,7 @@ void KomitesPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         channels[1] = fc.destBuffer->getWritePointer (1) + start;
 
     KomitesPlayerCore::Block block;
-    block.timelineStart = blockTimelineStart (fc, sampleRate);
+    block.timelineStart = blockStart.take (fc, sampleRate).block;
     block.numSamples = numSamples;
     block.playing = fc.isPlaying;
     block.rendering = fc.isRendering;
@@ -253,8 +268,7 @@ void KomitesPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     if (! fc.isPlaying && ! h->isJam())
         return;
 
-    const auto stamp = h->stamp (blockTimelineStart (fc, sampleRate), numSamples, fc.isPlaying,
-                                 block.blockKey);
+    const auto stamp = h->stamp (block.timelineStart, numSamples, fc.isPlaying, block.blockKey);
     const float* readChannels[2] { channels[0], numChannels > 1 ? channels[1] : channels[0] };
     h->write (sourceId.load (std::memory_order_acquire), stamp.stream, readChannels, numChannels,
               numSamples);

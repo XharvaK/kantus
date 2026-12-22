@@ -603,6 +603,51 @@ void testJamPlacement (const CheckFn& check)
            ringMatches);
 }
 
+/** You play into a jam through a sound card with a delay: what the jam keeps of you is whole, and
+    lies where you heard it. */
+void testJamKeepsLiveInput (const CheckFn& check)
+{
+    constexpr std::int64_t rt = 1300;
+    constexpr std::int64_t impulse = 48000 + 123;
+
+    Rig rig;
+
+    if (! rig.start (check, "live input", 48000.0, 512))
+        return;
+
+    rig.hub->setSourceLive (rig.src, true);
+    rig.core->setRtSamples (rt);
+    rig.hub->setJam (true);
+    rig.jam (2 * 48000, 512, [&] (std::int64_t at, float* left, float* right, int count)
+             {
+                 constant (0.25f) (at, left, right, count);
+                 impulseAt (impulse + rt) (at, left, right, count);
+             });
+
+    std::vector<float> ringL (16384, 0.0f);
+    std::vector<float> ringR (16384, 0.0f);
+    std::vector<float> heard;
+    KomitesCaptureRing::BlockInfo info;
+    bool contiguous = true;
+
+    while (rig.core->getInputCaptureRing().read (info, ringL.data(), ringR.data(), 16384))
+    {
+        contiguous = contiguous && info.stream == (std::int64_t) heard.size();
+        heard.insert (heard.end(), ringL.begin(), ringL.begin() + info.numSamples);
+    }
+
+    int holes = 0;
+
+    for (std::size_t i = 0; i < heard.size(); ++i)
+        holes += (std::int64_t) i != impulse && heard[i] != 0.25f ? 1 : 0;
+
+    check ("live-jam: live input: the kept input runs on up to the newest moment",
+           contiguous && (std::int64_t) heard.size() == 187 * 512 + 256 - rt);
+    check ("live-jam: live input: it has no holes (" + juce::String (holes) + ")", holes == 0);
+    check ("live-jam: live input: a hit lies where the player answered it from",
+           (std::int64_t) heard.size() > impulse && heard[(std::size_t) impulse] == 1.0f);
+}
+
 void testOffByDefault (const CheckFn& check)
 {
     Rig rig;
@@ -1005,6 +1050,7 @@ void runLiveJamSelfTests (AudioSession& session, const CheckFn& check)
 
     testJamClock (check);
     testJamPlacement (check);
+    testJamKeepsLiveInput (check);
     testOffByDefault (check);
     testTransportStartEndsJam (check);
 
