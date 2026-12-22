@@ -51,6 +51,8 @@ public:
         int rootPc = 0;
         Scale scale = Scale::major;
 
+        /** The major key with the same notes, which says how they are written. */
+        int majorKeynote() const noexcept;
         juce::String toString() const;
     };
 

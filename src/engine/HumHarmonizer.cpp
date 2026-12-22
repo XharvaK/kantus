@@ -61,50 +61,92 @@ const std::array<Mode, 7>& modes()
 
 constexpr int kMinorIndex = 1;
 constexpr int kHarmonicMinorIndex = 5;
+/** How far a quarter note counts against what songs usually do. */
+constexpr double kEvidence = 0.7;
+/** How far the chords of a key count for the key itself. */
+constexpr double kChordsSay = 0.9;
 
 /** How often a tune starts and ends on each step above the keynote. */
 constexpr std::array<double, 12> kFirstNote { 0.33, 0.005, 0.05, 0.13, 0.13, 0.04, 0.005, 0.36, 0.02, 0.03, 0.02, 0.02 };
 constexpr std::array<double, 12> kLastNote { 0.62, 0.005, 0.08, 0.07, 0.07, 0.02, 0.003, 0.14, 0.01, 0.015, 0.02, 0.01 };
 
+/** The major key with the same notes, or nearly: it says how notes and chords are written. */
+int majorKeynoteOf(int root, int mode) noexcept
+{
+    static constexpr std::array<int, 7> toMajor { 0, 3, 10, 8, 5, 3, 8 };
+    return mod12(root + toMajor[static_cast<std::size_t>(mode)]);
+}
+
+/** How much a note says about the chord, by where in the bar it starts. A quarter note on an
+    ordinary beat counts as 1. */
 double beatWeightAt(double beatInBar, double beatsPerBar) noexcept
 {
-    if (beatInBar < 0.25)
-        return 2.0; // downbeat
-    const double mid = 0.5 * std::max(1.0, beatsPerBar);
-    if (std::abs(beatInBar - mid) < 0.25)
-        return 1.45;
-    if (std::abs(beatInBar - std::round(beatInBar)) < 0.15)
-        return 1.15;
-    return 0.75;
+    if (beatInBar < 0.25 || beatInBar > beatsPerBar - 0.13) // sung a touch early, it is still the downbeat
+        return 1.6;
+    if (std::abs(beatInBar - 0.5 * std::max(1.0, beatsPerBar)) < 0.25)
+        return 1.2;
+    if (std::abs(beatInBar - std::round(beatInBar)) < 0.2)
+        return 0.9;
+    return 0.6;
 }
 
-std::vector<ChordQuality> harmonizerQualities()
+/** A chord as a step above the keynote. */
+struct Step
 {
-    return {
-        ChordQuality::major,
-        ChordQuality::minor,
-        ChordQuality::dominantSeventh,
-        ChordQuality::majorSeventh,
-        ChordQuality::minorSeventh,
-        ChordQuality::diminished,
-        ChordQuality::suspendedFourth
-    };
-}
-
-struct ChordCandidateState
-{
-    int rootPc = 0;
-    ChordQuality quality = ChordQuality::major;
+    int degree = 0;
+    bool minor = false;
+    double share = 0.0; ///< of the bars in songs of this mode
 };
 
-} // namespace
-
-//==============================================================================
-KeyEstimate HumHarmonizer::detectKey(const std::vector<TranscribedNote>& notes)
+/** Which chords the songs of a mode use, and how often. Major and minor lean on counts of rock and
+    folk songs (de Clercq and Temperley, A corpus analysis of rock harmony); the rarer modes put
+    the chords that make them what they are in front. */
+std::vector<Step> stepsOf(const juce::String& mode)
 {
-    // Which key makes these notes most likely? Bars and beats stay out of it, because a hum's
-    // beats are the least certain thing about it.
-    KeyEstimate est;
+    constexpr bool minor = true, major = false;
+    if (mode == "Minor" || mode == "Harmonic Minor")
+        return { { 0, minor, 0.38 }, { 7, major, 0.15 }, { 5, minor, 0.13 }, { 10, major, 0.12 }, { 8, major, 0.09 },
+                 { 3, major, 0.08 }, { 7, minor, 0.03 }, { 5, major, 0.01 } };
+    if (mode == "Dorian")
+        return { { 0, minor, 0.42 }, { 10, major, 0.20 }, { 5, major, 0.14 }, { 3, major, 0.09 }, { 7, minor, 0.07 },
+                 { 5, minor, 0.03 }, { 7, major, 0.03 }, { 2, minor, 0.02 } };
+    if (mode == "Phrygian")
+        return { { 0, minor, 0.42 }, { 1, major, 0.20 }, { 10, minor, 0.14 }, { 3, major, 0.09 }, { 5, minor, 0.08 },
+                 { 8, major, 0.07 } };
+    if (mode == "Mixolydian")
+        return { { 0, major, 0.42 }, { 10, major, 0.20 }, { 5, major, 0.18 }, { 7, minor, 0.07 }, { 7, major, 0.05 },
+                 { 2, minor, 0.04 }, { 9, minor, 0.04 } };
+    if (mode == "Hijaz")
+        return { { 0, major, 0.44 }, { 1, major, 0.20 }, { 5, minor, 0.16 }, { 10, minor, 0.13 }, { 8, major, 0.03 } };
+    return { { 0, major, 0.38 }, { 7, major, 0.22 }, { 5, major, 0.20 }, { 9, minor, 0.08 }, { 2, minor, 0.06 },
+             { 4, minor, 0.02 }, { 10, major, 0.012 }, { 2, major, 0.012 }, { 4, major, 0.005 }, { 5, minor, 0.005 } };
+}
+
+/** How gladly one chord goes to another, next to how common that one is anyway. */
+double pullOf(const Step& from, const Step& to)
+{
+    const bool dominant = from.degree == 7 && ! from.minor;
+    if (dominant)
+        return to.degree == 0 ? 3.0 : to.degree == 9 || to.degree == 8 ? 1.2 : 0.45;
+    if (mod12(to.degree - from.degree) == 5) // down a fifth: ii to V, vi to ii, I to IV
+        return from.degree == 0 ? 1.1 : 1.8;
+    if (from.degree == 5 && to.degree == 7)
+        return 1.4;
+    if (to.degree == 0)
+        return 1.3;
+    return 1.0;
+}
+
+struct KeyScore
+{
+    int root = 0, mode = 0;
+    double score = 0.0; ///< log likelihood
+};
+
+/** How likely each key makes these notes. Bars and beats stay out of it, because a hum's beats are
+    the least certain thing about it. */
+std::vector<KeyScore> scoreKeys(const std::vector<TranscribedNote>& notes)
+{
     std::array<double, 12> sung {};
     double total = 0.0;
     int count = 0, firstPitch = 0, lastPitch = 0;
@@ -120,14 +162,12 @@ KeyEstimate HumHarmonizer::detectKey(const std::vector<TranscribedNote>& notes)
             firstPitch = n.pitch;
     }
 
+    std::vector<KeyScore> keys;
     if (total <= 1.0e-6)
-        return est;
+        return keys;
 
     constexpr double kRarest = 0.005; // a wrong note costs something, never everything
     const double evidence = std::min(24, count);
-    std::vector<double> scores;
-    double best = -1.0e9;
-    int bestRoot = 0, bestMode = 0;
 
     for (int root = 0; root < 12; ++root) {
         for (int m = 0; m < static_cast<int>(modes().size()); ++m) {
@@ -142,237 +182,150 @@ KeyEstimate HumHarmonizer::detectKey(const std::vector<TranscribedNote>& notes)
                 fit += sung[static_cast<std::size_t>(mod12(root + step))] / total
                        * std::log(std::max(kRarest, mode.steps[static_cast<std::size_t>(step)]) / sum);
 
-            const double score = evidence * fit + std::log(mode.prior)
+            keys.push_back({ root, m,
+                             evidence * fit + std::log(mode.prior)
                                  + 0.5 * std::log(kFirstNote[static_cast<std::size_t>(mod12(firstPitch - root))])
-                                 + 0.7 * std::log(kLastNote[static_cast<std::size_t>(mod12(lastPitch - root))]);
-            scores.push_back(score);
-            if (score > best) {
-                best = score;
-                bestRoot = root;
-                bestMode = m;
-            }
+                                 + 0.7 * std::log(kLastNote[static_cast<std::size_t>(mod12(lastPitch - root))]) });
         }
     }
 
-    const double leadingNote = sung[static_cast<std::size_t>(mod12(bestRoot + 11))];
-    if (bestMode == kMinorIndex && leadingNote > 0.02 * total
-        && leadingNote > sung[static_cast<std::size_t>(mod12(bestRoot + 10))])
-        bestMode = kHarmonicMinorIndex;
+    // Minor with a raised seventh, when that is the seventh sung.
+    for (auto& key : keys) {
+        const double leadingNote = sung[static_cast<std::size_t>(mod12(key.root + 11))];
+        if (key.mode == kMinorIndex && leadingNote > 0.02 * total
+            && leadingNote > sung[static_cast<std::size_t>(mod12(key.root + 10))])
+            key.mode = kHarmonicMinorIndex;
+    }
+
+    std::stable_sort(keys.begin(), keys.end(), [](const KeyScore& x, const KeyScore& y) { return x.score > y.score; });
+    return keys;
+}
+
+/** The first of the keys, named, and how sure it is next to the others. */
+KeyEstimate estimateOf(const std::vector<KeyScore>& keys)
+{
+    KeyEstimate est;
+    if (keys.empty())
+        return est;
 
     double all = 0.0;
-    for (const double score : scores)
-        all += std::exp(score - best);
+    for (const auto& key : keys)
+        all += std::exp(key.score - keys.front().score);
 
-    est.tonicPc = bestRoot;
-    est.modeName = modes()[static_cast<std::size_t>(bestMode)].name;
+    const auto& best = keys.front();
+    est.tonicPc = best.root;
+    est.modeName = modes()[static_cast<std::size_t>(best.mode)].name;
     // People say "A minor" whichever seventh the tune uses.
-    est.displayName = chordPitchClassName(bestRoot) + " "
-                      + (bestMode == kHarmonicMinorIndex ? juce::String("Minor") : est.modeName);
+    est.displayName = pitchNameInKey(best.root, majorKeynoteOf(best.root, best.mode)) + " "
+                      + (best.mode == kHarmonicMinorIndex ? juce::String("Minor") : est.modeName);
     est.confidence = std::clamp(1.0 / all, 0.05, 0.99);
     return est;
 }
 
-std::vector<DetectedChord> HumHarmonizer::harmonize(const std::vector<TranscribedNote>& notes,
-                                                    double totalBeats,
-                                                    const HarmonizerOptions& options,
-                                                    KeyEstimate* outKey)
+/** The bars, or whatever the chords change on. */
+struct Stretches
 {
+    double lead = 0.0, length = 4.0, end = 0.0;
+    int count = 1;
+
+    double startOf(int i) const noexcept { return i == 0 ? 0.0 : lead + i * length; }
+    double endOf(int i) const noexcept { return std::min(end, lead + (i + 1) * length); }
+};
+
+/** The best way through a key's chords for what is sung. */
+struct Way
+{
+    std::vector<Step> steps; ///< one for each stretch
+    std::vector<ChordQuality> qualities;
+    double score = 0.0;
+};
+
+Way chordsIn(const KeyScore& key, const std::vector<TranscribedNote>& notes, const Stretches& where, const HarmonizerOptions& options)
+{
+    const auto steps = stepsOf(modes()[static_cast<std::size_t>(key.mode)].name);
+    const int S = static_cast<int>(steps.size());
+    const auto& inScale = modes()[static_cast<std::size_t>(key.mode)].inScale;
+    const int numSegs = where.count;
     const double bpb = std::max(1.0, options.beatsPerBar);
-    const KeyEstimate key = detectKey(notes);
-    if (outKey != nullptr)
-        *outKey = key;
 
-    const double spanBeats = std::max(totalBeats, notes.empty()
-                                                      ? bpb
-                                                      : (notes.back().startBeat + notes.back().lengthBeats));
-    if (spanBeats <= 0.25)
-        return {};
-
-    const double segLen = std::max(1.0, bpb / std::clamp(options.chordsPerBar, 0.5, 2.0));
-    // The first chord also covers what is sung before the first bar line.
-    const double lead = std::fmod(std::max(0.0, options.firstBarBeat), segLen);
-    const int numSegs = std::max(1, static_cast<int>(std::ceil((spanBeats - lead) / segLen - 1.0e-4)));
-    const auto segStart = [&](int seg) { return seg == 0 ? 0.0 : lead + static_cast<double>(seg) * segLen; };
-    const auto segEnd = [&](int seg) { return std::min(spanBeats, lead + static_cast<double>(seg + 1) * segLen); };
-
-    const auto qualities = harmonizerQualities();
-    std::vector<ChordCandidateState> states;
-    states.reserve(12 * qualities.size());
-    for (int root = 0; root < 12; ++root)
-        for (ChordQuality q : qualities)
-            states.push_back({ root, q });
-    const int S = static_cast<int>(states.size());
-
-    const auto& profiles = modes();
-    int modeIdx = 0;
-    for (int i = 0; i < static_cast<int>(profiles.size()); ++i) {
-        if (key.modeName == profiles[static_cast<std::size_t>(i)].name) {
-            modeIdx = i;
-            break;
-        }
-    }
-    const auto& keyInScale = profiles[static_cast<std::size_t>(modeIdx)].inScale;
-
-    const juce::String gLower = options.genre.toLowerCase();
-    const bool jazzSoul = gLower.contains("jazz") || gLower.contains("soul")
-                          || gLower.contains("rnb") || gLower.contains("lofi");
-    const bool folkWorld = gLower.contains("balkan") || gLower.contains("turk")
-                           || gLower.contains("mena") || gLower.contains("folk")
-                           || gLower.contains("rock");
-
-    auto isSeventh = [](ChordQuality q) noexcept {
-        return q == ChordQuality::dominantSeventh
-               || q == ChordQuality::majorSeventh
-               || q == ChordQuality::minorSeventh;
-    };
-
-    // Precompute diatonic compatibility of every candidate chord against the detected key.
-    std::vector<double> keyPrior(static_cast<std::size_t>(S), 0.0);
-    for (int s = 0; s < S; ++s) {
-        const auto& st = states[static_cast<std::size_t>(s)];
-        const auto& info = chordQualityInfo(st.quality);
-        int chordTonesInKey = 0;
-        for (int k = 0; k < info.intervalCount; ++k) {
-            const int rel = mod12(st.rootPc + info.intervals[static_cast<std::size_t>(k)] - key.tonicPc);
-            if (keyInScale[static_cast<std::size_t>(rel)])
-                ++chordTonesInKey;
-        }
-        double prior = (chordTonesInKey == info.intervalCount)
-                           ? 0.90
-                           : (chordTonesInKey >= info.intervalCount - 1 ? 0.15 : -0.95);
-
-        const int deg = mod12(st.rootPc - key.tonicPc);
-        if (deg == 0)
-            prior += 0.35; // Tonic gravity
-        else if (deg == 7 || deg == 5)
-            prior += 0.22; // Dominant / Subdominant gravity
-        else if (modeIdx == 6 && (deg == 1 || deg == 10))
-            prior += 0.25; // Hijaz bII / bVII characteristic chords
-
-        if (jazzSoul)
-            prior += isSeventh(st.quality) ? 0.28 : -0.08;
-        else if (folkWorld)
-            prior += isSeventh(st.quality) ? -0.18 : 0.12;
-        else
-            prior += (st.quality == ChordQuality::major || st.quality == ChordQuality::minor) ? 0.12 : 0.0;
-
-        if (st.quality == ChordQuality::diminished)
-            prior -= 0.25;
-        keyPrior[static_cast<std::size_t>(s)] = prior;
-    }
-
-    // Build per-segment pitch-class evidence from melody notes.
-    std::vector<std::array<double, 12>> segHist(static_cast<std::size_t>(numSegs));
-    std::vector<double> segWeight(static_cast<std::size_t>(numSegs), 0.0);
+    // What is sung in each stretch, as steps above the keynote.
+    std::vector<std::array<double, 12>> sung(static_cast<std::size_t>(numSegs));
 
     for (int seg = 0; seg < numSegs; ++seg) {
-        const double sStart = segStart(seg);
-        const double sEnd = segEnd(seg);
-        auto& h = segHist[static_cast<std::size_t>(seg)];
-        h.fill(0.0);
+        auto& heard = sung[static_cast<std::size_t>(seg)];
+        heard.fill(0.0);
 
         for (const auto& n : notes) {
-            const double nStart = n.startBeat;
-            const double nEnd = n.startBeat + std::max(0.05, n.lengthBeats);
-            const double overlap = std::min(nEnd, sEnd) - std::max(nStart, sStart);
-            if (overlap <= 1.0e-4 || n.pitch <= 0)
+            const double overlap = std::min(n.startBeat + std::max(0.05, n.lengthBeats), where.endOf(seg)) - std::max(n.startBeat, where.startOf(seg));
+            // The tail of a note that belongs to the stretch before says nothing.
+            if (n.pitch <= 0 || overlap <= std::min(0.2, 0.5 * n.lengthBeats))
                 continue;
-            const double beatInBar = std::fmod(nStart - options.firstBarBeat + 64.0 * bpb, bpb);
-            const double w = overlap * beatWeightAt(beatInBar, bpb);
-            h[static_cast<std::size_t>(mod12(n.pitch))] += w;
-            segWeight[static_cast<std::size_t>(seg)] += w;
+            const double beatInBar = std::fmod(std::max(n.startBeat, where.startOf(seg)) - options.firstBarBeat + 64.0 * bpb, bpb);
+            heard[static_cast<std::size_t>(mod12(n.pitch - key.root))]
+                += std::pow(std::min(overlap, 4.0), 0.7) * beatWeightAt(beatInBar, bpb) * std::clamp(n.confidence, 0.4, 1.0);
         }
     }
 
-    auto emissionScore = [&](int seg, int sIdx) -> double {
-        const double totalW = segWeight[static_cast<std::size_t>(seg)];
-        double score = keyPrior[static_cast<std::size_t>(sIdx)];
-        if (totalW <= 1.0e-6)
-            return score;
+    // How likely the chord makes what is sung over it.
+    const auto fit = [&](int seg, int s) {
+        const auto& step = steps[static_cast<std::size_t>(s)];
+        double sum = 0.0;
 
-        const auto& st = states[static_cast<std::size_t>(sIdx)];
-        const auto& info = chordQualityInfo(st.quality);
-        const auto& h = segHist[static_cast<std::size_t>(seg)];
-
-        for (int pc = 0; pc < 12; ++pc) {
-            const double obs = h[static_cast<std::size_t>(pc)] / totalW;
-            if (obs <= 1.0e-6)
+        for (int note = 0; note < 12; ++note) {
+            const double weight = sung[static_cast<std::size_t>(seg)][static_cast<std::size_t>(note)];
+            if (weight <= 0.0)
                 continue;
-
-            const int rel = mod12(pc - st.rootPc);
-            bool isMember = false;
-            for (int k = 0; k < info.intervalCount; ++k) {
-                if (mod12(info.intervals[static_cast<std::size_t>(k)]) == rel) {
-                    isMember = true;
-                    const double roleW = (k == 0) ? 1.35 : (k == 1 ? 1.15 : (k == 2 ? 0.95 : 0.75));
-                    score += obs * roleW;
-                    break;
-                }
-            }
-            if (! isMember) {
-                // Strong semitone clash (flat-2 above root or semitone above 3rd/5th) penalized heavily.
-                bool clashes = false;
-                for (int k = 0; k < info.intervalCount; ++k) {
-                    if (mod12(rel - info.intervals[static_cast<std::size_t>(k)]) == 1) {
-                        clashes = true;
-                        break;
-                    }
-                }
-                if (clashes)
-                    score -= obs * 1.45;
-                else if (keyInScale[static_cast<std::size_t>(mod12(pc - key.tonicPc))])
-                    score += obs * 0.15;
-                else
-                    score -= obs * 0.55;
-            }
+            const int above = mod12(note - step.degree);
+            const bool dominant = step.degree == 7 && ! step.minor;
+            const double chance = above == 0 || above == (step.minor ? 3 : 4) || above == 7 ? 0.25
+                                  : above == 10 && dominant ? 0.12
+                                  : ! inScale[static_cast<std::size_t>(note)] ? 0.03 // sung a little off, more often than meant
+                                  : above == 2 || above == 9            ? 0.06 // the ninth and the sixth colour a chord
+                                                                        : 0.035;
+            sum += weight * std::log(chance);
         }
 
+        return kEvidence * sum;
+    };
+
+    const double stay = std::lerp(0.5, 0.2, std::clamp(options.harmonicDensity, 0.0, 1.0));
+    std::vector<double> goes(static_cast<std::size_t>(S * S));
+
+    for (int from = 0; from < S; ++from) {
+        const auto& one = steps[static_cast<std::size_t>(from)];
+        double all = 0.0;
+        for (int to = 0; to < S; ++to)
+            if (to != from)
+                all += steps[static_cast<std::size_t>(to)].share * pullOf(one, steps[static_cast<std::size_t>(to)]);
+        for (int to = 0; to < S; ++to)
+            goes[static_cast<std::size_t>(from * S + to)]
+                = std::log(to == from ? stay : (1.0 - stay) * steps[static_cast<std::size_t>(to)].share * pullOf(one, steps[static_cast<std::size_t>(to)]) / all);
+    }
+
+    const auto emissionScore = [&](int seg, int s) {
+        double score = fit(seg, s);
+        const auto& step = steps[static_cast<std::size_t>(s)];
+        // Songs start at home, and end there or on the way.
+        if (seg == 0)
+            score += std::log(step.degree == 0 ? 0.7 : 0.3 * step.share);
+        if (seg == numSegs - 1)
+            score += std::log(step.degree == 0 ? 0.7 : step.degree == 7 ? 0.2 : 0.1);
         return score;
     };
-
-    const double changePenalty = std::lerp(0.62, 0.18, std::clamp(options.harmonicDensity, 0.0, 1.0));
-    auto transitionScore = [&](int prevIdx, int nextIdx) -> double {
-        const auto& a = states[static_cast<std::size_t>(prevIdx)];
-        const auto& b = states[static_cast<std::size_t>(nextIdx)];
-        if (a.rootPc == b.rootPc && a.quality == b.quality)
-            return 0.12;
-        if (a.rootPc == b.rootPc)
-            return -0.20 * changePenalty;
-
-        const int motion = mod12(b.rootPc - a.rootPc);
-        double functional = 0.0;
-        if (motion == 5)
-            functional = 0.45; // descending fifth / circle progression (V->I, ii->V, vi->ii)
-        else if (motion == 7)
-            functional = 0.30; // ascending fifth (I->V, IV->I)
-        else if (motion == 2 || motion == 10)
-            functional = 0.25; // step resolution (IV->V, bVII->I)
-        else if (motion == 11 && modeIdx == 6)
-            functional = 0.40; // Hijaz bII -> I resolution
-        else if (motion == 9 || motion == 4 || motion == 8)
-            functional = 0.18; // mediant / relative motion
-
-        return functional - changePenalty;
-    };
+    const auto transitionScore = [&](int from, int to) { return goes[static_cast<std::size_t>(from * S + to)]; };
 
     // Standard Viterbi DP across numSegs x S.
     std::vector<double> dpPrev(static_cast<std::size_t>(S), -1.0e9);
     std::vector<double> dpCurr(static_cast<std::size_t>(S), -1.0e9);
     std::vector<int> back(static_cast<std::size_t>(numSegs * S), -1);
 
-    for (int s = 0; s < S; ++s) {
-        double initBonus = (states[static_cast<std::size_t>(s)].rootPc == key.tonicPc) ? 0.45 : 0.0;
-        dpPrev[static_cast<std::size_t>(s)] = emissionScore(0, s) + initBonus;
-    }
+    for (int s = 0; s < S; ++s)
+        dpPrev[static_cast<std::size_t>(s)] = emissionScore(0, s);
 
     for (int seg = 1; seg < numSegs; ++seg) {
         std::fill(dpCurr.begin(), dpCurr.end(), -1.0e9);
         for (int next = 0; next < S; ++next) {
             const double em = emissionScore(seg, next);
-            const double endBonus = (seg == numSegs - 1
-                                     && states[static_cast<std::size_t>(next)].rootPc == key.tonicPc)
-                                        ? 0.45
-                                        : 0.0;
             double bestVal = -1.0e9;
             int bestPrev = 0;
             for (int prev = 0; prev < S; ++prev) {
@@ -382,7 +335,7 @@ std::vector<DetectedChord> HumHarmonizer::harmonize(const std::vector<Transcribe
                     bestPrev = prev;
                 }
             }
-            dpCurr[static_cast<std::size_t>(next)] = bestVal + em + endBonus;
+            dpCurr[static_cast<std::size_t>(next)] = bestVal + em;
             back[static_cast<std::size_t>(seg * S + next)] = bestPrev;
         }
         dpPrev.swap(dpCurr);
@@ -401,22 +354,99 @@ std::vector<DetectedChord> HumHarmonizer::harmonize(const std::vector<Transcribe
     for (int seg = numSegs - 1; seg > 0; --seg)
         path[static_cast<std::size_t>(seg - 1)] = back[static_cast<std::size_t>(seg * S + path[static_cast<std::size_t>(seg)])];
 
-    std::vector<DetectedChord> raw;
-    raw.reserve(static_cast<std::size_t>(numSegs));
+    const juce::String genre = options.genre.toLowerCase();
+    const bool sevenths = genre.contains("jazz") || genre.contains("soul") || genre.contains("rnb") || genre.contains("lofi");
+    const bool plain = genre.contains("balkan") || genre.contains("turk") || genre.contains("mena") || genre.contains("folk")
+                       || genre.contains("rock");
+    const auto qualityOf = [&](int seg, const Step& step) {
+        const bool dominant = step.degree == 7 && ! step.minor;
+        const auto& heard = sung[static_cast<std::size_t>(seg)];
+        double all = 0.0;
+        for (const double weight : heard)
+            all += weight;
+        // The seventh over the dominant belongs to it when somebody sings it.
+        if (dominant && (sevenths || (! plain && heard[5] > 0.3 * all)))
+            return ChordQuality::dominantSeventh;
+        if (sevenths)
+            return step.minor ? ChordQuality::minorSeventh
+                              : inScale[static_cast<std::size_t>(mod12(step.degree + 11))] ? ChordQuality::majorSeventh
+                                                                                          : ChordQuality::major;
+        return step.minor ? ChordQuality::minor : ChordQuality::major;
+    };
+
+    Way way;
+    way.score = bestTotal;
+
     for (int seg = 0; seg < numSegs; ++seg) {
-        const auto& st = states[static_cast<std::size_t>(path[static_cast<std::size_t>(seg)])];
-        DetectedChord dc;
-        dc.startBeat = segStart(seg);
-        dc.endBeat = segEnd(seg);
-        dc.rootPc = st.rootPc;
-        dc.bassPc = st.rootPc;
-        dc.quality = st.quality;
-        dc.confidence = static_cast<float>(std::clamp(key.confidence, 0.45, 0.95));
-        dc.name = chordDisplayName(st.rootPc, st.quality);
-        raw.push_back(std::move(dc));
+        way.steps.push_back(steps[static_cast<std::size_t>(path[static_cast<std::size_t>(seg)])]);
+        way.qualities.push_back(qualityOf(seg, way.steps.back()));
     }
 
-    return mergeAdjacentChords(std::move(raw));
+    return way;
+}
+
+} // namespace
+
+//==============================================================================
+KeyEstimate HumHarmonizer::detectKey(const std::vector<TranscribedNote>& notes)
+{
+    return estimateOf(scoreKeys(notes));
+}
+
+std::vector<DetectedChord> HumHarmonizer::harmonize(const std::vector<TranscribedNote>& notes,
+                                                    double totalBeats,
+                                                    const HarmonizerOptions& options,
+                                                    KeyEstimate* outKey)
+{
+    if (outKey != nullptr)
+        *outKey = {};
+
+    auto keys = scoreKeys(notes);
+    const double bpb = std::max(1.0, options.beatsPerBar);
+    const double end = std::max(totalBeats, notes.empty() ? bpb : notes.back().startBeat + notes.back().lengthBeats);
+    if (end <= 0.25)
+        return {};
+    if (keys.empty())
+        keys.push_back({});
+
+    Stretches where;
+    where.length = std::max(1.0, bpb / std::clamp(options.chordsPerBar, 0.5, 2.0));
+    // The first chord also covers what is sung before the first bar line.
+    where.lead = std::fmod(std::max(0.0, options.firstBarBeat), where.length);
+    where.end = end;
+    where.count = std::max(1, static_cast<int>(std::ceil((end - where.lead) / where.length - 1.0e-4)));
+
+    // The likeliest keys, each with its best chords: a key whose chords make sense is likelier still.
+    keys.resize(std::min<std::size_t>(keys.size(), 8));
+    std::vector<Way> ways;
+    for (auto& key : keys) {
+        ways.push_back(chordsIn(key, notes, where, options));
+        key.score += kChordsSay * ways.back().score;
+    }
+
+    const auto best = static_cast<std::size_t>(std::max_element(keys.begin(), keys.end(), [](const KeyScore& x, const KeyScore& y) { return x.score < y.score; })
+                                               - keys.begin());
+    const auto way = ways[best];
+    std::swap(keys[0], keys[best]);
+    const auto key = estimateOf(keys);
+    if (outKey != nullptr)
+        *outKey = key;
+
+    std::vector<DetectedChord> chords;
+
+    for (int i = 0; i < where.count; ++i) {
+        DetectedChord chord;
+        chord.startBeat = where.startOf(i);
+        chord.endBeat = where.endOf(i);
+        chord.rootPc = mod12(key.tonicPc + way.steps[static_cast<std::size_t>(i)].degree);
+        chord.bassPc = chord.rootPc;
+        chord.quality = way.qualities[static_cast<std::size_t>(i)];
+        chord.confidence = static_cast<float>(std::clamp(key.confidence, 0.45, 0.95));
+        chords.push_back(chord);
+    }
+
+    spellChords(chords, majorKeynoteOf(keys[0].root, keys[0].mode));
+    return mergeAdjacentChords(std::move(chords));
 }
 
 } // namespace kantus

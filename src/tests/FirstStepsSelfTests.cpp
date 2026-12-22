@@ -54,6 +54,51 @@ constexpr std::array<Tune, 16> kTunes { {
     { "Uskudar'a Gider Iken", "A Minor", 4, 0, 100, "E4:1 E4:.5 F4:.5 D4:1 E4:1 A4:1 A4:1 B4:1 C5:1 B4:1 A4:1 G4:.5 F4:.5 E4:3 E4:1 F4:.5 G4:.5 F4:1 E4:1 D4:1 E4:.5 F4:.5 E4:1 D4:1 C4:1 B3:1 A3:3" },
 } };
 
+/** What people play under each tune, bar by bar from the first bar line. Any of a bar's chords will do. */
+constexpr std::array<const char*, 16> kTuneChords {
+    "C | F C | F C G | G C",
+    "C | G C | C Am | G C",
+    "F | F | F C | F C",
+    "G Em | G Em | G | G Em",
+    "C | C | C | C | C | C Am | G",
+    "Am C | Am C | G | G Em | Am F | Am | E | E Am",
+    "F Dm | C Gm | F | Bb | F | C Gm | Bb Dm F | F",
+    "G | G | C Em | G D | G Em | G Em | D G | D G",
+    "C | C | C | C | G | G | C Am F | C G",
+    "F Dm Bb | C | C Gm | F | F | Bb C Gm | F C | F",
+    "C Am | C Am | G Dm | C Em | C Am | C Am | G Dm | C",
+    "Em | Em G C | Em C Am | B Em G",
+    "E Am Em G | Am | E G Em | Am",
+    "C | C | C Am | G",
+    "C | F C Am | C | C | C Em | G Dm | C | F C Am | C | F C | G C | C",
+    "Am E Dm | Am | Am E Em G | Am E Em C | Dm F Am | Am C E Em G | Am",
+};
+
+/** Nine more, which nothing was tuned on. */
+constexpr std::array<Tune, 9> kFreshTunes { {
+    { "London Bridge", "C Major", 4, 0, 120, "G4:1.5 A4:.5 G4:1 F4:1 E4:1 F4:1 G4:2 D4:1 E4:1 F4:2 E4:1 F4:1 G4:2 G4:1.5 A4:.5 G4:1 F4:1 E4:1 F4:1 G4:2 D4:2 G4:2 E4:1 C4:3" },
+    { "Clementine", "F Major", 3, 1, 100, "F4:.5 F4:.5 F4:1 C4:1 A4:.5 A4:.5 A4:1 F4:1 F4:.5 A4:.5 C5:1.5 C5:.5 Bb4:.5 A4:.5 G4:2 G4:.5 A4:.5 Bb4:1 Bb4:1 A4:.5 G4:.5 A4:1 F4:1 F4:.5 A4:.5 G4:1.5 C4:.5 E4:.5 G4:.5 F4:2" },
+    { "Drunken Sailor", "D Dorian", 4, 0, 120, "A4:1 A4:.5 A4:.5 A4:1 A4:.5 A4:.5 A4:1 D4:1 F4:1 A4:1 G4:1 G4:.5 G4:.5 G4:1 G4:.5 G4:.5 G4:1 C4:1 E4:1 G4:1 A4:1 A4:.5 A4:.5 A4:1 A4:.5 A4:.5 A4:1 B4:1 C5:1 D5:1 C5:1 A4:1 G4:1 E4:1 D4:2 D4:2" },
+    { "Scarborough Fair", "D Dorian", 3, 0, 108, "D4:2 D4:1 A4:2 A4:1 E4:1.5 F4:.5 E4:1 D4:3 A4:1 C5:1 D5:1 C5:1 A4:1 B4:1 G4:.5 A4:2.5" },
+    { "My Bonnie", "C Major", 3, 1, 120, "G4:1 E5:1.5 D5:.5 C5:1 D5:1 C5:1 A4:1 G4:1 E4:4 G4:1 E5:1.5 D5:.5 C5:1 C5:1 B4:1 C5:1 D5:5" },
+    { "Yankee Doodle", "C Major", 4, 0, 126, "C4:1 C4:1 D4:1 E4:1 C4:1 E4:1 D4:2 C4:1 C4:1 D4:1 E4:1 C4:2 B3:2 C4:1 C4:1 D4:1 E4:1 F4:1 E4:1 D4:1 C4:1 B3:1 G3:1 A3:1 B3:1 C4:2 C4:2" },
+    { "Danny Boy", "C Major", 4, 3, 76, "B3:1 C4:1 D4:1 E4:3 D4:1 E4:1 A4:1 G4:1 E4:1 D4:1 C4:1 A3:3 C4:1 E4:1 F4:1 G4:3 A4:1 G4:1 E4:1 C4:1 E4:1 D4:4" },
+    { "This Old Man", "C Major", 4, 0, 116, "G4:1 E4:1 G4:2 G4:1 E4:1 G4:2 A4:1 G4:1 F4:1 E4:1 D4:1 E4:1 F4:2 E4:.5 F4:.5 G4:1 C4:1 C4:1 C4:.5 D4:.5 E4:.5 F4:.5 G4:2 G4:1 D4:1 F4:1 E4:.5 D4:.5 C4:4" },
+    { "Bella Ciao", "A Minor", 4, 1.5, 116, "E4:.5 A4:.5 B4:.5 C5:.5 A4:2 E4:.5 A4:.5 B4:.5 C5:.5 A4:2 E4:.5 A4:.5 B4:.5 C5:1 B4:.5 A4:.5 C5:1 B4:.5 A4:.5 E5:1 E5:1 E5:1.5" },
+} };
+
+constexpr std::array<const char*, 9> kFreshChords {
+    "C | C | G Dm | C | C | C | G | C",
+    "F | F Dm | F | C Gm | C Gm Bb | F Dm | C | F",
+    "Dm Am | Dm | C G | C | Dm Am | Dm Am G F | C Am Em | Dm",
+    "Dm | Dm Am F | C Am Em | Dm | Dm F C Am | F G Am C Em | Dm Am F",
+    "C | F Dm Am | C Em | C Em | C Am | C D Am F G | G Dm | G Dm",
+    "C | C G Am Em | C | C G Am Em E | C | F Dm C G | G Em | C",
+    "C | C Am | F Dm Am | F Am Dm | C | C Am | G Dm",
+    "C | C | F C Am | G Dm | C | C | G Dm | C",
+    "Am | Am | Am | Am E Em C",
+};
+
 constexpr double kLead = 0.4;
 
 /** The tune as someone sings it: every note up to 15 ms early or late, and short of its length. */
@@ -120,9 +165,111 @@ juce::AudioBuffer<float> tone(double seconds, float level)
 
 } // namespace
 
+/** How many of a tune's bars get a chord that people play there. */
+struct Harmony
+{
+    int right = 0, bars = 0;
+    KeyEstimate key;
+    juce::StringArray wrong;
+};
+
+Harmony harmonyOf(const Tune& tune, const char* chords, const std::vector<TranscribedNote>& notes, double barLineOff = 0.0)
+{
+    HarmonizerOptions options;
+    options.beatsPerBar = tune.beatsPerBar;
+    options.firstBarBeat = std::max(0.0, tune.pickup + barLineOff);
+    Harmony result;
+    const auto found = HumHarmonizer::harmonize(notes, notes.back().startBeat + notes.back().lengthBeats, options, &result.key);
+    const auto bars = juce::StringArray::fromTokens(chords, "|", {});
+
+    for (int bar = 0; bar < bars.size(); ++bar) {
+        const double middle = tune.pickup + (bar + 0.5) * tune.beatsPerBar;
+        juce::String name;
+        bool right = false;
+
+        for (const auto& chord : found)
+            if (middle >= chord.startBeat && middle < chord.endBeat) {
+                name = chord.name;
+                const bool minor = chord.quality == ChordQuality::minor || chord.quality == ChordQuality::minorSeventh;
+                right = juce::StringArray::fromTokens(bars[bar].trim(), " ", {})
+                            .contains(chord.name.upToFirstOccurrenceOf("m", false, false).upToFirstOccurrenceOf("7", false, false) + (minor ? "m" : ""))
+                        && chord.quality != ChordQuality::diminished;
+            }
+
+        if (name.isEmpty())
+            continue; // the last note is short
+
+        ++result.bars;
+        result.right += right ? 1 : 0;
+        if (! right)
+            result.wrong.add("bar " + juce::String(bar + 1) + " " + name + " for " + bars[bar].trim());
+    }
+
+    return result;
+}
+
+/** One note in ten a semitone off, one in fifteen not heard, and every one a little early or late. */
+std::vector<TranscribedNote> withMistakes(std::vector<TranscribedNote> notes, std::int64_t seed)
+{
+    juce::Random random(seed);
+    std::vector<TranscribedNote> heard;
+
+    for (auto note : notes) {
+        if (random.nextDouble() < 1.0 / 15.0 && heard.size() > 2)
+            continue;
+        if (random.nextDouble() < 0.1)
+            note.pitch += random.nextBool() ? 1 : -1;
+        note.startBeat = std::max(0.0, note.startBeat + 0.24 * (random.nextDouble() - 0.5));
+        heard.push_back(note);
+    }
+
+    return heard;
+}
+
+template <size_t n>
+void checkSungChords(const CheckFn& check, const juce::String& which, const std::array<Tune, n>& tunes, const std::array<const char*, n>& chords)
+{
+    Harmony clean, sloppy;
+    int keys = 0;
+    juce::StringArray wrong;
+
+    for (size_t i = 0; i < n; ++i) {
+        const auto notes = sing(tunes[i], static_cast<std::int64_t>(i) + 1);
+        const auto one = harmonyOf(tunes[i], chords[i], notes);
+        clean.right += one.right;
+        clean.bars += one.bars;
+        if (! one.wrong.isEmpty())
+            wrong.add(juce::String(tunes[i].name) + ": " + one.wrong.joinIntoString(", "));
+
+        for (int time = 0; time < 40; ++time) {
+            juce::Random random(100 * time + static_cast<int>(i));
+            const auto heard = withMistakes(notes, random.nextInt64());
+            const auto other = harmonyOf(tunes[i], chords[i], heard, 0.4 * (random.nextDouble() - 0.5));
+            // D Dorian and D Minor have the same home and the same chord there.
+            const auto home = [](const juce::String& key) {
+                return key.upToFirstOccurrenceOf(" ", true, false)
+                       + (key.contains("Major") || key.contains("Mixolydian") || key.contains("Hijaz") ? "major" : "minor");
+            };
+            const bool rightKey = home(other.key.displayName) == home(tunes[i].key);
+            keys += rightKey ? 1 : 0;
+            sloppy.right += other.right;
+            sloppy.bars += other.bars;
+        }
+    }
+
+    check("Sung keys, " + which + ", with mistakes: " + juce::String(100.0 * keys / (40.0 * n), 1) + " %", keys > 0.75 * 40 * n);
+    check("Sung chords, " + which + ", clean: " + juce::String(100.0 * clean.right / clean.bars, 1) + " % of " + juce::String(clean.bars) + " bars (" + wrong.joinIntoString("; ") + ")",
+          clean.right > 0.9 * clean.bars);
+    check("Sung chords, " + which + ", with mistakes: " + juce::String(100.0 * sloppy.right / sloppy.bars, 1) + " % of " + juce::String(sloppy.bars) + " bars",
+          sloppy.right > 0.75 * sloppy.bars);
+}
+
 //==============================================================================
 void runSungRhythmSelfTests(const CheckFn& check)
 {
+    checkSungChords(check, "known tunes", kTunes, kTuneChords);
+    checkSungChords(check, "fresh tunes", kFreshTunes, kFreshChords);
+
     for (size_t i = 0; i < kTunes.size(); ++i) {
         const auto& tune = kTunes[i];
         const auto notes = sing(tune, static_cast<std::int64_t>(i) + 1);

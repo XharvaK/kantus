@@ -1,4 +1,6 @@
 #include "engine/ComposeEngine.h"
+
+#include "engine/ChordDetector.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/UndoScope.h"
 
@@ -127,9 +129,15 @@ juce::uint64 ComposeEngine::splitSeed(juce::uint32 seed, juce::uint64 stream) no
 }
 
 //==============================================================================
+int ComposeEngine::Key::majorKeynote() const noexcept
+{
+    const int above = scale == Scale::major ? 0 : scale == Scale::dorian ? 10 : scale == Scale::mixolydian ? 5 : 3;
+    return (rootPc + above) % 12;
+}
+
 juce::String ComposeEngine::Key::toString() const
 {
-    return ComposeEngine::pitchClassName(rootPc) + " " + ComposeEngine::scaleToString(scale);
+    return pitchNameInKey(rootPc, majorKeynote()) + " " + ComposeEngine::scaleToString(scale);
 }
 
 juce::StringArray ComposeEngine::scaleNames()

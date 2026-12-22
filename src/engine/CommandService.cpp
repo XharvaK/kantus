@@ -17,6 +17,7 @@
 #include "engine/ChordController.h"
 #include "engine/ChordLine.h"
 #include "engine/CommentStore.h"
+#include "engine/ChordDetector.h"
 #include "engine/ComposeEngine.h"
 #include "engine/CycleController.h"
 #include "engine/EvidenceRenderer.h"
@@ -2682,7 +2683,7 @@ juce::String chordSymbolFor(const juce::String& text, const ComposeEngine::Key& 
         return symbol.has_value() ? text : juce::String();
     }
 
-    const auto root = ComposeEngine::pitchClassName(roman->rootPc);
+    const auto root = pitchNameInKey(roman->rootPc, key.majorKeynote());
     const auto& intervals = roman->intervals;
 
     if (intervals == std::vector<int> { 0, 3, 7 })

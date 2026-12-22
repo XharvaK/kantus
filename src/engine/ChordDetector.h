@@ -48,6 +48,10 @@ juce::String chordPitchClassName(int pitchClass);
 /** A display and Chord track name, for example C, Dm7, F#m7b5 or A#maj7. */
 juce::String chordDisplayName(int rootPc, ChordQuality quality);
 
+/** The name of a note as musicians write it in a key, given as the major key with the same notes:
+    "Bb" in F major, "C#" in A major. Outside the scale it is a flat, except the raised fourth. */
+juce::String pitchNameInKey(int pitchClass, int majorKeynote);
+
 /** One note handed to the MIDI detector. Beats are timeline beats. */
 struct ChordDetectorNote
 {
@@ -138,6 +142,10 @@ public:
     /** Weighted mean spectral peak deviation from equal temperament, clamped to +/-50 cents. */
     static double estimateTuningCents(const juce::AudioBuffer<float>& audio, double sampleRate);
 };
+
+/** Names the chords as they are written in their key: Bb rather than A# next to F. Without a major
+    keynote it is the scale that holds the most of the chords. */
+void spellChords(std::vector<DetectedChord>& chords, int majorKeynote = -1);
 
 /** Joins touching segments that share root and quality, so a moving bass note does not
     split one chord span. The merged span keeps the lowest confidence of its parts. */

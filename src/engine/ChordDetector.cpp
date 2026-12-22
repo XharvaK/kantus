@@ -330,10 +330,10 @@ std::vector<DetectedChord> matchEvidence(const std::vector<SegmentEvidence>& evi
         chord.bassPc = evidenceSegment.bassPc >= 0 ? evidenceSegment.bassPc : rootPc;
         chord.quality = static_cast<ChordQuality>(quality);
         chord.confidence = static_cast<float>(juce::jlimit(0.0, 1.0, confidence));
-        chord.name = chordDisplayName(rootPc, chord.quality);
         chords.push_back(chord);
     }
 
+    spellChords(chords);
     return chords;
 }
 
@@ -726,6 +726,50 @@ juce::String chordPitchClassName(int pitchClass)
 juce::String chordDisplayName(int rootPc, ChordQuality quality)
 {
     return chordPitchClassName(rootPc) + chordQualitySymbol(quality);
+}
+
+static bool isInMajorScale(int pitchClass, int majorKeynote)
+{
+    constexpr int kMajorSteps = 0b101010110101;
+    return (kMajorSteps >> wrapPitchClass(pitchClass - majorKeynote) & 1) != 0;
+}
+
+juce::String pitchNameInKey(int pitchClass, int majorKeynote)
+{
+    static const char* const flats[] { "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+    const int note = wrapPitchClass(pitchClass);
+    const int key = wrapPitchClass(majorKeynote);
+    const bool flatKey = key == 5 || key == 10 || key == 3 || key == 8 || key == 1;
+    const bool sharp = isInMajorScale(note, key) ? ! flatKey : wrapPitchClass(note - key) == 6 && ! flatKey;
+    return sharp ? chordPitchClassName(note) : juce::String(flats[note]);
+}
+
+void spellChords(std::vector<DetectedChord>& chords, int majorKeynote)
+{
+    if (majorKeynote < 0) {
+        double best = -1.0;
+
+        // From C outwards, so of two keys that fit the one with fewer signs is it.
+        for (const int key : { 0, 7, 5, 2, 10, 9, 3, 4, 8, 11, 1, 6 }) {
+            double fits = 0.0;
+
+            for (const auto& chord : chords) {
+                const auto& info = chordQualityInfo(chord.quality);
+                bool whole = true;
+                for (int i = 0; i < info.intervalCount; ++i)
+                    whole = whole && isInMajorScale(chord.rootPc + info.intervals[static_cast<std::size_t>(i)], key);
+                fits += whole ? chord.endBeat - chord.startBeat : 0.0;
+            }
+
+            if (fits > best + 1.0e-6) {
+                best = fits;
+                majorKeynote = key;
+            }
+        }
+    }
+
+    for (auto& chord : chords)
+        chord.name = pitchNameInKey(chord.rootPc, majorKeynote) + chordQualitySymbol(chord.quality);
 }
 
 std::vector<DetectedChord> MidiChordDetector::detect(const std::vector<ChordDetectorNote>& notes,
