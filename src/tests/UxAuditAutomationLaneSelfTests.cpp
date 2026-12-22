@@ -147,7 +147,7 @@ int runUxAuditAutomationLaneSelfTests(AudioSession& session,
                 topLevelNames.add(item.text);
         }
 
-        const auto eqName = firstEq->getName();
+        const auto eqName = firstEqPtr->getShortName(14); // as in its mixer slot
         report("UX audit automation lane: track Volume and Pan sit at the top level",
                topLevelNames.contains("Volume") && topLevelNames.contains("Pan"));
         report("UX audit automation lane: a separator divides track and plugin items", sawSeparator);

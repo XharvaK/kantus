@@ -2,6 +2,7 @@
 
 #include "engine/PerfUiCounters.h"
 #include "engine/Profiling.h"
+#include "ui/AutomationModeMenu.h"
 #include "ui/KantusKnob.h"
 #include "ui/TextFit.h"
 
@@ -3039,6 +3040,12 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
     const auto pos = event.getPosition();
     const auto zone = hitTestZone(pos);
 
+    if (layout.automationPillRect.contains(pos) && edit != nullptr && labels().automation.isNotEmpty()) {
+        if (auto* track = audioTrack.get())
+            showAutomationModeMenu(*edit, *track, localAreaToGlobal(layout.automationPillRect), {});
+        return;
+    }
+
     if (zone == HoverZone::meterWell) {
         resetMeterClip();
         return;
@@ -5317,7 +5324,7 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
     if (!layout.automationPillRect.isEmpty() && layout.automationPillRect.contains(position)) {
         const auto modeText = automationModeLabel();
         if (modeText.isNotEmpty())
-            return "Automation: " + modeText + ".";
+            return "Automation: " + modeText + ". Click to change.";
     }
 
     // A name cut to fit shows its full text here

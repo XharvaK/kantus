@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/ProjectController.h"
+#include "ui/AutomationModeMenu.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RegionInspectorComponent.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -142,6 +143,19 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
             modeOk = modeOk && textOk && tipOk;
         }
         check("UX audit labels arrange: automation pill shows the mode, with a tooltip that names it", modeOk);
+
+        int offered = 0;
+        const auto modeMenu = automationModeMenu(AutomationController::Mode::latch);
+        bool latchTicked = false;
+        for (juce::PopupMenu::MenuItemIterator it(modeMenu); it.next();) {
+            const auto& item = it.getItem();
+            if (item.isSeparator)
+                continue;
+            offered += item.text.startsWith(modeNameFor(static_cast<AutomationController::Mode>(item.itemID - 1)) + ": ") ? 1 : 0;
+            latchTicked = latchTicked || (item.isTicked && item.text.startsWith("Latch"));
+        }
+        check("UX audit labels arrange: the mode menu offers all five with what they do, and ticks the current one",
+              offered == 5 && latchTicked);
 
         const bool scopeDefault = view->getAutomationScopePillTextForTest() == "Track";
         view->setAutomationScope(ArrangeTimelineComponent::AutomationScope::region);

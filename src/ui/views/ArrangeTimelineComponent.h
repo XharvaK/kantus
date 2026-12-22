@@ -1035,7 +1035,7 @@ private:
     juce::String secondaryToolTooltip() const;
     void showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos);
     juce::PopupMenu buildAutomationParameterMenu(te::Track& track) const;
-    void advanceAutomationMode(te::Track& track);
+    int getAutomationScopePillWidth() const;
     void paintUiHighlight(juce::Graphics& g);
     float yToNormalizedAutomation(float y, juce::Rectangle<int> laneRect) const noexcept;
     float normalizedAutomationToY(float value, juce::Rectangle<int> laneRect) const noexcept;

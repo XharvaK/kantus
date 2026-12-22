@@ -6,6 +6,7 @@
 #include "engine/Profiling.h"
 #include "ui/views/ChannelStripComponent.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
@@ -18,6 +19,7 @@
 #include "engine/FlexController.h"
 #include "engine/FreezeController.h"
 #include "engine/KomitesPlugins.h"
+#include "engine/PatchLibrary.h"
 #include "engine/MarkerController.h"
 #include "engine/PunchController.h"
 #include "engine/SongSketch.h"
@@ -25,6 +27,7 @@
 #include "engine/TempoMapController.h"
 #include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
+#include "ui/AutomationModeMenu.h"
 #include "ui/TextFit.h"
 #include "ui/TrackColours.h"
 
@@ -326,10 +329,27 @@ bool isAutomationInsertPlugin(const te::Plugin* plugin) noexcept
            && !komites::isListenerPlugin(plugin);
 }
 
-/** The plugin's name, numbered "1", "2" in insert order when several plugins on its track share it. */
+constexpr int kSlotNameLetters = 14;
+
+/** What the mixer slot calls a plugin: "EQ", and an instrument by its sound. */
+juce::String automationPluginName(const te::Plugin& plugin)
+{
+    auto& shown = const_cast<te::Plugin&>(plugin);
+
+    if (dynamic_cast<const StarterInstrumentPlugin*>(&plugin) != nullptr) {
+        if (auto* track = dynamic_cast<te::AudioTrack*>(shown.getOwnerTrack()))
+            if (const auto* sound = PatchLibrary::shared().findPatch(PatchLibrary::soundOnTrack(*track)))
+                return sound->name;
+        return "Sound";
+    }
+
+    return dynamic_cast<const te::ExternalPlugin*>(&plugin) != nullptr ? plugin.getName() : shown.getShortName(kSlotNameLetters);
+}
+
+/** That name, numbered "1", "2" in insert order when several plugins on its track share it. */
 juce::String automationPluginTitle(const te::Plugin& plugin)
 {
-    const auto name = plugin.getName();
+    const auto name = automationPluginName(plugin);
     auto* track = plugin.getOwnerTrack();
 
     if (track == nullptr)
@@ -339,7 +359,7 @@ juce::String automationPluginTitle(const te::Plugin& plugin)
     int ordinal = 0;
 
     for (auto* candidate : track->pluginList.getPlugins()) {
-        if (! isAutomationInsertPlugin(candidate) || candidate->getName() != name)
+        if (! isAutomationInsertPlugin(candidate) || automationPluginName(*candidate) != name)
             continue;
 
         ++sameName;
@@ -3918,7 +3938,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
         // The automation pills sit on the fader row when there is one; on a one-row header
         // they share the name line.
         const int automationBandW = automationVisible && row.kind != RowKind::folderStack
-                                        ? getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4
+                                        ? getAutomationModePillWidth() + gap4 + getAutomationScopePillWidth() + gap4
                                         : 0;
         if (!twoRows && automationBandW > 0)
             topLine.removeFromRight(automationBandW);
@@ -5930,7 +5950,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                                  && komites::KomitesController::isPlayerTrack(*audioTrackForRow);
         auto* komitesHeader = playerTrack ? findKomitesFacts(*track) : nullptr;
         if (!twoRows && automationVisible && row.kind != RowKind::folderStack)
-            topLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
+            topLine.removeFromRight(getAutomationModePillWidth() + gap4 + getAutomationScopePillWidth() + gap4);
 
         // The R I M S buttons and take buttons are components; reserve their bands so the
         // name and the quiet type text end where they begin.
@@ -6038,7 +6058,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             auto metaLine = inner.removeFromTop(ctrlSm);
 
             if (automationVisible)
-                metaLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
+                metaLine.removeFromRight(getAutomationModePillWidth() + gap4 + getAutomationScopePillWidth() + gap4);
 
             const bool rowHasTakes = controller != nullptr && audioTrackForRow != nullptr
                                      && controller->hasTakeFolders(*audioTrackForRow);
@@ -8851,6 +8871,13 @@ int ArrangeTimelineComponent::getAutomationModePillWidth() const
     return std::max(px(kSpace24), px(longest) + px(kSpace8));
 }
 
+int ArrangeTimelineComponent::getAutomationScopePillWidth() const
+{
+    const auto font = laf.makeFont(norma::core::text::label);
+    return px(std::max(text_fit::widthOf(font, automationScopeName(true)), text_fit::widthOf(font, automationScopeName(false))))
+           + px(kSpace8);
+}
+
 juce::Rectangle<int> ArrangeTimelineComponent::getAutomationModePillBounds(juce::Rectangle<int> rowRect) const
 {
     const int h = px(kControlSm);
@@ -8878,7 +8905,7 @@ juce::Rectangle<int> ArrangeTimelineComponent::getAutomationBadgeHitBounds(juce:
 juce::Rectangle<int> ArrangeTimelineComponent::getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const
 {
     const auto mode = getAutomationModePillBounds(rowRect);
-    const int w = px(kSpace32 + kSpace4);
+    const int w = getAutomationScopePillWidth();
     return mode.withX(mode.getX() - px(kSpace4) - w).withWidth(w);
 }
 
@@ -8945,7 +8972,7 @@ juce::String ArrangeTimelineComponent::headerTooltipAt(juce::Point<int> pos)
             if (row->kind == RowKind::audioTrack)
                 nameWidth -= px(kSpace16);
             if (automationVisible && row->kind == RowKind::audioTrack)
-                nameWidth -= px(kSpace32 + kSpace4) + px(kSpace4) + getAutomationModePillWidth() + px(kSpace4);
+                nameWidth -= getAutomationScopePillWidth() + px(kSpace4) + getAutomationModePillWidth() + px(kSpace4);
 
             const auto name = track->getName();
             const auto nameFont = laf.makeFont(norma::core::text::strong);
@@ -9098,31 +9125,6 @@ juce::String ArrangeTimelineComponent::getAutomationScopePillTextForTest() const
 juce::String ArrangeTimelineComponent::getAutomationScopeTooltipForTest() const
 {
     return automationScopeTooltip(automationScope == AutomationScope::region);
-}
-
-void ArrangeTimelineComponent::advanceAutomationMode(te::Track& track)
-{
-    if (edit == nullptr)
-        return;
-
-    AutomationController automation(*edit);
-    const auto current = automation.getTrackMode(track);
-    AutomationController::Mode next = AutomationController::Mode::read;
-
-    switch (current) {
-        case AutomationController::Mode::off: next = AutomationController::Mode::read; break;
-        case AutomationController::Mode::read: next = AutomationController::Mode::touch; break;
-        case AutomationController::Mode::touch: next = AutomationController::Mode::latch; break;
-        case AutomationController::Mode::latch: next = AutomationController::Mode::write; break;
-        case AutomationController::Mode::write: next = AutomationController::Mode::off; break;
-    }
-
-    automation.setTrackMode(track, next);
-
-    if (onEditChanged)
-        onEditChanged();
-
-    repaint();
 }
 
 juce::PopupMenu ArrangeTimelineComponent::buildAutomationParameterMenu(te::Track& track) const
@@ -9316,7 +9318,14 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
             const auto pos = event.getPosition();
 
             if (getAutomationModePillBounds(rowRect).contains(pos)) {
-                advanceAutomationMode(*track);
+                showAutomationModeMenu(*edit, *track, headerHost.localAreaToGlobal(getAutomationModePillBounds(rowRect)),
+                                       [safeThis = juce::Component::SafePointer<ArrangeTimelineComponent>(this)] {
+                                           if (safeThis == nullptr)
+                                               return;
+                                           if (safeThis->onEditChanged)
+                                               safeThis->onEditChanged();
+                                           safeThis->repaint();
+                                       });
                 return;
             }
 
