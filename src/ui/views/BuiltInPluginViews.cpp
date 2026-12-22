@@ -1764,17 +1764,17 @@ void ChannelDynamicsEditorView::syncFromPlugin()
     const auto& d = laf.daw();
 
     const bool gateOn = p->isGateEnabled();
-    gateEnableButton.setButtonText(gateOn ? "Gate On" : "Gate Off");
+    gateEnableButton.setButtonText(gateOn ? "On" : "Off");
     gateEnableButton.setTooltip(gateOn ? "Gate is on. Click to turn it off." : "Gate is off. Click to turn it on.");
     styleTogglePill(gateEnableButton, laf, gateOn, t.accent_fill, t.accent_onFill);
 
     const bool compOn = p->isCompEnabled();
-    compEnableButton.setButtonText(compOn ? "Comp On" : "Comp Off");
+    compEnableButton.setButtonText(compOn ? "On" : "Off");
     compEnableButton.setTooltip(compOn ? "Compressor is on. Click to turn it off." : "Compressor is off. Click to turn it on.");
     styleTogglePill(compEnableButton, laf, compOn, t.accent_fill, t.accent_onFill);
 
     const bool limOn = p->isLimiterEnabled();
-    limiterEnableButton.setButtonText(limOn ? "Limiter On" : "Limiter Off");
+    limiterEnableButton.setButtonText(limOn ? "On" : "Off");
     limiterEnableButton.setTooltip(limOn ? "Limiter is on. Click to turn it off." : "Limiter is off. Click to turn it on.");
     styleTogglePill(limiterEnableButton, laf, limOn, t.accent_fill, t.accent_onFill);
 
@@ -1996,7 +1996,7 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     if (compVisible)
         paintCard(compCardBounds, "Compressor");
     if (meterVisible)
-        paintCard(meterCardBounds, "GR dB");
+        paintCard(meterCardBounds, "Reduction");
 
     auto paintParamRow = [&](const ParamRow& row, const juce::String& valueText, bool enabled) {
         g.setColour(NormaLookAndFeel::colour(enabled ? t.text_secondary : t.text_disabled));
@@ -2446,7 +2446,7 @@ DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
     syncButton.setClickingTogglesState(true);
     syncButton.setToggleState(static_cast<bool>(pluginIn.state.getProperty(kDelaySyncProperty, false)),
                               juce::dontSendNotification);
-    syncButton.setTooltip("Lock the delay time to the project tempo.");
+    syncButton.setTooltip("Keep the delay in time with the song's tempo.");
     syncButton.onClick = [this] { setSyncEnabled(syncButton.getToggleState()); };
     addAndMakeVisible(syncButton);
 

@@ -198,6 +198,11 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     setColour(juce::Slider::backgroundColourId, colour(themeColors.surface_sunken));
     setColour(juce::Slider::trackColourId, colour(themeColors.accent_fill));
     setColour(juce::Slider::thumbColourId, colour(themeColors.solid_fill));
+    // The number beside a slider is plain text; it turns into a field when it is clicked.
+    setColour(juce::Slider::textBoxTextColourId, colour(themeColors.text_primary));
+    setColour(juce::Slider::textBoxBackgroundColourId, kTransparentFill);
+    setColour(juce::Slider::textBoxOutlineColourId, kTransparentFill);
+    setColour(juce::Slider::textBoxHighlightColourId, colour(themeColors.accent_fill).withAlpha(0.35f));
     setColour(juce::ListBox::backgroundColourId, colour(themeColors.surface_sunken));
     setColour(juce::ListBox::outlineColourId, colour(themeColors.line_divider));
     setColour(juce::ListBox::textColourId, colour(themeColors.text_primary));
@@ -305,7 +310,8 @@ void NormaLookAndFeel::drawTableHeaderColumn(juce::Graphics& g, juce::TableHeade
 
     g.setColour(colour(themeColors.text_tertiary));
     g.setFont(makeFont(norma::core::text::label));
-    g.drawText(columnName, juce::Rectangle<int>(0, 0, width, height).reduced(px(norma::core::space::s8), 0),
+    // The next column brings its own gap, so the title may use the room on its right.
+    g.drawText(columnName, juce::Rectangle<int>(0, 0, width, height).withTrimmedLeft(px(norma::core::space::s8)),
                juce::Justification::centredLeft, true);
 }
 
@@ -377,10 +383,24 @@ void NormaLookAndFeel::makeMain(juce::TextButton& button, bool isAi) const
     const auto fill = colour(isAi ? dawColors.ai_fill : themeColors.accent_fill);
     const auto text = colour(isAi ? dawColors.ai_onFill : themeColors.accent_onFill);
     button.getProperties().set("main", true);
+    button.getProperties().set("mainIsAi", isAi);
     button.setColour(juce::TextButton::buttonColourId, fill);
     button.setColour(juce::TextButton::buttonOnColourId, fill);
     button.setColour(juce::TextButton::textColourOffId, text);
     button.setColour(juce::TextButton::textColourOnId, text);
+}
+
+void NormaLookAndFeel::refreshFixedColours(juce::Component& root) const
+{
+    if (auto* button = dynamic_cast<juce::TextButton*>(&root)) {
+        if (static_cast<bool>(button->getProperties()["main"]))
+            makeMain(*button, static_cast<bool>(button->getProperties()["mainIsAi"]));
+    } else if (auto* editor = dynamic_cast<juce::TextEditor*>(&root)) {
+        editor->applyColourToAllText(editor->findColour(juce::TextEditor::textColourId), false);
+    }
+
+    for (auto* child : root.getChildren())
+        refreshFixedColours(*child);
 }
 
 void NormaLookAndFeel::makePlain(juce::TextButton& button)

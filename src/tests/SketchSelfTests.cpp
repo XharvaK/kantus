@@ -1730,6 +1730,38 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         check("S3-8 a voice memo dropped on a blank project opens Song Sketch", ok);
     }
 
+    // A first recording lands on the empty audio track the user made, or on one named after the file.
+    // Two minutes or more is a finished recording: it only lands on a track.
+    {
+        const auto drop = [&](bool makeTrack, const juce::String& fileName, const juce::AudioBuffer<float>& audio, double rate,
+                              bool wantsWindow, const juce::String& trackName) {
+            AudioSession testSession(false);
+            testSession.getProjectController().resetToEmptyProject(testSession.getPluginHostManager(), ProjectController::FirstTracks::none);
+            const auto file = tempDir.dir.getChildFile(fileName + ".wav");
+            if (! writeWavFile(file, audio, rate))
+                return false;
+            MainComponent mainView(testSession);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+            if (makeTrack && ! mainView.getCommandRegistry().invoke("kantus.track.newAudio"))
+                return false;
+            auto& edit = testSession.getEdit();
+            const int before = te::getAudioTracks(edit).size();
+            mainView.filesDropped({ file.getFullPathName() }, 900, 700);
+            auto* track = findAudioTrackByName(edit, trackName);
+            return track != nullptr && findWaveClipInTrack(*track) != nullptr
+                   && te::getAudioTracks(edit).size() == before + (makeTrack ? 0 : 1)
+                   && (mainView.getHumToBandDialogForTest() != nullptr) == wantsWindow;
+        };
+        juce::AudioBuffer<float> longAudio(1, 8000 * 125);
+        for (int i = 0; i < longAudio.getNumSamples(); ++i)
+            longAudio.setSample(0, i, 0.2f * std::sin(static_cast<float>(i) * 0.2f));
+        const auto memo = makeVoiceMemoBuffer(48000.0);
+        check("S3-8 a first recording takes the empty track that is there", drop(true, "idea one", memo, 48000.0, true, "Audio 1"));
+        check("S3-8 without a track the first recording makes one with its own name", drop(false, "idea two", memo, 48000.0, true, "idea two"));
+        check("S3-8 a long first recording lands on a track and opens nothing", drop(false, "whole song", longAudio, 8000.0, false, "whole song"));
+    }
+
     // S3-9 a file dropped on a song offers Song Sketch
     {
         AudioSession testSession(false);

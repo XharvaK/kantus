@@ -164,6 +164,22 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         record("UX audit craft arrange: mode pill shows Touch in full at the default header width", fullLabel);
     }
 
+    // 4b. Showing the automation makes the fader end before the two automation buttons.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+        view.setSize(1024, 680);
+        view.resized();
+        const int before = view.getTrackHeaderFaderBoundsForTest(0).getWidth();
+        view.setAutomationVisible(true);
+        const int during = view.getTrackHeaderFaderBoundsForTest(0).getWidth();
+        view.setAutomationVisible(false);
+        const int after = view.getTrackHeaderFaderBoundsForTest(0).getWidth();
+        record("UX audit craft arrange: the fader makes room for the automation buttons",
+               before > 0 && during > 0 && during < before - 60 && after == before);
+    }
+
     // 5. Zoom in, then zoom out with the same keys, returns to the original zoom within 1e-6.
     {
         ArrangeCraftFixture fixture(session.getEngine());

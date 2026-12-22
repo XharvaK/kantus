@@ -45,6 +45,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void focusGained(FocusChangeType) override { grid.repaint(); }
     void focusLost(FocusChangeType) override { grid.repaint(); }

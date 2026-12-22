@@ -82,7 +82,7 @@ public:
     // te::Plugin overrides
     juce::String getName() const override { return "Channel Dynamics"; }
     juce::String getPluginType() override { return xmlTypeName; }
-    juce::String getShortName(int) override { return "Dyn"; }
+    juce::String getShortName(int) override { return "Dynamics"; }
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Channel Dynamics Plugin"; }
 

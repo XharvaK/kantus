@@ -115,6 +115,7 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
         if (addChord(nameEditor.getText(), startSlider.getValue(), lengthSlider.getValue())) {
             list.deselectAllRows();
             startSlider.setValue(nextFreeBeat(), juce::dontSendNotification);
+            nameEditor.clear();
             nameEditor.grabKeyboardFocus();
         }
     };

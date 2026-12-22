@@ -109,12 +109,35 @@ struct KomitesSettingsPanel::Impl
         button.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(laf.theme().accent_onFill));
     }
 
-    void styleLabel(juce::Label& label, const juce::String& text, juce::Colour colour,
-                    norma::core::TextRole role)
+    using Theme = norma::kantus::ThemeColors;
+
+    /** What each label and switch is coloured with, to do it again when the look changes. */
+    std::vector<std::pair<juce::Label*, std::uint32_t Theme::*>> labelColours;
+
+    void applyColours()
+    {
+        const auto& t = laf.theme();
+        for (const auto& [label, role] : labelColours)
+            label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.*role));
+
+        for (auto* button : { &voiceOne, &voiceTwo, &logChoose, &checkBtn })
+            styleButton(*button);
+        for (auto& row : pathRows)
+            styleButton(row.choose);
+
+        for (auto* toggle : { &startToggle, &tighterToggle, &hardwareMonitoringToggle, &evenOutToggle }) {
+            toggle->setColour(juce::ToggleButton::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+            toggle->setColour(juce::ToggleButton::tickColourId, NormaLookAndFeel::colour(t.accent_fill));
+            toggle->setColour(juce::ToggleButton::tickDisabledColourId, NormaLookAndFeel::colour(t.text_tertiary));
+        }
+    }
+
+    void styleLabel(juce::Label& label, const juce::String& text, std::uint32_t Theme::* role,
+                    norma::core::TextRole font)
     {
         label.setText(text, juce::dontSendNotification);
-        label.setFont(laf.makeFont(role));
-        label.setColour(juce::Label::textColourId, colour);
+        label.setFont(laf.makeFont(font));
+        labelColours.push_back({ &label, role });
         label.setMinimumHorizontalScale(0.55f);
     }
 
@@ -355,17 +378,17 @@ struct KomitesSettingsPanel::Impl
     {
         const auto& t = laf.theme();
 
-        styleLabel(filesHeading, "Where Magenta's files are", NormaLookAndFeel::colour(t.text_primary),
+        styleLabel(filesHeading, "Where Magenta's files are", &Theme::text_primary,
                    norma::core::text::strong);
         host().addAndMakeVisible(filesHeading);
 
         for (auto& row : pathRows) {
-            styleLabel(row.label, {}, NormaLookAndFeel::colour(t.text_secondary),
+            styleLabel(row.label, {}, &Theme::text_secondary,
                        norma::core::text::body);
-            styleLabel(row.value, {}, NormaLookAndFeel::colour(t.text_tertiary),
+            styleLabel(row.value, {}, &Theme::text_tertiary,
                        norma::core::text::body);
             row.value.setMinimumHorizontalScale(1.0f);
-            styleLabel(row.glyph, {}, NormaLookAndFeel::colour(t.text_tertiary),
+            styleLabel(row.glyph, {}, &Theme::text_tertiary,
                        norma::core::text::body);
             row.glyph.setJustificationType(juce::Justification::centred);
 
@@ -376,7 +399,7 @@ struct KomitesSettingsPanel::Impl
             host().addAndMakeVisible(row.choose);
         }
 
-        styleLabel(voicesLabel, "Players live at once", NormaLookAndFeel::colour(t.text_secondary),
+        styleLabel(voicesLabel, "Players live at once", &Theme::text_secondary,
                    norma::core::text::body);
         styleButton(voiceOne);
         styleButton(voiceTwo);
@@ -391,35 +414,19 @@ struct KomitesSettingsPanel::Impl
         voiceOne.onClick = [this] { applyVoices(1); };
         voiceTwo.onClick = [this] { applyVoices(2); };
         tighterToggle.onClick = [this] { applyRows(tighterToggle.getToggleState() ? 2 : 1); };
-        startToggle.setColour(juce::ToggleButton::textColourId,
-                              NormaLookAndFeel::colour(t.text_secondary));
-        startToggle.setColour(juce::ToggleButton::tickColourId,
-                              NormaLookAndFeel::colour(t.accent_fill));
-        startToggle.setColour(juce::ToggleButton::tickDisabledColourId,
-                              NormaLookAndFeel::colour(t.text_tertiary));
         startToggle.onClick = [this] { applyStartAtLaunch(startToggle.getToggleState()); };
         startToggle.setTooltip("Magenta gets ready as soon as you open a song with a Magenta player");
 
         styleLabel(tighterDesc,
                    "Takes more graphics memory. With two players live at once, it waits until one stops.",
-                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
+                   &Theme::text_tertiary, norma::core::text::label);
         styleLabel(hardwareMonitoringDesc,
                    "You hear yourself from the interface, so Kantus does not play you back. The players still hear you.",
-                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
+                   &Theme::text_tertiary, norma::core::text::label);
         styleLabel(evenOutDesc,
                    "Off: the players hear your loud and soft playing as it is. On: Kantus evens out your "
                    "level for them.",
-                   NormaLookAndFeel::colour(t.text_tertiary), norma::core::text::label);
-
-        for (auto* toggle : { &tighterToggle, &hardwareMonitoringToggle, &evenOutToggle })
-        {
-            toggle->setColour(juce::ToggleButton::textColourId,
-                              NormaLookAndFeel::colour(t.text_secondary));
-            toggle->setColour(juce::ToggleButton::tickColourId,
-                              NormaLookAndFeel::colour(t.accent_fill));
-            toggle->setColour(juce::ToggleButton::tickDisabledColourId,
-                              NormaLookAndFeel::colour(t.text_tertiary));
-        }
+                   &Theme::text_tertiary, norma::core::text::label);
 
         hardwareMonitoringToggle.onClick = [this]
         {
@@ -438,12 +445,12 @@ struct KomitesSettingsPanel::Impl
         host().addAndMakeVisible(evenOutToggle);
         host().addAndMakeVisible(evenOutDesc);
 
-        styleLabel(logLabel, "Log file", NormaLookAndFeel::colour(t.text_secondary),
+        styleLabel(logLabel, "Log file", &Theme::text_secondary,
                    norma::core::text::body);
-        styleLabel(logValue, {}, NormaLookAndFeel::colour(t.text_tertiary),
+        styleLabel(logValue, {}, &Theme::text_tertiary,
                    norma::core::text::body);
         logValue.setMinimumHorizontalScale(1.0f);
-        styleLabel(logGlyph, {}, NormaLookAndFeel::colour(t.text_tertiary),
+        styleLabel(logGlyph, {}, &Theme::text_tertiary,
                    norma::core::text::body);
         logGlyph.setJustificationType(juce::Justification::centred);
         styleButton(logChoose);
@@ -452,7 +459,7 @@ struct KomitesSettingsPanel::Impl
         host().addAndMakeVisible(logGlyph);
         host().addAndMakeVisible(logChoose);
 
-        styleLabel(statusLine, {}, NormaLookAndFeel::colour(t.text_secondary),
+        styleLabel(statusLine, {}, &Theme::text_secondary,
                    norma::core::text::body);
         styleButton(checkBtn);
         checkBtn.setTooltip("Starts Magenta once, to see that everything is in place");
@@ -545,8 +552,19 @@ KomitesSettingsPanel::KomitesSettingsPanel(KomitesEngineService& service, NormaL
     setLookAndFeel(&laf);
     setSize(px(s48 * 13.0f), px(s48 * 11.5f));
     impl->build();
+    impl->applyColours();
+    impl->refreshRows();
     resized();
     startTimerHz(1);
+}
+
+void KomitesSettingsPanel::lookAndFeelChanged()
+{
+    if (&getLookAndFeel() != &impl->laf)
+        return; // it is on its way out
+    impl->applyColours();
+    impl->refreshRows();
+    repaint();
 }
 
 KomitesSettingsPanel::~KomitesSettingsPanel()

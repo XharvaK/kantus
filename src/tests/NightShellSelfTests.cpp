@@ -693,6 +693,20 @@ void runNightShellSelfTests(AudioSession& session,
         info.projectFile = tempDir.getChildFile("Recovery.kantus");
         info.hasProjectFile = false;
 
+        // Neither Return nor Escape may throw unsaved work away: only a click does.
+        {
+            info.autosaveTime = juce::Time::getCurrentTime();
+            const auto window = MainComponent::createRecoveryWindow(info);
+            auto* bringBack = window->getButton(0);
+            auto* throwAway = window->getButton(1);
+            const juce::KeyPress returnKey(juce::KeyPress::returnKey), escapeKey(juce::KeyPress::escapeKey);
+            check("Recovery: no key throws unsaved work away",
+                  bringBack != nullptr && throwAway != nullptr && window->getNumButtons() == 2
+                      && bringBack->isRegisteredForShortcut(returnKey) && bringBack->isRegisteredForShortcut(escapeKey)
+                      && ! throwAway->isRegisteredForShortcut(returnKey) && ! throwAway->isRegisteredForShortcut(escapeKey)
+                      && ! window->getName().containsIgnoreCase("project"));
+        }
+
         const bool recovered = view.recoverAutosaveForTest(info);
         const auto* newEdit = &projectSession.getEdit();
         const bool stripRetargeted = strip != nullptr && strip->getEditForTest() == newEdit

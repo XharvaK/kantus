@@ -42,6 +42,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
     void timerCallback() override;
 
     /** Test hooks. */
@@ -111,6 +112,8 @@ private:
     juce::Label tracksLabel;
     juce::ToggleButton keyboardToggle;
     int dividerY = 0;
+    /** A very low pane has no room for the line about the keyboard's knobs. */
+    bool keyboardLineFits = true;
     std::vector<std::unique_ptr<MacroRow>> rows;
     std::vector<juce::String> trackIds;
     juce::String selectedTrackId;

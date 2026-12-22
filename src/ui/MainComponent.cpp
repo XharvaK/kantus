@@ -513,21 +513,27 @@ public:
                        juce::Component& nonOwnedContent,
                        int defaultW,
                        int defaultH,
+                       juce::LookAndFeel& lookAndFeel,
+                       juce::KeyListener& shortcuts,
+                       bool show,
                        std::function<void()> onCloseCallback)
         : juce::DocumentWindow(title, bg, juce::DocumentWindow::allButtons),
           onClose(std::move(onCloseCallback))
     {
+        setLookAndFeel(&lookAndFeel);
+        addKeyListener(&shortcuts);
         setUsingNativeTitleBar(true);
         setContentNonOwned(&nonOwnedContent, false);
         setResizable(true, true);
         centreWithSize(defaultW, defaultH);
-        setVisible(true);
+        setVisible(show); // the tests make windows too, and nobody should see those
         window_chrome::setTitleBarDark(*this, darkTitleBar);
     }
 
     ~DetachedPaneWindow() override
     {
         clearContentComponent();
+        setLookAndFeel(nullptr);
     }
 
     void closeButtonPressed() override
@@ -682,11 +688,9 @@ public:
     {
         setSize(px(norma::core::space::s48 * 16.0f), px(norma::core::space::s48 * 13.0f));
 
-        const auto& t = laf.theme();
         searchBox.setFont(laf.makeFont(norma::core::text::body));
         NormaLookAndFeel::makeField(searchBox);
-        searchBox.setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
-        searchBox.setTextToShowWhenEmpty("Search commands", NormaLookAndFeel::colour(t.text_tertiary));
+        ShortcutSheetComponent::lookAndFeelChanged();
         searchBox.onTextChange = [this] { rebuildRows(); };
         searchBox.addKeyListener(this);
         addAndMakeVisible(searchBox);
@@ -707,6 +711,12 @@ public:
 
     /** Opens the window where the keys are changed. */
     std::function<void()> onChangeKeys;
+
+    void lookAndFeelChanged() override
+    {
+        searchBox.setTextToShowWhenEmpty("Search commands", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+        repaint();
+    }
 
     void paint(juce::Graphics& g) override
     {
@@ -873,16 +883,15 @@ private:
 class MidiInputRowsComponent final : public juce::Component {
 public:
     MidiInputRowsComponent(juce::AudioDeviceManager& manager, NormaLookAndFeel& lookAndFeel)
-        : deviceManager(manager)
+        : deviceManager(manager), laf(lookAndFeel)
     {
+        MidiInputRowsComponent::lookAndFeelChanged();
         heading.setText("MIDI keyboards", juce::dontSendNotification);
         heading.setFont(lookAndFeel.makeFont(norma::core::text::label));
-        heading.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(lookAndFeel.theme().text_secondary));
         addAndMakeVisible(heading);
 
         noInputsLabel.setText("No MIDI keyboards found", juce::dontSendNotification);
         noInputsLabel.setFont(lookAndFeel.makeFont(norma::core::text::label));
-        noInputsLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(lookAndFeel.theme().text_secondary));
         addChildComponent(noInputsLabel);
 
         for (const auto& device : juce::MidiInput::getAvailableDevices()) {
@@ -895,6 +904,12 @@ public:
             rows.push_back(std::move(row));
         }
         noInputsLabel.setVisible(rows.empty());
+    }
+
+    void lookAndFeelChanged() override
+    {
+        for (auto* label : { &heading, &noInputsLabel })
+            label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
     }
 
     /** Heading plus one row per device; an empty list still takes one row for its notice. */
@@ -916,6 +931,7 @@ public:
 
 private:
     juce::AudioDeviceManager& deviceManager;
+    NormaLookAndFeel& laf;
     juce::Label heading;
     juce::Label noInputsLabel;
     std::vector<std::unique_ptr<juce::ToggleButton>> rows;
@@ -1699,6 +1715,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     laf.setAppearance(newAppearance);
     sendLookAndFeelChange();
     applyThemeColours();
+    laf.refreshFixedColours(*this);
 
     // The background and the title bar of every window follow the theme.
     const auto chrome = NormaLookAndFeel::colour(laf.theme().surface_chrome);
@@ -1713,6 +1730,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
             window->setBackgroundColour(chrome);
             applyKantusWindowChrome(*window, laf);
             window->sendLookAndFeelChange();
+            laf.refreshFixedColours(*window);
             window->repaint();
         }
     }
@@ -3716,19 +3734,22 @@ void MainComponent::setupCommands()
     auto insertBuiltIn = [this](const juce::String& xmlType, const juce::String& transactionLabel) {
         if (auto* track = getSelectedTrack()) {
             session.getEdit().getUndoManager().beginNewTransaction(transactionLabel);
-            session.getPluginHostManager().insertBuiltInOnTrack(*track, xmlType);
+            const auto inserted = session.getPluginHostManager().insertBuiltInOnTrack(*track, xmlType);
             refreshAfterCommand();
+            // Whoever adds an effect wants to set it.
+            if (inserted != nullptr && ! headlessDialogMode)
+                openPluginEditor(*inserted);
         }
     };
 
     bind("kantus.mix.insertEq",
-         [this, insertBuiltIn] { insertBuiltIn(ChannelEqPlugin::xmlTypeName, "Insert Channel EQ"); },
+         [this, insertBuiltIn] { insertBuiltIn(ChannelEqPlugin::xmlTypeName, "Add EQ"); },
          selectedTrackEnabled);
     bind("kantus.mix.insertDynamics",
-         [this, insertBuiltIn] { insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName, "Insert Channel Dynamics"); },
+         [this, insertBuiltIn] { insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName, "Add Dynamics"); },
          selectedTrackEnabled);
     bind("kantus.mix.insertTuner",
-         [this, insertBuiltIn] { insertBuiltIn(UtilityTunerPlugin::xmlTypeName, "Insert Utility Tuner"); },
+         [this, insertBuiltIn] { insertBuiltIn(UtilityTunerPlugin::xmlTypeName, "Add Tuner"); },
          selectedTrackEnabled);
     bind("kantus.mix.insertMelodyne", [this] {
         // A selected audio clip gets Melodyne's ARA editor. Without a clip
@@ -3917,10 +3938,17 @@ void MainComponent::setupCommands()
          },
          {},
          [this] { return review_comments::isShown(ui_settings::file()); });
-    bind("kantus.view.smartControls", [this] {
-        if (rightPane != nullptr)
-            rightPane->openPane(RightPaneHost::Pane::smartControls);
-    });
+    bind("kantus.view.smartControls",
+         [this] {
+             if (rightPane == nullptr)
+                 return;
+             if (rightPane->getActivePane() == RightPaneHost::Pane::smartControls)
+                 rightPane->closePane();
+             else
+                 rightPane->openPane(RightPaneHost::Pane::smartControls);
+         },
+         {},
+         [this] { return rightPane != nullptr && rightPane->getActivePane() == RightPaneHost::Pane::smartControls; });
     bind("kantus.pattern.edit", [this] { showPatternEditor(); });
     bind("kantus.pattern.new", [this] {
         // On the selected instrument, or on a new drum kit when none is selected.
@@ -4111,8 +4139,9 @@ void MainComponent::setupCommands()
     });
 
     // Window
-    bind("kantus.window.mixerPopOut", [this] { popOutMixerWindow(); });
-    bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); });
+    bind("kantus.window.mixerPopOut", [this] { popOutMixerWindow(); }, {}, [this] { return mixerPopOutWindow != nullptr; });
+    bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); }, {},
+         [this] { return pianoRollPopOutWindow != nullptr; });
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
     bind("kantus.komites.settings", [this] { openKomitesSettings(); });
     bind("kantus.komites.newPlayer",
@@ -7632,11 +7661,13 @@ void MainComponent::popOutMixerWindow()
         return;
 
     if (mixerPopOutWindow != nullptr) {
-        mixerPopOutWindow->toFront(true);
+        putMixerBack();
         return;
     }
 
     removeChildComponent(mixerView.get());
+    mixerView->setEmbeddedLeftInset(0);
+    mixerView->setInOwnWindow(true);
     mixerView->setVisible(true);
 
     const int winW = px(norma::core::space::s48 * 18.0f);
@@ -7649,20 +7680,31 @@ void MainComponent::popOutMixerWindow()
         *mixerView,
         winW,
         winH,
-        [this] {
-            if (mixerPopOutWindow != nullptr)
-                mixerPopOutWindow->clearContentComponent();
-            mixerPopOutWindow.reset();
-            if (mixerView != nullptr)
-                addChildComponent(*mixerView);
-            updatePaneButtonStates();
-            resized();
-            repaint();
-        });
+        laf,
+        static_cast<juce::KeyListener&>(*this),
+        ! headlessDialogMode,
+        [this] { putMixerBack(); });
 
     if (showBottomPane && activeBottomTab == BottomTab::mixer)
         showBottomPane = false;
 
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+juce::Component* MainComponent::getMixerViewForTest() const noexcept { return mixerView.get(); }
+juce::Component* MainComponent::getPianoRollViewForTest() const noexcept { return pianoRollView.get(); }
+
+void MainComponent::putMixerBack()
+{
+    mixerPopOutWindow.reset();
+    if (mixerView != nullptr) {
+        mixerView->setInOwnWindow(false);
+        addChildComponent(*mixerView);
+    }
+    showBottomPane = true;
+    activeBottomTab = BottomTab::mixer;
     updatePaneButtonStates();
     resized();
     repaint();
@@ -7674,11 +7716,12 @@ void MainComponent::popOutPianoRollWindow()
         return;
 
     if (pianoRollPopOutWindow != nullptr) {
-        pianoRollPopOutWindow->toFront(true);
+        putPianoRollBack();
         return;
     }
 
     removeChildComponent(pianoRollView.get());
+    pianoRollView->setInOwnWindow(true);
     pianoRollView->setVisible(true);
 
     const int winW = px(norma::core::space::s48 * 20.0f);
@@ -7691,20 +7734,28 @@ void MainComponent::popOutPianoRollWindow()
         *pianoRollView,
         winW,
         winH,
-        [this] {
-            if (pianoRollPopOutWindow != nullptr)
-                pianoRollPopOutWindow->clearContentComponent();
-            pianoRollPopOutWindow.reset();
-            if (pianoRollView != nullptr)
-                addChildComponent(*pianoRollView);
-            updatePaneButtonStates();
-            resized();
-            repaint();
-        });
+        laf,
+        static_cast<juce::KeyListener&>(*this),
+        ! headlessDialogMode,
+        [this] { putPianoRollBack(); });
 
     if (showBottomPane && activeBottomTab == BottomTab::editor)
         showBottomPane = false;
 
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+void MainComponent::putPianoRollBack()
+{
+    pianoRollPopOutWindow.reset();
+    if (pianoRollView != nullptr) {
+        pianoRollView->setInOwnWindow(false);
+        addChildComponent(*pianoRollView);
+    }
+    showBottomPane = true;
+    activeBottomTab = BottomTab::editor;
     updatePaneButtonStates();
     resized();
     repaint();
@@ -8018,7 +8069,7 @@ void MainComponent::openRecentProject(const juce::File& target)
     }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    confirmDiscardChanges("opening another project", [safeThis, target] {
+    confirmDiscardChanges("opening another song", [safeThis, target] {
         if (safeThis != nullptr)
             safeThis->openProjectFile(target);
     });
@@ -8027,10 +8078,25 @@ void MainComponent::openRecentProject(const juce::File& target)
 void MainComponent::openProjectInteractive()
 {
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    confirmDiscardChanges("opening another project", [safeThis] {
+    confirmDiscardChanges("opening another song", [safeThis] {
         if (safeThis != nullptr)
             safeThis->chooseAndOpenProject();
     });
+}
+
+std::unique_ptr<juce::AlertWindow> MainComponent::createRecoveryWindow(const SessionSafety::RecoveryInfo& info)
+{
+    const auto when = info.autosaveTime.formatted("%d %B, %H:%M").trimCharactersAtStart("0");
+    const auto what = info.hasProjectFile
+                          ? "Kantus kept a newer copy of \"" + info.projectFile.getFileNameWithoutExtension() + "\", from " + when + "."
+                          : "Kantus kept a song that was never saved, from " + when + ".";
+
+    auto window = std::make_unique<juce::AlertWindow>("Bring back unsaved work?",
+                                                      what + "\n\nIf you throw it away, it goes to the Recycle Bin.",
+                                                      juce::MessageBoxIconType::QuestionIcon);
+    window->addButton("Bring it back", 1, juce::KeyPress(juce::KeyPress::returnKey), juce::KeyPress(juce::KeyPress::escapeKey));
+    window->addButton("Throw it away", 2);
+    return window;
 }
 
 void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, std::function<void()> afterChoice)
@@ -8044,34 +8110,24 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
     const auto projectName = info.hasProjectFile ? info.projectFile.getFileNameWithoutExtension()
                                                  : juce::String(SessionSafety::kUntitledProjectName);
 
-    const auto options = juce::MessageBoxOptions()
-        .withIconType(juce::MessageBoxIconType::QuestionIcon)
-        .withTitle("Bring back unsaved work?")
-        .withMessage("An autosave newer than the project was found for \"" + projectName + "\".\n\nAutosave time: "
-                     + info.autosaveTime.formatted("%Y-%m-%d %H:%M:%S")
-                     + "\n\nRecover the autosave?")
-        .withButton("Bring it back", 1)
-        .withButton("Throw it away", 2);
+    createRecoveryWindow(info).release()->enterModalState(true, juce::ModalCallbackFunction::create(
+        [safeThis, info, projectName, afterChoice = std::move(afterChoice)](int result) {
+            if (safeThis == nullptr)
+                return;
 
-    juce::AlertWindow::showAsync(options, [safeThis, info, projectName, afterChoice = std::move(afterChoice)](int result) {
-        if (safeThis == nullptr)
-            return;
+            safeThis->recoveryPromptActive = false;
 
-        safeThis->recoveryPromptActive = false;
+            if (result == 1) {
+                if (! safeThis->recoverAutosave(info))
+                    safeThis->showNotice("Could not open " + projectName + ". This song stays open.");
+            } else if (result == 2 && ! info.autosaveFile.moveToTrash()) {
+                // It stays where it is, so Kantus asks again next time.
+                safeThis->showNotice("The unsaved copy couldn't be moved to the Recycle Bin. Kantus asks again next time.");
+            }
 
-        if (result == 1) {
-            if (! safeThis->recoverAutosave(info))
-                safeThis->showNotice("Could not open " + projectName + ". This song stays open.");
-        } else {
-            if (info.autosaveFile.isDirectory())
-                info.autosaveFile.deleteRecursively();
-            else if (info.autosaveFile.existsAsFile())
-                info.autosaveFile.deleteFile();
-        }
-
-        if (afterChoice)
-            afterChoice();
-    });
+            if (afterChoice)
+                afterChoice();
+        }), true);
 }
 
 bool MainComponent::recoverAutosave(const SessionSafety::RecoveryInfo& info)
@@ -9378,10 +9434,11 @@ void MainComponent::toggleInspectorPane()
 void MainComponent::toggleMixerPane()
 {
     if (mixerPopOutWindow != nullptr) {
-        mixerPopOutWindow->closeButtonPressed();
-        showBottomPane = true;
-        activeBottomTab = BottomTab::mixer;
-    } else if (showBottomPane && activeBottomTab == BottomTab::mixer) {
+        putMixerBack();
+        return;
+    }
+
+    if (showBottomPane && activeBottomTab == BottomTab::mixer) {
         showBottomPane = false;
     } else {
         showBottomPane = true;
@@ -9777,7 +9834,8 @@ bool MainComponent::keyPressed(const juce::KeyPress& key, juce::Component* origi
     const bool viewContext = dynamic_cast<ArrangeTimelineComponent*>(originatingComponent) != nullptr
                              || dynamic_cast<PianoRollComponent*>(originatingComponent) != nullptr
                              || dynamic_cast<MixerViewComponent*>(originatingComponent) != nullptr
-                             || dynamic_cast<ChannelStripComponent*>(originatingComponent) != nullptr;
+                             || dynamic_cast<ChannelStripComponent*>(originatingComponent) != nullptr
+                             || dynamic_cast<DetachedPaneWindow*>(originatingComponent) != nullptr;
     if (viewContext) {
         const bool handled = commandRegistry.handleKeyPress(
             key, true, [](const commands::CommandSpec& spec) {
@@ -10383,12 +10441,11 @@ void MainComponent::resized()
         dockSplitter->setBounds(dockSplitterBounds);
         dockSplitter->setVisible(dockShown);
     }
-    if (mixerView != nullptr)
-        mixerView->setVisible(dockShown && activeBottomTab == BottomTab::mixer
-                              && mixerPopOutWindow == nullptr);
-    if (pianoRollView != nullptr)
-        pianoRollView->setVisible(dockShown && activeBottomTab == BottomTab::editor
-                                  && pianoRollPopOutWindow == nullptr);
+    // In a window of their own they are always visible, whatever this window shows.
+    if (mixerView != nullptr && mixerPopOutWindow == nullptr && mixerView->getParentComponent() == this)
+        mixerView->setVisible(dockShown && activeBottomTab == BottomTab::mixer);
+    if (pianoRollView != nullptr && pianoRollPopOutWindow == nullptr && pianoRollView->getParentComponent() == this)
+        pianoRollView->setVisible(dockShown && activeBottomTab == BottomTab::editor);
     if (dockedKomitesPlayerView != nullptr)
         dockedKomitesPlayerView->setVisible(dockShown && activeBottomTab == BottomTab::sessionPlayer);
     dockedJamViewport.setVisible(dockShown && activeBottomTab == BottomTab::jam
@@ -10669,34 +10726,37 @@ void MainComponent::fileDragExit(const juce::StringArray&)
     repaint();
 }
 
-bool MainComponent::handleBlankSketchDrop(const juce::File& original)
+void MainComponent::openFirstRecording(const juce::File& original, const juce::File& importFile,
+                                       std::optional<juce::Point<int>> droppedAt)
 {
-    juce::String convertError;
-    const juce::File importFile = SongSketch::convertForImport(session, original, &convertError);
-    if (importFile == juce::File {} || ! importFile.existsAsFile()) {
-        showNotice(convertError.isNotEmpty() ? convertError
-                                             : ("Could not import " + original.getFileName() + "."));
-        return true;
-    }
-
     auto& edit = session.getEdit();
     auto& project = session.getProjectController();
 
+    const auto canTakeIt = [](te::Track* track) -> te::AudioTrack* {
+        auto* audio = dynamic_cast<te::AudioTrack*>(track);
+        return audio != nullptr && audio->getClips().isEmpty() && ! ProjectController::isMidiTrack(*audio)
+                       && ! ProjectController::isAuxBusTrack(*audio) && ! komites::KomitesController::isPlayerTrack(*audio)
+                   ? audio
+                   : nullptr;
+    };
+
+    // The empty audio track it was dropped on, else the selected one, else an empty Vocals track.
     te::AudioTrack* target = nullptr;
-    for (auto* track : te::getAudioTracks(edit)) {
-        if (track != nullptr && track->getName() == "Vocals" && track->getClips().isEmpty()) {
-            target = track;
-            break;
-        }
-    }
+    if (droppedAt.has_value() && arrangeBounds.contains(*droppedAt))
+        target = canTakeIt(arrangeView->getTrackAt(arrangeView->getLocalPoint(this, *droppedAt)));
     if (target == nullptr)
-        target = project.addAudioTrack("Vocals");
+        target = canTakeIt(getSelectedTrack());
+    for (auto* track : te::getAudioTracks(edit))
+        if (target == nullptr && track != nullptr && track->getName() == "Vocals")
+            target = canTakeIt(track);
+    if (target == nullptr)
+        target = project.addAudioTrack(original.getFileNameWithoutExtension());
 
     auto* imported = target != nullptr ? project.importAudioFile(*target, importFile, 0.0) : nullptr;
     auto* clip = dynamic_cast<te::WaveAudioClip*>(imported);
     if (clip == nullptr) {
         showNotice("Could not import " + original.getFileName() + ".");
-        return true;
+        return;
     }
 
     juce::AudioBuffer<float> audio;
@@ -10714,11 +10774,10 @@ bool MainComponent::handleBlankSketchDrop(const juce::File& original)
 
     if (silent) {
         showNotice(original.getFileName() + " is silent.");
-        return true;
+        return;
     }
 
     openSongSketchWindow(clip);
-    return true;
 }
 
 void MainComponent::openSketchForDroppedClip(te::EditItemID clipId)
@@ -10785,17 +10844,30 @@ void MainComponent::importFilesInteractive()
         });
 }
 
-void MainComponent::importFiles(const juce::StringArray& files, std::optional<juce::Point<int>> droppedAt)
+void MainComponent::importFiles(const juce::StringArray& given, std::optional<juce::Point<int>> droppedAt)
 {
+    auto files = given;
 
-    // One voice memo dropped on a blank project goes straight to Vocals and Song Sketch.
+    // One short recording in an empty song is an idea to build on, so Kantus offers to make the song
+    // from it. Anything longer is a finished recording and only lands on a track.
+    constexpr double kLongestIdeaSeconds = 120.0;
     if (files.size() == 1 && arrangeView != nullptr) {
         const juce::File original(files[0]);
         if (original.existsAsFile()
             && ArrangeTimelineComponent::isSupportedAudioDropExtension(original.getFileExtension())
             && SongSketch::isBlankForSketch(session.getEdit())) {
-            handleBlankSketchDrop(original);
-            return;
+            juce::String convertError;
+            const auto importFile = SongSketch::convertForImport(session, original, &convertError);
+            if (importFile == juce::File {} || ! importFile.existsAsFile()) {
+                showNotice(convertError.isNotEmpty() ? convertError : "Could not import " + original.getFileName() + ".");
+                return;
+            }
+
+            if (te::AudioFile(session.getEngine(), importFile).getLength() <= kLongestIdeaSeconds) {
+                openFirstRecording(original, importFile, droppedAt);
+                return;
+            }
+            files.set(0, importFile.getFullPathName());
         }
     }
 

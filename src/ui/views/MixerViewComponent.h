@@ -51,6 +51,8 @@ public:
     void setEmbeddedLeftInset(int leftInsetPx);
 
     void setPopOutCallback(std::function<void()> callback);
+    /** In its own window the button puts it back. */
+    void setInOwnWindow(bool inOwnWindow);
     void setOpenPluginEditorCallback(std::function<void(te::Plugin&)> callback);
     void setTrackSelectedCallback(std::function<void(int)> callback);
     void setMixerStateChangedCallback(std::function<void(bool structural)> callback);
@@ -150,6 +152,7 @@ private:
     juce::TextButton filterBusesBtn { "Buses" };
     juce::TextButton addAuxBusBtn { "+ Bus" };
     juce::TextButton popOutBtn { "Own window" };
+    bool isInOwnWindow = false;
 
     juce::Viewport stripsViewport;
     std::unique_ptr<StripRackComponent> stripRack;

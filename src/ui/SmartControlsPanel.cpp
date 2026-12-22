@@ -121,11 +121,9 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
 
     tracksLabel.setText("Track", juce::dontSendNotification);
     tracksLabel.setFont(laf.makeFont(norma::core::text::label));
-    tracksLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
     addAndMakeVisible(tracksLabel);
 
     trackChooser.setTooltip("The track these knobs belong to");
-    trackChooser.setColour(juce::ComboBox::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
     trackChooser.onChange = [this] {
         if (updating)
             return;
@@ -190,8 +188,19 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
     keyboardToggle.onClick = [this] { MidiLearnController::instance().setKeyboardKnobsOn(keyboardToggle.getToggleState()); };
     addAndMakeVisible(keyboardToggle);
 
+    lookAndFeelChanged();
     refreshTrackList();
     startTimerHz(8);
+}
+
+void SmartControlsPanel::lookAndFeelChanged()
+{
+    if (&getLookAndFeel() != &laf)
+        return; // it is on its way out, and so may the song be
+    tracksLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
+    if (! rows.empty() && getSelectedTrack() != nullptr)
+        refresh();
+    repaint();
 }
 
 SmartControlsPanel::~SmartControlsPanel()
@@ -221,6 +230,8 @@ void SmartControlsPanel::paint(juce::Graphics& g)
         return;
     }
 
+    if (dividerY < 0)
+        return;
     g.setColour(NormaLookAndFeel::colour(theme.line_divider));
     g.fillRect(panePx(norma::core::space::s12), dividerY, getWidth() - 2 * panePx(norma::core::space::s12), panePx(norma::core::border::width));
 }
@@ -235,8 +246,6 @@ void SmartControlsPanel::resized()
     chooserArea.removeFromLeft(panePx(norma::core::space::s4));
     trackChooser.setBounds(chooserArea);
 
-    area.removeFromTop(panePx(norma::core::space::s16));
-
     if (rows.empty())
         return;
 
@@ -245,10 +254,19 @@ void SmartControlsPanel::resized()
     const int lines = static_cast<int>(rows.size()) / columns;
     const int nameHeight = panePx(norma::core::size::controlSm);
     const int valueHeight = panePx(norma::core::space::s16);
-    const int gap = panePx(norma::core::space::s16);
-    const int footer = panePx(norma::core::space::s16) * 2 + panePx(norma::core::size::controlMd);
+    const int smallestKnob = panePx(norma::core::space::s32);
+    int gap = panePx(norma::core::space::s16);
+    int footer = gap * 2 + panePx(norma::core::size::controlMd);
+
+    // With the mixer open below, the pane is low: the space between the parts goes first.
+    const bool isLow = area.getHeight() < gap + lines * (nameHeight + smallestKnob + valueHeight + gap) + footer;
+    if (isLow) {
+        gap = panePx(norma::core::space::s4);
+        footer = panePx(norma::core::size::controlMd);
+    }
+    area.removeFromTop(isLow ? panePx(norma::core::space::s8) : gap);
     const int roomForKnob = (area.getHeight() - footer) / lines - nameHeight - valueHeight - gap;
-    const int knobSize = juce::jlimit(panePx(norma::core::space::s32), panePx(norma::core::space::s48 * 1.25f), roomForKnob);
+    const int knobSize = juce::jlimit(smallestKnob, panePx(norma::core::space::s48 * 1.25f), roomForKnob);
     const int columnWidth = area.getWidth() / columns;
 
     for (int line = 0; line < lines; ++line) {
@@ -263,9 +281,12 @@ void SmartControlsPanel::resized()
         }
     }
 
-    dividerY = area.getY();
-    area.removeFromTop(panePx(norma::core::space::s12));
+    dividerY = isLow ? -1 : area.getY();
+    if (! isLow)
+        area.removeFromTop(panePx(norma::core::space::s12));
+    keyboardLineFits = area.getHeight() >= panePx(norma::core::size::controlMd);
     keyboardToggle.setBounds(area.removeFromTop(panePx(norma::core::size::controlMd)));
+    keyboardToggle.setVisible(keyboardLineFits && getSelectedTrack() != nullptr);
 }
 
 void SmartControlsPanel::mouseDown(const juce::MouseEvent& event)
@@ -361,7 +382,7 @@ void SmartControlsPanel::refresh()
         if (i < macros.size())
             updateRow(row, macros[i]);
     }
-    keyboardToggle.setVisible(track != nullptr);
+    keyboardToggle.setVisible(track != nullptr && keyboardLineFits);
     noteWhatIsShown();
 }
 

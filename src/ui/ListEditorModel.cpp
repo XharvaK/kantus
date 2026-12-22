@@ -77,7 +77,7 @@ juce::StringArray ListEditorModel::columnTitles(Tab tab, EventLevel level)
         case Tab::events:
             if (level == EventLevel::regions)
                 return { "Track", "Region", "Position", "Length" };
-            return { "Position", "Status", "Channel", "Number", "Value", "Length" };
+            return { "Bar", "Kind", "Channel", "Number", "Value", "Length" };
         case Tab::markers:
             return { "Name", "Position", "Length", "Text", "Kind" };
         case Tab::tempo:

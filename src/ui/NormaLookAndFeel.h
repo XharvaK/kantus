@@ -70,6 +70,9 @@ public:
     /** The one button a window is for: filled with the accent, or with magenta when Magenta or Auris
         does the work. Call it again when the theme changes. */
     void makeMain(juce::TextButton& button, bool isAi = false) const;
+    /** After a change of look: gives the main buttons and the typed text under this component the new
+        colours. Both keep the colour they were given, so a repaint is not enough. */
+    void refreshFixedColours(juce::Component& root) const;
     /** Back to an ordinary button, when another one becomes the main one. */
     static void makePlain(juce::TextButton& button);
     /** Places a window's buttons from the right edge, the first one outermost, each as wide as its words. */

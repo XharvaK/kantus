@@ -396,13 +396,21 @@ juce::String PianoRollComponent::shortcutHint(const juce::String& commandId) con
     return shortcutTextProvider ? shortcutTextProvider(commandId) : juce::String();
 }
 
+void PianoRollComponent::setInOwnWindow(bool inOwnWindow)
+{
+    isInOwnWindow = inOwnWindow;
+    popOutBtn.setButtonText(inOwnWindow ? "Put back" : "Own window");
+    refreshShortcutTooltips();
+    resized();
+}
+
 void PianoRollComponent::refreshShortcutTooltips()
 {
     dockMixerTabBtn.setTooltip(withShortcutHint("Show the Mixer", shortcutHint("kantus.view.toggleMixer")));
     dockPianoRollTabBtn.setTooltip(withShortcutHint("Piano Roll", shortcutHint("kantus.view.togglePianoRoll")));
     quantizeBtn.setTooltip(withShortcutHint("Move the selected notes onto the grid, or all of them",
                                             shortcutHint("kantus.edit.quantize")));
-    popOutBtn.setTooltip(withShortcutHint("Open the Piano Roll in its own window",
+    popOutBtn.setTooltip(withShortcutHint(isInOwnWindow ? "Put the piano roll back into the main window" : "The piano roll in a window of its own",
                                           shortcutHint("kantus.window.pianoRollPopOut")));
 }
 
@@ -1745,7 +1753,7 @@ void PianoRollComponent::resized()
 
     const bool compactToolbar = tb.getWidth() < px(norma::core::space::s48 * 17.0f);
 
-    const int popOutW = px(norma::core::space::s48 + norma::core::space::s16);
+    const int popOutW = laf.fittedWidth(popOutBtn);
     popOutBtn.setBounds(tb.removeFromRight(popOutW));
     tb.removeFromRight(gapGroup);
 

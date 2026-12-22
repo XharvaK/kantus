@@ -458,6 +458,8 @@ public:
 
     /** Drops audio or MIDI files at a point in this component, creating tracks when the target does not fit.
         Returns the number of files accepted. */
+    /** The track whose lane is at this point of the view, or null below the last one. */
+    te::Track* getTrackAt(juce::Point<int> positionInThis) const;
     int handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis);
     /** As above, and fills failedFiles with the full paths of files that could not be imported. */
     int handleFileDrop(const juce::StringArray& files,

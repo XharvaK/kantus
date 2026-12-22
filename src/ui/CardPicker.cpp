@@ -106,6 +106,13 @@ CardPicker::CardPicker(NormaLookAndFeel& lookAndFeel) : laf(lookAndFeel)
 
 CardPicker::~CardPicker() = default;
 
+void CardPicker::lookAndFeelChanged()
+{
+    for (auto& pill : pills)
+        pill->showState();
+    repaint();
+}
+
 void CardPicker::setChoices(std::vector<CardChoice> choices)
 {
     cards.clear();

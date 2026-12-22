@@ -607,7 +607,7 @@ void QuickSamplerView::paintHeader(juce::Graphics& g)
         if (p->isSampleMissing()) {
             name = p->getSampleName();
             nameColour = NormaLookAndFeel::colour(theme.status_failed);
-            info = "File not found. The path is kept in the project.";
+            info = "The file isn't there. Put it back, or load another one.";
         } else if (p->hasSample()) {
             name = p->getSamplePath().isEmpty() ? "Untitled sample" : p->getSampleName();
             if (name.isEmpty())

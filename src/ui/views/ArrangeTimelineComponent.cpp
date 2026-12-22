@@ -680,6 +680,12 @@ bool ArrangeTimelineComponent::isSupportedDropExtension(const juce::String& ext)
     return isSupportedAudioDropExtension(ext) || isSupportedMidiDropExtension(ext);
 }
 
+te::Track* ArrangeTimelineComponent::getTrackAt(juce::Point<int> positionInThis) const
+{
+    const auto* row = edit != nullptr ? findRowAtTimelineY(positionInThis.y) : nullptr;
+    return row != nullptr && row->trackId.isValid() ? te::findTrackForID(*edit, row->trackId) : nullptr;
+}
+
 int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis)
 {
     juce::StringArray failedFiles;
@@ -697,11 +703,7 @@ int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files,
         return 0;
     }
 
-    const DisplayRow* row = findRowAtTimelineY(positionInThis.y);
-    te::Track* rowTrack = (row != nullptr && row->trackId.isValid())
-                              ? te::findTrackForID(*edit, row->trackId)
-                              : nullptr;
-
+    te::Track* rowTrack = getTrackAt(positionInThis);
     const double dropBeat = juce::jmax(0.0, snapBeat(xToBeat(static_cast<float>(positionInThis.x))));
     return importFiles(files, rowTrack, dropBeat, failedFiles);
 }
@@ -821,6 +823,7 @@ void ArrangeTimelineComponent::setAutomationVisible(bool visible)
 {
     automationVisible = visible;
     automationBtn.setToggleState(visible, juce::dontSendNotification);
+    layoutHeaderWidgets(); // the faders make room for the two buttons
     if (mouseInside)
         updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
     repaint();
@@ -4602,7 +4605,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
                  controller != nullptr ? controller->isTrackMuted(track) : track.isMuted(false));
     menu.addItem(9, withShortcutHint("Solo", "kantus.track.toggleSolo"), true, track.isSolo(false));
     if (isAudioTrack && !isBus)
-        menu.addItem(10, "Ready to record", true, isTrackArmed(*audioTrack));
+        menu.addItem(10, "Ready to Record", true, isTrackArmed(*audioTrack));
     menu.addSeparator();
     menu.addItem(11, "Delete Track", deletable);
 
@@ -5999,8 +6002,13 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         // Quiet type text: no box and no fill, just a small tertiary label before the buttons.
         // The chord lane is already called that.
         if (row.kind != RowKind::chordLane) {
-            const juce::String badge = trackTypeBadge(*track);
+            auto badge = trackTypeBadge(*track);
             const auto metaFont = laf.makeFont(norma::core::text::label);
+            // The name comes first: the colour on the left already tells a recording from an instrument.
+            if ((badge == "MIDI" || badge == "Audio")
+                && text_fit::widthOf(laf.makeFont(norma::core::text::strong), track->getName())
+                       > static_cast<float>(topLine.getWidth() - px(norma::core::space::s6) - gap4 * 2) - text_fit::widthOf(metaFont, badge))
+                badge = {};
             const int badgeW = static_cast<int>(std::ceil(text_fit::widthOf(metaFont, badge)));
             topLine.removeFromRight(px(norma::core::space::s6));
             auto badgeArea = topLine.removeFromRight(badgeW + gap4);
@@ -6182,13 +6190,12 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 const std::uint32_t modeAccent = mode == AutomationController::Mode::off ? t.text_tertiary
                                                    : mode == AutomationController::Mode::read ? d.track_audio
                                                    : d.record; // Touch, Latch and Write all record moves
-                const auto pillFont = laf.makeFont(norma::core::text::label, true);
+                const auto pillFont = laf.makeFont(norma::core::text::label);
                 const juce::String modeText = automationModePillLabel(mode, pillFont, modeRect.getWidth() - px(kSpace4));
 
                 g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
                 g.fillRoundedRectangle(modeRect.toFloat(), kRadiusXs);
                 g.setColour(NormaLookAndFeel::colour(modeAccent));
-                g.drawRoundedRectangle(modeRect.toFloat(), kRadiusXs, kBorderW);
                 g.setFont(pillFont);
                 g.drawFittedText(modeText, modeRect, juce::Justification::centred, 1);
 
@@ -6196,8 +6203,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 g.fillRoundedRectangle(scopeRect.toFloat(), kRadiusXs);
                 g.setColour(NormaLookAndFeel::colour(automationScope == AutomationScope::region ? t.accent_text
                                                                                                : t.text_secondary));
-                g.drawRoundedRectangle(scopeRect.toFloat(), kRadiusXs, kBorderW);
-                g.setFont(laf.makeFont(norma::core::text::label, true));
+                g.setFont(pillFont);
                 g.drawFittedText(automationScopeName(automationScope == AutomationScope::region),
                                  scopeRect, juce::Justification::centred, 1);
             }
@@ -8882,7 +8888,7 @@ float ArrangeTimelineComponent::normalizedAutomationToY(float value, juce::Recta
 int ArrangeTimelineComponent::getAutomationModePillWidth() const
 {
     // Wide enough for the longest mode name in the pill font, with padding either side; never below 24 px.
-    const auto font = laf.makeFont(norma::core::text::label, true);
+    const auto font = laf.makeFont(norma::core::text::label);
     float longest = 0.0f;
     for (const auto mode : { AutomationController::Mode::off, AutomationController::Mode::read,
                              AutomationController::Mode::touch, AutomationController::Mode::latch,
@@ -9100,7 +9106,7 @@ juce::String ArrangeTimelineComponent::getAutomationModePillTextForTest(te::Trac
     AutomationController automation(*edit);
     const int pillInnerWidth = getAutomationModePillBounds({}).getWidth() - px(kSpace4);
     return automationModePillLabel(automation.getTrackMode(track),
-                                   laf.makeFont(norma::core::text::label, true), pillInnerWidth);
+                                   laf.makeFont(norma::core::text::label), pillInnerWidth);
 }
 
 juce::String ArrangeTimelineComponent::getAutomationModeTooltipForTest(te::Track& track) const
@@ -12626,13 +12632,13 @@ juce::String ArrangeTimelineComponent::takeFolderCompLabel(
         activeSegment = 0;
 
     const juce::String takes = juce::String(static_cast<int>(folder.takes.size()))
-                               + (folder.takes.size() == 1 ? " Take" : " Takes");
+                               + (folder.takes.size() == 1 ? " take" : " takes");
 
-    if (activeSegment < 0)
+    if (activeSegment < 0 || folder.takes.size() < 2)
         return takes;
 
     const auto name = storedCompName(track, folder.id, activeSegment);
-    return name + " - " + takes;
+    return name + juce::String::fromUTF8(" \xc2\xb7 ") + takes;
 }
 
 juce::String ArrangeTimelineComponent::getTakeFolderCompLabelForTest(

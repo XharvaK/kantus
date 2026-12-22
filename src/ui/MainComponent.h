@@ -231,8 +231,11 @@ public:
     void showRecordSettings();
     /** Applies one Record Settings control at once; index is its selected item. */
     void applyRecordSetting(const juce::String& key, int index);
+    /** The mixer in a window of its own, or back in the main window when it is there already. */
     void popOutMixerWindow();
+    void putMixerBack();
     void popOutPianoRollWindow();
+    void putPianoRollBack();
     void openPluginEditor(te::Plugin& plugin);
 
     /** Shows a non-blocking notice above the arrange area. The text is also kept for tests. */
@@ -300,6 +303,9 @@ public:
     RightPaneHost* getRightPaneForTest() const noexcept { return rightPane.get(); }
     /** Drives the Recover autosave branch without showing the dialog. */
     bool recoverAutosaveForTest(const SessionSafety::RecoveryInfo& info) { return recoverAutosave(info); }
+    /** Asks what to do with work that was never saved. Return and Escape both bring it back; throwing it
+        away takes a click. The window's result is 1 for bringing it back and 2 for throwing it away. */
+    static std::unique_ptr<juce::AlertWindow> createRecoveryWindow(const SessionSafety::RecoveryInfo& info);
     /** Opens a project bundle through the File > Open path without showing a chooser. */
     bool openProjectFileForTest(const juce::File& target) { return openProjectFile(target); }
     /** Runs the document-change view refresh as File > Open and New Project do. */
@@ -427,7 +433,11 @@ public:
     juce::MenuBarComponent& getMenuBar() noexcept { return menuBar; }
     juce::TooltipWindow* getTooltipWindow() const noexcept { return tooltipWindow.get(); }
     ArrangeTimelineComponent* getArrangeViewForTest() const noexcept { return arrangeView.get(); }
+    juce::Component* getMixerViewForTest() const noexcept;
+    juce::Component* getPianoRollViewForTest() const noexcept;
     NormaLookAndFeel& getLookAndFeelForTest() noexcept { return laf; }
+    std::vector<juce::ResizableWindow*> getToolWindowsForTest() const { return topLevelToolWindows(); }
+    void applyAppearanceForTest(Appearance appearance) { applyAppearance(appearance); }
     int getVisibleLibraryRowCountForTest() const noexcept;
     void setLibraryCategoryFilterForTest(const juce::String& category);
     void setLibraryViewForTest(const juce::String& view);
@@ -685,7 +695,8 @@ private:
     /** Says what the owner's keyboard knob turned, unless the Smart Controls show it already. */
     void showKeyboardKnob(te::Track& track, int index);
     void refreshAfterCommand();
-    bool handleBlankSketchDrop(const juce::File& file);
+    /** A first recording in an empty song: puts it on a track and offers to make the song from it. */
+    void openFirstRecording(const juce::File& original, const juce::File& importFile, std::optional<juce::Point<int>> droppedAt);
     /** Imports files and says what could not be imported. Without a drop point they land at the playhead. */
     void importFiles(const juce::StringArray& files, std::optional<juce::Point<int>> droppedAt);
     /** File > Import Audio or MIDI: a file chooser, then importFiles at the playhead. */

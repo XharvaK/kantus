@@ -358,8 +358,8 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
                                    px(norma::core::size::controlSm));
     quantizeSlider.setRange(0.0, 100.0, 5.0);
     quantizeSlider.setValue(0.0, juce::dontSendNotification);
-    quantizeSlider.setTextValueSuffix("%");
-    quantizeSlider.setTooltip("Moves the notes onto the grid. At 0% your own timing stays.");
+    quantizeSlider.setTextValueSuffix(" %");
+    quantizeSlider.setTooltip("Moves the notes onto the grid. At 0 % your own timing stays.");
     addAndMakeVisible(quantizeSlider);
 
     chordsLabel.setText("Chords", juce::dontSendNotification);
@@ -488,11 +488,6 @@ void HumToBandDialog::applyThemeColours()
 
     // Magenta when it makes the players play, cyan when it only writes the user's own notes.
     laf.makeMain(midiOnly ? applyMidiButton : buildBandButton, ! midiOnly);
-
-    // The Quantize value box follows the appearance like every other slider value box.
-    quantizeSlider.setColour(juce::Slider::textBoxTextColourId, NormaLookAndFeel::colour(theme.text_primary));
-    quantizeSlider.setColour(juce::Slider::textBoxHighlightColourId,
-                             NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.35f));
 }
 
 int HumToBandDialog::modeToComboId(AudioToMidiMode mode) noexcept
@@ -504,7 +499,7 @@ int HumToBandDialog::modeToComboId(AudioToMidiMode mode) noexcept
         case AudioToMidiMode::melodyMonophonic:
         case AudioToMidiMode::autoDetect: break;
     }
-    return 1; // Voice / Hum is the default, also for callers that still pass Auto
+    return 1; // a hummed line is the default, also for callers that still pass Auto
 }
 
 AudioToMidiMode HumToBandDialog::selectedMode() const

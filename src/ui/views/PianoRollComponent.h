@@ -39,6 +39,8 @@ public:
     void setDockedTabBar(bool docked, std::function<void()> onSwitchToMixer);
 
     void setPopOutCallback(std::function<void()> cb);
+    /** In its own window the button puts it back. */
+    void setInOwnWindow(bool inOwnWindow);
     void setPreviewNoteCallback(std::function<void(int midiNote, int velocity)> cb);
 
     /** Shortcut text for a command id, such as "kantus.edit.quantize", shown in tooltips. Empty hides the hint. */
@@ -282,7 +284,8 @@ private:
     juce::TextButton ccLaneBtn { "CC" };
     juce::TextButton autoLaneBtn { "Auto" };
     juce::TextButton stepInputBtn { "Step" };
-    juce::TextButton popOutBtn { "Pop Out" };
+    juce::TextButton popOutBtn { "Own window" };
+    bool isInOwnWindow = false;
 
     juce::ScrollBar horizontalScrollBar { false };
     juce::ScrollBar verticalScrollBar { true };

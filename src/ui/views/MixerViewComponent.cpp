@@ -414,11 +414,19 @@ juce::String MixerViewComponent::shortcutHint(const juce::String& commandId) con
     return shortcutTextProvider ? shortcutTextProvider(commandId) : juce::String();
 }
 
+void MixerViewComponent::setInOwnWindow(bool inOwnWindow)
+{
+    isInOwnWindow = inOwnWindow;
+    popOutBtn.setButtonText(inOwnWindow ? "Put back" : "Own window");
+    refreshShortcutTooltips();
+    resized();
+}
+
 void MixerViewComponent::refreshShortcutTooltips()
 {
     dockMixerTabBtn.setTooltip(withShortcutHint("Mixer", shortcutHint("kantus.view.toggleMixer")));
     dockPianoRollTabBtn.setTooltip(withShortcutHint("Piano Roll", shortcutHint("kantus.view.togglePianoRoll")));
-    popOutBtn.setTooltip(withShortcutHint("Open Mixer in its own window", shortcutHint("kantus.window.mixerPopOut")));
+    popOutBtn.setTooltip(withShortcutHint(isInOwnWindow ? "Put the mixer back into the main window" : "The mixer in a window of its own", shortcutHint("kantus.window.mixerPopOut")));
 }
 
 juce::StringArray MixerViewComponent::getVisibleStringsForTests()

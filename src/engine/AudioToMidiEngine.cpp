@@ -2587,10 +2587,10 @@ juce::String formatDb(double db)
 juce::String AudioToMidiEngine::modeLabel(AudioToMidiMode mode)
 {
     switch (mode) {
-        case AudioToMidiMode::melodyMonophonic: return "Voice / Hum";
+        case AudioToMidiMode::melodyMonophonic: return "Hum or voice";
         case AudioToMidiMode::bassMonophonic: return "Bass";
         case AudioToMidiMode::polyphonic: return "Chords";
-        case AudioToMidiMode::drumsPercussion: return "Drums / Beatbox";
+        case AudioToMidiMode::drumsPercussion: return "Drums or beatbox";
         case AudioToMidiMode::autoDetect: break;
     }
     return "Auto";
@@ -2721,7 +2721,7 @@ ModeSuggestion AudioToMidiEngine::suggestMode(const juce::AudioBuffer<float>& bu
     const auto sustain = sustainShares(*frames);
     if (sustain.held < 0.35 || (detectPercussiveSignal(buffer, sampleRate) && sustain.heldPitched < 0.3)) {
         suggestion.mode = AudioToMidiMode::drumsPercussion;
-        suggestion.reason = "It sounds percussive, short hits that fade at once: try Drums / Beatbox.";
+        suggestion.reason = "It sounds percussive, short hits that fade at once: try \"Drums or beatbox\".";
         return suggestion;
     }
     if (detectPolyphonicSignal(buffer, sampleRate)) {
@@ -2741,7 +2741,7 @@ ModeSuggestion AudioToMidiEngine::suggestMode(const juce::AudioBuffer<float>& bu
     }
 
     suggestion.mode = AudioToMidiMode::melodyMonophonic;
-    suggestion.reason = "It sounds like one voice: Voice / Hum fits.";
+    suggestion.reason = "It sounds like one voice: \"Hum or voice\" fits.";
     return suggestion;
 }
 
@@ -2897,7 +2897,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
             || (detectPercussiveSignal(audio, sampleRate, &ensureResampled(mono16k, 16000.0))
                 && sustain.heldPitched < 0.3)) {
             suggestion.mode = AudioToMidiMode::drumsPercussion;
-            suggestion.reason = "It sounds percussive, short hits that fade at once: try Drums / Beatbox.";
+            suggestion.reason = "It sounds percussive, short hits that fade at once: try \"Drums or beatbox\".";
             return suggestion;
         }
         if (detectPolyphonicSignal(audio, sampleRate, &ensureResampled(mono22k, kBasicPitchSampleRate))) {
@@ -2915,7 +2915,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
             return suggestion;
         }
         suggestion.mode = AudioToMidiMode::melodyMonophonic;
-        suggestion.reason = "It sounds like one voice: Voice / Hum fits.";
+        suggestion.reason = "It sounds like one voice: \"Hum or voice\" fits.";
         return suggestion;
     };
 

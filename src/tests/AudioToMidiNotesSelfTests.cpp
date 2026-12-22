@@ -230,7 +230,7 @@ void runAudioToMidiNotesSelfTests(AudioSession& session, const CheckFn& check)
         noPitch.resolvedMode = AudioToMidiMode::melodyMonophonic;
         noPitch.conditioning.peakDbfs = -6.0;
         noPitch.voicedFraction = 0.05;
-        noPitch.suggestion = { AudioToMidiMode::drumsPercussion, "It sounds percussive, short hits that fade at once: try Drums / Beatbox." };
+        noPitch.suggestion = { AudioToMidiMode::drumsPercussion, "It sounds percussive, short hits that fade at once: try Drums or beatbox." };
         const auto text = AudioToMidiEngine::diagnose(noPitch);
         check("A2M-S2 no clear pitch on a percussive take points to Drums (" + text + ")",
               text.contains("No clear pitch") && text.contains("Drums"));

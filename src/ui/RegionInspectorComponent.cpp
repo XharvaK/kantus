@@ -1,6 +1,7 @@
 #include "ui/RegionInspectorComponent.h"
 
 #include "engine/RegionController.h"
+#include "engine/TempoGrid.h"
 #include "ui/ListEditorModel.h"
 #include "ui/NormaLookAndFeel.h"
 
@@ -38,7 +39,7 @@ juce::String formatGain(double value)
 juce::String formatSemitones(double value)
 {
     const int semitones = static_cast<int>(std::lround(value));
-    return (semitones > 0 ? "+" : "") + juce::String(semitones) + " st";
+    return (semitones > 0 ? "+" : "") + juce::String(semitones);
 }
 
 } // namespace
@@ -105,7 +106,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
 
     setupRowLabel(gainLabel, "Gain");
     setupRowLabel(transposeLabel, "Transpose");
-    transposeLabel.setTooltip("Transpose (semitones)");
+    transposeLabel.setTooltip("Higher or lower, in semitones");
     setupRowLabel(fadeInLabel, "Fade In");
     setupRowLabel(fadeOutLabel, "Fade Out");
 
@@ -581,6 +582,8 @@ void RegionInspectorComponent::refreshValues()
     }
 
     loopButton.setVisible(true);
+    // Beside a label of its own the button only has to say the state.
+    loopButton.setButtonText(! loopRowLabel.isVisible() ? "Loop" : info.loopEnabled ? "On" : "Off");
 
     // The text functions are assigned after the text boxes are built, and a
     // setValue with an unchanged value does not rebuild the text.
@@ -592,11 +595,8 @@ void RegionInspectorComponent::refreshValues()
     velocitySlider.updateText();
     delaySlider.updateText();
 
-    auto lengthText = juce::String(info.lengthBeats, 2);
-    lengthText = lengthText.trimCharactersAtEnd("0").trimCharactersAtEnd(".");
-
-    timingLabel.setText(ListEditorModel::formatBarBeat(*edit, info.startBeat)
-                            + "   " + lengthText + " beats",
+    timingLabel.setText(tempoGrid::describeBeat(edit->tempoSequence, info.startBeat)
+                            + juce::String::fromUTF8(" \xc2\xb7 ") + tempoGrid::describeLength(info.lengthBeats),
                         juce::dontSendNotification);
 
     updating = false;

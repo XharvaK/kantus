@@ -35,7 +35,6 @@ PatternEditor::PatternEditor(AudioSession& audioSession, NormaLookAndFeel& lookA
     const auto setUpLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::label));
-        label.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
         label.setBorderSize({});
         addAndMakeVisible(label);
     };
@@ -163,11 +162,17 @@ PatternEditor::~PatternEditor()
     setLookAndFeel(nullptr);
 }
 
+void PatternEditor::lookAndFeelChanged()
+{
+    for (auto* label : { &lengthLabel, &keyLabel, &hint, &loudnessLabel, &lengthOfNoteLabel, &chanceLabel, &notesLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
+    repaint();
+}
+
 void PatternEditor::addSlider(juce::Label& label, juce::Slider& slider, const juce::String& name, const juce::String& undoName)
 {
     label.setText(name, juce::dontSendNotification);
     label.setFont(laf.makeFont(norma::core::text::label));
-    label.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
     label.setBorderSize({});
     addAndMakeVisible(label);
 

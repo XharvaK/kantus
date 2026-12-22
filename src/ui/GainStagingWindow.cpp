@@ -254,7 +254,7 @@ void GainStagingWindow::refreshLabels()
                         juce::dontSendNotification);
         status.setText({}, juce::dontSendNotification);
     } else {
-        summary.setText("This brings every track to -18 LUFS, with no peak above -1 dB.",
+        summary.setText("With these faders every track is equally loud, at -18 LUFS, and no peak goes above -1 dB.",
                         juce::dontSendNotification);
         status.setText("Nothing has changed yet.", juce::dontSendNotification);
     }

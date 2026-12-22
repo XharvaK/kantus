@@ -221,7 +221,7 @@ public:
                                       double sampleRate,
                                       const std::vector<PitchFrame>* frames = nullptr);
 
-    /** The mode's name as the UI shows it: "Voice / Hum", "Bass", "Chords", "Drums / Beatbox". */
+    /** The mode's name as the UI shows it: "Hum or voice", "Bass", "Chords", "Drums or beatbox". */
     static juce::String modeLabel(AudioToMidiMode mode);
 
     /** The plain sentence for AudioToMidiResult::diagnosis. */

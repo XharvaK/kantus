@@ -40,21 +40,14 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
 
-    search.setTextToShowWhenEmpty("Find a command", NormaLookAndFeel::colour(laf.theme().text_tertiary));
     search.setFont(laf.makeFont(norma::core::text::label));
     NormaLookAndFeel::makeField(search);
-    search.setColour(juce::TextEditor::textColourId,
-                     NormaLookAndFeel::colour(laf.theme().text_primary));
     search.onTextChange = [this] { rebuildRows(); };
     addAndMakeVisible(search);
 
     table.setModel(this);
     table.setHeaderHeight(panePx(norma::core::size::controlSm));
     table.setRowHeight(panePx(norma::core::size::row));
-    table.setColour(juce::TableListBox::backgroundColourId,
-                    NormaLookAndFeel::colour(laf.theme().surface_base));
-    table.setColour(juce::TableListBox::outlineColourId,
-                    NormaLookAndFeel::colour(laf.theme().line_edge));
     table.getHeader().addColumn("Command", 1, 300, 160, -1, juce::TableHeaderComponent::defaultFlags);
     table.getHeader().addColumn("Menu", 2, 120, 80, -1, juce::TableHeaderComponent::defaultFlags);
     table.getHeader().addColumn("Shortcut", 3, 180, 100, -1, juce::TableHeaderComponent::defaultFlags);
@@ -62,7 +55,6 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     addAndMakeVisible(table);
 
     statusLabel.setFont(laf.makeFont(norma::core::text::label));
-    statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_tertiary));
     statusLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(statusLabel);
 
@@ -149,6 +141,16 @@ KeyCommandsWindow::KeyCommandsWindow(commands::CommandRegistry& registryToUse,
     addAndMakeVisible(exportButton);
 
     rebuildRows();
+}
+
+void KeyCommandsWindow::lookAndFeelChanged()
+{
+    const auto& t = laf.theme();
+    search.setTextToShowWhenEmpty("Find a command", NormaLookAndFeel::colour(t.text_tertiary));
+    table.setColour(juce::TableListBox::backgroundColourId, NormaLookAndFeel::colour(t.surface_base));
+    table.setColour(juce::TableListBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+    statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+    repaint();
 }
 
 KeyCommandsWindow::~KeyCommandsWindow()

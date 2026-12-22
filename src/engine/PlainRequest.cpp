@@ -852,7 +852,7 @@ Request newTrack(const juce::String& s, const SongFacts& facts)
         if (const auto found = facts.findSound(sound[1])) {
             std::vector<PlainRequest::Step> steps { { "track.create", object({ { "name", found->name }, { "kind", "midi" } }) },
                                                     { "library.loadPatch", object({ { "trackId", "$new" }, { "patchId", found->id } }) } };
-            return change("Add an instrument track: " + found->name, found->name + " is there. Play it with a keyboard, or press Musical Typing.",
+            return change("Add an instrument track: " + found->name, found->name + " is ready. Play it on your keyboard, or use this one: View > Musical Typing.",
                           std::move(steps));
         }
     return {};

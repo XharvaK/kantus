@@ -436,6 +436,20 @@ int runUxAuditShellSelfTests(AudioSession& session,
                toggled && ticked && arrange != nullptr && arrange->isCatchPlayheadEnabled() == before);
     }
 
+    // 9. The mixer and the piano roll show in a window of their own, and come back from it.
+    for (const auto& [id, pane] : { std::pair { "kantus.window.mixerPopOut", view.getMixerViewForTest() },
+                                    std::pair { "kantus.window.pianoRollPopOut", view.getPianoRollViewForTest() } }) {
+        registry.invoke(id);
+        view.resized();
+        const bool own = pane != nullptr && pane->isVisible() && pane->getWidth() > 400
+                         && pane->getTopLevelComponent() != &view && registry.isChecked(id)
+                         && hasButtonWithText(*pane, "Put back");
+        registry.invoke(id);
+        const bool back = pane != nullptr && pane->isVisible() && pane->getParentComponent() == &view
+                          && ! registry.isChecked(id) && hasButtonWithText(*pane, "Own window");
+        report("UX audit shell: " + juce::String(id) + " shows the whole pane and brings it back", own && back);
+    }
+
     // Restore the shared state this suite touched.
     view.setAppearanceChoice(AppearanceChoice::dark, false);
     ui_settings::setFileOverrideForTest(juce::File());

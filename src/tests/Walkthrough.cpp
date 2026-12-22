@@ -320,7 +320,9 @@ private:
             return "not a key";
 
         auto* focused = juce::Component::getCurrentlyFocusedComponent();
-        auto* peer = focused != nullptr ? focused->getPeer() : main.getPeer();
+        // Without a focused control Windows gives the key to the window in front.
+        auto* front = juce::TopLevelWindow::getActiveTopLevelWindow();
+        auto* peer = focused != nullptr ? focused->getPeer() : front != nullptr ? front->getPeer() : main.getPeer();
         if (peer == nullptr)
             return "no window takes keys";
 
