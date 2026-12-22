@@ -239,7 +239,13 @@ void sealOpenTransaction(te::Edit& edit)
 namespace {
 void forEachParameter(te::Edit& edit, const std::function<void(te::AutomatableParameter&)>& use)
 {
-    for (auto* plugin : te::getAllPlugins(edit, true))
+    auto plugins = te::getAllPlugins(edit, true);
+
+    // The master's fader is in no list of effects.
+    if (auto master = edit.getMasterVolumePlugin())
+        plugins.addIfNotAlreadyThere(master.get());
+
+    for (auto* plugin : plugins)
         if (plugin != nullptr)
             for (auto* parameter : plugin->getAutomatableParameters())
                 if (parameter != nullptr)
@@ -264,8 +270,10 @@ bool step(te::Edit& edit, const std::function<bool()>& undoOrRedo)
             hadCurve.insert(&parameter);
     });
 
+    auto& undoManager = edit.getUndoManager();
     const bool worked = undoOrRedo();
-
+    const bool nothingOpen = ! hasOpenTransaction(undoManager);
+    const bool couldRedo = undoManager.canRedo();
     const auto position = edit.getTransport().getPosition();
     forEachParameter(edit, [&hadCurve, position](te::AutomatableParameter& parameter) {
         if (parameter.hasAutomationPoints())
@@ -275,6 +283,13 @@ bool step(te::Edit& edit, const std::function<bool()>& undoOrRedo)
         else if (! parameter.isAutomationActive())
             parameter.updateFromAttachedValue();
     });
+
+    // A setting that is back where nothing was stored stores its default, as an edit of its own
+    // that takes the redo steps away. This takes the edit back and returns them. Only then: with
+    // no redo steps now, JUCE would return ones that were dropped long ago.
+    if (nothingOpen && couldRedo && hasOpenTransaction(undoManager))
+        undoManager.undoCurrentTransactionOnly();
+
     return worked;
 }
 

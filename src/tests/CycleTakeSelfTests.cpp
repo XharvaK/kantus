@@ -1643,7 +1643,11 @@ void runCycleTakeSelfTests(AudioSession& session,
                      && pc.undo() && std::abs(masterVol->getPan() - origMasterPan) < 1.0e-3f
                      && pc.undo() && std::abs(trackVol->getSliderPos() - origTrackVol) < 1.0e-3f
                      && pc.undo() && std::abs(trackVol->getPan() - origTrackPan) < 1.0e-3f
-                     && pc.redo() && std::abs(trackVol->getPan() - (-0.65f)) < 1.0e-3f;
+                     && pc.redo() && std::abs(trackVol->getPan() - (-0.65f)) < 1.0e-3f
+                     && pc.redo() && std::abs(trackVol->getSliderPos() - 0.35f) < 1.0e-3f
+                     && pc.redo() && std::abs(masterVol->getPan() - 0.55f) < 1.0e-3f
+                     && pc.redo() && std::abs(masterVol->getSliderPos() - 0.45f) < 1.0e-3f
+                     && ! edit.getUndoManager().canRedo();
             }
         }
         check("Inspector_VolumeAndPanUpdateEngineAndUndo", ok);
