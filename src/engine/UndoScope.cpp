@@ -234,6 +234,27 @@ void sealOpenTransaction(te::Edit& edit)
     }
 }
 
+void bringSettingsBack(te::Edit& edit)
+{
+    // A setting that follows a curve or a modulator takes its value from there.
+    const auto bringBack = [](te::AutomatableParameter* parameter) {
+        if (parameter != nullptr && ! parameter->isAutomationActive())
+            parameter->updateFromAttachedValue();
+    };
+
+    for (auto* plugin : te::getAllPlugins(edit, true))
+        if (plugin != nullptr)
+            for (auto* parameter : plugin->getAutomatableParameters())
+                bringBack(parameter);
+
+    for (auto* track : te::getAllTracks(edit)) {
+        auto* holder = dynamic_cast<te::MacroParameterElement*>(track);
+        if (auto* list = holder != nullptr ? holder->getMacroParameterList() : nullptr)
+            for (auto* macro : list->getMacroParameters())
+                bringBack(macro);
+    }
+}
+
 bool hasOpenTransaction(const juce::UndoManager& undoManager) noexcept
 {
     return undoManager.getNumActionsInCurrentTransaction() > 0;

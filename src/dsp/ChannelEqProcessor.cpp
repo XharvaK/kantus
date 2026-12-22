@@ -1,5 +1,7 @@
 #include "dsp/ChannelEqProcessor.h"
 
+#include "dsp/LinkedParameter.h"
+
 #include "engine/Profiling.h"
 #include "dsp/DspOpCounters.h"
 #include <algorithm>
@@ -217,11 +219,55 @@ ChannelEqPlugin::ChannelEqPlugin(te::PluginCreationInfo info)
             writeBandToValueTree(b, getBand(b), nullptr);
         updatingValueTree = false;
     }
+
+    addBandParameters();
 }
 
 ChannelEqPlugin::~ChannelEqPlugin()
 {
+    disconnectLinkedParameters(*this);
     notifyListenersOfDeletion();
+}
+
+void ChannelEqPlugin::addBandParameters()
+{
+    static const std::array<const char*, numBands> names = { "Low Cut", "Low Shelf", "Band 3", "Band 4",
+                                                             "Band 5", "Band 6", "High Shelf", "High Cut" };
+
+    // One field of one band. Automation touches only that field, so two lanes on a band don't fight.
+    const auto add = [this](int index, const juce::Identifier& id, const char* what, juce::NormalisableRange<float> range,
+                            std::function<juce::String(float)> toText, std::atomic<float> AtomicBand::* stored, float Band::* field) {
+        auto& band = atomicBands[static_cast<size_t>(index)];
+        LinkedParameter::Link link;
+        link.read = [&band, stored] { return (band.*stored).load(std::memory_order_relaxed); };
+        link.automate = [&band, stored](float value) {
+            (band.*stored).store(value, std::memory_order_relaxed);
+            band.revision.fetch_add(1u, std::memory_order_release);
+        };
+        link.set = [this, index, field](float value) {
+            auto changed = getBand(index);
+            changed.*field = value;
+            setBand(index, changed);
+        };
+        addAutomatableParameter(new LinkedParameter(id.toString(), juce::String(names[static_cast<size_t>(index)]) + " " + what,
+                                                    *this, std::move(range), makeDefaultBand(index).*field,
+                                                    std::move(toText), std::move(link)));
+    };
+
+    for (int b = 0; b < numBands; ++b) {
+        const auto idx = static_cast<size_t>(b);
+        const int usualType = makeDefaultBand(b).type;
+        const bool cuts = usualType == LowCut || usualType == HighCut;
+
+        if (! cuts)
+            add(b, kBandGainIds[idx], "Gain", { Limits::minGainDb, Limits::maxGainDb, 0.0f },
+                parameter_text::decibels, &AtomicBand::gainDb, &Band::gainDb);
+        add(b, kBandFreqIds[idx], "Frequency", makeEvenRange(Limits::minFreqHz, Limits::maxFreqHz),
+            parameter_text::hertz, &AtomicBand::freqHz, &Band::freqHz);
+        if (usualType == Peak)
+            add(b, kBandQIds[idx], "Width (Q)", makeEvenRange(Limits::minQ, Limits::maxQ),
+                [](float value) { return juce::String(value, 2); }, &AtomicBand::q, &Band::q);
+    }
 }
 
 void ChannelEqPlugin::initialise(const te::PluginInitialisationInfo& info)
@@ -619,6 +665,7 @@ void ChannelEqPlugin::setBand(int index, const Band& band)
         updatingValueTree = true;
         writeBandToValueTree(index, clean, getUndoManager());
         updatingValueTree = false;
+        followLinkedSettings(*this);
     }
 }
 
@@ -803,6 +850,7 @@ void ChannelEqPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
         for (int b = 0; b < numBands; ++b)
             writeBandToValueTree(b, getBand(b), getUndoManager());
         updatingValueTree = false;
+        followLinkedSettings(*this);
     }
 }
 
@@ -828,6 +876,7 @@ void ChannelEqPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const juce
                 if (state.hasProperty(kBandQIds[idx]))
                     band.q = static_cast<float>(state.getProperty(kBandQIds[idx]));
                 storeBandAtomic(b, sanitizeBand(band));
+                followLinkedSettings(*this);
                 break;
             }
         }

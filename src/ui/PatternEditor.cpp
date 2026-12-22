@@ -1,6 +1,7 @@
 #include "ui/PatternEditor.h"
 
 #include "engine/AudioSession.h"
+#include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
 #include "ui/NoteNames.h"
@@ -500,8 +501,8 @@ bool PatternEditor::keyPressed(const juce::KeyPress& key)
 
     const auto command = juce::ModifierKeys::commandModifier;
     if (key == juce::KeyPress('z', command, 0) || key == juce::KeyPress('z', command | juce::ModifierKeys::shiftModifier, 0)) {
-        auto& undoManager = session.getEdit().getUndoManager();
-        const bool worked = key.getModifiers().isShiftDown() ? undoManager.redo() : undoManager.undo();
+        auto& controller = session.getProjectController();
+        const bool worked = key.getModifiers().isShiftDown() ? controller.redo() : controller.undo();
         if (worked) {
             if (! refresh() && onGone)
                 juce::MessageManager::callAsync([gone = onGone] { gone(); });

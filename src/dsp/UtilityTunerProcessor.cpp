@@ -1,5 +1,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 
+#include "dsp/LinkedParameter.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -39,10 +41,17 @@ UtilityTunerPlugin::UtilityTunerPlugin(te::PluginCreationInfo info)
 
     if (info.isNewPlugin && canMutateValueTreeSafely())
         writeAllToValueTree(nullptr);
+
+    addAutomatableParameter(makeLinkedParameter(*this, kGainDbId.toString(), "Gain", { kMinGainDb, kMaxGainDb, 0.0f }, 0.0f,
+                                                parameter_text::decibels, gainDb, [this](float value) { setGainDb(value); }));
+    addAutomatableParameter(makeLinkedParameter(*this, kWidthId.toString(), "Stereo Width", { kMinWidth, kMaxWidth, 0.0f }, 1.0f,
+                                                [](float value) { return juce::String(juce::roundToInt(value * 100.0f)) + " %"; },
+                                                width, [this](float value) { setWidth(value); }));
 }
 
 UtilityTunerPlugin::~UtilityTunerPlugin()
 {
+    disconnectLinkedParameters(*this);
     notifyListenersOfDeletion();
 }
 
@@ -204,6 +213,8 @@ void UtilityTunerPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const j
             width.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 1.0f, kMinWidth, kMaxWidth), std::memory_order_relaxed);
         else if (prop == kMonoSumId)
             monoSum.store(static_cast<bool>(state.getProperty(prop)), std::memory_order_relaxed);
+
+        followLinkedSettings(*this);
     }
 
     te::Plugin::valueTreePropertyChanged(tree, prop);
@@ -217,6 +228,7 @@ void UtilityTunerPlugin::writeAllToValueTree(juce::UndoManager* um)
     state.setProperty(kWidthId, width.load(std::memory_order_relaxed), um);
     state.setProperty(kMonoSumId, monoSum.load(std::memory_order_relaxed), um);
     updatingValueTree = false;
+    followLinkedSettings(*this);
 }
 
 void UtilityTunerPlugin::loadFromValueTree(const juce::ValueTree& sourceTree)
@@ -242,6 +254,7 @@ void UtilityTunerPlugin::setPropertySafely(const juce::Identifier& id, const juc
     updatingValueTree = true;
     state.setProperty(id, value, um);
     updatingValueTree = false;
+    followLinkedSettings(*this);
 }
 
 } // namespace kantus

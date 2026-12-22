@@ -92,6 +92,11 @@ void setBeforeChange(std::function<void()> callback);
     starts a new undo step. Keeps a batch's transaction intact. Does not wait for the clock. */
 void sealOpenTransaction(tracktion::engine::Edit& edit);
 
+/** Call after every undo or redo. The engine's undo changes the stored value of an effect's setting
+    and leaves the running effect where it was, so the sound and the knob would not move back. This
+    gives every effect, send and Smart Control the values the song holds now. */
+void bringSettingsBack(tracktion::engine::Edit& edit);
+
 /** Empties the undo history after a document is built, loaded or migrated, so it opens with
     no undo steps. Sorts the tracks by type first without undo: Tracktion runs that sort on an
     async update after tracks are added, through the Edit's undo manager, and it would

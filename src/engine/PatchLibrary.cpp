@@ -547,6 +547,12 @@ void applyFxSettings (te::Plugin& plugin,
         
     }
 
+    // These took their values above, with the ratio written either way round.
+    if (dynamic_cast<ChannelDynamicsPlugin*> (&plugin) != nullptr
+        || dynamic_cast<MasterLimiterPlugin*> (&plugin) != nullptr
+        || dynamic_cast<UtilityTunerPlugin*> (&plugin) != nullptr)
+        return;
+
     for (const auto& overrideValue : settings.params)
     {
         if (auto* parameter = findParameter (plugin, overrideValue.first))

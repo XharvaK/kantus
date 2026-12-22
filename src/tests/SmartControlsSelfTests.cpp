@@ -1,7 +1,14 @@
 #include "tests/SmartControlsSelfTests.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
+#include "engine/AutomationController.h"
 #include "engine/CommandService.h"
+#include "engine/MixSnapshotController.h"
 #include "engine/PatchLibrary.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SmartControls.h"
 #include "engine/UndoScope.h"
@@ -46,6 +53,101 @@ struct PatchRootGuard {
 
     juce::File root;
 };
+
+/** The EQ, the compressor, the limiter and the gain effect keep their settings in atomics. Automation,
+    knobs, Auris, Undo and the saved mixes reach them through linked parameters. */
+void checkLinkedSettings(AudioSession& session, te::AudioTrack& track, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+
+    auto* eq = dynamic_cast<ChannelEqPlugin*>(host.insertBuiltInOnTrack(track, ChannelEqPlugin::xmlTypeName).get());
+    auto* compressor = dynamic_cast<ChannelDynamicsPlugin*>(
+        host.insertBuiltInOnTrack(track, ChannelDynamicsPlugin::xmlTypeName).get());
+    auto* gain = dynamic_cast<UtilityTunerPlugin*>(host.insertBuiltInOnTrack(track, UtilityTunerPlugin::xmlTypeName).get());
+    if (eq == nullptr || compressor == nullptr || gain == nullptr) {
+        check("Linked settings: the effects are there", false);
+        return;
+    }
+
+    const auto lowGain = eq->getAutomatableParameterByID("b1_gain");
+    const auto lowFrequency = eq->getAutomatableParameterByID("b1_freq");
+    const auto threshold = compressor->getAutomatableParameterByID("thresholdDb");
+    const auto level = gain->getAutomatableParameterByID("gainDb");
+    check("Linked settings: the EQ has 18, the compressor 7 and the gain effect 2",
+          eq->getNumAutomatableParameters() == 18 && compressor->getNumAutomatableParameters() == 7
+              && gain->getNumAutomatableParameters() == 2 && lowGain != nullptr && lowFrequency != nullptr
+              && threshold != nullptr && level != nullptr);
+    if (lowGain == nullptr || lowFrequency == nullptr || threshold == nullptr || level == nullptr)
+        return;
+
+    check("Linked settings: they start at the effect's own values and read well ('" + lowFrequency->getCurrentValueAsString()
+              + "', '" + threshold->getCurrentValueAsString() + "', '" + lowGain->getParameterName() + "')",
+          nearValue(lowFrequency->getCurrentValue(), 100.0f) && lowFrequency->getCurrentValueAsString() == "100 Hz"
+              && threshold->getCurrentValueAsString() == "-18.0 dB" && lowGain->getParameterName() == "Low Shelf Gain");
+
+    // By a knob, with Undo and Redo.
+    undo::beginTransaction(edit, "Knob 1");
+    lowGain->setParameter(6.0f, juce::sendNotificationSync);
+    threshold->setParameter(-30.0f, juce::sendNotificationSync);
+    undo::sealOpenTransaction(edit);
+    const bool moved = nearValue(eq->getBand(1).gainDb, 6.0f) && nearValue(compressor->getThresholdDb(), -30.0f)
+                       && nearValue(static_cast<float>(eq->state.getProperty("b1_gain")), 6.0f);
+    controller.undo();
+    const bool undone = nearValue(eq->getBand(1).gainDb, 0.0f) && nearValue(lowGain->getCurrentValue(), 0.0f)
+                        && nearValue(compressor->getThresholdDb(), -18.0f) && nearValue(threshold->getCurrentValue(), -18.0f);
+    controller.redo();
+    const bool redone = nearValue(eq->getBand(1).gainDb, 6.0f) && nearValue(threshold->getCurrentValue(), -30.0f);
+    check("Linked settings: a knob moves the EQ and the compressor, and Undo and Redo carry both", moved && undone && redone);
+
+    // By the effect's own window.
+    auto band = eq->getBand(1);
+    band.gainDb = -4.0f;
+    band.freqHz = 180.0f;
+    eq->setBand(1, band);
+    gain->setGainDb(3.0f);
+    check("Linked settings: the parameter follows the effect's window",
+          nearValue(lowGain->getCurrentValue(), -4.0f) && nearValue(lowFrequency->getCurrentValue(), 180.0f, 0.01f)
+              && nearValue(level->getCurrentValue(), 3.0f));
+
+    // By automation: the effect hears it, its other fields stay, and the song keeps no trace of it.
+    AutomationController automation(edit);
+    automation.addPoint(*lowGain, 0.0, lowGain->valueRange.convertTo0to1(-12.0f));
+    automation.addPoint(*lowGain, 8.0, lowGain->valueRange.convertTo0to1(12.0f));
+    lowGain->updateToFollowCurve(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0)));
+    const float halfway = eq->getBand(1).gainDb;
+    lowGain->updateToFollowCurve(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0)));
+    const float atEnd = eq->getBand(1).gainDb;
+    check("Linked settings: automation moves an EQ band (" + juce::String(halfway, 1) + " dB, then " + juce::String(atEnd, 1) + " dB)",
+          std::abs(halfway) < 1.0f && nearValue(atEnd, 12.0f, 0.1f) && nearValue(eq->getBand(1).freqHz, 180.0f, 0.01f));
+    automation.clearAll(track);
+
+    // A saved mix keeps the shape of a band and the switches as well.
+    MixSnapshotController mixes(edit);
+    band = eq->getBand(1);
+    band.gainDb = 5.0f;
+    band.type = ChannelEqPlugin::Peak;
+    eq->setBand(1, band);
+    compressor->setThresholdDb(-24.0f);
+    compressor->setGateEnabled(true);
+    mixes.save("Linked A", std::nullopt);
+    eq->setBand(1, ChannelEqPlugin::makeDefaultBand(1));
+    compressor->setThresholdDb(-6.0f);
+    compressor->setGateEnabled(false);
+    mixes.save("Linked B", std::nullopt);
+    mixes.recall("Linked A");
+    const bool recalled = nearValue(eq->getBand(1).gainDb, 5.0f) && eq->getBand(1).type == ChannelEqPlugin::Peak
+                          && nearValue(compressor->getThresholdDb(), -24.0f) && compressor->getGateEnabled()
+                          && nearValue(threshold->getCurrentValue(), -24.0f);
+    controller.undo();
+    const bool back = nearValue(eq->getBand(1).gainDb, 0.0f) && eq->getBand(1).type == ChannelEqPlugin::LowShelf
+                      && nearValue(compressor->getThresholdDb(), -6.0f) && ! compressor->getGateEnabled();
+    check("Linked settings: a saved mix brings the EQ and the compressor back, and Undo leaves it again", recalled && back);
+
+    for (te::Plugin* plugin : { static_cast<te::Plugin*>(eq), static_cast<te::Plugin*>(compressor), static_cast<te::Plugin*>(gain) })
+        plugin->deleteFromParent();
+}
 
 void runJ01Checks(AudioSession& session, const CheckFn& check)
 {
@@ -124,6 +226,41 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
               + ", pan " + juce::String(panRestored, 4) + " from " + juce::String(panStart, 4)
               + ", undo rows " + juce::String(undoDescriptions.size()) + ")",
           nearValue(volumeRestored, volStart) && nearValue(panRestored, panStart));
+
+    // The same on an effect's own setting, by the knob and straight on the setting.
+    if (auto inserted = session.getPluginHostManager().insertBuiltInOnTrack(*track, StudioDrivePlugin::xmlTypeName)) {
+        auto* drive = inserted->getAutomatableParameterByID("drive").get();
+        const float driveStart = drive->getCurrentValue();
+
+        SmartControlMapping driveMap;
+        driveMap.parameterId = drive->paramID;
+        driveMap.pluginId = inserted->itemID.toString();
+        SmartControls::mapParameter(edit, *track, 4, driveMap);
+        undo::sealOpenTransaction(edit);
+
+        SmartControls::applyMacroOnce(edit, *track, 4, 1.0f, {});
+        const float driveTurned = drive->getCurrentValue();
+        controller.undo();
+        check("J01 one undo takes back a knob move on an effect (" + juce::String(driveStart, 1) + " -> "
+                  + juce::String(driveTurned, 1) + " -> " + juce::String(drive->getCurrentValue(), 1) + ")",
+              nearValue(driveTurned, 100.0f) && nearValue(drive->getCurrentValue(), driveStart));
+
+        undo::beginTransaction(edit, "Adjust Drive");
+        drive->setNormalisedParameter(0.9f, juce::sendNotificationSync);
+        undo::sealOpenTransaction(edit);
+        const float dragged = drive->getCurrentValue();
+        controller.undo();
+        const float undone = drive->getCurrentValue();
+        controller.redo();
+        const float redone = drive->getCurrentValue();
+        controller.undo();
+        check("J01 undo and redo carry a move in the effect's window (" + juce::String(dragged, 1) + " -> "
+                  + juce::String(undone, 1) + " -> " + juce::String(redone, 1) + ")",
+              nearValue(dragged, 90.0f) && nearValue(undone, driveStart) && nearValue(redone, 90.0f)
+                  && nearValue(drive->getCurrentValue(), driveStart));
+    }
+
+    checkLinkedSettings(session, *track, check);
 
     // A summing stack has no native macro parameters, so its macros live in the track state.
     auto* child = controller.addAudioTrack("J01 Stack Child");

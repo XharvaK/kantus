@@ -1,5 +1,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 
+#include "dsp/LinkedParameter.h"
+
 #include "engine/Profiling.h"
 #include "dsp/DspOpCounters.h"
 #include <algorithm>
@@ -72,10 +74,33 @@ ChannelDynamicsPlugin::ChannelDynamicsPlugin(te::PluginCreationInfo info)
 
     if (info.isNewPlugin && canMutateValueTreeSafely())
         writeAllToValueTree(nullptr);
+
+    const auto add = [this](const juce::Identifier& id, const char* name, juce::NormalisableRange<float> range, float usual,
+                            std::function<juce::String(float)> toText, std::atomic<float>& setting,
+                            void (ChannelDynamicsPlugin::*set)(float)) {
+        addAutomatableParameter(makeLinkedParameter(*this, id.toString(), name, std::move(range), usual, std::move(toText),
+                                                    setting, [this, set](float value) { (this->*set)(value); }));
+    };
+    using L = Limits;
+    add(kThresholdDbId, "Threshold", { L::minThresholdDb, L::maxThresholdDb, 0.0f }, L::defaultThresholdDb,
+        parameter_text::decibels, thresholdDb, &ChannelDynamicsPlugin::setThresholdDb);
+    add(kRatioId, "Ratio", makeEvenRange(L::minRatio, L::maxRatio), L::defaultRatio,
+        [](float value) { return juce::String(value, 1) + " : 1"; }, ratio, &ChannelDynamicsPlugin::setRatio);
+    add(kAttackMsId, "Attack", makeEvenRange(L::minAttackMs, L::maxAttackMs), L::defaultAttackMs,
+        parameter_text::milliseconds, attackMs, &ChannelDynamicsPlugin::setAttackMs);
+    add(kReleaseMsId, "Release", makeEvenRange(L::minReleaseMs, L::maxReleaseMs), L::defaultReleaseMs,
+        parameter_text::milliseconds, releaseMs, &ChannelDynamicsPlugin::setReleaseMs);
+    add(kMakeupDbId, "Makeup Gain", { L::minMakeupDb, L::maxMakeupDb, 0.0f }, L::defaultMakeupDb,
+        parameter_text::decibels, makeupDb, &ChannelDynamicsPlugin::setMakeupDb);
+    add(kGateThresholdDbId, "Gate Threshold", { L::minGateThresholdDb, L::maxGateThresholdDb, 0.0f }, L::defaultGateThresholdDb,
+        parameter_text::decibels, gateThresholdDb, &ChannelDynamicsPlugin::setGateThresholdDb);
+    add(kCeilingDbId, "Limiter Ceiling", { L::minCeilingDb, L::maxCeilingDb, 0.0f }, L::defaultCeilingDb,
+        parameter_text::decibels, ceilingDb, &ChannelDynamicsPlugin::setCeilingDb);
 }
 
 ChannelDynamicsPlugin::~ChannelDynamicsPlugin()
 {
+    disconnectLinkedParameters(*this);
     notifyListenersOfDeletion();
 }
 
@@ -620,6 +645,8 @@ void ChannelDynamicsPlugin::valueTreePropertyChanged(juce::ValueTree& tree, cons
             limiterEnabled.store(static_cast<bool>(state.getProperty(prop)), std::memory_order_relaxed);
         else if (prop == kCeilingDbId)
             ceilingDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), Limits::defaultCeilingDb, Limits::minCeilingDb, Limits::maxCeilingDb), std::memory_order_relaxed);
+
+        followLinkedSettings(*this);
     }
 
     te::Plugin::valueTreePropertyChanged(tree, prop);
@@ -639,6 +666,7 @@ void ChannelDynamicsPlugin::writeAllToValueTree(juce::UndoManager* um)
     state.setProperty(kLimiterEnabledId, limiterEnabled.load(std::memory_order_relaxed), um);
     state.setProperty(kCeilingDbId, ceilingDb.load(std::memory_order_relaxed), um);
     updatingValueTree = false;
+    followLinkedSettings(*this);
 }
 
 void ChannelDynamicsPlugin::loadFromValueTree(const juce::ValueTree& sourceTree)
@@ -676,6 +704,7 @@ void ChannelDynamicsPlugin::setPropertySafely(const juce::Identifier& id, const 
     updatingValueTree = true;
     state.setProperty(id, value, um);
     updatingValueTree = false;
+    followLinkedSettings(*this);
 }
 
 } // namespace kantus

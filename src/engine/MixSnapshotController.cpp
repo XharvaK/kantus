@@ -1,11 +1,14 @@
 #include "engine/MixSnapshotController.h"
 
+#include "dsp/LinkedParameter.h"
 #include "dsp/TrimProcessor.h"
 #include "engine/AutomationController.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace kantus {
@@ -21,6 +24,7 @@ const juce::Identifier kTrackNode("TRACK");
 const juce::Identifier kMasterNode("MASTER");
 const juce::Identifier kPluginNode("PLUGIN");
 const juce::Identifier kParamNode("PARAM");
+const juce::Identifier kSettingsNode("SETTINGS");
 const juce::Identifier kIdProperty("id");
 const juce::Identifier kVolumeProperty("volume");
 const juce::Identifier kPanProperty("pan");
@@ -40,35 +44,42 @@ bool isSnapshotInternalPlugin(const te::Plugin* plugin)
            || komites::isListenerPlugin(plugin);
 }
 
-/** One undoable parameter sweep, local to snapshot recall. */
+/** True for a property that belongs to the effect's place in the song, not to how it is set. */
+bool isPlaceProperty(const juce::Identifier& name)
+{
+    static const std::array<juce::Identifier, 13> names {
+        te::IDs::id, te::IDs::type, te::IDs::name, te::IDs::enabled, te::IDs::process, te::IDs::frozen,
+        te::IDs::windowX, te::IDs::windowY, te::IDs::windowPos, juce::Identifier("windowLocked"),
+        te::IDs::sidechainSourceID, te::IDs::quickParamName, te::IDs::parameters
+    };
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+
+/** One undoable parameter sweep, local to snapshot recall. It finds each effect by id every time,
+    because deleting an effect and undoing that makes a new one. */
 class SnapshotParameterAction final : public juce::UndoableAction {
 public:
     struct Change {
-        te::AutomatableParameter* parameter = nullptr;
+        te::EditItemID pluginId;
+        juce::String parameterId;
         float oldNormalised = 0.0f;
         float newNormalised = 0.0f;
     };
 
-    explicit SnapshotParameterAction(std::vector<Change> changesToApply)
-        : changes(std::move(changesToApply))
+    SnapshotParameterAction(te::Edit& editToChange, std::vector<Change> changesToApply)
+        : edit(editToChange), changes(std::move(changesToApply))
     {
     }
 
     bool perform() override
     {
-        for (auto& change : changes)
-            if (change.parameter != nullptr)
-                change.parameter->setNormalisedParameter(change.newNormalised,
-                                                         juce::dontSendNotification);
+        apply(true);
         return true;
     }
 
     bool undo() override
     {
-        for (auto& change : changes)
-            if (change.parameter != nullptr)
-                change.parameter->setNormalisedParameter(change.oldNormalised,
-                                                         juce::dontSendNotification);
+        apply(false);
         return true;
     }
 
@@ -78,6 +89,16 @@ public:
     }
 
 private:
+    void apply(bool useNewValues)
+    {
+        for (const auto& change : changes)
+            if (auto plugin = te::findPluginForID(edit, change.pluginId))
+                if (auto parameter = plugin->getAutomatableParameterByID(change.parameterId))
+                    parameter->setNormalisedParameter(useNewValues ? change.newNormalised : change.oldNormalised,
+                                                      juce::dontSendNotification);
+    }
+
+    te::Edit& edit;
     std::vector<Change> changes;
 };
 
@@ -86,6 +107,20 @@ void capturePluginState(juce::ValueTree& parent, te::Plugin& plugin, juce::UndoM
     juce::ValueTree node(kPluginNode);
     node.setProperty(kIdProperty, plugin.itemID.toString(), nullptr);
     node.setProperty(kEnabledProperty, plugin.isEnabled(), nullptr);
+
+    // The EQ, the compressor, the limiter and the gain effect: their switches and band shapes too.
+    if (hasLinkedParameters(plugin)) {
+        plugin.flushPluginStateToValueTree();
+        juce::ValueTree settings(kSettingsNode);
+        for (int i = 0; i < plugin.state.getNumProperties(); ++i) {
+            const auto name = plugin.state.getPropertyName(i);
+            if (! isPlaceProperty(name))
+                settings.setProperty(name, plugin.state.getProperty(name), nullptr);
+        }
+        node.addChild(settings, -1, nullptr);
+        parent.addChild(node, -1, um);
+        return;
+    }
 
     for (auto* parameter : plugin.getAutomatableParameters()) {
         if (parameter == nullptr)
@@ -275,22 +310,23 @@ bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot, float
             if (pluginNode.hasProperty(kEnabledProperty))
                 plugin->state.setProperty(te::IDs::enabled, static_cast<bool>(pluginNode.getProperty(kEnabledProperty)), um);
 
+            // The effect listens to its state and takes each value from there, also when it is undone.
+            if (const auto settings = pluginNode.getChildWithName(kSettingsNode); settings.isValid())
+                for (int i = 0; i < settings.getNumProperties(); ++i)
+                    plugin->state.setProperty(settings.getPropertyName(i), settings.getProperty(settings.getPropertyName(i)), um);
+
             for (const auto& paramNode : pluginNode) {
                 if (! paramNode.hasType(kParamNode))
                     continue;
 
                 const auto paramId = paramNode.getProperty(kIdProperty).toString();
-                te::AutomatableParameter* target = nullptr;
-
-                for (auto* parameter : plugin->getAutomatableParameters())
-                    if (parameter != nullptr && parameter->paramID == paramId)
-                        target = parameter;
-
+                const auto target = plugin->getAutomatableParameterByID(paramId);
                 if (target == nullptr)
                     continue;
 
                 SnapshotParameterAction::Change change;
-                change.parameter = target;
+                change.pluginId = plugin->itemID;
+                change.parameterId = paramId;
                 change.oldNormalised = target->getCurrentNormalisedValue();
                 change.newNormalised = static_cast<float>(paramNode.getProperty(kValueProperty, 0.0));
                 parameterChanges.push_back(change);
@@ -299,7 +335,7 @@ bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot, float
     }
 
     if (! parameterChanges.empty())
-        um->perform(new SnapshotParameterAction(std::move(parameterChanges)));
+        um->perform(new SnapshotParameterAction(edit, std::move(parameterChanges)));
 
     // A snapshot saved before Trim existed has no master trim node; still
     // apply the A/B offset so the comparison stays level matched.

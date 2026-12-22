@@ -161,6 +161,8 @@ bool UndoHistoryWindow::jumpToIndex(int index)
 
         while (depth < target && undoManager.redo())
             ++depth;
+
+        undo::bringSettingsBack(*edit);
     }
 
     refresh();

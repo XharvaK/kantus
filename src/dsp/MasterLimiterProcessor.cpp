@@ -1,5 +1,7 @@
 #include "dsp/MasterLimiterProcessor.h"
 
+#include "dsp/LinkedParameter.h"
+
 #include "engine/Profiling.h"
 #include "dsp/DspOpCounters.h"
 #include <algorithm>
@@ -99,10 +101,17 @@ MasterLimiterPlugin::MasterLimiterPlugin(te::PluginCreationInfo info)
     loadFromValueTree(state);
     if (info.isNewPlugin && canMutateValueTreeSafely())
         writeAllToValueTree(nullptr);
+
+    // Lookahead stays a plain setting: moving it while the song plays would resize the detector.
+    addAutomatableParameter(makeLinkedParameter(*this, kCeilingDbId.toString(), "Ceiling", { -24.0f, 0.0f, 0.0f }, -1.0f,
+                                                parameter_text::decibels, ceilingDb, [this](float value) { setCeilingDb(value); }));
+    addAutomatableParameter(makeLinkedParameter(*this, kReleaseMsId.toString(), "Release", makeEvenRange(10.0f, 1000.0f), 80.0f,
+                                                parameter_text::milliseconds, releaseMs, [this](float value) { setReleaseMs(value); }));
 }
 
 MasterLimiterPlugin::~MasterLimiterPlugin()
 {
+    disconnectLinkedParameters(*this);
     notifyListenersOfDeletion();
 }
 
@@ -542,6 +551,8 @@ void MasterLimiterPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const 
             lookaheadMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
         else if (prop == kReleaseMsId)
             releaseMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 80.0f, 10.0f, 1000.0f), std::memory_order_relaxed);
+
+        followLinkedSettings(*this);
     }
 
     te::Plugin::valueTreePropertyChanged(tree, prop);
@@ -552,6 +563,7 @@ void MasterLimiterPlugin::writeAllToValueTree(juce::UndoManager* um)
     state.setProperty(kCeilingDbId, ceilingDb.load(std::memory_order_relaxed), um);
     state.setProperty(kLookaheadMsId, lookaheadMs.load(std::memory_order_relaxed), um);
     state.setProperty(kReleaseMsId, releaseMs.load(std::memory_order_relaxed), um);
+    followLinkedSettings(*this);
 }
 
 void MasterLimiterPlugin::loadFromValueTree(const juce::ValueTree& sourceTree)
@@ -573,6 +585,7 @@ void MasterLimiterPlugin::setPropertySafely(const juce::Identifier& id, const ju
         return;
 
     state.setProperty(id, value, um);
+    followLinkedSettings(*this);
 }
 
 } // namespace kantus

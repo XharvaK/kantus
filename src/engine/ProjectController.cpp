@@ -3761,6 +3761,7 @@ bool ProjectController::undo()
         return false;
 
     edit->undo();
+    undo::bringSettingsBack(*edit);
     syncVolumePanParametersFromState();
     return true;
 }
@@ -3772,6 +3773,7 @@ bool ProjectController::redo()
         return false;
 
     edit->redo();
+    undo::bringSettingsBack(*edit);
     syncVolumePanParametersFromState();
     return true;
 }
@@ -3782,6 +3784,7 @@ void ProjectController::undoCurrentTransactionOnly()
         return;
 
     edit->getUndoManager().undoCurrentTransactionOnly();
+    undo::bringSettingsBack(*edit);
     syncVolumePanParametersFromState();
 }
 

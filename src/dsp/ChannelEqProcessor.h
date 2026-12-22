@@ -159,6 +159,8 @@ private:
     void writeBandToValueTree(int index, const Band& band, juce::UndoManager* um);
     void loadBandsFromValueTree(const juce::ValueTree& sourceTree);
     void clearSpectrumBuffer() noexcept;
+    /** Each band's gain, frequency and width as parameters, for automation, knobs and Auris. */
+    void addBandParameters();
 
     /** Per-band glide state for frequency (in octaves), gain (dB) and Q, advanced once per
         sample on the audio thread. dirty means the values moved since the coefficients were
