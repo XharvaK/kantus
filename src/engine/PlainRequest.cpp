@@ -882,6 +882,7 @@ Request menuCommand(const juce::String& s, const SongFacts& facts)
         { "split stems|split into stems|separate stems|remove vocals|take out vocals|take vocals out|split audio|separate vocals", "kantus.mix.separateStems", "Split the audio into stems" },
         { "keep that|keep it|keep what i played|keep what i just played|capture that|capture it|save that take", "kantus.record.captureLastTake", "Keep what you just played" },
         { "try another|try another version|another version|another 1|different 1|something else|try something else", "kantus.komites.vary", "Try another version" },
+        { "new pattern|add pattern|make pattern|drum pattern|add drum pattern|new drum pattern|make drum pattern|step sequencer|open step sequencer|drum grid|drum machine|program drums|write drums", "kantus.pattern.new", "Make a new pattern" },
         { "rewind", "kantus.navigate.returnToStart", "Go to the start" },
         { "audio settings|sound settings|midi settings|change audio interface", "kantus.window.audioMidiSettings", "Open the audio settings" },
         { "no sound|i hear nothing|i cant hear anything|there is no sound|why is there no sound", "kantus.window.audioMidiSettings", "Check the audio settings" },

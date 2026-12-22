@@ -3023,10 +3023,38 @@ void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueT
     }
 }
 
+bool StarterInstrumentPlugin::isDrumKit() const
+{
+    if (!isSfzLoaded())
+        return getPreset() == 3;
+
+    // Banks don't say what they are, but they live in folders that do: SFZ/Drums/BlackPearl.
+    auto place = getLoadedSfzFile();
+    for (int level = 0; level < 6 && place != juce::File(); ++level) {
+        const auto name = level == 0 ? place.getFileNameWithoutExtension() : place.getFileName();
+        for (const auto* word : { "drum", "percussion", " kit", "-kit", "_kit" })
+            if (name.containsIgnoreCase(word))
+                return true;
+        if (place.getParentDirectory() == place)
+            break;
+        place = place.getParentDirectory();
+    }
+    return false;
+}
+
 bool StarterInstrumentPlugin::hasNameForMidiNoteNumber(int note, int midiChannel, juce::String& name)
 {
-    if ((isSfzLoaded() && midiChannel != 10) || (!isSfzLoaded() && getPreset() != 3))
-        return false;
+    if (midiChannel != 10 || !isSfzLoaded()) {
+        if (!isDrumKit())
+            return false;
+
+        // A kit has names only for the drums it has.
+        if (isSfzLoaded()) {
+            const auto layout = sfzFileKeyLayout(getLoadedSfzFile());
+            if (layout.valid && !layout.soundsAt(note + getSfzNoteOffset() + layout.noteOffset))
+                return false;
+        }
+    }
 
     switch (note) {
         case 35: name = "Acoustic Kick"; return true;

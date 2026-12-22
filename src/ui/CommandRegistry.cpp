@@ -590,7 +590,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.smartControls", "Smart Controls", "View",
                     "Show the eight main knobs of the selected track."));
     add(makeCommand("kantus.pattern.edit", "Edit Pattern…", "Edit",
-                    "Open the step sequencer for the selected pattern region."));
+                    "Open the step grid of the selected pattern."));
     add(makeCommand("kantus.view.composer", "Conversation with Auris", "Magenta",
                     "Show or hide the conversation with Auris.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));
@@ -618,6 +618,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add a track for a voice or an instrument."));
     add(makeCommand("kantus.track.newMidi", "New Software Instrument", "Track",
                     "Add a track you play from your keys."));
+    add(makeCommand("kantus.pattern.new", "New Pattern", "Track",
+                    "Write drums or notes on a step grid."));
     add(makeCommand("kantus.track.newQuickSampler", "New Quick Sampler", "Track",
                     "Add a track that plays a sample from your keys."));
     add(makeCommand("kantus.track.newAuxBus", "New Bus", "Track",

@@ -1,5 +1,6 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
+#include "engine/PatternKit.h"
 #include "engine/PerfUiCounters.h"
 
 #include "engine/Profiling.h"
@@ -4301,7 +4302,11 @@ void ArrangeTimelineComponent::insertBlankMidiRegionOnTrack(te::AudioTrack& trac
 
     const double clampedBeat = std::max(0.0, startBeat);
     const int startBar = tempoGrid::barNumberForBeat(edit->tempoSequence, clampedBeat);
-    const double regionBeats = tempoGrid::beatForBarNumber(edit->tempoSequence, startBar + 4) - clampedBeat;
+    double regionBeats = tempoGrid::beatForBarNumber(edit->tempoSequence, startBar + 4) - clampedBeat;
+    // A new region ends where the next one starts.
+    for (auto* other : track.getClips())
+        if (other != nullptr && other->getStartBeat().inBeats() > clampedBeat + kBeatEpsilon)
+            regionBeats = std::min(regionBeats, other->getStartBeat().inBeats() - clampedBeat);
     const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedBeat));
     const auto endTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedBeat + regionBeats));
     edit->getUndoManager().beginNewTransaction("Insert MIDI Region");
@@ -4933,6 +4938,9 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
 
     juce::PopupMenu menu;
     menu.addItem(1, withShortcutHint("Paste at Playhead", "kantus.edit.paste"), controller->hasClipClipboard());
+    const bool isInstrument = hasTargetTrack && ProjectController::isMidiTrack(*track) && ! komites::KomitesController::isPlayerTrack(*track);
+    if (isInstrument)
+        menu.addItem(6, "New Pattern");
     menu.addItem(2, "New Empty MIDI Region (4 Bars)", hasTargetTrack);
     menu.addItem(3, "Import Audio...", hasTargetTrack);
     if (hasWaveClip) {
@@ -4962,6 +4970,9 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
         } else if (result == 2) {
             if (auto* at = te::findAudioTrackForID(*self.edit, tid))
                 self.insertBlankMidiRegionOnTrack(*at, clickBeat);
+        } else if (result == 6) {
+            if (auto* at = te::findAudioTrackForID(*self.edit, tid); at != nullptr && self.onNewPatternRequested)
+                self.onNewPatternRequested(*at, clickBeat);
         } else if (result == 3) {
             self.launchImportAudioChooser(tid, clickBeat);
         } else if (result >= 20 && result <= 24) {
@@ -10960,6 +10971,12 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
                    || finishedMode == DragMode::flexMarker
                    || finishedMode == DragMode::automationPoint)) {
         // A single region moved on its own track gets the drag mode policy, in the move's transaction.
+        // A pattern fills its region again after the region got longer or shorter.
+        if (finishedMode == DragMode::trimLeft || finishedMode == DragMode::trimRight)
+            for (const auto& state : initialClipStates)
+                if (auto* clip = te::findClipForID(*edit, state.clipId))
+                    PatternRegion::lengthChanged(*clip, state.lengthBeats);
+
         if (finishedMode == DragMode::moveClips && didMove && initialClipStates.size() == 1) {
             const auto audioTracks = te::getAudioTracks(*edit);
             const int originalIdx = initialClipStates.front().audioTrackIndex;
@@ -11078,7 +11095,32 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
         if (onClipDoubleClicked)
             onClipDoubleClicked(clip);
         repaint();
+        return;
     }
+
+    // An empty place on an instrument track: write something there.
+    if (automationVisible || ! rowHasClips(*row))
+        return;
+    auto* track = te::findAudioTrackForID(*edit, row->trackId);
+    if (track == nullptr || ! ProjectController::isMidiTrack(*track) || komites::KomitesController::isPlayerTrack(*track))
+        return;
+
+    const double clicked = std::max(0.0, xToBeat(static_cast<float>(pos.x)));
+    const double barStart = tempoGrid::beatForBarNumber(edit->tempoSequence, tempoGrid::barNumberForBeat(edit->tempoSequence, clicked));
+    double start = barStart;
+    for (auto* other : track->getClips())
+        if (other != nullptr && other->getStartBeat().inBeats() <= clicked && other->getEndBeat().inBeats() > start)
+            start = other->getEndBeat().inBeats();
+
+    if (PatternKit::playsDrums(*track)) {
+        if (onNewPatternRequested)
+            onNewPatternRequested(*track, start);
+        return;
+    }
+
+    insertBlankMidiRegionOnTrack(*track, start);
+    if (const auto clips = getSelectedClipsSnapshot(); clips.size() == 1 && onClipDoubleClicked)
+        onClipDoubleClicked(clips.getFirst());
 }
 
 void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods)

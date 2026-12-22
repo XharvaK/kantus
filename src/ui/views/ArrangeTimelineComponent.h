@@ -166,6 +166,8 @@ public:
     // Callbacks
     std::function<void(int)> onTrackSelected;
     std::function<void(te::Clip*)> onClipDoubleClicked;
+    /** A new pattern on this instrument track, at the bar with this beat. */
+    std::function<void(te::AudioTrack&, double beat)> onNewPatternRequested;
     std::function<void()> onEditChanged;
     std::function<void()> onTrackValueChanged;
     std::function<void()> onCycleToggleRequested;

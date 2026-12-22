@@ -182,6 +182,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.track.new"),
         command("kantus.track.newAudio"),
         command("kantus.track.newMidi"),
+        command("kantus.pattern.new"),
         command("kantus.track.newQuickSampler"),
         command("kantus.track.newAuxBus"),
         command("kantus.track.duplicate"),

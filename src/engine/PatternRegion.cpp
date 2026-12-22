@@ -3,6 +3,7 @@
 #include "engine/MidiSequenceBatch.h"
 #include "engine/UndoScope.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -13,6 +14,7 @@ namespace {
 const juce::Identifier kRowIndexProp("index");
 const juce::Identifier kRowLengthProp("length");
 const juce::Identifier kRowRateProp("rate");
+const juce::Identifier kRowNoteProp("note");
 const juce::Identifier kStepIndexProp("step");
 const juce::Identifier kStepVelocityProp("velocity");
 const juce::Identifier kStepGateProp("gate");
@@ -100,10 +102,8 @@ PatternRegion::Pattern PatternRegion::defaultPattern()
 {
     Pattern pattern;
 
-    for (auto& row : pattern.rows) {
-        row.length = 16;
-        row.rate = "1/16";
-    }
+    for (int r = 0; r < kRowCount; ++r)
+        pattern.rows[static_cast<std::size_t>(r)].note = defaultNoteForRow(r);
 
     return pattern;
 }
@@ -115,6 +115,7 @@ PatternRegion::Pattern PatternRegion::normalised(const Pattern& pattern)
     for (int r = 0; r < kRowCount; ++r) {
         auto& row = result.rows[static_cast<std::size_t>(r)];
         row.length = juce::jlimit(1, kStepCount, row.length);
+        row.note = row.note == kUsualNote ? defaultNoteForRow(r) : juce::jlimit(kUnusedRow, 127, row.note);
 
         if (! isValidRate(row.rate))
             row.rate = "1/16";
@@ -145,6 +146,7 @@ juce::ValueTree PatternRegion::toValueTree(const Pattern& pattern)
         rowTree.setProperty(kRowIndexProp, r, nullptr);
         rowTree.setProperty(kRowLengthProp, row.length, nullptr);
         rowTree.setProperty(kRowRateProp, row.rate, nullptr);
+        rowTree.setProperty(kRowNoteProp, row.note, nullptr);
 
         for (int s = 0; s < kStepCount; ++s) {
             const auto& step = row.steps[static_cast<std::size_t>(s)];
@@ -186,6 +188,8 @@ PatternRegion::Pattern PatternRegion::fromValueTree(const juce::ValueTree& tree)
                                   static_cast<int>(rowTree.getProperty(kRowLengthProp, row.length)));
         const auto rate = rowTree.getProperty(kRowRateProp, row.rate).toString();
         row.rate = isValidRate(rate) ? rate : juce::String("1/16");
+        // Songs from before rows had notes of their own.
+        row.note = static_cast<int>(rowTree.getProperty(kRowNoteProp, defaultNoteForRow(index)));
 
         for (const auto& stepTree : rowTree) {
             if (! stepTree.hasType(stepType()))
@@ -237,6 +241,39 @@ bool PatternRegion::store(te::MidiClip& clip, const Pattern& pattern, juce::Undo
     state.setProperty(tagProperty(), true, undoManager);
     state.appendChild(toValueTree(pattern), undoManager);
     return true;
+}
+
+bool PatternRegion::write(te::MidiClip& clip, const Pattern& pattern, const juce::String& undoName)
+{
+    undo::beginTransaction(clip.edit, undoName);
+    auto& undoManager = clip.edit.getUndoManager();
+    const auto clean = normalised(pattern);
+    store(clip, clean, &undoManager);
+    renderToMidi(clip.getSequence(), clean, clip.getLengthInBeats().inBeats(), {}, &undoManager);
+    return true;
+}
+
+void PatternRegion::lengthChanged(te::Clip& clip, double lengthBeatsBefore)
+{
+    auto* midi = dynamic_cast<te::MidiClip*>(&clip);
+    // A region that starts inside its pattern keeps its notes: they no longer start at the first step.
+    if (midi == nullptr || midi->isLooping() || std::abs(midi->getOffsetInBeats().inBeats()) > kBeatEpsilon)
+        return;
+    const auto pattern = patternOf(clip);
+    if (! pattern.has_value())
+        return;
+
+    te::MidiList before;
+    renderToMidi(before, *pattern, lengthBeatsBefore, {}, nullptr);
+    const auto& written = before.getNotes();
+    const auto& now = midi->getSequence().getNotes();
+    const bool untouched = written.size() == now.size()
+        && std::equal(written.begin(), written.end(), now.begin(), [](const te::MidiNote* a, const te::MidiNote* b) {
+               return a->getNoteNumber() == b->getNoteNumber() && a->getVelocity() == b->getVelocity()
+                   && std::abs(a->getStartBeat().inBeats() - b->getStartBeat().inBeats()) < 1.0e-4;
+           });
+    if (untouched)
+        renderToMidi(midi->getSequence(), *pattern, midi->getLengthInBeats().inBeats(), {}, &clip.edit.getUndoManager());
 }
 
 te::MidiClip* PatternRegion::createClip(te::Edit& edit, te::AudioTrack& track,
@@ -292,10 +329,10 @@ int PatternRegion::renderToMidi(te::MidiList& list, const Pattern& pattern,
         const double stepBeats = stepBeatsForRate(row.rate);
         const double cycleBeats = stepBeats * static_cast<double>(row.length);
 
-        if (stepBeats <= 0.0 || cycleBeats <= 0.0)
+        if (stepBeats <= 0.0 || cycleBeats <= 0.0 || row.note < 0)
             continue;
 
-        const int note = juce::jlimit(0, 127, defaultNoteForRow(r) + options.transpose);
+        const int note = juce::jlimit(0, 127, row.note + options.transpose);
 
         int cycleIndex = 0;
         for (double cycleStart = 0.0; cycleStart < clipLengthBeats - kBeatEpsilon;

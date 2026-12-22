@@ -408,7 +408,12 @@ public:
 
     /** Creates a new empty project after the unsaved changes prompt. */
     void newProject();
-    void showPatternEditor();
+    /** The grid of this pattern, or of the selected one. */
+    void showPatternEditor(te::Clip* wanted = nullptr);
+    /** An empty pattern on this track, or on a new drum kit, and its grid. */
+    void newPattern(te::AudioTrack* track, std::optional<double> wantedBeat);
+    void showPianoRollFor(te::MidiClip& clip);
+    void playNoteOnTrack(te::AudioTrack& track, int note, int velocity);
     void showKeyCommandsWindow();
     void showKeyboardShortcutsWindow();
     void showAboutWindow();

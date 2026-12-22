@@ -2901,7 +2901,8 @@ juce::String AudioSession::getLastMidiActivity() const
     if (age > 2500)
         return {};
 
-    return juce::MidiMessage::getMidiNoteName(note, true, true, 4)
+    // Middle C is C3 everywhere in Kantus.
+    return juce::MidiMessage::getMidiNoteName(note, true, true, 3)
            + juce::String::fromUTF8(" \xc2\xb7 ")
            + juce::String(lastMidiVelocity.load(std::memory_order_relaxed));
 }

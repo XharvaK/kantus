@@ -43,7 +43,8 @@ constexpr int kDoubleClickPreviewMs = 250;
 // UI layout dimensions derived exclusively from norma::core tokens
 float toolbarHeightPx() noexcept { return norma::core::size::row; }
 float rulerHeightPx() noexcept { return norma::core::size::controlSm; }
-float keyGutterWidthPx() noexcept { return norma::core::space::s48 + norma::core::space::s12; }
+/** Wide enough for "Closed Hat", so drums keep their names. */
+float keyGutterWidthPx() noexcept { return norma::core::space::s48 + norma::core::space::s24; }
 float velocityLaneHeightPx() noexcept
 {
     return norma::core::space::s48 + norma::core::space::s32 + norma::core::space::s4;
@@ -86,13 +87,10 @@ juce::Colour velocityToColour(int velocity, const norma::kantus::DawColors& daw)
     return cLoud.interpolatedWith(cPeak, (norm - kStop2) / (1.0f - kStop2));
 }
 
-juce::String abbreviateDrumName(const juce::String& name)
+juce::String shortDrumName(const juce::String& name)
 {
-    if (name == "Acoustic Kick")  return "Ac Kick";
-    if (name == "Electric Snare") return "El Snare";
-    if (name == "Closed Hat")     return "CHH";
-    if (name == "Open Hat")       return "OHH";
-    if (name == "Pedal Hat")      return "PHH";
+    if (name == "Acoustic Kick")  return "Kick 2";
+    if (name == "Electric Snare") return "Snare 2";
     return name;
 }
 
@@ -1623,8 +1621,9 @@ void PianoRollComponent::scrollToClipNotes()
         minPitch = std::min(minPitch, pitch);
         maxPitch = std::max(maxPitch, pitch);
     }
+    // An empty region opens where people write: around middle C, or at the drums of a kit.
     if (maxPitch < 0)
-        return;
+        minPitch = maxPitch = hasDrumNoteNames() ? 43 : 60;
 
     const float visibleH = static_cast<float>(gridBounds.getHeight());
     const float topRowY = static_cast<float>(kMaxMidiNote - maxPitch) * rowHeight;
@@ -1965,7 +1964,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
         if (hoveredKeyNote >= kMinMidiNote && hoveredKeyNote <= kMaxMidiNote) {
             const auto drumName = getDrumNameForNote(hoveredKeyNote);
             cornerLabel = drumName.isNotEmpty()
-                              ? abbreviateDrumName(drumName)
+                              ? shortDrumName(drumName)
                               : note_names::forMidiNote(hoveredKeyNote);
         }
         g.drawFittedText(cornerLabel, rulerCornerBounds.reduced(px(norma::core::space::s2), 0),
@@ -2225,7 +2224,7 @@ void PianoRollComponent::paintPianoKeys(juce::Graphics& g, juce::Rectangle<int> 
             g.setFont(labelFont);
             g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_onFill
                                                            : (black ? daw.piano_blackKeyText : daw.piano_whiteKeyText)));
-            g.drawFittedText(abbreviateDrumName(drumName),
+            g.drawFittedText(shortDrumName(drumName),
                              rowRect.reduced(norma::core::space::s4, 0.0f).toNearestInt(),
                              juce::Justification::centredLeft,
                              1);
@@ -2486,7 +2485,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                 if (rect.getWidth() >= noteLabelMinWidthPx() && rect.getHeight() >= norma::core::space::s12) {
                     juce::String name;
                     if (drumMode)
-                        name = abbreviateDrumName(getDrumNameForNote(pitch));
+                        name = shortDrumName(getDrumNameForNote(pitch));
                     if (name.isEmpty())
                         name = note_names::forMidiNote(pitch);
                     if (muted)

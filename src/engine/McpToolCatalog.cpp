@@ -151,8 +151,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "rehearse.start", "rehearse.keep", "rehearse.status" }));
 
         list.push_back(makeTool("kantus.pattern", "Patterns",
-                                "Create and edit 16 row step pattern regions and convert them to MIDI regions.",
-                                { "kantus.pattern.create", "kantus.pattern.setStep", "kantus.pattern.setRow",
+                                "Drum and step patterns: make one from a named beat or from rows of steps such as X...x...X...x..., change many steps at once, and turn it into notes. Without a track, create adds a drum kit.",
+                                { "kantus.pattern.create", "kantus.pattern.set", "kantus.pattern.setStep", "kantus.pattern.setRow",
                                   "kantus.pattern.toMidi" }));
 
         list.push_back(makeTool("kantus.batch", "Batch",

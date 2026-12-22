@@ -27,6 +27,7 @@
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/PatchLibrary.h"
+#include "engine/PatternRegion.h"
 #include "engine/PluginHostManager.h"
 #include "engine/PositionResolver.h"
 #include "engine/ProjectController.h"
@@ -4187,10 +4188,12 @@ CommandResult handleClipTrim(CommandService& service, const juce::var& args)
     if (! std::isfinite(lengthBeats) || lengthBeats <= 0.0)
         return badArgsResult("lengthBeats must be positive", "lengthBeats");
 
+    const double lengthBefore = clip->getLengthInBeats().inBeats();
     undo::beginTransaction(edit, "Trim Region");
     clip->setEnd(edit.tempoSequence.toTime(
                      te::BeatPosition::fromBeats(clipStartBeatAt(edit, *clip) + lengthBeats)),
                  true);
+    PatternRegion::lengthChanged(*clip, lengthBefore);
 
     auto entry = appliedEntry("clip.trim");
     setProp(entry, "clipId", clip->itemID.toString());

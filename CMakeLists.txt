@@ -235,6 +235,8 @@ add_library(kantus_core STATIC
     src/engine/SmartTempo.cpp
     src/ui/views/StepSequencerView.h
     src/ui/views/StepSequencerView.cpp
+    src/ui/PatternEditor.h
+    src/ui/PatternEditor.cpp
     src/engine/SmartControls.h
     src/engine/SmartControls.cpp
     src/ui/SmartControlsPanel.h
@@ -501,6 +503,8 @@ add_library(kantus_core STATIC
     src/engine/EditWorker.h
     src/engine/AudioImitation.cpp
     src/engine/PartWriter.cpp
+    src/engine/PatternKit.h
+    src/engine/PatternKit.cpp
     src/engine/PlainRequest.h
     src/engine/PlainRequest.cpp
     src/engine/AurisRequests.cpp
@@ -630,6 +634,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveUiMainSelfTests.cpp
     src/tests/FirstStepsSelfTests.h
     src/tests/FirstStepsSelfTests.cpp
+    src/tests/StepGridSelfTests.h
+    src/tests/StepGridSelfTests.cpp
     src/tests/PlainRequestSelfTests.h
     src/tests/PlainRequestSelfTests.cpp
     src/tests/LiveUiJamSelfTests.h

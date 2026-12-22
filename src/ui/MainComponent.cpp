@@ -39,6 +39,7 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPresets.h"
 #include "engine/PatchLibrary.h"
+#include "engine/PatternKit.h"
 #include "engine/MultiOutRouting.h"
 #include "engine/PluginHostManager.h"
 #include "engine/commands/CommandSchemaHelpers.h"
@@ -70,7 +71,7 @@
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/AudioTrackEditorView.h"
-#include "ui/views/StepSequencerView.h"
+#include "ui/PatternEditor.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/RehearsalController.h"
@@ -1441,206 +1442,6 @@ public:
 
 private:
     NormaLookAndFeel& laf;
-};
-
-/** Step sequencer dialog content for one pattern region. */
-class PatternEditorContent final : public juce::Component,
-                                   private juce::Timer
-{
-public:
-    PatternEditorContent(NormaLookAndFeel& lookAndFeel,
-                         const PatternRegion::Pattern& pattern)
-        : laf(lookAndFeel), sequencer(lookAndFeel)
-    {
-        setLookAndFeel(&laf);
-        sequencer.setPattern(pattern);
-        addAndMakeVisible(sequencer);
-
-        auto setupLabel = [this](juce::Label& lbl, const juce::String& text) {
-            lbl.setText(text, juce::dontSendNotification);
-            lbl.setFont(laf.makeFont(norma::core::text::label));
-            lbl.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
-            addAndMakeVisible(lbl);
-        };
-        auto setupSlider = [this](juce::Slider& s, double minV, double maxV, double stepV) {
-            s.setSliderStyle(juce::Slider::LinearHorizontal);
-            s.setTextBoxStyle(juce::Slider::TextBoxRight, false,
-                              px(norma::core::space::s32 + norma::core::space::s8),
-                              px(norma::core::size::controlSm));
-            s.setRange(minV, maxV, stepV);
-            s.onValueChange = [this] {
-                if (!syncingControls)
-                    commitStepControls();
-            };
-            addAndMakeVisible(s);
-        };
-
-        setupLabel(velLabel, "Loudness");
-        setupSlider(velSlider, 1.0, 127.0, 1.0);
-        setupLabel(gateLabel, "Note length");
-        setupSlider(gateSlider, 0.1, 2.0, 0.05);
-        setupLabel(probLabel, "Chance");
-        setupSlider(probSlider, 0.0, 100.0, 1.0);
-        probSlider.setTextValueSuffix("%");
-        probSlider.setTooltip("How often this step plays");
-        setupLabel(ratchetLabel, "Notes in the step");
-        setupSlider(ratchetSlider, 1.0, 8.0, 1.0);
-        setupLabel(repeatLabel, "Repeat");
-        setupSlider(repeatSlider, 0.0, 8.0, 1.0);
-
-        setupLabel(rowLenLabel, "Steps in the row");
-        for (int len : { 4, 8, 12, 16, 32, 64 })
-            rowLenBox.addItem(juce::String(len), len);
-        rowLenBox.onChange = [this] {
-            if (!syncingControls)
-                commitRowControls();
-        };
-        addAndMakeVisible(rowLenBox);
-
-        setupLabel(rowRateLabel, "One step is");
-        int rateId = 1;
-        for (const char* rate : { "1/4", "1/8", "1/16", "1/32" })
-            rowRateBox.addItem(rate, rateId++);
-        rowRateBox.onChange = [this] {
-            if (!syncingControls)
-                commitRowControls();
-        };
-        addAndMakeVisible(rowRateBox);
-
-        convertButton.setButtonText("Turn into MIDI region");
-        convertButton.onClick = [this] { if (onConvert) onConvert(); };
-        addAndMakeVisible(convertButton);
-
-        sequencer.setStepSelectedCallback([this](int, int) { syncControlsFromPattern(); });
-        syncControlsFromPattern();
-
-        setSize(px(norma::core::space::s48 * 22.0f), px(norma::core::space::s48 * 11.0f));
-        startTimerHz(15);
-    }
-
-    ~PatternEditorContent() override
-    {
-        stopTimer();
-        setLookAndFeel(nullptr);
-    }
-
-    void setPlayheadProvider(std::function<int()> provider)
-    {
-        playheadStepProvider = std::move(provider);
-    }
-
-    void syncControlsFromPattern()
-    {
-        const auto& pat = sequencer.getPattern();
-        const int r = juce::jlimit(0, PatternRegion::kRowCount - 1, sequencer.getSelectedRow());
-        const int s = juce::jlimit(0, PatternRegion::kStepCount - 1, sequencer.getSelectedStep());
-        const auto& row = pat.rows[static_cast<std::size_t>(r)];
-        const auto& step = row.steps[static_cast<std::size_t>(s)];
-
-        syncingControls = true;
-        velSlider.setValue(step.velocity, juce::dontSendNotification);
-        gateSlider.setValue(step.gate, juce::dontSendNotification);
-        probSlider.setValue(step.probability, juce::dontSendNotification);
-        ratchetSlider.setValue(step.ratchet, juce::dontSendNotification);
-        repeatSlider.setValue(step.repeat, juce::dontSendNotification);
-        if (rowLenBox.indexOfItemId(row.length) < 0)
-            rowLenBox.addItem(juce::String(row.length), row.length);
-        rowLenBox.setSelectedId(row.length, juce::dontSendNotification);
-        int rateId = 3;
-        if (row.rate == "1/4") rateId = 1;
-        else if (row.rate == "1/8") rateId = 2;
-        else if (row.rate == "1/32") rateId = 4;
-        rowRateBox.setSelectedId(rateId, juce::dontSendNotification);
-        syncingControls = false;
-    }
-
-    void paint(juce::Graphics& g) override
-    {
-        g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_base));
-    }
-
-    void resized() override
-    {
-        auto area = getLocalBounds().reduced(px(norma::core::space::s12));
-        auto bottom = area.removeFromBottom(px(norma::core::size::controlMd));
-        area.removeFromBottom(px(norma::core::space::s6));
-        auto inspector = area.removeFromBottom(px(norma::core::space::s20) + px(norma::core::size::controlMd));
-        area.removeFromBottom(px(norma::core::space::s8));
-
-        laf.placeButtons(bottom, { &convertButton });
-
-        // Every control stands under its name: the chosen step on the left, its row on the right.
-        const int gap = px(norma::core::space::s12);
-        const int rowControlW = px(norma::core::space::s48 * 2.0f);
-        const auto place = [&](juce::Rectangle<int> cell, juce::Label& label, juce::Component& control) {
-            label.setBounds(cell.removeFromTop(px(norma::core::space::s20)));
-            control.setBounds(cell);
-        };
-        place(inspector.removeFromRight(rowControlW), rowRateLabel, rowRateBox);
-        inspector.removeFromRight(gap);
-        place(inspector.removeFromRight(rowControlW), rowLenLabel, rowLenBox);
-
-        const std::pair<juce::Label*, juce::Slider*> stepControls[] { { &velLabel, &velSlider },
-                                                                      { &gateLabel, &gateSlider },
-                                                                      { &probLabel, &probSlider },
-                                                                      { &ratchetLabel, &ratchetSlider },
-                                                                      { &repeatLabel, &repeatSlider } };
-        const int sliderW = inspector.getWidth() / static_cast<int>(std::size(stepControls)) - gap;
-        for (const auto& [label, slider] : stepControls) {
-            place(inspector.removeFromLeft(sliderW), *label, *slider);
-            inspector.removeFromLeft(gap);
-        }
-
-        sequencer.setBounds(area);
-    }
-
-    StepSequencerView sequencer;
-    juce::TextButton convertButton;
-    std::function<void()> onConvert;
-    std::function<void(int row, int step, const PatternRegion::Step&)> onStepEdited;
-    std::function<void(int row, int length, const juce::String& rate)> onRowEdited;
-
-private:
-    void timerCallback() override
-    {
-        if (playheadStepProvider) {
-            const int nextStep = playheadStepProvider();
-            if (nextStep != sequencer.getPlayheadStep())
-                sequencer.setPlayheadStep(nextStep);
-        }
-    }
-
-    void commitStepControls()
-    {
-        const int r = sequencer.getSelectedRow();
-        const int s = sequencer.getSelectedStep();
-        auto step = sequencer.getPattern().rows[static_cast<std::size_t>(r)]
-                        .steps[static_cast<std::size_t>(s)];
-        step.velocity = juce::jlimit(PatternRegion::kMinVelocity, PatternRegion::kMaxVelocity,
-                                     juce::roundToInt(velSlider.getValue()));
-        step.gate = static_cast<float>(gateSlider.getValue());
-        step.probability = juce::jlimit(0, 100, juce::roundToInt(probSlider.getValue()));
-        step.ratchet = juce::jlimit(1, 8, juce::roundToInt(ratchetSlider.getValue()));
-        step.repeat = juce::jlimit(0, 8, juce::roundToInt(repeatSlider.getValue()));
-        if (onStepEdited)
-            onStepEdited(r, s, step);
-    }
-
-    void commitRowControls()
-    {
-        const int r = sequencer.getSelectedRow();
-        const int len = juce::jmax(1, rowLenBox.getSelectedId());
-        const juce::String rate = rowRateBox.getText().isNotEmpty() ? rowRateBox.getText() : "1/16";
-        if (onRowEdited)
-            onRowEdited(r, len, rate);
-    }
-
-    NormaLookAndFeel& laf;
-    bool syncingControls = false;
-    juce::Label velLabel, gateLabel, probLabel, ratchetLabel, repeatLabel, rowLenLabel, rowRateLabel;
-    juce::Slider velSlider, gateSlider, probSlider, ratchetSlider, repeatSlider;
-    juce::ComboBox rowLenBox, rowRateBox;
-    std::function<int()> playheadStepProvider;
 };
 
 MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
@@ -4113,6 +3914,12 @@ void MainComponent::setupCommands()
             rightPane->openPane(RightPaneHost::Pane::smartControls);
     });
     bind("kantus.pattern.edit", [this] { showPatternEditor(); });
+    bind("kantus.pattern.new", [this] {
+        // On the selected instrument, or on a new drum kit when none is selected.
+        auto* track = getTrackAt(selectedTrackIndex);
+        const bool isInstrument = track != nullptr && ProjectController::isMidiTrack(*track) && ! komites::KomitesController::isPlayerTrack(*track);
+        newPattern(isInstrument ? track : nullptr, {});
+    });
     bind("kantus.view.musicalTyping", [this] { toggleMusicalTyping(); });
     bind("kantus.view.toggleLists",
          [this] { toggleRightPane(); },
@@ -4353,113 +4160,137 @@ void MainComponent::loadSavedKeyMappings()
     }
 }
 
-void MainComponent::showPatternEditor()
+void MainComponent::showPatternEditor(te::Clip* wanted)
 {
-    if (patternEditorWindow != nullptr) {
-        patternEditorWindow->toFront(true);
-        return;
-    }
-
-    te::Clip* selected = nullptr;
-
-    if (arrangeView != nullptr)
+    if (wanted == nullptr && arrangeView != nullptr)
         for (auto* clip : arrangeView->getSelectedClipsSnapshot())
             if (clip != nullptr && PatternRegion::isPatternClip(*clip)) {
-                selected = clip;
+                wanted = clip;
                 break;
             }
 
-    if (selected == nullptr) {
-        showNotice("Select a pattern region first.");
+    if (wanted == nullptr || ! PatternRegion::isPatternClip(*wanted)) {
+        if (patternEditorWindow != nullptr)
+            patternEditorWindow->toFront(true);
+        else
+            showNotice("Select a pattern first, or choose Track > New Pattern.");
         return;
     }
 
-    const auto pattern = PatternRegion::patternOf(*selected);
-
-    if (! pattern.has_value()) {
-        showNotice("The selected region is not a pattern region.");
-        return;
+    const auto clipId = wanted->itemID.toString();
+    if (patternEditorWindow != nullptr) {
+        if (auto* open = dynamic_cast<PatternEditor*>(patternEditorWindow->getContentComponent());
+            open != nullptr && open->getClipId() == clipId) {
+            patternEditorWindow->toFront(true);
+            return;
+        }
+        patternEditorWindow.reset();
     }
 
-    const auto clipId = selected->itemID.toString();
-    auto* content = new PatternEditorContent(laf, *pattern);
-
-    auto applyStepUpdate = [this, clipId, content](int row, int step, const PatternRegion::Step& next) {
+    auto* content = new PatternEditor(session, laf, clipId);
+    const juce::Component::SafePointer<MainComponent> safeThis(this);
+    const juce::Component::SafePointer<PatternEditor> safeContent(content);
+    content->onSongChanged = [this] { refreshAfterCommand(); };
+    content->onHear = [this](te::AudioTrack& track, int note, int velocity) { playNoteOnTrack(track, note, velocity); };
+    content->onGone = [safeThis, safeContent] {
+        // Another region may have its window here by now.
+        if (safeThis != nullptr && safeContent != nullptr)
+            safeThis->patternEditorWindow.reset();
+    };
+    content->onTurnIntoNotes = [this](const juce::String& id) {
         auto args = commands::makeObject();
-        commands::setProp(args, "clipId", clipId);
-        commands::setProp(args, "row", row);
-        commands::setProp(args, "step", step);
-        commands::setProp(args, "enabled", next.enabled);
-        commands::setProp(args, "velocity", next.velocity);
-        commands::setProp(args, "gate", static_cast<double>(next.gate));
-        commands::setProp(args, "probability", static_cast<double>(next.probability));
-        commands::setProp(args, "ratchet", next.ratchet);
-        commands::setProp(args, "repeat", next.repeat);
-
+        commands::setProp(args, "clipId", id);
+        // It is the same part, so it keeps its name.
+        if (const auto* region = te::findClipForID(session.getEdit(), te::EditItemID::fromString(id)))
+            commands::setProp(args, "name", region->getName());
         CommandService service(session);
-        service.execute("kantus.pattern.setStep", args, {}, std::nullopt, false, true);
-
-        if (auto* clip = te::findClipForID(session.getEdit(), te::EditItemID::fromString(clipId))) {
-            if (const auto updated = PatternRegion::patternOf(*clip)) {
-                content->sequencer.setPattern(*updated);
-                content->syncControlsFromPattern();
-            }
-        }
+        const auto result = service.execute("kantus.pattern.toMidi", args, {}, std::nullopt, false, true);
+        patternEditorWindow.reset();
         refreshAfterCommand();
+
+        const auto newId = te::EditItemID::fromString(result.readback["clipId"].toString());
+        if (auto* notes = dynamic_cast<te::MidiClip*>(te::findClipForID(session.getEdit(), newId))) {
+            arrangeView->selectSingleClip(newId);
+            showPianoRollFor(*notes);
+        }
     };
 
-    auto applyRowUpdate = [this, clipId, content](int row, int length, const juce::String& rate) {
-        auto args = commands::makeObject();
-        commands::setProp(args, "clipId", clipId);
-        commands::setProp(args, "row", row);
-        commands::setProp(args, "length", length);
-        commands::setProp(args, "rate", rate);
+    auto* track = wanted->getTrack();
+    patternEditorWindow = openToolWindow(track != nullptr ? "Pattern on " + track->getName() : juce::String("Pattern"),
+                                         content, [this] { patternEditorWindow.reset(); }, true);
+    content->getGrid().grabKeyboardFocus();
+}
 
-        CommandService service(session);
-        service.execute("kantus.pattern.setRow", args, {}, std::nullopt, false, true);
+void MainComponent::showPianoRollFor(te::MidiClip& clip)
+{
+    if (pianoRollView != nullptr)
+        pianoRollView->setTargetClip(&clip);
+    showBottomPane = true;
+    activeBottomTab = BottomTab::editor;
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
 
-        if (auto* clip = te::findClipForID(session.getEdit(), te::EditItemID::fromString(clipId))) {
-            if (const auto updated = PatternRegion::patternOf(*clip)) {
-                content->sequencer.setPattern(*updated);
-                content->syncControlsFromPattern();
-            }
+void MainComponent::newPattern(te::AudioTrack* track, std::optional<double> wantedBeat)
+{
+    auto& edit = session.getEdit();
+    auto& sequence = edit.tempoSequence;
+    te::MidiClip* clip = nullptr;
+    {
+        undo::beginBatchTransaction(edit, "New Pattern");
+        undo::BatchScope batch;
+        const bool isNewTrack = track == nullptr;
+        if (isNewTrack)
+            track = PatternKit::addDrumTrack(session);
+        if (track == nullptr)
+            return;
+
+        // At the bar of the playhead, or in the first place after it that is free.
+        const double playhead = sequence.toBeats(edit.getTransport().getPosition()).inBeats();
+        double start = wantedBeat.value_or(tempoGrid::beatForBarNumber(sequence, tempoGrid::barNumberForBeat(sequence, playhead)));
+        double next = std::numeric_limits<double>::max();
+        auto clips = track->getClips();
+        std::sort(clips.begin(), clips.end(), [](const te::Clip* a, const te::Clip* b) { return a->getStartBeat() < b->getStartBeat(); });
+        for (auto* other : clips) {
+            const double from = other->getStartBeat().inBeats(), to = other->getEndBeat().inBeats();
+            if (to <= start + 1.0e-6)
+                continue;
+            if (from <= start + 1.0e-6)
+                start = to;
+            else
+                next = std::min(next, from);
         }
-        refreshAfterCommand();
-    };
 
-    content->sequencer.setStepChangedCallback(applyStepUpdate);
-    content->onStepEdited = applyStepUpdate;
-    content->sequencer.setRowChangedCallback(applyRowUpdate);
-    content->onRowEdited = applyRowUpdate;
+        const int bar = tempoGrid::barNumberForBeat(sequence, start + 1.0e-6);
+        const double beatsPerBar = tempoGrid::beatForBarNumber(sequence, bar + 1) - tempoGrid::beatForBarNumber(sequence, bar);
+        const double length = std::min(4.0 * beatsPerBar, next - start);
 
-    content->setPlayheadProvider([this, clipId, content]() -> int {
-        auto& edit = session.getEdit();
-        if (!edit.getTransport().isPlaying())
-            return -1;
-        auto* clip = te::findClipForID(edit, te::EditItemID::fromString(clipId));
-        if (clip == nullptr)
-            return -1;
-        const double playBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
-        const double clipStartBeat = clip->getStartBeat().inBeats();
-        const double clipLen = clip->getLengthInBeats().inBeats();
-        const double relBeat = playBeat - clipStartBeat;
-        if (relBeat < 0.0 || relBeat >= clipLen)
-            return -1;
-        const int selRow = juce::jlimit(0, PatternRegion::kRowCount - 1, content->sequencer.getSelectedRow());
-        const auto& r = content->sequencer.getPattern().rows[static_cast<std::size_t>(selRow)];
-        const double stepBeats = std::max(0.0625, PatternRegion::stepBeatsForRate(r.rate));
-        return static_cast<int>(std::floor(relBeat / stepBeats)) % juce::jmax(1, r.length);
+        auto pattern = PatternKit::playsDrums(*track) || isNewTrack ? PatternKit::drumRows(track) : PatternKit::keyRows(PatternKit::keyOf(edit));
+        PatternKit::setBars(pattern, 1, beatsPerBar);
+        clip = PatternRegion::createClip(edit, *track, start, length, "Pattern", pattern);
+    }
+    undo::beginUnnamedTransaction(edit);
+
+    selectTrack(te::getAudioTracks(edit).indexOf(track));
+    refreshAfterCommand();
+    if (clip != nullptr) {
+        arrangeView->selectSingleClip(clip->itemID);
+        showPatternEditor(clip);
+    }
+}
+
+void MainComponent::playNoteOnTrack(te::AudioTrack& track, int note, int velocity)
+{
+    track.playGuideNote(note, te::MidiChannel(1), velocity, true, false, true);
+
+    const juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::Timer::callAfterDelay(350, [safeThis, trackId = track.itemID] {
+        if (safeThis == nullptr)
+            return;
+        if (auto* resolved = te::findAudioTrackForID(safeThis->session.getEdit(), trackId))
+            resolved->turnOffGuideNotes();
     });
-
-    content->onConvert = [this, clipId] {
-        auto args = commands::makeObject();
-        commands::setProp(args, "clipId", clipId);
-        CommandService service(session);
-        service.execute("kantus.pattern.toMidi", args, {}, std::nullopt, false, true);
-        refreshAfterCommand();
-    };
-
-    patternEditorWindow = openToolWindow("Pattern", content, [this] { patternEditorWindow.reset(); }, true);
 }
 
 std::unique_ptr<juce::DialogWindow> MainComponent::openToolWindow(const juce::String& title,
@@ -4473,7 +4304,9 @@ std::unique_ptr<juce::DialogWindow> MainComponent::openToolWindow(const juce::St
     window->setContentOwned(content, true);
     window->setResizable(resizable, false);
     window->centreAroundComponent(this, window->getWidth(), window->getHeight());
-    window->setVisible(true);
+    // The tests make windows too, and nobody should see those.
+    if (! headlessDialogMode)
+        window->setVisible(true);
     applyKantusWindowChrome(*window, laf);
     return window;
 }
@@ -4995,19 +4828,16 @@ void MainComponent::setupSubViews()
     };
     arrangeView->onClipDoubleClicked = [this](te::Clip* clip) {
         if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
-
-            if (pianoRollView != nullptr)
-                pianoRollView->setTargetClip(midiClip);
-            showBottomPane = true;
-            activeBottomTab = BottomTab::editor;
-            updatePaneButtonStates();
-            resized();
-            repaint();
+            if (PatternRegion::isPatternClip(*midiClip))
+                showPatternEditor(midiClip);
+            else
+                showPianoRollFor(*midiClip);
             return;
         }
         if (auto* audioClip = dynamic_cast<te::WaveAudioClip*>(clip))
             openAudioEditor(audioClip);
     };
+    arrangeView->onNewPatternRequested = [this](te::AudioTrack& track, double beat) { newPattern(&track, beat); };
     arrangeView->onEditChanged = [this] {
         syncFromSession();
         updateWindowTitle();
@@ -6468,16 +6298,8 @@ void MainComponent::previewSelectedLibraryRow()
     if (track == nullptr)
         return;
 
-    track->playGuideNote(60, te::MidiChannel(1), 100, true, false, true);
-
-    const auto trackId = track->itemID;
-    juce::Component::SafePointer<MainComponent> safeThis(this);
-    juce::Timer::callAfterDelay(350, [safeThis, trackId] {
-        if (safeThis == nullptr)
-            return;
-        if (auto* resolved = te::findAudioTrackForID(safeThis->session.getEdit(), trackId))
-            resolved->turnOffGuideNotes();
-    });
+    // A drum kit has no middle C: its snare says more.
+    playNoteOnTrack(*track, PatternKit::playsDrums(*track) ? 38 : 60, 100);
 }
 
 bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)

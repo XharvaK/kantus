@@ -223,6 +223,8 @@ public:
     void flushPluginStateToValueTree() override;
     void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
     bool hasNameForMidiNoteNumber(int note, int midiChannel, juce::String& name) override;
+    /** The built-in kit, or a loaded bank from a folder of drums. Its notes have the names of drums. */
+    bool isDrumKit() const;
 
 protected:
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;

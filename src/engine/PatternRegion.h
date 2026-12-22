@@ -30,6 +30,8 @@ public:
     static constexpr int kStepCount = 64;
     static constexpr int kMinVelocity = 1;
     static constexpr int kMaxVelocity = 127;
+    static constexpr int kUnusedRow = -1;
+    static constexpr int kUsualNote = -2;
 
     struct Step {
         bool enabled = false;
@@ -42,6 +44,7 @@ public:
         int ratchet = 1;
         /** Extra repeats of the step after its first hit, 0 to 8. */
         int repeat = 0;
+        bool operator==(const Step&) const = default;
     };
 
     struct Row {
@@ -49,11 +52,15 @@ public:
         int length = 16;
         /** One of 1/4, 1/8, 1/16, 1/32. */
         juce::String rate = "1/16";
+        /** The MIDI note of the row, kUnusedRow for a row that is not there, or kUsualNote. */
+        int note = kUsualNote;
         std::array<Step, kStepCount> steps {};
+        bool operator==(const Row&) const = default;
     };
 
     struct Pattern {
         std::array<Row, kRowCount> rows {};
+        bool operator==(const Pattern&) const = default;
     };
 
     // Defined at namespace scope so GCC accepts it as a default argument below.
@@ -82,6 +89,13 @@ public:
     static std::optional<Pattern> patternOf(const te::Clip& clip);
     static bool store(te::MidiClip& clip, const Pattern& pattern,
                       juce::UndoManager* undoManager = nullptr);
+    /** Stores the pattern and writes its notes into the region, as one undo step with this name. */
+    static bool write(te::MidiClip& clip, const Pattern& pattern, const juce::String& undoName);
+    /**
+        Writes the notes again after the region got longer or shorter, inside the current undo step.
+        A region whose notes were changed by hand since keeps them.
+    */
+    static void lengthChanged(te::Clip& clip, double lengthBeatsBefore);
 
     /**
         Creates a tagged pattern clip, stores the pattern and renders its notes into
