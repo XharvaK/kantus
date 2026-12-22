@@ -11,6 +11,7 @@
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
+#include "engine/ChordLine.h"
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
 #include "engine/CycleController.h"
@@ -1995,6 +1996,8 @@ void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
     if (secondaryToolBtn != nullptr)
         secondaryToolBtn->setIcon(iconForArrangeTool(secondaryTool));
 
+    leaveChords();
+    chordLaneAsked = false;
     selectedClipIds.clear();
     trackPeaks.clear();
     hasMarqueeRange = false;
@@ -3572,10 +3575,10 @@ void ArrangeTimelineComponent::rebuildRows()
             cursorY += row.height;
         }
 
-        // Chord lane. Tracktion always creates a chord track, so only show the lane
-        // when it actually carries chords; an empty fixed track is just clutter.
+        // Chord lane. Tracktion always creates a chord track, so only show the lane when it carries
+        // chords or someone is about to type some; an empty fixed track is just clutter.
         if (auto* chordTrack = edit->getChordTrack();
-            chordTrack != nullptr && !ChordController::getChords(*edit).empty()) {
+            chordTrack != nullptr && (chordLaneAsked || !ChordController::getChords(*edit).empty())) {
             DisplayRow row;
             row.kind = RowKind::chordLane;
             row.trackId = chordTrack->itemID;
@@ -4273,6 +4276,7 @@ void ArrangeTimelineComponent::updateScrollBars()
 
     vScrollBar.setRangeLimits(0.0, std::max(totalH, visibleH), juce::dontSendNotification);
     vScrollBar.setCurrentRange(verticalScrollPx, visibleH, juce::dontSendNotification);
+    layoutChordField();
 }
 
 void ArrangeTimelineComponent::lookAndFeelChanged()
@@ -5169,6 +5173,244 @@ void ArrangeTimelineComponent::commitInlineRename(bool apply)
 
     grabKeyboardFocus();
     headerHost.repaint();
+}
+
+//==============================================================================
+// Chords are typed where they are heard: in their lane.
+
+namespace {
+
+/** Return writes and is done, Tab writes and goes on with what comes next, Escape leaves it. */
+struct ChordField final : juce::TextEditor {
+    std::function<void()> onTab;
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::tabKey) {
+            if (onTab)
+                onTab();
+            return true;
+        }
+        return juce::TextEditor::keyPressed(key);
+    }
+
+    /** The example stays while the field has the keyboard, until something is typed. */
+    void paintOverChildren(juce::Graphics& g) override
+    {
+        juce::TextEditor::paintOverChildren(g);
+        if (! isEmpty())
+            return;
+        g.setColour(findColour(juce::TextEditor::textColourId).withMultipliedAlpha(0.6f));
+        g.setFont(getFont());
+        g.drawText("Am Dm7 F G", getLocalBounds().withTrimmedLeft(getLeftIndent() + getBorder().getLeft() + 2),
+                   juce::Justification::centredLeft, true);
+    }
+};
+
+} // namespace
+
+std::optional<ChordController::ChordInfo> ArrangeTimelineComponent::chordAt(double beat) const
+{
+    if (edit != nullptr)
+        for (const auto& chord : ChordController::getChords(*edit))
+            if (beat >= chord.startBeat - 1.0e-6 && beat < chord.startBeat + chord.lengthBeats - 1.0e-6)
+                return chord;
+    return {};
+}
+
+void ArrangeTimelineComponent::beginTypingChords(double beat)
+{
+    if (edit == nullptr)
+        return;
+
+    leaveChords();
+
+    if (! chordLaneAsked || getChordLaneBounds().isEmpty()) {
+        chordLaneAsked = true;
+        if (! MarkerController::areGlobalTracksVisible(*edit))
+            MarkerController::setGlobalTracksVisible(*edit, true);
+        refreshFromEdit();
+    }
+
+    const auto chord = chordAt(beat);
+    chordFieldId = chord.has_value() ? chord->clipId : te::EditItemID();
+    chordFieldBeat = chord.has_value() ? chord->startBeat
+                                       : tempoGrid::beatForBarNumber(edit->tempoSequence,
+                                                                     tempoGrid::barNumberForBeat(edit->tempoSequence, beat + 1.0e-6));
+
+    const double visible = timelineBounds.getWidth() / std::max(1.0, pixelsPerBeat);
+    if (chordFieldBeat < scrollBeats || chordFieldBeat > scrollBeats + visible * 0.9) {
+        scrollBeats = std::max(0.0, chordFieldBeat - visible * 0.25);
+        updateScrollBars();
+    }
+
+    auto field = std::make_unique<ChordField>();
+    field->setFont(laf.makeFont(norma::core::text::label));
+    field->setTitle("Chords");
+    field->setTooltip("One chord a bar, such as Am Dm7 F G, or C | Am F | G. Tab goes on to the next bar.");
+    field->setText(chord.has_value() ? chord->name : juce::String(), juce::dontSendNotification);
+    field->selectAll();
+    field->onReturnKey = [this] { commitChords(false); };
+    field->onTab = [this] { commitChords(true); };
+    field->onEscapeKey = [this] { leaveChords(); grabKeyboardFocus(); };
+    field->onFocusLost = [this] {
+        if (chordField != nullptr && ! commitChords(false))
+            leaveChords();
+    };
+    chordField = std::move(field);
+    addAndMakeVisible(*chordField);
+    layoutChordField();
+    chordField->grabKeyboardFocus();
+    repaint();
+}
+
+void ArrangeTimelineComponent::layoutChordField()
+{
+    if (chordField == nullptr)
+        return;
+
+    const auto lane = getChordLaneBounds();
+    const auto chord = chordAt(chordFieldBeat);
+    const int x = px(beatToX(chordFieldBeat));
+    // Room for a row of chords; one chord keeps its own width when that is enough.
+    const int wanted = px(chordFieldId.isValid() ? kSpace48 * 2.0f : kSpace48 * 5.0f);
+    const int own = chord.has_value() && chordFieldId.isValid() ? px(static_cast<float>(chord->lengthBeats * pixelsPerBeat)) : 0;
+    chordField->setBounds(juce::Rectangle<int>(x, lane.getY(), std::max(wanted, own), lane.getHeight())
+                              .reduced(0, px(kSpace2))
+                              .constrainedWithin(timelineBounds.withHeight(std::max(timelineBounds.getHeight(), lane.getBottom()))));
+}
+
+void ArrangeTimelineComponent::leaveChords()
+{
+    if (chordField == nullptr)
+        return;
+
+    auto field = std::move(chordField);
+    field->onFocusLost = nullptr;
+    removeChildComponent(field.get());
+    // It may be the one that called.
+    juce::MessageManager::callAsync([gone = std::shared_ptr<juce::TextEditor>(std::move(field))] {});
+    chordFieldId = {};
+    repaint();
+}
+
+bool ArrangeTimelineComponent::commitChords(bool goOn)
+{
+    if (chordField == nullptr || edit == nullptr)
+        return true;
+
+    const auto text = chordField->getText().trim();
+    const auto line = ChordLine::read(text);
+
+    if (text.isNotEmpty() && ! line.has_value()) {
+        if (onNotice)
+            onNotice("\"" + text + "\" is not a row of chords. Try Am7, F#m or C/G.");
+        return false;
+    }
+
+    const auto before = chordAt(chordFieldBeat);
+    const bool changesOne = chordFieldId.isValid() && before.has_value() && before->clipId == chordFieldId;
+    double next = chordFieldBeat;
+    bool changed = false;
+
+    if (text.isEmpty()) {
+        changed = changesOne && ChordController::removeChord(*edit, chordFieldId);
+        next = tempoGrid::beatForBarNumber(edit->tempoSequence, tempoGrid::barNumberForBeat(edit->tempoSequence, chordFieldBeat + 1.0e-6) + 1);
+    } else if (changesOne && line->getNumChords() == 1) {
+        changed = before->name != line->bars[0][0] && ChordController::setChord(*edit, chordFieldId, line->bars[0][0]);
+        next = before->startBeat + before->lengthBeats;
+    } else {
+        const int bar = tempoGrid::barNumberForBeat(edit->tempoSequence, chordFieldBeat + 1.0e-6);
+        changed = line->write(*edit, bar);
+        next = tempoGrid::beatForBarNumber(edit->tempoSequence, bar + line->getNumBars());
+    }
+
+    leaveChords();
+
+    if (changed && onEditChanged)
+        onEditChanged();
+
+    if (goOn)
+        beginTypingChords(next);
+    else
+        grabKeyboardFocus();
+    return true;
+}
+
+void ArrangeTimelineComponent::setChordEnd(te::EditItemID chordId, double endBeat)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto chords = ChordController::getChords(*edit);
+    for (const auto& chord : chords) {
+        if (chord.clipId != chordId)
+            continue;
+
+        for (const auto& other : chords)
+            if (other.startBeat > chord.startBeat + 1.0e-6)
+                endBeat = std::min(endBeat, other.startBeat);
+
+        const double length = std::max(1.0, endBeat - chord.startBeat);
+        if (std::abs(length - chord.lengthBeats) > 1.0e-6 && ChordController::setChord(*edit, chordId, chord.name, length) && onEditChanged)
+            onEditChanged();
+        break;
+    }
+
+    repaint();
+}
+
+te::EditItemID ArrangeTimelineComponent::findChordEndNear(juce::Point<int> pos) const
+{
+    if (edit != nullptr && getChordLaneBounds().contains(pos))
+        for (const auto& chord : ChordController::getChords(*edit))
+            if (const int x = px(beatToX(chord.startBeat + chord.lengthBeats)); pos.x <= x && pos.x >= x - px(kSpace4) - px(kSpace2))
+                return chord.clipId;
+    return {};
+}
+
+void ArrangeTimelineComponent::showChordMenu(double beat, juce::Point<int> screenPosition)
+{
+    juce::PopupMenu menu;
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    const auto chord = chordAt(beat);
+
+    menu.addItem(chord.has_value() ? "Change This Chord" : "Type Chords Here", [safeThis, beat] {
+        if (safeThis != nullptr)
+            safeThis->beginTypingChords(beat);
+    });
+
+    if (chord.has_value()) {
+        menu.addItem("Delete This Chord", [safeThis, id = chord->clipId] {
+            if (safeThis != nullptr && ChordController::removeChord(*safeThis->edit, id) && safeThis->onEditChanged)
+                safeThis->onEditChanged();
+        });
+        menu.addSeparator();
+        menu.addItem("Delete All Chords", [safeThis] {
+            if (safeThis == nullptr)
+                return;
+
+            double end = 0.0;
+            for (const auto& one : ChordController::getChords(*safeThis->edit))
+                end = std::max(end, one.startBeat + one.lengthBeats);
+            if (ChordController::replaceChordsInRange(*safeThis->edit, {}, 0.0, end, "Delete All Chords") && safeThis->onEditChanged)
+                safeThis->onEditChanged();
+        });
+    }
+
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPosition.x, screenPosition.y, 1, 1 }));
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getChordAddBounds() const noexcept
+{
+    const auto lane = getChordLaneBounds();
+    if (lane.isEmpty())
+        return {};
+    const int ctrl = px(norma::core::size::controlSm);
+    return juce::Rectangle<int>(headerHost.getX(), lane.getY(), headerHost.getWidth(), lane.getHeight())
+        .withTrimmedRight(px(norma::core::space::s8))
+        .removeFromRight(ctrl)
+        .withSizeKeepingCentre(ctrl, ctrl);
 }
 
 void ArrangeTimelineComponent::beginMarkerRenameForTest(int markerId)
@@ -6074,9 +6316,15 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::strong));
 
-        if (row.kind == RowKind::chordLane)
-            paintGlobalLaneLabel(g, laf, "Chords", topLine.withTrimmedRight(gap4));
-        else
+        if (row.kind == RowKind::chordLane) {
+            paintGlobalLaneLabel(g, laf, "Chords", topLine.withTrimmedRight(gap4 + ctrlSm));
+            const auto addRect = getChordAddBounds().translated(0, -timelineBounds.getY());
+            g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+            g.fillRoundedRectangle(addRect.toFloat(), kRadiusXs);
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.setFont(laf.makeFont(norma::core::text::strong));
+            g.drawFittedText("+", addRect, juce::Justification::centred, 1);
+        } else
             text_fit::drawSingleLine(g, track->getName(), topLine.withTrimmedRight(gap4),
                                      juce::Justification::centredLeft, true);
 
@@ -7934,11 +8182,20 @@ void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
     const int blockY = laneRect.getY() + (laneRect.getHeight() - blockH) / 2;
     const int radius = px(kRadiusXs);
 
-    // The chord name lives in the clip's pattern generator, so read it through
-    // the same controller the chord editor uses.
-    for (const auto& chord : ChordController::getChords(*edit)) {
+    // The chord name lives in the clip's pattern generator, so read it through the controller.
+    const auto chords = ChordController::getChords(*edit);
+
+    if (chords.empty() && chordField == nullptr) {
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        g.drawText("Double-click a bar and type chords, such as Am Dm7 F G", laneRect.withTrimmedLeft(px(kSpace8)),
+                   juce::Justification::centredLeft, true);
+    }
+
+    for (const auto& chord : chords) {
+        const bool dragged = dragMode == DragMode::chordEnd && chord.clipId == draggedChordId;
         const int x1 = px(beatToX(chord.startBeat));
-        const int x2 = px(beatToX(chord.startBeat + chord.lengthBeats));
+        const int x2 = px(beatToX(dragged ? std::max(chord.startBeat + 1.0, dragCurrentBeat) : chord.startBeat + chord.lengthBeats));
 
         if (x2 < timelineBounds.getX() || x1 > timelineBounds.getRight())
             continue;
@@ -9499,8 +9756,11 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
         }
     }
 
-    if (row->kind == RowKind::chordLane)
+    if (row->kind == RowKind::chordLane) {
+        if (getChordAddBounds().translated(0, -timelineBounds.getY()).contains(event.getPosition()))
+            beginTypingChords(edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats());
         return;
+    }
 
     if (row->kind == RowKind::takeLane) {
         if (event.mods.isPopupMenu()) {
@@ -9544,11 +9804,8 @@ void ArrangeTimelineComponent::handleHeaderMouseDoubleClick(const juce::MouseEve
     if (row == nullptr || row->kind == RowKind::takeLane || row->kind == RowKind::arrangementLane)
         return;
 
-    if (row->kind == RowKind::chordLane) {
-        if (onChordLaneDoubleClicked)
-            onChordLaneDoubleClicked();
+    if (row->kind == RowKind::chordLane)
         return;
-    }
 
     auto* tr = te::findTrackForID(*edit, row->trackId);
     if (tr == nullptr)
@@ -9765,6 +10022,11 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             return;
         }
 
+        if (row != nullptr && row->kind == RowKind::chordLane) {
+            showChordMenu(xToBeat(static_cast<float>(pos.x)), event.getScreenPosition());
+            return;
+        }
+
         if (row != nullptr && row->kind == RowKind::arrangementLane) {
             const double clickBeat = juce::jmax(0.0, snapBeat(xToBeat(static_cast<float>(pos.x)), false));
             const int sectionId = findArrangementSectionAt(pos);
@@ -9916,6 +10178,14 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         && activeTool != ArrangeTool::marquee) {
         if (applyToolAt(activeTool, pos, ignoreSnap))
             return;
+    }
+
+    // The Chords lane: drag the end of a chord; double-click types.
+    if (getChordLaneBounds().contains(pos)) {
+        draggedChordId = findChordEndNear(pos);
+        dragMode = draggedChordId.isValid() ? DragMode::chordEnd : DragMode::none;
+        dragCurrentBeat = xToBeat(static_cast<float>(pos.x));
+        return;
     }
 
     // 0a. The Sections lane. Flags: click selects, drag moves, double-click renames. Sections: drag an
@@ -10940,6 +11210,10 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             repaint();
             break;
         }
+        case DragMode::chordEnd:
+            dragCurrentBeat = std::round(rawBeat);
+            repaint(getChordLaneBounds());
+            break;
         case DragMode::arrangementBoundary:
             dragCurrentBeat = tempoGrid::snapToBar(edit->tempoSequence, rawBeat);
             repaint(getArrangementLaneBounds());
@@ -11019,6 +11293,13 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
         || finishedMode == DragMode::punchResizeLeft
         || finishedMode == DragMode::punchResizeRight) {
         finishPunchDrag();
+        return;
+    }
+
+    if (finishedMode == DragMode::chordEnd) {
+        const auto chordId = std::exchange(draggedChordId, te::EditItemID());
+        if (didMove)
+            setChordEnd(chordId, dragCurrentBeat);
         return;
     }
 
@@ -11181,8 +11462,7 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     }
 
     if (row->kind == RowKind::chordLane) {
-        if (onChordLaneDoubleClicked)
-            onChordLaneDoubleClicked();
+        beginTypingChords(xToBeat(static_cast<float>(pos.x)));
         return;
     }
 
@@ -11292,6 +11572,11 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
 
     if (findCommentPinAt(pos).isNotEmpty()) {
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        return;
+    }
+
+    if (getChordLaneBounds().contains(pos)) {
+        setMouseCursor(findChordEndNear(pos).isValid() ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
         return;
     }
 

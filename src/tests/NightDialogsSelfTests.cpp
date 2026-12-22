@@ -10,7 +10,6 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "ui/BounceDialog.h"
-#include "ui/ChordEditorWindow.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/MainComponent.h"
 #include "ui/MainMenuModel.h"
@@ -40,12 +39,6 @@ void pumpMessages(int milliseconds = 50)
 {
     if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
         mm->runDispatchLoopUntil(milliseconds);
-}
-
-void removeAllChords(te::Edit& edit)
-{
-    for (const auto& chord : ChordController::getChords(edit))
-        [[maybe_unused]] const bool removed = ChordController::removeChord(edit, chord.clipId);
 }
 
 struct ScopedTempDir {
@@ -90,18 +83,6 @@ struct LiveMidiInjectCapture final : public te::AudioTrack::Listener {
 
     std::vector<juce::MidiMessage> messages;
 };
-
-juce::var makeChordAddArgs(const juce::String& name, int bar, double lengthBeats)
-{
-    auto* object = new juce::DynamicObject();
-    object->setProperty("name", name);
-
-    auto* start = new juce::DynamicObject();
-    start->setProperty("bar", bar);
-    object->setProperty("start", juce::var(start));
-    object->setProperty("lengthBeats", lengthBeats);
-    return juce::var(object);
-}
 
 } // namespace
 
@@ -406,39 +387,6 @@ void runNightDialogsSelfTests(AudioSession& session,
               ok);
     }
 
-    // U4-03: removing the selected chord reloads the editors for the chord that remains, and
-    // Update edits that remaining chord.
-    {
-        removeAllChords(session.getEdit());
-        ChordEditorWindow window(session, laf);
-
-        const bool added = window.addChord("C", 0.0, 4.0) && window.addChord("G", 4.0, 4.0);
-        const bool selected = window.selectChordRowForTest(0);
-        const bool removed = window.removeChordAt(0);
-
-        const auto remaining = ChordController::getChords(session.getEdit());
-        const bool oneLeft = remaining.size() == 1;
-
-        const bool editorsShowRemaining =
-            oneLeft && window.getNameEditorTextForTest() == remaining[0].name
-            && std::abs(window.getStartSliderValueForTest() - remaining[0].startBeat) < 1.0e-6
-            && std::abs(window.getLengthSliderValueForTest() - remaining[0].lengthBeats) < 1.0e-6;
-
-        const auto remainingIdBeforeUpdate = oneLeft ? remaining[0].clipId : te::EditItemID();
-        const bool updated = oneLeft && window.updateSelectedChord("Em", 6.0, 4.0);
-
-        const auto afterUpdate = ChordController::getChords(session.getEdit());
-        const bool editedRemaining = afterUpdate.size() == 1
-                                     && afterUpdate[0].clipId == remainingIdBeforeUpdate
-                                     && afterUpdate[0].name == "Em"
-                                     && std::abs(afterUpdate[0].startBeat - 6.0) < 1.0e-6;
-
-        check("U4-03 removing the selected chord reloads the editors for the remaining chord",
-              added && selected && removed && editorsShowRemaining && updated && editedRemaining);
-
-        removeAllChords(session.getEdit());
-    }
-
     // U4-04: Remove edits the Edit and cannot run while the analysis worker renders it.
     {
         auto& edit = session.getEdit();
@@ -473,46 +421,6 @@ void runNightDialogsSelfTests(AudioSession& session,
 
         check("U4-04 Remove is disabled while mastering analysis runs and restored after",
               applied && enabledBefore && disabledDuring && restoredAfter);
-    }
-
-    // U4-10: the chord window notices a chord added outside it (here through the command
-    // service) on its next timer tick, keeping the selection on the same chord.
-    {
-        removeAllChords(session.getEdit());
-        ChordEditorWindow window(session, laf);
-
-        const bool added = window.addChord("C", 4.0, 4.0);
-        const bool selected = window.selectChordRowForTest(0);
-        te::EditItemID selectedIdBefore;
-        if (selected) {
-            const auto beforeChords = ChordController::getChords(session.getEdit());
-            if (! beforeChords.empty())
-                selectedIdBefore = beforeChords[0].clipId;
-        }
-
-        CommandService service(session);
-        const auto result = service.execute("chord.add", makeChordAddArgs("G", 1, 4.0));
-        const auto addedId = result.readback.isObject()
-                                 ? juce::String(result.readback.getProperty("chordId", {}).toString())
-                                 : juce::String();
-
-        window.timerTickForTest();
-
-        bool foundAddedChord = false;
-        for (const auto& chord : ChordController::getChords(session.getEdit()))
-            if (chord.clipId.toString() == addedId)
-                foundAddedChord = true;
-
-        const bool ok = added && selected && result.status.startsWith("applied")
-                        && addedId.isNotEmpty() && foundAddedChord
-                        && window.getChordCount() == 2
-                        && window.getSelectedChordIdForTest() == selectedIdBefore
-                        && window.getNameEditorTextForTest() == "C";
-
-        check("U4-10 a chord added through the command service appears after one timer tick",
-              ok);
-
-        removeAllChords(session.getEdit());
     }
 
     // U4-15: the Software Instrument card title fits without truncation inside its card.

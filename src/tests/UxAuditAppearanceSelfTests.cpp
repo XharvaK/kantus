@@ -7,7 +7,6 @@
 #include "engine/KomitesEngineService.h"
 #include "ui/BounceDialog.h"
 #include "ui/CardPicker.h"
-#include "ui/ChordEditorWindow.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/KantusIcons.h"
@@ -237,9 +236,6 @@ int runUxAuditAppearanceSelfTests(AudioSession& session,
               return std::make_unique<BounceDialog>(laf, true, BounceDialog::BounceCallback {});
           },
           432, 384 },
-        { "ChordEditorWindow",
-          [&session](NormaLookAndFeel& laf) { return std::make_unique<ChordEditorWindow>(session, laf); },
-          432, 360 },
         { "UndoHistoryWindow",
           [&edit](NormaLookAndFeel& laf) { return std::make_unique<UndoHistoryWindow>(edit, laf); },
           420, 360 },
@@ -313,7 +309,7 @@ int runUxAuditAppearanceSelfTests(AudioSession& session,
                                 "kantus.help.keyboardShortcuts", "kantus.help.about", "kantus.help.essentials",
                                 "kantus.window.audioMidiSettings", "kantus.view.customizeControlBar", "kantus.view.toggleTuner",
                                 "kantus.mix.masteringAssistant", "kantus.mix.gainStaging", "kantus.plugin.manager",
-                                "kantus.track.chordEditor", "kantus.file.exportWav", "kantus.record.sketch", "kantus.pattern.new",
+                                "kantus.file.exportWav", "kantus.record.sketch", "kantus.pattern.new",
                                 "kantus.pattern.edit", "kantus.window.mixerPopOut", "kantus.window.pianoRollPopOut",
                                 "kantus.view.smartControls" })
             view.getCommandRegistry().invoke(id);

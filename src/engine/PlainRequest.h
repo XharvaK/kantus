@@ -35,8 +35,14 @@ struct SongFacts {
     std::vector<Track> tracks;
     std::vector<Section> sections;
     juce::String selectedTrackId;
+    /** At the playhead, as the display shows it: which of the song's tempos, and the bar where it starts. */
     double tempo = 120.0;
+    int tempoIndex = 0;
+    int tempoFromBar = 1;
     double playheadBeat = 0.0;
+    /** Of the cycle, while it is on. */
+    double cycleStartBeat = 0.0;
+    double cycleEndBeat = 0.0;
     /** Where the next chord goes: after the last one. */
     double nextChordBeat = 0.0;
     double beatsPerBar = 4.0;

@@ -844,7 +844,7 @@ void runNightShellSelfTests(AudioSession& session,
         view.setSize(1440, 900);
         view.setHeadlessDialogMode(true);
 
-        const char* ids[] = { "mastering", "gainStaging", "chordEditor", "patternEditor" };
+        const char* ids[] = { "mastering", "gainStaging", "patternEditor" };
         bool installed = true;
         for (const auto* id : ids) {
             view.setToolWindowForTest(id, std::make_unique<juce::DialogWindow>(
@@ -858,7 +858,7 @@ void runNightShellSelfTests(AudioSession& session,
         for (const auto* id : ids)
             allClosed = allClosed && ! view.hasToolWindowForTest(id);
 
-        check("U1-05 a document refresh closes Mastering, Gain Staging, Chord Track and Pattern Editor windows",
+        check("U1-05 a document refresh closes Mastering, Gain Staging and Pattern Editor windows",
               installed && allClosed);
     }
 

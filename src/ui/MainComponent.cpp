@@ -58,7 +58,6 @@
 #include "ui/ComposerComponent.h"
 #include "ui/MusicalTypingWindow.h"
 #include "engine/AgentBridgeClient.h"
-#include "ui/ChordEditorWindow.h"
 #include "ui/AskLineComponent.h"
 #include "ui/AurisCard.h"
 #include "ui/AurisSettings.h"
@@ -1699,7 +1698,7 @@ std::vector<juce::ResizableWindow*> MainComponent::topLevelToolWindows() const
         undoHistoryWindow.get(), mixerPopOutWindow.get(), pianoRollPopOutWindow.get(), tunerWindow.get(),
         settingsWindow.get(), komitesSettingsWindow.get(), builtInPluginWindow.get(), patternEditorWindow.get(),
         keyCommandsWindow.get(), shortcutsWindow.get(), aboutWindow.get(), customizeWindow.get(),
-        essentialsWindow.get(), audioEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(),
+        essentialsWindow.get(), audioEditorWindow.get(), stemSeparationWindow.get(),
         humToBandWindow.get(), bounceWindow.get(), masteringWindow.get(), gainStagingWindow.get(),
         pluginManagerWindow.get()
     };
@@ -4043,7 +4042,11 @@ void MainComponent::setupCommands()
         updateSnapshotPill();
         refreshAfterCommand();
     }, bothSnapshotsExist);
-    bind("kantus.track.chordEditor", [this] { openChordEditor(); });
+    bind("kantus.track.chordEditor", [this] {
+        if (arrangeView != nullptr)
+            arrangeView->beginTypingChords(
+                session.getEdit().tempoSequence.toBeats(session.getEdit().getTransport().getPosition()).inBeats());
+    });
     bind("kantus.track.freeze", [this] {
         if (auto* track = getSelectedTrack())
             freezeTrackInBackground(*track);
@@ -4447,7 +4450,6 @@ void MainComponent::setToolWindowForTest(const juce::String& id, std::unique_ptr
     else if (id == "customize") customizeWindow = std::move(window);
     else if (id == "essentials") essentialsWindow = std::move(window);
     else if (id == "audioEditor") audioEditorWindow = std::move(window);
-    else if (id == "chordEditor") chordEditorWindow = std::move(window);
     else if (id == "stemSeparation") stemSeparationWindow = std::move(window);
     else if (id == "humToBand") humToBandWindow = std::move(window);
     else if (id == "bounce") bounceWindow = std::move(window);
@@ -4468,7 +4470,6 @@ bool MainComponent::hasToolWindowForTest(const juce::String& id) const noexcept
     if (id == "customize") return customizeWindow != nullptr;
     if (id == "essentials") return essentialsWindow != nullptr;
     if (id == "audioEditor") return audioEditorWindow != nullptr;
-    if (id == "chordEditor") return chordEditorWindow != nullptr;
     if (id == "stemSeparation") return stemSeparationWindow != nullptr;
     if (id == "humToBand") return humToBandWindow != nullptr;
     if (id == "bounce") return bounceWindow != nullptr;
@@ -4969,7 +4970,6 @@ void MainComponent::setupSubViews()
         if (result.ok)
             refreshAfterCommand();
     };
-    arrangeView->onChordLaneDoubleClicked = [this] { openChordEditor(); };
     arrangeView->onAudioToMidiRequested = [this](te::WaveAudioClip* clip, AudioToMidiMode mode) {
         openRecordingWindow(clip, true, mode);
     };
@@ -7573,29 +7573,6 @@ void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
     repaint();
 }
 
-void MainComponent::openChordEditor()
-{
-    if (headlessDialogMode) {
-        noteDialogRequest("chordEditor");
-        return;
-    }
-
-    if (chordEditorWindow != nullptr) {
-        chordEditorWindow->toFront(true);
-        return;
-    }
-
-    juce::Component::SafePointer<MainComponent> safeThis(this);
-    auto* content = new ChordEditorWindow(session, laf, [safeThis] {
-        if (safeThis != nullptr)
-            safeThis->refreshAfterCommand();
-    });
-    content->setLookAndFeel(&laf);
-
-    chordEditorWindow = openToolWindow("Chords", content, [this] { chordEditorWindow.reset(); });
-    content->focusName();
-}
-
 void MainComponent::openStemSeparationWindow()
 {
     if (headlessDialogMode) {
@@ -8964,7 +8941,6 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
     tunerWindow.reset();
     masteringWindow.reset();
     gainStagingWindow.reset();
-    chordEditorWindow.reset();
     patternEditorWindow.reset();
 
     auto& newEdit = session.getEdit();

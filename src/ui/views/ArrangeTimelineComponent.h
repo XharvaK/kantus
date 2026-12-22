@@ -9,6 +9,7 @@
 #include "engine/ToolSettings.h"
 #include "ui/KantusIcons.h"
 #include "ui/KomitesUiModel.h"
+#include "engine/ChordController.h"
 #include "ui/LaneNote.h"
 #include "ui/LiveSwitch.h"
 #include "ui/NormaLookAndFeel.h"
@@ -178,7 +179,6 @@ public:
     std::function<void(int trackIndex, const juce::String& folderId, bool expanded)> onTakeFolderExpandRequested;
     std::function<void(int trackIndex, const juce::String& folderId)> onTakeFolderFlattenRequested;
     /** Double-clicking the chord lane or its header opens the chord editor. */
-    std::function<void()> onChordLaneDoubleClicked;
     /** Clicking a comment pin opens the Notes pane on that comment. */
     std::function<void(const juce::String&)> onCommentPinClicked;
     /** A punch locator drag or the selection command asks the host to apply it. */
@@ -355,6 +355,18 @@ public:
     juce::Rectangle<int> getArrangementSectionBoundsForTest(int markerId) const;
     juce::PopupMenu buildArrangementSectionMenuForTest(int markerId) const;
     void handleArrangementSectionMenuResultForTest(int markerId, int itemId);
+    /** Type chords in the Chords lane: the chord at this beat, or a new row from its bar on. The lane
+        comes into sight for it. */
+    void beginTypingChords(double beat);
+    bool isTypingChords() const noexcept { return chordField != nullptr; }
+    juce::TextEditor* getChordFieldForTest() const noexcept { return chordField.get(); }
+    /** Writes what the field says. False when that is no row of chords: the field stays then. */
+    bool commitChords(bool goOn);
+    void leaveChords();
+    /** Drops the end of a chord at this beat, up to the next chord. */
+    void setChordEnd(te::EditItemID chordId, double endBeat);
+    juce::Rectangle<int> getChordAddBounds() const noexcept;
+
     void beginMarkerRenameForTest(int markerId);
     void commitMarkerRenameForTest(const juce::String& name);
     bool isMarkerRenameActiveForTest() const noexcept { return markerRenameEditor != nullptr; }
@@ -704,6 +716,7 @@ private:
         tempoLaneMove,
         signatureLaneMove,
         arrangementBoundary,
+        chordEnd,
         arrangementSection,
         markerMove,
         punchCreate,
@@ -1311,6 +1324,16 @@ private:
     double arrangementSectionDropBeat = 0.0;
     double markerDragInitialStart = 0.0;
     std::unique_ptr<juce::TextEditor> markerRenameEditor;
+
+    std::unique_ptr<juce::TextEditor> chordField;
+    te::EditItemID chordFieldId;     ///< the chord it changes; invalid for a new row
+    double chordFieldBeat = 0.0;
+    bool chordLaneAsked = false;     ///< someone wants to type in it, so it shows without chords too
+    te::EditItemID draggedChordId;
+    std::optional<ChordController::ChordInfo> chordAt(double beat) const;
+    te::EditItemID findChordEndNear(juce::Point<int> pos) const;
+    void layoutChordField();
+    void showChordMenu(double beat, juce::Point<int> screenPosition);
     int renamingMarkerId = -1;
 
     struct CommentPin {

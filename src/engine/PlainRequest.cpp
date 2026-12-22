@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ChordController.h"
+#include "engine/ChordLine.h"
 #include "engine/CommandService.h"
 #include "engine/ComposeEngine.h"
 #include "engine/KomitesController.h"
@@ -386,8 +387,11 @@ Request tempo(const juce::String& s, const SongFacts& facts)
     if (bpm < 20.0 || bpm > 300.0)
         return {};
     const auto number = plainNumber(bpm);
-    return change("Set the tempo to " + number, "The tempo is " + number + ".",
-                  { { "tempo.set", object({ { "bpm", bpm } }) } });
+    auto args = object({ { "bpm", bpm } });
+    const auto from = facts.tempoFromBar > 1 ? " from bar " + juce::String(facts.tempoFromBar) : juce::String();
+    if (facts.tempoIndex > 0)
+        setProp(args, "index", facts.tempoIndex);
+    return change("Set the tempo" + from + " to " + number, "The tempo" + from + " is " + number + ".", { { "tempo.set", args } });
 }
 
 Request timeSignature(const juce::String& s)
@@ -607,48 +611,78 @@ Request loop(const juce::String& s, const SongFacts& facts)
 }
 
 //==============================================================================
-/** Reads chord names as they were typed: "Am" is not "am". */
-Request chords(const juce::String& typed, const juce::String& s, const SongFacts& facts)
+/** "chords C Am F G", "add the chords Dm G", "Am F C G in the chorus", "chords A minor, F at bar 9". */
+Request chords(const juce::String& typed, const SongFacts& facts)
 {
-    const bool announced { fits(s, "(?:add |use |play |new |set |write )?(?:chord|chords|chord progression|progression)(?: are| is)? .+") };
-    auto words = juce::StringArray::fromTokens(typed, " ,|\t-", {});
-    words.removeEmptyStrings();
-
-    double start = facts.nextChordBeat;
-    juce::String place;
-    if (const auto at = fits(s, ".+ (?:at|from|in|on) bar (\\d+)"); at && at[1].getIntValue() >= 1) {
-        start = facts.beatForBar(at[1].getIntValue());
-        place = " at bar " + at[1];
-        for (int i = words.size(); --i >= 0;)
-            if (words[i].equalsIgnoreCase("bar")) {
-                words.removeRange(i - 1, 3);
-                break;
-            }
-    } else {
-        place = " from bar " + juce::String(facts.barForBeat(start));
-    }
-
-    juce::StringArray names;
-    for (const auto& word : words) {
-        if (names.isEmpty() && announced
-            && juce::StringArray { "please", "add", "use", "play", "new", "set", "write", "the", "a", "chord", "chords",
-                                   "progression", "are", "is", "these" }.contains(word.toLowerCase().removeCharacters(":")))
-            continue;
-        const auto name = word.trimCharactersAtEnd(".,");
-        if (! juce::String("ABCDEFG").containsChar(name[0]) || ! ComposeEngine::parseChordSymbol(name).has_value())
-            return {};
-        names.add(name);
-    }
-    if (names.isEmpty() || (! announced && names.size() < 2))
+    static const std::regex opening("(?:(?:please|ok|okay|now|and|then|so|auris|kantus|can you|could you|let's|lets) )*"
+                                    "(?:(add|append|continue with|go on with|use|play|set|write|put|make|change) )?"
+                                    "(?:(?:to|the|these|those|some|a|an|my|our|down) )*(?:(new|next|more) )?"
+                                    "(?:(?:chord progression|progression|chords|chord)\\b(?: (?:are|is|to|now))*:?)?\\s*(.*)",
+                                    std::regex::icase);
+    std::smatch match;
+    const auto raw = split(typed.trim().trimCharactersAtEnd(".!")).joinIntoString(" ").toStdString();
+    if (! std::regex_match(raw, match, opening))
         return {};
 
-    std::vector<PlainRequest::Step> steps;
-    for (int i = 0; i < names.size(); ++i)
-        steps.push_back({ "chord.add", object({ { "name", names[i] }, { "start", atBeat(start + i * facts.beatsPerBar) },
-                                                { "lengthBeats", facts.beatsPerBar } }) });
-    const auto list = join(names);
-    return change("Add the " + juce::String(names.size() > 1 ? "chords " : "chord ") + list + place,
-                  list + (names.size() > 1 ? " are" : " is") + " in the Chords lane.", std::move(steps));
+    const auto verb = juce::String(match[1].str()).toLowerCase();
+    const auto which = juce::String(match[2].str()).toLowerCase();
+    auto rest = juce::String(match[3].str()).trim();
+    const auto lead = juce::String(raw).dropLastCharacters(rest.length()).toLowerCase();
+    const bool announced = lead.contains("chord") || lead.contains("progression");
+
+    // Where: "at bar 9", "in bars 5 to 8", "in the chorus", "here". Else where the playhead is, or
+    // after the last chord for "add" and "more".
+    int bar = 0, bars = 0;
+    static const std::regex place("(.*?\\S) (?:at|from|in|on|for|over|to|into|under|during) (?:the )?(.+)", std::regex::icase);
+    std::smatch where;
+    const auto rawRest = rest.toStdString();
+    if (std::regex_match(rawRest, where, place)) {
+        rest = where[1].str();
+        const auto named = readable(juce::String(where[2].str()));
+        if (const auto range = fits(named, "bars? (\\d+)(?: (?:to|and) (?:bar )?(\\d+))?")) {
+            bar = range[1].getIntValue();
+            bars = range.has(2) ? range[2].getIntValue() - bar + 1 : 0;
+            if (bar < 1 || (range.has(2) && bars < 1))
+                return {};
+        } else if (const auto section = Finder(facts).sectionFor(named)) {
+            bar = facts.barForBeat(section->startBeat);
+            bars = juce::jmax(1, facts.barForBeat(section->endBeat - 0.01) - bar + 1);
+        } else if (named == "cycle" && facts.cycleOn) {
+            bar = facts.barForBeat(facts.cycleStartBeat);
+            bars = juce::jmax(1, facts.barForBeat(facts.cycleEndBeat - 0.01) - bar + 1);
+        } else {
+            return {};
+        }
+    } else if (rest.endsWithIgnoreCase(" here")) {
+        rest = rest.dropLastCharacters(5);
+        bar = facts.barForBeat(facts.playheadBeat);
+    }
+
+    const auto line = ChordLine::read(rest);
+    // Without the word "chords" a letter or two could mean anything.
+    if (! line.has_value()
+        || (! announced && line->getNumChords() < (juce::String("ABCDEFG").containsChar(rest[0]) ? 2 : 3)))
+        return {};
+
+    if (bar == 0) {
+        const bool goesOn = verb == "add" || verb == "append" || verb.contains("with") || which == "next" || which == "more";
+        const bool inCycle = facts.cycleOn && facts.playheadBeat >= facts.cycleStartBeat - 0.001
+                             && facts.playheadBeat < facts.cycleEndBeat;
+        const double beat = goesOn ? facts.nextChordBeat : inCycle ? facts.cycleStartBeat : facts.playheadBeat;
+        bar = facts.barForBeat(beat + 0.001);
+        if (goesOn && facts.beatForBar(bar) < beat - 0.001)
+            ++bar;
+    }
+
+    const auto whole = line->filling(bars);
+    const int lastBar = bar + whole.getNumBars() - 1;
+    const auto text = line->toText();
+    const auto there = lastBar > bar ? "bars " + juce::String(bar) + " to " + juce::String(lastBar) : "bar " + juce::String(bar);
+    auto args = object({ { "chords", text }, { "bar", bar } });
+    if (bars > 0)
+        setProp(args, "bars", bars);
+    return change("Write " + text + " in " + there, capital(there) + (lastBar > bar ? " are " : " is ") + text + " now.",
+                  { { "chord.write", args } });
 }
 
 //==============================================================================
@@ -745,7 +779,7 @@ Request rename(const juce::String& typed, const juce::String& s, const SongFacts
 
 //==============================================================================
 /** "a chill beat", "funky bass and keys at 96 bpm", "a band": Magenta players with a style. */
-Request players(const juce::String& s)
+Request players(const juce::String& s, const SongFacts& facts)
 {
     struct Instrument { const char* words; const char* instrument; const char* family; const char* name; };
     static const Instrument instruments[] {
@@ -769,9 +803,23 @@ Request players(const juce::String& s)
         text = juce::String(std::regex_replace(raw, tempoWords, ""));
     }
 
+    // "a bass that follows the drums": the drums are there already, and players hear them anyway.
+    bool related = false;
+    if (const auto relation = fits(text, "(.+?) (?:(?:that|which|who|to|and) )?"
+                                         "(?:(?:follow|match|support|answer)(?:s|es|ing)?|"
+                                         "(?:lock|go|play|fit|sit|work)(?:s|es|ed|ing)?(?: (?:in|along|together|nicely|tightly|well|closely|right))*"
+                                         " (?:to|with|under|behind|around|on)) (.+)")) {
+        if (! juce::StringArray { "song", "rest", "everything", "band", "music", "others", "me", "us", "chords", "groove", "what is there" }
+                  .contains(relation[2])
+            && Finder(facts).tracksFor(relation[2]).empty())
+            return {};
+        text = relation[1];
+        related = true;
+    }
+
     auto words = split(text);
     const juce::StringArray verbs { "add", "make", "create", "new", "build", "start", "bring", "put", "get", "play", "generate" };
-    const bool asked = ! words.isEmpty() && verbs.contains(words[0]);
+    const bool asked = related || (! words.isEmpty() && verbs.contains(words[0]));
     while (! words.isEmpty() && verbs.contains(words[0]))
         words.remove(0);
 
@@ -779,7 +827,7 @@ Request players(const juce::String& s)
     for (const auto& word : words)
         if (juce::StringArray { "to", "on", "over", "under", "after", "before", "until", "except", "without", "but", "if",
                                 "when", "then", "from", "bar", "bars", "every", "only", "no", "not", "less", "more", "minor", "major",
-                                "key", "copy", "same", "audio", "midi", "record", "recording", "chorus", "verse", "bridge", "intro",
+                                "key", "chord", "chords", "copy", "same", "audio", "midi", "record", "recording", "chorus", "verse", "bridge", "intro",
                                 "outro", "track", "tracks", "region", "mute", "unmute", "solo", "unsolo", "turn", "pan",
                                 "delete", "remove", "rename", "loop", "cycle", "move", "go", "stop", "undo", "set", "change", "fix",
                                 "write", "why", "what", "how", "who", "where", "which", "does", "do", "should", "tell", "explain", "fill", "pattern", "quieter", "louder", "is", "are" }.contains(word))
@@ -950,9 +998,19 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
     const auto& sequence = edit.tempoSequence;
     facts.selectedTrackId = selectedTrackId;
     facts.playheadBeat = sequence.toBeats(edit.getTransport().getPosition()).inBeats();
-    facts.tempo = sequence.getNumTempos() > 0 ? sequence.getTempo(0)->getBpm() : 120.0;
+    for (int i = 0; i < sequence.getNumTempos(); ++i)
+        if (const double from = sequence.getTempo(i)->getStartBeat().inBeats(); from <= facts.playheadBeat + 0.001) {
+            facts.tempo = sequence.getTempo(i)->getBpm();
+            facts.tempoIndex = i;
+            facts.tempoFromBar = tempoGrid::barNumberForBeat(sequence, from + 0.001);
+        }
     facts.metronomeOn = session.isMetronomeEnabled();
     facts.cycleOn = edit.getTransport().looping;
+    if (facts.cycleOn) {
+        const auto range = edit.getTransport().getLoopRange();
+        facts.cycleStartBeat = sequence.toBeats(range.getStart()).inBeats();
+        facts.cycleEndBeat = sequence.toBeats(range.getEnd()).inBeats();
+    }
 
     for (auto* track : te::getAudioTracks(edit)) {
         if (track == nullptr)
@@ -1020,7 +1078,7 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         return request;
     if (auto request = loop(s, facts))
         return request;
-    if (auto request = chords(typed, s, facts))
+    if (auto request = chords(typed, facts))
         return request;
     if (auto request = effect(s, facts))
         return request;
@@ -1038,7 +1096,7 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         return request;
     if (auto request = newTrack(s, SongFacts()))
         return request;
-    if (auto request = players(s))
+    if (auto request = players(s, facts))
         return request;
     return newTrack(s, facts);
 }

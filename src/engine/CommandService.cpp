@@ -15,6 +15,7 @@
 #include "engine/AutomationController.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ChordController.h"
+#include "engine/ChordLine.h"
 #include "engine/CommentStore.h"
 #include "engine/ComposeEngine.h"
 #include "engine/CycleController.h"
@@ -5286,6 +5287,36 @@ CommandResult handleChordAdd(CommandService& service, const juce::var& args)
     return result;
 }
 
+CommandResult handleChordWrite(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto text = argValue(args, "chords").toString();
+    const auto line = ChordLine::read(text);
+
+    if (! line.has_value())
+        return badArgsResult("chords must be chord names, such as \"Am Dm7 F G\" or \"C | Am F | G\"", "chords");
+
+    const int bar = juce::jmax(1, static_cast<int>(argValue(args, "bar")));
+    const auto whole = line->filling(static_cast<int>(argValue(args, "bars")));
+
+    if (! whole.write(edit, bar, "Write Chords"))
+        return badArgsResult("the engine could not add the chords", "chords");
+
+    // Chords in a lane that is hidden look like nothing happened.
+    MarkerController::setGlobalTracksVisible(edit, true);
+
+    auto readback = makeObject();
+    setProp(readback, "chords", whole.toText());
+    setProp(readback, "firstBar", bar);
+    setProp(readback, "lastBar", bar + whole.getNumBars() - 1);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("chord.write"));
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleChordSet(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -7822,6 +7853,16 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleChordAdd(service, args);
+                     } });
+
+    list.push_back({ "chord.write", "Write Chords", "reversible", "document",
+                     objectSchema({ { "chords", stringSchema(1) },
+                                    { "bar", integerSchema(1) },
+                                    { "bars", integerSchema(1) } },
+                                  { "chords", "bar" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleChordWrite(service, args);
                      } });
 
     list.push_back({ "chord.set", "Set Chord", "reversible", "document",

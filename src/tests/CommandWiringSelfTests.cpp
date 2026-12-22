@@ -346,7 +346,8 @@ void runCommandWiringSelfTests(AudioSession& session,
     const bool gainStagingRequested = view.hasDialogRequest("gainStaging");
     view.clearDialogRequests();
     const bool chordRan = registry.invoke("kantus.track.chordEditor");
-    const bool chordRequested = view.hasDialogRequest("chordEditor");
+    const bool chordRequested = view.getArrangeViewForTest()->isTypingChords();
+    view.getArrangeViewForTest()->leaveChords();
     view.clearDialogRequests();
     const bool stemsRan = registry.invoke("kantus.mix.separateStems");
     const bool stemsRequested = view.hasDialogRequest("stemSeparation");
@@ -356,7 +357,7 @@ void runCommandWiringSelfTests(AudioSession& session,
     check("Wiring: Export MIDI requests its file dialog", midiExportRan && midiExportRequested);
     check("Wiring: Gain Staging requests its window",
           gainStagingRan && gainStagingRequested);
-    check("Wiring: Chord Track requests its window", chordRan && chordRequested);
+    check("Wiring: Type Chords opens the field in the Chords lane", chordRan && chordRequested);
     check("Wiring: Separate Stems requests its window", stemsRan && stemsRequested);
 
     // 9. Quit request path with and without unsaved changes.

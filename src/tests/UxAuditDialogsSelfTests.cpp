@@ -3,7 +3,6 @@
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "ui/BounceDialog.h"
-#include "ui/ChordEditorWindow.h"
 #include "ui/CommandSearchList.h"
 #include "ui/CommandRegistry.h"
 #include "ui/NormaLookAndFeel.h"
@@ -18,11 +17,6 @@ namespace kantus::tests {
 namespace {
 
 namespace te = tracktion;
-
-bool nearBeat(double a, double b) noexcept
-{
-    return std::abs(a - b) <= 1.0e-3;
-}
 
 juce::TextButton* findTextButton(juce::Component& parent, const juce::String& text)
 {
@@ -258,53 +252,6 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
 
         report("Audit32 7.7 the Bounce button is the accent primary and Cancel stays neutral",
                colourIds && paintedAccent);
-    }
-
-    // 6. Chord Editor: Update with a new Start moves the chord and keeps its length.
-    {
-        NormaLookAndFeel laf;
-        ChordEditorWindow window(session, laf);
-        auto& edit = session.getEdit();
-
-        const bool added = window.addChord("Am", 37.0, 4.0);
-
-        int row = -1;
-        const auto before = ChordController::getChords(edit);
-
-        for (int i = 0; i < static_cast<int>(before.size()); ++i) {
-            if (nearBeat(before[static_cast<std::size_t>(i)].startBeat, 37.0)) {
-                row = i;
-                break;
-            }
-        }
-
-        const bool selected = row >= 0 && window.selectChordRowForTest(row);
-        const auto clipId = row >= 0 ? before[static_cast<std::size_t>(row)].clipId : te::EditItemID();
-        const bool updated = selected && window.updateSelectedChord("Dm", 41.0, 4.0);
-
-        bool moved = false;
-        bool lengthKept = false;
-
-        for (const auto& chord : ChordController::getChords(edit)) {
-            if (chord.clipId == clipId) {
-                moved = nearBeat(chord.startBeat, 41.0);
-                lengthKept = nearBeat(chord.lengthBeats, 4.0);
-            }
-        }
-
-        // Moving a chord can reorder the list, so the cleanup looks the chord up by its id.
-        const auto remaining = ChordController::getChords(edit);
-
-        for (int i = 0; i < static_cast<int>(remaining.size()); ++i) {
-            if (remaining[static_cast<std::size_t>(i)].clipId == clipId) {
-                window.selectChordRowForTest(i);
-                window.removeChordAt(i);
-                break;
-            }
-        }
-
-        report("UX audit dialogs: Chord Editor Update moves the chord to the new Start",
-               added && row >= 0 && updated && moved && lengthKept);
     }
 
     tempDir.deleteRecursively();

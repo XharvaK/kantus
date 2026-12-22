@@ -275,6 +275,7 @@ add_library(kantus_core STATIC
     src/engine/AutomationController.cpp
     src/engine/ChordController.h
     src/engine/ChordController.cpp
+    src/engine/ChordLine.cpp
     src/engine/CommentStore.h
     src/engine/CommentStore.cpp
     src/engine/BuiltInEffects.h
@@ -435,8 +436,6 @@ add_library(kantus_core STATIC
     src/ui/MasteringWindow.cpp
     src/ui/GainStagingWindow.h
     src/ui/GainStagingWindow.cpp
-    src/ui/ChordEditorWindow.h
-    src/ui/ChordEditorWindow.cpp
     src/ui/StemSeparationWindow.h
     src/ui/StemSeparationWindow.cpp
     src/ui/HumToBandDialog.h

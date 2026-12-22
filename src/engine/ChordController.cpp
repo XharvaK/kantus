@@ -19,6 +19,18 @@ bool isDrumClip(const te::MidiClip& clip)
 } // namespace
 
 static const juce::Identifier kHeardProp("kantusChordHeard");
+/** The name as it was written: Tracktion makes "Cmaj7" a "CM7". */
+static const juce::Identifier kNameProp("kantusChordName");
+
+static void nameChord(te::ChordClip& clip, const juce::String& name)
+{
+    const auto written = name.isNotEmpty() ? name : juce::String("C");
+    if (auto* generator = clip.getPatternGenerator()) {
+        generator->setChordProgressionFromChordNames({ written });
+        generator->refreshPatternIfNeeded();
+    }
+    clip.state.setProperty(kNameProp, written, &clip.edit.getUndoManager());
+}
 
 te::ChordTrack* ChordController::ensureChordTrack(te::Edit& edit, bool beginTransaction)
 {
@@ -62,11 +74,7 @@ te::ChordClip* ChordController::addChord(te::Edit& edit,
     if (chordClip == nullptr)
         return nullptr;
 
-    if (auto* generator = chordClip->getPatternGenerator()) {
-        generator->setChordProgressionFromChordNames({ name.isNotEmpty() ? name : "C" });
-        generator->refreshPatternIfNeeded();
-    }
-
+    nameChord(*chordClip, name);
     return chordClip;
 }
 
@@ -83,10 +91,7 @@ bool ChordController::setChord(te::Edit& edit,
     undo::beginTransaction(edit, "Change Chord");
     chordClip->state.removeProperty(kHeardProp, &edit.getUndoManager());
 
-    if (auto* generator = chordClip->getPatternGenerator()) {
-        generator->setChordProgressionFromChordNames({ name.isNotEmpty() ? name : "C" });
-        generator->refreshPatternIfNeeded();
-    }
+    nameChord(*chordClip, name);
 
     if (lengthBeats > 0.0) {
         const auto start = edit.tempoSequence.toBeats(chordClip->getPosition().getStart()).inBeats();
@@ -141,7 +146,8 @@ std::vector<ChordController::ChordInfo> ChordController::getChords(const te::Edi
                     if (!names.isEmpty())
                         info.name = names[0];
                 } else {
-                    info.name = item->chordName.get();
+                    const auto written = chordClip->state.getProperty(kNameProp).toString();
+                    info.name = written.isNotEmpty() ? written : item->chordName.get().replace("M7", "maj7");
                 }
             }
         }
@@ -159,7 +165,8 @@ bool ChordController::replaceChordsInRange(te::Edit& edit,
                                            const std::vector<ChordInfo>& chords,
                                            double rangeStartBeat,
                                            double rangeEndBeat,
-                                           const juce::String& transactionName)
+                                           const juce::String& transactionName,
+                                           bool keepOutside)
 {
     if (rangeEndBeat <= rangeStartBeat)
         return false;
@@ -186,8 +193,28 @@ bool ChordController::replaceChordsInRange(te::Edit& edit,
             existing.push_back(chordClip);
     }
 
-    for (auto* clip : existing)
-        clip->removeFromParent();
+    std::vector<ChordInfo> after;
+
+    if (keepOutside)
+        for (const auto& chord : getChords(edit)) {
+            const double end = chord.startBeat + chord.lengthBeats;
+            if (chord.startBeat < rangeEndBeat - 1.0e-6 && end > rangeEndBeat + 1.0e-6) {
+                after.push_back(chord);
+                after.back().startBeat = rangeEndBeat;
+                after.back().lengthBeats = end - rangeEndBeat;
+            }
+        }
+
+    for (auto* clip : existing) {
+        if (keepOutside && edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats() < rangeStartBeat - 1.0e-6)
+            clip->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(rangeStartBeat)), false);
+        else
+            clip->removeFromParent();
+    }
+
+    for (const auto& chord : after)
+        if (auto* clip = addChord(edit, chord.name, chord.startBeat, chord.lengthBeats, false); clip != nullptr && chord.heard)
+            clip->state.setProperty(kHeardProp, true, &edit.getUndoManager());
 
     bool added = false;
 

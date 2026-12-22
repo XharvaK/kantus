@@ -22,7 +22,6 @@
 #include "engine/TempoMapController.h"
 #include "engine/UserSettingsStore.h"
 #include "ui/MainComponent.h"
-#include "ui/ChordEditorWindow.h"
 #include "ui/ControlBarModel.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/StemSeparationWindow.h"
@@ -997,18 +996,55 @@ void runM2SelfTests(AudioSession& session,
               edit.state.isEquivalentTo(before) && undo.getUndoDescription() == undoBefore);
     }
 
-    // M3c: the chord track editor adds and removes chords through the real controls.
+    // Chords are typed in their lane.
     {
         NormaLookAndFeel laf;
-        ChordEditorWindow window(session, laf);
-        window.setSize(432, 360);
+        auto& edit = session.getEdit();
+        ChordController::replaceChordsInRange(edit, {}, 0.0, 4096.0, "Clear");
+        ArrangeTimelineComponent view(edit, session.getProjectController(), laf);
+        view.setSize(1440, 900);
+        view.refreshFromEdit();
+        juce::String notice;
+        view.onNotice = [&notice](const juce::String& message) { notice = message; };
+        const auto chordNames = [&edit] {
+            auto chords = ChordController::getChords(edit);
+            std::sort(chords.begin(), chords.end(), [](const auto& a, const auto& b) { return a.startBeat < b.startBeat; });
+            juce::StringArray names;
+            for (const auto& chord : chords)
+                names.add(chord.name + "@" + juce::String(juce::roundToInt(chord.startBeat)) + "+" + juce::String(juce::roundToInt(chord.lengthBeats)));
+            return names.joinIntoString(" ");
+        };
+        const auto type = [&view](double beat, const char* text, bool goOn) {
+            view.beginTypingChords(beat);
+            view.getChordFieldForTest()->setText(text, juce::dontSendNotification);
+            return view.commitChords(goOn);
+        };
 
-        const bool added = window.addChord("Am", 8.0, 4.0);
-        const bool listed = added && window.getChordCount() >= 1
-                            && ChordController::hasChordTrack(session.getEdit());
-        const bool removed = listed && window.removeChordAt(0);
-
-        check("Chord_EditorAddsAndRemoves", added && listed && removed);
+        view.beginTypingChords(5.0);
+        check("Chords: the lane shows to type in, before the first chord",
+              ! view.getChordLaneBounds().isEmpty() && view.isTypingChords() && view.getChordFieldForTest()->getText().isEmpty()
+                  && view.getChordLaneBounds().contains(view.getChordFieldForTest()->getBounds()));
+        type(17.0, "Cmaj7", false);
+        check("Chords: a chord keeps the name it was given (" + chordNames() + ")", chordNames() == "Cmaj7@16+4");
+        type(17.0, "", false);
+        const bool row = type(5.0, "am Dm7 | F G", false);
+        check("Chords: a row lands from that bar on (" + chordNames() + ")", row && chordNames() == "Am@4+2 Dm7@6+2 F@8+2 G@10+2");
+        const bool one = type(7.0, "Em", true);
+        check("Chords: one chord changes the one there, and Tab goes on to the next",
+              one && chordNames() == "Am@4+2 Em@6+2 F@8+2 G@10+2" && view.isTypingChords()
+                  && view.getChordFieldForTest()->getText() == "F");
+        const bool nonsense = type(8.0, "hello", false);
+        check("Chords: what is no chord is not written, and stays to be put right",
+              ! nonsense && view.isTypingChords() && notice.contains("hello") && chordNames() == "Am@4+2 Em@6+2 F@8+2 G@10+2");
+        const bool emptied = type(8.0, "", false);
+        check("Chords: an empty field takes the chord away", emptied && ! view.isTypingChords() && chordNames() == "Am@4+2 Em@6+2 G@10+2");
+        for (const auto& chord : ChordController::getChords(edit))
+            if (chord.name == "Em") {
+                view.setChordEnd(chord.clipId, 40.0);
+                break;
+            }
+        check("Chords: a chord can be drawn out up to the next one (" + chordNames() + ")", chordNames() == "Am@4+2 Em@6+4 G@10+2");
+        ChordController::replaceChordsInRange(edit, {}, 0.0, 4096.0, "Clear");
     }
 
     // M4c: the Demucs panel refuses a missing Python setup without launching anything.

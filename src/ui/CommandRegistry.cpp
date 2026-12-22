@@ -624,8 +624,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add a track that plays a sample from your keys."));
     add(makeCommand("kantus.track.newAuxBus", "New Bus", "Track",
                     "Add a bus, so several tracks can share an effect."));
-    add(makeCommand("kantus.track.chordEditor", "Chords...", "Track",
-                    "Write the chords that the players follow."));
+    add(makeCommand("kantus.track.chordEditor", "Type Chords", "Track",
+                    "Type chords in the Chords lane, at the playhead. Magenta players follow them."));
     add(makeCommand("kantus.track.freeze", "Freeze", "Track",
                     "Turn the track into audio for now, so its plugins rest."));
     add(makeCommand("kantus.track.unfreeze", "Unfreeze", "Track",

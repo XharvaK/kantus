@@ -37,12 +37,14 @@ public:
     static juce::var toJson(const te::Edit& edit);
 
     /** Replaces every chord clip that overlaps the beat range with the given chords in one
-        undo transaction. An empty chord list removes the range only. */
+        undo transaction. An empty chord list removes the range only. With keepOutside a chord that
+        reaches into the range is cut at its edge instead of going altogether. */
     static bool replaceChordsInRange(te::Edit& edit,
                                      const std::vector<ChordInfo>& chords,
                                      double rangeStartBeat,
                                      double rangeEndBeat,
-                                     const juce::String& transactionName = "Detect Chords");
+                                     const juce::String& transactionName = "Detect Chords",
+                                     bool keepOutside = false);
 
     /** Extracts chords from non-muted MIDI clips on `track` using MidiChordDetector and
         replaces overlapping Chord track clips in [startBeat, endBeat). When endBeat <= startBeat,

@@ -80,8 +80,23 @@ constexpr Example kUnderstood[] {
     { "loop 5-8", "Cycle bars 5 to 8" },
     { "loop the chorus", "Cycle Chorus" },
     { "stop looping", "Turn the cycle off" },
-    { "chords C Am F G", "Add the chords C Am F G from bar 5" },
-    { "Dm7 | G7 | Cmaj7 at bar 9", "Add the chords Dm7 G7 Cmaj7 at bar 9" },
+    // At the playhead, over what is there; "add" and "more" go on after the last one.
+    { "chords C Am F G", "Write C Am F G in bars 9 to 12" },
+    { "add the chords C Am F G", "Write C Am F G in bars 5 to 8" },
+    { "more chords: Dm G", "Write Dm G in bars 5 to 6" },
+    { "Dm7 | G7 | Cmaj7 at bar 9", "Write Dm7 G7 Cmaj7 in bars 9 to 11" },
+    { "chords am dm7 f g", "Write Am Dm7 F G in bars 9 to 12" },
+    { "am f c g", "Write Am F C G in bars 9 to 12" },
+    { "Set the chords to A minor, F major seven, B flat and G.", "Write Am Fmaj7 Bb G in bars 9 to 12" },
+    { "Am F | C G/B at bar 3", "Write Am F | C G/B in bars 3 to 4" },
+    { "Am F C G twice", "Write Am F C G Am F C G in bars 9 to 16" },
+    { "chords Am F C G in the chorus", "Write Am F C G in bars 13 to 20" },
+    { "Em C in bars 5 to 8", "Write Em C in bars 5 to 8" },
+    { "chord E7 here", "Write E7 in bar 9" },
+    { "a bassline that follows the drums", "Add Magenta bass" },
+    { "add a funky guitar that locks in with the bass", "Add Magenta guitar, funky" },
+    { "add keys that go with the song", "Add Magenta keys" },
+    { "slower", "Set the tempo to 94" },
     { "add some reverb to the vocals", "Add reverb to Lead Vocals" },
     { "give the drums some compression", "Add compression to Drums" },
     { "add an echo", "Add echo to Funky Bass" },
@@ -110,9 +125,18 @@ constexpr const char* kLeftAlone[] {
     "make the chorus feel bigger", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
     "make the drums play half time in the verse", "tempo 900", "loop the bridge", "what key is this in",
     "why does the mix sound muddy", "copy the verse after the chorus", "louder", "the guitar", "drums", "make it better",
-    "turn the guitar down", "add chorus to the trumpet", "write lyrics about rain", "go to the bridge", "chord", "am", "add",
+    "turn the guitar down", "add chorus to the trumpet", "write lyrics about rain", "go to the bridge", "chord", "am", "add", "a bad cafe",
+    "add a bass that follows the trumpet", "chords for a sad song", "chords Am F in the bridge", "a b",
     "delete the drums", "put a bridge after the chorus",
 };
+
+juce::String chordAt(const tracktion::Edit& edit, double beat)
+{
+    for (const auto& chord : ChordController::getChords(edit))
+        if (std::abs(chord.startBeat - beat) < 0.01)
+            return chord.name;
+    return {};
+}
 
 juce::var stepArg(const std::optional<PlainRequest>& request, int step, const char* name)
 {
@@ -208,9 +232,21 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
     report("chords land one a bar, as one undo step",
            chords.size() == 4 && chords[1].name == "Am" && juce::approximatelyEqual(chords[1].startBeat, 4.0) && undoSteps() == before + 1);
     report("the Chords lane comes into sight", MarkerController::areGlobalTracksVisible(edit));
-    say("chords Dm G");
-    report("the next chords follow the last ones",
-           ChordController::getChords(edit).size() == 6 && juce::approximatelyEqual(ChordController::getChords(edit)[4].startBeat, 16.0));
+    say("add the chords Dm G");
+    report("more chords follow the last ones", ChordController::getChords(edit).size() == 6 && chordAt(edit, 16.0) == "Dm");
+    say("chords Em | D A | %");
+    report("chords at the playhead replace what is there, and only that",
+           ChordController::getChords(edit).size() == 7 && chordAt(edit, 0.0) == "Em" && chordAt(edit, 4.0) == "D"
+               && chordAt(edit, 6.0) == "A" && chordAt(edit, 8.0) == "A" && chordAt(edit, 12.0) == "G" && chordAt(edit, 16.0) == "Dm");
+
+    // With two tempos it is the one at the playhead.
+    edit.tempoSequence.insertTempo(tracktion::BeatPosition::fromBeats(32.0), 140.0, 0.0f);
+    session.setPositionBeats(36.0);
+    say("tempo 150");
+    const auto tempoNow = [&edit](int index) { return juce::roundToInt(edit.tempoSequence.getTempo(index)->getBpm()); };
+    report("the tempo that changes is the one at the playhead", tempoNow(0) != 150 && tempoNow(1) == 150);
+    session.setPositionBeats(0.0);
+    edit.tempoSequence.removeTempo(1, false);
 
     before = undoSteps();
     say("add reverb");
@@ -237,7 +273,8 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
     report("a beat is a Magenta player with the words as its style",
            drums != nullptr && komites::KomitesController::isPlayerTrack(*drums) && undoSteps() == before + 1
                && juce::approximatelyEqual(edit.tempoSequence.getTempo(0)->getBpm(), 96.0));
-    report("the message offers Play", view.getLastNoticeForTest().contains("Press Play"));
+    report("without Magenta the message says that nothing is written yet",
+           view.getLastNoticeForTest().contains("is in the song") && view.getLastNoticeForTest().contains("nothing is written yet"));
 
     say("add a piano");
     auto* piano = trackCount() == 3 ? te::getAudioTracks(edit)[2] : nullptr;
