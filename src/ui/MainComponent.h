@@ -324,6 +324,8 @@ public:
     /** File > Import with these files, as if they were picked in the chooser. */
     void importFilesForTest(const juce::StringArray& files) { importFiles(files, std::nullopt); }
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
+    /** One tick with all the work that otherwise takes turns. */
+    void tickForTest() { lastKomitesPillTickMs = lastSafetyTickMs = lastRegionPollMs = 0; timerCallback(); }
     int getSelectedTrackIndexForTest() const noexcept { return selectedTrackIndex; }
     /** Test hook: runs the Save As path to a known file and waits for background completion. */
     void waitForPendingSaveForTest();

@@ -49,6 +49,62 @@ bool ChordController::hasChordTrack(const te::Edit& edit)
     return edit.getChordTrack() != nullptr;
 }
 
+/** Puts a chord into the lane, whatever is there. */
+static te::ChordClip* insertChord(te::Edit& edit, te::ChordTrack& track, const juce::String& name, double startBeat,
+                                  double lengthBeats, bool heard)
+{
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + lengthBeats));
+    auto* chordClip = dynamic_cast<te::ChordClip*>(
+        track.insertNewClip(te::TrackItem::Type::chord, te::TimeRange(startTime, endTime), nullptr));
+
+    if (chordClip != nullptr) {
+        nameChord(*chordClip, name);
+
+        if (heard)
+            chordClip->state.setProperty(kHeardProp, true, &edit.getUndoManager());
+    }
+
+    return chordClip;
+}
+
+/** Takes the chords out of a range. What they have outside of it stays when `keepOutside`.
+    True when there were any. */
+static bool clearRange(te::Edit& edit, te::ChordTrack& track, double startBeat, double endBeat, bool keepOutside)
+{
+    bool any = false;
+    std::vector<ChordController::ChordInfo> after;
+
+    if (keepOutside)
+        for (const auto& chord : ChordController::getChords(edit))
+            if (const double end = chord.startBeat + chord.lengthBeats;
+                chord.startBeat < endBeat - 1.0e-6 && end > endBeat + 1.0e-6) {
+                after.push_back(chord);
+                after.back().startBeat = endBeat;
+                after.back().lengthBeats = end - endBeat;
+            }
+
+    for (auto* clip : juce::Array<te::Clip*>(track.getClips())) {
+        const double start = edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+        const double end = edit.tempoSequence.toBeats(clip->getPosition().getEnd()).inBeats();
+
+        if (dynamic_cast<te::ChordClip*>(clip) == nullptr || end <= startBeat + 1.0e-6 || start >= endBeat - 1.0e-6)
+            continue;
+
+        any = true;
+
+        if (keepOutside && start < startBeat - 1.0e-6)
+            clip->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat)), false);
+        else
+            clip->removeFromParent();
+    }
+
+    for (const auto& chord : after)
+        insertChord(edit, track, chord.name, chord.startBeat, chord.lengthBeats, chord.heard);
+
+    return any;
+}
+
 te::ChordClip* ChordController::addChord(te::Edit& edit,
                                          const juce::String& name,
                                          double startBeat,
@@ -62,20 +118,12 @@ te::ChordClip* ChordController::addChord(te::Edit& edit,
     if (track == nullptr)
         return nullptr;
 
-    const auto startTime = edit.tempoSequence.toTime(
-        te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
-    const auto endTime = edit.tempoSequence.toTime(
-        te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat) + juce::jmax(0.25, lengthBeats)));
+    startBeat = juce::jmax(0.0, startBeat);
+    lengthBeats = juce::jmax(0.25, lengthBeats);
 
-    auto* clip = track->insertNewClip(te::TrackItem::Type::chord,
-                                      te::TimeRange(startTime, endTime),
-                                      nullptr);
-    auto* chordClip = dynamic_cast<te::ChordClip*>(clip);
-    if (chordClip == nullptr)
-        return nullptr;
-
-    nameChord(*chordClip, name);
-    return chordClip;
+    // One chord at a time: the players would follow either of two.
+    clearRange(edit, *track, startBeat, startBeat + lengthBeats, true);
+    return insertChord(edit, *track, name, startBeat, lengthBeats, false);
 }
 
 bool ChordController::setChord(te::Edit& edit,
@@ -178,44 +226,7 @@ bool ChordController::replaceChordsInRange(te::Edit& edit,
     if (track == nullptr)
         return false;
 
-    std::vector<te::ChordClip*> existing;
-
-    for (auto* clip : track->getClips()) {
-        auto* chordClip = dynamic_cast<te::ChordClip*>(clip);
-
-        if (chordClip == nullptr)
-            continue;
-
-        const double start = edit.tempoSequence.toBeats(chordClip->getPosition().getStart()).inBeats();
-        const double end = edit.tempoSequence.toBeats(chordClip->getPosition().getEnd()).inBeats();
-
-        if (end > rangeStartBeat + 1.0e-6 && start < rangeEndBeat - 1.0e-6)
-            existing.push_back(chordClip);
-    }
-
-    std::vector<ChordInfo> after;
-
-    if (keepOutside)
-        for (const auto& chord : getChords(edit)) {
-            const double end = chord.startBeat + chord.lengthBeats;
-            if (chord.startBeat < rangeEndBeat - 1.0e-6 && end > rangeEndBeat + 1.0e-6) {
-                after.push_back(chord);
-                after.back().startBeat = rangeEndBeat;
-                after.back().lengthBeats = end - rangeEndBeat;
-            }
-        }
-
-    for (auto* clip : existing) {
-        if (keepOutside && edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats() < rangeStartBeat - 1.0e-6)
-            clip->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(rangeStartBeat)), false);
-        else
-            clip->removeFromParent();
-    }
-
-    for (const auto& chord : after)
-        if (auto* clip = addChord(edit, chord.name, chord.startBeat, chord.lengthBeats, false); clip != nullptr && chord.heard)
-            clip->state.setProperty(kHeardProp, true, &edit.getUndoManager());
-
+    const bool hadChords = clearRange(edit, *track, rangeStartBeat, rangeEndBeat, keepOutside);
     bool added = false;
 
     for (const auto& chord : chords) {
@@ -229,10 +240,7 @@ bool ChordController::replaceChordsInRange(te::Edit& edit,
         }
     }
 
-    if (added || ! existing.empty())
-        return true;
-
-    return false;
+    return added || hadChords;
 }
 
 int ChordController::extractChordsFromTrack(te::Edit& edit,

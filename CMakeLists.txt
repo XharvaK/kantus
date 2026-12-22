@@ -633,6 +633,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/PartFitSelfTests.cpp
     src/tests/SoundListSelfTests.h
     src/tests/SoundListSelfTests.cpp
+    src/tests/BigSongSelfTests.h
+    src/tests/BigSongSelfTests.cpp
     src/tests/LastTakeSelfTests.h
     src/tests/LastTakeSelfTests.cpp
     src/tests/LiveGpuCheck.h

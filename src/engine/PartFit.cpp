@@ -159,59 +159,94 @@ te::AudioTrack* trackOf (te::Edit& edit, const juce::String& id)
     return te::findAudioTrackForID (edit, te::EditItemID::fromString (id));
 }
 
-} // namespace
-
-juce::var PartFit::madeFor (te::Edit& edit, const KomitesController::PlayerState& state,
-                            double startBeat, double endBeat, bool ownWords)
+/** What the song says about its parts, read once for all of them. */
+struct Song
 {
-    const auto markers = MarkerController::getSectionMarkers (edit);
-    const auto allChords = state.followChords ? ChordController::getChords (edit) : std::vector<ChordController::ChordInfo>();
-    std::set<double> beats { startBeat };
-    const auto consider = [&] (double beat)
+    explicit Song (te::Edit& e) : edit (e), sections (MarkerController::getSectionMarkers (e)), oneTempo (e.tempoSequence.getNumTempos() == 1)
+    {
+        for (const auto& chord : ChordController::getChords (e))
+            chords.push_back ({ chord.startBeat, chord.startBeat + chord.lengthBeats, (chord.heard ? kHeard : "") + soundOf (chord.name) });
+    }
+
+    struct Chord
+    {
+        double start = 0.0, end = 0.0;
+        juce::String sound;
+    };
+
+    te::Edit& edit;
+    std::vector<MarkerController::MarkerInfo> sections;
+    std::vector<Chord> chords;
+    bool oneTempo = false;
+};
+
+juce::var madeForIn (const Song& song, const KomitesController::PlayerState& state, double startBeat, double endBeat, bool ownWords)
+{
+    // Each lane only changes at certain beats, so that is where it is read.
+    using Beats = std::set<double>;
+    const auto consider = [&] (Beats& beats, double beat)
     {
         if (beat > startBeat + kTiny && beat < endBeat - kTiny)
             beats.insert (beat);
     };
 
-    for (const auto& marker : markers)
-    {
-        consider (marker.startBeat);
-        consider (marker.startBeat + marker.lengthBeats);
-    }
-
-    for (const auto& chord : allChords)
-    {
-        consider (chord.startBeat);
-        consider (chord.startBeat + chord.lengthBeats);
-    }
-
-    for (double beat = std::ceil (startBeat); beat < endBeat; beat += 1.0) // the tempo may glide
-        consider (beat);
-
     Lane chords, silent, words, energy, tempo;
+    Beats sectionBeats { startBeat }, chordBeats { startBeat }, tempoBeats { startBeat };
 
-    for (const auto beat : beats)
+    for (const auto& marker : song.sections)
     {
-        const auto at = beat - startBeat;
-        const auto plays = KomitesController::effectiveStyleAt (state, markers, beat + kTiny, false, 0);
-        auto text = state.styleText + (state.styleClip.isNotEmpty() ? "\n" + state.styleClip : juce::String());
+        consider (sectionBeats, marker.startBeat);
+        consider (sectionBeats, marker.startBeat + marker.lengthBeats);
+    }
+
+    const auto ownText = state.styleText + (state.styleClip.isNotEmpty() ? "\n" + state.styleClip : juce::String());
+
+    for (const auto beat : sectionBeats)
+    {
+        const auto plays = KomitesController::effectiveStyleAt (state, song.sections, beat + kTiny, false, 0);
+        auto text = ownText;
 
         for (const auto& section : state.sections)
             if (section.markerId == plays.markerId && plays.markerId != 0 && section.styleText.isNotEmpty())
                 text = section.styleText;
 
-        juce::String chord;
-
-        for (const auto& candidate : allChords)
-            if (beat + kTiny >= candidate.startBeat && beat + kTiny < candidate.startBeat + candidate.lengthBeats)
-                chord = (candidate.heard ? kHeard : "") + soundOf (candidate.name);
-
-        add (chords, at, chord);
-        add (silent, at, plays.tacet ? "1" : "0");
-        add (words, at, text);
-        add (energy, at, juce::String (plays.energy));
-        add (tempo, at, juce::String (edit.tempoSequence.getBpmAt (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat + kTiny))), 3));
+        add (silent, beat - startBeat, plays.tacet ? "1" : "0");
+        add (words, beat - startBeat, text);
+        add (energy, beat - startBeat, juce::String (plays.energy));
     }
+
+    if (state.followChords)
+    {
+        std::vector<const Song::Chord*> here;
+
+        for (const auto& chord : song.chords)
+            if (chord.start < endBeat && chord.end > startBeat)
+            {
+                here.push_back (&chord);
+                consider (chordBeats, chord.start);
+                consider (chordBeats, chord.end);
+            }
+
+        for (const auto beat : chordBeats)
+        {
+            juce::String sound;
+
+            for (const auto* chord : here)
+                if (beat + kTiny >= chord->start && beat + kTiny < chord->end)
+                    sound = chord->sound;
+
+            add (chords, beat - startBeat, sound);
+        }
+    }
+
+    if (! song.oneTempo)
+        for (double beat = std::ceil (startBeat); beat < endBeat; beat += 1.0) // it may glide
+            consider (tempoBeats, beat);
+
+    const auto& sequence = song.edit.tempoSequence;
+
+    for (const auto beat : tempoBeats)
+        add (tempo, beat - startBeat, juce::String (sequence.getBpmAt (sequence.toTime (te::BeatPosition::fromBeats (beat + kTiny))), 3));
 
     auto* object = new juce::DynamicObject();
 
@@ -227,9 +262,18 @@ juce::var PartFit::madeFor (te::Edit& edit, const KomitesController::PlayerState
     return juce::var (object);
 }
 
+} // namespace
+
+juce::var PartFit::madeFor (te::Edit& edit, const KomitesController::PlayerState& state,
+                            double startBeat, double endBeat, bool ownWords)
+{
+    return madeForIn (Song (edit), state, startBeat, endBeat, ownWords);
+}
+
 std::vector<PartFit::Misfit> PartFit::find (te::Edit& edit, const ProjectController& project)
 {
     std::vector<Misfit> all;
+    const Song song (edit);
 
     for (auto* track : te::getAudioTracks (edit))
     {
@@ -255,7 +299,7 @@ std::vector<PartFit::Misfit> PartFit::find (te::Edit& edit, const ProjectControl
                 if (! then.isObject())
                     continue;
 
-                const auto now = madeFor (edit, state, take.startBeat, take.startBeat + take.lengthBeats, false);
+                const auto now = madeForIn (song, state, take.startBeat, take.startBeat + take.lengthBeats, false);
                 std::vector<std::pair<juce::String, std::pair<Lane, Lane>>> lanes;
 
                 for (const auto* name : kLanes)

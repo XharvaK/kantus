@@ -5259,7 +5259,7 @@ CommandResult handleChordAdd(CommandService& service, const juce::var& args)
 
     const double lengthBeats = hasArg(args, "lengthBeats")
                                    ? static_cast<double>(argValue(args, "lengthBeats"))
-                                   : 4.0;
+                                   : static_cast<double>(beatsPerBarAtBeat(edit, beat));
 
     auto* chord = ChordController::addChord(edit, name, beat, lengthBeats);
 

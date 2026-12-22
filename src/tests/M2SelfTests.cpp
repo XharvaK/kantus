@@ -1,4 +1,5 @@
 #include "tests/M2SelfTests.h"
+#include "engine/CommandService.h"
 
 #include "engine/AudioAnalysis.h"
 #include "dsp/ChannelEqProcessor.h"
@@ -1045,6 +1046,10 @@ void runM2SelfTests(AudioSession& session,
                 break;
             }
         check("Chords: a chord can be drawn out up to the next one (" + chordNames() + ")", chordNames() == "Am@4+2 Em@6+4 G@10+2");
+        CommandService commands(session);
+        commands.execute("chord.add", juce::JSON::parse(R"({ "name": "Bb", "start": { "beat": 7 }, "lengthBeats": 2 })"));
+        check("Chords: a chord from a command takes the place of what was there (" + chordNames() + ")",
+              chordNames() == "Am@4+2 Em@6+1 Bb@7+2 Em@9+1 G@10+2");
         ChordController::replaceChordsInRange(edit, {}, 0.0, 4096.0, "Clear");
     }
 

@@ -57,7 +57,7 @@ constexpr Note kNotes[] = {
     { "audio.songSketch", "Makes a song from a hum, a beatbox (kind: beat) or a voice memo: tempo, key, chords, sections and Magenta players around it, who write their parts at once. feel is the mood in plain words. Runs in the background: read job.status." },
     { "kantus.chord.detect", "Hears the chords in a region, notes or audio. With write they go onto the chord track; without it they are only told." },
     { "chord.write", "Writes a row of chords from a bar on, over what is there: \"Am Dm7 F G\" is one a bar, \"C | Am F | G\" puts two in the second bar. bars repeats the row until it is that many bars long, such as the length of a section. Use it for more than one chord. Magenta players and the composing commands follow the chords." },
-    { "chord.add", "Writes one chord on the chord track, such as Am7 or F#m, wherever it starts." },
+    { "chord.add", "Writes one chord on the chord track, such as Am7 or F#m, wherever it starts. It lasts one bar unless lengthBeats says otherwise, and takes the place of what was there." },
     { "tempo.set", "Changes the song's tempo, or the tempo change at index." },
 
     { "job.status", "How far a background job is, and its result when it is done." },
