@@ -1,0 +1,64 @@
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+index 3ef11c4..d403615 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+@@ -278,7 +278,8 @@ public:
+     bool shouldTrackContentsBeMuted (const Track& t) override
+     {
+         bool isTrackRecordingWithPunch = false, muteTrackNow = false,
+-            muteTrackContentsWhilstRecording = false, isActivelyRecording = false;
++            muteTrackContentsWhilstRecording = false, isActivelyRecording = false,
++            muteRecordedRange = false;
+ 
+         {
+             const std::shared_lock sl (contextLock);
+@@ -292,9 +293,13 @@ public:
+                 muteTrackNow = recContext->muteTargetNow;
+                 muteTrackContentsWhilstRecording = recContext->muteTrackContentsWhilstRecording;
+                 isActivelyRecording = recContext->hasHitThreshold;
++                muteRecordedRange = recContext->muteRecordedRange;
+             }
+         }
+ 
++        if (muteRecordedRange && muteTrackNow && isActivelyRecording)
++            return true;
++
+         if (muteTrackContentsWhilstRecording && isActivelyRecording)
+             return true;
+ 
+@@ -437,6 +442,11 @@ public:
+ 
+                     rc->muteTimes = { muteStart, muteEnd };
+                 }
++                else
++                {
++                    rc->muteTimes = edit.engine.getEngineBehaviour().getRangeToMuteWhilstRecording (edit, punchRange);
++                    rc->muteRecordedRange = ! rc->muteTimes.isEmpty();
++                }
+ 
+                 rc->punchTimes = punchRange;
+                 rc->recordingBlockRange = rc->punchTimes.withEnd (rc->punchTimes.getEnd() + adjustSeconds);
+@@ -705,7 +715,7 @@ public:
+         TimePosition unloopedStopTime;  /**< When the reecording is stopped, this should be the end time. */
+         TimeDuration adjustDurationAtStart;
+         std::atomic<bool> hasHitThreshold { false }, isWaitingToClose { false };
+-        bool firstRecCallback = false, recordingWithPunch = false;
++        bool firstRecCallback = false, recordingWithPunch = false, muteRecordedRange = false;
+         int adjustSamples = 0;
+         std::atomic<bool> muteTargetNow { false };
+         const bool muteTrackContentsWhilstRecording = engine.getEngineBehaviour().muteTrackContentsWhilstRecording();
+diff --git a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
+index 5b85d2a..369fab4 100644
+--- a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
++++ b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
+@@ -149,6 +149,10 @@ public:
+     /// Should track contents be audible whilst a recording is in progress
+     virtual bool muteTrackContentsWhilstRecording()                                 { return false; }
+ 
++    /// The Edit time range in which a track's clips are silent whilst audio is recorded over them.
++    /// It is asked for when a recording starts; an empty range leaves them audible.
++    virtual TimeRange getRangeToMuteWhilstRecording (Edit&, TimeRange /*punchRange*/)   { return {}; }
++
+     /// 0 = normal, 1 = high, 2 = realtime
+     virtual void setProcessPriority (int /*level*/)                                 {}
+ 

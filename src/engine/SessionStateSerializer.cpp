@@ -493,6 +493,8 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
                 tObj->setProperty("midiNoteCount", t.midiNoteCount);
                 tObj->setProperty("startBeat", t.startBeat);
                 tObj->setProperty("lengthBeats", t.lengthBeats);
+                if (t.sourceOffsetSeconds > 0.0)
+                    tObj->setProperty("sourceOffsetSeconds", t.sourceOffsetSeconds);
                 takesArr.add(juce::var(tObj.release()));
             }
             folderObj->setProperty("takes", takesArr);

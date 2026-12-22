@@ -912,6 +912,16 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         const auto list = service.execute("marker.list", juce::var());
 
+        // A section lasts until the next one, so B starts where A ends now.
+        double startOfB = -1.0;
+        if (const auto* markers = property(list.readback, "markers").getArray())
+            for (const auto& marker : *markers)
+                if (static_cast<int>(property(marker, "id")) == markerBId)
+                    startOfB = static_cast<double>(property(marker, "startBeat"));
+
+        auto between = makeObject();
+        setProp(between, "beat", 3.0);
+        service.execute("transport.setPosition", between);
         const auto gotoNext = service.execute("marker.gotoNext", juce::var());
         const auto gotoPrevious = service.execute("marker.gotoPrevious", juce::var());
 
@@ -928,14 +938,27 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                               && renamed.status == "applied_verified"
                               && moved.status == "applied_verified"
                               && resized.status == "applied_verified"
+                              && std::abs(static_cast<double>(property(resized.readback, "lengthBeats")) - 2.0) < 0.001
                               && list.status == "applied"
                               && property(list.readback, "markers").getArray() != nullptr
+                              && std::abs(startOfB - 4.0) < 0.001
                               && gotoNext.status == "applied"
+                              && std::abs(static_cast<double>(property(gotoNext.readback, "positionBeat")) - 4.0) < 0.001
                               && gotoPrevious.status == "applied"
+                              && std::abs(static_cast<double>(property(gotoPrevious.readback, "positionBeat")) - 2.0) < 0.001
                               && cycled.status == "applied_verified"
                               && removedMarker.status == "applied_verified";
 
-        check("Phase2_2B_TempoCycleMarkerDomains", tempoOk && cycleOk && markerOk);
+        juce::StringArray failed;
+        if (! tempoOk) failed.add("tempo");
+        if (! markerOk)
+            failed.add("markers " + juce::JSON::toString(list.readback, true).substring(0, 900));
+        if (! cycleOk) failed.add("cycle " + cycleOn.status + " " + cycleOff.status);
+        if (! markerOk)
+            for (const auto* result : { &markerAResult, &markerBResult, &renamed, &moved, &resized, &list, &gotoNext, &gotoPrevious, &cycled, &removedMarker })
+                failed.add(result->status + (result->errorMessage.isEmpty() ? juce::String() : ": " + result->errorMessage));
+        check("Phase2_2B_TempoCycleMarkerDomains" + (failed.isEmpty() ? juce::String() : " (" + failed.joinIntoString(", ") + ")"),
+              failed.isEmpty());
     }
 
     // 2B. Chord track domain.

@@ -7520,8 +7520,8 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                     const auto originT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
                     const auto segStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(seg.startBeat));
                     const auto segEndT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(seg.endBeat));
-                    const double srcStart = std::max(0.0, (segStartT - originT).inSeconds());
-                    const double srcEnd = std::max(srcStart + 0.001, (segEndT - originT).inSeconds());
+                    const double srcStart = take.sourceOffsetSeconds + std::max(0.0, (segStartT - originT).inSeconds());
+                    const double srcEnd = std::max(srcStart + 0.001, take.sourceOffsetSeconds + (segEndT - originT).inSeconds());
                     g.setColour(col.withAlpha(kAlphaWaveform));
                     thumb->drawChannels(g, segRect, srcStart, srcEnd, kDefaultThumbVerticalZoom);
                 } else {
@@ -7627,7 +7627,8 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
         const auto startT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
         const auto endT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat + take.lengthBeats));
         g.setColour(col.withAlpha(kAlphaTakeWaveform));
-        thumb->drawChannels(g, waveBox, 0.0, std::max(0.01, (endT - startT).inSeconds()), kDefaultThumbVerticalZoom);
+        thumb->drawChannels(g, waveBox, take.sourceOffsetSeconds,
+                            take.sourceOffsetSeconds + std::max(0.01, (endT - startT).inSeconds()), kDefaultThumbVerticalZoom);
     } else {
         g.setColour(col.withAlpha(kAlphaTakeCentreLine));
         g.fillRect(waveBox.getX(), waveBox.getCentreY(), waveBox.getWidth(), px(kBorderW));

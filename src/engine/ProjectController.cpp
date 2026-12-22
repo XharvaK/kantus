@@ -21,6 +21,7 @@
 #include "engine/MidiSequenceBatch.h"
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
+#include "engine/RegionController.h"
 #include "engine/SessionSafety.h"
 #include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
@@ -31,6 +32,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <map>
 
 namespace kantus {
 
@@ -59,6 +61,8 @@ const juce::Identifier ProjectController::kTakeNameProp { "name" };
 const juce::Identifier ProjectController::kTakeFileProp { "file" };
 const juce::Identifier ProjectController::kMidiNoteCountProp { "midiNoteCount" };
 const juce::Identifier ProjectController::kTakeMetadataProp { "metadata" };
+const juce::Identifier ProjectController::kTakeOffsetProp { "sourceOffset" };
+const juce::Identifier ProjectController::kTakeGainProp { "gainDb" };
 const juce::Identifier ProjectController::kStartBeatProp { "startBeat" };
 const juce::Identifier ProjectController::kLengthBeatsProp { "lengthBeats" };
 const juce::Identifier ProjectController::kEndBeatProp { "endBeat" };
@@ -239,6 +243,41 @@ int countMidiNotesInTree(const juce::ValueTree& seqTree)
     return count;
 }
 
+/** Controllers from a beat on: those before it leave the latest value of each type there, so a held
+    pedal or a bend goes on. */
+class ControllersFrom
+{
+public:
+    void add(double beat, const te::MidiControllerEvent& event)
+    {
+        MidiBatchController out;
+        out.beat = std::max(0.0, beat);
+        out.type = event.getType();
+        out.value = event.getControllerValue();
+        out.metadata = event.getMetadata();
+        out.hasMetadata = true;
+        if (beat < -kBeatEpsilon)
+            before[{ out.type, out.metadata }] = out;
+        else
+            events.push_back(out);
+    }
+
+    std::vector<MidiBatchController> take()
+    {
+        for (const auto& [type, event] : before)
+            if (std::none_of(events.begin(), events.end(), [&](const MidiBatchController& other) {
+                    return other.beat <= kBeatEpsilon && other.type == type.first && other.metadata == type.second;
+                }))
+                events.push_back(event);
+        std::stable_sort(events.begin(), events.end(), [](const auto& a, const auto& b) { return a.beat < b.beat; });
+        return std::move(events);
+    }
+
+private:
+    std::map<std::pair<int, int>, MidiBatchController> before;
+    std::vector<MidiBatchController> events;
+};
+
 void copyMidiSegmentIntoList(const te::MidiList& srcList,
                              double takeStartBeat,
                              double segStartBeat,
@@ -272,9 +311,8 @@ void copyMidiSegmentIntoList(const te::MidiList& srcList,
         dstList.setMidiChannel(srcList.getMidiChannel());
 
     std::vector<MidiBatchNote> batchNotes;
-    std::vector<MidiBatchController> batchControllers;
+    ControllersFrom controllers;
     batchNotes.reserve(static_cast<std::size_t>(srcList.getNumNotes()));
-    batchControllers.reserve(static_cast<std::size_t>(srcList.getNumControllerEvents()));
 
     for (auto* note : srcList.getNotes()) {
         if (note == nullptr)
@@ -301,23 +339,70 @@ void copyMidiSegmentIntoList(const te::MidiList& srcList,
         if (cc == nullptr)
             continue;
         const double relBeat = cc->getBeatPosition().inBeats() + beatOffset;
-        if (relBeat < -kBeatEpsilon || relBeat >= segLen - kBeatEpsilon)
-            continue;
-
-        MidiBatchController bc;
-        bc.beat = std::max(0.0, relBeat);
-        bc.type = cc->getType();
-        bc.value = cc->getControllerValue();
-        bc.metadata = cc->getMetadata();
-        bc.hasMetadata = true;
-        batchControllers.push_back(bc);
+        if (relBeat < segLen - kBeatEpsilon)
+            controllers.add(relBeat, *cc);
     }
 
     MidiBatchWriteOptions opts;
     opts.replaceNotes = false;
     opts.replaceControllers = false;
     opts.keepSysex = true;
-    writeMidiBatchToList(dstList, batchNotes, batchControllers, opts, um);
+    writeMidiBatchToList(dstList, batchNotes, controllers.take(), opts, um);
+}
+
+/** A region's notes and controllers as they play, beat 0 being its start: loops unrolled, and the
+    trim, the quantise and the region's own settings applied. */
+juce::ValueTree playedSequence(te::MidiClip& clip)
+{
+    const auto info = RegionController::read(clip);
+    const double origin = clip.getContentStartBeat().inBeats() - clip.getStartBeat().inBeats();
+    if (! clip.isLooping() && std::abs(origin) <= kBeatEpsilon && info.transposeSemitones == 0
+        && info.velocityOffset == 0 && info.delayTicks == 0 && info.quantize == "Off")
+        return clip.getSequence().state.createCopy();
+
+    const double length = clip.getLengthInBeats().inBeats();
+    const double delay = info.delayTicks / 960.0;
+    auto& source = clip.getSequenceLooped();
+    std::vector<MidiBatchNote> notes;
+    ControllersFrom controllers;
+
+    for (auto* note : source.getNotes()) {
+        // As it plays: a note that reaches into the region starts with it, and one ends with it.
+        const double start = note->getPlaybackBeats(te::MidiNote::startEdge, clip, nullptr).inBeats() + delay;
+        const double end = std::min(length, start + note->getLengthBeats().inBeats());
+        if (end <= kBeatEpsilon || start >= length - kBeatEpsilon)
+            continue;
+
+        MidiBatchNote out;
+        out.pitch = juce::jlimit(0, 127, note->getNoteNumber() + juce::roundToInt(info.transposeSemitones));
+        out.startBeat = std::max(0.0, start);
+        out.lengthBeats = std::max(0.01, end - out.startBeat);
+        out.velocity = juce::jlimit(1, 127, note->getVelocity() + info.velocityOffset);
+        out.colour = note->getColour();
+        out.muted = note->isMute();
+        notes.push_back(out);
+    }
+
+    for (auto* event : source.getControllerEvents()) {
+        const double beat = event->getBeatPosition().inBeats() + origin + delay;
+        if (beat < length - kBeatEpsilon)
+            controllers.add(beat, *event);
+    }
+
+    te::MidiList list(te::MidiList::createMidiList(), nullptr);
+    list.setMidiChannel(source.getMidiChannel());
+    MidiBatchWriteOptions options;
+    options.replaceControllers = true;
+    writeMidiBatchToList(list, notes, controllers.take(), options, nullptr);
+    return list.state.createCopy();
+}
+
+/** A take plays a file from a point on, at a level: no loop, no stretch, no other pitch. */
+bool canBeTake(const te::WaveAudioClip& clip)
+{
+    return ! clip.isLooping() && ! clip.getAutoTempo() && ! clip.getAutoPitch() && ! clip.getWarpTime()
+           && ! clip.getIsReversed() && std::abs(clip.getSpeedRatio() - 1.0) < 1.0e-6
+           && std::abs(clip.getPitchChange()) < 1.0e-4f && clip.getOriginalFile().existsAsFile();
 }
 
 std::vector<ProjectController::CompSegment> spliceAndCoalesceCompSegments(
@@ -4648,7 +4733,8 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track,
             continue;
 
         const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
-        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
+        const auto offset = te::TimeDuration::fromSeconds(take.sourceOffsetSeconds)
+                            + std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
 
         auto clip = track.insertWaveClip(
             clipName,
@@ -4663,6 +4749,8 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track,
                 clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
                 clip->setAutoCrossfade(true);
             }
+            if (take.gainDb != 0.0f)
+                clip->setGainDB(take.gainDb);
             clip->state.setProperty(kTakeCompClipProp, true, &um);
             clip->state.setProperty(kTakeFolderIdProp, folder.id, &um);
         }
@@ -4698,8 +4786,6 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
     if (edit == nullptr || isAuxBusTrack(track) || recordedClips.isEmpty())
         return false;
 
-    juce::ignoreUnused(wasCycleRecording);
-
     auto& um = edit->getUndoManager();
     auto beginTxn = [this, &um, openTransaction](const juce::String& label) {
         if (openTransaction || um.getCurrentTransactionName().isEmpty())
@@ -4715,8 +4801,22 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         return { startBeat, std::max(startBeat + 0.25, endBeat) };
     };
 
+    const auto cutRegionsUnder = [&](double startBeat, double endBeat) {
+        const te::TimeRange range(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat)),
+                                  edit->tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat)));
+        juce::Array<te::Clip::Ptr> regions;
+        for (auto* clip : track.getClips())
+            if (clip != nullptr && ! recordedClips.contains(clip)
+                && ! static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false)))
+                regions.add(te::Clip::Ptr(clip));
+        for (const auto& region : regions)
+            trimClipAwayRange(track, *region, range);
+    };
+
     // MIDI track ingestion (cycle multi-take and cycle-off overlap policy)
     if (isMidiTrack(track)) {
+        const auto midiMode = RecordController::isReplaceEnabled(*edit) ? OverlapRecordingMode::replace
+                                                                        : getOverlapMidiMode();
         std::vector<te::MidiClip*> multiTakeMidi;
         std::vector<te::MidiClip*> singleMidi;
         for (auto* clip : recordedClips) {
@@ -4752,10 +4852,20 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             for (auto* mc : multiTakeMidi) {
                 const auto [startBeat, endBeat] = getBeatRange(*mc);
                 const double lengthBeats = std::max(0.25, endBeat - startBeat);
+                const double trimmedBeats = startBeat - mc->getContentStartBeat().inBeats();
                 const int totalTakes = mc->getNumTakes(true);
                 for (int i = 0; i < totalTakes; ++i) {
                     if (auto* seq = mc->getTakeSequence(i); seq != nullptr && !seq->isCompList()) {
                         juce::ValueTree copy = seq->state.createCopy();
+                        if (trimmedBeats > kBeatEpsilon) { // punched in: only what lies in the region
+                            te::MidiList kept(te::MidiList::createMidiList(), nullptr);
+                            kept.setMidiChannel(seq->getMidiChannel());
+                            copyMidiSegmentIntoList(*seq, startBeat - trimmedBeats, startBeat, startBeat + lengthBeats,
+                                                    kept, nullptr, false);
+                            if (copy.hasProperty("kantusLap"))
+                                kept.state.setProperty("kantusLap", copy["kantusLap"], nullptr);
+                            copy = kept.state.createCopy();
+                        }
                         pending.push_back({ copy, countMidiNotesInTree(copy), startBeat, lengthBeats });
                     }
                 }
@@ -4767,9 +4877,13 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             const int numNew = static_cast<int>(pending.size());
             beginTxn("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
 
-            juce::String targetFolderId = findOverlappingTakeFolderId(
-                track, pending.front().startBeat, pending.front().startBeat + pending.front().lengthBeats,
-                TakeFolderKind::midi);
+            const double newStart = pending.front().startBeat;
+            const double newEnd = newStart + pending.front().lengthBeats;
+            if (midiMode == OverlapRecordingMode::replace)
+                cutRegionsUnder(newStart, newEnd);
+            juce::String targetFolderId = takeRegionsIntoFolder(
+                track, findOverlappingTakeFolderId(track, newStart, newEnd, TakeFolderKind::midi),
+                newStart, newEnd, TakeFolderKind::midi, recordedClips);
 
             for (const auto& entry : pending) {
                 TakeInfo info;
@@ -4798,6 +4912,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             }
 
             syncTakeFolderPlayableClips(track, targetFolderId, 0.010);
+            silenceTakeFolders(track, newStart, newEnd, TakeFolderKind::midi, targetFolderId);
             return true;
         }
 
@@ -4833,31 +4948,30 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             return getBeatRange(*a).first < getBeatRange(*b).first;
         });
 
-        const auto midiMode = RecordController::isReplaceEnabled(*edit)
-                                  ? OverlapRecordingMode::replace
-                                  : getOverlapMidiMode();
-        if (midiMode == OverlapRecordingMode::takeFolder) {
-            juce::String targetFolderId = findOverlappingTakeFolderId(
-                track, minNewStart, maxNewEnd, TakeFolderKind::midi);
+        const auto folderUnder = findOverlappingTakeFolderId(track, minNewStart, maxNewEnd, TakeFolderKind::midi);
+        if (midiMode == OverlapRecordingMode::takeFolder
+            || (midiMode == OverlapRecordingMode::replace && folderUnder.isNotEmpty())) {
+            juce::String targetFolderId = folderUnder;
             if (targetFolderId.isEmpty() && overlappingExisting.empty())
                 return false;
 
             beginTxn("Record Overlapping MIDI Takes");
+            if (midiMode == OverlapRecordingMode::replace)
+                cutRegionsUnder(minNewStart, maxNewEnd);
+
+            targetFolderId = takeRegionsIntoFolder(track, targetFolderId, minNewStart, maxNewEnd,
+                                                   TakeFolderKind::midi, recordedClips);
 
             auto addMidiClipAsTake = [&](te::MidiClip* mc) {
                 const auto [sb, eb] = getBeatRange(*mc);
                 TakeInfo info;
-                info.midiSequence = mc->getSequence().state.createCopy();
+                info.midiSequence = playedSequence(*mc);
                 info.midiNoteCount = countMidiNotesInTree(info.midiSequence);
                 info.startBeat = sb;
                 info.lengthBeats = std::max(0.25, eb - sb);
                 targetFolderId = addTakeToRegionFolder(track, targetFolderId, info, TakeFolderKind::midi, false, false);
             };
 
-            if (targetFolderId.isEmpty()) {
-                for (auto* mc : overlappingExisting)
-                    addMidiClipAsTake(mc);
-            }
             for (auto* mc : singleMidi)
                 addMidiClipAsTake(mc);
 
@@ -4868,20 +4982,18 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                                     lastTake.startBeat, lastTake.startBeat + lastTake.lengthBeats, false);
             }
 
-            for (auto* mc : overlappingExisting) {
-                if (mc != nullptr)
-                    mc->removeFromParent();
-            }
             for (auto* mc : singleMidi) {
                 if (mc != nullptr)
                     mc->removeFromParent();
             }
 
             syncTakeFolderPlayableClips(track, targetFolderId, 0.010);
+            silenceTakeFolders(track, minNewStart, maxNewEnd, TakeFolderKind::midi, targetFolderId);
             return true;
         }
 
         if (midiMode == OverlapRecordingMode::merge) {
+            std::erase_if(overlappingExisting, [](te::MidiClip* mc) { return mc->isMuted(); });
             if (overlappingExisting.empty() && singleMidi.size() <= 1)
                 return false;
 
@@ -4900,18 +5012,16 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             if (mergedClip == nullptr)
                 return false;
 
+            const auto addPlayed = [&](te::MidiClip& mc) {
+                const auto [sb, eb] = getBeatRange(mc);
+                copyMidiSegmentIntoList(te::MidiList(playedSequence(mc), nullptr), sb, unionMin, std::min(eb, unionMax),
+                                        mergedClip->getSequence(), &um, false);
+            };
             for (auto* mc : overlappingExisting) {
-                const auto [sb, eb] = getBeatRange(*mc);
-                juce::ignoreUnused(eb);
-                copyMidiSegmentIntoList(mc->getSequence(), sb, unionMin, unionMax,
-                                        mergedClip->getSequence(), &um, false);
+                addPlayed(*mc);
             }
-            for (auto* mc : singleMidi) {
-                const auto [sb, eb] = getBeatRange(*mc);
-                juce::ignoreUnused(eb);
-                copyMidiSegmentIntoList(mc->getSequence(), sb, unionMin, unionMax,
-                                        mergedClip->getSequence(), &um, false);
-            }
+            for (auto* mc : singleMidi)
+                addPlayed(*mc);
 
             for (auto* mc : overlappingExisting) {
                 if (mc != nullptr)
@@ -4940,17 +5050,21 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         }
 
         if (midiMode == OverlapRecordingMode::newTrack) {
-            if (overlappingExisting.empty())
+            if (overlappingExisting.empty() && folderUnder.isEmpty())
                 return false;
 
             beginTxn("Record Overlapping MIDI to New Track");
-            if (auto* destTrack = addMidiTrack(track.getName() + " Takes")) {
+            const undo::BatchScope oneStep;
+            if (auto* destTrack = duplicateTrack(track, false)) { // it sounds as it did while you played
+                destTrack->setName(track.getName() + " Takes");
                 for (auto* mc : singleMidi) {
                     const auto [sb, eb] = getBeatRange(*mc);
                     const auto tStart = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(sb));
                     const auto tEnd = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(eb));
-                    if (auto copied = destTrack->insertMIDIClip(mc->getName(), { tStart, tEnd }, nullptr))
+                    if (auto copied = destTrack->insertMIDIClip(mc->getName(), { tStart, tEnd }, nullptr)) {
                         copied->getSequence().copyFrom(mc->getSequence(), &um);
+                        copied->setOffset(mc->getPosition().getOffset());
+                    }
                     mc->removeFromParent();
                 }
             }
@@ -4965,7 +5079,11 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         juce::File file;
         double startBeat = 0.0;
         double lengthBeats = 4.0;
+        double sourceOffsetSeconds = 0.0;
+        int lap = 0;
     };
+    const auto audioMode = RecordController::isReplaceEnabled(*edit) ? OverlapRecordingMode::replace
+                                                                     : getOverlapAudioMode();
 
     std::vector<te::WaveAudioClip*> multiTakeClips;
     std::vector<te::WaveAudioClip*> singleWaveClips;
@@ -5004,7 +5122,10 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                     *edit, takes.getUnchecked(i).toString());
                 if (takeFile.existsAsFile() && !hasSeenFile(takeFile)) {
                     seenFiles.push_back(takeFile);
-                    pending.push_back({ takeFile, startBeat, lengthBeats });
+                    if (isEmptyLap && isEmptyLap(track, takeFile))
+                        continue;
+                    pending.push_back({ takeFile, startBeat, lengthBeats,
+                                        std::max(0.0, waveClip->getPosition().getOffset().inSeconds()), i });
                 }
             }
         }
@@ -5021,15 +5142,21 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
 
         beginTxn("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
 
-        juce::String targetFolderId = findOverlappingTakeFolderId(
-            track, pending.front().startBeat, pending.front().startBeat + pending.front().lengthBeats,
-            TakeFolderKind::audio);
+        const double newStart = pending.front().startBeat;
+        const double newEnd = newStart + pending.front().lengthBeats;
+        if (audioMode == OverlapRecordingMode::replace)
+            cutRegionsUnder(newStart, newEnd);
+        juce::String targetFolderId = takeRegionsIntoFolder(
+            track, findOverlappingTakeFolderId(track, newStart, newEnd, TakeFolderKind::audio),
+            newStart, newEnd, TakeFolderKind::audio, recordedClips);
 
         for (const auto& entry : pending) {
             TakeInfo info;
             info.audioFile = entry.file;
             info.startBeat = entry.startBeat;
             info.lengthBeats = entry.lengthBeats;
+            info.sourceOffsetSeconds = entry.sourceOffsetSeconds;
+            info.metadataJson = "{\"lap\": " + juce::String(entry.lap) + "}"; // as MIDI takes say it
             targetFolderId = addTakeToRegionFolder(track, targetFolderId, info, TakeFolderKind::audio, false, false);
         }
 
@@ -5046,7 +5173,17 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         }
 
         syncTakeFolderPlayableClips(track, targetFolderId, 0.010);
+        silenceTakeFolders(track, newStart, newEnd, TakeFolderKind::audio, targetFolderId);
         return true;
+    }
+
+    if (isEmptyLap && ! singleWaveClips.empty()
+        && std::all_of(singleWaveClips.begin(), singleWaveClips.end(),
+                       [&](const te::WaveAudioClip* wave) { return isEmptyLap(track, wave->getOriginalFile()); })) {
+        beginTxn("Clean Up Recorded Takes");
+        for (auto* wave : singleWaveClips)
+            wave->removeFromParent();
+        return false;
     }
 
     if (singleWaveClips.empty())
@@ -5081,16 +5218,21 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         return getBeatRange(*a).first < getBeatRange(*b).first;
     });
 
-    const auto audioMode = RecordController::isReplaceEnabled(*edit)
-                               ? OverlapRecordingMode::replace
-                               : getOverlapAudioMode();
-    if (audioMode == OverlapRecordingMode::takeFolder) {
-        juce::String targetFolderId = findOverlappingTakeFolderId(
-            track, minNewStart, maxNewEnd, TakeFolderKind::audio);
+    // Replacing where takes lie, the recording joins them: they stay, silent under it.
+    const auto folderUnder = findOverlappingTakeFolderId(track, minNewStart, maxNewEnd, TakeFolderKind::audio);
+    if (audioMode == OverlapRecordingMode::takeFolder
+        || (audioMode == OverlapRecordingMode::replace && folderUnder.isNotEmpty())) {
+        juce::String targetFolderId = folderUnder;
         if (targetFolderId.isEmpty() && overlappingExisting.empty())
             return false;
 
         beginTxn("Record Overlapping Takes");
+        if (audioMode == OverlapRecordingMode::replace)
+            cutRegionsUnder(minNewStart, maxNewEnd);
+        targetFolderId = takeRegionsIntoFolder(track, targetFolderId, minNewStart, maxNewEnd,
+                                               TakeFolderKind::audio, recordedClips);
+        if (targetFolderId.isEmpty())
+            return true; // what lay there was cut away, and the recording stays a region
 
         auto addWaveClipAsTake = [&](te::WaveAudioClip* wc) {
             const auto [sb, eb] = getBeatRange(*wc);
@@ -5098,13 +5240,13 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             info.audioFile = wc->getOriginalFile();
             info.startBeat = sb;
             info.lengthBeats = std::max(0.25, eb - sb);
+            info.sourceOffsetSeconds = std::max(0.0, wc->getPosition().getOffset().inSeconds());
+            info.gainDb = wc->getGainDB();
+            if (wasCycleRecording)
+                info.metadataJson = "{\"lap\": 0}"; // it ended before the cycle came round
             targetFolderId = addTakeToRegionFolder(track, targetFolderId, info, TakeFolderKind::audio, false, false);
         };
 
-        if (targetFolderId.isEmpty()) {
-            for (auto* wc : overlappingExisting)
-                addWaveClipAsTake(wc);
-        }
         for (auto* wc : singleWaveClips)
             addWaveClipAsTake(wc);
 
@@ -5115,16 +5257,13 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                                 lastTake.startBeat, lastTake.startBeat + lastTake.lengthBeats, false);
         }
 
-        for (auto* wc : overlappingExisting) {
-            if (wc != nullptr)
-                wc->removeFromParent();
-        }
         for (auto* wc : singleWaveClips) {
             if (wc != nullptr)
                 wc->removeFromParent();
         }
 
         syncTakeFolderPlayableClips(track, targetFolderId, 0.010);
+        silenceTakeFolders(track, minNewStart, maxNewEnd, TakeFolderKind::audio, targetFolderId);
         return true;
     }
 
@@ -5144,11 +5283,13 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
     }
 
     if (audioMode == OverlapRecordingMode::newTrack) {
-        if (overlappingExisting.empty())
+        if (overlappingExisting.empty() && folderUnder.isEmpty())
             return false;
 
         beginTxn("Record Overlapping Audio to New Track");
-        if (auto* destTrack = addAudioTrack(track.getName() + " Takes")) {
+        const undo::BatchScope oneStep;
+        if (auto* destTrack = duplicateTrack(track, false)) {
+            destTrack->setName(track.getName() + " Takes");
             for (auto* wc : singleWaveClips) {
                 destTrack->insertWaveClip(wc->getName(), wc->getOriginalFile(), wc->getPosition(), false);
                 wc->removeFromParent();
@@ -5333,6 +5474,8 @@ std::vector<ProjectController::TakeInfo> ProjectController::readTakesFromFolderT
         info.startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
         info.lengthBeats = static_cast<double>(node.getProperty(kLengthBeatsProp, 4.0));
         info.metadataJson = node.getProperty(kTakeMetadataProp).toString();
+        info.sourceOffsetSeconds = std::max(0.0, static_cast<double>(node.getProperty(kTakeOffsetProp, 0.0)));
+        info.gainDb = static_cast<float>(static_cast<double>(node.getProperty(kTakeGainProp, 0.0)));
         result.push_back(std::move(info));
     }
 
@@ -5575,6 +5718,10 @@ juce::String ProjectController::addTakeToRegionFolder(te::AudioTrack& track,
     takeNode.setProperty(kLengthBeatsProp, resolvedLength, nullptr);
     if (take.metadataJson.isNotEmpty())
         takeNode.setProperty(kTakeMetadataProp, take.metadataJson, nullptr);
+    if (take.sourceOffsetSeconds > 0.0)
+        takeNode.setProperty(kTakeOffsetProp, take.sourceOffsetSeconds, nullptr);
+    if (take.gainDb != 0.0f)
+        takeNode.setProperty(kTakeGainProp, take.gainDb, nullptr);
 
     if (take.midiSequence.isValid()) {
         takeNode.addChild(take.midiSequence.createCopy(), -1, nullptr);
@@ -5591,6 +5738,64 @@ juce::String ProjectController::addTakeToRegionFolder(te::AudioTrack& track,
     return resolvedId;
 }
 
+juce::String ProjectController::takeRegionsIntoFolder(te::AudioTrack& track, juce::String folderId,
+                                                      double startBeat, double endBeat, TakeFolderKind kind,
+                                                      const juce::Array<te::Clip*>& recorded)
+{
+    if (edit == nullptr)
+        return folderId;
+
+    juce::Array<te::Clip::Ptr> regions;
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr || recorded.contains(clip)
+            || static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false)))
+            continue;
+        const bool sameKind = kind == TakeFolderKind::midi ? dynamic_cast<te::MidiClip*>(clip) != nullptr
+                                                           : dynamic_cast<te::WaveAudioClip*>(clip) != nullptr;
+        if (sameKind && clip->getEndBeat().inBeats() > startBeat + kBeatEpsilon
+            && clip->getStartBeat().inBeats() < endBeat - kBeatEpsilon)
+            regions.add(te::Clip::Ptr(clip));
+    }
+
+    std::sort(regions.begin(), regions.end(), [](const te::Clip::Ptr& a, const te::Clip::Ptr& b) {
+        return a->getPosition().getStart() < b->getPosition().getStart();
+    });
+
+    const auto& ts = edit->tempoSequence;
+    const te::TimeRange range(ts.toTime(te::BeatPosition::fromBeats(startBeat)),
+                              ts.toTime(te::BeatPosition::fromBeats(endBeat)));
+
+    for (const auto& region : regions) {
+        TakeInfo info;
+        info.name = region->getName().upToLastOccurrenceOf(" (Comp)", false, false).trim();
+        info.startBeat = std::max(0.0, region->getStartBeat().inBeats());
+        info.lengthBeats = std::max(0.25, region->getEndBeat().inBeats() - info.startBeat);
+
+        if (auto* midi = dynamic_cast<te::MidiClip*>(region.get())) {
+            info.midiSequence = playedSequence(*midi);
+            info.midiNoteCount = countMidiNotesInTree(info.midiSequence);
+        } else if (auto* wave = dynamic_cast<te::WaveAudioClip*>(region.get())) {
+            if (! canBeTake(*wave)) {
+                if (! wave->isMuted())
+                    trimClipAwayRange(track, *wave, range);
+                continue;
+            }
+            info.audioFile = wave->getOriginalFile();
+            info.sourceOffsetSeconds = std::max(0.0, wave->getPosition().getOffset().inSeconds());
+            info.gainDb = wave->getGainDB();
+        }
+
+        folderId = addTakeToRegionFolder(track, folderId, info, kind, false, false);
+        if (! region->isMuted())
+            if (const auto folder = getTakeFolder(track, folderId); folder.has_value())
+                applyQuickSwipeComp(track, folderId, static_cast<int>(folder->takes.size()) - 1,
+                                    info.startBeat, info.startBeat + info.lengthBeats, false);
+        region->removeFromParent();
+    }
+
+    return folderId;
+}
+
 juce::String ProjectController::addTakeInPlace(te::AudioTrack& track, const TakeInfo& take, TakeFolderKind kind)
 {
     if (edit == nullptr)
@@ -5598,14 +5803,20 @@ juce::String ProjectController::addTakeInPlace(te::AudioTrack& track, const Take
 
     const double startBeat = std::max(0.0, take.startBeat);
     const double endBeat = startBeat + std::max(0.25, take.lengthBeats);
-    const auto joined = addTakeToRegionFolder(track, findOverlappingTakeFolderId(track, startBeat, endBeat, kind),
-                                              take, kind, false, true);
-    if (joined.isEmpty())
-        return {};
+    const auto under = takeRegionsIntoFolder(track, findOverlappingTakeFolderId(track, startBeat, endBeat, kind),
+                                             startBeat, endBeat, kind);
+    const auto joined = addTakeToRegionFolder(track, under, take, kind, false, true);
+    if (joined.isNotEmpty())
+        silenceTakeFolders(track, startBeat, endBeat, kind, joined);
+    return joined;
+}
 
+void ProjectController::silenceTakeFolders(te::AudioTrack& track, double startBeat, double endBeat,
+                                           TakeFolderKind kind, const juce::String& exceptFolderId)
+{
     auto& um = edit->getUndoManager();
     for (const auto& folder : getTakeFolders(track)) {
-        if (folder.id == joined || folder.kind != kind)
+        if (folder.id == exceptFolderId || folder.kind != kind)
             continue;
 
         std::vector<CompSegment> left;
@@ -5642,8 +5853,6 @@ juce::String ProjectController::addTakeInPlace(te::AudioTrack& track, const Take
             syncTakeFolderPlayableClips(track, folder.id, 0.010);
         }
     }
-
-    return joined;
 }
 
 bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const
@@ -5791,6 +6000,7 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
         te::TimePosition startTime;
         te::TimePosition endTime;
         te::TimeDuration offset;
+        float gainDb = 0.0f;
     };
 
     std::vector<PlannedClip> planned;
@@ -5813,7 +6023,8 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
             continue;
 
         const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
-        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
+        const auto offset = te::TimeDuration::fromSeconds(take.sourceOffsetSeconds)
+                            + std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
         const juce::String clipName = take.name.isNotEmpty()
                                           ? (take.name + " (Comp)")
                                           : ("Take " + juce::String(seg.takeIndex + 1) + " (Comp)");
@@ -5826,7 +6037,8 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
                             seg.endBeat,
                             segStartTime,
                             segEndTime,
-                            offset });
+                            offset,
+                            take.gainDb });
         minBeat = std::min(minBeat, seg.startBeat);
         maxBeat = std::max(maxBeat, seg.endBeat);
     }
@@ -5891,6 +6103,8 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
                 clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
                 clip->setAutoCrossfade(true);
             }
+            if (plan.gainDb != 0.0f)
+                clip->setGainDB(plan.gainDb);
             createdClips.add(te::Clip::Ptr(clip.get()));
         }
     }

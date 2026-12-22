@@ -304,7 +304,10 @@ public:
     void setFollowChords (bool on) noexcept;
     void setInteract (float amount) noexcept; ///< 0..1
     void setPresenceDip (bool on) noexcept;
-    void setRtSamples (std::int64_t inputPlusOutputLatency) noexcept;
+    /** How much later than its place in the song a live input comes in: the sound card's delays
+        both ways plus the delay of the song's effects. */
+    void setRtSamples (std::int64_t samples) noexcept;
+    std::int64_t getRtSamplesForTesting() const noexcept;
     void setAutoLevel (bool on) noexcept;
     bool isAutoLevelOn() const noexcept;
     /** Details -> Timing: positive plays the output later by this many device samples. */

@@ -104,6 +104,7 @@ public:
 
     /** Peak sample level (linear, 0..1+) of an audio file, or -1 when it cannot be read. */
     static float measureFilePeak(const juce::File& file);
+    static constexpr float soundPeak = 0.01f; ///< -40 dB: louder than an open mic in a quiet room
     /** A plain hint for a take whose peak is too low (below -24 dBFS) or clipped (at or above
         -0.1 dBFS); empty when the level is fine or unknown (peak < 0). */
     static juce::String describeTakeLevel(float peakLinear);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
 
 #include <functional>
 #include <optional>
@@ -8,6 +9,7 @@
 
 namespace kantus {
 
+namespace te = tracktion;
 class AudioSession;
 
 /**
@@ -52,6 +54,7 @@ public:
         bool pendingKeep = false;
         int markedLap = 0;
         juce::StringArray inputTrackIds, playerTrackIds;
+        juce::String playsOnTrackId; // see playsOn
         std::optional<LastResult> last;
     };
 
@@ -69,6 +72,9 @@ public:
     void tick();
     Status getStatus() const;
     bool isActive() const;   // state != idle
+    /** True for a track that was only selected, not armed, and already has a part here. Its part
+        is heard while the band rehearses, and a lap in which you play nothing leaves it no take. */
+    bool playsOn(const te::AudioTrack&) const;
     void setHooksForTest(Hooks);  // replaces the defaults
 
 private:
@@ -104,6 +110,7 @@ private:
     juce::String finishReason;
     int keptLap = 0;
     std::optional<LastResult> last;
+    juce::String playsOnTrackId;
     std::vector<TrackPlan> inputPlans;
     std::vector<TrackPlan> playerPlans;
     std::vector<TrackSnapshot> snapshot;

@@ -257,6 +257,7 @@ SongPicture SongPicture::take(te::Edit& edit, const ProjectController& controlle
                 content.writeString(take.name);
                 content.writeString(take.audioFile.getFullPathName());
                 content.writeDouble(take.startBeat);
+                content.writeDouble(take.sourceOffsetSeconds);
 
                 if (take.midiSequence.isValid())
                     take.midiSequence.writeToStream(content);

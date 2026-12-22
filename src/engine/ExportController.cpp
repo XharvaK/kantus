@@ -1004,7 +1004,14 @@ void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, const M
     }
 
     // The looped sequence holds every repetition of a looped region; a region that does not loop is its own.
+    // Its beats already start at the loop, which MidiNote::getEditTimeRange would take off again.
     auto& sequence = clip.getSequenceLooped();
+    const double contentStart = clip.getContentStartBeat().inBeats();
+    const double regionStart = clip.getStartBeat().inBeats();
+    const double regionEnd = clip.getEndBeat().inBeats();
+    const auto playedBeat = [&](te::BeatPosition beat) {
+        return clip.getQuantisation().roundBeatToNearest(te::BeatPosition::fromBeats(beat.inBeats() + contentStart)).inBeats();
+    };
 
     struct Note {
         int pitch = 0;
@@ -1019,9 +1026,12 @@ void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, const M
         if (note->isMute() || note->getLengthBeats().inBeats() <= kMidiMinimumNoteBeats)
             continue;
 
-        const auto span = note->getEditTimeRange(clip);
-        const double startBeat = edit.tempoSequence.toBeats(span.getStart()).inBeats();
-        const double endBeat = edit.tempoSequence.toBeats(span.getEnd()).inBeats();
+        // Only what the region lets sound: a note is cut at its edges.
+        const double noteBeat = playedBeat(note->getStartBeat());
+        const double startBeat = juce::jmax(regionStart, noteBeat);
+        const double endBeat = juce::jmin(regionEnd, noteBeat + note->getLengthBeats().inBeats());
+        if (endBeat - startBeat <= kMidiMinimumNoteBeats)
+            continue;
 
         Note entry;
         entry.pitch = transpose != 0 ? juce::jlimit(0, 127, note->getNoteNumber() + transpose) : note->getNoteNumber();
@@ -1057,10 +1067,27 @@ void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, const M
         ++noteCount;
     }
 
-    for (auto* controller : sequence.getControllerEvents()) {
+    const auto& controllers = sequence.getControllerEvents();
+    for (int i = 0; i < controllers.size(); ++i) {
+        const auto* controller = controllers.getUnchecked(i);
         const int type = controller->getType();
         const int value = controller->getControllerValue();
-        const double quarter = playedQuarter(edit, meters, controller->getEditBeats(clip).inBeats(), delaySeconds);
+        double beat = playedBeat(controller->getBeatPosition());
+        if (beat >= regionEnd)
+            continue;
+        if (beat < regionStart) {
+            // The latest of its kind before the region holds when it starts.
+            bool latest = true;
+            for (int j = i + 1; latest && j < controllers.size(); ++j) {
+                const auto* later = controllers.getUnchecked(j);
+                latest = later->getType() != type || later->getMetadata() != controller->getMetadata()
+                         || playedBeat(later->getBeatPosition()) > regionStart;
+            }
+            if (! latest)
+                continue;
+            beat = regionStart;
+        }
+        const double quarter = playedQuarter(edit, meters, beat, delaySeconds);
         if (! ticks.contains(quarter))
             continue;
 

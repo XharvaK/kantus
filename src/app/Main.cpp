@@ -104,6 +104,8 @@
 #include "tests/LiveServiceSelfTests.h"
 #include "tests/LiveUiSelfTests.h"
 #include "tests/FirstStepsSelfTests.h"
+#include "tests/RecordOverSelfTests.h"
+#include "tests/RoundTripSelfTests.h"
 #include "tests/PlainRequestSelfTests.h"
 #include "tests/StepGridSelfTests.h"
 #include "tests/LiveUiJamSelfTests.h"
@@ -1374,6 +1376,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     }
     if (shouldRun("sung-rhythm")) kantus::tests::runSungRhythmSelfTests(check);
     if (shouldRun("first-steps")) kantus::tests::runFirstStepsSelfTests(session, check);
+    if (shouldRun("record-over")) kantus::tests::runRecordOverSelfTests(check);
+    if (shouldRun("round-trip")) kantus::tests::runRoundTripSelfTests(check);
     if (shouldRun("plain-request")) kantus::tests::runPlainRequestSelfTests(check);
     if (shouldRun("step-grid")) kantus::tests::runStepGridSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);

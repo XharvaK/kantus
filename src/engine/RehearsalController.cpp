@@ -59,6 +59,19 @@ int takeCountBefore(ProjectController& project, const te::AudioTrack& track,
     return 0;
 }
 
+bool hasPartIn(const te::AudioTrack& track, double startBeat, double endBeat)
+{
+    const auto& tempo = track.edit.tempoSequence;
+    const te::TimeRange span(tempo.toTime(te::BeatPosition::fromBeats(startBeat)),
+                             tempo.toTime(te::BeatPosition::fromBeats(endBeat)));
+
+    for (auto* clip : track.getClips())
+        if (clip != nullptr && ! clip->isMuted() && clip->getEditTimeRange().intersects(span))
+            return true;
+
+    return false;
+}
+
 struct ResolvedSpan {
     bool ok = false;
     double startBeat = 0.0;
@@ -187,6 +200,11 @@ bool RehearsalController::isActive() const
     return state != State::idle;
 }
 
+bool RehearsalController::playsOn(const te::AudioTrack& track) const
+{
+    return isActive() && playsOnTrackId.isNotEmpty() && track.itemID.toString() == playsOnTrackId;
+}
+
 RehearsalController::Result RehearsalController::start(const SpanRequest& request)
 {
     if (state != State::idle)
@@ -203,6 +221,7 @@ RehearsalController::Result RehearsalController::start(const SpanRequest& reques
 
     const auto audioTracks = te::getAudioTracks(edit);
     std::vector<te::AudioTrack*> inputTracks;
+    juce::String playsOnId;
 
     if (! request.trackIds.isEmpty()) {
         for (const auto& rawId : request.trackIds) {
@@ -223,6 +242,8 @@ RehearsalController::Result RehearsalController::start(const SpanRequest& reques
             if (auto* preferred = audioTracks.getUnchecked(request.preferredTrackIndex);
                 preferred != nullptr && isInputTrack(*preferred)) {
                 inputTracks.push_back(preferred);
+                if (hasPartIn(*preferred, resolvedSpan.startBeat, resolvedSpan.endBeat))
+                    playsOnId = preferred->itemID.toString();
             }
         }
     }
@@ -259,6 +280,7 @@ RehearsalController::Result RehearsalController::start(const SpanRequest& reques
                              project.isTrackMonitoring(*track) });
     }
 
+    playsOnTrackId = playsOnId;
     inputPlans.clear();
     inputPlans.reserve(inputTracks.size());
     for (auto* track : inputTracks) {
@@ -601,8 +623,10 @@ void RehearsalController::finalise()
             {
                 undo::BatchScope batch;
                 for (const auto& selection : selections) {
-                    if (project.selectActiveTake(*selection.track, selection.folderId, selection.takeIndex))
-                        ++tracksSelected;
+                    // Over the span only: what plays before and after it stays.
+                    project.applyQuickSwipeComp(*selection.track, selection.folderId, selection.takeIndex,
+                                                spanStart, spanEnd, false);
+                    ++tracksSelected;
                 }
             }
             undo::nameTransaction(edit, label);
@@ -658,6 +682,7 @@ RehearsalController::Status RehearsalController::getStatus() const
     status.pendingKeep = pendingKeep;
     status.markedLap = markedLap;
     status.last = last;
+    status.playsOnTrackId = isActive() ? playsOnTrackId : juce::String();
 
     for (const auto& plan : inputPlans)
         status.inputTrackIds.add(plan.trackId);

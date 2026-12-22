@@ -4,6 +4,7 @@
 #include "engine/KomitesController.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/ProjectController.h"
+#include "engine/RecordController.h"
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
 
@@ -21,7 +22,7 @@ constexpr double kEarlySeconds = 0.1; ///< a first note a touch before Play stil
 constexpr double kTailSeconds = 1.0;  ///< a last chord rings on after Stop; talking does not count
 constexpr double kSameStop = 0.1;     ///< a take that reaches this close to Stop took the whole roll
 constexpr float kSilence = 1.0e-5f;
-constexpr float kSound = 0.01f;       ///< -40 dB: louder than an open mic in a quiet room
+constexpr float kSound = RecordController::soundPeak;
 constexpr float kPlaying = 0.03f;     ///< -30 dB: someone clearly plays or sings
 
 double nowSeconds()
@@ -112,6 +113,7 @@ struct WaitingAudio
     double rate = 48000.0;
     double now = 0.0;               ///< when the newest sample was heard
     int first = 0, last = 0;        ///< what to keep of it
+    std::int64_t earliest = 0;      ///< in a cycle, the oldest sample that is of this roll and not in the song
     std::int64_t doneUntil = 0;     ///< the input sample a Keep of it reaches
     std::optional<PlaybackRoll> roll;
     bool inRoll = false;
@@ -132,6 +134,12 @@ struct WaitingAudio
 
     float peak() const { return last > first ? heard.getMagnitude (first, last - first) : 0.0f; }
 };
+
+/** How long after its place in the song an input sample came in, played to what was heard. */
+double lateness (const AudioSession& session, const std::optional<PlaybackRoll>& roll)
+{
+    return session.getRoundTripSeconds() + (roll.has_value() ? roll->effectsDelay : 0.0);
+}
 
 /** Leaves only the inputs `track` records from: one for a mono track, else both. */
 void keepTracksInput (AudioSession& session, const te::AudioTrack* track, juce::AudioBuffer<float>& heard)
@@ -166,7 +174,7 @@ WaitingAudio waitingAudio (AudioSession& session, const te::AudioTrack* track)
         return out;
     }
 
-    out.now = nowSeconds();
+    out.now = session.getInputTime (firstHeard + out.heard.getNumSamples()).value_or (nowSeconds());
     session.muteSpoken (out.heard, firstHeard);
     keepTracksInput (session, track, out.heard);
 
@@ -195,7 +203,7 @@ WaitingAudio waitingAudio (AudioSession& session, const te::AudioTrack* track)
 
     // The newest sample is from now. What was played along to the music entered late by the time
     // the music took to come out and the playing took to come in.
-    const double late = session.getRoundTripSeconds();
+    const double late = lateness (session, roll);
     const auto inSongUntil = session.getAudioInSongUntil() - firstHeard;
     const bool reached = roll.has_value() && out.sampleAt (roll->endedAt + late) > 0;
     // An open mic never falls silent, so what follows a kept part counts only when something sounds.
@@ -212,6 +220,7 @@ WaitingAudio waitingAudio (AudioSession& session, const te::AudioTrack* track)
         if (! taken && trim (start, end) && worthKeeping (start))
         {
             out.inRoll = true;
+            out.earliest = std::max<std::int64_t> ({ 0, inSongUntil, out.positionOf (roll->startedAt + late) });
             out.doneUntil = firstHeard + (roll->playing ? (std::int64_t) out.last : end);
             return out;
         }
@@ -388,7 +397,7 @@ LastTake::Result LastTake::keepAudio (AudioSession& session, te::AudioTrack& tra
     const auto& roll = audio.roll;
     const auto& heard = audio.heard;
     const double rate = audio.rate;
-    const double late = session.getRoundTripSeconds();
+    const double late = lateness (session, roll);
     const bool inRoll = audio.inRoll;
     int first = audio.first;
     const int last = audio.last;
@@ -401,25 +410,36 @@ LastTake::Result LastTake::keepAudio (AudioSession& session, te::AudioTrack& tra
 
     if (inRoll && roll->hasWrapped())
     {
-        // The last lap: its newest part up to the playhead, the rest from the lap before.
+        // The last lap: its newest part up to the playhead, the rest from the lap before. While it
+        // plays, what was played to the last moments has not come in yet: the lap before has them.
         const double cycleStart = roll->cycle->getStart().inSeconds();
         const int length = (int) std::lround (roll->cycle->getLength().inSeconds() * rate);
         const int fade = juce::jmin (length, (int) (0.005 * rate));
         const int newest = juce::jlimit (0, length, (int) std::lround ((roll->position - cycleStart) * rate));
-        const int end = audio.sampleAt (roll->endedAt + late);
+        const auto end = audio.positionOf (roll->endedAt + late);
+        const auto arrived = std::min<std::int64_t> (end, heard.getNumSamples());
+        const auto lapStart = end - newest;
+        const int seam = (int) (((arrived - lapStart) % length + length) % length);
         take.setSize (heard.getNumChannels(), length);
         take.clear();
 
         for (int channel = 0; channel < take.getNumChannels(); ++channel)
         {
             for (int i = 0; i < length; ++i)
-                if (const int from = end - newest + i - (i < newest ? 0 : length); from >= first && from < last)
-                    take.setSample (channel, i, heard.getSample (channel, from));
-
-            if (newest > fade && newest < length - fade)
             {
-                take.applyGainRamp (channel, newest - fade, fade, 1.0f, 0.0f);
-                take.applyGainRamp (channel, newest, fade, 0.0f, 1.0f);
+                auto from = lapStart + i;
+
+                while (from >= arrived)
+                    from -= length;
+
+                if (from >= audio.earliest)
+                    take.setSample (channel, i, heard.getSample (channel, (int) from));
+            }
+
+            if (seam > fade && seam < length - fade)
+            {
+                take.applyGainRamp (channel, seam - fade, fade, 1.0f, 0.0f);
+                take.applyGainRamp (channel, seam, fade, 0.0f, 1.0f);
             }
         }
 

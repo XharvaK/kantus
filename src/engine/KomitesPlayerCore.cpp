@@ -1777,10 +1777,14 @@ KomitesPlayerCore::Selection KomitesPlayerCore::heldSelectionForTesting() const
     return slot >= 0 && slot < 3 ? impl->selections[(std::size_t) slot] : Selection{};
 }
 
-void KomitesPlayerCore::setRtSamples (std::int64_t inputPlusOutputLatency) noexcept
+void KomitesPlayerCore::setRtSamples (std::int64_t samples) noexcept
 {
-    impl->rtSamples.store (std::max<std::int64_t> (0, inputPlusOutputLatency),
-                            std::memory_order_release);
+    impl->rtSamples.store (std::max<std::int64_t> (0, samples), std::memory_order_release);
+}
+
+std::int64_t KomitesPlayerCore::getRtSamplesForTesting() const noexcept
+{
+    return impl->rtSamples.load (std::memory_order_acquire);
 }
 
 void KomitesPlayerCore::setAutoLevel (bool on) noexcept

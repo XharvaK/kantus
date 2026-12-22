@@ -8716,8 +8716,12 @@ void MainComponent::updateRehearsalStrip()
             text = "Rehearsing " + spanName + dot + "keeping lap "
                    + juce::String(status.lap) + " when it ends";
         } else {
-            text = "Rehearsing " + spanName + dot + "lap " + juce::String(status.lap)
-                   + dot + "Shift+R keeps, Alt+Shift+R marks";
+            text = "Rehearsing " + spanName + dot + "lap " + juce::String(status.lap);
+            if (status.lap == 1)
+                for (auto* track : te::getAudioTracks(session.getEdit()))
+                    if (track != nullptr && track->itemID.toString() == status.playsOnTrackId)
+                        text += dot + track->getName() + " plays on";
+            text += dot + "Shift+R keeps, Alt+Shift+R marks";
             if (status.markedLap > 0)
                 text += dot + "lap " + juce::String(status.markedLap) + " marked";
         }

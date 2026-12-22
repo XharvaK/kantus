@@ -178,6 +178,16 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-midi-take-lap.patch"
         Why = "mark each recorded MIDI take with the cycle lap it came from"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-record-mute.patch"
+        Why = "keep a track's old audio silent where a recording goes over it"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-midi-loop-controllers.patch"
+        Why = "play a looped region's pedal and bends in time, and a trimmed region's latest pedal"
     }
 )
 

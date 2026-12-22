@@ -21,6 +21,7 @@ struct PlaybackRoll
     std::optional<te::TimeRange> cycle;
     bool playing = false;
     bool recorded = false; ///< a recording ran, so what was played is already in the song
+    double effectsDelay = 0.0; ///< seconds the song took through its effects before it came out
 
     /** True once the cycle has gone round at least once. */
     bool hasWrapped() const noexcept;

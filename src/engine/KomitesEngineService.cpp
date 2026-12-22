@@ -1395,6 +1395,10 @@ struct KomitesEngineService::Impl
             rtSamples = (std::int64_t) device->getInputLatencyInSamples()
                       + (std::int64_t) device->getOutputLatencyInSamples();
 
+        // What is heard has come through the effects, so what is played along is later by that too.
+        if (auto* context = transport.getCurrentPlaybackContext())
+            rtSamples += context->getLatencySamples();
+
         for (auto& entry : players)
             if (entry.second.core != nullptr)
                 entry.second.core->setRtSamples (rtSamples);

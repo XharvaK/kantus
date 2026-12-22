@@ -57,6 +57,9 @@ public:
         /** Free-form JSON kept with the take, for reference only (Komites players store role,
             style, guidance and seed here). Empty for ordinary recordings. */
         juce::String metadataJson;
+        /** Where in its file the take starts, and its level, as the region had them. */
+        double sourceOffsetSeconds = 0.0;
+        float gainDb = 0.0f;
     };
 
     struct TakeFolderInfo {
@@ -470,6 +473,8 @@ public:
     void setTakeFolderExpanded(te::AudioTrack& track, bool expanded);
     void applyQuickSwipeComp(te::AudioTrack& track, int takeIndex, double startBeat, double endBeat);
     bool flattenTakeFolder(te::AudioTrack& track, double crossfadeSeconds = 0.010);
+    /** Asked for each recorded audio lap; true leaves it out of the song. */
+    std::function<bool(const te::AudioTrack&, const juce::File&)> isEmptyLap;
     bool ingestRecordedClips(te::AudioTrack& track,
                              const juce::Array<te::Clip*>& recordedClips,
                              bool wasCycleRecording,
@@ -501,8 +506,8 @@ public:
                                        bool openTransaction = true,
                                        bool activateAndSync = true);
     /** Adds a take and lets it play alone over its bars, whatever take folders lie there: it joins
-        the first folder it overlaps (a new one when there is none), and any further folder under
-        it gives up those bars in its comp. No take is lost. The caller owns the undo step.
+        the first folder it overlaps (a new one when there is none), with the regions under it, and
+        any further folder gives up those bars in its comp. No take is lost. The caller owns the undo step.
         Returns the folder's id, empty on failure. */
     juce::String addTakeInPlace(te::AudioTrack& track, const TakeInfo& take, TakeFolderKind kind);
     bool isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const;
@@ -583,6 +588,8 @@ private:
     static const juce::Identifier kTakeFileProp;
     static const juce::Identifier kMidiNoteCountProp;
     static const juce::Identifier kTakeMetadataProp;
+    static const juce::Identifier kTakeOffsetProp;
+    static const juce::Identifier kTakeGainProp;
     static const juce::Identifier kStartBeatProp;
     static const juce::Identifier kLengthBeatsProp;
     static const juce::Identifier kEndBeatProp;
@@ -634,6 +641,16 @@ private:
                            juce::UndoManager* um) const;
     static std::vector<CompSegment> readCompSegments(const juce::ValueTree& folderTree);
     std::vector<TakeInfo> readTakesFromFolderTree(const juce::ValueTree& folderTree) const;
+    /** The other take folders under a range stay silent there. They keep their takes. */
+    void silenceTakeFolders(te::AudioTrack& track, double startBeat, double endBeat, TakeFolderKind kind,
+                            const juce::String& exceptFolderId);
+    /** Turns the plain regions under a range into takes, each playing where it did, so that a new
+        take does not sound on top of them. A take holds no loop and no stretched audio: such a
+        region is cut where the new take plays. Returns the folder's id, or folderId when no
+        region became a take. */
+    juce::String takeRegionsIntoFolder(te::AudioTrack& track, juce::String folderId,
+                                       double startBeat, double endBeat, TakeFolderKind kind,
+                                       const juce::Array<te::Clip*>& recorded = {});
     TakeFolderInfo buildTakeFolderInfo(const juce::ValueTree& folderTree,
                                        const juce::String& fallbackId = {}) const;
     static juce::ValueTree findTakeFolderTree(const te::AudioTrack& track,

@@ -374,6 +374,13 @@ public:
         return {};
     }
 
+    te::TimeRange getRangeToMuteWhilstRecording(te::Edit&, te::TimeRange punchRange) override
+    {
+        return rangeToMute != nullptr ? rangeToMute(punchRange) : te::TimeRange();
+    }
+
+    std::function<te::TimeRange(te::TimeRange)> rangeToMute;
+
 private:
     const std::atomic<int>& overrideThreads;
     const std::atomic<bool>& removeBypassedInGraph;
@@ -468,6 +475,9 @@ AudioSession::AudioSession(bool openHardwareDevices)
                 audioThreadsOverride, lowLatencyGraphRemoval, false, unsavedRecordingsRoot));
     }
 
+    if (auto* behaviour = dynamic_cast<KantusEngineBehaviour*>(&engine->getEngineBehaviour()))
+        behaviour->rangeToMute = [this](te::TimeRange recorded) { return rangeSilentWhileRecording(recorded); };
+
     te::EditPlaybackContext::enableNodeMemorySharing(true);
     engine->getPropertyStorage().setProperty(te::SettingID::retrospectiveRecord, 0);
     engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
@@ -484,6 +494,10 @@ AudioSession::AudioSession(bool openHardwareDevices)
     edit = te::Edit::createSingleTrackEdit(*engine);
     edit->getTransport().addListener(this);
     projectController = std::make_unique<ProjectController>(*engine, *edit);
+    projectController->isEmptyLap = [this](const te::AudioTrack& track, const juce::File& file) {
+        return rehearsalController != nullptr && rehearsalController->playsOn(track)
+               && RecordController::measureFilePeak(file) < RecordController::soundPeak;
+    };
     projectController->setRuntimeBypassHooks(
         [this] {
             if (pluginHost != nullptr && edit != nullptr)
@@ -1227,6 +1241,28 @@ bool AudioSession::mergesMidiRecordings() const
            && projectController->getOverlapMidiMode() == ProjectController::OverlapRecordingMode::merge;
 }
 
+te::TimeRange AudioSession::rangeSilentWhileRecording(te::TimeRange recorded) const
+{
+    if (edit == nullptr || projectController == nullptr)
+        return {};
+
+    // A recording on a new track plays along with the old one. A cycle makes takes in every mode.
+    if (projectController->getOverlapAudioMode() == ProjectController::OverlapRecordingMode::newTrack
+        && ! RecordController::isReplaceEnabled(*edit) && ! edit->getTransport().looping.get())
+        return {};
+
+    // The band rehearses to what is on the selected track.
+    if (rehearsalController != nullptr && rehearsalController->getStatus().playsOnTrackId.isNotEmpty())
+        return {};
+
+    if (! autopunchPassTrim)
+        return recorded;
+
+    const auto& ts = edit->tempoSequence;
+    return recorded.getIntersectionWith({ ts.toTime(te::BeatPosition::fromBeats(autopunchPassStartBeat)),
+                                          ts.toTime(te::BeatPosition::fromBeats(std::max(autopunchPassStartBeat, autopunchPassEndBeat))) });
+}
+
 void AudioSession::applyRecordingOverlapPolicyToDevices()
 {
     if (engine == nullptr || projectController == nullptr)
@@ -1576,7 +1612,7 @@ bool AudioSession::applyAudioCommand(const juce::String& commandId,
     return true;
 }
 
-bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::String* error)
+bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::String* error, int outputDelay)
 {
     auto fail = [error](const juce::String& message) {
         if (error != nullptr)
@@ -1604,6 +1640,7 @@ bool AudioSession::startHostedAudio(double sampleRate, int blockSize, juce::Stri
     params.blockSize = blockSize;
     params.inputChannels = 2;
     params.outputChannels = 2;
+    params.outputLatencyNumSamples = outputDelay;
 
     auto& hosted = dm.getHostedAudioDeviceInterface();
     hosted.initialise(params);
@@ -1935,7 +1972,7 @@ std::optional<PlaybackRoll> AudioSession::getLastRoll()
     }
 
     const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
-    const double position = transport.getPosition().inSeconds();
+    const double position = getExactSongPosition(now).value_or(transport.getPosition().inSeconds());
     const auto cycle = transport.looping ? std::optional<te::TimeRange>(transport.getLoopRange()) : std::nullopt;
 
     // The same roll while the playhead is where time alone would have brought it. A still
@@ -1951,6 +1988,9 @@ std::optional<PlaybackRoll> AudioSession::getLastRoll()
     roll->endedAt = now;
     roll->position = position;
     roll->cycle = cycle;
+    if (auto* context = transport.getCurrentPlaybackContext())
+        if (const double rate = context->getSampleRate(); rate > 0.0)
+            roll->effectsDelay = context->getLatencySamples() / rate;
     roll->recorded = roll->recorded || transport.isRecording();
     noteWhatRecordingTakes(now);
     return roll;
@@ -1998,9 +2038,57 @@ void AudioSession::forgetWhatWasPlayed()
     clearRetrospectiveCapture();
 }
 
+void AudioSession::noteBlockClock(int numSamples)
+{
+    auto& device = engine->getDeviceManager();
+    const double rate = device.getSampleRate();
+    if (rate <= 0.0)
+        return;
+
+    // A sound card calls the engine first and then this session. A hosted block comes here first.
+    const double block = numSamples / rate;
+    const double stream = device.getCurrentStreamTime()
+                          - (hostedAudioRunning.load(std::memory_order_relaxed) ? 0.0 : block);
+    const double ahead = juce::Time::getMillisecondCounterHiRes() / 1000.0 - stream;
+
+    // The earliest call is the true one: a busy block calls late. A drifting clock is followed slowly.
+    auto clock = blockClock.load();
+    const bool follows = juce::exactlyEqual(clock.rate, rate) && ahead >= clock.wallAhead && ahead < clock.wallAhead + 0.1;
+    clock.wallAhead = follows ? std::min(ahead, clock.wallAhead + 0.0002 * block) : ahead;
+    clock.stream = stream;
+    clock.rate = rate;
+    clock.blockSeconds = block;
+    clock.input = retrospectiveTotalSamples.load(std::memory_order_relaxed) - numSamples;
+    blockClock.store(clock);
+}
+
+std::optional<double> AudioSession::getExactSongPosition(double wallSeconds) const
+{
+    const auto clock = blockClock.load();
+    auto* context = edit != nullptr ? edit->getTransport().getCurrentPlaybackContext() : nullptr;
+    if (clock.rate <= 0.0 || context == nullptr)
+        return {};
+
+    // Between two blocks the song goes on; when no more come it stands still.
+    const double most = clock.stream + std::max(0.05, 2.0 * clock.blockSeconds);
+    const double stream = std::min(wallSeconds - clock.wallAhead, most);
+
+    // The engine's playhead counts from one block after the stream (EditPlaybackContext moves on
+    // before it plays), which its own recordings allow for as well.
+    return context->globalStreamTimeToEditTime(stream + engine->getDeviceManager().getBlockLength().inSeconds()).inSeconds();
+}
+
+std::optional<double> AudioSession::getInputTime(std::int64_t inputSample) const
+{
+    const auto clock = blockClock.load();
+    if (clock.rate <= 0.0)
+        return {};
+    return clock.stream + static_cast<double>(inputSample - clock.input) / clock.rate + clock.wallAhead;
+}
+
 double AudioSession::getRoundTripSeconds() const
 {
-    if (hardwareDevicesOpened && engine != nullptr)
+    if ((hardwareDevicesOpened || hostedAudioRunning.load(std::memory_order_acquire)) && engine != nullptr)
         if (auto* device = engine->getDeviceManager().deviceManager.getCurrentAudioDevice())
             if (const double rate = device->getCurrentSampleRate(); rate > 0.0)
                 return (device->getInputLatencyInSamples() + device->getOutputLatencyInSamples()) / rate;
@@ -3228,10 +3316,12 @@ void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice* device)
     growCaptureRings(quickPunchSampleRate);
     resetQuickPunchCapture();
     clearRetrospectiveCapture();
+    blockClock.store({});
 }
 
 void AudioSession::audioDeviceStopped()
 {
+    blockClock.store({});
     quickPunchCaptureActive.store(false, std::memory_order_release);
     quickPunchRollingArmed.store(false, std::memory_order_release);
     quickPunchPlaybackActive.store(false, std::memory_order_release);
@@ -3309,6 +3399,7 @@ void AudioSession::takeInput(const float* const* inputChannelData, int numInputC
     // with the transport stopped, so Record > Capture Last Take can recover
     // the last minute at any time.
     appendRetrospectiveAudioBlock(inputChannelData, numInputChannels, numSamples);
+    noteBlockClock(numSamples);
 
     if (! quickPunchRollingArmed.load(std::memory_order_acquire)
         || ! quickPunchPlaybackActive.load(std::memory_order_acquire))
@@ -4349,14 +4440,16 @@ void AudioSession::handleRecordedClips(te::EditItemID targetID,
             auto pending = pendingAsyncJobs;
             AudioSession* self = this;
             te::Edit* editAtStart = edit.get();
+            const bool mayBeSilent = rehearsalController != nullptr && rehearsalController->playsOn(*track);
             pending->fetch_add(1, std::memory_order_acq_rel);
 
-            std::thread([self, alive, pending, editAtStart, files = std::move(takeFiles)] {
+            std::thread([self, alive, pending, editAtStart, mayBeSilent, files = std::move(takeFiles)] {
                 float takePeak = -1.0f;
                 for (const auto& file : files)
                     takePeak = std::max(takePeak, RecordController::measureFilePeak(file));
 
-                const auto hint = RecordController::describeTakeLevel(takePeak);
+                const auto hint = mayBeSilent && takePeak < RecordController::soundPeak
+                                      ? juce::String() : RecordController::describeTakeLevel(takePeak);
                 auto finish = [self, alive, pending, editAtStart, hint] {
                     const bool aliveNow = alive->load(std::memory_order_acquire);
                     if (aliveNow && ! self->shutdownPrepared && self->edit != nullptr

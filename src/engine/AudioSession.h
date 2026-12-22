@@ -105,8 +105,9 @@ public:
 
     /** P0: runs the live engine from Tracktion's hosted device instead of a sound card, so a
         headless session can be played block by block (--perf-bench, live-path tests). The
-        session's own callback is attached as it is on hardware. Headless sessions only. */
-    bool startHostedAudio(double sampleRate, int blockSize, juce::String* error = nullptr);
+        session's own callback is attached as it is on hardware. Headless sessions only. What it
+        plays comes out outputDelay samples late, and it reports that delay as a sound card does. */
+    bool startHostedAudio(double sampleRate, int blockSize, juce::String* error = nullptr, int outputDelay = 0);
     /** One device callback: buffer carries the input in and the output out. Call it from one
         thread at a time, as a device would. */
     void processHostedBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi);
@@ -177,6 +178,8 @@ public:
 
     /** Syncs Tracktion MIDI input device overlap flags to the active Edit policy. */
     void applyRecordingOverlapPolicyToDevices();
+    /** Where a track's old audio is silent while a recording goes over it. */
+    te::TimeRange rangeSilentWhileRecording(te::TimeRange recorded) const;
     /** A rehearsal chooses between laps, so each is a take, whatever the project's overlap setting. */
     bool mergesMidiRecordings() const;
     bool isRehearsing() const;
@@ -511,6 +514,8 @@ public:
     /** The last stretch of playback, looked at now; none before the first Play. The main window
         looks often, so a jump of the playhead is noticed while it plays. */
     std::optional<PlaybackRoll> getLastRoll();
+    /** When an input sample came in, in the same seconds as a roll. Empty without a device. */
+    std::optional<double> getInputTime(std::int64_t inputSample) const;
     /** How long the music takes to come out plus the playing to come in. 0 without a device. */
     double getRoundTripSeconds() const;
     /** Everything you played up to here is in the song: a recording took it, or Shift+R kept it
@@ -755,6 +760,21 @@ private:
     std::array<std::vector<float>, 2> retrospectiveRing;
     std::atomic<std::int64_t> retrospectiveReservedSamples { 0 };
     std::atomic<std::int64_t> retrospectiveTotalSamples { 0 };
+
+    /** The start of the last block on three clocks: the engine's stream, the input samples, and
+        how far the wall clock is ahead of the stream. The transport's own position is for the
+        eye: it is up to 30 ms old. */
+    struct BlockClock {
+        double stream = 0.0;
+        double wallAhead = 0.0;
+        double rate = 0.0; // 0: no device runs
+        double blockSeconds = 0.0;
+        std::int64_t input = 0;
+    };
+    crill::seqlock_object<BlockClock> blockClock { BlockClock() };
+    void noteBlockClock(int numSamples);
+    /** Where the song stands at a moment close to now. */
+    std::optional<double> getExactSongPosition(double wallSeconds) const;
     std::atomic<std::int64_t> retrospectiveClearedAt { 0 };
     // Heap allocated so the 16384 slots never sit on a thread stack.
     std::unique_ptr<std::array<RetrospectiveMidiEvent, kRetrospectiveMidiCapacity>> retrospectiveMidi;

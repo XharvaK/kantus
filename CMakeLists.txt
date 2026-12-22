@@ -638,6 +638,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveUiMainSelfTests.cpp
     src/tests/FirstStepsSelfTests.h
     src/tests/FirstStepsSelfTests.cpp
+    src/tests/RecordOverSelfTests.h
+    src/tests/RecordOverSelfTests.cpp
+    src/tests/RoundTripSelfTests.h
+    src/tests/RoundTripSelfTests.cpp
     src/tests/StepGridSelfTests.h
     src/tests/StepGridSelfTests.cpp
     src/tests/PlainRequestSelfTests.h

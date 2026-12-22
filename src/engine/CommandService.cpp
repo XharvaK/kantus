@@ -5145,10 +5145,15 @@ CommandResult handleMarkerResize(CommandService& service, const juce::var& args)
     if (! std::isfinite(lengthBeats))
         return badArgsResult("lengthBeats must be a finite number", "lengthBeats");
 
-    return markerResultToCommand(MarkerController::resize(edit,
-                                                           static_cast<int>(argValue(args, "markerId")),
-                                                           lengthBeats),
-                                 "marker.resize");
+    const int markerId = static_cast<int>(argValue(args, "markerId"));
+    auto result = markerResultToCommand(MarkerController::resize(edit, markerId, lengthBeats), "marker.resize");
+
+    // An edge between two sections goes to a bar line, so the length can differ from what was asked.
+    for (const auto& marker : MarkerController::getMarkers(edit))
+        if (marker.markerId == markerId && result.readback.isObject())
+            setProp(result.readback, "lengthBeats", marker.lengthBeats);
+
+    return result;
 }
 
 CommandResult handleMarkerRemove(CommandService& service, const juce::var& args)

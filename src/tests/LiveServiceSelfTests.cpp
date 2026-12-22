@@ -325,6 +325,13 @@ void testDelayedTrack (const CheckFn& check)
             apart = std::max<std::int64_t> (apart, std::abs (a[i] - b[i]));
 
         check ("live-service: delayed track: the drive reports a delay", drive != nullptr && drive->getLatencySeconds() > 0.0);
+        service->tickForTesting();
+        const auto player = service->coreForTrack (te::getAudioTracks (edit).getLast()->itemID.toString());
+        const auto late0 = player != nullptr ? player->getRtSamplesForTesting() : -1;
+        const auto songDelay = (std::int64_t) std::llround ((drive != nullptr ? drive->getLatencySeconds() : 0.0) * rate);
+        check ("live-service: delayed track: a live input counts as later by the effects' delay ("
+                   + juce::String (late0) + " samples)",
+               songDelay > 0 && std::abs (late0 - songDelay) <= 1);
         check ("live-service: delayed track: the clock runs on, also where the cycle starts over (epoch "
                    + juce::String ((int) early.epoch) + " to " + juce::String ((int) late.epoch) + ", lap "
                    + juce::String ((int) late.lap) + ")",

@@ -1,0 +1,79 @@
+diff --git a/modules/tracktion_engine/midi/tracktion_MidiList.cpp b/modules/tracktion_engine/midi/tracktion_MidiList.cpp
+index b58f016..8cd6076 100644
+--- a/modules/tracktion_engine/midi/tracktion_MidiList.cpp
++++ b/modules/tracktion_engine/midi/tracktion_MidiList.cpp
+@@ -375,6 +375,18 @@ static void addToSequence (juce::MidiMessageSequence& seq, const MidiClip& clip,
+     }
+ }
+ 
++/** Where an event plays, for the beats and seconds time bases. A looping clip hands over its unrolled
++    list, whose beats already start at the loop, so the loop start must not be taken off again. */
++static BeatPosition getPlayedEditBeat (const MidiClip& clip, BeatPosition beatInList)
++{
++    return clip.getQuantisation().roundBeatToNearest (beatInList + toDuration (clip.getContentStartBeat()));
++}
++
++static TimePosition getPlayedEditTime (const MidiClip& clip, BeatPosition beatInList)
++{
++    return clip.edit.tempoSequence.toTime (getPlayedEditBeat (clip, beatInList));
++}
++
+ static void addToSequence (juce::MidiMessageSequence& seq, const MidiClip& clip, MidiList::TimeBase tb,
+                            const MidiControllerEvent& controller, int channelNumber)
+ {
+@@ -383,9 +395,9 @@ static void addToSequence (juce::MidiMessageSequence& seq, const MidiClip& clip,
+                           switch (tb)
+                           {
+                               case MidiList::TimeBase::beatsRaw:  return controller.getBeatPosition().inBeats();
+-                              case MidiList::TimeBase::beats:     return std::max (0_bp, controller.getEditBeats (clip) - toDuration (clip.getStartBeat())).inBeats();
++                              case MidiList::TimeBase::beats:     return std::max (0_bp, getPlayedEditBeat (clip, controller.getBeatPosition()) - toDuration (clip.getStartBeat())).inBeats();
+                               case MidiList::TimeBase::seconds:   [[ fallthrough ]];
+-                              default:                            return std::max (0_tp, controller.getEditTime (clip) - toDuration (clip.getPosition().getStart())).inSeconds();
++                              default:                            return std::max (0_tp, getPlayedEditTime (clip, controller.getBeatPosition()) - toDuration (clip.getPosition().getStart())).inSeconds();
+                           }
+                       }();
+ 
+@@ -437,9 +449,9 @@ static void addToSequence (juce::MidiMessageSequence& seq, const MidiClip& clip,
+                           switch (tb)
+                           {
+                               case MidiList::TimeBase::beatsRaw:  return sysex.getBeatPosition().inBeats();
+-                              case MidiList::TimeBase::beats:     return std::max (0_bp, sysex.getEditBeats (clip) - toDuration (clip.getStartBeat())).inBeats();
++                              case MidiList::TimeBase::beats:     return std::max (0_bp, getPlayedEditBeat (clip, sysex.getBeatPosition()) - toDuration (clip.getStartBeat())).inBeats();
+                               case MidiList::TimeBase::seconds:   [[ fallthrough ]];
+-                              default:                            return std::max (0_tp, sysex.getEditTime (clip) - toDuration (clip.getPosition().getStart())).inSeconds();
++                              default:                            return std::max (0_tp, getPlayedEditTime (clip, sysex.getBeatPosition()) - toDuration (clip.getPosition().getStart())).inSeconds();
+                           }
+                       }();
+     auto m = sysex.getMessage();
+@@ -1918,22 +1930,20 @@ juce::MidiMessageSequence MidiList::createDefaultPlaybackMidiSequence (const Mid
+     auto& controllerEvents = list.getControllerEvents();
+ 
+     {
+-        // Add cumulative controller events that are off the start
++        // Add cumulative controller events that are off the start, the latest of each type
+         juce::Array<int> doneControllers;
++        juce::Array<const MidiControllerEvent*> latest;
+ 
+-        for (auto e : controllerEvents)
++        for (int i = controllerEvents.size(); --i >= 0;)
+         {
+-            auto beat = e->getBeatPosition();
++            auto e = controllerEvents.getUnchecked (i);
+ 
+-            if (beat < firstNoteBeat)
+-            {
+-                if (! doneControllers.contains (e->getType()))
+-                {
+-                    addToSequence (destSequence, clip, timeBase, *e, channelNumber);
+-                    doneControllers.add (e->getType());
+-                }
+-            }
++            if (e->getBeatPosition() < firstNoteBeat && doneControllers.addIfNotAlreadyThere (e->getType()))
++                latest.insert (0, e); // still in order: a bank comes before its program
+         }
++
++        for (auto e : latest)
++            addToSequence (destSequence, clip, timeBase, *e, channelNumber);
+     }
+ 
+     // Add the real controller events:
