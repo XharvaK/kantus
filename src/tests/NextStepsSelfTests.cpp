@@ -7,6 +7,7 @@
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
 #include "ui/NextSteps.h"
+#include "ui/RecordingDialog.h"
 
 #include <cmath>
 #include <memory>
@@ -97,14 +98,18 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         auto now = before;
         now.addRegion("10", "1", 16.0, 48.0);
         const auto steps = after(before, now);
-        report("a first recording offers a band and notes",
-               labelsOf(steps) == juce::StringArray("Add bass and drums", "Turn it into notes"), labelsOf(steps));
+        report("a first recording offers a band, another sound and notes",
+               labelsOf(steps) == juce::StringArray("Add bass and drums", "Play it on another instrument", "Turn it into notes"), labelsOf(steps));
         report("the request names the track and the bars",
-               steps.size() == 2 && steps[0].what == Do::ask && steps[0].words.contains("\"Guitar\" in bars 5 to 12")
-                   && steps[1].what == Do::toNotes && steps[1].regionId == "10");
+               steps.size() == 3 && steps[0].what == Do::ask && steps[0].words.contains("\"Guitar\" in bars 5 to 12")
+                   && steps[1].what == Do::otherSound && steps[1].regionId == "10"
+                   && steps[2].what == Do::toNotes && steps[2].regionId == "10");
+        auto oneTake = before;
+        oneTake.addRegion("1/a", "1", 16.0, 48.0, 1);
+        report("a single take has no region to open, so nothing offers to", after(before, oneTake, false).empty());
         const auto alone = after(before, now, false);
         report("without Auris only what works without Auris is offered",
-               labelsOf(alone) == juce::StringArray("Turn it into notes"), labelsOf(alone));
+               labelsOf(alone) == juce::StringArray("Play it on another instrument", "Turn it into notes"), labelsOf(alone));
     }
 
     {
@@ -217,21 +222,21 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
 
         busy = false;
         next.tick();
-        report("after Stop the steps are there", next.getShown().size() == 2 && changes == 1);
+        report("after Stop the steps are there", next.getShown().size() == 3 && changes == 1);
         next.tick();
-        report("looking again changes nothing", next.getShown().size() == 2 && changes == 1);
+        report("looking again changes nothing", next.getShown().size() == 3 && changes == 1);
 
         busy = true;
         next.tick();
         const bool gone = next.getShown().empty();
         busy = false;
         next.tick();
-        report("Play hides them and Stop brings them back", gone && next.getShown().size() == 2 && changes == 3);
+        report("Play hides them and Stop brings them back", gone && next.getShown().size() == 3 && changes == 3);
 
         here = false;
         next.tick();
         report("when Auris leaves, only what works without Auris stays",
-               labelsOf(next.getShown()) == juce::StringArray("Turn it into notes"), labelsOf(next.getShown()));
+               labelsOf(next.getShown()) == juce::StringArray("Play it on another instrument", "Turn it into notes"), labelsOf(next.getShown()));
 
         here = true;
         talking = true;
@@ -296,15 +301,17 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         auto* clip = guitar != nullptr && wrote ? project.importAudioFile(*guitar, tone.getFile(), 0.0) : nullptr;
         next.tick();
         auto& line = view.getAskLine();
-        report("in the window, a new recording puts its button beside the line",
-               clip != nullptr && line.getNumNextStepsShown() == 1
-                   && line.getNextStepButton(0).getButtonText() == "Turn it into notes",
+        report("in the window, a new recording puts its buttons beside the line",
+               clip != nullptr && line.getNumNextStepsShown() == 2
+                   && line.getNextStepButton(0).getButtonText() == "Play it on another instrument",
                labelsOf(next.getShown()));
 
-        if (line.getNumNextStepsShown() == 1 && line.onNextStep) {
+        if (line.getNumNextStepsShown() == 2 && line.onNextStep) {
             line.onNextStep(0);
-            report("pressing it opens Convert Audio, and the button goes",
-                   view.getRecordingDialogForTest() != nullptr && line.getNumNextStepsShown() == 0);
+            const auto* dialog = view.getRecordingDialogForTest();
+            report("pressing it opens Convert Audio, and the buttons go",
+                   dialog != nullptr && dialog->getSection() == RecordingDialog::Section::generatedAudio
+                       && line.getNumNextStepsShown() == 0);
             view.closeRecordingWindow();
         }
     }

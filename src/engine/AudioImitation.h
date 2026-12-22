@@ -56,6 +56,9 @@ public:
     /** 0..1 of the render; negative while the engine is still loading or the file is prepared. */
     double getProgress() const noexcept;
     int getTakeCount() const noexcept { return takeCount; }
+    /** The track the takes are on, and their take folder; empty before the first one. */
+    const juce::String& getTrackId() const noexcept { return trackId; }
+    const juce::String& getFolderId() const noexcept { return folderId; }
 
     /** Runs on the message thread when a take was placed (empty) or with what went wrong. */
     std::function<void (juce::String error)> onFinished;

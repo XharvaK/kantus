@@ -34,6 +34,9 @@ struct AudioToMidiApplyOptions
     juce::String targetTrackId;
     juce::String overrideChordProgression; // optional pipe-delimited chords e.g. "C | Am | F | G"
     bool asyncInstrumentLoad = true;
+    /** The notes play in place of the recording: their new track stands under it, the recording is
+        muted, and the players listen to the notes. */
+    bool notesReplaceRecording = false;
     juce::String undoLabel;
 };
 

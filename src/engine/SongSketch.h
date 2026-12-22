@@ -26,6 +26,8 @@ struct SketchApplyOptions
     AudioToMidiApplyOptions apply;
     std::vector<SketchSection> sections;
     bool writeSections = true;
+    /** The recording is heard and the notes are silent. Off, for a beat: the kit plays it and the
+        recording is silent. */
     bool muteMelody = true;
     bool replaceStarterDemo = true;
     juce::String undoLabel = "Song from a Hum";
@@ -56,7 +58,7 @@ public:
     /** True when the edit holds only the starter demo (and ignoreClip), no players and no sections. */
     static bool isBlankForSketch(const te::Edit& edit, te::EditItemID ignoreClip = {});
 
-    /** Doubles or halves the tempo and beat grid of a monophonic result and refinalises it. */
+    /** Doubles or halves the tempo and beat grid of one voice or a beat and refinalises it. */
     static AudioToMidiResult withTempoFactor(const AudioToMidiResult& base,
                                              double factor,
                                              const AudioToMidiOptions& options);

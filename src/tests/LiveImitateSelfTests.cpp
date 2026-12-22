@@ -14,6 +14,8 @@
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RecordingDialog.h"
+#include "ui/TrackColours.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -483,8 +485,8 @@ void runWindowChecks (const CheckFn& check)
 
     const int before = rig.numTracks();
     panel.pressGenerateForTest();
-    const bool ran = panel.getImitationForTest().isRunning();
-    waitFor (rig.service, [&] { return ! panel.getImitationForTest().isRunning(); });
+    const bool ran = panel.getImitation().isRunning();
+    waitFor (rig.service, [&] { return ! panel.getImitation().isRunning(); });
     const auto sent = rig.fake.rendersSeen();
     const auto* hits = sent.isEmpty() ? nullptr : sent[0]["hits"].getArray();
     check ("live-imitate window: a beatbox goes to the engine with its hits written down",
@@ -493,6 +495,17 @@ void runWindowChecks (const CheckFn& check)
     check ("live-imitate window: Generate makes the track and the button becomes Try Again",
            ran && rig.numTracks() == before + 1 && panel.getGenerateTextForTest() == "Try again"
                && panel.getStatusTextForTest().startsWith ("Done"));
+
+    auto* made = rig.trackAfterSource();
+    const NormaLookAndFeel laf;
+    const auto& daw = laf.daw();
+    check ("live-imitate window: the new track and its take are selected, in Magenta's colour",
+           made != nullptr && view.getArrangeViewForTest() != nullptr
+               && view.getArrangeViewForTest()->getSelectedTakeFolderTrackId() == made->itemID
+               && view.getArrangeViewForTest()->hasSelectedTakeFolder()
+               && ! view.getArrangeViewForTest()->hasSelectedClips()
+               && trackAccentColour (*made, daw) == daw.track_player
+               && trackAccentColour (*rig.track, daw) == daw.track_audio);
 
     dialog->showSection (Section::midi);
     auto* midi = dialog->getMidiPanel();

@@ -492,6 +492,8 @@ private:
                     with.getDynamicObject()->setProperty("trackId", track->itemID.toString());
             }
             const auto result = service.execute(step["do"].toString(), with, {}, {}, false, true);
+            if (static_cast<bool>(step["show"]))
+                std::cout << "      " << juce::JSON::toString(result.readback, true) << std::endl;
             return result.errorCode.isEmpty() ? juce::String() : result.errorMessage;
         }
 

@@ -229,6 +229,7 @@ void GeneratedAudioPanel::generate()
         return;
     }
 
+    startedAt = juce::Time::getMillisecondCounter();
     updateRunning();
 }
 
@@ -314,7 +315,10 @@ void GeneratedAudioPanel::timerCallback()
     else if (progress < 0.0)
         setStatus ("Getting your recording ready.", false);
     else if (progress <= 0.0)
-        setStatus ("Magenta is warming up. The first time on this PC takes a few minutes.", false);
+        // Usually seconds. The first time ever, the engine prepares itself for this kind of work.
+        setStatus (juce::Time::getMillisecondCounter() - startedAt < 20000
+                       ? "Magenta is listening to your recording."
+                       : "Magenta is getting ready. The first time on this PC takes a few minutes.", false);
     else
         setStatus ("Magenta is playing your recording: " + juce::String (juce::roundToInt (progress * 100.0)) + "%",
                    false);

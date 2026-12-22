@@ -448,8 +448,12 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                                           ? findAudioTrackById(edit, options.targetTrackId)
                                           : nullptr;
         bool createdTrack = false;
+        auto* recordingTrack = sourceClip != nullptr ? sourceClip->getTrack() : nullptr;
+        const bool replaces = options.notesReplaceRecording && recordingTrack != nullptr;
         if (targetTrack == nullptr) {
-            targetTrack = edit.insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(edit), nullptr, true).get();
+            const auto place = replaces ? te::TrackInsertPoint(recordingTrack->getParentFolderTrack(), recordingTrack)
+                                        : te::TrackInsertPoint::getEndOfTracks(edit);
+            targetTrack = edit.insertNewAudioTrack(place, nullptr, true).get();
             createdTrack = (targetTrack != nullptr);
         }
 
@@ -462,7 +466,8 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             const juce::String baseName = sourceClip != nullptr && sourceClip->getName().isNotEmpty()
                                               ? sourceClip->getName() + " MIDI"
                                               : juce::String("Transcribed MIDI");
-            targetTrack->setName(baseName);
+            targetTrack->setName(replaces && result.resolvedMode == AudioToMidiMode::drumsPercussion
+                                     ? juce::String("Drum Kit") : baseName);
             giveTranscriptionSound(session, *targetTrack, result.resolvedMode,
                                    options.asyncInstrumentLoad);
         }
@@ -548,6 +553,9 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             receipt.pitchBendCount = bendPoints;
         }
 
+        if (replaces)
+            sourceClip->setMuted(true);
+
         receipt.midiTrackId = targetTrack->itemID.toString();
         receipt.midiClipId = midiClip->itemID.toString();
     }
@@ -595,7 +603,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         // to the MIDI track that now plays the melody back.
         te::Track* humTrack = sourceClip != nullptr ? sourceClip->getTrack() : nullptr;
 
-        if (humTrack == nullptr && receipt.midiTrackId.isNotEmpty())
+        if ((humTrack == nullptr || options.notesReplaceRecording) && receipt.midiTrackId.isNotEmpty())
             humTrack = findAudioTrackById(edit, receipt.midiTrackId);
 
         if (controller != nullptr && humTrack != nullptr) {

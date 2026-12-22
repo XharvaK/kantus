@@ -982,6 +982,7 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
             controller->setState (*band[2], resting);
         }
 
+        session.forgetWhatWasPlayed(); // earlier suites played in this session
         const double beforeTheyPlayed = juce::Time::getMillisecondCounterHiRes() / 1000.0;
 
         for (std::size_t i = 0; made && i < band.size(); ++i)
@@ -1035,7 +1036,9 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
             mainView.runKeepBarTickForTest();
             const bool quietBefore = mainView.getKeepBarTextForTest().isEmpty();
             const bool offered = stopAfterPlaying (true) && mainView.getKeepBarTextForTest() == line;
-            check ("live-capture keep bar: stopping offers the players that played", quietBefore && offered);
+            check ("live-capture keep bar: stopping offers the players that played ("
+                       + mainView.getKeepBarTextForTest() + ")",
+                   quietBefore && offered);
 
             // Play takes the offer away. A stop brings it back only for who played meanwhile.
             check ("live-capture keep bar: a pass from before the last Play is not offered",
@@ -1060,6 +1063,12 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
 
             mainView.runKeepBarTickForTest();
             check ("live-capture keep bar: a kept pass is offered no more", mainView.getKeepBarTextForTest().isEmpty());
+
+            // With nothing left to keep, the one that rested is named, so nobody waits for its part.
+            mainView.selectTrackForTest (te::getAudioTracks (edit).indexOf (guitar));
+            mainView.keyPressed (juce::KeyPress ('R', juce::ModifierKeys::shiftModifier, 'R'));
+            check ("live-capture keep bar: Shift+R says who made no sound (" + mainView.getLastNoticeForTest() + ")",
+                   mainView.getLastNoticeForTest() == "Quiet made no sound since you pressed Play.");
 
             const bool undone = undoManager.undo();
             check ("live-capture keep bar: one undo takes it all back",

@@ -24,7 +24,9 @@ class EditWorker;
 namespace te = tracktion;
 
 /**
-    "Make a song from your hum", and the notes section of the Convert Audio window.
+    "Make a song from your hum" or "from your beat", and the notes section of the Convert Audio
+    window. Kantus never decides on its own that a hum is a beat: it says so, and one button
+    changes it over and back.
 
     Top to bottom: what Kantus heard (the voice, the notes, the chords, tempo, key and length),
     who plays along, what it should feel like, and one button. Everything else is behind
@@ -105,6 +107,9 @@ public:
     juce::String getTempoTextForTest() const { return tempoValue.getText(); }
     juce::String getLengthTextForTest() const { return lengthValue.getText(); }
     bool isApplyTempoOnForTest() const noexcept { return applyTempoToggle.getToggleState(); }
+    juce::String getKindTextForTest() const { return kindLabel.isVisible() ? kindLabel.getText() : juce::String(); }
+    bool pressKindButtonForTest();
+    juce::String getKeyTextForTest() const { return keyCaption.getText() + " " + keyValue.getText(); }
     bool isMuteMelodyOnForTest() const noexcept { return muteMelodyToggle.getToggleState(); }
     bool isWriteSectionsOnForTest() const noexcept { return writeSectionsToggle.getToggleState(); }
     bool isWriteSectionsEnabledForTest() const noexcept { return writeSectionsToggle.isEnabled(); }
@@ -122,6 +127,11 @@ private:
     void requestResegment();
     void runResegment();
     void updateNoteControls();
+    /** The recording is taken as a beat: the kit plays it, and there is no key and no melody. */
+    bool isBeat() const;
+    /** Everything that reads differently for a beat and for a hum. */
+    void kindChanged();
+    void updateKindRow();
     std::array<ChoiceChip*, 4> bandChips() const;
     bool drumsAndBassShareAPlayer() const;
     void updateBandNote();
@@ -199,6 +209,8 @@ private:
     juce::Label notesCaption, notesValue;
     juce::TextButton halfTempoButton { "Half" };
     juce::TextButton doubleTempoButton { "Double" };
+    juce::Label kindLabel;
+    juce::TextButton kindButton;
     VectorIconButton previewButton;
     juce::TextButton humAgainButton { "Hum again" };
 

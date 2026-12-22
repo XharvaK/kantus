@@ -746,8 +746,9 @@ CommandResult handleSongSketch(CommandService& service, const juce::var& args)
         }
     }
 
+    const bool beat = commands::argValue(args, "kind").toString() == "beat";
     AudioToMidiOptions opts;
-    opts.mode = AudioToMidiMode::melodyMonophonic;
+    opts.mode = beat ? AudioToMidiMode::drumsPercussion : AudioToMidiMode::melodyMonophonic;
     opts.preferOnnx = boolArg(args, "preferOnnx", true);
     opts.extractPitchBends = true;
     opts.inferChords = true;
@@ -755,6 +756,7 @@ CommandResult handleSongSketch(CommandService& service, const juce::var& args)
     opts.quantizeStrength = 0.0;
 
     const auto finish = [servicePtr = &service,
+                         beat,
                          commandArgs,
                          opts,
                          dryRun,
@@ -785,9 +787,9 @@ CommandResult handleSongSketch(CommandService& service, const juce::var& args)
             SketchApplyOptions sketchOptions;
             sketchOptions.sections = sections;
             sketchOptions.writeSections = boolArg(commandArgs, "writeSections", true);
-            sketchOptions.muteMelody = boolArg(commandArgs, "muteMelody", true);
+            sketchOptions.muteMelody = boolArg(commandArgs, "muteMelody", ! beat);
             sketchOptions.replaceStarterDemo = true;
-            sketchOptions.undoLabel = "Song from a Hum";
+            sketchOptions.undoLabel = beat ? "Song from a Beat" : "Song from a Hum";
 
             auto& applyOptions = sketchOptions.apply;
             applyOptions.writeMidi = true;
@@ -841,7 +843,7 @@ CommandResult handleSongSketch(CommandService& service, const juce::var& args)
         commands::setProp(readback, "players", static_cast<int>(receipt.apply.bandTrackIds.size()));
         commands::setProp(readback, "melodyTrackId", receipt.apply.midiTrackId);
         commands::setProp(readback, "firstSectionBeat", receipt.firstSectionBeat);
-        commands::setProp(readback, "undo", juce::String("Song from a Hum"));
+        commands::setProp(readback, "undo", juce::String(beat ? "Song from a Beat" : "Song from a Hum"));
         commands::setProp(readback, "diagnosis", shaped.diagnosis);
         commands::setProp(readback, "noteCount", static_cast<int>(shaped.notes.size()));
         commands::setProp(readback, "applied", receipt.apply.toVar());
@@ -964,10 +966,15 @@ void appendAudioToMidiSpecs(std::vector<CommandSpec>& list)
         setProp(tempoFactorSchema, "enum", juce::var(allowed));
     }
 
+    auto sketchKindSchema = enumSchema("string", { "hum", "beat" });
+    setProp(sketchKindSchema, "description",
+            "beat for a beatbox or taps: a drum kit plays it in place of the recording. The default is hum.");
+
     list.push_back({ "audio.songSketch", "Song Sketch", "reversible", "document",
                      withAnyOf(
                          objectSchema({ { "clipId", stringSchema(1) },
                                         { "filePath", stringSchema(1) },
+                                        { "kind", sketchKindSchema },
                                         { "tempoFactor", tempoFactorSchema },
                                         { "downbeatShift", integerSchema(-4, 4) },
                                         { "sections", sketchSectionsSchema },

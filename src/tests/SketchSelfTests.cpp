@@ -722,6 +722,69 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                   && undoLabelOk && demoGone && sectionsOk && melodyMuted && styleOk && undoOk);
     }
 
+    // S1-7b a beat is played by a kit in place of the recording, and the players hear the kit
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+
+        const auto wavFile = tempDir.dir.getChildFile("beat-s1-7.wav");
+        const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* clip = wrote && vocals != nullptr
+                         ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 0.0))
+                         : nullptr;
+
+        auto result = makeBarsResult(8, std::vector<int>(8, 36), {});
+        result.resolvedMode = AudioToMidiMode::drumsPercussion;
+
+        const auto doubled = SongSketch::withTempoFactor(result, 2.0, {});
+        const auto shifted = SongSketch::withDownbeatShift(result, 1, {});
+        const bool gridOk = std::abs(doubled.beatGrid.bpm - 240.0) < 1.0e-6
+                            && std::abs(shifted.beatGrid.firstDownbeatSeconds - 0.5) < 1.0e-6
+                            && doubled.inferredChords.empty() && doubled.keyEstimate.displayName.isEmpty();
+
+        SketchApplyOptions options;
+        options.sections = SongSketch::proposeSections(result);
+        options.muteMelody = false;
+        options.replaceStarterDemo = true;
+        options.undoLabel = "Song from a Beat";
+        options.apply.writeMidi = true;
+        options.apply.applyTempo = true;
+        options.apply.applyChords = true;
+        options.apply.buildBackingBand = true;
+        options.apply.bandInstruments = juce::StringArray { "bass" };
+        options.apply.asyncInstrumentLoad = false;
+
+        const auto receipt = clip != nullptr ? SongSketch::applySongSketch(testSession, *clip, result, options)
+                                             : SketchApplyReceipt();
+        testSession.flushPendingDocumentChanges();
+
+        auto* kit = findAudioTrackById(edit, receipt.apply.midiTrackId);
+        const auto tracks = te::getAudioTracks(edit);
+        const bool placeOk = kit != nullptr && kit->getName() == "Drum Kit" && ! project.isTrackMuted(*kit)
+                             && tracks.indexOf(kit) == tracks.indexOf(vocals) + 1;
+        const bool recordingSilent = clip != nullptr && clip->isMuted();
+
+        auto* controller = testSession.getKomitesController();
+        const auto players = controller != nullptr ? controller->getPlayerTracks() : juce::Array<te::AudioTrack*>();
+        const auto state = players.size() == 1 ? controller->getState(*players.getFirst())
+                                               : std::optional<komites::KomitesController::PlayerState>();
+        const bool hearsKit = state.has_value() && kit != nullptr
+                              && state->listensTo == juce::StringArray(kit->itemID.toString());
+
+        edit.getUndoManager().undo();
+        testSession.flushPendingDocumentChanges();
+        const bool undoOk = clip != nullptr && ! clip->isMuted()
+                            && findAudioTrackById(edit, receipt.apply.midiTrackId) == nullptr;
+
+        check("S1-7b a kit plays a beat in place of the recording (grid " + juce::String((int) gridOk) + ", place "
+                  + juce::String((int) placeOk) + ", silent " + juce::String((int) recordingSilent) + ", hears "
+                  + juce::String((int) hearsKit) + ", undo " + juce::String((int) undoOk) + ")",
+              receipt.ok && gridOk && placeOk && recordingSilent && hearsKit && undoOk);
+    }
+
     // S1-8 a song with sections keeps them
     {
         AudioSession testSession(false);
@@ -1555,6 +1618,67 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             ok = sectionsOk && clickOk && splitOk && mergeOk && heardOk && halfOk && laterOk;
         }
         check("S3-4 the tempo buttons and section bar work", ok);
+    }
+
+    // S3-4b Kantus says when a recording sounds like a beat, and one button takes it as one
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        const auto wavFile = tempDir.dir.getChildFile("sketch-s3-4b.wav");
+        const bool wrote = writeWavFile(wavFile, makeSoundBuffer(), 48000.0);
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+        auto* clip = wrote && vocals != nullptr
+                         ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, wavFile, 0.0))
+                         : nullptr;
+
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+        mainView.openSongSketchWindow(clip);
+        auto* dialog = mainView.getHumToBandDialogForTest();
+        juce::String failed = dialog == nullptr ? "no window" : "";
+        const auto expect = [&failed](bool ok, const char* what) {
+            if (! ok)
+                failed << (failed.isEmpty() ? "" : ", ") << what;
+        };
+        if (dialog != nullptr) {
+            auto hum = makeBarsResultAtBpm(8, 90.0, { makeChord("C", 0.0, 32.0) });
+            hum.keyEstimate.displayName = "C major";
+            dialog->setResultForTests(hum);
+            expect(dialog->getKindTextForTest().isEmpty() && ! dialog->pressKindButtonForTest(), "a hum needs no question");
+            expect(dialog->getKeyTextForTest() == "Key C major", "the key of a hum");
+
+            const juce::String reason = "It sounds percussive.";
+            hum.suggestion = { AudioToMidiMode::drumsPercussion, reason };
+            hum.diagnosis = reason;
+            dialog->setResultForTests(hum);
+            expect(dialog->getKindTextForTest() == "This sounds like a beat, not a tune.", "it says so");
+            expect(! dialog->getStatusText().contains(reason), "and says it once");
+            expect(dialog->isMuteMelodyOnForTest(), "nothing changed yet");
+
+            expect(dialog->pressKindButtonForTest(), "the button");
+            auto beat = makeBarsResultAtBpm(8, 90.0, {});
+            beat.resolvedMode = AudioToMidiMode::drumsPercussion;
+            dialog->setResultForTests(beat);
+            expect(dialog->getKindTextForTest() == "Kantus treats this as a beat.", "it is a beat now");
+            expect(dialog->getKeyTextForTest() == "Hits 8", "hits in place of a key");
+            expect(! dialog->isMuteMelodyOnForTest(), "the kit is heard");
+            const auto options = dialog->buildApplyOptionsForTests(true, true);
+            expect(options.bandInstruments == juce::StringArray("bass") && options.undoLabel == "Song from a Beat",
+                   "a bass, and no second drummer");
+            expect(dialog->getBandNoteTextForTests() == "Your beat is played by a drum kit.", "the note under the band");
+            expect(dialog->pressTempoButtonForTest("Half") && dialog->getTempoTextForTest() == "45", "half the tempo");
+
+            expect(dialog->pressKindButtonForTest(), "and back");
+            dialog->setResultForTests(hum);
+            expect(dialog->isMuteMelodyOnForTest()
+                       && dialog->buildApplyOptionsForTests(true, true).bandInstruments == juce::StringArray("drums", "bass"),
+                   "a hum again");
+        }
+        check("S3-4b a beat is taken as a beat with one button" + (failed.isEmpty() ? juce::String() : " (" + failed + ")"),
+              failed.isEmpty());
     }
 
     // S3-5 the defaults follow the project

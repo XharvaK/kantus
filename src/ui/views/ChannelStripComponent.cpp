@@ -5,6 +5,7 @@
 #include "ui/AutomationModeMenu.h"
 #include "ui/KantusKnob.h"
 #include "ui/TextFit.h"
+#include "ui/TrackColours.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
@@ -1479,8 +1480,7 @@ std::uint32_t ChannelStripComponent::stripeColour() const
 
     switch (kind) {
         case TrackKind::audio:
-            return track != nullptr && komites::KomitesController::isPlayerTrack(*track) ? d.track_player
-                                                                                        : d.track_audio;
+            return track != nullptr ? recordingColour(*track, d) : d.track_audio;
         case TrackKind::midi:   return d.track_midi;
         case TrackKind::bus:    return d.track_bus;
         case TrackKind::master: return d.track_stack;

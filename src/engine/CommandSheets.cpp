@@ -54,7 +54,7 @@ constexpr Note kNotes[] = {
     { "audio.toMidi", "Turns a recording into notes. mode melody or bass for one voice at a time, polyphonic for chords, drums for beats. With writeMidi false it only tells what it heard. Runs in the background: read job.status with the jobId it answers." },
     { "audio.extractTempoAndChords", "Hears a recording's tempo and chords and can set them for the song. Runs in the background: read job.status." },
     { "audio.humToBand", "Turns a hum into notes with chords and MIDI parts under it. For a band that Magenta plays, use audio.songSketch." },
-    { "audio.songSketch", "Makes a song from a hum or a voice memo: tempo, key, chords, sections and Magenta players around it. feel is the mood in plain words. Runs in the background: read job.status." },
+    { "audio.songSketch", "Makes a song from a hum, a beatbox (kind: beat) or a voice memo: tempo, key, chords, sections and Magenta players around it. feel is the mood in plain words. Runs in the background: read job.status." },
     { "kantus.chord.detect", "Hears the chords in a region, notes or audio. With write they go onto the chord track; without it they are only told." },
     { "chord.add", "Writes a chord on the chord track, such as Am7 or F#m. Magenta players and the composing commands follow it." },
     { "tempo.set", "Changes the song's tempo, or the tempo change at index." },

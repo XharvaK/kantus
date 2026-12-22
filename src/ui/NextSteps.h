@@ -14,6 +14,7 @@ struct NextStep {
     enum class Do {
         ask,          ///< Auris does it; `words` is the request
         compareTakes, ///< opens the takes of `regionId`
+        otherSound,   ///< opens "Play it on another instrument" for `regionId`
         toNotes,      ///< opens Convert Audio for `regionId`
         write         ///< Magenta writes a part for each player in `trackIds`
     };

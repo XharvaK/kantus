@@ -23,7 +23,7 @@ namespace kantus::tests {
       { "type": "text" }            into the field that has the focus
       { "item": "Menu item" }       in the open menu; opens a submenu too
       { "run": "kantus.command" }   a command by its id
-      { "do": "clip.move", "with": { } }  a command of the command service
+      { "do": "clip.move", "with": { }, "show": false }  a command of the command service, and what it says
       { "mic": "file.wav" }         the microphone hears this from now on, once
       { "cc": [28, 64, 90] }        controller 28 from a MIDI keyboard, with these values
       { "drop": ["file"], "on": [x, y] }   files dropped on the window

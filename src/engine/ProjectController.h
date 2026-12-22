@@ -263,6 +263,9 @@ public:
 
     // Track classification helpers
     static bool isAuxBusTrack(const te::AudioTrack& track);
+    /** An audio track that Magenta made from a recording; it is drawn in Magenta's colour. */
+    static bool isMadeByMagenta(const te::AudioTrack& track);
+    static void setMadeByMagenta(te::AudioTrack& track);
     static bool isMidiTrack(const te::AudioTrack& track);
 
     // Project save/load & WAV bounce
@@ -558,6 +561,7 @@ private:
     };
 
     static const juce::Identifier kTrackKindProp;
+    static const juce::Identifier kMadeByMagentaProp;
     static const juce::Identifier kFormatVersionProp;
     static const juce::Identifier kBusNumberProp;
     static const juce::Identifier kTrackArmedProp;

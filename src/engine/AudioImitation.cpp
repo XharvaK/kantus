@@ -452,6 +452,7 @@ void AudioImitation::place (std::shared_ptr<Job> job)
                 target = created.get();
                 target->setName (shortName (job->settings.prompt));
                 target->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio", &edit.getUndoManager());
+                ProjectController::setMadeByMagenta (*target);
                 trackId = target->itemID.toString();
             }
         }

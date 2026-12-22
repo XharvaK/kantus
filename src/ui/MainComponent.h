@@ -226,6 +226,8 @@ public:
     void openRecordingWindow(te::WaveAudioClip* clip, bool midiSection,
                              AudioToMidiMode midiMode = AudioToMidiMode::melodyMonophonic);
     void closeRecordingWindow();
+    /** After "Play It on Another Instrument": the new track and its take are what is selected. */
+    void selectNewInstrumentTake();
     void showRecordingWindow(const juce::String& title, juce::Component* content);
     RecordingDialog* getRecordingDialogForTest() const noexcept { return recordingDialog; }
     void showRecordSettings();
@@ -651,6 +653,8 @@ private:
     void keepNow();
     /** The players that played for 2 s or more since Play was last pressed. */
     juce::StringArray playersSincePlay();
+    /** Names of the players that ran along since then without a sound. */
+    juce::StringArray silentPlayersSincePlay();
     /** Keeps the players' passes, and your own notes and audio on their tracks, in one undo step.
         `yoursHasNoTrack` says so in the notice when you played but nothing can take it. */
     void keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack = nullptr,

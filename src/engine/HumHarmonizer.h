@@ -14,7 +14,7 @@ struct KeyEstimate
 {
     int tonicPc = 0;                 // 0..11 (C = 0)
     juce::String modeName = "Major"; // Major, Minor, Dorian, Phrygian, Mixolydian, Harmonic Minor, Hijaz
-    juce::String displayName = "C Major";
+    juce::String displayName;        // "C Major"; empty when there was nothing to tell it from
     double confidence = 0.0;         // 0..1
 };
 

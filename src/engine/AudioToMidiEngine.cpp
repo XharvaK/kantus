@@ -2805,7 +2805,8 @@ AudioToMidiResult AudioToMidiEngine::resegment(const AudioToMidiResult& base, co
 
 AudioToMidiResult AudioToMidiEngine::refinalise(const AudioToMidiResult& base, const AudioToMidiOptions& options)
 {
-    if (! isMonophonicMode(base.resolvedMode))
+    // Chords would need the audio again. One voice and a beat have all they need in their notes.
+    if (base.resolvedMode == AudioToMidiMode::polyphonic)
         return base;
 
     AudioToMidiResult result = base;

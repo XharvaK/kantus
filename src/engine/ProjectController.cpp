@@ -35,6 +35,7 @@
 namespace kantus {
 
 const juce::Identifier ProjectController::kTrackKindProp { "kantusTrackKind" };
+const juce::Identifier ProjectController::kMadeByMagentaProp { "kantusMadeByMagenta" };
 /** The name a track got from its sound; the track follows its sound while it still has this name. */
 static const juce::Identifier kNamedAfterSoundProp { "kantusNamedAfterSound" };
 const juce::Identifier ProjectController::kFormatVersionProp { "kantusFormatVersion" };
@@ -2338,6 +2339,16 @@ bool ProjectController::isAuxBusTrack(const te::AudioTrack& track)
     // mixer and aux menus filter them out with PluginHostManager::isSidechainKeyBus
     // (plan 22 item 2H-M02).
     return kind.equalsIgnoreCase("bus") || kind.equalsIgnoreCase("sidechainKey");
+}
+
+bool ProjectController::isMadeByMagenta(const te::AudioTrack& track)
+{
+    return static_cast<bool>(track.state[kMadeByMagentaProp]);
+}
+
+void ProjectController::setMadeByMagenta(te::AudioTrack& track)
+{
+    track.state.setProperty(kMadeByMagentaProp, true, &track.edit.getUndoManager());
 }
 
 bool ProjectController::isMidiTrack(const te::AudioTrack& track)

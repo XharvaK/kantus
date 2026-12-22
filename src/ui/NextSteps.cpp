@@ -161,13 +161,16 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
         if (aurisHere)
             steps.push_back(askStep("Tighten the timing", "Tighten the timing of what I just played on \"" + track + "\"" + where
                                                               + " a little. Keep the feel."));
-    } else if (region.takes <= 1) {
-        NextStep notes;
-        notes.label = "Turn it into notes";
-        notes.what = NextStep::Do::toNotes;
-        notes.trackIds.add(region.trackId);
-        notes.regionId = part.id;
-        steps.push_back(std::move(notes));
+    } else if (region.takes == 0) { // a take has no region of its own to open
+        NextStep convert;
+        convert.trackIds.add(region.trackId);
+        convert.regionId = part.id;
+        convert.label = "Play it on another instrument";
+        convert.what = NextStep::Do::otherSound;
+        steps.push_back(convert);
+        convert.label = "Turn it into notes";
+        convert.what = NextStep::Do::toNotes;
+        steps.push_back(std::move(convert));
     }
 
     return steps;

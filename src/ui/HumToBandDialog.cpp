@@ -259,6 +259,16 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     };
     addAndMakeVisible(humAgainButton);
 
+    kindLabel.setFont(laf.makeFont(norma::core::text::body));
+    kindLabel.setBorderSize({});
+    addChildComponent(kindLabel);
+    kindButton.onClick = [this] {
+        modeBox.setSelectedId(modeToComboId(isBeat() ? AudioToMidiMode::melodyMonophonic
+                                                     : AudioToMidiMode::drumsPercussion),
+                              juce::sendNotificationSync);
+    };
+    addChildComponent(kindButton);
+
     // Who plays with you?
     bandHeaderLabel.setText("Who plays with you?", juce::dontSendNotification);
     feelLabel.setText("What should it feel like?", juce::dontSendNotification);
@@ -318,6 +328,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
     modeBox.onChange = [this] {
         chordsEditedByUser = false;
         updateNoteControls();
+        kindChanged();
         startAnalysis();
     };
     addAndMakeVisible(modeBox);
@@ -412,6 +423,7 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
 
     muteMelodyToggle.setToggleState(sketchMode, juce::dontSendNotification);
     muteMelodyToggle.setTooltip("You hear your own voice. The notes stay silent on their track.");
+    muteMelodyToggle.onClick = [this] { updateBandNote(); };
     addAndMakeVisible(muteMelodyToggle);
 
     combinedBandToggle.setToggleState(false, juce::dontSendNotification);
@@ -479,7 +491,7 @@ void HumToBandDialog::applyThemeColours()
     for (auto* label : { &tempoCaption, &keyCaption, &lengthCaption, &notesCaption, &modeLabel, &chordsLabel,
                          &sensitivityLabel, &splitLabel, &quantizeLabel, &bandNoteLabel, &statusLabel })
         text(*label, theme.text_secondary);
-    for (auto* label : { &tempoValue, &keyValue, &lengthValue, &notesValue, &bandHeaderLabel, &feelLabel })
+    for (auto* label : { &tempoValue, &keyValue, &lengthValue, &notesValue, &bandHeaderLabel, &feelLabel, &kindLabel })
         text(*label, theme.text_primary);
 
     const auto hint = NormaLookAndFeel::colour(theme.text_tertiary);
@@ -510,6 +522,71 @@ AudioToMidiMode HumToBandDialog::selectedMode() const
         case 4: return AudioToMidiMode::drumsPercussion;
         default: return AudioToMidiMode::melodyMonophonic;
     }
+}
+
+bool HumToBandDialog::isBeat() const
+{
+    return sketchMode && selectedMode() == AudioToMidiMode::drumsPercussion;
+}
+
+void HumToBandDialog::kindChanged()
+{
+    if (! sketchMode)
+        return;
+
+    const bool beat = isBeat();
+    const juce::String what = beat ? "beat" : "hum";
+    if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
+        window->setName("Make a song from your " + what);
+
+    halfTempoButton.setTooltip("Your " + what + " was half as fast.");
+    doubleTempoButton.setTooltip("Your " + what + " was twice as fast.");
+    applyTempoToggle.setTooltip("The song takes the tempo of your " + what + ".");
+    previewButton.setTooltip(beat ? "Plays your beat with the count Kantus heard. Key: Space"
+                                  : "Plays your hum with the chords and beats Kantus heard. Key: Space");
+    humAgainButton.setButtonText(beat ? "Record again" : "Hum again");
+    humAgainButton.setTooltip("Records a new " + what + " in place of this one.");
+    keyCaption.setText(beat ? "Hits" : "Key", juce::dontSendNotification);
+    keyValue.setText(juce::String::charToString(static_cast<juce::juce_wchar>(0x2013)), juce::dontSendNotification);
+    muteMelodyToggle.setButtonText(beat ? "Keep my recording, silence the kit" : "Keep my hum, silence the notes");
+    muteMelodyToggle.setTooltip(beat ? "You hear yourself. The drum kit stays silent on its track."
+                                     : "You hear your own voice. The notes stay silent on their track.");
+    drumsChip->setTooltip(beat ? "A Magenta drummer plays on top of your beat." : "Magenta plays drums with you.");
+
+    // The beat is the drums, so it is heard as a kit and needs no second drummer.
+    muteMelodyToggle.setToggleState(! beat, juce::dontSendNotification);
+    drumsChip->setToggleState(! beat, juce::dontSendNotification);
+    updateBandNote();
+    resized();
+}
+
+void HumToBandDialog::updateKindRow()
+{
+    const bool beat = isBeat();
+    const auto res = getResult();
+    const bool soundsLikeBeat = res.ok && res.suggestion.mode == AudioToMidiMode::drumsPercussion;
+    // It stays while Kantus listens again, so nothing jumps and a slip can be taken back.
+    const bool shown = sketchMode && (beat || (analyzing.load(std::memory_order_acquire) ? kindLabel.isVisible()
+                                                                                         : soundsLikeBeat));
+
+    kindLabel.setText(beat ? "Kantus treats this as a beat." : "This sounds like a beat, not a tune.",
+                      juce::dontSendNotification);
+    kindButton.setButtonText(beat ? "It's a tune" : "It's a beat");
+    kindButton.setTooltip(beat ? "Kantus finds the notes and the chords in it instead."
+                               : "Kantus finds the kicks, snares and hats in it, and a drum kit plays them.");
+    if (kindLabel.isVisible() != shown) {
+        kindLabel.setVisible(shown);
+        kindButton.setVisible(shown);
+        resized();
+    }
+}
+
+bool HumToBandDialog::pressKindButtonForTest()
+{
+    if (! kindButton.isVisible())
+        return false;
+    kindButton.onClick();
+    return true;
 }
 
 void HumToBandDialog::updateNoteControls()
@@ -556,7 +633,8 @@ void HumToBandDialog::updateBandNote()
         players += chip->getToggleState() ? 1 : 0;
 
     bandNoteLabel.setText(players > 2 ? "Two players can play live at once. The others wait."
-                                      : juce::String(),
+                          : isBeat() && ! muteMelodyToggle.getToggleState() ? "Your beat is played by a drum kit."
+                                                                            : juce::String(),
                           juce::dontSendNotification);
 }
 
@@ -572,7 +650,7 @@ AudioToMidiApplyOptions HumToBandDialog::buildApplyOptions(bool withBand, bool w
     applyOpts.buildBackingBand = withBand;
     applyOpts.overrideChordProgression = chordsEditedByUser ? chordsEditor.getText().trim() : juce::String();
     applyOpts.asyncInstrumentLoad = true;
-    applyOpts.undoLabel = withBand ? "Song from a Hum" : "Turn into Notes";
+    applyOpts.undoLabel = withBand ? (isBeat() ? "Song from a Beat" : "Song from a Hum") : "Turn into Notes";
 
     if (withBand) {
         if (drumsAndBassShareAPlayer()) {
@@ -660,6 +738,7 @@ void HumToBandDialog::startAnalysis()
     applyMidiButton.setEnabled(false);
     buildBandButton.setEnabled(false);
     statusLabel.setText({}, juce::dontSendNotification);
+    updateKindRow();
     repaint();
 
     juce::Component::SafePointer<HumToBandDialog> safeThis(this);
@@ -876,6 +955,7 @@ void HumToBandDialog::onWorkerCompleted()
 void HumToBandDialog::showResult(const AudioToMidiResult& res)
 {
     showHeard(res);
+    updateKindRow();
 
     if (! chordsEditedByUser) {
         const juce::ScopedValueSetter<bool> programmatic(settingChordsText, true);
@@ -890,8 +970,9 @@ void HumToBandDialog::showResult(const AudioToMidiResult& res)
     if (res.conditioning.channelUsed >= 0)
         status.add(juce::String("Kantus used the ") + (res.conditioning.channelUsed == 0 ? "left" : "right")
                    + " side. The other was much quieter.");
+    // The row above says that it sounds like a beat, with the button that does something about it.
     if (res.diagnosis.isNotEmpty())
-        status.add(res.diagnosis);
+        status.add(kindLabel.isVisible() ? res.diagnosis.replace(res.suggestion.reason, {}).trim() : res.diagnosis);
 
     // The take keeps the project's tempo unless Adapt is on. Say so when the two clearly differ;
     // half or double the project tempo is the beat tracker's octave error, not a different tempo.
@@ -902,7 +983,7 @@ void HumToBandDialog::showResult(const AudioToMidiResult& res)
             const double ratio = projectBpm > 0.0 ? res.beatGrid.bpm / projectBpm : 1.0;
             const bool sameTempo = std::abs(ratio - 1.0) < 0.04 || std::abs(ratio - 2.0) < 0.08 || std::abs(ratio - 0.5) < 0.02;
             if (! sameTempo)
-                status.add("You hummed at about " + juce::String(juce::roundToInt(res.beatGrid.bpm))
+                status.add(juce::String(isBeat() ? "You played at about " : "You hummed at about ") + juce::String(juce::roundToInt(res.beatGrid.bpm))
                            + " BPM and the song is at " + juce::String(juce::roundToInt(projectBpm))
                            + " BPM. If you had no click, turn on \"Use this tempo for the song\""
                            + (fineTuneOpen ? "." : " under Fine-tune."));
@@ -943,8 +1024,7 @@ void HumToBandDialog::setResultForTests(const AudioToMidiResult& result)
 
 void HumToBandDialog::refreshSketchControls(const AudioToMidiResult& res)
 {
-    const bool canAdjust = res.ok && res.beatGrid.ok
-                           && AudioToMidiEngine::isMonophonicMode(res.resolvedMode);
+    const bool canAdjust = res.ok && res.beatGrid.ok && res.resolvedMode != AudioToMidiMode::polyphonic;
     halfTempoButton.setEnabled(canAdjust);
     doubleTempoButton.setEnabled(canAdjust);
     earlierButton.setEnabled(canAdjust);
@@ -1270,7 +1350,7 @@ SketchApplyOptions HumToBandDialog::buildSketchApplyOptions() const
     options.writeSections = writeSectionsToggle.getToggleState();
     options.muteMelody = muteMelodyToggle.getToggleState();
     options.replaceStarterDemo = sketchMode;
-    options.undoLabel = "Song from a Hum";
+    options.undoLabel = options.apply.undoLabel;
     return options;
 }
 
@@ -1416,6 +1496,7 @@ void HumToBandDialog::showHeard(const AudioToMidiResult& res)
     // "C Major" is how the analysis names it; people write "C major".
     const auto& key = res.keyEstimate.displayName;
     keyValue.setText(! res.ok ? nothing
+                              : isBeat() ? juce::String(static_cast<int>(res.notes.size()))
                               : key.isEmpty() ? juce::String("No clear key")
                                               : key.upToFirstOccurrenceOf(" ", true, false)
                                                     + key.fromFirstOccurrenceOf(" ", false, false).toLowerCase(),
@@ -1478,7 +1559,8 @@ void HumToBandDialog::paint(juce::Graphics& g)
     };
 
     if (analyzing.load(std::memory_order_acquire)) {
-        say(midiOnly ? "Finding the notes..." : "Listening to your hum...", theme.text_secondary);
+        say(midiOnly ? "Finding the notes..." : isBeat() ? "Listening to your beat..." : "Listening to your hum...",
+            theme.text_secondary);
         return;
     }
 
@@ -1667,7 +1749,7 @@ void HumToBandDialog::paint(juce::Graphics& g)
             g.fillRect(point.x - dot * 0.5f, point.y - dot * 0.5f, dot, dot);
     }
 
-    if (fineTuneOpen) {
+    if (fineTuneOpen && res.resolvedMode != AudioToMidiMode::drumsPercussion) {
         // The highest and the lowest note, in the corners.
         g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::label));
@@ -1848,6 +1930,12 @@ void HumToBandDialog::resized()
     column(lengthCaption, lengthValue);
     skip(px(space::s32));
     column(notesCaption, notesValue);
+
+    if (kindLabel.isVisible()) {
+        auto row = takeRow(size::controlMd, px(space::s12));
+        kindLabel.setBounds(row.removeFromLeft(laf.fittedWidth(kindLabel) + gap));
+        kindButton.setBounds(row.removeFromLeft(laf.fittedWidth(kindButton) + gap));
+    }
 
     previewBounds = area;
 }

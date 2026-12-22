@@ -7024,8 +7024,9 @@ void MainComponent::doNextStep(const NextStep& step)
         arrangeView->scrollToTrack(index);
     }
 
-    if (step.what == NextStep::Do::toNotes) {
-        openRecordingWindow(dynamic_cast<te::WaveAudioClip*>(te::findClipForID(session.getEdit(), te::EditItemID::fromString(step.regionId))), true);
+    if (step.what == NextStep::Do::toNotes || step.what == NextStep::Do::otherSound) {
+        openRecordingWindow(dynamic_cast<te::WaveAudioClip*>(te::findClipForID(session.getEdit(), te::EditItemID::fromString(step.regionId))),
+                            step.what == NextStep::Do::toNotes);
         return;
     }
 
@@ -7605,8 +7606,10 @@ void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSectio
                                                     : RecordingDialog::Section::generatedAudio,
                                         midiMode, laf,
                                         [safeThis] {
-                                            if (safeThis != nullptr)
+                                            if (safeThis != nullptr) {
                                                 safeThis->refreshAfterCommand();
+                                                safeThis->selectNewInstrumentTake();
+                                            }
                                         },
                                         ! headlessDialogMode);
     content->setLookAndFeel(&laf);
@@ -7620,6 +7623,24 @@ void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSectio
 
     const auto name = clip->getName();
     showRecordingWindow(name.isNotEmpty() ? "Convert Audio: " + name : juce::String("Convert Audio"), content);
+}
+
+void MainComponent::selectNewInstrumentTake()
+{
+    if (recordingDialog == nullptr || recordingDialog->getSection() != RecordingDialog::Section::generatedAudio)
+        return;
+
+    const auto& imitation = recordingDialog->getGeneratedPanel().getImitation();
+
+    for (auto* track : te::getAudioTracks(session.getEdit()))
+        if (track->itemID.toString() == imitation.getTrackId()) {
+            selectTrack(te::getAudioTracks(session.getEdit()).indexOf(track));
+            if (arrangeView != nullptr) {
+                arrangeView->selectSingleClip({}); // the recording is no longer what is selected
+                arrangeView->setSelectedTakeFolderId(track->itemID, imitation.getFolderId());
+            }
+            return;
+        }
 }
 
 void MainComponent::closeRecordingWindow()
@@ -8440,6 +8461,8 @@ void MainComponent::keepNow()
     const auto result = service.execute("record.captureLastTake", args);
     if (result.status != "rejected")
         showNotice("Kept what you played." + keepAgainHint());
+    else if (const auto silent = silentPlayersSincePlay(); ! silent.isEmpty())
+        showNotice(joinNames(silent) + " made no sound since you pressed Play.");
     else
         showNotice(result.errorMessage == LastTake::alreadyInSong ? result.errorMessage
                                                                   : juce::String("There is nothing to keep yet."));
@@ -8468,6 +8491,23 @@ juce::StringArray MainComponent::playersSincePlay()
             ids.add(track->itemID.toString());
 
     return ids;
+}
+
+juce::StringArray MainComponent::silentPlayersSincePlay()
+{
+    juce::StringArray names;
+    auto* controller = session.getKomitesController();
+    const auto roll = session.getLastRoll();
+
+    if (controller == nullptr || ! roll.has_value() || session.isRecording())
+        return names;
+
+    for (auto* track : controller->getPlayerTracks())
+        if (track != nullptr && controller->hasPassToKeep(*track) && controller->getPassSeconds(*track) <= 0.0
+            && controller->getPassEndedAt(*track) >= roll->startedAt)
+            names.add(track->getName());
+
+    return names;
 }
 
 void MainComponent::keepPasses(const juce::StringArray& trackIds, te::AudioTrack* notesTrack,
@@ -10972,7 +11012,7 @@ void MainComponent::importFiles(const juce::StringArray& given, std::optional<ju
             const auto clipId = clip->itemID;
             juce::Component::SafePointer<MainComponent> safeThis(this);
             showNotice("Build a song sketch from \"" + dropped.getFileNameWithoutExtension() + "\"?",
-                       "Make a song from your hum",
+                       "Make a song from it",
                        [safeThis, clipId] {
                            if (safeThis != nullptr)
                                safeThis->openSketchForDroppedClip(clipId);

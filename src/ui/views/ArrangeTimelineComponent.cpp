@@ -5885,9 +5885,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
             const std::uint32_t laneAccent = (folderOpt.has_value() && folderOpt->kind == ProjectController::TakeFolderKind::midi)
                                                  ? d.track_midi
-                                                 : (komites::KomitesController::isPlayerTrack(*audioTrack)
-                                                        ? d.track_player
-                                                        : d.track_audio);
+                                                 : recordingColour(*audioTrack, d);
             g.setColour(NormaLookAndFeel::colour(isActiveInComp ? laneAccent : t.line_edge));
             g.fillRect(indent, yLocal, gap2, row.height);
 
@@ -7438,11 +7436,8 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
         if (folderRect.getRight() < timelineBounds.getX() || folderRect.getX() > timelineBounds.getRight())
             continue;
 
-        // A Komites player's folders wear the player magenta; every other track keeps its accent.
-        const auto audioAccent = komites::KomitesController::isPlayerTrack(track) ? d.track_player
-                                                                                  : d.track_audio;
         const auto col = NormaLookAndFeel::colour(
-            folder.kind == ProjectController::TakeFolderKind::midi ? d.track_midi : audioAccent);
+            folder.kind == ProjectController::TakeFolderKind::midi ? d.track_midi : recordingColour(track, d));
         const auto folderF = folderRect.toFloat();
 
         const bool isFolderSelected = (selectedTakeFolderTrackId == track.itemID && selectedTakeFolderId == folder.id);
@@ -7579,7 +7574,7 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const auto col = NormaLookAndFeel::colour(
-        folderOpt->kind == ProjectController::TakeFolderKind::midi ? d.track_midi : d.track_audio);
+        folderOpt->kind == ProjectController::TakeFolderKind::midi ? d.track_midi : recordingColour(track, d));
 
     const int tx1 = px(beatToX(take.startBeat));
     const int tx2 = px(beatToX(take.startBeat + take.lengthBeats));

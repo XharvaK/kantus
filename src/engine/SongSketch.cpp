@@ -181,7 +181,7 @@ AudioToMidiResult SongSketch::withTempoFactor(const AudioToMidiResult& base,
                                               double factor,
                                               const AudioToMidiOptions& options)
 {
-    if (! base.beatGrid.ok || ! AudioToMidiEngine::isMonophonicMode(base.resolvedMode))
+    if (! base.beatGrid.ok || base.resolvedMode == AudioToMidiMode::polyphonic)
         return base;
 
     const bool doubleIt = std::abs(factor - 2.0) < 1.0e-9;
@@ -225,7 +225,7 @@ AudioToMidiResult SongSketch::withDownbeatShift(const AudioToMidiResult& base,
                                                 int beats,
                                                 const AudioToMidiOptions& options)
 {
-    if (! base.beatGrid.ok || ! AudioToMidiEngine::isMonophonicMode(base.resolvedMode))
+    if (! base.beatGrid.ok || base.resolvedMode == AudioToMidiMode::polyphonic)
         return base;
     if (beats == 0)
         return base;
@@ -515,6 +515,8 @@ SketchApplyReceipt SongSketch::applySongSketch(AudioSession& session,
 
         AudioToMidiApplyOptions applyOpts = options.apply;
         applyOpts.undoLabel = label;
+        // A beat is what the kit plays, so the mouth behind it goes silent. A hum stays, unless asked.
+        applyOpts.notesReplaceRecording = ! options.muteMelody && result.resolvedMode == AudioToMidiMode::drumsPercussion;
         receipt.apply = AudioToMidiWorkflow::applyToEdit(session, &clip, result, applyOpts);
 
         if (receipt.apply.ok) {
