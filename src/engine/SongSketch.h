@@ -55,6 +55,9 @@ public:
     /** Trims a clip to the sound range, keeping its audio where it was on the timeline. */
     static bool trimClipToSound(te::WaveAudioClip& clip, juce::Range<double> soundInClip);
 
+    /** The seconds of silence trimClipToSound cut off the clip's start. */
+    static double getSilenceCut(const te::Clip& clip);
+
     /** True when the edit holds only the starter demo (and ignoreClip), no players and no sections. */
     static bool isBlankForSketch(const te::Edit& edit, te::EditItemID ignoreClip = {});
 

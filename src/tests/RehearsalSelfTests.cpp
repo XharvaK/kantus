@@ -919,6 +919,30 @@ void runRehearsalSelfTests(AudioSession& session, const CheckFn& check)
         check("R1-9 start and keep refuse what they cannot do", ok);
     }
 
+    // R1-9b with nothing picked: the section under the playhead, else the next one, else the last
+    {
+        juce::StringArray wrong;
+        const auto tryAt = [&](double playheadBeat, double startBeat, double endBeat) {
+            RehearsalFixture f(session, false);
+            MarkerController::add(f.edit, "Verse", 4.0, 8.0);
+            MarkerController::add(f.edit, "Chorus", 16.0, 8.0);
+            f.edit.getTransport().setPosition(f.edit.tempoSequence.toTime(te::BeatPosition::fromBeats(playheadBeat)));
+            RehearsalController::SpanRequest request;
+            request.preferredTrackIndex = f.inputIndex();
+            const auto result = f.rehearsal->start(request);
+            const auto status = f.rehearsal->getStatus();
+            if (! result.ok || std::abs(status.startBeat - startBeat) > 1.0e-3 || std::abs(status.endBeat - endBeat) > 1.0e-3)
+                wrong.add("at " + juce::String(playheadBeat) + ": " + juce::String(status.startBeat) + " to " + juce::String(status.endBeat));
+        };
+        tryAt(0.0, 4.0, 16.0);
+        tryAt(5.0, 4.0, 16.0);
+        tryAt(16.0, 16.0, 24.0);
+        tryAt(60.0, 16.0, 24.0);
+        session.getEdit().getTransport().setPosition(te::TimePosition());
+        check("R1-9b the loop takes the section at the playhead or the next one" + (wrong.isEmpty() ? juce::String() : " (" + wrong.joinIntoString("; ") + ")"),
+              wrong.isEmpty());
+    }
+
     // R1-10
     {
         RehearsalFixture f(session);

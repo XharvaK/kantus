@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/ChordController.h"
 #include "engine/CommandService.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
@@ -14,6 +15,7 @@
 #include "engine/SketchController.h"
 #include "engine/SketchPreviewPlayer.h"
 #include "engine/SongSketch.h"
+#include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 #include "ui/CommandRegistry.h"
 #include "ui/HumToBandDialog.h"
@@ -783,6 +785,132 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                   + juce::String((int) placeOk) + ", silent " + juce::String((int) recordingSilent) + ", hears "
                   + juce::String((int) hearsKit) + ", undo " + juce::String((int) undoOk) + ")",
               receipt.ok && gridOk && placeOk && recordingSilent && hearsKit && undoOk);
+    }
+
+    // S1-7c the music's first downbeat lands on a bar line, whatever comes before it in the recording
+    {
+        struct Case
+        {
+            juce::String name;
+            double clipStart;    // seconds; what lies before it was silence when cut is set
+            bool cut;
+            bool pickup;         // a note half a second before the downbeat
+            bool otherMusic;     // the song already holds a region
+            double downbeatBeat;
+            double tempoBeat;
+        };
+        const double bpm = 96.0;
+        const double downbeat = 0.61;
+        const Case cases[] = {
+            { "silence first", 0.0, false, false, false, 0.0, 0.0 },
+            { "five silent seconds", 5.0, true, false, false, 0.0, 0.0 },
+            { "a pickup", 0.0, false, true, false, 4.0, 0.0 },
+            { "recorded at bar 3", 4.0, false, false, false, 8.0, 0.0 },
+            { "in a song", 4.3, false, false, true, 8.0, 8.0 },
+        };
+
+        for (const auto& c : cases) {
+            AudioSession testSession(false);
+            auto& edit = testSession.getEdit();
+            auto& project = testSession.getProjectController();
+            const auto wavFile = tempDir.dir.getChildFile("hum-bars.wav");
+            juce::AudioBuffer<float> silence(1, 20 * 48000);
+            silence.clear();
+            const bool wrote = writeWavFile(wavFile, silence, 48000.0);
+            auto* track = project.addAudioTrack("Hum");
+            auto* clip = wrote && track != nullptr
+                             ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*track, wavFile, c.cut ? 0.0 : 2.0 * c.clipStart))
+                             : nullptr;
+            if (clip == nullptr) {
+                check("S1-7c the downbeat lands on a bar line: " + c.name, false);
+                continue;
+            }
+            const bool trimmed = ! c.cut || SongSketch::trimClipToSound(*clip, { c.clipStart, 20.0 });
+            if (c.otherMusic)
+                if (auto* other = project.addAudioTrack("Other"))
+                    other->insertMIDIClip("Other", { te::TimePosition(), te::TimePosition::fromSeconds(2.0) }, nullptr);
+
+            AudioToMidiResult result;
+            result.ok = true;
+            result.resolvedMode = AudioToMidiMode::melodyMonophonic;
+            result.audioDurationSeconds = 8.0;
+            result.beatGrid.ok = true;
+            result.beatGrid.bpm = bpm;
+            result.beatGrid.numerator = 4;
+            result.beatGrid.denominator = 4;
+            result.beatGrid.firstDownbeatSeconds = downbeat;
+            for (int i = 0; i < 12; ++i)
+                result.beatGrid.beatSeconds.push_back(downbeat + i * 60.0 / bpm);
+            if (c.pickup)
+                result.notes.push_back(makeNote(downbeat - 0.5, 0.3, 67));
+            for (int bar = 0; bar < 2; ++bar)
+                result.notes.push_back(makeNote(downbeat + bar * 4.0 * 60.0 / bpm, 0.4, 60 + bar));
+            const double firstBar = AudioToMidiWorkflow::firstBarBeat(result);
+            result.inferredChords = { makeChord("C", 0.0, firstBar + 4.0), makeChord("Am", firstBar + 4.0, firstBar + 8.0) };
+
+            SketchApplyOptions options;
+            options.sections = { { "Verse", 0, 2 } };
+            options.undoLabel = "Song from a Hum";
+            options.apply.writePitchBends = false;
+            options.apply.applyTempo = true;
+            options.apply.applyChords = true;
+            options.apply.asyncInstrumentLoad = false;
+
+            const auto before = clip->getPosition();
+            const auto receipt = SongSketch::applySongSketch(testSession, *clip, result, options);
+            testSession.flushPendingDocumentChanges();
+
+            const TempoMapController tempo(edit);
+            const auto points = tempo.getTempoPoints();
+            const auto sections = ArrangementController::getSections(edit);
+            const auto chords = ChordController::getChords(edit);
+            auto* notes = dynamic_cast<te::MidiClip*>(te::findClipForID(edit, te::EditItemID::fromString(receipt.apply.midiClipId)));
+
+            const auto now = clip->getPosition();
+            const double contentStart = now.getStart().inSeconds() - now.getOffset().inSeconds();
+            const double soundStart = contentStart + before.getOffset().inSeconds() + downbeat;
+            const double soundBeat = edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(soundStart)).inBeats();
+            const bool soundOk = std::abs(soundBeat - c.downbeatBeat) < 1.0e-3;
+            const bool tempoOk = ! points.empty() && std::abs(points.back().startBeat - c.tempoBeat) < 1.0e-6
+                                 && points.size() == (c.tempoBeat > 0.0 ? 2u : 1u)
+                                 && std::abs(points.back().bpm - bpm) < 1.0e-6;
+            const bool sectionOk = sections.size() == 1 && std::abs(sections[0].startBeat - c.downbeatBeat) < 1.0e-6;
+            const bool chordsOk = chords.size() == 2 && std::abs(chords[0].startBeat - c.downbeatBeat) < 1.0e-3
+                                  && std::abs(chords[1].startBeat - c.downbeatBeat - 4.0) < 1.0e-3;
+            bool notesOk = notes != nullptr && notes->getSequence().getNumNotes() == (c.pickup ? 3 : 2);
+            if (notesOk) {
+                const double clipBeat = notes->getStartBeat().inBeats();
+                const auto beatOf = [&](int index) { return clipBeat + notes->getSequence().getNote(index)->getStartBeat().inBeats(); };
+                notesOk = std::abs(clipBeat - c.downbeatBeat + (c.pickup ? 1.0 : 0.0)) < 1.0e-3
+                          && std::abs(beatOf(c.pickup ? 1 : 0) - c.downbeatBeat) < 1.0e-3
+                          && (! c.pickup || std::abs(beatOf(0) - (c.downbeatBeat - 0.8)) < 1.0e-3);
+            }
+
+            undo::step(edit, [&edit] { return edit.getUndoManager().undo(); });
+            testSession.flushPendingDocumentChanges();
+            const auto back = clip->getPosition();
+            const bool undoOk = std::abs((back.getStart() - before.getStart()).inSeconds()) < 1.0e-6
+                                && std::abs((back.getOffset() - before.getOffset()).inSeconds()) < 1.0e-6
+                                && std::abs((back.getLength() - before.getLength()).inSeconds()) < 1.0e-6
+                                && std::abs(tempo.getBpmAtBeat(0.0) - 120.0) < 1.0e-6;
+
+            check("S1-7c the downbeat lands on a bar line: " + c.name + " (sound at beat " + juce::String(soundBeat, 3)
+                      + ", tempo " + juce::String((int) tempoOk) + ", section " + juce::String((int) sectionOk) + ", chords "
+                      + juce::String((int) chordsOk) + ", notes " + juce::String((int) notesOk) + ", undo " + juce::String((int) undoOk) + ")",
+                  trimmed && receipt.ok && soundOk && tempoOk && sectionOk && chordsOk && notesOk && undoOk);
+        }
+    }
+
+    // S1-7d the chord line has one entry for each bar, and comes back as the same chords
+    {
+        auto result = makeBarsResult(6, {}, { makeChord("C", 0.0, 9.0), makeChord("Am", 9.0, 13.0), makeChord("F", 13.0, 15.0),
+                                              makeChord("G", 15.0, 17.0) });
+        result.beatGrid.firstDownbeatSeconds = 0.5; // one beat of pickup
+        const auto line = AudioToMidiWorkflow::formatChordStrip(result);
+        const auto read = AudioToMidiWorkflow::parseChordStripOverride(line, 4.0, 16.0);
+        check("S1-7d the chord line goes bar by bar (" + line + ")",
+              line == "C | C | Am | F G" && read.size() == 5 && std::abs(read[2].startBeat - 8.0) < 1.0e-6
+                  && std::abs(read[4].startBeat - 14.0) < 1.0e-6);
     }
 
     // S1-8 a song with sections keeps them

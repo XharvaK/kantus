@@ -159,7 +159,6 @@ private:
     bool executeApply(bool withBand, bool writeChords);
     AudioToMidiMode selectedMode() const;
     static int modeToComboId(AudioToMidiMode mode) noexcept;
-    static juce::String formatChordsBarString(const AudioToMidiResult& res);
 
     AudioSession& session;
     te::EditItemID clipId;

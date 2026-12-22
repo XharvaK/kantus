@@ -22,8 +22,9 @@ struct AudioToMidiApplyOptions
     bool writePitchBends = true;
     /** 0 keeps the sung timing; 1 snaps note starts to the project's 1/16 grid. */
     double quantizeStrength = 0.0;
-    /** Adapt the project tempo (and meter) to the take. Off: the take keeps its timing on the
-        project's own tempo, which is right when the project already has a tempo. */
+    /** Adapt the project tempo (and meter) to the take, and move it so that its first downbeat
+        lands on a bar line. An empty song has that tempo from its start. Off: the take keeps its
+        timing on the project's own tempo, which is right when the project already has a tempo. */
     bool applyTempo = false;
     bool rubatoTempoMap = false;
     bool applyChords = false;
@@ -71,6 +72,12 @@ public:
                                  double& outSampleRate,
                                  juce::String& error,
                                  const std::function<bool()>& shouldAbort = {});
+
+    /** Where the take's first bar starts, in beats of its own grid. */
+    static double firstBarBeat(const AudioToMidiResult& result);
+
+    /** The heard chords, bar by bar from the first downbeat: "C | C | Am | F G". */
+    static juce::String formatChordStrip(const AudioToMidiResult& result);
 
     /** Parses pipe-delimited bar chords such as "C | Am | F | G" (or space-separated within a bar). */
     static std::vector<DetectedChord> parseChordStripOverride(const juce::String& text,

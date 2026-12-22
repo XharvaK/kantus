@@ -11,6 +11,7 @@
 #include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/SongSketch.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
@@ -297,6 +298,37 @@ std::vector<DetectedChord> AudioToMidiWorkflow::parseChordStripOverride(const ju
     return out;
 }
 
+double AudioToMidiWorkflow::firstBarBeat(const AudioToMidiResult& result)
+{
+    if (! result.beatGrid.ok || ! std::isfinite(result.beatGrid.firstDownbeatSeconds))
+        return 0.0;
+    return AudioToMidiEngine::secondsToQuarterBeats(std::max(0.0, result.beatGrid.firstDownbeatSeconds),
+                                                    result.beatGrid, result.beatGrid.bpm);
+}
+
+juce::String AudioToMidiWorkflow::formatChordStrip(const AudioToMidiResult& result)
+{
+    const double bpb = static_cast<double>(std::max(1, result.beatGrid.numerator))
+                       * (4.0 / static_cast<double>(std::max(1, result.beatGrid.denominator)));
+    const double firstBar = firstBarBeat(result);
+    double end = 0.0;
+    for (const auto& chord : result.inferredChords)
+        end = std::max(end, chord.endBeat);
+
+    juce::StringArray bars;
+    for (double bar = firstBar; bar < end - 0.5 || (bars.isEmpty() && end > 0.0); bar += bpb) {
+        juce::StringArray names;
+        for (const auto& chord : result.inferredChords) {
+            const double sounds = std::min(chord.endBeat, bar + bpb) - std::max(chord.startBeat, bar);
+            const auto name = chord.name.trim();
+            if (name.isNotEmpty() && sounds >= 0.5 && (names.isEmpty() || names[names.size() - 1] != name))
+                names.add(name);
+        }
+        bars.add(names.joinIntoString(" "));
+    }
+    return bars.joinIntoString(" | ").trimCharactersAtEnd(" |");
+}
+
 void AudioToMidiWorkflow::giveTranscriptionSound(AudioSession& session,
                                                  te::AudioTrack& track,
                                                  AudioToMidiMode mode,
@@ -344,54 +376,73 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     undo::beginTransaction(edit, label);
     undo::BatchScope scope;
 
-    const auto clipStartTime = sourceClip != nullptr
-                                   ? sourceClip->getPosition().getStart()
-                                   : te::TimePosition::fromSeconds(0.0);
-    double clipStartBeat = edit.tempoSequence.toBeats(clipStartTime).inBeats();
+    // Where the take begins in the song: its first downbeat when the song adapts to it.
+    auto originTime = sourceClip != nullptr
+                          ? sourceClip->getPosition().getStart()
+                          : te::TimePosition::fromSeconds(0.0);
+    double originBeat = edit.tempoSequence.toBeats(originTime).inBeats();
 
     const double bpb = static_cast<double>(std::max(1, result.beatGrid.numerator))
                        * (4.0 / static_cast<double>(std::max(1, result.beatGrid.denominator)));
 
-    // A detected pickup or delayed first downbeat shifts the take against bar 1.
-    // Move the clip back by the pickup, as SmartTempo::conformClip does (trimming the
-    // source offset when the clip starts at zero), so the first downbeat lands on the
-    // existing clip start and the tempo/meter anchor below sits on that downbeat.
-    const double firstDownbeatSeconds = (options.applyTempo && result.beatGrid.ok
-                                         && std::isfinite(result.beatGrid.firstDownbeatSeconds))
+    const bool adaptsTempo = options.applyTempo && result.beatGrid.ok;
+    const double firstDownbeatSeconds = adaptsTempo && std::isfinite(result.beatGrid.firstDownbeatSeconds)
                                             ? std::max(0.0, result.beatGrid.firstDownbeatSeconds)
                                             : 0.0;
+    double pickupSeconds = 0.0; // what the take plays before its first downbeat
 
-    if (sourceClip != nullptr && firstDownbeatSeconds > 1.0e-4) {
-        const auto pos = sourceClip->getPosition();
-        const double currentStart = pos.getStart().inSeconds();
-        const double newStart = currentStart - firstDownbeatSeconds;
-
-        if (newStart >= 0.0) {
-            sourceClip->setStart(te::TimePosition::fromSeconds(newStart), true, true);
-        } else {
-            const double advanceOffset = -newStart;
-
-            if (currentStart > 1.0e-4)
-                sourceClip->setStart(te::TimePosition::fromSeconds(0.0), true, true);
-
-            sourceClip->setOffset(pos.getOffset() + te::TimeDuration::fromSeconds(advanceOffset));
-        }
-    }
-
-    // 1. Apply Tempo & Meter Map if requested.
-    if (options.applyTempo && result.beatGrid.ok) {
+    // 1. Apply Tempo & Meter Map if requested. The first downbeat goes on a bar line, so that the
+    // grid, the metronome and the players count as the take does.
+    if (adaptsTempo) {
         TempoMapController tempoCtrl(edit);
+        const auto& grid = result.beatGrid;
+        const double fixedBpm = std::clamp(grid.bpm, 40.0, 240.0);
+        const auto recorded = sourceClip != nullptr ? sourceClip->getPosition() : te::ClipPosition {};
+        const bool startsSong = tempoCtrl.getNumTempoPoints() == 1 && tempoCtrl.getNumSignaturePoints() == 1
+                                && SongSketch::isBlankForSketch(edit, sourceClip != nullptr ? sourceClip->itemID : te::EditItemID());
 
-        if (result.beatGrid.numerator > 0 && result.beatGrid.denominator > 0
-            && (result.beatGrid.numerator != 4 || result.beatGrid.denominator != 4)) {
-            tempoCtrl.setSignatureAtBeat(std::floor(std::max(0.0, clipStartBeat)),
-                                         result.beatGrid.numerator,
-                                         result.beatGrid.denominator);
+        for (const auto& note : result.notes)
+            pickupSeconds = std::max(pickupSeconds, firstDownbeatSeconds - note.startSeconds);
+        if (pickupSeconds < 0.25 * 60.0 / fixedBpm)
+            pickupSeconds = 0.0; // a first note a touch early is the downbeat itself
+
+        const auto setMeter = [&](double beat) {
+            if (grid.numerator > 0 && grid.denominator > 0 && (grid.numerator != 4 || grid.denominator != 4))
+                tempoCtrl.setSignatureAtBeat(beat, grid.numerator, grid.denominator);
+        };
+
+        // An empty song starts at the bar where the recording began: the silence before the first
+        // sound is no music. Otherwise the take moves as little as it can.
+        const double heardAt = startsSong ? originTime.inSeconds() - (sourceClip != nullptr ? SongSketch::getSilenceCut(*sourceClip) : 0.0)
+                                          : originTime.inSeconds() + firstDownbeatSeconds;
+        const double heardBeat = edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(std::max(0.0, heardAt))).inBeats();
+        int bar = tempoCtrl.getBarNumberForBeat(heardBeat);
+        if (tempoCtrl.getBeatForBarNumber(bar + 1) - heardBeat < heardBeat - tempoCtrl.getBeatForBarNumber(bar))
+            ++bar;
+
+        if (startsSong) {
+            setMeter(0.0);
+            tempoCtrl.setTempoAtBeat(0.0, fixedBpm, TempoMapController::kStepCurve);
         }
 
-        if (options.rubatoTempoMap && result.beatGrid.beatSeconds.size() >= 3) {
+        const auto timeOfBar = [&](int number) {
+            return edit.tempoSequence.toTime(te::BeatPosition::fromBeats(tempoCtrl.getBeatForBarNumber(number)));
+        };
+        while (timeOfBar(bar).inSeconds() < pickupSeconds - 1.0e-6)
+            ++bar; // room for the pickup
+
+        originTime = timeOfBar(bar);
+        originBeat = tempoCtrl.getBeatForBarNumber(bar);
+        if (! startsSong)
+            setMeter(originBeat);
+
+        if (options.rubatoTempoMap && grid.beatSeconds.size() >= 3) {
+            const auto downbeat = std::min_element(grid.beatSeconds.begin(), grid.beatSeconds.end(), [&](double a, double b) {
+                return std::abs(a - firstDownbeatSeconds) < std::abs(b - firstDownbeatSeconds);
+            });
+            const auto first = static_cast<std::size_t>(std::distance(grid.beatSeconds.begin(), downbeat));
             double lastWrittenBpm = -1.0;
-            for (std::size_t i = 0; i + 1 < result.beatGrid.beatSeconds.size(); ++i) {
+            for (std::size_t i = first; i + 1 < result.beatGrid.beatSeconds.size(); ++i) {
                 const double dt = result.beatGrid.beatSeconds[i + 1] - result.beatGrid.beatSeconds[i];
                 if (dt <= 0.15 || dt >= 2.0)
                     continue;
@@ -400,7 +451,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                 if (lastWrittenBpm > 0.0 && std::abs(localBpm - lastWrittenBpm) < 0.25)
                     continue;
 
-                const double beatPos = std::max(0.0, clipStartBeat + static_cast<double>(i));
+                const double beatPos = originBeat + static_cast<double>(i - first);
                 const auto res = tempoCtrl.setTempoAtBeat(beatPos, localBpm, TempoMapController::kStepCurve);
                 if (res.ok) {
                     lastWrittenBpm = localBpm;
@@ -409,38 +460,45 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             }
         }
 
-        if (receipt.tempoPointsWritten == 0) {
-            const double fixedBpm = std::clamp(result.beatGrid.bpm, 40.0, 240.0);
-            const auto res = tempoCtrl.setTempoAtBeat(std::max(0.0, clipStartBeat),
-                                                      fixedBpm,
-                                                      TempoMapController::kStepCurve);
-            if (res.ok)
-                receipt.tempoPointsWritten = 1;
-        }
+        if (receipt.tempoPointsWritten == 0
+            && (startsSong || tempoCtrl.setTempoAtBeat(originBeat, fixedBpm, TempoMapController::kStepCurve).ok))
+            receipt.tempoPointsWritten = 1;
 
-        clipStartBeat = edit.tempoSequence.toBeats(clipStartTime).inBeats();
+        // The recording goes along. What lies before the song's start is cut off its front.
+        if (sourceClip != nullptr) {
+            const double start = originTime.inSeconds() - firstDownbeatSeconds;
+            const double cut = std::max(0.0, -start);
+            if (cut < recorded.getLength().inSeconds())
+                sourceClip->setPosition({ te::TimeRange(te::TimePosition::fromSeconds(start + cut),
+                                                        recorded.getLength() - te::TimeDuration::fromSeconds(cut)),
+                                          recorded.getOffset() + te::TimeDuration::fromSeconds(cut) });
+        }
     }
 
     const double fallbackBpm = result.beatGrid.bpm > 20.0
                                    ? result.beatGrid.bpm
-                                   : edit.tempoSequence.getTempoAt(te::BeatPosition::fromBeats(clipStartBeat)).getBpm();
+                                   : edit.tempoSequence.getTempoAt(te::BeatPosition::fromBeats(originBeat)).getBpm();
 
     // Everything lands by time: a moment in the take becomes a beat on the project's own tempo map
     // (adapted above or not), so notes, bends and chords sit under the audio whatever the tempo.
-    const auto toProjectBeat = [&edit, clipStartTime, clipStartBeat, firstDownbeatSeconds](double secondsInTake) {
-        const double shifted = std::max(0.0, secondsInTake - firstDownbeatSeconds);
-        return edit.tempoSequence.toBeats(clipStartTime + te::TimeDuration::fromSeconds(shifted))
+    // Beats count from the origin; those of a pickup are negative.
+    const auto toProjectBeat = [&edit, originTime, originBeat, firstDownbeatSeconds, pickupSeconds](double secondsInTake) {
+        const double shifted = std::max(-pickupSeconds, secondsInTake - firstDownbeatSeconds);
+        return edit.tempoSequence.toBeats(originTime + te::TimeDuration::fromSeconds(shifted))
                    .inBeats()
-               - clipStartBeat;
+               - originBeat;
     };
+    const double pickupBeats = pickupSeconds > 0.0
+                                   ? std::min(originBeat, std::ceil(-toProjectBeat(firstDownbeatSeconds - pickupSeconds) - 1.0e-6))
+                                   : 0.0;
     const double approxDurationBeats = std::max(1.0, toProjectBeat(result.audioDurationSeconds));
     const double detectedDurationBeats = std::max(
         bpb,
         AudioToMidiEngine::secondsToQuarterBeats(result.audioDurationSeconds, result.beatGrid, fallbackBpm));
     const double quantize = std::clamp(options.quantizeStrength, 0.0, 1.0);
     receipt.firstDownbeatProjectBeat = result.beatGrid.ok
-                                           ? clipStartBeat + toProjectBeat(std::max(0.0, result.beatGrid.firstDownbeatSeconds))
-                                           : clipStartBeat;
+                                           ? originBeat + toProjectBeat(std::max(0.0, result.beatGrid.firstDownbeatSeconds))
+                                           : originBeat;
 
     // 2. Write transcribed MIDI clip & pitch bends if requested.
     if (options.writeMidi && ! result.notes.empty()) {
@@ -476,8 +534,8 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         for (const auto& note : result.notes)
             maxEndRelBeat = std::max(maxEndRelBeat, toProjectBeat(note.startSeconds + note.durationSeconds));
 
-        const auto clipStart = te::BeatPosition::fromBeats(clipStartBeat);
-        const auto clipEnd = te::BeatPosition::fromBeats(clipStartBeat + std::max(1.0, maxEndRelBeat));
+        const auto clipStart = te::BeatPosition::fromBeats(originBeat - pickupBeats);
+        const auto clipEnd = te::BeatPosition::fromBeats(originBeat + std::max(1.0, maxEndRelBeat));
         const auto clipTimeStart = edit.tempoSequence.toTime(clipStart);
         const auto clipTimeEnd = edit.tempoSequence.toTime(clipEnd);
 
@@ -505,10 +563,10 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             // Quantize on the project's absolute 1/16 grid; the note keeps its length, its bends move with it.
             double shift = 0.0;
             if (quantize > 0.0) {
-                const double absStart = clipStartBeat + sungStart;
+                const double absStart = originBeat + sungStart;
                 shift = quantize * (std::round(absStart / 0.25) * 0.25 - absStart);
             }
-            const double startRel = std::max(0.0, sungStart + shift);
+            const double startRel = std::max(0.0, sungStart + shift + pickupBeats);
 
             MidiBatchNote bn;
             bn.pitch = pitch;
@@ -520,7 +578,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
 
             if (options.writePitchBends && ! note.pitchBendCents.empty()) {
                 for (const auto& [offsetSec, cents] : note.pitchBendCents) {
-                    const double relBeat = toProjectBeat(note.startSeconds + offsetSec) + shift;
+                    const double relBeat = toProjectBeat(note.startSeconds + offsetSec) + shift + pickupBeats;
                     const int wheel = static_cast<int>(std::clamp(
                         8192L + std::lround((cents / 200.0) * 8191.0), 0L, 16383L));
                     MidiBatchController bc;
@@ -564,24 +622,31 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     std::vector<DetectedChord> chordsToWrite;
     // Chord beats (inferred or typed per bar) count on the take's detected grid; they go through
     // seconds to the project's tempo like the notes.
-    if (options.overrideChordProgression.trim().isNotEmpty())
-        chordsToWrite = parseChordStripOverride(options.overrideChordProgression, bpb, detectedDurationBeats);
-    else
+    if (options.overrideChordProgression.trim().isNotEmpty()) {
+        const double firstBar = firstBarBeat(result);
+        chordsToWrite = parseChordStripOverride(options.overrideChordProgression, bpb,
+                                                std::max(bpb, detectedDurationBeats - firstBar));
+        for (auto& chord : chordsToWrite) {
+            chord.startBeat = chord.startBeat < 1.0e-6 ? 0.0 : chord.startBeat + firstBar; // the first covers a pickup
+            chord.endBeat += firstBar;
+        }
+    } else
         chordsToWrite = result.inferredChords;
 
     if (options.applyChords && ! chordsToWrite.empty()) {
         std::vector<ChordController::ChordInfo> infos;
         infos.reserve(chordsToWrite.size());
-        double rangeEndBeat = clipStartBeat + approxDurationBeats;
+        double rangeEndBeat = originBeat + approxDurationBeats;
+        // The first chord starts on the bar line, not with a pickup.
         const auto detectedToProject = [&](double detectedBeat) {
-            return toProjectBeat(AudioToMidiEngine::quarterBeatsToSeconds(detectedBeat, result.beatGrid, fallbackBpm));
+            return std::max(0.0, toProjectBeat(AudioToMidiEngine::quarterBeatsToSeconds(detectedBeat, result.beatGrid, fallbackBpm)));
         };
 
         for (const auto& c : chordsToWrite) {
             if (c.endBeat <= c.startBeat + 1.0e-6 || c.name.trim().isEmpty())
                 continue;
             ChordController::ChordInfo info;
-            info.startBeat = clipStartBeat + detectedToProject(c.startBeat);
+            info.startBeat = originBeat + detectedToProject(c.startBeat);
             info.lengthBeats = detectedToProject(c.endBeat) - detectedToProject(c.startBeat);
             if (info.lengthBeats <= 1.0e-6)
                 continue;
@@ -591,7 +656,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         }
 
         if (! infos.empty()
-            && ChordController::replaceChordsInRange(edit, infos, clipStartBeat, rangeEndBeat, label)) {
+            && ChordController::replaceChordsInRange(edit, infos, originBeat, rangeEndBeat, label)) {
             receipt.chordsWritten = static_cast<int>(infos.size());
         }
     }

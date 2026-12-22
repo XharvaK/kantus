@@ -22,6 +22,7 @@ constexpr double kSoundRangeDb = 35.0;
 constexpr double kRangePadBefore = 0.15;
 constexpr double kRangePadAfter = 0.30;
 constexpr double kMinimumTrimSeconds = 0.25;
+const juce::Identifier silenceCutId("kantusSilenceCut");
 
 int nearestBeatIndex(const std::vector<double>& beats, double timeSeconds)
 {
@@ -151,7 +152,14 @@ bool SongSketch::trimClipToSound(te::WaveAudioClip& clip, juce::Range<double> so
     const double oldStart = pos.getStart().inSeconds();
     clip.setStart(te::TimePosition::fromSeconds(oldStart + rangeStart), true, true);
     clip.setLength(te::TimeDuration::fromSeconds(keptLength), true);
+    clip.state.setProperty(silenceCutId, getSilenceCut(clip) + rangeStart, &clip.edit.getUndoManager());
     return true;
+}
+
+double SongSketch::getSilenceCut(const te::Clip& clip)
+{
+    const double seconds = clip.state.getProperty(silenceCutId, 0.0);
+    return std::isfinite(seconds) ? std::max(0.0, seconds) : 0.0;
 }
 
 bool SongSketch::isBlankForSketch(const te::Edit& edit, te::EditItemID ignoreClip)

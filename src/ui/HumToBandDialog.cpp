@@ -913,19 +913,6 @@ void HumToBandDialog::runResegment()
     }).detach();
 }
 
-juce::String HumToBandDialog::formatChordsBarString(const AudioToMidiResult& res)
-{
-    if (res.inferredChords.empty())
-        return {};
-
-    juce::StringArray tokens;
-    for (const auto& c : res.inferredChords) {
-        if (c.name.trim().isNotEmpty())
-            tokens.add(c.name.trim());
-    }
-    return tokens.joinIntoString(" | ");
-}
-
 void HumToBandDialog::onWorkerCompleted()
 {
     AudioToMidiResult snapshot;
@@ -959,7 +946,7 @@ void HumToBandDialog::showResult(const AudioToMidiResult& res)
 
     if (! chordsEditedByUser) {
         const juce::ScopedValueSetter<bool> programmatic(settingChordsText, true);
-        chordsEditor.setText(formatChordsBarString(res), juce::dontSendNotification);
+        chordsEditor.setText(AudioToMidiWorkflow::formatChordStrip(res), juce::dontSendNotification);
     }
 
     const bool hasNotes = ! res.notes.empty();

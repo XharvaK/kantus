@@ -127,12 +127,12 @@ ResolvedSpan resolveSpan(AudioSession& session, const RehearsalController::SpanR
     } else {
         const auto& transport = edit.getTransport();
         const double playheadBeat = edit.tempoSequence.toBeats(transport.getPosition()).inBeats();
-        for (const auto& section : sections) {
-            if (playheadBeat >= section.startBeat && playheadBeat < section.endBeat) {
-                useSection(section);
-                break;
-            }
-        }
+        // The section under the playhead, else the next one, else the last.
+        const auto here = std::find_if(sections.begin(), sections.end(), [playheadBeat](const auto& section) {
+            return playheadBeat < section.endBeat - kBeatEpsilon;
+        });
+        if (! sections.empty())
+            useSection(here != sections.end() ? *here : sections.back());
         if (! span.ok) {
             span.error = "no_span";
             span.message = "Pick a section or set a cycle range first.";
