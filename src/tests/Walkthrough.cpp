@@ -7,6 +7,7 @@
 #include "engine/CommandService.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/PatchLibrary.h"
+#include "engine/SoundPreviews.h"
 #include "tests/FakeKomitesEngine.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
@@ -543,6 +544,9 @@ private:
         if (step.hasProperty("magenta"))
             return step["magenta"].toString() == "real" ? startRealMagenta() : startMagenta();
 
+        if (step.hasProperty("sounds"))
+            return makeSounds(step["sounds"], step["only"]);
+
         if (step.hasProperty("tape")) {
             const int length = step.getProperty("for", 8000);
             card.startTape(length / 1000.0);
@@ -637,6 +641,41 @@ private:
             pump(200);
         }
         return {};
+    }
+
+    juce::String makeSounds(int count, const juce::var& only)
+    {
+        SoundPreviews previews(session);
+        const auto folder = out.getChildFile("Magenta sounds");
+        folder.createDirectory();
+        juce::StringArray problems;
+
+        for (int i = 0; i < komites::KomitesPresets::count() && count > 0; ++i) {
+            const auto& sound = komites::KomitesPresets::all()[i];
+            const auto kept = folder.getChildFile(SoundPreviews::fileFor(sound).getFileName());
+            if (kept.existsAsFile() || (only.isArray() && ! only.getArray()->contains(sound.id)))
+                continue;
+
+            --count;
+            bool done = false;
+            juce::String problem;
+            const auto from = juce::Time::getMillisecondCounter();
+            previews.make(sound, [&](juce::String error) {
+                problem = error;
+                done = true;
+            });
+            while (! done && juce::Time::getMillisecondCounter() - from < 120000u)
+                pump(50);
+            if (! done)
+                problem = "it took too long";
+            if (problem.isEmpty() && ! SoundPreviews::fileFor(sound).copyFileTo(kept))
+                problem = "it was not kept";
+            std::cout << "      " << sound.label << ": " << (problem.isEmpty() ? juce::String(juce::Time::getMillisecondCounter() - from) + " ms" : problem) << std::endl;
+            if (problem.isNotEmpty())
+                problems.add(sound.label + ": " + problem);
+        }
+
+        return problems.joinIntoString("; ");
     }
 
     juce::String startMagenta()

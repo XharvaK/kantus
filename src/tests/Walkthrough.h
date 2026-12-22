@@ -32,6 +32,8 @@ namespace kantus::tests {
       { "sound": true }             whether anything is heard over the next 0.7 s
       { "magenta": true }           a stand-in Magenta that plays back what it hears
       { "magenta": "real" }         the engine itself, from the user's settings; waits until it is ready
+      { "sounds": 74 }              what Listen plays for the first so many of Magenta's sounds that
+                                    are not in the output folder yet, into it; "only" names some
       { "tape": "name", "for": 8000 }   records what comes out for so long, into the output folder
       { "auris": { } }              one message from Auris, as the bridge sends it
       { "hear": "file.wav", "notes": false }   prints the tempo, bars, key and chords Kantus finds in it
