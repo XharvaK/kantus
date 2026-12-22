@@ -12,8 +12,8 @@ namespace {
 constexpr const char* kUiFontName = "Segoe UI";
 constexpr const char* kMonoFontName = "Cascadia Mono";
 
-/** Fully transparent fill for composited popup peers and their cleared background. */
-inline const juce::Colour kTransparentPopupFill = juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+/** Fully transparent: composited popup peers and their cleared background, and fields that paint their own box. */
+inline const juce::Colour kTransparentFill = juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, 0.0f);
 
 /** Tooltips wrap their text at this width, and never run past three lines. */
 constexpr float kTooltipMaxTextWidth = norma::core::space::s48 * 5.0f;
@@ -186,7 +186,7 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     // (juce_PopupMenu.cpp setOpaque(lf.findColour(backgroundColourId).isOpaque())). A
     // transparent id keeps the popup window composited, so the rounded corners in
     // drawPopupMenuBackground show the desktop instead of white triangles.
-    setColour(juce::PopupMenu::backgroundColourId, kTransparentPopupFill);
+    setColour(juce::PopupMenu::backgroundColourId, kTransparentFill);
     setColour(juce::PopupMenu::textColourId, colour(themeColors.text_primary));
     setColour(juce::PopupMenu::headerTextColourId, colour(themeColors.text_tertiary));
     setColour(juce::PopupMenu::highlightedBackgroundColourId, colour(themeColors.accent_fill));
@@ -344,6 +344,38 @@ void NormaLookAndFeel::drawToggleButton(juce::Graphics& g,
     g.drawFittedText(button.getButtonText(), textRect.toNearestInt(), juce::Justification::centredLeft, 1);
 }
 
+void NormaLookAndFeel::makeField(juce::TextEditor& editor)
+{
+    editor.getProperties().set("field", true);
+    editor.setColour(juce::TextEditor::backgroundColourId, kTransparentFill);
+    editor.setJustification(juce::Justification::centredLeft);
+    editor.setIndents(static_cast<int>(norma::core::space::s8), 0);
+}
+
+void NormaLookAndFeel::fillTextEditorBackground(juce::Graphics& g, int width, int height, juce::TextEditor& editor)
+{
+    if (!editor.getProperties().contains("field")) {
+        LookAndFeel_V4::fillTextEditorBackground(g, width, height, editor);
+        return;
+    }
+
+    g.setColour(colour(themeColors.surface_sunken));
+    g.fillRoundedRectangle(juce::Rectangle<int>(width, height).toFloat(), norma::core::radius::sm);
+}
+
+void NormaLookAndFeel::drawTextEditorOutline(juce::Graphics& g, int width, int height, juce::TextEditor& editor)
+{
+    if (!editor.getProperties().contains("field")) {
+        LookAndFeel_V4::drawTextEditorOutline(g, width, height, editor);
+        return;
+    }
+
+    const bool focused = editor.hasKeyboardFocus(true);
+    const float line = focused ? norma::core::focus::width : norma::core::border::width;
+    g.setColour(colour(focused ? themeColors.line_ring : themeColors.line_edge));
+    g.drawRoundedRectangle(juce::Rectangle<int>(width, height).toFloat().reduced(line * 0.5f), norma::core::radius::sm, line);
+}
+
 void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
                                         int x, int y, int width, int height,
                                         float sliderPos,
@@ -454,7 +486,9 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
                                         track.getRight() - norma::core::space::s2);
 
         const bool isBipolar = (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0);
-        const juce::Colour fillCol = colour(enabled ? themeColors.accent_fill : themeColors.text_disabled);
+        const bool isAi = static_cast<bool>(slider.getProperties().getWithDefault("ai", false));
+        const juce::Colour fillCol = colour(!enabled ? themeColors.text_disabled
+                                                     : (isAi ? dawColors.ai_fill : themeColors.accent_fill));
 
         if (const auto* metered = dynamic_cast<const MeteredSlider*>(&slider)) {
             // The track carries the level; the thumb alone shows the fader position, so a
@@ -742,7 +776,7 @@ void NormaLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int
     const auto bounds = juce::Rectangle<int>(0, 0, width, height).toFloat();
     // Clear first: the popup peer is composited (backgroundColourId is transparent), so
     // anything not painted here would keep stale pixels in the rounded corners.
-    g.fillAll(kTransparentPopupFill);
+    g.fillAll(kTransparentFill);
     g.setColour(colour(themeColors.surface_overlay));
     g.fillRoundedRectangle(bounds, norma::core::radius::md);
 

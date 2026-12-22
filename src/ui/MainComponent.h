@@ -843,7 +843,6 @@ private:
     juce::TextButton bottomJamTabBtn { "Jam" };
     juce::TextButton bottomSectionsTabBtn { "Sections" };
     juce::TextButton bottomAudioTabBtn { "Audio" };
-    juce::Viewport dockedPlayerViewport;
     juce::Viewport dockedJamViewport;
     juce::Viewport dockedSectionsViewport;
     std::unique_ptr<komites::KomitesPlayerEditorView> dockedKomitesPlayerView;

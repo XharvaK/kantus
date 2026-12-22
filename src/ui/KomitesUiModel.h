@@ -23,7 +23,7 @@
     record edge.
 
     Glyphs are the mockup's: ● live, ◐ waiting/starting, ▲ late, ✕ stopped, ○ off, ✓ comped,
-    ▶ plays takes, ◇ listening to nothing, ★ in the comp. */
+    ▶ plays takes, ◇ listening to nothing. */
 
 namespace kantus::komites::ui {
 
@@ -148,22 +148,11 @@ struct ControlSpec {
     Control control;
     juce::String id;          ///< "follow", "style", ... (stable; tests and knob maps use it)
     juce::String label;       ///< "Follow"
-    juce::String description; ///< the one plain line under the slider
+    juce::String description; ///< its tooltip
     float minValue, maxValue, defaultValue;
+    juce::String lowEnd, highEnd; ///< the words at both ends, for the sliders of the player's first page
 };
 
-/** Labels and lines:
-      Follow        "How closely it plays off what it hears"
-      Style         "How firmly it keeps to the style"
-      Variation     "How far each pass strays"
-      Mirror        "Leans toward the style it hears, or away from it"
-      Role strength "How strictly it keeps to its part"
-      Range         "How many choices it weighs for each note"
-      Tightness     "How hard Tighter style pulls toward the preset"
-      Memory        "How much it leans on its own recent playing"
-      Style detail  "Loose to exact: how much of the style it uses"
-      Interact      "How much the player makes room for you. It turns down a little while your live
-                     input plays." */
 const ControlSpec& specFor (Control control);
 const std::array<ControlSpec, 10>& allControls();
 
@@ -206,14 +195,9 @@ int listenFirstBars (int frames, double bpm, int beatsPerBar); ///< nearest of 0
 /** Nudge style's dice: three new values in 0..1023 from the generator. */
 std::array<int, 3> rollNudge (juce::Random& random);
 
-/** The 12-cell style strip: each MusicCoCa level with its token (-1 when not embedded yet) and
-    whether it is in use (level index < styleLevels). */
-struct StripCell { int token = -1; bool active = false; };
-std::array<StripCell, 12> styleStrip (const juce::Array<int>& tokens, int styleLevels);
-
-/** "160 ms ahead of the beat · 0 late frames": 240 ms of lead minus the engine's p95 frame
+/** "Ready 160 ms early · never late": 240 ms of lead minus the engine's p95 frame
     time, one audio block and the live round trip (0 when no live source is heard), rounded down
-    to 10 ms and never below 0. "1 late frame" is singular. */
+    to 10 ms and never below 0. Then "late once" or "late 3 times". */
 juce::String headroomLine (float p95FrameMs, double blockMs, double liveRoundTripMs,
                            std::uint64_t lateFrames);
 
@@ -272,22 +256,23 @@ juce::String listenFootnote (bool liveSourceOn, double roundTripMs, bool evenOut
 struct TakeFacts {
     int number = 0;          ///< 1-based in its folder
     bool capturing = false;
-    bool inComp = false;
-    juce::String sectionName; ///< the arrangement section the take sits in, if any
+    bool inComp = false;     ///< it is heard
+    bool partOfMix = false;  ///< it is heard together with pieces of other takes
+    juce::String place;      ///< "Verse 1, bars 5 to 12"
 };
 
 struct TakeRow {
-    juce::String glyph;  ///< ● capturing, ★ in the comp, ○ otherwise
     juce::String title;  ///< "Take 4"
-    juce::String note;   ///< "capturing", "in the comp", "kept, verse" (section lower-case), ""
-    Tone tone = Tone::neutral; ///< recording for capturing
+    juce::String place;
+    juce::String status; ///< "Recording", "Playing this one", "Part of the mix" or "Use"
+    Tone tone = Tone::neutral; ///< recording while it is being recorded
+    bool inUse = false;
+    bool partOfMix = false;
+
+    bool operator== (const TakeRow&) const = default;
 };
 
 juce::Array<TakeRow> takeRows (const juce::Array<TakeFacts>& takes); ///< newest first
-
-/** "Takes · chorus cycle, bars 17–25" in a cycle over a named section, "Takes · cycle, bars
-    17–25" in an unnamed cycle, else "Takes". Bars are 1-based, the end bar inclusive. */
-juce::String takesTitle (bool cycling, const juce::String& sectionName, int firstBar, int lastBar);
 
 //==================================================================================================
 // Presets (New Tracks picker)

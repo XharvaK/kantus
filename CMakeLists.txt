@@ -385,6 +385,8 @@ add_library(kantus_core STATIC
     src/ui/KantusKnob.cpp
     src/ui/KomitesUiModel.h
     src/ui/KomitesUiModel.cpp
+    src/ui/TrackColours.h
+    src/ui/TrackColours.cpp
     src/ui/KomitesSettingsPanel.h
     src/ui/KomitesSettingsPanel.cpp
     src/ui/MainMenuModel.h

@@ -24,6 +24,7 @@
 #include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 #include "ui/TextFit.h"
+#include "ui/TrackColours.h"
 
 #include <algorithm>
 #include <array>
@@ -198,23 +199,6 @@ juce::Path makeTopRoundedRect(juce::Rectangle<float> r, float radius)
     p.addRoundedRectangle(r.getX(), r.getY(), r.getWidth(), r.getHeight(),
                           radius, radius, true, true, false, false);
     return p;
-}
-
-std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawColors& daw)
-{
-    if (track.isFolderTrack())
-        return daw.track_stack;
-
-    if (const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track)) {
-        if (ProjectController::isAuxBusTrack(*audioTrack))
-            return daw.track_bus;
-        if (komites::KomitesController::isPlayerTrack(*audioTrack))
-            return daw.track_player;
-        if (ProjectController::isMidiTrack(*audioTrack))
-            return daw.track_midi;
-    }
-
-    return daw.track_audio;
 }
 
 juce::String trackTypeBadge(const te::Track& track)
@@ -5999,7 +5983,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         }
 
         const auto customColour = controller != nullptr ? controller->getTrackColour(*track, 0) : 0;
-        const std::uint32_t stripeColor = customColour != 0 ? customColour : trackAccentColor(*track, d);
+        const std::uint32_t stripeColor = customColour != 0 ? customColour : trackAccentColour(*track, d);
         g.setColour(NormaLookAndFeel::colour(stripeColor));
         g.fillRect(indent, yLocal, gap4, row.height);
 
@@ -6378,7 +6362,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         }
 
         if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track)) {
-            const std::uint32_t col = trackAccentColor(*audioTrack, d);
+            const std::uint32_t col = trackAccentColour(*audioTrack, d);
             for (auto* clip : audioTrack->getClips()) {
                 if (clip == nullptr || static_cast<bool>(clip->state.getProperty("kantusTakeCompClip", false)))
                     continue;
@@ -8290,7 +8274,7 @@ void ArrangeTimelineComponent::paintKomitesCapturingPassBlock(juce::Graphics& g,
 
 std::uint32_t ArrangeTimelineComponent::getTrackAccentColorForTest(const te::Track& track) const
 {
-    return trackAccentColor(track, laf.daw());
+    return trackAccentColour(track, laf.daw());
 }
 
 juce::StringArray ArrangeTimelineComponent::getTrackRoleGlyphsForTest(const te::Track& track)

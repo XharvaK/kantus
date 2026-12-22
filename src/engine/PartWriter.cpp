@@ -421,7 +421,7 @@ bool PartWriter::prepare (Job& work, const te::AudioTrack& player, juce::String&
 
     if (! plays)
     {
-        error = player.getName() + (place.markerId != 0 ? " is set to stay silent in the " + place.name + "."
+        error = player.getName() + (place.markerId != 0 ? " is set to stay silent in " + phraseFor (place) + "."
                                                         : juce::String (" is set to stay silent."));
         return false;
     }
@@ -1079,12 +1079,12 @@ juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args
 juce::String PartWriter::describe (const Status& status, bool withPlace)
 {
     if (status.held)
-        return withPlace ? "Add the part to " + status.place.name : juce::String ("Add the part");
+        return withPlace ? "Add the part to " + phraseFor (status.place) : juce::String ("Add the part");
 
     if (status.waiting)
-        return withPlace ? "Waiting to write " + status.place.name : juce::String ("Waiting");
+        return withPlace ? "Waiting to write " + phraseFor (status.place) : juce::String ("Waiting");
 
-    return "Writing" + (withPlace ? " " + status.place.name : juce::String())
+    return "Writing" + (withPlace ? " " + phraseFor (status.place) : juce::String())
            + (status.rendering ? " " + juce::String (juce::roundToInt (100.0 * status.progress)) + " %" : juce::String());
 }
 
@@ -1101,10 +1101,13 @@ juce::StringArray PartWriter::partsFor (int aurisRequest) const
 
 juce::String PartWriter::phraseFor (const Place& place)
 {
-    if (place.markerId != 0)
-        return place.name;
+    if (place.markerId == 0)
+        return place.name == "Cycle" ? "the cycle" : place.name == "Whole Song" ? "the whole song" : "those bars";
 
-    return place.name == "Cycle" ? "the cycle range" : place.name == "Whole Song" ? "the whole song" : place.name;
+    // "the Chorus", but "Verse 1" and "Doc's idea".
+    static const juce::StringArray common { "intro", "verse", "pre-chorus", "chorus", "hook", "bridge", "solo", "break",
+                                            "breakdown", "build", "drop", "interlude", "outro", "ending", "section" };
+    return common.contains (place.name.trim(), true) ? "the " + place.name.trim() : place.name;
 }
 
 PartWriter::Status PartWriter::statusOf (const Job& job) const

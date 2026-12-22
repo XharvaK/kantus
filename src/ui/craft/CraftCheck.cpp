@@ -45,7 +45,7 @@ const std::vector<juce::String>& allViewNames()
         "lists-tempo", "lists-signature", "palette", "ask", "ask-working", "ask-answer", "ask-deletion", "ask-before", "customize", "controlbar-all",
         "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
         "focus", "tooltip", "alert", "arrange-default", "input-meter", "composer", "new-tracks",
-        "hum-to-band", "studio-filter", "synth-editor", "komites", "komites-details", "komites-advanced",
+        "hum-to-band", "studio-filter", "synth-editor", "komites", "komites-all-settings",
         "komites-frozen", "komites-states", "komites-pill", "komites-settings", "komites-jam"
     };
     return names;

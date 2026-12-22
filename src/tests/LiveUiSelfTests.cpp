@@ -396,33 +396,40 @@ void runDockViewChecks (AudioSession& session,
                 view.setSize (1400, 340);
                 view.refreshForTesting();
 
-                check ("live-ui: dock details start closed", ! view.isDetailsOpenForTesting());
-                view.setDetailsOpenForTesting (true);
-                check ("live-ui: dock details open", view.isDetailsOpenForTesting());
+                const auto first = view.getControlsForTesting();
+                check ("live-ui: the player opens with its four cards (" + first.joinIntoString (", ") + ")",
+                       ! view.isAllSettingsOpen() && first.contains ("Follow") && first.contains ("Surprise")
+                           && first.contains ("Make room for me") && first.contains ("Follow the song's chords")
+                           && first.contains ("Turn this take into notes")
+                           && ! first.contains ("Stay in its role") && ! first.contains ("Back to normal"));
 
-                view.setAdvancedOpenForTesting (false);
-                auto basics = view.getDockControlsForTesting();
-                const bool hasAdvanced = basics.size() == 5 && basics.joinIntoString ("|").contains ("More")
-                                         && basics.contains ("slider") && basics.contains ("-")
-                                         && basics.contains ("+") && basics.contains ("Another");
-                view.setAdvancedOpenForTesting (true);
-                const int everything = view.getDockControlsForTesting().size();
-                check ("live-ui: the Magenta tab has a style slider, timing and Another, the rest is under All settings ("
-                           + basics.joinIntoString (", ") + "; " + juce::String (everything) + " with Advanced)",
-                       hasAdvanced && everything >= 30);
+                view.setAllSettingsOpen (true);
+                const auto rest = view.getControlsForTesting();
+                check ("live-ui: All settings shows the rest (" + rest.joinIntoString (", ") + ")",
+                       view.isAllSettingsOpen() && rest.contains ("Keep to the description")
+                           && rest.contains ("Stay in its role") && rest.contains ("Freedom in note choice")
+                           && rest.contains ("Remember what it just played") && rest.contains ("Start over")
+                           && rest.contains ("Back to normal") && rest.contains ("Bass") && rest.contains ("4 bars")
+                           && ! rest.contains ("Follow") && ! rest.contains ("Surprise"));
 
-                view.setSize (1400, 340);
-                const auto wide = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
-                view.setSize (1000, 340);
-                const auto narrow = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
-                view.setAdvancedOpenForTesting (false);
-                view.setSize (780, 340);
-                check ("live-ui: the Magenta tab's three controls and Advanced fit a narrow dock",
-                       view.getDockControlsForTesting().size() == 5);
+                bool painted = true;
+                bool allThere = true;
 
-                check ("live-ui: dock details paint at both widths",
-                       wide.isValid() && narrow.isValid()
-                           && wide.getWidth() == 1400 && narrow.getWidth() == 1000);
+                for (const bool settings : { false, true })
+                {
+                    view.setAllSettingsOpen (settings);
+
+                    for (const int width : { 1400, 1000, 780 })
+                    {
+                        view.setSize (width, 340);
+                        const auto picture = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
+                        painted = painted && picture.isValid() && picture.getWidth() == width;
+                        // In a narrow dock "Another place" is only its arrow, so count them.
+                        allThere = allThere && view.getControlsForTesting().size() == (settings ? rest : first).size();
+                    }
+                }
+
+                check ("live-ui: both pages keep every control at three widths", painted && allThere);
             }
 
             project.deleteTrack (*player);
@@ -462,6 +469,20 @@ void runDockViewChecks (AudioSession& session,
                 check ("live-ui: dock take rows show newest first",
                        view.getTakeRowTitlesForTesting()
                            == juce::StringArray { "Take 2", "Take 1" });
+
+                const auto activeTake = [&]
+                {
+                    const auto folder = project.getTakeFolder (*player, folderId);
+                    return folder.has_value() ? folder->activeTakeIndex : -1;
+                };
+                view.clickTakeForTesting (1, false);
+                const int afterFirst = activeTake();
+                const int steps = undoManager.getUndoDescriptions().size();
+                view.clickTakeForTesting (1, false);
+                const bool noStep = undoManager.getUndoDescriptions().size() == steps;
+                view.clickTakeForTesting (0, false);
+                check ("live-ui: a click uses that take, and the take in use adds no step to Undo",
+                       afterFirst == 0 && noStep && activeTake() == 1);
             }
 
             project.deleteTrack (*player);
@@ -490,18 +511,13 @@ void runDockViewChecks (AudioSession& session,
                 view.setSize (1400, 340);
                 edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (17.0)));
                 view.refreshForTesting();
-                const bool verseNamed = view.getWriteButtonTextForTesting() == "Write Verse"
+                const bool verseNamed = view.getWriteButtonTextForTesting() == "Write the Verse"
                                         && view.isWriteEnabledForTesting();
-
-                bool sectionsAsked = false;
-                view.onSectionsRequested = [&sectionsAsked] { sectionsAsked = true; };
-                view.clickSectionsForTesting();
 
                 edit.getTransport().setPosition (te::TimePosition());
                 view.simulateTimerTickForTesting();
                 check ("live-ui: dock Write names the section at the playhead, else the whole song",
-                       verseNamed && view.getWriteButtonTextForTesting() == "Write Whole Song");
-                check ("live-ui: dock Sections asks for the Sections tab", sectionsAsked);
+                       verseNamed && view.getWriteButtonTextForTesting() == "Write the whole song");
             }
 
             project.deleteTrack (*player);
@@ -1725,20 +1741,21 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
             "range", "tightness", "memory", "styleDetail", "interact",
         };
         const juce::StringArray labels {
-            "Follow", "Style", "Surprise", "Match the band", "Stay in role",
-            "Freedom", "Hold tighter", "Memory", "Detail", "Room for me",
+            "Follow", "Keep to the description", "Surprise", "Match their style, or avoid it", "Stay in its role",
+            "Freedom in note choice", "How much tighter", "Remember what it just played", "Read the description closely",
+            "Make room for me",
         };
         const juce::StringArray descriptions {
-            "Left: does its own thing. Right: locks to what it hears",
+            "How closely it plays along with what it hears",
             "How firmly it keeps to the description",
-            "Left: steady. Right: something new every time",
+            "How far each pass goes its own way",
             "Right: plays in the style it hears. Left: avoids that style",
             "How strictly it keeps to its part, such as bass or drums",
             "How freely it chooses each note",
             "How strongly \"Hold the style tighter\" pulls",
             "How much it remembers of what it just played",
             "How closely it reads the description",
-            "Left: keeps playing. Right: steps back while you play",
+            "How much it steps back while you play",
         };
 
         bool tableOk = true;
@@ -1951,40 +1968,16 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: rollNudge keeps 0..1023 and follows the seed", ok);
     }
 
-    {
-        juce::Array<int> tokens;
-
-        for (int i = 0; i < 12; ++i)
-            tokens.add (1000 + i);
-
-        const auto strip = ui::styleStrip (tokens, 6);
-        bool ok = true;
-
-        for (int i = 0; i < 12; ++i)
-        {
-            const auto& cell = strip[static_cast<size_t> (i)];
-            ok = ok && cell.token == tokens[i] && cell.active == (i < 6);
-        }
-
-        const juce::Array<int> noTokens;
-        const auto emptyStrip = ui::styleStrip (noTokens, 6);
-
-        for (const auto& cell : emptyStrip)
-            ok = ok && cell.token == -1;
-
-        check ("live-ui: style strip marks the embedded levels", ok);
-    }
-
     //==============================================================================================
     // 13. Headroom line
     //==============================================================================================
     check ("live-ui: headroom line",
            ui::headroomLine (30.0f, 2.67, 0.0, 0)
-               == juce::String ("200 ms ahead of the beat") + dot() + "0 late frames"
+               == juce::String ("Ready 200 ms early") + dot() + "never late"
                && ui::headroomLine (30.0f, 2.67, 11.0, 1)
-               == juce::String ("190 ms ahead of the beat") + dot() + "1 late frame"
+               == juce::String ("Ready 190 ms early") + dot() + "late once"
                && ui::headroomLine (250.0f, 10.0, 0.0, 3)
-               == juce::String ("0 ms ahead of the beat") + dot() + "3 late frames");
+               == juce::String ("Ready 0 ms early") + dot() + "late 3 times");
 
     //==============================================================================================
     // 14. Style chips
@@ -2150,7 +2143,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
 
         ui::TakeFacts take2;
         take2.number = 2;
-        take2.sectionName = "Verse";
+        take2.place = "Verse, bars 5 to 8";
 
         ui::TakeFacts take3;
         take3.number = 3;
@@ -2167,25 +2160,25 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
 
         if (ok)
         {
-            ok = rows[0].glyph == live() && rows[0].title == "Take 4"
-                 && rows[0].note == "capturing" && rows[0].tone == ui::Tone::recording
-                 && rows[1].glyph == inComp() && rows[1].title == "Take 3"
-                 && rows[1].note == "playing now" && rows[1].tone == ui::Tone::neutral
-                 && rows[2].glyph == off() && rows[2].title == "Take 2"
-                 && rows[2].note == "kept, verse" && rows[2].tone == ui::Tone::neutral
-                 && rows[3].glyph == off() && rows[3].title == "Take 1"
-                 && rows[3].note.isEmpty() && rows[3].tone == ui::Tone::neutral;
+            ok = rows[0].title == "Take 4" && rows[0].status == "Recording" && rows[0].tone == ui::Tone::recording
+                 && ! rows[0].inUse
+                 && rows[1].title == "Take 3" && rows[1].status == "Playing this one" && rows[1].inUse
+                 && rows[2].title == "Take 2" && rows[2].status == "Use" && rows[2].place == "Verse, bars 5 to 8"
+                 && ! rows[2].inUse
+                 && rows[3].title == "Take 1" && rows[3].status == "Use" && rows[3].place.isEmpty();
         }
 
         check ("live-ui: take rows come out newest first", ok);
     }
 
-    check ("live-ui: takes title",
-           ui::takesTitle (true, "Chorus", 17, 25)
-               == juce::String ("Takes") + dot() + "chorus cycle, bars 17" + enDash() + "25"
-               && ui::takesTitle (true, "", 17, 25)
-               == juce::String ("Takes") + dot() + "cycle, bars 17" + enDash() + "25"
-               && ui::takesTitle (false, "Chorus", 17, 25) == "Takes");
+    {
+        ui::TakeFacts mixed;
+        mixed.number = 1;
+        mixed.inComp = true;
+        mixed.partOfMix = true;
+        const auto rows = ui::takeRows ({ mixed });
+        check ("live-ui: a take heard in part says so", rows[0].status == "Part of the mix" && rows[0].inUse);
+    }
 
     //==============================================================================================
     // 18. Preset groups

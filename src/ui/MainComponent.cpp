@@ -1758,7 +1758,6 @@ MainComponent::~MainComponent()
         writer->onFinished = writer->onHeld = {};
     audioEditorWindow.reset();
     closeRecordingWindow();
-    dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
     dockedJamView.reset();
@@ -4877,8 +4876,6 @@ void MainComponent::setupControls()
         repaint();
     };
 
-    dockedPlayerViewport.setScrollBarsShown(true, false);
-    addChildComponent(dockedPlayerViewport);
 
     dockedJamViewport.setScrollBarsShown(true, false);
     addChildComponent(dockedJamViewport);
@@ -6941,7 +6938,6 @@ void MainComponent::openKomitesPlayerEditor(te::AudioTrack& track)
 
 void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
 {
-    dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
@@ -6955,11 +6951,6 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
 
         safeThis->repaint();
     };
-    dockedKomitesPlayerView->onSectionsRequested = [safeThis] {
-        if (safeThis != nullptr)
-            safeThis->openSectionsTab(
-                safeThis->arrangeView != nullptr ? safeThis->arrangeView->getSelectedSectionId() : 0);
-    };
     dockedKomitesPlayerView->onAskAuris = [safeThis](const juce::String& text, const juce::String& trackId) {
         if (safeThis != nullptr)
             safeThis->askAurisFromPlayer(text, trackId);
@@ -6970,7 +6961,7 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
     };
     updateAurisState();
     dockedKomitesPlayerView->setLookAndFeel(&laf);
-    dockedPlayerViewport.setViewedComponent(dockedKomitesPlayerView.get(), false);
+    addChildComponent(*dockedKomitesPlayerView);
 
     showBottomPane = true;
     activeBottomTab = BottomTab::sessionPlayer;
@@ -9040,8 +9031,8 @@ void MainComponent::updatePaneButtonStates()
         mixerView->setVisible(showBottomPane && activeBottomTab == BottomTab::mixer);
     if (pianoRollView != nullptr && pianoRollPopOutWindow == nullptr)
         pianoRollView->setVisible(showBottomPane && activeBottomTab == BottomTab::editor);
-    dockedPlayerViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::sessionPlayer
-                                    && dockedKomitesPlayerView != nullptr);
+    if (dockedKomitesPlayerView != nullptr)
+        dockedKomitesPlayerView->setVisible(showBottomPane && activeBottomTab == BottomTab::sessionPlayer);
     dockedJamViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::jam
                                  && dockedJamView != nullptr);
     dockedSectionsViewport.setVisible(showBottomPane && activeBottomTab == BottomTab::sections
@@ -9161,7 +9152,6 @@ void MainComponent::cancelAndWaitForEditWork()
     // The stem panel's shared sidecar client was made for the outgoing Edit (U4-09).
     stemSeparationWindow.reset();
     StemSeparationWindow::releaseSharedClient();
-    dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
     dockedJamView.reset();
@@ -9191,7 +9181,6 @@ void MainComponent::onEditReplaced(te::Edit&)
     // The editors hold an EditItemID from the old Edit; they cannot resolve into the new one.
     audioEditorWindow.reset();
     closeRecordingWindow();
-    dockedPlayerViewport.setViewedComponent(nullptr, false);
     dockedKomitesPlayerView.reset();
     dockedJamViewport.setViewedComponent(nullptr, false);
     dockedJamView.reset();
@@ -10236,13 +10225,10 @@ void MainComponent::resized()
         }
         if (pianoRollView != nullptr && pianoRollPopOutWindow == nullptr)
             pianoRollView->setBounds(dockContent);
+        // The player's header is the tab row, like the mixer's.
         if (dockedKomitesPlayerView != nullptr) {
-            dockedPlayerViewport.setBounds(dockContent);
-            const int vpW = std::max(dockContent.getWidth() - dockedPlayerViewport.getScrollBarThickness(), 680);
-            const int vpH = std::max(dockContent.getHeight(), 260);
-            dockedKomitesPlayerView->setBounds(0, 0, vpW, vpH);
-        } else {
-            dockedPlayerViewport.setBounds({});
+            dockedKomitesPlayerView->setEmbeddedLeftInset(tabsRightX - bottomPaneBounds.getX());
+            dockedKomitesPlayerView->setBounds(bottomPaneBounds);
         }
         if (dockedJamView != nullptr) {
             dockedJamViewport.setBounds(dockContent);
@@ -10275,7 +10261,6 @@ void MainComponent::resized()
         bottomJamTabBtn.setVisible(false);
         bottomSectionsTabBtn.setVisible(false);
         bottomAudioTabBtn.setVisible(false);
-        dockedPlayerViewport.setBounds({});
         dockedJamViewport.setBounds({});
         dockedSectionsViewport.setBounds({});
     }
@@ -10290,8 +10275,8 @@ void MainComponent::resized()
     if (pianoRollView != nullptr)
         pianoRollView->setVisible(dockShown && activeBottomTab == BottomTab::editor
                                   && pianoRollPopOutWindow == nullptr);
-    dockedPlayerViewport.setVisible(dockShown && activeBottomTab == BottomTab::sessionPlayer
-                                    && dockedKomitesPlayerView != nullptr);
+    if (dockedKomitesPlayerView != nullptr)
+        dockedKomitesPlayerView->setVisible(dockShown && activeBottomTab == BottomTab::sessionPlayer);
     dockedJamViewport.setVisible(dockShown && activeBottomTab == BottomTab::jam
                                  && dockedJamView != nullptr);
     dockedSectionsViewport.setVisible(dockShown && activeBottomTab == BottomTab::sections
@@ -13152,8 +13137,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         lastKomitesPillText.clear();
         lastKomitesPillTone = -1;
         updateKomitesPill();
-    } else if (mode == "komites" || mode == "komites-details" || mode == "komites-advanced"
-               || mode == "komites-frozen") {
+    } else if (mode == "komites" || mode == "komites-all-settings" || mode == "komites-frozen") {
         // Screenshot demo: three ordinary tracks with short regions, two players, the bass
         // player's dock tab open and the pill reporting a ready engine.
         auto& edit = session.getEdit();
@@ -13234,6 +13218,16 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 controller->setState(*bass, *state);
             }
 
+            // Three takes in the Verse, the newest one in use.
+            juce::String folderId;
+            for (int i = 0; i < 3; ++i) {
+                const auto wav = audioDir.getChildFile("Bass take " + juce::String(i + 1) + ".wav");
+                if (writeScreenshotSineWav(wav, 65.0f + 8.0f * static_cast<float>(i), 16.0)) {
+                    ProjectController::TakeInfo take { "Take " + juce::String(i + 1), wav, {}, 0, 32.0, 32.0, {} };
+                    folderId = pc.addTakeToRegionFolder(*bass, folderId, take, ProjectController::TakeFolderKind::audio, true, true);
+                }
+            }
+
             session.setPositionBeats(4.0 * 10.0);
 
             // L5: the bass frozen, so the badge reads Frozen and Live is off.
@@ -13253,8 +13247,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             openKomitesPlayerEditorImpl(*bass);
 
             if (dockedKomitesPlayerView != nullptr) {
-                dockedKomitesPlayerView->setDetailsOpenForTesting(mode == "komites-details" || mode == "komites-advanced");
-                dockedKomitesPlayerView->setAdvancedOpenForTesting(mode == "komites-advanced");
+                dockedKomitesPlayerView->setAllSettingsOpen(mode == "komites-all-settings");
                 dockedKomitesPlayerView->refreshForTesting();
             }
         }

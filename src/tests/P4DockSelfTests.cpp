@@ -89,8 +89,8 @@ void runP4DockSelfTests(AudioSession& session,
             check ("p4-dock U4-13: a full paint runs each section once",
                    full.playsPaints == 1 && full.listensPaints == 1
                        && full.feelPaints == 1 && full.takesPaints == 1);
-            check ("p4-dock U4-13: two identical paints build no drop path or style strip",
-                   full.dropPathBuilds == 0 && full.styleStripBuilds == 0);
+            check ("p4-dock U4-13: two identical paints build no drop path",
+                   full.dropPathBuilds == 0);
 
             const auto meter = view.getListenMeterBoundsForTesting (0);
             check ("p4-dock U4-13: the listen meter has a rect to repaint", ! meter.isEmpty());
@@ -102,8 +102,8 @@ void runP4DockSelfTests(AudioSession& session,
             check ("p4-dock U4-13: a listen-meter repaint paints the Listens section only",
                    partial.listensPaints == 1 && partial.playsPaints == 0
                        && partial.feelPaints == 0 && partial.takesPaints == 0);
-            check ("p4-dock U4-13: a listen-meter repaint rebuilds no path or strip",
-                   partial.dropPathBuilds == 0 && partial.styleStripBuilds == 0);
+            check ("p4-dock U4-13: a listen-meter repaint rebuilds no path",
+                   partial.dropPathBuilds == 0);
 
             //------------------------------------------------------------------------------------------
             // 2. U4-14: header paints reuse the cached strings and fonts.

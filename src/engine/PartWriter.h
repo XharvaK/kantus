@@ -108,7 +108,7 @@ public:
     /** The parts Auris asked for in this request that are still on their way: "Bass, Chorus". */
     juce::StringArray partsFor (int aurisRequest) const;
 
-    /** "Chorus", "the cycle range" or "the whole song", inside a sentence. */
+    /** The place inside a sentence: "the Chorus", "Verse 1", "the cycle" or "the whole song". */
     static juce::String phraseFor (const Place& place);
     /** True while mixing has stopped the playback that will carry on afterwards. */
     bool hasPausedPlayback() const noexcept { return resumeAt.has_value(); }

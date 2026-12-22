@@ -62,6 +62,14 @@ public:
 
     juce::Font makeFont(norma::core::TextRole role, bool monospace = false) const;
 
+    /** A one-line text field with round corners and its text in the middle of its height. */
+    static void makeField(juce::TextEditor& editor);
+    void fillTextEditorBackground(juce::Graphics& g, int width, int height, juce::TextEditor& editor) override;
+    void drawTextEditorOutline(juce::Graphics& g, int width, int height, juce::TextEditor& editor) override;
+
+    /** A slider that sets something Magenta does is filled with the AI's magenta, not with the accent. */
+    static void setAi(juce::Slider& slider, bool isAi) { slider.getProperties().set("ai", isAi); }
+
     /** The width a control needs to show its whole text: a button, a tick box or a label. */
     int fittedWidth(const juce::TextButton& button) const;
     int fittedWidth(const juce::ToggleButton& toggle) const;

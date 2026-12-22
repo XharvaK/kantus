@@ -27,91 +27,37 @@ struct KomitesPlayerPaintCounters
     int feelPaints = 0;
     int takesPaints = 0;
     int dropPathBuilds = 0;
-    int styleStripBuilds = 0;
     int headerStringBuilds = 0;
     int buildCurrentCalls = 0;
     int layoutBodyCalls = 0;
 };
 
-/** Komites Live L2: the Komites player's dock tab (the bottom pane, like the Session Player
-    editor), built from the mockup (Kantus_Reports/82_mockup/Main.dc.html) in Norma's Kantus
-    theme. Every word and number comes from ui::KomitesUiModel; colours, fonts, spacing and radii
-    are Norma tokens only.
+/** The Magenta player's tab in the dock: four cards that answer four questions, in Norma's Kantus
+    theme. The words and numbers come from ui::KomitesUiModel.
 
-    Layout (the dock is about 340 px tall at 1x)
-    ------
-    Header row, 40 px, a line_edge rule under it:
-      name (text::heading) · style line (text_secondary) · state badge (its tone) · headroom line
-      (text_tertiary, tabular figures) · flexible space · "Ask Auris for two takes" (enabled with
-      the agent connected in Read and Write, Cycle on and the player live; otherwise disabled,
-      the first failing reason as its tooltip) · "Start over" · the Live toggle ("Playing live" /
-      "Not live": it is the track's I button).
-    Four columns under it, s16 gaps and s16/s12 padding, each topped by a small caps label
-    (text::label, text_tertiary): Plays 400 px · Listens to 340 px · Feel 320 px · Takes (the rest).
-    Below 1280 px of width the Takes column moves under Feel's Details; below 1024 the columns
-    scroll horizontally (the view never squeezes a column under its minimum).
+    Header: one row with the dock's own tabs (setEmbeddedLeftInset): the state in a word, "Playing
+    live" (the track's I button), "Ask Auris for two takes", "Try another version" and "All
+    settings". In a narrow dock the offer for Auris leaves first, then the other version.
 
-    Plays
-      - Role segments Bass | Drums | Other | Auto (toggleRole; the selected parts filled with
-        surface_raised and text_primary, the rest text_secondary).
-      - Style: a text field (Enter or focus loss commits; the controller re-embeds), chips from
-        styleChips(role) under it (a click puts the chip's prompt in the field and commits).
-      - "Sound like a clip" drop well (dashed line_edge, the ⤓ glyph): accepts a wav, aiff or flac
-        dropped on it. Empty it says "Drop a recording to sound like it"; set it shows the clip's
-        name, a "Your words ↔ This recording" slider for clipWeight and a ✕ that falls back to words. A file
-        from outside the project is copied into `<project>/Komites Clips` first. It stores
-        styleClip (project-relative when inside the folder) and clipWeight (0.5).
-      - Nudge style: three small steppers "broad", "medium", "fine" (0..1023, wrapping) and a dice
-        (rollNudge). Wander: Off | Slow | Fast. "Save as my sound…" (disabled until L4).
-      - The 12-cell style strip (styleStrip): active cells in the player magenta, the rest
-        surface_raised; a tooltip per cell with its level and token.
-    Listens to
-      - The preset menu button at the right of the label (listenPresetLabel + " ▾"): Everything
-        else, Recorded tracks, Live inputs, Nothing.
-      - One 30 px row per listenRows() entry: a checkbox (toggleListen), the name, the note in
-        text_tertiary, and a 60 px meter fed by the hub's peak for that source (status_done fill
-        on surface_sunken), repainted by the view's 15 Hz timer only when a level changed.
-      - The footnote (listenFootnote) under the rows.
-    Feel
-      - Follow, Style, Variation, Mirror, Interact: label, formatValue at the right (tabular
-        figures), a horizontal slider 0..100 (toPercent / fromPercent), the description line
-        under it.
-      - Tighter style and Follow Chords (switches), Style detail (slider), Listen first (Off |
-        1 bar | 2 bars | 4 bars at the edit's tempo and meter).
-      - "Details ▸" expands in place: Role strength, Range, Tightness (one slider; a Link toggle
-        shows a second "Fine" slider when unlinked, plus the split level 0..12), Memory, Mirror
-        mode (Guided | Classic), Timing (a -60..60 ms stepper), and the headroom line again.
-      - Details is the Magenta tab. It opens with three controls (Style detail, Timing and Roll);
-        its Advanced button shows all of them.
-      - "Back to normal" in the Details footer puts the preset's values back (one undo step);
-        Interact returns to 0.6 and Follow Chords stays as it is.
-      Slider drags apply at most 15 times a second and once more on mouse up, as one undo step
-      per gesture ("Change Magenta Player"); the controller sends the controls.
-    Takes
-      - The title (takesTitle), one 28 px row per takeRows() entry (capturing rows on a
-        record tint at 16 %, the in-comp row on surface_raised), a click selects that take
-        in the track's take folder.
-      - "Write <place>" is the one filled button (accent_fill / accent_onFill): the player's part
-        for the cycle range, the section at the playhead or the whole song, written in the
-        background (PartWriter) and added as a take. It shows the progress, and a click then
-        stops it. The menu beside it picks another place. Shift+W does the same on the selected
-        player.
-      - "Turn into notes" (enabled once the player has a take) turns the selected take into a
-        MIDI track below the player and reports "Made <name> notes from take <n>: <count> notes".
-      - Keeping a pass is the main window's one Keep, and Freeze is in the track's menu. While
-        frozen the header's Live toggle is disabled ("Frozen. Unfreeze it to play live") and the
-        badge reads "Frozen".
+    The cards stand side by side, or two by two under 960 px, and scroll when the dock is low:
+      - "What Bass should play": the description (Enter or a click elsewhere commits it), chips
+        with ready words, a recording it should sound like (dropped or chosen; it is copied into
+        the song's folder), and how much the recording counts against the words.
+      - "What it hears": the other tracks with their levels, a menu for the usual choices, and
+        "Follow the song's chords".
+      - "How it plays": Follow, Surprise and Make room for me, each with its two ends named.
+      - "Takes": a click on a take uses it, its triangle also plays it. "Write the Chorus" writes
+        a part for the cycle, the section at the playhead or the whole song (PartWriter); a click
+        while it writes stops it. "Turn this take into notes" makes a MIDI track of it.
+    "All settings" shows everything else in four cards of the same kind.
 
-    Behaviour
-    ---------
-    - The view holds the track by its EditItemID and re-reads the state on every timer tick
-      (15 Hz) and on the edit's change messages; it never caches a te::Track pointer across
-      ticks. A deleted track paints "This player was removed." and disables everything.
-    - All writes go through KomitesController::setState and PartWriter on the message thread.
-    - Sections are edited in one place, the dock's Sections tab; the header's "Sections" opens it.
-    - "Start over" sends a reset: it is the same as stop and play for this voice
-      (KomitesEngineService::freshStart, L2 adds it).
-    - Nothing here touches the audio thread or the engine client directly. */
+    Behaviour:
+      - The view holds the track by its EditItemID and reads the state on every timer tick (15 Hz)
+        and on the edit's change messages; it never keeps a te::Track pointer. A deleted track
+        reads "This player was removed.".
+      - A slider drag applies at most 15 times a second and is one step in Undo.
+      - All writes go through KomitesController::setState and PartWriter on the message thread;
+        nothing here touches the audio thread or the engine client. */
 class KomitesPlayerEditorView final : public juce::Component,
                                       private juce::Timer {
 public:
@@ -124,11 +70,16 @@ public:
 
     te::EditItemID getTrackId() const noexcept { return trackId; }
 
+    static int headerHeight() noexcept; ///< the dock's tab row
+
+    /** How much of the header's left end the dock's tabs take. */
+    void setEmbeddedLeftInset (int insetPx);
+
+    void setAllSettingsOpen (bool open);
+    bool isAllSettingsOpen() const;
+
     /** Called after every change this view makes, so the arrange view repaints the header. */
     std::function<void()> onPlayerChanged;
-
-    /** Called when the header's "Sections" is clicked. */
-    std::function<void()> onSectionsRequested;
 
     /** Called with a line for the main window's notice (a take turned into MIDI, a failure). */
     std::function<void (const juce::String& message)> onNotice;
@@ -147,10 +98,8 @@ public:
     juce::String getHeadroomTextForTesting() const;
     juce::StringArray getListenRowNamesForTesting() const;
     juce::StringArray getTakeRowTitlesForTesting() const;
-    bool isDetailsOpenForTesting() const;
-    void setDetailsOpenForTesting (bool open);
-    void setAdvancedOpenForTesting (bool open);
-    juce::StringArray getDockControlsForTesting() const; ///< the visible buttons' texts, and "slider"s
+    juce::StringArray getControlsForTesting() const; ///< the visible buttons' texts and the sliders' names
+    void clickTakeForTesting (int index, bool play);
     void pressRoleForTesting (ui::RoleToggle which);
     void setControlPercentForTesting (ui::Control control, float percent); ///< one gesture
     void setStyleTextForTesting (const juce::String& text);                ///< commits
@@ -158,7 +107,6 @@ public:
     juce::String getWriteButtonTextForTesting() const;
     bool isWriteEnabledForTesting() const;
     void clickWriteForTesting();
-    void clickSectionsForTesting();
     void refreshForTesting(); ///< one full refresh now
     void simulateTimerTickForTesting(); ///< one timer tick, with the cheap idle guard
     juce::String getStyleTextForTesting() const;

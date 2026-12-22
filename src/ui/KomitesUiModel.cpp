@@ -25,7 +25,6 @@ juce::String compedGlyph()   { return utf8 ("\xe2\x9c\x93"); } // ✓
 juce::String takesGlyph()    { return utf8 ("\xe2\x96\xb6"); } // ▶
 juce::String nothingGlyph()  { return utf8 ("\xe2\x97\x87"); } // ◇
 juce::String frozenGlyph()   { return utf8 ("\xe2\x96\xa0"); } // ■
-juce::String inCompGlyph()   { return utf8 ("\xe2\x98\x85"); } // ★
 juce::String enDash()        { return utf8 ("\xe2\x80\x93"); } // –
 
 Badge makeBadge (const juce::String& glyph, const juce::String& text, Tone tone,
@@ -276,16 +275,26 @@ juce::String styleLine (const KomitesController::PlayerState& state)
 const std::array<ControlSpec, 10>& allControls()
 {
     static const std::array<ControlSpec, 10> specs {{
-        { Control::follow, "follow", "Follow", "Left: does its own thing. Right: locks to what it hears", 0.0f, 3.0f, 0.6f },
-        { Control::style, "style", "Style", "How firmly it keeps to the description", 0.0f, 4.0f, 1.4f },
-        { Control::variation, "variation", "Surprise", "Left: steady. Right: something new every time", 0.6f, 1.4f, 1.0f },
-        { Control::mirror, "mirror", "Match the band", "Right: plays in the style it hears. Left: avoids that style", -1.0f, 1.0f, 0.0f },
-        { Control::roleStrength, "roleStrength", "Stay in role", "How strictly it keeps to its part, such as bass or drums", 0.0f, 6.0f, 3.6f },
-        { Control::range, "range", "Freedom", "How freely it chooses each note", 5.0f, 100.0f, 30.0f },
-        { Control::tightness, "tightness", "Hold tighter", "How strongly \"Hold the style tighter\" pulls", -1.0f, 1.0f, -0.7f },
-        { Control::memory, "memory", "Memory", "How much it remembers of what it just played", 0.5f, 1.0f, 1.0f },
-        { Control::styleDetail, "styleDetail", "Detail", "How closely it reads the description", 1.0f, 12.0f, 6.0f },
-        { Control::interact, "interact", "Room for me", "Left: keeps playing. Right: steps back while you play", 0.0f, 1.0f, 0.6f },
+        { Control::follow, "follow", "Follow", "How closely it plays along with what it hears",
+          0.0f, 3.0f, 0.6f, "Does its own thing", "Locks to the band" },
+        { Control::style, "style", "Keep to the description", "How firmly it keeps to the description",
+          0.0f, 4.0f, 1.4f, {}, {} },
+        { Control::variation, "variation", "Surprise", "How far each pass goes its own way",
+          0.6f, 1.4f, 1.0f, "Steady", "New every time" },
+        { Control::mirror, "mirror", "Match their style, or avoid it", "Right: plays in the style it hears. Left: avoids that style",
+          -1.0f, 1.0f, 0.0f, {}, {} },
+        { Control::roleStrength, "roleStrength", "Stay in its role", "How strictly it keeps to its part, such as bass or drums",
+          0.0f, 6.0f, 3.6f, {}, {} },
+        { Control::range, "range", "Freedom in note choice", "How freely it chooses each note",
+          5.0f, 100.0f, 30.0f, {}, {} },
+        { Control::tightness, "tightness", "How much tighter", "How strongly \"Hold the style tighter\" pulls",
+          -1.0f, 1.0f, -0.7f, {}, {} },
+        { Control::memory, "memory", "Remember what it just played", "How much it remembers of what it just played",
+          0.5f, 1.0f, 1.0f, {}, {} },
+        { Control::styleDetail, "styleDetail", "Read the description closely", "How closely it reads the description",
+          1.0f, 12.0f, 6.0f, {}, {} },
+        { Control::interact, "interact", "Make room for me", "How much it steps back while you play",
+          0.0f, 1.0f, 0.6f, "Keeps playing", "Steps back when I play" },
     }};
 
     return specs;
@@ -485,20 +494,6 @@ std::array<int, 3> rollNudge (juce::Random& random)
     return { random.nextInt (1024), random.nextInt (1024), random.nextInt (1024) };
 }
 
-std::array<StripCell, 12> styleStrip (const juce::Array<int>& tokens, int styleLevels)
-{
-    std::array<StripCell, 12> cells {};
-
-    for (int i = 0; i < 12; ++i)
-    {
-        auto& cell = cells[static_cast<size_t> (i)];
-        cell.token = i < tokens.size() ? tokens[i] : -1;
-        cell.active = i < styleLevels;
-    }
-
-    return cells;
-}
-
 juce::String headroomLine (float p95FrameMs, double blockMs, double liveRoundTripMs,
                            std::uint64_t lateFrames)
 {
@@ -507,8 +502,8 @@ juce::String headroomLine (float p95FrameMs, double blockMs, double liveRoundTri
     const auto raw = leadMs - static_cast<double> (p95FrameMs) - blockMs - liveRoundTripMs;
     const auto roundedDown = static_cast<int> (std::floor (raw / 10.0)) * 10;
 
-    return juce::String (juce::jmax (0, roundedDown)) + " ms ahead of the beat" + separator()
-         + juce::String (lateFrames) + (lateFrames == 1 ? " late frame" : " late frames");
+    return "Ready " + juce::String (juce::jmax (0, roundedDown)) + " ms early" + separator()
+         + (lateFrames == 0 ? "never late" : lateFrames == 1 ? "late once" : "late " + juce::String (lateFrames) + " times");
 }
 
 juce::Array<StyleChip> styleChips (const juce::String& role)
@@ -693,45 +688,16 @@ juce::Array<TakeRow> takeRows (const juce::Array<TakeFacts>& takes)
     for (const auto& take : newestFirst)
     {
         TakeRow row;
-        row.title = juce::String ("Take ") + juce::String (take.number);
-
-        if (take.capturing)
-        {
-            row.glyph = liveGlyph();
-            row.note = "capturing";
-            row.tone = Tone::recording;
-        }
-        else if (take.inComp)
-        {
-            row.glyph = inCompGlyph();
-            row.note = "playing now";
-        }
-        else
-        {
-            row.glyph = offGlyph();
-
-            if (take.sectionName.isNotEmpty())
-                row.note = juce::String ("kept, ") + take.sectionName.toLowerCase();
-        }
-
+        row.title = "Take " + juce::String (take.number);
+        row.place = take.place;
+        row.inUse = take.inComp && ! take.capturing;
+        row.partOfMix = take.partOfMix;
+        row.tone = take.capturing ? Tone::recording : Tone::neutral;
+        row.status = take.capturing ? "Recording" : ! take.inComp ? "Use" : take.partOfMix ? "Part of the mix" : "Playing this one";
         rows.add (row);
     }
 
     return rows;
-}
-
-juce::String takesTitle (bool cycling, const juce::String& sectionName, int firstBar, int lastBar)
-{
-    if (! cycling)
-        return "Takes";
-
-    auto title = juce::String ("Takes") + separator();
-
-    if (sectionName.isNotEmpty())
-        title += sectionName.toLowerCase() + " ";
-
-    title += "cycle, bars " + juce::String (firstBar) + enDash() + juce::String (lastBar);
-    return title;
 }
 
 //==================================================================================================

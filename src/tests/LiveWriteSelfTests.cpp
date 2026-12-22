@@ -552,14 +552,14 @@ void runButtonChecks (const CheckFn& check)
     auto& edit = rig.session.getEdit();
     edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (9.0)));
     tab.refreshForTesting();
-    const bool named = tab.getWriteButtonTextForTesting() == "Write Verse";
+    const bool named = tab.getWriteButtonTextForTesting() == "Write the Verse";
     tab.clickWriteForTesting();
     const bool started = rig.writer.getStatus (rig.bass->itemID.toString(), rig.place ("Verse")).has_value()
                          && tab.getWriteButtonTextForTesting().contains ("Verse")
-                         && tab.getWriteButtonTextForTesting() != "Write Verse";
+                         && tab.getWriteButtonTextForTesting() != "Write the Verse";
     tab.clickWriteForTesting();
     check ("live-write buttons: the player's tab writes the section at the playhead, and stops",
-           named && started && rig.writer.getNumParts() == 0 && tab.getWriteButtonTextForTesting() == "Write Verse");
+           named && started && rig.writer.getNumParts() == 0 && tab.getWriteButtonTextForTesting() == "Write the Verse");
 
     // "Writing 100 %" fits its button.
     const auto width = juce::GlyphArrangement::getStringWidth (laf.makeFont (norma::core::text::label), "Writing 100 %");
