@@ -6597,10 +6597,12 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
                 paintTakeFolderComposite(g, *audioTrack, laneRect);
 
             // Regions that make no sound now lose their ink: by M, by another track's S, or because
-            // the player plays live in place of its takes.
-            if (audioTrack->isMuted(true)
-                || (edit->areAnyTracksSolo() && ! audioTrack->isSolo(true) && ! audioTrack->isSoloIsolate(true))
-                || (komites::KomitesController::isPlayerTrack(*audioTrack) && isTrackMonitoring(*audioTrack))) {
+            // a live player records over its takes. Otherwise a live player's takes are heard.
+            const bool playsOverTakes = edit->getTransport().isRecording() && controller != nullptr
+                                        && controller->isTrackArmed(*audioTrack)
+                                        && komites::KomitesController::isPlayerTrack(*audioTrack) && isTrackMonitoring(*audioTrack);
+            if (audioTrack->isMuted(true) || playsOverTakes
+                || (edit->areAnyTracksSolo() && ! audioTrack->isSolo(true) && ! audioTrack->isSoloIsolate(true))) {
                 g.setColour(NormaLookAndFeel::colour(t.surface_base).withAlpha(kAlphaSilentTrackVeil));
                 g.fillRect(laneRect);
             }

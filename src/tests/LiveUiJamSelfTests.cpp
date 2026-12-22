@@ -283,13 +283,41 @@ void runLiveUiJamSelfTests (AudioSession& session,
 
             view.refreshForTesting();
             const bool kept = view.clickKeepForTesting();
+            const bool said = notice.startsWith ("Kept the last 30 s of the jam") && notice.contains ("finding its tempo");
+            const auto takeSeconds = [&]
+            {
+                const auto folders = project.getTakeFolders (*player);
+
+                if (folders.empty())
+                    return 0.0;
+
+                const auto& take = folders.back().takes.back();
+                const auto timeOf = [&] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)).inSeconds(); };
+                return timeOf (take.startBeat + take.lengthBeats) - timeOf (take.startBeat);
+            };
+            const auto until = juce::Time::getMillisecondCounter() + 60000u;
+
+            while (controller->isListeningForJamTempo() && juce::Time::getMillisecondCounter() < until)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
 
             TempoMapController tempoMap (edit);
             const double bpm = tempoMap.getBpmAtBeat (0.0);
 
             check ("live-ui jam: the tempo toggle sets the project to the jam's 100 BPM",
-                   kept && std::abs (bpm - 100.0) <= 1.0
-                       && notice == "Kept the last 30 s of the jam");
+                   kept && said && std::abs (bpm - 100.0) <= 1.0
+                       && notice.startsWith ("Kept the last 30 s of the jam") && notice.contains ("at 100 BPM"));
+            check ("live-ui jam: a player's take is as long at the new tempo as it was in the jam",
+                   std::abs (takeSeconds() - 30.0) < 0.02);
+            {
+                // The clicks come every 0.6 s from the jam's start, so its start is on a beat too.
+                const auto folders = project.getTakeFolders (*player);
+                const double beat = folders.empty() ? 0.5 : folders.back().takes.back().startBeat;
+                check ("live-ui jam: its beats fall on the song's beats", std::abs (beat - std::round (beat)) < 0.06);
+            }
+            check ("live-ui jam: keeping it at its tempo is one step",
+                   edit.getUndoManager().getUndoDescription() == "Keep Jam" && edit.getUndoManager().undo()
+                       && std::abs (tempoMap.getBpmAtBeat (0.0) - 100.0) > 1.0 && takeSeconds() < 0.01);
+            edit.getUndoManager().redo();
         }
     }
 

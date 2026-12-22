@@ -526,6 +526,7 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiBenchmark.cpp
     src/engine/HumHarmonizer.h
     src/engine/HumHarmonizer.cpp
+    src/engine/JamTempo.cpp
     src/engine/SungRhythm.cpp
 )
 

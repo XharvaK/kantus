@@ -385,6 +385,56 @@ double beatPeriodFrom(const std::vector<double>& beats, double typicalGap)
     return std::abs(slope / typicalGap - 1.0) < 0.08 ? slope : typicalGap;
 }
 
+/** Each beat's number, counted by its time so that a missed one still counts. */
+std::vector<int> numberBeats(const std::vector<double>& beats, double beatPeriod)
+{
+    std::vector<int> numbers;
+    for (std::size_t i = 0; i < beats.size(); ++i)
+        numbers.push_back(i == 0 ? 0 : numbers.back() + std::max(1, static_cast<int>(std::lround((beats[i] - beats[i - 1]) / beatPeriod))));
+    return numbers;
+}
+
+/** The beat closest to a time. */
+std::size_t nearestBeat(const std::vector<double>& beats, double seconds)
+{
+    auto nearest = static_cast<std::size_t>(std::distance(beats.begin(), std::lower_bound(beats.begin(), beats.end(), seconds)));
+    if (nearest == beats.size() || (nearest > 0 && seconds - beats[nearest - 1] < beats[nearest] - seconds))
+        --nearest;
+    return nearest;
+}
+
+/** Counts half as fast: keeps every other beat, those that the downbeats fall on. */
+void countHalfAsFast(BeatGridAnalysis& grid, double& beatPeriod)
+{
+    const auto numbers = numberBeats(grid.beatSeconds, beatPeriod);
+    std::array<int, 2> downbeats {};
+    for (const double downbeat : grid.downbeatSeconds)
+        ++downbeats[static_cast<std::size_t>(numbers[nearestBeat(grid.beatSeconds, downbeat)] % 2)];
+
+    const int kept = downbeats[1] > downbeats[0] ? 1 : 0;
+    std::vector<double> beats;
+    for (std::size_t i = 0; i < numbers.size(); ++i)
+        if (numbers[i] % 2 == kept)
+            beats.push_back(grid.beatSeconds[i]);
+
+    grid.beatSeconds = std::move(beats);
+    beatPeriod *= 2.0;
+}
+
+/** Counts twice as fast: a beat more in the middle of each two. */
+void countTwiceAsFast(BeatGridAnalysis& grid, double& beatPeriod)
+{
+    std::vector<double> beats;
+    for (std::size_t i = 0; i < grid.beatSeconds.size(); ++i) {
+        if (i > 0 && grid.beatSeconds[i] - grid.beatSeconds[i - 1] < 1.5 * beatPeriod)
+            beats.push_back(0.5 * (grid.beatSeconds[i - 1] + grid.beatSeconds[i]));
+        beats.push_back(grid.beatSeconds[i]);
+    }
+
+    grid.beatSeconds = std::move(beats);
+    beatPeriod *= 0.5;
+}
+
 /** Decides how many beats a bar has and which beat starts the first one. Downbeats are the least
     certain thing the beat model finds, and people sing in four or three. A rarer bar needs
     downbeats that hardly ever disagree, or the length the caller asked for. */
@@ -415,18 +465,11 @@ void settleBars(BeatGridAnalysis& grid, double beatPeriod)
     }
 
     // Number the beats by their time, then let the downbeats vote for the one that starts a bar.
-    std::vector<int> numbers;
-    for (std::size_t i = 0; i < beats.size(); ++i)
-        numbers.push_back(i == 0 ? 0 : numbers.back() + std::max(1, static_cast<int>(std::lround((beats[i] - beats[i - 1]) / beatPeriod))));
+    const auto numbers = numberBeats(beats, beatPeriod);
 
     std::vector<int> starts(static_cast<std::size_t>(grid.numerator), 0);
-    for (const double downbeat : downbeats) {
-        const auto after = std::lower_bound(beats.begin(), beats.end(), downbeat);
-        auto nearest = static_cast<std::size_t>(std::distance(beats.begin(), after));
-        if (nearest == beats.size() || (nearest > 0 && downbeat - beats[nearest - 1] < beats[nearest] - downbeat))
-            --nearest;
-        ++starts[static_cast<std::size_t>(numbers[nearest] % grid.numerator)];
-    }
+    for (const double downbeat : downbeats)
+        ++starts[static_cast<std::size_t>(numbers[nearestBeat(beats, downbeat)] % grid.numerator)];
 
     const int phase = static_cast<int>(std::distance(starts.begin(), std::max_element(starts.begin(), starts.end())));
     grid.downbeatSeconds.clear();
@@ -991,18 +1034,15 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
                                         ibis.push_back(dt);
                                 }
                                 if (! ibis.empty()) {
-                                    const double medIbi = beatPeriodFrom(grid.beatSeconds, medianOf(ibis));
-                                    double bpm = 60.0 / std::max(0.1, medIbi);
-                                    if (options.bpmHint > 20.0) {
-                                        while (bpm < 0.72 * options.bpmHint && bpm * 2.0 <= 240.0)
-                                            bpm *= 2.0;
-                                        while (bpm > 1.38 * options.bpmHint && bpm * 0.5 >= 45.0)
-                                            bpm *= 0.5;
-                                    } else {
-                                        while (bpm < 65.0) bpm *= 2.0;
-                                        while (bpm > 185.0) bpm *= 0.5;
-                                    }
-                                    grid.bpm = AudioToMidiEngine::tidyBpm(std::clamp(bpm, 20.0, 300.0), durationSec);
+                                    // The beats and the bars follow when the tempo is halved or doubled.
+                                    double medIbi = std::max(0.1, beatPeriodFrom(grid.beatSeconds, medianOf(ibis)));
+                                    const auto bpm = [&medIbi] { return 60.0 / medIbi; };
+                                    const bool hinted = options.bpmHint > 20.0;
+                                    while (bpm() < (hinted ? 0.72 * options.bpmHint : 65.0) && (! hinted || bpm() * 2.0 <= 240.0))
+                                        countTwiceAsFast(grid, medIbi);
+                                    while (bpm() > (hinted ? 1.38 * options.bpmHint : 185.0) && (! hinted || bpm() * 0.5 >= 45.0))
+                                        countHalfAsFast(grid, medIbi);
+                                    grid.bpm = AudioToMidiEngine::tidyBpm(std::clamp(bpm(), 20.0, 300.0), durationSec);
                                     grid.ok = true;
                                     grid.confidence = std::clamp(static_cast<double>(grid.beatSeconds.size())
                                                                      / std::max(4.0, durationSec * grid.bpm / 60.0),

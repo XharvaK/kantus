@@ -8,6 +8,7 @@
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -69,6 +70,7 @@
 namespace kantus {
 class AudioSession;
 class ProjectController;
+struct JamTempo;
 }
 
 namespace kantus::komites {
@@ -330,6 +332,17 @@ public:
 
     JamBand getJamBand (const juce::Array<te::AudioTrack*>& players, int bins) const;
 
+    /** What a kept jam left on disk, and where it belongs. */
+    struct JamFiles
+    {
+        double seconds = 0.0;
+        double startBeat = 0.0;                                      ///< the playhead when it was kept
+        juce::File input;                                            ///< empty when you were silent
+        std::vector<std::pair<te::EditItemID, juce::File>> outputs;  ///< the players who were heard
+        te::EditItemID ownTrack;                                     ///< where your part goes; invalid: a new track
+        te::EditItemID firstPlayer;
+    };
+
     /** Keeps the last `seconds` of a jam with several players, in one undo step "Keep Jam". What
         you played goes on your own track when nothing stands there yet and nothing coloured it
         on its way to the players; otherwise on a track "Jam input" above the first player. Each
@@ -338,10 +351,19 @@ public:
     {
         te::WaveAudioClip* input = nullptr; ///< what you played, null when you were silent
         int takes = 0;
+        std::shared_ptr<JamFiles> files;
     };
 
     bool keepJam (const juce::Array<te::AudioTrack*>& players, double seconds, juce::String& error,
                   KeptJam* kept = nullptr);
+
+    /** Listens for the beat of a jam just kept, away from the message thread. Then the song gets its
+        tempo (and, when there was nothing else in it, its beats in a bar) and the jam's first bar
+        goes on a bar line, still in the one step "Keep Jam". `done` gets the tempo and the beats in a
+        bar, or 0 when the beat isn't steady or the song was changed since. Keeping another jam
+        drops the earlier wait without calling it. */
+    void giveSongTempoOf (const KeptJam& kept, std::function<void (double bpm, int beatsPerBar)> done);
+    bool isListeningForJamTempo() const;
 
     /** Replaces the player's jam history with these buffers (mono is used for both sides),
         starting at stream 0. For tests and the komites-jam screenshot. */
@@ -381,6 +403,13 @@ private:
                                     std::optional<int> energy = std::nullopt);
 
     void timerCallback() override;
+
+    /** Puts a kept jam into the song in one step, at the song's tempo or at its own. */
+    bool placeJam (JamFiles& files, const JamTempo* tempo, KeptJam& result);
+    /** Nothing was changed since it was kept. */
+    bool isJamUntouched (const JamFiles& files) const;
+    void finishJamTempo (std::shared_ptr<JamFiles> files, std::shared_ptr<std::atomic<bool>> listening,
+                         std::shared_ptr<JamTempo> tempo, std::function<void (double, int)> done);
 
     struct Impl;
     std::unique_ptr<Impl> impl;

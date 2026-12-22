@@ -43,7 +43,7 @@ public:
     {
         liveButton.setEnabled(reason.isEmpty());
         takesButton.setEnabled(reason.isEmpty());
-        liveButton.setTooltip(reason.isEmpty() ? "It plays along now, with what it hears" : reason);
+        liveButton.setTooltip(reason.isEmpty() ? "It plays along now, with what it hears. Where it has a take, the take plays" : reason);
         takesButton.setTooltip(reason.isEmpty() ? "It plays what it wrote or recorded" : reason);
     }
 

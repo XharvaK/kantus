@@ -4,7 +4,6 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPresets.h"
 #include "engine/ProjectController.h"
-#include "engine/SmartTempo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -729,14 +728,26 @@ bool KomitesJamView::Impl::keepNow()
 
     if (tempoToggle.getToggleState())
     {
-        bool found = false;
+        controller->giveSongTempoOf (kept, [safe = juce::Component::SafePointer<KomitesJamView> (&view), notice = view.onNotice,
+                                            changed = view.onChanged, message] (double bpm, int beatsPerBar)
+        {
+            const auto text = message + middleDot()
+                              + (bpm > 0.0 ? "the song follows it now, at " + juce::String (juce::roundToInt (bpm)) + " BPM"
+                                                 + (beatsPerBar != 4 ? ", " + juce::String (beatsPerBar) + "/4" : juce::String())
+                                           : juce::String ("no steady tempo in it"));
 
-        if (kept.input != nullptr)
-            if (const auto analysis = SmartTempo::analyseClip (*kept.input, 4))
-                found = analysis->ok && SmartTempo::applyProjectTempo (session.getEdit(), *analysis);
+            if (safe != nullptr)
+                safe->impl->notify (text);
+            else if (notice != nullptr)
+                notice (text);
 
-        if (! found)
-            message += middleDot() + "no steady tempo in it";
+            if (changed != nullptr)
+                changed();
+
+            if (safe != nullptr)
+                safe->impl->refreshNow();
+        });
+        message += middleDot() + "finding its tempo...";
     }
 
     notify (message);

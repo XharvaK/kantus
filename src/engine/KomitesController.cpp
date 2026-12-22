@@ -3,17 +3,20 @@
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/FreezeController.h"
+#include "engine/JamTempo.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
+#include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -932,6 +935,11 @@ struct KomitesController::Impl final : public juce::ChangeListener
     std::map<juce::String, std::unique_ptr<Pass>> passes;
     std::map<juce::String, std::unique_ptr<Pass>> keptPasses;
     std::map<juce::String, JamHistory> jamHistories;
+
+    /** Listens for the beat of the jam kept last. A newer one makes it give up. */
+    std::shared_ptr<std::atomic<bool>> jamListening = std::make_shared<std::atomic<bool>> (false);
+    juce::ThreadPool jamListener { juce::ThreadPoolOptions{}.withThreadName ("Jam tempo").withNumberOfThreads (1)
+                                       .withDesiredThreadPriority (juce::Thread::Priority::low) };
 
     struct OwnPartsSent
     {
@@ -2094,7 +2102,10 @@ KomitesController::~KomitesController()
     stopTimer();
 
     if (impl != nullptr)
+    {
         *impl->alive = false;
+        impl->jamListening->store (false);
+    }
 
     impl.reset();
 }
@@ -2102,6 +2113,7 @@ KomitesController::~KomitesController()
 void KomitesController::setEdit (te::Edit& edit, ProjectController& project)
 {
     const bool sameEdit = impl->edit == &edit;
+    impl->jamListening->store (false);
     impl->deleteAllTemporaryFiles();
     impl->lastSentStates.clear();
     impl->edit = &edit;
@@ -2990,7 +3002,11 @@ bool KomitesController::keepJam (const juce::Array<te::AudioTrack*>& players, do
     const auto from = jam.end - required;
 
     auto& edit = *impl->edit;
-    juce::Array<juce::File> files;
+    auto files = std::make_shared<JamFiles>();
+    files->seconds = (double) required / jam.rate;
+    files->startBeat = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats();
+    files->firstPlayer = players.getFirst()->itemID;
+    bool ok = true;
 
     // All files go to the project's recording folder (the same folder takes use).
     auto write = [&] (const Impl::JamSeries& series, te::AudioTrack& track, const juce::String& name)
@@ -2998,10 +3014,9 @@ bool KomitesController::keepJam (const juce::Array<te::AudioTrack*>& players, do
         const auto file = edit.engine.getEngineBehaviour().getFileForNewAudioRecording (track, ".wav")
                               .getSiblingFile (juce::File::createLegalFileName (name) + ".wav")
                               .getNonexistentSibling (false);
-        files.add (file);
 
         auto writer = createFloatWriter (file, jam.rate);
-        bool ok = writer != nullptr;
+        ok = ok && writer != nullptr;
         juce::AudioBuffer<float> chunk (2, 2048);
 
         for (auto at = from; ok && at < jam.end; at += chunk.getNumSamples())
@@ -3014,7 +3029,7 @@ bool KomitesController::keepJam (const juce::Array<te::AudioTrack*>& players, do
         if (writer != nullptr)
             writer->flush();
 
-        return ok ? file : juce::File();
+        return file;
     };
 
     const auto isAudible = [&] (const Impl::JamSeries* series)
@@ -3022,75 +3037,30 @@ bool KomitesController::keepJam (const juce::Array<te::AudioTrack*>& players, do
         return series != nullptr && series->peakOver (from, jam.end) > 0.001f;
     };
 
-    const auto playhead = edit.getTransport().getPosition();
-    const auto duration = te::TimeDuration::fromSeconds ((double) required / jam.rate);
-    const te::TimeRange range { playhead, playhead + duration };
-    const auto startBeat = edit.tempoSequence.toBeats (playhead).inBeats();
-    const auto lengthBeats = juce::jmax (edit.tempoSequence.toBeats (range.getEnd()).inBeats() - startBeat,
-                                         1.0e-6);
-
-    KeptJam result;
-    bool ok = true;
-    undo::beginTransaction (edit, "Keep Jam");
-
     if (isAudible (jam.input))
     {
-        auto* track = impl->ownTrackForJam (getJamInputTracks(), range);
-        juce::String name = "Jam";
+        const auto at = edit.getTransport().getPosition();
+        auto* own = impl->ownTrackForJam (getJamInputTracks(), { at, at + te::TimeDuration::fromSeconds (files->seconds) });
 
-        if (track == nullptr)
-        {
-            name = "Jam input";
+        if (own != nullptr)
+            files->ownTrack = own->itemID;
 
-            if (auto inserted = edit.insertNewAudioTrack (te::TrackInsertPoint (*players.getFirst(), true), nullptr, true))
-            {
-                inserted->setName (name);
-                inserted->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio", &edit.getUndoManager());
-                track = inserted.get();
-            }
-        }
-
-        const auto file = track != nullptr ? write (*jam.input, *track, "Jam input") : juce::File();
-
-        if (file != juce::File())
-            result.input = track->insertWaveClip (name, file, te::ClipPosition { range, {} }, false).get();
-
-        ok = result.input != nullptr;
+        files->input = write (*jam.input, own != nullptr ? *own : *players.getFirst(), "Jam input");
     }
 
-    for (int i = 0; ok && i < players.size(); ++i)
+    for (int i = 0; i < players.size(); ++i)
+        if (const auto* output = jam.outputs[(std::size_t) i]; isAudible (output))
+            files->outputs.push_back ({ players[i]->itemID,
+                                        write (*output, *players[i], "Jam " + players[i]->getName()) });
+
+    KeptJam result;
+    result.files = files;
+
+    if (! ok || ! placeJam (*files, nullptr, result))
     {
-        const auto* output = jam.outputs[(std::size_t) i];
+        files->input.deleteFile();
 
-        if (! isAudible (output))
-            continue;
-
-        auto& player = *players.getUnchecked (i);
-
-        ProjectController::TakeInfo info;
-        info.name = "Jam";
-        info.audioFile = write (*output, player, "Jam " + player.getName());
-        info.startBeat = startBeat;
-        info.lengthBeats = lengthBeats;
-
-        auto* metadata = new juce::DynamicObject();
-        metadata->setProperty ("jam", true);
-        metadata->setProperty ("seconds", seconds);
-        info.metadataJson = juce::JSON::toString (juce::var (metadata), true);
-
-        ok = info.audioFile != juce::File()
-             && impl->project->addTakeInPlace (player, info, ProjectController::TakeFolderKind::audio).isNotEmpty();
-        result.takes += ok ? 1 : 0;
-    }
-
-    undo::sealOpenTransaction (edit);
-
-    if (! ok)
-    {
-        // Undo whatever part of the jam went in, so nothing points at the files below.
-        edit.getUndoManager().undo();
-
-        for (const auto& file : files)
+        for (const auto& [id, file] : files->outputs)
             file.deleteFile();
 
         error = "could_not_write";
@@ -3110,6 +3080,225 @@ bool KomitesController::keepJam (const juce::Array<te::AudioTrack*>& players, do
     // be kept again.
     return true;
 }
+
+bool KomitesController::placeJam (JamFiles& files, const JamTempo* tempo, KeptJam& result)
+{
+    auto& edit = *impl->edit;
+    undo::beginTransaction (edit, "Keep Jam");
+    bool ok = true;
+
+    {
+        const undo::BatchScope oneStep;
+        auto start = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (files.startBeat));
+
+        if (tempo != nullptr)
+        {
+            TempoMapController map (edit);
+            const auto tracks = te::getAudioTracks (edit);
+            const bool startsSong = map.getNumTempoPoints() == 1 && map.getNumSignaturePoints() == 1
+                                    && std::all_of (tracks.begin(), tracks.end(), [] (auto* track) { return track->getClips().isEmpty(); });
+            const auto meter = map.getSignatureAtBeat (0.0);
+
+            if (startsSong && meter.numerator != tempo->beatsPerBar)
+                map.setSignatureAtBeat (0.0, tempo->beatsPerBar, 4);
+
+            ok = map.setTempoAtBeat (0.0, tempo->bpm).ok;
+
+            // The jam's first bar goes on a bar line, and nothing before it is lost.
+            const auto timeOfBar = [&] (int bar)
+            {
+                return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (map.getBeatForBarNumber (bar))).inSeconds();
+            };
+
+            const double before = tempo->firstBarSeconds < 0.03 ? 0.0 : tempo->firstBarSeconds;
+            const double earliest = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (files.startBeat)).inSeconds();
+            int bar = map.getBarNumberForBeat (files.startBeat);
+
+            while (timeOfBar (bar) < earliest + before - 0.001)
+                ++bar;
+
+            start = te::TimePosition::fromSeconds (timeOfBar (bar) - before);
+        }
+
+        const te::TimeRange range { start, start + te::TimeDuration::fromSeconds (files.seconds) };
+        const auto startBeat = edit.tempoSequence.toBeats (range.getStart()).inBeats();
+        const auto lengthBeats = juce::jmax (edit.tempoSequence.toBeats (range.getEnd()).inBeats() - startBeat, 1.0e-6);
+
+        if (ok && files.input != juce::File())
+        {
+            auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, files.ownTrack));
+            juce::String name = "Jam";
+
+            if (track == nullptr)
+            {
+                name = "Jam input";
+
+                if (auto* first = te::findTrackForID (edit, files.firstPlayer))
+                {
+                    if (auto inserted = edit.insertNewAudioTrack (te::TrackInsertPoint (*first, true), nullptr, true))
+                    {
+                        inserted->setName (name);
+                        inserted->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio", &edit.getUndoManager());
+                        track = inserted.get();
+                    }
+                }
+            }
+
+            if (track != nullptr)
+                result.input = track->insertWaveClip (name, files.input, te::ClipPosition { range, {} }, false).get();
+
+            ok = result.input != nullptr;
+        }
+
+        for (const auto& [playerId, file] : files.outputs)
+        {
+            auto* player = dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, playerId));
+
+            if (! ok || player == nullptr)
+                continue;
+
+            ProjectController::TakeInfo info;
+            info.name = "Jam";
+            info.audioFile = file;
+            info.startBeat = startBeat;
+            info.lengthBeats = lengthBeats;
+
+            auto* metadata = new juce::DynamicObject();
+            metadata->setProperty ("jam", true);
+            metadata->setProperty ("seconds", files.seconds);
+            info.metadataJson = juce::JSON::toString (juce::var (metadata), true);
+
+            ok = impl->project->addTakeInPlace (*player, info, ProjectController::TakeFolderKind::audio).isNotEmpty();
+            result.takes += ok ? 1 : 0;
+        }
+    }
+
+    undo::sealOpenTransaction (edit);
+
+    // Undo whatever part of the jam went in, so nothing points at files that go.
+    if (! ok)
+        edit.getUndoManager().undo();
+
+    return ok;
+}
+
+bool KomitesController::isJamUntouched (const JamFiles& files) const
+{
+    if (impl->edit == nullptr || impl->edit->getUndoManager().getUndoDescription() != "Keep Jam")
+        return false;
+
+    // Another jam kept since has the same name, so look for this one's sound.
+    for (auto* track : te::getAudioTracks (*impl->edit))
+    {
+        for (auto* clip : track->getClips())
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip); wave != nullptr && files.input != juce::File()
+                                                                       && wave->getOriginalFile() == files.input)
+                return true;
+
+        if (files.input == juce::File())
+            for (const auto& folder : impl->project->getTakeFolders (*track))
+                for (const auto& take : folder.takes)
+                    if (! files.outputs.empty() && take.audioFile == files.outputs.front().second)
+                        return true;
+    }
+
+    return false;
+}
+
+void KomitesController::giveSongTempoOf (const KeptJam& kept, std::function<void (double, int)> done)
+{
+    impl->jamListening->store (false);
+    impl->jamListening = std::make_shared<std::atomic<bool>> (true);
+
+    if (kept.files == nullptr || impl->edit == nullptr)
+    {
+        done (0.0, 0);
+        return;
+    }
+
+    const int beatsPerBar = TempoMapController (*impl->edit).getSignatureAtBeat (0.0).numerator;
+
+    impl->jamListener.addJob ([this, files = kept.files, listening = impl->jamListening, weak = impl->aliveWeak, beatsPerBar, done]
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        juce::AudioBuffer<float> mix;
+        double rate = 48000.0;
+
+        const auto add = [&] (const juce::File& file)
+        {
+            const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+
+            if (reader == nullptr)
+                return;
+
+            juce::AudioBuffer<float> part (2, (int) reader->lengthInSamples);
+            reader->read (&part, 0, part.getNumSamples(), 0, true, true);
+            rate = reader->sampleRate;
+
+            if (mix.getNumSamples() == 0)
+                mix.makeCopyOf (part);
+            else
+                for (int ch = 0; ch < 2; ++ch)
+                    mix.addFrom (ch, 0, part, ch, 0, juce::jmin (part.getNumSamples(), mix.getNumSamples()));
+        };
+
+        if (files->input != juce::File())
+            add (files->input);
+
+        for (const auto& [id, file] : files->outputs)
+            add (file);
+
+        const auto tempo = findJamTempo (mix, rate, beatsPerBar, [listening] { return ! listening->load(); });
+
+        juce::MessageManager::callAsync ([this, files, listening, weak, tempo, done]
+        {
+            if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
+                finishJamTempo (files, listening, tempo.has_value() ? std::make_shared<JamTempo> (*tempo) : nullptr, done);
+        });
+    });
+}
+
+void KomitesController::finishJamTempo (std::shared_ptr<JamFiles> files, std::shared_ptr<std::atomic<bool>> listening,
+                                        std::shared_ptr<JamTempo> tempo, std::function<void (double, int)> done)
+{
+    if (! listening->load())
+        return; // a newer jam was kept
+
+    if (tempo == nullptr || ! isJamUntouched (*files))
+    {
+        listening->store (false);
+        done (0.0, 0);
+        return;
+    }
+
+    // Moving the jam while it plays would be heard as a jump, so it waits for the end.
+    if (impl->transportPlaying())
+    {
+        juce::Timer::callAfterDelay (300, [this, files, listening, weak = impl->aliveWeak, tempo, done]
+        {
+            if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
+                finishJamTempo (files, listening, tempo, done);
+        });
+        return;
+    }
+
+    listening->store (false);
+    impl->edit->getUndoManager().undo();
+    KeptJam result;
+
+    if (placeJam (*files, tempo.get(), result))
+    {
+        done (tempo->bpm, tempo->beatsPerBar);
+        return;
+    }
+
+    result = {};
+    placeJam (*files, nullptr, result);
+    done (0.0, 0);
+}
+
+bool KomitesController::isListeningForJamTempo() const { return impl->jamListening->load(); }
 
 void KomitesController::pumpCapture() { impl->pump(); }
 
