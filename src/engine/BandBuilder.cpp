@@ -8,6 +8,7 @@
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/MarkerController.h"
+#include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
@@ -216,7 +217,8 @@ BandResult BandBuilder::createPlayers (te::Edit& edit, ProjectController& projec
                                        komites::KomitesController& controller,
                                        komites::KomitesEngineService* service,
                                        const std::vector<BandMember>& members,
-                                       const juce::StringArray& listensTo)
+                                       const juce::StringArray& listensTo,
+                                       BandStart start)
 {
     BandResult result;
     result.voiceCount = voiceCount (service);
@@ -249,7 +251,7 @@ BandResult BandBuilder::createPlayers (te::Edit& edit, ProjectController& projec
 
         const auto trackId = track->itemID.toString();
 
-        if (liveCreated < freeVoices)
+        if (start == BandStart::playsLive && liveCreated < freeVoices)
         {
             project.setTrackMonitoring (*track, true);
 
@@ -267,8 +269,11 @@ BandResult BandBuilder::createPlayers (te::Edit& edit, ProjectController& projec
             if (service != nullptr)
                 service->setWantsLive (trackId, false);
 
-            result.stagedTrackIds.add (trackId);
-            result.stagedNames.add (track->getName());
+            if (start == BandStart::playsLive)
+            {
+                result.stagedTrackIds.add (trackId);
+                result.stagedNames.add (track->getName());
+            }
         }
 
         result.createdTrackIds.add (trackId);
@@ -649,8 +654,20 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
             return errorObj ("bad_value", "tempo must be a number from 30 to 300.");
     }
 
+    bool playsLive = false;
+
+    if (has ("live"))
+    {
+        const auto value = get ("live");
+
+        if (! value.isBool())
+            return errorObj ("bad_value", "live must be true or false.");
+
+        playsLive = static_cast<bool> (value);
+    }
+
     undo::beginTransaction (edit, "New Band");
-    undo::BatchScope scope;
+    auto scope = std::make_unique<undo::BatchScope>();
 
     int sectionsCreated = 0;
     int chordsWritten = 0;
@@ -721,7 +738,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
 
     std::vector<ReplyPlayer> replyPlayers (entries.size());
     juce::StringArray createdNames, updatedNames, stagedNames;
-    juce::StringArray liveTrackIds, stagedTrackIds;
+    juce::StringArray liveTrackIds, stagedTrackIds, toWrite;
 
     const auto existingPlayers = controller->getPlayerTracks();
     std::vector<bool> matched (static_cast<size_t> (existingPlayers.size()), false);
@@ -831,8 +848,11 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
             }
 
             if (stateChanged)
+            {
                 controller->setState (*matchTrack, state,
                                       komites::KomitesController::Undo::newStep, "New Band");
+                toWrite.add (matchTrack->itemID.toString());
+            }
 
             if (stateChanged || nameChanged)
                 updatedNames.add (matchTrack->getName());
@@ -871,7 +891,9 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
     if (! newMembers.empty())
     {
         const auto created = createPlayers (edit, project, *controller, service, newMembers,
-                                            hasListens ? listens : juce::StringArray());
+                                            hasListens ? listens : juce::StringArray(),
+                                            playsLive ? BandStart::playsLive : BandStart::writes);
+        toWrite.addArray (created.createdTrackIds);
         liveTrackIds = created.liveTrackIds;
         stagedTrackIds = created.stagedTrackIds;
         stagedNames = created.stagedNames;
@@ -912,6 +934,22 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
     if (undo::hasOpenTransaction (edit.getUndoManager()))
         undo::nameTransaction (edit, "New Band");
 
+    scope.reset();
+    komites::PartWriter::Band writing;
+
+    if (auto* writer = session.getPartWriter(); writer != nullptr && ! playsLive && ! toWrite.isEmpty())
+    {
+        // The sections it was just given are what it writes, even while a cycle is on.
+        std::optional<komites::PartWriter::Place> place;
+
+        if (sectionsCreated > 0)
+            for (const auto& candidate : komites::PartWriter::placesFor (edit))
+                if (candidate.markerId == 0 && candidate.name == "Whole Song")
+                    place = candidate;
+
+        writing = writer->writeBand (toWrite, place);
+    }
+
     const int voices = voiceCount (service);
     juce::String summary;
 
@@ -927,8 +965,15 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
                 << (stagedNames.size() == 1 ? " waits: " : " wait: ")
                 << voiceWord (voices)
                 << (voices == 1 ? " player can play at once." : " players can play at once.")
-                << " Arm one to swap it in.";
+                << " Turn one off to hear another.";
     }
+
+    if (! writing.trackIds.isEmpty())
+        summary << " " << joinNames (writing.names) << (writing.names.size() == 1 ? " writes " : " write ")
+                << komites::PartWriter::phraseFor (writing.place) << " now.";
+
+    if (writing.error.isNotEmpty())
+        summary << " " << writing.error;
 
     juce::Array<juce::var> playersOut;
 
@@ -949,6 +994,17 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
     setProp (result, "players", juce::var (playersOut));
     setProp (result, "liveTrackIds", makeStrArr (liveTrackIds));
     setProp (result, "stagedTrackIds", makeStrArr (stagedTrackIds));
+
+    if (! writing.trackIds.isEmpty())
+    {
+        auto place = makeObj();
+        setProp (place, "trackIds", makeStrArr (writing.trackIds));
+        setProp (place, "place", writing.place.name);
+        setProp (place, "startBeat", writing.place.startBeat);
+        setProp (place, "endBeat", writing.place.endBeat);
+        setProp (result, "writing", place);
+    }
+
     setProp (result, "sectionsCreated", sectionsCreated);
     setProp (result, "chordsWritten", chordsWritten);
     setProp (result, "tempo", TempoMapController (edit).getBpmAtBeat (0.0));

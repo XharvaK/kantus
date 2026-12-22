@@ -567,6 +567,8 @@ CommandResult handleHumToBand(CommandService& service, const juce::var& args)
 
         auto entry = commands::makeObject();
         commands::setProp(entry, "op", "audio.humToBand");
+        if (auto* writer = servicePtr->getSession().getPartWriter(); writer != nullptr && ! dryRun)
+            writer->writeBand(receipt.bandTrackIds);
         commands::setProp(entry, "midiClipId", receipt.midiClipId);
         commands::setProp(entry, "bandTrackCount", receipt.bandTrackIds.size());
 
@@ -841,6 +843,7 @@ CommandResult handleSongSketch(CommandService& service, const juce::var& args)
         commands::setProp(readback, "sections", sectionsArray);
         commands::setProp(readback, "sectionsWritten", receipt.sectionsWritten);
         commands::setProp(readback, "players", static_cast<int>(receipt.apply.bandTrackIds.size()));
+        commands::setProp(readback, "writing", receipt.writing.trackIds.size());
         commands::setProp(readback, "melodyTrackId", receipt.apply.midiTrackId);
         commands::setProp(readback, "firstSectionBeat", receipt.firstSectionBeat);
         commands::setProp(readback, "undo", juce::String(beat ? "Song from a Beat" : "Song from a Hum"));

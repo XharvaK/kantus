@@ -510,6 +510,13 @@ public:
         any further folder gives up those bars in its comp. No take is lost. The caller owns the undo step.
         Returns the folder's id, empty on failure. */
     juce::String addTakeInPlace(te::AudioTrack& track, const TakeInfo& take, TakeFolderKind kind);
+    /** Nothing of the track's takes sounds in these bars any more. They keep their takes. The caller
+        owns the undo step. False when nothing sounded there. */
+    bool silenceTakes(te::AudioTrack& track, double startBeat, double endBeat, TakeFolderKind kind);
+    /** Changes what a take remembers about how it was made. The caller owns the undo step. */
+    bool setTakeMetadata(te::AudioTrack& track, const juce::String& folderId, int takeIndex, const juce::String& json);
+    /** Another number after every change to the song's state. */
+    std::uint64_t getEditRevision() const noexcept { return editStateRevision; }
     bool isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const;
     void setTakeFolderExpanded(te::AudioTrack& track, const juce::String& folderId, bool expanded);
     void applyQuickSwipeComp(te::AudioTrack& track,
@@ -642,7 +649,7 @@ private:
     static std::vector<CompSegment> readCompSegments(const juce::ValueTree& folderTree);
     std::vector<TakeInfo> readTakesFromFolderTree(const juce::ValueTree& folderTree) const;
     /** The other take folders under a range stay silent there. They keep their takes. */
-    void silenceTakeFolders(te::AudioTrack& track, double startBeat, double endBeat, TakeFolderKind kind,
+    bool silenceTakeFolders(te::AudioTrack& track, double startBeat, double endBeat, TakeFolderKind kind,
                             const juce::String& exceptFolderId);
     /** Turns the plain regions under a range into takes, each playing where it did, so that a new
         take does not sound on top of them. A take holds no loop and no stretched audio: such a

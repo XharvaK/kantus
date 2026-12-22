@@ -1119,6 +1119,26 @@ void runLiveServiceSelfTests (AudioSession& session, const CheckFn& check)
                 check ("live-service listens: by default it hears the tracks, not the bus",
                        hears (drumsSource) && hears (keysSource) && ! hears (busSource));
 
+                // Another player: its takes are music like any other; live, the two would answer each other.
+                if (auto* other = project.addAudioTrack ("Second Player"))
+                {
+                    other->state.setProperty (KomitesController::kPlayerProp, 1, nullptr);
+                    const auto otherSource = service.sourceForTrack (other->itemID.toString()); // as its plugin does
+                    service.tickForTesting();
+                    service.tickForTesting();
+                    heard = service.selectedSourcesForTesting (playerId);
+                    const bool takes = otherSource >= 0 && hears (otherSource);
+                    project.setTrackMonitoring (*other, true);
+                    service.tickForTesting();
+                    service.tickForTesting();
+                    heard = service.selectedSourcesForTesting (playerId);
+                    check ("live-service listens: a player that plays its takes is heard, one that is live is not",
+                           takes && ! hears (otherSource) && hears (drumsSource));
+                    project.setTrackMonitoring (*other, false);
+                    project.deleteTrack (*other);
+                    service.tickForTesting();
+                }
+
                 auto stateTree = player->state.getOrCreateChildWithName (KomitesController::kStateNode, nullptr);
                 stateTree.setProperty ("listensTo", "none", nullptr);
                 service.tickForTesting();

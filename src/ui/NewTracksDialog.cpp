@@ -588,12 +588,19 @@ void NewTracksDialog::buildKomitesPage()
     komitesListenBox.setSelectedId(1, juce::dontSendNotification);
     komitesListenBox.onChange = [this] {
         request.komitesListenPreset = juce::jlimit(0, 3, komitesListenBox.getSelectedId() - 1);
+
+        // A part is written to what is recorded. Your inputs can only be followed live.
+        if (request.komitesListenPreset == 1)
+            komitesStartSegments->select(1, true);
     };
     addToPage(page, komitesListenBox);
 
-    komitesStartLiveToggle.setToggleState(request.komitesStartLive, juce::dontSendNotification);
-    komitesStartLiveToggle.onClick = [this] { request.komitesStartLive = komitesStartLiveToggle.getToggleState(); };
-    addToPage(page, komitesStartLiveToggle);
+    addCaption(page, komitesStartLabel, "It starts by");
+    komitesStartSegments = std::make_unique<SegmentControl>(laf, juce::StringArray { "Writing its part", "Playing live" },
+                                                           nextRadioGroupId());
+    komitesStartSegments->select(request.komitesStartLive ? 1 : 0, false);
+    komitesStartSegments->onChange = [this](int index) { request.komitesStartLive = index == 1; };
+    addToPage(page, *komitesStartSegments);
 
     komitesOpenToggle.setToggleState(request.openKomitesEditor, juce::dontSendNotification);
     komitesOpenToggle.onClick = [this] { request.openKomitesEditor = komitesOpenToggle.getToggleState(); };
@@ -853,7 +860,7 @@ void NewTracksDialog::applyThemeColours()
     komitesStyleEditor.setTextToShowWhenEmpty("For example: warm upright bass, laid back",
                                               NormaLookAndFeel::colour(t.text_tertiary));
 
-    for (auto* toggle : { &monitorToggle, &recordToggle, &komitesStartLiveToggle, &komitesOpenToggle })
+    for (auto* toggle : { &monitorToggle, &recordToggle, &komitesOpenToggle })
         toggle->setColour(juce::ToggleButton::textColourId, NormaLookAndFeel::colour(t.text_secondary));
 
     for (auto* box : { &inputBox, &komitesListenBox }) {
@@ -1020,9 +1027,10 @@ void NewTracksDialog::layoutKomitesPage(juce::Rectangle<int> area)
                                    .removeFromRight(px(norma::core::space::s48 * 2.0f)));
     area.removeFromTop(gap);
 
-    auto toggles = area.removeFromBottom(px(norma::core::size::controlSm));
-    komitesStartLiveToggle.setBounds(toggles.removeFromLeft(px(norma::core::space::s48 * 3.0f)));
-    toggles.removeFromLeft(gap);
+    auto toggles = area.removeFromBottom(row);
+    komitesStartLabel.setBounds(toggles.removeFromLeft(laf.fittedWidth(komitesStartLabel)));
+    komitesStartSegments->setBounds(toggles.removeFromLeft(px(norma::core::space::s48 * 5.0f)));
+    toggles.removeFromLeft(px(norma::core::space::s16));
     komitesOpenToggle.setBounds(toggles.removeFromLeft(px(norma::core::space::s48 * 3.0f)));
     area.removeFromBottom(gap);
 

@@ -115,7 +115,6 @@ juce::var AudioToMidiApplyReceipt::toVar() const
     setProp(obj, "chordsWritten", chordsWritten);
     setProp(obj, "firstDownbeatProjectBeat", firstDownbeatProjectBeat);
     setProp(obj, "bandTrackIds", makeStrArr(bandTrackIds));
-    setProp(obj, "stagedTrackIds", makeStrArr(stagedTrackIds));
     setProp(obj, "summary", summary);
     return obj;
 }
@@ -354,7 +353,6 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                                                          const AudioToMidiApplyOptions& options)
 {
     AudioToMidiApplyReceipt receipt;
-    juce::StringArray stagedNames;
 
     if (! result.ok) {
         receipt.error = result.error.isNotEmpty() ? result.error : "Audio transcription failed.";
@@ -661,18 +659,10 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         }
     }
 
-    // 4. Hum to Band: one Komites player per checked band pick, listening to the hum's own track.
+    // 4. Hum to Band: one player per checked band pick. They hear the whole song, so the bass hears
+    // the drums as well as the hum. Whoever sets up the rest of the song has them write.
     if (options.buildBackingBand) {
-        auto* controller = session.getKomitesController();
-        // The players listen to the hum's own track. A hum from a file has none, so they listen
-        // to the MIDI track that now plays the melody back.
-        te::Track* humTrack = sourceClip != nullptr ? sourceClip->getTrack() : nullptr;
-
-        if ((humTrack == nullptr || options.notesReplaceRecording) && receipt.midiTrackId.isNotEmpty())
-            humTrack = findAudioTrackById(edit, receipt.midiTrackId);
-
-        if (controller != nullptr && humTrack != nullptr) {
-            const auto humTrackId = humTrack->itemID.toString();
+        if (auto* controller = session.getKomitesController()) {
             const auto picks = bandPicksForInstruments(options.bandInstruments);
             std::vector<BandMember> members;
             members.reserve(picks.size());
@@ -690,15 +680,10 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
                 members.push_back(member);
             }
 
-            juce::StringArray listensTo;
-            listensTo.add(humTrackId);
-
             const auto band = BandBuilder::createPlayers(edit, session.getProjectController(),
                                                          *controller, session.getKomitesService(),
-                                                         members, listensTo);
+                                                         members, {}, BandStart::writes);
             receipt.bandTrackIds = band.createdTrackIds;
-            receipt.stagedTrackIds = band.stagedTrackIds;
-            stagedNames = band.stagedNames;
 
             undo::nameTransaction(edit, "Hum to Band");
         }
@@ -716,10 +701,6 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
     count(receipt.bandTrackIds.size(), "Magenta player");
     receipt.summary = parts.isEmpty() ? juce::String("Nothing was added.")
                                       : juce::String("Added ") + parts.joinIntoString(", ") + ".";
-
-    if (! stagedNames.isEmpty())
-        receipt.summary += juce::String(" ") + joinNames(stagedNames)
-                           + " wait: two players can play at once. Arm one to swap it in.";
 
     return receipt;
 }

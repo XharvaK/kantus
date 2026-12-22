@@ -175,6 +175,9 @@ public:
                                     bool hasWaveInput) noexcept;
 
     void ensureStarted();
+    /** True when work that nobody pressed a button for may use the engine: it runs already, or this
+        is the real app and it can be started. */
+    bool canStart() const;
     void retry();
     void stopEngine();
 

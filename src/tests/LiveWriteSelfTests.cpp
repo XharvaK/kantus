@@ -3,11 +3,14 @@
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/AurisRequests.h"
+#include "engine/BandBuilder.h"
+#include "engine/ChordController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/LandingGate.h"
 #include "engine/MarkerController.h"
+#include "engine/PartFit.h"
 #include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
@@ -739,6 +742,148 @@ void runBandChecks (const CheckFn& check)
            rig.waitForParts (5) && takeLevel (rig, *rig.bass) > 1.3f * bassLevel);
 }
 
+/** A band that writes itself: drums, then bass, then the rest, told as one. */
+void runSelfWritingChecks (const CheckFn& check)
+{
+    const auto withDrums = [&check] (Rig& rig) -> te::AudioTrack*
+    {
+        if (! rig.ready)
+        {
+            check ("live-write by itself: the rig is ready", false);
+            return nullptr;
+        }
+
+        keepOnlyTheBand (rig);
+        auto* drums = rig.addPlayer ("Drums", 3);
+
+        for (auto* track : { drums, rig.bass, rig.keys })
+            rig.change (*track, [&] (KomitesController::PlayerState& state)
+            {
+                state.listensTo.clear(); // Everything else
+                state.role = track == drums ? "drums" : track == rig.bass ? "bass" : "keys";
+            });
+        return drums;
+    };
+    const auto idsOf = [] (std::initializer_list<te::AudioTrack*> tracks)
+    {
+        juce::StringArray ids;
+        for (auto* track : tracks)
+            ids.add (track->itemID.toString());
+        return ids;
+    };
+
+    {
+        Rig rig;
+        auto* drums = withDrums (rig);
+        if (drums == nullptr)
+            return;
+
+        int told = 0;
+        rig.writer.onBandStarted = [&told] (const PartWriter::Band& band) { told += (int) band.names.size(); };
+        const auto band = rig.writer.writeBand (idsOf ({ rig.keys, rig.bass, drums }), rig.place ("Verse"));
+        rig.writer.onBandStarted = nullptr;
+        check ("live-write by itself: drums first, then bass, then the others",
+               band.error.isEmpty() && band.names == juce::StringArray { "Drums", "Bass", "Keys" } && told == 3
+                   && rig.writer.getAllParts().size() == 3 && rig.writer.getAllParts()[0].trackId == drums->itemID.toString());
+        const bool done = rig.waitForParts (3);
+        const auto first = takeLevel (rig, *drums), second = takeLevel (rig, *rig.bass), third = takeLevel (rig, *rig.keys);
+        check ("live-write by itself: each hears the ones before it (" + juce::String (second / juce::jmax (1.0e-6f, first), 2) + "x, "
+                   + juce::String (third / juce::jmax (1.0e-6f, second), 2) + "x)",
+               done && second > 1.3f * first && third > 1.3f * second);
+        check ("live-write by itself: the last part brings the news of everyone",
+               done && rig.finished[0].stillToCome == 2 && rig.finished[1].stillToCome == 1 && rig.finished[2].stillToCome == 0
+                   && rig.finished[2].everyoneWho == juce::StringArray { "Drums", "Bass", "Keys" });
+
+        // What they wrote fits, until the song changes; only what changed is written again.
+        auto& edit = rig.session.getEdit();
+        const bool fits = PartFit::find (edit, rig.project).empty();
+        rig.section (*rig.keys, rig.verse, 44, false, -1);
+        const auto misfits = PartFit::find (edit, rig.project);
+        const bool one = misfits.size() == 1 && misfits[0].trackId == rig.keys->itemID.toString() && misfits[0].why == "Style changed";
+        std::vector<std::pair<juce::String, PartWriter::Place>> again;
+        for (const auto& misfit : misfits)
+            again.push_back ({ misfit.trackId, PartWriter::placeBetween (edit, misfit.startBeat, misfit.endBeat) });
+        const auto update = rig.writer.writeTogether (again);
+        check ("live-write by itself: a part that no longer fits is written again, and fits",
+               fits && one && update.place.name == "Verse" && rig.waitForParts (4)
+                   && firstToken (rig.fake.rendersSeen().getLast()["set"]) == 44 && PartFit::find (edit, rig.project).empty());
+    }
+
+    {
+        Rig rig;
+        auto* drums = withDrums (rig);
+        if (drums == nullptr)
+            return;
+
+        rig.writer.writeBand (idsOf ({ drums, rig.bass, rig.keys }), rig.place ("Verse"));
+        rig.project.deleteTrack (*rig.bass);
+        rig.section (*rig.keys, rig.verse, 44, false, -1);
+        const bool done = rig.waitForParts (2);
+        rig.settle (150);
+        check ("live-write by itself: a player that is gone is left out without a word",
+               done && rig.finished.size() == 2 && rig.finished[0].error.isEmpty() && rig.finished[1].error.isEmpty()
+                   && rig.finished[1].everyoneWho == juce::StringArray { "Drums", "Keys" });
+        check ("live-write by itself: a style set after the band was asked still counts",
+               firstToken (rig.fake.rendersSeen().getLast()["set"]) == 44);
+        juce::String error;
+        rig.writer.write (*rig.keys, rig.place ("Verse"), error);
+        rig.change (*rig.keys, [] (KomitesController::PlayerState& state)
+                    { state.sections.getReference (0).styleTokens = tokensOf (45); });
+        const bool alone = rig.waitForParts (3);
+        const int played = firstToken (rig.fake.rendersSeen().getLast()["set"]);
+        check ("live-write by itself: a part asked for alone is played as its player was then (" + juce::String (played) + ")",
+               alone && played == 44);
+    }
+
+    {
+        Rig rig;
+        auto* drums = withDrums (rig);
+        if (drums == nullptr)
+            return;
+
+        auto& edit = rig.session.getEdit();
+        edit.getTransport().looping = false;
+        const auto song = PartWriter::placeForBand (edit);
+        const bool whole = song.name == "Whole Song" && ! edit.getTransport().looping;
+        MarkerController::remove (edit, rig.verse);
+        MarkerController::remove (edit, rig.chorus);
+        rig.project.deleteTrack (*rig.backing);
+        const auto empty = PartWriter::placeForBand (edit);
+        const auto cycle = edit.getTransport().getLoopRange();
+        check ("live-write by itself: a band writes the whole song, and eight bars that go round in an empty one",
+               whole && juce::exactlyEqual (empty.startBeat, 0.0) && std::abs (empty.endBeat - 32.0) < 1.0e-6
+                   && edit.getTransport().looping && std::abs (cycle.getEnd().inSeconds() - 16.0) < 1.0e-3);
+        edit.getTransport().looping = false;
+        ChordController::addChord (edit, "C", 0.0, 4.0);
+        ChordController::addChord (edit, "F", 4.0, 3.0);
+        check ("live-write by itself: or the bars that have chords", std::abs (PartWriter::placeForBand (edit).endBeat - 8.0) < 1.0e-6);
+    }
+
+    // Asked for in words: "live" is a choice, a written part is what you get without it.
+    {
+        Rig rig;
+        if (! rig.ready)
+            return;
+
+        const auto ask = [&rig] (bool live)
+        {
+            auto* args = new juce::DynamicObject();
+            args->setProperty ("mode", "add");
+            if (live)
+                args->setProperty ("live", true);
+            return BandBuilder::applyLiveBand (rig.session, juce::var (args));
+        };
+        const auto written = ask (false);
+        const auto parts = rig.writer.getAllParts();
+        const auto says = juce::JSON::toString (written, true);
+        rig.writer.cancelAll();
+        const auto live = ask (true);
+        check ("live-write by itself: a band asked for in words writes, unless you say live (" + juce::String (parts.size()) + ")",
+               parts.size() == 2 && says.contains ("write the whole song now") && says.contains ("\"writing\"")
+                   && rig.writer.getNumParts() == 0 && ! juce::JSON::toString (live, true).contains ("\"writing\""));
+    }
+}
+
 /** What you do to the project while a part is on its way. */
 void runMeanwhileChecks (const CheckFn& check)
 {
@@ -981,6 +1126,7 @@ void runLiveWriteSelfTests (const CheckFn& check)
     runButtonChecks (check);
     runInterruptionChecks (check);
     runBandChecks (check);
+    runSelfWritingChecks (check);
     runMeanwhileChecks (check);
     runSharedBarsChecks (check);
 }

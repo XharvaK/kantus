@@ -35,8 +35,8 @@ struct AudioToMidiApplyOptions
     juce::String targetTrackId;
     juce::String overrideChordProgression; // optional pipe-delimited chords e.g. "C | Am | F | G"
     bool asyncInstrumentLoad = true;
-    /** The notes play in place of the recording: their new track stands under it, the recording is
-        muted, and the players listen to the notes. */
+    /** The notes play in place of the recording: their new track stands under it, and the recording
+        is muted. */
     bool notesReplaceRecording = false;
     juce::String undoLabel;
 };
@@ -53,8 +53,6 @@ struct AudioToMidiApplyReceipt
     int chordsWritten = 0;
     double firstDownbeatProjectBeat = 0.0; // project beat the take's first downbeat lands on
     juce::StringArray bandTrackIds;
-    /** Player tracks created beyond the free voices; they wait until armed or monitored. */
-    juce::StringArray stagedTrackIds;
     juce::String summary;
 
     juce::var toVar() const;

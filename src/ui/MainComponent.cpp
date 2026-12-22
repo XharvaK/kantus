@@ -9,6 +9,7 @@
 #include "ui/UiSettingsFile.h"
 #include "ui/UndoHistoryWindow.h"
 #include "ui/AurisWork.h"
+#include "ui/MagentaParts.h"
 #include "ui/NextSteps.h"
 #include "ui/HearBeforeVeil.h"
 #include "ui/WindowChrome.h"
@@ -1540,17 +1541,6 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
         }
     };
     addChildComponent(*noticeBanner);
-    if (auto* writer = session.getPartWriter()) {
-        writer->onFinished = [this](const komites::PartWriter::Finished& done) { partFinished(done); };
-        writer->onHeld = [this](const komites::PartWriter::Finished& ready) {
-            showNotice(ready.playerName + "'s part for " + komites::PartWriter::phraseFor(ready.place)
-                           + " is ready. If you add it, you can't redo what you undid.",
-                       "Add part", [this, ready] {
-                           if (auto* partWriter = session.getPartWriter())
-                               partWriter->land(ready.trackId, ready.place);
-                       });
-        };
-    }
     session.getSketchController().onSketchReady = [this](te::EditItemID readyClipId) {
         if (auto* clip = te::findClipForID(session.getEdit(), readyClipId))
             if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
@@ -1628,6 +1618,7 @@ MainComponent::~MainComponent()
     aurisWork.reset();
     hearBeforeVeil.reset();
     nextSteps.reset();
+    magentaParts.reset();
     spokenRequest.reset();
     askLine.reset();
     aurisCard.reset();
@@ -1796,6 +1787,7 @@ void MainComponent::setupAskLine()
     };
     askLine->onSettings = [this](juce::Component& source) { showAurisMenu(source); };
     setUpSpokenRequest();
+    setUpMagentaParts();
     setUpNextSteps();
     askLine->onKeyboardFree = [this] {
         if (arrangeView != nullptr && arrangeView->isShowing())
@@ -1931,9 +1923,23 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
     if (request.usesMagenta) {
         juce::StringArray names;
         const auto tracks = te::getAudioTracks(session.getEdit());
+        bool live = false;
 
-        for (int i = tracksBefore; i < tracks.size(); ++i)
+        for (int i = tracksBefore; i < tracks.size(); ++i) {
             names.add(tracks[i]->getName());
+            live = live || session.getProjectController().isTrackMonitoring(*tracks[i]);
+
+            // The notice about its writing is there already.
+            if (auto* writer = session.getPartWriter(); writer != nullptr && writer->getStatus(tracks[i]->itemID.toString()).has_value())
+                return;
+        }
+
+        if (! live) {
+            showNotice(names.joinIntoString(", ", 0, names.size() - 1) + (names.size() > 1 ? " and " : "") + names[names.size() - 1]
+                           + (names.size() > 1 ? " are in the song. " : " is in the song. ")
+                           + "Magenta is not running, so nothing is written yet.");
+            return;
+        }
 
         showNotice(names.joinIntoString(", ", 0, names.size() - 1) + (names.size() > 1 ? " and " : "") + names[names.size() - 1]
                        + (names.size() > 1 ? " will play. Press Play to hear them." : " will play. Press Play to hear it."),
@@ -6809,6 +6815,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
 
             const auto prompt = request.komitesStylePrompt.trim();
             te::AudioTrack* track = nullptr;
+            juce::StringArray added;
 
             if (request.komitesDrumsAndBass) {
                 undo::beginTransaction(edit, "New Drums and Bass");
@@ -6817,11 +6824,17 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                 for (const auto& pick : drumsAndBassPicks(request.komitesPresetId)) {
                     const juce::String presetId(pick.preset->id);
                     track = create(presetId, presetId == request.komitesPresetId ? prompt : juce::String(), pick.role);
+
+                    if (track != nullptr)
+                        added.add(track->itemID.toString());
                 }
 
                 edit.getUndoManager().setCurrentTransactionName("New Drums and Bass");
             } else {
                 track = create(request.komitesPresetId, prompt, request.komitesRole);
+
+                if (track != nullptr)
+                    added.add(track->itemID.toString());
             }
 
             if (track != nullptr) {
@@ -6829,6 +6842,12 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
 
                 if (request.openKomitesEditor)
                     openKomitesPlayerEditor(*track);
+
+                undo::sealOpenTransaction(edit);
+
+                if (auto* writer = session.getPartWriter(); writer != nullptr && ! request.komitesStartLive)
+                    if (const auto band = writer->writeBand(added); band.error.isNotEmpty())
+                        showNotice(band.error);
             }
             break;
         }
@@ -6988,6 +7007,7 @@ void MainComponent::setUpNextSteps()
         return state.connected && ! state.switchedOff && state.mayChange;
     };
     studio.barsFor = [this](double startBeat, double endBeat) { return barsFor(session.getEdit(), startBeat, endBeat); };
+    studio.partsToUpdate = [this] { return magentaParts->getUpdateLabel(magentaParts->getMisfits()); };
     studio.changed = [this] {
         juce::StringArray labels;
 
@@ -7017,6 +7037,11 @@ void MainComponent::doNextStep(const NextStep& step)
         return;
     }
 
+    if (step.what == NextStep::Do::update) {
+        magentaParts->update(magentaParts->getMisfits());
+        return;
+    }
+
     std::vector<te::AudioTrack*> tracks;
 
     for (auto* track : te::getAudioTracks(session.getEdit()))
@@ -7032,15 +7057,9 @@ void MainComponent::doNextStep(const NextStep& step)
             return;
         }
 
-        juce::StringArray problems;
-        for (auto* track : tracks) {
-            juce::String error;
-            if (session.getPartWriter() == nullptr || ! session.getPartWriter()->write(*track, placeFor(step), error))
-                problems.addIfNotAlreadyThere(error);
-        }
-
-        showNotice(problems.isEmpty() ? "The players are writing " + komites::PartWriter::phraseFor(placeFor(step)) + "."
-                                      : problems.joinIntoString(" "));
+        if (auto* writer = session.getPartWriter())
+            if (const auto band = writer->writeBand(step.trackIds, placeFor(step)); band.trackIds.isEmpty())
+                showNotice(band.error);
         return;
     }
 
@@ -7070,12 +7089,12 @@ void MainComponent::doNextStep(const NextStep& step)
 
 komites::PartWriter::Place MainComponent::placeFor(const NextStep& step) const
 {
-    // The section or the song itself when it is one of those, so the take follows it.
-    for (const auto& place : komites::PartWriter::placesFor(session.getEdit()))
-        if (place.name != "Cycle" && std::abs(place.startBeat - step.startBeat) < 0.01 && std::abs(place.endBeat - step.endBeat) < 0.01)
-            return place;
+    auto place = komites::PartWriter::placeBetween(session.getEdit(), step.startBeat, step.endBeat);
 
-    return { step.placeName, step.startBeat, step.endBeat, 0 };
+    if (place.name == "Range")
+        place.name = step.placeName;
+
+    return place;
 }
 
 void MainComponent::showTalkState()
@@ -7283,21 +7302,30 @@ void MainComponent::writePartHere()
         showNotice("Add a section, set a cycle or record something first.");
 }
 
-void MainComponent::partFinished(const komites::PartWriter::Finished& done)
+void MainComponent::setUpMagentaParts()
 {
-    if (arrangeView != nullptr) {
-        arrangeView->refreshFromEdit();
+    MagentaParts::Window window;
+    window.refresh = [this] {
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
 
-        if (done.folderId.isNotEmpty())
-            arrangeView->setSelectedTakeFolderId(te::EditItemID::fromString(done.trackId), done.folderId);
-    }
-
-    syncFromSession();
-
-    const auto where = komites::PartWriter::phraseFor(done.place);
-    showNotice(done.error.isEmpty()
-                   ? done.playerName + " wrote " + where + ", take " + juce::String(done.takeIndex + 1) + "."
-                   : done.playerName + " could not write " + where + ". " + done.error);
+        syncFromSession();
+    };
+    window.showTake = [this](const juce::String& trackId, const juce::String& folderId) {
+        if (arrangeView != nullptr)
+            arrangeView->setSelectedTakeFolderId(te::EditItemID::fromString(trackId), folderId);
+    };
+    window.notice = [this](const juce::String& message, const juce::String& action, std::function<void()> act) {
+        if (action.isEmpty())
+            showNotice(message);
+        else
+            showNotice(message, action, std::move(act));
+    };
+    window.play = [this] {
+        if (! session.isPlaying())
+            commandRegistry.invoke("kantus.transport.togglePlay");
+    };
+    magentaParts = std::make_unique<MagentaParts>(session, arrangeView.get(), std::move(window));
 }
 
 te::AudioTrack* MainComponent::resolveJamPlayer() const
@@ -12364,6 +12392,9 @@ void MainComponent::timerCallback(){
 
         if (aurisWork != nullptr)
             aurisWork->tick();
+
+        if (magentaParts != nullptr)
+            magentaParts->tick();
 
         // A drag changes the song many times a second, and is no finished work until it ends.
         if (nextSteps != nullptr && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())

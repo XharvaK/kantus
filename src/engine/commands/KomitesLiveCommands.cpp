@@ -112,6 +112,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                                                                1, 32) },
                                     { "chords", stringSchema() },
                                     { "listensTo", arraySchema(stringSchema(1)) },
+                                    { "live", booleanSchema() },
                                     { "mode", enumSchema("string", { "update_or_create", "add" }) } }),
                      [](CommandService& service, const juce::var& args)
                      {

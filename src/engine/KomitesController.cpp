@@ -2303,6 +2303,12 @@ float KomitesController::variationForEnergy (float variation, int energy)
     return juce::jlimit (0.6f, 1.4f, variation * scale);
 }
 
+bool KomitesController::hearsEverythingElse (const te::AudioTrack& player)
+{
+    return player.state.getChildWithName (kStateNode).getProperty ("listensTo").toString()
+               .removeCharacters (", ").isEmpty();
+}
+
 juce::Array<te::AudioTrack*> KomitesController::tracksHeardBy (const te::AudioTrack& player,
                                                                const juce::Array<te::AudioTrack*>& tracks)
 {

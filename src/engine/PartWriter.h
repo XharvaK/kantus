@@ -31,7 +31,9 @@ namespace kantus::komites {
 
     Writing again adds another take in the same folder, and the newest one plays. Several parts
     can be asked for at once; they are written in order, and a part that should hear an earlier
-    one waits for it to land. Each is one undo step, "Write Part".
+    one waits for it to land. Each is one undo step, "Write Part". A part asked for alone is
+    played as its player played then; a band (writeBand) keeps up with changes to its players
+    until it is done, so what is set up right after the band is made still counts.
 
     Meanwhile the project stays the user's: a part follows its section when that moves, starts
     over when the tempo or the sections under it change, and lands only when the LandingGate lets
@@ -79,6 +81,18 @@ public:
         Place place;
         juce::String folderId;
         int takeIndex = -1;
+        /** Parts asked for together with this one that are still on their way. */
+        int stillToCome = 0;
+        /** With the last of them: everyone who wrote a part, this one included. */
+        juce::StringArray everyoneWho;
+    };
+
+    /** Players that were asked to write together. */
+    struct Band {
+        Place place;                       ///< the first of them, when each has its own
+        bool onePlace = true;
+        juce::StringArray trackIds, names; ///< who writes, in that order
+        juce::String error;                ///< why someone can't, in plain words
     };
 
     explicit PartWriter (AudioSession& session);
@@ -95,6 +109,20 @@ public:
         takes can be asked for at once, to compare. */
     bool write (te::AudioTrack& player, const Place& place, juce::String& error,
                 const juce::String& style = {});
+    /** Every player writes its part for one place: whoever keeps the time first, then the bass, then
+        the rest, so each hears the ones before it. Without a place: placeForBand. */
+    Band writeBand (const juce::StringArray& trackIds, std::optional<Place> place = std::nullopt);
+    /** The same, each player in places of its own. */
+    Band writeTogether (const std::vector<std::pair<juce::String, Place>>& parts);
+    /** The section or the whole song when that is what lies between these beats, so the part follows
+        it; else just the bars. */
+    static Place placeBetween (te::Edit& edit, double startBeat, double endBeat);
+    /** Where a new band writes: the cycle while it is on, else the whole song. A song with nothing
+        in it yet gets the bars that have chords, else eight, and they become the cycle, so they
+        play round and round. */
+    static Place placeForBand (te::Edit& edit);
+    /** False when Magenta is not set up, or not to be started (tests): a band then waits. */
+    bool canWrite() const;
     /** Stops one part, or every part of the player when markerId is empty. */
     void cancel (const juce::String& trackId, std::optional<Place> place = std::nullopt);
     void cancelAll();
@@ -108,6 +136,7 @@ public:
     std::optional<Status> getStatus (const juce::String& trackId) const; ///< the player's first part
     std::optional<Status> getStatus (const juce::String& trackId, const Place& place) const;
     int getNumParts() const noexcept { return (int) jobs.size(); }
+    std::vector<Status> getAllParts() const; ///< in the order they are written
     /** The parts Auris asked for in this request that are still on their way: "Bass, Chorus". */
     juce::StringArray partsFor (int aurisRequest) const;
 
@@ -128,6 +157,8 @@ public:
 
     /** Runs for each part that was placed or failed; not for a cancelled one. */
     std::function<void (const Finished&)> onFinished;
+    /** Runs when a band starts to write, however it was asked. */
+    std::function<void (const Band&)> onBandStarted;
     /** Runs once for a part that is ready but held (see Status::held). */
     std::function<void (const Finished&)> onHeld;
 
@@ -145,7 +176,9 @@ private:
     bool editIsBusy() const;
     te::AudioTrack* playerOf (const Job& job) const;
     bool prepare (Job& job, const te::AudioTrack& player, juce::String& error) const;
+    void dropPartsWithoutPlayer();
     void followProject();
+    void tell (const JobPtr& job, Finished done);
     void tearDown (const JobPtr& job);
     juce::Array<te::AudioTrack*> tracksHeard (const Job& job, const te::AudioTrack& player) const;
     bool mustWaitForAnotherPart (const Job& job) const;
@@ -160,6 +193,8 @@ private:
     AudioSession& session;
     std::vector<JobPtr> jobs;
     std::map<juce::String, juce::String> lastErrors; ///< by track id
+    std::map<int, juce::StringArray> bandsWho;       ///< by band: who has written so far
+    int lastBand = 0;
     std::unique_ptr<EditWorker> worker; ///< mixes one part or finishes one; never detached
     JobPtr working;
     std::optional<te::TimePosition> resumeAt; ///< playback the mixing interrupted

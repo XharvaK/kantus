@@ -487,6 +487,35 @@ std::vector<SketchSection> SongSketch::proposeSections(const AudioToMidiResult& 
     return sections;
 }
 
+/** Where the band plays with a recording: its sections, or as long as it lasts, in whole bars. */
+static komites::PartWriter::Place placeOf(te::Edit& edit, const te::Clip& clip)
+{
+    const auto beatOf = [&edit](te::TimePosition time) { return edit.tempoSequence.toBeats(time).inBeats(); };
+    const auto range = clip.getEditTimeRange();
+    const double clipStart = beatOf(range.getStart()), clipEnd = beatOf(range.getEnd());
+    double start = clipStart, end = clipEnd;
+    bool hasSections = false;
+
+    for (const auto& section : ArrangementController::getSections(edit))
+        if (section.endBeat > clipStart + 0.1 && section.startBeat < clipEnd - 0.1) {
+            start = hasSections ? std::min(start, section.startBeat) : section.startBeat;
+            end = hasSections ? std::max(end, section.endBeat) : section.endBeat;
+            hasSections = true;
+        }
+
+    const auto& signature = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(start));
+    const double bar = signature.numerator.get() * 4.0 / std::max(1, static_cast<int>(signature.denominator.get()));
+    start = bar * std::floor(start / bar + 1.0e-3);
+    end = bar * std::ceil(end / bar - 1.0e-3);
+
+    for (const auto& place : komites::PartWriter::placesFor(edit))
+        if (place.name != "Cycle" && std::abs(place.startBeat - start) < 1.0e-3 && place.endBeat <= end + 1.0e-3
+            && place.endBeat > end - bar)
+            return { place.name, start, end, 0 };
+
+    return { "Range", start, end, 0 };
+}
+
 SketchApplyReceipt SongSketch::applySongSketch(AudioSession& session,
                                                te::WaveAudioClip& clip,
                                                const AudioToMidiResult& result,
@@ -570,6 +599,10 @@ SketchApplyReceipt SongSketch::applySongSketch(AudioSession& session,
     receipt.error = receipt.apply.error;
     if (receipt.sectionsWritten == 0)
         receipt.firstSectionBeat = edit.tempoSequence.toBeats(clip.getPosition().getStart()).inBeats();
+
+    if (receipt.ok && ! receipt.apply.bandTrackIds.isEmpty())
+        if (auto* writer = session.getPartWriter())
+            receipt.writing = writer->writeBand(receipt.apply.bandTrackIds, placeOf(edit, clip));
 
     return receipt;
 }

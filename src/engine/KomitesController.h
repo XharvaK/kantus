@@ -169,6 +169,8 @@ public:
     /** The variation a section's energy gives: a little less when Low, a little more when High. */
     static float variationForEnergy (float variation, int energy);
 
+    /** True for "Everything else": no track is named, so what else plays is heard too. */
+    static bool hearsEverythingElse (const te::AudioTrack& player);
     /** The tracks a player hears, from its saved listensTo: empty = every track that is not a
         player and not an aux bus (a bus would double what its tracks already carry); "none" =
         nothing; else exactly the listed tracks. */

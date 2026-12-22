@@ -218,15 +218,15 @@ void runRetireLoadSelfTests(AudioSession& session,
         const auto players = controller != nullptr ? controller->getPlayerTracks()
                                                    : juce::Array<te::AudioTrack*>();
 
-        bool listensToHum = ! players.isEmpty();
+        bool hearsTheSong = ! players.isEmpty();
         for (auto* player : players) {
             const auto state = controller->getState(*player);
-            listensToHum = listensToHum && state.has_value() && state->listensTo.contains(humTrack->itemID.toString());
+            hearsTheSong = hearsTheSong && state.has_value() && state->listensTo.isEmpty();
         }
 
         check("RetireLoad_HumToBandCreatesTwoPlayers",
               receipt.ok && receipt.bandTrackIds.size() == 2 && players.size() == 2
-                  && listensToHum);
+                  && hearsTheSong);
 
         check("RetireLoad_HumToBandIsOneUndoStep",
               edit.getUndoManager().getUndoDescription() == "Hum to Band");

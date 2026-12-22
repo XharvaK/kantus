@@ -632,7 +632,8 @@ void HumToBandDialog::updateBandNote()
     for (const auto* chip : bandChips())
         players += chip->getToggleState() ? 1 : 0;
 
-    bandNoteLabel.setText(players > 2 ? "Two players can play live at once. The others wait."
+    const bool rhythm = drumsChip->getToggleState() || bassChip->getToggleState();
+    bandNoteLabel.setText(players > 2 && rhythm ? "Drums and bass write first, so the others hear them."
                           : isBeat() && ! muteMelodyToggle.getToggleState() ? "Your beat is played by a drum kit."
                                                                             : juce::String(),
                           juce::dontSendNotification);
@@ -1360,6 +1361,7 @@ bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
     juce::String error;
     juce::String summary;
     double firstSectionBeat = 0.0;
+    bool writing = false;
 
     if (withBand) {
         const auto options = buildSketchApplyOptions();
@@ -1370,6 +1372,7 @@ bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
         error = receipt.error;
         summary = receipt.apply.summary;
         firstSectionBeat = receipt.firstSectionBeat;
+        writing = ! receipt.writing.trackIds.isEmpty();
     } else {
         const auto applyOpts = buildApplyOptions(withBand, writeChords);
         const auto receipt = AudioToMidiWorkflow::applyToEdit(session, waveClip, res, applyOpts);
@@ -1392,7 +1395,10 @@ bool HumToBandDialog::executeApply(bool withBand, bool writeChords)
         if (session.isPlaying())
             session.stop(false);
         session.setPositionBeats(firstSectionBeat);
-        session.togglePlay();
+
+        // While the band writes there is only the recording to hear, and mixing would stop it.
+        if (! writing)
+            session.togglePlay();
     }
 
     statusLabel.setText(summary, juce::dontSendNotification);

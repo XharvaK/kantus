@@ -137,6 +137,7 @@
 #include "tests/AskLineSelfTests.h"
 #include "tests/SpokenRequestSelfTests.h"
 #include "tests/NextStepsSelfTests.h"
+#include "tests/PartFitSelfTests.h"
 #include "tests/AurisWorkSelfTests.h"
 #include "tests/UxAuditDialogsSelfTests.h"
 #include "tests/UxAuditPluginsSelfTests.h"
@@ -1367,6 +1368,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("live-service")) kantus::tests::runLiveServiceSelfTests(session, check);
     if (shouldRun("live-imitate")) kantus::tests::runLiveImitateSelfTests(check);
     if (shouldRun("live-write")) kantus::tests::runLiveWriteSelfTests(check);
+    if (shouldRun("part-fit")) kantus::tests::runPartFitSelfTests(check);
     if (shouldRun("last-take")) kantus::tests::runLastTakeSelfTests(check);
     if (shouldRun("live-ui")) {
         kantus::tests::runLiveUiSelfTests(session, check);

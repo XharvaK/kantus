@@ -46,8 +46,18 @@ struct BandMember
 
 struct BandResult
 {
-    juce::StringArray createdTrackIds, liveTrackIds, stagedTrackIds, stagedNames;
+    juce::StringArray createdTrackIds;
+    /** Of a band that plays live: who has a voice, and who waits for one. */
+    juce::StringArray liveTrackIds, stagedTrackIds, stagedNames;
     int voiceCount = 2;
+};
+
+/** What a new band does: it writes its parts into the song (PartWriter::writeBand, which the caller
+    asks for once the song is set up), or it plays along live as far as there are voices. */
+enum class BandStart
+{
+    writes,
+    playsLive
 };
 
 class BandBuilder final
@@ -62,8 +72,10 @@ public:
                                      komites::KomitesController& controller,
                                      komites::KomitesEngineService* service,
                                      const std::vector<BandMember>& members,
-                                     const juce::StringArray& listensTo);
+                                     const juce::StringArray& listensTo,
+                                     BandStart start);
 
+    /** live.band. The players it made or changed write their parts, unless "live" is true. */
     static juce::var applyLiveBand (AudioSession& session, const juce::var& args);
 };
 

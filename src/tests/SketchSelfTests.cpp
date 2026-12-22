@@ -724,7 +724,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                   && undoLabelOk && demoGone && sectionsOk && melodyMuted && styleOk && undoOk);
     }
 
-    // S1-7b a beat is played by a kit in place of the recording, and the players hear the kit
+    // S1-7b a beat is played by a kit in place of the recording, and the players hear the song with it
     {
         AudioSession testSession(false);
         auto& edit = testSession.getEdit();
@@ -774,7 +774,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         const auto state = players.size() == 1 ? controller->getState(*players.getFirst())
                                                : std::optional<komites::KomitesController::PlayerState>();
         const bool hearsKit = state.has_value() && kit != nullptr
-                              && state->listensTo == juce::StringArray(kit->itemID.toString());
+                              && state->listensTo.isEmpty();
 
         edit.getUndoManager().undo();
         testSession.flushPendingDocumentChanges();

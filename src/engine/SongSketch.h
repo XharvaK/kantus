@@ -2,6 +2,7 @@
 
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/PartWriter.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
@@ -38,6 +39,8 @@ struct SketchApplyReceipt
     AudioToMidiApplyReceipt apply;
     int sectionsWritten = 0;
     double firstSectionBeat = 0.0;
+    /** Who writes a part now, and where; nobody when there is no band or Magenta is off. */
+    komites::PartWriter::Band writing;
     bool ok = false;
     juce::String error;
 };

@@ -9,6 +9,7 @@
 #include "engine/ToolSettings.h"
 #include "ui/KantusIcons.h"
 #include "ui/KomitesUiModel.h"
+#include "ui/LaneNote.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/StartScreen.h"
 
@@ -196,6 +197,8 @@ public:
     std::function<void(te::WaveAudioClip*)> onGeneratedAudioRequested;
     std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
     std::function<void(te::WaveAudioClip*)> onSongSketchRequested;
+    /** A click on the words of a lane note. */
+    std::function<void(const LaneNote&, juce::Point<int> screenPosition)> onLaneNoteClicked;
     /** The track menu's Write Part: the player writes its part for that place. */
     std::function<void(te::AudioTrack&, const komites::PartWriter::Place&)> onWritePartRequested;
     /** The track menu's Freeze Track (true) and Unfreeze Track (false). */
@@ -221,6 +224,11 @@ public:
         no voice). The engine service is found through the edit. */
     void setKomitesController(komites::KomitesController* newController);
     void setAudioSession(AudioSession* newSession) noexcept { audioSession = newSession; }
+    /** What to say about bars of the Magenta tracks (MagentaParts). */
+    void setLaneNotes(std::vector<LaneNote> notes);
+    const std::vector<LaneNote>& getLaneNotes() const noexcept { return laneNotes; }
+    /** Where a note's words are, in component coordinates; empty while its bars are off screen. */
+    juce::Rectangle<int> getLaneNoteLabelBounds(const LaneNote& note) const;
     /** Clips created by the last file drop, in the order they were made. */
     const std::vector<te::EditItemID>& getLastDroppedClipIds() const noexcept { return lastDroppedClipIds; }
     /** Scrolls the arrange canvas so the lane for this audio track is visible. */
@@ -1118,6 +1126,11 @@ private:
     juce::Colour komitesToneColour(komites::ui::Tone tone) const;
     void paintKomitesCapturingPass(juce::Graphics& g, te::AudioTrack& track,
                                    juce::Rectangle<int> laneRect);
+    std::vector<LaneNote> laneNotes;
+    void paintLaneNotes(juce::Graphics& g, te::AudioTrack& track, juce::Rectangle<int> laneRect);
+    juce::Rectangle<int> laneNoteBars(const LaneNote& note, juce::Rectangle<int> laneRect) const;
+    juce::Rectangle<int> laneNoteLabel(const LaneNote& note, juce::Rectangle<int> laneRect) const;
+    const LaneNote* findLaneNoteAt(juce::Point<int> pos) const;
 
     // Live per-track stereo meters
     std::vector<TrackMeterBinding> meterBindings;

@@ -269,6 +269,7 @@ void NextSteps::setEnabled(bool shouldSuggest)
 void NextSteps::songReplaced()
 {
     started = false;
+    update.clear();
     clear();
 }
 
@@ -281,16 +282,27 @@ void NextSteps::clear()
 void NextSteps::show(bool quiet)
 {
     const bool wasShown = ! shown.empty();
-    const bool replaced = quiet && ! steps.empty()
-                          && (shown.size() != steps.size()
-                              || ! std::equal(steps.begin(), steps.end(), shown.begin(),
+    auto wanted = steps;
+
+    // What no longer fits comes first, for as long as it doesn't.
+    if (update.isNotEmpty()) {
+        NextStep step;
+        step.label = update;
+        step.what = NextStep::Do::update;
+        wanted.insert(wanted.begin(), std::move(step));
+        wanted.resize(std::min(wanted.size(), static_cast<std::size_t>(maxSteps)));
+    }
+
+    const bool replaced = quiet && ! wanted.empty()
+                          && (shown.size() != wanted.size()
+                              || ! std::equal(wanted.begin(), wanted.end(), shown.begin(),
                                               [](const NextStep& a, const NextStep& b) {
                                                   return a.label == b.label && a.regionId == b.regionId
                                                          && a.trackIds == b.trackIds && a.words == b.words;
                                               }));
 
     if (quiet)
-        shown = steps;
+        shown = std::move(wanted);
     else
         shown.clear();
 
@@ -326,6 +338,7 @@ void NextSteps::tick()
         std::erase_if(steps, [](const NextStep& step) { return step.what == NextStep::Do::ask; });
     }
 
+    update = studio.partsToUpdate ? studio.partsToUpdate() : juce::String();
     show(! talking);
 }
 

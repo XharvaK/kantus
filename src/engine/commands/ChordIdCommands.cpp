@@ -393,6 +393,7 @@ CommandResult finishChordDetect(const juce::String& source,
             info.startBeat = chord.startBeat;
             info.lengthBeats = chord.endBeat - chord.startBeat;
             info.name = chord.name;
+            info.heard = true;
             infos.push_back(info);
         }
 

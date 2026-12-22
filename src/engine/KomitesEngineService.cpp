@@ -569,12 +569,21 @@ struct KomitesEngineService::Impl
 
     std::map<juce::String, SelectionKey> selections;
 
-    /** The sources of the tracks a player hears (KomitesController::tracksHeardBy). */
+    /** The sources of the tracks a player hears (KomitesController::tracksHeardBy). Under "Everything
+        else" that is also the players that play their takes: those are music like any other, while
+        two that play live at once would answer each other round and round. */
     SelectionKey selectionFor (te::AudioTrack& playerTrack, const juce::Array<te::AudioTrack*>& tracks)
     {
         SelectionKey key;
+        auto heard = KomitesController::tracksHeardBy (playerTrack, tracks);
 
-        for (auto* track : KomitesController::tracksHeardBy (playerTrack, tracks))
+        if (KomitesController::hearsEverythingElse (playerTrack))
+            for (auto* track : tracks)
+                if (track != nullptr && track != &playerTrack && KomitesController::isPlayerTrack (*track))
+                    if (const auto other = players.find (track->itemID.toString()); other != players.end() && ! other->second.wants)
+                        heard.addIfNotAlreadyThere (track);
+
+        for (auto* track : heard)
         {
             auto found = sources.find (track->itemID.toString());
 
@@ -2258,6 +2267,12 @@ void KomitesEngineService::ensureStarted()
     }
 
     impl->startNow();
+}
+
+bool KomitesEngineService::canStart() const
+{
+    juce::String missing;
+    return impl->client != nullptr || (impl->autoStartAllowed && impl->settings.isComplete (missing));
 }
 
 void KomitesEngineService::retry()

@@ -187,7 +187,8 @@ private:
     std::unique_ptr<SegmentControl> komitesRoleSegments;
     juce::Label komitesListenLabel;
     juce::ComboBox komitesListenBox;
-    juce::ToggleButton komitesStartLiveToggle { "Play live at once" };
+    juce::Label komitesStartLabel;
+    std::unique_ptr<SegmentControl> komitesStartSegments; ///< writes its part, or plays live
     juce::ToggleButton komitesOpenToggle { "Show its panel" };
 
     // Software instrument

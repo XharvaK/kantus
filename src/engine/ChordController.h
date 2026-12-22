@@ -17,6 +17,7 @@ public:
         double startBeat = 0.0;
         double lengthBeats = 4.0;
         juce::String name;
+        bool heard = false; ///< Kantus heard it in the music, nobody wrote it
     };
 
     ChordController() = delete;

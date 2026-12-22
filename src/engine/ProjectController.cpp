@@ -5811,10 +5811,35 @@ juce::String ProjectController::addTakeInPlace(te::AudioTrack& track, const Take
     return joined;
 }
 
-void ProjectController::silenceTakeFolders(te::AudioTrack& track, double startBeat, double endBeat,
+bool ProjectController::silenceTakes(te::AudioTrack& track, double startBeat, double endBeat, TakeFolderKind kind)
+{
+    if (edit == nullptr || endBeat <= startBeat)
+        return false;
+
+    undo::beginTransaction(*edit, "Silence Part");
+    return silenceTakeFolders(track, startBeat, endBeat, kind, {});
+}
+
+bool ProjectController::setTakeMetadata(te::AudioTrack& track, const juce::String& folderId, int takeIndex,
+                                        const juce::String& json)
+{
+    if (edit == nullptr)
+        return false;
+
+    auto take = findTakeFolderTree(track, folderId).getChildWithName(kTakesListNode).getChild(takeIndex);
+    if (! take.isValid())
+        return false;
+
+    undo::beginTransaction(*edit, "Change Take");
+    take.setProperty(kTakeMetadataProp, json, &edit->getUndoManager());
+    return true;
+}
+
+bool ProjectController::silenceTakeFolders(te::AudioTrack& track, double startBeat, double endBeat,
                                            TakeFolderKind kind, const juce::String& exceptFolderId)
 {
     auto& um = edit->getUndoManager();
+    bool any = false;
     for (const auto& folder : getTakeFolders(track)) {
         if (folder.id == exceptFolderId || folder.kind != kind)
             continue;
@@ -5836,6 +5861,7 @@ void ProjectController::silenceTakeFolders(te::AudioTrack& track, double startBe
         if (!changed)
             continue;
 
+        any = true;
         auto folderTree = findTakeFolderTree(track, folder.id);
         writeCompSegments(folderTree, left, &um);
         folderTree.setProperty(kActiveTakeProp, computeActiveTakeIndex(left), &um);
@@ -5853,6 +5879,8 @@ void ProjectController::silenceTakeFolders(te::AudioTrack& track, double startBe
             syncTakeFolderPlayableClips(track, folder.id, 0.010);
         }
     }
+
+    return any;
 }
 
 bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const

@@ -16,7 +16,8 @@ struct NextStep {
         compareTakes, ///< opens the takes of `regionId`
         otherSound,   ///< opens "Play it on another instrument" for `regionId`
         toNotes,      ///< opens Convert Audio for `regionId`
-        write         ///< Magenta writes a part for each player in `trackIds`
+        write,        ///< Magenta writes a part for each player in `trackIds`
+        update        ///< Magenta's parts that no longer fit are written again
     };
 
     juce::String label;
@@ -47,6 +48,7 @@ public:
         std::function<bool()> isAurisTalking;    ///< a request runs or its result is on screen
         std::function<bool()> isAurisHere;
         std::function<juce::String(double, double)> barsFor;
+        std::function<juce::String()> partsToUpdate; ///< the button's words while some no longer fit, else empty
         std::function<void()> changed;           ///< other steps, or they came or went
     };
 
@@ -75,6 +77,7 @@ private:
     bool started = false;
     bool aurisHere = false;
     std::vector<NextStep> steps, shown;
+    juce::String update;
 };
 
 } // namespace kantus

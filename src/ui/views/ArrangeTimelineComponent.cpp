@@ -6318,6 +6318,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
             if (controller != nullptr && controller->hasTakeFolders(*audioTrack))
                 paintTakeFolderComposite(g, *audioTrack, laneRect);
 
+            paintLaneNotes(g, *audioTrack, laneRect);
             paintLiveRecordingClip(g, *audioTrack, laneRect);
             paintKomitesCapturingPass(g, *audioTrack, laneRect);
 
@@ -6486,6 +6487,126 @@ void ArrangeTimelineComponent::setAurisMarks(std::map<juce::String, RegionMark> 
 
     aurisMarks = std::move(marks);
     repaint();
+}
+
+void ArrangeTimelineComponent::setLaneNotes(std::vector<LaneNote> notes)
+{
+    if (notes == laneNotes)
+        return;
+
+    laneNotes = std::move(notes);
+    repaint(timelineBounds);
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::laneNoteBars(const LaneNote& note, juce::Rectangle<int> laneRect) const
+{
+    const int left = px(beatToX(note.startBeat)), right = px(beatToX(note.endBeat));
+    return juce::Rectangle<int>::leftTopRightBottom(left, laneRect.getY() + px(kSpace4), std::max(left + px(kSpace12), right),
+                                                    laneRect.getBottom() - px(kSpace4));
+}
+
+/** At the lower left of the bars, as far as they are on screen: the name of a region is above. */
+juce::Rectangle<int> ArrangeTimelineComponent::laneNoteLabel(const LaneNote& note, juce::Rectangle<int> laneRect) const
+{
+    const auto visible = laneNoteBars(note, laneRect).getIntersection(timelineBounds);
+    const int width = juce::GlyphArrangement::getStringWidthInt(laf.makeFont(norma::core::text::label), note.text) + px(kSpace12);
+    const int height = std::min(px(kSpace20), visible.getHeight());
+
+    if (visible.getWidth() < px(kSpace24))
+        return {};
+
+    return { visible.getX() + px(kSpace4), visible.getBottom() - height - px(kSpace4), std::min(width, visible.getWidth() - px(kSpace8)), height };
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getLaneNoteLabelBounds(const LaneNote& note) const
+{
+    if (edit != nullptr) {
+        const auto tracks = te::getAudioTracks(*edit);
+
+        for (int i = 0; i < tracks.size(); ++i)
+            if (tracks[i]->itemID.toString() == note.trackId)
+                if (const auto lane = getTrackLaneBounds(i); ! lane.isEmpty())
+                    return laneNoteLabel(note, lane);
+    }
+
+    return {};
+}
+
+const LaneNote* ArrangeTimelineComponent::findLaneNoteAt(juce::Point<int> pos) const
+{
+    if (! timelineBounds.contains(pos))
+        return nullptr;
+
+    for (const auto& note : laneNotes)
+        if (getLaneNoteLabelBounds(note).contains(pos))
+            return &note;
+
+    return nullptr;
+}
+
+void ArrangeTimelineComponent::paintLaneNotes(juce::Graphics& g, te::AudioTrack& track, juce::Rectangle<int> laneRect)
+{
+    const auto trackId = track.itemID.toString();
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const auto ink = NormaLookAndFeel::colour(d.track_player);
+
+    for (const auto& note : laneNotes) {
+        if (note.trackId != trackId)
+            continue;
+
+        const auto bars = laneNoteBars(note, laneRect);
+
+        if (! bars.intersects(timelineBounds))
+            continue;
+
+        const auto barsF = bars.toFloat();
+
+        if (note.kind == LaneNote::Kind::writing) {
+            // The part fills up from the left while it is written.
+            g.setColour(ink.withAlpha(kAlphaTakeDim));
+            g.fillRoundedRectangle(barsF, kRadiusSm);
+
+            if (note.progress > 0.0) {
+                juce::Graphics::ScopedSaveState done(g);
+                g.reduceClipRegion(bars.withWidth(juce::roundToInt(bars.getWidth() * juce::jlimit(0.0, 1.0, note.progress))));
+                g.setColour(ink.withAlpha(kAlphaTakeActive));
+                g.fillRoundedRectangle(barsF, kRadiusSm);
+            }
+
+            juce::Path border, dashed;
+            border.addRoundedRectangle(barsF.reduced(kBorderW * 0.5f), kRadiusSm);
+            const float dashes[2] = { kSpace4, kSpace4 };
+            juce::PathStrokeType(kBorderW).createDashedStroke(dashed, border, dashes, 2);
+            g.setColour(ink);
+            g.fillPath(dashed);
+        } else {
+            // Slanted lines over a dimmed region: still there, no longer right.
+            juce::Graphics::ScopedSaveState clip(g);
+            g.reduceClipRegion(bars.getIntersection(timelineBounds));
+            g.setColour(NormaLookAndFeel::colour(t.surface_base).withAlpha(kAlphaMutedFill));
+            g.fillRect(bars);
+            g.setColour(ink.withAlpha(kAlphaBarGrid));
+
+            const int height = bars.getHeight(), step = px(kSpace12);
+            const int first = std::max(bars.getX() - height, timelineBounds.getX() - height);
+            for (int x = first - (first - bars.getX()) % step; x < std::min(bars.getRight(), timelineBounds.getRight()); x += step)
+                g.drawLine(static_cast<float>(x), barsF.getBottom(), static_cast<float>(x + height), barsF.getY(), kFocusW);
+
+            g.setColour(ink);
+            g.drawRoundedRectangle(barsF.reduced(kBorderW * 0.5f), kRadiusSm, kBorderW);
+        }
+
+        const auto label = laneNoteLabel(note, laneRect);
+        if (label.isEmpty())
+            continue;
+
+        g.setColour(NormaLookAndFeel::colour(note.kind == LaneNote::Kind::writing ? t.surface_overlay : d.ai_fill));
+        g.fillRoundedRectangle(label.toFloat(), kRadiusXs);
+        g.setColour(NormaLookAndFeel::colour(note.kind == LaneNote::Kind::writing ? t.text_primary : d.ai_onFill));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        text_fit::drawSingleLine(g, note.text, label.reduced(px(kSpace6), 0), juce::Justification::centredLeft, true);
+    }
 }
 
 void ArrangeTimelineComponent::setCycleRange(double startBeat, double endBeat)
@@ -9563,6 +9684,12 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     activeFlexClipId = {};
     activeFlexMarkerIndex = -1;
     flexMarkerDragRect = {};
+
+    if (const auto* note = findLaneNoteAt(pos); note != nullptr && onLaneNoteClicked) {
+        const auto clicked = *note;
+        onLaneNoteClicked(clicked, event.getScreenPosition());
+        return;
+    }
 
     // 0. Right-click isolation FIRST across ruler, take lanes, automation, clips & empty timeline
     if (event.mods.isPopupMenu()) {

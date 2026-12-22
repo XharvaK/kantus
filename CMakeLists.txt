@@ -391,6 +391,7 @@ add_library(kantus_core STATIC
     src/ui/AskLineComponent.h
     src/ui/AskLineComponent.cpp
     src/ui/NextSteps.h
+    src/ui/MagentaParts.cpp
     src/ui/NextSteps.cpp
     src/ui/AurisCard.h
     src/ui/AurisCard.cpp
@@ -506,6 +507,7 @@ add_library(kantus_core STATIC
     src/engine/WavFiles.h
     src/engine/EditWorker.h
     src/engine/AudioImitation.cpp
+    src/engine/PartFit.cpp
     src/engine/PartWriter.cpp
     src/engine/PatternKit.h
     src/engine/PatternKit.cpp
@@ -626,6 +628,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveImitateSelfTests.cpp
     src/tests/LiveWriteSelfTests.h
     src/tests/LiveWriteSelfTests.cpp
+    src/tests/PartFitSelfTests.h
+    src/tests/PartFitSelfTests.cpp
     src/tests/LastTakeSelfTests.h
     src/tests/LastTakeSelfTests.cpp
     src/tests/LiveGpuCheck.h

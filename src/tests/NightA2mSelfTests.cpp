@@ -1027,18 +1027,14 @@ void runNightA2mSelfTests(AudioSession& session,
                 keysTrack = player;
         }
 
-        const bool liveOk = drumsTrack != nullptr && bassTrack != nullptr
-                            && (project.isTrackArmed(*drumsTrack) || project.isTrackMonitoring(*drumsTrack))
-                            && (project.isTrackArmed(*bassTrack) || project.isTrackMonitoring(*bassTrack));
-        const bool keysStagedOk = keysTrack != nullptr
-                                  && ! project.isTrackArmed(*keysTrack)
-                                  && ! project.isTrackMonitoring(*keysTrack)
-                                  && receipt.stagedTrackIds.contains(keysTrack->itemID.toString());
+        bool nobodyLive = drumsTrack != nullptr && bassTrack != nullptr && keysTrack != nullptr;
 
-        check("P0-E3 the third pick is created but waits",
+        for (auto* player : players)
+            nobodyLive = nobodyLive && ! project.isTrackArmed(*player) && ! project.isTrackMonitoring(*player);
+
+        check("P0-E3 a third pick is a player like the others: they write, so nobody waits for a voice",
               humClip != nullptr && receipt.ok && players.size() == 3
-                  && receipt.bandTrackIds.size() == 3 && liveOk && keysStagedOk
-                  && receipt.summary.contains("wait: two players can play at once."));
+                  && receipt.bandTrackIds.size() == 3 && nobodyLive && ! receipt.summary.contains("wait"));
     }
 
     {
@@ -1082,15 +1078,10 @@ void runNightA2mSelfTests(AudioSession& session,
             if (player != nullptr && player != existingA && player != existingB)
                 newDrums = player;
 
-        const bool stagedOk = newDrums != nullptr
-                              && ! project.isTrackArmed(*newDrums)
-                              && ! project.isTrackMonitoring(*newDrums)
-                              && receipt.stagedTrackIds.size() == 1
-                              && receipt.stagedTrackIds.contains(newDrums->itemID.toString());
-
-        check("P0-E3 players already live use up the voices",
+        check("P0-E3 players that are live already stay live",
               humClip != nullptr && receipt.ok && existingA != nullptr && existingB != nullptr
-                  && newDrums != nullptr && stagedOk);
+                  && newDrums != nullptr && ! project.isTrackMonitoring(*newDrums)
+                  && project.isTrackMonitoring(*existingA) && project.isTrackArmed(*existingB));
     }
 
     {
@@ -1123,7 +1114,7 @@ void runNightA2mSelfTests(AudioSession& session,
             const bool noteOk = dialog.buildApplyOptionsForTests(true, true).bandInstruments
                                     == juce::StringArray { "drums+bass", "keys", "guitar" }
                                 && dialog.getBandNoteTextForTests()
-                                       == "Two players can play live at once. The others wait.";
+                                       == "Drums and bass write first, so the others hear them.";
 
             ok = defaultOk && combinedOk && aloneOk && noteOk;
         }

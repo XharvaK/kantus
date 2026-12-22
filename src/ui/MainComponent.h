@@ -48,6 +48,7 @@ class ComposerComponent;
 class BounceDialog;
 class AskLineComponent;
 class SpokenRequest;
+class MagentaParts;
 class NextSteps;
 struct NextStep;
 struct PlainRequest;
@@ -629,7 +630,6 @@ private:
     /** A player writes its part for a place in the background (PartWriter). */
     void writePart(te::AudioTrack& track, const komites::PartWriter::Place& place);
     void writePartHere();
-    void partFinished(const komites::PartWriter::Finished& done);
     void showAurisMenu(juce::Component& source);
     void updateKomitesPill();
     void showKomitesPillMenu();
@@ -710,6 +710,7 @@ private:
     void setUpSpokenRequest();
     void showTalkState();
     void setUpNextSteps();
+    void setUpMagentaParts();
     void doNextStep(const NextStep& step);
     komites::PartWriter::Place placeFor(const NextStep& step) const;
     void openSketchForDroppedClip(te::EditItemID clipId);
@@ -920,6 +921,7 @@ private:
     std::unique_ptr<AskLineComponent> askLine;
     std::unique_ptr<SpokenRequest> spokenRequest;
     std::unique_ptr<NextSteps> nextSteps;
+    std::unique_ptr<MagentaParts> magentaParts;
     std::unique_ptr<AurisCard> aurisCard;
     std::unique_ptr<HearBeforeVeil> hearBeforeVeil;
     std::unique_ptr<AurisWork> aurisWork;

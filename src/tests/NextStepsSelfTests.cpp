@@ -207,6 +207,8 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         studio.isAurisTalking = [&talking] { return talking; };
         studio.isAurisHere = [&here] { return here; };
         studio.barsFor = bars;
+        juce::String update;
+        studio.partsToUpdate = [&update] { return update; };
         studio.changed = [&changes] { ++changes; };
         NextSteps next(std::move(studio));
 
@@ -262,6 +264,24 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         next.setEnabled(true);
         next.tick();
         report("and switching on starts from the song as it is", next.getShown().empty());
+
+        // What no longer fits stays offered, before anything else and whatever else happens.
+        update = "Update Bass";
+        next.tick();
+        next.tick();
+        const bool offered = labelsOf(next.getShown()) == juce::StringArray("Update Bass")
+                             && next.getShown()[0].what == NextStep::Do::update;
+        song.addRegion("15", "1", 160.0, 192.0);
+        signature = "f";
+        next.tick();
+        const bool first = next.getShown().size() == 3 && next.getShown()[0].label == "Update Bass";
+        next.clear();
+        next.tick();
+        report("a part that no longer fits is offered first, until it fits",
+               offered && first && labelsOf(next.getShown()) == juce::StringArray("Update Bass"), labelsOf(next.getShown()));
+        update.clear();
+        next.tick();
+        report("and not after that", next.getShown().empty());
     }
 
     {

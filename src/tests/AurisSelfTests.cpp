@@ -911,7 +911,7 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
         bool ok = result.status == "applied" && controller != nullptr
                   && players != nullptr && players->size() == 2
                   && property(result.readback, "summary").toString()
-                         == "Created Acoustic Kit and Electric Bass.";
+                         == "Created Acoustic Kit and Electric Bass. Magenta is not running, so nothing is written yet.";
 
         if (ok) {
             const auto p0 = players->getReference(0);
@@ -926,19 +926,19 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
             ok = property(p0, "name").toString() == "Acoustic Kit"
                  && property(p1, "name").toString() == "Electric Bass"
                  && static_cast<bool>(property(p0, "created")) && static_cast<bool>(property(p1, "created"))
-                 && static_cast<bool>(property(p0, "live")) && static_cast<bool>(property(p1, "live"))
+                 && ! static_cast<bool>(property(p0, "live")) && ! static_cast<bool>(property(p1, "live"))
                  && s0.has_value() && s0->role == "drums"
                  && s1.has_value() && s1->role == "bass"
-                 && t0 != nullptr && local.getProjectController().isTrackMonitoring(*t0)
-                 && t1 != nullptr && local.getProjectController().isTrackMonitoring(*t1)
+                 && t0 != nullptr && ! local.getProjectController().isTrackMonitoring(*t0)
+                 && t1 != nullptr && ! local.getProjectController().isTrackMonitoring(*t1)
                  && edit.getUndoManager().getUndoDescriptions().size() == 1
-                 && stringArrayProperty(result.readback, "liveTrackIds").size() == 2;
+                 && stringArrayProperty(result.readback, "liveTrackIds").isEmpty();
 
             edit.getUndoManager().undo();
             ok = ok && controller->getPlayerTracks().isEmpty();
         }
 
-        check("B2-1 live.band with no args makes drums and bass, both live, in one undo step", ok);
+        check("B2-1 live.band with no args makes drums and bass that play their parts, in one undo step", ok);
     }
 
     // B2-2
@@ -995,8 +995,9 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
         CommandService service(local);
         auto* controller = local.getKomitesController();
 
-        const auto first = service.execute("live.band", makeObject());
         auto args = makeObject();
+        setProp(args, "live", true);
+        const auto first = service.execute("live.band", args);
         setProp(args, "mode", "add");
         const auto second = service.execute("live.band", args);
         auto* replyPlayers = property(second.readback, "players").getArray();
@@ -1006,7 +1007,7 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
                   && controller != nullptr && controller->getPlayerTracks().size() == 4
                   && replyPlayers != nullptr && replyPlayers->size() == 2
                   && staged.size() == 2
-                  && summary.contains("wait: two players can play at once. Arm one to swap it in.")
+                  && summary.contains("wait: two players can play at once. Turn one off to hear another.")
                   && ! summary.contains("waits: two players");
 
         if (ok) {
@@ -1043,6 +1044,7 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         setProp(args, "players", juce::var(requested));
+        setProp(args, "live", true);
         const auto result = service.execute("live.band", args);
         auto* players = property(result.readback, "players").getArray();
         const auto summary = property(result.readback, "summary").toString();
@@ -1070,10 +1072,10 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
                  && static_cast<bool>(property(p0, "live")) && static_cast<bool>(property(p1, "live"))
                  && ! static_cast<bool>(property(p2, "live"))
                  && t2 != nullptr && staged.size() == 1 && staged.contains(t2->itemID.toString())
-                 && summary.contains("Clean Guitar waits: two players can play at once. Arm one to swap it in.");
+                 && summary.contains("Clean Guitar waits: two players can play at once. Turn one off to hear another.");
         }
 
-        check("B2-4 a third player waits, and drums+bass is one player", ok);
+        check("B2-4 of a live band a third player waits, and drums+bass is one player", ok);
     }
 
     // B2-5
@@ -1464,7 +1466,6 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
                 keysTrack = player;
         }
 
-        const auto humId = humTrack != nullptr ? humTrack->itemID.toString() : juce::String();
         bool listensOk = drumsTrack != nullptr && bassTrack != nullptr && keysTrack != nullptr;
 
         for (auto* player : { drumsTrack, bassTrack, keysTrack }) {
@@ -1472,22 +1473,14 @@ void runAurisSelfTests(AudioSession& session, const CheckFn& check)
                 continue;
 
             const auto state = controller->getState(*player);
-            listensOk = listensOk && state.has_value() && state->listensTo.contains(humId);
+            listensOk = listensOk && state.has_value() && state->listensTo.isEmpty()
+                        && ! project.isTrackArmed(*player) && ! project.isTrackMonitoring(*player);
         }
 
-        const bool liveOk = drumsTrack != nullptr && bassTrack != nullptr
-                            && project.isTrackMonitoring(*drumsTrack)
-                            && project.isTrackMonitoring(*bassTrack);
-        const bool keysStagedOk = keysTrack != nullptr
-                                  && ! project.isTrackArmed(*keysTrack)
-                                  && ! project.isTrackMonitoring(*keysTrack)
-                                  && receipt.stagedTrackIds.contains(keysTrack->itemID.toString());
-        bool ok = humClip != nullptr && receipt.ok && controller != nullptr
-                  && receipt.bandTrackIds.size() == 3 && players.size() == 3
-                  && liveOk && keysStagedOk && listensOk
-                  && receipt.summary.contains("wait: two players can play at once.");
-
-        check("B2-9 Hum to Band still builds its band through the builder", ok);
+        check("B2-9 a hum's band hears the whole song, each other included, and plays its takes",
+              humClip != nullptr && receipt.ok && controller != nullptr
+                  && receipt.bandTrackIds.size() == 3 && players.size() == 3 && listensOk
+                  && ! receipt.summary.contains("wait"));
     }
 
     // B2-10

@@ -18,6 +18,8 @@ bool isDrumClip(const te::MidiClip& clip)
 
 } // namespace
 
+static const juce::Identifier kHeardProp("kantusChordHeard");
+
 te::ChordTrack* ChordController::ensureChordTrack(te::Edit& edit, bool beginTransaction)
 {
     if (auto* existing = edit.getChordTrack())
@@ -79,6 +81,7 @@ bool ChordController::setChord(te::Edit& edit,
         return false;
 
     undo::beginTransaction(edit, "Change Chord");
+    chordClip->state.removeProperty(kHeardProp, &edit.getUndoManager());
 
     if (auto* generator = chordClip->getPatternGenerator()) {
         generator->setChordProgressionFromChordNames({ name.isNotEmpty() ? name : "C" });
@@ -119,6 +122,7 @@ std::vector<ChordController::ChordInfo> ChordController::getChords(const te::Edi
 
         ChordInfo info;
         info.clipId = chordClip->itemID;
+        info.heard = static_cast<bool>(chordClip->state.getProperty(kHeardProp, false));
         info.startBeat = edit.tempoSequence.toBeats(chordClip->getPosition().getStart()).inBeats();
         info.lengthBeats = edit.tempoSequence.toBeats(chordClip->getPosition().getEnd()).inBeats()
                            - info.startBeat;
@@ -191,8 +195,11 @@ bool ChordController::replaceChordsInRange(te::Edit& edit,
         if (chord.lengthBeats <= 0.0)
             continue;
 
-        if (addChord(edit, chord.name, chord.startBeat, chord.lengthBeats, false) != nullptr)
+        if (auto* clip = addChord(edit, chord.name, chord.startBeat, chord.lengthBeats, false)) {
+            if (chord.heard)
+                clip->state.setProperty(kHeardProp, true, &edit.getUndoManager());
             added = true;
+        }
     }
 
     if (added || ! existing.empty())
@@ -335,6 +342,7 @@ int ChordController::extractChordsFromTrack(te::Edit& edit,
             continue;
         ChordInfo info;
         info.name = dc.name;
+        info.heard = true;
         info.startBeat = rangeStart + dc.startBeat;
         info.lengthBeats = dc.endBeat - dc.startBeat;
         infos.push_back(info);

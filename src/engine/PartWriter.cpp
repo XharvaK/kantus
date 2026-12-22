@@ -3,11 +3,13 @@
 #include "engine/ArrangementController.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AurisRequests.h"
+#include "engine/ChordController.h"
 #include "engine/EditWorker.h"
 #include "engine/FreezeController.h"
 #include "engine/KomitesBeatGuide.h"
 #include "engine/KomitesChordGuide.h"
 #include "engine/KomitesEngineService.h"
+#include "engine/PartFit.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
@@ -140,6 +142,26 @@ void playIn (KomitesController::PlayerState& state, const juce::String& style)
     }
 }
 
+/** True when both play the same, whether or not Magenta has read their words yet. */
+bool playAlike (KomitesController::PlayerState a, KomitesController::PlayerState b)
+{
+    for (auto* state : { &a, &b })
+    {
+        state->styleTokens.clear();
+        state->lowTokens.clear();
+        state->highTokens.clear();
+        state->energyBaseText.clear();
+
+        for (auto& section : state->sections)
+            section.styleTokens.clear();
+
+        for (auto& lap : state->lapStyles)
+            lap.styleTokens.clear();
+    }
+
+    return a.toValueTree().isEquivalentTo (b.toValueTree());
+}
+
 /** Where sounds begin, in seconds: 10 ms steps that are suddenly four times as bright. */
 std::vector<double> findOnsets (const juce::AudioBuffer<float>& audio)
 {
@@ -223,6 +245,9 @@ struct PartWriter::Job
     juce::String trackId, playerName;
     Place place;
     int aurisRequest = 0; ///< the request it was asked in, else 0
+    int band = 0;         ///< shared by the parts that were asked for together, else 0
+    bool ownWords = false; ///< played in words that are not its player's
+    juce::var madeFor;    ///< PartFit::madeFor
     KomitesController::PlayerState state;
     int seed = 1;
     Stage stage = Stage::queued;
@@ -251,7 +276,7 @@ struct PartWriter::Job
     /** The same part, asked for again from the start. */
     explicit Job (const Job& other, int)
         : trackId (other.trackId), playerName (other.playerName), place (other.place),
-          aurisRequest (other.aurisRequest), state (other.state),
+          aurisRequest (other.aurisRequest), band (other.band), ownWords (other.ownWords), state (other.state),
           seed (other.seed), gate (other.gate)
     {
     }
@@ -316,6 +341,121 @@ std::optional<PartWriter::Place> PartWriter::currentPlace (te::Edit& edit)
     return named ("Whole Song");
 }
 
+PartWriter::Place PartWriter::placeForBand (te::Edit& edit)
+{
+    auto& transport = edit.getTransport();
+    const auto places = placesFor (edit);
+
+    for (const char* name : { "Cycle", "Whole Song" })
+        for (const auto& place : places)
+            if (place.markerId == 0 && place.name == name && (place.name != "Cycle" || transport.looping.get()))
+                return place;
+
+    const auto& signature = edit.tempoSequence.getTimeSigAt (te::BeatPosition());
+    const double bar = signature.numerator.get() * 4.0 / juce::jmax (1, signature.denominator.get());
+    double end = 0.0;
+
+    for (const auto& chord : ChordController::getChords (edit))
+        end = juce::jmax (end, chord.startBeat + chord.lengthBeats);
+
+    end = end > 0.0 ? std::ceil (end / bar - 0.01) * bar : 8.0 * bar;
+    transport.setLoopRange ({ edit.tempoSequence.toTime (te::BeatPosition()),
+                              edit.tempoSequence.toTime (te::BeatPosition::fromBeats (end)) });
+    transport.looping = true;
+    return { "Cycle", 0.0, end, 0 };
+}
+
+bool PartWriter::canWrite() const
+{
+    auto* service = session.getKomitesService();
+    return service != nullptr && service->canStart();
+}
+
+PartWriter::Place PartWriter::placeBetween (te::Edit& edit, double startBeat, double endBeat)
+{
+    for (const auto& place : placesFor (edit))
+        if (place.name != "Cycle" && std::abs (place.startBeat - startBeat) < 0.01 && std::abs (place.endBeat - endBeat) < 0.01)
+            return place;
+
+    return { "Range", startBeat, endBeat, 0 };
+}
+
+PartWriter::Band PartWriter::writeBand (const juce::StringArray& trackIds, std::optional<Place> place)
+{
+    std::vector<std::pair<juce::String, Place>> parts;
+
+    if (trackIds.isEmpty())
+        return {};
+
+    if (! place.has_value() && canWrite())
+        place = placeForBand (session.getEdit());
+
+    for (const auto& id : trackIds)
+        parts.push_back ({ id, place.value_or (Place {}) });
+
+    return writeTogether (parts);
+}
+
+PartWriter::Band PartWriter::writeTogether (const std::vector<std::pair<juce::String, Place>>& parts)
+{
+    struct Part
+    {
+        int order = 0;
+        te::AudioTrack* track = nullptr;
+        Place place;
+    };
+
+    Band band;
+    std::vector<Part> players;
+
+    for (const auto& [id, place] : parts)
+        if (auto* track = te::findAudioTrackForID (session.getEdit(), te::EditItemID::fromString (id));
+            track != nullptr && KomitesController::isPlayerTrack (*track))
+        {
+            const auto state = session.getKomitesController()->getState (*track);
+            const auto role = state.has_value() ? state->role : juce::String();
+            players.push_back ({ role.contains ("drums") ? 0 : role == "bass" ? 1 : 2, track, place });
+        }
+
+    if (players.empty())
+        return band;
+
+    if (! canWrite())
+    {
+        band.error = "Magenta is not running, so nothing is written yet.";
+        return band;
+    }
+
+    std::stable_sort (players.begin(), players.end(), [] (const auto& a, const auto& b) { return a.order < b.order; });
+    band.place = players.front().place;
+    const auto id = ++lastBand;
+    juce::StringArray problems;
+
+    for (const auto& [order, track, place] : players)
+    {
+        juce::String error;
+
+        if (write (*track, place, error))
+        {
+            jobs.back()->band = id;
+            band.onePlace = band.onePlace && place == band.place;
+            band.trackIds.addIfNotAlreadyThere (track->itemID.toString());
+            band.names.addIfNotAlreadyThere (track->getName());
+        }
+        else
+        {
+            problems.addIfNotAlreadyThere (error);
+        }
+    }
+
+    band.error = problems.joinIntoString (" ");
+
+    if (! band.trackIds.isEmpty() && onBandStarted)
+        onBandStarted (band);
+
+    return band;
+}
+
 bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String& error, const juce::String& style)
 {
     auto& edit = session.getEdit();
@@ -353,6 +493,8 @@ bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String
 
     if (style.isNotEmpty())
         playIn (job->state, style);
+
+    job->ownWords = style.isNotEmpty();
 
     // A fixed seed still gives a new idea each time: it moves on with every take.
     int takes = 0;
@@ -395,6 +537,7 @@ bool PartWriter::prepare (Job& work, const te::AudioTrack& player, juce::String&
     }
 
     job->shape = shapeOf (edit, place.startBeat, place.endBeat);
+    job->madeFor = PartFit::madeFor (edit, *state, place.startBeat, place.endBeat, job->ownWords);
     job->changes.clear();
     job->beats.clear();
     job->start = (std::int64_t) std::llround (startTime.inSeconds() * kRate);
@@ -547,6 +690,19 @@ bool PartWriter::mustWaitForAnotherPart (const Job& job) const
     return false;
 }
 
+/** Undo took a player away, or the user did: nobody waits for its part. */
+void PartWriter::dropPartsWithoutPlayer()
+{
+    for (const auto& job : std::vector<JobPtr> (jobs))
+    {
+        if (playerOf (*job) != nullptr)
+            continue;
+
+        std::erase (jobs, job);
+        tearDown (job);
+    }
+}
+
 /** The project moves on while a part is made. A part goes where its section goes, and starts
     over when the tempo or the sections under it are no longer what it was made for. */
 void PartWriter::followProject()
@@ -572,11 +728,28 @@ void PartWriter::followProject()
             job->place = { section->name, section->startBeat, section->endBeat, section->markerId };
         }
 
-        if (job->stage == Job::Stage::queued || shapeOf (edit, job->place.startBeat, job->place.endBeat) == job->shape)
+        // A band is still being set up while it writes: who plays how counts until the end.
+        const auto plays = job->band != 0 ? session.getKomitesController()->getState (*playerOf (*job)) : std::nullopt;
+        const bool changed = plays.has_value() && ! playAlike (*plays, job->state);
+
+        if (job->stage == Job::Stage::queued)
+        {
+            if (plays.has_value())
+                job->state = *plays;
+
+            continue;
+        }
+
+        if (! changed && shapeOf (edit, job->place.startBeat, job->place.endBeat) == job->shape)
             continue;
 
         tearDown (job);
-        std::replace (jobs.begin(), jobs.end(), job, std::make_shared<Job> (*job, 0));
+        const auto again = std::make_shared<Job> (*job, 0);
+
+        if (changed)
+            again->state = *plays;
+
+        std::replace (jobs.begin(), jobs.end(), job, again);
     }
 }
 
@@ -592,6 +765,8 @@ bool PartWriter::editIsBusy() const
 
 void PartWriter::pump()
 {
+    dropPartsWithoutPlayer();
+
     if (jobs.empty())
     {
         stopTimer();
@@ -644,10 +819,10 @@ void PartWriter::listen (const JobPtr& job)
     auto& edit = session.getEdit();
     auto* player = playerOf (*job);
 
-    if (player == nullptr)
-        job->error = job->playerName + " was removed.";
+    if (player == nullptr) // pump() drops it
+        return;
 
-    if (player == nullptr || ! prepare (*job, *player, job->error))
+    if (! prepare (*job, *player, job->error))
     {
         finish (job);
         return;
@@ -808,12 +983,8 @@ void PartWriter::finishAudio (const JobPtr& job)
 {
     auto* player = playerOf (*job);
 
-    if (player == nullptr)
-    {
-        job->error = job->playerName + " was removed.";
-        finish (job);
+    if (player == nullptr) // pump() drops it
         return;
-    }
 
     job->take = session.getEdit().engine.getEngineBehaviour().getFileForNewAudioRecording (*player, ".wav");
     job->stage = Job::Stage::finishing;
@@ -881,9 +1052,10 @@ void PartWriter::place (const JobPtr& job)
     auto& project = session.getProjectController();
     auto* player = playerOf (*job);
 
-    if (job->error.isEmpty() && player == nullptr)
-        job->error = job->playerName + " was removed.";
-    else if (job->error.isEmpty() && FreezeController::isFrozen (*player))
+    if (player == nullptr) // pump() drops it
+        return;
+
+    if (job->error.isEmpty() && FreezeController::isFrozen (*player))
         job->error = "It is frozen. Unfreeze it and write the part again.";
 
     Finished done;
@@ -894,6 +1066,7 @@ void PartWriter::place (const JobPtr& job)
         state.seed = job->seed;
         const auto metadata = KomitesController::takeMetadata (state);
         metadata->setProperty ("written", job->place.name);
+        metadata->setProperty ("madeFor", job->madeFor);
 
         ProjectController::TakeInfo info;
         info.audioFile = job->take;
@@ -925,6 +1098,18 @@ void PartWriter::place (const JobPtr& job)
         job->take.deleteFile();
 
     std::erase (jobs, job);
+    tell (job, std::move (done));
+}
+
+void PartWriter::finish (const JobPtr& job)
+{
+    std::erase (jobs, job);
+    tell (job, {});
+}
+
+/** The part is over, in the song or not. */
+void PartWriter::tell (const JobPtr& job, Finished done)
+{
     done.trackId = job->trackId;
     done.playerName = job->playerName;
     done.place = job->place;
@@ -933,20 +1118,24 @@ void PartWriter::place (const JobPtr& job)
     if (done.error.isNotEmpty())
         lastErrors[done.trackId] = done.error;
 
-    if (onFinished)
-        onFinished (done);
-}
+    auto everyone = job->band != 0 ? bandsWho[job->band] : juce::StringArray();
 
-void PartWriter::finish (const JobPtr& job)
-{
-    std::erase (jobs, job);
+    if (done.error.isEmpty())
+        everyone.addIfNotAlreadyThere (done.playerName);
 
-    Finished done;
-    done.trackId = job->trackId;
-    done.playerName = job->playerName;
-    done.place = job->place;
-    done.error = job->error;
-    lastErrors[done.trackId] = done.error;
+    if (job->band != 0)
+    {
+        for (const auto& other : jobs)
+            done.stillToCome += other->band == job->band ? 1 : 0;
+
+        if (done.stillToCome > 0)
+            bandsWho[job->band] = everyone;
+        else
+            bandsWho.erase (job->band);
+    }
+
+    if (done.stillToCome == 0)
+        done.everyoneWho = everyone;
 
     if (onFinished)
         onFinished (done);
@@ -1142,6 +1331,16 @@ PartWriter::Status PartWriter::statusOf (const Job& job) const
                      || verdict == LandingGate::Verdict::wait
                      || (job.stage == Job::Stage::rendering && service != nullptr && service->isRenderWaitingForPlayers());
     return status;
+}
+
+std::vector<PartWriter::Status> PartWriter::getAllParts() const
+{
+    std::vector<Status> parts;
+
+    for (const auto& job : jobs)
+        parts.push_back (statusOf (*job));
+
+    return parts;
 }
 
 std::optional<PartWriter::Status> PartWriter::getStatus (const juce::String& trackId) const
