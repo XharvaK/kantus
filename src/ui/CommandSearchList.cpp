@@ -6,8 +6,10 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
+#include "engine/UserSettingsStore.h"
 #include "ui/CommandRegistry.h"
 #include "ui/TextFit.h"
+#include "ui/UiSettingsFile.h"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +24,10 @@ namespace {
 constexpr std::size_t kMaxResults = 60;
 constexpr int kRowsPerWheelStep = 3;
 constexpr int kMaxVisibleRows = 9;
+constexpr int kRecentCommands = 5;
+/** What works now comes before what doesn't, unless the other one is clearly meant. */
+constexpr int kUnavailablePenalty = 250;
+const char* const kRecentTag = "RecentCommands";
 /** A command is marked before Auris once this many letters begin its name. */
 constexpr int kLettersThatNameACommand = 3;
 const char* const kUnavailableStatus = "This does not work right now.";
@@ -97,45 +103,15 @@ struct RowAreas {
     juce::Rectangle<int> detail;
 };
 
-/** Width of the label column. An available row gives the label the width its text needs, up to
-    three fifths of the row, so the description column takes the rest. An unavailable row gives the
-    label whatever its reason and shortcut do not need, so the reason stays whole and the name is cut. */
-int rowLabelWidth(int rowWidth,
-                      bool available,
-                      const juce::String& labelText,
-                      const juce::Font& labelFont,
-                      const juce::String& detailText,
-                      const juce::Font& detailFont,
-                      const juce::String& shortcut,
-                      const juce::Font& shortcutFont)
+/** The names share one column, so the descriptions line up. A whole sentence takes the row and
+    leaves the words at its right the width they need. */
+RowAreas splitRow(juce::Rectangle<int> row, int labelColumn, bool wholeSentence, const juce::String& detailText,
+                  const juce::String& shortcut, const juce::Font& detailFont, const juce::Font& shortcutFont)
 {
     const int gap = px(norma::core::space::s8);
-
-    if (available)
-        return juce::jmin(rowWidth * 3 / 5,
-                          juce::GlyphArrangement::getStringWidthInt(labelFont, labelText) + 2 * gap);
-
-    const int shortcutWidth = shortcut.isEmpty()
-                                  ? 0
-                                  : juce::GlyphArrangement::getStringWidthInt(shortcutFont, shortcut) + gap;
-    const int reasonWidth = juce::GlyphArrangement::getStringWidthInt(detailFont, detailText);
-
-    // Insets and gaps around the shortcut and the reason.
-    return juce::jmax(0, rowWidth - (reasonWidth + shortcutWidth + 4 * gap));
-}
-
-RowAreas splitRow(juce::Rectangle<int> row,
-                                bool available,
-                                const juce::String& labelText,
-                                const juce::Font& labelFont,
-                                const juce::String& detailText,
-                                const juce::String& shortcut,
-                                const juce::Font& detailFont,
-                                const juce::Font& shortcutFont)
-{
-    const int gap = px(norma::core::space::s8);
-    const int labelWidth = rowLabelWidth(row.getWidth(), available, labelText, labelFont,
-                                             detailText, detailFont, shortcut, shortcutFont);
+    const int labelWidth = wholeSentence
+                               ? juce::jmax(0, row.getWidth() - juce::GlyphArrangement::getStringWidthInt(detailFont, detailText) - 3 * gap)
+                               : labelColumn;
 
     RowAreas areas;
     areas.label = row.removeFromLeft(labelWidth).reduced(gap, 0);
@@ -162,7 +138,7 @@ bool isWholeSentence(const CommandSearchList::Item& item)
 juce::String detailFor(const CommandSearchList::Item& item, bool available, bool marked)
 {
     if (available)
-        return isWholeSentence(item) ? (marked ? kEnterDetail : "") : item.detail;
+        return isWholeSentence(item) ? (marked ? kEnterDetail : "") : (item.detail.isNotEmpty() ? item.detail : item.group);
 
     return item.kind == CommandSearchList::Kind::ask ? kBusyDetail : kUnavailableDetail;
 }
@@ -200,9 +176,8 @@ void CommandSearchList::rebuildItems()
         item.kind = Kind::command;
         item.id = command.id;
         item.label = registry.displayLabel(command.id);
-        item.detail = command.category + (command.description.isNotEmpty()
-                                              ? "  " + command.description
-                                              : juce::String());
+        item.detail = command.description;
+        item.group = command.category;
         item.shortcut = shortcutsText(registry, command.id);
         items.push_back(item);
     }
@@ -337,6 +312,7 @@ int CommandSearchList::matchScore(const juce::String& query, const Item& item)
         return 500 - juce::jmin(100, item.label.length());
 
     auto everything = name;
+    everything.addArray(wordsOf(item.group));
     everything.addArray(wordsOf(item.detail));
 
     if (everyWordBegins(wanted, everything))
@@ -359,7 +335,14 @@ void CommandSearchList::refreshFilter()
 
     if (typed.isEmpty())
     {
-        filtered.assign(items.begin(), items.end());
+        const auto recent = recentCommands();
+        for (const auto& id : recent)
+            for (const auto& item : items)
+                if (item.kind == Kind::command && item.id == id && isItemAvailable(item))
+                    filtered.push_back(item);
+        for (const auto& item : items)
+            if (isItemAvailable(item) && ! (item.kind == Kind::command && recent.contains(item.id)))
+                filtered.push_back(item);
     }
     else
     {
@@ -367,7 +350,7 @@ void CommandSearchList::refreshFilter()
 
         for (const auto& item : items)
             if (const int score = matchScore(typed, item); score >= 0)
-                scored.emplace_back(score, &item);
+                scored.emplace_back(score - (isItemAvailable(item) || item.label.equalsIgnoreCase(typed) ? 0 : kUnavailablePenalty), &item);
 
         std::stable_sort(scored.begin(), scored.end(),
                          [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -522,6 +505,7 @@ bool CommandSearchList::activateSelected()
             break;
 
         case Kind::command:
+            rememberCommand(item.id);
             registry.invoke(item.id);
             break;
 
@@ -541,6 +525,36 @@ bool CommandSearchList::activateSelected()
     }
 
     return true;
+}
+
+juce::StringArray CommandSearchList::recentCommands()
+{
+    const auto section = UserSettingsStore::readChildCopy(ui_settings::file(), kRecentTag);
+    auto ids = section != nullptr ? juce::StringArray::fromTokens(section->getStringAttribute("ids"), ",", {}) : juce::StringArray();
+    ids.removeEmptyStrings();
+    return ids;
+}
+
+void CommandSearchList::rememberCommand(const juce::String& id)
+{
+    auto ids = recentCommands();
+    ids.removeString(id);
+    ids.insert(0, id);
+    ids.removeRange(kRecentCommands, ids.size());
+    UserSettingsStore::updateChild(ui_settings::file(), kRecentTag,
+                                   [&ids](juce::XmlElement& section) { section.setAttribute("ids", ids.joinIntoString(",")); });
+}
+
+int CommandSearchList::labelColumnWidth() const
+{
+    const auto font = laf.makeFont(norma::core::text::strong);
+    int widest = 0;
+    for (const auto& item : filtered)
+        if (! isWholeSentence(item))
+            widest = juce::jmax(widest, juce::GlyphArrangement::getStringWidthInt(font, item.label));
+
+    const int row = rowsArea().getWidth();
+    return juce::jlimit(row / 4, row / 2, widest + 3 * px(norma::core::space::s8));
 }
 
 void CommandSearchList::open(const juce::String& newQuery)
@@ -565,6 +579,9 @@ juce::String CommandSearchList::footerText() const
     if (askRow == AskRow::none && query.trim().isNotEmpty() && ! request.has_value())
         return filtered.empty() ? "Auris isn't connected, and Kantus doesn't know this one. Try \"tempo 92\" or \"add a funky bass\"."
                                 : "Auris isn't connected. Kantus knows commands and short requests, such as \"tempo 92\".";
+
+    if (query.trim().isEmpty())
+        return "Type to find a command, a track, a marker or an effect.";
 
     if (totalMatchCount > static_cast<int>(kMaxResults))
         return "Showing " + juce::String(static_cast<int>(kMaxResults)) + " of "
@@ -657,7 +674,8 @@ void CommandSearchList::paint(juce::Graphics& graphics)
 
     const auto labelFont = laf.makeFont(norma::core::text::strong);
     const auto detailFont = laf.makeFont(norma::core::text::label);
-    const auto shortcutFont = laf.makeFont(norma::core::text::label, true);
+    const auto shortcutFont = laf.makeFont(norma::core::text::label);
+    const int labelColumn = labelColumnWidth();
 
     for (int slot = 0; slot < visibleRows; ++slot)
     {
@@ -680,8 +698,7 @@ void CommandSearchList::paint(juce::Graphics& graphics)
         }
 
         const auto detailText = detailFor(item, available, selected);
-        const auto areas = splitRow(row, available && ! isWholeSentence(item), item.label, labelFont, detailText,
-                                    item.shortcut, detailFont, shortcutFont);
+        const auto areas = splitRow(row, labelColumn, isWholeSentence(item), detailText, item.shortcut, detailFont, shortcutFont);
 
         // Magenta says the row goes to Auris or adds a Magenta player; everything else is the owner's own command.
         graphics.setColour(tint(! available ? theme.text_disabled
@@ -702,7 +719,8 @@ void CommandSearchList::paint(juce::Graphics& graphics)
 
         graphics.setColour(quiet);
         graphics.setFont(detailFont);
-        text_fit::drawSingleLine(graphics, detailText, areas.detail, juce::Justification::centredRight);
+        text_fit::drawSingleLine(graphics, detailText, areas.detail,
+                                 isWholeSentence(item) ? juce::Justification::centredRight : juce::Justification::centredLeft);
     }
 
     if (const auto footer = footerText(); footer.isNotEmpty())
@@ -725,11 +743,9 @@ bool CommandSearchList::detailTextFits(int index) const
     const bool available = isItemAvailable(item);
     const auto row = rowsArea().withHeight(px(norma::core::size::row));
     const auto detailText = detailFor(item, available, index == selectedIndex);
-    const auto labelFont = laf.makeFont(norma::core::text::strong);
     const auto detailFont = laf.makeFont(norma::core::text::label);
-    const auto shortcutFont = laf.makeFont(norma::core::text::label, true);
-    const auto areas = splitRow(row, available && ! isWholeSentence(item), item.label, labelFont, detailText,
-                                item.shortcut, detailFont, shortcutFont);
+    const auto areas = splitRow(row, labelColumnWidth(), isWholeSentence(item), detailText, item.shortcut, detailFont,
+                                laf.makeFont(norma::core::text::label));
 
     return ! text_fit::isCut(detailText, detailFont, static_cast<float>(areas.detail.getWidth()));
 }

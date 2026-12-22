@@ -462,6 +462,15 @@ private:
             return card.hear(scriptFolder.getChildFile(step["mic"].toString())) ? juce::String()
                                                                                 : "not a 48 kHz recording";
 
+        if (step.hasProperty("cc")) {
+            const auto& values = *step["cc"].getArray();
+            for (int i = 1; i < values.size(); ++i) {
+                session.simulateMidiMessageForTest(juce::MidiMessage::controllerEvent(1, values[0], values[i]));
+                session.processMidiLearnQueueForTest();
+            }
+            return {};
+        }
+
         if (step.hasProperty("drop")) {
             juce::StringArray files;
             for (const auto& file : *step["drop"].getArray())

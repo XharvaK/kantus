@@ -1,6 +1,7 @@
 #include "ui/NotesPaneComponent.h"
 
 #include "engine/LoopbackServer.h"
+#include "engine/TempoGrid.h"
 #include "ui/ListEditorModel.h"
 #include "ui/tokens/norma_core.hpp"
 
@@ -15,14 +16,6 @@ namespace {
 int px(float value) noexcept
 {
     return static_cast<int>(std::lround(value));
-}
-
-juce::String capitalised(const juce::String& text)
-{
-    if (text.isEmpty())
-        return text;
-
-    return text.substring(0, 1).toUpperCase() + text.substring(1);
 }
 
 juce::uint32 statusColour(const norma::kantus::ThemeColors& theme, const CommentStore::Comment& comment)
@@ -679,23 +672,23 @@ void NotesPaneComponent::paintListBoxItem(int rowNumber,
                      juce::Justification::topLeft,
                      2);
 
-    juce::String meta = comment.author;
+    // Where it belongs is only worth a word when it isn't where it was written.
+    juce::StringArray meta { comment.author == "Owner" ? juce::String("You") : comment.author };
 
-    if (edit != nullptr)
-        meta << "  " << ListEditorModel::formatBarBeat(*edit, comment.anchor.startBeat);
-
-    meta << "  " << capitalised(comment.anchorState);
+    if (comment.anchorState == "lost")
+        meta.add("What it was about is gone");
+    else if (edit != nullptr)
+        meta.add(tempoGrid::describeBeat(edit->tempoSequence, comment.anchor.startBeat));
 
     if (comment.status == "resolved")
-        meta << "  Done";
+        meta.add("Done");
 
     if (! comment.replies.empty())
-        meta << "  " << juce::String(static_cast<int>(comment.replies.size()))
-             << (comment.replies.size() == 1 ? " reply" : " replies");
+        meta.add(juce::String(static_cast<int>(comment.replies.size())) + (comment.replies.size() == 1 ? " reply" : " replies"));
 
     g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawFittedText(meta, textArea.removeFromTop(px(norma::core::font::lineHeight::sm)),
+    g.drawFittedText(meta.joinIntoString(juce::String::fromUTF8(" \xc2\xb7 ")), textArea.removeFromTop(px(norma::core::font::lineHeight::sm)),
                      juce::Justification::topLeft, 1);
 }
 

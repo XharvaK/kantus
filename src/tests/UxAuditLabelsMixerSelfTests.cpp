@@ -362,7 +362,7 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         const bool emphasize = registry.displayLabel("kantus.transport.toggleMetronomeEmphasis")
                                == "Accent the First Beat";
         const bool instrumentTrack = registry.displayLabel("kantus.track.newMidi")
-                                     == "New Software Instrument";
+                                     == "New Instrument Track";
         report("Audit32 7.10 the Logic labels keep their command ids",
                quickPunch && emphasize && instrumentTrack);
 

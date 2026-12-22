@@ -2,7 +2,11 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AutomationController.h"
 #include "engine/CommandService.h"
@@ -147,6 +151,221 @@ void checkLinkedSettings(AudioSession& session, te::AudioTrack& track, const Che
 
     for (te::Plugin* plugin : { static_cast<te::Plugin*>(eq), static_cast<te::Plugin*>(compressor), static_cast<te::Plugin*>(gain) })
         plugin->deleteFromParent();
+}
+
+juce::String namesOf(te::Track& track)
+{
+    juce::StringArray names;
+    for (const auto& macro : SmartControls::readMacros(track))
+        names.add(macro.name);
+    return names.joinIntoString(",");
+}
+
+juce::String effectsOf(te::AudioTrack& track)
+{
+    juce::StringArray names;
+    for (auto* plugin : track.pluginList)
+        names.add(plugin->getPluginType());
+    return names.joinIntoString(",");
+}
+
+void checkAutomaticKnobs(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& undoManager = edit.getUndoManager();
+    const auto find = [](te::AudioTrack& track, const char* type) -> te::Plugin* {
+        for (auto* plugin : track.pluginList)
+            if (plugin->getPluginType() == type)
+                return plugin;
+        return nullptr;
+    };
+    const auto knob = [](te::Track& track, int index) { return SmartControls::readMacro(track, index); };
+
+    auto* audio = controller.addAudioTrack("Automatic Audio");
+    auto* notes = controller.addMidiTrack("Automatic Notes");
+    if (audio == nullptr || notes == nullptr) {
+        check("Automatic knobs: the tracks are there", false);
+        return;
+    }
+    session.getPluginHostManager().insertBuiltInOnTrack(*notes, StarterInstrumentPlugin::xmlTypeName);
+
+    const auto audioNames = namesOf(*audio);
+    const auto noteNames = namesOf(*notes);
+    check("Automatic knobs: an audio track has the usual eight (" + audioNames + ")",
+          audioNames == "Drive,Movement,Low,Mid,High,Compress,Echo,Reverb");
+    check("Automatic knobs: an instrument has its own first four (" + noteNames + ")",
+          noteNames == "Brightness,Attack,Release,Low,High,Compress,Echo,Reverb");
+    check("Automatic knobs: looking at them writes nothing and adds nothing",
+          ! audio->state.getChildWithName(SmartControls::stateType()).isValid() && find(*audio, StudioReverbPlugin::xmlTypeName) == nullptr
+              && knob(*audio, 8).off && knob(*audio, 8).text == "Off" && nearValue(knob(*audio, 8).value, 0.0f)
+              && nearValue(knob(*audio, 4).value, 0.5f));
+
+    undo::sealOpenTransaction(edit);
+    undoManager.clearUndoHistory();
+    SmartControls::beginGesture(edit, *audio, 8);
+    SmartControls::turn(edit, *audio, 8, 0.2f);
+    SmartControls::turn(edit, *audio, 8, 0.5f);
+    SmartControls::endGesture(edit);
+    auto* reverb = find(*audio, StudioReverbPlugin::xmlTypeName);
+    const float wet = reverb != nullptr ? reverb->getAutomatableParameterByID("wetPct")->getCurrentValue() : -1.0f;
+    const auto steps = undoManager.getUndoDescriptions();
+    check("Automatic knobs: turning Reverb brings one (" + juce::String(wet, 1) + " %) as one step ('" + steps.joinIntoString(" | ") + "')",
+          reverb != nullptr && nearValue(wet, 30.0f, 0.6f) && steps.size() == 1 && steps[0] == "Turn Reverb"
+              && ! knob(*audio, 8).off && knob(*audio, 8).text == "30 %" && nearValue(knob(*audio, 8).value, 0.5f, 0.01f));
+
+    controller.undo();
+    const bool gone = find(*audio, StudioReverbPlugin::xmlTypeName) == nullptr && knob(*audio, 8).off;
+    controller.redo();
+    reverb = find(*audio, StudioReverbPlugin::xmlTypeName);
+    check("Automatic knobs: one Undo takes it away again, and Redo brings it back as it was",
+          gone && reverb != nullptr && nearValue(knob(*audio, 8).value, 0.5f, 0.01f));
+
+    SmartControls::applyMacroOnce(edit, *audio, 6, 0.5f, {});
+    SmartControls::applyMacroOnce(edit, *audio, 5, 0.75f, {});
+    SmartControls::applyMacroOnce(edit, *audio, 1, 0.3f, {});
+    const auto chain = effectsOf(*audio);
+    const auto at = [&chain](const char* type) { return chain.indexOf(type); };
+    auto* equaliser = dynamic_cast<ChannelEqPlugin*>(find(*audio, ChannelEqPlugin::xmlTypeName));
+    auto* dynamics = dynamic_cast<ChannelDynamicsPlugin*>(find(*audio, ChannelDynamicsPlugin::xmlTypeName));
+    check("Automatic knobs: the effects come in a sensible order (" + chain + ")",
+          at(StudioDrivePlugin::xmlTypeName) >= 0 && at(StudioDrivePlugin::xmlTypeName) < at(ChannelEqPlugin::xmlTypeName)
+              && at(ChannelEqPlugin::xmlTypeName) < at(ChannelDynamicsPlugin::xmlTypeName)
+              && at(ChannelDynamicsPlugin::xmlTypeName) < at(StudioReverbPlugin::xmlTypeName)
+              && at(StudioReverbPlugin::xmlTypeName) < at(te::VolumeAndPanPlugin::xmlTypeName));
+    check("Automatic knobs: High and Compress turn the settings they name",
+          equaliser != nullptr && dynamics != nullptr && nearValue(equaliser->getBand(6).gainDb, 6.0f, 0.05f)
+              && knob(*audio, 5).text == "+6.0 dB" && nearValue(dynamics->getParams().thresholdDb, -20.0f, 0.1f)
+              && knob(*audio, 6).text == "50 %");
+    if (equaliser == nullptr || reverb == nullptr)
+        return;
+
+    auto band = equaliser->getBand(6);
+    band.gainDb = -3.0f;
+    band.enabled = false;
+    equaliser->setBand(6, band);
+    const bool followed = nearValue(knob(*audio, 5).value, 0.375f, 0.01f);
+    SmartControls::applyMacroOnce(edit, *audio, 5, 0.6f, {});
+    check("Automatic knobs: a knob follows the effect's window, and turning it switches a silent EQ band on",
+          followed && equaliser->getBand(6).enabled);
+
+    reverb->setEnabled(false);
+    const bool readsOff = knob(*audio, 8).off && nearValue(knob(*audio, 8).value, 0.5f, 0.01f);
+    SmartControls::applyMacroOnce(edit, *audio, 8, 0.6f, {});
+    check("Automatic knobs: an effect that is switched off reads Off, and turning the knob switches it on",
+          readsOff && reverb->isEnabled() && ! knob(*audio, 8).off);
+
+    // An instrument's first knobs turn the instrument itself.
+    auto* instrument = find(*notes, StarterInstrumentPlugin::xmlTypeName);
+    SmartControls::applyMacroOnce(edit, *notes, 1, 0.5f, {});
+    const float cutoff = instrument != nullptr ? instrument->getAutomatableParameterByID("cutoffHz")->getCurrentValue() : 0.0f;
+    check("Automatic knobs: Brightness turns the instrument (" + juce::String(cutoff, 0) + " Hz) and adds no filter",
+          instrument != nullptr && cutoff > 300.0f && cutoff < 8000.0f && find(*notes, StudioFilterPlugin::xmlTypeName) == nullptr
+              && ! knob(*notes, 2).off);
+
+    // Choosing something else, and going back.
+    SmartControlMapping mapping;
+    mapping.parameterId = "decaySec";
+    mapping.pluginId = reverb->itemID.toString();
+    auto decay = reverb->getAutomatableParameterByID("decaySec");
+    const float decayBefore = decay->getCurrentValue();
+    const bool chosen = SmartControls::mapParameter(edit, *audio, 8, mapping);
+    const auto own = knob(*audio, 8);
+    const bool quiet = nearValue(decay->getCurrentValue(), decayBefore, 0.001f)
+                       && nearValue(own.value, decay->getCurrentNormalisedValue(), 0.01f);
+    SmartControls::clearMacro(edit, *audio, 8);
+    const auto back = knob(*audio, 8);
+    check("Automatic knobs: a chosen setting names the knob ('" + own.name + "'), changes nothing by itself, and the usual comes back ('"
+              + back.name + "')",
+          chosen && own.name == "Decay" && own.customised && ! own.automatic && quiet && back.name == "Reverb" && back.automatic
+              && ! back.customised);
+
+    // Patches: automatic knobs aren't written, and an old patch's eight empty ones turn nothing.
+    juce::Array<juce::var> empties;
+    for (int index = 1; index <= SmartControls::kMacroCount; ++index) {
+        auto entry = std::make_unique<juce::DynamicObject>();
+        entry->setProperty("index", index);
+        entry->setProperty("name", "Knob " + juce::String(index));
+        entry->setProperty("value", 0.5);
+        entry->setProperty("mappings", juce::Array<juce::var>());
+        empties.add(juce::var(entry.release()));
+    }
+    auto old = std::make_unique<juce::DynamicObject>();
+    old->setProperty("macros", empties);
+    const auto chainBefore = effectsOf(*audio);
+    const float driveBefore = knob(*audio, 1).value;
+    SmartControls::applyPatchVar(edit, *audio, juce::var(old.release()), true);
+    check("Automatic knobs: they stay out of patches, and an old patch's empty knobs turn nothing",
+          SmartControls::toPatchVar(*audio).isVoid() && effectsOf(*audio) == chainBefore && nearValue(knob(*audio, 1).value, driveBefore)
+              && namesOf(*audio) == audioNames);
+
+    // Auris.
+    CommandService service(session);
+    auto args = commands::makeObject();
+    commands::setProp(args, "trackId", notes->itemID.toString());
+    commands::setProp(args, "macro", 7);
+    commands::setProp(args, "value", 0.4);
+    const auto result = service.execute("kantus.smart.set", args);
+    check("Automatic knobs: kantus.smart.set brings the echo it turns ('" + result.status + "', " + knob(*notes, 7).text + ")",
+          result.status == "applied_verified" && find(*notes, TapeDelayPlugin::xmlTypeName) != nullptr && knob(*notes, 7).text == "24 %");
+
+    // The keyboard's own knobs.
+    check("Keyboard knobs: the setting and the knob approach each other and meet",
+          nearValue(MidiLearnController::approach(0.0f, 0.5f, 0.8f), 0.9f) && nearValue(MidiLearnController::approach(0.5f, 0.0f, 0.8f), 0.0f)
+              && nearValue(MidiLearnController::approach(0.5f, 1.0f, 0.2f), 1.0f) && nearValue(MidiLearnController::approach(0.5f, 0.6f, 0.505f), 0.6f)
+              && nearValue(MidiLearnController::approach(0.5f, 0.25f, 0.4f), 0.2f));
+
+    auto& learn = MidiLearnController::instance();
+    const auto originalFile = learn.getSettingsFile();
+    juce::TemporaryFile settings(".xml");
+    learn.setSettingsFile(settings.getFile());
+    learn.load();
+    MidiLearnController::install(session);
+    te::AudioTrack* selected = audio;
+    juce::String shown;
+    learn.setSelectedTrack([&selected]() -> te::Track* { return selected; });
+    learn.onKeyboardKnobTurned = [&shown](te::Track& track, int index) { shown = SmartControls::readMacro(track, index).name; };
+    const auto send = [&learn, &session](int number, int value) {
+        AudioSession::MidiLearnEvent event;
+        event.channel = 1;
+        event.number = number;
+        event.value = value;
+        learn.processEvent(session, event);
+    };
+
+    SmartControls::applyMacroOnce(edit, *audio, 8, 0.8f, {});
+    undo::sealOpenTransaction(edit);
+    undoManager.clearUndoHistory();
+    send(28, 0);
+    const bool firstIsQuiet = nearValue(knob(*audio, 8).value, 0.8f, 0.01f) && shown.isEmpty();
+    for (int value = 8; value <= 64; value += 8)
+        send(28, value);
+    const float partWay = knob(*audio, 8).value;
+    for (int value = 72; value <= 120; value += 8)
+        send(28, value);
+    send(28, 127);
+    const auto keyboardSteps = undoManager.getUndoDescriptions();
+    check("Keyboard knobs: the eighth turns the selected track's reverb without a jump (" + juce::String(partWay, 2) + ", then "
+              + juce::String(knob(*audio, 8).value, 2) + ") in one step ('" + keyboardSteps.joinIntoString(" | ") + "')",
+          firstIsQuiet && partWay > 0.85f && partWay < 0.95f && nearValue(knob(*audio, 8).value, 1.0f, 0.01f) && shown == "Reverb"
+              && keyboardSteps.size() == 1);
+
+    selected = notes;
+    send(28, 100);
+    const bool otherTrack = find(*notes, StudioReverbPlugin::xmlTypeName) != nullptr;
+    const float notesWet = knob(*notes, 8).value;
+    learn.setKeyboardKnobsOn(false);
+    send(28, 20);
+    const bool restsWhenOff = nearValue(knob(*notes, 8).value, notesWet, 0.001f);
+    learn.setKeyboardKnobsOn(true);
+    check("Keyboard knobs: they follow the selection and rest when they are switched off", otherTrack && restsWhenOff);
+
+    learn.setSelectedTrack({});
+    learn.onKeyboardKnobTurned = {};
+    learn.getMap().clear();
+    learn.setSettingsFile(originalFile);
+    controller.deleteTrack(*audio);
+    controller.deleteTrack(*notes);
 }
 
 void runJ01Checks(AudioSession& session, const CheckFn& check)
@@ -361,7 +580,7 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
         check("J01 a panel knob moves the mapped parameters ("
                   + juce::String(volume->volume.get(), 4) + ")",
               nearValue(volume->volume.get(), 0.2f)
-                  && panel->getMacroNameForTest(1) == "Knob 1");
+                  && panel->getMacroNameForTest(1) == volume->volParam->getParameterName());
 
         const auto image = panel->createComponentSnapshot(panel->getLocalBounds(), true);
         const auto snapshot = juce::File::getSpecialLocation(juce::File::tempDirectory)
@@ -752,14 +971,14 @@ void runWaveS3SmartControlsChecks(const CheckFn& check)
     SmartControlsPanel panel(edit, controller, laf);
     panel.setSize(480, 420);
     panel.refresh();
-    int mapBtnCount = 0;
-    for (int i = 0; i < panel.getNumChildComponents(); ++i)
-        if (auto* btn = dynamic_cast<juce::TextButton*>(panel.getChildComponent(i)))
-            if (btn->getButtonText() == "Choose")
-                ++mapBtnCount;
+    int menus = 0;
+    for (int index = 1; index <= SmartControls::kMacroCount; ++index)
+        if (auto* button = panel.getMacroButtonForTest(index);
+            button->isVisible() && ! button->getBounds().isEmpty() && button->onClick != nullptr && button->getButtonText().isNotEmpty())
+            ++menus;
 
-    check("SmartControls S3 stack folder is controllable and panel shows Choose buttons",
-          controllableStack && mapBtnCount == SmartControls::kMacroCount);
+    check("SmartControls S3 stack folder is controllable and every knob has its menu",
+          controllableStack && menus == SmartControls::kMacroCount);
 }
 
 } // namespace
@@ -767,6 +986,7 @@ void runWaveS3SmartControlsChecks(const CheckFn& check)
 void runSmartControlsSelfTests(AudioSession& session, const CheckFn& check)
 {
     runJ01Checks(session, check);
+    checkAutomaticKnobs(session, check);
     runJ02Checks(check);
     runJ03Checks(session, check);
     runWaveS3SmartControlsChecks(check);

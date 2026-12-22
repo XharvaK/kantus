@@ -5,6 +5,9 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <array>
+#include <functional>
+#include <optional>
 #include <vector>
 
 namespace kantus {
@@ -31,16 +34,41 @@ struct SmartControlMapping {
     bool enabled = true;
 };
 
-/** One of the eight macros of a track or summing stack. value is normalised 0..1. */
+/**
+    One of the eight macros of a track or summing stack. value is normalised 0..1.
+
+    A macro without mappings is automatic: it turns what automatic_knobs gives its place, and its
+    value is read from there.
+*/
 struct SmartControlMacro {
     int index = 1;
     juce::String name;
     float value = 0.5f;
     std::vector<SmartControlMapping> mappings;
+
+    /** It turns the usual setting for its place. */
+    bool automatic = false;
+    /** It turns nothing: this track has no use for its place, and nothing was chosen. */
+    bool unused = false;
+    /** Its effect isn't on the track, or is switched off. turn() brings it. */
+    bool off = false;
+    /** Its middle means "no change". */
+    bool centred = false;
+    /** Where it changes nothing. */
+    float neutral = 0.5f;
+    /** "+3.5 dB", "35 %", "Off". */
+    juce::String text;
+    /** What it turns: "Studio Reverb, Wet". */
+    juce::String target;
+    /** The name its place has by itself: "Reverb". Empty when nothing was given to it. */
+    juce::String usualName;
+    /** The owner gave it a name or settings of its own. */
+    bool customised = false;
 };
 
 /**
-    Smart Controls: eight macro knobs on every track or summing stack.
+    Smart Controls: eight macro knobs on every track or summing stack. Until the owner chooses
+    something else, they turn the usual things: see automatic_knobs.
 
     Tracktion's AudioTrack exposes native macro parameters, but FolderTrack has no
     MacroParameterElement, so the definitions and mappings live in a Kantus child of
@@ -73,20 +101,27 @@ public:
                              const SmartControlMapping& mapping);
     static bool unmapParameter(te::Edit& edit, te::Track& track, int index,
                                const juce::String& parameterId);
+    /** Takes the owner's name and settings away, so the knob is automatic again. */
     static bool clearMacro(te::Edit& edit, te::Track& track, int index);
 
     /** Starts the one undo transaction a knob gesture shares. */
     static void beginGesture(te::Edit& edit, te::Track& track, int index);
-    /** Writes the value and moves every mapped parameter inside the open transaction. */
+    /** Writes the value and moves every mapped parameter inside the open transaction. False for an
+        automatic knob whose effect isn't there. */
     static bool setMacroValue(te::Edit& edit, te::Track& track, int index,
                               float normalisedValue);
+    /** What a hand on the knob does: setMacroValue, but an effect that isn't there comes in, and one
+        that is switched off comes on, inside the open transaction. */
+    static bool turn(te::Edit& edit, te::Track& track, int index, float normalisedValue);
+    /** The undo step's name: "Turn Reverb". */
+    static juce::String turnName(te::Track& track, int index);
     /** Writes the value and moves every mapped parameter without creating undo entries
         (for background automation follow and live MIDI Learn CC sweeps). */
     static bool setMacroValueLive(te::Edit& edit, te::Track& track, int index,
                                   float normalisedValue);
     /** Seals the transaction beginGesture opened. */
     static void endGesture(te::Edit& edit);
-    /** One complete change as one undo step, for a click on a knob or a command. */
+    /** One complete turn as one undo step, for a click on a knob or a command. */
     static bool applyMacroOnce(te::Edit& edit, te::Track& track, int index,
                                float normalisedValue, const juce::String& label);
 
@@ -190,8 +225,40 @@ public:
     static void install(AudioSession& session);
     static bool isValidTarget(const juce::String& target);
 
+    //==============================================================================
+    // A keyboard's own eight knobs. They send controllers 21 to 28 (as a Launchkey Mini does) and turn
+    // the selected track's Smart Controls, unless a controller was learned for something else.
+
+    static constexpr int kFirstKeyboardKnob = 21;
+
+    bool areKeyboardKnobsOn() const;
+    bool setKeyboardKnobsOn(bool on);
+    /** Tells which track is selected. Without it the keyboard's knobs do nothing. */
+    void setSelectedTrack(std::function<te::Track*()> provider) { selectedTrack = std::move(provider); }
+    /** Runs after a keyboard knob turned something, to show it. */
+    std::function<void(te::Track&, int index)> onKeyboardKnobTurned;
+
+    /** Where a setting goes when its knob moves. The knob doesn't know where the setting stands, so the
+        two approach each other instead of jumping: they meet at the end of the travel at the latest. */
+    static float approach(float knobBefore, float knobNow, float setting) noexcept;
+
 private:
     MidiLearnController() = default;
+
+    bool turnSelectedTrack(AudioSession& session, const AudioSession::MidiLearnEvent& event);
+    /** One undo step for each run of movements of the same knob. */
+    void turnFromKeyboard(AudioSession& session, te::Track& track, int index, float value);
+
+    std::function<te::Track*()> selectedTrack;
+    std::array<float, SmartControls::kMacroCount> keyboardKnobs = [] {
+        std::array<float, SmartControls::kMacroCount> unknown {};
+        unknown.fill(-1.0f);
+        return unknown;
+    }();
+    mutable std::optional<bool> keyboardKnobsOn;
+    juce::String turningTrackId;
+    int turningIndex = 0;
+    juce::uint32 turnedAtMs = 0;
 
     MidiLearnMap map;
     juce::File settingsFile;

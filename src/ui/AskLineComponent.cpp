@@ -420,6 +420,8 @@ bool AskLineComponent::handleKey(const juce::KeyPress& key)
         } else if (code == juce::KeyPress::upKey && getText().isEmpty() && lastWords.isNotEmpty()) {
             input->setText(lastWords, true);
             input->moveCaretToEnd();
+        } else if (code == juce::KeyPress::downKey && getText().isEmpty()) {
+            browseCommands();
         }
 
         return true;

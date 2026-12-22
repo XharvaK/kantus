@@ -1001,10 +1001,23 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
             const bool audioUnchanged =
                 audioTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() == nullptr;
             const bool instrumentReason = view.getLastNoticeForTest()
-                                              .containsIgnoreCase("Software Instrument");
+                                              .containsIgnoreCase("instrument track");
 
             check("Audit32 8.3 an instrument patch on an audio track changes nothing",
                   instrumentRefused && audioUnchanged && instrumentReason);
+
+            // The notice's button adds the track the sound needs, with the sound on it, in one step.
+            {
+                const int before = te::getAudioTracks(libEdit).size();
+                const bool offered = view.runNoticeActionForTest();
+                const auto after = te::getAudioTracks(libEdit);
+                auto* added = after.size() == before + 1 ? after.getLast() : nullptr;
+                const bool hasSound = added != nullptr
+                                      && added->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() != nullptr;
+                const bool oneUndo = libProject.undo() && te::getAudioTracks(libEdit).size() == before;
+                check("Library: a sound for the other kind of track can bring its own track",
+                      offered && hasSound && oneUndo);
+            }
 
             // The chain on a fresh audio track loads as one undo step.
             auto* chainTrack = libProject.addAudioTrack("Audit32 Chain");

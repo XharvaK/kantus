@@ -34,6 +34,8 @@ public:
         juce::String id;
         juce::String label;
         juce::String detail;
+        /** The menu a command belongs to. It can be typed, and shows when there is no detail. */
+        juce::String group;
         juce::String shortcut;
         int trackIndex = -1;
         double markerBeat = 0.0;
@@ -48,7 +50,7 @@ public:
 
     CommandSearchList(AudioSession& session, commands::CommandRegistry& registry, NormaLookAndFeel& laf);
 
-    /** Shows the list for the words, or everything when they are empty. */
+    /** Shows the list for the words. Without words it has what ran last, then everything that can run now. */
     void open(const juce::String& query);
     void close();
     bool isOpen() const noexcept { return isVisible(); }
@@ -113,6 +115,9 @@ private:
     juce::Rectangle<int> rowsArea() const;
     int rowAtPosition(juce::Point<int> position) const;
     bool isItemAvailable(const Item& item) const;
+    int labelColumnWidth() const;
+    static juce::StringArray recentCommands();
+    static void rememberCommand(const juce::String& id);
 
     AudioSession& session;
     commands::CommandRegistry& registry;

@@ -616,7 +616,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                                                   | juce::ModifierKeys::shiftModifier)) }));
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
                     "Add a track for a voice or an instrument."));
-    add(makeCommand("kantus.track.newMidi", "New Software Instrument", "Track",
+    add(makeCommand("kantus.track.newMidi", "New Instrument Track", "Track",
                     "Add a track you play from your keys."));
     add(makeCommand("kantus.pattern.new", "New Pattern", "Track",
                     "Write drums or notes on a step grid."));

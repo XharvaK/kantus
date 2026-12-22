@@ -81,6 +81,8 @@
 #include "engine/TempoMapController.h"
 #include "ui/KantusIcons.h"
 #include "ui/KeyCommandsWindow.h"
+#include "ui/KnobReadout.h"
+#include "ui/SmartControlsPanel.h"
 #include "ui/KomitesSettingsPanel.h"
 #include "ui/KomitesUiModel.h"
 #include "ui/TextFit.h"
@@ -1505,6 +1507,10 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     session.setKnobOverride([this](const AudioSession::MidiLearnEvent& event) {
         return handleKomitesKnobEvent(event);
     });
+    MidiLearnController::instance().setSelectedTrack([this]() -> te::Track* { return getSelectedTrack(); });
+    MidiLearnController::instance().onKeyboardKnobTurned = [this](te::Track& track, int index) { showKeyboardKnob(track, index); };
+    knobReadout = std::make_unique<KnobReadout>(laf);
+    addChildComponent(*knobReadout);
     noticeBanner = std::make_unique<NoticeBanner>(laf);
     noticeBanner->onStickyClosed = [this](const juce::String& text) {
         if (text == rehearsalStripText) {
@@ -1569,6 +1575,8 @@ MainComponent::~MainComponent()
     if (keyWindow != nullptr)
         keyWindow->removeKeyListener(this);
     session.setKnobOverride({});
+    MidiLearnController::instance().setSelectedTrack({});
+    MidiLearnController::instance().onKeyboardKnobTurned = {};
     session.setScreenshotProvider({});
     session.setAudioSettingsWindowOpen(false);
     stopTimer();
@@ -3190,7 +3198,7 @@ void MainComponent::setupCommands()
     });
     bind("kantus.track.newMidi", [this, selectNewTrack] {
         auto& edit = session.getEdit();
-        edit.getUndoManager().beginNewTransaction("New Software Instrument");
+        edit.getUndoManager().beginNewTransaction("New Instrument Track");
         selectNewTrack(addInstrumentTrack({}));
         refreshAfterCommand();
     });
@@ -5076,6 +5084,8 @@ void MainComponent::setupSubViews()
         if (arrangeView != nullptr)
             arrangeView->revealCommentAnchor(startBeat, clipId);
     };
+    if (auto* knobs = rightPane->getSmartControlsPanel())
+        knobs->onStatus = [this](const juce::String& text) { showNotice(text); };
     rightPane->onCommentsChanged = [this] {
         if (arrangeView != nullptr)
             arrangeView->refreshComments();
@@ -5257,6 +5267,10 @@ void MainComponent::selectTrack(int trackIndex)
     // The Jam tab falls back to the most recently selected player this session.
     if (track != nullptr && komites::KomitesController::isPlayerTrack(*track))
         lastKomitesPlayerId = track->itemID;
+
+    if (rightPane != nullptr && track != nullptr)
+        if (auto* knobs = rightPane->getSmartControlsPanel())
+            knobs->selectTrack(track->itemID.toString());
 
     if (inspectorTrackStrip != nullptr) {
         inspectorTrackStrip->setTrack(track);
@@ -5519,11 +5533,9 @@ void MainComponent::rebuildLibraryRows()
         if (i <= 2) {
             row.vocalChainIndex = i;
             row.subtitle = "Vocal chain";
-            row.engineBadge = "Strip";
         } else {
             row.starterPreset = catalog[static_cast<std::size_t>(i)].starterPreset;
             row.subtitle = "Starter instrument";
-            row.engineBadge = "Native";
         }
         libraryRows.push_back(std::move(row));
     }
@@ -5545,16 +5557,6 @@ void MainComponent::rebuildLibraryRows()
         row.isInstrument = isInst;
         row.kind = (patch.trackType == "drummer") ? LibraryItemKind::drumKit
                    : (isInst ? LibraryItemKind::instrument : LibraryItemKind::patch);
-
-        if (patch.preferredKind == "sfz") {
-            const bool sfzPresent = patch.preferredRelPath.isNotEmpty()
-                                    && contentRoot.getChildFile(patch.preferredRelPath).existsAsFile();
-            row.engineBadge = sfzPresent ? "SFZ" : "Native";
-        } else if (patch.preferredKind == "vst3" && patch.preferredRelPath.isNotEmpty()) {
-            row.engineBadge = patch.preferredRelPath.upToFirstOccurrenceOf(" ", false, false);
-        } else {
-            row.engineBadge = isInst ? "Native" : "Strip";
-        }
         libraryRows.push_back(std::move(row));
     }
 
@@ -5603,7 +5605,6 @@ void MainComponent::rebuildLibraryRows()
         row.subtitle = desc.manufacturerName.isNotEmpty() ? desc.manufacturerName : juce::String("VST3");
         row.category = "VST3 Instruments";
         row.pluginId = desc.fileOrIdentifier;
-        row.engineBadge = "VST3";
         row.isInstrument = true;
         row.kind = LibraryItemKind::instrument;
         row.vst3Description = desc;
@@ -5619,11 +5620,26 @@ void MainComponent::rebuildLibraryRows()
         updateLibraryViewForSelection();
 }
 
+void MainComponent::offerTrackFor(const LibraryRow& row, bool instrument)
+{
+    showNotice("\"" + row.name + "\" needs an " + (instrument ? "instrument" : "audio") + " track.", "Add one", [this, row, instrument] {
+        auto& edit = session.getEdit();
+        undo::beginBatchTransaction(edit, instrument ? "New Instrument Track" : "New Audio Track");
+        undo::BatchScope batch;
+        auto* track = instrument ? session.getProjectController().addMidiTrack() : session.getProjectController().addAudioTrack();
+        if (track == nullptr)
+            return;
+        selectTrack(te::getAudioTracks(edit).indexOf(track));
+        applyLibraryRow(row);
+        refreshAfterCommand();
+    });
+}
+
 bool MainComponent::applyLibraryRow(const LibraryRow& row)
 {
     auto* track = getTrackAt(selectedTrackIndex);
     if (track == nullptr) {
-        showNotice("Select a track first, then the sound.");
+        offerTrackFor(row, row.isInstrument);
         return false;
     }
 
@@ -5638,24 +5654,23 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
         const bool trackIsMidi = ProjectController::isMidiTrack(*track);
 
         if (isInst && !trackIsMidi) {
-            showNotice("Select a Software Instrument track to load \"" + patch->name + "\".");
+            offerTrackFor(row, true);
             return false;
         }
         if (patch->trackType == "audio" && (trackIsMidi || trackIsBus)) {
-            showNotice("Select an audio track to load \"" + patch->name + "\".");
+            offerTrackFor(row, false);
             return false;
         }
         if (isBusOrMaster && trackIsMidi) {
-            showNotice("Select an Aux/Bus or Audio track to load \"" + patch->name + "\".");
+            showNotice("\"" + patch->name + "\" is for a bus or an audio track. Select one, then choose it again.");
             return false;
         }
 
         juce::String error;
         if (!patchLibrary.loadPatchInto(session.getEdit(), *track, *patch, &error)) {
-            showNotice(error.isNotEmpty() ? error : ("Could not load patch \"" + patch->name + "\"."));
+            showNotice(error.isNotEmpty() ? error : ("\"" + patch->name + "\" couldn't be loaded."));
             return false;
         }
-        activePatchId = patch->id;
         if (isInst)
             session.getProjectController().nameTrackAfterSound(*track, patch->name);
         syncFromSession();
@@ -5674,11 +5689,11 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
     // Replace Mode's type rule: an instrument only lands on a Software Instrument track and an
     // effects patch only on an audio track. A loop imports to either.
     if (instrumentLike && ! targetIsMidi) {
-        showNotice("Select a software instrument track to load this sound.");
+        offerTrackFor(row, true);
         return false;
     }
     if (effectLike && targetIsMidi) {
-        showNotice("Select an audio track to load these effects.");
+        offerTrackFor(row, false);
         return false;
     }
 
@@ -5695,6 +5710,7 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
         undo::beginBatchTransaction(session.getEdit(), "Load Sound");
         batchScope.emplace();
     }
+    PatchLibrary::forgetSoundOnTrack(*track);
 
     auto& host = session.getPluginHostManager();
 
@@ -6040,9 +6056,10 @@ void MainComponent::applySf2PresetFromBrowser(int filteredIndex)
 
     auto* track = getTrackAt(selectedTrackIndex);
     if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
-        showNotice("Select a software instrument track to load this sound.");
+        showNotice("This sound needs an instrument track. Select one first.");
         return;
     }
+    PatchLibrary::forgetSoundOnTrack(*track);
 
     auto& host = session.getPluginHostManager();
     auto* existing = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
@@ -6253,7 +6270,7 @@ juce::String MainComponent::getLibraryPreviewBlockReason() const
 
         const auto* track = getTrackAt(selectedTrackIndex);
         if (track == nullptr || !ProjectController::isMidiTrack(*track))
-            return "Select a software instrument track to hear it.";
+            return "Select an instrument track to hear it.";
 
         return {};
     }
@@ -6267,7 +6284,7 @@ juce::String MainComponent::getLibraryPreviewBlockReason() const
 
     const auto* track = getTrackAt(selectedTrackIndex);
     if (track == nullptr || !ProjectController::isMidiTrack(*track))
-        return "Select a software instrument track to hear it.";
+        return "Select an instrument track to hear it.";
 
     return {};
 }
@@ -6649,7 +6666,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
     switch (request.kind) {
         case NewTracksRequest::Kind::instrument: {
             const int count = juce::jlimit(1, 16, request.trackCount);
-            undo::beginBatchTransaction(edit, count > 1 ? "New Software Instruments" : "New Software Instrument");
+            undo::beginBatchTransaction(edit, count > 1 ? "New Instrument Tracks" : "New Instrument Track");
             undo::BatchScope batch;
 
             te::AudioTrack* last = nullptr;
@@ -8705,6 +8722,20 @@ void MainComponent::placeNoticeBanner()
     box.setY(floor - px(norma::core::space::s16) - box.getHeight());
     noticeBanner->setBounds(box);
     noticeBanner->toFront(false);
+}
+
+void MainComponent::showKeyboardKnob(te::Track& track, int index)
+{
+    if (knobReadout == nullptr)
+        return;
+
+    if (auto* knobs = rightPane != nullptr ? rightPane->getSmartControlsPanel() : nullptr; knobs != nullptr && knobs->isShowing()) {
+        knobs->refresh();
+        return;
+    }
+
+    const auto macro = SmartControls::readMacro(track, index);
+    knobReadout->show(macro.name, macro.text, macro.value, macro.centred, arrangeBounds.isEmpty() ? getLocalBounds() : arrangeBounds);
 }
 
 void MainComponent::updateMasterVolumeTooltip()
@@ -11506,12 +11537,12 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                juce::Justification::centredLeft);
     if (loadingBank) {
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
-        g.setFont(laf.makeFont(norma::core::text::label, true));
+        g.setFont(laf.makeFont(norma::core::text::label));
         const int pct = static_cast<int>(std::lround(std::clamp(activeStarter->getSfzLoadProgress(), 0.0f, 1.0f) * 100.0f));
-        g.drawText("Loading " + juce::String(pct) + "%", header, juce::Justification::centredRight);
+        g.drawText("Loading " + juce::String(pct) + " %", header, juce::Justification::centredRight);
     } else {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::label, true));
+        g.setFont(laf.makeFont(norma::core::text::label));
         const int visibleCount = librarySf2BrowserActive
                                      ? static_cast<int>(librarySf2VisibleIndices.size())
                                      : static_cast<int>(visibleLibraryPatches.size());
@@ -11723,7 +11754,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             g.fillEllipse(dotR);
 
             const auto countText = juce::String(cat.count);
-            const auto countFont = laf.makeFont(norma::core::text::label, true);
+            const auto countFont = laf.makeFont(norma::core::text::label);
             const int countPad = px(norma::core::space::s4);
             const int countGap = px(norma::core::space::s8);
             const int countW = juce::GlyphArrangement::getStringWidthInt(countFont, countText);
@@ -11731,7 +11762,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
 
             g.setColour(NormaLookAndFeel::colour(isCatSel ? t.text_primary : t.text_secondary));
             g.setFont(laf.makeFont(isCatSel ? norma::core::text::strong : norma::core::text::label));
-            text_fit::drawSingleLine(g, cat.name,
+            text_fit::drawSingleLine(g, soundGroupName(cat.name),
                                      cRect.withTrimmedLeft(px(norma::core::space::s16)).withTrimmedRight(countReserve),
                                      juce::Justification::centredLeft, true);
 
@@ -11760,6 +11791,9 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                          juce::Justification::topLeft, 2);
     }
 
+    auto* soundTrack = getTrackAt(selectedTrackIndex);
+    const auto soundOnTrack = soundTrack != nullptr ? PatchLibrary::soundOnTrack(*soundTrack) : juce::String();
+
     for (int patchIndex : visibleLibraryPatches) {
         if (patchIndex < 0 || patchIndex >= static_cast<int>(libraryRowBounds.size())
             || patchIndex >= static_cast<int>(libraryRows.size()))
@@ -11772,9 +11806,10 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto& libraryRow = libraryRows[static_cast<std::size_t>(patchIndex)];
         const juce::File rowFile(libraryRow.filePath);
         const bool isSf2Bank = libraryRow.filePath.endsWithIgnoreCase(".sf2");
-        const bool isRowActive = (libraryRow.isKpatch && libraryRow.kpatchId.isNotEmpty() && libraryRow.kpatchId == activePatchId)
-                                 || (libraryRow.starterPreset >= 0 && libraryRow.starterPreset == loadedStarterPreset)
-                                 || (libraryRow.filePath.isNotEmpty() && loadedBankFile == rowFile);
+        const bool isRowActive = soundOnTrack.isNotEmpty()
+                                     ? libraryRow.kpatchId == soundOnTrack
+                                     : (libraryRow.starterPreset >= 0 && libraryRow.starterPreset == loadedStarterPreset)
+                                           || (libraryRow.filePath.isNotEmpty() && loadedBankFile == rowFile);
         const bool isRowLoading = loadingBank && libraryRow.filePath.isNotEmpty()
                                   && rowFile.getFileNameWithoutExtension() == pendingBankName;
 
@@ -11805,47 +11840,25 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                                                          : (libraryRow.isInstrument ? d.track_midi : d.track_audio)));
         g.fillEllipse(dotRect);
 
-        juce::String tag = "Audio";
-        std::uint32_t tagColour = d.track_audio;
+        // Only what matters for the choice: a sound says nothing about the engine behind it.
+        juce::String tag;
+        std::uint32_t tagColour = t.text_tertiary;
 
         if (isRowLoading) {
-            tag = "Loading...";
+            tag = "Loading";
             tagColour = t.accent_text;
         } else if (libraryRow.missing) {
             tag = "Missing";
             tagColour = d.meterClip;
-        } else if (libraryRow.isKpatch && libraryRow.engineBadge.isNotEmpty()) {
-            tag = libraryRow.engineBadge;
-            tagColour = (tag == "SFZ" || tag == "Native") ? (libraryRow.isInstrument ? d.track_midi : d.track_audio)
-                                                          : t.accent_text;
-        } else {
-            switch (libraryRow.kind) {
-                case LibraryItemKind::instrument:
-                case LibraryItemKind::midiFile:
-                    tag = libraryRow.kind == LibraryItemKind::midiFile
-                              ? "MIDI"
-                              : (isSf2Bank ? "Bank >" : "Instrument");
-                    tagColour = d.track_midi;
-                    break;
-                case LibraryItemKind::loop:
-                    tag = "Loop";
-                    break;
-                case LibraryItemKind::drumKit:
-                    tag = "Kit";
-                    break;
-                case LibraryItemKind::samplePack:
-                    tag = "Pack";
-                    break;
-                case LibraryItemKind::patch:
-                    tag = libraryRow.isInstrument ? (isSf2Bank ? "Bank >" : "Instrument") : "Audio";
-                    tagColour = libraryRow.isInstrument ? d.track_midi : d.track_audio;
-                    break;
-            }
+        } else if (isSf2Bank && libraryRow.isInstrument) {
+            tag = "Open";
+        } else if (libraryRow.kind == LibraryItemKind::midiFile) {
+            tag = "MIDI";
         }
 
         const auto metaFont = laf.makeFont(norma::core::text::label);
-        const int tagReserve = juce::GlyphArrangement::getStringWidthInt(metaFont, tag)
-                               + px(norma::core::space::s16);
+        const int tagReserve = tag.isEmpty() ? px(norma::core::space::s8)
+                                             : juce::GlyphArrangement::getStringWidthInt(metaFont, tag) + px(norma::core::space::s16);
 
         g.setColour(NormaLookAndFeel::colour(isSel || isRowActive ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));

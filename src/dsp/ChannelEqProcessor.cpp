@@ -246,6 +246,9 @@ void ChannelEqPlugin::addBandParameters()
         };
         link.set = [this, index, field](float value) {
             auto changed = getBand(index);
+            // Turning up a band that is switched off is asking to hear it.
+            if (field == &Band::gainDb && std::abs(changed.gainDb - value) > 0.01f)
+                changed.enabled = true;
             changed.*field = value;
             setBand(index, changed);
         };

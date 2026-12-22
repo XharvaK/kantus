@@ -618,7 +618,8 @@ void NormaLookAndFeel::drawRotarySlider(juce::Graphics& g,
     const float arcRadius = std::max(norma::core::space::s4, side * 0.5f - arcStroke * 0.5f);
     const float bodyRadius = std::max(norma::core::space::s4, arcRadius - norma::core::space::s4);
 
-    const bool enabled = slider.isEnabled();
+    // A knob that is "off" looks at rest and can still be turned: turning it switches its effect on.
+    const bool enabled = slider.isEnabled() && ! static_cast<bool>(slider.getProperties()["off"]);
     const bool hovered = slider.isMouseOver();
     const bool dragging = slider.isMouseButtonDown();
     const bool hasFocus = slider.hasKeyboardFocus(true);

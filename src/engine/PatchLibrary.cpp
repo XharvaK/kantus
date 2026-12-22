@@ -1351,6 +1351,42 @@ std::vector<const PatchInfo*> PatchLibrary::listPatches (const juce::String& cat
     return results;
 }
 
+namespace {
+
+const juce::Identifier kTrackSoundProp { "kantusSound" };
+const juce::Identifier kTrackSoundInstrumentProp { "kantusSoundInstrument" };
+
+juce::String firstInstrumentId (te::AudioTrack& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && plugin->isSynth())
+            return plugin->itemID.toString();
+
+    return {};
+}
+
+void rememberSoundOnTrack (te::AudioTrack& track, const juce::String& patchId)
+{
+    auto* undoManager = &track.edit.getUndoManager();
+    track.state.setProperty (kTrackSoundProp, patchId, undoManager);
+    track.state.setProperty (kTrackSoundInstrumentProp, firstInstrumentId (track), undoManager);
+}
+
+} // namespace
+
+juce::String PatchLibrary::soundOnTrack (te::AudioTrack& track)
+{
+    return track.state[kTrackSoundInstrumentProp].toString() == firstInstrumentId (track) ? track.state[kTrackSoundProp].toString()
+                                                                                          : juce::String();
+}
+
+void PatchLibrary::forgetSoundOnTrack (te::AudioTrack& track)
+{
+    auto* undoManager = &track.edit.getUndoManager();
+    track.state.removeProperty (kTrackSoundProp, undoManager);
+    track.state.removeProperty (kTrackSoundInstrumentProp, undoManager);
+}
+
 juce::String soundGroupName (const juce::String& category)
 {
     static const std::pair<const char*, const char*> names[] {
@@ -1364,6 +1400,8 @@ juce::String soundGroupName (const juce::String& category)
         { "Electronic Drum Kit", "Electronic drums" },
         { "Mix and Bus Chains", "Mix and buses" },
         { "User", "My sounds" },
+        { "Sample Banks (SFZ / SF2)", "Sample banks" },
+        { "VST3 Instruments", "Plug-ins" },
     };
 
     for (const auto& [from, to] : names)
@@ -1959,6 +1997,7 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     if (! patch.smartControls.isVoid())
         SmartControls::applyPatchVar (edit, track, patch.smartControls, true);
 
+    rememberSoundOnTrack (track, patch.id);
     return true;
 }
 

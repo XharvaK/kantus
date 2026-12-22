@@ -238,8 +238,10 @@ add_library(kantus_core STATIC
     src/ui/PatternEditor.h
     src/ui/PatternEditor.cpp
     src/engine/SmartControls.h
+    src/engine/AutomaticKnobs.cpp
     src/engine/SmartControls.cpp
     src/ui/SmartControlsPanel.h
+    src/ui/KnobReadout.cpp
     src/ui/SmartControlsPanel.cpp
     src/ui/KeyCommandsWindow.h
     src/ui/KeyCommandsWindow.cpp

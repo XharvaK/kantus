@@ -56,6 +56,7 @@ class HearBeforeVeil;
 class AurisCard;
 class LoopbackServer;
 class RegionInspectorComponent;
+class KnobReadout;
 class NoticeBanner;
 class DockSplitter;
 struct ExportSettings;
@@ -537,7 +538,6 @@ private:
         juce::String filePath;
         juce::String pluginId;
         juce::String kpatchId;
-        juce::String engineBadge;
         int vocalChainIndex = -1;
         int starterPreset = -1;
         bool isInstrument = false;
@@ -662,6 +662,8 @@ private:
     void ensureLibraryRowsLoaded();
     void rebuildLibraryRows();
     bool applyLibraryRow(const LibraryRow& row);
+    /** Says that a sound needs the other kind of track, with a button that adds one and puts the sound on it. */
+    void offerTrackFor(const LibraryRow& row, bool instrument);
     bool loadLibraryRowOnNewTrack(int rowIndex);
     void showLibraryRowMenu(int rowIndex);
     void updateLibraryViewForSelection();
@@ -680,6 +682,8 @@ private:
     void previewSelectedLibraryRow();
     te::AudioTrack* getTrackAt(int trackIndex) const;
     te::AudioTrack* getSelectedTrack() const;
+    /** Says what the owner's keyboard knob turned, unless the Smart Controls show it already. */
+    void showKeyboardKnob(te::Track& track, int index);
     void refreshAfterCommand();
     bool handleBlankSketchDrop(const juce::File& file);
     /** Imports files and says what could not be imported. Without a drop point they land at the playhead. */
@@ -778,7 +782,6 @@ private:
     int libraryCategoryScrollOffset = 0;
     int libraryVisibleSlotCount = 0;
     int libraryCategoryVisibleSlotCount = 0;
-    juce::String activePatchId;
     bool librarySf2BrowserActive = false;
     juce::File librarySf2File;
     juce::String librarySf2BankTitle;
@@ -996,6 +999,7 @@ private:
     bool keepBarClosed = false;
     bool wasPlayingForKeepBar = false;
     std::unique_ptr<NoticeBanner> noticeBanner;
+    std::unique_ptr<KnobReadout> knobReadout;
     std::optional<AudioDeviceState> forcedAudioDeviceState;
     AudioDeviceSnapshot forcedSavedAudioDevice;
     AudioDeviceSnapshot forcedActualAudioDevice;

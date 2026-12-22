@@ -8,6 +8,7 @@
 #include "ui/CommandRegistry.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/NotesPaneComponent.h"
+#include "ui/UiSettingsFile.h"
 #include "ui/UndoHistoryWindow.h"
 
 #include <cmath>
@@ -112,6 +113,58 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
 
         report("UX audit dialogs: palette selection stays in the painted rows",
                enoughRows && painted);
+    }
+
+    // 2b. Without words the list has what ran last, then only what can run now. With words, what
+    //     can run comes before what can't.
+    {
+        const auto settingsBefore = ui_settings::file();
+        ui_settings::setFileOverrideForTest(tempDir.getChildFile("list-settings.xml"));
+
+        commands::CommandRegistry registry;
+        const auto add = [&registry](const juce::String& id, const juce::String& label, bool enabled) {
+            commands::CommandSpec spec;
+            spec.id = id;
+            spec.label = label;
+            spec.category = "Test";
+            spec.isEnabled = [enabled] { return enabled; };
+            spec.execute = [] {};
+            registry.add(spec);
+        };
+        add("kantus.test.list.a", "Zqxv First", true);
+        add("kantus.test.list.b", "Zqxv Greyed", false);
+        add("kantus.test.list.c", "Zqxv Greyed Too", true);
+        add("kantus.test.list.d", "Zqxv Last", true);
+
+        NormaLookAndFeel laf;
+        CommandSearchList palette(session, registry, laf);
+        palette.setSize(560, 420);
+        palette.onDone = [&palette] { palette.close(); };
+
+        const auto placeOf = [&palette](const juce::String& id) {
+            const auto items = palette.filteredItems();
+            for (std::size_t i = 0; i < items.size(); ++i)
+                if (items[i].id == id)
+                    return static_cast<int>(i);
+            return -1;
+        };
+
+        palette.open({});
+        const bool onlyWhatRuns = placeOf("kantus.test.list.a") >= 0 && placeOf("kantus.test.list.b") < 0;
+        palette.setQuery("Zqxv Greyed");
+        const bool exactFirst = placeOf("kantus.test.list.b") == 0;
+        palette.setQuery("Zqxv Gre");
+        const bool runsFirst = placeOf("kantus.test.list.c") >= 0
+                               && placeOf("kantus.test.list.c") < placeOf("kantus.test.list.b");
+        palette.setQuery("Zqxv Last");
+        palette.activateSelected();
+        palette.open({});
+        const bool lastRunFirst = placeOf("kantus.test.list.d") == 0;
+        palette.close();
+        ui_settings::setFileOverrideForTest(settingsBefore);
+
+        report("Command list: an empty line shows what ran last and what works now", onlyWhatRuns && lastRunFirst);
+        report("Command list: what works comes before what doesn't", exactFirst && runsFirst);
     }
 
     // 3. Undo History lists a transaction made after the window was created.

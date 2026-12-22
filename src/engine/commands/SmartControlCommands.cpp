@@ -117,17 +117,23 @@ CommandResult handleSmartSet(CommandService& service, const juce::var& args)
     const float value = static_cast<float>(static_cast<double>(argValue(args, "value")));
     const auto name = argValue(args, "name").toString().trim();
 
-    undo::beginTransaction(edit, "Turn Knob " + juce::String(macro));
+    const auto before = SmartControls::readMacro(*track, macro);
+    if (before.unused)
+        return rejectedResult("rejected.bad_args",
+                              "Knob " + juce::String(macro) + " turns nothing on this track. Choose a parameter for it with kantus.smart.map.");
+
+    undo::beginTransaction(edit, "Turn " + (name.isNotEmpty() ? name : before.name));
 
     if (name.isNotEmpty())
         SmartControls::setMacroName(edit, *track, macro, name, false);
 
-    const bool applied = SmartControls::setMacroValue(edit, *track, macro, value);
+    // Turning a knob whose effect isn't on the track brings the effect, as it does by hand.
+    const bool applied = SmartControls::turn(edit, *track, macro, value);
     undo::sealOpenTransaction(edit);
 
     if (! applied)
         return rejectedResult("rejected.bad_args",
-                              "Macro " + juce::String(macro) + " is not one of the eight macros.");
+                              "The " + before.name + " knob needs an effect that this track couldn't take.");
 
     CommandResult result;
     result.status = "applied_verified";

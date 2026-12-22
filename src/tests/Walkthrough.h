@@ -25,6 +25,7 @@ namespace kantus::tests {
       { "run": "kantus.command" }   a command by its id
       { "do": "clip.move", "with": { } }  a command of the command service
       { "mic": "file.wav" }         the microphone hears this from now on, once
+      { "cc": [28, 64, 90] }        controller 28 from a MIDI keyboard, with these values
       { "drop": ["file"], "on": [x, y] }   files dropped on the window
       { "sound": true }             whether anything is heard over the next 0.7 s
       { "magenta": true }           a stand-in Magenta that plays back what it hears

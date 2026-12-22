@@ -4366,7 +4366,7 @@ void ArrangeTimelineComponent::showAddTrackMenu()
 
     juce::PopupMenu menu;
     menu.addItem(1, "New Audio Track");
-    menu.addItem(2, "New Software Instrument");
+    menu.addItem(2, "New Instrument Track");
     const bool auxBusesFull = ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount;
     menu.addItem(3, auxBusesFull ? "New Bus (all 32 are in use)" : "New Bus", !auxBusesFull);
     menu.addSeparator();
@@ -4556,7 +4556,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     if (isAudioTrack)
         menu.addItem(1, "New Track, Same Settings", true);
     menu.addItem(2, "New Audio Track");
-    menu.addItem(3, "New Software Instrument");
+    menu.addItem(3, "New Instrument Track");
     const bool isPlayer = isAudioTrack && komites::KomitesController::isPlayerTrack(*audioTrack);
     const bool isFrozen = isAudioTrack && FreezeController::isFrozen(*audioTrack);
     static constexpr int kFirstPlaceItem = 100;
@@ -4956,7 +4956,7 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
     }
     menu.addSeparator();
     menu.addItem(4, "New Audio Track");
-    menu.addItem(5, "New Software Instrument");
+    menu.addItem(5, "New Instrument Track");
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),

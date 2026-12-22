@@ -152,6 +152,18 @@ void testN6dNoteOffsetSurvivesSaveAndReload(const CheckFn& check)
     auto* starter = loaded ? track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() : nullptr;
     const bool appliedOnLoad = starter != nullptr && starter->getSfzNoteOffset() == 12;
 
+    // The list marks the sound a track has, and stops when something else is put there.
+    if (loaded) {
+        const bool marked = PatchLibrary::soundOnTrack(*track) == "test.n6d_offset_bass";
+        edit->getUndoManager().beginNewTransaction("Another instrument");
+        starter->deleteFromParent();
+        const bool unmarked = PatchLibrary::soundOnTrack(*track).isEmpty();
+        edit->getUndoManager().undo();
+        const bool markedAgain = PatchLibrary::soundOnTrack(*track) == "test.n6d_offset_bass";
+        check("Library: a track knows which sound it has", marked && unmarked && markedAgain);
+        starter = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+    }
+
     SavePatchOptions options;
     options.name = "N6d Offset Saved";
     options.category = "Bass";

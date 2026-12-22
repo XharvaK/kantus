@@ -291,6 +291,11 @@ public:
         with "missing file <canonical>" when nothing was found. */
     static juce::File resolvePreferredInstrument (const PatchInfo& patch, juce::String* note = nullptr);
 
+    /** The id of the sound a track got from here, or empty when it got another since. */
+    static juce::String soundOnTrack(te::AudioTrack& track);
+    /** Something else was loaded on the track, so the list stops marking the old sound. */
+    static void forgetSoundOnTrack(te::AudioTrack& track);
+
     /** The last instrument resolution note recorded for a patch id by loadPatchInto
         ("loaded <path>" or "missing file <path>"), or empty before the first load. */
     juce::String instrumentNoteFor (const juce::String& patchId) const;

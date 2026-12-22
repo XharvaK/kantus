@@ -624,7 +624,7 @@ te::AudioTrack* ProjectController::addMidiTrack(const juce::String& name)
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "New Software Instrument");
+    undo::beginTransaction(*edit, "New Instrument Track");
 
     auto newTrack = edit->insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(*edit), nullptr, true);
     if (newTrack == nullptr)

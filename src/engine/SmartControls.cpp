@@ -1,5 +1,6 @@
 #include "engine/SmartControls.h"
 
+#include "engine/AutomaticKnobs.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/ProjectController.h"
 #include "engine/TrackStacks.h"
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace kantus {
 
@@ -126,6 +128,10 @@ juce::var macroToJson(const SmartControlMacro& macro)
     object->setProperty("index", macro.index);
     object->setProperty("name", macro.name);
     object->setProperty("value", static_cast<double>(macro.value));
+    object->setProperty("shows", macro.text);
+    object->setProperty("turns", macro.target);
+    object->setProperty("automatic", macro.automatic);
+    object->setProperty("off", macro.off);
 
     juce::Array<juce::var> mappings;
     for (const auto& mapping : macro.mappings) {
@@ -229,6 +235,33 @@ te::AutomatableParameter* findParameterOnTrack(te::Track& track,
     return nullptr;
 }
 
+/** Where the knob would have to stand for the setting it turns, or nothing when it turns several. */
+std::optional<float> positionOf(te::Edit& edit, const std::vector<SmartControlMapping>& mappings)
+{
+    if (mappings.size() != 1 || ! mappings.front().enabled)
+        return std::nullopt;
+
+    const auto& mapping = mappings.front();
+    const float span = mapping.maxNormalised - mapping.minNormalised;
+    auto* parameter = SmartControls::findParameter(edit, mapping.parameterId, mapping.pluginId);
+    if (parameter == nullptr || std::abs(span) < 1.0e-4f)
+        return std::nullopt;
+
+    const float shaped = clamp01((parameter->getCurrentNormalisedValue() - mapping.minNormalised) / span);
+    return clamp01(std::pow(shaped, 1.0f / std::pow(2.0f, (0.5f - clamp01(mapping.curve)) * 4.0f)));
+}
+
+bool hasMappings(te::Track& track, int index)
+{
+    const auto node = findMacroNode(track.state.getChildWithName(kSmartControlsState), index);
+    for (int child = 0; child < node.getNumChildren(); ++child)
+        if (node.getChild(child).hasType(kMappingNode)
+            && node.getChild(child).getProperty(kParameterIdProp).toString().isNotEmpty())
+            return true;
+
+    return false;
+}
+
 bool setMacroValueWithUndo(te::Edit& edit, te::Track& track, int index,
                            float normalisedValue, juce::UndoManager* undoManager)
 {
@@ -236,6 +269,9 @@ bool setMacroValueWithUndo(te::Edit& edit, te::Track& track, int index,
         return false;
 
     const float value = clamp01(normalisedValue);
+    if (! hasMappings(track, index))
+        return automatic_knobs::forTrack(track)[static_cast<std::size_t>(index - 1)].turnTo(value);
+
     auto node = ensureMacroNode(track, index, undoManager);
     node.setProperty(kValueProp, static_cast<double>(value), undoManager);
 
@@ -277,18 +313,21 @@ std::vector<SmartControlMacro> SmartControls::readMacros(te::Track& track)
     macros.reserve(static_cast<std::size_t>(kMacroCount));
 
     const auto state = track.state.getChildWithName(kSmartControlsState);
+    const auto automatic = automatic_knobs::forTrack(track);
 
     for (int index = 1; index <= kMacroCount; ++index) {
         SmartControlMacro macro;
         macro.index = index;
         macro.name = defaultMacroName(index);
         macro.value = 0.5f;
+        bool hasOwnName = false;
 
         const auto node = findMacroNode(state, index);
 
         if (node.isValid()) {
             const auto name = node.getProperty(kNameProp).toString().trim();
-            if (name.isNotEmpty())
+            hasOwnName = name.isNotEmpty() && name != macro.name;
+            if (hasOwnName)
                 macro.name = name;
 
             macro.value = clamp01(static_cast<float>(
@@ -302,6 +341,46 @@ std::vector<SmartControlMacro> SmartControls::readMacros(te::Track& track)
                         macro.mappings.push_back(std::move(mapping));
                 }
             }
+        }
+
+        macro.customised = hasOwnName || ! macro.mappings.empty();
+
+        if (macro.mappings.empty()) {
+            const auto& knob = automatic[static_cast<std::size_t>(index - 1)];
+            macro.automatic = knob.isUsed();
+            macro.unused = ! knob.isUsed();
+            if (knob.isUsed()) {
+                macro.usualName = knob.name;
+                if (! hasOwnName)
+                    macro.name = knob.name;
+                macro.value = knob.position();
+                macro.off = knob.isOff();
+                macro.centred = knob.centred;
+                macro.neutral = knob.neutral;
+                macro.text = knob.text();
+                macro.target = knob.target();
+            }
+        } else {
+            juce::StringArray targets;
+            te::AutomatableParameter* first = nullptr;
+            for (const auto& mapping : macro.mappings)
+                if (auto* parameter = findParameter(track.edit, mapping.parameterId, mapping.pluginId)) {
+                    first = first == nullptr ? parameter : first;
+                    targets.add(parameter->getPluginAndParamName());
+                }
+
+            macro.unused = first == nullptr;
+            macro.target = targets.joinIntoString("; ");
+            if (first != nullptr && ! hasOwnName)
+                macro.name = first->getParameterName();
+            // A knob on one setting stands where the setting does, whoever moved it last.
+            if (const auto position = positionOf(track.edit, macro.mappings);
+                position.has_value() && std::abs(*position - macro.value) > 0.005f)
+                macro.value = *position;
+            if (targets.size() == 1)
+                macro.text = first->getCurrentValueAsString().trim();
+            if (macro.text.isEmpty() && first != nullptr)
+                macro.text = juce::String(juce::roundToInt(macro.value * 100.0f)) + " %";
         }
 
         macros.push_back(std::move(macro));
@@ -383,7 +462,13 @@ bool SmartControls::mapParameter(te::Edit& edit, te::Track& track, int index,
 
     undo::beginTransaction(edit, "Choose for Knob " + juce::String(index));
     auto* undoManager = &edit.getUndoManager();
+    const bool isFirst = ! hasMappings(track, index);
     auto node = ensureMacroNode(track, index, undoManager);
+
+    // The knob starts where the setting stands, so choosing one changes nothing you hear.
+    if (isFirst)
+        if (const auto position = positionOf(edit, { stored }))
+            node.setProperty(kValueProp, static_cast<double>(*position), undoManager);
 
     juce::ValueTree existing;
     for (int child = 0; child < node.getNumChildren(); ++child) {
@@ -447,20 +532,32 @@ bool SmartControls::clearMacro(te::Edit& edit, te::Track& track, int index)
         return false;
 
     undo::beginTransaction(edit, "Clear Knob " + juce::String(index));
-    auto* undoManager = &edit.getUndoManager();
-
-    for (int child = node.getNumChildren() - 1; child >= 0; --child)
-        if (node.getChild(child).hasType(kMappingNode))
-            node.removeChild(child, undoManager);
-
+    node.getParent().removeChild(node, &edit.getUndoManager());
     undo::sealOpenTransaction(edit);
     return true;
 }
 
 void SmartControls::beginGesture(te::Edit& edit, te::Track& track, int index)
 {
-    juce::ignoreUnused(track);
-    undo::beginTransaction(edit, "Knob " + juce::String(index));
+    undo::beginTransaction(edit, turnName(track, index));
+}
+
+juce::String SmartControls::turnName(te::Track& track, int index)
+{
+    return "Turn " + readMacro(track, index).name;
+}
+
+bool SmartControls::turn(te::Edit& edit, te::Track& track, int index, float normalisedValue)
+{
+    if (! isValidMacroIndex(index))
+        return false;
+
+    if (! hasMappings(track, index)
+        && automatic_knobs::forTrack(track)[static_cast<std::size_t>(index - 1)].isOff()
+        && ! automatic_knobs::bringEffect(track, index))
+        return false;
+
+    return setMacroValue(edit, track, index, normalisedValue);
 }
 
 bool SmartControls::setMacroValue(te::Edit& edit, te::Track& track, int index,
@@ -486,10 +583,8 @@ bool SmartControls::applyMacroOnce(te::Edit& edit, te::Track& track, int index,
     if (! isValidMacroIndex(index))
         return false;
 
-    const auto transaction = label.trim().isNotEmpty() ? label.trim()
-                                                       : "Knob " + juce::String(index);
-    undo::beginTransaction(edit, transaction);
-    const bool applied = setMacroValue(edit, track, index, normalisedValue);
+    undo::beginTransaction(edit, label.trim().isNotEmpty() ? label.trim() : turnName(track, index));
+    const bool applied = turn(edit, track, index, normalisedValue);
     undo::sealOpenTransaction(edit);
     return applied;
 }
@@ -579,16 +674,21 @@ int SmartControls::followNativeMacros(te::Edit& edit, te::Track& track)
         return 0;
 
     int applied = 0;
-    const auto macros = readMacros(track);
     const auto nativeMacros = list->getMacroParameters();
+    const auto state = track.state.getChildWithName(kSmartControlsState);
 
     for (int position = 0; position < nativeMacros.size() && position < kMacroCount; ++position) {
         auto native = nativeMacros[position];
         if (native == nullptr || ! native->isAutomationActive())
             continue;
 
+        // An automatic knob has no lane of its own: its effect's setting has one.
+        if (! hasMappings(track, position + 1))
+            continue;
+
         const float nativeValue = clamp01(native->getCurrentNormalisedValue());
-        if (std::abs(nativeValue - macros[static_cast<std::size_t>(position)].value) < 1.0e-4f)
+        const float stored = static_cast<float>(static_cast<double>(findMacroNode(state, position + 1).getProperty(kValueProp, 0.5)));
+        if (std::abs(nativeValue - stored) < 1.0e-4f)
             continue;
 
         // Apply native macro automation without polluting UndoManager at timer rate.
@@ -605,11 +705,11 @@ juce::var SmartControls::toPatchVar(te::Track& track)
     bool any = false;
 
     for (const auto& macro : readMacros(track)) {
-        if (! macro.mappings.empty() || macro.name != defaultMacroName(macro.index)
-            || std::abs(macro.value - 0.5f) > 1.0e-4f)
+        // An automatic knob isn't written down: the next track has its own effects to turn.
+        if (macro.customised) {
             any = true;
-
-        macros.add(macroToJson(macro));
+            macros.add(macroToJson(macro));
+        }
     }
 
     if (! any)
@@ -640,6 +740,14 @@ bool SmartControls::applyPatchVar(te::Edit& edit, te::Track& track, const juce::
         if (! readPatchMacro(entry, macro))
             continue;
 
+        // Patches from before the automatic knobs hold all eight, most of them empty.
+        if (macro.mappings.empty() && macro.name == defaultMacroName(macro.index)) {
+            const auto old = findMacroNode(track.state.getChildWithName(kSmartControlsState), macro.index);
+            if (old.isValid() && replaceExisting)
+                old.getParent().removeChild(old, undoManager);
+            continue;
+        }
+
         auto node = ensureMacroNode(track, macro.index, undoManager);
         node.setProperty(kNameProp, macro.name, undoManager);
 
@@ -664,7 +772,7 @@ bool SmartControls::applyPatchVar(te::Edit& edit, te::Track& track, const juce::
             node.addChild(mappingNode, -1, undoManager);
         }
 
-        applied = setMacroValue(edit, track, macro.index, macro.value) || applied;
+        applied = macro.mappings.empty() || setMacroValue(edit, track, macro.index, macro.value) || applied;
     }
 
     undo::sealOpenTransaction(edit);
@@ -677,6 +785,7 @@ bool SmartControls::applyPatchVar(te::Edit& edit, te::Track& track, const juce::
 namespace {
 
 constexpr const char* kMidiLearnTag = "MIDI_LEARN";
+constexpr const char* kKeyboardKnobsTag = "KEYBOARD_KNOBS";
 constexpr const char* kMidiBindingTag = "BINDING";
 
 bool isTrackTarget(const juce::String& target)
@@ -765,11 +874,6 @@ void applyMidiLearnBinding(AudioSession& session, const MidiLearnBinding& bindin
     auto* track = SmartControls::findTrackById(edit, binding.trackId);
     if (track == nullptr)
         return;
-
-    if (binding.target == "smart") {
-        SmartControls::setMacroValueLive(edit, *track, binding.macro, value);
-        return;
-    }
 
     if (binding.target == "fader") {
         if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track))
@@ -1006,6 +1110,7 @@ void MidiLearnController::setSettingsFile(const juce::File& file)
 {
     settingsFile = file;
     loadedOnce = false;
+    keyboardKnobsOn.reset();
 }
 
 juce::File MidiLearnController::getSettingsFile() const
@@ -1108,9 +1213,91 @@ void MidiLearnController::processEvent(AudioSession& session,
     std::vector<const MidiLearnBinding*> matches;
     map.matching(event, matches);
 
-    for (const auto* binding : matches)
-        if (binding != nullptr)
+    if (matches.empty()) {
+        turnSelectedTrack(session, event);
+        return;
+    }
+
+    for (const auto* binding : matches) {
+        if (binding == nullptr)
+            continue;
+        if (binding->target != "smart")
             applyMidiLearnBinding(session, *binding, event);
+        else if (auto* track = SmartControls::findTrackById(session.getEdit(), binding->trackId))
+            turnFromKeyboard(session, *track, binding->macro, static_cast<float>(event.value) / 127.0f);
+    }
+}
+
+bool MidiLearnController::areKeyboardKnobsOn() const
+{
+    if (! keyboardKnobsOn.has_value()) {
+        const auto section = UserSettingsStore::readChildCopy(getSettingsFile(), kKeyboardKnobsTag);
+        keyboardKnobsOn = section == nullptr || section->getBoolAttribute("on", true);
+    }
+    return *keyboardKnobsOn;
+}
+
+bool MidiLearnController::setKeyboardKnobsOn(bool on)
+{
+    keyboardKnobsOn = on;
+    return UserSettingsStore::updateChild(getSettingsFile(), kKeyboardKnobsTag,
+                                          [on](juce::XmlElement& section) { section.setAttribute("on", on); });
+}
+
+float MidiLearnController::approach(float knobBefore, float knobNow, float setting) noexcept
+{
+    const float before = clamp01(knobBefore);
+    const float now = clamp01(knobNow);
+    if (std::abs(before - setting) < 0.02f)
+        return now;
+    if (now > before)
+        return clamp01(setting + (now - before) * (1.0f - setting) / (1.0f - before));
+    if (now < before)
+        return clamp01(setting - (before - now) * setting / before);
+    return setting;
+}
+
+bool MidiLearnController::turnSelectedTrack(AudioSession& session, const AudioSession::MidiLearnEvent& event)
+{
+    const int index = event.number - kFirstKeyboardKnob + 1;
+    if (event.isNote || ! isValidMacroIndex(index) || selectedTrack == nullptr)
+        return false;
+
+    auto& last = keyboardKnobs[static_cast<std::size_t>(index - 1)];
+    const float before = last;
+    const float now = clamp01(static_cast<float>(event.value) / 127.0f);
+    last = now;
+
+    // The first message only tells where the knob stands.
+    auto* track = selectedTrack();
+    if (before < 0.0f || track == nullptr || ! SmartControls::isControllableTrack(*track) || ! areKeyboardKnobsOn())
+        return false;
+
+    const auto macro = SmartControls::readMacro(*track, index);
+    if (macro.unused)
+        return false;
+
+    turnFromKeyboard(session, *track, index, approach(before, now, macro.value));
+    return true;
+}
+
+void MidiLearnController::turnFromKeyboard(AudioSession& session, te::Track& track, int index, float value)
+{
+    auto& edit = session.getEdit();
+    const auto trackId = track.itemID.toString();
+    const auto now = juce::Time::getMillisecondCounter();
+
+    if (trackId != turningTrackId || index != turningIndex || now - turnedAtMs > 600)
+        SmartControls::beginGesture(edit, track, index);
+    turningTrackId = trackId;
+    turningIndex = index;
+    turnedAtMs = now;
+
+    // A new effect rebuilds what is playing, which a take shouldn't have to go through.
+    const bool turned = session.isRecording() ? SmartControls::setMacroValue(edit, track, index, value)
+                                              : SmartControls::turn(edit, track, index, value);
+    if (turned && onKeyboardKnobTurned)
+        onKeyboardKnobTurned(track, index);
 }
 
 void MidiLearnController::install(AudioSession& session)
