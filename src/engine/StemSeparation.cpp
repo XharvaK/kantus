@@ -1,4 +1,5 @@
 #include "engine/StemSeparation.h"
+#include "engine/UndoScope.h"
 #include "engine/RenderThreading.h"
 
 #include <juce_events/juce_events.h>
@@ -1664,8 +1665,7 @@ std::vector<juce::File> StemSeparationClient::importStems (te::Edit& edit,
             .replaceWithText (juce::JSON::toString (juce::var (manifest.release()), true));
     }
 
-    auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction ("Split Stems");
+    undo::beginTransaction (edit, "Split Stems");
 
     const auto startTime = sourceRange.getStart();
 

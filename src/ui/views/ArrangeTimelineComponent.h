@@ -5,6 +5,7 @@
 #include "engine/CycleStripModel.h"
 #include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
+#include "engine/SongChanges.h"
 #include "engine/ToolSettings.h"
 #include "ui/KantusIcons.h"
 #include "ui/KomitesUiModel.h"
@@ -20,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -222,6 +224,7 @@ public:
     /** Scrolls the arrange canvas so the lane for this audio track is visible. */
     void scrollToTrack(int audioTrackIndex);
     juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
+    te::EditItemID getSelectedTakeFolderTrackId() const noexcept { return selectedTakeFolderTrackId; }
     /** True when a take folder (or one of its take lanes) is selected; Delete then removes it. */
     bool hasSelectedTakeFolder() const;
     /** Deletes the selected take lane's take, or the selected folder. False when none is selected. */
@@ -433,6 +436,13 @@ public:
     /** Non-focus-stealing agent highlight, painted above every lane. */
     void setUiHighlightOverlay(bool active, const juce::String& trackId,
                                double startBeat, double endBeat, const juce::String& label);
+
+    /** The regions and take folders Auris's last request made or changed: they get a magenta edge
+        and a word in the corner. */
+    void setAurisMarks(std::map<juce::String, RegionMark> marks);
+    const std::map<juce::String, RegionMark>& getAurisMarks() const noexcept { return aurisMarks; }
+    /** Cycles these beats and turns the cycle on. */
+    void setCycleRange(double startBeat, double endBeat);
 
     RightClickTarget classifyRightClickTarget(juce::Point<int> pos) const;
     float getTrackVolumeSliderPos(te::Track& track) const;
@@ -733,6 +743,7 @@ private:
     CycleStripModel::Geometry makeCycleStripGeometry() const noexcept;
     CycleStripModel::CycleState currentCycleState() const;
     void applyCycleRangeBeats(double startBeat, double endBeat, std::optional<bool> enabled);
+    void paintAurisMark(juce::Graphics& g, const juce::String& regionId, juce::Rectangle<int> regionRect) const;
     void requestCycleToggle();
 
     // Row, widget & meter management
@@ -1234,6 +1245,7 @@ private:
     int activeFlexMarkerIndex = -1;
     juce::Rectangle<int> flexMarkerDragRect;
     int selectedMarkerId = -1;
+    std::map<juce::String, RegionMark> aurisMarks;
     int selectedSectionId = 0;
     int activeMarkerId = -1;
     int activeArrangementBoundaryId = -1;

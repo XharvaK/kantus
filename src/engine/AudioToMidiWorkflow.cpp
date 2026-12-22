@@ -627,7 +627,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             receipt.stagedTrackIds = band.stagedTrackIds;
             stagedNames = band.stagedNames;
 
-            edit.getUndoManager().setCurrentTransactionName("Hum to Band");
+            undo::nameTransaction(edit, "Hum to Band");
         }
     }
 

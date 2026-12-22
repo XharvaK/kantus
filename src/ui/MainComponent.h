@@ -47,6 +47,8 @@ class MusicalTypingWindow;
 class ComposerComponent;
 class BounceDialog;
 class AskLineComponent;
+class AurisWork;
+class HearBeforeVeil;
 class AurisCard;
 class LoopbackServer;
 class RegionInspectorComponent;
@@ -271,6 +273,7 @@ public:
     }
     AskLineComponent& getAskLine() const noexcept { return *askLine; }
     AurisCard& getAurisCard() const noexcept { return *aurisCard; }
+    AurisWork& getAurisWork() const noexcept { return *aurisWork; }
     /** The conversation, so a test can play Auris's side without a connection. */
     ComposerComponent& getComposerForTest() const noexcept { return *composerView; }
     ChannelStripComponent* getInspectorMasterStripForTest() const noexcept
@@ -561,8 +564,14 @@ private:
     void sendToAuris(const juce::String& words, const juce::StringArray& payloads);
     /** Sends a player's Ask Auris request, with the player as context. */
     void askAurisFromPlayer(const juce::String& text, const juce::String& trackId);
-    void showAurisAnswer(const juce::String& question, const juce::String& reply, bool failed);
     void placeAurisCard();
+    void setUpAurisWork();
+    /** Screenshots: a request with real changes in the demo song. */
+    void showAurisDemo(const juce::String& mode);
+    void showHearBeforeVeil(bool show);
+    void placeHearBeforeVeil();
+    /** What goes along with every request: what is selected, the cycle and the playhead. */
+    juce::StringArray aurisContext();
     void setAurisMayChange(bool shouldAllow);
     void disconnectAuris();
     void connectAuris();
@@ -858,6 +867,8 @@ private:
     std::unique_ptr<RightPaneHost> rightPane;
     std::unique_ptr<AskLineComponent> askLine;
     std::unique_ptr<AurisCard> aurisCard;
+    std::unique_ptr<HearBeforeVeil> hearBeforeVeil;
+    std::unique_ptr<AurisWork> aurisWork;
     /** What Auris does right now, in plain words. Empty while thinking. */
     juce::String aurisActivity;
     std::unique_ptr<ChannelEqEditorView> inlineEqOverlayView;

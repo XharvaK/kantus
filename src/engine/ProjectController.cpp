@@ -4652,7 +4652,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         if (openTransaction || um.getCurrentTransactionName().isEmpty())
             undo::beginTransaction(*edit, label);
         else
-            um.setCurrentTransactionName(label);
+            undo::nameTransaction(*edit, label);
     };
 
     auto getBeatRange = [this](const te::Clip& clip) -> std::pair<double, double> {

@@ -89,6 +89,9 @@ public:
         of the command, so the old keys stop firing it. */
     bool setKeyMapping(const juce::String& id, const juce::KeyPress& key);
 
+    /** Runs before any command, and before its enabled state is read, because it may change that. */
+    std::function<void(const juce::String& id)> onBeforeCommand;
+
     /** Drops a mapping, so the command returns to its catalog shortcuts. Returns false when
         there was no mapping or the id is unknown. */
     bool clearKeyMapping(const juce::String& id);
@@ -110,6 +113,8 @@ public:
     void clear();
 
 private:
+    bool isReady(const juce::String& id) const;
+
     std::vector<CommandSpec> commandList;
     std::map<juce::String, juce::KeyPress> mappedKeys;
     std::vector<ShortcutClash> recordedClashes;

@@ -377,6 +377,8 @@ add_library(kantus_core STATIC
     src/ui/AskLineComponent.cpp
     src/ui/AurisCard.h
     src/ui/AurisCard.cpp
+    src/ui/AurisWork.cpp
+    src/ui/HearBeforeVeil.cpp
     src/ui/ControlBarModel.h
     src/ui/ControlBarModel.cpp
     src/ui/KantusKnob.h
@@ -485,6 +487,8 @@ add_library(kantus_core STATIC
     src/engine/EditWorker.h
     src/engine/AudioImitation.cpp
     src/engine/PartWriter.cpp
+    src/engine/AurisRequests.cpp
+    src/engine/SongChanges.cpp
     src/engine/MediaFoundationAudio.h
     src/engine/MediaFoundationAudio.cpp
     src/engine/SongSketch.h
@@ -727,6 +731,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/UxAuditMixerSelfTests.cpp
     src/tests/AskLineSelfTests.h
     src/tests/AskLineSelfTests.cpp
+    src/tests/AurisWorkSelfTests.h
+    src/tests/AurisWorkSelfTests.cpp
     src/tests/UxAuditDialogsSelfTests.h
     src/tests/UxAuditDialogsSelfTests.cpp
     src/tests/UxAuditPluginsSelfTests.h

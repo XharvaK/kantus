@@ -1,5 +1,7 @@
 #include "engine/AudioSession.h"
 
+#include "engine/AurisRequests.h"
+
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
@@ -528,6 +530,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     undo::clearHistory(*edit);
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
     sessionSafety->loadSettingsFromStore();
+    aurisRequests = std::make_unique<AurisRequests>(*this);
     partWriter = std::make_unique<komites::PartWriter>(*this);
     rehearsalController = std::make_unique<RehearsalController>(*this);
     sketchPreviewPlayer = std::make_unique<SketchPreviewPlayer>(*this);
@@ -1197,6 +1200,9 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 
     documentRevision.fetch_add(1, std::memory_order_acq_rel);
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
+    if (aurisRequests != nullptr)
+        aurisRequests->reset();
+
     listeners.call([this](Listener& l) { l.onEditReplaced(*edit); });
 }
 

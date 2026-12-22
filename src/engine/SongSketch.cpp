@@ -554,7 +554,7 @@ SketchApplyReceipt SongSketch::applySongSketch(AudioSession& session,
             }
         }
     }
-    edit.getUndoManager().setCurrentTransactionName(label);
+    undo::nameTransaction(edit, label);
 
     receipt.ok = receipt.apply.ok;
     receipt.error = receipt.apply.error;

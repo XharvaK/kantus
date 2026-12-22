@@ -1991,7 +1991,7 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     if (auto plugin = edit.getPluginCache().createNewPlugin (pluginState))
         track->pluginList.insertPlugin (plugin, 0, nullptr);
 
-    undoManager.setCurrentTransactionName ("New Magenta Player");
+    undo::nameTransaction (edit, "New Magenta Player");
     undo::sealOpenTransaction (edit);
 
     impl->service.syncEditPlugins();
@@ -2129,7 +2129,7 @@ bool KomitesController::setState (te::AudioTrack& track, const PlayerState& stat
         track.state.removeChild (tree, &undoManager);
 
     track.state.addChild (updated.toValueTree(), -1, &undoManager);
-    undoManager.setCurrentTransactionName (transactionName);
+    undo::nameTransaction (edit, transactionName);
 
     if (seals)
         undo::sealOpenTransaction (edit);
@@ -3754,7 +3754,7 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                 setState (*track, working[trackId], Undo::newStep, "Players in Sections");
             }
 
-            impl->edit->getUndoManager().setCurrentTransactionName ("Players in Sections");
+            undo::nameTransaction (*impl->edit, "Players in Sections");
         }
 
         juce::Array<juce::var> sectionResults;

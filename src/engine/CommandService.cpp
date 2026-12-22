@@ -31,6 +31,7 @@
 #include "engine/PositionResolver.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
+#include "engine/AurisRequests.h"
 #include "engine/RegionController.h"
 #include "engine/RenderThreading.h"
 #include "engine/ScoreLinter.h"
@@ -62,10 +63,15 @@ namespace te = tracktion;
 
 using namespace commands;
 
-bool runOnMessageThreadForJob(const std::function<void()>& fn, const BackgroundJobContext& context)
+bool runOnMessageThreadForJob(const std::function<void()>& change, const BackgroundJobContext& context)
 {
-    if (fn == nullptr)
+    if (change == nullptr)
         return true;
+
+    std::function<void()> fn = change;
+
+    if (context.runForRequest)
+        fn = [change, run = context.runForRequest] { run(change); };
 
     if (juce::MessageManager::getInstanceWithoutCreating() == nullptr
         || juce::MessageManager::existsAndIsCurrentThread()) {
@@ -8382,7 +8388,8 @@ bool CommandService::isNewestUndoStepAgents() const
         return false;
 
     const juce::ScopedLock lockGuard(impl->lock);
-    return std::find(impl->agentStepIds.begin(), impl->agentStepIds.end(), stepId) != impl->agentStepIds.end();
+    return undo::isRequestTitle(stepId)
+           || std::find(impl->agentStepIds.begin(), impl->agentStepIds.end(), stepId) != impl->agentStepIds.end();
 }
 
 bool CommandService::isDryRunCall() const
@@ -8910,10 +8917,12 @@ CommandResult CommandService::startBackgroundJob(const juce::String& opName,
     auto* sessionPointer = &session;
     auto aliveToken = impl->aliveToken;
     auto startGate = std::make_shared<juce::WaitableEvent>();
+    // A result that changes the song later belongs to the request that asked for it.
+    const int aurisRequest = session.getAurisRequests().changing();
 
     try
     {
-        job->thread = std::thread([job, startGate, sessionPointer, claimRender, aliveToken,
+        job->thread = std::thread([job, startGate, sessionPointer, claimRender, aliveToken, aurisRequest,
                                    work = std::move(work)]() {
             startGate->wait();
 
@@ -8935,6 +8944,13 @@ CommandResult CommandService::startBackgroundJob(const juce::String& opName,
                     job->progress.store(juce::jlimit(0.0f, 1.0f, progress),
                                         std::memory_order_relaxed);
                 };
+
+                if (aurisRequest != 0)
+                    context.runForRequest = [sessionPointer, aurisRequest](const std::function<void()>& change) {
+                        const AurisRequests::Step step(sessionPointer->getAurisRequests(), aurisRequest);
+                        change();
+                    };
+
                 outcome = work(context);
             }
             catch (const std::exception& exception)

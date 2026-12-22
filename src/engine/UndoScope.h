@@ -2,6 +2,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include <functional>
+
 namespace juce {
 class UndoManager;
 }
@@ -34,12 +36,57 @@ public:
 /** True while a BatchScope is alive on this thread. */
 bool isBatchActive() noexcept;
 
+/**
+    While one lives, every undo step made on this thread carries this title instead of its own
+    label. That is how the steps of one Auris request are known to belong together: Undo then
+    takes them back as one. Titles are unique in a song's history (AurisRequests makes them).
+*/
+class RequestScope final {
+public:
+    explicit RequestScope(const juce::String& title);
+    ~RequestScope();
+
+    RequestScope(const RequestScope&) = delete;
+    RequestScope& operator=(const RequestScope&) = delete;
+
+private:
+    juce::String previous;
+};
+
+/** The title of the request running on this thread, or empty. */
+juce::String requestTitle();
+/** The title a request gets: "Auris: make the chorus bigger". */
+juce::String makeRequestTitle(const juce::String& words);
+/** True for a step made by a request. */
+bool isRequestTitle(const juce::String& stepName);
+
+/** Names the step in progress, as setCurrentTransactionName does, but leaves a request's title. */
+void nameTransaction(tracktion::engine::Edit& edit, const juce::String& label);
+
+/** How many steps one Undo takes back: the whole run of a request's steps, else 1 (0: nothing). */
+int stepsInOneUndo(const juce::UndoManager& undoManager);
+int stepsInOneRedo(const juce::UndoManager& undoManager);
+/** How many steps lie between now and the point before the request's first step, the owner's own
+    later steps included. 0 when none of its steps can be undone. */
+int stepsToUndoRequest(const juce::UndoManager& undoManager, const juce::String& title);
+/** The same towards Redo, up to and including the request's last step. */
+int stepsToRedoRequest(const juce::UndoManager& undoManager, const juce::String& title);
+
 /** Starts a named transaction unless a batch already owns the transaction. */
 void beginTransaction(tracktion::engine::Edit& edit, const juce::String& label);
 
 /** Always starts a new transaction. Only batch.apply uses it, to open the transaction that the
     whole batch shares. */
 void beginBatchTransaction(tracktion::engine::Edit& edit, const juce::String& label);
+
+/** Starts a new transaction without a name, for whatever changes next. Used after a request, so
+    the owner's next change is not taken for one of the request's. */
+void beginUnnamedTransaction(tracktion::engine::Edit& edit);
+
+/** Runs right before the next change starts, on the message thread, until it is replaced. "Hear it
+    before" uses it: a change that lands while the old version plays would otherwise cut off the
+    way back. An empty function removes it. */
+void setBeforeChange(std::function<void()> callback);
 
 /** Ends the open transaction when it holds actions and no batch is running, so the next change
     starts a new undo step. Keeps a batch's transaction intact. Does not wait for the clock. */

@@ -8,6 +8,8 @@
 #include "ui/RecentProjects.h"
 #include "ui/UiSettingsFile.h"
 #include "ui/UndoHistoryWindow.h"
+#include "ui/AurisWork.h"
+#include "ui/HearBeforeVeil.h"
 #include "ui/WindowChrome.h"
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
@@ -1778,6 +1780,9 @@ MainComponent::~MainComponent()
     settingsPreview.reset();
     screenshotOverlay.reset();
     inlineEqOverlayView.reset();
+    commandRegistry.onBeforeCommand = nullptr;
+    aurisWork.reset();
+    hearBeforeVeil.reset();
     askLine.reset();
     aurisCard.reset();
     arrangeView.reset();
@@ -1971,12 +1976,17 @@ void MainComponent::setupAskLine()
             if (! composerView->isTurnRunning())
                 aurisActivity.clear();
 
+            if (aurisWork != nullptr)
+                aurisWork->turnChanged(composerView->isTurnRunning());
+
             updateAurisState();
         };
         composerView->onTurnFinished = [this](const ComposerComponent::TurnResult& result) {
-            showAurisAnswer(result.question, result.reply, result.failed);
+            aurisWork->answered(result.question, auris_words::plainText(result.reply), result.failed);
         };
     }
+
+    setUpAurisWork();
 
     if (arrangeView != nullptr) {
         arrangeView->onStart = [this](StartAction action, juce::Component& source) { startSong(action, source); };
@@ -2018,7 +2028,6 @@ void MainComponent::sendToAuris(const juce::String& words, const juce::StringArr
     if (composerView == nullptr || aurisCard == nullptr)
         return;
 
-    aurisCard->dismiss();
     aurisActivity.clear();
 
     if (! composerView->sendPromptFromApp(words, payloads))
@@ -2039,14 +2048,197 @@ void MainComponent::askAurisFromPlayer(const juce::String& text, const juce::Str
     sendToAuris(text, payloads);
 }
 
-void MainComponent::showAurisAnswer(const juce::String& question, const juce::String& reply, bool failed)
+void MainComponent::setUpAurisWork()
 {
-    // With the conversation open the answer is already on screen.
-    if (aurisCard == nullptr || isComposerPaneOpen())
+    AurisWork::Window window;
+    window.refresh = [this] { refreshAfterCommand(); };
+    window.isConversationOpen = [this] { return isComposerPaneOpen(); };
+    window.placeCard = [this] { placeAurisCard(); };
+    window.showVeil = [this](bool show) { showHearBeforeVeil(show); };
+    window.notice = [this](const juce::String& words) { showNotice(words); };
+    window.selectTrack = [this](const juce::String& trackId) {
+        const auto tracks = te::getAudioTracks(session.getEdit());
+
+        for (int i = 0; i < tracks.size(); ++i) {
+            if (tracks[i] == nullptr || tracks[i]->itemID.toString() != trackId)
+                continue;
+
+            selectTrack(i);
+
+            if (arrangeView != nullptr) {
+                arrangeView->setSelectedTrackIndex(i);
+                arrangeView->scrollToTrack(i);
+            }
+        }
+    };
+    aurisWork = std::make_unique<AurisWork>(session, *aurisCard, arrangeView.get(), std::move(window));
+
+    hearBeforeVeil = std::make_unique<HearBeforeVeil>(laf);
+    addChildComponent(*hearBeforeVeil);
+    hearBeforeVeil->onLeave = [this] {
+        aurisWork->leaveBefore(true);
+        aurisWork->tick();
+    };
+
+    // Play and Stop work on the song as it was. Everything else is meant for the song as it is.
+    commandRegistry.onBeforeCommand = [this](const juce::String& id) {
+        if (aurisWork == nullptr || ! aurisWork->isHearingBefore() || id == "kantus.transport.togglePlay"
+            || id == "kantus.transport.stop")
+            return;
+
+        aurisWork->leaveBefore();
+        aurisWork->tick();
+    };
+
+    if (composerView == nullptr)
         return;
 
-    aurisCard->show({ question, auris_words::plainText(reply), failed });
-    placeAurisCard();
+    composerView->onRequestSent = [this](const juce::String& words) { aurisWork->requestSent(words); };
+    composerView->onCollectContext = [this] { return aurisContext(); };
+    composerView->onHearBeforeRequested = [this] { aurisWork->hearBefore(); };
+    composerView->onUndoAllRequested = [this] { aurisWork->takeBack(); };
+    composerView->onCycleChangedRequested = [this] { aurisWork->cycleChangedBars(); };
+}
+
+void MainComponent::showAurisDemo(const juce::String& mode)
+{
+    if (askLine != nullptr) {
+        AurisState state;
+        state.connected = true;
+        askLine->setAurisState(state);
+    }
+
+    auto& demo = session.getEdit();
+
+    if (mode == "ask-deletion") {
+        const auto dir = makeScreenshotTempDir("auris");
+        const auto wav = dir.getChildFile("Vocal " + dir.getParentDirectory().getFileName() + ".wav");
+        auto* track = getTrackAt(0);
+
+        if (track != nullptr && writeScreenshotSineWav(wav, 196.0f, 8.0))
+            if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
+                clip->setName("Vocal Take 3");
+
+                if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip); audio != nullptr && arrangeView != nullptr)
+                    arrangeView->prewarmClipThumbnailSync(audio->getAudioFile().getFile());
+            }
+    }
+
+    const auto run = [this](const juce::String& op, std::initializer_list<juce::NamedValueSet::NamedValue> args) {
+        auto object = std::make_unique<juce::DynamicObject>();
+
+        for (const auto& arg : args)
+            object->setProperty(arg.name, arg.value);
+
+        aurisWork->run(op, juce::var(object.release()));
+    };
+    const juce::String words("Give the verse a softer second half and bring the piano down a little");
+    aurisWork->requestSent(words);
+    te::Clip* recording = nullptr;
+    bool wroteNotes = false;
+
+    for (auto* track : te::getAudioTracks(demo)) {
+        if (track == nullptr)
+            continue;
+
+        const auto trackId = track->itemID.toString();
+
+        for (auto* clip : track->getClips())
+            if (recording == nullptr && dynamic_cast<te::WaveAudioClip*>(clip) != nullptr)
+                recording = clip;
+
+        if (! ProjectController::isMidiTrack(*track) || std::exchange(wroteNotes, true))
+            continue;
+
+        for (auto* clip : track->getClips()) {
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                run("midi.transpose", { { "clipId", midi->itemID.toString() }, { "semitones", -12 } });
+                run("clip.createMidi", { { "trackId", trackId }, { "name", "Soft ending" },
+                                         { "startBeat", midi->getEditBeatRange().getEnd().inBeats() + 4.0 },
+                                         { "lengthBeats", 8.0 } });
+                break;
+            }
+        }
+
+        run("mixer.set", { { "trackId", trackId }, { "volumeDb", -8.0 } });
+    }
+
+    if (mode == "ask-deletion" && recording != nullptr)
+        run("clip.delete", { { "clipId", recording->itemID.toString() } });
+
+    aurisWork->answered(words, "The second half plays an octave lower, and there is a short ending after it.", false);
+    refreshAfterCommand();
+
+    if (mode == "ask-before")
+        aurisWork->hearBefore();
+}
+
+juce::StringArray MainComponent::aurisContext()
+{
+    auto context = aurisWork->takeNotes();
+    auto& currentEdit = session.getEdit();
+    auto& controller = session.getProjectController();
+
+    if (arrangeView != nullptr) {
+        if (! arrangeView->getSelectedClipsSnapshot().isEmpty() && composerView->onResolveContext)
+            context.add(composerView->onResolveContext("selected_regions").payload);
+
+        if (arrangeView->hasSelectedTakeFolder())
+            if (auto* track = te::findAudioTrackForID(currentEdit, arrangeView->getSelectedTakeFolderTrackId()))
+                if (const auto folder = controller.getTakeFolder(*track, arrangeView->getSelectedTakeFolderId()))
+                    context.add("Selected part: " + track->getName() + ", "
+                                + barsFor(currentEdit, folder->startBeat, folder->endBeat).toLowerCase()
+                                + " (takes: " + juce::String(static_cast<int>(folder->takes.size())) + ", track id "
+                                + track->itemID.toString() + ", take folder id " + folder->id + ")");
+
+        if (const int sectionId = arrangeView->getSelectedSectionId(); sectionId != 0)
+            for (const auto& section : ArrangementController::getSections(currentEdit))
+                if (section.markerId == sectionId)
+                    context.add("Selected section: " + section.name + ", "
+                                + barsFor(currentEdit, section.startBeat, section.endBeat).toLowerCase()
+                                + " (marker id " + juce::String(sectionId) + ")");
+    }
+
+    if (auto* track = getSelectedTrack())
+        context.add("Selected track: " + track->getName() + " (track id " + track->itemID.toString() + ")");
+
+    if (currentEdit.getTransport().looping.get() && composerView->onResolveContext)
+        context.add(composerView->onResolveContext("cycle_range").payload);
+
+    const double playhead = currentEdit.tempoSequence.toBeats(currentEdit.getTransport().getPosition()).inBeats();
+    context.add("Playhead: " + barsFor(currentEdit, playhead, playhead + 0.01).toLowerCase());
+    return context;
+}
+
+void MainComponent::showHearBeforeVeil(bool show)
+{
+    if (hearBeforeVeil == nullptr)
+        return;
+
+    hearBeforeVeil->setVisible(show);
+
+    if (show) {
+        placeHearBeforeVeil();
+
+        if (hearBeforeVeil->isShowing())
+            hearBeforeVeil->grabKeyboardFocus();
+    } else if (arrangeView != nullptr && arrangeView->isShowing()) {
+        arrangeView->grabKeyboardFocus();
+    }
+
+    syncFromSession();
+}
+
+void MainComponent::placeHearBeforeVeil()
+{
+    if (hearBeforeVeil == nullptr || ! hearBeforeVeil->isVisible())
+        return;
+
+    hearBeforeVeil->setBounds(getLocalBounds());
+    hearBeforeVeil->setBand(askLine != nullptr && askLine->isVisible()
+                                ? askLine->getBounds()
+                                : getLocalBounds().removeFromBottom(px(norma::core::space::s48)));
+    hearBeforeVeil->toFront(false);
 }
 
 void MainComponent::placeAurisCard()
@@ -2896,10 +3088,10 @@ void MainComponent::setupCommands()
 
     // Edit
     bind("kantus.edit.undo",
-         [this] { session.getProjectController().undo(); refreshAfterCommand(); },
+         [this] { aurisWork->undo(); },
          [this] { return session.getProjectController().canUndo(); });
     bind("kantus.edit.redo",
-         [this] { session.getProjectController().redo(); refreshAfterCommand(); },
+         [this] { aurisWork->redo(); },
          [this] { return session.getProjectController().canRedo(); });
     commandRegistry.bindLabel("kantus.edit.undo", [this] {
         const auto name = session.getEdit().getUndoManager().getUndoDescription();
@@ -4822,22 +5014,6 @@ void MainComponent::setupSubViews()
         if (arrangeView != nullptr)
             arrangeView->highlightTargetForAgent(target);
     };
-    composerView->onUndoPassRequested = [this] {
-        if (session.getProjectController().undo())
-            refreshAfterCommand();
-    };
-    composerView->onToggleAbRequested = [this] {
-        CommandService service(session);
-        const auto result = service.execute("snapshot.toggleAb", juce::var(new juce::DynamicObject()), "user");
-        if (result.status == "applied" || result.status == "applied_verified")
-            refreshAfterCommand();
-        else
-            showSnapshotMenu();
-    };
-    composerView->onLoopChangedBarsRequested = [this] {
-        if (arrangeView != nullptr)
-            arrangeView->setCycleToSelection();
-    };
     composerView->onResolveContext = [this](const juce::String& kind) -> ComposerComponent::ResolvedContext {
         auto& currentEdit = session.getEdit();
         auto& tempo = currentEdit.tempoSequence;
@@ -4872,7 +5048,8 @@ void MainComponent::setupSubViews()
                 if (lines.size() < 6) {
                     const auto trackName = clip->getTrack() != nullptr ? clip->getTrack()->getName() : juce::String("Track");
                     lines.add(trackName + " / " + clip->getName() + " (Bars "
-                              + juce::String(startBar) + "-" + juce::String(endBar) + ")");
+                              + juce::String(startBar) + "-" + juce::String(endBar) + ", clip id "
+                              + clip->itemID.toString() + ")");
                 }
             }
 
@@ -4960,8 +5137,9 @@ void MainComponent::setupSubViews()
             updateAurisState();
         }
 
-        CommandService service(session);
-        auto resultVar = service.execute(op, args, "agent").toVar();
+        auto resultVar = readOnlyOp || aurisWork == nullptr
+                             ? CommandService(session).execute(op, args, "agent").toVar()
+                             : aurisWork->run(op, args);
         if (op == "ui.screenshot" || op == "analysis.renderEvidence")
             attachEvidencePngs(resultVar, op);
         return resultVar;
@@ -7867,6 +8045,12 @@ void MainComponent::requestApplicationQuit()
     if (quitPromptActive)
         return;
 
+    // The change belongs in the song, whatever is playing right now.
+    if (aurisWork != nullptr) {
+        aurisWork->leaveBefore();
+        aurisWork->tick();
+    }
+
     auto& safety = session.getSessionSafety();
 
     if (!safety.isDirty()) {
@@ -8995,6 +9179,9 @@ void MainComponent::cancelAndWaitForEditWork()
 
 void MainComponent::onEditReplaced(te::Edit&)
 {
+    if (aurisWork != nullptr)
+        aurisWork->songReplaced();
+
     lastRegionInspectorClipIds.clear();
     hasControlBarTimerState = false;
     hasControlBarReadout = false;
@@ -10200,6 +10387,8 @@ void MainComponent::resized()
         placeAurisCard();
         askLine->getList().toFront(false);
     }
+
+    placeHearBeforeVeil();
 
     installShortcutGuard(*this);
 }
@@ -11934,13 +12123,19 @@ void MainComponent::timerCallback(){
         // The bridge connects and drops on its own thread; Ask Auris follows within 250 ms
         // (the view ignores an unchanged state).
         updateAurisState();
+
+        if (aurisWork != nullptr)
+            aurisWork->tick();
     }
 
     // The Jam tab follows the service and the transport within one tick.
     followJamState();
     if (nowMs - lastSafetyTickMs >= 1000) {
         lastSafetyTickMs = nowMs;
-        session.getSessionSafety().requestAutosave(nowMs);
+        // While the song plays as it was, the copy on disk keeps the change.
+        if (aurisWork == nullptr || ! aurisWork->isHearingBefore())
+            session.getSessionSafety().requestAutosave(nowMs);
+
         updateWindowTitle();
         updateAurisState();
         updateSnapshotPill();
@@ -12169,20 +12364,17 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             askLine->setAurisState(state);
             askLine->setTextForTest("add track");
         }
-    } else if (mode == "ask-working" || mode == "ask-answer") {
+    } else if (mode == "ask-answer" || mode == "ask-deletion" || mode == "ask-before") {
+        showAurisDemo(mode);
+    } else if (mode == "ask-working") {
         if (askLine != nullptr) {
             AurisState state;
             state.connected = true;
-            state.working = mode == "ask-working";
+            state.working = true;
             state.workingSeconds = 12.0;
             state.activity = auris_words::activityFor("library.search");
             askLine->setAurisState(state);
         }
-
-        if (mode == "ask-answer")
-            showAurisAnswer("Make the chorus feel bigger and slow the ending down",
-                            "The second chorus now has **two stacked guitars**, panned left and right, and the "
-                            "drums hit harder there.\n\nThe last four bars slow from 118 to 96 BPM.", false);
     } else if (mode == "palette") {
         showLibrary = false;
         showInspector = true;
@@ -13723,6 +13915,7 @@ void MainComponent::showUndoHistoryWindow()
     auto window = std::make_unique<UndoHistoryDocumentWindow>(
         "Undo History", NormaLookAndFeel::colour(laf.theme().surface_chrome));
     auto* history = new UndoHistoryWindow(session.getEdit(), laf);
+    history->onJumped = [this] { refreshAfterCommand(); };
     window->setUsingNativeTitleBar(true);
     window->setContentOwned(history, true);
     window->setResizable(true, false);

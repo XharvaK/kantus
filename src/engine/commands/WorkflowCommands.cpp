@@ -685,7 +685,8 @@ CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
 
         return service.startBackgroundJob(
             "kantus.tempo.analyze", clipId, false,
-            [source, beatsPerBar, apply, clipId, sessionPointer, finishTempoResult]() -> CommandResult {
+            [source, beatsPerBar, apply, clipId, sessionPointer,
+             finishTempoResult](const BackgroundJobContext& context) -> CommandResult {
                 const auto analysis = analyseTempoSource(source, beatsPerBar);
 
                 if (! analysis.has_value())
@@ -710,7 +711,7 @@ CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
                 auto shared = std::make_shared<SharedApply>();
 
                 juce::MessageManager::callAsync([shared, sessionPointer, clipId, apply, analysis,
-                                                 finishTempoResult]() {
+                                                 finishTempoResult, forRequest = context.runForRequest]() {
                     if (! shared->abandoned.load(std::memory_order_acquire)) {
                         te::WaveAudioClip* resolved = nullptr;
                         te::Edit* editPtr = nullptr;
@@ -723,10 +724,16 @@ CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
                             resolved = dynamic_cast<te::WaveAudioClip*>(found);
                         }
 
+                        const auto finish = [&] {
+                            shared->outcome = finishTempoResult(editPtr, resolved, clipId, apply, analysis);
+                        };
+
                         if (resolved == nullptr || editPtr == nullptr)
                             shared->outcome = rejectedResult("rejected.not_found", "The clip was deleted.");
+                        else if (forRequest)
+                            forRequest(finish);
                         else
-                            shared->outcome = finishTempoResult(editPtr, resolved, clipId, apply, analysis);
+                            finish();
                     }
 
                     shared->done.signal();

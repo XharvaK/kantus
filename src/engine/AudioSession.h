@@ -25,6 +25,7 @@ namespace te = tracktion;
 
 class PluginHostManager;
 class ProjectController;
+class AurisRequests;
 class RehearsalController;
 class SketchController;
 class SketchPreviewPlayer;
@@ -149,6 +150,8 @@ public:
 
     /** Write This Part: players writing their parts in the background. */
     komites::PartWriter* getPartWriter() noexcept { return partWriter.get(); }
+    /** What Auris was asked in this song, and what that changed. */
+    AurisRequests& getAurisRequests() noexcept { return *aurisRequests; }
     RehearsalController* getRehearsalController() noexcept { return rehearsalController.get(); }
     /** Keeps the session's 30 Hz timer running while a rehearsal is active. */
     void startRehearsalTicking();
@@ -650,6 +653,7 @@ private:
     // destroyed before it; the controller before the service.
     std::unique_ptr<komites::KomitesEngineService> komitesService;
     std::unique_ptr<komites::KomitesController> komitesController;
+    std::unique_ptr<AurisRequests> aurisRequests;
     std::unique_ptr<komites::PartWriter> partWriter;
     std::unique_ptr<RehearsalController> rehearsalController;
     std::unique_ptr<SketchPreviewPlayer> sketchPreviewPlayer;

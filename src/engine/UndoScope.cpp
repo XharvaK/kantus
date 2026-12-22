@@ -10,6 +10,119 @@ namespace undo {
 
 namespace {
 thread_local int batchDepth = 0;
+
+// A function-local thread_local, so a thread that never runs a request never makes the string.
+juce::String& currentRequestTitle()
+{
+    thread_local juce::String title;
+    return title;
+}
+
+constexpr const char* kRequestPrefix = "Auris: ";
+
+std::function<void()> beforeChange; // message thread only
+
+void callBeforeChange()
+{
+    if (! juce::MessageManager::existsAndIsCurrentThread() || ! beforeChange)
+        return;
+
+    // A copy, because the callback usually removes itself.
+    const auto callback = beforeChange;
+    callback();
+}
+
+int runAtTop(const juce::StringArray& names)
+{
+    if (names.isEmpty())
+        return 0;
+
+    int count = 1;
+
+    if (isRequestTitle(names[0]))
+        while (count < names.size() && names[count] == names[0])
+            ++count;
+
+    return count;
+}
+}
+
+RequestScope::RequestScope(const juce::String& title) : previous(currentRequestTitle())
+{
+    currentRequestTitle() = title;
+}
+
+RequestScope::~RequestScope()
+{
+    currentRequestTitle() = previous;
+}
+
+juce::String requestTitle()
+{
+    return currentRequestTitle();
+}
+
+juce::String makeRequestTitle(const juce::String& words)
+{
+    // The menu shows it after "Undo", so it is one short line.
+    constexpr int longest = 48;
+    auto line = words.replaceCharacters("\r\n\t", "   ").trim();
+
+    while (line.contains("  "))
+        line = line.replace("  ", " ");
+
+    if (line.length() > longest) {
+        const auto cut = line.substring(0, longest);
+        line = (cut.containsChar(' ') ? cut.upToLastOccurrenceOf(" ", false, false) : cut)
+                   .trimCharactersAtEnd(" ,.;:")
+               + juce::String::charToString(static_cast<juce::juce_wchar>(0x2026));
+    }
+
+    return kRequestPrefix + (line.isNotEmpty() ? line : juce::String("changes"));
+}
+
+bool isRequestTitle(const juce::String& stepName)
+{
+    return stepName.startsWith(kRequestPrefix);
+}
+
+void nameTransaction(te::Edit& edit, const juce::String& label)
+{
+    const auto& title = currentRequestTitle();
+    edit.getUndoManager().setCurrentTransactionName(title.isNotEmpty() ? title : label);
+}
+
+int stepsInOneUndo(const juce::UndoManager& undoManager)
+{
+    return runAtTop(undoManager.getUndoDescriptions());
+}
+
+int stepsInOneRedo(const juce::UndoManager& undoManager)
+{
+    return runAtTop(undoManager.getRedoDescriptions());
+}
+
+int stepsToUndoRequest(const juce::UndoManager& undoManager, const juce::String& title)
+{
+    // Newest first, so the last match is the request's first step.
+    const auto names = undoManager.getUndoDescriptions();
+
+    for (int i = names.size(); --i >= 0;)
+        if (names[i] == title)
+            return i + 1;
+
+    return 0;
+}
+
+int stepsToRedoRequest(const juce::UndoManager& undoManager, const juce::String& title)
+{
+    const auto names = undoManager.getRedoDescriptions();
+
+    for (int i = names.size(); --i >= 0;)
+        if (names[i] == title)
+            return i + 1;
+
+    return 0;
 }
 
 BatchScope::BatchScope()
@@ -30,12 +143,25 @@ bool isBatchActive() noexcept
 void beginTransaction(te::Edit& edit, const juce::String& label)
 {
     if (! isBatchActive())
-        edit.getUndoManager().beginNewTransaction(label);
+        beginBatchTransaction(edit, label);
+}
+
+void setBeforeChange(std::function<void()> callback)
+{
+    beforeChange = std::move(callback);
 }
 
 void beginBatchTransaction(te::Edit& edit, const juce::String& label)
 {
-    edit.getUndoManager().beginNewTransaction(label);
+    callBeforeChange();
+    const auto& title = currentRequestTitle();
+    edit.getUndoManager().beginNewTransaction(title.isNotEmpty() ? title : label);
+}
+
+void beginUnnamedTransaction(te::Edit& edit)
+{
+    if (! isBatchActive())
+        edit.getUndoManager().beginNewTransaction();
 }
 
 namespace {

@@ -2,6 +2,7 @@
 
 #include "engine/ArrangementController.h"
 #include "engine/AudioAnalysis.h"
+#include "engine/AurisRequests.h"
 #include "engine/EditWorker.h"
 #include "engine/FreezeController.h"
 #include "engine/KomitesChordGuide.h"
@@ -210,6 +211,7 @@ struct PartWriter::Job
 
     juce::String trackId, playerName;
     Place place;
+    int aurisRequest = 0; ///< the request it was asked in, else 0
     KomitesController::PlayerState state;
     int seed = 1;
     Stage stage = Stage::queued;
@@ -237,7 +239,8 @@ struct PartWriter::Job
 
     /** The same part, asked for again from the start. */
     explicit Job (const Job& other, int)
-        : trackId (other.trackId), playerName (other.playerName), place (other.place), state (other.state),
+        : trackId (other.trackId), playerName (other.playerName), place (other.place),
+          aurisRequest (other.aurisRequest), state (other.state),
           seed (other.seed), gate (other.gate)
     {
     }
@@ -334,6 +337,7 @@ bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String
     job->trackId = trackId;
     job->playerName = player.getName();
     job->place = place;
+    job->aurisRequest = session.getAurisRequests().changing();
     job->state = *state;
 
     // A fixed seed still gives a new idea each time: it moves on with every take.
@@ -888,6 +892,7 @@ void PartWriter::place (const JobPtr& job)
                                                           ProjectController::TakeFolderKind::audio));
         info.name = "Magenta Take " + juce::String (existing.has_value() ? (int) existing->takes.size() + 1 : 1);
 
+        const AurisRequests::Step step (session.getAurisRequests(), job->aurisRequest);
         undo::beginTransaction (edit, "Write Part");
         {
             undo::BatchScope scope;
@@ -1081,6 +1086,17 @@ juce::String PartWriter::describe (const Status& status, bool withPlace)
 
     return "Writing" + (withPlace ? " " + status.place.name : juce::String())
            + (status.rendering ? " " + juce::String (juce::roundToInt (100.0 * status.progress)) + " %" : juce::String());
+}
+
+juce::StringArray PartWriter::partsFor (int aurisRequest) const
+{
+    juce::StringArray parts;
+
+    for (const auto& job : jobs)
+        if (aurisRequest != 0 && job->aurisRequest == aurisRequest)
+            parts.add (job->playerName + ", " + job->place.name);
+
+    return parts;
 }
 
 juce::String PartWriter::phraseFor (const Place& place)

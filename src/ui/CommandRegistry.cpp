@@ -213,11 +213,23 @@ bool CommandRegistry::isPlaceholder(const juce::String& id) const
 bool CommandRegistry::invoke(const juce::String& id) const
 {
     const auto* spec = find(id);
+
+    if (spec != nullptr && onBeforeCommand)
+        onBeforeCommand(id);
+
     if (spec == nullptr || !isEnabled(id))
         return false;
 
     spec->execute();
     return true;
+}
+
+bool CommandRegistry::isReady(const juce::String& id) const
+{
+    if (onBeforeCommand)
+        onBeforeCommand(id);
+
+    return isEnabled(id);
 }
 
 bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed,
@@ -235,14 +247,14 @@ bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed,
 
         if (mapping != mappedKeys.end()) {
             // A mapping replaces the catalog shortcuts of its command.
-            if (mapping->second == pressed && isEnabled(spec.id))
+            if (mapping->second == pressed && isReady(spec.id))
                 return invoke(spec.id);
 
             continue;
         }
 
         for (const auto& shortcut : spec.shortcuts) {
-            if (shortcut == pressed && isEnabled(spec.id))
+            if (shortcut == pressed && isReady(spec.id))
                 return invoke(spec.id);
         }
     }

@@ -12,7 +12,8 @@ namespace kantus {
 namespace te = tracktion;
 
 /**
-    A compact undo history list with click-to-jump, matching Logic's history window.
+    A compact undo history list with click-to-jump, matching Logic's history window: the oldest
+    change on top, the newest at the bottom, and what Redo would bring back dimmed below.
 
     The window listens to the edit's UndoManager, so a change made while it is open
     appears at once. Up and Down move the highlighted row and Enter jumps to it.
@@ -29,8 +30,11 @@ public:
     void refresh();
     int getRowCount() const noexcept { return static_cast<int>(entries.size()); }
     juce::String getRowText(int row) const;
-    /** Jumps to a history index: 0 is the oldest entry, rowCount is the present. */
+    /** Goes to the state of the song after this row's change. Row 0 is the song before the oldest
+        change that can still be undone; the newest change is the last row. */
     bool jumpToIndex(int index);
+    /** The song changed by a jump: the other views have to follow. */
+    std::function<void()> onJumped;
     int getCurrentRow() const noexcept { return currentRow; }
     int getSelectedRow() const noexcept { return selectedRow; }
 
@@ -46,6 +50,9 @@ public:
 private:
     struct Entry {
         juce::String text;
+        /** How many undo steps are done at this row. A request of Auris's is one row, however many
+            steps it took. */
+        int depth = 0;
         bool redo = false;
     };
 

@@ -105,6 +105,8 @@ public:
     std::optional<Status> getStatus (const juce::String& trackId) const; ///< the player's first part
     std::optional<Status> getStatus (const juce::String& trackId, const Place& place) const;
     int getNumParts() const noexcept { return (int) jobs.size(); }
+    /** The parts Auris asked for in this request that are still on their way: "Bass, Chorus". */
+    juce::StringArray partsFor (int aurisRequest) const;
 
     /** "Chorus", "the cycle range" or "the whole song", inside a sentence. */
     static juce::String phraseFor (const Place& place);

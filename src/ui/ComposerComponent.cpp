@@ -673,7 +673,7 @@ void ComposerComponent::retryLastPrompt()
     }
 
     appendUserMessage (lastUserPrompt);
-    bridge.sendUserMessage (lastUserPrompt, lastUserContext);
+    sendToBridge (lastUserPrompt, lastUserContext);
     answerExpected = true;
     turnRunning = true;
     streamingAgentIndex = -1;
@@ -2833,12 +2833,12 @@ void ComposerComponent::handleTranscriptClick (juce::Point<float> position)
         }
 
         case HitTarget::Kind::action:
-            if (target->label == "Hear it before" && onToggleAbRequested != nullptr)
-                onToggleAbRequested();
-            else if (target->label == "Undo all" && onUndoPassRequested != nullptr)
-                onUndoPassRequested();
-            else if (target->label == "Cycle the changed bars" && onLoopChangedBarsRequested != nullptr)
-                onLoopChangedBarsRequested();
+            if (target->label == "Hear it before" && onHearBeforeRequested != nullptr)
+                onHearBeforeRequested();
+            else if (target->label == "Undo all" && onUndoAllRequested != nullptr)
+                onUndoAllRequested();
+            else if (target->label == "Cycle the changed bars" && onCycleChangedRequested != nullptr)
+                onCycleChangedRequested();
 
             break;
 
@@ -3337,6 +3337,19 @@ void ComposerComponent::applyBridgeEvent (const AgentBridgeEvent& event)
 // Composer input
 //==============================================================================
 
+void ComposerComponent::sendToBridge (const juce::String& words, const juce::StringArray& attached)
+{
+    if (onRequestSent != nullptr)
+        onRequestSent (words);
+
+    auto context = attached;
+
+    if (onCollectContext != nullptr)
+        context.mergeArray (onCollectContext());
+
+    bridge.sendUserMessage (words, context);
+}
+
 void ComposerComponent::sendCurrentDraft()
 {
     if (editor == nullptr)
@@ -3359,7 +3372,7 @@ void ComposerComponent::sendCurrentDraft()
     answerExpected = true;
 
     appendUserMessage (text);
-    bridge.sendUserMessage (text, contextPayloads);
+    sendToBridge (text, contextPayloads);
 
     editor->clear();
     contextChips.clear();
@@ -3393,7 +3406,7 @@ bool ComposerComponent::sendPromptFromApp (const juce::String& text,
     answerExpected = true;
 
     appendUserMessage (clean);
-    bridge.sendUserMessage (clean, payloads);
+    sendToBridge (clean, payloads);
     turnRunning = true;
     streamingAgentIndex = -1;
     dismissBanner();

@@ -70,6 +70,8 @@ struct BackgroundJobContext {
     std::function<bool()> cancelled;
     /** Reports progress in 0..1 through render.status. */
     std::function<void(float)> setProgress;
+    /** Runs a change on the message thread as part of the Auris request the job was started in. */
+    std::function<void(const std::function<void()>&)> runForRequest;
 };
 
 /** Runs fn on the message thread and waits for it to finish. Returns false when the job was

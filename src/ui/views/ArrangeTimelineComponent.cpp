@@ -6553,6 +6553,53 @@ void ArrangeTimelineComponent::paintTrackLaneDivider(juce::Graphics& g, juce::Re
     g.fillRect(laneRect.getX(), laneRect.getBottom() - divW, laneRect.getWidth(), divW);
 }
 
+void ArrangeTimelineComponent::setAurisMarks(std::map<juce::String, RegionMark> marks)
+{
+    if (marks == aurisMarks)
+        return;
+
+    aurisMarks = std::move(marks);
+    repaint();
+}
+
+void ArrangeTimelineComponent::setCycleRange(double startBeat, double endBeat)
+{
+    applyCycleRangeBeats(startBeat, endBeat, true);
+    repaint();
+}
+
+void ArrangeTimelineComponent::paintAurisMark(juce::Graphics& g, const juce::String& regionId,
+                                              juce::Rectangle<int> regionRect) const
+{
+    const auto mark = aurisMarks.find(regionId);
+
+    if (mark == aurisMarks.end() || mark->second == RegionMark::none)
+        return;
+
+    const auto& d = laf.daw();
+    g.setColour(NormaLookAndFeel::colour(d.track_player));
+    g.drawRoundedRectangle(regionRect.toFloat().reduced(kFocusW * 0.5f), kRadiusSm, kFocusW);
+
+    const auto font = laf.makeFont(norma::core::text::label);
+    const juce::String word = mark->second == RegionMark::isNew     ? "New"
+                              : mark->second == RegionMark::newTake ? "New take"
+                                                                    : "Changed";
+    const int width = juce::GlyphArrangement::getStringWidthInt(font, word) + px(kSpace12);
+
+    // In the corner that is on screen, and not at all when the region is too short for it.
+    const auto visible = regionRect.getIntersection(timelineBounds);
+    if (visible.getWidth() < width + px(kSpace8))
+        return;
+
+    const auto badge = juce::Rectangle<int>(visible.getRight() - width - px(kSpace4), regionRect.getY() + px(kSpace2),
+                                            width, px(kClipHeaderH) - px(kSpace2));
+    g.setColour(NormaLookAndFeel::colour(d.ai_fill));
+    g.fillRoundedRectangle(badge.toFloat(), kRadiusXs);
+    g.setColour(NormaLookAndFeel::colour(d.ai_onFill));
+    g.setFont(font);
+    g.drawText(word, badge, juce::Justification::centred, false);
+}
+
 void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                                               te::WaveAudioClip& clip,
                                               juce::Rectangle<int> laneRect,
@@ -6680,6 +6727,7 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
     }
 
     // Border: dashed hollow border for muted clips (NRM-COL-002), solid otherwise
+    paintAurisMark(g, clip.itemID.toString(), clipRect);
     const auto borderRect = clipF.reduced(kBorderW * 0.5f);
     if (muted) {
         juce::Path borderPath;
@@ -6886,6 +6934,7 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
         }
     }
 
+    paintAurisMark(g, clip.itemID.toString(), clipRect);
     const auto borderRect = clipF.reduced(kBorderW * 0.5f);
     if (muted) {
         juce::Path borderPath;
@@ -7560,6 +7609,8 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                 g.fillRect(sx1, body.getY(), px(kBorderW), body.getHeight());
             }
         }
+
+        paintAurisMark(g, SongPicture::folderKey(track.itemID.toString(), folder.id), folderRect);
 
         if (isFolderSelected) {
             g.setColour(NormaLookAndFeel::colour(t.solid_fill));

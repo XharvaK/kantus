@@ -907,7 +907,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
     }
 
     if (undo::hasOpenTransaction (edit.getUndoManager()))
-        edit.getUndoManager().setCurrentTransactionName ("New Band");
+        undo::nameTransaction (edit, "New Band");
 
     const int voices = voiceCount (service);
     juce::String summary;

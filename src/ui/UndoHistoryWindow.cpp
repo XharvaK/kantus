@@ -1,5 +1,8 @@
 #include "ui/UndoHistoryWindow.h"
 
+#include "engine/UndoScope.h"
+
+#include <algorithm>
 #include <cmath>
 
 namespace kantus {
@@ -64,19 +67,30 @@ void UndoHistoryWindow::refresh()
 
     if (edit != nullptr)
     {
-        const auto undo = edit->getUndoManager().getUndoDescriptions();
-        const auto redo = edit->getUndoManager().getRedoDescriptions();
+        // JUCE names the undo steps newest first and the redo steps next first.
+        auto undoNames = edit->getUndoManager().getUndoDescriptions();
+        std::reverse(undoNames.begin(), undoNames.end());
+        const auto redoNames = edit->getUndoManager().getRedoDescriptions();
+        entries.push_back({ "Before these changes", 0, false });
 
-        for (const auto& description : undo)
-            entries.push_back({ description, false });
+        const auto add = [this](const juce::StringArray& names, int depth, bool redo) {
+            for (const auto& name : names) {
+                ++depth;
+                const bool sameRequest = undo::isRequestTitle(name) && entries.back().text == name
+                                         && entries.back().redo == redo;
 
-        currentRow = static_cast<int>(entries.size());
-
-        for (int i = redo.size() - 1; i >= 0; --i)
-            entries.push_back({ redo[i], true });
+                if (sameRequest)
+                    entries.back().depth = depth;
+                else
+                    entries.push_back({ name.isNotEmpty() ? name : juce::String("Change"), depth, redo });
+            }
+        };
+        add(undoNames, 0, false);
+        currentRow = static_cast<int>(entries.size()) - 1;
+        add(redoNames, undoNames.size(), true);
     }
 
-    selectedRow = juce::jlimit(0, static_cast<int>(entries.size()), selectedRow);
+    selectedRow = juce::jlimit(0, juce::jmax(0, static_cast<int>(entries.size()) - 1), selectedRow);
     clampFirstVisibleRow();
     repaint();
 }
@@ -87,7 +101,7 @@ juce::String UndoHistoryWindow::getRowText(int row) const
         return {};
 
     const auto& entry = entries[static_cast<std::size_t>(row)];
-    return juce::String(row + 1) + "  " + entry.text + (entry.redo ? "  (redo)" : "");
+    return (row > 0 ? juce::String(row) + "  " : juce::String()) + entry.text + (entry.redo ? "  (undone)" : "");
 }
 
 juce::Rectangle<int> UndoHistoryWindow::getRowBounds(int row) const
@@ -129,32 +143,33 @@ void UndoHistoryWindow::ensureSelectedRowVisible()
 
 bool UndoHistoryWindow::jumpToIndex(int index)
 {
-    if (edit == nullptr)
+    if (edit == nullptr || entries.empty())
         return false;
 
     auto& undoManager = edit->getUndoManager();
-    index = juce::jlimit(0, static_cast<int>(entries.size()), index);
+    index = juce::jlimit(0, static_cast<int>(entries.size()) - 1, index);
+    const int target = entries[static_cast<std::size_t>(index)].depth;
+    int depth = undoManager.getUndoDescriptions().size();
 
     {
-        // Each undo or redo sends a change message; the loop tracks the row itself
-        // and refresh() below reads the final state once.
+        // Each undo or redo sends a change message; the loops count for themselves, and refresh()
+        // below reads the final state once.
         juce::ScopedValueSetter<bool> ignore(ignoreChanges, true);
 
-        while (currentRow > index) {
-            if (! undoManager.undo())
-                break;
-            --currentRow;
-        }
+        while (depth > target && undoManager.undo())
+            --depth;
 
-        while (currentRow < index) {
-            if (! undoManager.redo())
-                break;
-            ++currentRow;
-        }
+        while (depth < target && undoManager.redo())
+            ++depth;
     }
 
     refresh();
-    return currentRow == index;
+    selectedRow = currentRow;
+
+    if (onJumped)
+        onJumped();
+
+    return depth == target;
 }
 
 void UndoHistoryWindow::paint(juce::Graphics& g)
@@ -174,7 +189,7 @@ void UndoHistoryWindow::paint(juce::Graphics& g)
                titleStrip.reduced(static_cast<int>(norma::core::space::s8), 0),
                juce::Justification::centredLeft, true);
 
-    if (entries.empty()) {
+    if (entries.size() < 2) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
         g.drawText("No changes yet.", content, juce::Justification::centred, true);
@@ -269,7 +284,7 @@ bool UndoHistoryWindow::keyPressed(const juce::KeyPress& key)
 {
     if (key.getKeyCode() == juce::KeyPress::upKey || key.getKeyCode() == juce::KeyPress::downKey) {
         const int step = key.getKeyCode() == juce::KeyPress::upKey ? -1 : 1;
-        selectedRow = juce::jlimit(0, static_cast<int>(entries.size()), selectedRow + step);
+        selectedRow = juce::jlimit(0, juce::jmax(0, static_cast<int>(entries.size()) - 1), selectedRow + step);
         ensureSelectedRowVisible();
         repaint();
         return true;

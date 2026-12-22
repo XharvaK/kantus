@@ -90,9 +90,13 @@ public:
     std::function<void (const TurnResult&)> onTurnFinished;
     std::function<void (Mode)> onModeChanged;
     std::function<void (const juce::String& barOrTrack)> onEntityPillClicked;
-    std::function<void()> onToggleAbRequested;
-    std::function<void()> onUndoPassRequested;
-    std::function<void()> onLoopChangedBarsRequested;
+    /** A request is on its way to Auris, with these words. */
+    std::function<void (const juce::String& words)> onRequestSent;
+    /** What Auris should know with every request: the selection, the cycle, the playhead. */
+    std::function<juce::StringArray()> onCollectContext;
+    std::function<void()> onHearBeforeRequested;
+    std::function<void()> onUndoAllRequested;
+    std::function<void()> onCycleChangedRequested;
     std::function<ResolvedContext (const juce::String& kind)> onResolveContext;
 
     // Test seams
@@ -258,6 +262,8 @@ private:
     int renderEmptyState (juce::Graphics* g, int width, int y);
     int renderItem (juce::Graphics* g, const Item&, int index, int y, int width);
     int renderWorkingCard (juce::Graphics* g, int y, int width);
+    /** Sends the words with what was attached by hand and what goes along by itself. */
+    void sendToBridge (const juce::String& words, const juce::StringArray& attached);
     int renderActionStrip (juce::Graphics* g, const Item&, int index, int x, int y, int width);
     int renderFlow (juce::Graphics* g, const juce::String& text, int x, int y, int width,
                     juce::Colour colour, bool chipsClickable, int itemIndex);

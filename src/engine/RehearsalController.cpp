@@ -605,7 +605,7 @@ void RehearsalController::finalise()
                         ++tracksSelected;
                 }
             }
-            edit.getUndoManager().setCurrentTransactionName(label);
+            undo::nameTransaction(edit, label);
         }
     }
 

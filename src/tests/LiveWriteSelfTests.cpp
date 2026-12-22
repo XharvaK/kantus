@@ -2,6 +2,7 @@
 
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
+#include "engine/AurisRequests.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
@@ -389,6 +390,49 @@ void runPartChecks (const CheckFn& check)
     check ("live-write part: a new Chorus leaves the rest of the song in place",
            rig.folders (*rig.bass).size() == 1 && rig.clipsAt (*rig.bass, 4.0) == 1
                && rig.clipsAt (*rig.bass, 20.0) == 1 && rig.clipsAt (*rig.bass, 28.0) == 1);
+}
+
+/** A part Auris asked for lands long after the answer, with the owner's work in between. */
+void runRequestChecks (const CheckFn& check)
+{
+    Rig rig;
+
+    if (! rig.ready)
+    {
+        check ("live-write request: the rig is ready", false);
+        return;
+    }
+
+    auto& edit = rig.session.getEdit();
+    auto& requests = rig.session.getAurisRequests();
+    undo::clearHistory (edit);
+    juce::String error;
+    const int id = requests.begin ("write the chorus");
+    {
+        const AurisRequests::Step step (requests, id);
+        rig.writer.write (*rig.bass, rig.place ("Chorus"), error);
+    }
+    requests.end();
+    const auto waiting = requests.resultOf (id);
+    check ("live-write request: until it lands the request says which part is on its way",
+           waiting.has_value() && waiting->state == AurisRequests::State::unchanged
+               && waiting->stillWriting.joinIntoString ("|") == "Bass, Chorus");
+
+    rig.project.renameTrack (*rig.backing, "Guitar");
+    rig.writer.write (*rig.keys, rig.place ("Chorus"), error);
+    rig.waitForParts (2);
+    const auto result = requests.resultOf (id);
+    const auto marks = requests.regionMarks (id);
+    check ("live-write request: the part joins its request, the owner's own part does not",
+           result.has_value() && result->state == AurisRequests::State::done && result->stillWriting.isEmpty()
+               && result->changes.size() == 1 && result->changes[0].text == "New part for Bass"
+               && result->changes[0].kind == SongChange::Kind::magenta && result->laterSteps == 1 && marks.size() == 1
+               && marks.begin()->second == RegionMark::isNew);
+    check ("live-write request: taking it back takes the owner's later part along, not the earlier rename",
+           requests.takeBack (id) && rig.folders (*rig.bass).empty() && rig.folders (*rig.keys).empty()
+               && rig.backing->getName() == "Guitar" && requests.regionMarks (id).empty());
+    check ("live-write request: both come back", requests.bringBack (id) && rig.folders (*rig.bass).size() == 1
+                                                     && rig.folders (*rig.keys).size() == 1);
 }
 
 void runQueueChecks (const CheckFn& check)
@@ -897,6 +941,7 @@ void runSharedBarsChecks (const CheckFn& check)
 void runLiveWriteSelfTests (const CheckFn& check)
 {
     runPartChecks (check);
+    runRequestChecks (check);
     runQueueChecks (check);
     runButtonChecks (check);
     runInterruptionChecks (check);
