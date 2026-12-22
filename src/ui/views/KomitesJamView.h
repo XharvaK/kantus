@@ -84,6 +84,7 @@ public:
     juce::String getLastNoticeForTesting() const;
     void setKeepSecondsForTesting (double seconds);
     void setTempoToggleForTesting (bool on);
+    bool isTempoToggleOnForTesting() const noexcept;
     bool clickKeepForTesting();
     /** The peaks of your lane (0) or a player's (1 and up). */
     const std::vector<float>& getLaneForTesting (int row) const;

@@ -1799,6 +1799,24 @@ void testBeatGuide (const CheckFn& check)
         }
 
         check ("live-timing: BG-4 a held chord gives no tempo, so the beat stays", overPad);
+
+        // The noises of a room, and one chord a second: neither is a rhythm to follow.
+        const auto everyHit = [] (std::int64_t gap, float level)
+        {
+            BeatGuidePlayer guide;
+            guide.prepare (48000.0);
+            std::vector<float> audio ((std::size_t) (6 * beat), 0.0f);
+
+            for (std::size_t i = 0; i < audio.size(); ++i)
+                if ((std::int64_t) i % gap < 240)
+                    audio[i] = i % 2 == 0 ? level : -level;
+
+            guide.listen (audio.data(), audio.data(), (int) audio.size());
+            return guide.hearsRhythm();
+        };
+
+        check ("live-timing: BG-4 small noises and slow chords leave the beat on, a band does not",
+               ! everyHit (12000, 0.0002f) && ! everyHit (2 * beat, 0.2f) && everyHit (12000, 0.2f) && everyHit (beat, 0.2f));
     }
 
     // BG-5: across the end of a cycle, and any split gives the same.

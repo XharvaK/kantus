@@ -1351,6 +1351,12 @@ SustainShares sustainShares(const std::vector<PitchFrame>& frames)
     return shares;
 }
 
+/** Hits that die away at once, with silence between them and next to no pitch held. */
+bool isSurelyBeat(const SustainShares& sustain, bool percussive)
+{
+    return percussive && sustain.held < 0.35 && sustain.heldPitched < 0.12;
+}
+
 } // namespace
 
 /*  Melody and bass notes from pitch frames, in four steps:
@@ -2719,8 +2725,10 @@ ModeSuggestion AudioToMidiEngine::suggestMode(const juce::AudioBuffer<float>& bu
     // A voice holds its pitch through most of its active frames, however sharp its consonants;
     // drums decay from each hit, even tuned ones (whose low crest factor the transient test misses).
     const auto sustain = sustainShares(*frames);
-    if (sustain.held < 0.35 || (detectPercussiveSignal(buffer, sampleRate) && sustain.heldPitched < 0.3)) {
+    if (const bool percussive = detectPercussiveSignal(buffer, sampleRate);
+        sustain.held < 0.35 || (percussive && sustain.heldPitched < 0.3)) {
         suggestion.mode = AudioToMidiMode::drumsPercussion;
+        suggestion.sure = isSurelyBeat(sustain, percussive);
         suggestion.reason = "It sounds percussive, short hits that fade at once: try \"Drums or beatbox\".";
         return suggestion;
     }
@@ -2894,10 +2902,10 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
     const auto suggestModeCached = [&](const std::vector<PitchFrame>* framesPtr) {
         ModeSuggestion suggestion;
         const auto sustain = sustainShares(*framesPtr);
-        if (sustain.held < 0.35
-            || (detectPercussiveSignal(audio, sampleRate, &ensureResampled(mono16k, 16000.0))
-                && sustain.heldPitched < 0.3)) {
+        const bool percussive = detectPercussiveSignal(audio, sampleRate, &ensureResampled(mono16k, 16000.0));
+        if (sustain.held < 0.35 || (percussive && sustain.heldPitched < 0.3)) {
             suggestion.mode = AudioToMidiMode::drumsPercussion;
+            suggestion.sure = isSurelyBeat(sustain, percussive);
             suggestion.reason = "It sounds percussive, short hits that fade at once: try \"Drums or beatbox\".";
             return suggestion;
         }

@@ -25,6 +25,10 @@ class TrimPlugin;
 /** High-level DAW project, track, clip, take-folder, library patch, undo/redo, and bounce controller. */
 class ProjectController {
 public:
+    /** The name of a region that the last recording cut, once. A loop or a stretched region can't
+        become a take. */
+    juce::String consumeCutRegionName() { return std::exchange(cutRegionName, {}); }
+
     /** Version of the stored project format. Bump it when stored data changes meaning and add the
         step to migrateProject. A project saved before versioning has no version and reads as 0. */
     static constexpr int kProjectFormatVersion = 1;
@@ -655,6 +659,7 @@ private:
         take does not sound on top of them. A take holds no loop and no stretched audio: such a
         region is cut where the new take plays. Returns the folder's id, or folderId when no
         region became a take. */
+    juce::String cutRegionName; ///< the last region a recording cut because it can't be a take
     juce::String takeRegionsIntoFolder(te::AudioTrack& track, juce::String folderId,
                                        double startBeat, double endBeat, TakeFolderKind kind,
                                        const juce::Array<te::Clip*>& recorded = {});

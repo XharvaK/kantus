@@ -141,6 +141,7 @@ constexpr float kAlphaBarGrid = 0.24f;
 constexpr float kAlphaRegionFill = 0.36f;         // one flat ink for the whole region, name row included
 constexpr float kAlphaMutedFill = 0.55f;
 constexpr float kAlphaMutedWave = 0.40f;
+constexpr float kAlphaSilentTrackVeil = 0.62f;   // over the regions of a track that makes no sound now
 constexpr float kAlphaWaveform = 0.88f;
 constexpr float kAlphaFadeVeil = 0.35f;
 constexpr float kAlphaTakeDim = 0.14f;
@@ -6595,6 +6596,15 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
             if (controller != nullptr && controller->hasTakeFolders(*audioTrack))
                 paintTakeFolderComposite(g, *audioTrack, laneRect);
 
+            // Regions that make no sound now lose their ink: by M, by another track's S, or because
+            // the player plays live in place of its takes.
+            if (audioTrack->isMuted(true)
+                || (edit->areAnyTracksSolo() && ! audioTrack->isSolo(true) && ! audioTrack->isSoloIsolate(true))
+                || (komites::KomitesController::isPlayerTrack(*audioTrack) && isTrackMonitoring(*audioTrack))) {
+                g.setColour(NormaLookAndFeel::colour(t.surface_base).withAlpha(kAlphaSilentTrackVeil));
+                g.fillRect(laneRect);
+            }
+
             paintLaneNotes(g, *audioTrack, laneRect);
             paintLiveRecordingClip(g, *audioTrack, laneRect);
             paintKomitesCapturingPass(g, *audioTrack, laneRect);
@@ -8370,7 +8380,7 @@ juce::Colour ArrangeTimelineComponent::komitesToneColour(komites::ui::Tone tone)
     const auto& d = laf.daw();
 
     switch (tone) {
-        case komites::ui::Tone::live:      return NormaLookAndFeel::colour(t.status_done);
+        case komites::ui::Tone::live:      return NormaLookAndFeel::colour(d.ai_text);
         case komites::ui::Tone::waiting:   return NormaLookAndFeel::colour(t.status_working);
         case komites::ui::Tone::warning:   return NormaLookAndFeel::colour(t.status_blocked);
         case komites::ui::Tone::failed:    return NormaLookAndFeel::colour(t.status_failed);

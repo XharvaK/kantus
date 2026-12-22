@@ -134,6 +134,10 @@ void testDetectionFindsInstalledVst3(const CheckFn& check, const juce::File& tes
     root.getChildFile("NeuralAmpModeler.vst3").createDirectory();
     ok = ok && isEssentialsItemInstalled(*nam, root);
 
+    // Many makers put their plugins in a folder of their own.
+    root.getChildFile("Vital Audio").getChildFile("Vital.vst3").createDirectory();
+    ok = ok && isEssentialsItemInstalled(*vital, root);
+
     // Matching is case insensitive and anchored; a backup name is not a plugin.
     ok = ok && essentialsWildcardMatch("surge XT.vst3", "Surge XT.vst3");
     ok = ok && essentialsWildcardMatch("NeuralAmpModeler*.vst3", "NEURALAMPMODELER.VST3");

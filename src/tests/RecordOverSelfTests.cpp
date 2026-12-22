@@ -201,6 +201,26 @@ void testTakesFromRegions(const TempDir& temp, const CheckFn& check)
         auto recorded = addWave(*song.track, fresh, 4.0, 8.0);
         const bool ok = song.project().ingestRecordedClips(*song.track, { recorded.get() }, false);
         say("a loop is cut where the recording plays", ok ? heardLine(*song.track, { 1.0, 5.0, 9.0 }) : "refused", "lap1@0.50 | new@0.50 | lap1@0.50");
+        const auto cut = song.project().consumeCutRegionName();
+        check("record-over: and the cut is told once (" + cut + ")", cut == loop->getName() && song.project().consumeCutRegionName().isEmpty());
+
+        auto plain = addWave(*song.track, old, 20.0, 28.0);
+        auto over = addWave(*song.track, fresh, 22.0, 26.0);
+        song.project().ingestRecordedClips(*song.track, { over.get() }, false);
+        check("record-over: a region that becomes a take is not cut", song.project().consumeCutRegionName().isEmpty());
+    }
+
+    // The window hears of it.
+    {
+        Song song;
+        auto loop = addWave(*song.track, lap1, 0.0, 16.0);
+        loop->setLoopRange({ te::TimePosition(), te::TimeDuration::fromSeconds(2.0) });
+        auto recorded = addWave(*song.track, fresh, 4.0, 8.0);
+        juce::ReferenceCountedArray<te::Clip> clips;
+        clips.add(recorded.get());
+        song.session.simulateRecordingFinishedForTest(song.track->itemID, clips);
+        const auto notice = song.session.consumeAudioNotice();
+        check("record-over: a cut loop is announced (" + notice + ")", notice.contains("repeats or is stretched"));
     }
 
     // Laps of a cycle over a longer region.

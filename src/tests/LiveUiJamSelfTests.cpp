@@ -293,6 +293,26 @@ void runLiveUiJamSelfTests (AudioSession& session,
         }
     }
 
+    // 4b. With nothing in the song the jam sets the tempo by itself, and not once there is music.
+    {
+        AudioSession empty (false);
+        empty.getProjectController().resetToEmptyProject (empty.getPluginHostManager());
+        auto* voice = empty.getProjectController().addAudioTrack ("Voice");
+        KomitesJamView view (empty, laf, {});
+        view.refreshForTesting();
+        const bool onAtFirst = view.isTempoToggleOnForTesting();
+
+        if (voice != nullptr)
+            voice->insertNewClip (te::TrackItem::Type::midi, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) }, nullptr);
+
+        view.refreshForTesting();
+        check ("live-ui jam: an empty song takes the jam's tempo, a song with music keeps its own",
+               onAtFirst && voice != nullptr && ! view.isTempoToggleOnForTesting());
+        view.setTempoToggleForTesting (true);
+        view.refreshForTesting();
+        check ("live-ui jam: a choice stays", view.isTempoToggleOnForTesting());
+    }
+
     //==============================================================================================
     // 5. The Jam command: on, the tab present, and transport play ends both. It is in the menus,
     //    not on the Control Bar.

@@ -266,6 +266,21 @@ bool essentialsWildcardMatch(const juce::String& pattern, const juce::String& na
 }
 
 //==============================================================================
+namespace {
+
+/** The names under a folder and up to two folders down. A plugin that is a folder is one name. */
+void addPluginNames(const juce::File& folder, int levels, juce::StringArray& names)
+{
+    for (const auto& entry : juce::RangedDirectoryIterator(folder, false, "*", juce::File::findFilesAndDirectories)) {
+        const auto file = entry.getFile();
+        names.add(file.getFileName());
+        if (levels > 0 && entry.isDirectory() && ! file.hasFileExtension("vst3"))
+            addPluginNames(file, levels - 1, names);
+    }
+}
+
+} // namespace
+
 bool isEssentialsItemInstalled(const EssentialsItem& item, const juce::File& vst3Root)
 {
     if (! vst3Root.isDirectory())
@@ -279,9 +294,7 @@ bool isEssentialsItemInstalled(const EssentialsItem& item, const juce::File& vst
         return false;
 
     juce::StringArray entries;
-    for (const auto& entry : juce::RangedDirectoryIterator(vst3Root, false, "*",
-                                                          juce::File::findFilesAndDirectories))
-        entries.add(entry.getFile().getFileName());
+    addPluginNames(vst3Root, 2, entries);
 
     if (entries.isEmpty())
         return false;

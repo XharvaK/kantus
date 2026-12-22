@@ -2145,6 +2145,11 @@ void MainComponent::showHearBeforeVeil(bool show)
 
     hearBeforeVeil->setVisible(show);
 
+    // The veil covers this window. The others show the song too, and could change it.
+    for (auto* window : topLevelToolWindows())
+        if (window != nullptr)
+            window->setEnabled(! show);
+
     if (show) {
         placeHearBeforeVeil();
 
@@ -2348,7 +2353,7 @@ void MainComponent::updateKomitesPill()
     juce::Colour textColour = NormaLookAndFeel::colour(t.text_secondary);
 
     switch (pill.badge.tone) {
-        case komites::ui::Tone::live: textColour = NormaLookAndFeel::colour(t.status_done); break;
+        case komites::ui::Tone::live: textColour = NormaLookAndFeel::colour(d.ai_text); break;
         case komites::ui::Tone::waiting: textColour = NormaLookAndFeel::colour(t.status_working); break;
         case komites::ui::Tone::warning: textColour = NormaLookAndFeel::colour(t.status_blocked); break;
         case komites::ui::Tone::failed: textColour = NormaLookAndFeel::colour(t.status_failed); break;

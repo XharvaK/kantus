@@ -156,7 +156,7 @@ juce::Colour toneColour (ui::Tone tone, const norma::kantus::ThemeColors& theme,
 {
     switch (tone)
     {
-        case ui::Tone::live:      return NormaLookAndFeel::colour (theme.status_done);
+        case ui::Tone::live:      return NormaLookAndFeel::colour (daw.ai_text);
         case ui::Tone::recording: return NormaLookAndFeel::colour (daw.record);
         case ui::Tone::waiting:   return NormaLookAndFeel::colour (theme.status_working);
         case ui::Tone::warning:   return NormaLookAndFeel::colour (theme.status_blocked);

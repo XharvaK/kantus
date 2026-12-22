@@ -5776,8 +5776,10 @@ juce::String ProjectController::takeRegionsIntoFolder(te::AudioTrack& track, juc
             info.midiNoteCount = countMidiNotesInTree(info.midiSequence);
         } else if (auto* wave = dynamic_cast<te::WaveAudioClip*>(region.get())) {
             if (! canBeTake(*wave)) {
-                if (! wave->isMuted())
+                if (! wave->isMuted()) {
+                    cutRegionName = wave->getName();
                     trimClipAwayRange(track, *wave, range);
+                }
                 continue;
             }
             info.audioFile = wave->getOriginalFile();

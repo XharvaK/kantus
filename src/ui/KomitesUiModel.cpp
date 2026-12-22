@@ -299,7 +299,7 @@ const std::array<ControlSpec, 10>& allControls()
           0.5f, 1.0f, 1.0f, {}, {} },
         { Control::styleDetail, "styleDetail", "Read the description closely", "How closely it reads the description",
           1.0f, 12.0f, 6.0f, {}, {} },
-        { Control::interact, "interact", "Make room for me", "How much it steps back while you play",
+        { Control::interact, "interact", "Step back for me", "How much it steps back while you play",
           0.0f, 1.0f, 0.6f, "Keeps playing", "Steps back when I play" },
     }};
 

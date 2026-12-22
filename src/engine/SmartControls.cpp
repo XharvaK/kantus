@@ -1221,6 +1221,8 @@ void MidiLearnController::processEvent(AudioSession& session,
     for (const auto* binding : matches) {
         if (binding == nullptr)
             continue;
+        if (! binding->target.startsWith("transport."))
+            undo::aboutToChange();
         if (binding->target != "smart")
             applyMidiLearnBinding(session, *binding, event);
         else if (auto* track = SmartControls::findTrackById(session.getEdit(), binding->trackId))
@@ -1287,6 +1289,7 @@ void MidiLearnController::turnFromKeyboard(AudioSession& session, te::Track& tra
     const auto trackId = track.itemID.toString();
     const auto now = juce::Time::getMillisecondCounter();
 
+    undo::aboutToChange();
     if (trackId != turningTrackId || index != turningIndex || now - turnedAtMs > 600)
         SmartControls::beginGesture(edit, track, index);
     turningTrackId = trackId;

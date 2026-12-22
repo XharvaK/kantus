@@ -1809,6 +1809,56 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
               failed.isEmpty());
     }
 
+    // S3-4c what is clearly a beat is one from the start, and a hum never is
+    {
+        const auto recording = [](bool hits) {
+            juce::AudioBuffer<float> audio(1, 48000 * 6);
+            juce::Random random(7);
+            for (int i = 0; i < audio.getNumSamples(); ++i) {
+                const double t = i / 48000.0;
+                const double sinceHit = std::fmod(t, 0.3);
+                audio.setSample(0, i, 0.4f * (hits ? (random.nextFloat() * 2.0f - 1.0f) * static_cast<float>(std::exp(-sinceHit * 45.0))
+                                                   : static_cast<float>(std::sin(juce::MathConstants<double>::twoPi * 220.0 * t)
+                                                                        * std::min(1.0, sinceHit * 40.0))));
+            }
+            return audio;
+        };
+        juce::String failed;
+        for (const bool hits : { true, false }) {
+            AudioSession testSession(false);
+            auto& project = testSession.getProjectController();
+            project.resetToEmptyProject(testSession.getPluginHostManager());
+            auto* voice = project.addAudioTrack("Voice");
+            const auto file = tempDir.dir.getChildFile(hits ? "sketch-s3-4c-beat.wav" : "sketch-s3-4c-hum.wav");
+            auto* clip = voice != nullptr && writeWavFile(file, recording(hits), 48000.0)
+                             ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*voice, file, 0.0)) : nullptr;
+            MainComponent mainView(testSession);
+            mainView.setHeadlessDialogMode(true);
+            mainView.setSize(1600, 1000);
+            mainView.openSongSketchWindow(clip);
+            auto* dialog = mainView.getHumToBandDialogForTest();
+            if (dialog == nullptr) {
+                failed << "no window ";
+                continue;
+            }
+            // A window without a screen waits to be told.
+            dialog->startAnalysis();
+            const auto until = juce::Time::getMillisecondCounter() + 20000u;
+            do {
+                dialog->waitForAnalysis();
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(120);
+            } while (dialog->isAnalyzing() && juce::Time::getMillisecondCounter() < until);
+            const auto said = dialog->getKindTextForTest();
+            if (! dialog->hasResult())
+                failed << "no result: " << dialog->getStatusText() << " ";
+            if (said != (hits ? "This is a beat, so a drum kit plays it." : ""))
+                failed << (hits ? "beat: " : "hum: ") << said << " ";
+            if (hits && ! (dialog->pressKindButtonForTest() && dialog->getKindTextForTest() != "This is a beat, so a drum kit plays it."))
+                failed << "the button ";
+        }
+        check("S3-4c a clear beat is a beat from the start" + (failed.isEmpty() ? juce::String() : " (" + failed + ")"), failed.isEmpty());
+    }
+
     // S3-5 the defaults follow the project
     {
         bool blankOk = false;

@@ -153,6 +153,11 @@ void setBeforeChange(std::function<void()> callback)
     beforeChange = std::move(callback);
 }
 
+void aboutToChange()
+{
+    callBeforeChange();
+}
+
 void beginBatchTransaction(te::Edit& edit, const juce::String& label)
 {
     callBeforeChange();

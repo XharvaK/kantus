@@ -170,7 +170,8 @@ protected:
         }
 
         if (selected) {
-            g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+            // Each kind in its own ink, so that a chosen Magenta player looks like one.
+            g.setColour(dawColour);
             g.drawRoundedRectangle(bounds, radius, norma::core::focus::width);
         } else {
             g.setColour(NormaLookAndFeel::colour(t.line_divider));
@@ -930,7 +931,7 @@ void NewTracksDialog::paintKomitesBanner(juce::Graphics& g)
         const int free = std::max(0, komitesStatus.maxVoices - komitesStatus.activeVoices);
         switch (status.state) {
             case State::ready:
-                dot = t.status_done;
+                dot = laf.daw().ai_text;
                 text = "Magenta is ready" + sep
                        + (free == 0   ? juce::String("no more players can play live")
                           : free == 1 ? juce::String("one more player can play live")

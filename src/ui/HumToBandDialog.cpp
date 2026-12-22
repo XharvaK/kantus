@@ -326,6 +326,8 @@ HumToBandDialog::HumToBandDialog(AudioSession& sessionToUse,
         modeBox.addItem(AudioToMidiEngine::modeLabel(mode), modeToComboId(mode));
     modeBox.setSelectedId(modeToComboId(initialMode), juce::dontSendNotification);
     modeBox.onChange = [this] {
+        kindChosen = true;
+        tookAsBeat = false;
         chordsEditedByUser = false;
         updateNoteControls();
         kindChanged();
@@ -569,7 +571,8 @@ void HumToBandDialog::updateKindRow()
     const bool shown = sketchMode && (beat || (analyzing.load(std::memory_order_acquire) ? kindLabel.isVisible()
                                                                                          : soundsLikeBeat));
 
-    kindLabel.setText(beat ? "Kantus treats this as a beat." : "This sounds like a beat, not a tune.",
+    kindLabel.setText(beat ? (tookAsBeat ? "This is a beat, so a drum kit plays it." : "Kantus treats this as a beat.")
+                           : "This sounds like a beat, not a tune.",
                       juce::dontSendNotification);
     kindButton.setButtonText(beat ? "It's a tune" : "It's a beat");
     kindButton.setTooltip(beat ? "Kantus finds the notes and the chords in it instead."
@@ -931,6 +934,9 @@ void HumToBandDialog::onWorkerCompleted()
         return;
     }
 
+    if (takeAsBeat(snapshot))
+        return;
+
     resultReady.store(true, std::memory_order_release);
     sections = SongSketch::proposeSections(snapshot);
     showResult(snapshot);
@@ -938,6 +944,20 @@ void HumToBandDialog::onWorkerCompleted()
     // A slider moved while the analysis ran: the worker read the old values.
     if (resegmentPending)
         runResegment();
+}
+
+bool HumToBandDialog::takeAsBeat(const AudioToMidiResult& res)
+{
+    if (! sketchMode || kindChosen || isBeat() || ! res.ok || ! res.suggestion.sure)
+        return false;
+
+    modeBox.setSelectedId(modeToComboId(AudioToMidiMode::drumsPercussion), juce::dontSendNotification);
+    tookAsBeat = true;
+    chordsEditedByUser = false;
+    updateNoteControls();
+    kindChanged();
+    startAnalysis();
+    return true;
 }
 
 void HumToBandDialog::showResult(const AudioToMidiResult& res)

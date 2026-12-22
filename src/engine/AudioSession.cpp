@@ -4475,8 +4475,11 @@ void AudioSession::handleRecordedClips(te::EditItemID targetID,
     }
 
     const bool cycleActive = wasLoopingOnRecordStart || edit->getTransport().looping.get();
+    projectController->consumeCutRegionName();
     if (RecordController::finishRecordPass(*edit, *projectController, *track, rawClips, cycleActive))
         notifySessionMutated();
+    if (const auto cut = projectController->consumeCutRegionName(); cut.isNotEmpty())
+        pendingAudioNotice = "\"" + cut + "\" repeats or is stretched, so it was cut where you recorded. Undo brings it back.";
 }
 
 } // namespace kantus

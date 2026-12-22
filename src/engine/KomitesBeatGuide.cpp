@@ -18,8 +18,8 @@ constexpr double kStepsPerSecond = 100.0;
 constexpr std::int64_t kRhythmSteps = 240;  // this many steps back (2.4 s) ...
 constexpr std::int64_t kOnsetApart = 8;     // ... with onsets at least 80 ms apart
 constexpr double kOnsetRise = 4.0;
-constexpr double kOnsetFloor = 2.0e-9;      // a tone at about -65 dBFS
-constexpr double kOnsetBelowTop = 1.0e-4;   // -40 dB under the loudest onset lately
+constexpr double kOnsetFloor = 2.0e-7;      // a tone at about -45 dBFS: a chair or a breath is no rhythm
+constexpr double kOnsetBelowTop = 1.0e-3;   // -30 dB under the loudest onset lately
 constexpr double kTopDecay = 0.9993;        // per step; halves in about ten seconds
 constexpr std::int64_t kNever = -1000000;
 

@@ -276,6 +276,11 @@ int runAurisWorkSelfTests(AudioSession& session, const std::function<void(const 
     registry.invoke("kantus.edit.undo");
 
     work.hearBefore();
+    undo::aboutToChange();
+    report("a knob on a keyboard brings the change back before it turns", ! work.isHearingBefore() && numNotes(bridge) == 0);
+    work.tick();
+
+    work.hearBefore();
     addNote(bridge, 50);
     report("Auris's next step waits for the change to come back too", ! work.isHearingBefore() && numNotes(bridge) == 1);
 

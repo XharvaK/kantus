@@ -518,12 +518,15 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
             return receipt;
         }
 
+        // By the track the recording is on: a take's own name is long and says less.
+        const auto from = recordingTrack != nullptr && recordingTrack->getName().isNotEmpty() ? recordingTrack->getName()
+                          : sourceClip != nullptr                                            ? sourceClip->getName()
+                                                                                             : juce::String();
+        const auto notesName = from.isNotEmpty() ? from + " MIDI" : juce::String("Transcribed MIDI");
+
         if (createdTrack) {
-            const juce::String baseName = sourceClip != nullptr && sourceClip->getName().isNotEmpty()
-                                              ? sourceClip->getName() + " MIDI"
-                                              : juce::String("Transcribed MIDI");
             targetTrack->setName(replaces && result.resolvedMode == AudioToMidiMode::drumsPercussion
-                                     ? juce::String("Drum Kit") : baseName);
+                                     ? juce::String("Drum Kit") : notesName);
             giveTranscriptionSound(session, *targetTrack, result.resolvedMode,
                                    options.asyncInstrumentLoad);
         }
@@ -537,10 +540,7 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         const auto clipTimeStart = edit.tempoSequence.toTime(clipStart);
         const auto clipTimeEnd = edit.tempoSequence.toTime(clipEnd);
 
-        const juce::String clipName = sourceClip != nullptr && sourceClip->getName().isNotEmpty()
-                                          ? sourceClip->getName() + " (MIDI)"
-                                          : juce::String("Transcribed MIDI");
-        auto midiClip = targetTrack->insertMIDIClip(clipName, te::TimeRange(clipTimeStart, clipTimeEnd), nullptr);
+        auto midiClip = targetTrack->insertMIDIClip(notesName, te::TimeRange(clipTimeStart, clipTimeEnd), nullptr);
         if (midiClip == nullptr) {
             receipt.error = "Failed to insert MIDI clip.";
             return receipt;

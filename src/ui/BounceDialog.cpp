@@ -57,7 +57,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     setupLabel(formatLabel, "Format");
     setupLabel(depthLabel, "Bit depth");
     setupLabel(rateLabel, "Sample rate");
-    setupLabel(rangeLabel, "What");
+    setupLabel(rangeLabel, "Range");
     setupLabel(normalizeLabel, "Loudness");
     setupLabel(bitrateLabel, "Quality");
     setupLabel(ditherLabel, "Dither");

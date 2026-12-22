@@ -75,6 +75,7 @@ struct ModeSuggestion
 {
     AudioToMidiMode mode = AudioToMidiMode::melodyMonophonic;
     juce::String reason;
+    bool sure = false; ///< a beat by every measure, so nobody needs to be asked
 };
 
 struct AudioToMidiOptions

@@ -566,9 +566,8 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
             // silent track shows only the slider track.
             const float level = enabled ? juce::jlimit(0.0f, 1.0f, metered->getMeterLevel()) : 0.0f;
             if (level > 0.0f) {
-                const juce::Colour meterCol = level > 0.88f ? colour(dawColors.meterClip)
-                                               : (level > 0.65f ? colour(dawColors.meterWarn)
-                                                                : colour(dawColors.meterSafe));
+                // So small a meter says "it plays" and "too loud". The mixer's shows what is between.
+                const juce::Colour meterCol = colour(level > 0.88f ? dawColors.meterClip : dawColors.meterSafe);
                 g.setColour(meterCol);
                 g.fillRoundedRectangle(track.withWidth(track.getWidth() * level),
                                        norma::core::radius::xs);

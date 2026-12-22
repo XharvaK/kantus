@@ -69,7 +69,7 @@ public:
 
 private:
     static constexpr int kHistory = 5;
-    static constexpr int kOnsets = 3;
+    static constexpr int kOnsets = 4; // three gaps: a chord or two in a bar give no tempo
 
     struct Voice {
         const std::vector<float>* sound = nullptr;

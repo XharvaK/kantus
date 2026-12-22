@@ -72,6 +72,10 @@ int stepsToUndoRequest(const juce::UndoManager& undoManager, const juce::String&
 /** The same towards Redo, up to and including the request's last step. */
 int stepsToRedoRequest(const juce::UndoManager& undoManager, const juce::String& title);
 
+/** For a change that starts no transaction, such as a knob on a keyboard: whoever waits for the next
+    change of the song hears about it first. Message thread. */
+void aboutToChange();
+
 /** Starts a named transaction unless a batch already owns the transaction. */
 void beginTransaction(tracktion::engine::Edit& edit, const juce::String& label);
 

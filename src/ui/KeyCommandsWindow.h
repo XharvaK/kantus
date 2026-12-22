@@ -94,7 +94,7 @@ private:
     juce::TableListBox table;
     juce::Label statusLabel;
     juce::TextButton assignButton { "Change" };
-    juce::TextButton clearButton { "Usual key" };
+    juce::TextButton clearButton { "Reset key" };
     juce::TextButton importButton { "Import..." };
     juce::TextButton exportButton { "Export..." };
 

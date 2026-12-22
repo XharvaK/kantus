@@ -399,7 +399,7 @@ void runDockViewChecks (AudioSession& session,
                 const auto first = view.getControlsForTesting();
                 check ("live-ui: the player opens with its four cards (" + first.joinIntoString (", ") + ")",
                        ! view.isAllSettingsOpen() && first.contains ("Follow") && first.contains ("Surprise")
-                           && first.contains ("Make room for me") && first.contains ("Follow the song's chords")
+                           && first.contains ("Step back for me") && first.contains ("Follow the song's chords")
                            && first.contains ("Turn this take into notes")
                            && ! first.contains ("Stay in its role") && ! first.contains ("Back to normal"));
 
@@ -1660,7 +1660,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const juce::StringArray labels {
             "Follow", "Keep to the description", "Surprise", "Match their style, or avoid it", "Stay in its role",
             "Freedom in note choice", "How much tighter", "Remember what it just played", "Read the description closely",
-            "Make room for me",
+            "Step back for me",
         };
         const juce::StringArray descriptions {
             "How closely it plays along with what it hears",

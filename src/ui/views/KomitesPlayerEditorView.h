@@ -45,7 +45,7 @@ struct KomitesPlayerPaintCounters
         the song's folder), and how much the recording counts against the words.
       - "What it hears": the other tracks with their levels, a menu for the usual choices, and
         "Follow the song's chords".
-      - "How it plays": Follow, Surprise and Make room for me, each with its two ends named.
+      - "How it plays": Follow, Surprise and Step back for me, each with its two ends named.
       - "Takes": a click on a take uses it, its triangle also plays it. "Write the Chorus" writes
         a part for the cycle, the section at the playhead or the whole song (PartWriter); a click
         while it writes stops it. "Turn this take into notes" makes a MIDI track of it.

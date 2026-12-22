@@ -125,9 +125,9 @@ PatternEditor::PatternEditor(AudioSession& audioSession, NormaLookAndFeel& lookA
     chance.setRange(0.0, 100.0, 1.0);
     chance.setTextValueSuffix("%");
     chance.setTooltip("How often the step plays");
-    addSlider(notesLabel, notesInStep, "Notes in the step", "Change Notes in Step");
+    addSlider(notesLabel, notesInStep, "Repeats", "Change Repeats of Step");
     notesInStep.setRange(1.0, 8.0, 1.0);
-    notesInStep.setTooltip("More than one makes a roll");
+    notesInStep.setTooltip("How many times the note plays within the step. More than one makes a roll.");
 
     wholeRow.setTooltip("The sliders change every step of the row");
     wholeRow.onClick = [this] { showStep(); };

@@ -64,7 +64,8 @@ const std::vector<SoundContentPack>& soundContentPacks();
 /** Case insensitive glob match supporting '*' and '?'. Exposed for the self tests. */
 bool essentialsWildcardMatch(const juce::String& pattern, const juce::String& name);
 
-/** True when every hint in item.pluginFileHint matches an entry under vst3Root. */
+/** True when every hint in item.pluginFileHint matches a plugin under vst3Root, also one in a
+    folder of its maker. */
 bool isEssentialsItemInstalled(const EssentialsItem& item,
                                const juce::File& vst3Root = defaultVst3Root());
 

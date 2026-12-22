@@ -16,7 +16,7 @@
     the UI's logic without a window.
 
     Tones map to Norma tokens in the views, never to literal colours:
-      neutral   -> text_secondary          live    -> status_done
+      neutral   -> text_secondary          live    -> ai_text
       recording -> record              waiting -> status_working
       warning   -> status_blocked          failed  -> status_failed
     Komites players draw in the player magenta (track_player); a capturing pass draws with a

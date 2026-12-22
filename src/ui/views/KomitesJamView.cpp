@@ -144,6 +144,7 @@ struct KomitesJamView::Impl final
     int spanIndex = 0;
     juce::String lastNotice;
     bool refreshing = false;
+    bool tempoChosen = false; // someone clicked the box
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Impl)
 };
@@ -163,6 +164,7 @@ KomitesJamView::Impl::Impl (KomitesJamView& owner, AudioSession& audioSession,
     }
 
     joinSegments (spanButtons[0], spanButtons[1], spanButtons[2]);
+    tempoToggle.onClick = [this] { tempoChosen = true; };
     view.addAndMakeVisible (tempoToggle);
 
     endButton.onClick = [this]
@@ -282,6 +284,14 @@ void KomitesJamView::Impl::refreshNow()
         return;
 
     const juce::ScopedValueSetter<bool> guard (refreshing, true);
+
+    // With nothing in the song yet, the jam is what sets its tempo.
+    if (! tempoChosen)
+    {
+        const auto tracks = te::getAudioTracks (session.getEdit());
+        tempoToggle.setToggleState (std::none_of (tracks.begin(), tracks.end(), [] (auto* track) { return ! track->getClips().isEmpty(); }),
+                                    juce::dontSendNotification);
+    }
 
     const auto rowCount = rows.size();
     const auto players = findPlayers();
@@ -631,7 +641,7 @@ void KomitesJamView::Impl::paintAll (juce::Graphics& g)
         const auto state = row->live == Live::live ? solidDot() + " live"
                          : row->live == Live::waiting ? hollowDot() + " waiting"
                                                       : hollowDot() + " off";
-        const auto colour = row->live == Live::live ? theme.status_done
+        const auto colour = row->live == Live::live ? daw.ai_text
                           : row->live == Live::waiting ? theme.status_working
                                                        : theme.text_tertiary;
         paintRowWords (g, row->nameBounds, row->detailBounds, row->name, state, colourOf (colour), row->style);
@@ -873,7 +883,13 @@ void KomitesJamView::setKeepSecondsForTesting (double seconds)
 
 void KomitesJamView::setTempoToggleForTesting (bool on)
 {
+    impl->tempoChosen = true;
     impl->tempoToggle.setToggleState (on, juce::dontSendNotification);
+}
+
+bool KomitesJamView::isTempoToggleOnForTesting() const noexcept
+{
+    return impl->tempoToggle.getToggleState();
 }
 
 bool KomitesJamView::clickKeepForTesting()

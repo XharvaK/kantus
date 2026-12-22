@@ -25,8 +25,8 @@ namespace te = tracktion;
 
 /**
     "Make a song from your hum" or "from your beat", and the notes section of the Convert Audio
-    window. Kantus never decides on its own that a hum is a beat: it says so, and one button
-    changes it over and back.
+    window. What is clearly a beat is taken as one, and what may be one is only said to be;
+    one button changes it over and back.
 
     Top to bottom: what Kantus heard (the voice, the notes, the chords, tempo, key and length),
     who plays along, what it should feel like, and one button. Everything else is behind
@@ -129,6 +129,10 @@ private:
     void updateNoteControls();
     /** The recording is taken as a beat: the kit plays it, and there is no key and no melody. */
     bool isBeat() const;
+    /** Takes a recording that is clearly a beat as one, unless someone chose. True when it did. */
+    bool takeAsBeat(const AudioToMidiResult& res);
+    bool kindChosen = false;  ///< someone said what it is
+    bool tookAsBeat = false;  ///< Kantus did
     /** Everything that reads differently for a beat and for a hum. */
     void kindChanged();
     void updateKindRow();
