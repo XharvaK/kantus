@@ -497,7 +497,7 @@ void runWindowChecks (const CheckFn& check)
     dialog->showSection (Section::midi);
     auto* midi = dialog->getMidiPanel();
     check ("live-imitate window: the second section is Audio to MIDI alone",
-           midi != nullptr && midi->isVisible() && midi->getTitleTextForTest() == "Turn into notes" && ! panel.isVisible());
+           midi != nullptr && midi->isVisible() && ! midi->isSketchMode() && midi->isFineTuneOpen() && ! panel.isVisible());
     dialog->showSection (Section::generatedAudio);
     check ("live-imitate window: switching back keeps the MIDI section's work",
            panel.isVisible() && dialog->getMidiPanel() == midi && ! midi->isVisible());
@@ -511,7 +511,7 @@ void runWindowChecks (const CheckFn& check)
     auto* sketch = view.getHumToBandDialogForTest();
     check ("live-imitate window: a band from a recording is Song Sketch, in a window of its own",
            sketch != nullptr && view.getRecordingDialogForTest() == nullptr
-               && sketch->getTitleTextForTest() == "Make a song from your hum" && sketch->getCreateButtonTextForTest() == "Make the song");
+               && sketch->isSketchMode() && sketch->getCreateButtonTextForTest() == "Make the song");
 }
 
 } // namespace

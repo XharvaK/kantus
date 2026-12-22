@@ -1274,6 +1274,67 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                   && !controller.isActive());
     }
 
+    // S2-9 Hum again: the old hum stays until the new one is there
+    {
+        AudioSession testSession(false);
+        auto& edit = testSession.getEdit();
+        auto& project = testSession.getProjectController();
+        project.resetToStarterDemo(testSession.getPluginHostManager());
+        auto* vocals = findAudioTrackByName(edit, "Vocals");
+
+        juce::AudioBuffer<float> tone(1, 48000 * 3);
+        for (int i = 0; i < tone.getNumSamples(); ++i)
+            tone.setSample(0, i, static_cast<float>(0.25 * std::sin(juce::MathConstants<double>::twoPi * 220.0 * i / 48000.0)));
+        juce::AudioBuffer<float> silence(1, 48000 * 3);
+        silence.clear();
+
+        const auto put = [&](const juce::String& name, const juce::AudioBuffer<float>& audio, double beat) -> te::WaveAudioClip* {
+            const auto file = tempDir.dir.getChildFile(name);
+            return vocals != nullptr && writeWavFile(file, audio, 48000.0)
+                       ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*vocals, file, beat))
+                       : nullptr;
+        };
+        put("other-s2-9.wav", tone, 40.0); // the song isn't blank
+        auto* oldHum = put("old-hum-s2-9.wav", tone, 18.0);
+        const auto oldId = oldHum != nullptr ? oldHum->itemID : te::EditItemID();
+
+        bool recording = false;
+        int startIndex = -1;
+        te::EditItemID ready;
+        auto& controller = testSession.getSketchController();
+        controller.setHooksForTest({ [&](int index) { startIndex = index; recording = true; return true; },
+                                     [&] { return recording; }, [&] { recording = false; } });
+        controller.onSketchReady = [&ready](te::EditItemID id) { ready = id; };
+
+        const auto hum = [&](const juce::String& name, const juce::AudioBuffer<float>& audio) {
+            controller.startAgain(oldId);
+            const bool started = controller.isActive()
+                                 && std::abs(edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats() - 16.0) < 0.01;
+            auto* old = te::findClipForID(edit, oldId);
+            const bool quiet = old != nullptr && old->isMuted();
+            auto* take = put(name, audio, 16.0);
+            controller.tick();
+            controller.tick();
+            recording = false;
+            for (int i = 0; i < 3; ++i)
+                controller.tick();
+            return started && quiet && take != nullptr;
+        };
+
+        const bool silentRan = oldHum != nullptr && hum("silent-again-s2-9.wav", silence);
+        auto* kept = te::findClipForID(edit, oldId);
+        check("S2-9 Hum again starts at the old hum's bar, and a silent try leaves the old hum as it was",
+              silentRan && kept != nullptr && ! kept->isMuted() && ! ready.isValid());
+
+        const bool goodRan = kept != nullptr && hum("new-hum-s2-9.wav", tone);
+        const bool replaced = te::findClipForID(edit, oldId) == nullptr && ready.isValid() && ready != oldId;
+        edit.getUndoManager().undo();
+        check("S2-9 the new hum takes the old one's place, and one undo brings the old one back",
+              goodRan && startIndex == te::getAudioTracks(edit).indexOf(vocals) && replaced
+                  && te::findClipForID(edit, oldId) != nullptr);
+        controller.setHooksForTest(SketchController::Hooks {});
+    }
+
     // S2-8 a silent or short sketch is not handed over
     {
         AudioSession testSession(false);
@@ -1334,7 +1395,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         const auto silentStatus = runStandIn("sketch-silent-s2-8.wav", silent, wroteSilent);
         const bool silentOk = wroteSilent && callbacks == 0 && !controller.isActive()
                               && silentStatus.lastCode == "silent"
-                              && silentStatus.lastMessage == "The sketch is silent.";
+                              && silentStatus.lastMessage == "Kantus heard only silence.";
 
         juce::AudioBuffer<float> shortTone(1, 24000);
         for (int i = 0; i < shortTone.getNumSamples(); ++i)
@@ -1347,7 +1408,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         const auto shortStatus = runStandIn("sketch-short-s2-8.wav", shortTone, wroteShort);
         const bool shortOk = wroteShort && callbacks == 0 && !controller.isActive()
                              && shortStatus.lastCode == "too_short"
-                             && shortStatus.lastMessage == "The sketch is too short to analyse.";
+                             && shortStatus.lastMessage == "That was too short. Hum for a few seconds.";
 
         controller.setHooksForTest(SketchController::Hooks {});
         check("S2-8 a silent or short sketch is not handed over", silentOk && shortOk);
@@ -1435,8 +1496,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         if (ok) {
             testSession.getSketchController().onSketchReady(clip->itemID);
             auto* dialog = mainView.getHumToBandDialogForTest();
-            ok = dialog != nullptr && dialog->isSketchMode()
-                 && dialog->getTitleTextForTest() == "Make a song from your hum"
+            ok = dialog != nullptr && dialog->isSketchMode() && ! dialog->isFineTuneOpen()
                  && dialog->getCreateButtonTextForTest() == "Make the song";
         }
         check("S3-3 a ready sketch opens Song Sketch", ok);
@@ -1481,8 +1541,9 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                                  && dialog->getSectionsForTest().size() == 2
                                  && dialog->getSectionsForTest()[1].bars == 8;
 
-            const bool halfOk = dialog->pressTempoButtonForTest("Half as fast")
-                                && dialog->getTempoBadgeTextForTest().contains("45");
+            const bool heardOk = dialog->getTempoTextForTest() == "90" && dialog->getLengthTextForTest() == "16 bars";
+            const bool halfOk = dialog->pressTempoButtonForTest("Half")
+                                && dialog->getTempoTextForTest() == "45";
             const auto beforeShift = dialog->getResult();
             const bool laterOk = dialog->pressTempoButtonForTest("Beat 1 right")
                                  && beforeShift.beatGrid.beatSeconds.size() >= 2
@@ -1491,7 +1552,7 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
                                  && dialog->getResult().beatGrid.firstDownbeatSeconds
                                         > beforeShift.beatGrid.firstDownbeatSeconds + 1.0e-6;
 
-            ok = sectionsOk && clickOk && splitOk && mergeOk && halfOk && laterOk;
+            ok = sectionsOk && clickOk && splitOk && mergeOk && heardOk && halfOk && laterOk;
         }
         check("S3-4 the tempo buttons and section bar work", ok);
     }
@@ -1572,6 +1633,20 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
             const auto result = makeBarsResult(16, std::vector<int>(16, 60),
                                                { makeChord("C", 0.0, 32.0), makeChord("Am", 32.0, 64.0) });
             dialog->setResultForTests(result);
+
+            // An idea fills the field, and a second press empties it.
+            dialog->pressFeelChipForTest(0);
+            const bool feelOk = dialog->getFeelTextForTest() == "warm pop";
+            dialog->pressFeelChipForTest(0);
+            check("S3-6 a feel idea writes its words in the field, and pressing it again clears them",
+                  feelOk && dialog->getFeelTextForTest().isEmpty());
+
+            const int closedHeight = dialog->getHeight();
+            dialog->setFineTuneOpen(true);
+            const int openHeight = dialog->getHeight();
+            dialog->setFineTuneOpen(false);
+            check("S3-6 the window grows for Fine-tune and shrinks again",
+                  openHeight > closedHeight && dialog->getHeight() == closedHeight);
             testSession.setPositionBeats(12.0);
             const bool applied = dialog->applyBackingBand();
             testSession.flushPendingDocumentChanges();

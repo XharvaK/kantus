@@ -3,11 +3,13 @@
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/SongSketch.h"
+#include "ui/KantusIcons.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -22,13 +24,16 @@ class EditWorker;
 namespace te = tracktion;
 
 /**
-    The MIDI section of the recording window, and Song Sketch: a hum becomes a song.
-    Runs ONNX / DSP analysis asynchronously off the UI thread, renders a mini piano-roll
-    and chord strip preview, and applies notes, tempo/rubato map, chords, and Komites
-    backing tracks inside a single undoable step.
+    "Make a song from your hum", and the notes section of the Convert Audio window.
 
-    The user picks the mode; the analysis only suggests another one in the status line.
-    Sensitivity and Note Split re-segment the cached pitch frames live, without re-analysing.
+    Top to bottom: what Kantus heard (the voice, the notes, the chords, tempo, key and length),
+    who plays along, what it should feel like, and one button. Everything else is behind
+    "Fine-tune"; the notes section is all fine-tuning, so there it is always open.
+
+    Runs ONNX / DSP analysis asynchronously off the UI thread and applies notes, tempo map, chords,
+    sections and the Magenta players inside a single undoable step. The user picks the mode; the
+    analysis only suggests another one in the status line. Sensitivity and Note Split re-segment
+    the cached pitch frames live, without re-analysing.
 */
 class HumToBandDialog final : public juce::Component,
                               private juce::Timer {
@@ -47,6 +52,13 @@ public:
     void lookAndFeelChanged() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& event) override;
+
+    /** "Hum again": the owner closes this window and records a new hum in place of this one. */
+    std::function<void()> onHumAgain;
+
+    /** Shows or hides the settings behind "Fine-tune"; the window grows and shrinks with them. */
+    void setFineTuneOpen(bool open);
+    bool isFineTuneOpen() const noexcept { return fineTuneOpen; }
 
     void startAnalysis();
     bool isAnalyzing() const noexcept { return analyzing.load(std::memory_order_acquire); }
@@ -69,7 +81,6 @@ public:
     /** Test seam: sets the band toggles and applies the combined-player rules and note. */
     void setBandTogglesForTests(bool drumsOn, bool bassOn, bool combinedOn, bool keysOn, bool guitarOn);
     juce::String getBandNoteTextForTests() const;
-    bool areDrumsAndBassBandTogglesEnabledForTests() const noexcept;
     int getPreviewPitchPointCountForTest() const noexcept;
     int getPreviewPitchRebuildsForTest() const noexcept { return previewPitchRebuilds; }
     bool didExtractOffMessageThreadForTest() const noexcept
@@ -84,13 +95,15 @@ public:
     bool splitSectionForTest(int section, int bar);
     bool mergeSectionForTest(int section);
     bool pressTempoButtonForTest(const juce::String& label);
-    void setFeelForTest(int index);
-    juce::String getPreviewButtonTextForTest() const { return previewButton.getButtonText(); }
+    void pressFeelChipForTest(int index);
+    juce::String getFeelTextForTest() const { return feelEditor.getText(); }
+    void pressHumAgainForTest() { humAgainButton.onClick(); }
+    juce::String getPreviewButtonTextForTest() const { return previewButton.getLabelText(); }
     void pressPreviewForTest();
     void waitForPreviewForTest();
-    juce::String getTitleTextForTest() const { return titleLabel.getText(); }
     juce::String getCreateButtonTextForTest() const { return buildBandButton.getButtonText(); }
-    juce::String getTempoBadgeTextForTest() const { return tempoBadge.getText(); }
+    juce::String getTempoTextForTest() const { return tempoValue.getText(); }
+    juce::String getLengthTextForTest() const { return lengthValue.getText(); }
     bool isApplyTempoOnForTest() const noexcept { return applyTempoToggle.getToggleState(); }
     bool isMuteMelodyOnForTest() const noexcept { return muteMelodyToggle.getToggleState(); }
     bool isWriteSectionsOnForTest() const noexcept { return writeSectionsToggle.getToggleState(); }
@@ -98,6 +111,9 @@ public:
     juce::String getWriteSectionsTooltipForTest() { return writeSectionsToggle.getTooltip(); }
 
 private:
+    class ChoiceChip;
+    class FineTuneButton;
+
     void timerCallback() override;
     void applyThemeColours();
     void stopWorker();
@@ -106,8 +122,14 @@ private:
     void requestResegment();
     void runResegment();
     void updateNoteControls();
-    void syncBandToggles();
+    std::array<ChoiceChip*, 4> bandChips() const;
+    bool drumsAndBassShareAPlayer() const;
     void updateBandNote();
+    void updateFeelChips();
+    void updateVisibility();
+    void showHeard(const AudioToMidiResult& res);
+    void showListening(bool playing);
+    void paintWaveform(juce::Graphics& g, juce::Rectangle<int> area, double totalSeconds);
     void refreshSketchControls(const AudioToMidiResult& res);
     void replaceResultAndRefresh(const AudioToMidiResult& res);
     void applyTempoFactor(double factor);
@@ -121,7 +143,6 @@ private:
     bool mergeSectionWithNext(int sectionIndex);
     int sectionIndexAt(juce::Point<int> position) const;
     void showSectionMenu(int index, juce::Point<int> screenPos);
-    juce::String selectedBandFeel() const;
     SketchApplyOptions buildSketchApplyOptions() const;
     AudioToMidiOptions currentOptions() const;
     AudioToMidiApplyOptions buildApplyOptions(bool withBand, bool writeChords) const;
@@ -148,15 +169,15 @@ private:
     std::atomic<bool> resultReady { false };
     std::atomic<bool> extractionOffMessageThread { false };
     AudioToMidiResult latestResult;
-    float spinnerPhase = 0.0f;
     bool resegmentPending = false;
     juce::int64 resegmentRequestMs = 0;
     bool chordsEditedByUser = false;
     bool settingChordsText = false;
     bool sketchMode = false;
     /** Audio to MIDI alone: no band, feel or song-section controls, and "Make the notes" is
-        the main button. Song Sketch has them. */
+        the main button. */
     bool midiOnly = false;
+    bool fineTuneOpen = false;
 
     std::shared_ptr<const juce::AudioBuffer<float>> previewAudio;
     double previewAudioRate = 0.0;
@@ -172,26 +193,33 @@ private:
     double previewFirstDownbeat = 0.0;
     double previewBarLength = 1.0;
 
-    juce::Label titleLabel;
-    juce::Label clipNameLabel;
+    juce::Label tempoCaption, tempoValue;
+    juce::Label keyCaption, keyValue;
+    juce::Label lengthCaption, lengthValue;
+    juce::Label notesCaption, notesValue;
+    juce::TextButton halfTempoButton { "Half" };
+    juce::TextButton doubleTempoButton { "Double" };
+    VectorIconButton previewButton;
+    juce::TextButton humAgainButton { "Hum again" };
+
+    juce::Label bandHeaderLabel;
+    std::unique_ptr<ChoiceChip> drumsChip, bassChip, keysChip, guitarChip;
+    juce::Label bandNoteLabel;
+
+    juce::Label feelLabel;
+    juce::TextEditor feelEditor;
+    juce::OwnedArray<ChoiceChip> feelChips;
+
     juce::Label modeLabel;
     juce::ComboBox modeBox;
     juce::TextButton reanalyzeButton { "Listen to it again" };
-
-    juce::Label tempoBadge;
-    juce::Label keyBadge;
-    juce::Label notesBadge;
-
-    juce::TextButton halfTempoButton { "Half as fast" };
-    juce::TextButton doubleTempoButton { "Twice as fast" };
     juce::TextButton earlierButton { "Beat 1 left" };
     juce::TextButton laterButton { "Beat 1 right" };
-    juce::Label feelLabel;
-    juce::ComboBox feelBox;
     juce::ToggleButton writeSectionsToggle { "Add sections" };
     juce::ToggleButton muteMelodyToggle { "Keep my hum, silence the notes" };
-    juce::TextButton previewButton { "Listen" };
 
+    juce::Rectangle<int> footerBounds;
+    juce::Rectangle<int> fineTuneBounds;
     juce::Rectangle<int> previewBounds;
 
     struct PreviewPitchPoint {
@@ -211,6 +239,16 @@ private:
         std::vector<PreviewPitchPoint> points;
     };
     PreviewPitchCache pitchPreviewCache;
+
+    /** The loudest sample of each pixel column of the recording. */
+    struct WaveformCache {
+        std::shared_ptr<const juce::AudioBuffer<float>> audio;
+        int width = 0;
+        double totalSeconds = 0.0;
+        float loudest = 0.0f;
+        std::vector<float> peaks;
+    };
+    WaveformCache waveformCache;
     std::uint64_t resultSerial = 0;
     int previewPitchRebuilds = 0;
 
@@ -229,16 +267,10 @@ private:
     juce::ToggleButton applyChordsToggle { "Add the chords" };
     juce::ToggleButton pitchBendsToggle { "Keep the slides" };
 
-    juce::Label bandHeaderLabel;
-    juce::ToggleButton drumsToggle { "Drums" };
-    juce::ToggleButton bassToggle { "Bass" };
     juce::ToggleButton combinedBandToggle { "Drums and bass by one player" };
-    juce::ToggleButton keysToggle { "Keys" };
-    juce::ToggleButton guitarToggle { "Guitar" };
-    juce::Label bandNoteLabel;
 
     juce::Label statusLabel;
-    juce::TextButton cancelButton { "Cancel" };
+    std::unique_ptr<FineTuneButton> fineTuneButton;
     juce::TextButton applyMidiButton { "Only the notes" };
     juce::TextButton buildBandButton { "Make the song" };
 

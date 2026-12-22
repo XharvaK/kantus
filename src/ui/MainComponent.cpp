@@ -3492,10 +3492,7 @@ void MainComponent::setupCommands()
                  return;
              }
              const auto result = sketch.start(selectedTrackIndex);
-             if (result.ok)
-                 showNotice("Listening. Hum your idea, then press Shift+V or Space to stop.");
-             else if (result.message.isNotEmpty())
-                 showNotice(result.message);
+             noticeAfterHumStart(result.ok, result.message);
          },
          {},
          [this] { return session.getSketchController().isActive(); });
@@ -7476,6 +7473,13 @@ void MainComponent::openSongSketchWindow(te::WaveAudioClip* clip)
                                         true,
                                         ! headlessDialogMode);
     content->setLookAndFeel(&laf);
+    content->onHumAgain = [safeThis, clipId = clip->itemID] {
+        // The window can't close from inside its own button.
+        juce::MessageManager::callAsync([safeThis, clipId] {
+            if (safeThis != nullptr)
+                safeThis->humAgain(clipId);
+        });
+    };
     humToBandDialog = content;
 
     if (headlessDialogMode) {
@@ -7485,6 +7489,21 @@ void MainComponent::openSongSketchWindow(te::WaveAudioClip* clip)
     }
 
     showRecordingWindow("Make a song from your hum", content);
+}
+
+void MainComponent::humAgain(te::EditItemID oldHum)
+{
+    closeRecordingWindow();
+    const auto result = session.getSketchController().startAgain(oldHum);
+    noticeAfterHumStart(result.ok, result.message);
+}
+
+void MainComponent::noticeAfterHumStart(bool listening, const juce::String& problem)
+{
+    if (listening)
+        showNotice("Listening. Hum your idea, then press Shift+V or Space to stop.");
+    else if (problem.isNotEmpty())
+        showNotice(problem);
 }
 
 void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSection, AudioToMidiMode midiMode)
@@ -13629,7 +13648,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 }
             }
         }
-    } else if (mode == "hum-to-band") {
+    } else if (mode == "hum-to-band" || mode == "hum-fine-tune") {
         // Screenshot demo: Song Sketch on a hummed phrase, analysed before capture.
         showLibrary = false;
         showInspector = true;
@@ -13647,6 +13666,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                                                                  std::function<void()> {}, true, false);
                     dlg->startAnalysis();
                     dlg->waitForAnalysis();
+                    dlg->pressFeelChipForTest(1);
+                    dlg->setFineTuneOpen(mode == "hum-fine-tune");
                     screenshotOverlaySize = { dlg->getWidth(), dlg->getHeight() };
                     screenshotOverlay = std::move(dlg);
                     addAndMakeVisible(*screenshotOverlay);

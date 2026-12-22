@@ -44,6 +44,9 @@ public:
     explicit SketchController(AudioSession&);
 
     Result start(int preferredTrackIndex);
+    /** Records a new hum in place of this one, on its track and from the bar it starts in. The old
+        hum is silent meanwhile and leaves only when the new one is there. */
+    Result startAgain(te::EditItemID oldHum);
     void tick();
     void stopTake();
     void cancel();
@@ -54,6 +57,8 @@ public:
     std::function<void(te::EditItemID clipId)> onSketchReady;
 
 private:
+    Result start(int preferredTrackIndex, te::EditItemID oldHum);
+    void settleOldHum(bool replaced);
     void installDefaultHooks();
     void restoreSnapshot();
     void finish();
@@ -64,6 +69,8 @@ private:
     juce::String trackId;
     int trackIndex = -1;
     std::vector<te::EditItemID> waveClipIdsBefore;
+    te::EditItemID oldHumId;
+    bool oldHumWasMuted = false;
     bool snapshotClick = false;
     RecordController::CountInMode snapshotCountIn;
     bool snapshotCycle = false;

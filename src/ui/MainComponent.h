@@ -207,6 +207,9 @@ public:
     void openStemSeparationWindow();
     /** Song Sketch: a hum or riff becomes MIDI, chords, sections and a band. */
     void openSongSketchWindow(te::WaveAudioClip* clip);
+    /** Closes the song window and records a new hum in place of the old one. */
+    void humAgain(te::EditItemID oldHum);
+    void noticeAfterHumStart(bool listening, const juce::String& problem);
     /** "Convert Audio": a recording into generated audio (the first section) or MIDI. */
     void openRecordingWindow(te::WaveAudioClip* clip, bool midiSection,
                              AudioToMidiMode midiMode = AudioToMidiMode::melodyMonophonic);

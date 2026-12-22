@@ -1107,14 +1107,17 @@ void runNightA2mSelfTests(AudioSession& session,
 
             const auto defaults = dialog.buildApplyOptionsForTests(true, true);
             const bool defaultOk = defaults.bandInstruments == juce::StringArray { "drums", "bass" }
-                                   && dialog.getBandNoteTextForTests().isEmpty()
-                                   && dialog.areDrumsAndBassBandTogglesEnabledForTests();
+                                   && dialog.getBandNoteTextForTests().isEmpty();
 
             dialog.setBandTogglesForTests(true, true, true, false, false);
             const auto combined = dialog.buildApplyOptionsForTests(true, true);
             const bool combinedOk = combined.bandInstruments == juce::StringArray { "drums+bass" }
-                                    && ! dialog.areDrumsAndBassBandTogglesEnabledForTests()
                                     && dialog.getBandNoteTextForTests().isEmpty();
+
+            // One player for both only means something when both are chosen.
+            dialog.setBandTogglesForTests(true, false, true, false, false);
+            const bool aloneOk = dialog.buildApplyOptionsForTests(true, true).bandInstruments
+                                 == juce::StringArray { "drums" };
 
             dialog.setBandTogglesForTests(true, true, true, true, true);
             const bool noteOk = dialog.buildApplyOptionsForTests(true, true).bandInstruments
@@ -1122,7 +1125,7 @@ void runNightA2mSelfTests(AudioSession& session,
                                 && dialog.getBandNoteTextForTests()
                                        == "Two players can play live at once. The others wait.";
 
-            ok = defaultOk && combinedOk && noteOk;
+            ok = defaultOk && combinedOk && aloneOk && noteOk;
         }
 
         check("P0-E4 the dialog sends drums and bass by default, and one combined pick when asked", ok);

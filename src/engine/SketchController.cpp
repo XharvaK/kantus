@@ -6,6 +6,7 @@
 #include "engine/ProjectController.h"
 #include "engine/RehearsalController.h"
 #include "engine/SongSketch.h"
+#include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -100,6 +101,28 @@ SketchController::Status SketchController::getStatus() const
 
 SketchController::Result SketchController::start(int preferredTrackIndex)
 {
+    return start(preferredTrackIndex, {});
+}
+
+SketchController::Result SketchController::startAgain(te::EditItemID oldHum)
+{
+    return start(-1, oldHum);
+}
+
+void SketchController::settleOldHum(bool replaced)
+{
+    if (auto* old = oldHumId.isValid() ? te::findClipForID(session.getEdit(), oldHumId) : nullptr)
+    {
+        if (replaced)
+            old->removeFromParent();
+        else
+            old->setMuted(oldHumWasMuted);
+    }
+    oldHumId = {};
+}
+
+SketchController::Result SketchController::start(int preferredTrackIndex, te::EditItemID oldHum)
+{
     auto refuse = [this](const char* code, const char* message) {
         lastCode = code;
         lastMessage = message;
@@ -114,7 +137,7 @@ SketchController::Result SketchController::start(int preferredTrackIndex)
         return refuse("busy", "Finish the rehearsal first.");
 
     if (active)
-        return refuse("busy", "A sketch capture is already running.");
+        return refuse("busy", "Kantus is already listening.");
 
     auto& edit = session.getEdit();
     auto& project = session.getProjectController();
@@ -123,7 +146,20 @@ SketchController::Result SketchController::start(int preferredTrackIndex)
     {
         undo::BatchScope batch;
 
-        if (SongSketch::isBlankForSketch(edit))
+        oldHumId = {};
+        double oldHumBeat = -1.0;
+        if (auto* old = oldHum.isValid() ? te::findClipForID(edit, oldHum) : nullptr)
+        {
+            oldHumId = oldHum;
+            oldHumWasMuted = old->isMuted();
+            old->setMuted(true);
+            preferredTrackIndex = te::getAudioTracks(edit).indexOf(dynamic_cast<te::AudioTrack*>(old->getTrack()));
+            const auto& tempo = edit.tempoSequence;
+            const double startBeat = tempo.toBeats(old->getPosition().getStart()).inBeats();
+            oldHumBeat = tempoGrid::beatForBarNumber(tempo, tempoGrid::barNumberForBeat(tempo, startBeat));
+        }
+
+        if (SongSketch::isBlankForSketch(edit, oldHumId))
         {
             juce::Array<te::Clip*> demoClips;
             for (auto* clipTrack : te::getClipTracks(edit))
@@ -138,11 +174,16 @@ SketchController::Result SketchController::start(int preferredTrackIndex)
                 clip->removeFromParent();
             session.setPositionBeats(0.0);
         }
+        else if (oldHumBeat >= 0.0)
+        {
+            session.setPositionBeats(oldHumBeat);
+        }
 
         te::AudioTrack* track = pickSketchTrack(edit, project, preferredTrackIndex);
         if (track == nullptr)
         {
             active = false;
+            settleOldHum(false);
             return refuse("could_not_start", "Recording could not start.");
         }
 
@@ -185,6 +226,7 @@ SketchController::Result SketchController::start(int preferredTrackIndex)
     if (! started)
     {
         restoreSnapshot();
+        settleOldHum(false);
         active = false;
         sawRecording = false;
         missedTicks = 0;
@@ -228,6 +270,7 @@ void SketchController::tick()
         if (waitingTicks >= 90)
         {
             restoreSnapshot();
+            settleOldHum(false);
             active = false;
             waitingTicks = 0;
             missedTicks = 0;
@@ -264,13 +307,14 @@ void SketchController::cancel()
     auto& edit = session.getEdit();
     if (findTrackById(edit, trackId) != nullptr)
         restoreSnapshot();
+    settleOldHum(false);
 
     active = false;
     sawRecording = false;
     missedTicks = 0;
     waitingTicks = 0;
     lastCode = "cancelled";
-    lastMessage = "Sketch capture cancelled.";
+    lastMessage = "Kantus stopped listening.";
 }
 
 void SketchController::restoreSnapshot()
@@ -364,22 +408,23 @@ void SketchController::finish()
             if (range.getLength() <= 1.0e-9)
             {
                 lastCode = "silent";
-                lastMessage = "The sketch is silent.";
+                lastMessage = "Kantus heard only silence.";
             }
             else if (range.getLength() < 1.0)
             {
                 lastCode = "too_short";
-                lastMessage = "The sketch is too short to analyse.";
+                lastMessage = "That was too short. Hum for a few seconds.";
             }
             else
             {
                 SongSketch::trimClipToSound(*chosen, range);
                 readyClipId = chosen->itemID;
                 lastCode = "ready";
-                lastMessage = "The sketch is ready.";
+                lastMessage = "Your hum is ready.";
                 ready = true;
             }
         }
+        settleOldHum(ready);
     }
 
     active = false;
