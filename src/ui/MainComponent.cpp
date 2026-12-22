@@ -3934,7 +3934,7 @@ void MainComponent::setupCommands()
     bind("kantus.view.toggleInspector",
          [this] { toggleInspectorPane(); },
          {},
-         [this] { return showInspector; });
+         [this] { return isInspectorVisible(); });
     bind("kantus.view.toggleMixer",
          [this] { toggleMixerPane(); },
          {},
@@ -8938,6 +8938,7 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
     if (rightPane != nullptr)
         rightPane->setEdit(newEdit);
 
+    inspectorAsked = false;
     controlBarConfig = ControlBarModel::StateStore::read(newEdit.state);
     controlBarConfig.setEnabled("komitesLive", true);
     closeJamTab();
@@ -9239,7 +9240,8 @@ juce::String MainComponent::hiddenReviewCommentsNotice(int count)
 void MainComponent::updatePaneButtonStates()
 {
     libraryBtn.setToggleState(showLibrary, juce::dontSendNotification);
-    inspectorBtn.setToggleState(showInspector, juce::dontSendNotification);
+    const bool inspectorShown = isInspectorVisible();
+    inspectorBtn.setToggleState(inspectorShown, juce::dontSendNotification);
     mixerBtn.setToggleState((showBottomPane && activeBottomTab == BottomTab::mixer) || mixerPopOutWindow != nullptr,
                             juce::dontSendNotification);
     editorBtn.setToggleState((showBottomPane && activeBottomTab == BottomTab::editor) || pianoRollPopOutWindow != nullptr,
@@ -9258,9 +9260,9 @@ void MainComponent::updatePaneButtonStates()
     updateLibraryPreviewState();
 
     if (inspectorTrackStrip != nullptr)
-        inspectorTrackStrip->setVisible(showInspector);
+        inspectorTrackStrip->setVisible(inspectorShown);
     if (inspectorMasterStrip != nullptr)
-        inspectorMasterStrip->setVisible(showInspector);
+        inspectorMasterStrip->setVisible(inspectorShown);
 
     bottomMixerTabBtn.setVisible(showBottomPane);
     bottomEditorTabBtn.setVisible(showBottomPane);
@@ -9351,11 +9353,18 @@ void MainComponent::syncFromSession()
     if (arrangeView != nullptr)
         arrangeView->setSelectedTrackIndex(selectedTrackIndex);
 
+    // The first track brings the Inspector, and the last one takes it along.
+    if (! inspectorBounds.isEmpty() != isInspectorVisible() && ! getLocalBounds().isEmpty()) {
+        updatePaneButtonStates();
+        resized();
+        repaint();
+    }
+
     updateWindowTitle();
     repaint(controlBarBounds);
     if (showLibrary)
         repaint(libraryBounds);
-    if (showInspector)
+    if (! inspectorBounds.isEmpty())
         repaint(inspectorBounds);
     if (showBottomPane)
         repaint(bottomPaneBounds);
@@ -9510,9 +9519,15 @@ void MainComponent::toggleLibraryPane()
     repaint();
 }
 
+bool MainComponent::isInspectorVisible() const
+{
+    return showInspector && (inspectorAsked || ! te::getAudioTracks(session.getEdit()).isEmpty());
+}
+
 void MainComponent::toggleInspectorPane()
 {
-    showInspector = !showInspector;
+    showInspector = ! isInspectorVisible();
+    inspectorAsked = showInspector;
     updatePaneButtonStates();
     resized();
     repaint();
@@ -10399,9 +10414,10 @@ void MainComponent::resized()
 
     libraryKeyTarget.setBounds(showLibrary ? libraryBounds : juce::Rectangle<int>());
 
-    // Leading collapsible Inspector pane (224 px contract, Region card + two channel strips)
-    if (showInspector) {
-        const int inspW = px(norma::core::space::s48 * 4.0f + norma::core::space::s32);
+    // Leading collapsible Inspector pane (256 px contract, Region card + two channel strips)
+    inspectorBtn.setToggleState(isInspectorVisible(), juce::dontSendNotification);
+    if (isInspectorVisible()) {
+        const int inspW = px(norma::core::space::s48 * 5.0f + norma::core::space::s16);
         inspectorBounds = area.removeFromLeft(inspW);
 
         auto insp = inspectorBounds.reduced(gap8, gap8);
@@ -10447,6 +10463,9 @@ void MainComponent::resized()
         }
     } else {
         inspectorBounds = {};
+        for (auto* strip : { inspectorTrackStrip.get(), inspectorMasterStrip.get() })
+            if (strip != nullptr)
+                strip->setVisible(false);
 
         if (regionInspector != nullptr) {
             regionInspector->setBounds({});
@@ -10664,7 +10683,7 @@ void MainComponent::paint(juce::Graphics& g)
         paintControlBar(g, controlBarBounds);
     if (showLibrary && clip.intersects(libraryBounds))
         paintLibraryPane(g, libraryBounds);
-    if (showInspector && clip.intersects(inspectorBounds))
+    if (! inspectorBounds.isEmpty() && clip.intersects(inspectorBounds))
         paintInspectorPane(g, inspectorBounds);
     if (showBottomPane && !bottomPaneBounds.isEmpty() && clip.intersects(bottomPaneBounds))
         paintBottomPane(g, bottomPaneBounds);
@@ -12426,7 +12445,7 @@ void MainComponent::timerCallback(){
 
     const auto [masterL, masterR] = session.getMasterPeaks();
 
-    if (showInspector && inspectorTrackStrip != nullptr) {
+    if (! inspectorBounds.isEmpty() && inspectorTrackStrip != nullptr) {
         if (auto* selectedAudio = inspectorTrackStrip->getTrack()) {
             const auto reading = session.readTrackInputLevel(*selectedAudio, hwInPeaks, hwInClipped);
             inspectorTrackStrip->setInputMeterLevels(reading.peakL, reading.peakR, reading.clipped,
@@ -12435,7 +12454,7 @@ void MainComponent::timerCallback(){
             inspectorTrackStrip->setInputMeterLevels(0.0f, 0.0f, false, false, false);
         }
     }
-    if (showInspector && inspectorMasterStrip != nullptr) {
+    if (! inspectorBounds.isEmpty() && inspectorMasterStrip != nullptr) {
         inspectorMasterStrip->setMeterLevels(masterL, masterR, 0.0f);
     }
     if (mixerView != nullptr && mixerView->isVisible()) {
@@ -14102,7 +14121,7 @@ juce::String MainComponent::countInModeTextForMenuId(int result)
 void MainComponent::captureScreenset(int index)
 {
     Screenset screenset;
-    screenset.inspectorOpen = isInspectorVisible();
+    screenset.inspectorOpen = showInspector;
     screenset.mixerOpen = isMixerVisible();
     screenset.pianoRollOpen = isPianoRollVisible();
     screenset.rightPane = isRightPaneVisible() ? "visible" : "hidden";
@@ -14113,8 +14132,12 @@ void MainComponent::captureScreenset(int index)
 
 void MainComponent::applyScreenset(const Screenset& screenset)
 {
-    if (screenset.inspectorOpen != isInspectorVisible())
-        toggleInspectorPane();
+    if (screenset.inspectorOpen != showInspector) {
+        showInspector = screenset.inspectorOpen;
+        updatePaneButtonStates();
+        resized();
+        repaint();
+    }
 
     if (screenset.mixerOpen != isMixerVisible())
         toggleMixerPane();

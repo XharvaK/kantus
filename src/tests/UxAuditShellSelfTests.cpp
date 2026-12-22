@@ -258,6 +258,29 @@ int runUxAuditShellSelfTests(AudioSession& session,
         for (int index : { 1, 2, 9 })
             eraseScreenset(edit, index);
 
+        // Nothing to inspect, no Inspector. The first track brings it; asking for it does too.
+        {
+            AudioSession emptySong(false);
+            emptySong.getProjectController().resetToEmptyProject(emptySong.getPluginHostManager(),
+                                                                 ProjectController::FirstTracks::none);
+            MainComponent small(emptySong);
+            small.setHeadlessDialogMode(true);
+            small.setSize(1440, 900);
+            const bool away = ! small.isInspectorVisible() && small.getInspectorMasterStripForTest() != nullptr
+                              && ! small.getInspectorMasterStripForTest()->isVisible();
+            small.toggleInspectorPane();
+            const bool asked = small.isInspectorVisible();
+            small.toggleInspectorPane();
+            const bool closed = ! small.isInspectorVisible();
+            small.toggleInspectorPane();
+            [[maybe_unused]] auto* first = emptySong.getProjectController().addAudioTrack("Voice");
+            small.refreshViewsAfterDocumentChangeForTest();
+            report("UX audit shell: a song without tracks has no Inspector until someone asks",
+                   away && asked && closed);
+            report("UX audit shell: the first track brings the Inspector, wide enough for its name",
+                   small.isInspectorVisible() && small.getInspectorTrackStripBoundsForTest().getWidth() >= 112);
+        }
+
         // Layout X: the Inspector open. Pressing 1 creates screenset 1 from it.
         if (!view.isInspectorVisible())
             view.toggleInspectorPane();

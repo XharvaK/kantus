@@ -461,7 +461,8 @@ public:
     static juce::String countInModeTextForMenuId(int result);
 
     bool isLibraryVisible() const noexcept { return showLibrary; }
-    bool isInspectorVisible() const noexcept { return showInspector; }
+    /** In a song without tracks it stays away until someone asks for it: there is nothing to inspect. */
+    bool isInspectorVisible() const;
     juce::Rectangle<int> getInspectorTrackStripBoundsForTest() const noexcept
     {
         return inspectorTrackStrip != nullptr ? inspectorTrackStrip->getBounds() : juce::Rectangle<int>();
@@ -782,6 +783,7 @@ private:
     // Pane visibility state
     bool showLibrary = false;
     bool showInspector = true;
+    bool inspectorAsked = false; ///< opened by hand in a song without tracks
     bool showBottomPane = false;
     bool debugFocusRing = false;
     bool debugTooltip = false;
