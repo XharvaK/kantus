@@ -136,6 +136,13 @@ juce::File CommentStore::pathForSession(const AudioSession& session,
     return defaultCommentsFile();
 }
 
+void CommentStore::setAsideUnsavedSong()
+{
+    const auto comments = defaultCommentsFile();
+    if (comments.existsAsFile())
+        comments.moveFileTo(comments.getSiblingFile("unsaved.comments.previous.jsonl"));
+}
+
 juce::File CommentStore::pathForEdit(const te::Edit& edit)
 {
     {

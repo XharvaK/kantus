@@ -2,6 +2,7 @@
 
 #include "engine/AppPaths.h"
 #include "engine/AutosaveWriter.h"
+#include "engine/CommentStore.h"
 #include "engine/MessageStallWatch.h"
 #include "engine/Profiling.h"
 #include "engine/ProjectController.h"
@@ -358,6 +359,8 @@ void SessionSafety::discardUnsavedChanges()
 {
     waitForAutosaveWrite();
     deleteAutosave();
+    if (getProjectFile() == juce::File{})
+        CommentStore::setAsideUnsavedSong();
     forceDirty = false;
     pendingAfterPlayback = false;
 

@@ -3,8 +3,11 @@
 #include "dsp/QuickSamplerPlugin.h"
 #include "engine/AutosaveWriter.h"
 #include "engine/AudioSession.h"
+#include "engine/ChordController.h"
 #include "engine/CommentStore.h"
+#include "engine/MixSnapshotController.h"
 #include "engine/ProjectController.h"
+#include "engine/PunchController.h"
 #include "engine/SessionSafety.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -626,7 +629,8 @@ void runNightDataSelfTests(AudioSession& session,
         if (loaded != nullptr)
             missing = ProjectController::collectMissingReferences(*loaded);
         const auto notice = ProjectController::formatMissingReferencesNotice(missing);
-        const bool namesMissing = missing.contains(sourceWav.getFileName())
+        // Only the clip is missing: the master fader is in no track's plugin list, but it is there.
+        const bool namesMissing = missing == juce::StringArray(sourceWav.getFileName())
                                   && notice.contains(sourceWav.getFileName());
         const bool ok = wavOk && saved && removed && loaded != nullptr && namesMissing;
 
@@ -646,6 +650,34 @@ void runNightDataSelfTests(AudioSession& session,
                                         + " notice=" + notice
                                         + " capped=" + juce::String(static_cast<int>(capped))),
               ok && capped);
+    }
+
+    //==============================================================================
+    // A new song starts with nothing of the one before it.
+    {
+        AudioSession s(false);
+        auto& controller = s.getProjectController();
+        auto& edit = s.getEdit();
+        auto& safety = s.getSessionSafety();
+        safety.setProjectFile({});
+
+        ChordController::addChord(edit, "Am", 0.0, 4.0);
+        PunchController::setRange(edit, nullptr, 4.0, 8.0);
+        MixSnapshotController(edit).save("Loud");
+        const auto commentsFile = CommentStore::pathForSession(s);
+        CommentStore(edit, commentsFile).add("Too long", "Doc", {});
+        const bool filled = ! ChordController::getChords(edit).empty() && commentsFile.existsAsFile()
+                            && edit.state.getChildWithName("KANTUS_MIX_SNAPSHOTS").isValid()
+                            && edit.state.getChildWithName("KANTUS_PUNCH_SETTINGS").isValid();
+
+        controller.resetToEmptyProject(s.getPluginHostManager());
+        safety.discardUnsavedChanges();
+        CommentStore comments(edit, CommentStore::pathForSession(s));
+        comments.load();
+        check("a new song has no chords, mix snapshots, punch range or comments of the last one",
+              filled && ChordController::getChords(edit).empty() && comments.getAll().empty()
+                  && ! edit.state.getChildWithName("KANTUS_MIX_SNAPSHOTS").isValid()
+                  && ! edit.state.getChildWithName("KANTUS_PUNCH_SETTINGS").isValid());
     }
 
     tempRoot.deleteRecursively();

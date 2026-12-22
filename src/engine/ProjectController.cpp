@@ -973,6 +973,21 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host, FirstTracks
     for (const auto& marker : MarkerController::getMarkers(*edit))
         MarkerController::remove(*edit, marker.markerId);
 
+    // The chords would steer the players of the new song, so they go too, and so does what
+    // was kept about the old mix.
+    if (auto* chordTrack = edit->getChordTrack()) {
+        const auto chords = chordTrack->getClips();
+        for (int i = chords.size() - 1; i >= 0; --i)
+            chords.getUnchecked(i)->removeFromParent();
+    }
+    for (const auto* node : { "KANTUS_MIX_SNAPSHOTS", "KANTUS_PUNCH_SETTINGS" })
+        edit->state.removeChild(edit->state.getChildWithName(node), nullptr);
+    for (const auto& property : { juce::Identifier("kantusActiveMixSnapshot"), kDimSoloProp, kDimSoloDbProp })
+        edit->state.removeProperty(property, nullptr);
+    if (auto masterVolume = edit->getMasterVolumePlugin())
+        for (auto* parameter : masterVolume->getAutomatableParameters())
+            parameter->getCurve().clear(nullptr);
+
     // Tempo 120 BPM, 4/4, 4-bar cycle range.
     if (auto* tempoSetting = edit->tempoSequence.getTempo(0))
         tempoSetting->setBpm(120.0);
@@ -3218,6 +3233,7 @@ juce::StringArray ProjectController::collectMissingReferences(const te::Edit& ed
         if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin))
             scanSampler(*sampler);
     }
+    scanPlugin(editToUse.getMasterVolumePlugin().get()); // in no list
 
     // Plugin state nodes that never produced a live plugin are the ones Tracktion could
     // not create (unknown or unavailable plugin type).
@@ -3226,7 +3242,8 @@ juce::StringArray ProjectController::collectMissingReferences(const te::Edit& ed
             return;
         if (node.hasType(te::IDs::PLUGIN)) {
             const auto id = te::EditItemID::fromID(node);
-            if (! livePluginIds.contains(id)) {
+            // A clip's effects are in no track's list either.
+            if (! livePluginIds.contains(id) && editToUse.getPluginCache().getPluginFor(id) == nullptr) {
                 auto name = node.getProperty(te::IDs::name).toString();
                 if (name.isEmpty())
                     name = node.getProperty(te::IDs::type).toString();

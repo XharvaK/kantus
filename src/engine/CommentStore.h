@@ -53,6 +53,9 @@ public:
     static juce::File pathForSession(const AudioSession& session,
                                      const juce::File& overridePath = {});
     static juce::File pathForEdit(const te::Edit& edit);
+    /** The comments of a song without a file belong to it alone: the next one starts with none.
+        They stay beside it as "unsaved.comments.previous.jsonl" until this happens again. */
+    static void setAsideUnsavedSong();
     static void setOverridePathForTests(const juce::File& path);
     static juce::File getOverridePathForTests();
 
