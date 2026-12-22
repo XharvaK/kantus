@@ -8,7 +8,7 @@
 #include "engine/McpToolCatalog.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
-#include "ui/CommandPaletteOverlay.h"
+#include "ui/CommandSearchList.h"
 #include "ui/CommandRegistry.h"
 #include "ui/ControlBarModel.h"
 
@@ -1771,7 +1771,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase2_2D_OfflineFallbackWorksWhenNoLiveGui", offlineOk);
     }
 
-    // 2E. Ctrl+K palette fuzzy search, navigation, activation and focus restore.
+    // 2E. The list above the ask line: search, navigation and activation.
     {
         commands::CommandRegistry registry;
         int invokedCount = 0;
@@ -1805,13 +1805,15 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         setProp(markerArgs, "beat", 6.0);
         service.execute("marker.add", markerArgs);
 
-        CommandPaletteOverlay palette(session, registry);
+        NormaLookAndFeel laf;
+        CommandSearchList palette(session, registry, laf);
+        palette.onDone = [&palette] { palette.close(); };
         palette.rebuildItems();
 
         const auto hasKind = [&palette](const juce::String& query,
-                                        CommandPaletteOverlay::Kind kind,
+                                        CommandSearchList::Kind kind,
                                         const juce::String& labelPart) {
-            palette.setQueryForTest(query);
+            palette.setQuery(query);
 
             for (const auto& item : palette.filteredItems())
                 if (item.kind == kind && item.label.containsIgnoreCase(labelPart))
@@ -1820,65 +1822,40 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
             return false;
         };
 
-        const bool searchOk = hasKind("Bounce", CommandPaletteOverlay::Kind::command, "Export WAV")
-                              && hasKind("Mute Track", CommandPaletteOverlay::Kind::command,
+        const bool searchOk = hasKind("Bounce", CommandSearchList::Kind::command, "Export WAV")
+                              && hasKind("Mute Track", CommandSearchList::Kind::command,
                                          "Mute Selected Track")
-                              && hasKind("Palette Guitar", CommandPaletteOverlay::Kind::track,
+                              && hasKind("Palette Guitar", CommandSearchList::Kind::track,
                                          "Palette Guitar")
-                              && hasKind("Palette Chorus", CommandPaletteOverlay::Kind::marker,
+                              && hasKind("Palette Chorus", CommandSearchList::Kind::marker,
                                          "Palette Chorus")
-                              && hasKind("Delay", CommandPaletteOverlay::Kind::plugin, "Delay")
-                              && CommandPaletteOverlay::fuzzyScore("bnc", "Bounce") >= 0
-                              && CommandPaletteOverlay::fuzzyScore("zzz", "Bounce") < 0;
+                              && hasKind("Delay", CommandSearchList::Kind::plugin, "Delay")
+                              && CommandSearchList::fuzzyScore("bnc", "Bounce") >= 0
+                              && CommandSearchList::fuzzyScore("zzz", "Bounce") < 0;
 
-        palette.setQueryForTest("Palette Test");
+        palette.open("Palette Test");
         const int beforeIndex = palette.getSelectedIndex();
         palette.moveSelection(1);
         const int afterIndex = palette.getSelectedIndex();
-        palette.activateSelectedForTest();
+        palette.activateSelected();
         const bool navigationOk = afterIndex != beforeIndex
                                   && invokedCount == 1
                                   && ! palette.isOpen();
 
-        juce::Component focusStub;
-        palette.open();
-        palette.setPreviousFocusForTest(&focusStub);
-        const bool blockedSingleKeys = palette.shouldBlockSingleKeyShortcuts();
-        const auto escape = juce::KeyPress(juce::KeyPress::escapeKey);
-        const bool escapeHandled = palette.keyPressed(escape, nullptr);
-        const bool escapeOk = escapeHandled
-                              && ! palette.isOpen()
-                              && palette.getPreviousFocus() == &focusStub;
-
         check("Phase2_2E_CommandPaletteFuzzySearchAndInvoke",
-              searchOk && navigationOk && blockedSingleKeys && escapeOk);
+              searchOk && navigationOk);
     }
 
-    // 2E. The control bar reserves an agent presence slot at 1440 and still
-    // keeps the LCD centred and the layout fitting at 1024.
+    // 2E. Auris lives in the ask line, so the control bar has no slot for them any more. A
+    // layout saved with that slot still loads, and the LCD stays centred.
     {
-        const auto config = ControlBarModel::Config::defaults();
-        const auto wide = ControlBarModel::layout(1440, 40, config);
-        const auto narrow = ControlBarModel::layout(1024, 40, config);
-        const auto* wideSlot = wide.find("agentPresence");
-        const auto* narrowSlot = narrow.find("agentPresence");
-
-        const bool lcdNotOverlapped = ! wide.lcdBounds.isEmpty()
-                                      && (wideSlot == nullptr || wideSlot->bounds.isEmpty()
-                                          || ! wide.lcdBounds.intersects(wideSlot->bounds));
-
-        const bool ok = wide.fits
-                        && wide.lcdCentred
-                        && wideSlot != nullptr
-                        && wideSlot->visible
-                        && ! wideSlot->bounds.isEmpty()
-                        && lcdNotOverlapped
-                        && narrow.fits
-                        && narrow.lcdCentred
-                        && (narrowSlot == nullptr || ! narrowSlot->bounds.isEmpty()
-                            || ! narrowSlot->visible);
-
-        check("Phase2_2E_ControlBarAgentPillLayout", ok);
+        auto saved = ControlBarModel::Config::defaults();
+        saved.enabled.add("agentPresence");
+        const auto wide = ControlBarModel::layout(1440, 40, saved);
+        const auto narrow = ControlBarModel::layout(1024, 40, saved);
+        check("Phase2_2E_ControlBarHasNoAurisSlot",
+              wide.find("agentPresence") == nullptr && wide.fits && wide.lcdCentred
+                  && narrow.find("agentPresence") == nullptr && narrow.fits && narrow.lcdCentred);
     }
 }
 

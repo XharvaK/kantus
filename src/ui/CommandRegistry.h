@@ -23,6 +23,7 @@ struct CommandSpec {
     std::function<bool()> isChecked; // Null means not a checkable command.
     std::function<void()> execute;   // Null means a named placeholder that cannot run yet.
     std::function<juce::String()> dynamicLabel; // Optional label computed when a menu opens.
+    bool needsArguments = false; // Works only with a value a program sends, so the search leaves it out.
 };
 
 /** Thin command registry with stable ids, unique shortcuts and headless invocation. */

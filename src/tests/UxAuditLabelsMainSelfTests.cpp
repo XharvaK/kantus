@@ -5,6 +5,7 @@
 #include "engine/LoopbackServer.h"
 #include "engine/ProjectController.h"
 #include "ui/CommandRegistry.h"
+#include "ui/AskLineComponent.h"
 #include "ui/MainComponent.h"
 #include "ui/UiSettingsFile.h"
 
@@ -199,8 +200,8 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
                registry.displayLabel("kantus.edit.normalizeClip") == "Normalize Region");
         report("UX audit labels main: the Autopunch button reads Autopunch",
                findButton(view, "Autopunch") != nullptr);
-        report("UX audit labels main: the agent pill starts as Auris is off",
-               view.getAgentPillTextForTest() == "Auris is off");
+        report("UX audit labels main: the ask line starts without Auris, and still takes commands",
+               view.getAskLine().getPromptText() == "Type a command. Auris isn't connected.");
 
         juce::StringArray offenders;
         collectForbiddenWording(view, offenders);
@@ -293,7 +294,7 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
 
         view.answerAllowWriteForTest(1);
         report("UX audit labels main: confirming Allow Write grants write access",
-               server.hasWriteGrant() && view.getAgentPillTextForTest() == "Auris is on");
+               server.hasWriteGrant() && view.describeLocalProgram().endsWith("may change the song"));
 
         view.revokeAgentForTest();
         report("UX audit labels main: Revoke and Stop takes write access away", ! server.hasWriteGrant());

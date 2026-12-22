@@ -3,7 +3,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
-#include "ui/CommandPaletteOverlay.h"
+#include "ui/CommandSearchList.h"
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
 #include "ui/MainMenuModel.h"
@@ -154,15 +154,18 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
     {
         commands::CommandRegistry registry;
 
-        CommandPaletteOverlay live(session, registry, Appearance::dark);
+        NormaLookAndFeel liveLaf;
+        CommandSearchList live(session, registry, liveLaf);
         live.setSize(kPaletteWidth, kPaletteHeight);
         live.setVisible(true);
         const auto darkImage = live.createComponentSnapshot(live.getLocalBounds());
 
-        live.setAppearance(Appearance::light);
+        liveLaf.setAppearance(Appearance::light);
         const auto switchedImage = live.createComponentSnapshot(live.getLocalBounds());
 
-        CommandPaletteOverlay fresh(session, registry, Appearance::light);
+        NormaLookAndFeel lightLaf;
+        lightLaf.setAppearance(Appearance::light);
+        CommandSearchList fresh(session, registry, lightLaf);
         fresh.setSize(kPaletteWidth, kPaletteHeight);
         fresh.setVisible(true);
         const auto referenceImage = fresh.createComponentSnapshot(fresh.getLocalBounds());
@@ -177,10 +180,11 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
         const auto probe = makeDisabledProbe();
         registry.add(probe);
 
-        CommandPaletteOverlay palette(session, registry);
+        NormaLookAndFeel listLaf;
+        CommandSearchList palette(session, registry, listLaf);
         palette.setSize(kPaletteWidth, kPaletteHeight);
-        palette.open();
-        palette.setQueryForTest("Zqxv Craft Probe");
+        palette.open({});
+        palette.setQuery("Zqxv Craft Probe");
 
         int probeIndex = -1;
         const auto matches = palette.filteredItems();
@@ -193,7 +197,7 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
         report("UX audit craft laf: the palette lists the disabled probe for the reason check",
                probeIndex >= 0);
         report("UX audit craft laf: a disabled palette row draws its reason without cutting it",
-               probeIndex >= 0 && palette.detailTextFitsForTest(probeIndex));
+               probeIndex >= 0 && palette.detailTextFits(probeIndex));
         palette.close();
     }
 
@@ -286,10 +290,11 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
             registry.add(std::move(spec));
         }
 
-        CommandPaletteOverlay palette(session, registry);
+        NormaLookAndFeel listLaf;
+        CommandSearchList palette(session, registry, listLaf);
         palette.setSize(kPaletteWidth, kPaletteHeight);
-        palette.open();
-        palette.setQueryForTest({});
+        palette.open({});
+        palette.setQuery({});
 
         int bounceIndex = -1;
         int newProjectIndex = -1;
@@ -306,8 +311,8 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
                                         && items[static_cast<std::size_t>(bounceIndex)].detail
                                                .contains("Turn the song, the cycle or a region into an audio file.");
         const bool fits = descriptionPresent && newProjectIndex >= 0
-                          && palette.detailTextFitsForTest(bounceIndex)
-                          && palette.detailTextFitsForTest(newProjectIndex);
+                          && palette.detailTextFits(bounceIndex)
+                          && palette.detailTextFits(newProjectIndex);
         palette.close();
 
         report("Audit32 7.10 palette descriptions are whole at the 1440 window size", fits);

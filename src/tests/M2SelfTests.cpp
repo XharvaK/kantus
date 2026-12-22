@@ -1361,7 +1361,8 @@ void runM2SelfTests(AudioSession& session,
                 }
 
                 const int chordX = juce::roundToInt(timeline.getBeatXInCanvas(1.0));
-                const int emptyX = juce::roundToInt(timeline.getBeatXInCanvas(12.0));
+                // Half a beat past the bar line: the line itself is as light as a chord block.
+                const int emptyX = juce::roundToInt(timeline.getBeatXInCanvas(12.5));
                 const int y = lane.getCentreY();
 
                 const auto chordPixel = image.getPixelAt(chordX, y);

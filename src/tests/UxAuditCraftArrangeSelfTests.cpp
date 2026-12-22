@@ -211,15 +211,19 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         record("Audit32 7.3 the Snap menu fits its longest label and the drag button left the toolbar",
                snapFits && dragIsOutOfTheToolbar);
 
+        // The toggle says in words what it does and whether it is on, and its words fit.
+        view.setSize(1440, 900);
         auto* catchButton = findButtonWithTooltipPrefix(view, "The view ");
-        auto* catchIcon = catchButton != nullptr ? dynamic_cast<VectorIconButton*>(catchButton) : nullptr;
-        const bool catchOk = catchIcon != nullptr
-                             && catchIcon->getIcon() == KantusIcon::play
-                             && catchIcon->getButtonText() == "Follow playhead"
-                             && catchIcon->getName() == "Follow playhead"
-                             && catchIcon->getWidth() >= static_cast<int>(norma::core::space::s24)
-                             && catchIcon->getTooltip().startsWith("The view ");
-        record("Audit32 7.3 catch is an icon-only toggle named Follow playhead", catchOk);
+        const auto saysState = [&](bool on) {
+            view.setCatchPlayhead(on);
+            const juce::String words = on ? "Follow playhead: on" : "Follow playhead: off";
+            return catchButton->getButtonText() == words && catchButton->getToggleState() == on
+                   && text_fit::widthOf(labelFont, words) <= static_cast<float>(catchButton->getWidth());
+        };
+        const bool catchOk = catchButton != nullptr && catchButton->isVisible()
+                             && saysState(false) && saysState(true);
+        record("Audit32 7.3 the follow button says what it does and whether it is on", catchOk);
+        view.setSize(1024, 680);
     }
 
     // UI34 B.3, revised in Phase 1.3: Snap stays a labelled toolbar menu and keeps the whole

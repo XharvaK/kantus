@@ -32,7 +32,7 @@ ComposerTranscriptCounters& composerTranscriptCounters();
 /**
     The Composer: one pane that talks to the agent.
 
-    Top bar    entity name, connection dot and status; RO / RW / STOP and the gear.
+    Top bar    entity name, connection dot and status, and the gear.
     Stream     the person's messages, the agent's replies as they arrive, one folded row
                per run of studio tools, and the turn's action strip.
     Ask card   takes the composer's place while the agent waits on an answer.
@@ -58,16 +58,36 @@ public:
     Mode getMode() const noexcept;
     void setMode (Mode, bool notifyBridge);
     void focusInput();
-    /** Opens the menu behind the gear button. */
-    void showSettingsMenu() { showGearMenu(); }
-    /** Sends `text` as if it were typed and sent here, with these context payloads. */
-    void sendPromptFromApp (const juce::String& text, const juce::StringArray& contextPayloads);
+    /** Sends `text` as if it were typed and sent here, with these context payloads. The
+        keyboard stays where it is. False when Auris isn't connected or still works. */
+    bool sendPromptFromApp (const juce::String& text, const juce::StringArray& contextPayloads);
+    /** Stops the running turn. The mode stays as it was. */
+    void stopTurn();
+
+    /** How a turn that was asked for ended. */
+    struct TurnResult {
+        juce::String question;
+        juce::String reply; // markdown, or the reason it failed
+        bool failed = false;
+    };
+
+    bool isTurnRunning() const noexcept { return turnRunning; }
+    bool isQuestionOpen() const noexcept { return askOpen; }
+    bool canAskAgain() const { return lastUserPrompt.isNotEmpty() && ! turnRunning; }
+    bool hasConversation() const noexcept { return ! items.empty(); }
+    /** Connection, mode and last error as text, for a bug report. Holds no token. */
+    juce::String diagnosticsText() const;
     void notifyWriteBlockedInReadOnly (const juce::String& op);
     void clearConversation();
     void retryLastPrompt();
 
     // Host hooks
     std::function<void()> onCloseRequested;
+    /** The gear was pressed. The window owns the settings menu. */
+    std::function<void (juce::Component& source)> onSettingsRequested;
+    /** A turn started, stopped or changed, or Auris asked something. */
+    std::function<void()> onTurnChanged;
+    std::function<void (const TurnResult&)> onTurnFinished;
     std::function<void (Mode)> onModeChanged;
     std::function<void (const juce::String& barOrTrack)> onEntityPillClicked;
     std::function<void()> onToggleAbRequested;
@@ -122,7 +142,6 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    class AuthorityButton;
     class IconButton;
     class PillButton;
     class ComposerEditor;
@@ -279,17 +298,17 @@ private:
     void foldToolGroups();
     void finishTurn (bool mutated);
     void handleBridgeEvent (const AgentBridgeEvent&);
+    void applyBridgeEvent (const AgentBridgeEvent&);
 
     // Composer
     void sendCurrentDraft();
-    void stopTurn ();
     void showAttachMenu();
     void attachContextByKind (const juce::String& kind, const juce::String& fallbackLabel);
     void attachContext (const juce::String& chipLabel, const juce::String& payload);
     void removeContext (int index);
-    void showGearMenu();
     void refreshSendButton();
-    void refreshModeButtons();
+    void reportTurnFinished (const juce::String& reply, bool failed);
+    void reportTurnChanged();
     void updatePlaceholder();
 
     // Ask card
@@ -336,6 +355,8 @@ private:
     juce::StringArray askOptions;
     double askOpenedAtMs = 0.0;
     juce::String lastAskAnswerForTest;
+    /** What Auris says next answers lastUserPrompt. */
+    bool answerExpected = false;
 
     // Geometry
     juce::Rectangle<int> topBarRect;
@@ -368,9 +389,6 @@ private:
     std::unique_ptr<Transcript> transcript;
     std::unique_ptr<ComposerEditor> editor;
 
-    std::unique_ptr<AuthorityButton> readOnlyButton;
-    std::unique_ptr<AuthorityButton> readWriteButton;
-    std::unique_ptr<AuthorityButton> stopButton;
     std::unique_ptr<IconButton> gearButton;
     std::unique_ptr<IconButton> attachButton;
     std::unique_ptr<IconButton> micButton;

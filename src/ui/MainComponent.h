@@ -46,7 +46,8 @@ class AudioTrackEditorView;
 class MusicalTypingWindow;
 class ComposerComponent;
 class BounceDialog;
-class CommandPaletteOverlay;
+class AskLineComponent;
+class AurisCard;
 class LoopbackServer;
 class RegionInspectorComponent;
 class NoticeBanner;
@@ -268,7 +269,10 @@ public:
     {
         return commandRegistry.setKeyMapping(id, key);
     }
-    bool isCommandPaletteOpenForTest() const noexcept;
+    AskLineComponent& getAskLine() const noexcept { return *askLine; }
+    AurisCard& getAurisCard() const noexcept { return *aurisCard; }
+    /** The conversation, so a test can play Auris's side without a connection. */
+    ComposerComponent& getComposerForTest() const noexcept { return *composerView; }
     ChannelStripComponent* getInspectorMasterStripForTest() const noexcept
     {
         return inspectorMasterStrip.get();
@@ -309,7 +313,9 @@ public:
     int getCurrentScreensetForTest() const noexcept { return currentScreensetIndex; }
     /** The LCD caption that would be drawn for a field, or empty when the word does not fit. */
     juce::String getLcdCaptionForTest(const juce::String& fieldId);
-    juce::String getAgentPillTextForTest() { return agentPillBtn.getButtonText(); }
+    /** What another program on this PC may do with the song, as the settings menu says it. */
+    juce::String describeLocalProgram() const;
+    juce::String getSongNameText() const { return songNameLabel.getText(); }
     /** Runs the Allow Write path: a dialog request when headless, and the grant only for answer 1. */
     void requestAllowWriteForTest() { requestAllowAgentWrite(); }
     void answerAllowWriteForTest(int result) { handleAllowWriteAnswer(result); }
@@ -520,6 +526,7 @@ private:
 
     void setupControls();
     void setupSubViews();
+    void setupAskLine();
     void moveDockSplitter(int dividerDeltaY);
     void storeBottomDockHeight(int height);
     void showControlBarOverflowMenu();
@@ -548,11 +555,22 @@ private:
     void updatePaneButtonStates();
     void applyReviewCommentsShown();
     static juce::String hiddenReviewCommentsNotice(int count);
-    void updateAgentPill();
-    /** Tells the open Komites tab whether Ask Auris can reach her (bridge connected, Read and Write). */
-    void pushAgentStateToKomitesView();
-    /** Opens the composer and sends a player's Ask Auris request, with the player as context. */
+    /** Tells the ask line, the first screen and the open player whether Auris is there and what they do. */
+    void updateAurisState();
+    /** Sends words to Auris. The ask line shows the progress and the card the answer. */
+    void sendToAuris(const juce::String& words, const juce::StringArray& payloads);
+    /** Sends a player's Ask Auris request, with the player as context. */
     void askAurisFromPlayer(const juce::String& text, const juce::String& trackId);
+    void showAurisAnswer(const juce::String& question, const juce::String& reply, bool failed);
+    void placeAurisCard();
+    void setAurisMayChange(bool shouldAllow);
+    void disconnectAuris();
+    void connectAuris();
+    /** Runs one of the ways to start on the first screen. */
+    void startSong(StartAction action, juce::Component& source);
+    void startWithRecording();
+    void startWithJam();
+    void showOpenOrImportMenu(juce::Component& source);
     /** Freezes a track on a background thread (the menu's Freeze and the Komites tab's). A
         Komites player is taken off live first. Refuses while another freeze runs. */
     void freezeTrackInBackground(te::AudioTrack& track);
@@ -561,7 +579,7 @@ private:
     void writePart(te::AudioTrack& track, const komites::PartWriter::Place& place);
     void writePartHere();
     void partFinished(const komites::PartWriter::Finished& done);
-    void showAgentPillMenu();
+    void showAurisMenu(juce::Component& source);
     void updateKomitesPill();
     void showKomitesPillMenu();
     /** Gives a Komites player new nudges and a fresh start, one undo step. */
@@ -629,7 +647,7 @@ private:
     void importFiles(const juce::StringArray& files, std::optional<juce::Point<int>> droppedAt);
     /** File > Import Audio or MIDI: a file chooser, then importFiles at the playhead. */
     void importFilesInteractive();
-    /** Opens the conversation with Auris and puts the cursor in its text field. */
+    /** Puts the cursor in the ask line. */
     void askAuris();
     void openSketchForDroppedClip(te::EditItemID clipId);
     void scanVst3Plugins();
@@ -655,6 +673,7 @@ private:
     void promptForRecovery(const SessionSafety::RecoveryInfo& info, std::function<void()> afterChoice);
     void refreshViewsAfterDocumentChange(bool selectFirstTrack);
     void updateWindowTitle();
+    int menuBarWidth();
     juce::String getProjectDisplayName() const;
     void showSaveFailure(const juce::File& target);
     void noteDialogRequest(const juce::String& requestId, const juce::String& noticeMessage = {});
@@ -731,6 +750,9 @@ private:
 
     // Cached layout rectangles
     juce::Rectangle<int> menuBarBounds;
+    /** The song's name and whether it is saved, at the right end of the menu bar. */
+    juce::Label songNameLabel;
+    juce::Label volumeLabel;
     juce::Rectangle<int> controlBarBounds;
     juce::Rectangle<int> lcdBounds;
     juce::Rectangle<int> lcdTempoBounds;
@@ -779,7 +801,6 @@ private:
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "Event lists", KantusIcon::listEditors, laf };
-    juce::TextButton agentPillBtn { "Auris is off" };
     juce::TextButton komitesPillBtn { "Magenta" };
     std::uint64_t lastKomitesLateFrames = 0;
     juce::int64 lastKomitesLateSampleMs = 0;
@@ -835,7 +856,10 @@ private:
     std::unique_ptr<MixerViewComponent> mixerView;
     std::unique_ptr<PianoRollComponent> pianoRollView;
     std::unique_ptr<RightPaneHost> rightPane;
-    std::unique_ptr<CommandPaletteOverlay> commandPalette;
+    std::unique_ptr<AskLineComponent> askLine;
+    std::unique_ptr<AurisCard> aurisCard;
+    /** What Auris does right now, in plain words. Empty while thinking. */
+    juce::String aurisActivity;
     std::unique_ptr<ChannelEqEditorView> inlineEqOverlayView;
 
     float smoothedInputPeak = 0.0f;

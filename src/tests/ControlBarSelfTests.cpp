@@ -127,7 +127,8 @@ void runControlBarSelfTests(AudioSession& session,
 {
     constexpr int kBarHeight = 40;
 
-    // 1. Defaults follow Logic's default control bar, minus areas Kantus does not have.
+    // 1. Defaults follow Logic's default control bar, minus areas Kantus does not have. The windows
+    //    stand together on the left, and the volume stands on the right, away from the transport.
     {
         juce::StringArray defaults;
         juce::StringArray all;
@@ -136,10 +137,9 @@ void runControlBarSelfTests(AudioSession& session,
             if (spec.defaultVisible)
                 defaults.add(spec.id);
         }
-        const juce::StringArray expected { "library", "inspector", "editor", "mixer",
+        const juce::StringArray expected { "library", "inspector", "editor", "mixer", "listEditors",
                                            "rewind", "forward", "stop", "play", "record", "cycle",
-                                           "countIn", "metronome", "masterVolume",
-                                           "listEditors", "agentPresence" };
+                                           "countIn", "metronome", "masterVolume" };
         const auto config = Model::Config::defaults();
         bool configMatches = config.lcdMode == Model::LcdMode::beatsAndProject;
         for (const auto& id : expected)

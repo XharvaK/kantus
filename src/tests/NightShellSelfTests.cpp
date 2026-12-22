@@ -8,7 +8,8 @@
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
-#include "ui/CommandPaletteOverlay.h"
+#include "ui/AskLineComponent.h"
+#include "ui/CommandSearchList.h"
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
 #include "ui/RightPaneHost.h"
@@ -737,7 +738,7 @@ void runNightShellSelfTests(AudioSession& session,
                                        && specHasShortcut(*typingSpec, juce::KeyPress('K', juce::ModifierKeys(ctrl), 0))
                                        && specHasShortcut(*paletteSpec, juce::KeyPress('P', juce::ModifierKeys(ctrlShift), 0))
                                        && ! specHasShortcut(*paletteSpec, juce::KeyPress('K', juce::ModifierKeys(ctrl), 0));
-        check("U1-02 Musical Typing keeps Ctrl+K and Command Palette uses Ctrl+Shift+P", distinctShortcuts);
+        check("U1-02 Musical Typing keeps Ctrl+K and Find a Command uses Ctrl+Shift+P", distinctShortcuts);
 
         commands::CommandSpec extra;
         extra.id = "test.clash";
@@ -758,8 +759,8 @@ void runNightShellSelfTests(AudioSession& session,
         view.setHeadlessDialogMode(true);
         const juce::KeyPress paletteKey('P', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0);
         const bool invoked = view.getCommandRegistry().handleKeyPress(paletteKey, false);
-        check("U1-02 Ctrl+Shift+P runs the Command Palette command",
-              invoked && view.isCommandPaletteOpenForTest());
+        check("U1-02 Ctrl+Shift+P lists every command above the ask line",
+              invoked && view.getAskLine().isListOpen());
     }
 
     // ===== U1-03: marker edits refresh the list guard through the document revision =====
@@ -910,20 +911,21 @@ void runNightShellSelfTests(AudioSession& session,
         spec.execute = [] {};
         const bool added = registry.add(std::move(spec));
 
-        CommandPaletteOverlay palette(testSession, registry);
+        NormaLookAndFeel laf;
+        CommandSearchList palette(testSession, registry, laf);
         palette.rebuildItems();
         const bool mapped = registry.setKeyMapping("test.remapTarget", newKey);
         palette.rebuildItems();
 
         juce::String paletteShortcut;
         for (const auto& item : palette.allItems())
-            if (item.kind == CommandPaletteOverlay::Kind::command && item.id == "test.remapTarget")
+            if (item.kind == CommandSearchList::Kind::command && item.id == "test.remapTarget")
                 paletteShortcut = item.shortcut;
 
-        palette.setQueryForTest(keyText);
+        palette.setQuery(keyText);
         bool filterFound = false;
         for (const auto& item : palette.filteredItems())
-            if (item.kind == CommandPaletteOverlay::Kind::command && item.id == "test.remapTarget")
+            if (item.kind == CommandSearchList::Kind::command && item.id == "test.remapTarget")
                 filterFound = true;
 
         check("U1-08 the command palette row and filter use a remapped key",

@@ -51,7 +51,9 @@ enum class KantusIcon {
     duplicate,
     komitesSpark,
     audioWaveform,
-    busRouting
+    busRouting,
+    people,
+    folder
 };
 
 /** Returns true if the icon is designed to be solid-filled by default rather than stroked. */
@@ -59,6 +61,10 @@ bool isKantusIconFilled(KantusIcon icon) noexcept;
 
 /** Builds a centered, aspect-preserving vector path for the requested icon inside bounds. */
 juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds);
+
+/** Draws Auris's mark, the three inks of the studio overlapping: magenta, cyan and yellow. It is grey
+    while Auris isn't there. */
+void drawAurisMark(juce::Graphics& g, juce::Rectangle<float> area, const NormaLookAndFeel& laf, bool lit);
 
 /** Renders the geometric Kantus studio emblem using Norma dark palette tokens. */
 juce::Image createKantusAppIcon(int sizePx = 64);

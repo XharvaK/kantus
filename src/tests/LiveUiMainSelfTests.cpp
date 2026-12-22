@@ -109,8 +109,8 @@ void runLiveUiMainSelfTests(AudioSession& session,
 
     //==============================================================================================
     // 2b. The Control Bar fits a 1280 px window (Doc, overnight audit 2026-12-17): the starting
-    //     bar shows every item, and the words of the Komites pill and the agent pill fit their
-    //     slots in the button font, so nothing is squashed or cut.
+    //     bar shows every item, and the words of the Magenta button fit its slot
+    //     in the button font, so nothing is squashed or cut.
     //==============================================================================================
     {
         MainComponent mainView(session);
@@ -121,8 +121,7 @@ void runLiveUiMainSelfTests(AudioSession& session,
             mainView.resized();
             const bool all = mainView.getHiddenControlBarItemsForTest().isEmpty()
                              && !mainView.getControlBarItemBounds("masterVolume").isEmpty()
-                             && !mainView.getControlBarItemBounds("komitesLive").isEmpty()
-                             && !mainView.getControlBarItemBounds("agentPresence").isEmpty();
+                             && !mainView.getControlBarItemBounds("komitesLive").isEmpty();
             check("live-ui main: the starting Control Bar shows every item at " + juce::String(windowWidth) + " px",
                   all);
         }
@@ -161,9 +160,6 @@ void runLiveUiMainSelfTests(AudioSession& session,
         for (const auto& text : pillTexts)
             pillFits = pillFits && fits("komitesLive", text);
         check("live-ui main: every Magenta pill text fits its slot", pillFits);
-        check("live-ui main: every Auris pill text fits its slot",
-              fits("agentPresence", "Auris is off") && fits("agentPresence", "Auris only looks")
-                  && fits("agentPresence", "Auris is on"));
     }
 
     //==============================================================================================

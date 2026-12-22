@@ -605,6 +605,12 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     vScrollBar.addListener(this);
     addAndMakeVisible(vScrollBar);
 
+    startScreen.onStart = [this](StartAction action, juce::Component& source) {
+        if (onStart)
+            onStart(action, source);
+    };
+    addChildComponent(startScreen);
+
     refreshFromEdit();
     startTimerHz(30);
 }
@@ -871,6 +877,7 @@ void ArrangeTimelineComponent::setPrimaryTool(PrimaryTool tool)
     if (primaryToolBtn != nullptr) {
         primaryToolBtn->setIcon(iconForArrangeTool(tool));
         primaryToolBtn->setTooltip(primaryToolTooltip());
+        resized();
     }
 
     if (edit != nullptr) {
@@ -1833,7 +1840,17 @@ void ArrangeTimelineComponent::refreshFromEdit()
     updateScrollBars();
     headerHost.repaint();
     refreshComments();
+    placeStartScreen();
     repaint();
+}
+
+void ArrangeTimelineComponent::placeStartScreen()
+{
+    // A song can have chords, sections or markers before it has a track; those lanes stay in sight.
+    const int lanesBottom = displayRows.empty() ? 0 : displayRows.back().yTop + displayRows.back().height;
+    const auto free = timelineBounds.withTrimmedTop(juce::jmin(lanesBottom, timelineBounds.getHeight()));
+    startScreen.setBounds(free);
+    startScreen.setVisible(edit != nullptr && te::getAudioTracks(*edit).isEmpty() && ! free.isEmpty());
 }
 
 void ArrangeTimelineComponent::syncTrackControlsFromEdit()
@@ -4261,6 +4278,7 @@ void ArrangeTimelineComponent::applyThemeColours()
 
 void ArrangeTimelineComponent::updateCatchButtonTooltip()
 {
+    catchBtn.setButtonText(catchPlayhead ? "Follow playhead: on" : "Follow playhead: off");
     catchBtn.setTooltip(catchPlayhead ? "The view follows the playhead."
                                       : "The view stays where you scroll. Click to follow the playhead.");
 }
@@ -5269,7 +5287,7 @@ void ArrangeTimelineComponent::resized()
         toolbarLeft.removeFromRight(gap4);
     };
 
-    placeLeft(addTrackBtn, ctrlSm);
+    placeLeft(addTrackBtn, laf.fittedWidth(addTrackBtn));
     placeLeft(duplicateTrackBtn, ctrlSm);
     placeLeftRightAligned(automationBtn, ctrlSm);
     placeLeftRightAligned(globalTracksBtn, ctrlSm);
@@ -5282,15 +5300,22 @@ void ArrangeTimelineComponent::resized()
     // The snap menu and the Cmd/Ctrl tool pair must keep at least their compact sizes at
     // every pane width; when the right side is tight the optional catch toggle steps aside
     // (plan 22 item 2H-B09).
-    const int toolW = ctrlSm * 2 + gap4;
+    juce::TextButton followProbe("Follow playhead: off");
+    const int catchW = laf.fittedWidth(followProbe);
+    const int fullToolW = primaryToolWidth();
     const int compactSnapW = juce::jmax(px(kSpace24 + kSpace6),
                                         MenuComboButton::widthFor(laf, "1/16T"));
-    const bool tightToolbar = toolbarRight.getWidth() < compactSnapW + gap4 + toolW
-                                                             + px(kSpace24) + gap4;
+    // The tool names itself while there is room; then its icon does.
+    const int widestSnapW = juce::jmax(px(112.0f), MenuComboButton::widthFor(laf, "Snap: 1/16T"));
+    const bool toolNamed = toolbarRight.getWidth() >= widestSnapW + fullToolW + ctrlSm + 2 * gap4;
+    const int primaryW = toolNamed ? fullToolW : ctrlSm;
+    const int toolW = primaryW + ctrlSm + gap4;
 
+    if (primaryToolBtn != nullptr)
+        primaryToolBtn->setLabelText(toolNamed ? toolDisplayName(primaryTool) : juce::String());
+
+    const bool tightToolbar = toolbarRight.getWidth() < widestSnapW + gap4 + toolW + catchW + gap4;
     catchBtn.setVisible(! tightToolbar);
-    if (! tightToolbar)
-        placeRight(catchBtn, px(kSpace24));
 
     // Reserve the tool pair from the right first; the snap menu then takes what is left,
     // with a compact label when the pane is narrow.
@@ -5313,17 +5338,22 @@ void ArrangeTimelineComponent::resized()
 
     auto toolSlot = toolbarRight.removeFromRight(juce::jmin(toolW, juce::jmax(0, toolbarRight.getWidth())));
     const int pairW = juce::jmin(toolW, toolSlot.getWidth());
-    const int singleW = juce::jmax(1, (pairW - gap4) / 2);
+    const int singleW = juce::jmax(1, juce::jmin(ctrlSm, (pairW - gap4) / 2));
+    const int namedW = juce::jmax(1, pairW - gap4 - singleW);
     auto toolArea = toolSlot.withWidth(pairW)
                         .withX(toolSlot.getX() + (toolSlot.getWidth() - pairW) / 2)
-                        .withY(toolSlot.getY())
-                        .withHeight(ctrlSm);
+                        .withSizeKeepingCentre(pairW, ctrlSm);
 
     if (primaryToolBtn != nullptr)
-        primaryToolBtn->setBounds(toolArea.removeFromLeft(juce::jmin(singleW, toolArea.getWidth())));
+        primaryToolBtn->setBounds(toolArea.removeFromLeft(juce::jmin(namedW, toolArea.getWidth())));
     toolArea.removeFromLeft(juce::jmin(gap4, toolArea.getWidth()));
     if (secondaryToolBtn != nullptr)
         secondaryToolBtn->setBounds(toolArea.removeFromLeft(juce::jmin(singleW, toolArea.getWidth())));
+
+    if (! tightToolbar) {
+        toolbarRight.removeFromRight(gap4);
+        catchBtn.setBounds(toolbarRight.removeFromRight(catchW).withSizeKeepingCentre(catchW, ctrlSm));
+    }
 
     dragModeBtn.setBounds({});
 
@@ -5339,6 +5369,7 @@ void ArrangeTimelineComponent::resized()
 
     updateScrollBars();
     layoutHeaderWidgets();
+    placeStartScreen();
 }
 
 //==============================================================================
@@ -5358,22 +5389,6 @@ void ArrangeTimelineComponent::paint(juce::Graphics& g)
     if (edit != nullptr) {
         paintCommentPins(g);
 
-        if (te::getAudioTracks(*edit).isEmpty() && !timelineBounds.isEmpty()) {
-            auto empty = timelineBounds.reduced(px(kSpace32)).withSizeKeepingCentre(
-                std::min(timelineBounds.getWidth() - px(kSpace32 * 2.0f), px(kSpace48 * 6.0f)),
-                px(kSpace48 + kSpace16));
-            g.setColour(NormaLookAndFeel::colour(t.text_primary));
-            g.setFont(laf.makeFont(norma::core::text::heading));
-            g.drawFittedText("No tracks yet",
-                             empty.removeFromTop(px(norma::core::font::lineHeight::lg)),
-                             juce::Justification::centred, 1);
-            empty.removeFromTop(px(kSpace4));
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::body));
-            g.drawFittedText("+ adds one. Or hum an idea with Shift+V.",
-                             empty.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
-                             juce::Justification::centredTop, 2);
-        }
     }
 }
 
@@ -7822,8 +7837,9 @@ void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
         if (x2 < timelineBounds.getX() || x1 > timelineBounds.getRight())
             continue;
 
+        // A gap after each block, so neighbouring chords read as two.
         const auto block = juce::Rectangle<int>(x1, blockY,
-                                                std::max(px(kSpace16), x2 - x1),
+                                                std::max(px(kSpace16), x2 - x1 - px(kSpace2)),
                                                 blockH)
                                .getIntersection(laneRect.reduced(0, px(kSpace2)));
         if (block.isEmpty())
@@ -8995,6 +9011,12 @@ juce::String ArrangeTimelineComponent::withShortcutHint(const juce::String& text
 {
     const auto hint = shortcutHint(commandId);
     return hint.isEmpty() ? text : text + " (" + hint + ")";
+}
+
+int ArrangeTimelineComponent::primaryToolWidth() const
+{
+    const auto text = text_fit::widthOf(laf.makeFont(norma::core::text::label), toolDisplayName(primaryTool));
+    return px(std::ceil(text) + norma::core::size::iconSm + kSpace4 + kSpace8 * 2.0f);
 }
 
 juce::String ArrangeTimelineComponent::primaryToolTooltip() const

@@ -52,7 +52,9 @@
 #include "ui/MusicalTypingWindow.h"
 #include "engine/AgentBridgeClient.h"
 #include "ui/ChordEditorWindow.h"
-#include "ui/CommandPaletteOverlay.h"
+#include "ui/AskLineComponent.h"
+#include "ui/AurisCard.h"
+#include "ui/AurisSettings.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/HumToBandDialog.h"
 #include "ui/RecordingDialog.h"
@@ -359,8 +361,6 @@ constexpr float kMinArrangeWidth = norma::core::space::s48 * 6.0f + norma::core:
 constexpr float kDefaultDockHeight = norma::core::space::s48 * 8.75f;                        // 420 px
 constexpr float kMinDockHeight = norma::core::space::s48 * 2.0f;                             // 96 px
 constexpr float kDockSplitterHeight = norma::core::space::s24;                               // divider hit zone
-constexpr float kCommandPaletteWidth = 720.0f;
-constexpr float kCommandPaletteHeight = 420.0f;
 
 const juce::Identifier kBottomDockNode { "KANTUS_BOTTOM_DOCK" };
 const juce::Identifier kBottomDockHeightProp { "height" };
@@ -735,7 +735,7 @@ public:
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
         const auto paletteKey = commandRegistry.shortcutText("kantus.view.commandPalette");
-        g.drawText("Type to find one. Commands without a key run from the menus"
+        g.drawText("Type to find one. Commands without a key run from the menus and the ask line"
                        + (paletteKey.isEmpty() ? juce::String() : " (" + paletteKey + ")") + ".",
                    hintBounds, juce::Justification::centredLeft);
 
@@ -1641,25 +1641,7 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     applyReviewCommentsShown();
     applyThemeColours();
 
-    commandPalette = std::make_unique<CommandPaletteOverlay>(session, commandRegistry,
-                                                             laf.getAppearance());
-    commandPalette->onTrackChosen = [this](int trackIndex) {
-        selectTrack(trackIndex);
-        if (arrangeView != nullptr)
-            arrangeView->setSelectedTrackIndex(trackIndex);
-    };
-    commandPalette->onPluginChosen = [this](const juce::String& xmlTypeName) {
-        const auto tracks = te::getAudioTracks(session.getEdit());
-
-        if (tracks.isEmpty())
-            return;
-
-        auto* track = tracks[juce::jlimit(0, tracks.size() - 1, selectedTrackIndex)];
-
-        if (track != nullptr)
-            session.getPluginHostManager().insertBuiltInOnTrack(*track, xmlTypeName);
-    };
-    addChildComponent(*commandPalette);
+    setupAskLine();
 
     menuModel = std::make_unique<menus::MainMenuModel>(commandRegistry, [this] { refreshAfterCommand(); });
     menuModel->setRecentProjectsProvider([] { return recent_projects::load(ui_settings::file()); });
@@ -1669,6 +1651,16 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     menuBar.setComponentID("kantus.menuBar");
     menuBar.setLookAndFeel(&laf);
     addAndMakeVisible(menuBar);
+
+    songNameLabel.setComponentID("kantus.songName");
+    songNameLabel.setInterceptsMouseClicks(false, false);
+    songNameLabel.setJustificationType(juce::Justification::centredRight);
+    songNameLabel.setMinimumHorizontalScale(1.0f);
+    addAndMakeVisible(songNameLabel);
+    volumeLabel.setText("Volume", juce::dontSendNotification);
+    volumeLabel.setInterceptsMouseClicks(false, false);
+    volumeLabel.setMinimumHorizontalScale(1.0f);
+    addChildComponent(volumeLabel);
 
     tooltipWindow = std::make_unique<juce::TooltipWindow>(this, 700);
     tooltipWindow->setLookAndFeel(&laf);
@@ -1786,7 +1778,8 @@ MainComponent::~MainComponent()
     settingsPreview.reset();
     screenshotOverlay.reset();
     inlineEqOverlayView.reset();
-    commandPalette.reset();
+    askLine.reset();
+    aurisCard.reset();
     arrangeView.reset();
     inspectorTrackStrip.reset();
     inspectorMasterStrip.reset();
@@ -1799,6 +1792,8 @@ MainComponent::~MainComponent()
 void MainComponent::applyThemeColours()
 {
     const auto& t = laf.theme();
+    songNameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+    volumeLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     const auto& d = laf.daw();
 
     playBtn.setActiveColors(t.solid_fill, t.solid_onFill);
@@ -1812,8 +1807,6 @@ void MainComponent::applyThemeColours()
     editorBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     listEditorsBtn.setActiveColors(t.accent_fill, t.accent_onFill);
 
-    agentPillBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
-    agentPillBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
 
     komitesPillBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
     komitesPillBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
@@ -1872,9 +1865,6 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     sendLookAndFeelChange();
     applyThemeColours();
 
-    if (commandPalette != nullptr)
-        commandPalette->setAppearance(newAppearance);
-
     // Native windows: the background follows the live theme, and the title bar follows dark or light.
     const auto chrome = NormaLookAndFeel::colour(laf.theme().surface_chrome);
     const bool dark = laf.isDark();
@@ -1926,30 +1916,118 @@ void MainComponent::darkModeSettingChanged()
 void MainComponent::setLoopbackServer(LoopbackServer* server)
 {
     loopbackServer = server;
-    updateAgentPill();
+    updateAurisState();
 }
 
-void MainComponent::pushAgentStateToKomitesView()
+void MainComponent::setupAskLine()
 {
-    // Ask Auris talks to the bridged entity through the composer, so it needs the bridge
-    // connected and the composer in Read and Write.
-    if (dockedKomitesPlayerView == nullptr)
+    askLine = std::make_unique<AskLineComponent>(session, commandRegistry, laf);
+    addAndMakeVisible(*askLine);
+    addChildComponent(askLine->getList());
+
+    askLine->onAsk = [this](const juce::String& words) { sendToAuris(words, {}); };
+    askLine->onStop = [this] {
+        if (composerView != nullptr)
+            composerView->stopTurn();
+    };
+    askLine->onAnswer = [this] {
+        if (! isComposerPaneOpen())
+            toggleComposerPane();
+    };
+    askLine->onSettings = [this](juce::Component& source) { showAurisMenu(source); };
+    askLine->onKeyboardFree = [this] {
+        if (arrangeView != nullptr && arrangeView->isShowing())
+            arrangeView->grabKeyboardFocus();
+    };
+    askLine->getList().onTrackChosen = [this](int trackIndex) {
+        selectTrack(trackIndex);
+        if (arrangeView != nullptr)
+            arrangeView->setSelectedTrackIndex(trackIndex);
+    };
+    askLine->getList().onPluginChosen = [this](const juce::String& xmlTypeName) {
+        if (auto* track = getSelectedTrack())
+            session.getPluginHostManager().insertBuiltInOnTrack(*track, xmlTypeName);
+        else
+            showNotice("Select a track first. The plugin goes on it.");
+    };
+
+    aurisCard = std::make_unique<AurisCard>(laf);
+    addChildComponent(*aurisCard);
+    aurisCard->onWholeConversation = [this] {
+        if (! isComposerPaneOpen())
+            toggleComposerPane();
+    };
+    aurisCard->onAskAgain = [this] {
+        if (composerView != nullptr)
+            composerView->retryLastPrompt();
+    };
+
+    if (composerView != nullptr) {
+        composerView->setMode(auris_settings::mayChange(ui_settings::file()) ? ComposerComponent::Mode::readWrite
+                                                                             : ComposerComponent::Mode::readOnly,
+                              agentBridge != nullptr);
+        composerView->onSettingsRequested = [this](juce::Component& source) { showAurisMenu(source); };
+        composerView->onTurnChanged = [this] {
+            if (! composerView->isTurnRunning())
+                aurisActivity.clear();
+
+            updateAurisState();
+        };
+        composerView->onTurnFinished = [this](const ComposerComponent::TurnResult& result) {
+            showAurisAnswer(result.question, result.reply, result.failed);
+        };
+    }
+
+    if (arrangeView != nullptr) {
+        arrangeView->onStart = [this](StartAction action, juce::Component& source) { startSong(action, source); };
+        auto& start = arrangeView->getStartScreen();
+        start.setKeyFor(StartAction::hum, commandRegistry.shortcutText("kantus.record.sketch"));
+        start.setKeyFor(StartAction::describe, commandRegistry.shortcutText("kantus.auris.ask"));
+        start.setKeyFor(StartAction::open, commandRegistry.shortcutText("kantus.file.openProject"));
+    }
+
+    updateAurisState();
+}
+
+void MainComponent::updateAurisState()
+{
+    if (askLine == nullptr || composerView == nullptr)
         return;
 
-    const bool connected = agentBridge != nullptr && agentBridge->isConnected();
-    const bool writable = composerView != nullptr
-                          && composerView->getMode() == ComposerComponent::Mode::readWrite;
-    dockedKomitesPlayerView->setAgentState(connected, writable);
+    AurisState state;
+    state.connected = agentBridge != nullptr && agentBridge->isConnected();
+    state.switchedOff = composerView->getMode() == ComposerComponent::Mode::stopped;
+    state.mayChange = composerView->getMode() == ComposerComponent::Mode::readWrite;
+    state.working = composerView->isTurnRunning();
+    state.asking = composerView->isQuestionOpen();
+    state.workingSeconds = agentBridge != nullptr ? agentBridge->getActiveTurnElapsedSeconds() : 0.0;
+    state.activity = aurisActivity;
+    askLine->setAurisState(state);
+
+    const bool here = state.connected && ! state.switchedOff;
+
+    if (arrangeView != nullptr)
+        arrangeView->getStartScreen().setAurisHere(here);
+
+    if (dockedKomitesPlayerView != nullptr)
+        dockedKomitesPlayerView->setAgentState(here, state.mayChange);
+}
+
+void MainComponent::sendToAuris(const juce::String& words, const juce::StringArray& payloads)
+{
+    if (composerView == nullptr || aurisCard == nullptr)
+        return;
+
+    aurisCard->dismiss();
+    aurisActivity.clear();
+
+    if (! composerView->sendPromptFromApp(words, payloads))
+        showNotice(composerView->isTurnRunning() ? "Auris is still working on the last request."
+                                                 : "Auris isn't connected.");
 }
 
 void MainComponent::askAurisFromPlayer(const juce::String& text, const juce::String& trackId)
 {
-    if (composerView == nullptr || rightPane == nullptr)
-        return;
-
-    if (rightPane->getActivePane() != RightPaneHost::Pane::composer)
-        toggleComposerPane();
-
     juce::StringArray payloads;
 
     for (auto* track : te::getAudioTracks(session.getEdit()))
@@ -1958,52 +2036,159 @@ void MainComponent::askAurisFromPlayer(const juce::String& text, const juce::Str
             break;
         }
 
-    composerView->sendPromptFromApp(text, payloads);
+    sendToAuris(text, payloads);
 }
 
-void MainComponent::updateAgentPill()
+void MainComponent::showAurisAnswer(const juce::String& question, const juce::String& reply, bool failed)
 {
-    pushAgentStateToKomitesView();
+    // With the conversation open the answer is already on screen.
+    if (aurisCard == nullptr || isComposerPaneOpen())
+        return;
 
-    // The bridge reaches the entity living on mint; the local loopback agent is the fallback.
-    const juce::String bridgeName = agentBridge != nullptr ? agentBridge->getEntityName() : juce::String();
-    const bool bridgeConnected = agentBridge != nullptr && agentBridge->isConnected();
+    aurisCard->show({ question, auris_words::plainText(reply), failed });
+    placeAurisCard();
+}
 
-    if (bridgeConnected)
-    {
-        agentPillBtn.setEnabled(true);
-        const bool writable = composerView != nullptr
-                              && composerView->getMode() == ComposerComponent::Mode::readWrite;
-        agentPillBtn.setButtonText(bridgeName + (writable ? " is on" : " only looks"));
-        agentPillBtn.setTooltip(bridgeName + (writable ? " can change this song. One Undo takes a request back."
-                                                       : " can look at this song and answer, but not change it."));
-        agentPillBtn.setColour(juce::TextButton::textColourOffId,
-                               NormaLookAndFeel::colour(laf.theme().accent_text));
+void MainComponent::placeAurisCard()
+{
+    if (aurisCard == nullptr || askLine == nullptr || ! aurisCard->isVisible())
+        return;
+
+    const auto pill = getLocalArea(askLine.get(), askLine->getPillBounds());
+    const int margin = px(norma::core::space::s12);
+    const int width = juce::jmin(px(norma::core::space::s48 * 14.0f), getWidth() - 2 * margin);
+    const int bottom = askLine->getY() - margin;
+    const int height = aurisCard->preferredHeight(width, bottom - controlBarBounds.getBottom() - margin);
+    const int x = juce::jlimit(margin, juce::jmax(margin, getWidth() - margin - width), pill.getX());
+    aurisCard->setBounds(x, bottom - height, width, height);
+    aurisCard->toFront(false);
+}
+
+void MainComponent::setAurisMayChange(bool shouldAllow)
+{
+    auris_settings::setMayChange(ui_settings::file(), shouldAllow);
+
+    if (composerView != nullptr)
+        composerView->setMode(shouldAllow ? ComposerComponent::Mode::readWrite : ComposerComponent::Mode::readOnly, true);
+}
+
+void MainComponent::disconnectAuris()
+{
+    if (composerView != nullptr)
+        composerView->setMode(ComposerComponent::Mode::stopped, true);
+
+    if (agentBridge != nullptr)
+        agentBridge->disconnect();
+
+    updateAurisState();
+}
+
+void MainComponent::connectAuris()
+{
+    if (composerView != nullptr)
+        composerView->setMode(auris_settings::mayChange(ui_settings::file()) ? ComposerComponent::Mode::readWrite
+                                                                             : ComposerComponent::Mode::readOnly, true);
+
+    if (agentBridge != nullptr)
+        agentBridge->connect(AgentBridgeConfig::load());
+
+    updateAurisState();
+}
+
+juce::String MainComponent::describeLocalProgram() const
+{
+    if (loopbackServer == nullptr
+        || (! loopbackServer->hasWriteGrant() && loopbackServer->getConnectedClientCount() == 0
+            && loopbackServer->getLastClientName().isEmpty()))
+        return {};
+
+    const auto name = loopbackServer->getLastClientName();
+    return (name.isNotEmpty() ? name : juce::String("Another program on this PC"))
+           + (loopbackServer->hasWriteGrant() ? " may change the song" : " only looks at the song");
+}
+
+//==============================================================================
+void MainComponent::startSong(StartAction action, juce::Component& source)
+{
+    switch (action) {
+        case StartAction::hum: commandRegistry.invoke("kantus.record.sketch"); break;
+        case StartAction::describe: askAuris(); break;
+        case StartAction::record: startWithRecording(); break;
+        case StartAction::jam: startWithJam(); break;
+        case StartAction::open: showOpenOrImportMenu(source); break;
+    }
+}
+
+void MainComponent::startWithRecording()
+{
+    if (! commandRegistry.invoke("kantus.track.newAudio"))
+        return;
+
+    if (auto* track = getSelectedTrack()) {
+        session.getProjectController().setTrackArmed(*track, true);
+        refreshAfterCommand();
+        showNotice("Ready. Press " + commandRegistry.shortcutText("kantus.transport.toggleRecord") + " to record.");
+    }
+}
+
+void MainComponent::startWithJam()
+{
+    auto* service = session.getKomitesService();
+
+    if (service == nullptr) {
+        showNotice("Magenta isn't set up yet.");
         return;
     }
 
-    if (loopbackServer == nullptr)
-    {
-        agentPillBtn.setButtonText("Auris is off");
-        agentPillBtn.setTooltip("Auris isn't connected.");
-        agentPillBtn.setEnabled(false);
+    // The players hear a track that is armed, so the jam starts with one of yours.
+    if (te::getAudioTracks(session.getEdit()).isEmpty() && commandRegistry.invoke("kantus.track.newAudio"))
+        if (auto* track = getSelectedTrack()) {
+            track->setName("You");
+            session.getProjectController().setTrackArmed(*track, true);
+            refreshAfterCommand();
+        }
+
+    if (! service->isJam())
+        commandRegistry.invoke("kantus.komites.jam");
+
+    if (auto* controller = session.getKomitesController();
+        controller != nullptr && controller->getPlayerTracks().isEmpty())
+        commandRegistry.invoke("kantus.komites.newPlayer");
+}
+
+void MainComponent::showOpenOrImportMenu(juce::Component& source)
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("start.openOrImport");
         return;
     }
 
-    agentPillBtn.setEnabled(true);
-    const bool writeGranted = loopbackServer->hasWriteGrant();
-    const bool attached = writeGranted
-                          || loopbackServer->getConnectedClientCount() > 0
-                          || loopbackServer->getLastClientName().isNotEmpty();
-    agentPillBtn.setButtonText(! attached ? "Auris is off"
-                                          : (writeGranted ? "Auris is on" : "Auris only looks"));
-    agentPillBtn.setTooltip(! attached ? "Auris isn't connected."
-                                       : (writeGranted ? "Auris can change this song. Click for more."
-                                                       : "Auris can look at this song and answer, but not change it. Click for more."));
-    const auto& theme = laf.theme();
-    agentPillBtn.setColour(juce::TextButton::textColourOffId,
-                           NormaLookAndFeel::colour(attached ? theme.accent_text
-                                                             : theme.text_secondary));
+    juce::PopupMenu menu;
+    menu.addItem(1, "Open a Song...");
+    menu.addItem(2, "Import Audio or MIDI...");
+
+    constexpr int firstRecent = 100;
+    const auto recents = recent_projects::load(ui_settings::file());
+
+    if (! recents.isEmpty()) {
+        menu.addSectionHeader("Recent songs");
+
+        for (int i = 0; i < recents.size(); ++i)
+            menu.addItem(firstRecent + i, recents[i].getFileNameWithoutExtension(), recents[i].existsAsFile());
+    }
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&source),
+                       [safeThis, recents](int result) {
+                           if (safeThis == nullptr || result == 0)
+                               return;
+
+                           if (result >= firstRecent)
+                               safeThis->openRecentProject(recents[result - firstRecent]);
+                           else
+                               safeThis->commandRegistry.invoke(result == 1 ? "kantus.file.openProject"
+                                                                            : "kantus.file.import");
+                       });
 }
 
 void MainComponent::updateKomitesPill()
@@ -2300,44 +2485,77 @@ bool MainComponent::handleKomitesPadEvent(const AudioSession::MidiLearnEvent& ev
     return false;
 }
 
-void MainComponent::showAgentPillMenu()
+void MainComponent::showAurisMenu(juce::Component& source)
 {
+    if (headlessDialogMode) {
+        noteDialogRequest("auris.settings");
+        return;
+    }
+
+    enum Choice { mayChange = 1, conversation, askAgain, clearConversation, copyDetails, connect, disconnect,
+                  localMayChange, localDisconnect };
+
+    const bool connected = agentBridge != nullptr && agentBridge->isConnected();
+    const bool switchedOff = composerView != nullptr
+                             && composerView->getMode() == ComposerComponent::Mode::stopped;
+
     juce::PopupMenu menu;
     menu.addSectionHeader("Auris");
-    const bool writeGranted = loopbackServer != nullptr && loopbackServer->hasWriteGrant();
-    const bool attached = loopbackServer != nullptr
-                          && (writeGranted
-                              || loopbackServer->getConnectedClientCount() > 0
-                              || loopbackServer->getLastClientName().isNotEmpty());
-    menu.addItem(1, "Only Look and Answer", loopbackServer != nullptr, ! writeGranted);
-    menu.addItem(2, "Change the Song", attached && ! writeGranted, writeGranted);
+    menu.addItem(mayChange, "Auris May Change the Song", composerView != nullptr && ! switchedOff,
+                 composerView != nullptr && composerView->getMode() == ComposerComponent::Mode::readWrite);
     menu.addSeparator();
-    menu.addItem(4, "Conversation with Auris (Alt+C)", true, isComposerPaneOpen());
+    menu.addItem(conversation, "Conversation with Auris (Alt+C)", true, isComposerPaneOpen());
+    menu.addItem(askAgain, "Ask the Last Thing Again", composerView != nullptr && connected && composerView->canAskAgain());
+    menu.addItem(clearConversation, "Clear the Conversation", composerView != nullptr && composerView->hasConversation());
     menu.addSeparator();
-    menu.addItem(3, "Disconnect Auris", loopbackServer != nullptr);
+    menu.addItem(copyDetails, "Copy Details for Troubleshooting", composerView != nullptr);
+    menu.addItem(connect, "Connect Again");
+    menu.addItem(disconnect, "Disconnect Auris", ! switchedOff);
+
+    if (const auto local = describeLocalProgram(); local.isNotEmpty()) {
+        menu.addSectionHeader(local);
+        menu.addItem(localMayChange, "Let It Change the Song", true, loopbackServer->hasWriteGrant());
+        menu.addItem(localDisconnect, "Disconnect It");
+    }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&agentPillBtn),
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&source),
                        [safeThis](int result) {
                            if (safeThis == nullptr || result == 0)
                                return;
 
-                           if (result == 4) {
-                               safeThis->toggleComposerPane();
-                               return;
+                           auto* composer = safeThis->composerView.get();
+                           auto* server = safeThis->loopbackServer;
+
+                           switch (result) {
+                               case mayChange:
+                                   if (composer != nullptr)
+                                       safeThis->setAurisMayChange(composer->getMode() != ComposerComponent::Mode::readWrite);
+                                   break;
+                               case conversation: safeThis->toggleComposerPane(); break;
+                               case askAgain:
+                                   if (composer != nullptr)
+                                       composer->retryLastPrompt();
+                                   break;
+                               case clearConversation:
+                                   if (composer != nullptr)
+                                       composer->clearConversation();
+                                   break;
+                               case copyDetails:
+                                   if (composer != nullptr)
+                                       juce::SystemClipboard::copyTextToClipboard(composer->diagnosticsText());
+                                   break;
+                               case connect: safeThis->connectAuris(); break;
+                               case disconnect: safeThis->disconnectAuris(); break;
+                               case localMayChange:
+                                   if (server != nullptr && server->hasWriteGrant())
+                                       server->setWriteGrant(false);
+                                   else
+                                       safeThis->requestAllowAgentWrite();
+                                   break;
+                               case localDisconnect: safeThis->revokeAgentAndStop(); break;
+                               default: break;
                            }
-
-                           if (safeThis->loopbackServer == nullptr)
-                               return;
-
-                           if (result == 1)
-                               safeThis->loopbackServer->setWriteGrant(false);
-                           else if (result == 2)
-                               safeThis->requestAllowAgentWrite();
-                           else if (result == 3)
-                               safeThis->revokeAgentAndStop();
-
-                           safeThis->updateAgentPill();
                        });
 }
 
@@ -2355,8 +2573,8 @@ void MainComponent::requestAllowAgentWrite()
     juce::Component::SafePointer<MainComponent> safeThis(this);
     juce::AlertWindow::showAsync(juce::MessageBoxOptions()
                                      .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                     .withTitle("Let Auris change the song?")
-                                     .withMessage("Auris does what you ask at once. One Undo takes a request back.")
+                                     .withTitle("Let the other program change the song?")
+                                     .withMessage("It can then edit this song on its own until you disconnect it or close Kantus.")
                                      .withButton("Yes, allow changes", 1)
                                      .withButton("Cancel", 0),
                                  [safeThis](int result) {
@@ -2370,7 +2588,7 @@ void MainComponent::handleAllowWriteAnswer(int result)
     if (result == 1 && loopbackServer != nullptr)
         loopbackServer->setWriteGrant(true);
 
-    updateAgentPill();
+    updateAurisState();
 }
 
 void MainComponent::revokeAgentAndStop()
@@ -2386,7 +2604,7 @@ void MainComponent::revokeAgentAndStop()
     // read-only, so an agent has to reconnect and still cannot write.
     loopbackServer->stop();
     loopbackServer->start();
-    updateAgentPill();
+    updateAurisState();
 }
 
 void MainComponent::showSnapshotMenu()
@@ -3534,12 +3752,8 @@ void MainComponent::setupCommands()
 
     // View
     bind("kantus.view.commandPalette", [this] {
-        if (commandPalette == nullptr)
-            return;
-
-        commandPalette->rebuildItems();
-        commandPalette->open();
-        resized();
+        if (askLine != nullptr)
+            askLine->browseCommands();
     });
     bind("kantus.view.toggleLibrary",
          [this] { toggleLibraryPane(); },
@@ -3793,9 +4007,8 @@ void MainComponent::setupCommands()
          [this] { return session.getKomitesService() != nullptr; });
     bind("kantus.auris.ask", [this] { askAuris(); });
     bind("kantus.auris.settings", [this] {
-        askAuris();
-        if (composerView != nullptr && isComposerPaneOpen() && ! headlessDialogMode)
-            composerView->showSettingsMenu();
+        if (askLine != nullptr)
+            showAurisMenu(*askLine);
     });
     bind("kantus.komites.jam", [this] { toggleJam(); },
          [this] { return session.getKomitesService() != nullptr && ! session.isPlaying(); },
@@ -4027,11 +4240,6 @@ juce::String MainComponent::getShortcutSheetShortcutForTest(const juce::String& 
     return sheet.getShortcutTextForIdForTest(commandId);
 }
 
-bool MainComponent::isCommandPaletteOpenForTest() const noexcept
-{
-    return commandPalette != nullptr && commandPalette->isOpen();
-}
-
 void MainComponent::setToolWindowForTest(const juce::String& id, std::unique_ptr<juce::DialogWindow> window)
 {
     if (id == "settings") settingsWindow = std::move(window);
@@ -4155,11 +4363,6 @@ void MainComponent::setupControls()
         toggleRightPane();
         updatePaneButtonStates();
     };
-
-    agentPillBtn.setComponentID("kantus.agentPresence");
-    agentPillBtn.setTooltip("Auris isn't connected.");
-    agentPillBtn.onClick = [this] { showAgentPillMenu(); };
-    addAndMakeVisible(agentPillBtn);
 
     komitesPillBtn.setComponentID("kantus.komitesLive");
     komitesPillBtn.setTooltip("Magenta");
@@ -4613,7 +4816,7 @@ void MainComponent::setupSubViews()
     composerView->onCloseRequested = [this] { closeComposerPane(); };
     composerView->onModeChanged = [this](ComposerComponent::Mode mode) {
         noteComposerMode(static_cast<int>(mode));
-        pushAgentStateToKomitesView();
+        updateAurisState();
     };
     composerView->onEntityPillClicked = [this](const juce::String& target) {
         if (arrangeView != nullptr)
@@ -4750,6 +4953,11 @@ void MainComponent::setupSubViews()
             && composerView->getMode() != ComposerComponent::Mode::readWrite) {
             composerView->notifyWriteBlockedInReadOnly(op);
             return makeBridgeReply("rejected.mode", "read_only", "Auris may only look and answer.");
+        }
+
+        if (const auto words = auris_words::activityFor(op); words.isNotEmpty() && words != aurisActivity) {
+            aurisActivity = words;
+            updateAurisState();
         }
 
         CommandService service(session);
@@ -6539,10 +6747,8 @@ void MainComponent::toggleComposerPane()
 
 void MainComponent::askAuris()
 {
-    if (! isComposerPaneOpen())
-        toggleComposerPane();
-    else if (composerView != nullptr)
-        composerView->focusInput();
+    if (askLine != nullptr)
+        askLine->focusInput();
 }
 
 void MainComponent::openKomitesPlayerEditor(te::AudioTrack& track)
@@ -6584,7 +6790,7 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
         if (safeThis != nullptr)
             safeThis->showNotice(message);
     };
-    pushAgentStateToKomitesView();
+    updateAurisState();
     dockedKomitesPlayerView->setLookAndFeel(&laf);
     dockedPlayerViewport.setViewedComponent(dockedKomitesPlayerView.get(), false);
 
@@ -8318,13 +8524,33 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
         updateLibraryViewForSelection();
 }
 
+int MainComponent::menuBarWidth()
+{
+    int width = 0;
+
+    if (menuModel != nullptr) {
+        const auto names = menuModel->getMenuBarNames();
+
+        for (int i = 0; i < names.size(); ++i)
+            width += laf.getMenuBarItemWidth(menuBar, i, names[i]);
+    }
+
+    return width;
+}
+
 void MainComponent::updateWindowTitle()
 {
-    const auto title = session.getSessionSafety().getDocumentTitle();
+    auto& safety = session.getSessionSafety();
+    const auto title = safety.getDocumentTitle();
     if (title == lastWindowTitle)
         return;
 
     lastWindowTitle = title;
+    const auto name = safety.hasProjectFile() ? safety.getProjectFile().getFileNameWithoutExtension()
+                                              : juce::String("New song");
+    songNameLabel.setText(name + juce::String::fromUTF8(" \xc2\xb7 ")
+                              + (! safety.hasProjectFile() ? "not saved yet" : safety.isDirty() ? "not saved" : "saved"),
+                          juce::dontSendNotification);
     setName(title);
 
     if (auto* top = getTopLevelComponent())
@@ -9174,13 +9400,13 @@ void MainComponent::applyRecordSetting(const juce::String& key, int index)
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
-    if (commandPalette != nullptr && commandPalette->isOpen())
+    // While the list above the ask line is open, the line owns the keyboard: printable single keys
+    // must not reach the global command shortcuts (NRM-ACC-012). Ctrl+Space and the like still do.
+    if (askLine != nullptr && askLine->isListOpen() && ! key.getModifiers().isAnyModifierKeyDown())
     {
         if (key == juce::KeyPress::escapeKey)
-            commandPalette->close();
+            askLine->leave();
 
-        // The search field owns the keyboard; printable single keys must not
-        // reach the global command shortcuts (NRM-ACC-012).
         return false;
     }
 
@@ -9511,7 +9737,12 @@ void MainComponent::resized()
 
     // In-window menu bar above the control bar (File, Edit, Track, ...).
     menuBarBounds = area.removeFromTop(px(norma::core::size::controlMd));
-    menuBar.setBounds(menuBarBounds);
+    // The song's name takes what the menus leave, and is cut before they are.
+    const int nameWidth = juce::jlimit(0, px(norma::core::space::s48 * 6.0f),
+                                       menuBarBounds.getWidth() - menuBarWidth() - gap12);
+    menuBar.setBounds(menuBarBounds.withTrimmedRight(nameWidth));
+    songNameLabel.setFont(laf.makeFont(norma::core::text::label));
+    songNameLabel.setBounds(menuBarBounds.withLeft(menuBarBounds.getRight() - nameWidth).withTrimmedRight(gap8));
 
     // Top Control Bar. ControlBarModel owns the layout: view buttons pinned to
     // both edges, the transport, LCD and mode buttons as one cluster with the
@@ -9565,19 +9796,27 @@ void MainComponent::resized()
     placeButton(tunerBtn, "tuner");
     placeButton(countInBtn, "countIn");
     placeButton(clickBtn, "metronome");
-    placeButton(masterVolumeSlider, "masterVolume");
+    {
+        auto volume = slotBounds("masterVolume");
+        volumeLabel.setFont(laf.makeFont(norma::core::text::label));
+        volumeLabel.setVisible(! volume.isEmpty());
+        volumeLabel.setBounds(volume.removeFromLeft(juce::jmin(volume.getWidth(), laf.fittedWidth(volumeLabel))));
+        masterVolumeSlider.setVisible(! volume.isEmpty());
+        masterVolumeSlider.setBounds(volume);
+    }
     const bool showOutputMeter = controlBarConfig.isEnabled("outputMeter");
     if (outputMeter != nullptr) {
         const auto meterBounds = showOutputMeter ? slotBounds("outputMeter") : juce::Rectangle<int>{};
         outputMeter->setVisible(!meterBounds.isEmpty());
         outputMeter->setBounds(meterBounds);
     }
-    if (showOutputMeter)
+    if (showOutputMeter) {
         masterVolumeSlider.setVisible(false);
+        volumeLabel.setVisible(false);
+    }
 
     placeButton(listEditorsBtn, "listEditors");
     placeButton(komitesPillBtn, "komitesLive");
-    placeButton(agentPillBtn, "agentPresence");
     placeButton(snapshotBtn, "snapshots");
     placeButton(moreControlsBtn, "more");
     applyControlBarSegments();
@@ -9768,6 +10007,10 @@ void MainComponent::resized()
         }
     }
 
+    // The ask line stands under everything but the Library and the Inspector.
+    if (askLine != nullptr)
+        askLine->setBounds(area.removeFromBottom(AskLineComponent::preferredHeight()));
+
     // Collapsible Bottom Pane with unified single 34 px header bar across Mixer / Piano Roll / Session Player / Audio Track.
     const int splitterH = px(kDockSplitterHeight);
     const int dockMinH = px(kMinDockHeight);
@@ -9926,7 +10169,7 @@ void MainComponent::resized()
              &libraryBtn, &inspectorBtn, &editorBtn, &mixerBtn,
              &rewindBtn, &forwardBtn, &stopBtn, &playBtn, &recordBtn, &cycleBtn,
              &replaceBtn, &punchBtn, &lowLatencyBtn, &countInBtn, &clickBtn, &tunerBtn,
-             &masterVolumeSlider, &listEditorsBtn, &komitesPillBtn, &agentPillBtn, &snapshotBtn, &moreControlsBtn })
+             &masterVolumeSlider, &listEditorsBtn, &komitesPillBtn, &snapshotBtn, &moreControlsBtn })
         btn->setExplicitFocusOrder(focusOrder++);
 
     for (auto* c : std::initializer_list<juce::Component*> {
@@ -9951,14 +10194,11 @@ void MainComponent::resized()
     if (pianoRollView != nullptr)
         pianoRollView->setExplicitFocusOrder(90);
 
-    if (commandPalette != nullptr)
-    {
-        const int paletteW = juce::jmin(px(kCommandPaletteWidth), getWidth() - px(norma::core::space::s32));
-        const int paletteH = juce::jmin(px(kCommandPaletteHeight), getHeight() - px(norma::core::space::s48));
-        commandPalette->setBounds((getWidth() - paletteW) / 2,
-                                  juce::jmax(px(norma::core::space::s32), getHeight() / 7),
-                                  paletteW, paletteH);
-        commandPalette->toFront(false);
+    if (askLine != nullptr) {
+        askLine->setExplicitFocusOrder(95);
+        askLine->placeList();
+        placeAurisCard();
+        askLine->getList().toFront(false);
     }
 
     installShortcutGuard(*this);
@@ -9971,6 +10211,10 @@ void MainComponent::paint(juce::Graphics& g)
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
     const auto clip = g.getClipBounds();
+
+    // The menu row runs to the window's edge, under the song's name.
+    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
+    g.fillRect(menuBarBounds);
 
     if (clip.intersects(controlBarBounds))
         paintControlBar(g, controlBarBounds);
@@ -10570,7 +10814,6 @@ juce::Button* MainComponent::controlBarButtonFor(const juce::String& id)
     if (id == "tuner") return &tunerBtn;
     if (id == "listEditors") return &listEditorsBtn;
     if (id == "komitesLive") return &komitesPillBtn;
-    if (id == "agentPresence") return &agentPillBtn;
     if (id == "snapshots") return &snapshotBtn;
     return nullptr;
 }
@@ -10739,7 +10982,7 @@ void MainComponent::applyControlBarSegments()
         { "metronome", &clickBtn }, { "tuner", &tunerBtn },
         { "masterVolume", &masterVolumeSlider },
         { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn },
-        { "komitesLive", &komitesPillBtn }, { "agentPresence", &agentPillBtn },
+        { "komitesLive", &komitesPillBtn }, 
         { "snapshots", &snapshotBtn }
     };
 
@@ -11690,7 +11933,7 @@ void MainComponent::timerCallback(){
         updateKomitesPill();
         // The bridge connects and drops on its own thread; Ask Auris follows within 250 ms
         // (the view ignores an unchanged state).
-        pushAgentStateToKomitesView();
+        updateAurisState();
     }
 
     // The Jam tab follows the service and the transport within one tick.
@@ -11699,7 +11942,7 @@ void MainComponent::timerCallback(){
         lastSafetyTickMs = nowMs;
         session.getSessionSafety().requestAutosave(nowMs);
         updateWindowTitle();
-        updateAgentPill();
+        updateAurisState();
         updateSnapshotPill();
     }
 
@@ -11918,17 +12161,36 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 addAndMakeVisible(*inlineEqOverlayView);
             }
         }
+    } else if (mode == "ask") {
+        // Auris is there and some words are typed, so the list offers Auris and the commands.
+        if (askLine != nullptr) {
+            AurisState state;
+            state.connected = true;
+            askLine->setAurisState(state);
+            askLine->setTextForTest("add track");
+        }
+    } else if (mode == "ask-working" || mode == "ask-answer") {
+        if (askLine != nullptr) {
+            AurisState state;
+            state.connected = true;
+            state.working = mode == "ask-working";
+            state.workingSeconds = 12.0;
+            state.activity = auris_words::activityFor("library.search");
+            askLine->setAurisState(state);
+        }
+
+        if (mode == "ask-answer")
+            showAurisAnswer("Make the chorus feel bigger and slow the ending down",
+                            "The second chorus now has **two stacked guitars**, panned left and right, and the "
+                            "drums hit harder there.\n\nThe last four bars slow from 118 to 96 BPM.", false);
     } else if (mode == "palette") {
         showLibrary = false;
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
 
-        if (commandPalette != nullptr) {
-            commandPalette->rebuildItems();
-            commandPalette->open();
-            commandPalette->setQueryForTest({});
-        }
+        if (askLine != nullptr)
+            askLine->browseCommands();
     } else if (mode == "composer") {
         // Screenshot demo: the composer pane in RW with desk note, user prompt, tool group, and rich markdown reply.
         showLibrary = false;

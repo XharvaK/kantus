@@ -9,6 +9,7 @@
 #include "ui/KantusIcons.h"
 #include "ui/KomitesUiModel.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/views/StartScreen.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -183,6 +184,10 @@ public:
     /** The + button asks the host to open the New Tracks sheet. When unset the fast
         track-creation popup opens instead. */
     std::function<void()> onNewTracksRequested;
+    /** One of the ways to start was chosen on the first screen of an empty song. */
+    std::function<void(StartAction action, juce::Component& source)> onStart;
+    /** The first screen. It shows while the song has no tracks. */
+    StartScreen& getStartScreen() noexcept { return startScreen; }
     /** "Generated Audio from This...": Magenta plays the clip again as a real instrument. */
     std::function<void(te::WaveAudioClip*)> onGeneratedAudioRequested;
     std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
@@ -519,6 +524,7 @@ public:
     bool areGlobalTracksVisible() const noexcept;
     /** Opens the New Tracks sheet when the host provides one, else the fast track menu. */
     void requestNewTracks();
+    void placeStartScreen();
     /** Copies the selected track's type, plugin chain, sends and colour below it, without clips. */
     void duplicateSelectedTrackSettings();
     /** Selects the track or moves the playhead/cycle to the bar an agent pill names. */
@@ -995,6 +1001,7 @@ private:
     juce::String withShortcutHint(const juce::String& text, const juce::String& commandId) const;
     void updateShortcutTooltips();
     juce::String primaryToolTooltip() const;
+    int primaryToolWidth() const;
     juce::String secondaryToolTooltip() const;
     void showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos);
     juce::PopupMenu buildAutomationParameterMenu(te::Track& track) const;
@@ -1015,19 +1022,20 @@ private:
     NormaLookAndFeel& laf;
 
     // Top-left toolbar controls
-    juce::TextButton addTrackBtn { "+" };
+    juce::TextButton addTrackBtn { "+ New track" };
     VectorIconButton duplicateTrackBtn { "Duplicate Track Settings", KantusIcon::duplicate, laf };
     juce::TextButton globalTracksBtn { "G" };
     VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
     MenuComboButton snapBtn { "Snap: Beat", laf };
     MenuComboButton dragModeBtn { "Drag: Overlap", laf };
-    VectorIconButton catchBtn { "Follow playhead", KantusIcon::play, laf };
+    juce::TextButton catchBtn { "Follow playhead: on" };
     ShortcutTextProvider shortcutTextProvider;
     std::unique_ptr<VectorIconButton> primaryToolBtn;
     std::unique_ptr<VectorIconButton> secondaryToolBtn;
 
     // Clipped track header host & per-track dynamic widgets
     HeaderHostComponent headerHost { *this };
+    StartScreen startScreen { laf };
     juce::OwnedArray<HeaderWidgets> headerWidgets;
     std::unique_ptr<juce::TextEditor> renameEditor;
     te::EditItemID renamingTrackId;

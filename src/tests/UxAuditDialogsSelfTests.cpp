@@ -4,7 +4,7 @@
 #include "engine/ChordController.h"
 #include "ui/BounceDialog.h"
 #include "ui/ChordEditorWindow.h"
-#include "ui/CommandPaletteOverlay.h"
+#include "ui/CommandSearchList.h"
 #include "ui/CommandRegistry.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/NotesPaneComponent.h"
@@ -62,17 +62,18 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
         disabled.execute = [&ran] { ran = true; };
         registry.add(disabled);
 
-        CommandPaletteOverlay palette(session, registry);
+        NormaLookAndFeel laf;
+        CommandSearchList palette(session, registry, laf);
         palette.setSize(560, 420);
-        palette.open();
-        palette.setQueryForTest("Zqxv Audit Probe");
+        palette.open({});
+        palette.setQuery("Zqxv Audit Probe");
 
         const auto* selected = palette.getSelectedItem();
         const bool onTop = selected != nullptr && selected->id == disabled.id;
-        palette.activateSelectedForTest();
+        palette.activateSelected();
 
         const bool stillOpen = palette.isOpen();
-        const bool statusSet = palette.getStatusTextForTest()
+        const bool statusSet = palette.getStatusText()
                                == "This does not work right now.";
         palette.close();
 
@@ -93,18 +94,19 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
             registry.add(spec);
         }
 
-        CommandPaletteOverlay palette(session, registry);
+        NormaLookAndFeel laf;
+        CommandSearchList palette(session, registry, laf);
         palette.setSize(560, 420);
-        palette.open();
-        palette.setQueryForTest("UX Audit Scroll");
+        palette.open({});
+        palette.setQuery("UX Audit Scroll");
 
-        const int visibleRows = palette.getVisibleRowCountForTest();
+        const int visibleRows = palette.getVisibleRowCount();
         const bool enoughRows = visibleRows > 0
                                 && static_cast<int>(palette.filteredItems().size()) > visibleRows + 3;
         palette.moveSelection(visibleRows + 3);
 
         const int selectedRow = palette.getSelectedIndex();
-        const int firstRow = palette.getFirstVisibleRowForTest();
+        const int firstRow = palette.getFirstVisibleRow();
         const bool painted = selectedRow >= firstRow && selectedRow < firstRow + visibleRows;
         palette.close();
 

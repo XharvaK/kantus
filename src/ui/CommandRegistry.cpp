@@ -777,8 +777,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Load the recording of a room into the reverb of the selected track."));
 
     // View
-    add(makeCommand("kantus.view.commandPalette", "Command Palette", "View",
-                    "Find a command, a track, a marker or a plugin by name.", { key('P', ctrlShift) }));
+    add(makeCommand("kantus.view.commandPalette", "Find a Command", "View",
+                    "See every command, track, marker and plugin above the ask line.", { key('P', ctrlShift) }));
     add(makeCommand("kantus.view.toggleLibrary", "Library", "View",
                     "Show or hide the Library.", { key('Y') }));
     add(makeCommand("kantus.view.toggleInspector", "Inspector", "View",
@@ -893,6 +893,21 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     { key(juce::KeyPress::F1Key) }));
     add(makeCommand("kantus.help.about", "About Kantus", "Help",
                     "See which version of Kantus this is."));
+
+    // These take a value (a bar, a tempo, a name) that only a program can send along.
+    static const juce::StringArray valueCommands {
+        "kantus.cycle.setRange", "kantus.cycle.move",
+        "kantus.punch.setRange", "kantus.punch.setEnabled",
+        "kantus.take.selectActive", "kantus.take.renameComp",
+        "kantus.record.setOverlapAudio", "kantus.record.setOverlapMidi", "kantus.record.setCountIn",
+        "kantus.record.setInput", "kantus.record.setAutoInputMonitoring",
+        "kantus.tempo.add", "kantus.tempo.setBpm", "kantus.tempo.move", "kantus.tempo.remove",
+        "kantus.timeSignature.add", "kantus.timeSignature.set", "kantus.timeSignature.move",
+        "kantus.timeSignature.remove"
+    };
+
+    for (auto& spec : catalog)
+        spec.needsArguments = valueCommands.contains(spec.id);
 
     return catalog;
 }

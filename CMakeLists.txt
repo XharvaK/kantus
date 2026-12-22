@@ -367,8 +367,16 @@ add_library(kantus_core STATIC
     src/engine/SessionSafety.cpp
     src/ui/CommandRegistry.h
     src/ui/CommandRegistry.cpp
-    src/ui/CommandPaletteOverlay.h
-    src/ui/CommandPaletteOverlay.cpp
+    src/ui/CommandSearchList.h
+    src/ui/CommandSearchList.cpp
+    src/ui/AurisState.h
+    src/ui/AurisState.cpp
+    src/ui/AurisSettings.h
+    src/ui/AurisSettings.cpp
+    src/ui/AskLineComponent.h
+    src/ui/AskLineComponent.cpp
+    src/ui/AurisCard.h
+    src/ui/AurisCard.cpp
     src/ui/ControlBarModel.h
     src/ui/ControlBarModel.cpp
     src/ui/KantusKnob.h
@@ -421,6 +429,8 @@ add_library(kantus_core STATIC
     src/ui/FrameProbe.cpp
     src/ui/MainComponent.h
     src/ui/MainComponent.cpp
+    src/ui/views/StartScreen.h
+    src/ui/views/StartScreen.cpp
     src/ui/views/ArrangeTimelineComponent.h
     src/ui/views/ArrangeTimelineComponent.cpp
     src/ui/views/PianoRollComponent.h
@@ -715,6 +725,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/UxAuditEditorsSelfTests.cpp
     src/tests/UxAuditMixerSelfTests.h
     src/tests/UxAuditMixerSelfTests.cpp
+    src/tests/AskLineSelfTests.h
+    src/tests/AskLineSelfTests.cpp
     src/tests/UxAuditDialogsSelfTests.h
     src/tests/UxAuditDialogsSelfTests.cpp
     src/tests/UxAuditPluginsSelfTests.h

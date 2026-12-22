@@ -122,94 +122,6 @@ ComposerTranscriptCounters& composerTranscriptCounters()
 }
 
 //==============================================================================
-// RO / RW / STOP segment
-//==============================================================================
-
-class ComposerComponent::AuthorityButton final : public juce::Button {
-public:
-    AuthorityButton (const juce::String& text, NormaLookAndFeel& lookAndFeel, Mode buttonMode)
-        : juce::Button (text), laf (lookAndFeel), ownerMode (buttonMode)
-    {
-        setWantsKeyboardFocus (true);
-        setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    }
-
-    void setSelectedState (bool shouldBeSelected)
-    {
-        if (selected != shouldBeSelected)
-        {
-            selected = shouldBeSelected;
-            repaint();
-        }
-    }
-
-    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
-    {
-        const auto& t = laf.theme();
-        const auto& d = laf.daw();
-        auto bounds = getLocalBounds().toFloat().reduced (0.5f);
-        const float radius = norma::core::radius::sm;
-
-        std::uint32_t fillToken = t.state_selected;
-        std::uint32_t textToken = t.text_primary;
-
-        switch (ownerMode)
-        {
-            case Mode::readOnly:
-                fillToken = t.state_selected;
-                textToken = t.text_primary;
-                break;
-            case Mode::readWrite:
-                fillToken = t.accent_fill;
-                textToken = t.accent_onFill;
-                break;
-            case Mode::stopped:
-                fillToken = d.record;
-                textToken = t.solid_onFill;
-                break;
-        }
-
-        if (selected)
-        {
-            g.setColour (token (fillToken));
-            g.fillRoundedRectangle (bounds, radius);
-        }
-        else if (down)
-        {
-            g.setColour (token (t.state_selected));
-            g.fillRoundedRectangle (bounds, radius);
-        }
-        else if (highlighted)
-        {
-            g.setColour (token (t.state_hover));
-            g.fillRoundedRectangle (bounds, radius);
-        }
-
-        if (! selected)
-        {
-            g.setColour (token (t.line_divider));
-            g.drawRoundedRectangle (bounds, radius, norma::core::border::width);
-        }
-
-        g.setColour (! isEnabled() ? token (t.text_disabled)
-                                   : (selected ? token (textToken) : token (t.text_secondary)));
-        g.setFont (laf.makeFont (norma::core::text::label));
-        g.drawText (getName(), getLocalBounds(), juce::Justification::centred, false);
-
-        if (hasKeyboardFocus (true))
-        {
-            g.setColour (token (t.line_ring));
-            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), radius, norma::core::focus::width);
-        }
-    }
-
-private:
-    NormaLookAndFeel& laf;
-    Mode ownerMode = Mode::readOnly;
-    bool selected = false;
-};
-
-//==============================================================================
 // Small icon button: gear, plus, mic, send and stop
 //==============================================================================
 
@@ -424,6 +336,10 @@ public:
             return true;
         }
 
+        // Ctrl+Space calls the ask line; JUCE would type a space.
+        if (key.isKeyCode (juce::KeyPress::spaceKey) && key.getModifiers().isCommandDown())
+            return false;
+
         const auto character = key.getTextCharacter();
 
         if (character >= '1' && character <= '9' && onDigit != nullptr)
@@ -463,21 +379,12 @@ ComposerComponent::ComposerComponent (AgentBridgeClient& bridgeToUse, NormaLookA
     setLookAndFeel (&laf);
     setWantsKeyboardFocus (true);
 
-    readOnlyButton = std::make_unique<AuthorityButton> ("Only look", laf, Mode::readOnly);
-    readWriteButton = std::make_unique<AuthorityButton> ("Change", laf, Mode::readWrite);
-    stopButton = std::make_unique<AuthorityButton> ("Stop", laf, Mode::stopped);
-
-    readOnlyButton->setTooltip ("Auris only looks and answers. The song stays as it is.");
-    readWriteButton->setTooltip ("Auris may change the song. Undo takes it back.");
-    stopButton->setTooltip ("Stop what Auris is doing.");
-
-    readOnlyButton->onClick = [this] { setMode (Mode::readOnly, true); };
-    readWriteButton->onClick = [this] { setMode (Mode::readWrite, true); };
-    stopButton->onClick = [this] { setMode (Mode::stopped, true); };
-
     gearButton = std::make_unique<IconButton> ("Auris settings", IconButton::Glyph::gear, laf);
     gearButton->setTooltip ("Auris settings");
-    gearButton->onClick = [this] { showGearMenu(); };
+    gearButton->onClick = [this] {
+        if (onSettingsRequested != nullptr)
+            onSettingsRequested (*gearButton);
+    };
 
     attachButton = std::make_unique<IconButton> ("Add something from the song", IconButton::Glyph::plus, laf);
     attachButton->setTooltip ("Add something from the song");
@@ -511,9 +418,6 @@ ComposerComponent::ComposerComponent (AgentBridgeClient& bridgeToUse, NormaLookA
             sendCurrentDraft();
     };
 
-    addAndMakeVisible (*readOnlyButton);
-    addAndMakeVisible (*readWriteButton);
-    addAndMakeVisible (*stopButton);
     addAndMakeVisible (*gearButton);
     addAndMakeVisible (*attachButton);
     addAndMakeVisible (*micButton);
@@ -559,7 +463,6 @@ ComposerComponent::ComposerComponent (AgentBridgeClient& bridgeToUse, NormaLookA
     addAndMakeVisible (*editor);
 
     applyTheme();
-    refreshModeButtons();
     refreshSendButton();
     updatePlaceholder();
 
@@ -635,13 +538,14 @@ void ComposerComponent::setMode (Mode newMode, bool notifyBridge)
             bridge.sendMode (newMode == Mode::readOnly ? "RO" : "RW");
     }
 
-    refreshModeButtons();
     refreshSendButton();
     updatePlaceholder();
     layoutEverything();
 
     if (changed && onModeChanged != nullptr)
         onModeChanged (mode);
+
+    reportTurnChanged();
 
     repaint();
 }
@@ -654,16 +558,20 @@ void ComposerComponent::focusInput()
     editor->grabKeyboardFocus();
 }
 
-void ComposerComponent::refreshModeButtons()
+void ComposerComponent::reportTurnChanged()
 {
-    if (readOnlyButton != nullptr)
-        readOnlyButton->setSelectedState (mode == Mode::readOnly);
+    if (onTurnChanged != nullptr)
+        onTurnChanged();
+}
 
-    if (readWriteButton != nullptr)
-        readWriteButton->setSelectedState (mode == Mode::readWrite);
+void ComposerComponent::reportTurnFinished (const juce::String& reply, bool failed)
+{
+    // A failed request gets no more words; an answer may still be followed by a longer one.
+    if (failed)
+        answerExpected = false;
 
-    if (stopButton != nullptr)
-        stopButton->setSelectedState (mode == Mode::stopped);
+    if (onTurnFinished != nullptr)
+        onTurnFinished ({ lastUserPrompt, reply, failed });
 }
 
 juce::String ComposerComponent::getModePillTextForTest() const
@@ -680,8 +588,9 @@ juce::String ComposerComponent::getModePillTextForTest() const
 
 juce::String ComposerComponent::entityLabel() const
 {
+    // The bridge says "Agent" until whoever is connected gives a name.
     const auto name = bridge.getEntityName().trim();
-    return name.isEmpty() ? juce::String ("Auris") : name;
+    return name.isEmpty() || name == "Agent" ? juce::String ("Auris") : name;
 }
 
 namespace
@@ -740,6 +649,7 @@ void ComposerComponent::notifyWriteBlockedInReadOnly (const juce::String& op)
 
 void ComposerComponent::clearConversation()
 {
+    answerExpected = false;
     items.clear();
     itemLayoutCaches.clear();
     transcriptDirty = false;
@@ -764,12 +674,13 @@ void ComposerComponent::retryLastPrompt()
 
     appendUserMessage (lastUserPrompt);
     bridge.sendUserMessage (lastUserPrompt, lastUserContext);
+    answerExpected = true;
     turnRunning = true;
     streamingAgentIndex = -1;
     dismissBanner();
     refreshSendButton();
     layoutEverything();
-    focusInput();
+    reportTurnChanged();
 }
 
 void ComposerComponent::paintTopBar (juce::Graphics& g)
@@ -777,8 +688,8 @@ void ComposerComponent::paintTopBar (juce::Graphics& g)
     const auto& t = laf.theme();
     auto left = topBarRect.reduced (px (norma::core::space::s12), 0);
 
-    if (readOnlyButton != nullptr)
-        left.setRight (readOnlyButton->getX() - px (norma::core::space::s6));
+    if (gearButton != nullptr)
+        left.setRight (gearButton->getX() - px (norma::core::space::s6));
 
     if (left.getWidth() <= 0)
         return;
@@ -901,7 +812,6 @@ void ComposerComponent::layoutEverything()
     topBarRect = area.removeFromTop (px (norma::core::space::s32 + norma::core::space::s4));
     topDividerRect = area.removeFromTop (juce::jmax (1, px (norma::core::border::width)));
 
-    // Top bar controls, right aligned: gear, STOP, RW, RO.
     if (gearButton != nullptr)
     {
         auto barRow = topBarRect.withSizeKeepingCentre (topBarRect.getWidth(), px (norma::core::size::controlSm));
@@ -909,12 +819,6 @@ void ComposerComponent::layoutEverything()
         const int square = px (norma::core::size::controlSm);
 
         gearButton->setBounds (right.removeFromRight (square));
-        right.removeFromRight (px (norma::core::space::s6));
-        stopButton->setBounds (right.removeFromRight (px (norma::core::space::s48)));
-        right.removeFromRight (px (norma::core::space::s2));
-        readWriteButton->setBounds (right.removeFromRight (px (norma::core::space::s48 + norma::core::space::s16)));
-        right.removeFromRight (px (norma::core::space::s2));
-        readOnlyButton->setBounds (right.removeFromRight (px (norma::core::space::s48 + norma::core::space::s24)));
     }
 
     const int pagePad = px (norma::core::space::s12);
@@ -1920,6 +1824,7 @@ int ComposerComponent::renderEmptyState (juce::Graphics* g, int width, int y)
 int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int index, int y, int width)
 {
     const auto& t = laf.theme();
+    const auto& d = laf.daw();
     const int pagePad = px (norma::core::space::s12);
     const int contentWidth = juce::jmax (1, width - 2 * pagePad);
     const auto mouse = transcript != nullptr ? transcript->getMouseXYRelative().toFloat()
@@ -2022,7 +1927,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                 g->setColour (token (t.line_divider));
                 g->drawRoundedRectangle (card.reduced (0.5f), norma::core::radius::lg, norma::core::border::width);
 
-                g->setColour (token (item.proactive ? t.text_tertiary : t.accent_fill));
+                g->setColour (token (item.proactive ? t.text_tertiary : d.ai_fill));
                 g->fillRoundedRectangle (card.getX() + norma::core::border::width,
                                          card.getY() + px (norma::core::space::s8),
                                          norma::core::border::width * 2.5f,
@@ -2054,7 +1959,7 @@ int ComposerComponent::renderItem (juce::Graphics* g, const Item& item, int inde
                 const int maxHeaderRight = static_cast<int> (copyRect.getX()) - px (norma::core::space::s4);
 
                 g->setFont (strongMeta);
-                g->setColour (token (item.proactive ? t.text_secondary : t.accent_text));
+                g->setColour (token (item.proactive ? t.text_secondary : d.ai_text));
                 g->drawText (sender, hx, headerY, juce::jmax (1, juce::jmin (senderW, maxHeaderRight - hx)),
                              headerHeight, juce::Justification::centredLeft, true);
                 hx += senderW;
@@ -2379,7 +2284,7 @@ int ComposerComponent::renderMarkdown (juce::Graphics* g, const juce::String& ma
 
                 if (g != nullptr)
                 {
-                    g->setColour (token (block.kind == Block::Kind::numberedItem ? t.accent_text : t.text_tertiary));
+                    g->setColour (token (block.kind == Block::Kind::numberedItem ? t.text_secondary : t.text_tertiary));
                     g->setFont (laf.makeFont (norma::core::text::body));
                     g->drawText (block.marker, x, y + dy, markerW - px (norma::core::space::s4), lineH,
                                  juce::Justification::centredLeft, false);
@@ -3091,7 +2996,7 @@ void ComposerComponent::mouseExit (const juce::MouseEvent&)
 bool ComposerComponent::keyPressed (const juce::KeyPress& key)
 {
     // U4-05: while the ask card is open the composer owns the keyboard, so Enter, Escape
-    // and the option digits answer the card instead of reaching the RO/RW buttons.
+    // and the option digits answer the card instead of reaching a button.
     if (! askOpen)
         return false;
 
@@ -3284,6 +3189,12 @@ void ComposerComponent::finishTurn (bool mutated)
 
 void ComposerComponent::handleBridgeEvent (const AgentBridgeEvent& event)
 {
+    applyBridgeEvent (event);
+    reportTurnChanged();
+}
+
+void ComposerComponent::applyBridgeEvent (const AgentBridgeEvent& event)
+{
     if (event.kind == "handshake")
     {
         repaint();
@@ -3306,7 +3217,9 @@ void ComposerComponent::handleBridgeEvent (const AgentBridgeEvent& event)
             turnRunning = false;
             foldToolGroups();
             streamingAgentIndex = -1;
-            appendNotice ("The connection to Auris was lost. What you typed is still here.", true, true);
+            const juce::String lost ("The connection to Auris was lost. What you typed is still here.");
+            appendNotice (lost, true, true);
+            reportTurnFinished (lost, true);
         }
 
         refreshSendButton();
@@ -3343,6 +3256,10 @@ void ComposerComponent::handleBridgeEvent (const AgentBridgeEvent& event)
         }
 
         finishTurn (eventMutatedEdit (event.raw));
+
+        if (answerExpected)
+            reportTurnFinished (event.text, false);
+
         return;
     }
 
@@ -3409,7 +3326,10 @@ void ComposerComponent::handleBridgeEvent (const AgentBridgeEvent& event)
         setBanner (event.text, true, false);
 
         if (wasRunning || isTimeout)
+        {
             appendNotice (event.text, true, true);
+            reportTurnFinished (event.text, true);
+        }
     }
 }
 
@@ -3436,6 +3356,7 @@ void ComposerComponent::sendCurrentDraft()
 
     lastUserPrompt = text;
     lastUserContext = contextPayloads;
+    answerExpected = true;
 
     appendUserMessage (text);
     bridge.sendUserMessage (text, contextPayloads);
@@ -3450,38 +3371,37 @@ void ComposerComponent::sendCurrentDraft()
     refreshSendButton();
     layoutEverything();
     focusInput();
+    reportTurnChanged();
 }
 
-void ComposerComponent::sendPromptFromApp (const juce::String& text,
+bool ComposerComponent::sendPromptFromApp (const juce::String& text,
                                             const juce::StringArray& payloads)
 {
     const auto clean = text.trim();
 
-    if (editor == nullptr || clean.isEmpty())
-        return;
+    if (clean.isEmpty() || turnRunning)
+        return false;
 
     if (! bridge.isConnected())
     {
         setBanner ("Auris isn't connected.", true, false);
-        return;
+        return false;
     }
 
     lastUserPrompt = clean;
     lastUserContext = payloads;
+    answerExpected = true;
 
     appendUserMessage (clean);
     bridge.sendUserMessage (clean, payloads);
-
-    editor->clear();
-    contextChips.clear();
-    contextPayloads.clear();
     turnRunning = true;
     streamingAgentIndex = -1;
     dismissBanner();
 
     refreshSendButton();
     layoutEverything();
-    focusInput();
+    reportTurnChanged();
+    return true;
 }
 
 void ComposerComponent::stopTurn()
@@ -3495,10 +3415,12 @@ void ComposerComponent::stopTurn()
     }
 
     turnRunning = false;
+    answerExpected = false;
     foldToolGroups();
     streamingAgentIndex = -1;
     refreshSendButton();
     layoutEverything();
+    reportTurnChanged();
 }
 
 void ComposerComponent::showAttachMenu()
@@ -3571,67 +3493,25 @@ void ComposerComponent::removeContext (int index)
     layoutEverything();
 }
 
-void ComposerComponent::showGearMenu()
+juce::String ComposerComponent::diagnosticsText() const
 {
-    juce::PopupMenu menu;
-    menu.addItem (1, "Only Look and Answer", true, mode == Mode::readOnly);
-    menu.addItem (2, "Change the Song", true, mode == Mode::readWrite);
-    menu.addItem (3, "Stop", true, mode == Mode::stopped);
-    menu.addSeparator();
-    menu.addItem (4, "Ask the Last Thing Again", lastUserPrompt.isNotEmpty() && ! turnRunning);
-    menu.addItem (5, "Clear Conversation", ! items.empty());
-    menu.addItem (6, "Copy Details for Troubleshooting");
-    menu.addItem (7, "Connect Again");
-    menu.addSeparator();
-    menu.addItem (8, "Close the Conversation");
+    juce::String diag;
+    diag << "Entity: " << entityLabel() << "\n";
+    diag << "Connected: " << (bridge.isConnected() ? "yes" : "no") << "\n";
+    diag << "Mode: " << bridge.getCurrentMode() << "\n";
+    diag << "Status: " << bridge.getStatusLine() << "\n";
+    diag << "Turn running: "
+         << (bridge.isTurnRunning() ? "yes (" + formatElapsedText (bridge.getActiveTurnElapsedSeconds()) + ")"
+                                    : juce::String ("no"))
+         << "\n";
 
-    juce::Component::SafePointer<ComposerComponent> safeThis (this);
+    if (const auto err = bridge.getLastError(); err.isNotEmpty())
+        diag << "Last error: " << err << "\n";
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gearButton.get()),
-                        [safeThis] (int result) {
-                            if (safeThis == nullptr || result == 0)
-                                return;
+    if (bannerText.isNotEmpty())
+        diag << "Banner: " << bannerText << "\n";
 
-                            switch (result)
-                            {
-                                case 1: safeThis->setMode (Mode::readOnly, true); break;
-                                case 2: safeThis->setMode (Mode::readWrite, true); break;
-                                case 3: safeThis->setMode (Mode::stopped, true); break;
-                                case 4: safeThis->retryLastPrompt(); break;
-                                case 5: safeThis->clearConversation(); break;
-                                case 6:
-                                {
-                                    juce::String diag;
-                                    diag << "Entity: " << safeThis->entityLabel() << "\n";
-                                    diag << "Connected: " << (safeThis->bridge.isConnected() ? "yes" : "no") << "\n";
-                                    diag << "Mode: " << safeThis->bridge.getCurrentMode() << "\n";
-                                    diag << "Status: " << safeThis->bridge.getStatusLine() << "\n";
-                                    diag << "Turn running: "
-                                         << (safeThis->bridge.isTurnRunning()
-                                                 ? "yes (" + formatElapsedText (safeThis->bridge.getActiveTurnElapsedSeconds()) + ")"
-                                                 : "no")
-                                         << "\n";
-
-                                    const auto err = safeThis->bridge.getLastError();
-
-                                    if (err.isNotEmpty())
-                                        diag << "Last error: " << err << "\n";
-
-                                    if (safeThis->bannerText.isNotEmpty())
-                                        diag << "Banner: " << safeThis->bannerText << "\n";
-
-                                    juce::SystemClipboard::copyTextToClipboard (diag.trim());
-                                    break;
-                                }
-                                case 7: safeThis->bridge.connect (AgentBridgeConfig::load()); break;
-                                case 8:
-                                    if (safeThis->onCloseRequested != nullptr)
-                                        safeThis->onCloseRequested();
-
-                                    break;
-                                default: break;
-                            }
-                        });
+    return diag.trim();
 }
 
 void ComposerComponent::refreshSendButton()
@@ -3730,6 +3610,7 @@ void ComposerComponent::closeAskCard()
     layoutEverything();
     repaint();
     focusInput();
+    reportTurnChanged();
 }
 
 void ComposerComponent::acceptAsk (int optionIndex)
@@ -3931,6 +3812,7 @@ void ComposerComponent::setLastPromptForTest (const juce::String& text, const ju
 {
     lastUserPrompt = text;
     lastUserContext = payloads;
+    answerExpected = true;
 }
 
 juce::Rectangle<int> ComposerComponent::getAskOptionRectForTest (int index) const

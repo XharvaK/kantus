@@ -83,8 +83,8 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
         auto view = makeView(edit, controller, laf);
         check("UX audit labels arrange: automation button is named Automation",
               view->getAutomationButtonNameForTest() == "Automation");
-        check("UX audit labels arrange: catch button is the icon-only Follow playhead toggle",
-              view->getCatchButtonLabelForTest() == "Follow playhead"
+        check("UX audit labels arrange: the follow button says what it does and whether it is on",
+              view->getCatchButtonLabelForTest() == "Follow playhead: on"
                   && view->getCatchButtonTooltipForTest().startsWith("The view "));
 
         const std::vector<std::pair<DragModePolicy, juce::String>> policies {

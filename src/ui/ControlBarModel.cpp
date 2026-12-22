@@ -51,6 +51,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         { "inspector", "Inspector", G::viewLeft, ctrl, 0, true, false },
         { "editor", "Piano Roll", G::viewLeft, ctrl, 0, true, true },
         { "mixer", "Mixer", G::viewLeft, ctrl, 0, true, false },
+        { "listEditors", "Event lists", G::viewLeft, ctrl, 1, true, false },
 
         // Transport, Logic default set.
         { "rewind", "Back", G::transport, ctrl, 0, true, false },
@@ -67,18 +68,15 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         { "countIn", "Count-in", G::modes, unscaled(s32 + s8), 0, true, true },
         { "metronome", "Metronome", G::modes, ctrl, 0, true, false },
         { "tuner", "Tuner", G::modes, ctrl, 2, false, false },
-        { "masterVolume", "Volume", G::modes, unscaled(s48 * 1.5f), 5, true, true },
-        { "outputMeter", "Level meter", G::modes, unscaled(s48 * 1.8f), 5, false, true },
 
-        // View, right. Logic: List Editors, Note Pad, Project Files. Kantus adds
-        // the loopback agent presence pill.
-        { "listEditors", "Event lists", G::viewRight, ctrl, 1, true, false },
+        // Right: how loud it plays, and Magenta. The volume slot has room for its word.
+        { "masterVolume", "Volume", G::viewRight, unscaled(s48 * 2.5f + s8), 5, true, true },
+        { "outputMeter", "Level meter", G::viewRight, unscaled(s48 * 1.8f), 5, false, true },
         // MainComponent adds the Komites pill to every project's bar (see setup), so the headless
         // default set stays the Logic defaults the control-bar checks pin down.
         // Widths chosen so a project's starting bar shows every item from a 1280 px window
         // with the LCD centred (control-bar and live-ui main check it).
         { "komitesLive", "Magenta", G::viewRight, unscaled(s48 * 3.0f), 2, false, true },
-        { "agentPresence", "Auris", G::viewRight, unscaled(s48 * 2.5f + s8), 2, true, true },
         { "snapshots", "Saved mixes", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
     };
     return items;

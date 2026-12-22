@@ -54,6 +54,28 @@ bool isKantusIconFilled(KantusIcon icon) noexcept
     }
 }
 
+void drawAurisMark(juce::Graphics& g, juce::Rectangle<float> area, const NormaLookAndFeel& laf, bool lit)
+{
+    const auto box = squareInside(area);
+    const float size = box.getWidth() * 0.62f;
+
+    if (size <= 0.0f)
+        return;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    // The inks stay see-through, so the overlaps mix as print does.
+    constexpr float inkAlpha = 0.86f;
+    const auto dot = [&](float x, float y, std::uint32_t ink) {
+        g.setColour(NormaLookAndFeel::colour(lit ? ink : t.text_disabled).withMultipliedAlpha(inkAlpha));
+        g.fillEllipse(box.getX() + x * (box.getWidth() - size), box.getY() + y * (box.getHeight() - size), size, size);
+    };
+
+    dot(0.0f, 1.0f, d.track_audio);
+    dot(1.0f, 1.0f, d.solo);
+    dot(0.5f, 0.0f, d.track_player);
+}
+
 juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
 {
     juce::Path p;
@@ -585,6 +607,29 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
                 p.startNewSubPath(pt(xs[i], 0.50f - half));
                 p.lineTo(pt(xs[i], 0.50f + half));
             }
+            break;
+        }
+
+        case KantusIcon::people: {
+            // Two players side by side: heads and shoulders, the second one half behind.
+            p.addEllipse(x + w * 0.24f, y + h * 0.20f, w * 0.26f, h * 0.26f);
+            p.startNewSubPath(pt(0.12f, 0.80f));
+            p.cubicTo(pt(0.12f, 0.48f), pt(0.62f, 0.48f), pt(0.62f, 0.80f));
+            p.startNewSubPath(pt(0.62f, 0.21f));
+            p.cubicTo(pt(0.80f, 0.20f), pt(0.80f, 0.46f), pt(0.62f, 0.45f));
+            p.startNewSubPath(pt(0.72f, 0.58f));
+            p.cubicTo(pt(0.84f, 0.61f), pt(0.88f, 0.70f), pt(0.88f, 0.80f));
+            break;
+        }
+
+        case KantusIcon::folder: {
+            p.startNewSubPath(pt(0.14f, 0.78f));
+            p.lineTo(pt(0.14f, 0.24f));
+            p.lineTo(pt(0.40f, 0.24f));
+            p.lineTo(pt(0.50f, 0.35f));
+            p.lineTo(pt(0.86f, 0.35f));
+            p.lineTo(pt(0.86f, 0.78f));
+            p.closeSubPath();
             break;
         }
 
