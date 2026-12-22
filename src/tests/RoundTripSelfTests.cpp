@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kantus::tests {
@@ -65,17 +66,17 @@ private:
 
 void pump(int milliseconds) { juce::MessageManager::getInstance()->runDispatchLoopUntil(milliseconds); }
 
-juce::File makeClicks(const juce::File& folder, double seconds)
+juce::File makeClicks(const juce::File& folder, double seconds, float level)
 {
-    const auto file = folder.getChildFile("clicks.wav");
+    const auto file = folder.getNonexistentChildFile("clicks", ".wav");
     juce::AudioBuffer<float> audio(1, juce::roundToInt(seconds * kRate));
     audio.clear();
     for (double at = 0.0; at < seconds - 0.1; at += kClickEvery)
         for (int i = 0; i < 24; ++i)
-            audio.setSample(0, juce::roundToInt(at * kRate) + i, 0.8f * (1.0f - static_cast<float>(i) / 24.0f));
+            audio.setSample(0, juce::roundToInt(at * kRate) + i, level * (1.0f - static_cast<float>(i) / 24.0f));
     std::unique_ptr<juce::OutputStream> stream(file.createOutputStream());
     juce::WavAudioFormat wav;
-    auto writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions().withSampleRate(kRate).withNumChannels(1).withBitsPerSample(24));
+    auto writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions().withSampleRate(kRate).withNumChannels(1).withBitsPerSample(32).withSampleFormat(juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
     return writer != nullptr && writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples()) ? file : juce::File();
 }
 
@@ -99,7 +100,7 @@ std::vector<double> clicksOffBeat(te::AudioTrack& track)
         juce::AudioBuffer<float> audio(static_cast<int>(reader->numChannels), static_cast<int>(juce::jmax<juce::int64>(1, length)));
         reader->read(&audio, 0, audio.getNumSamples(), from, true, true);
         const float loud = 0.5f * audio.getMagnitude(0, 0, audio.getNumSamples());
-        for (int i = 0; loud > 0.01f && i < audio.getNumSamples(); ++i)
+        for (int i = 0; loud > 0.0002f && i < audio.getNumSamples(); ++i)
             if (std::abs(audio.getSample(0, i)) > loud) {
                 const double at = position.getStart().inSeconds() + i / reader->sampleRate;
                 off.push_back(1000.0 * (at - kClickEvery * std::round(at / kClickEvery)));
@@ -128,7 +129,7 @@ struct Spread
 
 struct Song
 {
-    explicit Song(const juce::File& clicksFile)
+    explicit Song(const juce::File& clicksFile, bool onRealCard = false) : session(onRealCard)
     {
         auto& project = session.getProjectController();
         project.resetToEmptyProject(session.getPluginHostManager());
@@ -149,10 +150,97 @@ struct Song
             clip->removeFromParent();
     }
 
-    AudioSession session { false };
+    AudioSession session;
     te::AudioTrack* clicks = nullptr;
     te::AudioTrack* voice = nullptr;
 };
+
+/** Records the looped clicks and keeps them with Shift+R. All of it must lie the same way off the
+    beat: by `expected` milliseconds, or without that where the recordings lie. */
+void measure(Song& song, const juce::String& name, std::optional<double> expected, const CheckFn& check)
+{
+    auto& session = song.session;
+    auto& transport = song.edit().getTransport();
+    double middle = 0.0;
+
+    // A recording from the start, and one in a cycle.
+    for (const bool cycle : { false, true }) {
+        transport.setLoopRange({ te::TimePosition(), te::TimeDuration::fromSeconds(2.0) });
+        session.setCycleEnabled(cycle);
+        transport.setPosition(te::TimePosition());
+        session.toggleRecord(te::getAudioTracks(song.edit()).indexOf(song.voice));
+        pump(cycle ? 5000 : 2700);
+        session.toggleRecord(te::getAudioTracks(song.edit()).indexOf(song.voice));
+        session.stop();
+        pump(100);
+        Spread recorded;
+        recorded.add(clicksOffBeat(*song.voice));
+        check(name + (cycle ? "a cycle recording" : "a recording") + " is on the beat (" + recorded.text() + session.getLastRecordStartError() + ")", recorded.within(expected.value_or(0.5 * (recorded.low + recorded.high)), 1.0));
+        middle = 0.5 * (recorded.low + recorded.high);
+        for (const auto& takes : song.project().getTakeFolders(*song.voice))
+            song.project().deleteTakeFolder(*song.voice, takes.id);
+        song.clearVoice();
+    }
+
+    // The same playing, kept with Shift+R: after Stop, while it plays and in a cycle.
+    for (const int how : { 0, 1, 2 }) {
+        Spread kept;
+        juce::String problem;
+        for (int i = 0; i < 4; ++i) {
+            session.setCycleEnabled(how == 2);
+            transport.setPosition(te::TimePosition());
+            session.togglePlay();
+            pump((how == 2 ? 3300 : 1300) + 137 * i);
+            session.getLastRoll();
+            if (how == 0) {
+                session.stop();
+                pump(60 + 7 * i);
+            }
+            const auto result = LastTake::keepAudio(session, *song.voice);
+            problem << result.message;
+            session.stop();
+            kept.add(clicksOffBeat(*song.voice));
+            song.clearVoice();
+            pump(50);
+        }
+        const char* names[] = { "kept after Stop", "kept while it plays", "kept in a cycle" };
+        check(name + names[how] + " is on the beat (" + kept.text() + problem + ")", kept.within(expected.value_or(middle), 1.0));
+    }
+}
+
+/** The same with a real sound card that hands its output back as inputs 3 and 4, such as a MOTU M2.
+    Only when asked for, with KANTUS_REAL_CARD=1. The clicks are at -60 dB, and the card keeps its
+    sample rate and buffer size. */
+void testRealCard(const juce::File& folder, const CheckFn& check)
+{
+    Song song(makeClicks(folder, 12.0, 0.001f), true);
+    auto& session = song.session;
+    // Saved, it records beside its file and not into the owner's folder of unsaved recordings.
+    const auto saved = song.project().saveProjectBundle(folder.getChildFile("Song"))
+                       && session.getImportedAudioFolder().isAChildOf(folder);
+    auto& devices = session.getEngine().getDeviceManager().deviceManager;
+    devices.setCurrentAudioDeviceType("ASIO", true);
+    auto setup = devices.getAudioDeviceSetup();
+    setup.useDefaultInputChannels = false;
+    setup.inputChannels.clear();
+    setup.inputChannels.setRange(2, 2, true);
+    const auto error = devices.setAudioDeviceSetup(setup, true);
+    pump(1500);
+    auto* device = devices.getCurrentAudioDevice();
+    const juce::String name = "round-trip: real card: ";
+    check(name + "it opens (" + (device != nullptr ? device->getName() + ", " + juce::String(device->getCurrentBufferSizeSamples())
+                                                         + " samples at " + juce::String(device->getCurrentSampleRate(), 0) + ", in " + device->getInputChannelNames().joinIntoString("/")
+                                                         + ", delay " + juce::String(1000.0 * session.getRoundTripSeconds(), 2) + " ms"
+                                                   : error) + ")",
+          saved && device != nullptr && error.isEmpty());
+    if (! saved || device == nullptr)
+        return;
+
+    song.project().setTrackInput(*song.voice, { 0, false });
+    song.project().setTrackArmed(*song.voice, true);
+    pump(500);
+    measure(song, name, {}, check);
+}
 
 } // namespace
 
@@ -160,7 +248,7 @@ void runRoundTripSelfTests(const CheckFn& check)
 {
     const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("KantusRoundTrip", {});
     folder.createDirectory();
-    const auto clicksFile = makeClicks(folder, 12.0);
+    const auto clicksFile = makeClicks(folder, 12.0, 0.8f);
     const double air = 1000.0 * kBlock / kRate; // the loop itself takes a block
 
     for (const auto& [delay, drive] : { std::pair { 0, false }, { 720, false }, { 720, true } }) {
@@ -182,50 +270,12 @@ void runRoundTripSelfTests(const CheckFn& check)
         if (auto* context = transport.getCurrentPlaybackContext(); context != nullptr && drive)
             check(name + "it delays the song (" + juce::String(1000.0 * context->getLatencySamples() / kRate, 2) + " ms)", context->getLatencySamples() > 0);
 
-        // A recording from the start, and one in a cycle.
-        for (const bool cycle : { false, true }) {
-            transport.setLoopRange({ te::TimePosition(), te::TimeDuration::fromSeconds(2.0) });
-            session.setCycleEnabled(cycle);
-            transport.setPosition(te::TimePosition());
-            session.toggleRecord(te::getAudioTracks(song.edit()).indexOf(song.voice));
-            pump(cycle ? 5000 : 2700);
-            session.toggleRecord(te::getAudioTracks(song.edit()).indexOf(song.voice));
-            session.stop();
-            pump(100);
-            Spread recorded;
-            recorded.add(clicksOffBeat(*song.voice));
-            check(name + (cycle ? "a cycle recording" : "a recording") + " is on the beat (" + recorded.text() + session.getLastRecordStartError() + ")", recorded.within(air, 1.0));
-            for (const auto& takes : song.project().getTakeFolders(*song.voice))
-                song.project().deleteTakeFolder(*song.voice, takes.id);
-            song.clearVoice();
-        }
-
-        // The same playing, kept with Shift+R: after Stop, while it plays and in a cycle.
-        for (const int how : { 0, 1, 2 }) {
-            Spread kept;
-            juce::String problem;
-            for (int i = 0; i < 4; ++i) {
-                session.setCycleEnabled(how == 2);
-                transport.setPosition(te::TimePosition());
-                session.togglePlay();
-                pump((how == 2 ? 3300 : 1300) + 137 * i);
-                session.getLastRoll();
-                if (how == 0) {
-                    session.stop();
-                    pump(60 + 7 * i);
-                }
-                const auto result = LastTake::keepAudio(session, *song.voice);
-                problem << result.message;
-                session.stop();
-                kept.add(clicksOffBeat(*song.voice));
-                song.clearVoice();
-                pump(50);
-            }
-            const char* names[] = { "kept after Stop", "kept while it plays", "kept in a cycle" };
-            check(name + names[how] + " is on the beat (" + kept.text() + problem + ")", kept.within(air, 1.0));
-        }
+        measure(song, name, air, check);
         card.stop();
     }
+
+    if (juce::SystemStats::getEnvironmentVariable("KANTUS_REAL_CARD", {}).getIntValue() > 0)
+        testRealCard(folder, check);
 
     folder.deleteRecursively();
 }
