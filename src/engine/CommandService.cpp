@@ -6337,6 +6337,7 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         bool success = false;
         juce::String error;
         juce::String finalPath;
+        double turnedDownDb = 0.0;
         juce::Array<juce::var> files;
         juce::var resultReadback;
         std::shared_ptr<te::Edit> ownedEdit;
@@ -8690,6 +8691,7 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
 
                 if (outcome.success) {
                     job->finalPath = destination.getFullPathName();
+                    job->turnedDownDb = outcome.turnedDownDb;
                     job->progress.store(1.0f, std::memory_order_relaxed);
                 }
             }
@@ -8781,6 +8783,8 @@ CommandResult CommandService::getRenderStatusCommand(const juce::var& args)
     if (! running && job->success && ! job->cancelled)
     {
         setProp(readback, "finalPath", job->finalPath);
+        if (job->turnedDownDb > 0.0)
+            setProp(readback, "turnedDownDb", job->turnedDownDb);
         setProp(readback, "files", juce::var(job->files));
         if (! job->resultReadback.isVoid())
             setProp(readback, "result", job->resultReadback);

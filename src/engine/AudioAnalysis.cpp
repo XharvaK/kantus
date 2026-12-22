@@ -878,7 +878,7 @@ bool renderTrackToFile(te::Edit& edit,
     te::Renderer::Parameters params(edit);
     params.destFile = dest;
     params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
-    params.bitDepth = 24;
+    params.bitDepth = 32; // float, so that a peak over 0 dB is measured and not cut
     params.sampleRateForAudio = 48000.0;
     params.blockSizeForAudio = 512;
     params.time = range;

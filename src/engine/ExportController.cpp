@@ -478,9 +478,30 @@ bool ExportController::renderRange(const te::TimeRange& range,
     return true;
 }
 
+namespace {
+/** The gain that keeps `peak` whole in the file asked for. A 32-bit float WAV holds any peak, and
+    a normalized file gets its level elsewhere. */
+float gainThatFits(const ExportSettings& settings, float peak)
+{
+    const bool holdsAnything = settings.format == ExportSettings::Format::wav && settings.bitDepth == 32;
+
+    if (holdsAnything || settings.normalizePeak || settings.loudnessTargetLufs.has_value()
+        || ! std::isfinite(peak) || peak <= 1.0f)
+        return 1.0f;
+
+    return juce::Decibels::decibelsToGain(-0.1f) / peak;
+}
+
+double turnedDownDb(float gain)
+{
+    return gain < 1.0f ? -juce::Decibels::gainToDecibels(static_cast<double>(gain)) : 0.0;
+}
+} // namespace
+
 bool ExportController::prepareBuffer(juce::AudioBuffer<float>& buffer,
                                      double sampleRate,
-                                     const ExportSettings& settings) const
+                                     const ExportSettings& settings,
+                                     float gain) const
 {
     if (buffer.getNumSamples() <= 0)
         return false;
@@ -509,6 +530,8 @@ bool ExportController::prepareBuffer(juce::AudioBuffer<float>& buffer,
         const float ceiling = static_cast<float>(juce::Decibels::decibelsToGain(
             juce::jlimit(-30.0, 0.0, settings.peakCeilingDb)));
         buffer.applyGain(ceiling / peak);
+    } else if (gain != 1.0f) {
+        buffer.applyGain(gain);
     }
 
     const auto mode = settings.ditherMode != ExportSettings::DitherMode::none
@@ -635,7 +658,8 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
 
     tempRoot.deleteRecursively();
 
-    if (!prepareBuffer(buffer, sourceRate, settings)) {
+    const float gain = gainThatFits(settings, buffer.getMagnitude(0, buffer.getNumSamples()));
+    if (!prepareBuffer(buffer, sourceRate, settings, gain)) {
         outcome.error = "Could not prepare the audio for delivery";
         return outcome;
     }
@@ -644,6 +668,7 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
         progress(0.8f);
 
     outcome = writeSingle(destination, buffer, sourceRate, settings);
+    outcome.turnedDownDb = turnedDownDb(gain);
     if (progress)
         progress(1.0f);
     return outcome;
@@ -689,9 +714,22 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
                               .getChildFile("KantusStems_" + juce::String(juce::Time::currentTimeMillis()));
     tempRoot.createDirectory();
 
+    // Every stem is rendered before the first is written: the loudest of them decides how far all
+    // of them are turned down.
+    struct RenderedStem {
+        te::AudioTrack* track = nullptr;
+        int index = 0;
+        juce::File file;
+    };
+    std::vector<RenderedStem> rendered;
+    float loudest = 0.0f;
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+
+    constexpr float renderShare = 0.9f;
     const int totalTracks = audioTracks.size();
     int index = 0;
-    int exported = 0;
     for (auto* track : audioTracks) {
         if (shouldCancel && shouldCancel()) {
             outcome.error = "Export cancelled";
@@ -699,18 +737,12 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
             return outcome;
         }
 
-        if (track == nullptr || ! DrumMachineKitController::hasRenderableContent(*track)) {
-            ++index;
-            if (progress)
-                progress(static_cast<float>(index) / static_cast<float>(totalTracks));
-            continue;
-        }
-
         // A conductor is the kit's MIDI source, not an instrument; its stem is silence.
-        if (DrumMachineKitController::isConductor(*track) && ! trackHasInstrument(*track)) {
+        if (track == nullptr || ! DrumMachineKitController::hasRenderableContent(*track)
+            || (DrumMachineKitController::isConductor(*track) && ! trackHasInstrument(*track))) {
             ++index;
             if (progress)
-                progress(static_cast<float>(index) / static_cast<float>(totalTracks));
+                progress(renderShare * static_cast<float>(index) / static_cast<float>(totalTracks));
             continue;
         }
 
@@ -718,7 +750,7 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
         juce::String error;
         const auto stemProgress = [&progress, index, totalTracks](float p) {
             if (progress)
-                progress((static_cast<float>(index) + p * 0.8f) / static_cast<float>(totalTracks));
+                progress(renderShare * (static_cast<float>(index) + p) / static_cast<float>(totalTracks));
         };
         if (!renderRange(range, { track }, false,
                          settings.sampleRate,
@@ -728,13 +760,36 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
             return outcome;
         }
 
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(tempWav));
+        if (reader == nullptr || reader->lengthInSamples <= 0) {
+            outcome.error = "Could not read a stem render";
+            tempRoot.deleteRecursively();
+            return outcome;
+        }
+
+        std::vector<juce::Range<float>> levels(static_cast<std::size_t>(reader->numChannels));
+        reader->readMaxLevels(0, reader->lengthInSamples, levels.data(), static_cast<int>(levels.size()));
+        for (const auto& level : levels)
+            loudest = juce::jmax(loudest, -level.getStart(), level.getEnd());
+
+        rendered.push_back({ track, index, tempWav });
+        ++index;
+    }
+
+    const float gain = gainThatFits(settings, loudest);
+
+    for (const auto& stem : rendered) {
+        if (shouldCancel && shouldCancel()) {
+            outcome.error = "Export cancelled";
+            tempRoot.deleteRecursively();
+            return outcome;
+        }
+
         juce::AudioBuffer<float> buffer;
         double sourceRate = kFallbackSampleRate;
         {
-            juce::AudioFormatManager formats;
-            formats.registerBasicFormats();
-            std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(tempWav));
-            if (reader == nullptr || reader->lengthInSamples <= 0) {
+            std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(stem.file));
+            if (reader == nullptr) {
                 outcome.error = "Could not read a stem render";
                 tempRoot.deleteRecursively();
                 return outcome;
@@ -746,23 +801,25 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
             reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true);
         }
 
+        stem.file.deleteFile();
+
         auto stemSettings = settings;
         stemSettings.stems = false;
-        if (!prepareBuffer(buffer, sourceRate, stemSettings)) {
+        if (!prepareBuffer(buffer, sourceRate, stemSettings, gain)) {
             outcome.error = "Could not prepare a stem";
             tempRoot.deleteRecursively();
             return outcome;
         }
 
-        juce::String safeName = juce::File::createLegalFileName(track->getName());
+        juce::String safeName = juce::File::createLegalFileName(stem.track->getName());
         safeName = safeName.trim();
         while (safeName.endsWithChar('.') || safeName.endsWithChar(' '))
             safeName = safeName.dropLastCharacters(1);
         safeName = safeName.trim();
         if (safeName.isEmpty())
-            safeName = "Track " + juce::String(index + 1);
+            safeName = "Track " + juce::String(stem.index + 1);
 
-        const auto file = folder.getChildFile(juce::String(index + 1).paddedLeft('0', 2)
+        const auto file = folder.getChildFile(juce::String(stem.index + 1).paddedLeft('0', 2)
                                               + " " + safeName + formatExtension(settings.format));
         auto one = writeSingle(file, buffer, sourceRate, stemSettings, false);
         if (!one.success) {
@@ -772,15 +829,17 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
         }
 
         outcome.files.push_back(file);
-        ++exported;
-        ++index;
 
         if (progress)
-            progress(static_cast<float>(index) / static_cast<float>(audioTracks.size()));
+            progress(renderShare + (1.0f - renderShare) * static_cast<float>(outcome.files.size())
+                                       / static_cast<float>(rendered.size()));
     }
 
     tempRoot.deleteRecursively();
-    outcome.success = exported > 0;
+    if (progress)
+        progress(1.0f);
+    outcome.turnedDownDb = turnedDownDb(gain);
+    outcome.success = ! outcome.files.empty();
     if (outcome.success && ! outcome.files.empty()) {
         const auto measured = analysis::measureFile(outcome.files.back());
         outcome.measured = measured.ok;

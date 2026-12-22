@@ -70,6 +70,10 @@ struct ExportOutcome {
     std::vector<juce::File> files;
     bool measured = false;
     analysis::LoudnessMetrics metrics;
+    /** How much quieter the files are than the song, in dB. Only a file that cannot hold more
+        than 0 dB is turned down, and only when a peak would be cut off. All stems of one export
+        are turned down by the same amount, so together they still make the mix. */
+    double turnedDownDb = 0.0;
 };
 
 /** Renders, measures and writes delivery files. All methods are blocking; call from a worker thread. */
@@ -125,7 +129,8 @@ private:
 
     bool prepareBuffer(juce::AudioBuffer<float>& buffer,
                        double sampleRate,
-                       const ExportSettings& settings) const;
+                       const ExportSettings& settings,
+                       float gain = 1.0f) const;
 
     ExportOutcome writeSingle(const juce::File& destination,
                               const juce::AudioBuffer<float>& buffer,

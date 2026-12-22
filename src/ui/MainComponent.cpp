@@ -9123,11 +9123,16 @@ void MainComponent::announceBounceOutcome(const ExportOutcome& outcome)
 
     juce::String message = "Bounce complete. Bounced " + juce::String(static_cast<int>(outcome.files.size()))
                            + (outcome.files.size() == 1 ? " file." : " files.");
-    if (outcome.measured) {
+    // Of several files only the last is measured, which says nothing about the song.
+    if (outcome.measured && outcome.files.size() == 1) {
         message << " Integrated " << juce::String(outcome.metrics.integratedLufs, 1)
                 << " LUFS, true peak " << juce::String(outcome.metrics.truePeakDb, 1)
                 << " dBTP.";
     }
+
+    if (outcome.turnedDownDb >= 0.05)
+        message << (outcome.files.size() == 1 ? " Turned down " : " All turned down ")
+                << juce::String(outcome.turnedDownDb, 1) << " dB, so no peak is cut off.";
 
     if (! outcome.files.empty()) {
         const juce::File first = outcome.files.front();

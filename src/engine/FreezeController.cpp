@@ -431,7 +431,7 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
         te::Renderer::Parameters params(edit);
         params.destFile = file;
         params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
-        params.bitDepth = 24;
+        params.bitDepth = 32; // float: a track may go over 0 dB, and a frozen one sounds the same
         params.sampleRateForAudio = resolveSessionSampleRate(edit);
         params.blockSizeForAudio = 512;
         params.time = range;
@@ -695,7 +695,7 @@ void FreezeController::Work::run()
             te::Renderer::Parameters params(owner.edit);
             params.destFile = file;
             params.audioFormat = owner.edit.engine.getAudioFileFormatManager().getWavFormat();
-            params.bitDepth = 24;
+            params.bitDepth = 32; // as in the blocking freeze above
             params.sampleRateForAudio = sampleRate;
             params.blockSizeForAudio = 512;
             params.time = range;

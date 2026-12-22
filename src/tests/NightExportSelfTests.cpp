@@ -9,6 +9,7 @@
 #include "engine/CommentStore.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
+#include "engine/FreezeController.h"
 #include "engine/LibraryManifest.h"
 #include "engine/Mp3Encoder.h"
 #include "engine/ProjectController.h"
@@ -103,6 +104,19 @@ double wavSampleRate(const juce::File& file)
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
     return reader != nullptr ? reader->sampleRate : 0.0;
+}
+
+float peakOf(const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return 0.0f;
+
+    juce::AudioBuffer<float> buffer(static_cast<int>(reader->numChannels), static_cast<int>(reader->lengthInSamples));
+    reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true);
+    return buffer.getMagnitude(0, buffer.getNumSamples());
 }
 
 bool noTempSibling(const juce::File& file)
@@ -209,6 +223,64 @@ void runNightExportSelfTests(AudioSession& session,
                   && stems.success && ! stems.files.empty()
                   && std::abs(stemRate - deviceRate) < 1.0
                   && std::abs(mixRate - deviceRate) < 1.0);
+    }
+
+    // OV-1 to OV-4: a track over 0 dB keeps its peaks in every file made from it.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(engine);
+        edit->getUndoManager().clearUndoHistory();
+        ProjectController controller(engine, *edit);
+        auto* loud = controller.addAudioTrack("Loud");
+        auto* quiet = controller.addAudioTrack("Quiet");
+        auto* loudClip = loud != nullptr ? dynamic_cast<te::AudioClipBase*>(controller.importAudioFile(*loud, toneWav, 0.0))
+                                         : nullptr;
+        const bool ready = loudClip != nullptr && quiet != nullptr
+                           && controller.importAudioFile(*quiet, toneWav, 0.0) != nullptr;
+        if (loudClip != nullptr)
+            loudClip->setGainDB(20.0f); // 0.2 becomes 2.0, which is 6 dB over
+
+        const auto near = [](double a, double b) { return std::abs(a - b) < 0.03; };
+        ExportController exporter(*edit);
+        auto settings = shortWavSettings();
+        settings.bitDepth = 24;
+        settings.includeMaster = false;
+
+        const auto stems = exporter.exportStems(root.getChildFile("LoudStems"), settings);
+        const bool two = ready && stems.success && stems.files.size() == 2;
+        const float loudPeak = two ? peakOf(stems.files[0]) : 0.0f;
+        const float quietPeak = two ? peakOf(stems.files[1]) : 0.0f;
+        check("OV-1 stems that would be cut off are all turned down by the same amount ("
+                  + juce::String(loudPeak, 3) + ", " + juce::String(quietPeak, 4) + ", "
+                  + juce::String(stems.turnedDownDb, 2) + " dB)",
+              two && near(loudPeak, 0.9886) && std::abs(quietPeak - 0.09886f) < 0.003f && std::abs(stems.turnedDownDb - 6.12) < 0.1);
+
+        settings.bitDepth = 32;
+        const auto whole = exporter.exportStems(root.getChildFile("FloatStems"), settings);
+        check("OV-2 32-bit float stems keep their level and their peaks",
+              whole.success && whole.files.size() == 2 && near(peakOf(whole.files[0]), 2.0) && whole.turnedDownDb == 0.0);
+
+        settings.bitDepth = 24;
+        const auto mixFile = root.getChildFile("LoudMix.wav");
+        const auto mix = exporter.exportTo(mixFile, settings);
+        const auto quietOnly = [&] {
+            auto s = settings;
+            s.onlyTracks = { quiet != nullptr ? quiet->itemID : te::EditItemID() };
+            return s;
+        }();
+        const auto quietFile = root.getChildFile("QuietMix.wav");
+        const auto quietMix = exporter.exportTo(quietFile, quietOnly);
+        check("OV-3 a mix that would be cut off is turned down, and a quiet one is left alone",
+              mix.success && near(peakOf(mixFile), 0.9886) && mix.turnedDownDb > 6.0
+                  && quietMix.success && near(peakOf(quietFile), 0.2) && quietMix.turnedDownDb == 0.0);
+
+        FreezeController freeze(*edit);
+        const bool frozen = ready && freeze.freezeTrack(*loud, true, false);
+        const auto frozenFile = frozen ? FreezeController::getState(*loud).file : juce::File();
+        const float frozenPeak = frozen ? peakOf(frozenFile) : 0.0f;
+        if (frozen)
+            freeze.unfreezeTrack(*loud);
+        frozenFile.deleteFile();
+        check("OV-4 a frozen track keeps its peaks over 0 dB (" + juce::String(frozenPeak, 2) + ")", near(frozenPeak, 2.0));
     }
 
     // A3-08: a failing MIDI export leaves an existing .mid untouched.
