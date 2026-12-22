@@ -1646,7 +1646,7 @@ void AudioSession::processHostedBlock(juce::AudioBuffer<float>& buffer, juce::Mi
     if (! hostedAudioRunning.load(std::memory_order_acquire) || engine == nullptr)
         return;
 
-    recordInputMeterPeaks(buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples());
+    takeInput(buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples());
     engine->getDeviceManager().getHostedAudioDeviceInterface().processBlock(buffer, midi);
 }
 
@@ -3295,13 +3295,15 @@ void AudioSession::audioDeviceIOCallbackWithContext(
                           static_cast<std::size_t>(numSamples) * sizeof(float));
     }
 
-    if (inputChannelData == nullptr)
-        return;
-
     // On HostedAudioDevice the input and output share the same buffer in place, so Tracktion's
-    // callback overwrites the input before this callback runs; processHostedBlock captures it first.
-    if (! hostedAudioRunning.load(std::memory_order_acquire))
-        recordInputMeterPeaks(inputChannelData, numInputChannels, numSamples);
+    // callback overwrites the input before this callback runs; processHostedBlock takes it first.
+    if (inputChannelData != nullptr && ! hostedAudioRunning.load(std::memory_order_acquire))
+        takeInput(inputChannelData, numInputChannels, numSamples);
+}
+
+void AudioSession::takeInput(const float* const* inputChannelData, int numInputChannels, int numSamples)
+{
+    recordInputMeterPeaks(inputChannelData, numInputChannels, numSamples);
 
     // The retrospective ring runs whenever the device delivers input, even
     // with the transport stopped, so Record > Capture Last Take can recover

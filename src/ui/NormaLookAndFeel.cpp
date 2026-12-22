@@ -202,7 +202,7 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     setColour(juce::Slider::textBoxTextColourId, colour(themeColors.text_primary));
     setColour(juce::Slider::textBoxBackgroundColourId, kTransparentFill);
     setColour(juce::Slider::textBoxOutlineColourId, kTransparentFill);
-    setColour(juce::Slider::textBoxHighlightColourId, colour(themeColors.accent_fill).withAlpha(0.35f));
+    setColour(juce::Slider::textBoxHighlightColourId, colour(themeColors.accent_fill));
     setColour(juce::ListBox::backgroundColourId, colour(themeColors.surface_sunken));
     setColour(juce::ListBox::outlineColourId, colour(themeColors.line_divider));
     setColour(juce::ListBox::textColourId, colour(themeColors.text_primary));

@@ -76,6 +76,8 @@ constexpr float kMeterFloorDb = -60.0f;
 constexpr float kMeterCeilingDb = 6.0f;
 constexpr float kMeterSpanDb = kMeterCeilingDb - kMeterFloorDb; // 66 dB
 constexpr float kMeterWarnDb = -12.0f;                          // Cyan below this, yellow above
+constexpr float kTrackOverDb = 0.05f;                          // A track has room above 0 dB; the lamp says it went there
+constexpr float kLimiterWorksHardDb = 3.0f;                    // The master's lamp: this much is held down
 constexpr float kMeterClipDb = -3.0f;                           // Yellow below this, red above
 constexpr float kMeterWarnThreshold = (kMeterWarnDb - kMeterFloorDb) / kMeterSpanDb; // 48 / 66
 constexpr float kMeterClipThreshold = (kMeterClipDb - kMeterFloorDb) / kMeterSpanDb; // 57 / 66
@@ -932,7 +934,7 @@ void ChannelStripComponent::updateMeterLevelsInternal(float peakL, float peakR, 
         const bool stereo = (measurerClient.getNumChannelsUsed() > 1);
         const float dbL = ch0.dB;
         const float dbR = stereo ? ch1.dB : dbL;
-        if (dbL >= -0.1f || dbR >= -0.1f)
+        if (dbL > kTrackOverDb || dbR > kTrackOverDb)
             clippedNow = true;
 
         const float trackL = dbToMeterNormalized(dbL);
@@ -946,6 +948,10 @@ void ChannelStripComponent::updateMeterLevelsInternal(float peakL, float peakR, 
         if (dyn->isEnabled())
             liveGr = std::max(liveGr, std::abs(dyn->getGainReductionDb()));
     }
+
+    // The limiter keeps the output under 0 dB, so a mix that is too loud shows only here.
+    if (masterStrip && safetyLimiterReductionDb() >= kLimiterWorksHardDb)
+        clippedNow = true;
 
     const float prevHoldL = peakHoldL;
     const float prevHoldR = peakHoldR;
@@ -1665,6 +1671,20 @@ int ChannelStripComponent::getPreFaderInsertIndex() const
             return volIdx;
     }
     return list->size();
+}
+
+float ChannelStripComponent::safetyLimiterReductionDb() const
+{
+    if (edit != nullptr)
+        for (auto* plugin : edit->getMasterPluginList())
+            if (plugin != nullptr && plugin->isEnabled() && PluginHostManager::isSafetyLimiter(*plugin)) {
+                if (const auto* limiter = dynamic_cast<const MasterLimiterPlugin*>(plugin))
+                    return std::abs(limiter->getGainReductionDb());
+                if (const auto* dynamics = dynamic_cast<const ChannelDynamicsPlugin*>(plugin))
+                    return std::abs(dynamics->getGainReductionDb());
+            }
+
+    return 0.0f;
 }
 
 bool ChannelStripComponent::hasSafetyLimiter() const
@@ -5403,8 +5423,13 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
         return text;
     }
 
-    if (zone == HoverZone::meterWell)
-        return "The loudest peak. Click to clear it.";
+    if (zone == HoverZone::meterWell) {
+        if (clipLatched && masterStrip && hasSafetyLimiter())
+            return "Too loud: the safety limiter is holding the peaks down. Turn some tracks down. Click to clear.";
+        if (clipLatched && ! masterStrip)
+            return "It went over 0 dB. That is fine as long as Stereo Out stays clear. Click to clear.";
+        return clipLatched ? "It went over 0 dB. Click to clear." : "The loudest peak. Click to clear it.";
+    }
 
     return {};
 }

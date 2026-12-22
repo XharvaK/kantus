@@ -352,6 +352,8 @@ private:
     te::AuxSendPlugin* findPrimaryAuxSend() const noexcept;
     bool isAuxSendPreFader(const te::AuxSendPlugin& send) const noexcept;
     bool hasSafetyLimiter() const;
+    /** How far it holds the peaks down right now. */
+    float safetyLimiterReductionDb() const;
     juce::String getFxSlotTooltip(int slotIdx) const;
     juce::String getStripTitle() const;
     bool isStripTitleCut() const;

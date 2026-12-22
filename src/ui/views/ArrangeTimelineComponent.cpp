@@ -7026,16 +7026,26 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderDisclosureRect(juce:
 juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderChooserRect(juce::Rectangle<int> headerRect,
                                                                         const ProjectController::TakeFolderInfo& folder) const
 {
-    juce::ignoreUnused(folder);
     const int availW = headerRect.getWidth() - px(kSpace24);
     if (availW < px(kSpace24))
         return {};
 
-    const int pillW = std::min(availW, px(kSpace48 + kSpace24));
+    const auto nameW = text_fit::widthOf(laf.makeFont(norma::core::text::label), takeFolderChooserText(folder));
+    const int wanted = static_cast<int>(std::ceil(nameW + kSpace4 + kSpace12 + kSpace4));
+    const int pillW = std::min(availW, juce::jlimit(px(kSpace48 + kSpace24), px(kSpace48 * 5.0f), wanted));
     return juce::Rectangle<int>(headerRect.getX() + px(kSpace20),
                                 headerRect.getY() + px(kSpace2),
                                 pillW,
                                 std::max(1, headerRect.getHeight() - px(kSpace4)));
+}
+
+juce::String ArrangeTimelineComponent::takeFolderChooserText(const ProjectController::TakeFolderInfo& folder)
+{
+    if (folder.activeTakeIndex < 0 || folder.activeTakeIndex >= static_cast<int>(folder.takes.size()))
+        return "Comp";
+
+    const auto& take = folder.takes[static_cast<std::size_t>(folder.activeTakeIndex)];
+    return take.name.isNotEmpty() ? take.name : "Take " + juce::String(folder.activeTakeIndex + 1);
 }
 
 juce::PopupMenu ArrangeTimelineComponent::buildTakeFolderMenu(const ProjectController::TakeFolderInfo& folder) const
@@ -7463,12 +7473,6 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
             g.setColour(NormaLookAndFeel::colour(chooserHovered ? t.surface_overlay : t.surface_raised));
             g.fillRoundedRectangle(chooserRect.toFloat(), kRadiusXs);
 
-            juce::String pillLabel = "Comp";
-            if (folder.activeTakeIndex >= 0 && folder.activeTakeIndex < static_cast<int>(folder.takes.size())) {
-                const auto& actTake = folder.takes[static_cast<std::size_t>(folder.activeTakeIndex)];
-                pillLabel = actTake.name.isNotEmpty() ? actTake.name : ("Take " + juce::String(folder.activeTakeIndex + 1));
-            }
-
             const auto dropBox = juce::Rectangle<float>(static_cast<float>(chooserRect.getRight()) - kSpace12,
                                                         static_cast<float>(chooserRect.getCentreY()) - kSpace2,
                                                         kSpace6,
@@ -7482,7 +7486,7 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
 
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::label));
-            text_fit::drawSingleLine(g, pillLabel,
+            text_fit::drawSingleLine(g, takeFolderChooserText(folder),
                                      chooserRect.withTrimmedLeft(px(kSpace4)).withTrimmedRight(px(kSpace12)),
                                      juce::Justification::centredLeft, true);
             textLeft = chooserRect.getRight() + px(kSpace6);

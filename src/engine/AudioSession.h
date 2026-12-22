@@ -775,6 +775,8 @@ private:
     std::atomic<bool> tunerIsStereo { false };
     mutable std::array<std::atomic<bool>, kMaxInputMeterChannels> inputChannelClipped {};
     void recordInputMeterPeaks(const float* const* inputChannelData, int numInputChannels, int numSamples) noexcept;
+    /** What came in, before anything is played: the meters, Capture Last Take and Quick Punch. */
+    void takeInput(const float* const* inputChannelData, int numInputChannels, int numSamples);
 
     te::LevelMeasurer::Client masterLevelClient;
     juce::WeakReference<te::LevelMeasurer> attachedMasterLevels;

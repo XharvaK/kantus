@@ -296,6 +296,10 @@ public:
                                       int segmentIndex, const juce::String& name);
     /** Hit zone of a take folder header inside a folder rectangle, for the 24 px hit target check. */
     juce::Rectangle<int> getTakeFolderHeaderHitBoundsForTest(juce::Rectangle<int> folderRect) const;
+    juce::Rectangle<int> getTakeFolderChooserRectForTest(juce::Rectangle<int> headerRect, const ProjectController::TakeFolderInfo& folder) const
+    {
+        return getTakeFolderChooserRect(headerRect, folder);
+    }
     /** Hit zone of the take folder chooser pill inside a folder rectangle, for the 24 px hit target check. */
     juce::Rectangle<int> getTakeFolderChooserHitBoundsForTest(juce::Rectangle<int> folderRect) const;
     /** Hit zone of an automation badge in a lane rectangle, for the 24 px hit target check. */
@@ -895,6 +899,8 @@ private:
     juce::Rectangle<int> getTakeFolderRect(const ProjectController::TakeFolderInfo& folder,
                                            juce::Rectangle<int> laneRect) const;
     juce::Rectangle<int> getTakeFolderHeaderRect(juce::Rectangle<int> folderRect) const;
+    /** The take in use, as its folder's box names it. */
+    static juce::String takeFolderChooserText(const ProjectController::TakeFolderInfo& folder);
     /** Hit zone of a take folder header: the 24 px minimum, ending where the folder body starts. */
     juce::Rectangle<int> getTakeFolderHeaderHitRect(juce::Rectangle<int> folderRect) const;
     /** Hit zone of the chooser pill: its drawn width, spanning the full header hit height. */

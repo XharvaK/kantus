@@ -100,6 +100,18 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         record("UX audit craft arrange: take header hit zone is at least 24 px", atLeast(takeHeader, minHit));
         record("UX audit craft arrange: chooser pill hit zone is at least 24 px", atLeast(chooser, minHit));
         record("UX audit craft arrange: automation badge hit zone is at least 24 px", atLeast(badge, minHit));
+
+        ProjectController::TakeFolderInfo folder;
+        folder.takes.resize(1);
+        folder.takes[0].name = "Magenta Take 1";
+        folder.activeTakeIndex = 0;
+        const auto font = laf.makeFont(norma::core::text::label);
+        const auto header = juce::Rectangle<int>(0, 0, 600, 20);
+        const auto name = view.getTakeFolderChooserRectForTest(header, folder);
+        const auto narrow = view.getTakeFolderChooserRectForTest(header.withWidth(90), folder);
+        record("UX audit craft arrange: the box of the take in use fits its name, and never leaves the header",
+               name.getWidth() >= static_cast<int>(text_fit::widthOf(font, "Magenta Take 1") + norma::core::space::s16)
+                   && name.getWidth() < 200 && narrow.getRight() <= 90);
         record("UX audit craft arrange: take header hit zone stays inside its folder",
                takeHeader.getY() == folderRect.getY() && takeHeader.getBottom() <= folderRect.getBottom());
     }

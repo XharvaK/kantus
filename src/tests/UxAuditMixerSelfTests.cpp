@@ -94,6 +94,45 @@ int runUxAuditMixerSelfTests(AudioSession& session,
         report("UX audit mixer: safety limiter is excluded from master insert effects", ok);
     }
 
+    // 2b. The master's lamp says when the safety limiter works hard; a track's only over 0 dB.
+    {
+        ChannelStripComponent master(edit, host, pc, laf, true);
+        master.setBounds(0, 0, 128, 560);
+        MasterLimiterPlugin* limiter = nullptr;
+
+        for (auto* plugin : edit.getMasterPluginList())
+            if (plugin != nullptr && PluginHostManager::isSafetyLimiter(*plugin))
+                limiter = dynamic_cast<MasterLimiterPlugin*>(plugin);
+
+        bool dark = false, lit = false, said = false;
+
+        if (limiter != nullptr) {
+            limiter->initialise({ te::TimePosition(), 48000.0, 512 });
+            const auto play = [&](float level) {
+                juce::AudioBuffer<float> audio(2, 512);
+                te::MidiMessageArray midi;
+
+                for (int block = 0; block < 40; ++block) {
+                    for (int channel = 0; channel < 2; ++channel)
+                        for (int i = 0; i < 512; ++i)
+                            audio.setSample(channel, i, level * std::sin(0.13f * static_cast<float>(block * 512 + i)));
+
+                    limiter->applyToBuffer(te::PluginRenderContext(&audio, 0, 512, &midi, 0.0,
+                                                                   { te::TimePosition(), te::TimePosition() }, true, false, false, false));
+                }
+
+                master.setMeterLevels(0.95f, 0.95f, 0.0f);
+                return master.isClipLatchedForTest();
+            };
+
+            dark = ! play(1.0f);
+            lit = play(3.0f);
+            said = master.getTooltipAt(master.getMeterWellBoundsForTest().getCentre()).startsWith("Too loud");
+        }
+
+        report("UX audit mixer: the master's lamp warns when the safety limiter works hard, and says so", dark && lit && said);
+    }
+
     // 3. The send readout carries a unit
     {
         auto* track = pc.addAudioTrack("Mixer Audit Send");
