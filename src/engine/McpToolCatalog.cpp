@@ -112,7 +112,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
         list.push_back(makeTool("kantus.analysis", "Analysis",
                                 "Measure files and the project, evaluate checks, lint the score, "
-                                "measure masking, audit Komites band interplay and render evidence images.",
+                                "measure masking and render evidence images.",
                                 { "analysis.measure", "analysis.measureEdit", "analysis.evaluate",
                                   "analysis.lintScore", "analysis.masking", "analysis.renderEvidence" }));
 
@@ -140,8 +140,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "kantus.midiLearn.arm", "kantus.midiLearn.bind",
                                   "kantus.midiLearn.clear", "kantus.midiLearn.list" }));
 
-        list.push_back(makeTool("kantus.live", "Komites Live",
-                                "Set up a Komites band in one step, create players, change what and how they play (per section, for the whole song at once, and per cycle lap), write a player's part for a section in the background, jam with the transport stopped, keep the last pass or jam as takes, turn a take into MIDI, freeze a player, and read the engine's status.",
+        list.push_back(makeTool("kantus.live", "Magenta Players",
+                                "Set up a band of Magenta players in one step, create players, change what and how they play (per section, for the whole song at once, and per cycle lap), write a player's part for a section in the background, jam with the transport stopped, keep the last pass or jam as takes, turn a take into MIDI, freeze a player, and read how Magenta and every player are doing.",
                                 { "live.create", "live.band", "live.set", "live.sectionStyle",
                                   "live.arrange", "live.write", "live.keepLast", "live.toMidi", "live.freeze",
                                   "live.jam", "live.jamKeep", "live.status" }));

@@ -492,6 +492,41 @@ void runQueueChecks (const CheckFn& check)
     wrong->setProperty ("section", "Bridge");
     check ("live-write queue: live.write names a section it cannot find",
            PartWriter::applyCommand (rig.session, juce::var (wrong))["error"].toString() == "no_such_section");
+
+    // Two versions to compare, asked for in one go.
+    const auto takesBefore = rig.folders (*rig.bass);
+    const auto countTakes = [] (const std::vector<ProjectController::TakeFolderInfo>& folders)
+    {
+        std::size_t takes = 0;
+        for (const auto& folder : folders)
+            takes += folder.takes.size();
+        return takes;
+    };
+    const auto writeIn = [&rig] (const char* style)
+    {
+        auto* wanted = new juce::DynamicObject();
+        wanted->setProperty ("trackId", rig.bass->itemID.toString());
+        wanted->setProperty ("section", "Chorus");
+        if (style != nullptr)
+            wanted->setProperty ("style", style);
+        return PartWriter::applyCommand (rig.session, juce::var (wanted));
+    };
+    const bool asked = (bool) writeIn ("long soft notes")["ok"] && (bool) writeIn ("busy and driving")["ok"];
+    const auto again = writeIn (nullptr);
+    const auto during = rig.controller.applyCommand ("live.status", {});
+    const bool bothWritten = rig.waitForParts (6);
+    juce::String written;
+    for (const auto& folder : rig.folders (*rig.bass))
+        for (const auto& take : folder.takes)
+            written << take.metadataJson;
+    const auto own = rig.controller.getState (*rig.bass);
+    check ("live-write queue: two takes in two styles can be asked for at once",
+           asked && bothWritten && countTakes (rig.folders (*rig.bass)) == countTakes (takesBefore) + 2
+               && written.contains ("long soft notes") && written.contains ("busy and driving"));
+    check ("live-write queue: the player keeps its own style",
+           own.has_value() && own->styleText == "style 5" && own->styleTokens == tokensOf (5));
+    check ("live-write queue: without a style the same part is not asked for twice",
+           again["error"].toString() == "cannot_write" && (int) during["partsBeingWritten"] == 2);
 }
 
 void runButtonChecks (const CheckFn& check)

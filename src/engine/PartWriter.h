@@ -90,8 +90,11 @@ public:
         playhead, else the whole song. Empty when the song has no length yet. */
     static std::optional<Place> currentPlace (te::Edit& edit);
 
-    /** Queues a part. False, with `error` in plain words, when it cannot be written. */
-    bool write (te::AudioTrack& player, const Place& place, juce::String& error);
+    /** Queues a part. False, with `error` in plain words, when it cannot be written.
+        With a style, this one take is played in it and the player keeps its own; several such
+        takes can be asked for at once, to compare. */
+    bool write (te::AudioTrack& player, const Place& place, juce::String& error,
+                const juce::String& style = {});
     /** Stops one part, or every part of the player when markerId is empty. */
     void cancel (const juce::String& trackId, std::optional<Place> place = std::nullopt);
     void cancelAll();
@@ -119,7 +122,7 @@ public:
     /** Why the player's last part failed, in plain words; empty when it went well. */
     juce::String getLastError (const juce::String& trackId) const;
 
-    /** live.write {trackId, section? | startBeat?, endBeat?, cancel?} -> {ok, place, startBeat,
+    /** live.write {trackId, section? | startBeat?, endBeat?, style?, cancel?} -> {ok, place, startBeat,
         endBeat}. Without a place: currentPlace. The take arrives later; live.status follows it. */
     static juce::var applyCommand (AudioSession& session, const juce::var& args);
 

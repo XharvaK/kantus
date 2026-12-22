@@ -339,6 +339,8 @@ add_library(kantus_core STATIC
     src/engine/PluginScanWorker.cpp
     src/engine/CapabilityExporter.h
     src/engine/CapabilityExporter.cpp
+    src/engine/CommandSheets.h
+    src/engine/CommandSheets.cpp
     src/engine/LibraryManifest.h
     src/engine/LibraryManifest.cpp
     src/engine/LoopbackServer.h

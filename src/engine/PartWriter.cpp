@@ -123,6 +123,23 @@ juce::DynamicObject::Ptr sectionFields (const KomitesController::PlayerState& st
     return fields;
 }
 
+/** One style for the whole part, in words alone. Where the player rests, and how much energy a
+    section has, stay as they are. */
+void playIn (KomitesController::PlayerState& state, const juce::String& style)
+{
+    state.styleText = style;
+    state.styleTokens.clear();
+    state.lowTokens.clear();
+    state.highTokens.clear();
+    state.styleClip = {};
+
+    for (auto& section : state.sections)
+    {
+        section.styleText = {};
+        section.styleTokens.clear();
+    }
+}
+
 /** Where sounds begin, in seconds: 10 ms steps that are suddenly four times as bright. */
 std::vector<double> findOnsets (const juce::AudioBuffer<float>& audio)
 {
@@ -305,7 +322,7 @@ std::optional<PartWriter::Place> PartWriter::currentPlace (te::Edit& edit)
     return named ("Whole Song");
 }
 
-bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String& error)
+bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String& error, const juce::String& style)
 {
     auto& edit = session.getEdit();
     auto* controller = session.getKomitesController();
@@ -326,7 +343,7 @@ bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String
 
     const auto trackId = player.itemID.toString();
 
-    if (getStatus (trackId, place).has_value())
+    if (style.isEmpty() && getStatus (trackId, place).has_value())
     {
         error = player.getName() + " is already writing " + phraseFor (place) + ".";
         return false;
@@ -339,6 +356,9 @@ bool PartWriter::write (te::AudioTrack& player, const Place& place, juce::String
     job->place = place;
     job->aurisRequest = session.getAurisRequests().changing();
     job->state = *state;
+
+    if (style.isNotEmpty())
+        playIn (job->state, style);
 
     // A fixed seed still gives a new idea each time: it moves on with every take.
     int takes = 0;
@@ -1066,7 +1086,7 @@ juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args
 
     juce::String error;
 
-    if (! writer->write (*track, *place, error))
+    if (! writer->write (*track, *place, error, args["style"].toString().trim()))
         return reply (false, "cannot_write", error);
 
     auto result = reply (true, "", {});

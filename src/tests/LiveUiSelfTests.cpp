@@ -601,14 +601,7 @@ void runDockViewChecks (AudioSession& session,
                 transport.looping = true;
                 view.refreshForTesting();
 
-                check ("live-ui: Ask Auris needs the player live",
-                       ! view.isAskAurisEnabledForTesting()
-                           && view.getAskAurisTooltipForTesting() == "Let the player play live first (I)");
-
-                service->setLiveStateOverrideForScreenshot (
-                    playerId, KomitesEngineService::PlayerLiveState::live);
-                view.refreshForTesting();
-
+                // The takes are written in the background: the player does not have to play live.
                 check ("live-ui: Ask Auris is enabled when every condition holds",
                        view.isAskAurisEnabledForTesting()
                            && view.getAskAurisTooltipForTesting().isEmpty());
@@ -623,11 +616,10 @@ void runDockViewChecks (AudioSession& session,
 
                 view.clickAskAurisForTesting();
 
-                const auto expected = "Play two contrasting takes on " + player->getName()
-                                      + " over the cycle (bars 5" + enDash() + "8): pick two "
-                                        "styles that differ in feel, set them as lap styles with "
-                                        "live.set, arm the player and record two laps, then tell "
-                                        "me each style in one sentence.";
+                const auto expected = "Write two contrasting takes for " + player->getName()
+                                      + " in bars 5" + enDash() + "8: pick two styles that differ "
+                                        "in feel and write one take in each. Then tell me each "
+                                        "style in one sentence.";
 
                 check ("live-ui: Ask Auris hands over the message and the track",
                        sentText == expected && sentTrack == playerId);

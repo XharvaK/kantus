@@ -4023,6 +4023,21 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
             playerObject->setProperty ("followChords", state.has_value() ? state->followChords : true);
             playerObject->setProperty ("interact", state.has_value() ? state->interact : 0.6f);
 
+            if (state.has_value())
+            {
+                juce::Array<juce::var> hears;
+
+                for (const auto& heardId : state->listensTo)
+                    hears.add (heardId);
+
+                playerObject->setProperty ("style", state->styleText);
+                playerObject->setProperty ("listensTo", juce::var (hears));
+                playerObject->setProperty ("tacet", state->tacet);
+                playerObject->setProperty ("follow", state->follow);
+                playerObject->setProperty ("styleAmount", state->styleAmount);
+                playerObject->setProperty ("variation", state->variation);
+            }
+
             const char* liveName = "off";
 
             switch (impl->service.getLiveState (trackId))
@@ -4100,6 +4115,13 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
                     section.getDynamicObject()->setProperty ("energy", energyWord (storedEnergy));
                     section.getDynamicObject()->setProperty ("effectiveEnergy",
                                                              effectiveEnergyWord (effectiveEnergy));
+
+                    if (entry != nullptr)
+                    {
+                        section.getDynamicObject()->setProperty ("style", entry->styleText);
+                        section.getDynamicObject()->setProperty ("tacet", entry->tacet);
+                    }
+
                     sections.add (section);
                 }
             }
@@ -4131,6 +4153,10 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         result.getDynamicObject()->setProperty ("ok", true);
         result.getDynamicObject()->setProperty ("jam", impl->service.isJam());
         result.getDynamicObject()->setProperty ("engine", engine);
+
+        if (auto* writer = impl->session.getPartWriter())
+            result.getDynamicObject()->setProperty ("partsBeingWritten", writer->getNumParts());
+
         result.getDynamicObject()->setProperty ("players", juce::var (players));
         return result;
     }

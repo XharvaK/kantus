@@ -1141,9 +1141,6 @@ juce::String KomitesPlayerEditorView::Impl::askBlockReason() const
     if (! current.cycling)
         return "Set the cycle over the bars you want";
 
-    if (current.facts.live != KomitesEngineService::PlayerLiveState::live)
-        return "Let the player play live first (I)";
-
     return {};
 }
 
@@ -1155,12 +1152,11 @@ void KomitesPlayerEditorView::Impl::askAurisNow()
     if (view.onAskAuris == nullptr)
         return;
 
-    const auto text = "Play two contrasting takes on " + current.name + " over the cycle (bars "
+    const auto text = "Write two contrasting takes for " + current.name + " in bars "
                       + juce::String (current.cycleFirstBar) + enDash()
                       + juce::String (current.cycleLastBar)
-                      + "): pick two styles that differ in feel, set them as lap styles with "
-                        "live.set, arm the player and record two laps, then tell me each style in "
-                        "one sentence.";
+                      + ": pick two styles that differ in feel and write one take in each. "
+                        "Then tell me each style in one sentence.";
 
     view.onAskAuris (text, trackIdString());
 }

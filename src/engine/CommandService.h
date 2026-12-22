@@ -103,6 +103,8 @@ public:
 
     /** Every command this build knows, in catalog order. */
     static const std::vector<CommandSpec>& specs();
+    /** One of them, or nullptr. */
+    static const CommandSpec* findSpec(const juce::String& id);
 
     /**
         Executes one command.
@@ -190,7 +192,6 @@ public:
 private:
     static std::vector<CommandSpec> buildSpecs();
     void onEditReplaced(te::Edit&) override;
-    static const CommandSpec* findSpec(const juce::String& id);
 
     CommandResult startRenderCommand(const juce::var& args);
     CommandResult getRenderStatusCommand(const juce::var& args);

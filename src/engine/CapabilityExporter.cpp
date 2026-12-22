@@ -1,5 +1,7 @@
 #include "engine/CapabilityExporter.h"
 
+#include "engine/CommandSheets.h"
+
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
@@ -806,15 +808,38 @@ juce::File CapabilityExporter::resourcesFolder()
     return {};
 }
 
-void CapabilityExporter::seedAuthoredSheets(const juce::File& root)
+namespace {
+
+/** Names one text, whatever its line endings. */
+juce::String fingerprint(const juce::String& text)
 {
-    const auto resources = resourcesFolder();
-    if (resources == juce::File{} || ! root.createDirectory().wasOk())
+    const auto plain = text.removeCharacters("\r");
+    return juce::String::toHexString(plain.hashCode64()) + "-" + juce::String(plain.length());
+}
+
+/** "<fingerprint> <path>" lines: sheets that came with Kantus. */
+void addShipped(std::map<juce::String, juce::StringArray>& shipped, const juce::File& list)
+{
+    for (const auto& line : juce::StringArray::fromLines(list.loadFileAsString()))
+        if (const auto path = line.fromFirstOccurrenceOf(" ", false, false).trim(); path.isNotEmpty())
+            shipped[path].addIfNotAlreadyThere(line.upToFirstOccurrenceOf(" ", false, false));
+}
+
+} // namespace
+
+void CapabilityExporter::seedAuthoredSheets(const juce::File& root, const juce::File& sheetsFolder)
+{
+    const auto source = sheetsFolder != juce::File{} ? sheetsFolder : resourcesFolder().getChildFile("capabilities");
+    if (! source.isDirectory() || ! root.createDirectory().wasOk())
         return;
 
-    const auto source = resources.getChildFile("capabilities");
-    if (! source.isDirectory())
-        return;
+    // A copy still as Kantus wrote it follows Kantus; one a person has edited stays as it is.
+    // Copies from before the list was kept are known by the texts Kantus has shipped until then.
+    const auto seededList = root.getChildFile(".seeded");
+    std::map<juce::String, juce::StringArray> shipped;
+    addShipped(shipped, source.getChildFile("earlier_sheets.txt"));
+    addShipped(shipped, seededList);
+    std::map<juce::String, juce::String> seeded;
 
     for (const auto* folderName : { "Craft", "Playbooks", "World" }) {
         const auto sourceFolder = source.getChildFile(folderName);
@@ -827,14 +852,41 @@ void CapabilityExporter::seedAuthoredSheets(const juce::File& root)
             const auto destination = root.getChildFile(folderName)
                                          .getChildFile(file.getRelativePathFrom(sourceFolder));
 
-            // Authored sheets are never rewritten: a person may have edited the copy.
-            if (destination.existsAsFile())
-                continue;
+            const auto path = destination.getRelativePathFrom(root).replaceCharacter('\\', '/');
+            const auto text = file.loadFileAsString().removeCharacters("\r");
+            const auto print = fingerprint(text);
+
+            if (destination.existsAsFile()) {
+                const auto copy = fingerprint(destination.loadFileAsString());
+
+                if (copy != print && ! shipped[path].contains(copy))
+                    continue;
+
+                seeded[path] = print;
+
+                if (copy == print)
+                    continue;
+            }
 
             destination.getParentDirectory().createDirectory();
-            destination.replaceWithText(file.loadFileAsString());
+            if (destination.replaceWithText(text, false, false, "\n"))
+                seeded[path] = print;
         }
     }
+
+    // Sheets Kantus no longer has.
+    for (const auto& [path, prints] : shipped) {
+        const auto copy = root.getChildFile(path);
+        if (copy.isAChildOf(root) && ! source.getChildFile(path).existsAsFile() && copy.existsAsFile()
+            && prints.contains(fingerprint(copy.loadFileAsString())))
+            copy.deleteFile();
+    }
+
+    juce::String list;
+    for (const auto& [path, print] : seeded)
+        list << print << " " << path << "\n";
+
+    writeText(seededList, list);
 }
 
 void CapabilityExporter::exportContent(const juce::File& root)
@@ -846,6 +898,11 @@ void CapabilityExporter::exportContent(const juce::File& root)
     const auto& catalog = getLibraryPatchCatalog();
     static juce::CriticalSection contentLibraryLock;
     const juce::ScopedLock contentLibraryGuard(contentLibraryLock);
+
+    // Both look at every sheet and touch only those that changed.
+    seedAuthoredSheets(root);
+    CommandSheets::write(root);
+
     PatchLibrary& library = PatchLibrary::shared();
     library.refresh();
 
@@ -866,8 +923,6 @@ void CapabilityExporter::exportContent(const juce::File& root)
     const auto stampText = juce::String(stamp);
     if (indexFile.existsAsFile() && stampFile.existsAsFile() && stampFile.loadFileAsString() == stampText)
         return;
-
-    seedAuthoredSheets(root);
 
     juce::String text = "# Content index\n\n";
     text << "Library patch catalog, " << juce::String(static_cast<int>(catalog.size())) << " entries.\n\n";
@@ -909,6 +964,9 @@ void CapabilityExporter::rebuildIndex(const juce::File& root, const std::vector<
     const auto sorted = byKey(all);
 
     juce::String text = "# Kantus capability index\n\n";
+    text << "## What Kantus can do\n\n";
+    text << "- [Commands](Commands/INDEX.md): every command and its fields. Start here.\n";
+    text << "- World/Skills/: how to go about the usual jobs.\n\n";
     text << "## VST3 plugins\n\n";
 
     for (const auto& entry : sorted) {

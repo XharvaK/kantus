@@ -7698,7 +7698,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerRename(service, args);
                      } });
 
-    list.push_back({ "marker.setColor", "Set Marker Colour", "reversible", "document",
+    list.push_back({ "marker.setColor", "Set Section or Marker Colour", "reversible", "document",
                      objectSchema({
                                       { "markerId", integerSchema(1) },
                                       { "argb", integerSchema(0) }
@@ -7709,7 +7709,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerSetColor(service, args);
                      } });
 
-    list.push_back({ "marker.setNotes", "Set Marker Notes", "reversible", "document",
+    list.push_back({ "marker.setNotes", "Set Section or Marker Notes", "reversible", "document",
                      objectSchema({
                                       { "markerId", integerSchema(1) },
                                       { "text", stringSchema(0) }
@@ -7720,14 +7720,14 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerSetNotes(service, args);
                      } });
 
-    list.push_back({ "marker.gotoByNumber", "Go to Marker Number", "runtime", "runtime",
+    list.push_back({ "marker.gotoByNumber", "Go to Section or Marker", "runtime", "runtime",
                      objectSchema({ { "number", integerSchema(1, 9) } }, { "number" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMarkerGotoNumber(service, args);
                      } });
 
-    list.push_back({ "marker.setLaneVisible", "Show or Hide Markers", "reversible", "document",
+    list.push_back({ "marker.setLaneVisible", "Show or Hide Sections", "reversible", "document",
                      objectSchema({ { "visible", booleanSchema() } }, { "visible" }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -7748,7 +7748,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerMove(service, args);
                      } });
 
-    list.push_back({ "marker.resize", "Resize Marker", "reversible", "document",
+    list.push_back({ "marker.resize", "Set Section Length", "reversible", "document",
                      objectSchema({
                                       { "markerId", integerSchema(1) },
                                       { "lengthBeats", numberSchema(0.0) }
@@ -7759,28 +7759,28 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerResize(service, args);
                      } });
 
-    list.push_back({ "marker.remove", "Remove Marker", "reversible", "document",
+    list.push_back({ "marker.remove", "Remove Section or Marker", "reversible", "document",
                      objectSchema({ { "markerId", integerSchema(1) } }, { "markerId" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMarkerRemove(service, args);
                      } });
 
-    list.push_back({ "marker.gotoNext", "Go to Next Marker", "runtime", "runtime",
+    list.push_back({ "marker.gotoNext", "Go to Next Section or Marker", "runtime", "runtime",
                      objectSchema({ { "fromBeat", numberSchema(0.0) } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMarkerGoto(service, args, true);
                      } });
 
-    list.push_back({ "marker.gotoPrevious", "Go to Previous Marker", "runtime", "runtime",
+    list.push_back({ "marker.gotoPrevious", "Go to Previous Section or Marker", "runtime", "runtime",
                      objectSchema({ { "fromBeat", numberSchema(0.0) } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMarkerGoto(service, args, false);
                      } });
 
-    list.push_back({ "marker.cycleToMarker", "Cycle to Marker", "runtime", "runtime",
+    list.push_back({ "marker.cycleToMarker", "Cycle a Section", "runtime", "runtime",
                      objectSchema({ { "markerId", integerSchema(1) } }, { "markerId" }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -7874,7 +7874,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                       { "pluginId", stringSchema(1) },
                                       { "params", arraySchema(objectSchema({
                                                                   { "id", stringSchema(1) },
-                                                                  { "value", makeObject() },
+                                                                  { "value", numberSchema() },
                                                                   { "normalised", numberSchema(0.0, 1.0) }
                                                               },
                                                               { "id" }),

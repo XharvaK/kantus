@@ -18,7 +18,7 @@ juce::var runLiveCommand (CommandService& service, const char* id, const juce::v
         auto object = commands::makeObject();
         commands::setProp(object, "ok", false);
         commands::setProp(object, "error", "not_ready");
-        commands::setProp(object, "message", "The Komites controller is not available.");
+        commands::setProp(object, "message", "Magenta is not available.");
         return object;
     }
 
@@ -76,7 +76,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
 {
     using namespace commands;
 
-    list.push_back({ "live.create", "Create Komites Player", "reversible", "document",
+    list.push_back({ "live.create", "Add Magenta Player", "reversible", "document",
                      withAnyOf(
                          objectSchema({ { "preset", stringSchema(1) },
                                         { "role", roleSchema() },
@@ -94,7 +94,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.create", args);
                      } });
 
-    list.push_back({ "live.band", "Komites Band", "reversible", "document",
+    list.push_back({ "live.band", "Set Up a Band", "reversible", "document",
                      objectSchema({ { "players",
                                       arraySchema (objectSchema ({ { "instrument",
                                                                      enumSchema ("string",
@@ -118,7 +118,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return wrapLiveReply (BandBuilder::applyLiveBand(service.getSession(), args));
                      } });
 
-    list.push_back({ "live.set", "Change Komites Player", "reversible", "document",
+    list.push_back({ "live.set", "Change a Player", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
                                     { "role", roleSchema() },
                                     { "style", stringSchema() },
@@ -152,7 +152,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.set", args);
                      } });
 
-    list.push_back({ "live.sectionStyle", "Komites Section Style", "reversible", "document",
+    list.push_back({ "live.sectionStyle", "Style for a Section", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
                                     { "section", sectionSchema() },
                                     { "style", stringSchema() },
@@ -165,7 +165,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.sectionStyle", args);
                      } });
 
-    list.push_back({ "live.arrange", "Komites Arrangement", "reversible", "document",
+    list.push_back({ "live.arrange", "Arrange the Players", "reversible", "document",
                      objectSchema({ { "sections",
                                       arraySchema (objectSchema ({ { "section", sectionSchema() },
                                                                    { "players",
@@ -183,11 +183,12 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.arrange", args);
                      } });
 
-    list.push_back({ "live.write", "Write Komites Part", "reversible", "document",
+    list.push_back({ "live.write", "Write a Part", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
                                     { "section", sectionSchema() },
                                     { "startBeat", numberSchema(0.0) },
                                     { "endBeat", numberSchema(0.0) },
+                                    { "style", stringSchema(1) },
                                     { "cancel", booleanSchema() } },
                                   { "trackId" }),
                      [](CommandService& service, const juce::var& args)
@@ -195,14 +196,14 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return wrapLiveReply (komites::PartWriter::applyCommand (service.getSession(), args));
                      } });
 
-    list.push_back({ "live.keepLast", "Keep Last Komites Pass", "reversible", "document",
+    list.push_back({ "live.keepLast", "Keep the Last Pass", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) } }, { "trackId" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleLiveCommand(service, "live.keepLast", args);
                      } });
 
-    list.push_back({ "live.toMidi", "Komites Take to MIDI", "reversible", "document",
+    list.push_back({ "live.toMidi", "Turn a Take into Notes", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
                                     { "clipId", stringSchema(1) } },
                                   { "trackId" }),
@@ -211,7 +212,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.toMidi", args);
                      } });
 
-    list.push_back({ "live.freeze", "Komites Freeze", "reversible", "document",
+    list.push_back({ "live.freeze", "Freeze a Player", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
                                     { "on", booleanSchema() } },
                                   { "trackId", "on" }),
@@ -220,14 +221,14 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.freeze", args);
                      } });
 
-    list.push_back({ "live.jam", "Komites Live Jam", "reversible", "document",
+    list.push_back({ "live.jam", "Jam", "reversible", "document",
                      objectSchema({ { "on", booleanSchema() } }, { "on" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleLiveCommand(service, "live.jam", args);
                      } });
 
-    list.push_back({ "live.jamKeep", "Keep Komites Jam", "reversible", "document",
+    list.push_back({ "live.jamKeep", "Keep the Jam", "reversible", "document",
                      objectSchema({ { "trackId", stringSchema(1) },
                                     { "seconds", numberSchema(0.0) } },
                                   { "trackId", "seconds" }),
@@ -236,7 +237,7 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                          return handleLiveCommand(service, "live.jamKeep", args);
                      } });
 
-    list.push_back({ "live.status", "Komites Live Status", "read", "runtime",
+    list.push_back({ "live.status", "Magenta Status", "read", "runtime",
                      objectSchema({}),
                      [](CommandService& service, const juce::var& args)
                      {

@@ -55,7 +55,7 @@
                      lapStyles? [0..4 styles], live?}
       live.sectionStyle {trackId, section, style?, tacet?, clear?}
                                                                   -> {section, style, tacet}
-      live.write    {trackId, section? | startBeat?, endBeat?, cancel?}
+      live.write    {trackId, section? | startBeat?, endBeat?, style?, cancel?}
                                                                   -> {place, startBeat, endBeat}
       live.keepLast {trackId}                             -> {folderId, takeIndex}
       live.toMidi   {trackId, clipId?}                    -> {midiTrackId, noteCount, mode}
