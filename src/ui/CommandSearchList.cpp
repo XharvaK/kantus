@@ -27,7 +27,7 @@ constexpr int kLettersThatNameACommand = 3;
 const char* const kUnavailableStatus = "This does not work right now.";
 const char* const kUnavailableDetail = "Not right now";
 const char* const kBusyDetail = "Auris is still working";
-const char* const kAskDetail = "Enter";
+const char* const kEnterDetail = "Enter";
 
 int px(float value) noexcept { return static_cast<int>(value); }
 
@@ -152,11 +152,17 @@ RowAreas splitRow(juce::Rectangle<int> row,
     return areas;
 }
 
+/** A row that says a whole sentence, and gives it the width. */
+bool isWholeSentence(const CommandSearchList::Item& item)
+{
+    return item.kind == CommandSearchList::Kind::ask || item.kind == CommandSearchList::Kind::request;
+}
+
 /** The words at the right of a row: what it does, or why it cannot run now. */
-juce::String detailFor(const CommandSearchList::Item& item, bool available)
+juce::String detailFor(const CommandSearchList::Item& item, bool available, bool marked)
 {
     if (available)
-        return item.detail;
+        return isWholeSentence(item) ? (marked ? kEnterDetail : "") : item.detail;
 
     return item.kind == CommandSearchList::Kind::ask ? kBusyDetail : kUnavailableDetail;
 }
@@ -380,17 +386,34 @@ void CommandSearchList::refreshFilter()
 
     selectedIndex = 0;
 
+    request.reset();
+
+    if (typed.isNotEmpty() && ! namesACommand && understand)
+        request = understand(typed);
+
+    if (request.has_value() && request->isGuess && ! filtered.empty())
+        request.reset();
+
+    if (request.has_value())
+    {
+        Item plain;
+        plain.kind = Kind::request;
+        plain.id = "request";
+        plain.label = request->says;
+        filtered.insert(filtered.begin(), std::move(plain));
+    }
+
     if (typed.isNotEmpty() && askRow != AskRow::none)
     {
         Item ask;
         ask.kind = Kind::ask;
         ask.id = "ask";
         ask.label = "Ask Auris: " + typed;
-        ask.detail = kAskDetail;
         filtered.insert(filtered.begin(), std::move(ask));
 
-        // The marked row is what Enter does: the command whose name was typed, else Auris.
-        if (namesACommand)
+        // The marked row is what Enter does: the command whose name was typed, what Kantus can do
+        // at once, else Auris. New music goes to Auris, who can also write chords and sections.
+        if (namesACommand || (request.has_value() && (! request->usesMagenta || askRow == AskRow::busy)))
             selectedIndex = 1;
     }
 
@@ -478,6 +501,8 @@ bool CommandSearchList::activateSelected()
     // keeps the focus it takes.
     juce::Component::SafePointer<CommandSearchList> safeThis(this);
 
+    const auto plain = request;
+
     if (onDone)
         onDone();
 
@@ -489,6 +514,11 @@ bool CommandSearchList::activateSelected()
         case Kind::ask:
             if (onAsk)
                 onAsk(words);
+            break;
+
+        case Kind::request:
+            if (onRequest && plain.has_value())
+                onRequest(*plain);
             break;
 
         case Kind::command:
@@ -532,9 +562,9 @@ juce::String CommandSearchList::footerText() const
     if (statusText.isNotEmpty())
         return statusText;
 
-    if (askRow == AskRow::none && query.trim().isNotEmpty())
-        return filtered.empty() ? "Nothing matches, and Auris isn't connected."
-                                : "Auris isn't connected, so this only finds commands.";
+    if (askRow == AskRow::none && query.trim().isNotEmpty() && ! request.has_value())
+        return filtered.empty() ? "Auris isn't connected, and Kantus doesn't know this one. Try \"tempo 92\" or \"add a funky bass\"."
+                                : "Auris isn't connected. Kantus knows commands and short requests, such as \"tempo 92\".";
 
     if (totalMatchCount > static_cast<int>(kMaxResults))
         return "Showing " + juce::String(static_cast<int>(kMaxResults)) + " of "
@@ -640,6 +670,7 @@ void CommandSearchList::paint(juce::Graphics& graphics)
         const bool selected = i == selectedIndex;
         const bool available = isItemAvailable(item);
         const bool ask = item.kind == Kind::ask;
+        const bool magenta = ask || (item.kind == Kind::request && request.has_value() && request->usesMagenta);
         const juce::Rectangle<int> row(rows.getX(), rows.getY() + slot * rowHeight, rows.getWidth(), rowHeight);
 
         if (selected)
@@ -648,13 +679,13 @@ void CommandSearchList::paint(juce::Graphics& graphics)
             graphics.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
         }
 
-        const auto detailText = detailFor(item, available);
-        const auto areas = splitRow(row, available && ! ask, item.label, labelFont, detailText,
+        const auto detailText = detailFor(item, available, selected);
+        const auto areas = splitRow(row, available && ! isWholeSentence(item), item.label, labelFont, detailText,
                                     item.shortcut, detailFont, shortcutFont);
 
-        // Magenta says the row goes to Auris; everything else is the owner's own command.
+        // Magenta says the row goes to Auris or adds a Magenta player; everything else is the owner's own command.
         graphics.setColour(tint(! available ? theme.text_disabled
-                                : ask       ? laf.daw().ai_text
+                                : magenta   ? laf.daw().ai_text
                                 : selected  ? theme.accent_text
                                             : theme.text_primary));
         graphics.setFont(labelFont);
@@ -693,11 +724,11 @@ bool CommandSearchList::detailTextFits(int index) const
     const auto& item = filtered[static_cast<std::size_t>(index)];
     const bool available = isItemAvailable(item);
     const auto row = rowsArea().withHeight(px(norma::core::size::row));
-    const auto detailText = detailFor(item, available);
+    const auto detailText = detailFor(item, available, index == selectedIndex);
     const auto labelFont = laf.makeFont(norma::core::text::strong);
     const auto detailFont = laf.makeFont(norma::core::text::label);
     const auto shortcutFont = laf.makeFont(norma::core::text::label, true);
-    const auto areas = splitRow(row, available && item.kind != Kind::ask, item.label, labelFont, detailText,
+    const auto areas = splitRow(row, available && ! isWholeSentence(item), item.label, labelFont, detailText,
                                 item.shortcut, detailFont, shortcutFont);
 
     return ! text_fit::isCut(detailText, detailFont, static_cast<float>(areas.detail.getWidth()));

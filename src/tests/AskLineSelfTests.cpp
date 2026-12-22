@@ -217,7 +217,7 @@ int runAskLineSelfTests(AudioSession& session, const std::function<void(const ju
         line.pressKeyForTest(enter);
         report("commands work without Auris", bounced == 2);
         report("the empty line says that Auris isn't there",
-               line.getPromptText() == "Type a command. Auris isn't connected.");
+               line.getPromptText() == "Say it in a few words, such as \"tempo 92\". Auris isn't connected.");
     }
 
     //==============================================================================
@@ -322,10 +322,10 @@ int runAskLineSelfTests(AudioSession& session, const std::function<void(const ju
 
         view.setSize(1440, 900);
         start.setAurisHere(false);
-        const bool offlineSaysSo = ! start.getButton(StartAction::describe).isEnabled()
-                                   && start.getWordsFor(StartAction::describe).startsWith("Needs Auris");
+        const bool offlineSaysSo = start.getButton(StartAction::describe).isEnabled()
+                                   && start.getWordsFor(StartAction::describe).contains("Auris isn't connected");
         start.setAurisHere(true);
-        report("Describe it needs Auris, and says so while they are away",
+        report("Describe it works without Auris for a few words, and says so while they are away",
                offlineSaysSo && start.getButton(StartAction::describe).isEnabled()
                    && start.getWordsFor(StartAction::describe).startsWith("Say what"));
 

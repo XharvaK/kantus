@@ -61,10 +61,10 @@ juce::String promptFor(const AurisState& state)
         return "Auris has a question";
 
     if (state.switchedOff)
-        return "Type a command. Auris is disconnected.";
+        return "Say it in a few words, such as \"tempo 92\". Auris is disconnected.";
 
     if (! state.connected)
-        return "Type a command. Auris isn't connected.";
+        return "Say it in a few words, such as \"tempo 92\". Auris isn't connected.";
 
     return state.mayChange ? "Tell Auris what you want to hear, or type a command"
                            : "Ask Auris about the song, or type a command";

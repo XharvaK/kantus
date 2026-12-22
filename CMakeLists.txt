@@ -501,6 +501,8 @@ add_library(kantus_core STATIC
     src/engine/EditWorker.h
     src/engine/AudioImitation.cpp
     src/engine/PartWriter.cpp
+    src/engine/PlainRequest.h
+    src/engine/PlainRequest.cpp
     src/engine/AurisRequests.cpp
     src/engine/SongChanges.cpp
     src/engine/MediaFoundationAudio.h
@@ -628,6 +630,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveUiMainSelfTests.cpp
     src/tests/FirstStepsSelfTests.h
     src/tests/FirstStepsSelfTests.cpp
+    src/tests/PlainRequestSelfTests.h
+    src/tests/PlainRequestSelfTests.cpp
     src/tests/LiveUiJamSelfTests.h
     src/tests/LiveUiJamSelfTests.cpp
     src/tests/LiveUiArrangeSelfTests.h

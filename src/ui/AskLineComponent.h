@@ -58,7 +58,8 @@ public:
     /** Holding the key that calls the line talks. `level` is how loud the voice is, 0 to 1. */
     void setTalk(Talk newTalk, float level = 0.0f);
     Talk getTalk() const noexcept { return talk; }
-    /** What the user said: it goes to Auris at once, or waits in the line when it can't. */
+    /** What the user said. Kantus does it at once when it is plain, else it goes to Auris, or waits
+        in the line when it can't. */
     void takeSpokenWords(const juce::String& words);
     const AurisState& getAurisState() const noexcept { return state; }
 
@@ -66,6 +67,10 @@ public:
     juce::Rectangle<int> getPillBounds() const noexcept { return pillBounds; }
 
     std::function<void(const juce::String& words)> onAsk;
+    /** The list above the line opened, closed or changed its height. */
+    std::function<void()> onListPlaced;
+    /** Escape in the empty line. */
+    std::function<void()> onEscape;
     std::function<void()> onStop;
     /** Escape while the words are being written down. */
     std::function<void()> onForgetSpoken;

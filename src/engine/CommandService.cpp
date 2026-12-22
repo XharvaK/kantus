@@ -5257,6 +5257,9 @@ CommandResult handleChordAdd(CommandService& service, const juce::var& args)
     if (chord == nullptr)
         return badArgsResult("the engine could not add the chord", "name");
 
+    // A chord in a lane that is hidden looks like nothing happened.
+    MarkerController::setGlobalTracksVisible(edit, true);
+
     const auto chordId = chord->itemID.toString();
 
     auto entry = appliedEntry("chord.add");

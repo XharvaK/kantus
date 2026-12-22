@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/PlainRequest.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -26,7 +27,7 @@ class CommandRegistry;
 */
 class CommandSearchList final : public juce::Component {
 public:
-    enum class Kind { ask, command, track, marker, plugin };
+    enum class Kind { ask, request, command, track, marker, plugin };
 
     struct Item {
         Kind kind = Kind::command;
@@ -86,6 +87,9 @@ public:
     bool detailTextFits(int index) const;
 
     std::function<void(const juce::String& words)> onAsk;
+    /** Reads words that Kantus can carry out without Auris, such as "tempo 92". */
+    std::function<std::optional<PlainRequest>(const juce::String& words)> understand;
+    std::function<void(const PlainRequest& request)> onRequest;
     std::function<void(int trackIndex)> onTrackChosen;
     std::function<void(const juce::String& pluginId)> onPluginChosen;
     /** A row ran. The ask line clears itself and gives the keyboard back. */
@@ -117,6 +121,7 @@ private:
     std::vector<Item> items;
     std::vector<Item> filtered;
     AskRow askRow = AskRow::none;
+    std::optional<PlainRequest> request;
     int totalMatchCount = 0;
     int selectedIndex = 0;
     int firstVisibleRow = 0;

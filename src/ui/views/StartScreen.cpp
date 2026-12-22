@@ -19,7 +19,7 @@ struct CardSpec {
     const char* button;
 };
 
-constexpr const char* kWithoutAuris = "Needs Auris, who isn't connected right now.";
+constexpr const char* kWithoutAuris = "A few words will do, such as \"a slow funk groove\". Auris isn't connected, so keep it short.";
 
 const std::array<CardSpec, 5> kCards { {
     { StartAction::hum, KantusIcon::audioWaveform, "hum", "Hum or beatbox",
@@ -260,7 +260,6 @@ juce::String StartScreen::getWordsFor(StartAction action) const { return cardFor
 void StartScreen::setAurisHere(bool isHere)
 {
     auto& card = cardFor(StartAction::describe);
-    card.button.setEnabled(isHere);
     card.setWords(isHere ? card.spec.words : kWithoutAuris);
 }
 

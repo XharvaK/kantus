@@ -1952,6 +1952,13 @@ void MainComponent::setupAskLine()
     addChildComponent(askLine->getList());
 
     askLine->onAsk = [this](const juce::String& words) { sendToAuris(words, {}); };
+    askLine->onEscape = [this] { closeAurisAnswer(); };
+    askLine->onListPlaced = [this] { placeNoticeBanner(); };
+    askLine->getList().understand = [this](const juce::String& words) {
+        auto* track = getSelectedTrack();
+        return PlainRequest::understand(words, SongFacts::of(session, track != nullptr ? track->itemID.toString() : juce::String()));
+    };
+    askLine->getList().onRequest = [this](const PlainRequest& request) { doPlainRequest(request); };
     askLine->onStop = [this] {
         if (composerView != nullptr)
             composerView->stopTurn();
@@ -2056,6 +2063,84 @@ void MainComponent::sendToAuris(const juce::String& words, const juce::StringArr
     if (! composerView->sendPromptFromApp(words, payloads))
         showNotice(composerView->isTurnRunning() ? "Auris is still working on the last request."
                                                  : "Auris isn't connected.");
+}
+
+void MainComponent::doPlainRequest(const PlainRequest& request)
+{
+    if (aurisWork != nullptr && aurisWork->isHearingBefore()) {
+        aurisWork->leaveBefore();
+        aurisWork->tick();
+    }
+
+    const int tracksBefore = te::getAudioTracks(session.getEdit()).size();
+    const auto problem = request.run(session, [this](const juce::String& id) { return commandRegistry.invoke(id); });
+
+    if (request.undoName.isEmpty()) {
+        syncFromSession();
+
+        if (problem.isNotEmpty())
+            showNotice(problem);
+
+        return;
+    }
+
+    refreshAfterCommand();
+
+    if (problem.isNotEmpty()) {
+        showNotice(problem);
+        return;
+    }
+
+    // What was added is what the next words are about.
+    if (const auto tracks = te::getAudioTracks(session.getEdit()); tracks.size() > tracksBefore) {
+        selectTrack(tracksBefore);
+
+        if (arrangeView != nullptr) {
+            arrangeView->setSelectedTrackIndex(tracksBefore);
+            arrangeView->scrollToTrack(tracksBefore);
+        }
+    }
+
+    if (request.usesMagenta) {
+        juce::StringArray names;
+        const auto tracks = te::getAudioTracks(session.getEdit());
+
+        for (int i = tracksBefore; i < tracks.size(); ++i)
+            names.add(tracks[i]->getName());
+
+        showNotice(names.joinIntoString(", ", 0, names.size() - 1) + (names.size() > 1 ? " and " : "") + names[names.size() - 1]
+                       + (names.size() > 1 ? " will play. Press Play to hear them." : " will play. Press Play to hear it."),
+                   "Play", [this] { commandRegistry.invoke("kantus.transport.togglePlay"); });
+        return;
+    }
+
+    showNotice(request.done, "Undo", [this, name = request.undoName] {
+        // Later changes are not this button's to undo.
+        if (session.getProjectController().getUndoDescription() == name)
+            commandRegistry.invoke("kantus.edit.undo");
+        else
+            showNotice("The song has changed since then. Undo goes back one step at a time.");
+    });
+}
+
+bool MainComponent::closeAurisAnswer()
+{
+    if (aurisWork != nullptr && aurisWork->isHearingBefore()) {
+        aurisWork->leaveBefore(true);
+        aurisWork->tick();
+        return true;
+    }
+
+    if (aurisCard == nullptr || ! aurisCard->isVisible() || aurisCard->getAnswer().kind == AurisCard::Kind::question)
+        return false;
+
+    auto& good = aurisCard->getButton(AurisCard::Action::soundsGood);
+    auto& close = aurisCard->getButton(AurisCard::Action::close);
+
+    if (const auto& press = good.isVisible() ? good.onClick : close.onClick)
+        press();
+
+    return true;
 }
 
 void MainComponent::askAurisFromPlayer(const juce::String& text, const juce::String& trackId)
@@ -8793,7 +8878,9 @@ void MainComponent::placeNoticeBanner()
     const auto area = arrangeBounds.isEmpty() ? getLocalBounds() : arrangeBounds;
     auto box = noticeBanner->getBounds();
     box.setX(area.getCentreX() - box.getWidth() / 2);
-    box.setY(area.getBottom() - px(norma::core::space::s16) - box.getHeight());
+    // The list above the ask line comes first; the message stands on top of it.
+    const int floor = askLine != nullptr && askLine->isListOpen() ? juce::jmin(area.getBottom(), askLine->getList().getY()) : area.getBottom();
+    box.setY(floor - px(norma::core::space::s16) - box.getHeight());
     noticeBanner->setBounds(box);
     noticeBanner->toFront(false);
 }
@@ -9762,7 +9849,7 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
             settingsWindow.reset();
             return true;
         }
-        return false;
+        return closeAurisAnswer();
     }
 
     const auto mods = key.getModifiers();

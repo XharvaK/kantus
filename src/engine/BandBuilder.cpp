@@ -706,7 +706,10 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
 
         if (! infos.empty()
             && ChordController::replaceChordsInRange (edit, infos, 0.0, rangeEnd, "New Band"))
+        {
             chordsWritten = static_cast<int> (infos.size());
+            MarkerController::setGlobalTracksVisible (edit, true);
+        }
     }
 
     struct ReplyPlayer

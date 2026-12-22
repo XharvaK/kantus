@@ -201,7 +201,7 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
         report("UX audit labels main: the Autopunch button reads Autopunch",
                findButton(view, "Autopunch") != nullptr);
         report("UX audit labels main: the ask line starts without Auris, and still takes commands",
-               view.getAskLine().getPromptText() == "Type a command. Auris isn't connected.");
+               view.getAskLine().getPromptText() == "Say it in a few words, such as \"tempo 92\". Auris isn't connected.");
 
         juce::StringArray offenders;
         collectForbiddenWording(view, offenders);

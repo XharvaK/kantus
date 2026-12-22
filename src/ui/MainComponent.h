@@ -50,6 +50,7 @@ class AskLineComponent;
 class SpokenRequest;
 class NextSteps;
 struct NextStep;
+struct PlainRequest;
 class AurisWork;
 class HearBeforeVeil;
 class AurisCard;
@@ -582,6 +583,10 @@ private:
     void updateAurisState();
     /** Sends words to Auris. The ask line shows the progress and the card the answer. */
     void sendToAuris(const juce::String& words, const juce::StringArray& payloads);
+    /** Does what the ask line understood by itself, without Auris: one Undo, and a line that says so. */
+    void doPlainRequest(const PlainRequest& request);
+    /** Escape closes Auris's answer, or goes back from "Hear it before". A question stays open. */
+    bool closeAurisAnswer();
     /** Sends a player's Ask Auris request, with the player as context. */
     void askAurisFromPlayer(const juce::String& text, const juce::String& trackId);
     void placeAurisCard();

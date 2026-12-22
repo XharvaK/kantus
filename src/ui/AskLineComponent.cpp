@@ -267,8 +267,16 @@ void AskLineComponent::setTalk(Talk newTalk, float level)
 void AskLineComponent::takeSpokenWords(const juce::String& words)
 {
     const auto typed = getText().trim();
+    const bool aurisReady = state.canAsk() && ! state.switchedOff;
 
-    if (typed.isEmpty() && state.canAsk() && ! state.switchedOff) {
+    if (typed.isEmpty() && list.understand && list.onRequest)
+        if (const auto request = list.understand(words); request.has_value() && ! (request->usesMagenta && aurisReady)) {
+            lastWords = words;
+            list.onRequest(*request);
+            return;
+        }
+
+    if (typed.isEmpty() && aurisReady) {
         lastWords = words;
 
         if (onAsk)
@@ -322,6 +330,7 @@ void AskLineComponent::leave()
 {
     browsing = false;
     list.close();
+    placeList();
     input->setText({}, false);
     repaint();
 
@@ -349,6 +358,7 @@ void AskLineComponent::textEditorFocusLost(juce::TextEditor&)
     // The words stay in the line, so looking something up in the song loses nothing.
     browsing = false;
     list.close();
+    placeList();
     repaint();
 }
 
@@ -389,6 +399,8 @@ bool AskLineComponent::handleKey(const juce::KeyPress& key)
 
         if (const auto text = getText().trim(); text.isNotEmpty())
             lastWords = text;
+        else if (! list.isOpen() && onEscape)
+            onEscape();
 
         leave();
         return true;
@@ -430,8 +442,15 @@ void AskLineComponent::placeList()
 {
     auto* parent = list.getParentComponent();
 
-    if (parent == nullptr || ! list.isOpen())
+    if (parent == nullptr)
         return;
+
+    if (! list.isOpen()) {
+        if (onListPlaced)
+            onListPlaced();
+
+        return;
+    }
 
     const auto pill = parent->getLocalArea(this, pillBounds);
     const int gap = px(norma::core::space::s8);
@@ -443,6 +462,9 @@ void AskLineComponent::placeList()
     const int height = list.preferredHeight(bottom - px(norma::core::space::s48 * 2.0f));
     const int x = juce::jlimit(margin, juce::jmax(margin, parent->getWidth() - margin - width), pill.getX());
     list.setBounds(x, bottom - height, width, height);
+
+    if (onListPlaced)
+        onListPlaced();
 }
 
 void AskLineComponent::setNextSteps(const juce::StringArray& labels)
