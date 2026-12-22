@@ -124,7 +124,6 @@ constexpr float kDefaultPxPerBeat = kSpace24;
 constexpr float kMaxPxPerBeat = kSpace48 * 4.0f;
 constexpr float kTickBarH = kSpace8;
 constexpr float kTickBeatH = kSpace4;
-constexpr float kFlattenBtnW = kSpace48 + kSpace8;
 constexpr float kBadgeW = kSpace32 + kSpace4;
 
 /** Menu entries of addRecordingItems(), away from the numbers each menu uses itself. */
@@ -3862,26 +3861,6 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                 }
             };
 
-            w->flattenBtn.setTooltip("Turn the playing takes into regions");
-            w->flattenBtn.setWantsKeyboardFocus(true);
-            w->flattenBtn.onClick = [this, tid] {
-                if (edit == nullptr || controller == nullptr)
-                    return;
-                if (auto* at = te::findAudioTrackForID(*edit, tid)) {
-                    const juce::String folderId = resolveTargetFolderIdForTrack(*at);
-                    if (folderId.isEmpty())
-                        return;
-                    const int tIdx = te::getAudioTracks(*edit).indexOf(at);
-                    if (onTakeFolderFlattenRequested && tIdx >= 0) {
-                        onTakeFolderFlattenRequested(tIdx, folderId);
-                    } else if (controller->flattenTakeFolder(*at, folderId)) {
-                        refreshFromEdit();
-                        if (onEditChanged)
-                            onEditChanged();
-                    }
-                }
-            };
-            headerHost.addChildComponent(w->flattenBtn);
         }
         }
 
@@ -3958,18 +3937,15 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
             topLine.removeFromRight(gap4);
             w->muteBtn.setBounds(topLine.removeFromRight(ctrlSm));
             topLine.removeFromRight(gap4);
-            w->monitorBtn.setBounds(topLine.removeFromRight(ctrlSm));
-            topLine.removeFromRight(gap4);
+            if (w->liveSwitch == nullptr) {
+                w->monitorBtn.setBounds(topLine.removeFromRight(ctrlSm));
+                topLine.removeFromRight(gap4);
+            }
             w->recordBtn.setBounds(topLine.removeFromRight(ctrlSm));
 
             w->discloseBtn->setVisible(hasTakes);
-            w->flattenBtn.setVisible(hasTakes);
-            if (hasTakes && !twoRows) {
-                topLine.removeFromRight(gap4);
-                w->discloseBtn->setBounds(topLine.removeFromRight(ctrlSm));
-                topLine.removeFromRight(gap4);
-                w->flattenBtn.setBounds(topLine.removeFromRight(px(kFlattenBtnW)));
-            }
+            if (!twoRows)
+                layoutTakeControls(*w, topLine, hasTakes);
         }
 
         if (twoRows) {
@@ -3977,12 +3953,8 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
             auto faderLine = inner.removeFromTop(ctrlSm);
             if (automationBandW > 0)
                 faderLine.removeFromRight(automationBandW);
-            if (hasTakes) {
-                faderLine.removeFromRight(gap4);
-                w->discloseBtn->setBounds(faderLine.removeFromRight(ctrlSm));
-                faderLine.removeFromRight(gap4);
-                w->flattenBtn.setBounds(faderLine.removeFromRight(px(kFlattenBtnW)));
-            }
+            if (row.kind != RowKind::folderStack)
+                layoutTakeControls(*w, faderLine, hasTakes);
             // A Komites player's second line carries its roles and style, so the fader
             // gives that line up; every other audio track keeps it.
             if (rowIsKomitesPlayer)
@@ -4013,10 +3985,33 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
             fitToHost(*w->discloseBtn, true);
         } else {
             fitToHost(w->recordBtn, true);
-            fitToHost(w->monitorBtn, true);
+            fitToHost(w->monitorBtn, w->liveSwitch == nullptr);
             fitToHost(*w->discloseBtn, hasTakes);
-            fitToHost(w->flattenBtn, hasTakes);
+            if (w->liveSwitch != nullptr)
+                fitToHost(*w->liveSwitch, true);
         }
+    }
+}
+
+/** The right end of a header line: Live or Takes on a Magenta track, then the arrow that shows the
+    takes. A Magenta track keeps the arrow's place free, so the switches stand in one column. */
+int ArrangeTimelineComponent::takeControlsWidth(const te::AudioTrack& track, bool hasTakes) const
+{
+    const int arrow = px(kSpace4) + px(kControlSm);
+    return komites::KomitesController::isPlayerTrack(track) ? arrow + px(kSpace4) + liveSwitchWidth : hasTakes ? arrow : 0;
+}
+
+void ArrangeTimelineComponent::layoutTakeControls(HeaderWidgets& w, juce::Rectangle<int>& line, bool hasTakes)
+{
+    if (! hasTakes && w.liveSwitch == nullptr)
+        return;
+
+    line.removeFromRight(px(kSpace4));
+    w.discloseBtn->setBounds(line.removeFromRight(px(kControlSm)));
+
+    if (w.liveSwitch != nullptr) {
+        line.removeFromRight(px(kSpace4));
+        w.liveSwitch->setBounds(line.removeFromRight(liveSwitchWidth));
     }
 }
 
@@ -4080,6 +4075,16 @@ void ArrangeTimelineComponent::syncHeaderControlState(HeaderWidgets& widget, te:
             if (firstSync || monitoring != w.cachedMonitoring) {
                 w.monitorBtn.setToggleState(monitoring, juce::dontSendNotification);
                 w.cachedMonitoring = monitoring;
+                if (w.liveSwitch != nullptr)
+                    w.liveSwitch->show(monitoring);
+            }
+
+            if (w.liveSwitch != nullptr) {
+                const bool frozen = FreezeController::isFrozen(*audioTrack);
+                if (firstSync || frozen != w.cachedFrozen) {
+                    w.liveSwitch->setBlocked(frozen ? "Frozen. Unfreeze it to play live" : "");
+                    w.cachedFrozen = frozen;
+                }
             }
 
             const bool hasTakes = controller != nullptr && controller->hasTakeFolders(*audioTrack);
@@ -4129,9 +4134,27 @@ void ArrangeTimelineComponent::updateHeaderWidgetFromTrack(HeaderWidgets& w)
     w.cachedSolo = false;
     w.cachedArmed = false;
     w.cachedMonitoring = false;
+    w.cachedFrozen = false;
     w.cachedExpanded = false;
     w.cachedHasTakes = false;
     w.cachedVolumePos = -1.0f;
+
+    // A track becomes a Magenta player after its header exists.
+    if (auto* audioTrack = edit != nullptr ? te::findAudioTrackForID(*edit, w.trackId) : nullptr;
+        audioTrack != nullptr && ! w.isFolder
+        && komites::KomitesController::isPlayerTrack(*audioTrack) != (w.liveSwitch != nullptr)) {
+        w.liveSwitch.reset();
+
+        if (komites::KomitesController::isPlayerTrack(*audioTrack)) {
+            w.liveSwitch = std::make_unique<LiveSwitch>(laf);
+            w.liveSwitch->onChange = [this, button = &w.monitorBtn](bool live) {
+                button->setToggleState(live, juce::dontSendNotification);
+                button->onClick();
+            };
+            liveSwitchWidth = w.liveSwitch->getPreferredWidth();
+            headerHost.addAndMakeVisible(*w.liveSwitch);
+        }
+    }
 
     syncHeaderControlState(w, true);
 
@@ -4278,7 +4301,6 @@ void ArrangeTimelineComponent::applyThemeColours()
         w->recordBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
         w->monitorBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.monitor));
         w->monitorBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
-        w->flattenBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
     }
 
     if (mapValueEditor != nullptr) {
@@ -4586,6 +4608,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     const bool isPlayer = isAudioTrack && komites::KomitesController::isPlayerTrack(*audioTrack);
     const bool isFrozen = isAudioTrack && FreezeController::isFrozen(*audioTrack);
     static constexpr int kFirstPlaceItem = 100;
+    static constexpr int kUpdateItem = 99;
     const auto places = isPlayer ? komites::PartWriter::placesFor(*edit)
                                  : std::vector<komites::PartWriter::Place>{};
     if (isPlayer) {
@@ -4596,6 +4619,10 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
             writeMenu.addItem(kFirstPlaceItem + static_cast<int>(i), places[i].name);
         }
         menu.addSeparator();
+        if (const auto update = getUpdateLabel != nullptr ? getUpdateLabel(audioTrack->itemID.toString()) : juce::String();
+            update.isNotEmpty())
+            // "Update Bars 5 to 8": menus are in title case.
+            menu.addItem(kUpdateItem, update.replace(" bar", " Bar").replace(" places", " Places"), !isFrozen);
         menu.addSubMenu("Write a Part", writeMenu, !isFrozen && !places.empty());
     }
     if (isAudioTrack && !isBus && (hasWaveClip || ! ProjectController::isMidiTrack(*audioTrack))) {
@@ -4637,7 +4664,10 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         if (tr == nullptr)
             return;
 
-        if (result >= kFirstPlaceItem) {
+        if (result == kUpdateItem) {
+            if (self.onUpdateParts != nullptr)
+                self.onUpdateParts(tid.toString());
+        } else if (result >= kFirstPlaceItem) {
             const auto index = static_cast<std::size_t>(result - kFirstPlaceItem);
             if (auto* at = dynamic_cast<te::AudioTrack*>(tr);
                 at != nullptr && index < places.size() && self.onWritePartRequested)
@@ -5090,10 +5120,7 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTrackTitleRect(const DisplayRo
     } else if (edit != nullptr) {
         auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
         const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
-        if (hasTakes)
-            topLine.removeFromRight(px(kFlattenBtnW) + gap4 + ctrlSm + gap4);
-        else
-            topLine.removeFromRight(px(kBadgeW) + gap4);
+        topLine.removeFromRight(std::max(px(kBadgeW) + gap4, audioTrack != nullptr ? takeControlsWidth(*audioTrack, hasTakes) : 0));
     }
 
     if (topLine.getWidth() < px(kSpace48))
@@ -5956,11 +5983,12 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             topLine.removeFromLeft(ctrlSm + gap4);
             topLine.removeFromRight(ctrlSm * 2 + gap4);
         } else {
-            topLine.removeFromRight(ctrlSm * 4 + gap4 * 3);
+            const int buttons = playerTrack ? 3 : 4; // a Magenta track has no I
+            topLine.removeFromRight(ctrlSm * buttons + gap4 * (buttons - 1));
             auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
             const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
-            if (hasTakes && !twoRows)
-                topLine.removeFromRight(gap4 + ctrlSm + gap4 + px(kFlattenBtnW));
+            if (audioTrack != nullptr && !twoRows)
+                topLine.removeFromRight(takeControlsWidth(*audioTrack, hasTakes));
         }
 
         // Quiet type text: no box and no fill, just a small tertiary label before the buttons.
@@ -6020,7 +6048,8 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                                           ? komitesHeader->badgeFont
                                           : laf.makeFont(norma::core::text::label);
 
-        if (komitesHeader != nullptr) {
+        // Live or not is on the switch; only what it can't say has a word of its own.
+        if (komitesHeader != nullptr && ! komitesHeader->badge.plain) {
             const bool wideBadge = headerHost.getWidth() >= px(kSpace48 * 4.5f);
             komitesBadgeLabel = wideBadge ? komitesHeader->badgeLabelFull
                                           : komitesHeader->badgeLabelCompact;
@@ -6060,8 +6089,8 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
             const bool rowHasTakes = controller != nullptr && audioTrackForRow != nullptr
                                      && controller->hasTakeFolders(*audioTrackForRow);
-            if (rowHasTakes)
-                metaLine.removeFromRight(gap4 + ctrlSm + gap4 + px(kFlattenBtnW));
+            if (audioTrackForRow != nullptr)
+                metaLine.removeFromRight(takeControlsWidth(*audioTrackForRow, rowHasTakes) + gap4);
 
             if (komitesBadgeOnMetaRow) {
                 const int badgeW = komitesBadgeTextW + gap4;
@@ -8373,6 +8402,15 @@ juce::String ArrangeTimelineComponent::getTrackStyleLineForTest(const te::Track&
         line = line.substring(prefix.length());
 
     return line;
+}
+
+LiveSwitch* ArrangeTimelineComponent::getLiveSwitchForTest(const te::Track& track) const
+{
+    for (auto* w : headerWidgets)
+        if (w != nullptr && w->trackId == track.itemID)
+            return w->liveSwitch.get();
+
+    return nullptr;
 }
 
 komites::ui::Badge ArrangeTimelineComponent::getTrackStateBadgeForTest(const te::Track& track)
@@ -11830,7 +11868,7 @@ juce::StringArray ArrangeTimelineComponent::getHeaderWidgetStatesForTest() const
               << "|iv" << (w->monitorBtn.isVisible() ? 1 : 0)
               << "|re" << (w->recordBtn.isEnabled() ? 1 : 0)
               << "|ie" << (w->monitorBtn.isEnabled() ? 1 : 0)
-              << "|fv" << (w->flattenBtn.isVisible() ? 1 : 0)
+              << "|lv" << (w->liveSwitch != nullptr && w->liveSwitch->isVisible() ? 1 : 0)
               << "|dv" << (w->discloseBtn != nullptr && w->discloseBtn->isVisible() ? 1 : 0);
         states.add(state);
     }

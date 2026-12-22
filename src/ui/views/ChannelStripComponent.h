@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/LiveSwitch.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/KantusKnob.h"
 
@@ -589,6 +590,8 @@ private:
 
     std::unique_ptr<SemanticToggleButton> recordBtn;
     std::unique_ptr<SemanticToggleButton> monitorBtn;
+    std::unique_ptr<LiveSwitch> liveSwitch; ///< on a Magenta track, in place of I and the input
+    bool isPlayerStrip() const;
     std::unique_ptr<SemanticToggleButton> muteBtn;
     std::unique_ptr<SemanticToggleButton> soloBtn;
     juce::Slider volumeSlider;

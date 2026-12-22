@@ -1203,6 +1203,15 @@ void testG3VaryPlayer(const CheckCallback& check)
                                                                        beforeState->nudge[2] }
                                                 : std::array<int, 3> { -1, -1, -1 };
 
+    // One that plays its takes writes another take: how it plays stays as it is.
+    registry.invoke("kantus.komites.vary");
+    const auto withTakes = controller->getState(*player);
+    check("G3 a player that plays its takes keeps its settings",
+          withTakes.has_value() && beforeState.has_value()
+              && std::equal(std::begin(withTakes->nudge), std::end(withTakes->nudge), std::begin(beforeState->nudge)));
+
+    session.getProjectController().setTrackMonitoring(*player, true);
+    undo::clearHistory(session.getEdit());
     const bool invoked = registry.invoke("kantus.komites.vary");
 
     const auto afterState = controller->getState(*player);
@@ -1221,6 +1230,7 @@ void testG3VaryPlayer(const CheckCallback& check)
 
     check("G3 Vary Player rolls the nudges and writes one Undo step named Vary Player",
           invoked && nudgesChanged && oneUndoStep);
+    session.getProjectController().setTrackMonitoring(*player, false);
 }
 
 } // namespace

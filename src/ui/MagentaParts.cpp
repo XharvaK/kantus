@@ -137,6 +137,18 @@ juce::String MagentaParts::getUpdateLabel(const std::vector<Misfit>& which) cons
     return tracks.size() == 1 ? verb + nameOf(tracks[0]) : verb + juce::String(tracks.size()) + " parts";
 }
 
+juce::String MagentaParts::getUpdateLabelForPlayer(const juce::String& trackId) const
+{
+    const auto own = getMisfits(trackId);
+    if (own.empty())
+        return {};
+
+    const bool onlySilence = std::all_of(own.begin(), own.end(), [](const Misfit& misfit) { return misfit.silentNow; });
+    const auto bars = barsFor(session.getEdit(), own[0].startBeat, own[0].endBeat);
+    return (onlySilence ? "Silence " : "Update ")
+           + (own.size() == 1 ? bars.substring(0, 1).toLowerCase() + bars.substring(1) : juce::String(own.size()) + " places");
+}
+
 void MagentaParts::update(const std::vector<Misfit>& which)
 {
     // A copy: what it is asked for is often the list that changes here.

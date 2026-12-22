@@ -560,85 +560,6 @@ void runDockViewChecks (AudioSession& session,
         }
     }
 
-    // 12. Ask Auris for 2 takes.
-    {
-        auto* player = createPlayer();
-
-        if (player == nullptr)
-        {
-            check ("live-ui: dock ask-auris player exists", false);
-        }
-        else
-        {
-            {
-                auto& transport = edit.getTransport();
-                const auto oldRange = transport.getLoopRange();
-                const bool oldLooping = transport.looping.get();
-                const auto playerId = player->itemID.toString();
-
-                KomitesPlayerEditorView view (session, *player, laf);
-                view.setSize (1400, 340);
-                view.refreshForTesting();
-
-                view.setAgentState (false, false);
-                check ("live-ui: Ask Auris needs a connection",
-                       ! view.isAskAurisEnabledForTesting()
-                           && view.getAskAurisTooltipForTesting() == "Auris isn't connected");
-
-                view.setAgentState (true, false);
-                check ("live-ui: Ask Auris needs Read and Write",
-                       ! view.isAskAurisEnabledForTesting()
-                           && view.getAskAurisTooltipForTesting()
-                                  == "Auris may only look. Allow changes first");
-
-                view.setAgentState (true, true);
-                transport.looping = false;
-                view.refreshForTesting();
-
-                check ("live-ui: Ask Auris needs Cycle on",
-                       ! view.isAskAurisEnabledForTesting()
-                           && view.getAskAurisTooltipForTesting()
-                                  == "Set the cycle over the bars you want");
-
-                transport.setLoopRange ({ edit.tempoSequence.toTime (te::BeatPosition::fromBeats (16.0)),
-                                          edit.tempoSequence.toTime (te::BeatPosition::fromBeats (32.0)) });
-                transport.looping = true;
-                view.refreshForTesting();
-
-                // The takes are written in the background: the player does not have to play live.
-                check ("live-ui: Ask Auris is enabled when every condition holds",
-                       view.isAskAurisEnabledForTesting()
-                           && view.getAskAurisTooltipForTesting().isEmpty());
-
-                juce::String sentText, sentTrack;
-                view.onAskAuris = [&sentText, &sentTrack] (const juce::String& text,
-                                                           const juce::String& trackId)
-                {
-                    sentText = text;
-                    sentTrack = trackId;
-                };
-
-                view.clickAskAurisForTesting();
-
-                const auto expected = "Write two contrasting takes for " + player->getName()
-                                      + " in bars 5" + enDash() + "8: pick two styles that differ "
-                                        "in feel and write one take in each. Then tell me each "
-                                        "style in one sentence.";
-
-                check ("live-ui: Ask Auris hands over the message and the track",
-                       sentText == expected && sentTrack == playerId);
-
-                transport.setLoopRange (oldRange);
-                transport.looping = oldLooping;
-                service->setLiveStateOverrideForScreenshot (
-                    playerId, KomitesEngineService::PlayerLiveState::off);
-            }
-
-            project.deleteTrack (*player);
-            controller->pumpCapture();
-        }
-    }
-
     // 13. Clip styles.
     {
         auto* player = createPlayer();
@@ -1597,7 +1518,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: track state plays takes",
                badge.full() == takes() + " Plays its takes"
                    && badge.tone == ui::Tone::neutral
-                   && badge.tooltip == "It plays what you kept. Press I to play live");
+                   && badge.tooltip == "It plays what it wrote or recorded. Switch it to Live to have it play along");
     }
 
     {
@@ -1606,7 +1527,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         check ("live-ui: track state no takes yet",
                badge.full() == off() + " No takes yet"
                    && badge.tone == ui::Tone::neutral
-                   && badge.tooltip == "Press I to hear it play, or let it write its part");
+                   && badge.tooltip == "Let it write its part, or switch it to Live");
     }
 
     //==============================================================================================
@@ -2042,7 +1963,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         makeSource ("vocal", "Vocal", false, true),
         makeSource ("keys", "Keys", false, false),
         makeSource ("hum", "Hum", false, false),
-        makeSource ("player", "Bass player", true, false),
+        makeSource ("player", "Bass player", true, true),
     };
 
     {
@@ -2051,7 +1972,7 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
 
         const juce::StringArray ids { "drums", "vocal", "keys", "hum", "player" };
         const juce::StringArray names { "Drums", "Vocal", "Keys", "Hum", "Bass player" };
-        const juce::StringArray notes { "", "you, live", "", "", "player" };
+        const juce::StringArray notes { "", "you, live", "", "", "live" };
         const bool on[] { true, true, true, true, false };
 
         bool ok = rows.size() == 5;
@@ -2091,6 +2012,15 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const auto withPlayer = ui::toggleListen (sources, juce::StringArray(), "player");
 
         check ("live-ui: ticking the player lists every source", withPlayer == all);
+
+        // One that plays its takes is music like any other: heard under "Everything else".
+        auto withTakes = sources;
+        withTakes.getReference (4).isLive = false;
+        const auto rows = ui::listenRows (withTakes, {});
+        const juce::StringArray others { "drums", "vocal", "keys", "hum" };
+        check ("live-ui: a player that plays its takes is heard like any track",
+               rows[4].on && rows[4].note.isEmpty() && ui::toggleListen (withTakes, {}, "player") == others
+                   && ui::toggleListen (withTakes, others, "player").isEmpty());
     }
 
     {

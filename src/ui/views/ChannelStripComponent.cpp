@@ -23,6 +23,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/FreezeController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/AutomationController.h"
@@ -384,6 +385,13 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
     monitorBtn->onClick = [this] { toggleInputMonitor(); };
     muteBtn->onClick = [this] { toggleMute(); };
     soloBtn->onClick = [this] { toggleSolo(); };
+
+    liveSwitch = std::make_unique<LiveSwitch>(laf);
+    liveSwitch->onChange = [this](bool live) {
+        monitorBtn->setToggleState(live, juce::dontSendNotification);
+        toggleInputMonitor();
+    };
+    addChildComponent(*liveSwitch);
 
     for (auto* btn : { recordBtn.get(), monitorBtn.get(), muteBtn.get(), soloBtn.get() }) {
         if (masterStrip)
@@ -1401,6 +1409,12 @@ void ChannelStripComponent::refreshFromTrack()
 
         recordBtn->setToggleState(hasTrack && !isBus && isTrackArmed(), juce::dontSendNotification);
         monitorBtn->setToggleState(hasTrack && !isBus && isTrackMonitoring(), juce::dontSendNotification);
+        monitorBtn->setVisible(!isPlayerStrip());
+        liveSwitch->setVisible(isPlayerStrip());
+        if (isPlayerStrip()) {
+            liveSwitch->show(isTrackMonitoring());
+            liveSwitch->setBlocked(FreezeController::isFrozen(*track) ? "Frozen. Unfreeze it to play live" : "");
+        }
         muteBtn->setToggleState(hasFolder ? folder->isMuted(false)
                                           : (hasTrack && track->isMuted(false)),
                                 juce::dontSendNotification);
@@ -1839,7 +1853,7 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         // Input / Instrument slot
         auto inputRow = b.removeFromTop(ctrlSm);
         if (!masterStrip && audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::audio
-            && inputRow.getWidth() >= ctrlSm * 2 + gap2) {
+            && inputRow.getWidth() >= ctrlSm * 2 + gap2 && !isPlayerStrip()) {
             o.inputFormatRect = inputRow.removeFromLeft(ctrlSm);
             inputRow.removeFromLeft(gap2);
         }
@@ -2014,26 +2028,34 @@ void ChannelStripComponent::resized()
             auto topRow = layout.rimsRect.withHeight(ctrlSm);
             auto botRow = layout.rimsRect.withTrimmedTop(ctrlSm + gap2);
             const int halfW = (topRow.getWidth() - gap2) / 2;
-            recordBtn->setBounds(topRow.removeFromLeft(halfW));
-            topRow.removeFromLeft(gap2);
-            monitorBtn->setBounds(topRow);
+            if (isPlayerStrip()) {
+                recordBtn->setBounds(topRow);
+            } else {
+                recordBtn->setBounds(topRow.removeFromLeft(halfW));
+                topRow.removeFromLeft(gap2);
+                monitorBtn->setBounds(topRow);
+            }
             muteBtn->setBounds(botRow.removeFromLeft(halfW));
             botRow.removeFromLeft(gap2);
             soloBtn->setBounds(botRow);
         } else {
             auto row = layout.rimsRect;
-            const int gap = (row.getWidth() >= ctrlSm * 4 + gap2 * 3) ? gap2 : 0;
-            const int btnW = std::max(ctrlSm, (row.getWidth() - gap * 3) / 4);
+            const int count = isPlayerStrip() ? 3 : 4;
+            const int gap = (row.getWidth() >= ctrlSm * count + gap2 * (count - 1)) ? gap2 : 0;
+            const int btnW = std::max(ctrlSm, (row.getWidth() - gap * (count - 1)) / count);
             recordBtn->setBounds(row.removeFromLeft(btnW));
             row.removeFromLeft(gap);
-            monitorBtn->setBounds(row.removeFromLeft(btnW));
-            row.removeFromLeft(gap);
+            if (!isPlayerStrip()) {
+                monitorBtn->setBounds(row.removeFromLeft(btnW));
+                row.removeFromLeft(gap);
+            }
             muteBtn->setBounds(row.removeFromLeft(btnW));
             row.removeFromLeft(gap);
             soloBtn->setBounds(row);
         }
     }
 
+    liveSwitch->setBounds(isPlayerStrip() ? layout.inputRect : juce::Rectangle<int>());
     panSlider.setBounds(layout.panSliderRect);
     volumeSlider.setBounds(layout.faderRect);
 
@@ -2528,7 +2550,8 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             }
         }
 
-        paintSlot(layout.inputRect,
+        if (!isPlayerStrip())
+            paintSlot(layout.inputRect,
                   stripLabels.inputOrInstrument,
                   hasInst || (kind == TrackKind::bus),
                   hoverZone == HoverZone::inputSlot,
@@ -5150,6 +5173,12 @@ bool ChannelStripComponent::isTrackArmed() const
     return projectController.isTrackArmed(*track);
 }
 
+bool ChannelStripComponent::isPlayerStrip() const
+{
+    auto* track = masterStrip ? nullptr : audioTrack.get();
+    return track != nullptr && komites::KomitesController::isPlayerTrack(*track);
+}
+
 bool ChannelStripComponent::isTrackMonitoring() const
 {
     auto* track = audioTrack.get();
@@ -5176,7 +5205,8 @@ void ChannelStripComponent::toggleInputMonitor()
     if (updatingControls || edit == nullptr || track == nullptr)
         return;
 
-    edit->getUndoManager().beginNewTransaction("Hear the Input");
+    edit->getUndoManager().beginNewTransaction(isPlayerStrip() ? (monitorBtn->getToggleState() ? "Play Live" : "Play the Takes")
+                                                             : "Hear the Input");
     projectController.setTrackMonitoring(*track, monitorBtn->getToggleState());
     refreshFromTrack();
     notifyValueChanged();

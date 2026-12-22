@@ -1226,6 +1226,36 @@ juce::var PartWriter::applyCommand (AudioSession& session, const juce::var& args
     const auto trackId = args["trackId"].toString().trim();
     auto* track = te::findAudioTrackForID (edit, te::EditItemID::fromString (trackId));
 
+    if ((bool) args["changed"] && (track != nullptr || trackId.isEmpty()))
+    {
+        std::vector<PartFit::Misfit> silent;
+        std::vector<std::pair<juce::String, Place>> parts;
+
+        for (const auto& misfit : PartFit::find (edit, session.getProjectController()))
+        {
+            if (trackId.isNotEmpty() && misfit.trackId != trackId)
+                continue;
+
+            if (misfit.silentNow)
+                silent.push_back (misfit);
+            else
+                parts.push_back ({ misfit.trackId, placeBetween (edit, misfit.startBeat, misfit.endBeat) });
+        }
+
+        if (! silent.empty())
+            PartFit::silence (edit, session.getProjectController(), silent);
+
+        const auto band = parts.empty() ? Band() : writer->writeTogether (parts);
+
+        if (band.trackIds.isEmpty() && band.error.isNotEmpty())
+            return reply (false, "cannot_write", band.error);
+
+        auto result = reply (true, "", {});
+        result.getDynamicObject()->setProperty ("writing", (int) parts.size());
+        result.getDynamicObject()->setProperty ("silenced", (int) silent.size());
+        return result;
+    }
+
     if (track == nullptr)
         return reply (false, "unknown_track", "No track matches trackId '" + trackId + "'.");
 

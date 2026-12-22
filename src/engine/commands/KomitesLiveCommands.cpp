@@ -190,8 +190,8 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                                     { "startBeat", numberSchema(0.0) },
                                     { "endBeat", numberSchema(0.0) },
                                     { "style", stringSchema(1) },
-                                    { "cancel", booleanSchema() } },
-                                  { "trackId" }),
+                                    { "changed", booleanSchema() },
+                                    { "cancel", booleanSchema() } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return wrapLiveReply (komites::PartWriter::applyCommand (service.getSession(), args));

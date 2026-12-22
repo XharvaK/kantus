@@ -145,6 +145,11 @@ juce::String shortReason (const juce::String& message)
 Badge trackStateFor (const TrackFacts& facts)
 {
     using LiveState = KomitesEngineService::PlayerLiveState;
+    const auto plain = [] (Badge badge)
+    {
+        badge.plain = true;
+        return badge;
+    };
 
     if (facts.frozen)
         return makeBadge (frozenGlyph(), "Frozen", Tone::neutral, "Unfreeze it to play live");
@@ -173,20 +178,21 @@ Badge trackStateFor (const TrackFacts& facts)
                           "It plays from its description alone");
 
     if (facts.live == LiveState::live)
-        return makeBadge (liveGlyph(), "Live", Tone::live, "It plays along now");
+        return plain (makeBadge (liveGlyph(), "Live", Tone::live, "It plays along now"));
 
     if (facts.comped)
     {
         const auto count = facts.takeCount;
-        return makeBadge (compedGlyph(),
-                          "Mix of " + juce::String (count) + (count == 1 ? " take" : " takes"),
-                          Tone::neutral, {});
+        return plain (makeBadge (compedGlyph(),
+                                 "Mix of " + juce::String (count) + (count == 1 ? " take" : " takes"),
+                                 Tone::neutral, {}));
     }
 
     if (facts.takeCount > 0)
-        return makeBadge (takesGlyph(), "Plays its takes", Tone::neutral, "It plays what you kept. Press I to play live");
+        return plain (makeBadge (takesGlyph(), "Plays its takes", Tone::neutral,
+                                 "It plays what it wrote or recorded. Switch it to Live to have it play along"));
 
-    return makeBadge (offGlyph(), "No takes yet", Tone::neutral, "Press I to hear it play, or let it write its part");
+    return plain (makeBadge (offGlyph(), "No takes yet", Tone::neutral, "Let it write its part, or switch it to Live"));
 }
 
 //==================================================================================================
@@ -547,11 +553,13 @@ juce::Array<StyleChip> styleChips (const juce::String& role)
 }
 
 //==================================================================================================
+static bool isInEverythingElse (const ListenSource& source) { return ! (source.isPlayer && source.isLive); }
+
 juce::Array<ListenRow> listenRows (const juce::Array<ListenSource>& sources,
                                    const juce::StringArray& listensTo)
 {
     juce::Array<ListenRow> rows;
-    const auto everyNonPlayer = listensTo.isEmpty();
+    const bool everythingElse = listensTo.isEmpty();
 
     for (const auto& source : sources)
     {
@@ -559,12 +567,12 @@ juce::Array<ListenRow> listenRows (const juce::Array<ListenSource>& sources,
         row.trackId = source.trackId;
         row.name = source.name;
 
-        if (source.isLive)
+        if (source.isPlayer)
+            row.note = source.isLive ? "live" : "";
+        else if (source.isLive)
             row.note = "you, live";
-        else if (source.isPlayer)
-            row.note = "player";
 
-        row.on = everyNonPlayer ? ! source.isPlayer : listensTo.contains (source.trackId);
+        row.on = everythingElse ? isInEverythingElse (source) : listensTo.contains (source.trackId);
         rows.add (row);
     }
 
@@ -579,7 +587,7 @@ juce::StringArray toggleListen (const juce::Array<ListenSource>& sources,
     if (listensTo.isEmpty())
     {
         for (const auto& source : sources)
-            if (! source.isPlayer)
+            if (isInEverythingElse (source))
                 enabled.add (source.trackId);
     }
     else
@@ -593,15 +601,15 @@ juce::StringArray toggleListen (const juce::Array<ListenSource>& sources,
         enabled.add (trackId);
 
     juce::StringArray canonical;
-    juce::StringArray everyNonPlayer;
+    juce::StringArray everythingElse;
 
     for (const auto& source : sources)
     {
         if (enabled.contains (source.trackId))
             canonical.add (source.trackId);
 
-        if (! source.isPlayer)
-            everyNonPlayer.add (source.trackId);
+        if (isInEverythingElse (source))
+            everythingElse.add (source.trackId);
     }
 
     if (canonical.isEmpty())
@@ -611,7 +619,7 @@ juce::StringArray toggleListen (const juce::Array<ListenSource>& sources,
         return nothing;
     }
 
-    if (canonical == everyNonPlayer)
+    if (canonical == everythingElse)
         return {};
 
     return canonical;

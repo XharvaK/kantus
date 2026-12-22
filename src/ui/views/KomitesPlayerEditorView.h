@@ -35,9 +35,9 @@ struct KomitesPlayerPaintCounters
 /** The Magenta player's tab in the dock: four cards that answer four questions, in Norma's Kantus
     theme. The words and numbers come from ui::KomitesUiModel.
 
-    Header: one row with the dock's own tabs (setEmbeddedLeftInset): the state in a word, "Playing
-    live" (the track's I button), "Ask Auris for two takes", "Try another version" and "All
-    settings". In a narrow dock the offer for Auris leaves first, then the other version.
+    Header: one row with the dock's own tabs (setEmbeddedLeftInset): what the switch can't say in a
+    word, the Live or Takes switch, "Try another version" and "All settings". In a narrow dock the
+    other version leaves.
 
     The cards stand side by side, or two by two under 960 px, and scroll when the dock is low:
       - "What Bass should play": the description (Enter or a click elsewhere commits it), chips
@@ -84,13 +84,13 @@ public:
     /** Called with a line for the main window's notice (a take turned into MIDI, a failure). */
     std::function<void (const juce::String& message)> onNotice;
 
-    /** Called when "Ask Auris for two takes" is clicked, with the message and the player's track
-        id (the main window turns it into a composer context chip). */
-    std::function<void (const juce::String& text, const juce::String& trackId)> onAskAuris;
+    /** "Try another version": the main window does what its command does. */
+    std::function<void (const juce::String& trackId)> onAnotherVersion;
 
-    /** The agent's state, set by the main window: Ask Auris needs her connected and writable.
-        The view reads no bridge. */
-    void setAgentState (bool connected, bool writable);
+    /** "Update bars 5 to 8" while bars of its take no longer fit the song, else empty. The main
+        button says it then, and calls onUpdate. */
+    std::function<juce::String (const juce::String& trackId)> getUpdateLabel;
+    std::function<void (const juce::String& trackId)> onUpdate;
 
     //==============================================================================================
     // Test seams (live-ui)
@@ -118,10 +118,6 @@ public:
     bool isFollowChordsToggleOnForTesting() const;
     juce::String getFollowChordsTooltipForTesting() const;
     void clickFollowChordsForTesting();
-
-    bool isAskAurisEnabledForTesting() const;
-    juce::String getAskAurisTooltipForTesting() const;
-    void clickAskAurisForTesting();
 
     bool dropClipFileForTesting (const juce::File& file, juce::String& error);
     float getClipWeightForTesting() const;

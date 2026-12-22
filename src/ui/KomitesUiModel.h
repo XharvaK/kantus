@@ -34,6 +34,7 @@ struct Badge {
     juce::String text;
     Tone tone = Tone::neutral;
     juce::String tooltip;
+    bool plain = false; ///< of a track: the Live or Takes switch says it already
 
     juce::String full() const { return glyph.isEmpty() ? text : glyph + " " + text; }
 };
@@ -103,7 +104,7 @@ struct TrackFacts {
       live                          ● "Live"                 live      "I on: you hear it play now"
       off, comped                   ✓ "Comped · 3 takes"     neutral
       off, takeCount > 0            ▶ "Plays takes"          neutral   "I off: plays what you kept"
-      off                           ○ "No takes yet"         neutral   "Turn on I to hear it play"
+      off                           ○ "No takes yet"         neutral   "Let it write its part, or switch it to Live"
     "take N" uses capturingTake, or takeCount + 1 when that is 0. "1 take" is singular. */
 Badge trackStateFor (const TrackFacts& facts);
 
@@ -217,25 +218,26 @@ inline const juce::String kListenNothing { "none" }; ///< listensTo == { kListen
 struct ListenSource {
     juce::String trackId;
     juce::String name;
-    bool isPlayer = false; ///< another Magenta player (unticked under "Everything else")
-    bool isLive = false;   ///< monitoring a live input
+    bool isPlayer = false; ///< another Magenta player
+    bool isLive = false;   ///< monitoring a live input, or a player that plays live
 };
 
 struct ListenRow {
     juce::String trackId;
     juce::String name;
-    juce::String note;     ///< "live mic", "player", or "" for a recorded or instrument track
+    juce::String note;     ///< "you, live", "live" for a player that plays live, or ""
     bool on = false;
 };
 
 /** One row per source in track order (the player itself never appears). Under "Everything
-    else" (listensTo empty) every non-player source is on; with a list, exactly those ids; with
-    { kListenNothing }, none. */
+    else" (listensTo empty) every source is on but the players that play live: two of those would
+    answer each other round and round, while takes are music like any other
+    (KomitesEngineService). With a list, exactly those ids; with { kListenNothing }, none. */
 juce::Array<ListenRow> listenRows (const juce::Array<ListenSource>& sources,
                                    const juce::StringArray& listensTo);
 
 /** listensTo after ticking or unticking one row. Collapses back to {} when the result equals
-    every non-player source, and to { kListenNothing } when nothing is left. */
+    "Everything else", and to { kListenNothing } when nothing is left. */
 juce::StringArray toggleListen (const juce::Array<ListenSource>& sources,
                                 const juce::StringArray& listensTo, const juce::String& trackId);
 

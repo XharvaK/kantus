@@ -49,6 +49,8 @@ public:
     void keep(const std::vector<Misfit>& which);
     /** "Update Electric Bass", "Update 3 parts", or "Silence Rhodes". Empty for none. */
     juce::String getUpdateLabel(const std::vector<Misfit>& which) const;
+    /** The same where the player is known: "Update bars 5 to 8", "Update 3 places", "Silence bar 4". */
+    juce::String getUpdateLabelForPlayer(const juce::String& trackId) const;
 
     /** Test seam: looks at the song now. */
     void lookForTest() { look(); }

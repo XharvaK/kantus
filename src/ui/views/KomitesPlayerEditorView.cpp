@@ -11,6 +11,7 @@
 #include "engine/SessionSafety.h"
 #include "engine/SongChanges.h"
 #include "ui/KantusIcons.h"
+#include "ui/LiveSwitch.h"
 #include "ui/TrackColours.h"
 
 #include <algorithm>
@@ -429,7 +430,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
                      KomitesController::Undo undo = KomitesController::Undo::newStep,
                      const juce::String& transactionName = "Change Magenta Player");
     void applyNudge (int index, int delta);
-    void applyRollNudge();
     void applyTravel (ui::Wander wander);
     void applyTighterStyle (bool on);
     void applyStyleLink (bool on);
@@ -446,6 +446,7 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void writeAt (const PartWriter::Place& place);
     void showWriteMenu();
     void updateWriteButton();
+    juce::String updateLabel; ///< the button writes again what no longer fits
     void convertToMidiNow (juce::String* errorOut);
     static juce::String convertErrorText (const juce::String& error);
     te::WaveAudioClip* selectedTakeClip (int& takeNumber) const;
@@ -460,9 +461,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     void setStyleText (const juce::String& text);
 
     // Ask Auris
-    juce::String askBlockReason() const;
-    void askAurisNow();
-    void clickAskAuris();
 
     // Clip styles
     void chooseClipFile();
@@ -514,10 +512,9 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
 
     // Header
     int leftInset = 0; ///< the dock's tabs stand there
-    juce::TextButton askButton { "Ask Auris for two takes" };
     juce::TextButton versionButton { "Try another version" };
     juce::TextButton settingsButton { "All settings" };
-    juce::ToggleButton liveToggle { "Not live" };
+    LiveSwitch liveSwitch { laf };
     TooltipArea badgeArea;
     juce::Rectangle<int> headerBounds, badgeBounds;
 
@@ -576,8 +573,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     juce::TextButton timingPlus { "+" };
     juce::TextButton resetFeelButton { "Back to normal" };
 
-    bool agentConnected = false;
-    bool agentWritable = false;
 
     juce::String headerSignature, bodySignature;
     juce::String lastHeaderSignature, lastBodySignature;
@@ -586,7 +581,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     int lastEnabledSignature = -1;
     bool coloursDirty = true;
     bool refreshing = false;
-    juce::Random random;
 
     // P4 caches and counters (U4-13 to U4-15).
     KomitesPlayerPaintCounters counters;
@@ -597,8 +591,6 @@ struct KomitesPlayerEditorView::Impl final : private juce::ChangeListener
     KomitesEngineService::Status builtStatus;
     KomitesEngineService::PlayerLiveState builtLiveState = KomitesEngineService::PlayerLiveState::off;
     bool builtKeyValid = false;
-    bool builtAgentConnected = false;
-    bool builtAgentWritable = false;
     bool builtCapturing = false;
     int builtCapturingTake = 0;
     int timerTicksSinceBuild = 0;
@@ -637,26 +629,27 @@ KomitesPlayerEditorView::Impl::Impl (KomitesPlayerEditorView& owner, AudioSessio
 
     //------------------------------------------------------------------ header
     view.addAndMakeVisible (badgeArea);
-    view.addAndMakeVisible (liveToggle);
-    view.addAndMakeVisible (askButton);
+    view.addAndMakeVisible (liveSwitch);
     view.addAndMakeVisible (versionButton);
     view.addAndMakeVisible (settingsButton);
 
-    askButton.setEnabled (false);
-    askButton.setTooltip ("Auris isn't connected");
-    askButton.onClick = [this] { askAurisNow(); };
+    versionButton.setTooltip ("The same description, played another way. A player that plays its takes writes one more (Alt+V)");
+    versionButton.onClick = [this]
+    {
+        if (view.onAnotherVersion != nullptr)
+            view.onAnotherVersion (trackIdString());
 
-    versionButton.setTooltip ("The same description, played another way. Alt+V also starts the player over.");
-    versionButton.onClick = [this] { applyRollNudge(); };
+        refreshNow();
+    };
 
     settingsButton.setTooltip ("Everything else you can set for this player");
     settingsButton.onClick = [this] { setPage (page == Page::settings ? Page::player : Page::settings); };
 
-    liveToggle.onClick = [this]
+    liveSwitch.onChange = [this] (bool live)
     {
         if (auto* track = findTrack())
         {
-            session.getProjectController().setTrackMonitoring (*track, liveToggle.getToggleState());
+            session.getProjectController().setTrackMonitoring (*track, live);
             refreshNow();
             notifyChanged();
         }
@@ -1127,45 +1120,6 @@ void KomitesPlayerEditorView::Impl::toggleListen (const juce::String& listenedTr
 }
 
 //==================================================================================================
-juce::String KomitesPlayerEditorView::Impl::askBlockReason() const
-{
-    if (! current.active)
-        return "This player was removed.";
-
-    if (! agentConnected)
-        return "Auris isn't connected";
-
-    if (! agentWritable)
-        return "Auris may only look. Allow changes first";
-
-    if (! current.cycling)
-        return "Set the cycle over the bars you want";
-
-    return {};
-}
-
-void KomitesPlayerEditorView::Impl::askAurisNow()
-{
-    if (! askBlockReason().isEmpty())
-        return;
-
-    if (view.onAskAuris == nullptr)
-        return;
-
-    const auto text = "Write two contrasting takes for " + current.name + " in bars "
-                      + juce::String (current.cycleFirstBar) + enDash()
-                      + juce::String (current.cycleLastBar)
-                      + ": pick two styles that differ in feel and write one take in each. "
-                        "Then tell me each style in one sentence.";
-
-    view.onAskAuris (text, trackIdString());
-}
-
-void KomitesPlayerEditorView::Impl::clickAskAuris()
-{
-    askAurisNow();
-}
-
 float KomitesPlayerEditorView::Impl::getClipWeight() const
 {
     return current.state.clipWeight;
@@ -1388,19 +1342,6 @@ void KomitesPlayerEditorView::Impl::applyNudge (int index, int delta)
     }
 }
 
-void KomitesPlayerEditorView::Impl::applyRollNudge()
-{
-    if (auto state = currentState())
-    {
-        const auto rolled = ui::rollNudge (random);
-
-        for (size_t i = 0; i < rolled.size(); ++i)
-            state->nudge[i] = rolled[i];
-
-        applyState (*state);
-    }
-}
-
 void KomitesPlayerEditorView::Impl::applyTravel (ui::Wander wander)
 {
     if (auto state = currentState())
@@ -1574,7 +1515,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
         current.listenPeaks.add (0.0f);
 
         for (const auto& source : current.sources)
-            if (row.on && source.trackId == row.trackId && source.isLive)
+            if (row.on && source.trackId == row.trackId && source.isLive && ! source.isPlayer)
                 current.liveSourceOn = true;
     }
 
@@ -1615,7 +1556,7 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
         const auto bars = barsFor (edit, startBeat, endBeat);
 
         for (const auto& section : sections)
-            if (startBeat >= section.startBeat - 1.0e-3 && startBeat < section.endBeat - 1.0e-3)
+            if (startBeat >= section.startBeat - 1.0e-3 && startBeat < section.endBeat - 1.0e-3 && endBeat < section.endBeat + 1.0)
                 return section.name + ", " + bars.toLowerCase();
 
         return bars;
@@ -1734,8 +1675,6 @@ bool KomitesPlayerEditorView::Impl::buildCurrent()
     builtStateRevision = session.getStateRevision();
     builtStatus = status;
     builtLiveState = current.facts.live;
-    builtAgentConnected = agentConnected;
-    builtAgentWritable = agentWritable;
     builtCapturing = current.facts.capturing;
     builtCapturingTake = current.facts.capturingTake;
     builtKeyValid = true;
@@ -1868,9 +1807,7 @@ bool KomitesPlayerEditorView::Impl::inputsUnchangedSinceBuild (const KomitesEngi
 
     return live == builtLiveState
            && session.getDocumentRevision() == builtDocumentRevision
-           && session.getStateRevision() == builtStateRevision
-           && agentConnected == builtAgentConnected
-           && agentWritable == builtAgentWritable;
+           && session.getStateRevision() == builtStateRevision;
 }
 
 void KomitesPlayerEditorView::Impl::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -1911,18 +1848,9 @@ void KomitesPlayerEditorView::Impl::updateComponents()
         button.setColour (juce::TextButton::textColourOnId, NormaLookAndFeel::colour (theme.accent_onFill));
     };
 
-    setText (liveToggle, current.monitoring ? "Playing live" : "Not live");
-    setOn (liveToggle, current.monitoring);
+    liveSwitch.show (current.monitoring);
     badgeArea.setTip (current.badge.tooltip);
     choose (settingsButton, page == Page::settings);
-
-    const auto reason = askBlockReason();
-
-    if (askButton.isEnabled() != reason.isEmpty())
-        askButton.setEnabled (reason.isEmpty());
-
-    if (askButton.getTooltip() != reason)
-        askButton.setTooltip (reason);
 
     if (! current.active)
     {
@@ -2073,18 +2001,15 @@ void KomitesPlayerEditorView::Impl::updateEnabled()
 
     lastEnabledSignature = enabledSignature;
     body.setEnabled (active);
-    liveToggle.setEnabled (active && ! current.frozen);
+    liveSwitch.setBlocked (! active ? "This player was removed." : current.frozen ? "Frozen. Unfreeze it to play live" : "");
     convertButton.setEnabled (active && hasTakes);
 
     if (! active)
     {
-        liveToggle.setTooltip ("This player was removed.");
         convertButton.setTooltip ("This player was removed.");
         return;
     }
 
-    liveToggle.setTooltip (current.frozen ? "Frozen. Unfreeze it to play live"
-                                          : "On: it plays along now. Off: it plays the take in use");
     convertButton.setTooltip (hasTakes ? "Write the take in use down as notes on a new track"
                                        : "Let it write a part, or keep a take, first");
 }
@@ -2138,11 +2063,14 @@ void KomitesPlayerEditorView::Impl::updateWriteButton()
     writePlace = writing ? std::optional (status->place) : PartWriter::currentPlace (session.getEdit());
 
     const bool canWrite = writePlace.has_value() && ! frozen;
+    updateLabel = writing || view.getUpdateLabel == nullptr ? juce::String() : view.getUpdateLabel (trackIdString());
     const auto text = writing ? PartWriter::describe (*status, true)
+                      : updateLabel.isNotEmpty() ? updateLabel
                               : writePlace.has_value() ? "Write " + PartWriter::phraseFor (*writePlace) : juce::String ("Write a part");
     const auto tip = writing ? juce::String (status->held ? "The part is ready. If you add it, you can't redo what you undid."
                                                           : "Stop writing")
                      : frozen   ? juce::String ("Unfreeze this player first")
+                     : updateLabel.isNotEmpty() ? juce::String ("The song changed there. The rest of the take stays as it is")
                      : canWrite ? "Magenta writes this player's part for " + PartWriter::phraseFor (*writePlace)
                                       + " while you keep working, and adds it as a take (Shift+W)"
                                 : juce::String ("Add a section, set a cycle or record something first");
@@ -2153,13 +2081,20 @@ void KomitesPlayerEditorView::Impl::updateWriteButton()
     if (writeButton.getTooltip() != tip)
         writeButton.setTooltip (tip);
 
-    writeButton.setEnabled (writing || canWrite);
+    writeButton.setEnabled (writing || canWrite || updateLabel.isNotEmpty());
     writeMenuButton.setEnabled (canWrite || writing);
 }
 
 void KomitesPlayerEditorView::Impl::writeHere()
 {
     updateWriteButton();
+
+    if (updateLabel.isNotEmpty() && view.onUpdate != nullptr)
+    {
+        view.onUpdate (trackIdString());
+        refreshNow();
+        return;
+    }
 
     if (! writePlace.has_value())
         return;
@@ -2421,35 +2356,26 @@ void KomitesPlayerEditorView::Impl::layoutHeader()
         area.removeFromRight (gap);
     };
 
-    // From the right. In a narrow dock the offer for Auris leaves first, then the other version: Auris
-    // can always be asked in the ask line, and the versions are also under All settings.
+    // From the right. In a narrow dock the other version leaves: it is also under All settings.
     const int settingsWidth = laf.fittedWidth (settingsButton);
-    const int liveWidth = laf.fittedWidth (liveToggle);
+    const int liveWidth = liveSwitch.getPreferredWidth();
     const int versionWidth = laf.fittedWidth (versionButton);
-    const int askWidth = laf.fittedWidth (askButton);
-    int room = area.getWidth() - settingsWidth - gap - liveWidth - gap;
-    const bool showVersion = room >= versionWidth;
-    room -= showVersion ? versionWidth + gap : 0;
-    const bool showAsk = showVersion && room >= askWidth;
+    const bool showVersion = area.getWidth() - settingsWidth - gap - liveWidth - gap >= versionWidth;
 
     settingsButton.setVisible (current.active);
     versionButton.setVisible (current.active && showVersion);
-    askButton.setVisible (current.active && showAsk);
-    liveToggle.setVisible (current.active);
+    liveSwitch.setVisible (current.active);
 
     place (settingsButton, settingsWidth);
 
     if (showVersion)
         place (versionButton, versionWidth);
 
-    if (showAsk)
-        place (askButton, askWidth);
-
-    place (liveToggle, liveWidth);
+    place (liveSwitch, liveWidth);
 
     const int badgeWidth = static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (labelFont, current.badgeFull)))
                            + 2 * px (norma::core::space::s8);
-    badgeBounds = badgeWidth <= area.getWidth()
+    badgeBounds = badgeWidth <= area.getWidth() && ! current.badge.plain
                       ? area.removeFromLeft (badgeWidth).withSizeKeepingCentre (badgeWidth, px (norma::core::size::iconLg))
                       : juce::Rectangle<int>();
     badgeArea.setBounds (badgeBounds);
@@ -2798,7 +2724,7 @@ int KomitesPlayerEditorView::Impl::layoutTakes()
 
     if (numTakes == 0)
         addCaption (3, below.withHeight (juce::jmin (below.getHeight(), px (norma::core::text::label.lineHeight) * 3)),
-                    "No takes yet. Let it write a part, or turn on Playing live and record what it plays.",
+                    "No takes yet. Let it write a part, or switch it to Live and record what it plays.",
                     Caption::Ink::secondary, juce::Justification::topLeft, norma::core::text::label, 3);
 
     return below.getY() + juce::jlimit (2, 3, numTakes) * rowStep + gap + px (norma::core::size::controlLg) + gap
@@ -3073,7 +2999,9 @@ void KomitesPlayerEditorView::Impl::paintListenRows (juce::Graphics& g)
         {
             name.removeFromLeft (px (norma::core::space::s8));
             g.setColour (NormaLookAndFeel::colour (theme.text_tertiary));
-            g.drawText (row.note, name, juce::Justification::centredLeft, true);
+            // Whole or not at all: "yo..." helps nobody.
+            if (juce::GlyphArrangement::getStringWidth (labelFont, row.note) <= static_cast<float> (name.getWidth()))
+                g.drawText (row.note, name, juce::Justification::centredLeft, false);
         }
 
         const auto meter = listenMeterBounds[i].toFloat();
@@ -3303,16 +3231,6 @@ juce::Rectangle<int> KomitesPlayerEditorView::getListenMeterBoundsForTesting (in
     return getLocalArea (&impl->listenList.rows, impl->listenMeterBounds[static_cast<size_t> (index)]);
 }
 
-void KomitesPlayerEditorView::setAgentState (bool connected, bool writable)
-{
-    if (impl->agentConnected == connected && impl->agentWritable == writable)
-        return;
-
-    impl->agentConnected = connected;
-    impl->agentWritable = writable;
-    impl->refreshNow();
-}
-
 bool KomitesPlayerEditorView::isFollowChordsToggleOnForTesting() const
 {
     return impl->followChordsToggle.getToggleState();
@@ -3330,21 +3248,6 @@ void KomitesPlayerEditorView::clickFollowChordsForTesting()
 
     if (button.onClick != nullptr)
         button.onClick();
-}
-
-bool KomitesPlayerEditorView::isAskAurisEnabledForTesting() const
-{
-    return impl->askButton.isEnabled();
-}
-
-juce::String KomitesPlayerEditorView::getAskAurisTooltipForTesting() const
-{
-    return impl->askButton.getTooltip();
-}
-
-void KomitesPlayerEditorView::clickAskAurisForTesting()
-{
-    impl->clickAskAuris();
 }
 
 bool KomitesPlayerEditorView::dropClipFileForTesting (const juce::File& file, juce::String& error)
@@ -3385,12 +3288,12 @@ bool KomitesPlayerEditorView::clickConvertForTesting (juce::String& error)
 
 bool KomitesPlayerEditorView::isLiveEnabledForTesting() const
 {
-    return impl->liveToggle.isEnabled();
+    return ! impl->liveSwitch.isBlocked();
 }
 
 juce::String KomitesPlayerEditorView::getLiveTooltipForTesting() const
 {
-    return impl->liveToggle.getTooltip();
+    return impl->liveSwitch.getLiveTooltip();
 }
 
 } // namespace kantus::komites

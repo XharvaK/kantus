@@ -10,6 +10,7 @@
 #include "ui/KantusIcons.h"
 #include "ui/KomitesUiModel.h"
 #include "ui/LaneNote.h"
+#include "ui/LiveSwitch.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/StartScreen.h"
 
@@ -199,6 +200,9 @@ public:
     std::function<void(te::WaveAudioClip*)> onSongSketchRequested;
     /** A click on the words of a lane note. */
     std::function<void(const LaneNote&, juce::Point<int> screenPosition)> onLaneNoteClicked;
+    /** What a player's menu says while bars of its take no longer fit, and what does it. */
+    std::function<juce::String(const juce::String& trackId)> getUpdateLabel;
+    std::function<void(const juce::String& trackId)> onUpdateParts;
     /** The track menu's Write Part: the player writes its part for that place. */
     std::function<void(te::AudioTrack&, const komites::PartWriter::Place&)> onWritePartRequested;
     /** The track menu's Freeze Track (true) and Unfreeze Track (false). */
@@ -404,6 +408,8 @@ public:
     juce::StringArray getTrackRoleGlyphsForTest(const te::Track& track);
     juce::String getTrackStyleLineForTest(const te::Track& track);
     komites::ui::Badge getTrackStateBadgeForTest(const te::Track& track);
+    /** Null on a track that is not Magenta's: that one has the I button. */
+    LiveSwitch* getLiveSwitchForTest(const te::Track& track) const;
     bool wouldDrawCapturingPassForTest(const te::Track& track);
     /** Re-reads every player's facts now, as the timer does about four times a second. */
     void refreshKomitesFactsForTest();
@@ -640,7 +646,7 @@ private:
         juce::TextButton muteBtn { "M" };
         juce::TextButton soloBtn { "S" };
         std::unique_ptr<DisclosureButton> discloseBtn;
-        juce::TextButton flattenBtn { "Flatten" };
+        std::unique_ptr<LiveSwitch> liveSwitch; ///< on a Magenta track, in place of I
         TrackVolumeSlider volumeSlider;
 
         // Cached control state to avoid redundant JUCE widget updates in timerCallback
@@ -649,6 +655,7 @@ private:
         bool cachedSolo = false;
         bool cachedArmed = false;
         bool cachedMonitoring = false;
+        bool cachedFrozen = false;
         bool cachedExpanded = false;
         bool cachedHasTakes = false;
         float cachedVolumePos = -1.0f;
@@ -1127,6 +1134,9 @@ private:
     void paintKomitesCapturingPass(juce::Graphics& g, te::AudioTrack& track,
                                    juce::Rectangle<int> laneRect);
     std::vector<LaneNote> laneNotes;
+    int liveSwitchWidth = 0;
+    int takeControlsWidth(const te::AudioTrack& track, bool hasTakes) const;
+    void layoutTakeControls(HeaderWidgets& w, juce::Rectangle<int>& line, bool hasTakes);
     void paintLaneNotes(juce::Graphics& g, te::AudioTrack& track, juce::Rectangle<int> laneRect);
     juce::Rectangle<int> laneNoteBars(const LaneNote& note, juce::Rectangle<int> laneRect) const;
     juce::Rectangle<int> laneNoteLabel(const LaneNote& note, juce::Rectangle<int> laneRect) const;

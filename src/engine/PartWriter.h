@@ -152,7 +152,9 @@ public:
     juce::String getLastError (const juce::String& trackId) const;
 
     /** live.write {trackId, section? | startBeat?, endBeat?, style?, cancel?} -> {ok, place, startBeat,
-        endBeat}. Without a place: currentPlace. The take arrives later; live.status follows it. */
+        endBeat}. Without a place: currentPlace. The take arrives later; live.status follows it.
+        {changed: true, trackId?} writes just the bars that no longer fit (PartFit), of one player
+        or of all of them -> {ok, writing, silenced}. */
     static juce::var applyCommand (AudioSession& session, const juce::var& args);
 
     /** Runs for each part that was placed or failed; not for a cancelled one. */

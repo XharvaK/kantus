@@ -606,7 +606,6 @@ private:
     /** Escape closes Auris's answer, or goes back from "Hear it before". A question stays open. */
     bool closeAurisAnswer();
     /** Sends a player's Ask Auris request, with the player as context. */
-    void askAurisFromPlayer(const juce::String& text, const juce::String& trackId);
     void placeAurisCard();
     void setUpAurisWork();
     /** Screenshots: a request with real changes in the demo song. */

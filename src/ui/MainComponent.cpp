@@ -1618,6 +1618,10 @@ MainComponent::~MainComponent()
     aurisWork.reset();
     hearBeforeVeil.reset();
     nextSteps.reset();
+    if (arrangeView != nullptr) {
+        arrangeView->getUpdateLabel = nullptr;
+        arrangeView->onUpdateParts = nullptr;
+    }
     magentaParts.reset();
     spokenRequest.reset();
     askLine.reset();
@@ -1867,9 +1871,6 @@ void MainComponent::updateAurisState()
 
     if (arrangeView != nullptr)
         arrangeView->getStartScreen().setAurisHere(here);
-
-    if (dockedKomitesPlayerView != nullptr)
-        dockedKomitesPlayerView->setAgentState(here, state.mayChange);
 }
 
 void MainComponent::sendToAuris(const juce::String& words, const juce::StringArray& payloads)
@@ -1974,19 +1975,6 @@ bool MainComponent::closeAurisAnswer()
         press();
 
     return true;
-}
-
-void MainComponent::askAurisFromPlayer(const juce::String& text, const juce::String& trackId)
-{
-    juce::StringArray payloads;
-
-    for (auto* track : te::getAudioTracks(session.getEdit()))
-        if (track != nullptr && track->itemID.toString() == trackId) {
-            payloads.add("Magenta player \"" + track->getName() + "\" (track id " + trackId + ")");
-            break;
-        }
-
-    sendToAuris(text, payloads);
 }
 
 void MainComponent::setUpAurisWork()
@@ -2444,6 +2432,21 @@ bool MainComponent::varyPlayer(te::AudioTrack& track)
 
     if (! state.has_value())
         return false;
+
+    // While it plays its takes, another version is another take, beside the one at the playhead.
+    if (! session.getProjectController().isTrackMonitoring(track) && ! service->isJam()) {
+        auto place = komites::PartWriter::currentPlace(session.getEdit());
+        const double beat = session.getEdit().tempoSequence.toBeats(session.getEdit().getTransport().getPosition()).inBeats();
+
+        for (const auto& folder : session.getProjectController().getTakeFolders(track))
+            if (beat >= folder.startBeat - 0.01 && beat < folder.endBeat)
+                place = komites::PartWriter::placeBetween(session.getEdit(), folder.startBeat, folder.endBeat);
+
+        if (place.has_value()) {
+            writePart(track, *place);
+            return true;
+        }
+    }
 
     const auto rolled = komites::ui::rollNudge(komitesVaryRandom);
 
@@ -7134,13 +7137,22 @@ void MainComponent::openKomitesPlayerEditorImpl(te::AudioTrack& track)
 
         safeThis->repaint();
     };
-    dockedKomitesPlayerView->onAskAuris = [safeThis](const juce::String& text, const juce::String& trackId) {
-        if (safeThis != nullptr)
-            safeThis->askAurisFromPlayer(text, trackId);
-    };
     dockedKomitesPlayerView->onNotice = [safeThis](const juce::String& message) {
         if (safeThis != nullptr)
             safeThis->showNotice(message);
+    };
+    dockedKomitesPlayerView->onAnotherVersion = [safeThis](const juce::String& trackId) {
+        if (safeThis != nullptr)
+            if (auto* at = te::findAudioTrackForID(safeThis->session.getEdit(), te::EditItemID::fromString(trackId)))
+                safeThis->varyPlayer(*at);
+    };
+    dockedKomitesPlayerView->getUpdateLabel = [safeThis](const juce::String& trackId) {
+        return safeThis != nullptr && safeThis->magentaParts != nullptr ? safeThis->magentaParts->getUpdateLabelForPlayer(trackId)
+                                                                       : juce::String();
+    };
+    dockedKomitesPlayerView->onUpdate = [safeThis](const juce::String& trackId) {
+        if (safeThis != nullptr && safeThis->magentaParts != nullptr)
+            safeThis->magentaParts->update(safeThis->magentaParts->getMisfits(trackId));
     };
     updateAurisState();
     dockedKomitesPlayerView->setLookAndFeel(&laf);
@@ -7326,6 +7338,11 @@ void MainComponent::setUpMagentaParts()
             commandRegistry.invoke("kantus.transport.togglePlay");
     };
     magentaParts = std::make_unique<MagentaParts>(session, arrangeView.get(), std::move(window));
+
+    if (arrangeView != nullptr) {
+        arrangeView->getUpdateLabel = [this](const juce::String& trackId) { return magentaParts->getUpdateLabelForPlayer(trackId); };
+        arrangeView->onUpdateParts = [this](const juce::String& trackId) { magentaParts->update(magentaParts->getMisfits(trackId)); };
+    }
 }
 
 te::AudioTrack* MainComponent::resolveJamPlayer() const

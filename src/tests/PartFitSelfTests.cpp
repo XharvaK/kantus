@@ -339,6 +339,8 @@ void runScreenChecks (const CheckFn& check)
     ChordController::setChord (edit, song.chords[2], "E7");
     parts.tick();
     check ("part-fit: or counts them", parts.getUpdateLabel (parts.getMisfits()) == "Update 2 parts");
+    const auto oneLabel = parts.getUpdateLabelForPlayer (parts.getMisfits()[0].trackId);
+    check ("part-fit: a player's own button names the bars (" + oneLabel + ")", oneLabel.startsWith ("Update bar"));
 
     // No Magenta here: it says so, and the marks stay.
     parts.update (parts.getMisfits());

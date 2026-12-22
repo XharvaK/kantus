@@ -807,6 +807,18 @@ void runSelfWritingChecks (const CheckFn& check)
         check ("live-write by itself: a part that no longer fits is written again, and fits",
                fits && one && update.place.name == "Verse" && rig.waitForParts (4)
                    && firstToken (rig.fake.rendersSeen().getLast()["set"]) == 44 && PartFit::find (edit, rig.project).empty());
+
+        // Auris asks for the same with one word.
+        rig.section (*rig.keys, rig.verse, 45, false, -1);
+        auto* args = new juce::DynamicObject();
+        args->setProperty ("changed", true);
+        const juce::var changed (args);
+        const auto reply = PartWriter::applyCommand (rig.session, changed);
+        const bool rewritten = rig.waitForParts (5) && PartFit::find (edit, rig.project).empty();
+        const auto nothingLeft = PartWriter::applyCommand (rig.session, changed);
+        check ("live-write by itself: live.write with changed writes what no longer fits",
+               (bool) reply["ok"] && (int) reply["writing"] == 1 && (int) reply["silenced"] == 0 && rewritten
+                   && (bool) nothingLeft["ok"] && (int) nothingLeft["writing"] == 0);
     }
 
     {

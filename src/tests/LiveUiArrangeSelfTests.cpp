@@ -198,6 +198,28 @@ void runLiveUiArrangeSelfTests (AudioSession& session, const std::function<void 
 
         check ("live-ui arrange: the state word for no takes, live and kept takes",
                noTakesOk && liveOk && takesOk);
+
+        // One switch says it on a Magenta track, in place of the I button.
+        auto* recorded = project.addAudioTrack ("Recorded");
+        cleanup.add (recorded);
+        view.setSize (1200, 4000);
+        view.refreshFromEdit();
+        bool switchOk = player != nullptr && recorded != nullptr && view.getLiveSwitchForTest (*recorded) == nullptr
+                        && view.getLiveSwitchForTest (*player) != nullptr;
+
+        if (switchOk)
+        {
+            auto& liveSwitch = *view.getLiveSwitchForTest (*player);
+            const bool shown = liveSwitch.isVisible() && ! liveSwitch.isLive();
+            liveSwitch.choose (true);
+            const bool on = project.isTrackMonitoring (*player);
+            project.setTrackMonitoring (*player, false);
+            view.refreshFromEdit();
+            const auto states = view.getHeaderWidgetStatesForTest().joinIntoString (" ");
+            switchOk = shown && on && ! view.getLiveSwitchForTest (*player)->isLive() && states.contains ("|iv0") && states.contains ("|lv1");
+        }
+
+        check ("live-ui arrange: a Magenta track has the Live or Takes switch in place of I", switchOk);
     }
 
     // 4. New Tracks: the first card is a Komites player, the families follow the model, and the
