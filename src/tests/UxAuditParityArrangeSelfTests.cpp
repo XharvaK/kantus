@@ -221,7 +221,7 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
                 entries.add(item.getItem().text);
         }
         report("UX audit parity arrange: The take lane menu lists the takes and the folder actions",
-               entries.size() >= 4 && entries.contains("Turn Takes into Regions") && entries.contains("Delete All Takes"));
+               entries.size() >= 4 && entries.contains("Flatten Takes into Regions") && entries.contains("Delete All Takes"));
         // A recording with takes is still a recording: what Kantus makes from one is here too.
         report("UX audit parity arrange: The take menu also offers the band, another instrument and the notes",
                entries.contains("Play It on Another Instrument...") && entries.contains("Make a Song from This...")

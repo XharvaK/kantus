@@ -4612,7 +4612,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
             menu.addItem(13, "Layer These Instruments");
     }
     if (hasTakes)
-        menu.addItem(6, "Turn Takes into Regions");
+        menu.addItem(6, "Flatten Takes into Regions");
     if (isAudioTrack && !isBus)
         menu.addItem(14, isFrozen ? "Unfreeze" : "Freeze");
     menu.addSeparator();
@@ -5456,7 +5456,7 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
                     }
                     items.push_back({ {}, false, true });
                     items.push_back({ folderOpt->expanded ? "Hide the Takes" : "Show the Takes", false, false });
-                    items.push_back({ "Turn Takes into Regions", false, false });
+                    items.push_back({ "Flatten Takes into Regions", false, false });
                     items.push_back({ "Rename This Comp...", false, false });
                     items.push_back({ {}, false, true });
                     items.push_back({ folderOpt->activeTakeIndex >= 0
@@ -6098,8 +6098,9 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
             g.setColour(NormaLookAndFeel::colour(t.text_secondary));
             g.setFont(laf.makeFont(norma::core::text::label));
-            text_fit::drawSingleLine(g, komitesHeader->styleLine, metaLine,
-                                     juce::Justification::centredLeft, true);
+            if (! komitesHeader->styleLine.equalsIgnoreCase(track->getName())) // a new player is named after it
+                text_fit::drawSingleLine(g, komitesHeader->styleLine, metaLine,
+                                         juce::Justification::centredLeft, true);
         }
 
         if (komitesHeader != nullptr && !komitesBadgeArea.isEmpty()) {
@@ -7056,7 +7057,7 @@ juce::PopupMenu ArrangeTimelineComponent::buildTakeFolderMenu(const ProjectContr
     }
     menu.addSeparator();
     menu.addItem(1001, folder.expanded ? "Hide the Takes" : "Show the Takes");
-    menu.addItem(1002, "Turn Takes into Regions");
+    menu.addItem(1002, "Flatten Takes into Regions");
     menu.addItem(1003, "Rename This Comp...", !folder.compSegments.empty());
     menu.addSeparator();
     if (folder.kind == ProjectController::TakeFolderKind::audio) {

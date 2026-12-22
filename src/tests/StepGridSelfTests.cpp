@@ -378,6 +378,33 @@ void runStepGridSelfTests(const std::function<void(const juce::String&, bool)>& 
                keys->getClips().size() == notesBefore + 1
                    && PatternKit::keyOfRows(*PatternRegion::patternOf(*keys->getClips().getLast())) == PatternKit::Key {});
     }
+
+    // Edit Pattern with nothing selected opens the pattern that can be meant.
+    {
+        AudioSession fresh(false);
+        MainComponent view(fresh);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        auto* keys = addInstrument(fresh, "Keys", 0);
+        view.getCommandRegistry().invoke("kantus.pattern.edit");
+        report("Edit Pattern without a pattern says how to get one",
+               ! view.hasToolWindowForTest("patternEditor") && view.getNoticeTextForTest().contains("New Pattern"));
+
+        const auto drums = PatternKit::drumRows(keys);
+        PatternRegion::createClip(fresh.getEdit(), *keys, 4.0, 4.0, "One", drums);
+        view.getCommandRegistry().invoke("kantus.pattern.edit");
+        report("Edit Pattern opens the only pattern of the song", view.hasToolWindowForTest("patternEditor"));
+
+        // Two on the track, and the playhead in the second. Between them it cannot know which.
+        PatternRegion::createClip(fresh.getEdit(), *keys, 12.0, 4.0, "Two", drums);
+        for (const auto& [beat, opens] : { std::pair { 13.0, true }, { 9.0, false } }) {
+            view.setToolWindowForTest("patternEditor", nullptr);
+            fresh.setPositionBeats(beat);
+            view.getCommandRegistry().invoke("kantus.pattern.edit");
+            report("Edit Pattern with two on the track, playhead at beat " + juce::String(beat, 0) + (opens ? " opens the one there" : " opens none"),
+                   view.hasToolWindowForTest("patternEditor") == opens);
+        }
+    }
 }
 
 } // namespace kantus::tests

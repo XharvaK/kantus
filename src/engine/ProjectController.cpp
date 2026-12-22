@@ -6052,7 +6052,7 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
         return false;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Turn Takes into Regions");
+    undo::beginTransaction(*edit, "Flatten Takes into Regions");
 
     const auto totalFolders = getTakeFolders(track).size();
     const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);

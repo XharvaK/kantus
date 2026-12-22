@@ -3039,11 +3039,16 @@ void MainComponent::setupCommands()
          [this] { return midi_follow::isOn(ui_settings::file()); });
 
     // Edit
+    // A passing notice tells of the last change, which is about to be gone.
+    const auto dropPassingNotice = [this] {
+        if (noticeBanner != nullptr && noticeBanner->isVisible() && ! noticeBanner->isSticky())
+            noticeBanner->dismiss();
+    };
     bind("kantus.edit.undo",
-         [this] { aurisWork->undo(); },
+         [this, dropPassingNotice] { dropPassingNotice(); aurisWork->undo(); },
          [this] { return session.getProjectController().canUndo(); });
     bind("kantus.edit.redo",
-         [this] { aurisWork->redo(); },
+         [this, dropPassingNotice] { dropPassingNotice(); aurisWork->redo(); },
          [this] { return session.getProjectController().canRedo(); });
     commandRegistry.bindLabel("kantus.edit.undo", [this] {
         const auto name = session.getEdit().getUndoManager().getUndoDescription();
@@ -4205,6 +4210,30 @@ void MainComponent::showPatternEditor(te::Clip* wanted)
                 wanted = clip;
                 break;
             }
+
+    // With none selected: the selected track's one at the playhead or its only one, else the only
+    // one at the playhead, else the only one in the song.
+    if (wanted == nullptr && patternEditorWindow == nullptr) {
+        const auto playhead = session.getEdit().getTransport().getPosition();
+        const auto* selected = getTrackAt(selectedTrackIndex);
+        juce::Array<te::Clip*> here, all, atPlayhead;
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            for (auto* clip : track->getClips())
+                if (clip != nullptr && PatternRegion::isPatternClip(*clip)) {
+                    const bool playsNow = clip->getEditTimeRange().contains(playhead);
+                    all.add(clip);
+                    if (playsNow)
+                        atPlayhead.add(clip);
+                    if (track == selected) {
+                        here.add(clip);
+                        if (playsNow)
+                            wanted = clip;
+                    }
+                }
+        for (const auto* group : { &here, &atPlayhead, &all })
+            if (wanted == nullptr && group->size() == 1)
+                wanted = group->getFirst();
+    }
 
     if (wanted == nullptr || ! PatternRegion::isPatternClip(*wanted)) {
         if (patternEditorWindow != nullptr)

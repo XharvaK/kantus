@@ -548,7 +548,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                           static_cast<juce::ModifierKeys::Flags>(juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier)) }));
     add(makeCommand("kantus.take.toggleExpand", "Show or Hide Takes", "Edit",
                     "Open or close the takes of a region."));
-    add(makeCommand("kantus.take.flatten", "Turn Takes into Regions", "Edit",
+    add(makeCommand("kantus.take.flatten", "Flatten Takes into Regions", "Edit",
                     "Turn the playing takes into ordinary regions."));
     add(makeCommand("kantus.take.renameComp", "Rename This Comp", "Edit",
                     "Give the comp another name."));
