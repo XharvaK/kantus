@@ -1,6 +1,7 @@
 #include "tests/LiveTimingSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/KomitesBeatGuide.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
@@ -9,6 +10,7 @@
 #include "engine/KomitesShm.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoMapController.h"
 #include "tests/FakeKomitesEngine.h"
 #include "tests/RtAllocationProbe.h"
 
@@ -1557,6 +1559,200 @@ void testChordGuide (const CheckFn& check)
                    "a not-live core passes the track audio bit for bit",
                    exact && rig.core->getCounters().framesIn.load() == 0);
         }
+    }
+}
+
+/** A beat every half second, the first of each four a bar's first. */
+BeatGuideTimeline halfSecondBeats (double rate, int count)
+{
+    BeatGuideTimeline guide;
+
+    for (int beat = 0; beat < count; ++beat)
+        guide.beats[(std::size_t) guide.count++] = { (std::int64_t) std::llround (beat * 0.5 * rate), beatGuideKind (beat % 4, 4) };
+
+    return guide;
+}
+
+/** The loudest sample in the tenth of a second from `from`. */
+float peakFrom (const std::vector<float>& audio, std::int64_t from, int count = 4800)
+{
+    float top = 0.0f;
+
+    for (auto i = std::max<std::int64_t> (0, from); i < from + count && i < (std::int64_t) audio.size(); ++i)
+        top = std::max (top, std::abs (audio[(std::size_t) i]));
+
+    return top;
+}
+
+void testBeatGuide (const CheckFn& check)
+{
+    using Kind = BeatGuideTimeline::Kind;
+    constexpr std::int64_t beat = 24000, lead = 6 * 1920;
+
+    // BG-1: which beats of a bar are strong.
+    {
+        const auto strongIn = [] (int numerator)
+        {
+            juce::String text;
+
+            for (int i = 0; i < numerator; ++i)
+                text << (beatGuideKind (i, numerator) == Kind::first ? "F" : beatGuideKind (i, numerator) == Kind::strong ? "S" : ".");
+
+            return text;
+        };
+
+        check ("live-timing: BG-1 the strong beats of a bar",
+               strongIn (4) == "F.S." && strongIn (3) == "F.." && strongIn (2) == "F." && strongIn (5) == "F...."
+                   && strongIn (6) == "F..S.." && strongIn (8) == "F...S..." && strongIn (12) == "F..S..S..S..");
+    }
+
+    // BG-2: it follows the song's tempo and time signature changes.
+    {
+        AudioSession session (false);
+        auto& edit = session.getEdit();
+        TempoMapController map (edit);
+        map.setTempoAtBeat (0.0, 120.0);
+        map.setSignatureAtBeat (0.0, 4, 4);
+        map.setTempoAtBeat (8.0, 60.0);
+        map.setSignatureAtBeat (8.0, 3, 4);
+        const auto guide = buildBeatGuideTimeline (edit, 48000.0);
+        bool placed = guide.count > 100;
+
+        for (int i = 0; i < 20 && placed; ++i)
+        {
+            const auto expected = i < 8 ? i * beat : 8 * beat + (i - 8) * 48000;
+            placed = std::abs (guide.beats[(std::size_t) i].at - expected) <= 1
+                     && guide.beats[(std::size_t) i].kind == (i < 8 ? beatGuideKind (i % 4, 4) : beatGuideKind ((i - 8) % 3, 3));
+        }
+
+        check ("live-timing: BG-2 the beat follows the song's tempo and time signature", placed);
+    }
+
+    // BG-3: with nothing to hear the player hears the beat, exactly on it, at every rate.
+    for (const double rate : { 48000.0, 44100.0 })
+    {
+        Rig rig;
+
+        if (! rig.start (check, "beat guide", rate, 512, {}, false))
+            return;
+
+        rig.core->setBeatGuide (halfSecondBeats (rate, 16));
+        const auto step = (std::int64_t) (rate / 2.0);
+        const auto late = (std::int64_t) (6.0 * rate / 25.0);
+        rig.play (0, 6 * step + late, 512, {}, {}, {});
+        bool onTime = true, quietBefore = true;
+        BeatGuideSounds sounds;
+        sounds.prepare (rate);
+
+        for (int i = 1; i < 6; ++i)
+        {
+            const auto at = i * step + late;
+            quietBefore = quietBefore && peakFrom (rig.outL, at - (std::int64_t) (0.2 * rate), (int) (0.195 * rate)) < 0.01f;
+
+            if (rate == 48000.0)
+                for (int k = 0; k < 480; ++k)
+                    onTime = onTime && std::abs (rig.outL[(std::size_t) (at + k)] - sounds.get (beatGuideKind (i % 4, 4))[(std::size_t) k]) < 1.0e-5f;
+            else
+                onTime = onTime && peakFrom (rig.outL, at, 441) > 0.03f;
+        }
+
+        check ("live-timing: BG-3 with nothing to hear, the player hears the beat on time at " + juce::String (rate, 0),
+               onTime && quietBefore);
+    }
+
+    // BG-4: a rhythm of its own to follow silences it, a held note does not, and it comes back.
+    {
+        const auto hits = [] (std::int64_t from, std::int64_t to)
+        {
+            return [from, to] (std::int64_t timeline, float* left, float* right, int numSamples)
+            {
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const auto t = timeline + i;
+                    const auto into = (t + 6000) % 12000; // off the beat, so that the two can be told apart
+                    left[i] = right[i] = t >= from && t < to && into < 240 ? (into % 2 == 0 ? 0.2f : -0.2f) : 0.0f;
+                }
+            };
+        };
+
+        Rig rig;
+
+        if (! rig.start (check, "beat guide and a band", 48000.0, 512, {}, false))
+            return;
+
+        rig.core->setBeatGuide (halfSecondBeats (48000.0, 32));
+        rig.play (0, 18 * beat, 512, hits (0, 8 * beat), {}, {});
+        bool silent = true, back = true;
+
+        for (int i = 3; i < 12; ++i)
+            silent = silent && peakFrom (rig.outL, i * beat + lead, 2400) < 0.001f;
+
+        for (int i = 14; i < 17; ++i)
+            back = back && peakFrom (rig.outL, i * beat + lead, 2400) > 0.03f;
+
+        check ("live-timing: BG-4 a band is heard as it is, without the beat", silent);
+        check ("live-timing: BG-4 the beat is back when the band has stopped", back);
+
+        const auto held = [] (std::int64_t timeline, float* left, float* right, int numSamples)
+        {
+            for (int i = 0; i < numSamples; ++i)
+                left[i] = right[i] = 0.1f * (float) std::sin (0.0288 * (double) (timeline + i));
+        };
+
+        Rig pad;
+
+        if (! pad.start (check, "beat guide and a pad", 48000.0, 512, {}, false))
+            return;
+
+        pad.core->setBeatGuide (halfSecondBeats (48000.0, 32));
+        pad.play (0, 8 * beat, 512, held, {}, {});
+        bool overPad = true;
+
+        for (int i = 3; i < 7; ++i)
+        {
+            float top = 0.0f;
+
+            for (int k = 0; k < 480; ++k)
+            {
+                float pads[1], unused[1];
+                held (i * beat + k, pads, unused, 1);
+                top = std::max (top, std::abs (pad.outL[(std::size_t) (i * beat + lead + k)] - pads[0]));
+            }
+
+            overPad = overPad && top > 0.03f;
+        }
+
+        check ("live-timing: BG-4 a held chord gives no tempo, so the beat stays", overPad);
+    }
+
+    // BG-5: across the end of a cycle, and any split gives the same.
+    {
+        BeatGuidePlayer whole, parts;
+        whole.prepare (48000.0);
+        parts.prepare (48000.0);
+        const auto guide = halfSecondBeats (48000.0, 8);
+        std::vector<float> a (96000, 0.0f), aR (a), b (a), bR (a);
+        whole.render (guide, 0, 96000, a.data(), aR.data());
+
+        for (int at = 0, size = 1; at < 96000; at += size, size = size * 7 % 1999 + 1)
+        {
+            size = std::min (size, 96000 - at);
+            parts.render (guide, at, size, b.data() + at, bR.data() + at);
+        }
+
+        check ("live-timing: BG-5 the beat renders the same in any split", a == b && a == aR && b == bR);
+    }
+
+    // BG-6: the band never plays it: a player that isn't live lets the track through untouched.
+    {
+        Rig rig;
+
+        if (! rig.start (check, "beat guide not live", 48000.0, 512, {}, false, false))
+            return;
+
+        rig.core->setBeatGuide (halfSecondBeats (48000.0, 8));
+        rig.play (0, 2 * beat, 512, {}, {}, {});
+        check ("live-timing: BG-6 nobody but the player hears the beat", peakFrom (rig.outL, 0, (int) (2 * beat)) == 0.0f);
     }
 }
 
@@ -3200,6 +3396,7 @@ void runLiveTimingSelfTests (const CheckFn& check)
     testCaptureRing (check);
     testMarkerAnswer (check);
     testChordGuide (check);
+    testBeatGuide (check);
     testDucking (check);
     testTwoVoices (check);
 }

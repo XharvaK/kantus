@@ -67,6 +67,31 @@ public:
         return true;
     }
 
+    /** Everything that comes out from now on is kept, for at most so many seconds. */
+    void startTape(double seconds)
+    {
+        const std::lock_guard sl(lock);
+        tape.setSize(2, static_cast<int>(seconds * kRate));
+        tape.clear();
+        taped = 0;
+    }
+
+    /** Writes what startTape kept. */
+    bool writeTape(const juce::File& file)
+    {
+        const std::lock_guard sl(lock);
+        file.deleteFile();
+        std::unique_ptr<juce::OutputStream> stream(file.createOutputStream());
+        if (stream == nullptr)
+            return false;
+        juce::WavAudioFormat wav;
+        auto writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions().withSampleRate(kRate).withNumChannels(2).withBitsPerSample(24));
+        const bool written = writer != nullptr && writer->writeFromAudioSampleBuffer(tape, 0, taped);
+        tape.setSize(2, 0);
+        taped = 0;
+        return written;
+    }
+
     /** The loudest sample that came out since the last call. */
     float takePeak() { return peak.exchange(0.0f); }
 
@@ -90,6 +115,14 @@ private:
 
             midi.clear();
             session.processHostedBlock(buffer, midi);
+            {
+                const std::lock_guard sl(lock);
+                if (const int n = juce::jmin(kBlock, tape.getNumSamples() - taped); n > 0) {
+                    for (int channel = 0; channel < 2; ++channel)
+                        tape.copyFrom(channel, taped, buffer, channel, 0, n);
+                    taped += n;
+                }
+            }
             peak = juce::jmax(peak.load(), buffer.getMagnitude(0, kBlock));
 
             const auto due = begin + 1000.0 * static_cast<double>(block + 1) * kBlock / kRate;
@@ -105,6 +138,8 @@ private:
     std::mutex lock;
     juce::AudioBuffer<float> microphone;
     int position = 0;
+    juce::AudioBuffer<float> tape;
+    int taped = 0;
     std::atomic<float> peak { 0.0f };
 };
 
@@ -504,7 +539,14 @@ private:
             return hear(scriptFolder.getChildFile(step["hear"].toString()), step["notes"]);
 
         if (step.hasProperty("magenta"))
-            return startMagenta();
+            return step["magenta"].toString() == "real" ? startRealMagenta() : startMagenta();
+
+        if (step.hasProperty("tape")) {
+            const int length = step.getProperty("for", 8000);
+            card.startTape(length / 1000.0);
+            pump(length + 50);
+            return card.writeTape(out.getChildFile(step["tape"].toString() + ".wav")) ? juce::String() : "the tape was not written";
+        }
 
         if (step.hasProperty("sound"))
             return checkSound(step["sound"]);
@@ -576,6 +618,25 @@ private:
     }
 
     /** Magenta that only plays back what it hears, without a graphics card. */
+    /** Loading and compiling the model takes a minute or two. */
+    juce::String startRealMagenta()
+    {
+        using State = komites::KomitesEngineService::State;
+        auto* service = session.getKomitesService();
+        if (service == nullptr)
+            return "there is no Magenta in this session";
+
+        service->ensureStarted();
+        const auto deadline = juce::Time::getMillisecondCounter() + 240000u;
+        while (service->getStatus().state != State::ready) {
+            const auto status = service->getStatus();
+            if (status.state == State::notSetUp || status.state == State::stopped || juce::Time::getMillisecondCounter() > deadline)
+                return "Magenta is not ready: " + status.message;
+            pump(200);
+        }
+        return {};
+    }
+
     juce::String startMagenta()
     {
         auto* service = session.getKomitesService();

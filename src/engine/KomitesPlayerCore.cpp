@@ -610,6 +610,12 @@ struct KomitesPlayerCore::Impl
     std::atomic<int> readerGuide { -1 };
     int lastWrittenGuide = 0;
 
+    std::array<BeatGuideTimeline, 3> beatGuides;
+    std::atomic<int> activeBeatGuide { 0 };
+    std::atomic<int> readerBeatGuide { -1 };
+    int lastWrittenBeatGuide = 0;
+    BeatGuidePlayer beatPlayer;
+
     std::array<SectionTrimTimeline, 3> trims;
     std::atomic<int> activeTrim { 0 };
     std::atomic<int> readerTrim { -1 };
@@ -775,6 +781,7 @@ struct KomitesPlayerCore::Impl
         carryWrite = 0;
         inputResampler.reset();
         outputResampler.reset();
+        beatPlayer.reset();
         outputWarmupRemaining = (int) std::ceil (outputResampler.getLatencyOutputSamples());
         skipInitialSectionLate.store (true, std::memory_order_release);
         lastLateFrame = -1;
@@ -1110,13 +1117,7 @@ struct KomitesPlayerCore::Impl
 
         while (position < end)
         {
-            auto split = end;
-
-            for (int i = 0; i < wrapCount; ++i)
-                if (wraps[(std::size_t) i].stream > position
-                    && wraps[(std::size_t) i].stream < split)
-                    split = wraps[(std::size_t) i].stream;
-
+            const auto split = endOfLap (position, end);
             std::int64_t timeline = 0;
             std::uint32_t lap = 0;
             mapFrame (position, timeline, lap);
@@ -1131,6 +1132,41 @@ struct KomitesPlayerCore::Impl
 
             position = split;
         }
+    }
+
+    /** Adds the beat to a stretch of what the player hears. Every stretch passes here once, in
+        order, as the beat is left out while that has a rhythm of its own. */
+    void addBeatForStreamRange (const BeatGuideTimeline& guide, std::int64_t start, int count,
+                                float* left, float* right) noexcept
+    {
+        beatPlayer.listen (left, right, count);
+        const auto end = start + (std::int64_t) count;
+
+        for (auto position = start; position < end;)
+        {
+            const auto split = endOfLap (position, end);
+            std::int64_t timeline = 0;
+            std::uint32_t lap = 0;
+            mapFrame (position, timeline, lap);
+
+            if (timeline != KomitesListenHub::kNoTimeline)
+            {
+                const auto offset = (int) (position - start);
+                beatPlayer.render (guide, timeline, (int) (split - position), left + offset, right + offset);
+            }
+
+            position = split;
+        }
+    }
+
+    /** Where the cycle starts over next in the stream after `position`, or `end` when it doesn't. */
+    std::int64_t endOfLap (std::int64_t position, std::int64_t end) const noexcept
+    {
+        for (int i = 0; i < wrapCount; ++i)
+            if (wraps[(std::size_t) i].stream > position && wraps[(std::size_t) i].stream < end)
+                end = wraps[(std::size_t) i].stream;
+
+        return end;
     }
 
     double processBandpass (double input, double& s1, double& s2) const noexcept
@@ -1405,6 +1441,7 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->outputResampler.prepare ((double) kSampleRate, deviceRate, frameSamples + 128);
     impl->outputWarmupRemaining = (int) std::ceil (impl->outputResampler.getLatencyOutputSamples());
     impl->leveller.prepare (deviceRate);
+    impl->beatPlayer.prepare (deviceRate);
     impl->capture.prepare (deviceRate, maxBlockSize);
     impl->inputCapture.prepare (deviceRate, maxBlockSize);
 
@@ -1431,6 +1468,13 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
 
     for (auto& guide : impl->guides)
         guide = ChordGuideTimeline {};
+
+    impl->activeBeatGuide.store (0, std::memory_order_seq_cst);
+    impl->readerBeatGuide.store (-1, std::memory_order_seq_cst);
+    impl->lastWrittenBeatGuide = 0;
+
+    for (auto& guide : impl->beatGuides)
+        guide.count = 0;
 
     for (auto& trim : impl->trims)
         trim = SectionTrimTimeline {};
@@ -1551,6 +1595,20 @@ void KomitesPlayerCore::setChordGuide (const ChordGuideTimeline& timeline) noexc
     impl->lastWrittenGuide = next;
     impl->guideSegmentCount.store (timeline.count, std::memory_order_release);
     impl->activeGuide.store (next, std::memory_order_seq_cst);
+}
+
+void KomitesPlayerCore::setBeatGuide (const BeatGuideTimeline& timeline) noexcept
+{
+    const auto active = impl->activeBeatGuide.load (std::memory_order_seq_cst);
+    const auto reader = impl->readerBeatGuide.load (std::memory_order_seq_cst);
+    auto next = (impl->lastWrittenBeatGuide + 1) % 3;
+
+    while (next == active || next == reader)
+        next = (next + 1) % 3;
+
+    impl->beatGuides[(std::size_t) next] = timeline;
+    impl->lastWrittenBeatGuide = next;
+    impl->activeBeatGuide.store (next, std::memory_order_seq_cst);
 }
 
 void KomitesPlayerCore::setSectionTrim (const SectionTrimTimeline& timeline) noexcept
@@ -1893,6 +1951,18 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     }
 
     const auto& chordGuide = impl->guides[(std::size_t) guideIndex];
+    int beatGuideIndex = 0;
+
+    for (;;)
+    {
+        beatGuideIndex = impl->activeBeatGuide.load (std::memory_order_seq_cst);
+        impl->readerBeatGuide.store (beatGuideIndex, std::memory_order_seq_cst);
+
+        if (impl->activeBeatGuide.load (std::memory_order_seq_cst) == beatGuideIndex)
+            break;
+    }
+
+    const auto& beatGuide = impl->beatGuides[(std::size_t) beatGuideIndex];
     int trimIndex = 0;
 
     for (;;)
@@ -1909,6 +1979,8 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
                              && impl->originTimeline != KomitesListenHub::kNoTimeline
                              && impl->followChords.load (std::memory_order_acquire)
                              && chordGuide.count > 0 && chordGuide.sampleRate > 0.0;
+    const bool renderBeat = block.playing && beatGuide.count > 0
+                            && impl->originTimeline != KomitesListenHub::kNoTimeline;
     bool guideRendered = false;
 
     const bool anyLive = [&selection, this]()
@@ -1996,6 +2068,10 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
             if (leveled)
                 impl->leveller.process (impl->frameL.data(), impl->frameR.data(), impl->fdev);
 
+            if (renderBeat)
+                impl->addBeatForStreamRange (beatGuide, frameStart, impl->fdev,
+                                             impl->frameL.data(), impl->frameR.data());
+
             if (renderGuide)
             {
                 impl->addGuideForStreamRange (chordGuide, frameStart, impl->fdev,
@@ -2051,6 +2127,10 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
 
             if (leveled)
                 impl->leveller.process (impl->feedL.data(), impl->feedR.data(), count);
+
+            if (renderBeat)
+                impl->addBeatForStreamRange (beatGuide, frameStart + offset, count,
+                                             impl->feedL.data(), impl->feedR.data());
 
             if (renderGuide)
             {
@@ -2390,6 +2470,7 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
     impl->writeClock (impl->makeClock (stamp, clockPlaying));
     impl->renderedGuideLastBlock.store (guideRendered, std::memory_order_release);
     impl->readerGuide.store (-1, std::memory_order_seq_cst);
+    impl->readerBeatGuide.store (-1, std::memory_order_seq_cst);
     impl->readerTrim.store (-1, std::memory_order_seq_cst);
     impl->readerOwnParts.store (-1, std::memory_order_seq_cst);
     impl->readerSelection.store (-1, std::memory_order_seq_cst);

@@ -5,6 +5,7 @@
 #include "engine/AurisRequests.h"
 #include "engine/EditWorker.h"
 #include "engine/FreezeController.h"
+#include "engine/KomitesBeatGuide.h"
 #include "engine/KomitesChordGuide.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/ProjectController.h"
@@ -24,7 +25,6 @@ constexpr int kFrame = 1920;              // 40 ms, the engine's step
 constexpr double kLeadInSeconds = 5.0;    // what the player hears before its part
 constexpr double kTailSeconds = 0.1;      // room for a negative Timing
 constexpr double kLongestSeconds = 900.0;
-constexpr float kClickLevel = 0.15f;
 constexpr double kEdgeFadeSeconds = 0.005;
 
 juce::File temporaryWav (const char* kind)
@@ -178,15 +178,16 @@ std::vector<double> findOnsets (const juce::AudioBuffer<float>& audio)
     return onsets;
 }
 
-/** A short quiet tick, higher on the first of a bar, on the beats with nothing rhythmic around
-    them. Without it a drummer over plain pads loses the tempo; over a band it only gets in the
-    way (both measured on the real engine, report 98). */
-void addClick (juce::AudioBuffer<float>& audio, const std::vector<std::pair<double, bool>>& beats)
+/** The beat guide, on the beats with nothing rhythmic around them. Without it a drummer over plain
+    pads loses the tempo; over a band it only gets in the way (both measured on the real engine,
+    report 98). */
+void addBeat (juce::AudioBuffer<float>& audio, const std::vector<std::pair<double, BeatGuideTimeline::Kind>>& beats)
 {
-    const int length = (int) (0.03 * kRate);
+    BeatGuideSounds sounds;
+    sounds.prepare (kRate);
     const auto onsets = findOnsets (audio);
 
-    for (const auto& [seconds, first] : beats)
+    for (const auto& [seconds, kind] : beats)
     {
         const auto near = std::lower_bound (onsets.begin(), onsets.end(), seconds + 1.2)
                           - std::lower_bound (onsets.begin(), onsets.end(), seconds - 1.2);
@@ -195,20 +196,13 @@ void addClick (juce::AudioBuffer<float>& audio, const std::vector<std::pair<doub
             continue;
 
         const auto at = (int) std::llround (seconds * kRate);
-        const double hz = first ? 1500.0 : 1000.0;
-        const float level = first ? kClickLevel : 0.6f * kClickLevel;
+        const auto& sound = sounds.get (kind);
+        const int skipped = juce::jmax (0, -at);
+        const int length = juce::jmin ((int) sound.size(), audio.getNumSamples() - at) - skipped;
 
-        for (int i = 0; i < length && at + i < audio.getNumSamples(); ++i)
-        {
-            if (at + i < 0)
-                continue;
-
-            const double t = i / kRate;
-            const auto value = level * (float) (std::sin (juce::MathConstants<double>::twoPi * hz * t)
-                                                * std::exp (-t / 0.008));
-            audio.addSample (0, at + i, value);
-            audio.addSample (1, at + i, value);
-        }
+        if (length > 0)
+            for (int channel = 0; channel < 2; ++channel)
+                audio.addFrom (channel, at + skipped, sound.data() + skipped, length);
     }
 }
 
@@ -245,7 +239,7 @@ struct PartWriter::Job
     juce::Array<juce::var> changes;
     ChordGuideTimeline guide;
     SectionTrimTimeline trim;
-    std::vector<std::pair<double, bool>> beats; ///< seconds in the file, first of a bar
+    std::vector<std::pair<double, BeatGuideTimeline::Kind>> beats; ///< seconds in the file
     Shape shape;
 
     juce::File heard = temporaryWav ("in");
@@ -478,7 +472,7 @@ bool PartWriter::prepare (Job& work, const te::AudioTrack& player, juce::String&
     {
         const auto time = edit.tempoSequence.toTime (te::BeatPosition::fromBeats ((double) beat));
         const auto bars = edit.tempoSequence.toBarsAndBeats (time + te::TimeDuration::fromSeconds (1.0e-4));
-        job->beats.push_back ({ time.inSeconds() - fileStart, bars.beats.inBeats() < 0.5 });
+        job->beats.push_back ({ time.inSeconds() - fileStart, beatGuideKind (bars.getWholeBeats(), bars.numerator) });
     }
 
     return true;
@@ -717,7 +711,7 @@ void PartWriter::listen (const JobPtr& job)
 
         if (job->error.isEmpty())
         {
-            addClick (audio, job->beats);
+            addBeat (audio, job->beats);
             renderChordGuide (job->guide, job->start - job->front, audio.getNumSamples(),
                               (std::int64_t) kOutputLeadFrames * kFrame, 1.0f,
                               audio.getWritePointer (0), audio.getWritePointer (1));

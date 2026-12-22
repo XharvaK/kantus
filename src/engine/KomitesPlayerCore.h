@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/KomitesBeatGuide.h"
 #include "engine/KomitesChordGuide.h"
 #include "engine/KomitesListenHub.h"
 #include "engine/KomitesShm.h"
@@ -288,6 +289,8 @@ public:
     void setSources (const Selection& selection) noexcept; ///< reader-slot protected, no lock on the audio side
     /** The Chord Guide timeline, copied into the same three-slot handshake as setSources. */
     void setChordGuide (const ChordGuideTimeline& timeline) noexcept;
+    /** The beat the player hears while nothing else gives it the tempo, handed over the same way. */
+    void setBeatGuide (const BeatGuideTimeline& timeline) noexcept;
     /** The section energy trim timeline, copied into the same three-slot handshake. */
     void setSectionTrim (const SectionTrimTimeline& timeline) noexcept;
     /** The track's recorded parts, copied into the same three-slot handshake. */

@@ -974,6 +974,14 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
                                             controller->createPlayer ("keys_rhodes", "Quiet") };
         const bool made = band[0] != nullptr && band[1] != nullptr && band[2] != nullptr;
         check ("live-capture keep bar: the players exist", made);
+
+        if (made)
+        {
+            auto resting = *controller->getState (*band[2]);
+            resting.tacet = true;
+            controller->setState (*band[2], resting);
+        }
+
         const double beforeTheyPlayed = juce::Time::getMillisecondCounterHiRes() / 1000.0;
 
         for (std::size_t i = 0; made && i < band.size(); ++i)
@@ -984,7 +992,9 @@ void runLiveCaptureSelfTests (AudioSession& session, const CheckFn& check)
             Rig rig (session, *controller, fake, band[i]->itemID.toString());
 
             if (rig.start (check))
-                rig.play (0, (std::int64_t) std::llround (3.0 * rig.rate),
+                // The stand-in rests from its second frame on, so the resting one hears nothing in
+                // its first: no band, and it starts after the beat guide's first beat.
+                rig.play (i == 2 ? (std::int64_t) std::llround (0.25 * rig.rate) : 0, (std::int64_t) std::llround (3.0 * rig.rate),
                           sineAt (rig.rate, 180.0, i == 2 ? 0.0f : 0.3f));
 
             rig.stopAndFinalise();

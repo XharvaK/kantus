@@ -1,6 +1,7 @@
 #include "engine/KomitesEngineService.h"
 
 #include "engine/KomitesController.h"
+#include "engine/KomitesBeatGuide.h"
 #include "engine/KomitesChordGuide.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/ChordController.h"
@@ -47,7 +48,27 @@ void appendTempoFingerprint (const te::Edit& edit, juce::String& text)
 
     for (auto* tempo : edit.tempoSequence.getTempos())
         if (tempo != nullptr)
-            text << tempo->getStartBeat().inBeats() << '=' << tempo->getBpm() << ';';
+            text << tempo->getStartBeat().inBeats() << '=' << tempo->getBpm() << '~' << tempo->getCurve() << ';';
+}
+
+void appendMeterFingerprint (const te::Edit& edit, juce::String& text)
+{
+    text << "|meter:";
+
+    for (auto* signature : edit.tempoSequence.getTimeSigs())
+        if (signature != nullptr)
+            text << signature->getStartBeat().inBeats() << '='
+                 << signature->numerator.get() << '/' << signature->denominator.get() << ';';
+}
+
+/** The guide goes well past the end of the song, so only a much longer one needs a new guide. */
+juce::String beatGuideFingerprint (const te::Edit& edit, double deviceRate)
+{
+    juce::String text;
+    appendTempoFingerprint (edit, text);
+    appendMeterFingerprint (edit, text);
+    text << "|length:" << (int) (edit.getLength().inSeconds() / 120.0) << "|rate:" << juce::String (deviceRate, 6);
+    return text;
 }
 
 juce::String chordGuideFingerprint (const te::Edit& edit, const KomitesListenHub::LoopRange& loop,
@@ -98,13 +119,7 @@ juce::String sectionsFingerprint (const te::Edit& edit, const KomitesController:
     // Already-scheduled sets name frames computed from the tempo and meter map; moving a
     // tempo, a meter change or a section marker must invalidate them.
     appendTempoFingerprint (edit, text);
-
-    text << "|meter:";
-
-    for (auto* signature : edit.tempoSequence.getTimeSigs())
-        if (signature != nullptr)
-            text << signature->getStartBeat().inBeats() << '='
-                 << signature->numerator.get() << '/' << signature->denominator.get() << ';';
+    appendMeterFingerprint (edit, text);
 
     // The player's own style and Tacet too: sets already scheduled carry them, so a change
     // must schedule the boundaries again (a later set for the same frame wins).
@@ -420,6 +435,8 @@ struct KomitesEngineService::Impl
     ChordGuideTimeline chordGuide;
     juce::String lastChordGuideFingerprint;
     bool hasChordGuideFingerprint = false;
+    BeatGuideTimeline beatGuide;
+    juce::String lastBeatGuideFingerprint; // empty: build it again
 
     struct InputFeed
     {
@@ -508,6 +525,7 @@ struct KomitesEngineService::Impl
         core->prepare (deviceRate, juce::jmax (blockSize, kCoreBlockCapacity));
         core->setAutoLevel (settings.evenOutLevel);
         core->setChordGuide (chordGuide);
+        core->setBeatGuide (beatGuide);
 
         SectionTrimTimeline trim;
 
@@ -1361,6 +1379,16 @@ struct KomitesEngineService::Impl
                     entry.second.core->setChordGuide (chordGuide);
         }
 
+        if (const auto fingerprint = beatGuideFingerprint (*edit, deviceRate); fingerprint != lastBeatGuideFingerprint)
+        {
+            lastBeatGuideFingerprint = fingerprint;
+            beatGuide = buildBeatGuideTimeline (*edit, deviceRate);
+
+            for (auto& entry : players)
+                if (entry.second.core != nullptr)
+                    entry.second.core->setBeatGuide (beatGuide);
+        }
+
         std::int64_t rtSamples = 0;
 
         if (auto* device = engine.getDeviceManager().deviceManager.getCurrentAudioDevice())
@@ -2061,6 +2089,8 @@ void KomitesEngineService::setEdit (te::Edit& newEdit, ProjectController& projec
         impl->chordGuide = ChordGuideTimeline {};
         impl->lastChordGuideFingerprint.clear();
         impl->hasChordGuideFingerprint = false;
+        impl->beatGuide.count = 0;
+        impl->lastBeatGuideFingerprint.clear();
     }
 
     if (impl->edit != &newEdit)
@@ -2117,6 +2147,8 @@ void KomitesEngineService::setDeviceFormat (double sampleRate, int maxBlockSize)
         impl->chordGuide = buildChordGuideTimeline (*impl->edit, rate);
         impl->lastChordGuideFingerprint.clear();
         impl->hasChordGuideFingerprint = false;
+        impl->beatGuide = buildBeatGuideTimeline (*impl->edit, rate);
+        impl->lastBeatGuideFingerprint.clear();
     }
 
     for (auto& entry : impl->players)

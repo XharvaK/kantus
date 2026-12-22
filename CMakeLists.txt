@@ -300,6 +300,8 @@ add_library(kantus_core STATIC
     src/engine/KomitesEngineClient.cpp
     src/engine/KomitesListenHub.h
     src/engine/KomitesListenHub.cpp
+    src/engine/KomitesBeatGuide.h
+    src/engine/KomitesBeatGuide.cpp
     src/engine/KomitesChordGuide.h
     src/engine/KomitesChordGuide.cpp
     src/engine/KomitesPlayerCore.h

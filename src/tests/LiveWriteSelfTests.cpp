@@ -273,7 +273,7 @@ Ticks findTicks (const juce::AudioBuffer<float>& part, const juce::AudioBuffer<f
         const float tick = peak (beat, beat + 480);
         ticks.quietest = juce::jmin (ticks.quietest, tick);
         ticks.loudest = juce::jmax (ticks.loudest, tick);
-        ticks.between = juce::jmax (ticks.between, peak (beat + 4800, beat + 23520));
+        ticks.between = juce::jmax (ticks.between, peak (beat + 8640, beat + 23520)); // the guide's kick lasts 0.18 s
     }
 
     return ticks;
@@ -604,7 +604,7 @@ void runButtonChecks (const CheckFn& check)
 
 void runInterruptionChecks (const CheckFn& check)
 {
-    // A quiet click only where nothing rhythmic plays.
+    // The quiet beat guide, only where nothing rhythmic plays.
     for (const bool hits : { true, false })
     {
         FakeKomitesEngine::Options options;
@@ -627,14 +627,14 @@ void runInterruptionChecks (const CheckFn& check)
         const double same = read ? likeness (heard, rig.source, 0) : 0.0;
 
         if (hits)
-            check ("live-write heard: a band is heard as it is, without a click", read && same > 0.999);
+            check ("live-write heard: a band is heard as it is, without the beat guide", read && same > 0.999);
         else
         {
             const auto ticks = findTicks (heard, rig.source, 7.9);
-            check ("live-write heard: over a held chord a quiet click keeps the tempo (beats "
+            check ("live-write heard: over a held chord the beat guide keeps the tempo (beats "
                        + juce::String (ticks.quietest, 3) + " to " + juce::String (ticks.loudest, 3)
                        + ", between " + juce::String (ticks.between, 4) + ")",
-                   read && ticks.quietest > 0.04f && ticks.loudest > 0.08f && ticks.loudest < 0.2f
+                   read && ticks.quietest > 0.04f && ticks.loudest > 0.2f && ticks.loudest < 0.5f
                        && ticks.between < 0.005f);
         }
 
