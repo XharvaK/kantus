@@ -964,7 +964,8 @@ ContentHealthReport PatchLibrary::scanContentHealth()
     report.rootStamp = contentHealthStamp();
     report.generatedAtMs = juce::Time::currentTimeMillis();
 
-    PatchLibrary& library = PatchLibrary::shared();
+    PatchLibrary own;
+    PatchLibrary& library = PatchLibrary::forThisThread (own);
     library.refresh();
 
     for (const auto& patch : library.allPatches())
@@ -1266,6 +1267,11 @@ PatchLibrary& PatchLibrary::shared()
 {
     static PatchLibrary instance;
     return instance;
+}
+
+PatchLibrary& PatchLibrary::forThisThread (PatchLibrary& own)
+{
+    return juce::MessageManager::existsAndIsCurrentThread() ? shared() : own;
 }
 
 void PatchLibrary::refresh()

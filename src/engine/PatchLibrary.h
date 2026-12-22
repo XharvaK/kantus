@@ -213,8 +213,8 @@ struct ContentHealthReport {
     browsing hint only, because creating external plugins belongs to PluginHostManager.
     Either way the starter fallback is in place first, so a patch always sounds.
 
-    The whole class runs on the message thread. allPatches() returns a reference to the
-    cache, so do not hold it across a reload().
+    One instance belongs to one thread, and the shared() one to the message thread. allPatches()
+    returns a reference to the cache, so do not hold it across a reload().
 */
 class PatchLibrary final {
 public:
@@ -231,8 +231,12 @@ public:
         Cheap enough to call before a list, a load or an editor build. */
     void refresh();
 
-    /** Shared thread-safe PatchLibrary instance for internal queries (`E3-08`). */
+    /** The message thread's library (`E3-08`). Another thread reads patches from an instance of its own,
+        because a reload here takes away the list somebody else is reading: see forThisThread(). */
     static PatchLibrary& shared();
+
+    /** The shared library on the message thread, else the given one. */
+    static PatchLibrary& forThisThread (PatchLibrary& own);
 
     std::vector<const PatchInfo*> listPatches (const juce::String& category,
                                                const juce::String& query,

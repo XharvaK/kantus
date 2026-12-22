@@ -4,10 +4,12 @@
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AppPaths.h"
+#include "engine/CapabilityExporter.h"
 #include "engine/LibraryManifest.h"
 #include "engine/PatchLibrary.h"
 
 #include <algorithm>
+#include <thread>
 #include <vector>
 
 namespace kantus::tests {
@@ -116,6 +118,40 @@ class LibraryHeadlessBehaviour final : public te::EngineBehaviour
 public:
     bool autoInitialiseDeviceManager() override { return false; }
 };
+
+/** The plug-in scan and the sounds window read the patches on threads of their own. That must never
+    reload the library the window is reading: it gave a new track a name out of freed memory. */
+void testOtherThreadsLeaveTheSharedLibraryAlone(const CheckFn& check)
+{
+    const auto root = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("KantusSharedLibrary_" + juce::Uuid().toString());
+    const auto userPatches = root.getChildFile("UserPatches");
+    userPatches.createDirectory();
+    PatchLibrary::setUserPatchesRootForTests(userPatches);
+
+    auto& shared = PatchLibrary::shared();
+    shared.reload();
+    const auto* before = shared.allPatches().data();
+    const auto count = shared.allPatches().size();
+
+    // Something changed on disk, so whoever refreshes next loads everything again.
+    userPatches.getChildFile("New Folder").createDirectory();
+
+    std::size_t rows = 0;
+    std::thread other([&] {
+        CapabilityExporter::exportContent(root.getChildFile("Capabilities"));
+        rows = PatchLibrary::scanContentHealth().rows.size();
+    });
+    other.join();
+
+    check("Library: another thread writes the index and checks the sounds without touching the shared library",
+          count > 0 && rows > 0 && root.getChildFile("Capabilities/Content/INDEX.md").existsAsFile()
+              && shared.allPatches().data() == before && shared.allPatches().size() == count);
+
+    PatchLibrary::setUserPatchesRootForTests({});
+    shared.reload();
+    root.deleteRecursively();
+}
 
 /** N6d: a kpatch noteOffset reaches the starter instrument, survives a save and reloads from the saved file. */
 void testN6dNoteOffsetSurvivesSaveAndReload(const CheckFn& check)
@@ -485,6 +521,7 @@ void runLibrarySelfTests(const CheckFn& check)
                   && emptyQuery);
     }
 
+    testOtherThreadsLeaveTheSharedLibraryAlone(check);
     testN6dNoteOffsetSurvivesSaveAndReload(check);
 }
 

@@ -903,7 +903,9 @@ void CapabilityExporter::exportContent(const juce::File& root)
     seedAuthoredSheets(root);
     CommandSheets::write(root);
 
-    PatchLibrary& library = PatchLibrary::shared();
+    // The plug-in scan writes this from its own thread while the window reads the shared library.
+    PatchLibrary own;
+    PatchLibrary& library = PatchLibrary::forThisThread(own);
     library.refresh();
 
     juce::int64 stamp = static_cast<juce::int64>(catalog.size()) * 1315423911ll;
