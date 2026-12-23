@@ -37,7 +37,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
         list.push_back(makeTool("kantus.track", "Tracks",
                                 "Create, rename, colour or delete a track, or create and flatten audio, folder and MIDI summing stacks.",
-                                { "track.create", "track.rename", "track.setColor", "track.delete",
+                                { "track.create", "track.rename", "track.setColor", "track.delete", "track.duplicate", "track.quantize",
                                   "kantus.track.stack.create", "kantus.track.stack.flatten" }));
 
         list.push_back(makeTool("kantus.clip", "Clips",
@@ -57,8 +57,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "midi.transpose", "midi.quantize", "midi.clean" }));
 
         list.push_back(makeTool("kantus.mixer", "Mixer",
-                                "Set volume, pan, trim, mute, solo, arm, monitoring, sends and Dim Solo.",
-                                { "mixer.set", "mixer.setTrim", "mixer.setDimSolo" }));
+                                "Set volume, pan, trim, mute, solo, arm, monitoring, sends and Dim Solo; make a track louder in one section, fade in or out, change its tone, have more or less of an effect, or make room for another track.",
+                                { "mixer.set", "mixer.setTrim", "mixer.setDimSolo", "level.change", "level.fade", "level.flat",
+                                  "tone.change", "effect.amount", "mix.duck" }));
 
         list.push_back(makeTool("kantus.automation", "Automation",
                                 "Read and write track automation modes, points and region automation.",
@@ -90,14 +91,14 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",
                                   "marker.setNotes", "marker.gotoByNumber", "marker.setLaneVisible",
                                   "section.list", "section.move", "section.copy", "section.delete",
-                                  "section.insert", "section.double", "section.split", "bars.copy", "track.rest",
+                                  "section.insert", "section.double", "section.split", "bars.copy", "bars.insert", "bars.delete", "track.rest",
                                   "comment.add", "comment.list", "comment.reply",
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
                                 "Edit tempo and time signature points, the chord track, detect chords from MIDI or audio, transcribe audio to MIDI, build backing bands and sketch a song from a hum or voice memo.",
                                 { "tempo.add", "tempo.set", "tempo.remove", "tempo.signatureAdd",
-                                  "chord.write", "chord.repeat", "chord.add", "chord.set", "chord.remove", "chord.list",
+                                  "chord.write", "chord.repeat", "chord.add", "chord.set", "chord.remove", "chord.list", "song.transpose",
                                   "kantus.chord.detect", "kantus.tempo.analyze",
                                   "audio.toMidi", "audio.extractTempoAndChords", "audio.humToBand",
                                   "audio.songSketch" }));

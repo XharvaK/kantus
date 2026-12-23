@@ -1441,6 +1441,77 @@ ArrangementController::Result ArrangementController::copyBars(te::Edit& edit,
     return result;
 }
 
+ArrangementController::Result ArrangementController::insertBars(te::Edit& edit,
+                                                                ProjectController& pc,
+                                                                double atBeat,
+                                                                double lengthBeats,
+                                                                int growMarkerId)
+{
+    if (atBeat < 0.0 || lengthBeats <= kBeatEps)
+        return makeError("noSuchSection", "There is no such place in the song.");
+
+    const double infinity = std::numeric_limits<double>::infinity();
+    const std::vector<Piece> pieces = { { 0.0, atBeat, 0.0 }, { atBeat, infinity, atBeat + lengthBeats } };
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    const auto sections = getSections(edit);
+    undo::beginTransaction(edit, "Insert Bars");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    auto result = applyPieces(edit, pc, pieces);
+    if (!result.ok)
+        return result;
+
+    for (const auto& section : sections) {
+        const bool around = section.startBeat < atBeat - kBeatEps && section.endBeat > atBeat + kBeatEps;
+        if (auto* marker = around || section.markerId == growMarkerId ? MarkerController::findMarker(edit, section.markerId) : nullptr)
+            marker->setEnd(edit.tempoSequence.toTime(BeatPosition::fromBeats(section.endBeat + lengthBeats)), true);
+    }
+    return result;
+}
+
+ArrangementController::Result ArrangementController::deleteBars(te::Edit& edit,
+                                                                ProjectController& pc,
+                                                                double startBeat,
+                                                                double endBeat)
+{
+    if (startBeat < 0.0 || endBeat <= startBeat + kBeatEps)
+        return makeError("noSuchSection", "The end must come after the start.");
+
+    const double length = endBeat - startBeat;
+    const double infinity = std::numeric_limits<double>::infinity();
+    const std::vector<Piece> pieces = { { 0.0, startBeat, 0.0 }, { endBeat, infinity, startBeat } };
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    const auto sections = getSections(edit);
+    undo::beginTransaction(edit, "Delete Bars");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    // A section that starts in these bars and goes on after them starts with the bars it keeps.
+    for (const auto& section : sections)
+        if (section.startBeat >= startBeat - kBeatEps && section.startBeat < endBeat - kBeatEps && section.endBeat > endBeat + kBeatEps)
+            if (auto* marker = MarkerController::findMarker(edit, section.markerId))
+                marker->setPosition({ { edit.tempoSequence.toTime(BeatPosition::fromBeats(endBeat)),
+                                        edit.tempoSequence.toTime(BeatPosition::fromBeats(section.endBeat)) }, {} });
+
+    auto result = applyPieces(edit, pc, pieces);
+    if (!result.ok)
+        return result;
+
+    for (const auto& section : sections)
+        if (section.startBeat < startBeat - kBeatEps && section.endBeat > startBeat + kBeatEps)
+            if (auto* marker = MarkerController::findMarker(edit, section.markerId))
+                marker->setEnd(edit.tempoSequence.toTime(BeatPosition::fromBeats(section.endBeat - std::min(length, section.endBeat - startBeat))), true);
+    result.removed = true;
+    return result;
+}
+
 ArrangementController::Result ArrangementController::restTrack(te::Edit& edit,
                                                                ProjectController& pc,
                                                                te::AudioTrack& track,

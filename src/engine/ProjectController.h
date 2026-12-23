@@ -110,8 +110,9 @@ public:
     /** Folder stack fader: the submix volume plugin, or the VCA of a plain folder. */
     void setStackVolumeNormalized(te::FolderTrack& stack, float normalized);
     float getStackVolumeNormalized(const te::FolderTrack& stack) const;
-    /** Copies the track's instrument and effects onto a new track right below it. copyClips false
-        leaves the clips off, for a caller that writes its own. One undo step labelled `label`. */
+    /** Copies the track with its instrument, effects, volume curve, regions and takes onto a new track
+        right below it. A Magenta player stays one. copyClips false leaves out all that plays: a new
+        track with the same settings. One undo step labelled `label`. */
     te::AudioTrack* duplicateTrack(te::AudioTrack& track, bool copyClips = true,
                                    const juce::String& label = "Duplicate Track");
     bool deleteTrack(te::Track& track);
@@ -556,9 +557,11 @@ public:
     /** Moves every take and comp segment of the folder by deltaBeats and rebuilds its comp clips. */
     bool shiftTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats);
     /** Clones the folder with a fresh id, shifted by deltaBeats, rebuilds its comp clips and returns
-        the new folder id (empty on failure). With a range, the copy has only those bars of every take. */
+        the new folder id (empty on failure). With a range, the copy has only those bars of every take.
+        It lands on the same track, or on another one. */
     juce::String copyTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats,
-                                double fromBeat = 0.0, double toBeat = std::numeric_limits<double>::infinity());
+                                double fromBeat = 0.0, double toBeat = std::numeric_limits<double>::infinity(),
+                                te::AudioTrack* onto = nullptr);
     /** Makes two folders of one: every take is cut there, and both play what the one played. The left
         one keeps the id. False when the folder doesn't reach across that beat. One undo step. */
     bool splitTakeFolder(te::AudioTrack& track, const juce::String& folderId, double beat);

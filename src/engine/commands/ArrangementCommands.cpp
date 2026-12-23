@@ -156,6 +156,30 @@ CommandResult handleBarsCopy(CommandService& service, const juce::var& args)
     return out;
 }
 
+double barStart(const te::Edit& edit, int bar)
+{
+    return tempoGrid::beatForBarNumber(edit.tempoSequence, bar);
+}
+
+CommandResult handleBarsInsert(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const int at = intArg(args, "atBar", 1), bars = intArg(args, "bars", 1), grows = intArg(args, "markerId");
+    const double atBeat = barStart(edit, at);
+    // The new bars are as long as the bars there, whatever the time signature.
+    const double barLength = barStart(edit, at + 1) - atBeat;
+    return mutationResult(edit, ArrangementController::insertBars(edit, session.getProjectController(), atBeat, bars * barLength, grows));
+}
+
+CommandResult handleBarsDelete(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    return mutationResult(edit, ArrangementController::deleteBars(edit, session.getProjectController(),
+                                                                  barStart(edit, intArg(args, "fromBar", 1)), barStart(edit, intArg(args, "toBar", 1) + 1)));
+}
+
 /** A track rests in a section or between two beats, or plays there again. */
 CommandResult handleTrackRest(CommandService& service, const juce::var& args)
 {
@@ -294,6 +318,21 @@ void appendArrangementSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleBarsCopy(service, args);
+                     } });
+
+    list.push_back({ "bars.insert", "Insert Bars", "reversible", "document",
+                     objectSchema({ { "atBar", integerSchema(1) }, { "bars", integerSchema(1, 256) }, { "markerId", integerSchema(1) } },
+                                  { "atBar", "bars" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleBarsInsert(service, args);
+                     } });
+
+    list.push_back({ "bars.delete", "Delete Bars", "reversible", "document",
+                     objectSchema({ { "fromBar", integerSchema(1) }, { "toBar", integerSchema(1) } }, { "fromBar", "toBar" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleBarsDelete(service, args);
                      } });
 
     list.push_back({ "track.rest", "Rest a Track", "reversible", "document",

@@ -536,6 +536,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Move the selected notes onto the grid.", { key('Q') }));
     add(makeCommand("kantus.edit.normalizeClip", "Normalize Region", "Edit",
                     "Raise the selected audio region until it peaks at -1 dB."));
+    add(makeCommand("kantus.edit.convertAudio", "Convert Audio...", "Edit",
+                    "Play the recording on another instrument, or turn it into notes."));
     add(makeCommand("kantus.take.selectActive", "Select the Playing Take", "Edit",
                     "Choose which take plays."));
     add(makeCommand("kantus.take.next", "Next Take", "Edit",
@@ -661,6 +663,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     { key(juce::KeyPress::leftKey, ctrl), ctrlKey('-') }));
     add(makeCommand("kantus.navigate.zoomToSelection", "Zoom to Selection", "Navigate",
                     "Fit the selected regions in the window.", { key('Z') }));
+    add(makeCommand("kantus.navigate.zoomToSong", "Show the Whole Song", "Navigate",
+                    "Fit everything from the first region to the last in the window."));
 
     // Transport and record
     add(makeCommand("kantus.transport.togglePlay", "Play or Stop", "Transport",

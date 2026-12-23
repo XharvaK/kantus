@@ -22,7 +22,7 @@ struct Note {
 // Only what a name and its fields can't say: what happens, what comes back, what to do next.
 constexpr Note kNotes[] = {
     { "live.create", "Adds one Magenta player: an audio track whose part Magenta plays. Give a preset from the list below or one the user saved (live.status names those), or a role with a style in plain words. It makes the track and nothing sounds yet: write a part with live.write, or let it play live with live.set." },
-    { "live.band", "Sets up a whole band in one step: players, tempo, sections, chords and one feel for all of them. The best start for \"make me a song like this\". update_or_create changes the players that fit and adds the missing ones; add always adds. chords are bars from bar 1, such as \"Dm7 | Bbmaj7 | Gm7 | A7 Dm7\", and are not repeated. sections are made only in a song that has none. The players it makes or changes write their parts at once, one after the other, for the whole song or for the cycle while it is on; they land as takes, and live.arrange right after still counts. live true lets them play along live instead, two at most." },
+    { "live.band", "Sets up a whole band in one step: players, tempo, sections, chords and one feel for all of them. The best start for \"make me a song like this\". update_or_create changes the players that fit and adds the missing ones; add always adds. chords are bars from bar 1, such as \"Dm7 | Bbmaj7 | Gm7 | A7 Dm7\", and are not repeated. sections are made only in a song that has none. The players it makes or changes write their parts at once, one after the other, for the whole song or for the cycle while it is on; they land as takes, and live.arrange right after still counts. live true lets them play along live instead, two at most. onlyIn, a list of markerIds, has new players play and write only in those sections, such as claps in the chorus." },
     { "live.set", "Changes how a player plays. preset gives it another sound from the list below, or one the user saved (live.status names those); the other values then change that. style is free text about instrument, playing and mood. live turns the player on or off while the song plays. follow says how closely it answers what it hears, variation how much it strays, styleAmount how firmly it keeps to its style. listensTo names the tracks it hears; an empty list means the whole song." },
     { "live.sectionStyle", "Gives a player another style in one section, or silence with tacet. clear takes the section's entry away again." },
     { "live.arrange", "Does what live.sectionStyle does for many sections and players at once, as one step. Use it for the shape of a whole song: who plays where, and how. Written parts keep playing as they were until live.write with changed true." },
@@ -41,6 +41,8 @@ constexpr Note kNotes[] = {
     { "section.insert", "Opens an empty section, with silence on every track." },
     { "section.double", "Repeats a section right after itself, as one longer section." },
     { "bars.copy", "Plays the bars fromBar to toBar again from atBar on, on every track, with their chords. Empty bars there are filled; music that is there moves later to make room. For a whole section use section.copy." },
+    { "bars.insert", "Opens empty bars at atBar on every track; what follows moves later. The section around that place gets longer. When atBar is where a section ends, give its markerId to make that one longer." },
+    { "bars.delete", "Takes the bars fromBar to toBar out on every track, with their chords, and closes the gap. When they hold recordings, Kantus asks the user first. To make a section shorter, delete its last bars." },
     { "track.rest", "Silences one track in a section (markerId) or between two beats, or lets it play there again with rests false. Regions are cut and muted, takes stay, nothing is deleted. A Magenta player then also rests there live and in what it writes." },
     { "section.split", "Cuts one section in two at a beat. The music stays where it is." },
     { "marker.add", "kind section (the default) names a stretch of the song that the players read, such as Verse. kind marker puts a flag at one place, a note for the user that nothing reads as structure." },
@@ -75,6 +77,15 @@ constexpr Note kNotes[] = {
 
     { "mixer.set", "Volume, pan, mute, solo, record arm, monitoring and sends of one track. A track whose volume is automated keeps its fader: use mixer.setTrim there." },
     { "mixer.setTrim", "Makes a track louder or softer before its fader, so its volume automation stays as it is." },
+    { "level.change", "Makes a track louder or softer in one section (markerId) or between two beats, as points on its volume curve. Without trackId the whole song." },
+    { "level.fade", "Fades a track in from silence or out to it, over a section or between two beats. Without trackId the whole song, such as the last four or eight bars." },
+    { "level.flat", "Takes the fades and level changes off a track, or without trackId off the whole song. The fader stays where it is." },
+    { "tone.change", "Makes a track brighter, darker, warmer, fuller, thinner, clearer or less muddy, boomy, boxy or harsh with its EQ, or cuts the rumble under it (cut_lows). Adds an EQ when it has none. amountDb is 3 unless you say so." },
+    { "effect.amount", "More or less of a reverb, an echo, a chorus, drive or compression on a track, or none. more adds the effect when it isn't there." },
+    { "mix.duck", "Makes a track dip whenever another one plays, such as the bass under the kick: a compressor that listens to that track." },
+    { "song.transpose", "Moves the whole song up or down in semitones: notes, recordings in regions, and the chords. Drums stay, and so do takes, which readback names; have the Magenta players write again (live.write changed). With trackId only that track." },
+    { "track.duplicate", "Copies a track with its sound, regions, takes and volume curve onto a new one below it. withMusic false: only the sound and the settings." },
+    { "track.quantize", "Moves a track's notes onto a grid when they play. The notes stay as they were played." },
     { "library.loadPatch", "Loads a complete sound on a track: instrument, effects and sends. The regions stay." },
     { "midi.clean", "Tidies played notes: drops the very short ones, fixes overlaps, moves them towards the grid. Only on the user's playing when they asked for it." },
     { "region.setMidiParams", "Quantize, velocity and delay as a setting of the region. The notes themselves stay as played." },

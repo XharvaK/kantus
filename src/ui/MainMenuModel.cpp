@@ -175,7 +175,8 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.edit.cycleToSelection"),
         separator(),
         command("kantus.edit.quantize"),
-        command("kantus.edit.normalizeClip")
+        command("kantus.edit.normalizeClip"),
+        command("kantus.edit.convertAudio")
     } });
 
     menus.push_back({ "Track", {
@@ -218,6 +219,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.navigate.zoomIn"),
         command("kantus.navigate.zoomOut"),
         command("kantus.navigate.zoomToSelection"),
+        command("kantus.navigate.zoomToSong"),
         separator(),
         command("kantus.marker.add"),
         command("kantus.marker.gotoNext"),

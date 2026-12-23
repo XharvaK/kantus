@@ -68,12 +68,14 @@ public:
     static int voiceCount (komites::KomitesEngineService* service);
     static int livePlayerCount (tracktion::Edit& edit, ProjectController& project);
 
+    /** onlyIn: marker ids of the sections they play in; they rest in the others. Empty is everywhere. */
     static BandResult createPlayers (tracktion::Edit& edit, ProjectController& project,
                                      komites::KomitesController& controller,
                                      komites::KomitesEngineService* service,
                                      const std::vector<BandMember>& members,
                                      const juce::StringArray& listensTo,
-                                     BandStart start);
+                                     BandStart start,
+                                     const juce::Array<int>& onlyIn = {});
 
     /** live.band. The players it made or changed write their parts, unless "live" is true. */
     static juce::var applyLiveBand (AudioSession& session, const juce::var& args);

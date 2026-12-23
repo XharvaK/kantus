@@ -218,7 +218,8 @@ BandResult BandBuilder::createPlayers (te::Edit& edit, ProjectController& projec
                                        komites::KomitesEngineService* service,
                                        const std::vector<BandMember>& members,
                                        const juce::StringArray& listensTo,
-                                       BandStart start)
+                                       BandStart start,
+                                       const juce::Array<int>& onlyIn)
 {
     BandResult result;
     result.voiceCount = voiceCount (service);
@@ -232,8 +233,18 @@ BandResult BandBuilder::createPlayers (te::Edit& edit, ProjectController& projec
             continue;
 
         auto* track = controller.createPlayer (member.presetId, member.trackName,
-                                               [&member, &listensTo] (komites::KomitesController::PlayerState& state)
+                                               [&] (komites::KomitesController::PlayerState& state)
                                                {
+                                                   if (! onlyIn.isEmpty())
+                                                       for (const auto& section : MarkerController::getSectionMarkers (edit))
+                                                           if (! onlyIn.contains (section.markerId))
+                                                           {
+                                                               komites::KomitesController::SectionStyle rest;
+                                                               rest.markerId = section.markerId;
+                                                               rest.tacet = true;
+                                                               state.sections.add (rest);
+                                                           }
+
                                                    if (member.role.isNotEmpty())
                                                        state.role = member.role;
 
@@ -651,6 +662,21 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
             return errorObj ("bad_value", "tempo must be a number from 30 to 300.");
     }
 
+    juce::Array<int> onlyIn;
+
+    if (has ("onlyIn"))
+        if (const auto* sections = get ("onlyIn").getArray())
+            for (const auto& section : *sections)
+            {
+                const auto markers = MarkerController::getSectionMarkers (edit);
+                const auto found = std::find_if (markers.begin(), markers.end(), [&section] (const auto& marker) { return marker.markerId == (int) section; });
+
+                if (found == markers.end())
+                    return errorObj ("unknown_section", "No section has markerId " + section.toString() + ".");
+
+                onlyIn.addIfNotAlreadyThere (found->markerId);
+            }
+
     bool playsLive = false;
 
     if (has ("live"))
@@ -891,7 +917,7 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
     {
         const auto created = createPlayers (edit, project, *controller, service, newMembers,
                                             hasListens ? listens : juce::StringArray(),
-                                            playsLive ? BandStart::playsLive : BandStart::writes);
+                                            playsLive ? BandStart::playsLive : BandStart::writes, onlyIn);
         toWrite.addArray (created.createdTrackIds);
         liveTrackIds = created.liveTrackIds;
         stagedTrackIds = created.stagedTrackIds;
@@ -946,7 +972,21 @@ juce::var BandBuilder::applyLiveBand (AudioSession& session, const juce::var& ar
                 if (candidate.markerId == 0 && candidate.name == "Whole Song")
                     place = candidate;
 
-        writing = writer->writeBand (toWrite, place);
+        if (onlyIn.isEmpty())
+        {
+            writing = writer->writeBand (toWrite, place);
+        }
+        else
+        {
+            std::vector<std::pair<juce::String, komites::PartWriter::Place>> parts;
+
+            for (const auto& trackId : toWrite)
+                for (const auto& candidate : komites::PartWriter::placesFor (edit))
+                    if (candidate.markerId != 0 && onlyIn.contains (candidate.markerId))
+                        parts.push_back ({ trackId, candidate });
+
+            writing = writer->writeTogether (parts);
+        }
     }
 
     const int voices = voiceCount (service);

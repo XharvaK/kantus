@@ -171,6 +171,9 @@ public:
     /** Finds a source track by itemID text or exact name. */
     static te::AudioTrack* findSidechainSourceTrack(te::Edit& edit, const juce::String& idOrName);
 
+    /** Whether a track can listen to another one, or would hear itself through it. */
+    static bool canListenTo(te::Edit& edit, const te::AudioTrack& track, const te::AudioTrack& source);
+
     /** Wires a key source as one undo step. A pre-fader source is fed through a dedicated
         aux bus with a pre-fader send, because Tracktion's own sidechain tap is post-fader.
         Returns false with a reason in error. */

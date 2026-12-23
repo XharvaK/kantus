@@ -1910,8 +1910,21 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
         aurisWork->tick();
     }
 
-    const int tracksBefore = te::getAudioTracks(session.getEdit()).size();
-    const auto problem = request.run(session, [this](const juce::String& id) { return commandRegistry.invoke(id); });
+    juce::StringArray tracksBefore;
+    for (auto* track : te::getAudioTracks(session.getEdit()))
+        tracksBefore.add(track->itemID.toString());
+
+    const auto problem = request.run(session, [this](const juce::String& id, const juce::String& trackId) {
+        // A window that works on a track opens for the one the words are about.
+        const auto tracks = te::getAudioTracks(session.getEdit());
+        for (int i = 0; i < tracks.size(); ++i)
+            if (trackId.isNotEmpty() && tracks[i]->itemID.toString() == trackId) {
+                selectTrack(i);
+                if (arrangeView != nullptr)
+                    arrangeView->setSelectedTrackIndex(i);
+            }
+        return commandRegistry.invoke(id);
+    });
 
     if (request.undoName.isEmpty()) {
         syncFromSession();
@@ -1930,26 +1943,31 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
     }
 
     // What was added is what the next words are about.
-    if (const auto tracks = te::getAudioTracks(session.getEdit()); tracks.size() > tracksBefore) {
-        selectTrack(tracksBefore);
+    juce::Array<te::AudioTrack*> added;
+    for (auto* track : te::getAudioTracks(session.getEdit()))
+        if (! tracksBefore.contains(track->itemID.toString()))
+            added.add(track);
+
+    if (! added.isEmpty()) {
+        const int index = te::getAudioTracks(session.getEdit()).indexOf(added.getFirst());
+        selectTrack(index);
 
         if (arrangeView != nullptr) {
-            arrangeView->setSelectedTrackIndex(tracksBefore);
-            arrangeView->scrollToTrack(tracksBefore);
+            arrangeView->setSelectedTrackIndex(index);
+            arrangeView->scrollToTrack(index);
         }
     }
 
-    if (request.usesMagenta) {
+    if (request.usesMagenta && ! added.isEmpty()) {
         juce::StringArray names;
-        const auto tracks = te::getAudioTracks(session.getEdit());
         bool live = false;
 
-        for (int i = tracksBefore; i < tracks.size(); ++i) {
-            names.add(tracks[i]->getName());
-            live = live || session.getProjectController().isTrackMonitoring(*tracks[i]);
+        for (auto* track : added) {
+            names.add(track->getName());
+            live = live || session.getProjectController().isTrackMonitoring(*track);
 
             // The notice about its writing is there already.
-            if (auto* writer = session.getPartWriter(); writer != nullptr && writer->getStatus(tracks[i]->itemID.toString()).has_value())
+            if (auto* writer = session.getPartWriter(); writer != nullptr && writer->getStatus(track->itemID.toString()).has_value())
                 return;
         }
 
@@ -3172,6 +3190,13 @@ void MainComponent::setupCommands()
                || (!isPianoRollEditFocused() && arrangeView != nullptr && arrangeView->hasSelectedTakeFolder());
     };
 
+    const auto selectedRecording = [this]() -> te::WaveAudioClip* {
+        auto* track = getSelectedTrack();
+        return arrangeView != nullptr && track != nullptr ? arrangeView->findPrimaryWaveClipOnTrack(*track) : nullptr;
+    };
+    bind("kantus.edit.convertAudio", [this, selectedRecording] { openRecordingWindow(selectedRecording(), false); },
+         [selectedRecording] { return selectedRecording() != nullptr; });
+
     bind("kantus.edit.normalizeClip", [this] {
         if (arrangeView == nullptr)
             return;
@@ -3445,6 +3470,7 @@ void MainComponent::setupCommands()
     bind("kantus.navigate.zoomIn", [this] { arrangeView->zoomHorizontal(1.25); }, requireArrange);
     bind("kantus.navigate.zoomOut", [this] { arrangeView->zoomHorizontal(0.8); }, requireArrange);
     bind("kantus.navigate.zoomToSelection", [this] { arrangeView->zoomToSelection(); }, requireArrange);
+    bind("kantus.navigate.zoomToSong", [this] { arrangeView->showWholeSong(); }, requireArrange);
 
     // Transport and record
     bind("kantus.transport.togglePlay",

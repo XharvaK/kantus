@@ -1596,6 +1596,11 @@ te::AudioTrack* PluginHostManager::findSidechainSourceTrack(te::Edit& edit, cons
     return nullptr;
 }
 
+bool PluginHostManager::canListenTo(te::Edit& edit, const te::AudioTrack& track, const te::AudioTrack& source)
+{
+    return &source != &track && ! keyChainReaches(edit, const_cast<te::AudioTrack*>(&source), track.itemID);
+}
+
 bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plugin,
                                                  const juce::String& sourceIdOrName, bool preFader,
                                                  juce::String* error)

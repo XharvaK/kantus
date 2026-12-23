@@ -9,6 +9,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "engine/ArrangementController.h"
+#include "engine/VolumeShape.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/ChordLine.h"
@@ -1772,16 +1773,30 @@ void ArrangeTimelineComponent::zoomToSelection()
     }
 
     if (minBeat >= maxBeat) {
-        for (auto* track : te::getAudioTracks(*edit)) {
-            if (track == nullptr)
+        showWholeSong();
+        return;
+    }
+
+    showBeats(minBeat, maxBeat);
+}
+
+void ArrangeTimelineComponent::showWholeSong()
+{
+    if (edit == nullptr || timelineBounds.getWidth() <= px(kSpace24))
+        return;
+
+    double minBeat = std::numeric_limits<double>::max();
+    double maxBeat = 0.0;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+        for (auto* clip : track->getClips()) {
+            if (clip == nullptr)
                 continue;
-            for (auto* clip : track->getClips()) {
-                if (clip == nullptr)
-                    continue;
-                const auto bRange = clip->getEditBeatRange();
-                minBeat = std::min(minBeat, bRange.getStart().inBeats());
-                maxBeat = std::max(maxBeat, bRange.getEnd().inBeats());
-            }
+            const auto bRange = clip->getEditBeatRange();
+            minBeat = std::min(minBeat, bRange.getStart().inBeats());
+            maxBeat = std::max(maxBeat, bRange.getEnd().inBeats());
         }
     }
 
@@ -1797,6 +1812,11 @@ void ArrangeTimelineComponent::zoomToSelection()
         }
     }
 
+    showBeats(minBeat, maxBeat);
+}
+
+void ArrangeTimelineComponent::showBeats(double minBeat, double maxBeat)
+{
     savedPixelsPerBeat = pixelsPerBeat;
     savedScrollBeats = scrollBeats;
     hasSavedZoom = true;
@@ -2831,6 +2851,8 @@ juce::PopupMenu ArrangeTimelineComponent::buildArrangementSectionMenu(int marker
     menu.addItem(15, "Go to Section");
     menu.addItem(16, "Cycle Section");
     menu.addItem(17, "Add Marker Here");
+    if (VolumeShape::isDrawn(*edit, nullptr))
+        menu.addItem(18, "Remove the Song's Fades");
     menu.addSeparator();
     menu.addItem(4, ArrangementController::sectionHasRegions(*edit, markerId)
                          ? "Clear Section"
@@ -2976,6 +2998,11 @@ void ArrangeTimelineComponent::handleArrangementSectionMenuResult(int markerId, 
 
     if (itemId == 16) {
         cycleMarker(markerId);
+        return;
+    }
+
+    if (itemId == 18) {
+        removeSongVolumeCurve();
         return;
     }
 
@@ -3328,7 +3355,7 @@ void ArrangeTimelineComponent::duplicateSelectedTrackSettings()
 
     auto* source = audioTracks.getUnchecked(selectedTrackIndex);
 
-    if (source == nullptr || controller->duplicateTrack(*source) == nullptr) {
+    if (source == nullptr || controller->duplicateTrack(*source, false, "New Track, Same Settings") == nullptr) {
         if (onNotice)
             onNotice("This track cannot be copied.");
         return;
@@ -8199,6 +8226,48 @@ void ArrangeTimelineComponent::paintMarkerFlags(juce::Graphics& g, juce::Rectang
     }
 }
 
+void ArrangeTimelineComponent::removeSongVolumeCurve()
+{
+    if (edit == nullptr || ! VolumeShape::flatten(*edit, nullptr).ok)
+        return;
+
+    if (onNotice)
+        onNotice("The song has one volume all along now.");
+    if (onEditChanged)
+        onEditChanged();
+    repaint();
+}
+
+/** A fade of the whole song has no track of its own, so it is drawn over the sections, the way a
+    region shows its fades: darker where the song gets quieter. */
+void ArrangeTimelineComponent::paintSongVolume(juce::Graphics& g, juce::Rectangle<int> laneRect)
+{
+    const auto points = VolumeShape::songLine(*edit);
+    if (points.empty())
+        return;
+
+    const auto area = laneRect.reduced(0, px(kSpace2)).toFloat();
+    const auto heightAt = [&](float height) { return area.getBottom() - height * area.getHeight(); };
+    const float left = std::min(static_cast<float>(timelineBounds.getX()), beatToX(points.front().beat));
+
+    juce::Path line;
+    line.startNewSubPath(left, heightAt(points.front().height));
+    for (const auto& point : points)
+        line.lineTo(beatToX(point.beat), heightAt(point.height));
+
+    auto veil = line;
+    veil.lineTo(beatToX(points.back().beat), area.getY());
+    veil.lineTo(left, area.getY());
+    veil.closeSubPath();
+
+    const juce::Graphics::ScopedSaveState state(g);
+    g.reduceClipRegion(area.getSmallestIntegerContainer().getIntersection(timelineBounds.withY(laneRect.getY()).withHeight(laneRect.getHeight())));
+    g.setColour(NormaLookAndFeel::colour(laf.theme().surface_sunken).withAlpha(kAlphaUnpoweredVeil));
+    g.fillPath(veil);
+    g.setColour(NormaLookAndFeel::colour(laf.theme().text_primary).withAlpha(kAlphaFadeCurve));
+    g.strokePath(line, juce::PathStrokeType(kBorderW));
+}
+
 void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
                                                     juce::Rectangle<int> laneRect)
 {
@@ -8230,6 +8299,18 @@ void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
             g.setColour(NormaLookAndFeel::colour(t.solid_fill));
             g.drawRoundedRectangle(block.toFloat().reduced(kBorderW), kRadiusXs, kFocusW);
         }
+    }
+
+    paintSongVolume(g, laneRect);
+
+    // The names last, so a fade never dims them.
+    for (std::size_t i = 0; i < markers.size() && i < sections.size(); ++i) {
+        const auto& marker = markers[i];
+        const auto block = getArrangementSectionRect(sections[i].startBeat, sections[i].endBeat)
+                               .getIntersection(laneRect.reduced(0, px(kSpace2)));
+
+        if (block.isEmpty() || !block.intersects(timelineBounds))
+            continue;
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(font);
@@ -12946,6 +13027,11 @@ juce::PopupMenu ArrangeTimelineComponent::buildMarkerMenu(int markerId) const
         menu.addItem(8, MarkerController::isLaneVisible(*edit) ? "Hide Markers" : "Show Markers");
     }
 
+    if (VolumeShape::isDrawn(*edit, nullptr)) {
+        menu.addSeparator();
+        menu.addItem(9, "Remove the Song's Fades");
+    }
+
     return menu;
 }
 
@@ -12965,6 +13051,7 @@ void ArrangeTimelineComponent::handleMarkerMenuResult(int markerId, double click
         case 5: result = MarkerController::turnIntoSection(*edit, markerId); break;
         case 7: result = MarkerController::appendSection(*edit); break;
         case 8: result = MarkerController::setLaneVisible(*edit, ! MarkerController::isLaneVisible(*edit)); break;
+        case 9: removeSongVolumeCurve(); return;
         default: return;
     }
 

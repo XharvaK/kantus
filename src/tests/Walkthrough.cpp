@@ -10,6 +10,7 @@
 #include "engine/SoundPreviews.h"
 #include "tests/CommandMonkey.h"
 #include "tests/FakeKomitesEngine.h"
+#include "ui/AskLineComponent.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 
@@ -552,6 +553,22 @@ private:
             for (const auto& problem : result.problems)
                 say("      PROBLEM " + problem);
             return result.problems.isEmpty() ? juce::String() : juce::String(result.problems.size()) + " kinds left something behind";
+        }
+
+        if (step.hasProperty("ask")) {
+            juce::StringArray lines;
+            lines.addLines(scriptFolder.getChildFile(step["ask"].toString()).loadFileAsString());
+            auto& line = main.getAskLine();
+            for (const auto& words : lines) {
+                if (words.trim().isEmpty())
+                    continue;
+                line.setTextForTest(words);
+                const auto& rows = line.getList().filteredItems();
+                say("      " + words.paddedRight(' ', 44) + (rows.empty() ? "- " + line.getList().footerText()
+                                                            : (rows.front().kind == CommandSearchList::Kind::request ? "* " : "  ") + rows.front().label));
+            }
+            line.setTextForTest({});
+            return {};
         }
 
         if (step.hasProperty("memory")) {

@@ -42,6 +42,7 @@ namespace kantus::tests {
                                     outside the window: files, the web, devices and the real engine
       { "commands": 500, "seed": 1 }   so many random commands as Auris sends them, each undone and
                                     done again; prints those that leave something behind
+      { "ask": "file.txt" }         prints what the ask line offers first for each line of the file
       { "memory": true }            prints how much memory is in use
       { "wait": 500 }               milliseconds
       { "until": "Text", "for": 10000 }   until a control with this text can be used

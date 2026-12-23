@@ -18,6 +18,7 @@
 #include "engine/CommentStore.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/KomitesController.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/LegacyPlayerRegions.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/PluginHostManager.h"
@@ -861,7 +862,7 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track, bool co
             }
             continue;
         }
-        if (dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr)
+        if (dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr || komites::isListenerPlugin(plugin))
             continue;
 
         plugin->flushPluginStateToValueTree();
@@ -887,12 +888,23 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track, bool co
     newTrack->state.setProperty(te::IDs::mute, track.isMuted(false), &um);
     newTrack->state.setProperty(te::IDs::solo, track.isSolo(false), &um);
 
-    // Copy clips cleanly with fresh EditItemIDs.
-    for (auto* clip : track.getClips()) {
-        if (clip == nullptr || !copyClips)
-            continue;
-        const auto clipCopy = te::ClipCopy::fromClip(*clip).withNewItemID(*edit);
-        te::insertClipCopy(*newTrack, clipCopy);
+    komites::KomitesController::copyPlayer(track, *newTrack, &um);
+
+    if (copyClips) {
+        // What plays a take belongs to its folder, which makes its own.
+        for (auto* clip : track.getClips())
+            if (clip != nullptr && ! isTakeCompClip(*clip))
+                te::insertClipCopy(*newTrack, te::ClipCopy::fromClip(*clip).withNewItemID(*edit));
+        for (const auto& folder : getTakeFolders(track))
+            copyTakeFolder(track, folder.id, 0.0, 0.0, std::numeric_limits<double>::infinity(), newTrack.get());
+
+        AutomationController automation(*edit);
+        const auto from = AutomationController::collectParameters(track), to = AutomationController::collectParameters(*newTrack);
+        for (const auto& source : from)
+            if (source.parameter != nullptr && (source.isVolume || source.isPan) && source.parameter->getCurve().getNumPoints() > 0)
+                for (const auto& copy : to)
+                    if (copy.parameter != nullptr && copy.isVolume == source.isVolume && copy.isPan == source.isPan)
+                        automation.setPoints(*copy.parameter, automation.getPoints(*source.parameter));
     }
 
     return newTrack.get();
@@ -3467,24 +3479,10 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
         return outWav.existsAsFile() && outWav.getSize() > 0;
     };
 
-    // renderToFile frees the playback context itself, which is only allowed on the message thread.
-    // Worker threads go straight to the explicit path, which takes its status through the helper.
-    if (juce::MessageManager::existsAndIsCurrentThread()) {
-        const bool rendered = te::Renderer::renderToFile(
-            "Export WAV",
-            tempWav,
-            *edit,
-            renderRange,
-            tracksToDo,
-            true,
-            true,
-            {},
-            false);
-
-        if (rendered && tempWav.existsAsFile() && tempWav.getSize() > 0)
-            return publishTemp();
-        tempWav.deleteFile();
-    }
+    // The engine's own renderToFile unmutes and solo-isolates the tracks it is given, so a mix made
+    // with it has the muted ones in it. Every export takes the path below instead.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        te::TransportControl::stopAllTransports(*engine, false, true);
 
     bool rendered = false;
     try {
@@ -6519,7 +6517,7 @@ bool ProjectController::shiftTakeFolder(te::AudioTrack& track, const juce::Strin
 }
 
 juce::String ProjectController::copyTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats,
-                                                double fromBeat, double toBeat)
+                                                double fromBeat, double toBeat, te::AudioTrack* onto)
 {
     if (edit == nullptr)
         return {};
@@ -6535,7 +6533,8 @@ juce::String ProjectController::copyTakeFolder(te::AudioTrack& track, const juce
     auto& um = edit->getUndoManager();
     undo::beginTransaction(*edit, "Copy Takes");
 
-    auto foldersTree = track.state.getOrCreateChildWithName(kTakeFoldersNode, &um);
+    auto& target = onto != nullptr ? *onto : track;
+    auto foldersTree = target.state.getOrCreateChildWithName(kTakeFoldersNode, &um);
     const juce::String newId = generateNextTakeFolderId(foldersTree);
     clone.setProperty(kFolderIdProp, newId, nullptr);
 
@@ -6558,7 +6557,7 @@ juce::String ProjectController::copyTakeFolder(te::AudioTrack& track, const juce
     }
 
     foldersTree.addChild(clone, -1, &um);
-    syncTakeFolderPlayableClips(track, newId, 0.010);
+    syncTakeFolderPlayableClips(target, newId, 0.010);
     return newId;
 }
 

@@ -1,5 +1,6 @@
 #include "tests/PlainRequestSelfTests.h"
 
+#include "dsp/StudioReverbPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/ChordController.h"
 #include "engine/KomitesController.h"
@@ -41,6 +42,21 @@ SongFacts smallSong()
     facts.tracks[3].inSections = { There { true, false }, There { true, true }, There { true, true }, There { true, true } };
     facts.tracks[4].inSections = { There {}, There {}, There { true, true }, There {} };
     facts.tracks[5].inSections = { There { true, true, false, 0 }, There { false, false, false, 1 }, There { true, true, false, 2 }, There { true, true, false, 1 } };
+    // The guitars and the vocals are recordings; the vocals have reverb and Guitar 2 a volume curve.
+    for (auto& track : facts.tracks) {
+        track.hasAudio = ! track.player;
+        track.startBeat = track.id == "5" ? 48.0 : 0.0;
+        track.endBeat = track.id == "5" ? 80.0 : 112.0;
+    }
+    facts.tracks[0].plays = "Drums";
+    facts.tracks[0].style = "acoustic kit, busy, many notes";
+    facts.tracks[1].plays = "Bass";
+    facts.tracks[1].style = "electric bass";
+    facts.tracks[2].effects.add(StudioReverbPlugin::xmlTypeName);
+    facts.tracks[4].volumeDrawn = true;
+    facts.chords = { { "c1", "Am", 0.0, 4.0 }, { "c2", "F", 4.0, 4.0 }, { "c3", "C", 8.0, 4.0 }, { "c4", "G", 12.0, 4.0 } };
+    facts.keyRoot = 9;
+    facts.keyIsMinor = true;
     facts.tempo = 100.0;
     facts.playheadBeat = 32.0;
     facts.nextChordBeat = 16.0;
@@ -68,9 +84,110 @@ constexpr Example kAlready[] {
     { "guitar 1 plays in the verse", "Guitar 1 plays in the Verse (bar 5) already." },
     { "copy bars 1 to 4 to bar 3", "A copy of bars 1 to 4 can't start in bar 3, in the middle of it." },
     { "copy bars 40 to 44 to bar 1", "Nothing plays in bars 40 to 44." },
+    { "what key is this in", "The song is in A minor, going by its chords." },
+    { "change the key to A minor", "The song is in A minor already." },
+    { "change the key to C major", "The song is in A minor already, which has the same notes as C major." },
+    { "what are the chords in the intro", "Intro: Am F C G" },
+    { "which chords are in the chorus", "There are no chords in the Chorus." },
+    { "no reverb on guitar 1", "Guitar 1 has no reverb." },
+    { "make the intro four bars long", "Intro is 4 bars long already." },
+    { "count in off", "The count-in is off already." },
+    { "no fade out", "Funky Bass has one volume all along already." },
+    { "remove the fade at the end of the song", "The song has no fades." },
 };
 
 constexpr Example kUnderstood[] {
+    // How loud, where.
+    { "fade out at the end", "Fade out the song over bars 25 to 28" },
+    { "fade out over the last 8 bars", "Fade out the song over bars 21 to 28" },
+    { "fade in the song", "Fade in the song over bars 1 to 4" },
+    { "fade guitar 2 out over two bars", "Fade out Guitar 2 over bars 19 to 20" },
+    { "fade the drums in in the intro", "Fade in Drums over the Intro" },
+    { "make the vocals louder in the chorus", "Make Lead Vocals 3 dB louder in Chorus" },
+    { "drums a bit quieter in the verses", "Make Drums 1.5 dB quieter in Verse (bar 5) and Verse (bar 21)" },
+    { "make the chorus 2 db louder", "Make Chorus 2 dB louder" },
+    { "turn everything down a little", "Make the whole song 1.5 dB quieter" },
+    // How it sounds.
+    { "make the vocals brighter", "Make Lead Vocals brighter" },
+    { "guitar 1 sounds muddy", "Make Guitar 1 less muddy" },
+    { "the bass is too boomy", "Make Funky Bass less boomy" },
+    { "cut the lows on guitar 1", "Cut the rumble under Guitar 1" },
+    { "more bass on guitar 1", "Make Guitar 1 fuller" },
+    { "more reverb on the vocals", "More reverb on Lead Vocals" },
+    { "the vocals are too wet", "Less reverb on Lead Vocals" },
+    { "take the reverb off the vocals", "Take the reverb off Lead Vocals" },
+    { "wetter guitar 1", "Add reverb to Guitar 1" },
+    { "compress the vocals", "Add compression to Lead Vocals" },
+    { "sidechain the bass to the drums", "Let Funky Bass make room for Drums" },
+    { "make room for the vocals in guitar 1", "Let Guitar 1 make room for Lead Vocals" },
+    { "pan guitar 1 30 left", "Pan Guitar 1 left, 30 %" },
+    { "vocals 20% right", "Pan Lead Vocals right, 20 %" },
+    { "guitar 2 on the left", "Pan Guitar 2 left" },
+    { "no drums", "Mute Drums" },
+    { "mute everything except the drums", "Mute everything but Drums" },
+    // Bars and lengths.
+    { "insert 4 bars at bar 9", "Insert 4 empty bars at bar 9" },
+    { "add 2 empty bars before the chorus", "Insert 2 empty bars at bar 13" },
+    { "add 4 bars to the chorus", "Make Chorus 4 bars longer" },
+    { "make the intro 8 bars long", "Make Intro 4 bars longer" },
+    { "make the chorus 2 bars shorter", "Make Chorus 2 bars shorter" },
+    { "cut the intro in half", "Make Intro 2 bars shorter" },
+    { "chorus twice as long", "Play Chorus twice" },
+    { "delete bars 9 to 12", "Delete bars 9 to 12" },
+    { "delete the last bar of the intro", "Delete bar 4, in Intro" },
+    { "remove the last 4 bars", "Delete bars 25 to 28" },
+    { "end the song after the chorus", "Delete bars 21 to 28, so the song ends after bar 20" },
+    { "end the song here", "Delete bars 9 to 28, so the song ends after bar 8" },
+    { "add an outro", "Make room for Outro, 4 bars, at the end" },
+    { "another chorus", "Copy Chorus to the end" },
+    // Keys and chords.
+    { "transpose up 2 semitones", "Move the song up 2 semitones, to B minor" },
+    { "drop the key by a half step", "Move the song down 1 semitone, to G# minor" },
+    { "transpose the song down a whole step", "Move the song down 2 semitones, to G minor" },
+    { "key of E minor", "Move the song to E minor" },
+    { "play it in F sharp minor", "Move the song to F# minor" },
+    { "move guitar 1 up an octave", "Move Guitar 1 up an octave" },
+    { "change the chord at bar 3 to Dm", "Change C in bar 3 to Dm" },
+    { "change the second chord of the intro to Dm7", "Change F in bar 2 to Dm7" },
+    { "chords in the chorus: F G Am", "Write F G Am in bars 13 to 20" },
+    { "intro chords Am Dm E", "Write Am Dm E in bars 1 to 4" },
+    { "chords for a sad song", "Write Am F C G in bars 5 to 12" },
+    { "jazzy chords in the chorus", "Write Dm7 G7 Cmaj7 Am7 in bars 13 to 20" },
+    { "a chord progression in E minor", "Write Em C G D in bars 5 to 12" },
+    { "12 bar blues in A for the chorus", "Write A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7 in bars 13 to 24" },
+    // Another take, in another way.
+    { "another take of the bass", "Write another take of Funky Bass in Verse (bar 5)" },
+    { "rewrite the drums in the chorus", "Write another take of Drums in Chorus" },
+    { "I don't like the bass", "Write another take of Funky Bass in Verse (bar 5)" },
+    { "make the drums simpler", "Let Drums play simpler" },
+    { "the drums are too busy", "Let Drums play simpler" },
+    { "make the drums tighter", "Let Drums play tighter" },
+    { "use brushes", "Let Drums play with brushes" },
+    { "let the bass walk", "Let Funky Bass play a walking line" },
+    { "more swing on the drums", "Let Drums play with more swing" },
+    { "change night rhodes to something softer", "Let Night Rhodes play softer" },
+    { "change the drums to something jazzy", "Let Drums play jazzier" },
+    { "make the bass reggae", "Let Funky Bass play reggae" },
+    { "replace the bass with an upright bass", "Let Funky Bass play like upright bass" },
+    { "add claps in the chorus", "Add Magenta claps in Chorus" },
+    { "add a pad in the verses", "Add Magenta pad in Verse (bar 5) and Verse (bar 21)" },
+    { "add hi hats", "Add Magenta hi-hats" },
+    { "add a soft shaker in the verses", "Add Magenta shaker, soft, in Verse (bar 5) and Verse (bar 21)" },
+    { "add a sax", "Add Magenta sax" },
+    { "remove the fade on guitar 2", "Take the volume curve off Guitar 2" },
+    // Whole tracks.
+    { "duplicate the bass", "Duplicate Funky Bass" },
+    { "delete the drums", "Delete the track Drums" },
+    { "remove both guitars", "Delete the tracks Guitar 1 and Guitar 2" },
+    { "delete the chorus", "Delete Chorus with its music, bars 13 to 20" },
+    { "tune the vocals", "Open Melodyne for Lead Vocals" },
+    { "turn guitar 1 into notes", "Open Convert Audio for Guitar 1" },
+    { "play guitar 1 on a piano", "Open Convert Audio for Guitar 1" },
+    { "freeze the drums", "Freeze Drums" },
+    { "save as summer song", "Save the song under another name" },
+    { "count me in", "Count me in before recording" },
+    { "zoom to fit", "Show the whole song" },
+    { "call this track melody", "Rename Funky Bass to Melody" },
     { "copy bars 1 to 4 to bar 29", "Copy bars 1 to 4 to bar 29" },
     { "copy bars one to four to the end", "Copy bars 1 to 4 to bar 29" },
     { "repeat bars 5 to 8 at bar 9", "Copy bars 5 to 8 to bar 9, and move what is there 4 bars later" },
@@ -187,6 +304,7 @@ constexpr Example kUnderstood[] {
     { "I want a slow funk groove", "Add Magenta drums and bass, slow funk" },
     { "a jazz trio with drums, bass and electric piano", "Add Magenta drums, bass and keys, jazz trio electric piano" },
     { "add a softer bass", "Add Magenta bass, softer" },
+    { "solo nothing", "Turn every solo off" },
     { "add a piano", "Add an instrument track: Warm piano" },
     { "add strings", "Add an instrument track: Warm strings" },
     { "record vocals", "Add an audio track \"Vocals\", ready to record" },
@@ -201,15 +319,17 @@ constexpr Example kUnderstood[] {
 constexpr const char* kLeftAlone[] {
     "late-night deep house",
     "change guitar 1 to slap bass", // not a Magenta track
-    "change night rhodes to something softer",
-    "make the drums bigger", "make the drums tighter", "vocals calmer in the verse", "no trumpet in the chorus", "no drums in the bridge",
+    "make the drums bigger", "vocals calmer in the verse", "no trumpet in the chorus", "no drums in the bridge",
     "only the trumpet in the intro", "the drums come in at the bridge", "the drums come in at the intro",
-    "remove the reverb from the vocals", "drums and bass", "make everything better", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
-    "make the drums play half time in the verse", "tempo 900", "loop the bridge", "what key is this in",
+    "remove the reverb from the trumpet", "drums and bass", "make everything better", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
+    "make the drums play half time in the verse", "tempo 900", "loop the bridge", "the chords are good",
     "why does the mix sound muddy", "copy the bridge after the chorus", "copy the verse", "louder", "the guitar", "drums", "make it better",
     "turn the guitar down", "add chorus to the trumpet", "write lyrics about rain", "go to the bridge", "chord", "am", "add", "a bad cafe",
-    "add a bass that follows the trumpet", "chords for a sad song", "chords Am F in the bridge", "a b",
-    "delete the drums", "put the chorus after the intro", "move the chorus after the trumpet", "copy the drums to the end",
+    "add a bass that follows the trumpet", "chords for the trumpet", "chords Am F in the bridge", "a b",
+    "delete the trumpet", "put the chorus after the intro", "move the chorus after the trumpet", "copy the drums to the end",
+    "make the guitar wider", "color the drums red", "make the song longer", "half time", "write a song about summer", "find the tempo of guitar 1", "add reverb to everything", "duplicate the trumpet",
+    "fade out the trumpet", "delete the bridge", "make the bridge shorter", "add a pad in the bridge", "another take of guitar 1", "make guitar 1 busier", "fix the timing of guitar 1",
+    "how do I make the drums louder", "is the bass too loud",
 };
 
 juce::String chordAt(const tracktion::Edit& edit, double beat)
@@ -446,6 +566,42 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
         report("and words bring them back in the verse", ! restsInVerse());
         say("make the verse bigger");
         report("a section gets bigger through its players' energy", SongFacts::of(session, {}).tracks[1].inSections[0].energy == 2);
+        say("undo");
+    }
+
+    // A copy is what the next words are about, wherever it lands.
+    if (piano != nullptr) {
+        const auto index = [&] { return te::getAudioTracks(edit).indexOf(piano); };
+        const int was = index();
+        say("duplicate the piano");
+        const auto tracks = te::getAudioTracks(edit);
+        auto* copy = tracks[was + 1];
+        report("the copy is below the piano and selected (" + (copy != nullptr ? copy->getName() : juce::String("nothing")) + ")",
+               trackCount() == 4 && index() == was && copy != nullptr && copy->getName().endsWith("Copy") && view.getSelectedTrackIndexForTest() == was + 1);
+        // Words that take music away: spoken they wait for Enter.
+        const auto name = copy != nullptr ? copy->getName() : juce::String();
+        line.takeSpokenWords("Delete " + name + ".");
+        const auto* shown = line.getList().getSelectedItem();
+        report("spoken, \"delete\" only shows what it would do (" + (shown != nullptr ? shown->label : juce::String("nothing")) + ")",
+               trackCount() == 4 && line.isListOpen() && shown != nullptr && shown->label == "Delete the track " + name);
+        line.pressKeyForTest(enter);
+        report("and Enter does it", trackCount() == 3 && index() == was);
+        say("undo");
+        report("undo brings it back", trackCount() == 4);
+        say("delete " + name);
+        report("typed, Enter is enough", trackCount() == 3);
+        const auto offersToRemove = [&] {
+            const auto menu = view.getArrangeViewForTest()->buildMarkerMenuForTest(0);
+            juce::PopupMenu::MenuItemIterator items(menu);
+            while (items.next())
+                if (items.getItem().text == "Remove the Song's Fades")
+                    return true;
+            return false;
+        };
+        report("without a fade the Sections lane offers nothing to remove", ! offersToRemove());
+        say("fade out at the end");
+        report("with one it does", offersToRemove());
+        report("a fade says where it is (" + view.getLastNoticeForTest() + ")", view.getLastNoticeForTest().startsWith("The song fades out over bars "));
         say("undo");
     }
 

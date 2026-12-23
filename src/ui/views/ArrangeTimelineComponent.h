@@ -578,6 +578,9 @@ public:
 
     void cancelActiveDrag();
     void zoomToSelection();
+    void showWholeSong();
+    /** The recording a track's own menu works on: the selected one, the one at the playhead, or its last. */
+    te::WaveAudioClip* findPrimaryWaveClipOnTrack(const te::AudioTrack& track) const;
     void splitAtPlayhead();
     void refreshFromEdit();
     void syncTrackControlsFromEdit();
@@ -818,6 +821,8 @@ private:
     void showRulerContextMenu(juce::Point<int> screenPos);
     /** The menu of a flag, or of an empty place in the Sections lane when markerId is 0. */
     juce::PopupMenu buildMarkerMenu(int markerId) const;
+    void paintSongVolume(juce::Graphics& g, juce::Rectangle<int> laneRect);
+    void removeSongVolumeCurve();
     void handleMarkerMenuResult(int markerId, double clickBeat, int itemId);
     void showMarkerMenu(int markerId, double clickBeat, juce::Point<int> screenPos);
     void addMarkerFlagAt(double beat);
@@ -839,7 +844,8 @@ private:
     bool isTrackMonitoring(const te::AudioTrack& track) const;
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
     bool canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const;
-    te::WaveAudioClip* findPrimaryWaveClipOnTrack(const te::AudioTrack& track) const;
+    /** Fits these beats in the window. */
+    void showBeats(double minBeat, double maxBeat);
     juce::Rectangle<int> getTrackTitleRect(const DisplayRow& row) const;
     void clearMarqueeRange() noexcept;
     std::vector<te::AudioTrack*> getMarqueeTracks() const;

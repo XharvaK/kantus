@@ -515,6 +515,17 @@ add_library(kantus_core STATIC
     src/engine/PatternKit.cpp
     src/engine/PlainRequest.h
     src/engine/PlainRequest.cpp
+    src/engine/PlainWords.h
+    src/engine/PlainWords.cpp
+    src/engine/PlainReaders.h
+    src/engine/PlainMixWords.cpp
+    src/engine/PlainSongWords.cpp
+    src/engine/PlainPlayerWords.cpp
+    src/engine/VolumeShape.h
+    src/engine/VolumeShape.cpp
+    src/engine/SongKey.h
+    src/engine/SongKey.cpp
+    src/engine/commands/SoundCommands.cpp
     src/engine/AurisRequests.cpp
     src/engine/SongChanges.cpp
     src/engine/MediaFoundationAudio.h
@@ -635,6 +646,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/PartFitSelfTests.cpp
     src/tests/SoundListSelfTests.h
     src/tests/SoundListSelfTests.cpp
+    src/tests/SaidAndHeardSelfTests.h
+    src/tests/SaidAndHeardSelfTests.cpp
     src/tests/BigSongSelfTests.h
     src/tests/BigSongSelfTests.cpp
     src/tests/LastTakeSelfTests.h

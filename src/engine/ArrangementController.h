@@ -76,6 +76,14 @@ public:
         and all that follows move later to make room. The bars copied stay as they are. */
     static Result copyBars(te::Edit& edit, ProjectController& pc, double startBeat, double endBeat, double atBeat);
 
+    /** Opens empty bars at atBeat: what plays on there is cut, and everything after it moves later. The
+        section around that place gets longer. When the place is the end of a section, growMarkerId says
+        that this one gets longer, also when it is the last. One undo step. */
+    static Result insertBars(te::Edit& edit, ProjectController& pc, double atBeat, double lengthBeats, int growMarkerId = 0);
+    /** Takes these bars out on every track and closes the gap. A section that loses all its bars goes
+        with them; one that loses some gets shorter. One undo step. */
+    static Result deleteBars(te::Edit& edit, ProjectController& pc, double startBeat, double endBeat);
+
     /** The track is silent between these beats, or plays there again. Its regions are cut at the edges
         and muted, its take folders keep every take; nothing is deleted. One undo step. */
     static Result restTrack(te::Edit& edit, ProjectController& pc, te::AudioTrack& track,

@@ -4,6 +4,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
 
 #include <tracktion_engine/tracktion_engine.h>
@@ -258,7 +259,8 @@ void AurisRequests::collectDeletions(const juce::String& op, const juce::var& ar
     }
 
     const bool deletesTrack = op == "track.delete";
-    const bool deletesSection = op == "section.delete";
+    const bool deletesBars = op == "bars.delete";
+    const bool deletesSection = op == "section.delete" || deletesBars;
 
     if (! deletesTrack && ! deletesSection && op != "clip.delete")
         return;
@@ -267,7 +269,11 @@ void AurisRequests::collectDeletions(const juce::String& op, const juce::var& ar
     const auto picture = SongPicture::take(session.getEdit(), session.getProjectController());
     ArrangementController::Section section;
 
-    if (deletesSection)
+    if (deletesBars) {
+        const auto& sequence = session.getEdit().tempoSequence;
+        section.startBeat = tempoGrid::beatForBarNumber(sequence, static_cast<int>(args.getProperty("fromBar", 1)));
+        section.endBeat = tempoGrid::beatForBarNumber(sequence, static_cast<int>(args.getProperty("toBar", 1)) + 1);
+    } else if (deletesSection)
         for (const auto& one : ArrangementController::getSections(session.getEdit()))
             if (one.markerId == static_cast<int>(args.getProperty("markerId", 0)))
                 section = one;

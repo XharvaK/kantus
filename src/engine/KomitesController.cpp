@@ -2219,6 +2219,21 @@ te::AudioTrack* KomitesController::createPlayer (const juce::String& presetId,
     return track;
 }
 
+void KomitesController::copyPlayer (const te::Track& from, te::Track& to, juce::UndoManager* undoManager)
+{
+    const auto state = from.state.getChildWithName (kStateNode);
+
+    if (! isPlayerTrack (from) || ! state.isValid())
+        return;
+
+    to.state.setProperty (kPlayerProp, 1, undoManager);
+
+    if (const auto old = to.state.getChildWithName (kStateNode); old.isValid())
+        to.state.removeChild (old, undoManager);
+
+    to.state.addChild (state.createCopy(), -1, undoManager);
+}
+
 bool KomitesController::isPlayerTrack (const te::Track& track)
 {
     return (bool) track.state.getProperty (kPlayerProp, false);

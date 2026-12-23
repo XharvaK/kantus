@@ -92,6 +92,9 @@ public:
     int getFirstVisibleRow() const noexcept { return firstVisibleRow; }
     const juce::String& getStatusText() const noexcept { return statusText; }
 
+    /** The line under the rows: how many there are, or why there are none. */
+    juce::String footerText() const;
+
     /** True when the detail text drawn for the row at index is not cut, such as the reason an
         unavailable command gives. */
     bool detailTextFits(int index) const;
@@ -126,7 +129,6 @@ public:
 private:
     void refreshFilter();
     void setStatus(const juce::String& text);
-    juce::String footerText() const;
     void ensureSelectedRowVisible();
     void clampFirstVisibleRow();
     juce::Rectangle<int> rowsArea() const;

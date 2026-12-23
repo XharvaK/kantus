@@ -220,6 +220,8 @@ public:
                                    const std::function<void (PlayerState&)>& prepareState = {});
 
     static bool isPlayerTrack (const te::Track& track);
+    /** Makes the other track the same player: its sound, words and sections. Part of the caller's undo step. */
+    static void copyPlayer (const te::Track& from, te::Track& to, juce::UndoManager* undoManager);
     juce::Array<te::AudioTrack*> getPlayerTracks() const;
 
     std::optional<PlayerState> getState (const te::AudioTrack& track) const;

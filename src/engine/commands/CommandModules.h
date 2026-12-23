@@ -24,5 +24,6 @@ void appendSmartControlSpecs(std::vector<CommandSpec>& list);
 void appendKomitesLiveSpecs(std::vector<CommandSpec>& list);
 void appendArrangementSpecs(std::vector<CommandSpec>& list);
 void appendRehearsalSpecs(std::vector<CommandSpec>& list);
+void appendSoundSpecs(std::vector<CommandSpec>& list);
 
 } // namespace kantus
