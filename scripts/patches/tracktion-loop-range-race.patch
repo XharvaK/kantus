@@ -1,0 +1,33 @@
+diff --git a/modules/tracktion_graph/tracktion_graph/tracktion_PlayHead.h b/modules/tracktion_graph/tracktion_graph/tracktion_PlayHead.h
+index 4b03362..ac3741d 100644
+--- a/modules/tracktion_graph/tracktion_graph/tracktion_PlayHead.h
++++ b/modules/tracktion_graph/tracktion_graph/tracktion_PlayHead.h
+@@ -261,9 +261,16 @@ inline void PlayHead::setLoopRange (bool loop, juce::Range<int64_t> loopRange, b
+     if (looping != loop || (loop && loopRange != getLoopRange()))
+     {
+         auto lastPos = getPosition();
+-        looping = loop;
++
++        // The audio thread can look at any moment, so there is always a range while it loops.
++        if (! loop)
++            looping = false;
++
+         timelinePlayRange.store (loopRange);
+ 
++        if (loop)
++            looping = true;
++
+         if (updatePosition)
+             setPosition (lastPos);
+     }
+@@ -336,6 +343,10 @@ inline juce::Range<int64_t> PlayHead::referenceSampleRangeToSourceRangeUnlooped
+ 
+ inline int64_t PlayHead::linearPositionToLoopPosition (int64_t position, juce::Range<int64_t> loopRange)
+ {
++    // Between seeing that it loops and reading the range, the loop may have been taken away.
++    if (loopRange.isEmpty())
++        return position;
++
+     const auto loopStart = loopRange.getStart();
+     return loopStart + juce::negativeAwareModulo ((position - loopStart), loopRange.getLength());
+ }

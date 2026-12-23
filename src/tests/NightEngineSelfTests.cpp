@@ -15,9 +15,13 @@
 #include "ui/NormaLookAndFeel.h"
 #include "ui/UiSettingsFile.h"
 
+#include <tracktion_graph/tracktion_graph.h>
+
+#include <atomic>
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #if JUCE_WINDOWS
@@ -1214,6 +1218,36 @@ void runNightEngineSelfTests (AudioSession& session,
             check ("H2 closing the device notice keeps it closed until the state changes",
                    staysClosed && newStateShows);
         }
+    }
+
+    // Cycle goes on and off while the sound card asks where the song is. The range used to come after
+    // the switch, and the audio thread divided by its length: nothing yet, and Kantus was gone.
+    {
+        tracktion::graph::PlayHead playHead;
+        playHead.play();
+        std::atomic<bool> stop { false };
+        std::int64_t outside = 0, looks = 0;
+
+        std::thread audio ([&]
+        {
+            for (std::int64_t at = 0; ! stop.load(); at += 128, ++looks)
+            {
+                playHead.setReferenceSampleRange ({ at, at + 128 });
+                const auto range = tracktion::graph::referenceSampleRangeToSplitTimelineRange (playHead, { at, at + 128 });
+                outside += range.timelineRange1.getStart() < 0 ? 1 : 0;
+            }
+        });
+
+        const auto until = juce::Time::getMillisecondCounter() + 400;
+        while (juce::Time::getMillisecondCounter() < until)
+        {
+            playHead.setLoopRange (true, { 48000, 96000 });
+            playHead.setLoopRange (false, {});
+        }
+
+        stop = true;
+        audio.join();
+        check ("Cycle can go on and off while the sound plays", looks > 1000 && outside == 0);
     }
 
     // A5-22: the hello handshake checks the shared header's protocol version.

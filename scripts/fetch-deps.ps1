@@ -211,6 +211,11 @@ $patches = @(
     },
     @{
         Dep = "tracktion_engine"
+        File = "tracktion-loop-range-race.patch"
+        Why = "the audio thread never divides by the length of a loop that is just being set or taken away"
+    },
+    @{
+        Dep = "tracktion_engine"
         File = "tracktion-undone-input-track.patch"
         Why = "undoing a track that other tracks listen to frees the playback graph first, so clearing that graph cannot wait for itself"
     }
