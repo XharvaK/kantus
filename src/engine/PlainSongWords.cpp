@@ -20,12 +20,15 @@ using commands::setProp;
 Request goSomewhere(const juce::String& s, const SongFacts& facts)
 {
     juce::String place;
-    bool play = false;
+    bool play = false, record = false;
     if (const auto a = fits(s, "(?:go |jump |skip |take me |move |back )(?:back )?to (.+)")) {
         place = a[1];
     } else if (const auto b = fits(s, "(?:play|start|start playing|go|play it|play song)?(?: ?from) (.+)")) {
         place = b[1];
         play = true;
+    } else if (const auto again = fits(s, "(?:record|start recording) (?:from|at) (.+)")) {
+        place = again[1];
+        record = true;
     } else if (const auto c = fits(s, "play (.+)")) {
         place = c[1];
         play = true;
@@ -39,6 +42,13 @@ Request goSomewhere(const juce::String& s, const SongFacts& facts)
     juce::String name;
     if (juce::StringArray { "start", "beginning", "top", "begin" }.contains(place)) {
         name = "the start";
+    } else if (juce::StringArray { "end", "end of song", "last bar" }.contains(place) && ! play && facts.musicEndBeat > 0.0) {
+        beat = facts.musicEndBeat;
+        name = "the end";
+    } else if (const auto last = fits(place, "last (\\d+) bars?"); last && last[1].getIntValue() >= 1 && facts.musicEndBeat > 0.0) {
+        const int bar = juce::jmax(1, facts.barForBeat(facts.musicEndBeat - 0.001) - last[1].getIntValue() + 1);
+        beat = facts.beatForBar(bar);
+        name = "bar " + juce::String(bar);
     } else if (const auto bar = fits(place, "(?:bar )?(\\d+)"); bar && bar[1].getIntValue() >= 1 && bar[1].getIntValue() < 10000) {
         beat = facts.beatForBar(bar[1].getIntValue());
         name = "bar " + bar[1];
@@ -52,7 +62,9 @@ Request goSomewhere(const juce::String& s, const SongFacts& facts)
     std::vector<PlainRequest::Step> steps { { "transport.setPosition", atBeat(beat) } };
     if (play)
         steps.push_back({ "transport.play", makeObject() });
-    return action((play ? "Play from " : "Go to ") + name, std::move(steps));
+    if (record)
+        steps.push_back({ "kantus.transport.toggleRecord", {}, true });
+    return action((play ? "Play from " : record ? "Record from " : "Go to ") + name, std::move(steps));
 }
 
 Request loop(const juce::String& s, const SongFacts& facts)
@@ -323,6 +335,44 @@ Request questions(const juce::String& s, const SongFacts& facts)
         return nothingToDo("The song is in " + keyName(facts.keyRoot, facts.keyIsMinor) + ", going by its chords.");
     }
 
+    // Where, how long, how fast, who.
+    if (fits(s, "where am i|where are we|(?:what|which) bar (?:is this|am i in|are we in)|where is playhead|wheres playhead")) {
+        const auto* here = sectionHere(facts);
+        return nothingToDo("You are at bar " + juce::String(facts.barForBeat(facts.playheadBeat + 0.001)) + (here != nullptr ? ", in " + here->name : juce::String()) + ".");
+    }
+    if (fits(s, "how long is (?:song|it|this|whole song)|(?:whats|what is) (?:length of song|song length)|song length|length of song|how many bars(?: (?:is|are|has|does) .+)?")) {
+        if (facts.musicEndBeat <= 0.0 || facts.secondsForBeat == nullptr)
+            return nothingToDo("The song is empty.");
+        const int seconds = juce::roundToInt(facts.secondsForBeat(facts.musicEndBeat)), bars = facts.barForBeat(facts.musicEndBeat - 0.001);
+        return nothingToDo("The song is " + juce::String(seconds / 60) + ":" + juce::String(seconds % 60).paddedLeft('0', 2) + " long, " + juce::String(bars) + (bars == 1 ? " bar." : " bars."));
+    }
+    if (fits(s, "(?:whats|what is|what|which) (?:tempo|bpm|speed)(?: (?:is (?:this|it|song)|of song|are we at))?|how fast is (?:it|this|song)|what bpm is it"))
+        return nothingToDo("The tempo is " + plainNumber(facts.tempo) + ".");
+    const auto playingIn = [&facts](const std::vector<std::size_t>& places) {
+        juce::StringArray names;
+        for (const auto& track : facts.tracks)
+            if (std::any_of(places.begin(), places.end(), [&](std::size_t place) { return place < track.inSections.size() && track.inSections[place].sounds; }))
+                names.add(track.name);
+        return names;
+    };
+    if (const auto who = fits(s, "(?:who|what|whats|who is|what is|which (?:tracks|instruments|players)) (?:(?:is|are) )?(?:plays |play |playing )?(?:in|during) (.+)"); who && ! isWholeSong(who[1]))
+        if (const auto places = placesFor(who[1], facts); ! places.empty()) {
+            const auto names = playingIn(places);
+            return nothingToDo(names.isEmpty() ? "Nobody plays in " + theSections(places, facts) + "."
+                                               : capital(theSections(places, facts)) + ": " + listOf(names) + ".");
+        }
+    if (fits(s, "(?:whats|what is) in (?:this )?song|(?:describe|sum up|explain) (?:this )?song|tell me about (?:this )?song|what do (?:we|i) have(?: so far)?|who plays(?: in song)?|(?:list|show|name) (?:all )?(?:tracks|instruments|players)")) {
+        if (facts.tracks.empty())
+            return nothingToDo("The song is empty. Try \"make me a chill beat\".");
+        juce::StringArray names, sections;
+        for (const auto& track : facts.tracks)
+            names.add(track.name);
+        for (const auto& one : facts.sections)
+            sections.add(one.name);
+        return nothingToDo(listOf(names) + ". " + (sections.isEmpty() ? juce::String() : sections.joinIntoString(", ") + ". ") + plainNumber(facts.tempo) + " BPM"
+                           + (facts.keyRoot >= 0 ? ", " + keyName(facts.keyRoot, facts.keyIsMinor) : juce::String()) + ".");
+    }
+
     if (fits(s, "(?:what|which|whats)(?: is)?(?: this| current)? chord(?: (?:is|plays)(?: (?:this|that|it|here|now|playing))?(?: (?:now|here|playing))?)?"))
         for (const auto& chord : facts.chords)
             if (facts.playheadBeat >= chord.startBeat - 0.001 && facts.playheadBeat < chord.startBeat + chord.lengthBeats - 0.001)
@@ -585,11 +635,16 @@ Request otherKey(const juce::String& typed, const juce::String& s, const SongFac
         }
     const auto rest = (stay.empty() ? juce::String() : " The takes of " + listOf(namesOf(stay)) + " stay as you played them.")
                       + (playersStay ? " Magenta's parts can be updated now." : "");
-    const auto wanted = keyIn(typed);
+    auto wanted = keyIn(typed);
+    // "Put it in G" keeps major or minor.
+    const bool keynoteOnly = ! wanted.has_value() && fits(s, "(?:put|play|do|sing|move|transpose|bring|take|change) (?:it|song|this|everything) in(?:to)? (?:key of )?[a-g](?:#|b| sharp| flat)?");
+    if (keynoteOnly)
+        if (const auto root = keynoteIn(typed.replace(" into ", " in ", true)))
+            wanted = std::pair<int, bool> { *root, facts.keyRoot >= 0 && facts.keyIsMinor };
     if (wanted.has_value()
-        && fits(s, "(?:(?:change|set|move|transpose|put|switch|bring|take|play|make|shift) )?(?:whole )?(?:it |song |everything )?(?:into |in |to )?(?:(?:song )?key(?: of song)?(?: (?:is|to|of|into|in|should be))* )?"
+        && (keynoteOnly || (fits(s, "(?:(?:change|set|move|transpose|put|switch|bring|take|play|make|shift) )?(?:whole )?(?:it |song |everything )?(?:into |in |to )?(?:(?:song )?key(?: of song)?(?: (?:is|to|of|into|in|should be))* )?"
                    "(?:to |in |into )?(?:[a-g](?:#|b)? ?)?(?:(?:sharp|flat) )?(?:major|minor|maj|min)")
-        && (s.contains("key") || fits(s, "(?:move|transpose|put|play|shift|bring|take|song (?:in|to|into)) .+"))) {
+        && (s.contains("key") || fits(s, "(?:move|transpose|put|play|shift|bring|take|song (?:in|to|into)) .+"))))) {
         const auto name = keyName(wanted->first, wanted->second);
         if (facts.keyRoot < 0)
             return nothingToDo("There are no chords yet to move to " + name + ". Try \"chords in " + name + "\".");
@@ -627,6 +682,10 @@ Request otherKey(const juce::String& typed, const juce::String& s, const SongFac
             number = c[2] + c[4];
             unit = c[3];
         }
+    } else if (const auto hard = fits(s, "(?:(?:it|this|song|key|melody|its|that)(?: is)? )?too (high|low)(?: for (?:me|us|my voice|singer))?(?: to sing)?")) {
+        way = hard[1] == "high" ? "down" : "up";
+        number = "2";
+        unit = "semitones";
     } else if (const auto d = fits(s, "(up|down) " + far)) {
         if (d.has(3)) {
             way = d[1];
@@ -644,6 +703,11 @@ Request otherKey(const juce::String& typed, const juce::String& s, const SongFac
     const auto text = size % 12 == 0 ? (size == 12 ? juce::String("an octave") : juce::String(size / 12) + " octaves")
                                      : juce::String(size) + (size == 1 ? " semitone" : " semitones");
     const juce::String higher = way == "up" ? " higher" : " lower";
+
+    // Drums have no key, so "it" is the song then.
+    if (who == "it" || who == "this")
+        if (const auto it = finder.tracksFor(who); it.empty() || it[0].plays.contains("Drums") || it[0].plays.contains("Percussion"))
+            who.clear();
 
     if (who.isEmpty() || isWholeSong(who) || who == "key" || who == "key of song") {
         const bool named = facts.keyRoot >= 0 && size % 12 != 0;

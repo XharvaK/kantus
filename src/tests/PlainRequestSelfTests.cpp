@@ -67,6 +67,7 @@ SongFacts smallSong()
     facts.hasMusic = [](double from, double to) { return from < 112.0 && to > 0.0; };
     facts.beatForBar = [](int bar) { return (bar - 1) * 4.0; };
     facts.barForBeat = [](double beat) { return static_cast<int>(beat / 4.0) + 1; };
+    facts.secondsForBeat = [](double beat) { return beat * 0.6; };
     facts.findSound = [](const juce::String& words) -> std::optional<SongFacts::Sound> {
         return words == "piano" || words == "strings" ? std::optional<SongFacts::Sound>(SongFacts::Sound { "p", "Warm " + words })
                                                       : std::nullopt;
@@ -94,12 +95,45 @@ constexpr Example kAlready[] {
     { "which chords are in the chorus", "There are no chords in the Chorus." },
     { "no reverb on guitar 1", "Guitar 1 has no reverb." },
     { "make the intro four bars long", "Intro is 4 bars long already." },
+    { "how long is the song", "The song is 1:07 long, 28 bars." },
+    { "where am I", "You are at bar 9, in Verse." },
+    { "what's the tempo", "The tempo is 100." },
+    { "who plays in the intro", "The Intro: Funky Bass and Night Rhodes." },
+    { "what's in the song", "Drums, Funky Bass, Lead Vocals, Guitar 1, Guitar 2 and Night Rhodes. Intro, Verse, Chorus, Verse. 100 BPM, A minor." },
     { "count in off", "The count-in is off already." },
     { "no fade out", "Funky Bass has one volume all along already." },
     { "remove the fade at the end of the song", "The song has no fades." },
 };
 
 constexpr Example kUnderstood[] {
+    // A recording on another instrument.
+    { "turn guitar 1 into a saxophone", "Have Magenta play Guitar 1 as saxophone" },
+    { "make guitar 1 sound like a violin", "Have Magenta play Guitar 1 as violin" },
+    { "I want guitar 1 to be a trumpet", "Have Magenta play Guitar 1 as trumpet" },
+    { "replace guitar 1 with an upright bass", "Have Magenta play Guitar 1 as upright bass" },
+    { "change guitar 1 to slap bass", "Have Magenta play Guitar 1 as slap bass" },
+    { "have Magenta play guitar 1 on a cello", "Have Magenta play Guitar 1 as cello" },
+    { "let a cello play the guitar 1 part", "Have Magenta play Guitar 1 as cello" },
+    { "double the vocals with a choir", "Have Magenta double Lead Vocals as choir" },
+    { "add a cello that plays the same as guitar 1", "Have Magenta double Guitar 1 as cello" },
+    { "swing the drums", "Let Drums play with more swing" },
+    { "straighten the drums", "Let Drums play straighter" },
+    { "make the drums sound like an 808", "Let Drums play 808" },
+    // What is there already is meant.
+    { "record the vocals again", "Get Lead Vocals ready to record" },
+    { "record another vocal", "Add an audio track \"Vocals\", ready to record" },
+    { "add backing vocals", "Add an audio track \"Backing Vocals\", ready to record" },
+    { "record from the chorus", "Record from Chorus" },
+    { "play the last 4 bars", "Play from bar 25" },
+    { "go to the end", "Go to the end" },
+    { "put it in G", "Move the song to G minor" },
+    { "it's too high for me to sing", "Move the song down 2 semitones, to G minor" },
+    { "I can't hear guitar 1", "Make Guitar 1 3 dB louder" },
+    { "I can't hear the vocals", "Unmute Lead Vocals" },
+    { "dry vocals", "Take the reverb off Lead Vocals" },
+    { "take the harshness off guitar 1", "Make Guitar 1 less harsh" },
+    { "the mix sounds muddy", "Balance and master the song" },
+    { "add slap bass in the chorus", "Add Magenta Slap Bass in Chorus" },
     // How loud, where.
     { "fade out at the end", "Fade out the song over bars 25 to 28" },
     { "fade out over the last 8 bars", "Fade out the song over bars 21 to 28" },
@@ -331,7 +365,8 @@ constexpr Example kUnderstood[] {
 /** These need someone who understands the song, or name nothing in it. */
 constexpr const char* kLeftAlone[] {
     "late-night deep house",
-    "change guitar 1 to slap bass", // not a Magenta track
+    "let the guitar be a trumpet", // which of the two
+    "make the song 3 minutes long", "replace the trumpet with a violin", "let guitar 1 play the lead", "straighten the trumpet",
     "make the drums bigger", "vocals calmer in the verse", "no trumpet in the chorus", "no drums in the bridge",
     "only the trumpet in the intro", "the drums come in at the bridge", "the drums come in at the intro",
     "remove the reverb from the trumpet", "drums and bass", "make everything better", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
@@ -406,6 +441,16 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
             const auto got = request.has_value() ? request->says : juce::String("nothing");
             report("\"" + juce::String(words) + "\" lets Magenta play the notes (" + got + ")", got == "Play It with Magenta: Church Bells");
         }
+        // A sound from the library is there at once; what it doesn't have is Magenta's.
+        withNotes.tracks.back().takesNotes = true;
+        const auto known = PlainRequest::understand("replace the church bells with strings", withNotes);
+        report("notes get another sound from the library", known.has_value() && known->says == "Change the sound of Church Bells to Warm strings"
+                                                               && known->steps[0].id == "library.loadPatch");
+        const auto unknown = PlainRequest::understand("replace the church bells with a tuba", withNotes);
+        report("or Magenta's where it has none", unknown.has_value() && unknown->says == "Have Magenta play Church Bells as tuba");
+        const auto both = PlainRequest::understand("double the church bells with a harp", withNotes);
+        report("doubling keeps the part that is there", both.has_value() && static_cast<bool>(stepArg(both, 0, "keepOriginal"))
+                                                           && ! static_cast<bool>(stepArg(unknown, 0, "keepOriginal")));
         const auto muted = PlainRequest::understand("play the church bells on a muted trumpet", withNotes);
         report("with the instrument named it starts at once: " + stepArg(muted, 0, "as").toString(),
                stepArg(muted, 0, "as").toString() == "muted trumpet" && muted->steps[0].id == "live.playAs" && muted->undoName.isEmpty());

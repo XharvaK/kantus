@@ -112,7 +112,8 @@ Request playDifferently(const juce::String& s, const SongFacts& facts)
         { "bluesier|more bluesy", "bluesy", "bluesier", "" },
         { "dreamier|more dreamy", "dreamy", "dreamier", "" },
         { "dirtier|grittier|more gritty|more dirty", "gritty, dirty", "grittier", "" },
-        { "swing|swinging|more swing|swing more", "swinging", "with more swing", "" },
+        { "swing|swinging|more swing|swing more", "swinging", "with more swing", "straight, no swing" },
+        { "straight|straighter|more straight|less swing|without swing", "straight, no swing", "straighter", "swinging" },
         { "with brushes|brushes", "played with brushes", "with brushes", "" },
         { "with sticks|sticks", "played with sticks", "with sticks", "played with brushes" },
         { "with mallets|mallets", "played with soft mallets", "with mallets", "played with brushes" },
@@ -129,7 +130,7 @@ Request playDifferently(const juce::String& s, const SongFacts& facts)
     static const juce::StringArray genres { "jazz", "jazzy", "funk", "funky", "rock", "pop", "soul", "soulful", "gospel", "reggae", "dub", "disco", "house", "techno", "trap", "drill", "hip hop", "boom bap",
                                             "lo fi", "lofi", "latin", "bossa nova", "samba", "salsa", "afrobeat", "metal", "punk", "country", "folk", "blues", "bluesy", "ambient", "cinematic", "motown",
                                             "electronic", "acoustic", "electric", "vintage", "retro", "80s", "70s", "60s", "90s", "synthwave", "drum and bass", "garage", "shuffle", "swing", "indie",
-                                            "grunge", "ska", "new wave", "neo soul", "r&b", "rnb", "balkan", "turkish", "arabic", "indian", "african", "brazilian", "cuban", "military", "marching" };
+                                            "grunge", "ska", "new wave", "808", "909", "drum machine", "neo soul", "r&b", "rnb", "balkan", "turkish", "arabic", "indian", "african", "brazilian", "cuban", "military", "marching" };
     const Finder finder(facts);
     const auto playersCalled = [&](const juce::String& words) -> std::vector<Track> {
         auto tracks = finder.tracksFor(words);
@@ -284,6 +285,14 @@ Request playDifferently(const juce::String& s, const SongFacts& facts)
         if (const auto tracks = playersCalled(loosen[1]); ! tracks.empty())
             return inManner(tracks, manners[3]);
 
+    if (const auto swing = fits(s, "(swing|shuffle|straighten|straighten out) (.+)")) {
+        const auto wanted = juce::String(swing[1].startsWith("straighten") ? "straight" : "swing");
+        if (const auto tracks = playersCalled(swing[2]); ! tracks.empty())
+            for (const auto& manner : manners)
+                if (juce::StringArray::fromTokens(manner.words, "|", {})[0] == wanted)
+                    return inManner(tracks, manner);
+    }
+
     // "Change the drums to something jazzy", "make the bass more reggae", "replace the bass with a walking bass".
     auto other = fits(s, "(?:change|turn|switch|make|swap|replace) (.+?) (?:to|into|for|with|by|sound like|play like|play) (?:something|someone|anything)? ?(?:(?:more|bit|little|lot|much|way|very|really|like|that is) )*(.+)");
     if (! other)
@@ -319,6 +328,36 @@ Request playDifferently(const juce::String& s, const SongFacts& facts)
 Request wholeTrack(const juce::String& s, const SongFacts& facts)
 {
     const Finder finder(facts);
+
+    // "play the bells on a muted trumpet": the last word says it is an instrument.
+    static const juce::String instrument = "(?:piano|keys|keyboard|rhodes|wurlitzer|organ|clavinet|clav|harpsichord|celesta|accordion|harmonica|synth|synthesizer|pad|lead|bass|guitar|ukulele|banjo|mandolin|sitar|"
+                                           "harp|violin|viola|cello|fiddle|strings|orchestra|choir|voice|trumpet|trombone|tuba|horn|flugelhorn|brass|sax|saxophone|clarinet|oboe|bassoon|flute|recorder|piccolo|bagpipe|whistle|"
+                                           "vibraphone|vibes|marimba|xylophone|glockenspiel|kalimba|bell|music box|steel drum|steel pan|timpani|drum|kit|percussion|conga|bongo|tabla|theremin)s?";
+    static const juce::String anInstrument = "((?:.+ )?" + instrument + ")";
+    // With the instrument named there is nothing left to ask.
+    const auto playedAs = [&](const std::vector<Track>& tracks, const juce::String& as, bool both) -> Request {
+        if (tracks.size() != 1 || tracks[0].player)
+            return {};
+        const auto& name = tracks[0].name;
+        if (! tracks[0].hasAudio && ! tracks[0].hasNotes)
+            return nothingToDo("There is nothing on " + name + " yet.");
+        auto args = object({ { "trackId", tracks[0].id }, { "as", as } });
+        if (both)
+            setProp(args, "keepOriginal", true);
+        auto request = both ? change("Have Magenta double " + name + " as " + as, "Magenta plays along with " + name + " as " + as + ", on a new track.", { { "live.playAs", args } })
+                            : change("Have Magenta play " + name + " as " + as, "Magenta plays " + name + " as " + as + ", on a new track.", { { "live.playAs", args } });
+        request.undoName.clear(); // the new track makes its own undo step when it is there
+        request.usesMagenta = true;
+        return request;
+    };
+    if (const auto both = fits(s, "(?:double|layer|thicken) (.+?) (?:with|on|by|as) " + anInstrument))
+        if (auto request = playedAs(finder.tracksFor(both[1]), both[2], true))
+            return request;
+    if (const auto both = fits(s, "(?:add|put) " + anInstrument + " (?:that |which |to |and )?(?:(?:doubles?|doubling|copies|copying|follows|following) (?:notes of |melody of )?|"
+                                  "(?:plays?|playing) (?:same|same (?:notes|thing|part|line|melody)|along) (?:as|like|with) )(.+)"))
+        if (finder.tracksFor(both[2]).size() == 1 && ! s.contains("follow"))
+            if (auto request = playedAs(finder.tracksFor(both[2]), both[1], true))
+                return request;
 
     if (const auto copy = fits(s, "(?:duplicate|copy|clone|double|make copy of|make duplicate of) (.+?)(?: track)?")) {
         const auto tracks = finder.tracksFor(copy[1]);
@@ -394,7 +433,7 @@ Request wholeTrack(const juce::String& s, const SongFacts& facts)
         if (tracks.size() != 1 || (! tracks[0].hasAudio && (tracks[0].hasNotes || tracks[0].player)))
             return {};
         if (! tracks[0].hasAudio)
-            return nothingToDo("There is no recording on " + tracks[0].name + " yet.");
+            return nothingToDo((tracks[0].takesNotes ? "There is nothing on " : "There is no recording on ") + tracks[0].name + " yet.");
         return action(says + tracks[0].name, { { command, object({ { "trackId", tracks[0].id }, { "as", as } }), true } });
     };
     // Notes have nothing to be written down, but Magenta can play them.
@@ -429,21 +468,32 @@ Request wholeTrack(const juce::String& s, const SongFacts& facts)
         notes && (s.startsWith("transcribe") || fits(s, ".+ (?:into|to|as|in) \\S+(?: \\S+)?")))
         if (auto request = window(notes[1], "kantus.edit.convertAudio", "Open Convert Audio for "))
             return request;
-    // "play the bells on a muted trumpet": the last word says it is an instrument.
-    static const juce::String instrument = "(?:piano|keys|keyboard|rhodes|wurlitzer|organ|clavinet|clav|harpsichord|celesta|accordion|harmonica|synth|synthesizer|pad|lead|bass|guitar|ukulele|banjo|mandolin|sitar|"
-                                           "harp|violin|viola|cello|fiddle|strings|orchestra|choir|voice|trumpet|trombone|tuba|horn|flugelhorn|brass|sax|saxophone|clarinet|oboe|bassoon|flute|recorder|piccolo|bagpipe|whistle|"
-                                           "vibraphone|vibes|marimba|xylophone|glockenspiel|kalimba|bell|music box|steel drum|steel pan|timpani|drum|kit|percussion|conga|bongo|tabla|theremin)s?";
-    if (const auto on = fits(s, "(?:play|use|have|hear) (.+?) (?:on|with|as|like|through|played on|played by) ((?:.+ )?" + instrument + "|another instrument|different instrument)"))
-    {
-        const auto as = on[2].endsWith(" instrument") ? juce::String() : on[2];
-        // With the instrument named there is nothing left to ask.
-        if (const auto tracks = finder.tracksFor(on[1]); as.isNotEmpty() && tracks.size() == 1 && ! tracks[0].player && (tracks[0].hasAudio || tracks[0].hasNotes)) {
-            auto request = change("Have Magenta play " + tracks[0].name + " as " + as, "Magenta plays " + tracks[0].name + " as " + as + ", on a new track.",
-                                  { { "live.playAs", object({ { "trackId", tracks[0].id }, { "as", as } }) } });
-            request.undoName.clear(); // the new track makes its own undo step when it is there
-            request.usesMagenta = true;
+    // "Let a cello play the guitar part."
+    if (const auto by = fits(s, "(?:let|have|make) " + anInstrument + " (?:play|sing|take|do) (.+?)(?: part| line| melody| notes)?"); by && finder.tracksFor(by[1]).empty())
+        if (auto request = playedAs(finder.tracksFor(by[2]), by[1], false))
             return request;
-        }
+    if (const auto to = fits(s, "give (.+?) (?:part |line |melody |notes )?to " + anInstrument); to && finder.tracksFor(to[2]).empty())
+        if (auto request = playedAs(finder.tracksFor(to[1]), to[2], false))
+            return request;
+    // "Turn the guitar into a saxophone", "make the piano sound like a harp". Notes get the sound
+    // from the library where there is one: that is there at once.
+    auto into = fits(s, "(?:turn|change|convert|transform|switch|swap|replace|exchange) (.+?) (?:into|to|for|with|by) " + anInstrument);
+    if (! into)
+        into = fits(s, "(?:make|let|have|add) (.+?) (?:to )?(?:(?:sound|play) (?:more |just )?(?:like|as)|be(?:come)?) " + anInstrument);
+    if (into && into[2] != "lead") {
+        const auto tracks = finder.tracksFor(into[1]);
+        if (tracks.size() == 1 && tracks[0].takesNotes && ! tracks[0].hasAudio && facts.findSound)
+            if (const auto found = facts.findSound(into[2]))
+                return change("Change the sound of " + tracks[0].name + " to " + found->name, tracks[0].name + (several(tracks) ? " play " : " plays ") + found->name + " now.",
+                              { { "library.loadPatch", object({ { "trackId", tracks[0].id }, { "patchId", found->id } }) } });
+        if (auto request = playedAs(tracks, into[2], false))
+            return request;
+    }
+    if (const auto on = fits(s, "(?:(?:have|let) magenta )?(?:play|use|have|hear) (.+?) (?:on|with|as|like|through|played on|played by) ((?:.+ )?" + instrument + "|another instrument|different instrument)")) {
+        const auto as = on[2].endsWith(" instrument") ? juce::String() : on[2];
+        if (as.isNotEmpty())
+            if (auto request = playedAs(finder.tracksFor(on[1]), as, false))
+                return request;
         if (auto request = window(on[1], "kantus.edit.convertAudio", "Open Convert Audio for ", as))
             return request;
         if (auto request = byMagenta(on[1], as))
@@ -527,13 +577,29 @@ Request players(const juce::String& s, const SongFacts& facts)
     while (! words.isEmpty() && verbs.contains(words[0]))
         words.remove(0);
 
+    const auto onlyThere = [&](juce::var& args) {
+        if (places.empty())
+            return;
+        juce::Array<juce::var> only;
+        for (const auto place : places)
+            only.add(facts.sections[place].id);
+        setProp(args, "onlyIn", juce::var(only));
+    };
+
+    // "Swing the drums" is about drums that are there.
+    if (juce::StringArray { "swing", "shuffle", "straighten" }.contains(words[0]) && words.size() > 1
+        && ! Finder(facts).tracksFor(words.joinIntoString(" ", 1)).empty())
+        return {};
+
     // A sound by its name. One word, such as "marimba", says as much about the style.
     if (const auto* sound = asked && ! related ? soundCalled(join(words)) : nullptr;
         sound != nullptr && (sound->own || nameWords(sound->label).size() > 1)) {
         auto args = object({ { "players", juce::Array<juce::var> { object({ { "preset", sound->id } }) } }, { "mode", "add" } });
         if (bpm >= 30.0 && bpm <= 300.0)
             setProp(args, "tempo", bpm);
-        auto request = change("Add Magenta " + sound->label + (bpm > 0.0 ? ", at " + plainNumber(bpm) + " BPM" : juce::String()), {},
+        onlyThere(args);
+        auto request = change("Add Magenta " + sound->label + (bpm > 0.0 ? ", at " + plainNumber(bpm) + " BPM" : juce::String())
+                                  + (places.empty() ? juce::String() : (bpm > 0.0 ? ", in " : " in ") + sectionNames(places, facts)), {},
                               { { "live.band", args } });
         request.usesMagenta = true;
         return request;
@@ -566,6 +632,8 @@ Request players(const juce::String& s, const SongFacts& facts)
                                 "write", "why", "what", "how", "who", "where", "which", "does", "do", "should", "tell", "explain", "fill", "pattern", "quieter", "louder", "is", "are",
                                 "arm", "monitor", "check", "listen", "hear", "enhance", "boost", "tame", "level", "align", "sync", "slice", "chop", "sample", "trim", "reset", "restore", "clear", "erase", "keep", "hold",
                                 "sharpen", "balance", "limit", "gate", "stretch", "reverse", "shift", "layer", "merge", "join", "group", "sound", "sounds", "loosen", "wider", "narrower", "mono", "stereo",
+                                "let", "be", "minute", "minutes", "second", "seconds", "long", "length", "whats", "whos", "hows", "wheres",
+                                "vocal", "vocals", "voice", "voices", "sing", "singing", "harmony", "harmonies", "straighten",
                                 "come", "comes", "enter", "enters", "joins", "begins", "starts", "stops", "ends", "drops", "goes", "rests", "plays", "needs", "need", "has", "have" }.contains(word)
             || (word.length() > 5 && (word.endsWith("ize") || word.endsWith("ise"))))
             return {};
@@ -638,10 +706,7 @@ Request players(const juce::String& s, const SongFacts& facts)
     if (bpm > 0.0)
         says << ", at " << plainNumber(bpm) << " BPM";
     if (! places.empty()) {
-        juce::Array<juce::var> only;
-        for (const auto place : places)
-            only.add(facts.sections[place].id);
-        setProp(args, "onlyIn", juce::var(only));
+        onlyThere(args);
         says << (feel.isNotEmpty() || bpm > 0.0 ? ", in " : " in ") << sectionNames(places, facts);
     }
     auto request = change(says, {}, { { "live.band", args } });
@@ -650,8 +715,14 @@ Request players(const juce::String& s, const SongFacts& facts)
     return request;
 }
 
-Request newTrack(const juce::String& s, const SongFacts& facts)
+Request newTrack(const juce::String& typed, const juce::String& s, const SongFacts& facts)
 {
+    const auto title = [](const juce::String& words) {
+        auto each = split(words);
+        for (auto& word : each)
+            word = capital(word);
+        return join(each);
+    };
     const auto audioTrack = [](const juce::String& name, bool armed) {
         std::vector<PlainRequest::Step> steps { { "track.create", object({ { "name", name }, { "kind", "audio" } }) } };
         if (armed)
@@ -660,10 +731,24 @@ Request newTrack(const juce::String& s, const SongFacts& facts)
                       name + (several(name) ? " are " : " is ") + (armed ? "ready. Press R to record." : "there."), std::move(steps));
     };
 
-    if (const auto record = fits(s, "record (?:new )?(vocals?|voice|singing|guitar|bass|piano|keys|sax|violin|percussion|harmony|mic|microphone)")) {
-        const auto what = nameWords(record[1])[0];
-        return audioTrack(what == "vocal" ? "Vocals" : what == "mic" || what == "microphone" ? "Audio" : capital(record[1]), true);
+    static const juce::String moreVoices = "(?:backing|background|lead|double|harmony) (?:vocals?|voices?)|vocal harmon(?:y|ies)|harmonies|choir vocals";
+    if (const auto record = fits(s, "(?:record|sing) (new |another |second )?(vocals?|voice|singing|guitar|bass|piano|keys|sax|violin|percussion|harmony|mic|microphone|" + moreVoices + ")(?: track)?")) {
+        // "The vocals", "vocals again" and an empty track for them: the one that is there.
+        const auto tracks = record.has(1) ? std::vector<Track> {} : Finder(facts).tracksFor(record[2]);
+        const auto thatOne = fits(typed.toLowerCase(), ".*\\b(?:the|my|again|once more)\\b.*");
+        if (tracks.size() == 1 && ! tracks[0].player && ! tracks[0].takesNotes && (thatOne || ! tracks[0].hasAudio)) {
+            auto request = change("Get " + tracks[0].name + " ready to record", tracks[0].name + (several(tracks) ? " are " : " is ") + "ready. Press R to record.",
+                                  { { "mixer.set", object({ { "trackId", tracks[0].id }, { "arm", true } }) } });
+            request.undoName.clear(); // nothing in the song changes
+            return request;
+        }
+        if (fits(record[2], moreVoices))
+            return audioTrack(title(record[2]), true);
+        const auto what = nameWords(record[2])[0];
+        return audioTrack(what == "vocal" ? "Vocals" : what == "mic" || what == "microphone" ? "Audio" : capital(record[2]), true);
     }
+    if (const auto more = fits(s, "(?:add |new |create |make )(" + moreVoices + ")(?: track)?"))
+        return audioTrack(title(more[1]), true);
     if (const auto audio = fits(s, "(?:add |new |create |make )(?:new )?(?:(vocals?|voice|singing|mic|microphone|audio|recording|(?:.+) audio)(?: track)?|(guitar|vocals?|voice) track)")) {
         const auto what = nameWords((audio[1] + audio[2]).replace(" audio", ""))[0];
         return audioTrack(what == "vocal" ? "Vocals" : what == "guitar" ? "Guitar"

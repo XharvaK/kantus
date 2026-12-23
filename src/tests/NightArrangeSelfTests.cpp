@@ -1,6 +1,7 @@
 #include "tests/NightArrangeSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/AutomationController.h"
 #include "engine/ProjectController.h"
 #include "engine/RegionController.h"
 #include "engine/TempoMapController.h"
@@ -182,11 +183,14 @@ void testJoinAndLoop(AudioSession& session, const std::function<void(const juce:
         second->setMuted(true);
         const bool muted = controller.joinClips({ first, second }).problem == "Four is muted. Unmute it first, or leave it out.";
         second->setMuted(false);
+        AutomationController::setRegionPoints(*second, "volume", { { 0.0, 0.2f, 0.0f }, { 2.0, 0.6f, 0.0f } }, "Set Region Automation");
+        const bool curved = controller.joinClips({ first, second }).problem == "Four has a volume curve of its own, which joining would lose.";
+        AutomationController::setRegionPoints(*second, "volume", {}, "Clear Region Automation");
         track->setMute(true);
         juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
         const bool silent = controller.joinClips({ first, second }).problem.startsWith("Voice is silent now.");
-        check("Join says why it can't: one region a track, a muted one, a silent track",
-              twoTracks && muted && silent && track->getClips().size() == 2);
+        check("Join says why it can't: one region a track, a muted one, a curve of its own, a silent track",
+              twoTracks && muted && curved && silent && track->getClips().size() == 2);
     }
 
     // Notes are joined as they play: a loop's rounds, a transposed region.

@@ -4460,6 +4460,9 @@ juce::String whyNotJoined(const ProjectController& controller, const RegionsToJo
             return name + " still has its takes. Choose Flatten Takes into Regions first.";
         if (region->isMuted())
             return name + " is muted. Unmute it first, or leave it out.";
+        for (const auto* curve : { "volume", "pan" })
+            if (! AutomationController::getRegionPoints(*region, curve).empty())
+                return name + " has a " + curve + " curve of its own, which joining would lose.";
         if (const auto* recording = dynamic_cast<te::WaveAudioClip*>(region);
             recording != nullptr && ! recording->getOriginalFile().existsAsFile())
             return "The recording of " + name + " is missing.";

@@ -40,6 +40,7 @@ struct SongFacts {
         bool hasSends = false;
         bool hasNotes = false; ///< in regions, so they can move to the grid
         bool hasAudio = false; ///< recordings, in regions or takes
+        bool takesNotes = false; ///< an instrument track, so a sound from the library fits
         bool hasTakes = false; ///< they stay as they were played when the song changes its key
         juce::String notesRegionId; ///< the region with notes at the playhead, or the first one
         /** Where its first music starts and its last ends. */
@@ -103,6 +104,7 @@ struct SongFacts {
     bool magentaWrites = false;
     std::function<double(int bar)> beatForBar;
     std::function<int(double beat)> barForBeat;
+    std::function<double(double beat)> secondsForBeat;
     /** The library sound that fits the words best, if one does. */
     std::function<std::optional<Sound>(const juce::String& words)> findSound;
 

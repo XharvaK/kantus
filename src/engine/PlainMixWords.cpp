@@ -36,6 +36,9 @@ std::optional<Louder> louderWords(const juce::String& s)
     static const auto before = "(turn up|turn down|bring up|bring down|raise|lower|more|less) (.+?)" + amounts;
     juce::String target, way, amount, number;
 
+    if (const auto lost = fits(s, "(?:i )?(?:cant|cannot|can not|can hardly|can barely|dont) (?:really |even )?hear (.+?)(?: enough| well| properly)?"))
+        return Louder { lost[1], 3.0 };
+
     if (const auto a = fits(s, after)) {
         const bool complaint = a[2] == "too";
         if (complaint == (a[4] == "loud" || a[4] == "quiet" || a[4] == "soft")) {
@@ -293,9 +296,9 @@ Request effectAmount(const juce::String& s, const SongFacts& facts)
         effect = &kAmounts[0];
         amount = wet[2] == "dry" ? "none" : wet[2] == "wetter" || wet[2] == "too dry" ? "more" : "less";
         target = wet[1];
-    } else if (const auto first = fits(s, "(?:make )?(drier|dryer|wetter) (.+)")) {
+    } else if (const auto first = fits(s, "(?:make )?(drier|dryer|wetter|dry) (.+)")) {
         effect = &kAmounts[0];
-        amount = first[1] == "wetter" ? "more" : "less";
+        amount = first[1] == "wetter" ? "more" : first[1] == "dry" ? "none" : "less";
         target = first[2];
     }
     for (const auto& one : kAmounts) {
@@ -437,7 +440,7 @@ Request tone(const juce::String& s, const SongFacts& facts)
             way = given[3];
             amount = given[2];
             target = given[1];
-        } else if (const auto turned = fits(s, "(boost|raise|turn up|bring up|add|lift|cut|reduce|lower|turn down|take out|remove|roll off|tame) " + words + " (?:in|on|to|for|from|of) (.+)")) {
+        } else if (const auto turned = fits(s, "(boost|raise|turn up|bring up|add|lift|cut|reduce|lower|turn down|take out|take|remove|roll off|tame|get rid of) " + words + " (?:in|on|to|for|from|of|off|out of) (.+)")) {
             way = juce::StringArray { "boost", "raise", "turn up", "bring up", "add", "lift" }.contains(turned[1]) ? "more" : "less";
             target = turned[2];
         } else {
@@ -532,6 +535,14 @@ Request muteOrSolo(const juce::String& s, const SongFacts& facts)
         const auto but = stay.empty() ? juce::String() : " but " + listOf(namesOf(stay));
         return steps.empty() ? nothingToDo("Everything" + but + " is muted already.")
                              : change("Mute everything" + but, "Everything" + but + " is muted.", std::move(steps));
+    }
+
+    // Not heard because it is muted.
+    if (const auto lost = fits(s, "(?:i )?(?:cant|cannot|can not|dont) (?:even )?hear (.+)")) {
+        const auto tracks = Finder(facts).tracksFor(lost[1]);
+        if (tracks.empty() || ! std::all_of(tracks.begin(), tracks.end(), [](const Track& track) { return track.muted; }))
+            return {};
+        return muteOrSolo("unmute " + lost[1], facts);
     }
 
     juce::String what, target;

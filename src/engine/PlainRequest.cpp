@@ -122,10 +122,12 @@ Request menuCommand(const juce::String& s, const SongFacts& facts)
         { "open|open song|open another song|load song", "kantus.file.openProject", "Open a song" },
         { "import|import audio|import file|import midi|add file|open file", "kantus.file.import", "Import audio or MIDI" },
         { "bounce|bounce it|bounce song|export|export it|export song|render|render it|render song|make wav|save as wav|export wav|export as wav|export to wav|"
-          "export stems|bounce stems|export tracks|bounce tracks|export all tracks|export each track|export stems as wav", "kantus.file.exportWav", "Bounce the song" },
-        { "mp3|make mp3|quick mp3|bounce mp3|export mp3|bounce to mp3|export to mp3|export as mp3|export song as mp3|bounce as mp3|save as mp3|send me mp3|make mp3 of song", "kantus.file.roughMix", "Make a quick MP3 of the song" },
+          "export it for spotify|export it for streaming|export it for youtube|export song for spotify|export stems|bounce stems|export tracks|bounce tracks|export all tracks|export each track|export stems as wav", "kantus.file.exportWav", "Bounce the song" },
+        { "mp3|make mp3|quick mp3|bounce mp3|export mp3|bounce to mp3|export to mp3|export as mp3|export song as mp3|bounce as mp3|save as mp3|send me mp3|make mp3 of song|send it to my phone|send song to my phone|put it on my phone", "kantus.file.roughMix", "Make a quick MP3 of the song" },
         { "master|master it|master song|master this|finish song|make song louder|make everything louder|turn everything up|turn song up|everything louder", "kantus.mix.finishSong", "Balance and master the song" },
-        { "balance|balance levels|balance mix|balance it|level tracks|mix it|mix song", "kantus.mix.finishSong", "Balance and master the song" },
+        { "balance|balance levels|balance mix|balance it|level tracks|mix it|mix song|fix mix|clean up mix|"
+          "mix sounds bad|mix sounds muddy|mix sounds boomy|mix sounds thin|mix sounds harsh|mix sounds dull|mix is muddy|mix is bad|is mix good|is mix ok|is mix balanced|"
+          "is song too loud|is mix too loud|is song loud enough|is mix loud enough|is it loud enough", "kantus.mix.finishSong", "Balance and master the song" },
         { "tune|tune up|tune guitar|tune bass|tuner|open tuner", "kantus.view.toggleTuner", "Open the tuner" },
         { "hum|hum song|hum it|hum tune|hum melody|i have tune|i have melody|i have idea|i have song idea|let me hum", "kantus.record.sketch", "Hum a song" },
         { "jam|jam with me|start jam|start jamming|open jam", "kantus.komites.jam", "Jam with Magenta" },
@@ -343,6 +345,7 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
         entry.id = track->itemID.toString();
         entry.name = track->getName();
         entry.player = komites::KomitesController::isPlayerTrack(*track);
+        entry.takesNotes = ! entry.player && ProjectController::isMidiTrack(*track);
         entry.muted = track->isMuted(false);
         entry.soloed = track->isSolo(false);
         if (auto* volume = track->getVolumePlugin()) {
@@ -379,6 +382,7 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
     facts.hasMusic = [&edit, &controller](double from, double to) { return ArrangementController::hasMusic(edit, controller, from, to); };
     facts.beatsPerBar = juce::jmax(1.0, tempoGrid::beatForBarNumber(sequence, 2) - tempoGrid::beatForBarNumber(sequence, 1));
 
+    facts.secondsForBeat = [&sequence](double beat) { return sequence.toTime(te::BeatPosition::fromBeats(beat)).inSeconds(); };
     facts.beatForBar = [&sequence](int bar) { return tempoGrid::beatForBarNumber(sequence, bar); };
     facts.barForBeat = [&sequence](double beat) { return tempoGrid::barNumberForBeat(sequence, beat); };
     facts.findSound = [](const juce::String& words) -> std::optional<Sound> {
@@ -411,6 +415,9 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
     const auto s = readable(typed);
     if (s.isEmpty())
         return {};
+
+    auto withoutLibrary = facts;
+    withoutLibrary.findSound = nullptr;
 
     // From the narrowest to the widest reading.
     const auto first = [](std::initializer_list<std::function<Request()>> readers) -> Request {
@@ -449,9 +456,9 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         [&] { return wholeTrack(s, facts); },
         [&] { return otherSound(s, facts); },
         [&] { return rename(typed, s, facts); },
-        [&] { return newTrack(s, SongFacts()); },
+        [&] { return newTrack(typed, s, withoutLibrary); },
         [&] { return players(s, facts); },
-        [&] { return newTrack(s, facts); },
+        [&] { return newTrack(typed, s, facts); },
     });
 }
 

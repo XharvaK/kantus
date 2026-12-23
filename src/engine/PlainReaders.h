@@ -50,6 +50,6 @@ Request playDifferently(const juce::String& s, const SongFacts& facts);
 /** "duplicate the bass", "delete the guitar", "quantize the piano", "turn the guitar into notes". */
 Request wholeTrack(const juce::String& s, const SongFacts& facts);
 Request players(const juce::String& s, const SongFacts& facts);
-Request newTrack(const juce::String& s, const SongFacts& facts);
+Request newTrack(const juce::String& typed, const juce::String& s, const SongFacts& facts);
 
 } // namespace kantus::plain
