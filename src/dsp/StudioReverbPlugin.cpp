@@ -94,8 +94,8 @@ juce::ValueTree StudioReverbPlugin::create()
 
 juce::StringArray StudioReverbPlugin::getModeNames()
 {
-    return { "Studio Room", "Vocal Plate", "Lush Concert Hall",
-             "Wood Chamber", "Shimmer", "IR Studio" };
+    return { "Room", "Plate", "Hall",
+             "Chamber", "Shimmer", "My Space" };
 }
 
 //==============================================================================

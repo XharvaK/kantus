@@ -3321,7 +3321,7 @@ CommandResult buildMaskingResult(const analysis::MeasurementReport& report)
         if (! bandLabels.isEmpty()) {
             suggestion = "Both tracks share energy around " + juce::String(static_cast<int>(lowest))
                          + " to " + juce::String(static_cast<int>(highest))
-                         + " Hz. Trim one by 2 to 3 dB or cut the shared band with Channel EQ.";
+                         + " Hz. Trim one by 2 to 3 dB or cut the shared band with an EQ.";
         }
 
         if (pair.lowMud)

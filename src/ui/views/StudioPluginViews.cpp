@@ -120,7 +120,7 @@ std::uint64_t foldPluginParamsIntoKey(const te::Plugin* plugin, std::uint64_t ke
 StudioFilterEditorView::StudioFilterEditorView(StudioFilterPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : filterPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Studio Filter", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Filter", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
@@ -135,7 +135,7 @@ StudioFilterEditorView::StudioFilterEditorView(StudioFilterPlugin& plugin, Norma
                               | (i + 1 < modeButtons.size() ? juce::Button::ConnectedOnRight : 0));
         btn.onClick = [this, i] {
             if (auto* p = filterPlugin.get()) {
-                studio_ui::beginGestureTransaction(p, "Change Filter Mode");
+                studio_ui::beginGestureTransaction(p, "Change Filter");
                 if (auto param = studio_ui::findParamById(*p, "mode"))
                     param->setParameter(static_cast<float>(i), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -396,7 +396,7 @@ void StudioFilterEditorView::paint(juce::Graphics& g)
 StudioDriveEditorView::StudioDriveEditorView(StudioDrivePlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : drivePlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Studio Drive", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Drive", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
@@ -411,7 +411,7 @@ StudioDriveEditorView::StudioDriveEditorView(StudioDrivePlugin& plugin, NormaLoo
                               | (i + 1 < modeButtons.size() ? juce::Button::ConnectedOnRight : 0));
         btn.onClick = [this, i] {
             if (auto* p = drivePlugin.get()) {
-                studio_ui::beginGestureTransaction(p, "Change Drive Mode");
+                studio_ui::beginGestureTransaction(p, "Change Drive");
                 if (auto param = studio_ui::findParamById(*p, "mode"))
                     param->setParameter(static_cast<float>(i), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -587,7 +587,7 @@ void StudioDriveEditorView::paint(juce::Graphics& g)
         const float labelValues[] { static_cast<float>(mode), static_cast<float>(juce::roundToInt(drivePct)) };
         const auto labelKey = displayKey(labelValues, 2, 28u);
         if (! hasCachedDriveText || labelKey != driveTextKey) {
-            driveModeText = StudioDrivePlugin::getModeNames()[mode] + " Transfer Curve";
+            driveModeText = StudioDrivePlugin::getModeNames()[mode];
             drivePercentText = "Drive " + juce::String(juce::roundToInt(drivePct)) + "%";
             driveTextKey = labelKey;
             hasCachedDriveText = true;
@@ -657,11 +657,11 @@ MasterLimiterEditorView::MasterLimiterEditorView(MasterLimiterPlugin& plugin, No
       headerBar(
           plugin,
           lookAndFeel,
-          "Master Limiter",
+          "Limiter",
           [this] { syncFromPlugin(); repaint(); },
           [this] {
               if (auto* p = limiterPlugin.get()) {
-                  studio_ui::beginGestureTransaction(p, "Reset Master Limiter");
+                  studio_ui::beginGestureTransaction(p, "Reset Limiter");
                   p->setParams(MasterLimiterPlugin::Params {});
                   syncFromPlugin();
                   repaint();
@@ -686,7 +686,7 @@ MasterLimiterEditorView::MasterLimiterEditorView(MasterLimiterPlugin& plugin, No
         { "Ceiling", -24.0, 0.0, 0.1, -1.0,
           [](double v) { return studio_ui::formatSignedDb(static_cast<float>(v)); },
           [](MasterLimiterPlugin* p, float v) { p->setCeilingDb(v); } },
-        { "Lookahead", 1.0, 5.0, 0.1, 2.0,
+        { "Look-ahead", 1.0, 5.0, 0.1, 2.0,
           [](double v) { return juce::String(v, 1) + " ms"; },
           [](MasterLimiterPlugin* p, float v) { p->setLookaheadMs(v); } },
         { "Release", 10.0, 1000.0, 1.0, 80.0,
@@ -711,7 +711,7 @@ MasterLimiterEditorView::MasterLimiterEditorView(MasterLimiterPlugin& plugin, No
         slot.slider->setDoubleClickReturnValue(true, s.defV);
         slot.slider->setWantsKeyboardFocus(true);
         slot.slider->setValueFormatter(s.fmt);
-        slot.slider->onDragStart = [this] { studio_ui::beginGestureTransaction(limiterPlugin.get(), "Adjust Master Limiter"); };
+        slot.slider->onDragStart = [this] { studio_ui::beginGestureTransaction(limiterPlugin.get(), "Adjust Limiter"); };
         slot.slider->onValueChange = [this, i, fmt = s.fmt, applyFn = s.apply] {
             if (updatingControls)
                 return;
@@ -873,7 +873,7 @@ void MasterLimiterEditorView::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
     g.setFont(laf.makeFont(norma::core::text::label, true));
-    g.drawText("Gain Reduction", topLabel, juce::Justification::centred);
+    g.drawText("Reduction", topLabel, juce::Justification::centred);
 
     auto barArea = inner.withSizeKeepingCentre(studio_ui::px(norma::core::space::s24), inner.getHeight());
     const float grNorm = std::clamp(smoothedGrDb / 24.0f, 0.0f, 1.0f);
@@ -895,7 +895,7 @@ void MasterLimiterEditorView::paint(juce::Graphics& g)
     // The readout string is formatted only when the displayed tenth changes.
     const int grTenths = static_cast<int>(std::lround(smoothedGrDb * 10.0f));
     if (! grTextValid || grTenths != lastGrTenths) {
-        grText = "-" + juce::String(smoothedGrDb, 1) + " dB";
+        grText = (grTenths > 0 ? "-" : "") + juce::String(smoothedGrDb, 1) + " dB";
         lastGrTenths = grTenths;
         grTextValid = true;
         ++pluginViewCounters().limiterGrStringBuilds;
@@ -922,7 +922,7 @@ DeEsserEditorView::DeEsserEditorView(te::Plugin& plugin, NormaLookAndFeel& lookA
     essVoxButton.setWantsKeyboardFocus(true);
     essVoxButton.onClick = [this] {
         if (auto* p = pluginRef.get()) {
-            studio_ui::beginGestureTransaction(p, "Toggle De-Esser Target");
+            studio_ui::beginGestureTransaction(p, "Change What It Softens");
             if (auto sense = studio_ui::findParamById(*p, "sense"))
                 sense->setNormalisedParameter(essVoxButton.getToggleState() ? 1.0f : 0.0f,
                                               juce::sendNotificationSync);
@@ -981,7 +981,7 @@ void DeEsserEditorView::syncFromPlugin()
     bool vox = false;
     if (auto sense = studio_ui::findParamById(*p, "sense"))
         vox = sense->getCurrentNormalisedValue() >= 0.5f;
-    essVoxButton.setButtonText(vox ? "Target: Vox (Broad)" : "Target: Ess (Focused)");
+    essVoxButton.setButtonText(vox ? "Softens the whole voice" : "Softens only the s");
     studio_ui::styleTogglePill(essVoxButton, laf, vox, laf.theme().accent_fill, laf.theme().accent_onFill);
 
     for (auto& k : knobs)
@@ -1071,7 +1071,7 @@ void DeEsserEditorView::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.accent_text));
     g.setFont(laf.makeFont(norma::core::text::label, true));
-    g.drawText("Sibilance Detection Band", topText, juce::Justification::centredLeft);
+    g.drawText("Where it listens", topText, juce::Justification::centredLeft);
 
     plot.removeFromTop(studio_ui::px(norma::core::space::s4));
     const float x0 = static_cast<float>(plot.getX());
@@ -1285,7 +1285,7 @@ void PitchShiftEditorView::paint(juce::Graphics& g)
 
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawText("Transpose Shift", box.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs)),
+    g.drawText("Moves the pitch by", box.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs)),
                juce::Justification::centred);
 
     g.setColour(NormaLookAndFeel::colour(std::abs(st) < 0.05f ? t.text_primary : t.accent_text));
@@ -1303,7 +1303,7 @@ StudioMeterEditorView::StudioMeterEditorView(StudioMeterPlugin& plugin, NormaLoo
       headerBar(
           plugin,
           lookAndFeel,
-          "Studio Meter",
+          "Loudness Meter",
           [this] { syncFromPlugin(); repaint(); },
           [this] {
               if (auto* p = meterPlugin.get()) {
@@ -1561,23 +1561,23 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
     };
 
     if (paintBars) {
-        const int barW = studio_ui::px(norma::core::space::s24);
-        const int barGap = studio_ui::px(norma::core::space::s8);
+        // Two pairs, left and right each: the peaks, and how loud it is on average.
+        const int barGap = studio_ui::px(norma::core::space::s4);
+        const int pairGap = studio_ui::px(norma::core::space::s16);
+        const int barW = (barsArea.getWidth() - 2 * barGap - pairGap) / 4;
         auto labelsBottom = barsArea.removeFromBottom(studio_ui::px(norma::core::font::lineHeight::xs));
         barsArea.removeFromBottom(studio_ui::px(norma::core::space::s4));
 
         const float levels[4] { snap.peakLeftDb, snap.peakRightDb, snap.rmsLeftDb, snap.rmsRightDb };
-        const char* barNames[4] { "Pk L", "Pk R", "RMS L", "RMS R" };
         for (int i = 0; i < 4; ++i) {
-            auto col = barsArea.removeFromLeft(barW);
-            auto lbl = labelsBottom.removeFromLeft(barW);
-            drawStudioMeterBar(g, laf, col, normDb(levels[i]), i < 2 ? colForDb(levels[i]) : t.accent_fill);
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::label));
-            g.drawText(barNames[i], lbl, juce::Justification::centred);
-            barsArea.removeFromLeft(barGap);
-            labelsBottom.removeFromLeft(barGap);
+            drawStudioMeterBar(g, laf, barsArea.removeFromLeft(barW), normDb(levels[i]), i < 2 ? colForDb(levels[i]) : t.accent_fill);
+            barsArea.removeFromLeft(i == 1 ? pairGap : barGap);
         }
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        g.drawText("Peaks", labelsBottom.removeFromLeft(2 * barW + barGap), juce::Justification::centred);
+        labelsBottom.removeFromLeft(pairGap);
+        g.drawText("Average", labelsBottom.removeFromLeft(2 * barW + barGap), juce::Justification::centred);
     }
 
     if (! paintCards)
@@ -1609,11 +1609,11 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
         return std::abs(v - targetLufs) <= 2.0f ? d.meterSafe : (v > targetLufs + 2.0f ? d.meterWarn : t.text_primary);
     };
 
-    drawCard(inner.removeFromTop(cardH), "Momentary LUFS", momentaryLufsText, lufsCol(snap.momentaryLufs));
+    drawCard(inner.removeFromTop(cardH), "Right now", momentaryLufsText, lufsCol(snap.momentaryLufs));
     inner.removeFromTop(gap8);
-    drawCard(inner.removeFromTop(cardH), "Short-Term LUFS", shortTermLufsText, lufsCol(snap.shortTermLufs));
+    drawCard(inner.removeFromTop(cardH), "The last 3 seconds", shortTermLufsText, lufsCol(snap.shortTermLufs));
     inner.removeFromTop(gap8);
-    drawCard(inner.removeFromTop(cardH), "True Peak Hold", truePeakText, colForDb(snap.maxPeakDb));
+    drawCard(inner.removeFromTop(cardH), "Highest peak", truePeakText, colForDb(snap.maxPeakDb));
     inner.removeFromTop(gap8);
 
     // Correlation bar
@@ -1628,7 +1628,7 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
     auto cTop = ci.removeFromTop(studio_ui::px(norma::core::font::lineHeight::xs));
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawText("Phase Correlation", cTop, juce::Justification::centredLeft);
+    g.drawText("Left and right", cTop, juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(snap.correlation < 0.0f ? d.meterClip : t.text_primary));
     g.drawText(correlationText, cTop, juce::Justification::centredRight);
 
@@ -1649,7 +1649,7 @@ void StudioMeterEditorView::paint(juce::Graphics& g)
 TestOscillatorEditorView::TestOscillatorEditorView(StudioOscillatorPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : oscPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Test Oscillator", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Test Tone", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
@@ -1659,7 +1659,7 @@ TestOscillatorEditorView::TestOscillatorEditorView(StudioOscillatorPlugin& plugi
     tonePowerButton.setWantsKeyboardFocus(true);
     tonePowerButton.onClick = [this] {
         if (auto* p = oscPlugin.get()) {
-            studio_ui::beginGestureTransaction(p, "Toggle Oscillator Tone");
+            studio_ui::beginGestureTransaction(p, "Tone On or Off");
             if (auto param = studio_ui::findParamById(*p, "toneEnabled"))
                 param->setParameter(tonePowerButton.getToggleState() ? 1.0f : 0.0f, juce::sendNotificationSync);
             syncFromPlugin();
@@ -1677,7 +1677,7 @@ TestOscillatorEditorView::TestOscillatorEditorView(StudioOscillatorPlugin& plugi
                               | (i + 1 < waveButtons.size() ? juce::Button::ConnectedOnRight : 0));
         btn.onClick = [this, i] {
             if (auto* p = oscPlugin.get()) {
-                studio_ui::beginGestureTransaction(p, "Change Oscillator Waveform");
+                studio_ui::beginGestureTransaction(p, "Change Tone");
                 if (auto param = studio_ui::findParamById(*p, "waveform"))
                     param->setParameter(static_cast<float>(i), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -1749,7 +1749,7 @@ void TestOscillatorEditorView::syncFromPlugin()
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const bool toneOn = p->isToneGenerating();
-    tonePowerButton.setButtonText(toneOn ? "Tone: ON (Generating)" : "Tone: OFF (Muted)");
+    tonePowerButton.setButtonText(toneOn ? "The tone is on" : "The tone is off");
     studio_ui::styleTogglePill(tonePowerButton, laf, toneOn, d.meterClip, t.solid_onFill);
 
     const int wave = p->getCurrentWaveform();
@@ -1818,11 +1818,7 @@ void TestOscillatorEditorView::resized()
 
     waveRowBounds = area.removeFromTop(ctrlSm);
     auto wRow = waveRowBounds;
-    const int wBtnW = std::max(1, wRow.getWidth() / static_cast<int>(waveButtons.size()));
-    for (std::size_t i = 0; i < waveButtons.size(); ++i) {
-        auto cell = (i + 1 == waveButtons.size()) ? wRow : wRow.removeFromLeft(wBtnW);
-        waveButtons[i].setBounds(cell);
-    }
+    studio_ui::layoutJoinedButtons(waveButtons, wRow, laf);
     area.removeFromTop(gap6);
 
     quickFreqRowBounds = area.removeFromTop(ctrlSm);
@@ -1867,7 +1863,7 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
                               | (i + 1 < modeButtons.size() ? juce::Button::ConnectedOnRight : 0));
         btn.onClick = [this, i] {
             if (auto* p = arpPlugin.get()) {
-                studio_ui::beginGestureTransaction(p, "Change Arp Mode");
+                studio_ui::beginGestureTransaction(p, "Change Arpeggio");
                 if (auto param = studio_ui::findParamById(*p, "mode"))
                     param->setParameter(static_cast<float>(i), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -1886,7 +1882,7 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
         if (auto* p = arpPlugin.get()) {
             const int idx = rateBox.getSelectedId() - 1;
             if (idx >= 0) {
-                studio_ui::beginGestureTransaction(p, "Change Arp Rate");
+                studio_ui::beginGestureTransaction(p, "Change Arpeggio Speed");
                 if (auto param = studio_ui::findParamById(*p, "rate"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -1899,7 +1895,7 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
     latchButton.setWantsKeyboardFocus(true);
     latchButton.onClick = [this] {
         if (auto* p = arpPlugin.get()) {
-            studio_ui::beginGestureTransaction(p, "Toggle Arp Latch");
+            studio_ui::beginGestureTransaction(p, "Hold Notes");
             if (auto param = studio_ui::findParamById(*p, "latch"))
                 param->setParameter(latchButton.getToggleState() ? 1.0f : 0.0f, juce::sendNotificationSync);
             syncFromPlugin();
@@ -1913,7 +1909,7 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
     for (int i = 0; i < velocityModes.size(); ++i)
         velocityModeBox.addItem(velocityModes[i], i + 1);
     velocityModeBox.setWantsKeyboardFocus(true);
-    velocityModeBox.setTooltip("Velocity mode");
+    velocityModeBox.setTooltip("As loud as you play, or always the same");
     velocityModeBox.onChange = [this] {
         if (updatingControls)
             return;
@@ -1922,7 +1918,7 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
             const int idx = velocityModeBox.getSelectedId() - 1;
 
             if (idx >= 0) {
-                studio_ui::beginGestureTransaction(p, "Change Arp Velocity Mode");
+                studio_ui::beginGestureTransaction(p, "Change Arpeggio Loudness");
                 if (auto param = studio_ui::findParamById(*p, "velocityMode"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -1932,7 +1928,7 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
     addAndMakeVisible(velocityModeBox);
 
     panicButton.setWantsKeyboardFocus(true);
-    panicButton.setTooltip("Release every latched note and clear scheduled note offs");
+    panicButton.setTooltip("Stops every note that still sounds");
     panicButton.onClick = [this] {
         if (auto* p = arpPlugin.get()) {
             p->midiPanic();
@@ -2056,12 +2052,7 @@ void ArpeggiatorEditorView::resized()
     mRow.removeFromRight(gap6);
     rateBox.setBounds(mRow.removeFromRight(studio_ui::px(norma::core::space::s48 * 2.2f)));
     mRow.removeFromRight(gap8);
-
-    const int btnW = std::max(1, mRow.getWidth() / static_cast<int>(modeButtons.size()));
-    for (std::size_t i = 0; i < modeButtons.size(); ++i) {
-        auto cell = (i + 1 == modeButtons.size()) ? mRow : mRow.removeFromLeft(btnW);
-        modeButtons[i].setBounds(cell);
-    }
+    studio_ui::layoutJoinedButtons(modeButtons, mRow, laf);
 
     area.removeFromTop(gap8);
     controlsCardBounds = area;
@@ -2089,7 +2080,7 @@ void ArpeggiatorEditorView::paint(juce::Graphics& g)
 ChordTriggerEditorView::ChordTriggerEditorView(KantusChordTriggerPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : chordPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Chord Trigger", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "One-Finger Chords", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
@@ -2105,7 +2096,7 @@ ChordTriggerEditorView::ChordTriggerEditorView(KantusChordTriggerPlugin& plugin,
         if (auto* p = chordPlugin.get()) {
             const int idx = voicingBox.getSelectedId() - 1;
             if (idx >= 0) {
-                studio_ui::beginGestureTransaction(p, "Change Chord Voicing");
+                studio_ui::beginGestureTransaction(p, "Change Chord");
                 if (auto param = studio_ui::findParamById(*p, "voicing"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -2121,7 +2112,7 @@ ChordTriggerEditorView::ChordTriggerEditorView(KantusChordTriggerPlugin& plugin,
         if (auto* p = chordPlugin.get()) {
             const int idx = rootKeyBox.getSelectedId() - 1;
             if (idx >= 0) {
-                studio_ui::beginGestureTransaction(p, "Change Root Key");
+                studio_ui::beginGestureTransaction(p, "Change Key");
                 if (auto param = studio_ui::findParamById(*p, "rootKey"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -2140,7 +2131,7 @@ ChordTriggerEditorView::ChordTriggerEditorView(KantusChordTriggerPlugin& plugin,
         if (auto* p = chordPlugin.get()) {
             const int idx = spreadBox.getSelectedId() - 1;
             if (idx >= 0) {
-                studio_ui::beginGestureTransaction(p, "Change Voicing Spread");
+                studio_ui::beginGestureTransaction(p, "Change Chord Spread");
                 if (auto param = studio_ui::findParamById(*p, "spread"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -2153,7 +2144,7 @@ ChordTriggerEditorView::ChordTriggerEditorView(KantusChordTriggerPlugin& plugin,
     smartDiatonicButton.setWantsKeyboardFocus(true);
     smartDiatonicButton.onClick = [this] {
         if (auto* p = chordPlugin.get()) {
-            studio_ui::beginGestureTransaction(p, "Toggle Smart Diatonic");
+            studio_ui::beginGestureTransaction(p, "Stay in the Key");
             if (auto param = studio_ui::findParamById(*p, "smartDiatonic"))
                 param->setParameter(smartDiatonicButton.getToggleState() ? 1.0f : 0.0f, juce::sendNotificationSync);
             syncFromPlugin();
@@ -2285,7 +2276,7 @@ void ChordTriggerEditorView::paint(juce::Graphics& g)
 MidiTransposerEditorView::MidiTransposerEditorView(KantusMidiTransposerPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : transPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "MIDI Transposer", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Transpose", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
@@ -2301,7 +2292,7 @@ MidiTransposerEditorView::MidiTransposerEditorView(KantusMidiTransposerPlugin& p
         if (auto* p = transPlugin.get()) {
             const int idx = scaleBox.getSelectedId() - 1;
             if (idx >= 0) {
-                studio_ui::beginGestureTransaction(p, "Change Scale Snap");
+                studio_ui::beginGestureTransaction(p, "Change Scale");
                 if (auto param = studio_ui::findParamById(*p, "scaleSnap"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -2317,7 +2308,7 @@ MidiTransposerEditorView::MidiTransposerEditorView(KantusMidiTransposerPlugin& p
         if (auto* p = transPlugin.get()) {
             const int idx = rootKeyBox.getSelectedId() - 1;
             if (idx >= 0) {
-                studio_ui::beginGestureTransaction(p, "Change Root Key");
+                studio_ui::beginGestureTransaction(p, "Change Key");
                 if (auto param = studio_ui::findParamById(*p, "rootKey"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -2328,8 +2319,8 @@ MidiTransposerEditorView::MidiTransposerEditorView(KantusMidiTransposerPlugin& p
 
     auto refresh = [this] { repaint(); };
     studio_ui::setupStudioKnob(*this, laf, plugin, knobs[0], "semitones", "Semitones", updatingControls, refresh);
-    studio_ui::setupStudioKnob(*this, laf, plugin, knobs[1], "velMin", "Vel Min", updatingControls, refresh);
-    studio_ui::setupStudioKnob(*this, laf, plugin, knobs[2], "velMax", "Vel Max", updatingControls, refresh);
+    studio_ui::setupStudioKnob(*this, laf, plugin, knobs[1], "velMin", "Softest", updatingControls, refresh);
+    studio_ui::setupStudioKnob(*this, laf, plugin, knobs[2], "velMax", "Loudest", updatingControls, refresh);
 
     setSize(studio_ui::px(norma::core::space::s48 * 9.5f),
             studio_ui::px(norma::core::space::s48 * 5.5f));

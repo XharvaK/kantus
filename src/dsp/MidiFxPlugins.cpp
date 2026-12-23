@@ -189,7 +189,7 @@ juce::ValueTree KantusArpeggiatorPlugin::create()
 
 juce::StringArray KantusArpeggiatorPlugin::getModeNames()
 {
-    return { "Up", "Down", "Up & Down", "Played Order", "Random", "Chord Repeat" };
+    return { "Up", "Down", "Up and Down", "As Played", "Random", "Chord Repeat" };
 }
 
 juce::StringArray KantusArpeggiatorPlugin::getRateNames()
@@ -229,7 +229,7 @@ KantusArpeggiatorPlugin::KantusArpeggiatorPlugin(te::PluginCreationInfo info)
         return text.containsIgnoreCase("fixed") ? 1.0f : 0.0f;
     };
     const auto formatPercent = [](float value) { return juce::String(juce::roundToInt(value)) + " %"; };
-    const auto formatOnOff = [](float value) { return value >= 0.5f ? juce::String("Latched")
+    const auto formatOnOff = [](float value) { return value >= 0.5f ? juce::String("Held")
                                                                      : juce::String("Off"); };
 
     modeValue.referTo(state, juce::Identifier("mode"), um, 0.0f);
@@ -275,7 +275,7 @@ KantusArpeggiatorPlugin::KantusArpeggiatorPlugin(te::PluginCreationInfo info)
     latchValue.referTo(state, juce::Identifier("latch"), um, 0.0f);
     latchParam = addParam("latch", "Latch", juce::NormalisableRange<float> { 0.0f, 1.0f, 1.0f },
                           formatOnOff,
-                          [](const juce::String& text) { return text.containsIgnoreCase("latch") ? 1.0f : 0.0f; });
+                          [](const juce::String& text) { return text.containsIgnoreCase("held") || text.containsIgnoreCase("latch") ? 1.0f : 0.0f; });
     latchParam->attachToCurrentValue(latchValue);
 }
 

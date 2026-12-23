@@ -34,7 +34,7 @@ public:
     static constexpr int kNumSyncDivisions = 5;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Studio Modulation"; }
+    static const char* getPluginName() noexcept { return "Modulation"; }
     static juce::ValueTree create();
     static juce::StringArray getModeNames();
     static juce::StringArray getSyncDivisionNames();
@@ -45,7 +45,7 @@ public:
     //==============================================================================
     // te::Plugin overrides
 
-    juce::String getName() const override { return "Studio Modulation"; }
+    juce::String getName() const override { return "Modulation"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Mod"; }
     juce::String getVendor() override { return "Kantus"; }

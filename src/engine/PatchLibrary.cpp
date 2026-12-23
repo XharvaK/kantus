@@ -1668,7 +1668,7 @@ SavedPatch PatchLibrary::savePatchFromTrack (te::Edit& edit, te::AudioTrack& tra
         }
 
         const auto* info = findBuiltInEffect (plugin->getPluginType());
-        const bool isMidi = info != nullptr && info->category == "MIDI FX";
+        const bool isMidi = info != nullptr && info->category == "MIDI effect";
         auto entry = fxToVar (*plugin, patchFile, fxIndex++);
 
         if (isMidi)

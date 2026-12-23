@@ -1235,11 +1235,11 @@ void runNightMixerSelfTests(AudioSession& session,
                 ChannelStripComponent strip(e, host, pc, laf, false);
                 strip.setFolderTrack(folder);
 
-                strip.insertQuickAddFxForTest("Channel EQ");
+                strip.insertQuickAddFxForTest("EQ");
                 auto* eq = folder->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
                 ok = eq != nullptr;
                 if (eq != nullptr) {
-                    strip.replaceFxWithQuickMatchForTest(te::Plugin::Ptr(eq), "Channel Dynamics");
+                    strip.replaceFxWithQuickMatchForTest(te::Plugin::Ptr(eq), "Dynamics");
                     auto* dyn = folder->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>();
                     auto* eqAfter = folder->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
                     ok = dyn != nullptr && eqAfter == nullptr;

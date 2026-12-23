@@ -361,7 +361,7 @@ void runAirwindowsCatalogSelfTests(AudioSession& session, const CheckFn& check)
 
         for (const auto& effect : group)
         {
-            fieldsOk = fieldsOk && effect.category == "Tracktion"
+            fieldsOk = fieldsOk && effect.category == "Simple"
                        && effect.displayName.isNotEmpty()
                        && effect.shortHint.isNotEmpty()
                        && effect.xmlTypeName.isNotEmpty();
@@ -370,7 +370,7 @@ void runAirwindowsCatalogSelfTests(AudioSession& session, const CheckFn& check)
 
         fieldsOk = fieldsOk && static_cast<int>(ids.size()) == static_cast<int>(group.size());
 
-        check("F-06 the Tracktion group lists the registered effects under its own category", fieldsOk);
+        check("F-06 the simple effects are listed under their own category", fieldsOk);
 
         bool resolves = true;
         for (const auto& effect : group)

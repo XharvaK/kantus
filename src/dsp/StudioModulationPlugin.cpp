@@ -77,7 +77,7 @@ juce::ValueTree StudioModulationPlugin::create()
 
 juce::StringArray StudioModulationPlugin::getModeNames()
 {
-    return { "BBD Stereo Chorus", "Warm String Ensemble", "Warm 6-Stage Phaser", "Harmonic Stereo Tremolo" };
+    return { "Chorus", "Ensemble", "Phaser", "Tremolo" };
 }
 
 juce::StringArray StudioModulationPlugin::getSyncDivisionNames()
@@ -132,7 +132,7 @@ StudioModulationPlugin::StudioModulationPlugin(te::PluginCreationInfo info)
 
     const auto formatPercent = [](float value) { return juce::String(juce::roundToInt(value)) + " %"; };
     const auto formatRate = [](float value) { return juce::String(value, 2) + " Hz"; };
-    const auto formatDegrees = [](float value) { return juce::String(juce::roundToInt(value)) + " deg"; };
+    const auto formatDegrees = [](float value) { return juce::String(juce::roundToInt(value)) + juce::String::fromUTF8("\xc2\xb0"); };
     const auto formatOnOff = [](float value) { return value >= 0.5f ? juce::String("Sync") : juce::String("Free"); };
 
     modeValue.referTo(state, kModeId, um, 0.0f);

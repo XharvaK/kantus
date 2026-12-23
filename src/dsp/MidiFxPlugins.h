@@ -247,7 +247,7 @@ public:
     static constexpr int kMaxStrumNotes = kMidiEventCapacity;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Chord Trigger"; }
+    static const char* getPluginName() noexcept { return "One-Finger Chords"; }
     static juce::ValueTree create();
     static juce::StringArray getVoicingNames();
     static juce::StringArray getSpreadNames();
@@ -255,7 +255,7 @@ public:
     explicit KantusChordTriggerPlugin(te::PluginCreationInfo info);
     ~KantusChordTriggerPlugin() override;
 
-    juce::String getName() const override { return "Chord Trigger"; }
+    juce::String getName() const override { return "One-Finger Chords"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Chords"; }
     juce::String getVendor() override { return "Kantus"; }
@@ -332,14 +332,14 @@ public:
     static constexpr int kNumScales = 7;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "MIDI Transposer"; }
+    static const char* getPluginName() noexcept { return "Transpose"; }
     static juce::ValueTree create();
     static juce::StringArray getScaleNames();
 
     explicit KantusMidiTransposerPlugin(te::PluginCreationInfo info);
     ~KantusMidiTransposerPlugin() override;
 
-    juce::String getName() const override { return "MIDI Transposer"; }
+    juce::String getName() const override { return "Transpose"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Transpose"; }
     juce::String getVendor() override { return "Kantus"; }
@@ -390,14 +390,14 @@ public:
     static constexpr int kMaxEvents = kMidiEventCapacity;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Note Repeater"; }
+    static const char* getPluginName() noexcept { return "Note Repeat"; }
     static juce::ValueTree create();
     static juce::StringArray getRateNames();
 
     explicit KantusNoteRepeaterPlugin(te::PluginCreationInfo info);
     ~KantusNoteRepeaterPlugin() override;
 
-    juce::String getName() const override { return "Note Repeater"; }
+    juce::String getName() const override { return "Note Repeat"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Repeat"; }
     juce::String getVendor() override { return "Kantus"; }
@@ -465,13 +465,13 @@ private:
 class KantusRandomizerPlugin final : public KantusMidiFxBase {
 public:
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Randomizer"; }
+    static const char* getPluginName() noexcept { return "Randomize"; }
     static juce::ValueTree create();
 
     explicit KantusRandomizerPlugin(te::PluginCreationInfo info);
     ~KantusRandomizerPlugin() override;
 
-    juce::String getName() const override { return "Randomizer"; }
+    juce::String getName() const override { return "Randomize"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Random"; }
     juce::String getVendor() override { return "Kantus"; }
@@ -514,13 +514,13 @@ private:
 class KantusVelocityProcessorPlugin final : public KantusMidiFxBase {
 public:
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Velocity Processor"; }
+    static const char* getPluginName() noexcept { return "Velocity"; }
     static juce::ValueTree create();
 
     explicit KantusVelocityProcessorPlugin(te::PluginCreationInfo info);
     ~KantusVelocityProcessorPlugin() override;
 
-    juce::String getName() const override { return "Velocity Processor"; }
+    juce::String getName() const override { return "Velocity"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Velocity"; }
     juce::String getVendor() override { return "Kantus"; }
@@ -561,15 +561,15 @@ private:
 class KantusModifierPlugin final : public KantusMidiFxBase {
 public:
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Modifier"; }
+    static const char* getPluginName() noexcept { return "Controller Map"; }
     static juce::ValueTree create();
 
     explicit KantusModifierPlugin(te::PluginCreationInfo info);
     ~KantusModifierPlugin() override;
 
-    juce::String getName() const override { return "Modifier"; }
+    juce::String getName() const override { return "Controller Map"; }
     juce::String getPluginType() override { return xmlTypeName; }
-    juce::String getShortName(int) override { return "CC Map"; }
+    juce::String getShortName(int) override { return "Controls"; }
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Kantus Modifier"; }
 
@@ -611,7 +611,7 @@ public:
     static constexpr int kNumShapes = 4;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Modulator"; }
+    static const char* getPluginName() noexcept { return "Controller LFO"; }
     static juce::ValueTree create();
     static juce::StringArray getRateNames();
     static juce::StringArray getShapeNames();
@@ -619,9 +619,9 @@ public:
     explicit KantusModulatorPlugin(te::PluginCreationInfo info);
     ~KantusModulatorPlugin() override;
 
-    juce::String getName() const override { return "Modulator"; }
+    juce::String getName() const override { return "Controller LFO"; }
     juce::String getPluginType() override { return xmlTypeName; }
-    juce::String getShortName(int) override { return "Mod LFO"; }
+    juce::String getShortName(int) override { return "LFO"; }
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Kantus Modulator"; }
 

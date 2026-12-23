@@ -27,11 +27,11 @@ public:
     ~MasterLimiterPlugin() override;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Master Limiter"; }
+    static const char* getPluginName() noexcept { return "Limiter"; }
 
-    juce::String getName() const override { return "Master Limiter"; }
+    juce::String getName() const override { return "Limiter"; }
     juce::String getPluginType() override { return xmlTypeName; }
-    juce::String getShortName(int) override { return "Limit"; }
+    juce::String getShortName(int) override { return "Limiter"; }
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Master Limiter Plugin"; }
 

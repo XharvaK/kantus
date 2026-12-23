@@ -24,30 +24,30 @@ namespace {
 namespace te = tracktion;
 
 const std::vector<BuiltInEffectInfo> kKantusEffects {
-    { "Channel EQ",       ChannelEqPlugin::xmlTypeName,       "EQ",         "8-band parametric EQ with 64-bin live FFT" },
-    { "Channel Dynamics", ChannelDynamicsPlugin::xmlTypeName, "Dynamics",   "Gate, soft-knee compressor, and safety limiter" },
-    { "Master Limiter",   MasterLimiterPlugin::xmlTypeName,   "Dynamics",   "Lookahead 4x true-peak brickwall limiter" },
-    { "De-Esser",         "airwindows_debess",                "Dynamics",   "Transparent vocal sibilance suppressor" },
-    { "Studio Filter",    StudioFilterPlugin::xmlTypeName,    "Filter",     "12/24 dB LP, HP, BP, and Notch resonant filter" },
-    { "Studio Reverb",    StudioReverbPlugin::xmlTypeName,    "Reverb",     "Room, Plate, Hall, Chamber, Shimmer, and IR reverb" },
-    { "Tape Delay",       TapeDelayPlugin::xmlTypeName,       "Delay",      "Tempo-synced tape echo with wow, flutter, and ducking" },
-    { "Studio Modulation",StudioModulationPlugin::xmlTypeName,"Modulation", "BBD Chorus, Ensemble, 6-Stage Phaser, and Tremolo" },
-    { "Studio Drive",     StudioDrivePlugin::xmlTypeName,     "Saturation", "Tube, Tape, Console, and Bitcrush harmonic drive" },
-    { "Pitch Shift",      te::PitchShiftPlugin::xmlTypeName,  "Pitch",      "Real-time semitone and octave pitch shifter" },
-    { "Utility & Tuner",  UtilityTunerPlugin::xmlTypeName,    "Imaging",    "Gain, polarity invert, stereo width, mono, and vocal tuner" },
-    { "Studio Meter",     StudioMeterPlugin::xmlTypeName,     "Metering",   "Peak, RMS, LUFS loudness, and stereo phase correlation" },
-    { "Test Oscillator",  StudioOscillatorPlugin::xmlTypeName,"Utility",    "Calibration tone & noise generator (starts muted)" }
+    { "EQ",       ChannelEqPlugin::xmlTypeName,       "EQ",         "Eight bands to shape the tone, with a curve you drag" },
+    { "Dynamics", ChannelDynamicsPlugin::xmlTypeName, "Dynamics",   "Gate, compressor and limiter" },
+    { "Limiter",   MasterLimiterPlugin::xmlTypeName,   "Dynamics",   "Keeps every peak under a ceiling" },
+    { "De-Esser",         "airwindows_debess",                "Dynamics",   "Softens sharp s sounds in a voice" },
+    { "Filter",    StudioFilterPlugin::xmlTypeName,    "Filter",     "Takes the lows, the highs or a band away" },
+    { "Reverb",    StudioReverbPlugin::xmlTypeName,    "Reverb",     "Room, plate, hall, chamber, shimmer or a space of your own" },
+    { "Tape Delay",       TapeDelayPlugin::xmlTypeName,       "Delay",      "Echoes in time with the song, like an old tape machine" },
+    { "Modulation",StudioModulationPlugin::xmlTypeName,"Modulation", "Chorus, ensemble, phaser and tremolo" },
+    { "Drive",     StudioDrivePlugin::xmlTypeName,     "Saturation", "Warmth and grit from tube, tape, console or bitcrush" },
+    { "Pitch Shift",      te::PitchShiftPlugin::xmlTypeName,  "Pitch",      "Moves the pitch up or down" },
+    { "Tuner and Gain",  UtilityTunerPlugin::xmlTypeName,    "Imaging",    "Tuner, gain, width, mono and polarity" },
+    { "Loudness Meter",     StudioMeterPlugin::xmlTypeName,     "Metering",   "Shows how loud it is, in LUFS and in peaks" },
+    { "Test Tone",  StudioOscillatorPlugin::xmlTypeName,"Utility",    "A steady tone or noise to check your speakers" }
 };
 
 const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
-    { "Arpeggiator",     KantusArpeggiatorPlugin::xmlTypeName,   "MIDI FX", "Tempo-synced arpeggiator with swing, gate, and latch" },
-    { "Chord Trigger",   KantusChordTriggerPlugin::xmlTypeName,  "MIDI FX", "Single notes to voiced chords with diatonic snap" },
-    { "MIDI Transposer", KantusMidiTransposerPlugin::xmlTypeName,"MIDI FX", "Semitone shift with scale snap and velocity window" },
-    { "Note Repeater",   KantusNoteRepeaterPlugin::xmlTypeName,  "MIDI FX", "Tempo-synced note repeats with gate and velocity decay" },
-    { "Randomizer",      KantusRandomizerPlugin::xmlTypeName,    "MIDI FX", "Deterministic pitch and velocity variation per note" },
-    { "Velocity Processor", KantusVelocityProcessorPlugin::xmlTypeName, "MIDI FX", "Velocity window mapping with an exponential curve" },
-    { "Modifier",        KantusModifierPlugin::xmlTypeName,      "MIDI FX", "CC remap with scale and polarity invert" },
-    { "Modulator",       KantusModulatorPlugin::xmlTypeName,     "MIDI FX", "Tempo-synced LFO written as MIDI CC" }
+    { "Arpeggiator",     KantusArpeggiatorPlugin::xmlTypeName,   "MIDI effect", "Plays the notes you hold one after the other" },
+    { "One-Finger Chords",   KantusChordTriggerPlugin::xmlTypeName,  "MIDI effect", "Turns each note into a chord" },
+    { "Transpose", KantusMidiTransposerPlugin::xmlTypeName,"MIDI effect", "Moves the notes, and keeps them in a scale" },
+    { "Note Repeat",   KantusNoteRepeaterPlugin::xmlTypeName,  "MIDI effect", "Repeats each note in time with the song" },
+    { "Randomize",      KantusRandomizerPlugin::xmlTypeName,    "MIDI effect", "Changes pitch and loudness a little from note to note" },
+    { "Velocity", KantusVelocityProcessorPlugin::xmlTypeName, "MIDI effect", "How hard you play, and how loud that sounds" },
+    { "Controller Map",        KantusModifierPlugin::xmlTypeName,      "MIDI effect", "Sends one controller on as another" },
+    { "Controller LFO",       KantusModulatorPlugin::xmlTypeName,     "MIDI effect", "Moves a controller up and down in time with the song" }
 };
 
 /** The Tracktion built-ins exposed under the Tracktion group (plan 22, F-06). Tracktion
@@ -57,10 +57,10 @@ const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
     Impulse Response is declared in the pinned engine and the host registers its type
     (PluginHostManager::registerBuiltInPluginTypes), so the picker can create it. */
 const std::vector<BuiltInEffectInfo> kTracktionEffects {
-    { "Chorus",           te::ChorusPlugin::xmlTypeName,              "Tracktion", "Classic Tracktion chorus" },
-    { "Phaser",           te::PhaserPlugin::xmlTypeName,              "Tracktion", "Classic Tracktion phaser" },
-    { "Impulse Response", te::ImpulseResponsePlugin::xmlTypeName,     "Tracktion", "Convolution reverb loaded from an impulse response file" },
-    { "Low Pass",         te::LowPassPlugin::xmlTypeName,             "Tracktion", "Resonant Tracktion low pass filter" }
+    { "Chorus",           te::ChorusPlugin::xmlTypeName,              "Simple", "A simple chorus" },
+    { "Phaser",           te::PhaserPlugin::xmlTypeName,              "Simple", "A simple phaser" },
+    { "Reverb Space", te::ImpulseResponsePlugin::xmlTypeName,     "Simple", "The sound of a room, from a file" },
+    { "Low Pass",         te::LowPassPlugin::xmlTypeName,             "Simple", "A simple filter that takes the highs away" }
 };
 
 const std::vector<BuiltInEffectInfo>& buildCombinedCatalog()
@@ -96,37 +96,37 @@ const std::vector<BuiltInEffectInfo>& buildPickerCatalog()
 
 const std::vector<StockChainPreset> kStockChains {
     { "Vocal",
-      "Channel EQ, Channel Dynamics, De-Esser, Studio Reverb, and Tape Delay",
+      "EQ, Dynamics, De-Esser, Reverb and Tape Delay",
       { ChannelEqPlugin::xmlTypeName,
         ChannelDynamicsPlugin::xmlTypeName,
         "airwindows_debess",
         StudioReverbPlugin::xmlTypeName,
         TapeDelayPlugin::xmlTypeName } },
     { "Broadcast PodMic",
-      "Studio Filter HPF, Channel EQ, Channel Dynamics, De-Esser",
+      "Filter, EQ, Dynamics and De-Esser",
       { StudioFilterPlugin::xmlTypeName,
         ChannelEqPlugin::xmlTypeName,
         ChannelDynamicsPlugin::xmlTypeName,
         "airwindows_debess" } },
     { "Drum Bus",
-      "Studio Drive Console, Channel Dynamics, Channel EQ, Studio Reverb",
+      "Drive, Dynamics, EQ and Reverb",
       { StudioDrivePlugin::xmlTypeName,
         ChannelDynamicsPlugin::xmlTypeName,
         ChannelEqPlugin::xmlTypeName,
         StudioReverbPlugin::xmlTypeName } },
     { "Bass Polish",
-      "Studio Drive Tube, Channel Dynamics, Channel EQ",
+      "Drive, Dynamics and EQ",
       { StudioDrivePlugin::xmlTypeName,
         ChannelDynamicsPlugin::xmlTypeName,
         ChannelEqPlugin::xmlTypeName } },
     { "Electric Piano",
-      "Studio Modulation Chorus, Channel EQ, Studio Reverb, Tape Delay",
+      "Chorus, EQ, Reverb and Tape Delay",
       { StudioModulationPlugin::xmlTypeName,
         ChannelEqPlugin::xmlTypeName,
         StudioReverbPlugin::xmlTypeName,
         TapeDelayPlugin::xmlTypeName } },
     { "Mix Bus Glue",
-      "Studio Drive Tape, Channel EQ, Channel Dynamics, Master Limiter",
+      "Drive, EQ, Dynamics and Limiter",
       { StudioDrivePlugin::xmlTypeName,
         ChannelEqPlugin::xmlTypeName,
         ChannelDynamicsPlugin::xmlTypeName,

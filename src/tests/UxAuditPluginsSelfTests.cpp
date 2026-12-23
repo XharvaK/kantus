@@ -73,7 +73,7 @@ int runUxAuditPluginsSelfTests(AudioSession& session,
         }
     }
 
-    // 2. Delay tempo sync readout says "Sync off" while sync is off.
+    // 2. Delay tempo sync readout says "Free time" while sync is off.
     {
         auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, te::DelayPlugin::xmlTypeName);
         auto delayPtr = edit->getPluginCache().createNewPlugin(state);
@@ -87,24 +87,24 @@ int runUxAuditPluginsSelfTests(AudioSession& session,
             view.resized();
 
             view.setDelaySyncEnabledForTests(false);
-            const bool offReadout = view.getDelayReadoutTextForTests() == "Sync off";
+            const bool offReadout = view.getDelayReadoutTextForTests() == "Free time";
 
             view.setDelaySyncEnabledForTests(true);
             const bool onReadout = view.getDelayReadoutTextForTests().contains(" ms at ");
 
             view.setDelaySyncEnabledForTests(false);
-            const bool offAgain = view.getDelayReadoutTextForTests() == "Sync off";
+            const bool offAgain = view.getDelayReadoutTextForTests() == "Free time";
 
-            report("UX audit plugins: Delay sync readout reads Sync off when Sync is off", offReadout);
+            report("UX audit plugins: Delay sync readout reads Free time when Sync is off", offReadout);
             report("UX audit plugins: Delay sync readout shows milliseconds when Sync is on", onReadout);
-            report("UX audit plugins: Delay sync readout returns to Sync off when Sync is turned off", offAgain);
+            report("UX audit plugins: Delay sync readout returns to Free time when Sync is turned off", offAgain);
 
             // 3. Generic parameter rows explain themselves: name, then reset hint for the rows with a default.
             const auto feedbackTip = view.getParameterRowTooltipForTests(0);
             report("UX audit plugins: generic parameter row tooltip starts with the parameter name",
                    feedbackTip.startsWith("Feedback."));
-            report("UX audit plugins: generic parameter row tooltip ends with Double-click to reset",
-                   feedbackTip.endsWith("Double-click to reset."));
+            report("UX audit plugins: generic parameter row tooltip says how to set it back",
+                   feedbackTip.endsWith("Double-click sets it back."));
         }
     }
 
@@ -122,9 +122,9 @@ int runUxAuditPluginsSelfTests(AudioSession& session,
             bool everyRowHasTip = true;
             for (int row = 0; row < 7; ++row) {
                 const auto tip = view.getRowTooltipForTests(row);
-                everyRowHasTip = everyRowHasTip && tip.isNotEmpty() && tip.endsWith("Double-click to reset.");
+                everyRowHasTip = everyRowHasTip && tip.isNotEmpty() && tip.endsWith("Double-click sets it back.");
             }
-            report("UX audit plugins: every Channel Dynamics row slider has a tooltip ending in Double-click to reset",
+            report("UX audit plugins: every Channel Dynamics row slider has a tooltip that says how to set it back",
                    everyRowHasTip);
 
             const auto gateThresholdTip = view.getRowTooltipForTests(0);

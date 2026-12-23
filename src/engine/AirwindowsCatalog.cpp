@@ -40,7 +40,7 @@ const std::vector<AirwindowsEffectInfo> kAirwindowsCatalog {
     { te::AirWindowsVibrato::xmlTypeName,          "Vibrato",           "Modulation", false, "Pitch vibrato" },
     { te::AirWindowsWider::xmlTypeName,            "Wider",             "Imaging",    false, "Stereo width" },
     { te::AirWindowsMidSide::xmlTypeName,          "Mid Side",          "Imaging",    false, "M/S encode and gain" },
-    { te::AirWindowsPocketVerbs::xmlTypeName,      "Pocket Verbs",      "Space",      false, "Small reverb types, an extra beside Studio Reverb" },
+    { te::AirWindowsPocketVerbs::xmlTypeName,      "Pocket Verbs",      "Space",      false, "Small reverb types, an extra beside Reverb" },
     { te::AirWindowsPurestEcho::xmlTypeName,       "Purest Echo",       "Space",      false, "Clean echo, an extra beside Tape Delay" },
     { te::AirWindowsDeRez2::xmlTypeName,           "De Rez 2",          "Lo-fi",      false, "Bit and rate reduction" },
     { te::AirWindowsToVinyl4::xmlTypeName,         "To Vinyl 4",        "Lo-fi",      false, "Vinyl-style mastering colour" }

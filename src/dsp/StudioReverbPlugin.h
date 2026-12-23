@@ -40,7 +40,7 @@ public:
     static constexpr int kIrStudioMode = 5;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Studio Reverb"; }
+    static const char* getPluginName() noexcept { return "Reverb"; }
     static juce::ValueTree create();
     static juce::StringArray getModeNames();
 
@@ -53,7 +53,7 @@ public:
     //==============================================================================
     // te::Plugin overrides
 
-    juce::String getName() const override { return "Studio Reverb"; }
+    juce::String getName() const override { return "Reverb"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Reverb"; }
     juce::String getVendor() override { return "Kantus"; }

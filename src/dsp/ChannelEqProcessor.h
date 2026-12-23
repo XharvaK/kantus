@@ -53,10 +53,10 @@ public:
     ~ChannelEqPlugin() override;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Channel EQ"; }
+    static const char* getPluginName() noexcept { return "EQ"; }
 
     // te::Plugin overrides
-    juce::String getName() const override { return "Channel EQ"; }
+    juce::String getName() const override { return "EQ"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "EQ"; }
     juce::String getVendor() override { return "Kantus"; }

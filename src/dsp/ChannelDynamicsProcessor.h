@@ -77,10 +77,10 @@ public:
     ~ChannelDynamicsPlugin() override;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Channel Dynamics"; }
+    static const char* getPluginName() noexcept { return "Dynamics"; }
 
     // te::Plugin overrides
-    juce::String getName() const override { return "Channel Dynamics"; }
+    juce::String getName() const override { return "Dynamics"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Dynamics"; }
     juce::String getVendor() override { return "Kantus"; }

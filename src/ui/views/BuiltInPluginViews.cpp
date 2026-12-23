@@ -219,7 +219,7 @@ PluginHeaderBar::PluginHeaderBar(te::Plugin& plugin,
     int itemId = 1;
     for (const auto& meta : presets)
         presetBox.addItem(meta.name, itemId++);
-    presetBox.setTextWhenNothingSelected(hasPresets ? "Factory Presets..." : "No Presets");
+    presetBox.setTextWhenNothingSelected(hasPresets ? "Presets..." : "No presets");
     presetBox.setEnabled(hasPresets);
     presetBox.setWantsKeyboardFocus(true);
     presetBox.onChange = [this] {
@@ -245,33 +245,33 @@ PluginHeaderBar::PluginHeaderBar(te::Plugin& plugin,
 
     prevPresetBtn.setWantsKeyboardFocus(true);
     prevPresetBtn.setEnabled(hasPresets);
-    prevPresetBtn.setTooltip("Previous factory preset");
+    prevPresetBtn.setTooltip("Previous preset");
     prevPresetBtn.onClick = [this] { stepPreset(-1); };
     addAndMakeVisible(prevPresetBtn);
 
     nextPresetBtn.setWantsKeyboardFocus(true);
     nextPresetBtn.setEnabled(hasPresets);
-    nextPresetBtn.setTooltip("Next factory preset");
+    nextPresetBtn.setTooltip("Next preset");
     nextPresetBtn.onClick = [this] { stepPreset(1); };
     addAndMakeVisible(nextPresetBtn);
 
     abButton.setWantsKeyboardFocus(true);
-    abButton.setTooltip("Compare A / B parameter snapshots");
+    abButton.setTooltip("Two settings to compare, A and B");
     abButton.onClick = [this] { toggleABCompare(); };
     addAndMakeVisible(abButton);
 
     resetButton.setButtonText(resetButtonText);
     resetButton.setWantsKeyboardFocus(true);
-    resetButton.setTooltip("Reset " + titleText + " to default settings");
+    resetButton.setTooltip("Set everything back to how it starts");
     resetButton.onClick = [this] { triggerResetForTests(); };
     addAndMakeVisible(resetButton);
 
     bypassButton.setClickingTogglesState(true);
     bypassButton.setWantsKeyboardFocus(true);
-    bypassButton.setTooltip("Enable or bypass " + titleText);
+    bypassButton.setTooltip(titleText + " on or off");
     bypassButton.onClick = [this] {
         if (auto* p = pluginRef.get()) {
-            studio_ui::beginGestureTransaction(p, "Toggle Plugin Bypass");
+            studio_ui::beginGestureTransaction(p, "Effect On or Off");
             p->setEnabled(bypassButton.getToggleState());
             refreshFromPlugin();
             if (onStateChanged)
@@ -314,7 +314,7 @@ void PluginHeaderBar::refreshFromPlugin()
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const bool active = p->isEnabled();
-    bypassButton.setButtonText(active ? "Active" : "Bypassed");
+    bypassButton.setButtonText(active ? "On" : "Off");
     studio_ui::styleTogglePill(bypassButton, laf, active, t.accent_fill, t.accent_onFill);
 
     abButton.setButtonText(showingB ? "B" : "A");
@@ -439,8 +439,6 @@ void PluginHeaderBar::resized()
     const int resetW = studio_ui::px(norma::core::space::s48 + norma::core::space::s8);
     const int abW = studio_ui::px(norma::core::space::s32);
     const int stepW = studio_ui::px(norma::core::space::s24);
-    const int presetW = std::min(studio_ui::px(norma::core::space::s48 * 3.1f),
-                                 std::max(studio_ui::px(norma::core::space::s48 * 2.0f), hdr.getWidth() / 4));
 
     bypassButton.setBounds(hdr.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
     hdr.removeFromRight(gap6);
@@ -448,21 +446,34 @@ void PluginHeaderBar::resized()
     hdr.removeFromRight(gap4);
     abButton.setBounds(hdr.removeFromRight(abW).withSizeKeepingCentre(abW, ctrlSm));
     hdr.removeFromRight(gap6);
-    nextPresetBtn.setBounds(hdr.removeFromRight(stepW).withSizeKeepingCentre(stepW, ctrlSm));
-    hdr.removeFromRight(gap4);
-    presetBox.setBounds(hdr.removeFromRight(presetW).withSizeKeepingCentre(presetW, ctrlSm));
-    hdr.removeFromRight(gap4);
-    prevPresetBtn.setBounds(hdr.removeFromRight(stepW).withSizeKeepingCentre(stepW, ctrlSm));
+
+    // The name comes first. The presets get the room that is left, and an effect without any has no menu.
+    const int nameW = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(
+                          laf.makeFont(norma::core::text::heading), titleText))) + gap6;
+    const int least = studio_ui::px(norma::core::space::s48 * 1.75f), most = studio_ui::px(norma::core::space::s48 * 3.1f);
+    const bool hasPresets = presetBox.getNumItems() > 0;
+    const bool hasSteps = hasPresets && hdr.getWidth() - nameW >= least + 2 * (stepW + gap4);
+    const int presetW = juce::jlimit(least, most, hdr.getWidth() - nameW - (hasSteps ? 2 * (stepW + gap4) : 0));
+    for (auto* button : { &prevPresetBtn, &nextPresetBtn })
+        button->setVisible(hasSteps);
+    presetBox.setVisible(hasPresets);
+
+    if (hasSteps) {
+        nextPresetBtn.setBounds(hdr.removeFromRight(stepW).withSizeKeepingCentre(stepW, ctrlSm));
+        hdr.removeFromRight(gap4);
+    }
+    if (hasPresets)
+        presetBox.setBounds(hdr.removeFromRight(presetW).withSizeKeepingCentre(presetW, ctrlSm));
+    if (hasSteps) {
+        hdr.removeFromRight(gap4);
+        prevPresetBtn.setBounds(hdr.removeFromRight(stepW).withSizeKeepingCentre(stepW, ctrlSm));
+    }
+    titleArea = hdr;
 }
 
 void PluginHeaderBar::paint(juce::Graphics& g)
 {
     const auto& t = laf.theme();
-    auto area = getLocalBounds();
-    const int rightReserve = prevPresetBtn.getWidth() + presetBox.getWidth() + nextPresetBtn.getWidth()
-                             + abButton.getWidth() + resetButton.getWidth() + bypassButton.getWidth()
-                             + studio_ui::px(norma::core::space::s32);
-    auto titleArea = area.withTrimmedRight(std::min(area.getWidth() - 40, rightReserve));
 
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::heading));
@@ -702,7 +713,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
       headerBar(
           plugin,
           lookAndFeel,
-          "Channel EQ",
+          "EQ",
           [this] { syncControlsFromSelectedBand(); repaint(); },
           [this] {
               if (auto* p = eqPlugin.get()) {
@@ -725,16 +736,16 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
         btn.setButtonText(juce::String(i + 1));
         btn.setClickingTogglesState(false);
         btn.setWantsKeyboardFocus(true);
-        btn.setTooltip("Select EQ Band " + juce::String(i + 1));
+        btn.setTooltip("Band " + juce::String(i + 1));
         btn.onClick = [this, i] { selectBand(i); };
         addAndMakeVisible(btn);
     }
 
     bandEnableButton.setClickingTogglesState(true);
     bandEnableButton.setWantsKeyboardFocus(true);
-    bandEnableButton.setTooltip("Toggle selected band on or off");
+    bandEnableButton.setTooltip("Turn this band on or off");
     bandEnableButton.onClick = [this] {
-        studio_ui::beginGestureTransaction(eqPlugin.get(), "Toggle EQ Band");
+        studio_ui::beginGestureTransaction(eqPlugin.get(), "EQ Band On or Off");
         applyControlsToSelectedBand();
     };
     addAndMakeVisible(bandEnableButton);
@@ -745,9 +756,9 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     bandTypeBox.addItem("Low Shelf", 4);
     bandTypeBox.addItem("High Shelf", 5);
     bandTypeBox.setWantsKeyboardFocus(true);
-    bandTypeBox.setTooltip("Filter curve type");
+    bandTypeBox.setTooltip("The shape of this band");
     bandTypeBox.onChange = [this] {
-        studio_ui::beginGestureTransaction(eqPlugin.get(), "Change EQ Band Type");
+        studio_ui::beginGestureTransaction(eqPlugin.get(), "Change EQ Band Shape");
         applyControlsToSelectedBand();
     };
     addAndMakeVisible(bandTypeBox);
@@ -772,9 +783,9 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
         addAndMakeVisible(s);
     };
 
-    configureSlider(freqSlider, kMinFreqHz, kMaxFreqHz, 0.5, 1000.0, 1000.0, "Band center or cutoff frequency (Hz)");
-    configureSlider(gainSlider, kMinGainDb, kMaxGainDb, 0.1, 0.0, 0.0, "Band boost or cut (dB)");
-    configureSlider(qSlider, kMinQ, kMaxQ, 0.01, 1.0, 1.4, "Band Q factor (scroll wheel on graph also adjusts Q)");
+    configureSlider(freqSlider, kMinFreqHz, kMaxFreqHz, 0.5, 1000.0, 1000.0, "Where this band works");
+    configureSlider(gainSlider, kMinGainDb, kMaxGainDb, 0.1, 0.0, 0.0, "How much louder or quieter it makes that place");
+    configureSlider(qSlider, kMinQ, kMaxQ, 0.01, 1.0, 1.4, "How narrow this band is. The mouse wheel on the curve changes it too.");
 
     // Tab order follows the reading order: header, band row, then the band controls.
     int focusOrder = 0;
@@ -1628,7 +1639,7 @@ void ChannelEqEditorView::timerCallback()
 ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : dynamicsPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Channel Dynamics", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Dynamics", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     addAndMakeVisible(headerBar);
@@ -1645,7 +1656,7 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
-        studio_ui::beginGestureTransaction(p, "Toggle Gate");
+        studio_ui::beginGestureTransaction(p, "Gate On or Off");
         p->setGateEnabled(gateEnableButton.getToggleState());
         syncFromPlugin();
     });
@@ -1653,7 +1664,7 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
-        studio_ui::beginGestureTransaction(p, "Toggle Compressor");
+        studio_ui::beginGestureTransaction(p, "Compressor On or Off");
         p->setCompEnabled(compEnableButton.getToggleState());
         syncFromPlugin();
     });
@@ -1661,7 +1672,7 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
-        studio_ui::beginGestureTransaction(p, "Toggle Limiter");
+        studio_ui::beginGestureTransaction(p, "Limiter On or Off");
         p->setLimiterEnabled(limiterEnableButton.getToggleState());
         syncFromPlugin();
     });
@@ -1669,43 +1680,43 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
     using DynLimits = ChannelDynamicsPlugin::Limits;
     configureRow(gateThresholdRow, "Threshold", DynLimits::minGateThresholdDb, DynLimits::maxGateThresholdDb,
                   0.5, DynLimits::defaultGateThresholdDb,
-                  "Gate threshold. Signal below this level is muted. Double-click to reset.", [this](double v) {
+                  "Anything quieter than this is silenced. Double-click sets it back.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setGateThresholdDb(static_cast<float>(v));
     });
     configureRow(compThresholdRow, "Threshold", DynLimits::minThresholdDb, DynLimits::maxThresholdDb,
                   0.5, DynLimits::defaultThresholdDb,
-                  "Compressor threshold. Gain reduction starts above this level. Double-click to reset.", [this](double v) {
+                  "Anything louder than this is turned down. Double-click sets it back.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setThresholdDb(static_cast<float>(v));
     });
     configureRow(compRatioRow, "Ratio", DynLimits::minRatio, DynLimits::maxRatio, 0.1,
                   DynLimits::defaultRatio,
-                  "Compressor ratio. How strongly levels above the threshold are reduced. Double-click to reset.", [this](double v) {
+                  "How strongly it is turned down. Double-click sets it back.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setRatio(static_cast<float>(v));
     });
     configureRow(compAttackRow, "Attack", DynLimits::minAttackMs, DynLimits::maxAttackMs, 0.1,
                   DynLimits::defaultAttackMs,
-                  "Compressor attack. How fast gain reduction starts, in milliseconds. Double-click to reset.", [this](double v) {
+                  "How fast it reacts to a loud sound. Double-click sets it back.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setAttackMs(static_cast<float>(v));
     });
     configureRow(compReleaseRow, "Release", DynLimits::minReleaseMs, DynLimits::maxReleaseMs, 1.0,
                   DynLimits::defaultReleaseMs,
-                  "Compressor release. How fast gain returns after the signal drops, in milliseconds. Double-click to reset.", [this](double v) {
+                  "How fast it lets go again. Double-click sets it back.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setReleaseMs(static_cast<float>(v));
     });
     configureRow(compMakeupRow, "Makeup", DynLimits::minMakeupDb, DynLimits::maxMakeupDb, 0.1,
                   DynLimits::defaultMakeupDb,
-                  "Compressor makeup gain. Raises the output level after compression, in dB. Double-click to reset.", [this](double v) {
+                  "Makes the result louder again. Double-click sets it back.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setMakeupDb(static_cast<float>(v));
     });
     configureRow(limiterCeilingRow, "Ceiling", DynLimits::minCeilingDb, DynLimits::maxCeilingDb, 0.1,
                   DynLimits::defaultCeilingDb,
-                  "Limiter ceiling. The highest output level the limiter allows, in dB. Double-click to reset.", [this](double v) {
+                  "No peak gets louder than this. Double-click sets it back.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setCeilingDb(static_cast<float>(v));
     });
@@ -1740,7 +1751,7 @@ void ChannelDynamicsEditorView::configureRow(ParamRow& row,
     row.slider.setDoubleClickReturnValue(true, defaultVal);
     row.slider.setWantsKeyboardFocus(true);
     row.slider.setTooltip(tooltipText);
-    row.slider.onDragStart = [this] { beginGestureTransaction(dynamicsPlugin.get(), "Adjust Channel Dynamics"); };
+    row.slider.onDragStart = [this] { beginGestureTransaction(dynamicsPlugin.get(), "Adjust Dynamics"); };
     row.slider.onValueChange = [this, &row, cb = std::move(onChange)] {
         if (updatingControls)
             return;
@@ -1990,9 +2001,9 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     };
 
     if (gateVisible)
-        paintCard(gateCardBounds, "Noise Gate");
+        paintCard(gateCardBounds, "Gate");
     if (limiterVisible)
-        paintCard(limiterCardBounds, "Safety Limiter");
+        paintCard(limiterCardBounds, "Limiter");
     if (compVisible)
         paintCard(compCardBounds, "Compressor");
     if (meterVisible)
@@ -2088,19 +2099,19 @@ void ChannelDynamicsEditorView::timerCallback()
 UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : utilityPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Utility & Vocal Tuner", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Tuner and Gain", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     addAndMakeVisible(headerBar);
 
     polarityButton.setClickingTogglesState(true);
     polarityButton.setWantsKeyboardFocus(true);
-    polarityButton.setTooltip("Invert signal polarity (180 degrees)");
+    polarityButton.setTooltip("Flips the polarity, for two microphones that work against each other");
     polarityButton.onClick = [this] {
         auto* p = utilityPlugin.get();
         if (p == nullptr)
             return;
-        studio_ui::beginGestureTransaction(p, "Invert Polarity");
+        studio_ui::beginGestureTransaction(p, "Flip Polarity");
         p->setPolarityInvert(polarityButton.getToggleState());
         syncFromPlugin();
     };
@@ -2108,12 +2119,12 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
 
     monoButton.setClickingTogglesState(true);
     monoButton.setWantsKeyboardFocus(true);
-    monoButton.setTooltip("Sum left and right channels to mono");
+    monoButton.setTooltip("Plays left and right as one");
     monoButton.onClick = [this] {
         auto* p = utilityPlugin.get();
         if (p == nullptr)
             return;
-        studio_ui::beginGestureTransaction(p, "Change Mono Sum");
+        studio_ui::beginGestureTransaction(p, "Mono or Stereo");
         p->setMonoSum(monoButton.getToggleState());
         syncFromPlugin();
     };
@@ -2124,8 +2135,8 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     gainSlider.setRange(-36.0, 24.0, 0.1);
     gainSlider.setDoubleClickReturnValue(true, 0.0);
     gainSlider.setWantsKeyboardFocus(true);
-    gainSlider.setTooltip("Output trim gain (-36 to +24 dB)");
-    gainSlider.onDragStart = [this] { beginGestureTransaction(utilityPlugin.get(), "Adjust Utility Gain"); };
+    gainSlider.setTooltip("How loud it goes on");
+    gainSlider.onDragStart = [this] { beginGestureTransaction(utilityPlugin.get(), "Adjust Gain"); };
     gainSlider.onValueChange = [this] {
         if (updatingControls)
             return;
@@ -2140,7 +2151,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     widthSlider.setRange(0.0, 2.0, 0.01);
     widthSlider.setDoubleClickReturnValue(true, 1.0);
     widthSlider.setWantsKeyboardFocus(true);
-    widthSlider.setTooltip("Stereo image width (0% mono to 200% wide)");
+    widthSlider.setTooltip("How wide it sounds. 0 % is mono.");
     widthSlider.onDragStart = [this] { beginGestureTransaction(utilityPlugin.get(), "Adjust Stereo Width"); };
     widthSlider.onValueChange = [this] {
         if (updatingControls)
@@ -2183,16 +2194,16 @@ void UtilityTunerEditorView::syncFromPlugin()
 
     const bool inverted = p->getPolarityInvert();
     polarityButton.setButtonText(inverted
-                                     ? juce::String::fromUTF8("\xc3\x98" " Inverted")
+                                     ? juce::String::fromUTF8("\xc3\x98" " Flipped")
                                      : juce::String::fromUTF8("\xc3\x98" " Normal"));
-    polarityButton.setTooltip(inverted ? "Polarity is inverted. Click to restore normal polarity."
-                                       : "Polarity is normal. Click to invert it.");
+    polarityButton.setTooltip(inverted ? "The polarity is flipped. Click to turn it back."
+                                       : "Flips the polarity, for two microphones that work against each other.");
     styleTogglePill(polarityButton, laf, inverted, t.accent_fill, t.accent_onFill);
 
     const bool mono = p->getMonoSum();
-    monoButton.setButtonText(mono ? "Mono Sum" : "Stereo");
-    monoButton.setTooltip(mono ? "Output is summed to mono. Click to return to stereo."
-                               : "Output is stereo. Click to sum it to mono.");
+    monoButton.setButtonText(mono ? "Mono" : "Stereo");
+    monoButton.setTooltip(mono ? "It plays in mono. Click for stereo."
+                               : "It plays in stereo. Click for mono.");
     styleTogglePill(monoButton, laf, mono, t.accent_fill, t.accent_onFill);
 
     gainSlider.setValue(p->getGainDb(), juce::dontSendNotification);
@@ -2290,7 +2301,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
 
     const juce::String tuneWord = !tunerValid
                                       ? "Listening"
-                                      : (inTune ? "In Tune" : (smoothedCents < 0.0f ? "Flat" : "Sharp"));
+                                      : (inTune ? "In tune" : (smoothedCents < 0.0f ? "Flat" : "Sharp"));
 
     // Status row: word + color indicator (NRM-COL-002)
     auto statusRow = inner.removeFromTop(px(norma::core::font::lineHeight::md));
@@ -2377,9 +2388,9 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
 
     g.setFont(laf.makeFont(norma::core::text::label));
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.drawFittedText("Output Gain", gainLabelBounds, juce::Justification::centredLeft, 1);
+    g.drawFittedText("Gain", gainLabelBounds, juce::Justification::centredLeft, 1);
     g.setColour(NormaLookAndFeel::colour(isMono ? t.text_disabled : t.text_secondary));
-    g.drawFittedText("Stereo Width", widthLabelBounds, juce::Justification::centredLeft, 1);
+    g.drawFittedText("Width", widthLabelBounds, juce::Justification::centredLeft, 1);
 
     g.setFont(laf.makeFont(norma::core::text::label, true));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
@@ -2571,12 +2582,12 @@ void DelaySyncBar::refreshReadout()
     auto* delay = delayPlugin.get();
 
     if (delay == nullptr) {
-        readout.setText("Delay unavailable", juce::dontSendNotification);
+        readout.setText("The delay is gone", juce::dontSendNotification);
         return;
     }
 
     if (! syncButton.getToggleState()) {
-        readout.setText("Sync off", juce::dontSendNotification);
+        readout.setText("Free time", juce::dontSendNotification);
         return;
     }
 
@@ -2634,7 +2645,7 @@ bool DelaySyncBar::setDivision(const juce::String& division)
 
     if (syncButton.getToggleState()) {
         auto& um = delay->edit.getUndoManager();
-        um.beginNewTransaction("Sync Delay to Tempo");
+        um.beginNewTransaction("Keep Delay in Time");
         delay->state.setProperty(kDelaySyncDivisionProperty, division, &um);
         applyToPlugin();
     } else {
@@ -2654,8 +2665,8 @@ void DelaySyncBar::setSyncEnabled(bool enabled)
         return;
 
     auto& um = delay->edit.getUndoManager();
-    um.beginNewTransaction(enabled ? "Enable Delay Tempo Sync"
-                                   : "Disable Delay Tempo Sync");
+    um.beginNewTransaction(enabled ? "Keep Delay in Time"
+                                   : "Set Delay Freely");
     delay->state.setProperty(kDelaySyncProperty, enabled, &um);
 
     if (syncButton.getToggleState() != enabled) {
@@ -2774,7 +2785,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         const auto defaultValue = parameter->getDefaultValue();
         const juce::String rowTooltip = parameter->getParameterName() + ". "
                                         + (automated ? "Automated. " : "")
-                                        + (defaultValue ? "Double-click to reset." : juce::String());
+                                        + (defaultValue ? "Double-click sets it back." : juce::String());
 
         row->name.setText(name, juce::dontSendNotification);
         row->name.setTooltip(rowTooltip.trimEnd());
@@ -2850,7 +2861,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
                     static_cast<int>(rows.size()) * rowHeight + juce::roundToInt(norma::core::space::s8));
 
     if (rows.empty()) {
-        emptyLabel.setText("This processor has no adjustable parameters.",
+        emptyLabel.setText("This effect has nothing to set.",
                            juce::dontSendNotification);
         emptyLabel.setFont(laf.makeFont(norma::core::text::body));
         emptyLabel.setJustificationType(juce::Justification::centred);
@@ -2991,13 +3002,13 @@ void GenericPluginEditorView::refreshValues()
 StudioReverbEditorView::StudioReverbEditorView(StudioReverbPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : reverbPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Studio Reverb", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Reverb", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
     addAndMakeVisible(headerBar);
 
-    static constexpr const char* kModeLabels[6] { "Room", "Plate", "Hall", "Chamber", "Shimmer", "IR Studio" };
+    static constexpr const char* kModeLabels[6] { "Room", "Plate", "Hall", "Chamber", "Shimmer", "My Space" };
     for (std::size_t i = 0; i < modeButtons.size(); ++i) {
         auto& btn = modeButtons[i];
         btn.setButtonText(kModeLabels[i]);
@@ -3006,7 +3017,7 @@ StudioReverbEditorView::StudioReverbEditorView(StudioReverbPlugin& plugin, Norma
                               | (i + 1 < modeButtons.size() ? juce::Button::ConnectedOnRight : 0));
         btn.onClick = [this, i] {
             if (auto* p = reverbPlugin.get()) {
-                beginGestureTransaction(p, "Change Reverb Mode");
+                beginGestureTransaction(p, "Change Reverb");
                 if (auto modeParam = findParamById(*p, "mode"))
                     modeParam->setParameter(static_cast<float>(i), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -3189,7 +3200,7 @@ void StudioReverbEditorView::paint(juce::Graphics& g)
 
     if (! hasCachedDecayPath || decayKey != decayPathKey) {
         reverbBadgeText = (mode == StudioReverbPlugin::kIrStudioMode)
-                              ? (p->hasImpulseResponse() ? "IR Studio Ready" : "IR Fallback (Room)")
+                              ? (p->hasImpulseResponse() ? "My space" : "No space loaded, so it is a room")
                               : StudioReverbPlugin::getModeNames()[mode];
         reverbBandText = "Band " + formatFrequencyHz(lowCutHz) + " - " + formatFrequencyHz(highCutHz);
 
@@ -3271,7 +3282,7 @@ TapeDelayEditorView::TapeDelayEditorView(TapeDelayPlugin& plugin, NormaLookAndFe
     pingPongButton.setWantsKeyboardFocus(true);
     pingPongButton.onClick = [this] {
         if (auto* p = delayPlugin.get()) {
-            beginGestureTransaction(p, "Toggle Ping-Pong");
+            beginGestureTransaction(p, "Ping-Pong On or Off");
             if (auto param = findParamById(*p, "pingPong"))
                 param->setParameter(pingPongButton.getToggleState() ? 1.0f : 0.0f, juce::sendNotificationSync);
             syncFromPlugin();
@@ -3471,7 +3482,7 @@ void TapeDelayEditorView::paint(juce::Graphics& g)
 StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& plugin, NormaLookAndFeel& lookAndFeel)
     : modPlugin(&plugin),
       laf(lookAndFeel),
-      headerBar(plugin, lookAndFeel, "Studio Modulation", [this] { syncFromPlugin(); repaint(); })
+      headerBar(plugin, lookAndFeel, "Modulation", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
@@ -3486,7 +3497,7 @@ StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& p
                               | (i + 1 < modeButtons.size() ? juce::Button::ConnectedOnRight : 0));
         btn.onClick = [this, i] {
             if (auto* p = modPlugin.get()) {
-                beginGestureTransaction(p, "Change Modulation Mode");
+                beginGestureTransaction(p, "Change Modulation");
                 if (auto modeParam = findParamById(*p, "mode"))
                     modeParam->setParameter(static_cast<float>(i), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -3499,7 +3510,7 @@ StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& p
     syncButton.setWantsKeyboardFocus(true);
     syncButton.onClick = [this] {
         if (auto* p = modPlugin.get()) {
-            beginGestureTransaction(p, "Toggle Mod Sync");
+            beginGestureTransaction(p, "Keep Modulation in Time");
             if (auto param = findParamById(*p, "sync"))
                 param->setParameter(syncButton.getToggleState() ? 1.0f : 0.0f, juce::sendNotificationSync);
             syncFromPlugin();
@@ -3518,7 +3529,7 @@ StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& p
         if (auto* p = modPlugin.get()) {
             const int idx = syncDivisionBox.getSelectedId() - 1;
             if (idx >= 0) {
-                beginGestureTransaction(p, "Change Mod Division");
+                beginGestureTransaction(p, "Change Modulation Speed");
                 if (auto param = findParamById(*p, "syncDivision"))
                     param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
                 syncFromPlugin();
@@ -3697,7 +3708,7 @@ void StudioModulationEditorView::paint(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::label, true));
     g.drawText(StudioModulationPlugin::getModeNames()[modeIdx], topText, juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.drawText("Stereo offset " + juce::String(std::lround(phaseDeg)) + " deg",
+    g.drawText("Left and right " + juce::String(std::lround(phaseDeg)) + juce::String::fromUTF8("\xc2\xb0 apart"),
                topText, juce::Justification::centredRight);
 
     plot.removeFromTop(px(norma::core::space::s4));
@@ -3815,7 +3826,7 @@ TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
 
     if (withImpulseLoader) {
         loadIrButton.setWantsKeyboardFocus(true);
-        loadIrButton.setTooltip("Load a WAV or FLAC impulse response");
+        loadIrButton.setTooltip("Load the sound of a room from a WAV or FLAC file");
         loadIrButton.onClick = [this] { chooseImpulseResponse(); };
         addAndMakeVisible(loadIrButton);
 
@@ -3901,7 +3912,7 @@ void TracktionFxPanelView::syncFromPlugin()
             name = ir->name.get();
 
         impulseName.setText(name.isNotEmpty() ? name
-                                              : juce::String("No impulse response loaded"),
+                                              : juce::String("No space loaded yet"),
                             juce::dontSendNotification);
     }
 }
@@ -4012,7 +4023,7 @@ void TracktionFxPanelView::resized()
 
 void TracktionFxPanelView::chooseImpulseResponse()
 {
-    chooser = std::make_unique<juce::FileChooser>("Load Impulse Response", juce::File(),
+    chooser = std::make_unique<juce::FileChooser>("Load a Reverb Space", juce::File(),
                                                  "*.wav;*.flac");
 
     juce::Component::SafePointer<TracktionFxPanelView> safeThis(this);
@@ -4040,7 +4051,7 @@ void TracktionFxPanelView::setImpulseFile(const juce::File& file)
 
     if (! loadImpulseResponseFile(*plugin, file, &error)) {
         impulseName.setText(error.isNotEmpty() ? error
-                                               : juce::String("The impulse could not be loaded"),
+                                               : juce::String("This file could not be used."),
                             juce::dontSendNotification);
         return;
     }
@@ -4123,43 +4134,43 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
         std::vector<MidiUtilityPanelView::ComboSpec> combos;
         combos.push_back({ "rate", "Rate", KantusNoteRepeaterPlugin::getRateNames() });
         std::vector<MidiUtilityPanelView::KnobSpec> knobs {
-            { "repeats", "Repeats" }, { "gate", "Gate" }, { "decay", "Decay" }
+            { "repeats", "Repeats" }, { "gate", "Length" }, { "decay", "Fade" }
         };
         return std::make_unique<MidiUtilityPanelView>(*repeater, laf,
-                                                      "Tempo-synced repeats with gate and velocity decay",
+                                                      "Repeats each note in time with the song.",
                                                       std::move(combos), std::move(knobs));
     }
 
     if (auto* randomizer = dynamic_cast<KantusRandomizerPlugin*>(&plugin)) {
         std::vector<MidiUtilityPanelView::ComboSpec> combos;
         std::vector<MidiUtilityPanelView::KnobSpec> knobs {
-            { "pitchRange", "Pitch Range" }, { "velocityRange", "Velocity Range" },
-            { "probability", "Chance" }, { "seed", "Seed" }
+            { "pitchRange", "Pitch" }, { "velocityRange", "Loudness" },
+            { "probability", "Chance" }, { "seed", "Variation" }
         };
         return std::make_unique<MidiUtilityPanelView>(*randomizer, laf,
-                                                      "Coordinate-keyed variation, identical on every render",
+                                                      "Changes notes a little, the same way every time you play the song.",
                                                       std::move(combos), std::move(knobs));
     }
 
     if (auto* velocity = dynamic_cast<KantusVelocityProcessorPlugin*>(&plugin)) {
         std::vector<MidiUtilityPanelView::ComboSpec> combos;
         std::vector<MidiUtilityPanelView::KnobSpec> knobs {
-            { "inLow", "Input Low" }, { "inHigh", "Input High" }, { "outLow", "Output Low" },
-            { "outHigh", "Output High" }, { "curve", "Curve" }
+            { "inLow", "Softest in" }, { "inHigh", "Hardest in" }, { "outLow", "Softest out" },
+            { "outHigh", "Hardest out" }, { "curve", "Curve" }
         };
         return std::make_unique<MidiUtilityPanelView>(*velocity, laf,
-                                                      "Input window to output window with an exponential curve",
+                                                      "How hard you play, and how loud that sounds.",
                                                       std::move(combos), std::move(knobs));
     }
 
     if (auto* modifier = dynamic_cast<KantusModifierPlugin*>(&plugin)) {
         std::vector<MidiUtilityPanelView::ComboSpec> combos;
         std::vector<MidiUtilityPanelView::KnobSpec> knobs {
-            { "sourceCC", "Source CC" }, { "targetCC", "Target CC" },
-            { "scale", "Scale" }, { "invert", "Polarity" }
+            { "sourceCC", "From" }, { "targetCC", "To" },
+            { "scale", "Amount" }, { "invert", "Direction" }
         };
         return std::make_unique<MidiUtilityPanelView>(*modifier, laf,
-                                                      "Remap one CC number with scale and polarity",
+                                                      "Sends one controller on as another.",
                                                       std::move(combos), std::move(knobs));
     }
 
@@ -4168,10 +4179,10 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
         combos.push_back({ "rate", "Rate", KantusModulatorPlugin::getRateNames() });
         combos.push_back({ "shape", "Shape", KantusModulatorPlugin::getShapeNames() });
         std::vector<MidiUtilityPanelView::KnobSpec> knobs {
-            { "ccNumber", "CC" }, { "depth", "Depth" }
+            { "ccNumber", "Controller" }, { "depth", "Depth" }
         };
         return std::make_unique<MidiUtilityPanelView>(*modulator, laf,
-                                                      "Tempo-synced LFO written as MIDI CC",
+                                                      "Moves a controller up and down in time with the song.",
                                                       std::move(combos), std::move(knobs));
     }
 
@@ -4267,39 +4278,39 @@ std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     juce::String title = plugin.getName();
 
     if (dynamic_cast<ChannelEqPlugin*>(&plugin) != nullptr)
-        title = "Channel EQ";
+        title = "EQ";
     else if (dynamic_cast<ChannelDynamicsPlugin*>(&plugin) != nullptr)
-        title = "Channel Dynamics";
+        title = "Dynamics";
     else if (dynamic_cast<MasterLimiterPlugin*>(&plugin) != nullptr)
-        title = "Master Limiter";
+        title = "Limiter";
     else if (dynamic_cast<UtilityTunerPlugin*>(&plugin) != nullptr)
-        title = "Utility & Vocal Tuner";
+        title = "Tuner and Gain";
     else if (dynamic_cast<QuickSamplerPlugin*>(&plugin) != nullptr)
         title = "Quick Sampler";
     else if (dynamic_cast<StarterInstrumentPlugin*>(&plugin) != nullptr)
         title = "Kantus Synth";
     else if (dynamic_cast<StudioReverbPlugin*>(&plugin) != nullptr)
-        title = "Studio Reverb";
+        title = "Reverb";
     else if (dynamic_cast<TapeDelayPlugin*>(&plugin) != nullptr)
         title = "Tape Delay";
     else if (dynamic_cast<StudioModulationPlugin*>(&plugin) != nullptr)
-        title = "Studio Modulation";
+        title = "Modulation";
     else if (dynamic_cast<StudioFilterPlugin*>(&plugin) != nullptr)
-        title = "Studio Filter";
+        title = "Filter";
     else if (dynamic_cast<StudioDrivePlugin*>(&plugin) != nullptr)
-        title = "Studio Drive";
+        title = "Drive";
     else if (dynamic_cast<StudioMeterPlugin*>(&plugin) != nullptr)
-        title = "Studio Meter";
+        title = "Loudness Meter";
     else if (dynamic_cast<StudioOscillatorPlugin*>(&plugin) != nullptr)
-        title = "Test Oscillator";
+        title = "Test Tone";
     else if (dynamic_cast<te::PitchShiftPlugin*>(&plugin) != nullptr)
         title = "Pitch Shift";
     else if (dynamic_cast<KantusArpeggiatorPlugin*>(&plugin) != nullptr)
         title = "Arpeggiator";
     else if (dynamic_cast<KantusChordTriggerPlugin*>(&plugin) != nullptr)
-        title = "Chord Trigger";
+        title = "One-Finger Chords";
     else if (dynamic_cast<KantusMidiTransposerPlugin*>(&plugin) != nullptr)
-        title = "MIDI Transposer";
+        title = "Transpose";
     else if (plugin.getPluginType() == "airwindows_debess")
         title = "De-Esser";
 

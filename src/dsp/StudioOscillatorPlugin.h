@@ -29,16 +29,16 @@ public:
     static constexpr int kWaveWhite = 5;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Test Oscillator"; }
+    static const char* getPluginName() noexcept { return "Test Tone"; }
     static juce::ValueTree create();
     static juce::StringArray getWaveformNames();
 
     explicit StudioOscillatorPlugin(te::PluginCreationInfo info);
     ~StudioOscillatorPlugin() override;
 
-    juce::String getName() const override { return "Test Oscillator"; }
+    juce::String getName() const override { return "Test Tone"; }
     juce::String getPluginType() override { return xmlTypeName; }
-    juce::String getShortName(int) override { return "Osc"; }
+    juce::String getShortName(int) override { return "Tone"; }
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Kantus Test Oscillator"; }
 

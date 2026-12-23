@@ -25,7 +25,7 @@ public:
     static constexpr int kModeNotch = 3;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Studio Filter"; }
+    static const char* getPluginName() noexcept { return "Filter"; }
     static juce::ValueTree create();
     static juce::StringArray getModeNames();
     static juce::StringArray getSlopeNames();
@@ -33,7 +33,7 @@ public:
     explicit StudioFilterPlugin(te::PluginCreationInfo info);
     ~StudioFilterPlugin() override;
 
-    juce::String getName() const override { return "Studio Filter"; }
+    juce::String getName() const override { return "Filter"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Filter"; }
     juce::String getVendor() override { return "Kantus"; }

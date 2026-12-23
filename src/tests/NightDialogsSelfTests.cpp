@@ -801,23 +801,23 @@ void runNightDialogsSelfTests(AudioSession& session,
                     moreIds.add(juce::String(item.itemID));
                 }
                 moreIdsOk = moreNames.size() == 3
-                            && moreNames[0] == "MIDI Transposer" && moreIds[0] == "472"
-                            && moreNames[1] == "Note Repeater" && moreIds[1] == "473"
-                            && moreNames[2] == "Randomizer" && moreIds[2] == "474";
+                            && moreNames[0] == "Transpose" && moreIds[0] == "472"
+                            && moreNames[1] == "Note Repeat" && moreIds[1] == "473"
+                            && moreNames[2] == "Randomize" && moreIds[2] == "474";
             }
 
             const bool topOk = topNames.size() == 6
                                && topNames[0] == "Arpeggiator" && topIds[0] == "470"
-                               && topNames[1] == "Chord Trigger" && topIds[1] == "471"
-                               && topNames[2] == "Velocity Processor" && topIds[2] == "475"
-                               && topNames[3] == "Modifier" && topIds[3] == "476"
-                               && topNames[4] == "Modulator" && topIds[4] == "477"
+                               && topNames[1] == "One-Finger Chords" && topIds[1] == "471"
+                               && topNames[2] == "Velocity" && topIds[2] == "475"
+                               && topNames[3] == "Controller Map" && topIds[3] == "476"
+                               && topNames[4] == "Controller LFO" && topIds[4] == "477"
                                && topNames[5] == "More MIDI Effects"
                                && topIds.size() == 5
                                && separatorBeforeMore
-                               && ! topNames.contains("MIDI Transposer")
-                               && ! topNames.contains("Note Repeater")
-                               && ! topNames.contains("Randomizer");
+                               && ! topNames.contains("Transpose")
+                               && ! topNames.contains("Note Repeat")
+                               && ! topNames.contains("Randomize");
             ok = topOk && moreIdsOk;
         }
 

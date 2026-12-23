@@ -27,14 +27,14 @@ public:
     };
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Studio Meter"; }
+    static const char* getPluginName() noexcept { return "Loudness Meter"; }
     static juce::ValueTree create();
     static juce::StringArray getTargetNames();
 
     explicit StudioMeterPlugin(te::PluginCreationInfo info);
     ~StudioMeterPlugin() override;
 
-    juce::String getName() const override { return "Studio Meter"; }
+    juce::String getName() const override { return "Loudness Meter"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Meter"; }
     juce::String getVendor() override { return "Kantus"; }

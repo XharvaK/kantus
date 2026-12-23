@@ -3859,6 +3859,7 @@ struct QuickFxMatch {
     int vstIndex = -1;
     juce::String initialParamId;
     float initialParamValue = 0.0f;
+    juce::String words; ///< what it does, to be found by as well
 };
 
 constexpr int kMaxSearchFxRows = 8;
@@ -3868,13 +3869,13 @@ const std::vector<QuickFxMatch>& nativeQuickFxEntries()
     static const std::vector<QuickFxMatch> entries = [] {
         std::vector<QuickFxMatch> out;
         for (const auto& effect : effectPickerCatalog())
-            out.push_back({ effect.displayName, effect.xmlTypeName, -1, effect.initialParamId, effect.initialParamValue });
+            out.push_back({ effect.displayName, effect.xmlTypeName, -1, effect.initialParamId, effect.initialParamValue, effect.shortHint });
 
         // Logic-style Modulation aliases pointing to StudioModulation mode 0..3.
-        out.push_back({ "Chorus (Studio Modulation)",   StudioModulationPlugin::xmlTypeName, -1, "mode", 0.0f });
-        out.push_back({ "Ensemble (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 1.0f });
-        out.push_back({ "Phaser (Studio Modulation)",   StudioModulationPlugin::xmlTypeName, -1, "mode", 2.0f });
-        out.push_back({ "Tremolo (Studio Modulation)",  StudioModulationPlugin::xmlTypeName, -1, "mode", 3.0f });
+        out.push_back({ "Chorus (Modulation)",   StudioModulationPlugin::xmlTypeName, -1, "mode", 0.0f });
+        out.push_back({ "Ensemble (Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 1.0f });
+        out.push_back({ "Phaser (Modulation)",   StudioModulationPlugin::xmlTypeName, -1, "mode", 2.0f });
+        out.push_back({ "Tremolo (Modulation)",  StudioModulationPlugin::xmlTypeName, -1, "mode", 3.0f });
         return out;
     }();
     return entries;
@@ -3901,10 +3902,12 @@ std::vector<QuickFxMatch> findQuickFxMatches(const juce::String& query,
 
     const auto full = [&matches, maxMatches] { return static_cast<int>(matches.size()) >= maxMatches; };
 
-    for (const auto& entry : nativeQuickFxEntries()) {
-        if (!full() && entry.name.toLowerCase().contains(needle))
-            matches.push_back(entry);
-    }
+    for (const bool byName : { true, false })
+        for (const auto& entry : nativeQuickFxEntries()) {
+            const bool named = entry.name.toLowerCase().contains(needle);
+            if (! full() && named == byName && (named || entry.words.toLowerCase().contains(needle)))
+                matches.push_back(entry);
+        }
 
     for (int i = 0; i < vst.size() && !full(); ++i) {
         const auto& description = vst.getReference(i);
@@ -3926,25 +3929,25 @@ QuickFxMatch findQuickFxMatch(const juce::String& query, const juce::Array<juce:
 
     // Friendly direct keywords for Logic muscle memory ("Reverb", "Phaser", "Chorus", "Compressor", "EQ", "Delay", "Filter", "Tone Generator").
     if (trimmed.equalsIgnoreCase("reverb"))
-        return { "Studio Reverb", StudioReverbPlugin::xmlTypeName, -1, {}, 0.0f };
+        return { "Reverb", StudioReverbPlugin::xmlTypeName, -1, {}, 0.0f };
     if (trimmed.equalsIgnoreCase("delay"))
         return { "Tape Delay", TapeDelayPlugin::xmlTypeName, -1, {}, 0.0f };
     if (trimmed.equalsIgnoreCase("chorus"))
-        return { "Chorus (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 0.0f };
+        return { "Chorus (Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 0.0f };
     if (trimmed.equalsIgnoreCase("ensemble"))
-        return { "Ensemble (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 1.0f };
+        return { "Ensemble (Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 1.0f };
     if (trimmed.equalsIgnoreCase("phaser"))
-        return { "Phaser (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 2.0f };
+        return { "Phaser (Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 2.0f };
     if (trimmed.equalsIgnoreCase("tremolo"))
-        return { "Tremolo (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 3.0f };
+        return { "Tremolo (Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 3.0f };
     if (trimmed.equalsIgnoreCase("compressor"))
-        return { "Channel Dynamics", ChannelDynamicsPlugin::xmlTypeName, -1, {}, 0.0f };
+        return { "Dynamics", ChannelDynamicsPlugin::xmlTypeName, -1, {}, 0.0f };
     if (trimmed.equalsIgnoreCase("eq"))
-        return { "Channel EQ", ChannelEqPlugin::xmlTypeName, -1, {}, 0.0f };
+        return { "EQ", ChannelEqPlugin::xmlTypeName, -1, {}, 0.0f };
     if (trimmed.equalsIgnoreCase("filter") || trimmed.equalsIgnoreCase("low pass"))
-        return { "Studio Filter", StudioFilterPlugin::xmlTypeName, -1, {}, 0.0f };
+        return { "Filter", StudioFilterPlugin::xmlTypeName, -1, {}, 0.0f };
     if (trimmed.equalsIgnoreCase("tone generator") || trimmed.equalsIgnoreCase("oscillator"))
-        return { "Test Oscillator", StudioOscillatorPlugin::xmlTypeName, -1, {}, 0.0f };
+        return { "Test Tone", StudioOscillatorPlugin::xmlTypeName, -1, {}, 0.0f };
 
     for (int i = 0; i < vst.size(); ++i) {
         if (vst.getReference(i).name == trimmed)
@@ -4310,41 +4313,41 @@ void populateCategorizedFxMenu(juce::PopupMenu& menu,
 
     // Clean Logic Pro categories: one best native plugin per purpose, zero duplicates.
     menu.addSectionHeader("EQ and filter");
-    menu.addItem(10, "Channel EQ", true, includeSmartSingletonChecks && existingEq != nullptr);
-    menu.addItem(304, "Studio Filter");
+    menu.addItem(10, "EQ", true, includeSmartSingletonChecks && existingEq != nullptr);
+    menu.addItem(304, "Filter");
 
     menu.addSectionHeader("Dynamics");
-    menu.addItem(11, "Channel Dynamics (Gate, Compressor, Limiter)", true, includeSmartSingletonChecks && existingDyn != nullptr);
-    menu.addItem(302, "Master Limiter");
+    menu.addItem(11, "Dynamics (Gate, Compressor, Limiter)", true, includeSmartSingletonChecks && existingDyn != nullptr);
+    menu.addItem(302, "Limiter");
     menu.addItem(303, "De-Esser");
 
     menu.addSectionHeader("Echo and space");
-    menu.addItem(305, "Studio Reverb");
+    menu.addItem(305, "Reverb");
     menu.addItem(306, "Tape Delay");
 
     juce::PopupMenu modMenu;
-    modMenu.addItem(350, "Chorus (BBD Stereo)");
-    modMenu.addItem(351, "Ensemble (Warm Strings)");
-    modMenu.addItem(352, "Phaser (6-Stage)");
-    modMenu.addItem(353, "Tremolo (Harmonic Stereo)");
+    modMenu.addItem(350, "Chorus");
+    modMenu.addItem(351, "Ensemble");
+    modMenu.addItem(352, "Phaser");
+    modMenu.addItem(353, "Tremolo");
     menu.addSubMenu("Modulation", modMenu);
 
     menu.addSectionHeader("Colour and pitch");
-    menu.addItem(308, "Studio Drive (Tube, Tape, Console, Bitcrush)");
+    menu.addItem(308, "Drive (Tube, Tape, Console, Bitcrush)");
     menu.addItem(309, "Pitch Shift");
 
     menu.addSectionHeader("Meters and tools");
-    menu.addItem(12, "Utility and Tuner", true, includeSmartSingletonChecks && existingUtil != nullptr);
-    menu.addItem(311, "Studio Meter (Peak, RMS, LUFS)");
-    menu.addItem(312, "Test Oscillator");
+    menu.addItem(12, "Tuner and Gain", true, includeSmartSingletonChecks && existingUtil != nullptr);
+    menu.addItem(311, "Loudness Meter");
+    menu.addItem(312, "Test Tone");
 
     if (includeSmartSingletonChecks && (existingEq != nullptr || existingDyn != nullptr || existingUtil != nullptr)) {
         juce::PopupMenu anotherMenu;
-        anotherMenu.addItem(20, "Channel EQ");
-        anotherMenu.addItem(21, "Channel Dynamics");
-        anotherMenu.addItem(22, "Utility and Tuner");
+        anotherMenu.addItem(20, "EQ");
+        anotherMenu.addItem(21, "Dynamics");
+        anotherMenu.addItem(22, "Tuner and Gain");
         if (isMasterStrip)
-            anotherMenu.addItem(23, "Master Limiter");
+            anotherMenu.addItem(23, "Limiter");
         menu.addSubMenu("Add Another...", anotherMenu);
     }
 

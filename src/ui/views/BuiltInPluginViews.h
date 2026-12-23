@@ -94,12 +94,13 @@ private:
     std::function<void()> onStateChanged;
     std::function<void()> onResetOverride;
 
+    juce::Rectangle<int> titleArea;
     juce::TextButton prevPresetBtn { "<" };
     juce::ComboBox presetBox;
     juce::TextButton nextPresetBtn { ">" };
     juce::TextButton abButton { "A" };
     juce::TextButton resetButton { "Reset" };
-    juce::TextButton bypassButton { "Active" };
+    juce::TextButton bypassButton { "On" };
 
     bool showingB = false;
     bool hasSnapshotA = false;
@@ -128,6 +129,26 @@ int px(float v) noexcept;
 juce::String formatFrequencyHz(float hz);
 juce::String formatSignedDb(float db);
 void beginGestureTransaction(te::Plugin* plugin, const juce::String& label);
+/** Joined buttons in one row. Each gets the width of its word, and they share what is left. */
+template <typename Buttons>
+void layoutJoinedButtons(Buttons& buttons, juce::Rectangle<int> row, NormaLookAndFeel& laf)
+{
+    const auto font = laf.makeFont(norma::core::text::label);
+    std::vector<float> words;
+    for (auto& button : buttons)
+        words.push_back(juce::GlyphArrangement::getStringWidth(font, button.getButtonText()));
+
+    const float spare = static_cast<float>(row.getWidth()) - std::accumulate(words.begin(), words.end(), 0.0f);
+    const float each = spare / static_cast<float>(words.size());
+    float right = static_cast<float>(row.getX());
+    std::size_t i = 0;
+    for (auto& button : buttons) {
+        const float left = right;
+        right += words[i++] + each;
+        button.setBounds(row.withLeft(juce::roundToInt(left)).withRight(juce::roundToInt(right)));
+    }
+}
+
 void styleTogglePill(juce::TextButton& button,
                      const NormaLookAndFeel& laf,
                      bool isActive,
@@ -825,7 +846,7 @@ private:
     PluginHeaderBar headerBar;
     juce::Rectangle<int> displayBounds;
     juce::Rectangle<int> controlsCardBounds;
-    juce::TextButton essVoxButton { "Target: Ess" };
+    juce::TextButton essVoxButton { "Softens only the s" };
     std::array<StudioKnobControl, 4> knobs;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeEsserEditorView)
@@ -906,7 +927,7 @@ private:
     juce::Rectangle<int> targetRowBounds;
     juce::Rectangle<int> displayBounds;
     std::array<juce::TextButton, 3> targetButtons;
-    juce::TextButton resetPeakBtn { "Reset Peak" };
+    juce::TextButton resetPeakBtn { "Reset peak" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioMeterEditorView)
 };
@@ -940,7 +961,7 @@ private:
     juce::Rectangle<int> quickFreqRowBounds;
     juce::Rectangle<int> controlsCardBounds;
 
-    juce::TextButton tonePowerButton { "Tone: OFF (Muted)" };
+    juce::TextButton tonePowerButton { "The tone is off" };
     std::array<juce::TextButton, 6> waveButtons;
     std::array<juce::TextButton, 4> quickFreqButtons;
     std::array<StudioKnobControl, 2> knobs;
@@ -979,8 +1000,8 @@ private:
     std::array<juce::TextButton, 6> modeButtons;
     juce::ComboBox rateBox;
     juce::ComboBox velocityModeBox;
-    juce::TextButton latchButton { "Latch" };
-    juce::TextButton panicButton { "Panic" };
+    juce::TextButton latchButton { "Hold" };
+    juce::TextButton panicButton { "Stop notes" };
     std::array<StudioKnobControl, 4> knobs;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ArpeggiatorEditorView)
@@ -1016,7 +1037,7 @@ private:
     juce::ComboBox voicingBox;
     juce::ComboBox rootKeyBox;
     juce::ComboBox spreadBox;
-    juce::TextButton smartDiatonicButton { "Smart Diatonic" };
+    juce::TextButton smartDiatonicButton { "Stay in the key" };
     std::array<StudioKnobControl, 1> knobs;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChordTriggerEditorView)
@@ -1174,7 +1195,7 @@ private:
     bool withImpulseLoader = false;
     std::uint64_t lastDisplayKey = 0;
     bool hasDisplayKey = false;
-    juce::TextButton loadIrButton { "Load IR" };
+    juce::TextButton loadIrButton { "Load..." };
     juce::Label impulseName;
     std::unique_ptr<juce::FileChooser> chooser;
 };

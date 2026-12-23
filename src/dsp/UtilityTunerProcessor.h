@@ -21,12 +21,12 @@ public:
     ~UtilityTunerPlugin() override;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Utility & Tuner"; }
+    static const char* getPluginName() noexcept { return "Tuner and Gain"; }
 
     // te::Plugin overrides
-    juce::String getName() const override { return "Utility & Tuner"; }
+    juce::String getName() const override { return "Tuner and Gain"; }
     juce::String getPluginType() override { return xmlTypeName; }
-    juce::String getShortName(int) override { return "Util"; }
+    juce::String getShortName(int) override { return "Tuner"; }
     juce::String getVendor() override { return "Kantus"; }
     juce::String getSelectableDescription() override { return "Utility & Tuner Plugin"; }
 

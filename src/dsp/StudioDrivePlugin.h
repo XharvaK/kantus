@@ -30,14 +30,14 @@ public:
     static constexpr int kModeBitcrush = 3;
 
     static const char* xmlTypeName;
-    static const char* getPluginName() noexcept { return "Studio Drive"; }
+    static const char* getPluginName() noexcept { return "Drive"; }
     static juce::ValueTree create();
     static juce::StringArray getModeNames();
 
     explicit StudioDrivePlugin(te::PluginCreationInfo info);
     ~StudioDrivePlugin() override;
 
-    juce::String getName() const override { return "Studio Drive"; }
+    juce::String getName() const override { return "Drive"; }
     juce::String getPluginType() override { return xmlTypeName; }
     juce::String getShortName(int) override { return "Drive"; }
     juce::String getVendor() override { return "Kantus"; }
