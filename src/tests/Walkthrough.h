@@ -46,6 +46,7 @@ namespace kantus::tests {
                                     things broken in the files that hold its settings
       { "auris": { } }              one message from Auris, as the bridge sends it
       { "hear": "file.wav", "notes": false }   prints the tempo, bars, key and chords Kantus finds in it
+      { "tempos": "folder", "several": false } prints the tempo of every recording in a folder
       { "monkey": 500, "seed": 1 }  so many random clicks, drags, keys, words and commands; each one
                                     is printed before it happens. It keeps away from what reaches
                                     outside the window: files, the web, devices and the real engine

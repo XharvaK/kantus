@@ -8,6 +8,7 @@
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/BeatCount.h"
 #include "engine/SungRhythm.h"
 #include "ui/MainComponent.h"
 #include "ui/NewTracksDialog.h"
@@ -322,8 +323,68 @@ void checkSungChords(const CheckFn& check, const juce::String& which, const std:
 }
 
 //==============================================================================
+/** The count behind beats that a listener missed, heard twice or took for others. */
+static void checkBeatCount(const CheckFn& check)
+{
+    // The beat model hears in steps of 20 ms.
+    const auto heardAt = [](double seconds) { return std::round(seconds * 50.0) / 50.0; };
+    const auto isBpm = [](const std::optional<BeatCount>& count, double bpm) { return count && std::abs(60.0 / count->period / bpm - 1.0) < 0.005; };
+    const auto beats = [&](double bpm, int from, int to) {
+        std::vector<double> heard;
+        for (int i = from; i < to; ++i)
+            heard.push_back(heardAt(i * 60.0 / bpm));
+        return heard;
+    };
+
+    {
+        auto heard = beats(92.0, 0, 32);
+        for (const int missed : { 27, 26, 14, 5, 2 })
+            heard.erase(heard.begin() + missed);
+        for (const double twice : { 4.24, 10.76, 11.42 })
+            heard.insert(std::upper_bound(heard.begin(), heard.end(), twice), twice);
+        const auto count = countBeats(heard);
+        bool all = count && count->seconds.size() == 32;
+        for (int i = 0; all && i < 32; ++i)
+            all = std::abs(count->seconds[static_cast<std::size_t>(i)] - i * 60.0 / 92.0) < 0.025;
+        check("Beats: missed ones are filled in and off-beats left out", isBpm(count, 92.0) && all);
+        check("Beats: a machine's lie tight", count && count->wobble < 0.01 && count->share > 0.8);
+    }
+    {
+        // Six off-beats in a row, then the beat again.
+        auto heard = beats(100.0, 0, 20);
+        for (int i = 8; i < 14; ++i)
+            heard[static_cast<std::size_t>(i)] = heardAt((i + 0.5) * 0.6);
+        const auto count = countBeats(heard);
+        bool whole = count.has_value();
+        for (const double at : count ? count->seconds : std::vector<double> {})
+            whole = whole && std::abs(std::remainder(at, 0.6)) < 0.03;
+        check("Beats: a stretch counted on the off-beats goes back on the beat", isBpm(count, 100.0) && whole);
+    }
+    {
+        // Half the time every eighth was heard, half the time every beat.
+        auto heard = beats(184.0, 0, 24);
+        for (const double beat : beats(92.0, 12, 24))
+            heard.push_back(beat);
+        check("Beats: eighths in between don't double the tempo", isBpm(countBeats(heard), 92.0));
+    }
+    {
+        // From 100 to 110 in 40 beats, each up to 12 ms off.
+        juce::Random random(3);
+        std::vector<double> heard;
+        double at = 0.4;
+        for (int i = 0; i < 40; ++i) {
+            heard.push_back(at + 0.024 * (random.nextDouble() - 0.5));
+            at += 60.0 / (100.0 + 0.25 * i);
+        }
+        const auto count = countBeats(heard);
+        check("Beats: the count follows a player who speeds up", count && count->seconds.size() == 40 && 60.0 / count->period > 102.0 && 60.0 / count->period < 108.0);
+    }
+    check("Beats: none, and one alone, give no count", ! countBeats({}) && ! countBeats({ 1.0 }) && ! countBeats({ 1.0, 9.0 }));
+}
+
 void runSungRhythmSelfTests(const CheckFn& check)
 {
+    checkBeatCount(check);
     checkSungChords(check, "known tunes", kTunes, kTuneChords);
     checkBeatBars(check);
     checkSungChords(check, "fresh tunes", kFreshTunes, kFreshChords);

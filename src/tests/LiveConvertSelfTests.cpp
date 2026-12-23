@@ -654,7 +654,7 @@ void runLiveConvertSelfTests (AudioSession& session, const CheckFn& check)
                    " (took=" + juce::String (took ? 1 : 0) + ")",
                    took && arrange != nullptr && ! changedAtOnce && offLive);
             check ("live-convert background freeze: the freeze lands and says so",
-                   frozen && mainView.getLastNoticeForTest() == "Froze " + player->getName());
+                   frozen && mainView.getLastNoticeForTest() == player->getName() + " is frozen now.");
 
             FreezeController (edit).unfreezeTrack (*player);
             project.deleteTrack (*player);

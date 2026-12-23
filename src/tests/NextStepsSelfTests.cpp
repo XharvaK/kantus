@@ -464,6 +464,30 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
     }
 
     {
+        // Chords in free time: each one longer or shorter than the last. The beat model hears an even
+        // pulse in a few of them all the same.
+        juce::StringArray heard;
+        for (int seed = 1; seed <= 8; ++seed) {
+            juce::AudioBuffer<float> audio(2, 48000 * 30);
+            audio.clear();
+            juce::Random random(seed);
+            double at = 0.5, gap = 0.7;
+            while (at < 28.0) {
+                for (int s = 0; s < 24000 && static_cast<int>(48000.0 * at) + s < audio.getNumSamples(); ++s)
+                    for (const float hz : { 220.0f, 277.2f, 329.6f })
+                        for (int ch = 0; ch < 2; ++ch)
+                            audio.addSample(ch, static_cast<int>(48000.0 * at) + s,
+                                            0.2f * std::exp(-static_cast<float>(s) / 12000.0f) * std::sin(juce::MathConstants<float>::twoPi * hz * static_cast<float>(s) / 48000.0f));
+                at += gap;
+                gap = juce::jlimit(0.4, 1.3, gap * std::exp(0.7 * (random.nextDouble() - 0.5)));
+            }
+            if (const auto tempo = findHeardTempo(audio, 48000.0, 4, false))
+                heard.add(juce::String(seed) + ": " + juce::String(tempo->bpm, 2));
+        }
+        report("music in free time gets no tempo, seven times in eight", heard.size() <= 1, heard);
+    }
+
+    {
         commands::CommandRegistry registry;
         NormaLookAndFeel laf;
         AskLineComponent line(session, registry, laf);

@@ -1,5 +1,7 @@
 #include "engine/AudioToMidiEngine.h"
 
+#include "engine/BeatCount.h"
+#include "engine/SongSketch.h"
 #include "engine/SungRhythm.h"
 
 #include "engine/OnnxRuntimeBridge.h"
@@ -363,46 +365,6 @@ double medianOf(std::vector<double> values)
     return medianInPlace(values);
 }
 
-/** Seconds per beat, as the slope of a line through all the beats. The beat model works in steps of
-    20 ms, so one typical gap can be 3 % off: half a second of drift over a short hum. */
-double beatPeriodFrom(const std::vector<double>& beats, double typicalGap)
-{
-    if (beats.size() < 4 || typicalGap <= 0.0)
-        return typicalGap;
-
-    double number = 0.0, sumX = 0.0, sumY = 0.0, sumXX = 0.0, sumXY = 0.0;
-    for (std::size_t i = 0; i < beats.size(); ++i) {
-        if (i > 0)
-            number += std::max(1.0, std::round((beats[i] - beats[i - 1]) / typicalGap)); // a missed beat still counts
-        sumX += number;
-        sumY += beats[i];
-        sumXX += number * number;
-        sumXY += number * beats[i];
-    }
-
-    const double n = static_cast<double>(beats.size());
-    const double slope = (n * sumXY - sumX * sumY) / std::max(1.0e-9, n * sumXX - sumX * sumX);
-    return std::abs(slope / typicalGap - 1.0) < 0.08 ? slope : typicalGap;
-}
-
-/** Each beat's number, counted by its time so that a missed one still counts. */
-std::vector<int> numberBeats(const std::vector<double>& beats, double beatPeriod)
-{
-    std::vector<int> numbers;
-    for (std::size_t i = 0; i < beats.size(); ++i)
-        numbers.push_back(i == 0 ? 0 : numbers.back() + std::max(1, static_cast<int>(std::lround((beats[i] - beats[i - 1]) / beatPeriod))));
-    return numbers;
-}
-
-/** The beat closest to a time. */
-std::size_t nearestBeat(const std::vector<double>& beats, double seconds)
-{
-    auto nearest = static_cast<std::size_t>(std::distance(beats.begin(), std::lower_bound(beats.begin(), beats.end(), seconds)));
-    if (nearest == beats.size() || (nearest > 0 && seconds - beats[nearest - 1] < beats[nearest] - seconds))
-        --nearest;
-    return nearest;
-}
-
 /** Counts half as fast: keeps every other beat, those that the downbeats fall on. */
 void countHalfAsFast(BeatGridAnalysis& grid, double& beatPeriod)
 {
@@ -438,8 +400,9 @@ void countTwiceAsFast(BeatGridAnalysis& grid, double& beatPeriod)
 /** Decides how many beats a bar has and which beat starts the first one. Downbeats are the least
     certain thing the beat model finds, and people sing in four or three. A rarer bar needs
     downbeats that hardly ever disagree, or the length the caller asked for. */
-void settleBars(BeatGridAnalysis& grid, double beatPeriod)
+void settleBars(BeatGridAnalysis& grid, double beatPeriod, double firstSound)
 {
+    startAtSound(grid.beatSeconds, beatPeriod, firstSound);
     const auto& beats = grid.beatSeconds;
     const auto& downbeats = grid.downbeatSeconds;
     std::array<int, 13> votes {};
@@ -457,7 +420,7 @@ void settleBars(BeatGridAnalysis& grid, double beatPeriod)
         return count >= atLeast && count >= share * gaps;
     };
     if (grid.numerator == 4 && ! agree(4, 0.4, 1)) {
-        if (agree(3, 0.6, 2))
+        if (agree(3, 0.6, 3))
             grid.numerator = 3;
         for (const int rare : { 5, 6, 7, 9 })
             if (agree(rare, 0.8, 4))
@@ -467,9 +430,13 @@ void settleBars(BeatGridAnalysis& grid, double beatPeriod)
     // Number the beats by their time, then let the downbeats vote for the one that starts a bar.
     const auto numbers = numberBeats(beats, beatPeriod);
 
-    std::vector<int> starts(static_cast<std::size_t>(grid.numerator), 0);
+    std::vector<double> starts(static_cast<std::size_t>(grid.numerator), 0.0);
     for (const double downbeat : downbeats)
-        ++starts[static_cast<std::size_t>(numbers[nearestBeat(beats, downbeat)] % grid.numerator)];
+        starts[static_cast<std::size_t>(numbers[nearestBeat(beats, downbeat)] % grid.numerator)] += 1.0;
+
+    constexpr double kStartsOnTheOne = 3.0; // most recordings do; in downbeats
+    if (const auto first = nearestBeat(beats, firstSound); std::abs(beats[first] - firstSound) < 0.2 * beatPeriod)
+        starts[static_cast<std::size_t>(numbers[first] % grid.numerator)] += kStartsOnTheOne;
 
     const int phase = static_cast<int>(std::distance(starts.begin(), std::max_element(starts.begin(), starts.end())));
     grid.downbeatSeconds.clear();
@@ -483,7 +450,7 @@ void settleBars(BeatGridAnalysis& grid, double beatPeriod)
     first hit is it unless the pattern clearly says otherwise. The shares are of 413 performances in
     4/4 from the Groove MIDI Dataset (Google Magenta, CC BY 4.0). Measured on drummers left out: with
     four bars, 97 % right when they start on the one, and half right when they don't. */
-void settleDrumBars(const std::vector<TranscribedNote>& hits, BeatGridAnalysis& grid)
+void settleDrumBars(const std::vector<TranscribedNote>& hits, double firstSound, BeatGridAnalysis& grid)
 {
     // How often a kick and a snare fall on each half beat of a bar.
     static constexpr std::array<std::array<double, 8>, 2> kShare { {
@@ -491,16 +458,16 @@ void settleDrumBars(const std::vector<TranscribedNote>& hits, BeatGridAnalysis& 
         { 0.11, 0.15, 0.62, 0.19, 0.20, 0.21, 0.61, 0.23 },
     } };
     constexpr double kStartsOnTheOne = 2.5; // log odds
+    constexpr double kSameAsHeard = 1.0;    // for the bar line the beat model heard
     constexpr double kEvidence = 1.3;       // bars that count as many as one bar's hits each
 
     if (grid.numerator != 4 || grid.denominator != 4 || grid.beatSeconds.size() < 4 || hits.empty() || grid.bpm <= 0.0)
         return;
 
-    // The beat model needs a moment before it hears the first beats.
     auto& beats = grid.beatSeconds;
     const double period = 60.0 / grid.bpm;
-    while (beats.front() - period > std::max(-0.05, hits.front().startSeconds - 0.25 * period))
-        beats.insert(beats.begin(), std::max(0.0, beats.front() - period));
+    const double start = std::min(firstSound, hits.front().startSeconds); // a hit on the very first sample has no onset
+    startAtSound(beats, period, start);
 
     const auto numbers = numberBeats(beats, period);
     const auto halfBeatOf = [&](double seconds) {
@@ -522,11 +489,12 @@ void settleDrumBars(const std::vector<TranscribedNote>& hits, BeatGridAnalysis& 
     if (counted < 4)
         return;
 
-    const int firstOne = (halfBeatOf(hits.front().startSeconds) + 1) / 2; // a hit between beats leads into the next one
+    const int firstOne = (halfBeatOf(start) + 1) / 2; // a hit between beats leads into the next one
     int phase = 0;
+    const int modelPhase = grid.downbeatSeconds.empty() ? -1 : numbers[nearestBeat(beats, grid.downbeatSeconds.front())] % 4;
     double best = -std::numeric_limits<double>::max();
     for (int candidate = 0; candidate < 4; ++candidate) {
-        double score = candidate == firstOne % 4 ? kStartsOnTheOne : 0.0;
+        double score = (candidate == firstOne % 4 ? kStartsOnTheOne : 0.0) + (candidate == modelPhase ? kSameAsHeard : 0.0);
         for (std::size_t kind = 0; kind < played.size(); ++kind)
             for (int at = 0; at < length; ++at) {
                 const double share = kShare[kind][static_cast<std::size_t>((at - 2 * candidate + 8) % 8)];
@@ -1093,28 +1061,25 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
                             grid.beatSeconds = pickProbabilityPeaks(beatAct, frameStep, 0.35, 0.22);
                             grid.downbeatSeconds = pickProbabilityPeaks(downbeatAct, frameStep, 0.25, 0.65);
 
-                            if (grid.beatSeconds.size() >= 2) {
-                                std::vector<double> ibis;
-                                for (std::size_t i = 1; i < grid.beatSeconds.size(); ++i) {
-                                    const double dt = grid.beatSeconds[i] - grid.beatSeconds[i - 1];
-                                    if (dt >= 0.22 && dt <= 1.50)
-                                        ibis.push_back(dt);
-                                }
-                                if (! ibis.empty()) {
+                            {
+                                const bool hinted = options.bpmHint > 20.0;
+                                if (auto count = countBeats(grid.beatSeconds, hinted ? options.bpmHint : 105.0)) {
+                                    grid.beatSeconds = std::move(count->seconds);
+                                    grid.tight = count->share >= 0.7 && count->wobble <= 0.015 && grid.beatSeconds.size() >= 8;
+
                                     // The beats and the bars follow when the tempo is halved or doubled.
-                                    double medIbi = std::max(0.1, beatPeriodFrom(grid.beatSeconds, medianOf(ibis)));
+                                    double medIbi = count->period;
                                     const auto bpm = [&medIbi] { return 60.0 / medIbi; };
-                                    const bool hinted = options.bpmHint > 20.0;
                                     while (bpm() < (hinted ? 0.72 * options.bpmHint : 65.0) && (! hinted || bpm() * 2.0 <= 240.0))
                                         countTwiceAsFast(grid, medIbi);
                                     while (bpm() > (hinted ? 1.38 * options.bpmHint : 185.0) && (! hinted || bpm() * 0.5 >= 45.0))
                                         countHalfAsFast(grid, medIbi);
                                     grid.bpm = AudioToMidiEngine::tidyBpm(std::clamp(bpm(), 20.0, 300.0), durationSec);
                                     grid.ok = true;
-                                    grid.confidence = std::clamp(static_cast<double>(grid.beatSeconds.size())
-                                                                     / std::max(4.0, durationSec * grid.bpm / 60.0),
+                                    grid.confidence = std::clamp(count->share * std::min(1.0, static_cast<double>(grid.beatSeconds.size())
+                                                                                                  / std::max(4.0, durationSec * grid.bpm / 60.0)),
                                                                  0.45, 0.98);
-                                    settleBars(grid, medIbi);
+                                    settleBars(grid, medIbi, SongSketch::findSoundRange(buffer, sampleRate).getStart());
 
                                     grid.usedOnnx = true;
                                     grid.usedDirectMl = beatSess->usedDirectMl() || logmelSess->usedDirectMl();
@@ -3081,7 +3046,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
     if (mode == AudioToMidiMode::drumsPercussion) {
         result.notes = transcribeDrums(audio, sampleRate, options, abortPredicate);
         if (options.beatsPerBarHint == 4)
-            settleDrumBars(result.notes, result.beatGrid);
+            settleDrumBars(result.notes, SongSketch::findSoundRange(audio, sampleRate).getStart(), result.beatGrid);
         result.backend = "DSP 4-Band Drum Classifier";
         result.usedOnnx = result.beatGrid.usedOnnx;
         result.usedDirectMl = result.beatGrid.usedDirectMl;
@@ -3109,11 +3074,9 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
             return result;
         result.notes = segmentMonophonicNotes(result.pitchFrames, mono16k, pitchedOpts, abortPredicate);
 
-        // One line alone: its own notes tell the beat better than the beat model does. Bars of
-        // another length than four were asked for, so those stay.
+        // Bars of another length than four were asked for, so those stay.
         if (options.beatsPerBarHint == 4)
-            if (const auto rhythm = findSungRhythm(result.notes, options.bpmHint))
-                useSungRhythm(*rhythm, result.audioDurationSeconds, result.beatGrid);
+            settleLineRhythm(result.notes, options.bpmHint, result.audioDurationSeconds, result.beatGrid);
     }
     if (cancelled())
         return result;

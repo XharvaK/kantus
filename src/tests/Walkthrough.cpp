@@ -5,6 +5,7 @@
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/HeardTempo.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/PatchLibrary.h"
 #include "engine/SoundPreviews.h"
@@ -618,6 +619,9 @@ private:
         if (step.hasProperty("hear"))
             return hear(scriptFolder.getChildFile(step["hear"].toString()), step["notes"]);
 
+        if (step.hasProperty("tempos"))
+            return tempos(scriptFolder.getChildFile(step["tempos"].toString()), step["several"]);
+
         if (step.hasProperty("magenta"))
             return step["magenta"].toString() == "real" ? startRealMagenta() : startMagenta();
 
@@ -740,6 +744,31 @@ private:
             for (const auto& note : found.notes)
                 notes.add(juce::String(note.startSeconds, 3) + "+" + juce::String(note.durationSeconds, 3) + ":" + juce::String(note.pitch));
             say("      notes " + notes.joinIntoString(" "));
+        }
+        return {};
+    }
+
+    /** Prints the tempo Kantus gives a song for each recording in a folder. */
+    static juce::String tempos(const juce::File& folder, bool several)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        auto files = folder.findChildFiles(juce::File::findFiles, false, "*.wav");
+        files.sort();
+        for (const auto& file : files) {
+            const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+            if (reader == nullptr)
+                return "cannot read " + file.getFileName();
+            juce::AudioBuffer<float> audio(2, static_cast<int>(reader->lengthInSamples));
+            reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
+            const auto tempo = findHeardTempo(audio, reader->sampleRate, 4, several);
+            juce::StringArray beats;
+            for (const double beat : AudioToMidiEngine::analyseBeatGrid(audio, reader->sampleRate, {}).beatSeconds)
+                beats.add(juce::String(beat, 3));
+            say("      " + file.getFileNameWithoutExtension() + ": "
+                + (tempo.has_value() ? juce::String(tempo->bpm, 2) + " bpm, " + juce::String(tempo->beatsPerBar) + "/4, first bar at " + juce::String(tempo->firstBarSeconds, 3)
+                                     : juce::String("not steady"))
+                + ", beats " + beats.joinIntoString(" "));
         }
         return {};
     }

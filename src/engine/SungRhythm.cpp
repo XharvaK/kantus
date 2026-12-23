@@ -1,10 +1,12 @@
 #include "engine/SungRhythm.h"
 
 #include "engine/AudioToMidiEngine.h"
+#include "engine/BeatCount.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <map>
 
 namespace kantus {
@@ -117,9 +119,85 @@ double barScore(const std::vector<double>& numbers, const std::vector<double>& l
     return score;
 }
 
+/** How well the notes fall on sixteenths when a beat lasts this long, from 0 to 1. */
+double onSixteenths(const std::vector<TranscribedNote>& notes, double beat)
+{
+    std::complex<double> sum;
+    for (const auto& note : notes)
+        sum += std::polar(1.0, note.startSeconds / (0.25 * beat) * 2.0 * 3.14159265358979);
+    return std::abs(sum) / std::max(1.0, static_cast<double>(notes.size()));
+}
+
+/** Where the bars begin when the beats are known. */
+void settleNoteBars(const std::vector<TranscribedNote>& notes, BeatGridAnalysis& grid)
+{
+    std::vector<std::pair<double, double>> played;
+    for (const auto& note : notes)
+        if (played.empty() || note.startSeconds - played.back().first >= 0.07)
+            played.emplace_back(note.startSeconds, note.durationSeconds);
+    if (played.size() < 5 || ! std::is_sorted(played.begin(), played.end()))
+        return;
+
+    auto& beats = grid.beatSeconds;
+    const double period = 60.0 / grid.bpm;
+    startAtSound(beats, period, played.front().first);
+
+    // Every note on its sixteenth, counted from the first beat.
+    std::vector<double> numbers, lengths;
+    for (const auto& note : played) {
+        const auto beat = nearestBeat(beats, note.first);
+        numbers.push_back(static_cast<double>(beat) + std::round((note.first - beats[beat]) / period * 4.0) / 4.0);
+    }
+    for (std::size_t i = 0; i + 1 < numbers.size(); ++i)
+        lengths.push_back(std::max(0.25, numbers[i + 1] - numbers[i]));
+    lengths.push_back(std::max(1.0, played.back().second / period));
+
+    const double first = numbers.front();
+    for (auto& number : numbers)
+        number -= first;
+
+    constexpr double kSameAsHeard = 2.0; // what the bar line the beat model heard counts for
+    const int heard = grid.downbeatSeconds.empty() ? -1 : static_cast<int>(nearestBeat(beats, grid.downbeatSeconds.front()));
+    const int heardLength = grid.numerator;
+    double best = -1.0e12;
+    int firstBar = 0;
+    for (const int beatsPerBar : { 4, 3 })
+        for (int bar = 0; bar < beatsPerBar; ++bar) // the beat that starts one
+            if (const double score = barScore(numbers, lengths, beatsPerBar, wrap(first - bar, beatsPerBar)) + (beatsPerBar == heardLength && heard % beatsPerBar == bar ? kSameAsHeard : 0.0); score > best) {
+                best = score;
+                firstBar = bar;
+                grid.numerator = beatsPerBar;
+            }
+
+    grid.downbeatSeconds.clear();
+    for (auto i = static_cast<std::size_t>(firstBar); i < beats.size(); i += static_cast<std::size_t>(grid.numerator))
+        grid.downbeatSeconds.push_back(beats[i]);
+    if (! grid.downbeatSeconds.empty())
+        grid.firstDownbeatSeconds = grid.downbeatSeconds.front();
+}
+
 } // namespace
 
 //==============================================================================
+void settleLineRhythm(const std::vector<TranscribedNote>& notes, double bpmHint, double durationSeconds, BeatGridAnalysis& grid)
+{
+    const auto rhythm = findSungRhythm(notes, bpmHint);
+    if (grid.tight) {
+        const double usual = bpmHint > 20.0 ? bpmHint : 105.0;
+        const double sung = rhythm ? 60.0 / rhythm->beatSeconds : 0.0;
+        const auto awayFromUsual = [usual](double bpm) { return std::abs(std::log2(bpm / usual)); };
+        const auto isTimes = [&](double factor) { return std::abs(sung / (factor * grid.bpm) - 1.0) < 0.03; };
+        const bool sungFits = rhythm && (isTimes(1.0) ? onSixteenths(notes, rhythm->beatSeconds) > onSixteenths(notes, 60.0 / grid.bpm)
+                                                      : (isTimes(0.5) || isTimes(2.0)) && awayFromUsual(sung) < awayFromUsual(grid.bpm));
+        if (! sungFits) {
+            settleNoteBars(notes, grid);
+            return;
+        }
+    }
+    if (rhythm)
+        useSungRhythm(*rhythm, durationSeconds, grid);
+}
+
 std::optional<SungRhythm> findSungRhythm(const std::vector<TranscribedNote>& notes, double bpmHint)
 {
     std::vector<std::pair<double, double>> sung;

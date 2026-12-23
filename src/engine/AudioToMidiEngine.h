@@ -56,6 +56,7 @@ struct BeatGridAnalysis
     double firstDownbeatSeconds = 0.0;
     std::vector<double> beatSeconds;
     std::vector<double> downbeatSeconds;
+    bool tight = false; // the beats lie so evenly that they are right, whatever the notes say
     bool usedOnnx = false;
     bool usedDirectMl = false;
     juce::String backend;

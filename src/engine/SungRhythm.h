@@ -28,4 +28,9 @@ std::optional<SungRhythm> findSungRhythm(const std::vector<TranscribedNote>& not
 /** Puts the rhythm in place of what a beat tracker found. */
 void useSungRhythm(const SungRhythm& rhythm, double durationSeconds, BeatGridAnalysis& grid);
 
+/** The beat and the bars of one line alone, from what a beat tracker found and from the notes. Tight
+    beats are a machine's or a good player's and keep their tempo; then the notes only say where the
+    bars begin. Otherwise the notes tell all of it. */
+void settleLineRhythm(const std::vector<TranscribedNote>& notes, double bpmHint, double durationSeconds, BeatGridAnalysis& grid);
+
 } // namespace kantus
