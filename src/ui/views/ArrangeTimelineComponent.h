@@ -987,6 +987,8 @@ private:
     void setSingleClipSelection(te::EditItemID id);
     void clearClipSelection();
     juce::Array<te::Clip*> getSelectedClips() const;
+    /** What stands in a region until its waveform is read: a line, and a word when its file is gone. */
+    void paintWithoutWaveform(juce::Graphics& g, juce::Rectangle<int> area, const juce::File& file, juce::Colour line);
     juce::AudioThumbnail* getOrCreateThumbnail(const juce::File& file, bool startAsyncLoad = true);
     te::VolumeAndPanPlugin* getTrackVolumePlugin(te::Track& track) const;
     void updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods);

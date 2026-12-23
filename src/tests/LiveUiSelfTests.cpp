@@ -1538,18 +1538,18 @@ void runLiveUiSelfTests (AudioSession& session, const std::function<void (const 
         const Case cases[] {
             { "bass", "B" },
             { "drums", "D" },
-            { "other", "O" },
+            { "other", "\xe2\x99\xaa" },
             { "bass+drums", "BD" },
-            { "bass+other", "BO" },
-            { "drums+other", "DO" },
-            { "bass+drums+other", "BDO" },
+            { "bass+other", "B\xe2\x99\xaa" },
+            { "drums+other", "D\xe2\x99\xaa" },
+            { "bass+drums+other", "BD\xe2\x99\xaa" },
             { "", "A" },
         };
 
         bool ok = true;
 
         for (const auto& item : cases)
-            ok = ok && ui::roleGlyphs (item.role).joinIntoString ("") == item.glyphs;
+            ok = ok && ui::roleGlyphs (item.role).joinIntoString ("") == juce::String::fromUTF8 (item.glyphs);
 
         check ("live-ui: role glyphs for every role and Auto", ok);
     }

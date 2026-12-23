@@ -213,7 +213,7 @@ juce::StringArray roleGlyphs (const juce::String& role)
         else if (part == "drums")
             glyphs.add ("D");
         else if (part == "other")
-            glyphs.add ("O");
+            glyphs.add (juce::String::fromUTF8 ("\xe2\x99\xaa"));
     }
 
     return glyphs;

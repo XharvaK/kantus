@@ -7124,8 +7124,7 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                 thumb->drawChannels(g, body, srcStart, srcEnd, kDefaultThumbVerticalZoom);
             }
         } else {
-            g.setColour(waveCol.withAlpha(kAlphaWaveCentreLine));
-            g.fillRect(body.getX(), body.getCentreY(), body.getWidth(), px(kBorderW));
+            paintWithoutWaveform(g, body, srcFile, waveCol.withAlpha(kAlphaWaveCentreLine));
         }
 
         // Fade-in / fade-out visual ramps
@@ -8004,7 +8003,9 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
         if (remainW >= px(kSpace32)) {
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::label));
-            const juce::String metaLabel = takeFolderCompLabel(track, folder);
+            auto metaLabel = takeFolderCompLabel(track, folder);
+            if (metaLabel.isEmpty() && chooserRect.isEmpty())
+                metaLabel = takeFolderChooserText(folder);
             g.drawFittedText(metaLabel,
                              juce::Rectangle<int>(textLeft, headerRect.getY(), remainW, headerRect.getHeight()),
                              juce::Justification::centredLeft,
@@ -8038,17 +8039,7 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                     g.setColour(col.withAlpha(kAlphaWaveform));
                     thumb->drawChannels(g, segRect, srcStart, srcEnd, kDefaultThumbVerticalZoom);
                 } else {
-                    g.setColour(col.withAlpha(kAlphaWaveform));
-                    const float cy = static_cast<float>(segRect.getCentreY());
-                    const int stepPx = px(kSpace4);
-                    const float barW = kSpace2;
-                    for (int x = segRect.getX(); x < segRect.getRight(); x += stepPx) {
-                        const float phase = static_cast<float>(x - folderRect.getX()) * 0.07f
-                                            + static_cast<float>(seg.takeIndex) * 1.1f;
-                        const float amp = (0.20f + 0.65f * std::abs(std::sin(phase) * std::cos(phase * 0.37f)))
-                                          * (static_cast<float>(segRect.getHeight()) * 0.44f);
-                        g.fillRect(static_cast<float>(x), cy - amp, barW, amp * 2.0f);
-                    }
+                    paintWithoutWaveform(g, segRect, take.audioFile, col.withAlpha(kAlphaTakeCentreLine));
                 }
 
                 g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(kAlphaCompSplit));
@@ -8143,8 +8134,7 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
         thumb->drawChannels(g, waveBox, take.sourceOffsetSeconds,
                             take.sourceOffsetSeconds + std::max(0.01, (endT - startT).inSeconds()), kDefaultThumbVerticalZoom);
     } else {
-        g.setColour(col.withAlpha(kAlphaTakeCentreLine));
-        g.fillRect(waveBox.getX(), waveBox.getCentreY(), waveBox.getWidth(), px(kBorderW));
+        paintWithoutWaveform(g, waveBox, take.audioFile, col.withAlpha(kAlphaTakeCentreLine));
     }
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
@@ -9381,6 +9371,26 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::getSelectedClips() const
             out.add(clip);
     }
     return out;
+}
+
+void ArrangeTimelineComponent::paintWithoutWaveform(juce::Graphics& g, juce::Rectangle<int> area,
+                                                    const juce::File& file, juce::Colour line)
+{
+    const auto known = thumbnailFileExists.find(file.getFullPathName().toStdString());
+    const bool gone = file != juce::File {} && known != thumbnailFileExists.end() && ! known->second;
+    const auto font = laf.makeFont(norma::core::text::label);
+    const juce::String word = "File missing";
+    const int wordWidth = juce::GlyphArrangement::getStringWidthInt(font, word) + px(kSpace8);
+
+    if (gone && area.getWidth() >= wordWidth) {
+        auto place = area.removeFromLeft(wordWidth);
+        g.setColour(NormaLookAndFeel::colour(laf.theme().text_primary));
+        g.setFont(font);
+        text_fit::drawSingleLine(g, word, place.withTrimmedLeft(px(kSpace4)), juce::Justification::centredLeft, true);
+    }
+
+    g.setColour(line);
+    g.fillRect(area.getX(), area.getCentreY(), area.getWidth(), px(kBorderW));
 }
 
 juce::AudioThumbnail* ArrangeTimelineComponent::getOrCreateThumbnail(const juce::File& file,
@@ -13249,9 +13259,13 @@ juce::String ArrangeTimelineComponent::takeFolderCompLabel(
         activeSegment = 0;
 
     const juce::String takes = juce::String(static_cast<int>(folder.takes.size()))
-                               + (folder.takes.size() == 1 ? " take" : " takes");
+                               + " takes";
 
-    if (activeSegment < 0 || folder.takes.size() < 2)
+    // Beside "Take 1", "1 take" says nothing.
+    if (folder.takes.size() < 2)
+        return {};
+
+    if (activeSegment < 0)
         return takes;
 
     // Only a name that someone gave it: "Comp 3" says nothing.

@@ -111,8 +111,8 @@ Badge trackStateFor (const TrackFacts& facts);
 //==================================================================================================
 // Roles
 
-/** Glyphs for a role: "bass" -> {"B"}, "drums" -> {"D"}, "other" -> {"O"}, a mix -> one glyph
-    per part in bass, drums, other order ("bass+other" -> {"B","O"}), "" (Auto) -> {"A"}. */
+/** Glyphs for a role: "bass" -> {"B"}, "drums" -> {"D"}, "other" -> a note, for whatever else it
+    plays, a mix -> one glyph per part in bass, drums, other order, "" (Auto) -> {"A"}. */
 juce::StringArray roleGlyphs (const juce::String& role);
 
 enum class RoleToggle { bass, drums, other, autoRole };
