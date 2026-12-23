@@ -1,12 +1,14 @@
 #include "tests/RecordArrangeSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/ControllerValue.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
+#include "engine/SongRepair.h"
 #include "engine/TempoMapController.h"
 #include "ui/CommandRegistry.h"
 #include "ui/ControlBarModel.h"
@@ -603,7 +605,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
                 midi->getSequence().addNote(64, te::BeatPosition::fromBeats(2.0),
                                             te::BeatDuration::fromBeats(0.5), 90, 0, nullptr);
                 midi->getSequence().addControllerEvent(te::BeatPosition::fromBeats(4.0),
-                                                       1, 64, nullptr);
+                                                       1, 64 << 7, nullptr); // as the engine records 64
             }
         }
 
@@ -633,6 +635,23 @@ void runRecordArrangeSelfTests(AudioSession& session,
                               && events[2].kind == ListEditorRow::Kind::controller
                               && events[2].cells[1].containsIgnoreCase("Mod")
                               && events[2].cells[4] == "64";
+
+        {
+            // A song from before: a pedal drawn as 100 was stored as 100, which played as nothing.
+            juce::ValueTree before("EDIT"), drawn("CONTROL"), recorded("CONTROL"), bend("CONTROL");
+            drawn.setProperty("type", 64, nullptr).setProperty("val", 100, nullptr);
+            recorded.setProperty("type", 1, nullptr).setProperty("val", 3 << 7, nullptr);
+            bend.setProperty("type", te::MidiControllerEvent::pitchWheelType, nullptr).setProperty("val", 100, nullptr);
+            for (const auto& child : { drawn, recorded, bend })
+                before.appendChild(child, nullptr);
+            const int damaged = song_repair::putRight(before);
+            check("W6 controllers drawn in earlier versions play when the song opens, and nothing is called damaged",
+                  damaged == 0 && static_cast<int>(drawn["val"]) == 100 << 7 && static_cast<int>(recorded["val"]) == 3 << 7
+                      && static_cast<int>(bend["val"]) == 100);
+            check("W6 a bend reads as a percentage", controller_value::toShown(te::MidiControllerEvent::pitchWheelType, 8192) == 0
+                                                         && controller_value::toShown(te::MidiControllerEvent::pitchWheelType, 16383) == 100
+                                                         && controller_value::toEngine(te::MidiControllerEvent::pitchWheelType, -100) == 0);
+        }
 
         const bool noteNamesOk = ListEditorModel::noteName(60) == "C3"
                                  && ListEditorModel::noteName(48) == "C2"

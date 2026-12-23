@@ -11,6 +11,7 @@
 #include "engine/TakeController.h"
 #include "engine/TrackStacks.h"
 #include "engine/AutomationController.h"
+#include "engine/ControllerValue.h"
 #include "engine/SmartTempo.h"
 #include "engine/TempoMapController.h"
 #include "engine/MarkerController.h"
@@ -838,9 +839,9 @@ void runPianoRollDepthTests(const CheckFn& check)
                                 te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
     clip->getSequence().addNote(67, te::BeatPosition::fromBeats(4.0),
                                 te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
-    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(0.0), 1, 10, nullptr);
-    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(2.0), 1, 90, nullptr);
-    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(4.0), 1, 40, nullptr);
+    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(0.0), 1, controller_value::toEngine(1, 10), nullptr);
+    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(2.0), 1, controller_value::toEngine(1, 90), nullptr);
+    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(4.0), 1, controller_value::toEngine(1, 40), nullptr);
 
     AutomationController automation(edit);
     const auto parameters = AutomationController::collectParameters(*track);
@@ -907,6 +908,32 @@ void runPianoRollDepthTests(const CheckFn& check)
 
     check("Workflow I-05 CC and automation lanes sit below the velocity lane",
           laneGeometry);
+
+    {
+        // What is drawn in the lane is what plays: the top of it is 127, the middle about 64.
+        pianoRoll.setCcLaneTypeForTest(64);
+        const auto drawAt = [&](float x, float y) {
+            const auto source = juce::Desktop::getInstance().getMainMouseSource();
+            const auto now = juce::Time::getCurrentTime();
+            const juce::Point<float> at(x, y);
+            pianoRoll.mouseDown({ source, at, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &pianoRoll, &pianoRoll, now, at, now, 1, false });
+            pianoRoll.mouseUp({ source, at, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &pianoRoll, &pianoRoll, now, at, now, 1, false });
+        };
+        const auto lane = pianoRoll.getCcLaneBoundsForTest().toFloat();
+        const float left = lane.getX() + lane.getWidth() * 0.3f;
+        drawAt(left, lane.getY() + 0.5f);
+        drawAt(left + 100.0f, lane.getCentreY());
+
+        juce::Array<int> played;
+        const auto sounding = clip->getSequence().exportToPlaybackMidiSequence(*clip, te::MidiList::TimeBase::beatsRaw, false);
+        for (int i = 0; i < sounding.getNumEvents(); ++i)
+            if (const auto& message = sounding.getEventPointer(i)->message; message.isControllerOfType(64))
+                played.add(message.getControllerValue());
+        check("Workflow I-05 a pedal drawn in the lane plays as drawn (" + juce::String(played.size() == 2 ? played[0] : -1) + ", "
+                  + juce::String(played.size() == 2 ? played[1] : -1) + ")",
+              played.size() == 2 && played[0] >= 125 && std::abs(played[1] - 64) <= 2);
+        pianoRoll.setCcLaneTypeForTest(1);
+    }
 
     pianoRoll.setStepInputEnabled(true);
     const int notesBefore = clip->getSequence().getNumNotes();

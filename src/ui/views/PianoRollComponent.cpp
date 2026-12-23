@@ -1,8 +1,10 @@
 #include "ui/views/PianoRollComponent.h"
 
 #include "engine/MessageStallWatch.h"
+#include "engine/PatternRegion.h"
 #include "engine/PerfUiCounters.h"
 #include "engine/AutomationController.h"
+#include "engine/ControllerValue.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
 #include "ui/NoteNames.h"
@@ -464,7 +466,7 @@ void PianoRollComponent::resolveInitialTarget()
         if (track == nullptr)
             continue;
         for (auto* clip : track->getClips()) {
-            if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
+            if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip); midiClip != nullptr && ! PatternRegion::isPatternClip(*midiClip)) {
                 setTargetClip(midiClip);
                 return;
             }
@@ -510,12 +512,21 @@ void PianoRollComponent::setTargetTrack(te::AudioTrack* track)
             setTargetClip(nullptr);
     }
 
-    if (targetClip.get() == nullptr && track != nullptr) {
-        for (auto* clip : track->getClips()) {
-            if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
-                setTargetClip(midiClip);
-                return;
+    // The region at the playhead, or the first one. A pattern has an editor of its own.
+    if (targetClip.get() == nullptr && track != nullptr && edit != nullptr) {
+        const auto playhead = edit->getTransport().getPosition();
+        te::MidiClip *first = nullptr, *here = nullptr;
+        for (auto* clip : track->getClips())
+            if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip); midiClip != nullptr && ! PatternRegion::isPatternClip(*midiClip)) {
+                if (first == nullptr)
+                    first = midiClip;
+                if (here == nullptr && midiClip->getEditTimeRange().contains(playhead))
+                    here = midiClip;
             }
+
+        if (auto* found = here != nullptr ? here : first) {
+            setTargetClip(found);
+            return;
         }
     }
 
@@ -610,6 +621,15 @@ void PianoRollComponent::visibilityChanged()
     }
 }
 
+bool PianoRollComponent::showsPatternTrack() const
+{
+    if (auto* track = targetTrack.get())
+        for (auto* clip : track->getClips())
+            if (clip != nullptr && PatternRegion::isPatternClip(*clip))
+                return true;
+    return false;
+}
+
 te::MidiClip* PianoRollComponent::ensureTargetClipForEditing()
 {
     if (auto* existing = targetClip.get())
@@ -638,11 +658,15 @@ te::MidiClip* PianoRollComponent::ensureTargetClipForEditing()
 
     // Target first existing MidiClip on this track if present
     for (auto* clip : track->getClips()) {
-        if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
+        if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip); midiClip != nullptr && ! PatternRegion::isPatternClip(*midiClip)) {
             setTargetClip(midiClip);
             return midiClip;
         }
     }
+
+    // Notes drawn here would play on top of the pattern, in a region of their own.
+    if (showsPatternTrack())
+        return nullptr;
 
     // Auto-create a 4-bar MidiClip on the target track, measured through the tempo map
     edit->getUndoManager().beginNewTransaction("New MIDI Region");
@@ -1928,7 +1952,8 @@ void PianoRollComponent::paint(juce::Graphics& g)
         empty.removeFromTop(px(norma::core::space::s4));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText("Double-click a MIDI region above to see its notes.",
+        g.drawFittedText(showsPatternTrack() ? "This track has a pattern. Double-click it to change its steps."
+                                             : "Select a MIDI region to see its notes.",
                          empty.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
                          juce::Justification::centredTop, 2);
     }
@@ -4005,7 +4030,7 @@ void PianoRollComponent::handleCcLaneClickOrDrag(juce::Point<float> pos)
                                       static_cast<float>(ccLaneBounds.getBottom()));
     const float norm = (static_cast<float>(ccLaneBounds.getBottom()) - clampedY)
                        / static_cast<float>(std::max(1, ccLaneBounds.getHeight()));
-    const int value = juce::jlimit(0, 127, static_cast<int>(std::lround(norm * 127.0f)));
+    const int value = controller_value::toEngine(ccLaneType, static_cast<int>(std::lround(norm * 127.0f)));
 
     auto& seq = clip->getSequence();
     auto& um = edit->getUndoManager();
@@ -4210,7 +4235,7 @@ void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> are
         const float x = beatToX(event->getBeatPosition().inBeats());
         const float y = static_cast<float>(area.getBottom())
                         - static_cast<float>(area.getHeight())
-                              * static_cast<float>(juce::jlimit(0, 127, event->getControllerValue()))
+                              * static_cast<float>(controller_value::toShown(*event))
                               / 127.0f;
 
         if (first) {

@@ -690,6 +690,24 @@ void ArrangeTimelineComponent::scrollToTrack(int audioTrackIndex)
     }
 }
 
+void ArrangeTimelineComponent::keepSelectedTrackInView(int heightBefore)
+{
+    // A pane that opens below takes the room of the lower tracks. The one that is worked on stays in sight.
+    const int height = timelineBounds.getHeight();
+    if (height <= 0 || height >= heightBefore)
+        return;
+
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::audioTrack || row.audioTrackIndex != selectedTrackIndex)
+            continue;
+        const double top = row.yTop, bottom = row.yTop + row.height;
+        const bool wasInView = bottom > verticalScrollPx && top < verticalScrollPx + heightBefore;
+        if (wasInView && bottom > verticalScrollPx + height)
+            verticalScrollPx = juce::jmin(top, bottom - height);
+        return;
+    }
+}
+
 bool ArrangeTimelineComponent::isSupportedAudioDropExtension(const juce::String& ext)
 {
     const auto lower = ext.toLowerCase();
@@ -5547,6 +5565,7 @@ void ArrangeTimelineComponent::deleteSelectedMarkerForTest()
 //==============================================================================
 void ArrangeTimelineComponent::resized()
 {
+    const int heightBefore = timelineBounds.getHeight();
     auto area = getLocalBounds();
     const int headerW = px(kHeaderColW);
     const int rulerH = getRulerHeightForTest();
@@ -5657,6 +5676,7 @@ void ArrangeTimelineComponent::resized()
     hScrollBar.setBounds(bottomStrip.withTrimmedLeft(headerW).withTrimmedRight(scrollW));
     vScrollBar.setBounds(rightScrollArea);
 
+    keepSelectedTrackInView(heightBefore);
     updateScrollBars();
     layoutHeaderWidgets();
     placeStartScreen();

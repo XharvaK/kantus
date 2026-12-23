@@ -3,12 +3,16 @@
 #include "engine/AudioSession.h"
 #include "engine/ProjectController.h"
 #include "engine/HeardTempo.h"
+#include "engine/PatternRegion.h"
 #include "ui/AskLineComponent.h"
 #include "ui/AurisSettings.h"
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
 #include "ui/NextSteps.h"
 #include "ui/RecordingDialog.h"
+#include "ui/RightPaneHost.h"
+#include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/PianoRollComponent.h"
 
 #include <cmath>
 #include <memory>
@@ -506,6 +510,64 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
                    dialog != nullptr && dialog->getSection() == RecordingDialog::Section::generatedAudio
                        && line.getNumNextStepsShown() == 0);
             view.closeRecordingWindow();
+        }
+    }
+
+    {
+        // The note editors follow the region that is selected, and never show a pattern as loose notes.
+        AudioSession own(false);
+        auto& project = own.getProjectController();
+        project.resetToEmptyProject(own.getPluginHostManager());
+        juce::Array<te::Clip*> regions;
+        for (const auto* name : { "Keys", "Bass", "Lead", "Pads" })
+            if (auto* track = project.addMidiTrack(name)) {
+                const auto clip = track->insertMIDIClip(name, own.getEdit().tempoSequence.toTime({ te::BeatPosition(), te::BeatPosition::fromBeats(8.0) }), nullptr);
+                clip->getSequence().addNote(60 + regions.size(), te::BeatPosition(), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+                regions.add(clip.get());
+            }
+        auto* drums = project.addMidiTrack("Drums");
+        auto* pattern = drums != nullptr ? PatternRegion::createClip(own.getEdit(), *drums, 0.0, 4.0, "Beat", PatternRegion::defaultPattern()) : nullptr;
+
+        MainComponent view(own);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1200, 700);
+        auto* arrange = view.getArrangeViewForTest();
+        auto* roll = dynamic_cast<PianoRollComponent*>(view.getPianoRollViewForTest());
+        report("the window has regions to select", arrange != nullptr && roll != nullptr && regions.size() == 4 && pattern != nullptr);
+        if (arrange != nullptr && roll != nullptr && regions.size() == 4 && pattern != nullptr) {
+            const auto select = [&](te::Clip& clip) {
+                const int index = te::getAudioTracks(own.getEdit()).indexOf(dynamic_cast<te::AudioTrack*>(clip.getTrack()));
+                view.selectTrackForTest(index);
+                arrange->scrollToTrack(index);
+                const auto at = arrange->getClipBoundsInCanvas(clip, index).withWidth(40).getCentre().toFloat();
+                const auto source = juce::Desktop::getInstance().getMainMouseSource();
+                const auto now = juce::Time::getCurrentTime();
+                arrange->mouseDown({ source, at, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, arrange, arrange, now, at, now, 1, false });
+                arrange->mouseUp({ source, at, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, arrange, arrange, now, at, now, 1, false });
+                view.tickForTest();
+                return arrange->getSelectedClipsSnapshot().contains(&clip);
+            };
+            const bool keys = select(*regions[0]) && roll->getTargetClip() == regions[0];
+            const bool bass = select(*regions[1]) && roll->getTargetClip() == regions[1];
+            report("the Piano Roll shows the region you select", keys && bass);
+            view.getRightPaneForTest()->openPane(RightPaneHost::Pane::lists);
+            report("and the event list its notes", view.getRightPaneForTest()->getListEditorRowCountForTest() == 1
+                                                       && view.getRightPaneForTest()->getRowTextForTest(0, 4).contains("61"),
+                   { view.getRightPaneForTest()->getRowTextForTest(0, 4) });
+            view.getRightPaneForTest()->closePane();
+            const bool beat = select(*pattern);
+            report("a pattern stays in its own editor", beat && roll->getTargetClip() == nullptr);
+
+            const int last = te::getAudioTracks(own.getEdit()).indexOf(drums);
+            arrange->scrollToTrack(0);
+            view.selectTrackForTest(last);
+            const auto inView = [&] {
+                const auto lane = arrange->getTrackLaneBounds(last);
+                return lane.getY() >= 0 && lane.getBottom() <= arrange->getHeight() - 8;
+            };
+            const bool before = inView();
+            view.getCommandRegistry().invoke("kantus.view.togglePianoRoll");
+            report("a pane that opens below keeps the selected track in sight", before && inView());
         }
     }
 

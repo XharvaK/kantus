@@ -1,5 +1,7 @@
 #include "ui/ListEditorModel.h"
 
+#include "engine/ControllerValue.h"
+
 #include "engine/MarkerController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
@@ -362,8 +364,9 @@ std::vector<ListEditorRow> ListEditorModel::build(const te::Edit& edit, const Op
                         row.clipId = clip.itemID;
                         row.cells = { formatBarBeat(edit, start),
                                       shortControllerName(controller->getType()),
-                                      juce::String(channel), juce::String(controller->getType()),
-                                      juce::String(controller->getControllerValue()), {} };
+                                      juce::String(channel),
+                                      controller->getType() < 128 ? juce::String(controller->getType()) : juce::String(),
+                                      juce::String(controller_value::toShown(*controller)), {} };
                         rows.push_back(std::move(row));
                     }
                 }

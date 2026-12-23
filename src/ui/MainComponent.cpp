@@ -5283,6 +5283,7 @@ void MainComponent::setupSubViews()
         return arrangeView != nullptr ? arrangeView->getSelectedClipsSnapshot()
                                       : juce::Array<te::Clip*>{};
     };
+    rightPane->getShownNotes = [this] { return pianoRollView != nullptr ? pianoRollView->getTargetClip() : nullptr; };
     rightPane->onStateChanged = [this](RightPaneHost::Pane, int) {
         updatePaneButtonStates();
         resized();
@@ -9781,6 +9782,22 @@ void MainComponent::toggleMixerPane()
     repaint();
 }
 
+void MainComponent::aimPianoRoll(const juce::Array<te::Clip*>& selected)
+{
+    if (pianoRollView == nullptr)
+        return;
+
+    if (selected.size() == 1)
+        if (auto* notes = dynamic_cast<te::MidiClip*>(selected.getFirst()); notes != nullptr && ! PatternRegion::isPatternClip(*notes)) {
+            if (pianoRollView->getTargetClip() != notes)
+                pianoRollView->setTargetClip(notes);
+            return;
+        }
+
+    if (auto* track = getSelectedTrack(); track != nullptr && pianoRollView->getTargetClip() == nullptr && ProjectController::isMidiTrack(*track))
+        pianoRollView->setTargetTrack(track);
+}
+
 void MainComponent::toggleEditorPane()
 {
     if (pianoRollPopOutWindow != nullptr) {
@@ -12659,6 +12676,8 @@ void MainComponent::timerCallback(){
             for (auto* clip : selected)
                 if (clip != nullptr)
                     ids.add(clip->itemID);
+
+            aimPianoRoll(ids != lastRegionInspectorClipIds ? selected : juce::Array<te::Clip*>());
 
             if (ids != lastRegionInspectorClipIds) {
                 lastRegionInspectorClipIds = ids;

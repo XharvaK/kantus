@@ -543,12 +543,14 @@ void AskLineComponent::layoutNextSteps(juce::Rectangle<int>& area)
     const auto font = laf.makeFont(norma::core::text::label);
     const int gap = px(norma::core::space::s8);
     const int word = juce::GlyphArrangement::getStringWidthInt(font, kNextWord) + px(norma::core::space::s16) + gap;
-    int room = area.getWidth() - px(norma::core::space::s48 * 11.0f) - word;
+    // The first one goes before the key hint, the others need room beside it.
+    const int room = area.getWidth() - px(norma::core::space::s48 * 11.0f) - word;
+    const int roomForOne = room + px(norma::core::space::s48 * 2.0f);
     int used = 0, fitting = 0;
 
     for (auto* button : nextButtons) {
         const int width = laf.fittedWidth(*button) + gap;
-        const bool fits = fitting == nextButtons.indexOf(button) && used + width <= room;
+        const bool fits = fitting == nextButtons.indexOf(button) && used + width <= (fitting == 0 ? roomForOne : room);
         button->setVisible(fits);
 
         if (fits) {
@@ -611,8 +613,10 @@ void AskLineComponent::resized()
     // The key hint leaves before the words get cut.
     const int hint = keyHintWidth();
     const bool roomForHint = ! stopButton.isVisible() && ! answerButton.isVisible()
-                             && inside.getWidth() > hint + px(norma::core::space::s48 * 7.0f);
+                             && inside.getWidth() > hint + px(norma::core::space::s48 * 8.0f);
     keyHintBounds = roomForHint ? inside.removeFromRight(hint) : juce::Rectangle<int>();
+    if (roomForHint)
+        inside.removeFromRight(px(norma::core::space::s12));
     input->setBounds(inside);
     placeList();
 }

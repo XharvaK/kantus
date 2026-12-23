@@ -1219,6 +1219,7 @@ private:
     double pixelsPerBeat = 0.0;
     double scrollBeats = 0.0;
     double verticalScrollPx = 0.0;
+    void keepSelectedTrackInView(int heightBefore);
     int trackRowHeight = 0;
     bool hasSavedZoom = false;
     double savedPixelsPerBeat = 0.0;

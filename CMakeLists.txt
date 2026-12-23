@@ -369,6 +369,7 @@ add_library(kantus_core STATIC
     src/engine/GeneralMidi.cpp
     src/engine/MidiSongImport.h
     src/engine/MidiSongImport.cpp
+    src/engine/ControllerValue.h
     src/engine/SongRepair.h
     src/engine/SongRepair.cpp
     src/engine/RecordController.h

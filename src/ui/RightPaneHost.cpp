@@ -1,5 +1,6 @@
 #include "ui/RightPaneHost.h"
 
+#include "engine/ControllerValue.h"
 #include "engine/PerfUiCounters.h"
 
 #include "engine/MarkerController.h"
@@ -146,11 +147,13 @@ double keepIfClose(double current, double typed)
 bool parseWholeNumber(const juce::String& text, int low, int high, int& value)
 {
     const auto trimmed = text.trim();
+    const bool negative = low < 0 && trimmed.startsWithChar('-');
+    const auto digits = negative ? trimmed.substring(1).trim() : trimmed;
 
-    if (!ListEditorModel::isPlainNumber(trimmed) || trimmed.containsChar('.'))
+    if (!ListEditorModel::isPlainNumber(digits) || digits.containsChar('.'))
         return false;
 
-    const double number = trimmed.getDoubleValue();
+    const double number = (negative ? -1.0 : 1.0) * digits.getDoubleValue();
 
     if (number < static_cast<double>(low) || number > static_cast<double>(high))
         return false;
@@ -671,7 +674,7 @@ public:
 
         if (activeTab == Tab::events) {
             if (eventLevel == ListEditorModel::EventLevel::events && currentMidiClip() == nullptr)
-                message = "Double-click a MIDI region to see its notes here.";
+                message = "Select a MIDI region to see its notes here.";
             else if (eventLevel == ListEditorModel::EventLevel::regions)
                 message = "No regions yet.";
         } else if (activeTab == Tab::markers) {
@@ -1005,9 +1008,10 @@ private:
         }
 
         if (owner.getSelectedClips)
-            return ListEditorModel::findMidiClip(owner.getSelectedClips());
+            if (auto* selected = ListEditorModel::findMidiClip(owner.getSelectedClips()))
+                return selected;
 
-        return nullptr;
+        return owner.getShownNotes ? owner.getShownNotes() : nullptr;
     }
 
     void movePlayhead(double beat)
@@ -1093,7 +1097,7 @@ private:
                                      : "Add a note at the playhead";
                     addBlocked = "Select a MIDI region first";
                 } else {
-                    addBlocked = "Double-click a MIDI region first";
+                    addBlocked = "Select a MIDI region first";
                 }
                 break;
             case Tab::markers:
@@ -1319,7 +1323,7 @@ private:
             case ListEditorRow::Kind::controller:
                 if (row.controller == nullptr)
                     return {};
-                return juce::String(row.controller->getControllerValue());
+                return juce::String(controller_value::toShown(*row.controller));
             case ListEditorRow::Kind::marker:
                 if (columnId == 1)
                     return row.cells[0];
@@ -1486,14 +1490,17 @@ private:
 
                 int value = 0;
 
-                if (!parseWholeNumber(text, 0, 127, value)) {
-                    reason = "Type a number from 0 to 127.";
+                const int type = row.controller->getType();
+                const auto range = controller_value::rangeOf(type);
+
+                if (!parseWholeNumber(text, range.lowest, range.highest, value)) {
+                    reason = "Type a number from " + juce::String(range.lowest) + " to " + juce::String(range.highest) + ".";
                     return CellOutcome::invalid;
                 }
 
                 auto& um = edit->getUndoManager();
                 undo::beginTransaction(*edit, "Edit MIDI Controller");
-                row.controller->setControllerValue(value, &um);
+                row.controller->setControllerValue(controller_value::toEngine(type, value), &um);
                 return CellOutcome::applied;
             }
 
@@ -1751,7 +1758,7 @@ private:
 
             if (eventFilter == ListEditorModel::EventFilter::controllers) {
                 added = midi->getSequence().addControllerEvent(
-                            te::BeatPosition::fromBeats(local), 1, 64, &um) != nullptr;
+                            te::BeatPosition::fromBeats(local), 1, controller_value::toEngine(1, 64), &um) != nullptr;
                 addedKind = ListEditorRow::Kind::controller;
             } else {
                 added = midi->getSequence().addNote(60,

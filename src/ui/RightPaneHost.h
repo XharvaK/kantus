@@ -78,6 +78,8 @@ public:
 
     /** Clips selected in Arrange, used by the Event tab's display level. */
     std::function<juce::Array<te::Clip*>()> getSelectedClips;
+    /** The region in the Piano Roll: the event list shows it when no other is selected. */
+    std::function<te::MidiClip*()> getShownNotes;
 
     void paint(juce::Graphics& g) override;
     void resized() override;

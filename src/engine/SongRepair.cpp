@@ -1,5 +1,7 @@
 #include "engine/SongRepair.h"
 
+#include "engine/ControllerValue.h"
+
 #include <cmath>
 #include <optional>
 #include <vector>
@@ -98,6 +100,13 @@ int putRightHere(juce::ValueTree& tree)
         tree.setProperty(property, rule.whole ? juce::var(juce::roundToInt(right)) : juce::var(right), nullptr);
         ++wrong;
     }
+
+    // Earlier versions drew and typed controllers as 0 to 127 where the engine counts in steps of 128, so
+    // they played as nothing. A recorded one is never less than a whole step.
+    if (tree.hasType("CONTROL"))
+        if (const int value = tree["val"]; value > 0 && value < 128 && ! controller_value::isPitchBend(tree["type"])) {
+            tree.setProperty("val", controller_value::toEngine(tree["type"], value), nullptr);
+        }
 
     // What a plugin can't read as a number, it finds in its own defaults.
     if (tree.hasType("PLUGIN"))

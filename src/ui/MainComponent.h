@@ -187,6 +187,8 @@ public:
     void toggleInspectorPane();
     void toggleMixerPane();
     void toggleEditorPane();
+    /** Gives the Piano Roll the selected MIDI region, or one on the selected track when it shows none. */
+    void aimPianoRoll(const juce::Array<te::Clip*>& selected);
     void toggleRightPane();
     void showScreensetsMenu();
     void showUndoHistoryWindow();

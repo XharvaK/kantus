@@ -181,6 +181,7 @@ private:
     void resolveInitialTarget();
     void attachClipListener();
     void detachClipListener();
+    bool showsPatternTrack() const;
     te::MidiClip* ensureTargetClipForEditing();
     void ensureClipCoversBeat(te::MidiClip& clip, double endBeat);
     void notifyNotesChanged();
