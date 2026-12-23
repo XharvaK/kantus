@@ -29,18 +29,19 @@ juce::ValueTree findSet(const te::Edit& edit, int index)
 
 } // namespace
 
-void ScreensetStore::save(te::Edit& edit, int index, const Screenset& screenset)
+void ScreensetStore::save(te::Edit& edit, int index, const Screenset& screenset, bool withUndoStep)
 {
     if (index < 1 || index > kCount)
         return;
 
-    auto& undoManager = edit.getUndoManager();
-    undo::beginTransaction(edit, "Save Screen Layout");
+    auto* undoManager = withUndoStep ? &edit.getUndoManager() : nullptr;
+    if (withUndoStep)
+        undo::beginTransaction(edit, "Save Screen Layout");
     auto root = edit.state.getChildWithName(kRoot);
 
     if (! root.isValid()) {
         root = juce::ValueTree(kRoot);
-        edit.state.addChild(root, -1, &undoManager);
+        edit.state.addChild(root, -1, undoManager);
     }
 
     auto set = findSet(edit, index);
@@ -48,15 +49,15 @@ void ScreensetStore::save(te::Edit& edit, int index, const Screenset& screenset)
     if (! set.isValid()) {
         set = juce::ValueTree(kSet);
         set.setProperty(kIndex, index, nullptr);
-        root.addChild(set, -1, &undoManager);
+        root.addChild(set, -1, undoManager);
     }
 
-    set.setProperty(kInspector, screenset.inspectorOpen, &undoManager);
-    set.setProperty(kMixer, screenset.mixerOpen, &undoManager);
-    set.setProperty(kPianoRoll, screenset.pianoRollOpen, &undoManager);
-    set.setProperty(kRightPane, screenset.rightPane, &undoManager);
-    set.setProperty(kZoom, screenset.zoom, &undoManager);
-    set.setProperty(kScroll, screenset.scrollBeats, &undoManager);
+    set.setProperty(kInspector, screenset.inspectorOpen, undoManager);
+    set.setProperty(kMixer, screenset.mixerOpen, undoManager);
+    set.setProperty(kPianoRoll, screenset.pianoRollOpen, undoManager);
+    set.setProperty(kRightPane, screenset.rightPane, undoManager);
+    set.setProperty(kZoom, screenset.zoom, undoManager);
+    set.setProperty(kScroll, screenset.scrollBeats, undoManager);
 }
 
 std::optional<Screenset> ScreensetStore::load(const te::Edit& edit, int index)

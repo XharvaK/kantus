@@ -287,8 +287,11 @@ int runUxAuditShellSelfTests(AudioSession& session,
         // Layout X: the Inspector open. Pressing 1 creates screenset 1 from it.
         if (!view.isInspectorVisible())
             view.toggleInspectorPane();
+        const auto undoBefore = edit.getUndoManager().getUndoDescriptions();
         view.keyPressed(plainKey('1'));
         const auto first = ScreensetStore::load(edit, 1);
+        report("UX audit shell: a new screen layout says which key brings it back",
+               view.getLastNoticeForTest() == "Screen layout 1 is how the screen looks now. The key 1 brings it back.");
         report("UX audit shell: a digit on an empty screenset creates it from the layout on screen",
                first.has_value() && first->inspectorOpen && view.getCurrentScreensetForTest() == 1);
 
@@ -323,6 +326,8 @@ int runUxAuditShellSelfTests(AudioSession& session,
         view.keyPressed(plainKey('9'));
         report("UX audit shell: pressing 9 on an empty slot creates screenset 9",
                ScreensetStore::has(edit, 9) && view.getCurrentScreensetForTest() == 9);
+        report("UX audit shell: looking at the song another way adds nothing to Undo",
+               edit.getUndoManager().getUndoDescriptions() == undoBefore);
 
         for (int index : { 1, 2, 9 })
             eraseScreenset(edit, index);

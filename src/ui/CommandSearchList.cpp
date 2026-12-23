@@ -550,7 +550,8 @@ bool CommandSearchList::activateSelected()
 
         case Kind::command:
             rememberCommand(item.id);
-            registry.invoke(item.id);
+            if (registry.invoke(item.id) && onCommandRun)
+                onCommandRun(item.id);
             break;
 
         case Kind::track:

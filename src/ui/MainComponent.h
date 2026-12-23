@@ -610,7 +610,7 @@ private:
     void applyThemeColours();
     void updateDarkModeListener();
     void darkModeSettingChanged() override;
-    void captureScreenset(int index);
+    void captureScreenset(int index, bool withUndoStep);
     void applyScreenset(const Screenset& screenset);
     void selectScreenset(int index);
     bool openProjectFile(const juce::File& target);

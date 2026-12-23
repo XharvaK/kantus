@@ -309,6 +309,20 @@ int runAskLineSelfTests(AudioSession& session, const std::function<void(const ju
         line.leave();
         report("no command that needs a value is listed (" + needValues.joinIntoString(", ") + ")", needValues.isEmpty());
 
+        {
+            const bool before = testSession.isLowLatencyEnabled();
+            line.setTextForTest("low latency mode");
+            line.pressKeyForTest(juce::KeyPress(juce::KeyPress::returnKey));
+            const bool on = testSession.isLowLatencyEnabled() != before
+                            && view.getLastNoticeForTest() == juce::String("Low Latency Mode is ") + (before ? "off." : "on.");
+            line.setTextForTest("low latency mode");
+            line.pressKeyForTest(juce::KeyPress(juce::KeyPress::returnKey));
+            report("a setting that shows only as a tick in a menu says what it is now",
+                   on && testSession.isLowLatencyEnabled() == before
+                       && view.getLastNoticeForTest() == juce::String("Low Latency Mode is ") + (before ? "on." : "off."));
+            line.leave();
+        }
+
         report("the song's name and whether it is saved stand in the menu bar",
                view.getSongNameText() == "New song" + juce::String::fromUTF8(" \xc2\xb7 ") + "not saved yet");
 

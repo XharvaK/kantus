@@ -112,6 +112,7 @@ public:
     std::function<void(const juce::String& words)> onExample;
     /** The last row under the examples: every command. */
     std::function<void()> onEverything;
+    std::function<void(const juce::String& id)> onCommandRun; ///< after a command did its work
     std::function<void(int trackIndex)> onTrackChosen;
     std::function<void(const juce::String& pluginId)> onPluginChosen;
     /** A row ran. The ask line clears itself and gives the keyboard back. */

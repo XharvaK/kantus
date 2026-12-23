@@ -1837,6 +1837,11 @@ void MainComponent::setupAskLine()
         if (arrangeView != nullptr && arrangeView->isShowing())
             arrangeView->grabKeyboardFocus();
     };
+    askLine->getList().onCommandRun = [this](const juce::String& id) {
+        // A setting that only shows as a tick in a menu says what it is now.
+        if (const auto* spec = commandRegistry.find(id); spec != nullptr && spec->isChecked && spec->category != "View")
+            showNotice(commandRegistry.displayLabel(id) + (commandRegistry.isChecked(id) ? " is on." : " is off."));
+    };
     askLine->getList().onTrackChosen = [this](int trackIndex) {
         selectTrack(trackIndex);
         if (arrangeView != nullptr)
@@ -4695,6 +4700,7 @@ void MainComponent::promptForMarkerRename(int markerId)
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     juce::Component::SafePointer<juce::AlertWindow> safeWindow(window);
+    auto* field = window->getTextEditor("name");
     window->enterModalState(true, juce::ModalCallbackFunction::create(
         [safeThis, safeWindow, markerId](int result) {
             if (safeThis == nullptr || result != 1)
@@ -4710,6 +4716,10 @@ void MainComponent::promptForMarkerRename(int markerId)
             else if (applied.message.isNotEmpty())
                 safeThis->showNotice(applied.message);
         }), true);
+
+    // The window gives the keyboard to its first button.
+    if (field->isShowing())
+        field->grabKeyboardFocus();
 }
 
 void MainComponent::showAboutWindow()
@@ -14594,7 +14604,7 @@ juce::String MainComponent::countInModeTextForMenuId(int result)
     return "off";
 }
 
-void MainComponent::captureScreenset(int index)
+void MainComponent::captureScreenset(int index, bool withUndoStep)
 {
     Screenset screenset;
     screenset.inspectorOpen = showInspector;
@@ -14603,7 +14613,7 @@ void MainComponent::captureScreenset(int index)
     screenset.rightPane = isRightPaneVisible() ? "visible" : "hidden";
     screenset.zoom = arrangeView != nullptr ? arrangeView->getPixelsPerBeat() : 1.0;
     screenset.scrollBeats = arrangeView != nullptr ? arrangeView->getScrollBeats() : 0.0;
-    ScreensetStore::save(session.getEdit(), index, screenset);
+    ScreensetStore::save(session.getEdit(), index, screenset, withUndoStep);
 }
 
 void MainComponent::applyScreenset(const Screenset& screenset)
@@ -14632,14 +14642,17 @@ void MainComponent::selectScreenset(int index)
 {
     // As in Logic: the layout on screen is stored in the current screenset first, then the
     // target is recalled, or created from the layout on screen when it is still empty.
+    // Looking at the song another way is nothing to undo.
     if (currentScreensetIndex > 0)
-        captureScreenset(currentScreensetIndex);
+        captureScreenset(currentScreensetIndex, false);
 
     const auto stored = ScreensetStore::load(session.getEdit(), index);
-    if (stored.has_value())
+    if (stored.has_value()) {
         applyScreenset(*stored);
-    else
-        captureScreenset(index);
+    } else {
+        captureScreenset(index, false);
+        showNotice("Screen layout " + juce::String(index) + " is how the screen looks now. The key " + juce::String(index) + " brings it back.");
+    }
 
     currentScreensetIndex = index;
     repaint();
@@ -14648,37 +14661,29 @@ void MainComponent::selectScreenset(int index)
 void MainComponent::showScreensetsMenu()
 {
     juce::PopupMenu menu;
+    menu.addSectionHeader("Save how the screen looks as");
 
-    for (int index = 1; index <= ScreensetStore::kCount; ++index) {
-        juce::PopupMenu sub;
-        sub.addItem((index - 1) * 2 + 1, "Save Screen Layout " + juce::String(index));
-        sub.addItem((index - 1) * 2 + 2, "Use Screen Layout " + juce::String(index),
-                    ScreensetStore::has(session.getEdit(), index));
-        menu.addSubMenu("Screen Layout " + juce::String(index), sub);
-    }
+    for (int index = 1; index <= ScreensetStore::kCount; ++index)
+        menu.addItem(index, "Screen Layout " + juce::String(index), true, ScreensetStore::has(session.getEdit(), index));
+
+    // Under the View menu, where the command is.
+    int x = 0;
+    const auto names = menuModel->getMenuBarNames();
+    for (int i = 0; i < names.size() && names[i] != "View"; ++i)
+        x += laf.getMenuBarItemWidth(menuBar, i, names[i]);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    menu.showMenuAsync(juce::PopupMenu::Options(), [safeThis](int result) {
-        if (safeThis == nullptr || result <= 0)
+    menu.showMenuAsync(juce::PopupMenu::Options()
+                           .withTargetComponent(this)
+                           .withTargetScreenArea(menuBar.getScreenBounds().withTrimmedLeft(x).withWidth(1)),
+                       [safeThis](int index) {
+        if (safeThis == nullptr || index <= 0)
             return;
 
-        const int index = (result - 1) / 2 + 1;
-        const bool recall = (result % 2) == 0;
-        auto& self = *safeThis;
-
-        if (! recall) {
-            self.captureScreenset(index);
-            self.currentScreensetIndex = index;
-            return;
-        }
-
-        const auto screenset = ScreensetStore::load(self.session.getEdit(), index);
-
-        if (! screenset.has_value())
-            return;
-
-        self.applyScreenset(*screenset);
-        self.currentScreensetIndex = index;
+        safeThis->captureScreenset(index, true);
+        safeThis->currentScreensetIndex = index;
+        safeThis->showNotice("Screen layout " + juce::String(index) + " is how the screen looks now. The key "
+                             + juce::String(index) + " brings it back.");
     });
 }
 

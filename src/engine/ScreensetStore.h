@@ -19,12 +19,13 @@ struct Screenset {
     double scrollBeats = 0.0;
 };
 
-/** Saves and recalls screensets in the Edit state, one undo step per save. */
+/** Saves and recalls screensets in the Edit state. Saving one by hand is an undo step; leaving one,
+    which stores it too, is not. */
 class ScreensetStore final {
 public:
     static constexpr int kCount = 9;
 
-    static void save(te::Edit& edit, int index, const Screenset& screenset);
+    static void save(te::Edit& edit, int index, const Screenset& screenset, bool withUndoStep = true);
     static std::optional<Screenset> load(const te::Edit& edit, int index);
     static bool has(const te::Edit& edit, int index);
 };

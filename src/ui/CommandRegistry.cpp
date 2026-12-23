@@ -852,8 +852,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Fill the screen with the Kantus window.", { key(juce::KeyPress::F11Key) }));
     add(makeCommand("kantus.view.catchPlayhead", "Follow Playhead", "View",
                     "The view moves along with the playhead."));
-    add(makeCommand("kantus.view.screensets", "Screen Layouts", "View",
-                    "Save and bring back window layouts with the keys 1 to 9."));
+    add(makeCommand("kantus.view.screensets", "Save Screen Layout...", "View",
+                    "Keep how the screen looks now under a number. The keys 1 to 9 bring it back."));
     for (int index = 1; index <= 9; ++index) {
         add(makeCommand("kantus.view.screenset" + juce::String(index),
                         "Screen Layout " + juce::String(index), "View",

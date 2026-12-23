@@ -312,8 +312,6 @@ std::vector<MenuDefinition> buildMainMenu()
         separator(),
         command("kantus.view.fullScreen"),
         submenu("Screen Layouts", {
-            command("kantus.view.screensets"),
-            separator(),
             command("kantus.view.screenset1"),
             command("kantus.view.screenset2"),
             command("kantus.view.screenset3"),
@@ -322,7 +320,9 @@ std::vector<MenuDefinition> buildMainMenu()
             command("kantus.view.screenset6"),
             command("kantus.view.screenset7"),
             command("kantus.view.screenset8"),
-            command("kantus.view.screenset9")
+            command("kantus.view.screenset9"),
+            separator(),
+            command("kantus.view.screensets")
         }),
         submenu("Colours", {
             command("kantus.view.appearanceSystem"),

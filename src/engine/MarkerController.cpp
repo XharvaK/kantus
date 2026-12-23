@@ -244,6 +244,12 @@ MarkerController::Result MarkerController::add(te::Edit& edit,
     const bool flag = kind == Kind::flag;
     const juce::String action = flag ? "Add Marker" : "New Section";
 
+    // One on top of the other would hide it.
+    if (flag)
+        for (const auto& other : getFlags(edit))
+            if (std::abs(other.startBeat - std::max(0.0, startBeat)) < 1.0e-3)
+                return Result::failure("kantus.marker.add", "markerThere", "\"" + other.name + "\" is already here.");
+
     // The transaction also covers the marker track, when the song has none yet.
     undo::beginTransaction(edit, action);
     edit.ensureMarkerTrack();
