@@ -7334,7 +7334,8 @@ void MainComponent::doNextStep(const NextStep& step)
     if (step.what == NextStep::Do::tempo) {
         if (recordingTempo.apply(session.getEdit(), step.regionId)) {
             refreshAfterCommand();
-            showNotice("The song follows your recording now.");
+            showNotice(TempoMapController(session.getEdit()).getNumTempoPoints() > 1 ? "The song follows your recording now, bar by bar."
+                                                                                   : "The song follows your recording now.");
         }
         return;
     }

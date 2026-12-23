@@ -767,6 +767,7 @@ private:
                 beats.add(juce::String(beat, 3));
             say("      " + file.getFileNameWithoutExtension() + ": "
                 + (tempo.has_value() ? juce::String(tempo->bpm, 2) + " bpm, " + juce::String(tempo->beatsPerBar) + "/4, first bar at " + juce::String(tempo->firstBarSeconds, 3)
+                                           + (tempo->barSeconds.empty() ? juce::String() : ", wanders over " + juce::String(static_cast<int>(tempo->barSeconds.size())) + " bars")
                                      : juce::String("not steady"))
                 + ", beats " + beats.joinIntoString(" "));
         }

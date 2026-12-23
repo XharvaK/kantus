@@ -119,15 +119,6 @@ double barScore(const std::vector<double>& numbers, const std::vector<double>& l
     return score;
 }
 
-/** How well the notes fall on sixteenths when a beat lasts this long, from 0 to 1. */
-double onSixteenths(const std::vector<TranscribedNote>& notes, double beat)
-{
-    std::complex<double> sum;
-    for (const auto& note : notes)
-        sum += std::polar(1.0, note.startSeconds / (0.25 * beat) * 2.0 * 3.14159265358979);
-    return std::abs(sum) / std::max(1.0, static_cast<double>(notes.size()));
-}
-
 /** Where the bars begin when the beats are known. */
 void settleNoteBars(const std::vector<TranscribedNote>& notes, BeatGridAnalysis& grid)
 {
@@ -179,6 +170,14 @@ void settleNoteBars(const std::vector<TranscribedNote>& notes, BeatGridAnalysis&
 } // namespace
 
 //==============================================================================
+double onSixteenths(const std::vector<TranscribedNote>& notes, double beat)
+{
+    std::complex<double> sum;
+    for (const auto& note : notes)
+        sum += std::polar(1.0, note.startSeconds / (0.25 * beat) * 2.0 * 3.14159265358979);
+    return std::abs(sum) / std::max(1.0, static_cast<double>(notes.size()));
+}
+
 void settleLineRhythm(const std::vector<TranscribedNote>& notes, double bpmHint, double durationSeconds, BeatGridAnalysis& grid)
 {
     const auto rhythm = findSungRhythm(notes, bpmHint);

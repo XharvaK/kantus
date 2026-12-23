@@ -23,6 +23,8 @@ namespace {
 constexpr double kSwiftF0SampleRate = 16000.0;
 constexpr int kSwiftF0HopSamples = 256;
 constexpr double kBeatThisSampleRate = 22050.0;
+constexpr double kBeatThisHop = 441.0;
+constexpr double kHeardLate = 0.01; // seconds after a beat starts that the beat model hears it, on 24 guitar parts
 constexpr double kBasicPitchSampleRate = 22050.0;
 constexpr int kBasicPitchWindowSamples = 43844;
 constexpr int kBasicPitchOverlapSamples = 7680; // 30 * 256 samples (~0.348s overlap)
@@ -330,7 +332,11 @@ std::vector<double> pickProbabilityPeaks(const std::vector<float>& rawValues,
 
     std::vector<double> accepted;
     for (const auto& c : cands) {
-        const double t = (static_cast<double>(c.idx) + 0.5) * frameStepSeconds;
+        // The top of a curve through the peak and its neighbours lies between two frames.
+        const double before = rawValues[c.idx - 1], top = rawValues[c.idx], after = rawValues[c.idx + 1];
+        const double bend = before - 2.0 * top + after;
+        const double between = bend < -1.0e-9 ? std::clamp(0.5 * (before - after) / bend, -0.5, 0.5) : 0.0;
+        const double t = std::max(0.0, (static_cast<double>(c.idx) + between) * frameStepSeconds - kHeardLate);
         bool tooClose = false;
         for (double prev : accepted) {
             if (std::abs(prev - t) < minGap) {
@@ -450,7 +456,7 @@ void settleBars(BeatGridAnalysis& grid, double beatPeriod, double firstSound)
     first hit is it unless the pattern clearly says otherwise. The shares are of 413 performances in
     4/4 from the Groove MIDI Dataset (Google Magenta, CC BY 4.0). Measured on drummers left out: with
     four bars, 97 % right when they start on the one, and half right when they don't. */
-void settleDrumBars(const std::vector<TranscribedNote>& hits, double firstSound, BeatGridAnalysis& grid)
+void settleDrumBars(const std::vector<TranscribedNote>& hits, double firstSound, double durationSeconds, BeatGridAnalysis& grid)
 {
     // How often a kick and a snare fall on each half beat of a bar.
     static constexpr std::array<std::array<double, 8>, 2> kShare { {
@@ -478,6 +484,20 @@ void settleDrumBars(const std::vector<TranscribedNote>& hits, double firstSound,
     const int length = halfBeatOf(hits.back().startSeconds) + 1;
     if (length < 8)
         return;
+
+    // The hits are heard to the millisecond, so among tempos close by the one that they fit best is right.
+    if (hits.size() >= 12) {
+        constexpr double kReach = 0.012;
+        const double step = std::max(1.0e-5, 0.05 * period / durationSeconds);
+        double best = onSixteenths(hits, period) + 0.02, exact = period;
+        for (double away = -kReach; away <= kReach; away += step)
+            if (const double fits = onSixteenths(hits, period * (1.0 + away)); fits > best) {
+                best = fits;
+                exact = period * (1.0 + away);
+            }
+        if (best > 0.5)
+            grid.bpm = AudioToMidiEngine::tidyBpm(60.0 / exact, durationSeconds);
+    }
 
     std::array<std::vector<bool>, 2> played { std::vector<bool>(static_cast<std::size_t>(length)), std::vector<bool>(static_cast<std::size_t>(length)) };
     int counted = 0;
@@ -1057,7 +1077,10 @@ BeatGridAnalysis AudioToMidiEngine::analyseBeatGrid(const juce::AudioBuffer<floa
                         }
 
                         if (chunkOk && ! beatAct.empty()) {
-                            const double frameStep = durationSec / static_cast<double>(beatAct.size());
+                            // A frame every 441 samples, the first one at the very start.
+                            const double frames = static_cast<double>(beatAct.size());
+                            const double frameStep = std::abs(frames - static_cast<double>(pcm22k.size()) / kBeatThisHop) < 2.0
+                                                         ? kBeatThisHop / kBeatThisSampleRate : durationSec / frames;
                             grid.beatSeconds = pickProbabilityPeaks(beatAct, frameStep, 0.35, 0.22);
                             grid.downbeatSeconds = pickProbabilityPeaks(downbeatAct, frameStep, 0.25, 0.65);
 
@@ -3046,7 +3069,7 @@ AudioToMidiResult AudioToMidiEngine::transcribeBuffer(const juce::AudioBuffer<fl
     if (mode == AudioToMidiMode::drumsPercussion) {
         result.notes = transcribeDrums(audio, sampleRate, options, abortPredicate);
         if (options.beatsPerBarHint == 4)
-            settleDrumBars(result.notes, SongSketch::findSoundRange(audio, sampleRate).getStart(), result.beatGrid);
+            settleDrumBars(result.notes, SongSketch::findSoundRange(audio, sampleRate).getStart(), result.audioDurationSeconds, result.beatGrid);
         result.backend = "DSP 4-Band Drum Classifier";
         result.usedOnnx = result.beatGrid.usedOnnx;
         result.usedDirectMl = result.beatGrid.usedDirectMl;

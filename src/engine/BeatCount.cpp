@@ -206,6 +206,30 @@ double beatWobble(const std::vector<double>& beats, double period)
     return wobbleOf(run);
 }
 
+std::vector<double> smoothBeats(const std::vector<double>& beats)
+{
+    constexpr double kReach = 2.5; // beats to each side that count most
+    const int count = static_cast<int>(beats.size());
+    std::vector<double> smooth;
+    for (int i = 0; i < count; ++i) {
+        // A line through the beats around this one, the nearer the heavier.
+        double weights = 0.0, x = 0.0, y = 0.0, xx = 0.0, xy = 0.0;
+        for (int j = std::max(0, i - 8); j <= std::min(count - 1, i + 8); ++j) {
+            const double away = j - i;
+            const double weight = std::exp(-0.5 * away * away / (kReach * kReach));
+            const double seconds = beats[static_cast<std::size_t>(j)];
+            weights += weight;
+            x += weight * away;
+            y += weight * seconds;
+            xx += weight * away * away;
+            xy += weight * away * seconds;
+        }
+        const double spread = weights * xx - x * x;
+        smooth.push_back(spread > 1.0e-9 ? (xx * y - x * xy) / spread : beats[static_cast<std::size_t>(i)]);
+    }
+    return smooth;
+}
+
 std::vector<int> numberBeats(const std::vector<double>& beats, double period)
 {
     std::vector<int> numbers;

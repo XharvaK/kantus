@@ -464,6 +464,52 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
     }
 
     {
+        // Clicks that slow down and speed up, by four in a hundred.
+        juce::AudioBuffer<float> audio(2, 48000 * 50);
+        audio.clear();
+        std::vector<double> clicks;
+        for (double at = 1.0; at < 48.0; at += 60.0 / (96.0 * (1.0 + 0.04 * std::sin(at * 0.2))))
+            clicks.push_back(at);
+        for (std::size_t i = 0; i < clicks.size(); ++i)
+            for (int s = 0; s < 4800; ++s)
+                for (int ch = 0; ch < 2; ++ch)
+                    audio.setSample(ch, static_cast<int>(48000.0 * clicks[i]) + s,
+                                    (i % 4 == 0 ? 0.8f : 0.35f) * std::exp(-static_cast<float>(s) / 900.0f) * std::sin(static_cast<float>(s) * (i % 4 == 0 ? 0.02f : 0.12f)));
+
+        AudioSession own(false);
+        auto& project = own.getProjectController();
+        project.resetToEmptyProject(own.getPluginHostManager());
+        auto& edit = own.getEdit();
+        auto* guitar = project.addAudioTrack("Guitar");
+        const juce::TemporaryFile file(".wav");
+        juce::WavAudioFormat wav;
+        if (auto stream = file.getFile().createOutputStream())
+            if (std::unique_ptr<juce::AudioFormatWriter> writer { wav.createWriterFor(stream.release(), 48000.0, 2, 24, {}, 0) })
+                writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
+        auto* clip = guitar != nullptr ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*guitar, file.getFile(), 0.0)) : nullptr;
+        const auto tempo = findHeardTempo(audio, 48000.0, 4, false);
+        report("a player who wanders is heard bar by bar", tempo.has_value() && tempo->barSeconds.size() > 15,
+               { tempo.has_value() ? juce::String(tempo->bpm, 2) + ", " + juce::String(static_cast<int>(tempo->barSeconds.size())) + " bars" : juce::String("none") });
+
+        if (clip != nullptr && tempo.has_value()) {
+            const auto length = clip->getPosition().getLength();
+            const bool fitted = fitSongToRecording(*clip, *tempo);
+            const auto place = clip->getPosition();
+            double worst = 0.0;
+            for (std::size_t i = 0; i < clicks.size(); ++i) {
+                const double beat = edit.tempoSequence.toBeats(place.getStart() + te::TimeDuration::fromSeconds(clicks[i] - place.getOffset().inSeconds())).inBeats();
+                worst = std::max(worst, std::abs(std::remainder(beat - static_cast<double>(i), 4.0)));
+            }
+            report("the song's beats stay under the player's to the end, and the recording keeps its speed",
+                   fitted && worst < 0.1 && std::abs(clip->getSpeedRatio() - 1.0) < 1.0e-6 && std::abs((place.getLength() + place.getOffset() - length).inSeconds()) < 0.01,
+                   { "the worst is " + juce::String(worst, 3) + " beats off, " + juce::String(edit.tempoSequence.getNumTempos()) + " tempos" });
+            report("the offer goes once the song follows", isTempoOf(edit.tempoSequence.getBpmAt(place.getStart()), *tempo));
+            edit.getUndoManager().undo();
+            report("one Undo takes all of it back", edit.tempoSequence.getNumTempos() == 1 && std::abs(edit.tempoSequence.getBpmAt(te::TimePosition()) - 120.0) < 0.01);
+        }
+    }
+
+    {
         // Chords in free time: each one longer or shorter than the last. The beat model hears an even
         // pulse in a few of them all the same.
         juce::StringArray heard;

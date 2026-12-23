@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace kantus {
 
@@ -16,6 +17,9 @@ struct HeardTempo {
     int beatsPerBar = 4;
     double firstBarSeconds = 0.0;   ///< the first bar line, from the start of the audio
     double firstSoundSeconds = 0.0; ///< the silence before anything is played
+
+    /** Every bar line, when the player wanders too far for one tempo. Empty for a steady one. */
+    std::vector<double> barSeconds {};
 };
 
 /** Finds the beat of a recording or of a whole jam, on the processor so Magenta keeps the graphics
@@ -33,6 +37,7 @@ bool isTempoOf(double songBpm, const HeardTempo& tempo);
 std::optional<double> giveSongTempo(te::Edit& edit, const HeardTempo& tempo, double startBeat, double pickup, bool songIsEmpty);
 
 /** Gives the song the tempo of its only recording, and puts the recording's first bar on a bar line.
+    When the player wandered, the song does too, bar by bar.
     Silence before the playing goes off its front, where it can be pulled out again. One undo step. */
 bool fitSongToRecording(te::WaveAudioClip& recording, const HeardTempo& tempo);
 

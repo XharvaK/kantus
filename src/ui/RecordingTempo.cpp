@@ -57,9 +57,9 @@ juce::String RecordingTempo::labelFor(te::Edit& edit, const juce::String& record
             formats.registerBasicFormats();
 
             if (const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file)); reader != nullptr) {
-                // Two minutes tell the tempo as well as ten do.
+                // All of it, as a player may wander: five minutes at most.
                 const auto start = static_cast<juce::int64>(offset * reader->sampleRate);
-                const auto count = std::min(static_cast<juce::int64>(juce::jmin(120.0, length) * reader->sampleRate), reader->lengthInSamples - start);
+                const auto count = std::min(static_cast<juce::int64>(juce::jmin(300.0, length) * reader->sampleRate), reader->lengthInSamples - start);
 
                 if (count > 0) {
                     juce::AudioBuffer<float> audio(2, static_cast<int>(count));
@@ -75,7 +75,7 @@ juce::String RecordingTempo::labelFor(te::Edit& edit, const juce::String& record
     if (! job->done || ! job->tempo.has_value() || isTempoOf(TempoMapController(edit).getBpmAtBeat(0.0), *job->tempo))
         return {};
 
-    return "Set the song to its tempo, " + juce::String(juce::roundToInt(job->tempo->bpm));
+    return (job->tempo->barSeconds.empty() ? "Set the song to its tempo, " : "Follow its tempo, about ") + juce::String(juce::roundToInt(job->tempo->bpm));
 }
 
 bool RecordingTempo::apply(te::Edit& edit, const juce::String& recordingId)

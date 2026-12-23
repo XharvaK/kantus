@@ -25,6 +25,9 @@ std::optional<BeatCount> countBeats(const std::vector<double>& heard, double usu
 /** How far beats lie from even time, in seconds: three quarters of all eight beats in a row lie closer. */
 double beatWobble(const std::vector<double>& beats, double period);
 
+/** The beats with the looseness of the playing taken out, but not its slowing down and speeding up. */
+std::vector<double> smoothBeats(const std::vector<double>& beats);
+
 /** Each beat's number, counted by its time so that a missed one still counts. */
 std::vector<int> numberBeats(const std::vector<double>& beats, double period);
 

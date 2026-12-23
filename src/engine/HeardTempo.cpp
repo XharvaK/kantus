@@ -12,6 +12,70 @@
 
 namespace kantus {
 
+namespace {
+
+/** The bar lines of a player who strays from one tempo by a tenth of a beat for a while. */
+std::vector<double> barsOfWanderer(const BeatGridAnalysis& grid)
+{
+    const auto beats = smoothBeats(grid.beatSeconds);
+    const double period = 60.0 / grid.bpm;
+    if (numberBeats(beats, period).back() != static_cast<int>(beats.size()) - 1)
+        return {};
+
+    const double middle = 0.5 * static_cast<double>(beats.size() - 1);
+    double mean = 0.0, xy = 0.0, xx = 0.0;
+    for (const double beat : beats)
+        mean += beat / static_cast<double>(beats.size());
+    for (std::size_t i = 0; i < beats.size(); ++i) {
+        const double x = static_cast<double>(i) - middle;
+        xy += x * (beats[i] - mean);
+        xx += x * x;
+    }
+    int strays = 0; // a few beats heard wrongly are no wandering
+    for (std::size_t i = 0; i < beats.size(); ++i)
+        strays += std::abs(beats[i] - mean - (static_cast<double>(i) - middle) * xy / xx) > 0.1 * period ? 1 : 0;
+    if (strays < 6)
+        return {};
+
+    std::vector<double> bars;
+    for (auto i = nearestBeat(beats, grid.firstDownbeatSeconds); i < beats.size(); i += static_cast<std::size_t>(grid.numerator))
+        bars.push_back(beats[i]);
+
+    // Nobody goes from one tempo to quite another between two bars. That is a stretch heard on the
+    // off-beats.
+    const double bar = grid.numerator * period;
+    for (std::size_t i = 1; i < bars.size(); ++i) {
+        const double length = bars[i] - bars[i - 1];
+        if (std::abs(length / bar - 1.0) > 0.2 || (i > 1 && std::abs(length / (bars[i - 1] - bars[i - 2]) - 1.0) > 0.045))
+            return {};
+    }
+    return bars.size() > 2 ? bars : std::vector<double> {};
+}
+
+/** Puts the song's bar lines where the recording's are, from this bar on. */
+void followBars(te::Edit& edit, const HeardTempo& tempo, double firstBar)
+{
+    const undo::BatchScope callersStep;
+    TempoMapController map(edit);
+    const double later = firstBar - tempo.barSeconds.front();
+    double beat = edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(firstBar)).inBeats();
+    double reached = firstBar, bpm = tempo.bpm;
+
+    for (std::size_t i = 1; i < tempo.barSeconds.size(); ++i) {
+        const double length = tempo.barSeconds[i] + later - reached;
+        if (std::abs(tempo.beatsPerBar * 60.0 / bpm - length) > 0.01) {
+            bpm = std::round(tempo.beatsPerBar * 6000.0 / length) / 100.0;
+            if (! map.setTempoAtBeat(beat, bpm, TempoMapController::kStepCurve).ok)
+                return;
+        }
+        reached += tempo.beatsPerBar * 60.0 / bpm;
+        beat += tempo.beatsPerBar;
+    }
+    map.setTempoAtBeat(beat, tempo.bpm, TempoMapController::kStepCurve);
+}
+
+} // namespace
+
 std::optional<HeardTempo> findHeardTempo(const juce::AudioBuffer<float>& audio, double rate, int beatsPerBarHint, bool several,
                                          const std::function<bool()>& shouldStop)
 {
@@ -43,12 +107,18 @@ std::optional<HeardTempo> findHeardTempo(const juce::AudioBuffer<float>& audio, 
     if (beatWobble(grid.beatSeconds, 60.0 / grid.bpm) > kEven * 60.0 / grid.bpm)
         return std::nullopt;
 
-    return HeardTempo { grid.bpm, juce::jmax(1, grid.numerator), juce::jmax(0.0, grid.firstDownbeatSeconds),
-                        SongSketch::findSoundRange(audio, rate).getStart() };
+    HeardTempo heard { grid.bpm, juce::jmax(1, grid.numerator), juce::jmax(0.0, grid.firstDownbeatSeconds),
+                       SongSketch::findSoundRange(audio, rate).getStart(), barsOfWanderer(grid) };
+    if (! heard.barSeconds.empty())
+        heard.firstBarSeconds = juce::jmax(0.0, heard.barSeconds.front());
+    return heard;
 }
 
 bool isTempoOf(double songBpm, const HeardTempo& tempo)
 {
+    if (tempo.barSeconds.size() > 1 && std::abs(songBpm * (tempo.barSeconds[1] - tempo.barSeconds[0]) / (tempo.beatsPerBar * 60.0) - 1.0) < 0.005)
+        return true; // it follows them already
+
     static constexpr std::array<double, 3> kFactors { 0.5, 1.0, 2.0 };
     return std::any_of(kFactors.begin(), kFactors.end(), [&](double factor) {
         return std::abs(tempo.bpm * factor / juce::jmax(1.0, songBpm) - 1.0) < 0.02;
@@ -89,6 +159,9 @@ bool fitSongToRecording(te::WaveAudioClip& recording, const HeardTempo& tempo)
 
     undo::beginTransaction(edit, "Set Tempo From Recording");
     const auto bar = giveSongTempo(edit, tempo, startBeat, pickup, true);
+
+    if (bar.has_value() && ! tempo.barSeconds.empty())
+        followBars(edit, tempo, *bar);
 
     if (bar.has_value()) {
         const double start = *bar - tempo.firstBarSeconds;
