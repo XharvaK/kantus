@@ -89,9 +89,10 @@ public:
     /** What a clip looks like: mostly hits or mostly a held pitch. A suggestion only. */
     static Source suggestSource (const juce::AudioBuffer<float>& audio, double sampleRate);
     static juce::String defaultPrompt (Source source);
-    /** Brings the audio to this RMS level. Where a few peaks would pass -1 dBFS, as a generated
-        kit's do, a look-ahead limiter holds just those. */
+    /** Brings the audio to this RMS level, its peaks held as holdPeaks does. */
     static void matchLevel (juce::AudioBuffer<float>& audio, float targetRms, double sampleRate);
+    /** Where a few peaks pass -1 dBFS, as a generated kit's do, a look-ahead limiter holds just those. */
+    static void holdPeaks (juce::AudioBuffer<float>& audio, double sampleRate);
 
 private:
     struct Job;

@@ -2,6 +2,7 @@
 
 #include "engine/ArrangementController.h"
 #include "engine/AudioAnalysis.h"
+#include "engine/AudioImitation.h"
 #include "engine/AurisRequests.h"
 #include "engine/ChordController.h"
 #include "engine/EditWorker.h"
@@ -1029,6 +1030,7 @@ void PartWriter::finishAudio (const JobPtr& job)
             const auto fade = juce::jmin ((int) (kEdgeFadeSeconds * kRate), part.getNumSamples() / 2);
             part.applyGainRamp (0, fade, 0.0f, 1.0f);
             part.applyGainRamp (part.getNumSamples() - fade, fade, 1.0f, 0.0f);
+            AudioImitation::holdPeaks (part, kRate);
 
             if (rmsOf (part) < 1.0e-5f)
                 job->error = job->playerName + " stayed silent here. Try again.";

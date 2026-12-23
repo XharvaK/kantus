@@ -488,8 +488,14 @@ void AudioImitation::matchLevel (juce::AudioBuffer<float>& audio, float targetRm
         return;
 
     audio.applyGain (targetRms / rms);
+    holdPeaks (audio, sampleRate);
+}
 
-    if (audio.getMagnitude (0, count) <= kPeakCeiling)
+void AudioImitation::holdPeaks (juce::AudioBuffer<float>& audio, double sampleRate)
+{
+    const int count = audio.getNumSamples();
+
+    if (count == 0 || audio.getMagnitude (0, count) <= kPeakCeiling)
         return;
 
     // The gain each sample needs, held from 1.5 ms before it, let go over 60 ms, then averaged
