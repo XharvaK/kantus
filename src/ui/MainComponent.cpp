@@ -3216,6 +3216,29 @@ void MainComponent::setupCommands()
     bind("kantus.edit.convertAudio", [this, selectedRecording] { openRecordingWindow(selectedRecording(), false); },
          [selectedRecording] { return selectedRecording() != nullptr; });
 
+    // The selected MIDI region, or the one at the playhead, or the first on the track.
+    const auto selectedNotes = [this]() -> te::MidiClip* {
+        auto* track = getSelectedTrack();
+        if (arrangeView == nullptr || track == nullptr)
+            return nullptr;
+        const auto selected = arrangeView->getSelectedClipsSnapshot();
+        te::MidiClip *here = nullptr, *first = nullptr;
+        for (auto* clip : track->getClips()) {
+            auto* notes = dynamic_cast<te::MidiClip*>(clip);
+            if (notes == nullptr || notes->getSequence().getNumNotes() == 0)
+                continue;
+            if (selected.contains(notes))
+                return notes;
+            if (here == nullptr && notes->getEditTimeRange().contains(session.getEdit().getTransport().getPosition()))
+                here = notes;
+            if (first == nullptr)
+                first = notes;
+        }
+        return here != nullptr ? here : first;
+    };
+    bind("kantus.komites.playNotes", [this, selectedNotes] { openRecordingWindow(selectedNotes(), false); },
+         [selectedNotes] { return selectedNotes() != nullptr; });
+
     bind("kantus.edit.normalizeClip", [this] {
         if (arrangeView == nullptr)
             return;
@@ -3422,7 +3445,7 @@ void MainComponent::setupCommands()
                               : juce::String();
 
         if (result.status.startsWith("applied") && path.isNotEmpty()) {
-            rebuildLibraryRows();
+            rebuildLibraryRows(false);
             showNotice("Saved " + (channelStrip ? juce::String("effects") : juce::String("sound"))
                        + " to " + path);
         } else {
@@ -5090,7 +5113,7 @@ void MainComponent::setupSubViews()
         openRecordingWindow(clip, true, mode);
     };
     arrangeView->onSongSketchRequested = [this](te::WaveAudioClip* clip) { openSongSketchWindow(clip); };
-    arrangeView->onGeneratedAudioRequested = [this](te::WaveAudioClip* clip) {
+    arrangeView->onGeneratedAudioRequested = [this](te::Clip* clip) {
         openRecordingWindow(clip, false);
     };
     arrangeView->onWritePartRequested = [this](te::AudioTrack& track, const komites::PartWriter::Place& place) {
@@ -5702,8 +5725,14 @@ void MainComponent::ensureLibraryRowsLoaded()
         rebuildLibraryRows();
 }
 
-void MainComponent::rebuildLibraryRows()
+void MainComponent::rebuildLibraryRows(bool lookForFiles)
 {
+    std::vector<LibraryRow> fileRows;
+    if (! lookForFiles && libraryRowsLoaded)
+        std::copy_if(libraryRows.begin(), libraryRows.end(), std::back_inserter(fileRows), [](const LibraryRow& row) { return row.manifestId.isNotEmpty(); });
+    else
+        lookForFiles = true;
+
     libraryRowsLoaded = true;
     libraryRows.clear();
 
@@ -5745,6 +5774,34 @@ void MainComponent::rebuildLibraryRows()
         libraryRows.push_back(std::move(row));
     }
 
+    if (lookForFiles)
+        fileRows = readLibraryFiles();
+    libraryRows.insert(libraryRows.end(), std::make_move_iterator(fileRows.begin()), std::make_move_iterator(fileRows.end()));
+
+    for (const auto& desc : session.getPluginHostManager().getAvailableInstruments()) {
+        LibraryRow row;
+        row.name = desc.name;
+        row.subtitle = desc.manufacturerName.isNotEmpty() ? desc.manufacturerName : juce::String("VST3");
+        row.category = "VST3 Instruments";
+        row.pluginId = desc.fileOrIdentifier;
+        row.isInstrument = true;
+        row.kind = LibraryItemKind::instrument;
+        row.vst3Description = desc;
+        libraryRows.push_back(std::move(row));
+    }
+
+    if (selectedPatchIndex >= static_cast<int>(libraryRows.size()))
+        selectedPatchIndex = 0;
+
+    refreshLibraryCategories();
+
+    if (libraryLinkToSelection)
+        updateLibraryViewForSelection();
+}
+
+std::vector<MainComponent::LibraryRow> MainComponent::readLibraryFiles()
+{
+    std::vector<LibraryRow> rows;
     const auto manifestFile = AppPaths::roamingDir().getChildFile("library.json");
 
     if (!manifestFile.existsAsFile()) {
@@ -5781,28 +5838,10 @@ void MainComponent::rebuildLibraryRows()
         row.isInstrument = item.kind == LibraryItemKind::instrument
                            || item.kind == LibraryItemKind::drumKit;
         row.kind = item.kind;
-        libraryRows.push_back(std::move(row));
+        rows.push_back(std::move(row));
     }
 
-    for (const auto& desc : session.getPluginHostManager().getAvailableInstruments()) {
-        LibraryRow row;
-        row.name = desc.name;
-        row.subtitle = desc.manufacturerName.isNotEmpty() ? desc.manufacturerName : juce::String("VST3");
-        row.category = "VST3 Instruments";
-        row.pluginId = desc.fileOrIdentifier;
-        row.isInstrument = true;
-        row.kind = LibraryItemKind::instrument;
-        row.vst3Description = desc;
-        libraryRows.push_back(std::move(row));
-    }
-
-    if (selectedPatchIndex >= static_cast<int>(libraryRows.size()))
-        selectedPatchIndex = 0;
-
-    refreshLibraryCategories();
-
-    if (libraryLinkToSelection)
-        updateLibraryViewForSelection();
+    return rows;
 }
 
 void MainComponent::offerTrackFor(const LibraryRow& row, bool instrument)
@@ -7230,7 +7269,7 @@ void MainComponent::doNextStep(const NextStep& step)
     }
 
     if (step.what == NextStep::Do::toNotes || step.what == NextStep::Do::otherSound) {
-        openRecordingWindow(dynamic_cast<te::WaveAudioClip*>(te::findClipForID(session.getEdit(), te::EditItemID::fromString(step.regionId))),
+        openRecordingWindow(te::findClipForID(session.getEdit(), te::EditItemID::fromString(step.regionId)),
                             step.what == NextStep::Do::toNotes);
         return;
     }
@@ -7803,9 +7842,10 @@ void MainComponent::noticeAfterHumStart(bool listening, const juce::String& prob
         showNotice(problem);
 }
 
-void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSection, AudioToMidiMode midiMode)
+void MainComponent::openRecordingWindow(te::Clip* clip, bool midiSection, AudioToMidiMode midiMode)
 {
-    if (clip == nullptr)
+    const bool notes = dynamic_cast<te::MidiClip*>(clip) != nullptr;
+    if (! notes && dynamic_cast<te::WaveAudioClip*>(clip) == nullptr)
         return;
 
     closeRecordingWindow();
@@ -7832,7 +7872,8 @@ void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSectio
     }
 
     const auto name = clip->getName();
-    showRecordingWindow(name.isNotEmpty() ? "Convert Audio: " + name : juce::String("Convert Audio"), content);
+    const juce::String title = notes ? "Play It with Magenta" : "Convert Audio";
+    showRecordingWindow(name.isNotEmpty() ? title + ": " + name : title, content);
     content->takeFocus();
 }
 

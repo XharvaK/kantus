@@ -21,6 +21,9 @@ class ProjectController;
     chords and the mix. Taken before and after a step, two of them say what the step did.
 */
 struct SongPicture {
+    /** At least a third of the notes start together with two others, give or take a strum. */
+    static bool playsChords(const tracktion::engine::MidiList& notes);
+
     struct Effect {
         juce::String name;
         bool instrument = false;

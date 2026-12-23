@@ -184,8 +184,21 @@ bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit,
         }
     }
 
-    // Fallback: offline render of the clip's track range. Looped, stretched and speed clips
-    // take this path too so loops and timeline mapping are honoured.
+    // Looped, stretched and speed clips are rendered, so loops and timeline mapping are honoured.
+    return renderClipAudio(edit, clip, outBuffer, outSampleRate, error, shouldAbort);
+}
+
+bool AudioToMidiWorkflow::renderClipAudio(te::Edit& edit,
+                                          te::Clip& clip,
+                                          juce::AudioBuffer<float>& outBuffer,
+                                          double& outSampleRate,
+                                          juce::String& error,
+                                          const std::function<bool()>& shouldAbort)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const auto pos = clip.getPosition();
+
     if (shouldAbort && shouldAbort()) {
         error = "Cancelled";
         return false;

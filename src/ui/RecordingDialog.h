@@ -16,7 +16,8 @@ class AudioSession;
 class HumToBandDialog;
 namespace te = tracktion;
 
-/** "As a new instrument": Magenta plays the recording again as the instrument you describe. */
+/** "As a new instrument": Magenta plays the recording again as the instrument you describe. With a
+    MIDI region it plays those notes. */
 class GeneratedAudioPanel final : public juce::Component,
                                   private juce::Timer
 {
@@ -31,6 +32,8 @@ public:
 
     /** Height the panel needs at its fixed width. */
     static int preferredHeight();
+    /** The region holds notes, not a recording. */
+    bool isForNotes() const noexcept { return notes; }
 
     std::function<void()> onClose;
     void takeFocus() { promptEditor.grabKeyboardFocus(); }
@@ -54,12 +57,15 @@ private:
     void finished (const juce::String& error);
     void updateRunning();
     void setStatus (const juce::String& text, bool isError);
+    juce::String thing() const { return notes ? "your part" : "your recording"; }
 
     AudioSession& session;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
     AudioImitation imitation;
     AudioImitation::Source source = AudioImitation::Source::beatbox;
+    bool notes = false;
+    AudioImitation::Suggestion suggestion; ///< for notes
     bool statusIsError = false;
     bool shownRunning = false;
     bool shownHeld = false;
@@ -81,7 +87,8 @@ private:
 };
 
 /** What to make from a recording, in two sections. Generated Audio comes first: Magenta plays it
-    as a real instrument. MIDI is the transcription (HumToBandDialog), built when first opened. */
+    as a real instrument. MIDI is the transcription (HumToBandDialog), built when first opened.
+    A MIDI region has the first section only. */
 class RecordingDialog final : public juce::Component
 {
 public:

@@ -363,6 +363,19 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
                got == example.says && ! request->steps.empty());
     }
 
+    {
+        // Notes on an instrument track: nothing to turn into notes, but Magenta can play them.
+        auto withNotes = song;
+        withNotes.tracks.push_back({ "7", "Church Bells", false, false, false, 0.0f, 0.0f });
+        withNotes.tracks.back().hasNotes = true;
+        for (const auto* words : { "play the church bells with magenta", "have magenta play the church bells", "play the church bells on a flute",
+                                   "turn the church bells into a real instrument" }) {
+            const auto request = PlainRequest::understand(words, withNotes);
+            const auto got = request.has_value() ? request->says : juce::String("nothing");
+            report("\"" + juce::String(words) + "\" lets Magenta play the notes (" + got + ")", got == "Play It with Magenta: Church Bells");
+        }
+    }
+
     for (const auto& example : kAlready) {
         const auto request = PlainRequest::understand(example.words, song);
         const auto got = request.has_value() ? request->says : juce::String("nothing");

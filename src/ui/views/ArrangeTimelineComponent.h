@@ -195,7 +195,7 @@ public:
     /** The first screen. It shows while the song has no tracks. */
     StartScreen& getStartScreen() noexcept { return startScreen; }
     /** "Generated Audio from This...": Magenta plays the clip again as a real instrument. */
-    std::function<void(te::WaveAudioClip*)> onGeneratedAudioRequested;
+    std::function<void(te::Clip*)> onGeneratedAudioRequested;
     std::function<void(te::WaveAudioClip*, AudioToMidiMode)> onAudioToMidiRequested;
     std::function<void(te::WaveAudioClip*)> onSongSketchRequested;
     /** A click on the words of a lane note. */

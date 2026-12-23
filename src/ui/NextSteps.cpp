@@ -229,6 +229,14 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
         if (aurisHere && alone)
             steps.push_back(askStep("Tighten the timing", "Tighten the timing of what I just played on \"" + track + "\"" + where
                                                               + " a little. Keep the feel."));
+        if (alone && region.takes == 0) {
+            NextStep real;
+            real.label = "Play it with Magenta";
+            real.what = NextStep::Do::otherSound;
+            real.trackIds.add(region.trackId);
+            real.regionId = part.id;
+            steps.push_back(std::move(real));
+        }
     } else if (region.takes == 0) { // a take has no region of its own to open
         NextStep convert;
         convert.trackIds.add(region.trackId);

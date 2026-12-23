@@ -1122,7 +1122,6 @@ int runWalkthrough(const juce::StringArray& args)
     out.createDirectory();
 
     const AppPaths::ScopedTestSandbox sandbox;
-    PatchLibrary::setUserPatchesRootForTests(sandbox.root());
 
     AudioSession session(false);
     SimulatedSoundCard card(session);
@@ -1145,7 +1144,6 @@ int runWalkthrough(const juce::StringArray& args)
     say(failures == 0 ? "Every step worked." : juce::String(failures) + " steps failed.");
 
     window.reset();
-    PatchLibrary::setUserPatchesRootForTests({});
     return failures;
 }
 

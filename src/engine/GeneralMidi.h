@@ -30,6 +30,9 @@ public:
     };
     static Sound of(const PatchInfo& patch);
     static Sound of(te::AudioTrack& track);
+
+    /** The words that ask Magenta for this instrument, or for the nearest one it plays well. */
+    static juce::String wordsForMagenta(int program, bool chords);
 };
 
 } // namespace kantus

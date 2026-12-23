@@ -165,7 +165,7 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         now.addRegion("10", "1", 0.0, 32.0, 0, true);
         const auto steps = after(before, now);
         report("players that are silent there can play along",
-               labelsOf(steps) == juce::StringArray("Let Bass play along", "Tighten the timing"), labelsOf(steps));
+               labelsOf(steps) == juce::StringArray("Let Bass play along", "Tighten the timing", "Play it with Magenta"), labelsOf(steps));
         report("and only they", ! steps.empty() && steps[0].what == Do::write && steps[0].trackIds == juce::StringArray("2")
                                     && steps[0].startBeat == 0.0 && steps[0].endBeat == 32.0);
     }
@@ -321,11 +321,11 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         song.addRegion("16", "1", 200.0, 232.0, 0, true);
         signature = "b2";
         next.tick();
-        const bool both = labelsOf(next.getShown()) == juce::StringArray("Add bass and drums", "Tighten the timing");
+        const bool both = labelsOf(next.getShown()) == juce::StringArray("Add bass and drums", "Tighten the timing", "Play it with Magenta");
         here = false;
         next.tick();
         report("when Auris leaves, only what works without Auris stays",
-               both && labelsOf(next.getShown()) == juce::StringArray("Add bass and drums"), labelsOf(next.getShown()));
+               both && labelsOf(next.getShown()) == juce::StringArray("Add bass and drums", "Play it with Magenta"), labelsOf(next.getShown()));
 
         here = true;
         talking = true;

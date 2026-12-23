@@ -81,7 +81,36 @@ const std::map<juce::String, int>& otherPatches()
     return all;
 }
 
+struct Words {
+    int upTo; ///< the last program these are for
+    const char* words;
+};
+
+/** Up to 7 the pianos, up to 15 the mallets, and so on. Pianos, organs, strings and choirs are what
+    Magenta plays worst, so they get a neighbour. */
+constexpr Words kWords[] {
+    { 6, "rhodes electric piano" }, { 7, "funky clavinet" }, { 15, "vibraphone" }, { 20, "rhodes electric piano" }, { 23, "balkan accordion" },
+    { 25, "folk acoustic guitar" }, { 26, "jazz hollow body guitar" }, { 28, "clean electric guitar" }, { 31, "electric rock guitars" },
+    { 32, "jazz upright double bass" }, { 33, "electric bass guitar, fingerstyle" }, { 34, "picked bass guitar, post-punk" },
+    { 35, "singing fretless bass, fusion" }, { 37, "slap bass guitar, funky" }, { 39, "analog synth bass" }, { 41, "solo violin, expressive" },
+    { 43, "bowed strings, long and resonant" }, { 47, "rhodes electric piano" }, { 55, "warm synth pad" }, { 59, "muted jazz trumpet, solo" },
+    { 63, "brass section" }, { 67, "tenor saxophone, solo melody" }, { 71, "balkan clarinet" }, { 79, "flute" }, { 87, "synth lead" },
+    { 103, "warm synth pad" }, { 104, "sitar" }, { 106, "folk acoustic guitar" }, { 107, "kanun zither" }, { 109, "clean electric guitar" },
+    { 110, "solo violin, expressive" }, { 111, "balkan clarinet" }, { 114, "vibraphone" },
+};
+
 } // namespace
+
+juce::String GeneralMidi::wordsForMagenta(int program, bool chords)
+{
+    // One voice can't play a chord.
+    const auto isOneVoice = [](int number) { return number == 40 || number == 41 || (number >= 56 && number <= 59) || (number >= 64 && number <= 79) || number >= 110; };
+    if (juce::isPositiveAndBelow(program, 128) && ! (chords && isOneVoice(program)))
+        for (const auto& words : kWords)
+            if (program <= words.upTo)
+                return words.words;
+    return chords ? "rhodes electric piano" : "tenor saxophone, solo melody";
+}
 
 juce::String GeneralMidi::nameOf(int program)
 {
@@ -99,7 +128,7 @@ GeneralMidi::Patch GeneralMidi::patchFor(int program)
 GeneralMidi::Sound GeneralMidi::of(const PatchInfo& patch)
 {
     Sound sound;
-    sound.drums = patch.category.contains("Drum Kit");
+    sound.drums = patch.category.contains("Drum Kit") || patch.subcategory.contains("Drum Kit");
 
     if (const auto other = otherPatches().find(patch.id); other != otherPatches().end())
         sound.program = other->second;
@@ -110,13 +139,13 @@ GeneralMidi::Sound GeneralMidi::of(const PatchInfo& patch)
             if (patch.id == gmSounds()[static_cast<std::size_t>(program)].patch)
                 sound.program = program;
 
-    // One the user saved says no more than its group.
+    // One the user saved says no more than its group, which is under "User".
     static const std::map<juce::String, int> groups {
         { "Acoustic Pianos", 0 }, { "Electric Pianos", 4 }, { "Organs and Clavinets", 16 }, { "Guitars", 27 }, { "Bass", 33 },
         { "Strings and Orchestral", 48 }, { "Brass and Winds", 61 }, { "Synthesizer", 81 },
     };
     if (sound.program < 0)
-        if (const auto group = groups.find(patch.category); group != groups.end())
+        if (const auto group = groups.find(patch.category == "User" ? patch.subcategory : patch.category); group != groups.end())
             sound.program = group->second;
     return sound;
 }

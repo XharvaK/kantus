@@ -36,6 +36,22 @@ constexpr Idea kMelodyIdeas[] = {
     { "Analog Synth", "warm analog synth lead" },
 };
 
+constexpr Idea kBassIdeas[] = {
+    { "Electric", "electric bass guitar, fingerstyle" },
+    { "Slap", "slap bass guitar, funky" },
+    { "Upright", "jazz upright double bass" },
+    { "Synth", "analog synth bass" },
+    { "Fretless", "singing fretless bass, fusion" },
+};
+
+constexpr Idea kChordIdeas[] = {
+    { "Rhodes", "rhodes electric piano" },
+    { "Clean Guitar", "clean electric guitar" },
+    { "Brass", "brass section" },
+    { "Synth Pad", "warm synth pad" },
+    { "Vibraphone", "vibraphone" },
+};
+
 void setUpLabel (juce::Label& label, const juce::String& text, const juce::Font& font)
 {
     label.setText (text, juce::dontSendNotification);
@@ -51,9 +67,18 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
                                           std::function<void()> changed)
     : session (s), laf (l), onChanged (std::move (changed)), imitation (s, clipId)
 {
+    if (auto* region = dynamic_cast<te::MidiClip*> (te::findClipForID (session.getEdit(), clipId)))
+    {
+        notes = true;
+        suggestion = AudioImitation::suggestFor (*region);
+        beatboxButton.setButtonText ("Drums");
+        melodyButton.setButtonText (suggestion.chords ? "Chords" : suggestion.bass ? "Bass" : "Melody");
+        muteToggle.setButtonText ("Silence the MIDI region afterwards");
+    }
+
     const auto labelFont = laf.makeFont (norma::core::text::label);
     const auto metaFont = laf.makeFont (norma::core::text::label);
-    setUpLabel (sourceLabel, "This recording is", labelFont);
+    setUpLabel (sourceLabel, notes ? "This part is" : "This recording is", labelFont);
     setUpLabel (promptLabel, "Play it as", labelFont);
     setUpLabel (closenessLabel, "How close", labelFont);
     setUpLabel (freerLabel, "Freer", metaFont);
@@ -68,7 +93,7 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
 
     beatboxButton.setConnectedEdges (juce::Button::ConnectedOnRight);
     melodyButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
-    beatboxButton.setTooltip ("The result keeps your hits and accents, played on drums.");
+    beatboxButton.setTooltip (notes ? "Every note is a hit, where it stands." : "The result keeps your hits and accents, played on drums.");
     melodyButton.setTooltip ("The result keeps your notes and timing, played on an instrument.");
     beatboxButton.onClick = [this] { chooseSource (AudioImitation::Source::beatbox); };
     melodyButton.onClick = [this] { chooseSource (AudioImitation::Source::melody); };
@@ -90,9 +115,9 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     closenessSlider.setRange (0.0, 100.0, 1.0);
     closenessSlider.setValue (50.0, juce::dontSendNotification);
     closenessSlider.setDoubleClickReturnValue (true, 50.0);
-    closenessSlider.setTitle ("How close to your recording");
-    closenessSlider.setTooltip ("Closer keeps every hit or note, and more of your own sound with it. "
-                                "Freer sounds more like the instrument, and may add or drop things.");
+    closenessSlider.setTitle ("How close to " + thing());
+    closenessSlider.setTooltip ("Closer keeps every hit or note, and more of " + juce::String (notes ? "the sound it has now" : "your own sound")
+                                + " with it. Freer sounds more like the instrument, and may add or drop things.");
     addAndMakeVisible (closenessSlider);
 
     muteToggle.setToggleState (true, juce::dontSendNotification);
@@ -118,7 +143,7 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
 
     // Start on the side the recording sounds like. Only a plain file is read here: a looped or
     // stretched clip would need a render, and the choice is one click away.
-    auto first = AudioImitation::Source::beatbox;
+    auto first = notes ? suggestion.source : AudioImitation::Source::beatbox;
 
     if (auto* clip = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (session.getEdit(), clipId)))
     {
@@ -135,7 +160,7 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     }
 
     chooseSource (first);
-    setStatus ("Makes a new track under this one, in time with your recording.", false);
+    setStatus ("Makes a new track under this one, in time with " + thing() + ".", false);
     applyThemeColours();
     startTimerHz (10);
 }
@@ -174,15 +199,18 @@ void GeneratedAudioPanel::chooseSource (AudioImitation::Source newSource)
     for (const auto& idea : kDrumIdeas)
         isSuggestion = isSuggestion || text == idea.prompt;
 
-    for (const auto& idea : kMelodyIdeas)
-        isSuggestion = isSuggestion || text == idea.prompt;
+    for (const auto* ideas : { kMelodyIdeas, kBassIdeas, kChordIdeas })
+        for (int i = 0; i < 5; ++i)
+            isSuggestion = isSuggestion || text == ideas[i].prompt;
+    isSuggestion = isSuggestion || (notes && text == suggestion.prompt);
 
     source = newSource;
     beatboxButton.setToggleState (source == AudioImitation::Source::beatbox, juce::dontSendNotification);
     melodyButton.setToggleState (source == AudioImitation::Source::melody, juce::dontSendNotification);
 
     if (isSuggestion)
-        promptEditor.setText (AudioImitation::defaultPrompt (source), juce::dontSendNotification);
+        promptEditor.setText (notes && source == suggestion.source ? suggestion.prompt : AudioImitation::defaultPrompt (source),
+                              juce::dontSendNotification);
 
     fillIdeas();
 }
@@ -205,7 +233,7 @@ void GeneratedAudioPanel::fillIdeas()
         for (const auto& idea : kDrumIdeas)
             add (idea);
     else
-        for (const auto& idea : kMelodyIdeas)
+        for (const auto& idea : suggestion.bass ? kBassIdeas : suggestion.chords ? kChordIdeas : kMelodyIdeas)
             add (idea);
 
     resized();
@@ -278,7 +306,7 @@ void GeneratedAudioPanel::showProgressForScreenshot (double progress)
     shownProgress = progress;
     closeButton.setButtonText ("Stop");
     generateButton.setEnabled (false);
-    setStatus ("Magenta is playing your recording: " + juce::String (juce::roundToInt (progress * 100.0)) + "%", false);
+    setStatus ("Magenta is playing " + thing() + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%", false);
     repaint();
 }
 
@@ -315,14 +343,14 @@ void GeneratedAudioPanel::timerCallback()
                        + "%. The first time takes a few minutes.", false);
     }
     else if (progress < 0.0)
-        setStatus ("Getting your recording ready.", false);
+        setStatus ("Getting " + thing() + " ready.", false);
     else if (progress <= 0.0)
         // Usually seconds. The first time ever, the engine prepares itself for this kind of work.
         setStatus (juce::Time::getMillisecondCounter() - startedAt < 20000
-                       ? "Magenta is listening to your recording."
+                       ? "Magenta is listening to " + thing() + "."
                        : "Magenta is getting ready. The first time on this PC takes a few minutes.", false);
     else
-        setStatus ("Magenta is playing your recording: " + juce::String (juce::roundToInt (progress * 100.0)) + "%",
+        setStatus ("Magenta is playing " + thing() + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%",
                    false);
 
     if (std::abs (progress - shownProgress) > 1.0e-6)
@@ -452,8 +480,11 @@ RecordingDialog::RecordingDialog (AudioSession& s, te::EditItemID clip, Section 
     midiTab.setTooltip ("Writes your recording down as notes you can edit.");
     generatedTab.onClick = [this] { showSection (Section::generatedAudio); };
     midiTab.onClick = [this] { showSection (Section::midi); };
-    addAndMakeVisible (generatedTab);
-    addAndMakeVisible (midiTab);
+    if (! generated.isForNotes())
+    {
+        addAndMakeVisible (generatedTab);
+        addAndMakeVisible (midiTab);
+    }
 
     generated.onClose = [this]
     {
@@ -469,7 +500,7 @@ RecordingDialog::~RecordingDialog() = default;
 
 void RecordingDialog::showSection (Section newSection)
 {
-    section = newSection;
+    section = generated.isForNotes() ? Section::generatedAudio : newSection; // notes are written down already
     const bool showGenerated = section == Section::generatedAudio;
 
     if (! showGenerated && midi == nullptr)
@@ -488,7 +519,7 @@ void RecordingDialog::showSection (Section newSection)
     if (midi != nullptr)
         midi->setVisible (! showGenerated);
 
-    const int header = px (norma::core::space::s16 + norma::core::size::controlLg);
+    const int header = generated.isForNotes() ? 0 : px (norma::core::space::s16 + norma::core::size::controlLg);
     const int height = header + (showGenerated ? GeneratedAudioPanel::preferredHeight() : midiHeight);
     setSize (px (norma::core::space::s48 * 16.0f), height);
     resized();
@@ -523,11 +554,15 @@ void RecordingDialog::paint (juce::Graphics& g)
 void RecordingDialog::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (px (norma::core::space::s16 + norma::core::size::controlLg))
-                      .withTrimmedTop (px (norma::core::space::s16))
-                      .reduced (px (norma::core::space::s16), 0);
-    generatedTab.setBounds (header.removeFromLeft (header.getWidth() / 2));
-    midiTab.setBounds (header);
+
+    if (! generated.isForNotes())
+    {
+        auto header = area.removeFromTop (px (norma::core::space::s16 + norma::core::size::controlLg))
+                          .withTrimmedTop (px (norma::core::space::s16))
+                          .reduced (px (norma::core::space::s16), 0);
+        generatedTab.setBounds (header.removeFromLeft (header.getWidth() / 2));
+        midiTab.setBounds (header);
+    }
 
     if (section == Section::generatedAudio)
         generated.setBounds (area);

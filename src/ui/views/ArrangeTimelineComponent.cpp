@@ -4920,6 +4920,7 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
         menu.addItem(13, "Make a Linked Copy");
         if (ProjectController::isAliasClip(clip))
             menu.addItem(14, "Unlink This Copy");
+        menu.addItem(15, "Play It with Magenta...", static_cast<te::MidiClip&>(clip).getSequence().getNumNotes() > 0);
     }
 
     if (waveClip != nullptr) {
@@ -4983,6 +4984,10 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                 }
                 break;
             }
+            case 15:
+                if (self.onGeneratedAudioRequested)
+                    self.onGeneratedAudioRequested(te::findClipForID(*self.edit, cid));
+                break;
             case 20:
             case 21:
             case 22:

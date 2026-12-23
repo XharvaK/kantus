@@ -14,7 +14,8 @@ namespace te = tracktion;
 
 /** Audio to generated audio: Magenta plays a recording again as a real instrument. A beatbox
     becomes a drum kit, a hum becomes a saxophone, in the recording's own timing (and pitch), with
-    the sound described in words.
+    the sound described in words. A MIDI region works the same way: Magenta hears it as its
+    instrument plays it, and drums go by their notes.
 
     start() copies the clip's audio to a temporary file, has the live engine render it
     (KomitesEngineService::startImitation), matches the level to the recording and places the
@@ -65,6 +66,15 @@ public:
 
     /** The codec pull per level for a closeness (the engine's "pull"). */
     static juce::Array<float> pullFor (Source source, float closeness);
+    /** What the notes of a MIDI region are, and the words for the instrument they play on. */
+    struct Suggestion
+    {
+        Source source = Source::melody;
+        juce::String prompt;
+        bool bass = false;
+        bool chords = false;
+    };
+    static Suggestion suggestFor (te::MidiClip& notes);
     /** What a clip looks like: mostly hits or mostly a held pitch. A suggestion only. */
     static Source suggestSource (const juce::AudioBuffer<float>& audio, double sampleRate);
     static juce::String defaultPrompt (Source source);
@@ -74,6 +84,7 @@ public:
 
 private:
     struct Job;
+    struct Input;
 
     void recordingReady (std::shared_ptr<Job> job);
     void renderReady (std::shared_ptr<Job> job);
@@ -84,6 +95,7 @@ private:
     AudioSession& session;
     te::EditItemID clipId;
     std::shared_ptr<Job> current;
+    std::shared_ptr<Input> input; ///< what Magenta heard for the last take, for the next one
     std::unique_ptr<EditWorker> worker; ///< reads the clip, later levels the result; never detached
     juce::String trackId;
     juce::String folderId;

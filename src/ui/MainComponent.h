@@ -229,7 +229,8 @@ public:
     void humAgain(te::EditItemID oldHum);
     void noticeAfterHumStart(bool listening, const juce::String& problem);
     /** "Convert Audio": a recording into generated audio (the first section) or MIDI. */
-    void openRecordingWindow(te::WaveAudioClip* clip, bool midiSection,
+    /** Convert Audio for a recording; for a MIDI region, Magenta plays its notes. */
+    void openRecordingWindow(te::Clip* clip, bool midiSection,
                              AudioToMidiMode midiMode = AudioToMidiMode::melodyMonophonic);
     void closeRecordingWindow();
     /** After "Play It on Another Instrument": the new track and its take are what is selected. */
@@ -688,7 +689,11 @@ private:
     void cancelLibraryArrowLoad();
     void runLibraryArrowLoad();
     void ensureLibraryRowsLoaded();
-    void rebuildLibraryRows();
+    /** False: only the sounds and presets have changed, so the samples folder is not gone through
+        again, which takes a second or more. */
+    void rebuildLibraryRows(bool lookForFiles = true);
+    /** The samples folder as rows; looks for new files first. */
+    std::vector<LibraryRow> readLibraryFiles();
     bool applyLibraryRow(const LibraryRow& row);
     /** Says that a sound needs the other kind of track, with a button that adds one and puts the sound on it. */
     void offerTrackFor(const LibraryRow& row, bool instrument);

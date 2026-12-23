@@ -1,7 +1,9 @@
 #include "tests/LiveImitateSelfTests.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioImitation.h"
 #include "engine/AudioSession.h"
+#include "engine/GeneralMidi.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
@@ -527,10 +529,123 @@ void runWindowChecks (const CheckFn& check)
                && sketch->isSketchMode() && sketch->getCreateButtonTextForTest() == "Make the song");
 }
 
+/** Notes on a track of their own, from beat 4: Magenta plays them, by what they sound like now. */
+void runNotesChecks (const CheckFn& check)
+{
+    Rig rig;
+
+    if (! rig.ready)
+    {
+        check ("live-imitate notes: the rig is ready", false);
+        return;
+    }
+
+    auto& project = rig.session.getProjectController();
+    auto& edit = rig.session.getEdit();
+
+    const auto addPart = [&] (const juce::String& name, int preset, const std::vector<std::vector<int>>& steps) -> te::MidiClip*
+    {
+        auto* track = project.addMidiTrack (name);
+        const auto beats = [&] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)); };
+        auto clip = track->insertMIDIClip (name, { beats (4.0), beats (4.0 + (double) steps.size()) }, nullptr);
+
+        for (std::size_t step = 0; step < steps.size(); ++step)
+            for (const int pitch : steps[step])
+                clip->getSequence().addNote (pitch, te::BeatPosition::fromBeats ((double) step), te::BeatDuration::fromBeats (0.5),
+                                             60 + 10 * (int) (step % 4), 0, nullptr);
+
+        auto plugin = edit.getPluginCache().createNewPlugin (StarterInstrumentPlugin::create());
+        track->pluginList.insertPlugin (plugin, 0, nullptr);
+        if (auto* synth = dynamic_cast<StarterInstrumentPlugin*> (plugin.get()))
+            synth->setPreset (preset);
+
+        return clip.get();
+    };
+
+    int bassPreset = -1, drumPreset = -1;
+    const auto names = StarterInstrumentPlugin::getPresetNames();
+    for (int i = 0; i < names.size(); ++i)
+    {
+        if (bassPreset < 0 && names[i].containsIgnoreCase ("bass")) bassPreset = i;
+        if (drumPreset < 0 && names[i].containsIgnoreCase ("drum")) drumPreset = i;
+    }
+    check ("live-imitate notes: the built-in synth has a bass and a drum sound", bassPreset >= 0 && drumPreset >= 0);
+
+    auto* bass = addPart ("Low End", bassPreset, { { 36 }, { 36 }, { 43 }, { 41 } });
+    auto* beat = addPart ("Beat", drumPreset, { { 36, 42 }, { 42 }, { 38, 42 }, { 42 } });
+    auto* keys = addPart ("Keys", 0, { { 60, 64, 67 }, { 60, 64, 67 }, { 65, 69, 72 }, { 60, 64, 67 } });
+    using Source = AudioImitation::Source;
+    const auto low = AudioImitation::suggestFor (*bass), kit = AudioImitation::suggestFor (*beat), chords = AudioImitation::suggestFor (*keys);
+    check ("live-imitate notes: a bass part asks for a bass", low.source == Source::melody && low.bass && ! low.chords
+                                                                  && low.prompt.containsIgnoreCase ("bass"));
+    check ("live-imitate notes: a drum part asks for a kit", kit.source == Source::beatbox && kit.prompt == AudioImitation::defaultPrompt (Source::beatbox));
+    check ("live-imitate notes: chords ask for something that can play them", chords.chords && ! chords.bass && chords.prompt.isNotEmpty()
+                                                                                  && ! chords.prompt.contains ("saxophone"));
+    check ("live-imitate notes: one voice never gets chords",
+           ! GeneralMidi::wordsForMagenta (56, true).contains ("trumpet") && GeneralMidi::wordsForMagenta (56, false).contains ("trumpet"));
+
+    MainComponent view (rig.session);
+    view.setHeadlessDialogMode (true);
+    view.setSize (1600, 1000);
+    view.openRecordingWindow (beat, true);
+    auto* dialog = view.getRecordingDialogForTest();
+    check ("live-imitate notes: the window has no notes section for notes, and starts on the drums",
+           dialog != nullptr && dialog->getGeneratedPanel().isForNotes() && dialog->getMidiPanel() == nullptr
+               && dialog->getSection() == RecordingDialog::Section::generatedAudio
+               && dialog->getGeneratedPanel().getSettings().source == Source::beatbox);
+
+    if (dialog == nullptr)
+        return;
+
+    auto& panel = dialog->getGeneratedPanel();
+    const int before = rig.numTracks();
+    panel.pressGenerateForTest();
+    waitFor (rig.service, [&] { return ! panel.getImitation().isRunning(); });
+    auto sent = rig.fake.rendersSeen();
+    const auto* hits = sent.isEmpty() ? nullptr : sent[0]["hits"].getArray();
+    const double secondsPerBeat = 60.0 / edit.tempoSequence.getTempo (0)->getBpm();
+    check ("live-imitate notes: every note is a hit, at its own time",
+           hits != nullptr && hits->size() == 6 && sent[0]["role"].toString() == "drums"
+               && std::abs ((double) (*hits)[0][0]) < 1.0e-6 && std::abs ((double) (*hits)[2][0] - secondsPerBeat) < 1.0e-3
+               && std::abs ((double) (*hits)[5][0] - 3.0 * secondsPerBeat) < 1.0e-3);
+    check ("live-imitate notes: the take lands on a new track and the notes are silenced: " + panel.getStatusTextForTest(),
+           rig.numTracks() == before + 1 && beat->isMuted() && panel.getStatusTextForTest().startsWith ("Done"));
+
+    // The region is silent by now, and Magenta still knows what it sounded like.
+    panel.pressGenerateForTest();
+    waitFor (rig.service, [&] { return ! panel.getImitation().isRunning(); });
+    sent = rig.fake.rendersSeen();
+    check ("live-imitate notes: trying again hears the same part: " + panel.getStatusTextForTest(),
+           sent.size() == 2 && sent[1]["in"].toString() == sent[0]["in"].toString() && panel.getImitation().getTakeCount() == 2
+               && sent[1]["hits"].getArray() != nullptr && sent[1]["hits"].getArray()->size() == 6);
+
+    beat->getSequence().addNote (46, te::BeatPosition::fromBeats (3.5), te::BeatDuration::fromBeats (0.25), 90, 0, nullptr);
+    beat->setMuted (false);
+    panel.pressGenerateForTest();
+    waitFor (rig.service, [&] { return ! panel.getImitation().isRunning(); });
+    sent = rig.fake.rendersSeen();
+    check ("live-imitate notes: and a changed part anew",
+           sent.size() == 3 && sent[2]["hits"].getArray() != nullptr && sent[2]["hits"].getArray()->size() == 7);
+
+    view.openRecordingWindow (bass, false);
+    dialog = view.getRecordingDialogForTest();
+    if (dialog != nullptr)
+    {
+        auto& second = dialog->getGeneratedPanel();
+        second.pressGenerateForTest();
+        waitFor (rig.service, [&] { return ! second.getImitation().isRunning(); });
+        sent = rig.fake.rendersSeen();
+        check ("live-imitate notes: a bass is played as a bass, without hits",
+               sent.size() == 4 && sent[3]["role"].toString() == "bass" && ! sent[3].hasProperty ("hits")
+                   && sent[3]["text"].toString() == low.prompt);
+    }
+}
+
 } // namespace
 
 void runLiveImitateSelfTests (const CheckFn& check)
 {
+    runNotesChecks (check);
     runServiceChecks (check);
     runWorkflowChecks (check);
     runLevelChecks (check);

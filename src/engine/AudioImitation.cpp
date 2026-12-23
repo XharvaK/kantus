@@ -4,9 +4,11 @@
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/EditWorker.h"
+#include "engine/GeneralMidi.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/LandingGate.h"
 #include "engine/ProjectController.h"
+#include "engine/SongChanges.h"
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
 
@@ -37,15 +39,65 @@ juce::String shortName (const juce::String& prompt)
     return cut.substring (0, 1).toUpperCase() + cut.substring (1);
 }
 
+using Hits = std::vector<komites::KomitesEngineService::Imitation::Hit>;
+
+/** The notes of a region as hits, in seconds from its start. */
+Hits hitsOf (te::MidiClip& notes)
+{
+    Hits hits;
+    const auto& tempo = notes.edit.tempoSequence;
+    const auto start = notes.getStartBeat(), end = notes.getEndBeat();
+    const auto offset = notes.isLooping() ? te::BeatDuration() : notes.getOffsetInBeats();
+
+    for (const auto* note : notes.getSequenceLooped().getNotes())
+    {
+        const auto at = start + (note->getStartBeat() - te::BeatPosition()) - offset;
+
+        if (! note->isMute() && at >= start - te::BeatDuration::fromBeats (0.001) && at < end)
+            hits.push_back ({ juce::jmax (0.0, (tempo.toTime (at) - tempo.toTime (start)).inSeconds()),
+                              note->getNoteNumber(), note->getVelocity() });
+    }
+
+    std::stable_sort (hits.begin(), hits.end(), [] (const auto& a, const auto& b) { return a.seconds < b.seconds; });
+    return hits;
+}
+
+/** Changes with everything that changes how a region sounds, and not when it is muted. */
+juce::int64 soundStamp (te::Clip& clip)
+{
+    auto state = clip.state.createCopy();
+    state.removeProperty (te::IDs::mute, nullptr);
+    const auto range = clip.getEditTimeRange();
+    auto words = state.toXmlString() + juce::String (range.getLength().inSeconds(), 6);
+
+    if (auto* track = dynamic_cast<te::AudioTrack*> (clip.getTrack()); track != nullptr && dynamic_cast<te::MidiClip*> (&clip) != nullptr)
+        for (auto* plugin : track->pluginList)
+            words << plugin->state.toXmlString();
+
+    return words.hashCode64();
+}
+
 } // namespace
+
+/** What Magenta hears: the region as a file, and its hits. Kept for the next take, because by then the
+    region itself is usually muted. */
+struct AudioImitation::Input
+{
+    juce::int64 stamp = 0;
+    Source source = Source::beatbox;
+    juce::File recording = temporaryWav ("in");
+    float rms = 0.0f;
+    Hits hits;
+
+    ~Input() { recording.deleteFile(); }
+};
 
 struct AudioImitation::Job
 {
     Settings settings;
     int seed = 1;
-    float recordingRms = 0.0f;
-    std::vector<komites::KomitesEngineService::Imitation::Hit> hits;
-    juce::File recording = temporaryWav ("in");
+    bool bass = false;
+    std::shared_ptr<Input> input;
     juce::File rendered = temporaryWav ("out");
     juce::File take;
     juce::String error;
@@ -57,11 +109,7 @@ struct AudioImitation::Job
 
     explicit Job (te::Edit& edit) : gate (edit) {}
 
-    ~Job()
-    {
-        recording.deleteFile();
-        rendered.deleteFile();
-    }
+    ~Job() { rendered.deleteFile(); }
 };
 
 AudioImitation::AudioImitation (AudioSession& s, te::EditItemID clip) : session (s), clipId (clip) {}
@@ -73,6 +121,32 @@ bool AudioImitation::isRunning() const noexcept { return current != nullptr; }
 double AudioImitation::getProgress() const noexcept
 {
     return current != nullptr ? current->progress : -1.0;
+}
+
+AudioImitation::Suggestion AudioImitation::suggestFor (te::MidiClip& notes)
+{
+    Suggestion suggestion;
+    auto* track = dynamic_cast<te::AudioTrack*> (notes.getTrack());
+    auto sound = track != nullptr ? GeneralMidi::of (*track) : GeneralMidi::Sound();
+    suggestion.chords = SongPicture::playsChords (notes.getSequence());
+
+    if (track != nullptr && ! sound.drums && sound.program < 0) // another maker's plugin: the track's name says it
+    {
+        const auto name = track->getName().toLowerCase();
+        sound.drums = name.contains ("drum") || name.contains ("kit") || name.contains ("beat") || name.contains ("percussion");
+        sound.program = name.contains ("bass") ? 33 : -1;
+    }
+
+    if (sound.drums)
+    {
+        suggestion.source = Source::beatbox;
+        suggestion.prompt = defaultPrompt (Source::beatbox);
+        return suggestion;
+    }
+
+    suggestion.bass = sound.program >= 32 && sound.program <= 39;
+    suggestion.prompt = GeneralMidi::wordsForMagenta (sound.program, suggestion.chords);
+    return suggestion;
 }
 
 juce::String AudioImitation::defaultPrompt (Source source)
@@ -183,12 +257,14 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
     cancel();
 
     auto* service = session.getKomitesService();
-    auto* clip = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (session.getEdit(), clipId));
+    auto* clip = te::findClipForID (session.getEdit(), clipId);
+    auto* recorded = dynamic_cast<te::WaveAudioClip*> (clip);
+    auto* notes = dynamic_cast<te::MidiClip*> (clip);
 
     if (settings.prompt.trim().isEmpty())
         error = "Say what it should sound like first.";
-    else if (clip == nullptr)
-        error = "The recording is no longer in the song.";
+    else if (recorded == nullptr && notes == nullptr)
+        error = "The region is no longer in the song.";
     else if (service == nullptr)
         error = "Magenta is not available.";
 
@@ -199,27 +275,49 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
     job->settings = settings;
     job->seed = takeCount + 1;
     job->clip = clip;
+    job->bass = notes != nullptr && suggestFor (*notes).bass;
     current = job;
 
-    // Reading the clip can mean rendering it, so it stays off the message thread.
     juce::WeakReference<AudioImitation> weak (this);
+    const auto stamp = soundStamp (*clip);
+
+    if (input != nullptr && input->stamp == stamp && input->source == settings.source)
+    {
+        job->input = input;
+        juce::MessageManager::callAsync ([job, weak]
+        {
+            if (auto* self = weak.get(); self != nullptr && self->current == job)
+                self->recordingReady (job);
+        });
+        return true;
+    }
+
+    job->input = std::make_shared<Input>();
+    job->input->stamp = stamp;
+    job->input->source = settings.source;
+
+    if (notes != nullptr && settings.source == Source::beatbox)
+        job->input->hits = hitsOf (*notes);
+
+    // Reading the clip can mean rendering it, so it stays off the message thread.
     auto* edit = &session.getEdit();
 
-    worker = std::make_unique<EditWorker> ("Imitation input", [job, weak, edit, clip]
+    worker = std::make_unique<EditWorker> ("Imitation input", [job, weak, edit, clip, recorded]
     {
         juce::AudioBuffer<float> audio;
         double rate = 0.0;
+        const auto shouldStop = [] { return juce::Thread::currentThreadShouldExit(); };
 
-        if (AudioToMidiWorkflow::extractClipAudio (*edit, *clip, audio, rate, job->error,
-                                                        [] { return juce::Thread::currentThreadShouldExit(); }))
+        if (recorded != nullptr ? AudioToMidiWorkflow::extractClipAudio (*edit, *recorded, audio, rate, job->error, shouldStop)
+                                : AudioToMidiWorkflow::renderClipAudio (*edit, *clip, audio, rate, job->error, shouldStop))
         {
-            job->recordingRms = rmsOf (audio);
+            job->input->rms = rmsOf (audio);
 
-            if (job->recordingRms < 1.0e-5f)
-                job->error = "This recording is silent.";
-            else if (! writeFloatWav (job->recording, audio, std::round (rate)))
+            if (job->input->rms < 1.0e-5f)
+                job->error = recorded != nullptr ? "This recording is silent." : "This part is silent. Unmute it and try again.";
+            else if (! writeFloatWav (job->input->recording, audio, std::round (rate)))
                 job->error = "Could not write the temporary copy of the recording.";
-            else if (job->settings.source == Source::beatbox)
+            else if (recorded != nullptr && job->settings.source == Source::beatbox)
             {
                 // The hits, written down: Magenta stays close to these on a plain kit, so the
                 // result keeps the pattern without the sound of a mouth.
@@ -231,7 +329,7 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
 
                 if (written.ok)
                     for (const auto& note : written.notes)
-                        job->hits.push_back ({ note.startSeconds, note.pitch, note.velocity });
+                        job->input->hits.push_back ({ note.startSeconds, note.pitch, note.velocity });
             }
         }
 
@@ -256,12 +354,13 @@ void AudioImitation::recordingReady (std::shared_ptr<Job> job)
         return;
     }
 
+    input = job->input;
     komites::KomitesEngineService::Imitation imitation;
-    imitation.recording = job->recording;
+    imitation.recording = input->recording;
     imitation.result = job->rendered;
     imitation.prompt = job->settings.prompt.trim();
-    imitation.role = job->settings.source == Source::beatbox ? "drums" : "other";
-    imitation.hits = job->hits;
+    imitation.role = job->settings.source == Source::beatbox ? "drums" : job->bass ? "bass" : "other";
+    imitation.hits = input->hits;
     imitation.pull = pullFor (job->settings.source, job->settings.closeness);
     imitation.styleAmount = 3.0f;
     imitation.seed = job->seed;
@@ -291,7 +390,7 @@ void AudioImitation::renderReady (std::shared_ptr<Job> job)
 
     if (track == nullptr)
     {
-        finish ("The recording is no longer in the song.");
+        finish ("The region is no longer in the song.");
         return;
     }
 
@@ -308,10 +407,10 @@ void AudioImitation::renderReady (std::shared_ptr<Job> job)
         else
         {
             if (rmsOf (audio) < 1.0e-5f)
-                job->error = "Magenta stayed silent. Try again, or hold it closer to your recording.";
+                job->error = "Magenta stayed silent. Try again, or move it to Closer.";
             else
             {
-                matchLevel (audio, job->recordingRms, rate);
+                matchLevel (audio, job->input->rms, rate);
 
                 if (! writeFloatWav (job->take, audio, rate))
                     job->error = "The new audio could not be put in the song.";
@@ -422,7 +521,7 @@ void AudioImitation::place (std::shared_ptr<Job> job)
     auto* source = clip != nullptr ? dynamic_cast<te::AudioTrack*> (clip->getTrack()) : nullptr;
 
     if (job->error.isEmpty() && source == nullptr)
-        job->error = "The recording is no longer in the song.";
+        job->error = "The region is no longer in the song.";
 
     if (job->error.isNotEmpty())
     {

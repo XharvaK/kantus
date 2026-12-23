@@ -389,13 +389,31 @@ Request wholeTrack(const juce::String& s, const SongFacts& facts)
             return nothingToDo("There is no recording on " + tracks[0].name + " yet.");
         return action(says + tracks[0].name, { { command, object({ { "trackId", tracks[0].id } }), true } });
     };
+    // Notes have nothing to be written down, but Magenta can play them.
+    const auto byMagenta = [&](const juce::String& who) -> Request {
+        const auto tracks = finder.tracksFor(who);
+        if (tracks.size() != 1 || tracks[0].player || tracks[0].hasAudio || ! tracks[0].hasNotes)
+            return {};
+        return action("Play It with Magenta: " + tracks[0].name, { { "kantus.komites.playNotes", object({ { "trackId", tracks[0].id } }), true } });
+    };
+    if (const auto real = fits(s, "(?:play|have|let|make|turn) (.+?) (?:with|by|on|through|into) (?:magenta|(?:a )?real instruments?|real audio|audio)"))
+        if (auto request = byMagenta(real[1]))
+            return request;
+    if (const auto real = fits(s, "(?:have|let) magenta play (.+)"))
+        if (auto request = byMagenta(real[1]))
+            return request;
+
     if (const auto notes = fits(s, "(?:turn|convert|change|make|transcribe) (.+?)(?: (?:into|to|as|in) (?:notes|midi|midi notes|piano roll|instrument|another instrument|something else|chords))?");
         notes && (s.startsWith("transcribe") || fits(s, ".+ (?:into|to|as|in) \\S+(?: \\S+)?")))
         if (auto request = window(notes[1], "kantus.edit.convertAudio", "Open Convert Audio for "))
             return request;
     if (const auto on = fits(s, "(?:play|use|have|hear) (.+?) (?:on|with|as|played on) (?:another instrument|different instrument|piano|synth|strings|sax|saxophone|trumpet|guitar|bass|flute|organ|violin|brass|horns|keys|rhodes|drums)"))
+    {
         if (auto request = window(on[1], "kantus.edit.convertAudio", "Open Convert Audio for "))
             return request;
+        if (auto request = byMagenta(on[1]))
+            return request;
+    }
     if (const auto pitch = fits(s, "(?:tune|autotune|auto tune|pitch correct|fix pitch of|fix tuning of|correct pitch of|open melodyne (?:on|for)) (.+)"))
         return window(pitch[1], "kantus.mix.insertMelodyne", "Open Melodyne for ");
     if (const auto stems = fits(s, "(?:separate|split) (.+?)(?: (?:into|to) (?:stems|parts))"))

@@ -13,6 +13,7 @@ An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x6
   - Every pass can become a take: arm and record for one take per pass or per cycle lap, or keep the last pass afterwards. A jam's last minutes can be kept as an input track and a take.
   - Up to two players live at once, run together as one batched step.
   - The engine and its model are installed separately; Kantus finds them through Magenta > Magenta Settings.
+- **Any part on another instrument (`src/engine/AudioImitation*`, `src/engine/MidiSongImport*`):** Magenta plays a recording or a MIDI region again as the instrument you describe, in its own timing: a beatbox becomes a drum kit, a hum a saxophone, a synth bass a fingerstyle one. A dropped MIDI file comes in as a band, each part on its own track with a sound that fits, and songs go out as MIDI with their instruments, levels and sections.
 - **Curated Soundbank (`resources/patches/`):** 90 curated `.kpatch` instrument strips, backed by 23 locally fetched open SFZ/SF2 sample libraries and free VST3 instruments (`Surge XT`, `OB-Xf`, `Dexed`, `Shortcircuit XT`).
 - **Auris Studio Assistant (`resources/capabilities/`):** Built-in command and MCP control surface (`CommandService`, `McpToolCatalog`) that inspects project state, creates and steers Magenta players (`live.*`), builds chord progressions, and arranges songs.
 - **UI & Design System (`src/ui/`):** JUCE Direct2D interface driven by tokens synced from `Norma` (`src/ui/tokens/norma_core.hpp`, `src/ui/tokens/kantus.hpp`).

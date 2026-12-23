@@ -63,6 +63,14 @@ class AudioToMidiWorkflow final
 public:
     AudioToMidiWorkflow() = delete;
 
+    /** Plays the track of any region, notes too, through its instrument and effects while the region lasts. */
+    static bool renderClipAudio(te::Edit& edit,
+                                te::Clip& clip,
+                                juce::AudioBuffer<float>& outBuffer,
+                                double& outSampleRate,
+                                juce::String& error,
+                                const std::function<bool()>& shouldAbort = {});
+
     /** Reads the active region audio slice directly from disk (with offline render fallback). */
     static bool extractClipAudio(te::Edit& edit,
                                  te::WaveAudioClip& clip,
