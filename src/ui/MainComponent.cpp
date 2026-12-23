@@ -1782,6 +1782,23 @@ void MainComponent::setupAskLine()
         return PlainRequest::understand(words, SongFacts::of(session, track != nullptr ? track->itemID.toString() : juce::String()));
     };
     askLine->getList().onRequest = [this](const PlainRequest& request) { doPlainRequest(request); };
+    askLine->getList().examples = [this] {
+        std::vector<CommandSearchList::Example> examples;
+        if (session.isRecording() || (aurisCard != nullptr && aurisCard->isVisible()))
+            return examples;
+
+        auto* track = getSelectedTrack();
+        const auto facts = SongFacts::of(session, track != nullptr ? track->itemID.toString() : juce::String());
+        if (const auto& auris = askLine->getAurisState(); auris.connected && ! auris.switchedOff && auris.mayChange)
+            examples.push_back({ facts.tracks.empty() ? "Write a verse and a chorus in E minor" : "What does this song need?", true });
+
+        const int howMany = 5 - static_cast<int>(examples.size());
+        for (const auto& words : PlainRequest::examplesFor(facts, howMany, examplesTurn++)) {
+            const auto request = PlainRequest::understand(words, facts);
+            examples.push_back({ words, request.has_value() && request->usesMagenta });
+        }
+        return examples;
+    };
     askLine->onStop = [this] {
         if (composerView != nullptr)
             composerView->stopTurn();
@@ -7053,7 +7070,8 @@ void MainComponent::setUpNextSteps()
     studio.picture = [this] { return SongPicture::take(session.getEdit(), session.getProjectController()); };
     studio.isBusy = [this] {
         const auto* writer = session.getPartWriter();
-        return session.isPlaying() || session.isRecording() || (writer != nullptr && writer->getNumParts() > 0);
+        const bool windowOpen = humToBandDialog != nullptr || recordingDialog != nullptr; // it has its own buttons
+        return windowOpen || session.isPlaying() || session.isRecording() || (writer != nullptr && writer->getNumParts() > 0);
     };
     studio.isAurisTalking = [this] {
         return (composerView != nullptr && composerView->isTurnRunning()) || (aurisCard != nullptr && aurisCard->isVisible());
@@ -9295,13 +9313,13 @@ void MainComponent::announceBounceOutcome(const ExportOutcome& outcome)
         return;
     }
 
-    juce::String message = "Bounce complete. Bounced " + juce::String(static_cast<int>(outcome.files.size()))
-                           + (outcome.files.size() == 1 ? " file." : " files.");
+    juce::String message = outcome.files.size() == 1 ? juce::String("Bounce complete.")
+                                                     : "Bounce complete, " + juce::String(static_cast<int>(outcome.files.size())) + " files.";
     // Of several files only the last is measured, which says nothing about the song.
     if (outcome.measured && outcome.files.size() == 1) {
-        message << " Integrated " << juce::String(outcome.metrics.integratedLufs, 1)
-                << " LUFS, true peak " << juce::String(outcome.metrics.truePeakDb, 1)
-                << " dBTP.";
+        message << " Its loudness is " << juce::String(outcome.metrics.integratedLufs, 1)
+                << " LUFS, its highest peak " << juce::String(outcome.metrics.truePeakDb, 1)
+                << " dB.";
     }
 
     if (outcome.turnedDownDb >= 0.05)

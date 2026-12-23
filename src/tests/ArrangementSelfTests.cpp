@@ -729,6 +729,56 @@ void testRefusalsLeaveProjectUnchanged(AudioSession& session, const CheckFn& che
           crossingOk && protectedOk);
 }
 
+/** A track rests between two beats and comes back: its takes stay, and undo gives the song back. */
+void testRestTrack(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine());
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+    auto* takes = fixture.takesTrack;
+    if (takes == nullptr || fixture.midiTrack == nullptr) {
+        check("Rest_TrackFixture", false);
+        return;
+    }
+
+    const auto before = canonicalText(edit, pc);
+    const auto beforeMap = tempoMapText(edit);
+    const auto comp = [&] {
+        juce::StringArray all;
+        if (const auto folder = pc.getTakeFolder(*takes, fixture.takeFolderId))
+            for (const auto& segment : folder->compSegments)
+                all.add(juce::String(segment.takeIndex) + ":" + juce::String(segment.startBeat, 0) + "-" + juce::String(segment.endBeat, 0));
+        return all.joinIntoString(" ");
+    };
+
+    const auto rested = ArrangementController::restTrack(edit, pc, *takes, 26.0, 28.0, true);
+    const auto middleGone = comp();
+    check("Rest_TakesAreSilentThereAndStay (" + middleGone + ")",
+          rested.ok && middleGone == "1:24-26 1:28-32" && pc.getTakeFolder(*takes, fixture.takeFolderId)->takes.size() == 2);
+    check("Rest_UndoGivesTheTakesBack", undoRedoRestoresWithMap(edit, pc, before, beforeMap, canonicalText(edit, pc), beforeMap));
+
+    ArrangementController::restTrack(edit, pc, *takes, 0.0, 200.0, true);
+    const auto allGone = comp();
+    ArrangementController::restTrack(edit, pc, *takes, 0.0, 200.0, false);
+    check("Rest_TheNewestTakeComesBack (" + allGone + " | " + comp() + ")", allGone.isEmpty() && comp() == "1:24-32");
+
+    // The region from 40 to 56 is cut where the chorus starts, and only that part is muted.
+    const auto keys = [&] {
+        juce::StringArray all;
+        for (auto* clip : fixture.midiTrack->getClips())
+            all.add(juce::String(beatOf(edit, clip->getPosition().getStart()), 0) + (clip->isMuted() ? " silent" : ""));
+        return all.joinIntoString(", ");
+    };
+    ArrangementController::restTrack(edit, pc, *fixture.midiTrack, 48.0, 80.0, true);
+    const auto cut = keys();
+    ArrangementController::restTrack(edit, pc, *fixture.midiTrack, 48.0, 80.0, false);
+    check("Rest_ARegionIsCutAndMutedAndComesBack (" + cut + " | " + keys() + ")", cut == "40, 48 silent" && keys() == "40, 48");
+
+    pc.setTrackProtected(*fixture.midiTrack, true);
+    const auto refused = ArrangementController::restTrack(edit, pc, *fixture.midiTrack, 48.0, 80.0, true);
+    check("Rest_AProtectedTrackIsLeftAlone (" + refused.message + ")", ! refused.ok && refused.message.contains("Unprotect") && keys() == "40, 48");
+}
+
 void testCopySectionWithTakeFolder(AudioSession& session, const CheckFn& check)
 {
     ArrangementFixture fixture(session.getEngine());
@@ -1948,6 +1998,7 @@ void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
     testDeleteVerseInTwoPresses(session, check);
     testRefusalsLeaveProjectUnchanged(session, check);
     testCopySectionWithTakeFolder(session, check);
+    testRestTrack(session, check);
     testUndoAndRedoRestoreCanonicalText(session, check);
 
     const auto insertBefore = testInsertBeforeChorus(session, check);

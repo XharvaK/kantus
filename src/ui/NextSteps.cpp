@@ -1,6 +1,7 @@
 #include "ui/NextSteps.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace kantus {
 
@@ -199,6 +200,38 @@ std::vector<NextStep> afterMagenta(const SongPicture& now, const Added& part, bo
     return steps;
 }
 
+/** The players wrote together. */
+std::vector<NextStep> afterBand(const SongPicture& now, const std::vector<Added>& parts)
+{
+    std::vector<NextStep> steps;
+    juce::StringArray players;
+    double startBeat = parts.front().region.startBeat, endBeat = parts.front().region.endBeat;
+
+    for (const auto& part : parts) {
+        players.addIfNotAlreadyThere(part.region.trackId);
+        startBeat = std::min(startBeat, part.region.startBeat);
+        endBeat = std::max(endBeat, part.region.endBeat);
+    }
+
+    if (players.size() < 2)
+        return steps;
+
+    const auto* here = sectionAt(now, startBeat);
+    steps.push_back(writeStep("Write new takes", players, startBeat, endBeat,
+                              here != nullptr && std::abs(here->endBeat - endBeat) < 0.01 ? here->text : juce::String()));
+
+    if (const auto* next = sectionAt(now, endBeat)) {
+        auto silent = playersWithout(now, next->beat, next->endBeat);
+        for (int i = silent.size(); --i >= 0;)
+            if (! players.contains(silent[i]))
+                silent.remove(i);
+        if (! silent.isEmpty())
+            steps.push_back(writeStep("Write " + next->text + " too", silent, next->beat, next->endBeat, next->text));
+    }
+
+    return steps;
+}
+
 } // namespace
 
 std::vector<NextStep> nextStepsAfter(const SongPicture& before, const SongPicture& now, bool aurisHere, const BarsFor& barsFor)
@@ -210,12 +243,14 @@ std::vector<NextStep> nextStepsAfter(const SongPicture& before, const SongPictur
         return track != now.tracks.end() && track->second.player;
     };
 
-    // Several parts at once are a band that wrote, an import or a paste: one of them stands for all.
+    // Of several parts the user added at once, an import or a paste, one stands for all.
     if (const auto own = std::find_if(added.begin(), added.end(), [&](const Added& part) { return ! byPlayer(part); });
         own != added.end())
         steps = afterRecording(now, *own, aurisHere, barsFor);
     else if (added.size() == 1)
         steps = afterMagenta(now, added.front(), aurisHere, barsFor);
+    else if (! added.empty())
+        steps = afterBand(now, added);
 
     if (steps.empty() && added.empty()) {
         // Players that have nothing to play yet.

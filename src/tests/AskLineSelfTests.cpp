@@ -187,6 +187,35 @@ int runAskLineSelfTests(AudioSession& session, const std::function<void(const ju
         report("a command that needs a value is not offered", line.getList().filteredItems().size() == 1);
         line.pressKeyForTest(escape);
 
+        // The empty line shows what can be said.
+        const bool nothingToShow = ! line.isListOpen();
+        line.getList().examples = [] {
+            return std::vector<CommandSearchList::Example> { { "Tempo 92", false }, { "Make me a chill beat", true } };
+        };
+        line.showExamples();
+        const auto rows = line.getList().filteredItems();
+        report("the empty line shows examples, and every command below them",
+               nothingToShow && line.isListOpen() && rows.size() == 3 && rows[0].label == "Tempo 92" && rows[1].magenta
+                   && rows[2].kind == Kind::everything && line.getList().getSelectedItem() == nullptr);
+        line.pressKeyForTest(enter);
+        report("Enter alone does nothing there", line.isListOpen() && line.getText().isEmpty() && asked.size() == 2);
+        line.pressKeyForTest(juce::KeyPress(juce::KeyPress::downKey));
+        line.pressKeyForTest(enter);
+        report("an example goes into the line, to be changed or sent",
+               line.getText() == "Tempo 92" && line.isListOpen() && ! line.getList().isShowingExamples() && asked.size() == 2);
+        line.setTextForTest("");
+        const bool back = line.getList().isShowingExamples();
+        line.pressKeyForTest(up);
+        line.pressKeyForTest(enter);
+        report("without words they are back, and the last row lists every command",
+               back && line.isListOpen() && ! line.getList().isShowingExamples() && line.getList().filteredItems().size() >= 2);
+        line.pressKeyForTest(escape);
+        line.showExamples();
+        line.setTalk(AskLineComponent::Talk::listening);
+        report("they make room when the user talks", ! line.isListOpen());
+        line.setTalk(AskLineComponent::Talk::ready);
+        line.getList().examples = nullptr;
+
         line.browseCommands();
         report("Find a Command lists everything without a word typed",
                line.isListOpen() && line.getList().filteredItems().size() >= 2

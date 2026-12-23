@@ -298,7 +298,7 @@ void normaliseMarkers(te::Edit& edit)
     }
 }
 
-void cutClipsAtEdges(te::Edit& edit, std::vector<double> edges, bool includeChordTrack)
+void cutClipsAtEdges(te::Edit& edit, std::vector<double> edges, bool includeChordTrack, const te::ClipTrack* only = nullptr)
 {
     std::sort(edges.begin(), edges.end());
     edges.erase(std::unique(edges.begin(), edges.end(), [](double a, double b) {
@@ -309,7 +309,7 @@ void cutClipsAtEdges(te::Edit& edit, std::vector<double> edges, bool includeChor
         return;
 
     for (auto* clipTrack : te::getClipTracks(edit)) {
-        if (clipTrack == nullptr)
+        if (clipTrack == nullptr || (only != nullptr && clipTrack != only))
             continue;
 
         if (auto* track = dynamic_cast<te::Track*>(clipTrack)) {
@@ -1375,6 +1375,71 @@ ArrangementController::Result ArrangementController::doubleSection(te::Edit& edi
         marker->setEnd(edit.tempoSequence.toTime(BeatPosition::fromBeats(e + len)), true);
 
     result.markerId = markerId;
+    return result;
+}
+
+ArrangementController::Result ArrangementController::restTrack(te::Edit& edit,
+                                                               ProjectController& pc,
+                                                               te::AudioTrack& track,
+                                                               double startBeat,
+                                                               double endBeat,
+                                                               bool rests)
+{
+    if (endBeat <= startBeat + kBeatEps)
+        return makeError("noSuchSection", "The end must come after the start.");
+    if (edit.getTransport().isRecording())
+        return makeError("recording", "Stop recording first.");
+    if (pc.isTrackProtected(track))
+        return makeError("trackProtected", "Unprotect " + track.getName() + " first: protected tracks keep their regions.");
+    if (FreezeController::isFrozen(track))
+        return makeError("trackFrozen", "Unfreeze " + track.getName() + " first.");
+
+    undo::beginTransaction(edit, rests ? "Rest Track" : "Play Track");
+    undo::BatchScope batch;
+
+    if (rests)
+        cutClipsAtEdges(edit, { startBeat, endBeat }, false, &track);
+
+    for (auto* clip : track.getClips())
+        if (clip != nullptr && !ProjectController::isTakeCompClip(*clip)
+            && clipStartBeat(edit, *clip) >= startBeat - kBeatEps && clipEndBeat(edit, *clip) <= endBeat + kBeatEps
+            && clip->isMuted() != rests)
+            clip->setMuted(rests);
+
+    if (rests) {
+        for (const auto kind : { ProjectController::TakeFolderKind::audio, ProjectController::TakeFolderKind::midi })
+            pc.silenceTakes(track, startBeat, endBeat, kind);
+    } else {
+        // Where a folder is silent it plays the take it plays elsewhere, or else its newest one.
+        for (const auto& folder : pc.getTakeFolders(track)) {
+            const auto covers = [&folder](int index, double beat) {
+                if (!juce::isPositiveAndBelow(index, static_cast<int>(folder.takes.size())))
+                    return false;
+                const auto& take = folder.takes[static_cast<std::size_t>(index)];
+                return beat > take.startBeat - kBeatEps && beat < take.startBeat + take.lengthBeats - kBeatEps;
+            };
+
+            auto segments = folder.compSegments;
+            std::sort(segments.begin(), segments.end(), [](const auto& a, const auto& b) { return a.startBeat < b.startBeat; });
+            const double end = std::min(endBeat, folder.endBeat);
+            double at = std::max(startBeat, folder.startBeat);
+
+            for (std::size_t i = 0; at < end - kBeatEps; ++i) {
+                const double next = i < segments.size() ? std::min(segments[i].startBeat, end) : end;
+                if (next > at + kBeatEps) {
+                    int take = folder.activeTakeIndex;
+                    for (int newest = static_cast<int>(folder.takes.size()) - 1; newest >= 0 && !covers(take, at); --newest)
+                        take = newest;
+                    if (covers(take, at))
+                        pc.applyQuickSwipeComp(track, folder.id, take, at, next, false);
+                }
+                at = i < segments.size() ? std::max(at, segments[i].endBeat) : end;
+            }
+        }
+    }
+
+    Result result;
+    result.ok = true;
     return result;
 }
 

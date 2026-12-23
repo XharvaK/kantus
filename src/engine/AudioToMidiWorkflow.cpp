@@ -540,7 +540,8 @@ AudioToMidiApplyReceipt AudioToMidiWorkflow::applyToEdit(AudioSession& session,
         const auto clipTimeStart = edit.tempoSequence.toTime(clipStart);
         const auto clipTimeEnd = edit.tempoSequence.toTime(clipEnd);
 
-        auto midiClip = targetTrack->insertMIDIClip(notesName, te::TimeRange(clipTimeStart, clipTimeEnd), nullptr);
+        const auto regionName = result.resolvedMode == AudioToMidiMode::drumsPercussion ? juce::String("Drums") : notesName;
+        auto midiClip = targetTrack->insertMIDIClip(regionName, te::TimeRange(clipTimeStart, clipTimeEnd), nullptr);
         if (midiClip == nullptr) {
             receipt.error = "Failed to insert MIDI clip.";
             return receipt;

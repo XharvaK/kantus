@@ -90,7 +90,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",
                                   "marker.setNotes", "marker.gotoByNumber", "marker.setLaneVisible",
                                   "section.list", "section.move", "section.copy", "section.delete",
-                                  "section.insert", "section.double", "section.split",
+                                  "section.insert", "section.double", "section.split", "track.rest",
                                   "comment.add", "comment.list", "comment.reply",
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 

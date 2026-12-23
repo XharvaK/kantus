@@ -34,6 +34,7 @@ const char* const kUnavailableStatus = "This does not work right now.";
 const char* const kUnavailableDetail = "Not right now";
 const char* const kBusyDetail = "Auris is still working";
 const char* const kEnterDetail = "Enter";
+const char* const kTryDetail = "Try it";
 
 int px(float value) noexcept { return static_cast<int>(value); }
 
@@ -138,12 +139,16 @@ RowAreas splitRow(juce::Rectangle<int> row, int labelColumn, bool wholeSentence,
 /** A row that says a whole sentence, and gives it the width. */
 bool isWholeSentence(const CommandSearchList::Item& item)
 {
-    return item.kind == CommandSearchList::Kind::ask || item.kind == CommandSearchList::Kind::request;
+    return item.kind == CommandSearchList::Kind::ask || item.kind == CommandSearchList::Kind::request
+           || item.kind == CommandSearchList::Kind::example || item.kind == CommandSearchList::Kind::everything;
 }
 
 /** The words at the right of a row: what it does, or why it cannot run now. */
 juce::String detailFor(const CommandSearchList::Item& item, bool available, bool marked)
 {
+    if (item.kind == CommandSearchList::Kind::example || item.kind == CommandSearchList::Kind::everything)
+        return marked && item.kind == CommandSearchList::Kind::example ? kTryDetail : "";
+
     if (available)
         return isWholeSentence(item) ? (marked ? kEnterDetail : "") : (item.detail.isNotEmpty() ? item.detail : item.group);
 
@@ -344,6 +349,18 @@ void CommandSearchList::refreshFilter()
     filtered.clear();
     bool namesACommand = false;
 
+    if (! exampleItems.empty()) {
+        filtered = exampleItems;
+        totalMatchCount = static_cast<int>(filtered.size());
+        selectedIndex = -1;
+        firstVisibleRow = 0;
+        request.reset();
+        repaint();
+        if (rowsBefore != totalMatchCount && onHeightChanged)
+            onHeightChanged();
+        return;
+    }
+
     if (typed.isEmpty())
     {
         const auto recent = recentCommands();
@@ -422,6 +439,7 @@ void CommandSearchList::refreshFilter()
 void CommandSearchList::setQuery(const juce::String& newQuery)
 {
     query = newQuery;
+    exampleItems.clear();
     statusText.clear();
     refreshFilter();
 }
@@ -443,7 +461,7 @@ void CommandSearchList::moveSelection(int delta)
         return;
 
     const int count = static_cast<int>(filtered.size());
-    selectedIndex = (selectedIndex + delta) % count;
+    selectedIndex = selectedIndex < 0 ? (delta > 0 ? 0 : count - 1) : (selectedIndex + delta) % count;
 
     if (selectedIndex < 0)
         selectedIndex += count;
@@ -491,6 +509,15 @@ bool CommandSearchList::activateSelected()
         return false;
     }
 
+    if (item.kind == Kind::example || item.kind == Kind::everything)
+    {
+        if (item.kind == Kind::example && onExample)
+            onExample(item.label);
+        else if (item.kind == Kind::everything && onEverything)
+            onEverything();
+        return true;
+    }
+
     // The line lets go of the keyboard first, so a command that opens a window or a text field
     // keeps the focus it takes.
     juce::Component::SafePointer<CommandSearchList> safeThis(this);
@@ -533,6 +560,10 @@ bool CommandSearchList::activateSelected()
             if (onPluginChosen)
                 onPluginChosen(item.id);
             break;
+
+        case Kind::example:
+        case Kind::everything:
+            break; // done above, with the keyboard still in the line
     }
 
     return true;
@@ -576,8 +607,38 @@ void CommandSearchList::open(const juce::String& newQuery)
     toFront(false);
 }
 
+bool CommandSearchList::openExamples()
+{
+    const auto offered = examples ? examples() : std::vector<Example>();
+    if (offered.empty())
+        return false;
+
+    query.clear();
+    statusText.clear();
+    exampleItems.clear();
+    for (const auto& example : offered) {
+        Item item;
+        item.kind = Kind::example;
+        item.id = "example";
+        item.label = example.words;
+        item.magenta = example.magenta;
+        exampleItems.push_back(std::move(item));
+    }
+    Item everything;
+    everything.kind = Kind::everything;
+    everything.id = "everything";
+    everything.label = "All commands";
+    exampleItems.push_back(std::move(everything));
+
+    refreshFilter();
+    setVisible(true);
+    toFront(false);
+    return true;
+}
+
 void CommandSearchList::close()
 {
+    exampleItems.clear();
     statusText.clear();
     setVisible(false);
 }
@@ -590,6 +651,9 @@ juce::String CommandSearchList::footerText() const
     if (askRow == AskRow::none && query.trim().isNotEmpty() && ! request.has_value())
         return filtered.empty() ? "Auris isn't connected, and Kantus doesn't know this one. Try \"tempo 92\" or \"add a funky bass\"."
                                 : "Auris isn't connected. Kantus knows commands and short requests, such as \"tempo 92\".";
+
+    if (! exampleItems.empty())
+        return "Say it your own way, or pick one and change it.";
 
     if (query.trim().isEmpty())
         return "Type to find a command, a track, a marker or an effect.";
@@ -699,7 +763,7 @@ void CommandSearchList::paint(juce::Graphics& graphics)
         const bool selected = i == selectedIndex;
         const bool available = isItemAvailable(item);
         const bool ask = item.kind == Kind::ask;
-        const bool magenta = ask || (item.kind == Kind::request && request.has_value() && request->usesMagenta);
+        const bool magenta = ask || item.magenta || (item.kind == Kind::request && request.has_value() && request->usesMagenta);
         const juce::Rectangle<int> row(rows.getX(), rows.getY() + slot * rowHeight, rows.getWidth(), rowHeight);
 
         if (selected)
@@ -715,6 +779,7 @@ void CommandSearchList::paint(juce::Graphics& graphics)
         graphics.setColour(tint(! available ? theme.text_disabled
                                 : magenta   ? laf.daw().ai_text
                                 : selected  ? theme.accent_text
+                                : item.kind == Kind::everything ? theme.text_secondary
                                             : theme.text_primary));
         graphics.setFont(labelFont);
         text_fit::drawSingleLine(graphics, item.label, areas.label, juce::Justification::centredLeft);

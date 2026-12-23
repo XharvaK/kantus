@@ -224,14 +224,14 @@ int runUxAuditCraftMainSelfTests(AudioSession& session,
         success.files = { juce::File("/tmp/Kantus-Bounce.wav"), juce::File("/tmp/Kantus-Bounce-2.wav") };
         view.announceBounceOutcome(success);
         check("Bounce complete goes to the notice strip",
-              view.getLastNoticeForTest() == "Bounce complete. Bounced 2 files.");
+              view.getLastNoticeForTest() == "Bounce complete, 2 files.");
 
         success.turnedDownDb = 1.43;
         success.measured = true;
         view.announceBounceOutcome(success);
         check("The notice says how far the stems were turned down, and leaves the last one's loudness out",
               view.getLastNoticeForTest()
-                  == "Bounce complete. Bounced 2 files. All turned down 1.4 dB, so no peak is cut off.");
+                  == "Bounce complete, 2 files. All turned down 1.4 dB, so no peak is cut off.");
 
         ExportOutcome failure;
         failure.success = false;

@@ -68,6 +68,11 @@ public:
     /** Splits the section at the bar line nearest atBeat; the music stays where it is. */
     static Result splitSection(te::Edit& edit, ProjectController& pc, int markerId, double atBeat);
 
+    /** The track is silent between these beats, or plays there again. Its regions are cut at the edges
+        and muted, its take folders keep every take; nothing is deleted. One undo step. */
+    static Result restTrack(te::Edit& edit, ProjectController& pc, te::AudioTrack& track,
+                            double startBeat, double endBeat, bool rests);
+
     /** The pipeline every edit uses. Call it inside an open undo transaction. */
     static Result applyPieces(te::Edit& edit, ProjectController& pc, const std::vector<Piece>& pieces);
 };

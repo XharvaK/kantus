@@ -156,6 +156,16 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
                labelsOf(steps) == juce::StringArray("Write another take", "Try it calmer", "Write Chorus too"), labelsOf(steps));
         report("the other take goes to the same place",
                steps.size() == 3 && steps[0].startBeat == 0.0 && steps[0].endBeat == 32.0 && steps[2].startBeat == 32.0);
+
+        now.addTrack("3", "Drums", true);
+        before.addTrack("3", "Drums", true);
+        now.addRegion("30", "3", 0.0, 32.0, 0, false, false);
+        const auto band = after(before, now);
+        report("a band that wrote offers new takes and the next section, for all of its players",
+               labelsOf(band) == juce::StringArray("Write new takes", "Write Chorus too")
+                   && band[0].trackIds.size() == 2 && band[0].startBeat == 0.0 && band[0].endBeat == 32.0
+                   && band[1].trackIds.size() == 2 && band[1].startBeat == 32.0 && band[1].endBeat == 64.0,
+               labelsOf(band));
     }
 
     {

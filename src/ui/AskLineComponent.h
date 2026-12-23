@@ -37,6 +37,8 @@ public:
     void focusInput();
     /** The same, with every command listed. */
     void browseCommands();
+    /** The empty line has the keyboard: a few sentences that work in this song, unless Auris is busy. */
+    void showExamples();
     /** Clears the line, closes the list and gives the keyboard back. */
     void leave();
     bool isListOpen() const noexcept { return list.isOpen(); }

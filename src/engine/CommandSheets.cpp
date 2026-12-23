@@ -40,6 +40,7 @@ constexpr Note kNotes[] = {
     { "section.delete", "Deletes a section and its music, and closes the gap. When it holds recordings, Kantus asks the user first." },
     { "section.insert", "Opens an empty section, with silence on every track." },
     { "section.double", "Repeats a section right after itself, as one longer section." },
+    { "track.rest", "Silences one track in a section (markerId) or between two beats, or lets it play there again with rests false. Regions are cut and muted, takes stay, nothing is deleted. A Magenta player then also rests there live and in what it writes." },
     { "section.split", "Cuts one section in two at a beat. The music stays where it is." },
     { "marker.add", "kind section (the default) names a stretch of the song that the players read, such as Verse. kind marker puts a flag at one place, a note for the user that nothing reads as structure." },
     { "marker.list", "Sections and flags together, in song order. kind says which is which." },

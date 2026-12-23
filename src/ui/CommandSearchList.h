@@ -27,7 +27,7 @@ class CommandRegistry;
 */
 class CommandSearchList final : public juce::Component {
 public:
-    enum class Kind { ask, request, command, track, marker, plugin };
+    enum class Kind { ask, request, command, track, marker, plugin, example, everything };
 
     struct Item {
         Kind kind = Kind::command;
@@ -41,6 +41,8 @@ public:
         juce::String shortcut;
         int trackIndex = -1;
         double markerBeat = 0.0;
+        /** It goes to Auris, or Magenta plays it. */
+        bool magenta = false;
     };
 
     /** What the first row offers. */
@@ -54,6 +56,10 @@ public:
 
     /** Shows the list for the words. Without words it has what ran last, then everything that can run now. */
     void open(const juce::String& query);
+    /** Shows a few sentences that work in this song, for someone who has typed nothing. False when
+        there are none. No row is marked, so Enter does nothing yet. */
+    bool openExamples();
+    bool isShowingExamples() const noexcept { return isVisible() && ! exampleItems.empty(); }
     void close();
     bool isOpen() const noexcept { return isVisible(); }
 
@@ -94,6 +100,15 @@ public:
     /** Reads words that Kantus can carry out without Auris, such as "tempo 92". */
     std::function<std::optional<PlainRequest>(const juce::String& words)> understand;
     std::function<void(const PlainRequest& request)> onRequest;
+    struct Example {
+        juce::String words;
+        bool magenta = false;
+    };
+    std::function<std::vector<Example>()> examples;
+    /** Someone picked an example: its words go into the line. */
+    std::function<void(const juce::String& words)> onExample;
+    /** The last row under the examples: every command. */
+    std::function<void()> onEverything;
     std::function<void(int trackIndex)> onTrackChosen;
     std::function<void(const juce::String& pluginId)> onPluginChosen;
     /** A row ran. The ask line clears itself and gives the keyboard back. */
@@ -127,6 +142,7 @@ private:
     juce::String query;
     std::vector<Item> items;
     std::vector<Item> filtered;
+    std::vector<Item> exampleItems; ///< while they are shown
     AskRow askRow = AskRow::none;
     std::optional<PlainRequest> request;
     int totalMatchCount = 0;

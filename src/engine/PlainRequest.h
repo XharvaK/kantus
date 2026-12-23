@@ -21,6 +21,17 @@ struct SongFacts {
         float pan = 0.0f;
         /** What it plays, such as "Drums": people say that when the track is called "Acoustic Kit". */
         juce::String plays;
+        /** For each section: whether the track has anything there, whether that sounds, and for a
+            Magenta player whether it rests and its energy (0 to 2). In the order of the sections. */
+        struct InSection {
+            bool hasMusic = false;
+            bool sounds = false;
+            bool rests = false;
+            int energy = 1;
+        };
+        std::vector<InSection> inSections;
+        /** A Magenta player that plays live, not its takes. */
+        bool live = false;
     };
     struct Section {
         int id = 0;
@@ -48,6 +59,8 @@ struct SongFacts {
     double beatsPerBar = 4.0;
     bool metronomeOn = false;
     bool cycleOn = false;
+    /** Magenta is set up, so a player can write a part that isn't there. */
+    bool magentaWrites = false;
     std::function<double(int bar)> beatForBar;
     std::function<int(double beat)> barForBeat;
     /** The library sound that fits the words best, if one does. */
@@ -84,8 +97,9 @@ struct PlainRequest {
     /** Runs the steps as one entry in the undo history. Returns what went wrong, or nothing. */
     juce::String run(AudioSession& session, const std::function<bool(const juce::String& menuCommand)>& runMenuCommand) const;
 
-    /** Sentences to show someone who asks what can be said. */
-    static juce::StringArray examples();
+    /** Sentences that work in this song, for someone who has typed nothing yet. The most useful two
+        come first; the others take turns. */
+    static juce::StringArray examplesFor(const SongFacts& facts, int howMany = 5, int turn = 0);
 };
 
 } // namespace kantus

@@ -2,8 +2,12 @@
 
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
+#include "engine/KomitesController.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 #include "engine/commands/CommandSchemaHelpers.h"
+
+#include <algorithm>
 
 namespace kantus {
 
@@ -136,6 +140,75 @@ CommandResult handleSectionSplit(CommandService& service, const juce::var& args)
     return mutationResult(edit, result);
 }
 
+/** A track rests in a section or between two beats, or plays there again. */
+CommandResult handleTrackRest(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto* track = te::findAudioTrackForID(edit, te::EditItemID::fromString(argValue(args, "trackId").toString()));
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    const auto sections = ArrangementController::getSections(edit);
+    double startBeat = numberArg(args, "startBeat"), endBeat = numberArg(args, "endBeat");
+
+    if (hasArg(args, "markerId")) {
+        const auto found = std::find_if(sections.begin(), sections.end(),
+                                        [id = intArg(args, "markerId")](const auto& section) { return section.markerId == id; });
+        if (found == sections.end())
+            return rejectedResult("rejected.not_found", "No section with that markerId.");
+        startBeat = found->startBeat;
+        endBeat = found->endBeat;
+    }
+
+    const bool rests = static_cast<bool>(argValue(args, "rests"));
+    undo::beginTransaction(edit, rests ? "Rest Track" : "Play Track");
+    undo::BatchScope batch;
+    const auto result = ArrangementController::restTrack(edit, session.getProjectController(), *track, startBeat, endBeat, rests);
+
+    if (! result.ok)
+        return mutationResult(edit, result);
+
+    auto changedSections = makeArray();
+
+    if (auto* players = session.getKomitesController(); players != nullptr && komites::KomitesController::isPlayerTrack(*track)) {
+        const auto state = players->getState(*track);
+
+        for (std::size_t i = 0; i < sections.size(); ++i) {
+            const auto& section = sections[i];
+            if (section.startBeat < startBeat - 0.001 || section.endBeat > endBeat + 0.001)
+                continue;
+
+            const bool restsNow = state.has_value()
+                                  && std::any_of(state->sections.begin(), state->sections.end(), [&section](const auto& style) {
+                                         return style.markerId == section.markerId && style.tacet;
+                                     });
+            if (restsNow == rests)
+                continue;
+
+            auto change = makeObject();
+            setProp(change, "trackId", track->itemID.toString());
+            setProp(change, "section", static_cast<int>(i) + 1);
+            setProp(change, "tacet", rests);
+            players->applyCommand("live.sectionStyle", change);
+            addToArray(changedSections, section.name);
+        }
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "startBeat", startBeat);
+    setProp(readback, "endBeat", endBeat);
+    setProp(readback, "rests", rests);
+    setProp(readback, "playerSections", changedSections);
+
+    CommandResult out;
+    out.status = "applied_verified";
+    out.readback = readback;
+    return out;
+}
+
 } // namespace
 
 // Arrangement section commands.
@@ -195,6 +268,18 @@ void appendArrangementSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleSectionSplit(service, args);
+                     } });
+
+    list.push_back({ "track.rest", "Rest a Track", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "markerId", integerSchema(1) },
+                                    { "startBeat", numberSchema(0.0) },
+                                    { "endBeat", numberSchema(0.0) },
+                                    { "rests", booleanSchema() } },
+                                  { "trackId", "rests" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleTrackRest(service, args);
                      } });
 }
 

@@ -958,6 +958,7 @@ private:
     std::unique_ptr<juce::DialogWindow> essentialsWindow;
     std::unique_ptr<juce::DialogWindow> audioEditorWindow;
     std::unique_ptr<juce::DialogWindow> stemSeparationWindow;
+    int examplesTurn = 0; ///< the ask line's examples take turns
     std::unique_ptr<juce::DialogWindow> humToBandWindow;
     HumToBandDialog* humToBandDialog = nullptr;
     std::unique_ptr<HumToBandDialog> headlessHumToBandDialog;

@@ -152,6 +152,12 @@ AskLineComponent::AskLineComponent(AudioSession& session, commands::CommandRegis
         leave();
     };
     list.onHeightChanged = [this] { placeList(); };
+    list.onExample = [this](const juce::String& words) {
+        input->setText(words, false);
+        input->moveCaretToEnd();
+        textEditorTextChanged(*input);
+    };
+    list.onEverything = [this] { browseCommands(); };
 
     applyColours();
     refreshAskRow();
@@ -258,6 +264,11 @@ void AskLineComponent::setTalk(Talk newTalk, float level)
     talk = newTalk;
     voiceLevel = level;
 
+    if (changed && (talk == Talk::listening || talk == Talk::writing) && list.isShowingExamples()) {
+        list.close();
+        placeList();
+    }
+
     if (changed)
         resized();
 
@@ -343,9 +354,24 @@ void AskLineComponent::leave()
         onKeyboardFree();
 }
 
+void AskLineComponent::showExamples()
+{
+    if (state.working || state.asking || talk == Talk::listening || talk == Talk::writing || ! list.openExamples())
+        list.close();
+
+    placeList();
+}
+
 void AskLineComponent::inputGotKeyboard()
 {
-    if (getText().trim().isNotEmpty() && ! list.isOpen()) {
+    if (list.isOpen()) {
+        repaint();
+        return;
+    }
+
+    if (getText().trim().isEmpty()) {
+        showExamples();
+    } else {
         list.open(getText());
         placeList();
     }
@@ -367,8 +393,8 @@ void AskLineComponent::textEditorTextChanged(juce::TextEditor&)
     const auto text = getText();
 
     if (text.trim().isEmpty() && ! browsing)
-        list.close();
-    else if (list.isOpen())
+        showExamples();
+    else if (list.isOpen() && ! list.isShowingExamples())
         list.setQuery(text);
     else
         list.open(text);
@@ -461,9 +487,11 @@ void AskLineComponent::placeList()
     const auto pill = parent->getLocalArea(this, pillBounds);
     const int gap = px(norma::core::space::s8);
     const int margin = px(norma::core::space::s12);
+    // Examples are short, and leave the song in sight.
     const int width = juce::jmin(parent->getWidth() - 2 * margin,
-                                 juce::jlimit(px(norma::core::space::s48 * 11.0f),
-                                              px(norma::core::space::s48 * 15.0f), pill.getWidth()));
+                                 list.isShowingExamples() ? px(norma::core::space::s48 * 7.0f)
+                                                          : juce::jlimit(px(norma::core::space::s48 * 11.0f),
+                                                                         px(norma::core::space::s48 * 15.0f), pill.getWidth()));
     const int bottom = pill.getY() - gap;
     const int height = list.preferredHeight(bottom - px(norma::core::space::s48 * 2.0f));
     const int x = juce::jlimit(margin, juce::jmax(margin, parent->getWidth() - margin - width), pill.getX());

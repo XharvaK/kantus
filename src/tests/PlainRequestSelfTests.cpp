@@ -12,6 +12,7 @@
 #include "ui/MainComponent.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 
+#include <algorithm>
 #include <tracktion_engine/tracktion_engine.h>
 
 namespace te = tracktion;
@@ -32,6 +33,14 @@ SongFacts smallSong()
                      { "6", "Night Rhodes", true, false, false, 0.0f, 0.0f, "Keys Electric Pianos" } };
     facts.sections = { { 1, "Intro", 0.0, 16.0 }, { 2, "Verse", 16.0, 48.0 }, { 3, "Chorus", 48.0, 80.0 }, { 4, "Verse", 80.0, 112.0 } };
     facts.selectedTrackId = "2";
+    facts.magentaWrites = true;
+    using There = SongFacts::Track::InSection; // has music, sounds, rests, energy
+    facts.tracks[0].inSections = { There { true, false, true, 0 }, There { true, true, false, 1 }, There { true, true, false, 2 }, There { true, true, false, 1 } };
+    facts.tracks[1].inSections = { There { true, true, false, 0 }, There { true, true, false, 1 }, There { false, false, false, 2 }, There { true, true, false, 1 } };
+    facts.tracks[2].inSections = { There {}, There { true, true }, There { true, true }, There { true, true } };
+    facts.tracks[3].inSections = { There { true, false }, There { true, true }, There { true, true }, There { true, true } };
+    facts.tracks[4].inSections = { There {}, There {}, There { true, true }, There {} };
+    facts.tracks[5].inSections = { There { true, true, false, 0 }, There { false, false, false, 1 }, There { true, true, false, 2 }, There { true, true, false, 1 } };
     facts.tempo = 100.0;
     facts.playheadBeat = 32.0;
     facts.nextChordBeat = 16.0;
@@ -119,6 +128,32 @@ constexpr Example kUnderstood[] {
     { "put a bridge after the chorus", "Make room for Bridge, 8 bars, after Chorus" },
     { "add a 4 bar break before the chorus", "Make room for Break, 4 bars, before Chorus" },
     { "add a new four bar pre-chorus before the chorus", "Make room for Pre chorus, 4 bars, before Chorus" },
+    // Who plays where. In this song the drums rest in the intro and the guitar is muted there.
+    { "no drums in the chorus", "Leave Drums out of Chorus" },
+    { "take the vocals out of the second verse", "Leave Lead Vocals out of Verse (bar 21)" },
+    { "leave the drums and the bass out of the verses", "Leave Drums and Funky Bass out of Verse (bar 5) and Verse (bar 21)" },
+    { "Mute the drums in the chorus.", "Leave Drums out of Chorus" },
+    { "the bass doesn't play in the intro", "Leave Funky Bass out of Intro" },
+    { "let the drums rest in the chorus", "Leave Drums out of Chorus" },
+    { "the drums sit out the chorus", "Leave Drums out of Chorus" },
+    { "chorus without drums", "Leave Drums out of Chorus" },
+    { "only the bass in the chorus", "Play only Funky Bass in Chorus" },
+    { "just the bass and the drums in the chorus", "Play only Funky Bass and Drums in Chorus" },
+    { "make the intro just the keys", "Play only Night Rhodes in Intro" },
+    { "start with only the bass", "Play only Funky Bass in Intro" },
+    { "the drums come in at the chorus", "Bring Drums in at Chorus" },
+    { "bring the bass in at the second verse", "Bring Funky Bass in at Verse (bar 21)" },
+    { "no bass until the chorus", "Bring Funky Bass in at Chorus" },
+    { "bring the drums back in the intro", "Let Drums play in Intro" },
+    { "drums play in the intro", "Let Drums play in Intro" },
+    { "unmute guitar 1 in the intro", "Let Guitar 1 play in Intro" },
+    { "everyone plays in the intro", "Let everyone play in Intro" },
+    { "make the verses bigger", "Make Verse (bar 5) and Verse (bar 21) bigger" },
+    { "Make the chorus a bit calmer", "Make Chorus calmer" },
+    { "more energy in the first verse", "Make Verse (bar 5) bigger" },
+    { "give the last verse less energy", "Make Verse (bar 21) calmer" },
+    { "drums busier in the first verse", "Let Drums play fuller in Verse (bar 5)" },
+    { "bass plays in the chorus", "Let Funky Bass play in Chorus" }, // it has no part there, so Magenta writes one
     { "rename the chorus to Big Hook", "Rename Chorus at bar 13 to Big Hook" },
     { "rename the drums to Big Kit", "Rename Drums to Big Kit" },
     { "call it Low End", "Rename Funky Bass to Low End" },
@@ -132,6 +167,7 @@ constexpr Example kUnderstood[] {
     { "add a funky slap bass at 96 bpm", "Add Magenta bass, funky slap, at 96 BPM" },
     { "I want a slow funk groove", "Add Magenta drums and bass, slow funk" },
     { "a jazz trio with drums, bass and electric piano", "Add Magenta drums, bass and keys, jazz trio electric piano" },
+    { "add a softer bass", "Add Magenta bass, softer" },
     { "add a piano", "Add an instrument track: Warm piano" },
     { "add strings", "Add an instrument track: Warm strings" },
     { "record vocals", "Add an audio track \"Vocals\", ready to record" },
@@ -147,7 +183,9 @@ constexpr const char* kLeftAlone[] {
     "late-night deep house",
     "change guitar 1 to slap bass", // not a Magenta track
     "change night rhodes to something softer",
-    "make the chorus feel bigger", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
+    "make the chorus feel bigger", "make the drums bigger", "make the drums tighter", "vocals calmer in the verse", "no trumpet in the chorus", "no drums in the bridge",
+    "only the trumpet in the intro", "the drums come in at the bridge", "the drums come in at the intro", "no drums in the intro",
+    "remove the reverb from the vocals", "drums and bass", "make everything better", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
     "make the drums play half time in the verse", "tempo 900", "loop the bridge", "what key is this in",
     "why does the mix sound muddy", "copy the bridge after the chorus", "copy the verse", "louder", "the guitar", "drums", "make it better",
     "turn the guitar down", "add chorus to the trumpet", "write lyrics about rain", "go to the bridge", "chord", "am", "add", "a bad cafe",
@@ -192,8 +230,21 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
                ! request.has_value());
     }
 
-    for (const auto& words : PlainRequest::examples())
+    for (const auto& words : PlainRequest::examplesFor(song, 20))
         report("the example \"" + words + "\" works", PlainRequest::understand(words, song).has_value());
+    {
+        SongFacts nothing;
+        nothing.beatForBar = song.beatForBar;
+        nothing.barForBeat = song.barForBeat;
+        const auto first = PlainRequest::examplesFor(nothing);
+        report("an empty song has examples that start one (" + first.joinIntoString(", ") + ")",
+               first.size() == 5 && first[0] == "Make me a chill beat" && first.contains("Record vocals"));
+        const auto one = PlainRequest::examplesFor(song), other = PlainRequest::examplesFor(song, 5, 1);
+        report("a full song has examples about its own parts (" + one.joinIntoString(", ") + ")",
+               one.size() == 5 && one[0].startsWith("No ") && one[0].endsWith(" in the Intro"));
+        report("the first two stay and the others take turns (" + other.joinIntoString(", ") + ")",
+               other.size() == 5 && one[0] == other[0] && one[1] == other[1] && one[2] != other[2]);
+    }
 
     {
         const auto down = PlainRequest::understand("drums a bit quieter", song);
@@ -324,6 +375,53 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
     auto* piano = trackCount() == 3 ? te::getAudioTracks(edit)[2] : nullptr;
     report("an instrument comes from the library, on a track with its name",
            piano != nullptr && ProjectController::isMidiTrack(*piano) && piano->getName().containsIgnoreCase("piano"));
+
+    // Who plays where: the drums are a player, the piano has a region from bar 1 to 20.
+    if (drums != nullptr && piano != nullptr) {
+        auto& players = *session.getKomitesController();
+        const auto restsInVerse = [&] {
+            const auto state = players.getState(*drums);
+            const auto verse = MarkerController::getSectionMarkers(edit).front().markerId;
+            return state.has_value() && std::any_of(state->sections.begin(), state->sections.end(),
+                                                    [verse](const auto& section) { return section.markerId == verse && section.tacet; });
+        };
+        const auto drumsAre = drums->getName() + (drums->getName().endsWithChar('s') ? " are" : " is");
+        before = undoSteps();
+        say("no drums in the verse");
+        report("a player rests in a section (" + view.getLastNoticeForTest() + ")",
+               restsInVerse() && undoSteps() == before + 1 && view.getLastNoticeForTest() == drumsAre + " silent in the Verse now.");
+
+        piano->insertMIDIClip("Piano", { te::TimePosition(), edit.tempoSequence.toTime(te::BeatPosition::fromBeats(80.0)) }, nullptr);
+        const auto regions = [&] {
+            juce::StringArray all;
+            for (auto* clip : piano->getClips())
+                all.add(juce::String(edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats(), 0) + (clip->isMuted() ? " silent" : ""));
+            return all.joinIntoString(", ");
+        };
+        const auto whole = regions();
+        before = undoSteps();
+        say("no piano in the verse");
+        report("a recorded part is cut at the edges and muted there (" + regions() + ")", regions() == "0, 16 silent, 48" && undoSteps() == before + 1);
+        say("bring the piano back in the verse");
+        report("and it comes back (" + regions() + ")", regions() == "0, 16, 48");
+        say("undo");
+        say("undo");
+        report("undo takes both back (" + regions() + ")", regions() == whole && whole == "0");
+
+        say("only the piano in the chorus");
+        const auto facts = SongFacts::of(session, {});
+        report("everyone else rests, and the piano plays on",
+               facts.tracks.size() == 3 && facts.tracks[1].inSections[1].rests && ! facts.tracks[2].inSections[1].rests && facts.tracks[2].inSections[1].sounds);
+        say("make the verse bigger");
+        report("nobody plays in the verse, so it can't be bigger", ! PlainRequest::understand("make the verse bigger", facts).has_value());
+        say("undo");
+        report("one undo brings them back in the chorus", restsInVerse() && ! SongFacts::of(session, {}).tracks[1].inSections[1].rests);
+        say("bring the drums back in the verse");
+        report("and words bring them back in the verse", ! restsInVerse());
+        say("make the verse bigger");
+        report("a section gets bigger through its players' energy", SongFacts::of(session, {}).tracks[1].inSections[0].energy == 2);
+        say("undo");
+    }
 
     // With Auris here, music goes to Auris; a plain change still happens at once.
     AurisState here;
