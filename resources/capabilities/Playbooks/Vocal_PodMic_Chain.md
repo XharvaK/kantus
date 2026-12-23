@@ -44,11 +44,11 @@ Applies to low-output dynamic broadcast microphones: RODE PodMic, Shure SM7B, El
 
 ## 7. Space
 
-- Send to Bus 2, the Vocal Plate.
+- Send to a plate: the send menu makes a bus with a Plate Reverb.
 - Use the kantusStudioReverb preset Lead Vocal Plate with preDelayMs at 30.
 - Keep the send around -12 to -14 dB for a lead, -18 dB for a double.
 - Filter the return to 120 Hz-6 kHz.
-- Use Bus 1 Room only for a small amount of shared space, or not at all.
+- Use a Room Reverb bus only for a small amount of shared space, or not at all.
 
 ## 8. Placement in the mix
 
